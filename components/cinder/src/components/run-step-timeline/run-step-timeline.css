@@ -55,11 +55,22 @@
   .cinder-run-step-timeline__item::before {
     content: '';
     position: absolute;
-    inset-inline-start: calc(var(--_cinder-rst-depth-offset) + var(--_cinder-rst-rail-center));
     inset-block-start: calc(var(--_cinder-rst-marker-offset) + var(--_cinder-rst-marker-block));
     inset-block-end: calc(-1 * var(--_cinder-rst-marker-offset));
     inline-size: 1px;
     background: var(--cinder-border-muted);
+  }
+  .cinder-run-step-timeline__item:where(
+      :not([dir='rtl'], [dir='rtl'] *),
+      [dir='rtl'] [dir='ltr'],
+      [dir='rtl'] [dir='ltr'] *
+    )::before {
+    left: calc(var(--_cinder-rst-depth-offset) + var(--_cinder-rst-rail-center));
+  }
+  .cinder-run-step-timeline__item:where(
+      :is([dir='rtl'], [dir='rtl'] *):not([dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *)
+    )::before {
+    right: calc(var(--_cinder-rst-depth-offset) + var(--_cinder-rst-rail-center));
   }
 
   /* An ancestor's line running past a nested row to the ancestor's next sibling. Each segment
@@ -67,15 +78,29 @@
      into the next row, so the segments meet end to end and the last meets the sibling's marker. */
   .cinder-run-step-timeline__rail-through {
     position: absolute;
-    inset-inline-start: calc(
-      var(--_cinder-rst-rail-depth, 0) * var(--_cinder-rst-nested-indent) +
-        var(--_cinder-rst-rail-center)
-    );
     inset-block-start: var(--_cinder-rst-marker-offset);
     inset-block-end: calc(-1 * var(--_cinder-rst-marker-offset));
     inline-size: 1px;
     background: var(--cinder-border-muted);
     pointer-events: none;
+  }
+  .cinder-run-step-timeline__rail-through:where(
+    :not([dir='rtl'], [dir='rtl'] *),
+    [dir='rtl'] [dir='ltr'],
+    [dir='rtl'] [dir='ltr'] *
+  ) {
+    left: calc(
+      var(--_cinder-rst-rail-depth, 0) * var(--_cinder-rst-nested-indent) +
+        var(--_cinder-rst-rail-center)
+    );
+  }
+  .cinder-run-step-timeline__rail-through:where(
+    :is([dir='rtl'], [dir='rtl'] *):not([dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *)
+  ) {
+    right: calc(
+      var(--_cinder-rst-rail-depth, 0) * var(--_cinder-rst-nested-indent) +
+        var(--_cinder-rst-rail-center)
+    );
   }
 
   /* A parent with no later sibling: its line runs along its nested rows and stops level with the
@@ -348,14 +373,28 @@
   .cinder-run-step-timeline__item[data-cinder-compensation]::after {
     content: '';
     position: absolute;
-    inset-inline-start: calc(var(--_cinder-rst-depth-offset) + var(--_cinder-rst-rail-center));
     inset-block-start: -0.5rem;
     inline-size: var(--cinder-space-5);
     block-size: 1.5rem;
     border-inline-start: 1px dashed var(--cinder-border-strong);
     border-block-end: 1px dashed var(--cinder-border-strong);
-    border-end-start-radius: var(--cinder-radius-md);
     pointer-events: none;
+  }
+
+  .cinder-run-step-timeline__item[data-cinder-compensation]:where(
+      :not([dir='rtl'], [dir='rtl'] *),
+      [dir='rtl'] [dir='ltr'],
+      [dir='rtl'] [dir='ltr'] *
+    )::after {
+    left: calc(var(--_cinder-rst-depth-offset) + var(--_cinder-rst-rail-center));
+    border-bottom-left-radius: var(--cinder-radius-md);
+  }
+
+  .cinder-run-step-timeline__item[data-cinder-compensation]:where(
+      :is([dir='rtl'], [dir='rtl'] *):not([dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *)
+    )::after {
+    right: calc(var(--_cinder-rst-depth-offset) + var(--_cinder-rst-rail-center));
+    border-bottom-right-radius: var(--cinder-radius-md);
   }
 
   /* ----------------------------------------

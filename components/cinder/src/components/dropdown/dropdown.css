@@ -175,7 +175,6 @@
   .cinder-dropdown-menu {
     position: absolute;
     inset-block-start: calc(100% + var(--cinder-space-1));
-    inset-inline-end: 0;
     min-width: 12rem;
     max-width: calc(100vw - 1rem);
     max-height: calc(100vh - 2rem);
@@ -183,6 +182,20 @@
     padding: var(--cinder-space-1);
     overflow-y: auto;
     outline: none;
+  }
+
+  .cinder-dropdown-menu:where(
+    :not([dir='rtl'], [dir='rtl'] *),
+    [dir='rtl'] [dir='ltr'],
+    [dir='rtl'] [dir='ltr'] *
+  ) {
+    right: 0;
+  }
+
+  .cinder-dropdown-menu:where(
+    :is([dir='rtl'], [dir='rtl'] *):not([dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *)
+  ) {
+    left: 0;
   }
 
   .cinder-dropdown-menu[data-cinder-position-ready='false'] {
@@ -399,108 +412,103 @@
  */
 
   @supports (anchor-name: --x) and (position-anchor: --x) and (top: anchor(bottom)) {
-    .cinder-dropdown-menu[popover] {
+    .cinder-dropdown-menu[popover],
+    .cinder-dropdown__menu[popover] {
       position: fixed;
       inset: auto;
       inset-block-start: calc(anchor(bottom) + var(--cinder-space-1));
-      inset-inline-end: anchor(right);
-      inset-inline-start: auto;
       position-try-fallbacks: flip-block, flip-inline;
-    }
-
-    .cinder-dropdown-menu[popover][data-cinder-placement='bottom-start'] {
-      inset-inline-start: anchor(left);
-      inset-inline-end: auto;
-    }
-
-    .cinder-dropdown-menu[popover][data-cinder-placement='top-start'],
-    .cinder-dropdown-menu[popover][data-cinder-placement='top-end'] {
-      inset-block-start: auto;
-      inset-block-end: calc(anchor(top) + var(--cinder-space-1));
-    }
-
-    .cinder-dropdown-menu[popover][data-cinder-placement='top-start'] {
-      inset-inline-start: anchor(left);
-      inset-inline-end: auto;
-    }
-
-    .cinder-dropdown-menu[popover][dir='rtl'][data-cinder-placement='bottom-start'],
-    .cinder-dropdown-menu[popover][dir='rtl'][data-cinder-placement='top-start'] {
-      inset-inline-end: anchor(right);
-      inset-inline-start: auto;
-    }
-
-    .cinder-dropdown-menu[popover][dir='rtl'][data-cinder-placement='bottom-end'],
-    .cinder-dropdown-menu[popover][dir='rtl'][data-cinder-placement='top-end'] {
-      inset-inline-start: anchor(left);
-      inset-inline-end: auto;
     }
 
     .cinder-dropdown__menu[popover] {
-      position: fixed;
       margin: 0;
-      inset: auto;
-      inset-block-start: calc(anchor(bottom) + var(--cinder-space-1));
-      position-try-fallbacks: flip-block, flip-inline;
     }
 
-    .cinder-dropdown[data-cinder-placement='bottom-start'] .cinder-dropdown__menu[popover] {
-      inset-inline-start: anchor(left);
-    }
-
-    .cinder-dropdown[data-cinder-placement='bottom-end'] .cinder-dropdown__menu[popover] {
-      inset-inline-end: anchor(right);
-      inset-inline-start: auto;
-    }
-
-    .cinder-dropdown[data-cinder-placement='top-start'] .cinder-dropdown__menu[popover],
-    .cinder-dropdown[data-cinder-placement='top-end'] .cinder-dropdown__menu[popover] {
+    .cinder-dropdown-menu[popover][data-cinder-placement^='top-'],
+    .cinder-dropdown[data-cinder-placement^='top-'] .cinder-dropdown__menu[popover] {
       inset-block-start: auto;
       inset-block-end: calc(anchor(top) + var(--cinder-space-1));
     }
 
-    .cinder-dropdown[data-cinder-placement='top-start'] .cinder-dropdown__menu[popover] {
-      inset-inline-start: anchor(left);
-      inset-inline-end: auto;
+    .cinder-dropdown-menu[popover]:where(:not([data-cinder-placement$='-start'])):where(
+        :not([dir='rtl'], [dir='rtl'] *),
+        [dir='rtl'] [dir='ltr'],
+        [dir='rtl'] [dir='ltr'] *
+      ),
+    .cinder-dropdown-menu[popover][data-cinder-placement$='-start']:where(
+        :is([dir='rtl'], [dir='rtl'] *):not([dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *)
+      ),
+    .cinder-dropdown[data-cinder-placement$='-end']
+      .cinder-dropdown__menu[popover]:where(
+        :not([dir='rtl'], [dir='rtl'] *),
+        [dir='rtl'] [dir='ltr'],
+        [dir='rtl'] [dir='ltr'] *
+      ),
+    .cinder-dropdown[data-cinder-placement$='-start']
+      .cinder-dropdown__menu[popover]:where(
+        :is([dir='rtl'], [dir='rtl'] *):not([dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *)
+      ) {
+      right: anchor(right);
     }
 
-    .cinder-dropdown[data-cinder-placement='top-end'] .cinder-dropdown__menu[popover] {
-      inset-inline-end: anchor(right);
-      inset-inline-start: auto;
+    .cinder-dropdown-menu[popover]:where(:not([data-cinder-placement$='-start'])):where(
+        :is([dir='rtl'], [dir='rtl'] *):not([dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *)
+      ),
+    .cinder-dropdown-menu[popover][data-cinder-placement$='-start']:where(
+        :not([dir='rtl'], [dir='rtl'] *),
+        [dir='rtl'] [dir='ltr'],
+        [dir='rtl'] [dir='ltr'] *
+      ),
+    .cinder-dropdown[data-cinder-placement$='-end']
+      .cinder-dropdown__menu[popover]:where(
+        :is([dir='rtl'], [dir='rtl'] *):not([dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *)
+      ),
+    .cinder-dropdown[data-cinder-placement$='-start']
+      .cinder-dropdown__menu[popover]:where(
+        :not([dir='rtl'], [dir='rtl'] *),
+        [dir='rtl'] [dir='ltr'],
+        [dir='rtl'] [dir='ltr'] *
+      ) {
+      left: anchor(left);
     }
   }
 
-  /* ----------------------------------------
- * Non-popover fallback path
- *
- * Browsers without the popover API render the menu inside the dropdown's
- * relatively-positioned root, so percent-based offsets work normally.
- * ---------------------------------------- */
-
-  .cinder-dropdown[data-cinder-placement='bottom-start'] .cinder-dropdown__menu:not([popover]) {
+  /* Without the popover API, the menu positions against its dropdown root. */
+  .cinder-dropdown[data-cinder-placement^='bottom-'] .cinder-dropdown__menu:not([popover]) {
     position: absolute;
     inset-block-start: calc(100% + var(--cinder-space-1));
-    inset-inline-start: 0;
   }
 
-  .cinder-dropdown[data-cinder-placement='bottom-end'] .cinder-dropdown__menu:not([popover]) {
-    position: absolute;
-    inset-block-start: calc(100% + var(--cinder-space-1));
-    inset-inline-end: 0;
-  }
-
-  .cinder-dropdown[data-cinder-placement='top-start'] .cinder-dropdown__menu:not([popover]) {
+  .cinder-dropdown[data-cinder-placement^='top-'] .cinder-dropdown__menu:not([popover]) {
     position: absolute;
     inset-block-start: auto;
     inset-block-end: calc(100% + var(--cinder-space-1));
-    inset-inline-start: 0;
   }
 
-  .cinder-dropdown[data-cinder-placement='top-end'] .cinder-dropdown__menu:not([popover]) {
-    position: absolute;
-    inset-block-start: auto;
-    inset-block-end: calc(100% + var(--cinder-space-1));
-    inset-inline-end: 0;
+  .cinder-dropdown[data-cinder-placement$='-end']
+    .cinder-dropdown__menu:not([popover]):where(
+      :not([dir='rtl'], [dir='rtl'] *),
+      [dir='rtl'] [dir='ltr'],
+      [dir='rtl'] [dir='ltr'] *
+    ),
+  .cinder-dropdown[data-cinder-placement$='-start']
+    .cinder-dropdown__menu:not([popover]):where(
+      :is([dir='rtl'], [dir='rtl'] *):not([dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *)
+    ) {
+    right: 0;
+  }
+
+  .cinder-dropdown[data-cinder-placement$='-end']
+    .cinder-dropdown__menu:not([popover]):where(
+      :is([dir='rtl'], [dir='rtl'] *):not([dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *)
+    ),
+  .cinder-dropdown[data-cinder-placement$='-start']
+    .cinder-dropdown__menu:not([popover]):where(
+      :not([dir='rtl'], [dir='rtl'] *),
+      [dir='rtl'] [dir='ltr'],
+      [dir='rtl'] [dir='ltr'] *
+    ) {
+    left: 0;
   }
 
   /* ----------------------------------------
