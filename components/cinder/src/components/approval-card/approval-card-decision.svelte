@@ -107,7 +107,12 @@
   import { fitNoteLabel } from './approval-card-note-fit.ts';
   import ApprovalCardNoteToggle from './approval-card-note-toggle.svelte';
   import ApprovalCardFailure from './approval-card-failure.svelte';
-  import { describeDecidedAction, STATE_LABELS, UNDECIDED_PREFIX } from './approval-card-state.ts';
+  import {
+    describeDecidedAction,
+    RISK_WORDS,
+    STATE_LABELS,
+    UNDECIDED_PREFIX,
+  } from './approval-card-state.ts';
   import ApprovalCardInputRows from './approval-card-input-rows.svelte';
   import type { InputRow } from './approval-card-state.ts';
 
@@ -191,6 +196,10 @@
   const isBusy = $derived(resolving !== undefined);
   const actionsOff = $derived(disabledReason !== undefined || isBusy);
   const irreversible = $derived(tool.irreversible === true);
+  const riskWord = $derived(RISK_WORDS[tool.risk]);
+  const showReversibleRisk = $derived(
+    isPending && tool.risk === 'medium' && tool.irreversible === false,
+  );
   const primaryLabel = $derived(approveLabel ?? 'Approve');
   const armedLabel = $derived(
     `Press again to ${primaryLabel.charAt(0).toLowerCase()}${primaryLabel.slice(1)}`,
@@ -388,6 +397,11 @@
       </span>
     {/if}
   </div>
+  {#if showReversibleRisk}
+    <p class="cinder-approval-card__decision-risk">
+      <span class="cinder-approval-card__risk-word">{riskWord}</span>
+    </p>
+  {/if}
   <!-- Drawn only with something in it: an empty list would stand a second stack gap under the title. -->
   {#if factRows.length > 0 || command !== undefined}
     <dl class="cinder-approval-card__facts">

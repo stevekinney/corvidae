@@ -342,6 +342,10 @@ describe('Approvals.dc.html A2: a reversible approval offers why', () => {
     await send(container, 'Refund it');
 
     const why = await findByRole('button', { name: /Why the agent wants to do this/ });
+    const card = container.querySelector<HTMLElement>('[data-chat-approval-open]');
+    expect(textOf(card?.querySelector('.cinder-approval-card__decision-risk'))).toBe(
+      'Changes things',
+    );
     expect(why.getAttribute('aria-expanded')).toBe('false');
     await fireEvent.click(why);
     expect(why.getAttribute('aria-expanded')).toBe('true');
