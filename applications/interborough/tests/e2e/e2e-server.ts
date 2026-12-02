@@ -100,7 +100,7 @@ import { createRegenerationProofAgent } from './regeneration-proof-agent.ts';
 import { SEEDED_WORKFLOW_FILES } from './seeded-workflow-files.ts';
 import { createShowcaseEditableAgent } from './showcase-editable-agent.ts';
 import { seedSkills } from './skills-seed.ts';
-import { startAfter } from './start-after.ts';
+import { createHostStartupQueue, startAfter } from './start-after.ts';
 import { createTextEchoAgents } from './text-echo-agent.ts';
 import { seedToolSources, startToolSourceServers } from './tool-sources-seed.ts';
 import { seedVersionedRuns } from './versioned-run-seed.ts';
@@ -415,44 +415,49 @@ let fixtureEngine: Awaited<ReturnType<typeof createFixtureEngine>> | undefined;
 // (`text-echo-agent.ts`), answer with what they were sent, so a memory spec can store a memory that
 // is its own. Two more again (`question-agents.ts`) ask the person more than one thing.
 const barrier = createBarrier();
+// Fresh hosts use isolated homes, but Bun's SQLite startup lock is process-global. Queue only
+// construction: actions and evidence seeding after a host returns may still run in parallel.
+const startFixtureHost = createHostStartupQueue();
 const mainHostStartup = trackStartupPromise(
-  startHost({
-    extraTools: { [REVIEW_REMEMBER_TOOL]: reviewRememberTool },
-    extraAgents: {
-      agents: {
-        ...createBarrierAgents(barrier),
-        ...createEchoAgents(),
-        ...createTextEchoAgents(),
-        ...createQuestionAgents(),
-        ...createModelAgents(),
-        ...createRegenerationProofAgent(),
-        ...createFailingAgents(),
+  startFixtureHost(() =>
+    startHost({
+      extraTools: { [REVIEW_REMEMBER_TOOL]: reviewRememberTool },
+      extraAgents: {
+        agents: {
+          ...createBarrierAgents(barrier),
+          ...createEchoAgents(),
+          ...createTextEchoAgents(),
+          ...createQuestionAgents(),
+          ...createModelAgents(),
+          ...createRegenerationProofAgent(),
+          ...createFailingAgents(),
+        },
+        withBureauTools: {
+          'workflow-revision': workflowRevisionAgent,
+          [EXPLAINER_AGENT_NAME]: failureExplainerAgent,
+        },
       },
-      withBureauTools: {
-        'workflow-revision': workflowRevisionAgent,
-        [EXPLAINER_AGENT_NAME]: failureExplainerAgent,
+      environment: { INTERBOROUGH_HOME: home },
+      // A chat whose first message carries an access marker is scripted to call a tool (`access-provider.ts`).
+      resolveProviderGenerate: createAccessProviderResolver(provider.resolver),
+      // One setting the deployment holds to its code option, so the settings page's locked state is
+      // exercised against the real Bureau (`settings.spec.ts`). It is a `restart` key nothing else reads.
+      settings: { locked: { [E2E_LOCKED_SETTING]: 'deployment' } },
+      // The clean-up's nightly time is named in the host's zone, which defaults to the process's: on a
+      // UTC runner that reads "GMT+00:00", not a zone's name (COR-2412). The sample zone holds it still.
+      nightlyCleanUp: { timeZone: SAMPLE_TIME_ZONE },
+      port: E2E_PORT,
+      buildDirectory,
+      createConsoleEngine: async () => {
+        fixtureEngine = await createFixtureEngine();
+        return fixtureEngine;
       },
-    },
-    environment: { INTERBOROUGH_HOME: home },
-    // A chat whose first message carries an access marker is scripted to call a tool (`access-provider.ts`).
-    resolveProviderGenerate: createAccessProviderResolver(provider.resolver),
-    // One setting the deployment holds to its code option, so the settings page's locked state is
-    // exercised against the real Bureau (`settings.spec.ts`). It is a `restart` key nothing else reads.
-    settings: { locked: { [E2E_LOCKED_SETTING]: 'deployment' } },
-    // The clean-up's nightly time is named in the host's zone, which defaults to the process's: on a
-    // UTC runner that reads "GMT+00:00", not a zone's name (COR-2412). The sample zone holds it still.
-    nightlyCleanUp: { timeZone: SAMPLE_TIME_ZONE },
-    port: E2E_PORT,
-    buildDirectory,
-    createConsoleEngine: async () => {
-      fixtureEngine = await createFixtureEngine();
-      return fixtureEngine;
-    },
-    engineServer: {
-      cancellationGracePeriodMs: E2E_CANCELLATION_GRACE_PERIOD_MS,
-      workerReconnectGracePeriodMs: E2E_RECONNECT_GRACE_PERIOD_MS,
-    },
-  }),
+      engineServer: {
+        cancellationGracePeriodMs: E2E_CANCELLATION_GRACE_PERIOD_MS,
+        workerReconnectGracePeriodMs: E2E_RECONNECT_GRACE_PERIOD_MS,
+      },
+    }),
+  ),
 );
 // `startHost()` and the showcase seed both initialise a fresh SQLite-backed Bureau. Bun can
 // deadlock its native startup lock when those constructions overlap, even though their homes and
@@ -463,6 +468,7 @@ const showcaseStartup = trackStartupPromise(
     seedSampleWorld(join(scratch, 'showcase-home'), {
       ownership: { root: scratch, owner: join(import.meta.dir, '../../../..') },
       host: { port: E2E_SHOWCASE_PORT, buildDirectory },
+      startHost: startFixtureHost,
       beforeProviderKeyRemoved: createShowcaseEditableAgent,
       // Each step of the story is a phase of its own, so a seed that never settles leaves the step
       // it stopped on as the last showcase line of the startup log (COR-2632).
@@ -582,17 +588,19 @@ const secondaryResults = await Promise.allSettled([
     );
     let started: Host | undefined;
     try {
-      started = await startHost({
-        extraAgents: {
-          agents: {
-            [CHAT_PROOF_PARENT]: chatProofParent,
-            [CHAT_PROOF_CHILD]: chatProofReviewer,
+      started = await startFixtureHost(() =>
+        startHost({
+          extraAgents: {
+            agents: {
+              [CHAT_PROOF_PARENT]: chatProofParent,
+              [CHAT_PROOF_CHILD]: chatProofReviewer,
+            },
           },
-        },
-        environment: { INTERBOROUGH_HOME: bureauHome },
-        port: E2E_BUREAU_PORT,
-        buildDirectory,
-      });
+          environment: { INTERBOROUGH_HOME: bureauHome },
+          port: E2E_BUREAU_PORT,
+          buildDirectory,
+        }),
+      );
       await started.bureau.plugins.ready();
       chatProofBureau = started.bureau;
       trackStartupResource(started);
@@ -610,21 +618,23 @@ const secondaryResults = await Promise.allSettled([
     await enableDemoPlugin(journeyHome);
     let started: Host | undefined;
     try {
-      started = await startHost({
-        extraAgents: {
-          agents: {
-            ...createBarrierAgents(journeyBarrier),
-            ...createEchoAgents(),
-            ...createRecallAgents(),
+      started = await startFixtureHost(() =>
+        startHost({
+          extraAgents: {
+            agents: {
+              ...createBarrierAgents(journeyBarrier),
+              ...createEchoAgents(),
+              ...createRecallAgents(),
+            },
           },
-        },
-        environment: { INTERBOROUGH_HOME: journeyHome },
-        resolveProviderGenerate: createJourneyProviderResolver(
-          fakeProvider('This reply comes from the end-to-end provider stub.').resolver,
-        ),
-        port: E2E_JOURNEY_PORT,
-        buildDirectory,
-      });
+          environment: { INTERBOROUGH_HOME: journeyHome },
+          resolveProviderGenerate: createJourneyProviderResolver(
+            fakeProvider('This reply comes from the end-to-end provider stub.').resolver,
+          ),
+          port: E2E_JOURNEY_PORT,
+          buildDirectory,
+        }),
+      );
       await started.bureau.plugins.ready();
       trackStartupResource(started);
       reportStartupPhase('journey-ready');
@@ -639,12 +649,14 @@ const secondaryResults = await Promise.allSettled([
     await mkdir(firstRunHome, { recursive: true });
     let started: Host | undefined;
     try {
-      started = await startHost({
-        environment: { INTERBOROUGH_HOME: firstRunHome },
-        resolveProviderGenerate: fakeProvider('Hello from the first-run provider stub.').resolver,
-        port: E2E_FIRST_RUN_PORT,
-        buildDirectory,
-      });
+      started = await startFixtureHost(() =>
+        startHost({
+          environment: { INTERBOROUGH_HOME: firstRunHome },
+          resolveProviderGenerate: fakeProvider('Hello from the first-run provider stub.').resolver,
+          port: E2E_FIRST_RUN_PORT,
+          buildDirectory,
+        }),
+      );
       await started.bureau.plugins.ready();
       trackStartupResource(started);
       reportStartupPhase('first-run-ready');
@@ -658,13 +670,15 @@ const secondaryResults = await Promise.allSettled([
     const connectHome = join(scratch, 'connect-home');
     await mkdir(connectHome, { recursive: true });
     const started = await trackStartupPromise(
-      startConnectHost({
-        home: connectHome,
-        buildDirectory,
-        port: E2E_CONNECT_PORT,
-        onStartupResource: (stop) => startupCleanup.push(stop),
-        startupSignal: () => startupSignal,
-      }),
+      startFixtureHost(() =>
+        startConnectHost({
+          home: connectHome,
+          buildDirectory,
+          port: E2E_CONNECT_PORT,
+          onStartupResource: (stop) => startupCleanup.push(stop),
+          startupSignal: () => startupSignal,
+        }),
+      ),
     );
     reportStartupPhase('connect-ready');
     return started;
@@ -679,13 +693,16 @@ const secondaryResults = await Promise.allSettled([
     await mkdir(pluginPagesHome, { recursive: true });
     let started: Host | undefined;
     try {
-      started = await startHost({
-        environment: { INTERBOROUGH_HOME: pluginPagesHome },
-        plugins: [...workspacePlugins(), ...pagePanelPlugins()],
-        resolveProviderGenerate: fakeProvider('Hello from the plugin-page provider stub.').resolver,
-        port: E2E_PLUGIN_PAGES_PORT,
-        buildDirectory,
-      });
+      started = await startFixtureHost(() =>
+        startHost({
+          environment: { INTERBOROUGH_HOME: pluginPagesHome },
+          plugins: [...workspacePlugins(), ...pagePanelPlugins()],
+          resolveProviderGenerate: fakeProvider('Hello from the plugin-page provider stub.')
+            .resolver,
+          port: E2E_PLUGIN_PAGES_PORT,
+          buildDirectory,
+        }),
+      );
       await started.bureau.plugins.ready();
       trackStartupResource(started);
       reportStartupPhase('plugin-pages-ready');
@@ -701,12 +718,17 @@ const secondaryResults = await Promise.allSettled([
       // actor IDs, and durable owners all differ, while both members resolve from one directory.
       const sharingHome = join(scratch, 'chat-sharing-home');
       await bindHome(sharingHome);
-      const bungalow = await openBungalow({
-        name: 'interborough',
-        environment: { INTERBOROUGH_HOME: sharingHome },
+      const workspaceId = await startFixtureHost(async () => {
+        const bungalow = await openBungalow({
+          name: 'interborough',
+          environment: { INTERBOROUGH_HOME: sharingHome },
+        });
+        try {
+          return bungalow.workspaceId;
+        } finally {
+          bungalow.close();
+        }
       });
-      const workspaceId = bungalow.workspaceId;
-      bungalow.close();
       const members = new Map<string, WorkspaceMembership>([
         [
           'chat-owner-browser-subject',
@@ -741,38 +763,40 @@ const secondaryResults = await Promise.allSettled([
       ]);
       let started: Host | undefined;
       try {
-        started = await startHost({
-          environment: { INTERBOROUGH_HOME: sharingHome },
-          extraAgents: { agents: createTextEchoAgents() },
-          port: E2E_CHAT_SHARING_PORT,
-          buildDirectory,
-          workspaceAuthentication: {
-            authentication: {
-              resolveApiKeyPrincipal: async (key) => {
-                const subject = credentials.get(key);
-                return subject === undefined
-                  ? null
-                  : principalFromApiKey({
-                      subject,
-                      scopes: [...AUTHORIZATION_SCOPES, ...BUREAU_SCOPES],
-                    });
+        started = await startFixtureHost(() =>
+          startHost({
+            environment: { INTERBOROUGH_HOME: sharingHome },
+            extraAgents: { agents: createTextEchoAgents() },
+            port: E2E_CHAT_SHARING_PORT,
+            buildDirectory,
+            workspaceAuthentication: {
+              authentication: {
+                resolveApiKeyPrincipal: async (key) => {
+                  const subject = credentials.get(key);
+                  return subject === undefined
+                    ? null
+                    : principalFromApiKey({
+                        subject,
+                        scopes: [...AUTHORIZATION_SCOPES, ...BUREAU_SCOPES],
+                      });
+                },
+              },
+              memorySharingAvailable: async (member) =>
+                [...members.values()].some(
+                  (candidate) =>
+                    candidate.workspaceId === member.workspaceId &&
+                    candidate.owner !== member.owner &&
+                    candidate.actorKind === 'user',
+                ),
+              workspace: {
+                workspaceId,
+                resolveMembership: async ({ subject }) => members.get(subject ?? '') ?? null,
+                resolveOwnerMembership: async (owner) =>
+                  [...members.values()].find((member) => member.owner === owner) ?? null,
               },
             },
-            memorySharingAvailable: async (member) =>
-              [...members.values()].some(
-                (candidate) =>
-                  candidate.workspaceId === member.workspaceId &&
-                  candidate.owner !== member.owner &&
-                  candidate.actorKind === 'user',
-              ),
-            workspace: {
-              workspaceId,
-              resolveMembership: async ({ subject }) => members.get(subject ?? '') ?? null,
-              resolveOwnerMembership: async (owner) =>
-                [...members.values()].find((member) => member.owner === owner) ?? null,
-            },
-          },
-        });
+          }),
+        );
         await started.bureau.plugins.ready();
         trackStartupResource(started);
         reportStartupPhase('chat-sharing-ready');
