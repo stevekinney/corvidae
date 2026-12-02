@@ -1,0 +1,107 @@
+name: COR-2882 exact baselined cost text ranges
+on:
+  push:
+    branches: [yes-chef/cor-2882-cost-ranges-frozen-pair-c5499154]
+permissions:
+  contents: read
+jobs:
+  measurements:
+    name: Geometry at ${{ matrix.subject }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - subject: base
+            revision: bfefed29d66f36c5116a1be4de71c84d5abebc2e
+          - subject: candidate
+            revision: c54991544e26314a047b1edade9459b744246e9a
+    runs-on: ubuntu-latest
+    container: mcr.microsoft.com/playwright:v1.63.0-jammy
+    timeout-minutes: 20
+    steps:
+      - run: apt-get update && apt-get install -y --no-install-recommends git unzip make g++ python3
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ matrix.revision }}
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version-file: package.json
+      - run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          test "$(git rev-parse HEAD)" = "$EXPECTED"
+          bun install --frozen-lockfile
+          bunx turbo run metadata
+        env:
+          EXPECTED: ${{ matrix.revision }}
+      - name: Measure the same saved Runs costs
+        run: |
+          cat >> applications/interborough/tests/e2e/runs-states.spec.ts <<'TYPESCRIPT'
+
+          test('/runs matched exact range measurements for COR-2882', async ({
+            page,
+          }) => {
+            const costs = [12.3456, 0.0042, 3.4];
+            await page.route('**/jsonrpc', async (route) => {
+              const body = JSON.parse(route.request().postData() ?? '{}') as {
+                method?: string;
+                params?: Record<string, unknown>;
+              };
+              if (body.method !== 'bureau.tasks.list') return route.fallback();
+              const response = await route.fetch();
+              const answer = (await response.json()) as {
+                result?: { tasks?: Array<Record<string, unknown>> };
+              };
+              const tasks = costs.map((costUsd, index) => {
+                const at = `2026-11-02T16:${String(45 - index).padStart(2, '0')}:00.000Z`;
+                return {
+                  id: `run-cost-edge-${index}`,
+                  contextId: `run-cost-edge-${index}`,
+                  agentName: 'tool-runner',
+                  owner: 'anonymous:local',
+                  actor: null,
+                  kind: 'chat',
+                  origin: { kind: 'api' },
+                  status: 'completed',
+                  finishReason: 'stop',
+                  statusMessage: null,
+                  createdAt: at,
+                  updatedAt: at,
+                  cleanup: null,
+                  openWaits: [],
+                  usage: { promptTokens: 8, completionTokens: 2, totalTokens: 10, costUsd },
+                };
+              });
+              await route.fulfill({
+                response,
+                json: {
+                  ...answer,
+                  result: { ...answer.result, tasks: [...tasks, ...(answer.result?.tasks ?? [])] },
+                },
+              });
+            });
+            for (const width of [1280, 1920, 375]) {
+              await openRuns(page, width);
+              const figures = page.locator('main [data-testid="run-cost"]');
+              for (let index = 0; index < 3; index++) await expect(figures.nth(index)).toBeVisible();
+              if (width === 375) {
+                expect(
+                  await page.evaluate(
+                    () => document.documentElement.scrollWidth <= document.documentElement.clientWidth,
+                  ),
+                ).toBe(true);
+                continue;
+              }
+              const edges = await figures.evaluateAll((elements) =>
+                elements.slice(0, 3).map((element) => {
+                  const range = document.createRange();
+                  range.selectNodeContents(element);
+                  return range.getBoundingClientRect().right;
+                }),
+              );
+              console.log("COR-2882_MATCHED " + JSON.stringify({width, edges}));
+            }
+          });
+          TYPESCRIPT
+          test "$(git diff --name-only)" = applications/interborough/tests/e2e/runs-states.spec.ts
+          bun applications/interborough/scripts/run-gated-browser-suite.ts tests/e2e/runs-states.spec.ts --grep 'matched exact range measurements' --reporter=line
