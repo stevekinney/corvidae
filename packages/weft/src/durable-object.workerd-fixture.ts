@@ -3,6 +3,7 @@ import { DurableObject } from 'cloudflare:workers';
 import { CloudflareDurableObjectSQLiteStorage, type Sql } from '@lostgradient/storage-cloudflare';
 
 import { Engine, activity, workflow } from './index.ts';
+import { hasOpenRuns } from './open-runs.ts';
 
 /** How long the host waits between alarms while any run is open: well under the 5-second claim renewal. */
 export const ALARM_CADENCE_MILLISECONDS = 500;
@@ -66,8 +67,7 @@ export class EngineHost extends DurableObject {
 
   async alarm(): Promise<void> {
     await this.engine.runMaintenance();
-    const open = await this.engine.list({ status: 'running' });
-    if (open.items.length > 0) {
+    if (await hasOpenRuns((filter) => this.engine.list(filter))) {
       await this.ctx.storage.setAlarm(Date.now() + ALARM_CADENCE_MILLISECONDS);
     }
   }
