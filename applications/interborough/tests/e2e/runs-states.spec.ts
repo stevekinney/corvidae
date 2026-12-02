@@ -102,8 +102,10 @@ test('/runs cost text shares a trailing edge on desktop and stays visible on a p
   });
   for (const width of [1280, 1920, 375]) {
     await openRuns(page, width);
-    const figures = page.locator('main [data-testid="run-cost"]');
-    for (let index = 0; index < 3; index++) await expect(figures.nth(index)).toBeVisible();
+    const figures = costs.map((_, index) =>
+      page.locator(`main [data-run="run-cost-edge-${index}"] [data-testid="run-cost"]`),
+    );
+    for (const figure of figures) await expect(figure).toBeVisible();
     if (width === 375) {
       expect(
         await page.evaluate(
@@ -112,13 +114,16 @@ test('/runs cost text shares a trailing edge on desktop and stays visible on a p
       ).toBe(true);
       continue;
     }
-    const edges = await figures.evaluateAll((elements) =>
-      elements.slice(0, 3).map((element) => {
-        const range = document.createRange();
-        range.selectNodeContents(element);
-        return range.getBoundingClientRect().right;
-      }),
+    const edges = await Promise.all(
+      figures.map((figure) =>
+        figure.evaluate((element) => {
+          const range = document.createRange();
+          range.selectNodeContents(element);
+          return range.getBoundingClientRect().right;
+        }),
+      ),
     );
+    console.log(`Runs cost text right edges at ${width}px: ${edges.join(', ')}`);
     expect(Math.max(...edges) - Math.min(...edges)).toBeLessThanOrEqual(0.5);
   }
 });
