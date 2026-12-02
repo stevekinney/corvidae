@@ -6,7 +6,6 @@ import {
 import { KEYS } from '../../storage/keys.ts';
 import type { WorkerBuildIdentity } from '../../worker/deployment-records.ts';
 import { assertScopedBulkWorkflowFilter } from '../bulk-workflow-filter.ts';
-import { deserializeCheckpoint } from '../checkpoint.ts';
 import { decode, encode } from '../codec.ts';
 import { buildTimerBatchOperations } from '../scheduler.ts';
 import { buildIndexOperations } from '../search-attributes.ts';
@@ -35,6 +34,10 @@ import {
   withBulkAuditEvent,
 } from './bulk-operations-shared.ts';
 import { bindReactivation, throwIfReactivationLostToRemoval } from './bulk-retry-build-binding.ts';
+import {
+  loadFailedWorkflowForReactivation,
+  type AwaitingFailureTeardown,
+} from './bulk-retry-load.ts';
 import { assertBulkRunNotReplaced, type ScannedRuns } from './bulk-scanned-runs.ts';
 import { ensureWorkflowCatalogReady, isWorkflowCatalogReady } from './catalog-readiness.ts';
 import { resolveExecutableRegistrationForRetry } from './dynamic-source-execution.ts';
@@ -51,8 +54,6 @@ import { buildReactivatedWorkflowState } from './reactivated-workflow-state.ts';
 import { ReactivationCleanupError } from './reactivation-cleanup-error.ts';
 import { createTerminalCleanupTimerId } from './state-utilities.ts';
 import { loadWorkflowState, runSerializedWorkflowStateWrite } from './storage-io.ts';
-import { runningFailureTeardown } from './termination/failure-teardown.ts';
-import { decodeWorkflowState } from './validation.ts';
 import {
   commitWithWorkflowClaimFold,
   prepareWorkflowClaimFold,
@@ -220,11 +221,6 @@ type ReactivatedFailedWorkflow = {
   terminalCleanupTimerId: string | undefined;
 };
 
-/** The failed attempt is still tearing down: nothing was written, so wait and ask again. */
-type AwaitingFailureTeardown = {
-  teardown: Promise<unknown>;
-};
-
 /**
  * Reactivate a failed run from its checkpoint; shared with `engine.retryFailed`
  * (`retry-failed-workflow.ts`). Waits for the failed attempt's teardown (`failure-teardown.ts`),
@@ -264,13 +260,9 @@ async function reactivateFailedWorkflowFromCheckpointSerialized(
     attempt < CHECKPOINT_RETRY_CONCURRENCY_ADMISSION_MAX_ATTEMPTS;
     attempt += 1
   ) {
-    const { currentState, checkpoint } = await loadFailedWorkflowForReactivation(
-      internals,
-      workflowId,
-    );
-    // Asked after `failed` was read: the teardown is registered before that write is issued.
-    const teardown = runningFailureTeardown(internals, workflowId);
-    if (teardown !== undefined) return { teardown };
+    const loaded = await loadFailedWorkflowForReactivation(internals, workflowId);
+    if ('teardown' in loaded) return loaded;
+    const { currentState, checkpoint } = loaded;
     const commit = await buildReactivationCommit(internals, workflowId, currentState, checkpoint);
     lastConcurrencyStateKey = commit.concurrencyStateKey ?? lastConcurrencyStateKey;
 
@@ -295,38 +287,6 @@ async function reactivateFailedWorkflowFromCheckpointSerialized(
   throw new Error(
     `Workflow concurrency admission for "${lastConcurrencyStateKey ?? workflowId}" changed too many times while retrying failed workflow "${workflowId}"`,
   );
-}
-
-type LoadedFailedWorkflow = {
-  currentState: WorkflowState;
-  checkpoint: Checkpoint;
-};
-
-/**
- * Re-reads the workflow's current state and checkpoint fresh on every
- * retry-loop attempt (see the loop's own doc) and validates both are still
- * in the shape a checkpoint-backed reactivation requires. Split out of
- * {@link reactivateFailedWorkflowFromCheckpointSerialized} to keep that
- * function under the complexity ceiling.
- */
-async function loadFailedWorkflowForReactivation(
-  internals: EngineInternals,
-  workflowId: string,
-): Promise<LoadedFailedWorkflow> {
-  const currentStateBytes = await internals.storage.get(KEYS.workflow(workflowId));
-  if (currentStateBytes === null) {
-    throw new Error('Workflow no longer exists');
-  }
-  const currentState = decodeWorkflowState(currentStateBytes);
-  if (currentState.status !== 'failed') {
-    throw new Error(`Workflow is ${currentState.status}, not failed`);
-  }
-
-  const currentCheckpointBytes = await internals.storage.get(KEYS.checkpoint(workflowId));
-  if (currentCheckpointBytes === null) {
-    throw new Error('Checkpoint no longer exists');
-  }
-  return { currentState, checkpoint: deserializeCheckpoint(currentCheckpointBytes) };
 }
 
 type ReactivationCommit = {

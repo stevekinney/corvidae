@@ -16,8 +16,8 @@ import type { EngineInternals } from '../internals.ts';
 const teardownsByEngine = new WeakMap<EngineInternals, Map<string, Set<Promise<void>>>>();
 
 export type FailureTeardown = {
-  /** Count work the teardown starts and does not await as part of it. */
-  readonly track: (...work: Promise<unknown>[]) => void;
+  /** Count work the teardown starts and does not await as part of it; returns that work. */
+  readonly track: (work: Promise<void>) => Promise<void>;
   /** The attempt starts nothing more: the teardown is over once the tracked work settles. */
   readonly end: () => void;
 };
@@ -36,13 +36,14 @@ export function beginFailureTeardown(
   byWorkflow.set(workflowId, running);
   const over = Promise.withResolvers<void>();
   running.add(over.promise);
-  const tracked: Promise<unknown>[] = [];
+  const tracked: Promise<void>[] = [];
   return {
-    track: (...work) => {
-      tracked.push(...work);
+    track: (work) => {
+      tracked.push(work);
+      return work;
     },
     end: () => {
-      void Promise.allSettled(tracked).then(() => {
+      void Promise.allSettled(tracked).finally(() => {
         running.delete(over.promise);
         if (running.size === 0) byWorkflow.delete(workflowId);
         over.resolve();

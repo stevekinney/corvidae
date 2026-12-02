@@ -10,9 +10,9 @@ import { MemoryStorage, type BatchOperation } from '@lostgradient/storage';
 import { rejectionOf } from '@lostgradient/testing/promise-outcome';
 import { quietFor, waitUntil } from '@lostgradient/testing/wait-until';
 import { KEYS } from '../../../storage/keys.ts';
+import { Engine, ENGINE_WAIT_FOR_SIGNAL_WAITER_FOR_TESTING } from '../../engine.ts';
 import { workflow, type EngineOptions, type WorkflowContext } from '../../types.ts';
 import { CheckpointCommitFailedError } from '../checkpoint-commit-failed-error.ts';
-import { Engine, ENGINE_WAIT_FOR_SIGNAL_WAITER_FOR_TESTING } from '../../engine.ts';
 import { WorkflowHandle } from '../handles.ts';
 import { getInternals } from '../internals.ts';
 import {
@@ -21,7 +21,7 @@ import {
   putsKey,
   type RefusingStorage,
 } from '../storage-write-refusal.test-support.ts';
-import { ATTEMPTS, NO_WAIT, readState } from '../storage-write-retry.test-support.ts';
+import { ATTEMPTS, NO_WAIT, readState, statusOf } from '../storage-write-retry.test-support.ts';
 
 const ID = 'raced';
 const DEADLINE_INDEX = `timer-idx:deadline:${ID}`;
@@ -105,7 +105,7 @@ describe('a retry while a write of the failed attempt teardown is held', () => {
     const original = handle.result();
     void original.catch(() => {});
     await engine[ENGINE_WAIT_FOR_SIGNAL_WAITER_FOR_TESTING](ID);
-    const token = (await readState(refusing, ID)).workflowExecutionToken;
+    const { workflowExecutionToken: token } = await readState(refusing, ID);
     await row.seed?.(refusing);
 
     const held = Promise.withResolvers<void>();
@@ -119,7 +119,7 @@ describe('a retry while a write of the failed attempt teardown is held', () => {
     refusing.refuse({ matches: row.matches, mode: 'pass', times: 1, before: hold });
     const signalled = engine.signal(ID, 'refresh', 'one');
     await held.promise;
-    expect((await readState(refusing, ID)).status).toBe('failed');
+    expect(await statusOf(refusing, ID)).toBe('failed');
 
     const retry = engine.retryFailed(ID);
     // Asked as soon as the retry answers, which is while the write is still held if the retry did
@@ -133,9 +133,8 @@ describe('a retry while a write of the failed attempt teardown is held', () => {
     await signalled;
     if (row.deadline === true) expect(await refusing.base.get(DEADLINE_INDEX)).not.toBeNull();
     await engine.signal(ID, 'refresh', 'two');
-    await waitUntil(async () => (await readState(refusing, ID)).status === 'completed', {
+    await waitUntil(async () => (await statusOf(refusing, ID)) === 'completed', {
       message: 'the retried run to complete',
-      hangGuardMilliseconds: 2_000,
     });
 
     expect(await fresh).toBe('a:two:b');
@@ -171,7 +170,8 @@ describe('a retry while a write of the failed attempt teardown is held', () => {
         await release.promise;
       },
     });
-    const original = (await engine.start(definition.name, null, { id: ID })).result();
+    const handle = await engine.start(definition.name, null, { id: ID });
+    const original = handle.result();
     void original.catch(() => {});
     await held.promise;
     broken = false;
@@ -183,10 +183,10 @@ describe('a retry while a write of the failed attempt teardown is held', () => {
     release.resolve();
 
     expect(await retry).toEqual({ workflowId: ID, status: 'retried' });
-    await waitUntil(async () => (await readState(refusing, ID)).status === 'completed', {
+    await waitUntil(async () => (await statusOf(refusing, ID)) === 'completed', {
       message: 'the retried run to complete',
-      hangGuardMilliseconds: 2_000,
     });
+    // No activity count: a body that threw replays the activity it had not yet checkpointed.
     expect(await fresh).toBe('a');
     expect(await rejectionOf(original)).toHaveProperty('message', 'body');
   });

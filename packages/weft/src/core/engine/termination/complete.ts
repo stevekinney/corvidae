@@ -728,15 +728,9 @@ async function commitFailureAndTearDown(
   // A superseded run touches neither the attribute record nor the deadline timer.
   await cleanupAttributeIndex(internals, workflowId, attributes, fenced);
   const deadline = [`deadline:${workflowId}`];
-  teardown.track(
-    ...cancelRunTimers(
-      internals,
-      workflowId,
-      fence,
-      isSuperseded,
-      deadline,
-      callbacks.swallowPromiseRejection,
-    ),
+  // The cancel is not awaited here, but it can still land on the retried run's deadline: tracked.
+  cancelRunTimers(internals, workflowId, fence, isSuperseded, deadline, (cancel) =>
+    teardown.track(callbacks.swallowPromiseRejection(cancel)),
   );
   // Keep engine-managed terminal attributes queryable after the cleanup above.
   await writeRetainedTerminalSearchAttributes(workflowId, retainedAttributes, fenced);

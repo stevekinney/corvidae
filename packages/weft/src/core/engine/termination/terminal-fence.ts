@@ -169,8 +169,7 @@ export function fencedTeardownCommit(
  * Cancel the durable timers `timerIds` of the run `fence` describes, fenced on its generation so a
  * timer a same-id replacement scheduled under the same id is never removed, including by another
  * engine. Without `conditionalBatch` the cancel keeps the same-engine `isSuperseded` guard. A
- * missing identity cancels nothing. The cancels are returned rather than awaited, for a caller that
- * must know when they are over.
+ * missing identity cancels nothing. The cancels are fire-and-forget, as before.
  */
 export function cancelRunTimers(
   internals: EngineInternals,
@@ -179,13 +178,13 @@ export function cancelRunTimers(
   isSuperseded: () => boolean,
   timerIds: string[],
   swallowPromiseRejection: (promise: Promise<unknown> | undefined) => Promise<void>,
-): Promise<void>[] {
+): void {
   const identity = fence.identity;
-  if (identity === undefined || isSuperseded()) return [];
+  if (identity === undefined || isSuperseded()) return;
   const conditions = internals.storage.capabilities().conditionalBatch
     ? [sameRunCondition(workflowId, identity)]
     : undefined;
-  return timerIds.map((timerId) =>
-    swallowPromiseRejection(internals.scheduler.cancel(timerId, workflowId, conditions)),
-  );
+  for (const timerId of timerIds) {
+    void swallowPromiseRejection(internals.scheduler.cancel(timerId, workflowId, conditions));
+  }
 }
