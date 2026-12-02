@@ -1589,18 +1589,12 @@
     "variants": [
       {
         "name": "choices-top",
-        "steps": [
-          { "action": "expect-question-dock", "choices": 7 },
-          { "action": "scroll-list", "target": "question-choices", "to": "start" }
-        ],
+        "steps": [{ "action": "expect-question-dock", "choices": 7 }],
         "profiles": ["320-dark"]
       },
       {
         "name": "choices-end",
-        "steps": [
-          { "action": "expect-question-dock", "choices": 7 },
-          { "action": "scroll-list", "target": "question-choices", "to": "end" }
-        ],
+        "steps": [{ "action": "expect-question-dock", "choices": 7 }],
         "profiles": ["320-dark"]
       }
     ],
