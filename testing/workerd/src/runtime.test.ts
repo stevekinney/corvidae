@@ -318,7 +318,7 @@ function fakeBinding(statuses: string[]) {
 }
 
 function registerFakeFlow(binding: object): void {
-  registerWorkflowBindings({ FLOW: binding }, { FLOW: 'FakeFlow' });
+  registerWorkflowBindings({ FLOW: binding }, [['FLOW', 'FakeFlow']]);
 }
 
 const runInstance = (id: string) => new InstrumentedFlow().run({ instanceId: id }, fakeStep());
@@ -389,10 +389,30 @@ describe('Workflow instrumentation', () => {
     await own[Symbol.asyncDispose]();
   });
 
+  test('a binding named __proto__ is registered and resolved by name', async () => {
+    const protoBinding = {};
+    // The generated entry writes the pairs as source, so they go through source here as well.
+    const written: [string, string][] = JSON.parse(JSON.stringify([['__proto__', 'FakeFlow']]));
+    registerWorkflowBindings(Object.fromEntries([['__proto__', protoBinding]]), written);
+    const handle = introspectWorkflow(protoBinding);
+    await handle.modify((modifier) => modifier.mockStepResult({ name: 'first' }, 'proto'));
+    const Flow = instrumentWorkflowClass(
+      FakeFlow,
+      'FakeFlow',
+      '__proto__',
+    ) as new () => FlowInstance;
+    const result = await new Flow().run({ instanceId: 'proto-one' }, fakeStep());
+    expect(result[0]).toBe('proto');
+    await handle.dispose();
+  });
+
   test('two bindings that run one class keep their changes and instances apart', async () => {
     const first = {};
     const second = {};
-    registerWorkflowBindings({ A: first, B: second }, { A: 'FakeFlow', B: 'FakeFlow' });
+    registerWorkflowBindings({ A: first, B: second }, [
+      ['A', 'FakeFlow'],
+      ['B', 'FakeFlow'],
+    ]);
     const FlowA = instrumentWorkflowClass(FakeFlow, 'FakeFlow', 'A') as new () => FlowInstance;
     const FlowB = instrumentWorkflowClass(FakeFlow, 'FakeFlow', 'B') as new () => FlowInstance;
     const handleA = introspectWorkflow(first);

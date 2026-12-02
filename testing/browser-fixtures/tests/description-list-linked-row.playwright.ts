@@ -42,7 +42,11 @@ async function layer(page: Page, testId: string): Promise<Layer> {
       list: list.getBoundingClientRect().left,
       term: term.getBoundingClientRect().left,
       // The layer is positioned in the row's padding box, which starts at the row's border edge.
-      tintStart: row.getBoundingClientRect().left + Number.parseFloat(after.left),
+      // Its box edge is the inset plus the margin that carries the outset in either direction.
+      tintStart:
+        row.getBoundingClientRect().left +
+        Number.parseFloat(after.left) +
+        Number.parseFloat(after.marginLeft),
       background: after.backgroundColor,
       radius: after.borderTopLeftRadius,
       ring: after.boxShadow,
