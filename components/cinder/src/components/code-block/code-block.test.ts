@@ -418,9 +418,19 @@ describe('CodeBlock — static structure', () => {
     expect(css).toMatch(
       /\.cinder-code-block--floating-meta:not\(\.cinder-code-block--wrap\):has\(> \.cinder-code-block__meta\) \.cinder-code-block__viewport\s*\{[^}]*scroll-padding-inline-end:\s*var\(--_cinder-code-block-float-reserve\);[^}]*margin-inline-end:\s*var\(--_cinder-code-block-float-reserve\);/,
     );
-    expect(css).toMatch(
-      /\.cinder-code-block--floating-meta \.cinder-code-block__viewport\.cinder-_scroll-fade-inline-end\[data-cinder-overflows-inline-end\]:where[^{}]*::after\s*\{[^}]*right:\s*var\(--_cinder-code-block-float-reserve\);/,
+    // The cue hugs the scrollport edge: the margin already stops the scrollport before the rail, so
+    // pushing the cue in by the rail's width as well reserved it twice (X1, COR-2728).
+    expect(css).not.toMatch(
+      /cinder-_scroll-fade-inline-end\[data-cinder-overflows-inline-end\]:where[^{}]*::after\s*\{[^}]*(?:right|left):\s*var\(--_cinder-code-block-float-reserve\)/,
     );
+  });
+
+  test('the scroll viewport takes the shell corners it paints over (X1, COR-2728)', async () => {
+    const css = (await Bun.file(new URL('./code-block.css', import.meta.url)).text()).replace(
+      /\s+/g,
+      ' ',
+    );
+    expect(css).toMatch(/\.cinder-code-block__viewport \{[^}]*border-radius: inherit;/);
   });
 
   // Design correction round 3: the copy rail sits beside the first line only. A wrapping block
