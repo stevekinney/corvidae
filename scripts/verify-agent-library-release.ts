@@ -19,6 +19,7 @@ const library = z
     'connected-apps',
     'conversationalist',
     'credentials',
+    'cryptography',
     'hoard',
     'mcp',
     'operative',
@@ -783,6 +784,44 @@ try {
       browserEntry,
       "export { parseStepRowIdentifier } from '@lostgradient/operative';",
     );
+    const browser = await Bun.build({ entrypoints: [browserEntry], target: 'browser' });
+    if (!browser.success || browser.logs.length > 0) {
+      throw new Error(browser.logs.map((log) => log.message).join('\n'));
+    }
+  } else if (library === 'cryptography') {
+    // The installed package seals a value and opens it under the exported, re-imported key, and its
+    // synchronous hash finds `node:crypto`, on Node and on Bun.
+    const verificationFile = join(consumer, 'verify.mjs');
+    await Bun.write(
+      verificationFile,
+      `
+      import { strictEqual } from 'node:assert';
+      import {
+        decrypt,
+        encrypt,
+        exportEncryptionKey,
+        generateEncryptionKey,
+        importEncryptionKey,
+        sha256Hex,
+        sha256HexSync,
+      } from '@lostgradient/cryptography';
+
+      for (const specifier of ${JSON.stringify(specifiers)}) {
+        await import(specifier);
+      }
+      const key = await generateEncryptionKey();
+      const restored = await importEncryptionKey(await exportEncryptionKey(key));
+      strictEqual(restored.keyId, key.keyId);
+      const stored = await encrypt('release smoke', key);
+      strictEqual(await decrypt(stored, { current: restored }), 'release smoke');
+      strictEqual(sha256HexSync('release smoke'), await sha256Hex('release smoke'));
+    `,
+    );
+    await $`node ${verificationFile}`.cwd(consumer);
+    await $`bun ${verificationFile}`.cwd(consumer);
+    // Encryption runs on Web Crypto alone, so the root entry bundles for a browser.
+    const browserEntry = join(consumer, 'browser.js');
+    await Bun.write(browserEntry, `export * from ${JSON.stringify(packageName)};`);
     const browser = await Bun.build({ entrypoints: [browserEntry], target: 'browser' });
     if (!browser.success || browser.logs.length > 0) {
       throw new Error(browser.logs.map((log) => log.message).join('\n'));
