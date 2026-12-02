@@ -127,7 +127,8 @@ function blockedRefundApprovalIsReady(): boolean {
   const actions = [...(actionGroup?.querySelectorAll<HTMLButtonElement>('button') ?? [])].filter(
     (button) => ['Deny', 'Refund $42.00'].includes(button.textContent?.trim() ?? ''),
   );
-  if (transcript === null || approval === null || tool === null || question === null) return false;
+  if (transcript === null || approval === null || tool === undefined || question === null)
+    return false;
   if (
     actionGroup === null ||
     actions.length !== 2 ||
