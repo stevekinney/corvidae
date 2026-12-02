@@ -24,6 +24,16 @@ const PHONE_FORM_RULES: readonly (readonly [selector: string, declarations: stri
     'flex: 1 100000 auto; min-inline-size: 3rem; font-size: var(--cinder-text-base);',
   ],
   [' .cinder-breadcrumbs__current', 'font-weight: var(--cinder-font-semibold);'],
+  ['[data-cinder-phone-layout="stacked"]', 'flex-direction: column; align-items: flex-start;'],
+  [
+    '[data-cinder-phone-layout="stacked"] .cinder-breadcrumbs__back',
+    'flex: none; max-inline-size: 100%; min-block-size: var(--cinder-touch-target-min);',
+  ],
+  ['[data-cinder-phone-layout="stacked"] .cinder-breadcrumbs__back-separator', 'display: none;'],
+  [
+    '[data-cinder-phone-layout="stacked"] .cinder-breadcrumbs__list',
+    'flex: none; align-self: stretch; min-inline-size: 0;',
+  ],
 ];
 
 /** The selector of the trails whose phone form starts below `length`. */
