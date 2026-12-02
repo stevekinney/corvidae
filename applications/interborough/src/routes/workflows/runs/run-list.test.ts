@@ -613,6 +613,53 @@ describe('the records page', () => {
     await waitFor(() => expect(rowIds(view.container)).toHaveLength(15));
   });
 
+  test('announces a run returned by the Load more refresh before it reveals the next page', async () => {
+    const extra = Array.from({ length: 12 }, (_, index) =>
+      taskFixture({ id: `extra-${String(index)}`, status: 'completed' }),
+    );
+    const view = open('/runs', { tasks: extra });
+    await waitFor(() => expect(rowIds(view.container)).toHaveLength(10));
+    view.world.tasks.unshift(
+      taskFixture({
+        id: 'refresh-lookup',
+        contextId: 'chat-1',
+        agentName: 'echo',
+        status: 'working',
+        createdAt: '2026-10-20T10:45:00.000Z',
+        updatedAt: '2026-10-20T10:45:00.000Z',
+      }),
+    );
+    await fireEvent.click(view.getByRole('button', { name: TASK_COPY.loadMore }));
+    await waitFor(() =>
+      expect(view.container.querySelector('[data-run="refresh-lookup"]')).not.toBeNull(),
+    );
+    expect(view.container.querySelector('.cinder-data-list-live [role="status"]')?.textContent).toBe(
+      '1 new run',
+    );
+    await waitFor(() => expect(rowIds(view.container)).toHaveLength(16));
+  });
+
+  test('does not apply an old page size after filters switch during Load more', async () => {
+    const extra = Array.from({ length: 12 }, (_, index) =>
+      taskFixture({ id: `extra-${String(index)}`, status: 'completed' }),
+    );
+    const view = open('/runs', { tasks: extra });
+    await waitFor(() => expect(rowIds(view.container)).toHaveLength(10));
+    let release: (() => void) | undefined;
+    let reads = 0;
+    stub?.on('bureau.tasks.list', () => {
+      reads += 1;
+      if (reads === 1) return new Promise((resolve) => (release = () => resolve({ tasks: view.world.tasks, nextPageToken: null })));
+      return { tasks: view.world.tasks.filter((task) => task.status === 'failed'), nextPageToken: null };
+    });
+    await fireEvent.click(view.getByRole('button', { name: TASK_COPY.loadMore }));
+    await waitFor(() => expect(release).toBeDefined());
+    await fireEvent.click(segment(view, 'Failed', 1));
+    release?.();
+    await waitFor(() => expect(router.search.get('status')).toBe('failed'));
+    await waitFor(() => expect(rowIds(view.container)).toEqual(['run-2']));
+  });
+
   test('reads every page of the runs, so the counts are of all of them', async () => {
     const many = Array.from({ length: 150 }, (_, index) =>
       taskFixture({ id: `many-${String(index)}`, status: 'failed' }),
