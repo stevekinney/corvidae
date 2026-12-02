@@ -12,9 +12,9 @@
  * weekdays, one day of the month); every other cadence is `describeCadence`'s words, which have no
  * clock time to put in the viewer's zone.
  */
-import { CronExpressionParser } from 'cron-parser';
 
 import { formatScheduleTime, formatTimeOfDay } from '@lostgradient/cinder';
+import { getNextCronOccurrence } from '@lostgradient/weft/client';
 
 import { describeCadence, type ScheduleCadence } from './cadence.ts';
 
@@ -74,9 +74,7 @@ function clockShape(expression: string): ClockShape | undefined {
 /** The next instant the cron fires after `now`, or `undefined` when it cannot be read. */
 function nextFire(expression: string, zone: string, now: number): Date | undefined {
   try {
-    return CronExpressionParser.parse(expression, { currentDate: new Date(now), tz: zone })
-      .next()
-      .toDate();
+    return new Date(getNextCronOccurrence(expression, now, { timeZone: zone }));
   } catch {
     return undefined;
   }
