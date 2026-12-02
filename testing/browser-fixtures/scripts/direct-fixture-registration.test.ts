@@ -9,12 +9,10 @@ import {
 } from '@lostgradient/testing/browser/prepare-manifest';
 import { rejectionOf } from '@lostgradient/testing/promise-outcome';
 
-import {
-  assertDirectFixturesRegistered,
-  defaultManifestLayout,
-  hostEntryPath,
-  registeredComponentSlugs,
-} from './prepare-manifest.ts';
+import { assertDirectFixturesRegistered, registeredComponentSlugs } from './prepare-manifest.ts';
+
+// Green on the repository's own registries is the command-line case in
+// `prepare-manifest.integration.test.ts`, which runs the script on the real tree and expects exit 0.
 
 let directory: string;
 let layout: ManifestLayout;
@@ -79,9 +77,4 @@ test('a host entry with no components map fails instead of matching nothing', ()
   expect(() => registeredComponentSlugs('export const other = {};\n')).toThrow(
     'No `components` map',
   );
-});
-
-test("the repository's own registries register every direct fixture", async () => {
-  expect(await prepareManifest(defaultManifestLayout)).toBeOneOf(['current', 'prepared']);
-  await assertDirectFixturesRegistered(defaultManifestLayout, hostEntryPath);
 });

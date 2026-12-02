@@ -55,7 +55,7 @@ export const defaultManifestLayout: ManifestLayout = {
 };
 
 /** The host entry, whose `components` map mounts every direct fixture by slug. */
-export const hostEntryPath = resolve(browserFixturesRoot, 'src', 'main.ts');
+const hostEntryPath = resolve(browserFixturesRoot, 'src', 'main.ts');
 
 /**
  * The slugs the host entry's `components` map registers, read from its source because the module

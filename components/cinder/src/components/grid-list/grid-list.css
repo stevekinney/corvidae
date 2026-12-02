@@ -63,8 +63,8 @@
   .cinder-grid-list__item[data-cinder-media-bleed] > .cinder-grid-list__image {
     margin-inline: calc(var(--cinder-space-4) * -1);
     margin-block-start: calc(var(--cinder-space-4) * -1);
-    border-start-start-radius: var(--cinder-radius-lg);
-    border-start-end-radius: var(--cinder-radius-lg);
+    border-top-left-radius: var(--cinder-radius-lg);
+    border-top-right-radius: var(--cinder-radius-lg);
     overflow: hidden;
   }
 
@@ -198,7 +198,11 @@
 
     position: absolute;
     inset-block-start: var(--cinder-space-4);
-    inset-inline-start: var(--cinder-space-4);
+    /* Pinned to the start side by a logical margin on a shrink-wrapped box, so the corner follows
+       the writing direction without an asymmetric inset. */
+    inset-inline: 0;
+    inline-size: fit-content;
+    margin-inline: var(--cinder-space-4) auto;
     z-index: 1;
     opacity: 0;
   }
@@ -212,7 +216,7 @@
     --_cinder-checkbox-line: var(--_cinder-grid-list-select-size);
 
     inset-block-start: calc(var(--cinder-space-4) + var(--cinder-space-2));
-    inset-inline-start: calc(var(--cinder-space-4) + var(--cinder-space-2));
+    margin-inline-start: calc(var(--cinder-space-4) + var(--cinder-space-2));
     border-radius: var(--cinder-radius-sm);
     /* The box sits on the picture, so it keeps its own backing. */
     background: var(--cinder-surface-raised);
@@ -221,7 +225,7 @@
   .cinder-grid-list__item[data-cinder-media-bleed]:has(> .cinder-grid-list__image)
     .cinder-grid-list__select {
     inset-block-start: var(--cinder-space-2);
-    inset-inline-start: var(--cinder-space-2);
+    margin-inline-start: var(--cinder-space-2);
   }
 
   /* The title and the lines under it share one edge, clear of the box. The actions row keeps the
