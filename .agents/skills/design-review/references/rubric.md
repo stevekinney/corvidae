@@ -60,6 +60,8 @@ From the current HIG (foundations: hierarchy, harmony, consistency; layout; typo
 
 ## Craft: the measured rules
 
+The Interborough showcase geometry gate fails the browser suite on new `identifier-proportional`, `caption-gap`, `glyph-off-centre`, `primary-lighter`, `edge-near-miss`, `inset-uneven`, `gap-off-scale`, `detail-in-table`, `selection-region`, `control-height-mismatch`, `off-axis-in-centred-stack`, and `row-text-off-line` findings. It also fails on stale entries in its allowlist of existing findings. The rules below still guide human review of individual captures.
+
 A capture measures every page and holds it to the numbers below. The audit reads them from `GEOMETRY_THRESHOLDS` in `testing/testing/src/design-review-geometry.ts` (change a number there and in its line below), and `geometry-report.md` in the capture directory lists what broke them, one line per defect with the captures that show it. These are the defects the owner corrects most often, so they are checked before taste.
 
 Read the geometry report before the screenshots. Confirm each line on a screenshot it names, then report it as a finding whose **Principle** is the rule's name. A confirmed line seen on three or more routes is at least `major`, and it is almost always a Cinder default or token, not a page. Drop a line that is intent rather than error (an indented quotation, the one primary action of a dialog spanning a phone) and say so under Coverage. A threshold cannot see intent, so a line is never a finding until it is confirmed, and a clean report never excuses a screen that looks wrong.
