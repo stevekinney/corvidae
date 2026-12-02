@@ -45,7 +45,6 @@ import {
   type AgentSkillDescriptor,
 } from '@lostgradient/operative';
 import { defineOperation, type OperationFault, type Principal } from '@lostgradient/backchannel';
-import { BureauError } from '../../bureau-errors.ts';
 import { z } from 'zod';
 
 import { DROPPED_CODE_AGENT_BEHAVIORS, type AgentDefinitions } from '../../agent-catalog.ts';
@@ -862,13 +861,12 @@ const agentDefinitionsRenameOperation = defineOperation<
       }
       return { from, to, sourceHash, phase };
     } catch (error) {
-      if (error instanceof BureauError && error.code === 'UNSUPPORTED_CAPABILITY') {
-        throw {
-          code: 'UnsupportedCapability',
-          message: error.message,
-          data: { capability: 'saved-agent-rename' },
-        } satisfies OperationFault;
-      }
+      // A host that does not own its sources and schedules cannot change a saved agent's ID.
+      const refused = bureauFaultOf(error, {
+        forms: { UNSUPPORTED_CAPABILITY: 'unsupported-capability' },
+        capability: 'saved-agent-rename',
+      });
+      if (refused !== error) throw refused;
       return faultOf(error, input.id, input.expectedHash);
     }
   },

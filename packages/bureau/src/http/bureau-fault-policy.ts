@@ -71,10 +71,11 @@ for (const code of BUREAU_ERROR_CODES) {
 
 /**
  * The other form a code takes where an operation's contract differs from the default:
- * `unprocessable` answers `Unprocessable` with the message as its reason, and `shutting-down`
- * answers `Unavailable` with the reason `shutting-down`.
+ * `unprocessable` answers `Unprocessable` with the message as its reason, `shutting-down`
+ * answers `Unavailable` with the reason `shutting-down`, and `unsupported-capability` answers
+ * `UnsupportedCapability` naming the context's capability.
  */
-type BureauRefusalForm = 'unprocessable' | 'shutting-down';
+type BureauRefusalForm = 'unprocessable' | 'shutting-down' | 'unsupported-capability';
 
 /** What an operation knows that its {@link BureauError} does not. Every field is optional. */
 export type BureauFaultContext = {
@@ -122,6 +123,14 @@ function bureauFault(error: BureauError, context: BureauFaultContext = {}): Oper
       code: 'Unprocessable',
       message: error.message,
       data: { reason: error.message },
+      remediation,
+    };
+  }
+  if (form === 'unsupported-capability') {
+    return {
+      code: 'UnsupportedCapability',
+      message: error.message,
+      data: { capability: context.capability ?? error.subject ?? 'unknown' },
       remediation,
     };
   }
