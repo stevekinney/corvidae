@@ -4,7 +4,9 @@
  * and deciding it continues the run. Against the real host, with no sleep or timer wait: every wait
  * is a web-first assertion on what the page shows or what it asked the server.
  */
-import type { Page } from '@playwright/test';
+import { request as standaloneRequest, type Page } from '@playwright/test';
+
+import { E2E_BARRIER_URL } from './e2e-constants.ts';
 
 import {
   conversation,
@@ -56,7 +58,50 @@ test('a chat left while its run streams, and returned to, attaches once and carr
     await expect(page.locator('[data-view="chat"]')).toHaveAttribute('data-state', 'ready');
     expect(attaches).toHaveLength(1);
 
-    await releaseBarrier(request);
+    console.info(
+      '[retained-chat-barrier]',
+      JSON.stringify({ event: 'first-release-start', time: Date.now() }),
+    );
+    try {
+      await releaseBarrier(request);
+      console.info(
+        '[retained-chat-barrier]',
+        JSON.stringify({ event: 'first-release-ack', time: Date.now() }),
+      );
+    } catch (error) {
+      console.info(
+        '[retained-chat-barrier]',
+        JSON.stringify({ event: 'first-release-error', time: Date.now(), error: String(error) }),
+      );
+      const fresh = await standaloneRequest.newContext();
+      try {
+        const identity = await fresh.get(E2E_BARRIER_URL + '/identity');
+        const waiting = await fresh.get(E2E_BARRIER_URL + '/waiting');
+        const continued = await conversation(page).getByText('The barrier opened.').count();
+        console.info(
+          '[retained-chat-barrier]',
+          JSON.stringify({
+            event: 'fresh-connection',
+            identity: await identity.json(),
+            waiting: await waiting.json(),
+            continued,
+            time: Date.now(),
+          }),
+        );
+      } catch (probeError) {
+        console.info(
+          '[retained-chat-barrier]',
+          JSON.stringify({
+            event: 'fresh-connection-error',
+            time: Date.now(),
+            error: String(probeError),
+          }),
+        );
+      } finally {
+        await fresh.dispose();
+      }
+      throw error;
+    }
     await expect(conversation(page).getByText('The barrier opened.')).toHaveCount(1);
   } finally {
     await releaseBarrier(request);

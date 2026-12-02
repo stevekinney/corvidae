@@ -828,10 +828,47 @@ const barrierControl = Bun.serve({
         return Response.json({ started: true });
       },
     },
-    '/waiting': { GET: () => Response.json({ waiting: barrier.waiting() }) },
+    '/waiting': {
+      GET: (request) => {
+        const waiting = barrier.waiting();
+        console.info(
+          '[barrier-fixture]',
+          JSON.stringify({
+            event: 'waiting',
+            waiting,
+            time: Date.now(),
+            process: process.pid,
+            peer: barrierControl.requestIP(request)?.port,
+          }),
+        );
+        return Response.json({ waiting });
+      },
+    },
     '/release': {
-      POST: () => {
+      POST: (request) => {
+        const at = Date.now();
+        const peer = barrierControl.requestIP(request)?.port;
+        console.info(
+          '[barrier-fixture]',
+          JSON.stringify({
+            event: 'release-start',
+            waiting: barrier.waiting(),
+            at,
+            peer,
+            process: process.pid,
+          }),
+        );
         barrier.release();
+        console.info(
+          '[barrier-fixture]',
+          JSON.stringify({
+            event: 'release-complete',
+            waiting: barrier.waiting(),
+            at,
+            peer,
+            process: process.pid,
+          }),
+        );
         return Response.json({ released: true });
       },
     },
