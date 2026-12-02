@@ -1,0 +1,43 @@
+name: Trace the Weft and Cloudflare test cache boundary
+on:
+  push:
+    branches: [yes-chef/weft-alarm-boundary-cache-observation]
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    env:
+      TURBO_TELEMETRY_DISABLED: '1'
+      DO_NOT_TRACK: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 42d8a90f0de0661359ccc15409fb444b4fae5f6a
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version-file: package.json
+      - run: bun install --frozen-lockfile
+      - name: Record same-runner task hashes before and after each source-only change
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = 42d8a90f0de0661359ccc15409fb444b4fae5f6a
+          dir="$(mktemp -d)"
+          dump() {
+            local name="$1"
+            bunx turbo run test --filter=@lostgradient/weft --filter=@lostgradient/storage-cloudflare --dry=json > "$dir/$name-test.json"
+            bunx turbo run '//#test:self:slow' --dry=json > "$dir/$name-root.json"
+            for graph in "$dir/$name-test.json" "$dir/$name-root.json"; do
+              jq -r --arg case "$name" '.globalCacheInputs.rootExternalDepsHash as $global|.tasks[]|select(.taskId=="@lostgradient/weft#test" or .taskId=="@lostgradient/storage-cloudflare#test" or .taskId=="//#test:self:slow")|[$case,.taskId,.hash,$global]|@tsv' "$graph"
+            done
+          }
+          dump before
+          printf '\n// Cache probe only.\n' >> packages/storage-cloudflare/src/cloudflare.ts
+          dump cloudflare-only
+          git restore -- packages/storage-cloudflare/src/cloudflare.ts
+          printf '\n// Cache probe only.\n' >> packages/weft/src/index.ts
+          dump weft-only
+          git restore -- packages/weft/src/index.ts
+          test -z "$(git status --porcelain)"
