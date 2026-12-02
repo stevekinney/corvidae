@@ -15,10 +15,10 @@
  * while it is on. Only a node nothing else reads (an array or a bare `null`) falls to the JSON
  * editor, which can edit any value.
  */
-import { A2A_COPY } from '../../app/copy/a2a.ts';
-import { COST_COPY } from '../../app/copy/cost.ts';
-import { DATA_RETENTION_COPY } from '../../app/copy/settings.ts';
-import type { SchemaNode } from '../../lib/bureau-settings.ts';
+import { A2A_COPY } from '~/src/application/copy/a2a.ts';
+import { COST_COPY } from '~/src/application/copy/cost.ts';
+import { DATA_RETENTION_COPY } from '~/src/application/copy/settings.ts';
+import type { SchemaNode } from '~/src/lib/bureau-settings.ts';
 
 /**
  * What a select of rows offers: the agent catalog's models, the rows that can answer decisions (the

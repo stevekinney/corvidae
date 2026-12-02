@@ -2,8 +2,8 @@
   import { Alert, ConnectionIndicator, Toggle, Tooltip } from '@lostgradient/cinder';
   import { useQueryClient } from '@tanstack/svelte-query';
 
-  import { getFleetEventSource } from '../../app/engine-status.svelte.ts';
-  import { getPrincipalStore, scopeGate } from '../../lib/scopes.svelte.ts';
+  import { getFleetEventSource } from '~/src/application/engine-status.svelte.ts';
+  import { getPrincipalStore, scopeGate } from '~/src/lib/scopes.svelte.ts';
   import { LONG_POLL_LIMITATION } from './worker-presentation.ts';
   import { invalidateWorkerSurfaceQueries } from './workers-data.ts';
 

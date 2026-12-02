@@ -136,7 +136,7 @@ jobs:
             exit 1
           fi
           paths=$(git diff --name-only -z --no-renames "$base_sha" "$HEAD_SHA" -- \
-            applications/interborough/src/{app,routes,views,styles} ':(glob)components/*/src/**' |
+            applications/interborough/src/{application,routes,styles} ':(glob)components/*/src/**' |
             jq -Rsc 'split("\u0000") | map(select(length > 0)) | sort')
           interface_changed=false
           if [[ "$paths" != '[]' ]]; then interface_changed=true; fi

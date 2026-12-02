@@ -8,13 +8,13 @@
   import { Section } from '@lostgradient/cinder';
   import { createQuery } from '@tanstack/svelte-query';
 
-  import { RUN_DETAIL_COPY } from '../../../app/copy/runs.ts';
-  import { TASK_COPY } from '../../../app/copy/tasks.ts';
-  import { listAllTasks, type TaskView } from '../../../lib/bureau-tasks.ts';
-  import { rowTime } from '../../../lib/format/clock.ts';
-  import { router, workflowDetailPath } from '../../../lib/router.svelte.ts';
-  import StatusLabel from '../../../lib/status-label.svelte';
-  import { taskStatusWord } from '../../../lib/status.ts';
+  import { RUN_DETAIL_COPY } from '~/src/application/copy/runs.ts';
+  import { TASK_COPY } from '~/src/application/copy/tasks.ts';
+  import { listAllTasks, type TaskView } from '~/src/lib/bureau-tasks.ts';
+  import { rowTime } from '~/src/lib/format/clock.ts';
+  import { router, workflowDetailPath } from '~/src/lib/router.svelte.ts';
+  import StatusLabel from '~/src/lib/status-label.svelte';
+  import { taskStatusWord } from '~/src/lib/status.ts';
   import { otherRunsOfChat } from './run-chat-related.ts';
 
   interface RunChatRelatedProps {

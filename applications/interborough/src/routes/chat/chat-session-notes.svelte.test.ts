@@ -7,7 +7,7 @@ import { afterEach, describe, expect, test } from 'bun:test';
 
 import { appendMessages } from '@lostgradient/chat';
 
-import type { Fetcher } from '../../lib/bureau-client.ts';
+import type { Fetcher } from '~/src/lib/bureau-client.ts';
 import { ChatSessionState } from './chat-session.svelte.ts';
 
 const THREAD = 'thread-1';

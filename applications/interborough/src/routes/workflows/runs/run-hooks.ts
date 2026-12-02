@@ -12,8 +12,8 @@
  */
 import type { StatusDotWordLabel } from '@lostgradient/cinder';
 
-import { RUN_DETAIL_COPY } from '../../../app/copy/runs.ts';
-import type { TaskFailedHook, TaskHook, TaskHooks } from '../../../lib/bureau-tasks.ts';
+import { RUN_DETAIL_COPY } from '~/src/application/copy/runs.ts';
+import type { TaskFailedHook, TaskHook, TaskHooks } from '~/src/lib/bureau-tasks.ts';
 
 const copy = RUN_DETAIL_COPY.hooks;
 

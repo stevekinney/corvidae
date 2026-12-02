@@ -8,13 +8,13 @@
    */
   import { Avatar, Link, Select } from '@lostgradient/cinder';
 
-  import { CHAT_AGENT_RECOVERY_COPY } from '../../app/copy/chat-agent-recovery.ts';
-  import { CHAT_COPY } from '../../app/copy/chat.ts';
-  import type { AgentListing } from '../../lib/agent-definitions.ts';
-  import { agentLabel } from '../../lib/agent-label.ts';
-  import { pluginOfAgent } from '../../lib/agent-paths.ts';
-  import { isOfferedInChat } from '../../lib/agent-visibility.ts';
-  import type { AgentSummary } from '../../lib/bureau-client.ts';
+  import { CHAT_AGENT_RECOVERY_COPY } from '~/src/application/copy/chat-agent-recovery.ts';
+  import { CHAT_COPY } from '~/src/application/copy/chat.ts';
+  import type { AgentListing } from '~/src/lib/agent-definitions.ts';
+  import { agentLabel } from '~/src/lib/agent-label.ts';
+  import { pluginOfAgent } from '~/src/lib/agent-paths.ts';
+  import { isOfferedInChat } from '~/src/lib/agent-visibility.ts';
+  import type { AgentSummary } from '~/src/lib/bureau-client.ts';
   import { agentAvatarName, agentTone } from './session-groups.ts';
 
   interface AgentSelectProps {

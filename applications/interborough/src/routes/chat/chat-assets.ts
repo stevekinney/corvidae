@@ -13,7 +13,7 @@ import {
   ASSET_FILE_PROVIDER,
   ASSET_PARTS_METADATA_KEY,
   assetContentPath,
-} from '../../lib/bureau-assets.ts';
+} from '~/src/lib/bureau-assets.ts';
 
 type Message = ConversationHistory['messages'][string];
 

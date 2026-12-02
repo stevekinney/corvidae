@@ -4,7 +4,7 @@ import { describe, expect, test } from 'bun:test';
 import { rejectionOf } from '@lostgradient/testing';
 import { HttpClient, HttpClientError } from '@lostgradient/weft';
 
-import { installFetchImplementation } from '../../../../lib/live-source/fetch.test-support.ts';
+import { installFetchImplementation } from '~/src/lib/live-source/fetch.test-support.ts';
 import { fetchForkComparison, fetchForkPreview } from './fork-comparison-data.ts';
 import ForkComparisonHarness from './fork-comparison.test-harness.svelte';
 import { forkOperations, previewAnswer } from './fork-comparison.test-support.ts';

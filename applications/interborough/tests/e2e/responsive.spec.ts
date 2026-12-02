@@ -29,11 +29,11 @@ import { rm } from 'node:fs/promises';
 
 import { SEEDED_GOAL_RUN_IDENTIFIER } from '@lostgradient/plugin-demo';
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
-import { RUN_STEPS_RUN_ID } from '../../fixtures/run-steps-ids.ts';
-import { SCHEDULE_COPY } from '../../src/app/copy/schedules.ts';
-import { STORAGE_COPY } from '../../src/app/copy/settings.ts';
-import { WORKFLOW_COPY } from '../../src/app/copy/workflows.ts';
-import { routes } from '../../src/app/routes.ts';
+import { RUN_STEPS_RUN_ID } from '~/fixtures/run-steps-ids.ts';
+import { SCHEDULE_COPY } from '~/src/application/copy/schedules.ts';
+import { STORAGE_COPY } from '~/src/application/copy/settings.ts';
+import { WORKFLOW_COPY } from '~/src/application/copy/workflows.ts';
+import { routes } from '~/src/application/routes.ts';
 import { createAgentFile, removeAgent } from './agent-support.ts';
 import { deleteChats, newThreadId, runToEnd } from './chat-support.ts';
 import { captureForDesignReview } from './design-review-capture.ts';

@@ -8,7 +8,7 @@
    */
   import { ConfirmDialog } from '@lostgradient/cinder';
 
-  import { AGENT_PAGE_COPY, droppedBehaviorWords } from '../../app/copy/agents.ts';
+  import { AGENT_PAGE_COPY, droppedBehaviorWords } from '~/src/application/copy/agents.ts';
 
   interface Props {
     open: boolean;

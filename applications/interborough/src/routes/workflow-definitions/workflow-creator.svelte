@@ -19,19 +19,19 @@
   import { createMutation, useQueryClient } from '@tanstack/svelte-query';
   import { onDestroy, onMount, tick, untrack } from 'svelte';
 
-  import { WORKFLOW_COPY } from '../../app/copy/workflows.ts';
-  import { agentFaultOf } from '../../lib/agent-definitions.ts';
-  import { phoneViewport } from '../../lib/phone-viewport.svelte.ts';
-  import { LeaveGuard, router } from '../../lib/router.svelte.ts';
-  import { shortcuts } from '../../lib/shortcuts.ts';
+  import { WORKFLOW_COPY } from '~/src/application/copy/workflows.ts';
+  import { agentFaultOf } from '~/src/lib/agent-definitions.ts';
+  import { phoneViewport } from '~/src/lib/phone-viewport.svelte.ts';
+  import { LeaveGuard, router } from '~/src/lib/router.svelte.ts';
+  import { shortcuts } from '~/src/lib/shortcuts.ts';
   import {
     createDefinitionFromText,
     createWorkflowFile,
     isApplyFailure,
     isIdentifierTaken,
     validateWorkflowDefinition,
-  } from '../../lib/workflow-files.ts';
-  import { workflowTypePath } from '../../lib/workflow-type-paths.ts';
+  } from '~/src/lib/workflow-files.ts';
+  import { workflowTypePath } from '~/src/lib/workflow-type-paths.ts';
   import WorkflowBuilder from './workflow-builder.svelte';
   import { workflowProblems } from './workflow-builder-problems.ts';
   import { documentProblemFor, type DocumentProblem } from './workflow-issue-line.ts';

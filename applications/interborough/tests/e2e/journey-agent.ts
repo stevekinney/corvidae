@@ -23,7 +23,7 @@ import {
   type GenerateResponse,
 } from '@lostgradient/operative';
 
-import type { HostOptions } from '../../src/host/host.ts';
+import type { HostOptions } from '~/src/host/host.ts';
 
 /** What the journey's first message to the workflow author carries. */
 export const JOURNEY_MARKER = '[journey:write-digest]';

@@ -4,8 +4,8 @@
   import { ErrorState, Skeleton } from '@lostgradient/cinder';
   import { createQuery, useQueryClient } from '@tanstack/svelte-query';
 
-  import { API_KEY_SETTINGS_COPY, SETTINGS_SECTION_COPY } from '../../../app/copy/settings.ts';
-  import { getPrincipalStore } from '../../../lib/scopes.svelte.ts';
+  import { API_KEY_SETTINGS_COPY, SETTINGS_SECTION_COPY } from '~/src/application/copy/settings.ts';
+  import { getPrincipalStore } from '~/src/lib/scopes.svelte.ts';
   import { settingsTransport } from '../section-transport.ts';
   import SettingsFrame from '../settings-frame.svelte';
   import { readSettingsAccess, type SettingsAccess } from '../section-access.ts';

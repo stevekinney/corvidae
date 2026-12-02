@@ -15,7 +15,7 @@
 //      evidence identity binds it, or a `targeted-checks.yml` run whose run name carries the plan
 //      digest this check computes (`landing-plan.ts`); a plan that needs the full run (a one-way
 //      door or a whole-suite change) is covered only by a bound `main.yml` run;
-//   4. an interface path (`applications/interborough/src/{app,routes,views,styles}`,
+//   4. an interface path (`applications/interborough/src/{application,routes,styles}`,
 //      `components/*/src`) has a design verdict with no failing row and no comparison veto
 //      (`design-verdict.ts`);
 //   5. a one-way door goes through a pull request.

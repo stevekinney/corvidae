@@ -14,10 +14,10 @@
   import { Checkbox, Spinner, Table } from '@lostgradient/cinder';
   import { createQuery } from '@tanstack/svelte-query';
 
-  import { AGENT_PAGE_COPY } from '../../app/copy/agents.ts';
-  import { RETRY_LABEL } from '../../app/copy/views.ts';
-  import { listSkills, type Skill } from '../../lib/bureau-skills.ts';
-  import { queryKeys } from '../../lib/query.ts';
+  import { AGENT_PAGE_COPY } from '~/src/application/copy/agents.ts';
+  import { RETRY_LABEL } from '~/src/application/copy/views.ts';
+  import { listSkills, type Skill } from '~/src/lib/bureau-skills.ts';
+  import { queryKeys } from '~/src/lib/query.ts';
   import AgentAccessGroupRow from './agent-access-group-row.svelte';
   import { skillGrantLocked, type AgentAccessState } from './agent-access-state.svelte.ts';
   import {
@@ -26,7 +26,7 @@
     skillHeading,
     skillKey,
     unavailableText,
-  } from '../capabilities/capability-presentation.ts';
+  } from '~/src/routes/capabilities/capability-presentation.ts';
 
   interface Props {
     /** The tab's state, which holds the grants and saves them. */

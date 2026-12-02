@@ -17,7 +17,7 @@
    * header stays, there is no filter row, and the state has New workflow, Ask an agent (a new chat
    * with an agent that can create workflows), and a small direct file-location hint. The header
    * keeps the separate Internal workflows affordance. The frame leaves that state to this page
-   * (`pageOwnsEmptyOn` in `app/views.ts`).
+   * (`pageOwnsEmptyOn` in `application/views.ts`).
    */
   import {
     Button,
@@ -36,24 +36,24 @@
   import { createQuery, useQueryClient } from '@tanstack/svelte-query';
   import { tick } from 'svelte';
 
-  import { CONNECTION_MAX_ATTEMPTS, getConnection } from '../../app/connection.svelte.ts';
-  import ListPageEmpty from '../../app/list-page-empty.svelte';
-  import { CONNECTION_COPY, RETRY_LABEL } from '../../app/copy/views.ts';
-  import { VIEW_COPY } from '../../app/copy/view-pages.ts';
-  import { WORKFLOW_COPY } from '../../app/copy/workflows.ts';
-  import { getClient } from '../../lib/client.ts';
-  import { faultErrorStateAdvice } from '../../lib/faults.ts';
-  import { getProviders } from '../../lib/host-providers.ts';
-  import { newChatFromWorkflowsPath } from '../../lib/new-chat-address.ts';
-  import { queryKeys } from '../../lib/query.ts';
-  import { router } from '../../lib/router.svelte.ts';
-  import { fetchScheduleList } from '../schedules/schedule-queries.ts';
+  import { CONNECTION_MAX_ATTEMPTS, getConnection } from '~/src/application/connection.svelte.ts';
+  import ListPageEmpty from '~/src/application/list-page-empty.svelte';
+  import { CONNECTION_COPY, RETRY_LABEL } from '~/src/application/copy/views.ts';
+  import { VIEW_COPY } from '~/src/application/copy/view-pages.ts';
+  import { WORKFLOW_COPY } from '~/src/application/copy/workflows.ts';
+  import { getClient } from '~/src/lib/client.ts';
+  import { faultErrorStateAdvice } from '~/src/lib/faults.ts';
+  import { getProviders } from '~/src/lib/host-providers.ts';
+  import { newChatFromWorkflowsPath } from '~/src/lib/new-chat-address.ts';
+  import { queryKeys } from '~/src/lib/query.ts';
+  import { router } from '~/src/lib/router.svelte.ts';
+  import { fetchScheduleList } from '~/src/routes/schedules/schedule-queries.ts';
   import {
     CATALOG_STALE_TIME_MS,
     loadCatalog,
     loadCodeActivity,
-  } from '../../lib/workflow-catalog.ts';
-  import { internalWorkflowsPath, workflowNewPath } from '../../lib/workflow-type-paths.ts';
+  } from '~/src/lib/workflow-catalog.ts';
+  import { internalWorkflowsPath, workflowNewPath } from '~/src/lib/workflow-type-paths.ts';
   import {
     inSegment,
     segmentCounts,

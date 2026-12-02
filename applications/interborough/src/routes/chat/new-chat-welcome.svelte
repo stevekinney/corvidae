@@ -11,9 +11,9 @@
    */
   import { Avatar, Text, VisuallyHidden } from '@lostgradient/cinder';
 
-  import { CHAT_COPY } from '../../app/copy/chat.ts';
-  import type { AgentSummary } from '../../lib/bureau-client.ts';
-  import { agentLabel } from '../../lib/agent-label.ts';
+  import { CHAT_COPY } from '~/src/application/copy/chat.ts';
+  import type { AgentSummary } from '~/src/lib/bureau-client.ts';
+  import { agentLabel } from '~/src/lib/agent-label.ts';
   import { agentAvatarName, agentTone } from './session-groups.ts';
 
   interface NewChatWelcomeProps {

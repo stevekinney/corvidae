@@ -12,8 +12,8 @@
  */
 import type { ScheduleSpec, ScheduleSummary, ScheduleUpdateOptions } from '@lostgradient/weft';
 
-import type { AgentScheduleUpdate } from '../../lib/bureau-schedules.ts';
-import { AGENT_RUN_TYPE } from '../../lib/schedule-kinds.ts';
+import type { AgentScheduleUpdate } from '~/src/lib/bureau-schedules.ts';
+import { AGENT_RUN_TYPE } from '~/src/lib/schedule-kinds.ts';
 import { AgentScheduleFormState } from './agent-schedule-form-state.svelte.ts';
 import { cadenceOf, cadenceToScheduleValue } from './cadence.ts';
 import { workflowLabel, type NewScheduleDraft } from './new-schedule-model.ts';

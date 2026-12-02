@@ -5,7 +5,7 @@
 import { fireEvent, render } from '@testing-library/svelte';
 import { describe, expect, test } from 'bun:test';
 
-import type { WorkflowListQuery } from '../../../lib/filters.ts';
+import type { WorkflowListQuery } from '~/src/lib/filters.ts';
 import WorkflowListFilters from './workflow-list-filters.svelte';
 
 const DAY_MS = 24 * 60 * 60 * 1000;

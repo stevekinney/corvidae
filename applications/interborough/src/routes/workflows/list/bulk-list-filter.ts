@@ -14,8 +14,8 @@
  */
 import type { FailureCategory, WorkflowStatus } from '@lostgradient/weft';
 
-import type { AttributeScalar } from '../../../lib/attribute-filters.ts';
-import type { TimeRange, WorkflowListQuery } from '../../../lib/filters.ts';
+import type { AttributeScalar } from '~/src/lib/attribute-filters.ts';
+import type { TimeRange, WorkflowListQuery } from '~/src/lib/filters.ts';
 
 /**
  * Wire-format scalar for one attribute filter bound. Mirrors

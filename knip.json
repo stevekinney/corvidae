@@ -530,7 +530,7 @@
       "project": ["src/**/*.ts!", "!src/**/*.test.ts!", "scripts/**/*.ts"]
     },
     "packages/storage-cloudflare": {
-      "entry": ["src/fixtures/*.workerd-suite.ts", "src/fixtures/sql-object.ts"]
+      "entry": ["src/**/*.workerd-suite.ts", "src/fixtures/**"]
     },
     "scripts/browser-fixtures": {
       "entry": [
@@ -571,7 +571,7 @@
         "scripts/build-native-documents.ts!",
         "scripts/build.ts!",
         "scripts/startup-process-control.ts",
-        "src/app/native-document.svelte!",
+        "src/application/native-document.svelte!",
         "src/private-routes/**/+layout.server.ts!",
         "src/private-routes/**/+layout.svelte!",
         "src/private-routes/**/+page.svelte!",

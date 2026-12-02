@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 
+import configuration from '~/playwright.config.ts';
 import { HANG_GUARD_MILLISECONDS } from '../../../testing/testing/src/hang-guard.ts';
-import configuration from '../playwright.config.ts';
 
 describe('playwright.config.ts', () => {
   // Playwright SIGKILLs a web server that names no graceful shutdown, so `e2e-server.ts`'s SIGTERM

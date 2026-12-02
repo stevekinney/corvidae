@@ -11,9 +11,9 @@ import type { APIRequestContext, Locator, Page } from '@playwright/test';
 
 import { HUMAN_INPUT_PROMPT } from '@lostgradient/plugin-demo';
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
-import { SAMPLE_NOW_MILLISECONDS } from '../../fixtures/sample-now.ts';
-import { designReviewColorScheme } from '../../scripts/environment-configuration.ts';
-import { REVIEWS_COPY } from '../../src/app/copy/reviews.ts';
+import { SAMPLE_NOW_MILLISECONDS } from '~/fixtures/sample-now.ts';
+import { designReviewColorScheme } from '~/scripts/environment-configuration.ts';
+import { REVIEWS_COPY } from '~/src/application/copy/reviews.ts';
 import { REVIEW_REMEMBER_MARKER, REVIEW_REMEMBER_TOOL } from './access-provider.ts';
 import { createAgentFile, removeAgent } from './agent-support.ts';
 import { conversation, newThreadId, runToEnd, untilChatLoaded } from './chat-support.ts';

@@ -5,8 +5,8 @@
    * confirmation's own words, and not at all when nothing else waits. It renders a lead and a list
    * with no wrapper, so the dialog's options draw them with Cinder's list and note treatment.
    */
-  import { PLUGINS_COPY } from '../../../app/copy/plugins.ts';
-  import type { PluginWrite } from './plugin-drafts.svelte.ts';
+  import { PLUGINS_COPY } from '~/src/application/copy/plugins.ts';
+  import type { PluginWrite } from '~/src/lib/host-plugins.ts';
 
   interface Props {
     /** The other changes the restart writes. */

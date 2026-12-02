@@ -7,10 +7,10 @@
   import { ConfirmDialog } from '@lostgradient/cinder';
   import { createQuery } from '@tanstack/svelte-query';
 
-  import { AGENT_PAGE_COPY } from '../../app/copy/agents.ts';
-  import { listAgentReferences } from '../../lib/agent-definitions.ts';
-  import { listAllContexts } from '../../lib/bureau-client.ts';
-  import { queryKeys } from '../../lib/query.ts';
+  import { AGENT_PAGE_COPY } from '~/src/application/copy/agents.ts';
+  import { listAgentReferences } from '~/src/lib/agent-definitions.ts';
+  import { listAllContexts } from '~/src/lib/bureau-client.ts';
+  import { queryKeys } from '~/src/lib/query.ts';
   import { chatUsageByAgent } from './agent-presentation.ts';
   import { dependentsLine } from './agent-settings.ts';
 

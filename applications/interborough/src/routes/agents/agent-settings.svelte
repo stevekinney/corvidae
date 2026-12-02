@@ -55,8 +55,12 @@
   import { createMutation, createQuery, useQueryClient } from '@tanstack/svelte-query';
   import type { Attachment } from 'svelte/attachments';
 
-  import { AGENT_EDITOR_COPY, AGENT_PAGE_COPY, EFFORT_LABELS } from '../../app/copy/agents.ts';
-  import { hasToastHost, showToast } from '../../app/toast-host.svelte';
+  import {
+    AGENT_EDITOR_COPY,
+    AGENT_PAGE_COPY,
+    EFFORT_LABELS,
+  } from '~/src/application/copy/agents.ts';
+  import { hasToastHost, showToast } from '~/src/application/toast-host.svelte';
   import {
     agentFaultOf,
     DEFAULT_STEP_LIMIT,
@@ -72,20 +76,20 @@
     type AgentDetail,
     type AgentFault,
     type Effort,
-  } from '../../lib/agent-definitions.ts';
-  import { agentLabel } from '../../lib/agent-label.ts';
-  import { AGENT_TABS, agentTabPath, pluginOfAgent } from '../../lib/agent-paths.ts';
-  import { getProviders } from '../../lib/host-providers.ts';
-  import { keyedByOccurrence } from '../../lib/list-keys.ts';
-  import { queryKeys } from '../../lib/query.ts';
-  import { LeaveGuard, router } from '../../lib/router.svelte.ts';
+  } from '~/src/lib/agent-definitions.ts';
+  import { agentLabel } from '~/src/lib/agent-label.ts';
+  import { AGENT_TABS, agentTabPath, pluginOfAgent } from '~/src/lib/agent-paths.ts';
+  import { getProviders } from '~/src/lib/host-providers.ts';
+  import { keyedByOccurrence } from '~/src/lib/list-keys.ts';
+  import { queryKeys } from '~/src/lib/query.ts';
+  import { LeaveGuard, router } from '~/src/lib/router.svelte.ts';
   import {
     abilitiesOf,
     abilitiesSentence,
     modelGroups,
     NO_RESTRICTIONS,
-  } from '../agent-editor/agent-editor-models.ts';
-  import { providerDisplayName } from '../settings/models/format-model.ts';
+  } from '~/src/routes/agent-editor/agent-editor-models.ts';
+  import { providerDisplayName } from '~/src/routes/settings/models/format-model.ts';
   import type { OverridesWriter } from './agent-overrides.ts';
   import AgentDeleteDialog from './agent-delete-dialog.svelte';
   import AgentPluginNote from './agent-plugin-note.svelte';

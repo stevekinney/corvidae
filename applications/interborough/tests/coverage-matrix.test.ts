@@ -14,8 +14,8 @@ import { CLIENT_OPERATION_NAMES, HttpClient } from '@lostgradient/weft';
 // Weft does not export its route table, and a console conformance test is not reason enough to
 // publish one: this reaches the table by path, so the check still compares every `Method` against
 // the bindings the server really serves. Nothing else in this application imports Weft's source.
+import { installFetchImplementation } from '~/src/lib/live-source/fetch.test-support.ts';
 import { createLiveRestBindings } from '../../../packages/weft/src/server/rest-bindings.ts';
-import { installFetchImplementation } from '../src/lib/live-source/fetch.test-support.ts';
 import {
   checkCoverageMatrix,
   parseCoverageMatrix,

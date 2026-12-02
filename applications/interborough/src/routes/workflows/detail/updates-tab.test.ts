@@ -5,15 +5,15 @@ import { tick } from 'svelte';
 import { HttpClientError, type WorkflowState } from '@lostgradient/weft';
 import { QueryClient } from '@tanstack/svelte-query';
 
-import { RUN_DETAIL_COPY } from '../../../app/copy/runs.ts';
-import { settle as settleIo, until } from '../../../lib/fake-timers.test-support.ts';
+import { RUN_DETAIL_COPY } from '~/src/application/copy/runs.ts';
+import { settle as settleIo, until } from '~/src/lib/fake-timers.test-support.ts';
 import {
   envelopeChunk,
   EventStreamHub,
   REPLAY_COMPLETE_CHUNK,
-} from '../../../lib/live-source/event-stream-hub.test-support.ts';
-import { installFetchImplementation } from '../../../lib/live-source/fetch.test-support.ts';
-import { FleetEventSource } from '../../../lib/live-source/fleet-event-source.svelte.ts';
+} from '~/src/lib/live-source/event-stream-hub.test-support.ts';
+import { installFetchImplementation } from '~/src/lib/live-source/fetch.test-support.ts';
+import { FleetEventSource } from '~/src/lib/live-source/fleet-event-source.svelte.ts';
 import UpdatesTabHarness from './updates-tab.test-harness.svelte';
 import type { UpdateHistoryEntry } from './updates/updates-data.ts';
 

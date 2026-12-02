@@ -3,14 +3,14 @@
  * the test writes frames to, and a Bureau that answers `bureau.deployment.get` and
  * `bureau.events.format` as the test says, recording each format call.
  */
-import { BureauEventSource } from '../../lib/live-source/bureau-event-source.svelte.ts';
+import { BureauEventSource } from '~/src/lib/live-source/bureau-event-source.svelte.ts';
 import {
   envelopeChunk,
   EventStreamHub,
   REPLAY_COMPLETE_CHUNK,
-} from '../../lib/live-source/event-stream-hub.test-support.ts';
-import { installFetchImplementation } from '../../lib/live-source/fetch.test-support.ts';
-import { FleetEventSource } from '../../lib/live-source/fleet-event-source.svelte.ts';
+} from '~/src/lib/live-source/event-stream-hub.test-support.ts';
+import { installFetchImplementation } from '~/src/lib/live-source/fetch.test-support.ts';
+import { FleetEventSource } from '~/src/lib/live-source/fleet-event-source.svelte.ts';
 
 /** The sample world's "now": Monday, Nov 2, 10:46 AM Central time. */
 export const ACTIVITY_NOW = Date.parse('2026-11-02T10:46:00-06:00');

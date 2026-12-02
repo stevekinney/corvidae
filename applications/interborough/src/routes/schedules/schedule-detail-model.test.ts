@@ -6,7 +6,7 @@ import { describe, expect, test } from 'bun:test';
 
 import type { ScheduleSummary } from '@lostgradient/weft';
 
-import type { WorkflowFileListing } from '../../lib/workflow-files.ts';
+import type { WorkflowFileListing } from '~/src/lib/workflow-files.ts';
 import {
   isFileDefined,
   jsonProblemLine,

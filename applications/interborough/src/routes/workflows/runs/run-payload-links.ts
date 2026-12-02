@@ -10,9 +10,9 @@
  */
 import type { PayloadInspectorField } from '@lostgradient/cinder';
 
-import { agentPath } from '../../../lib/agent-paths.ts';
-import { chatSessionPath } from '../../../lib/identifier-paths.ts';
-import { workflowDetailPath } from '../../../lib/router.svelte.ts';
+import { agentPath } from '~/src/lib/agent-paths.ts';
+import { chatSessionPath } from '~/src/lib/identifier-paths.ts';
+import { workflowDetailPath } from '~/src/lib/router.svelte.ts';
 
 /** The property names whose string value is a chat's identifier. */
 export const CHAT_KEYS: readonly string[] = ['chatId', 'contextId'];

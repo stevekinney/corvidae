@@ -19,10 +19,10 @@
   } from '@lostgradient/cinder';
   import { createQuery } from '@tanstack/svelte-query';
 
-  import { CAPABILITIES_COPY } from '../../app/copy/capabilities.ts';
-  import { getSkillInstructions, skillBody } from '../../lib/bureau-skills.ts';
-  import { formatBytes } from '../../lib/format/index.ts';
-  import { queryKeys } from '../../lib/query.ts';
+  import { CAPABILITIES_COPY } from '~/src/application/copy/capabilities.ts';
+  import { getSkillInstructions, skillBody } from '~/src/lib/bureau-skills.ts';
+  import { formatBytes } from '~/src/lib/format/index.ts';
+  import { queryKeys } from '~/src/lib/query.ts';
 
   interface Props {
     /** The skill's name, which the host reads its SKILL.md by. */

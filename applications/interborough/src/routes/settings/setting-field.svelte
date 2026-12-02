@@ -26,11 +26,11 @@
   import { createQuery } from '@tanstack/svelte-query';
   import type { Snippet } from 'svelte';
 
-  import { SETTINGS_COPY } from '../../app/copy/settings.ts';
-  import { getAgentCatalog, isAvailableModel } from '../../lib/agent-definitions.ts';
-  import type { SchemaNode, SettingKeyState } from '../../lib/bureau-settings.ts';
-  import { phoneViewport } from '../../lib/phone-viewport.svelte.ts';
-  import { queryKeys } from '../../lib/query.ts';
+  import { SETTINGS_COPY } from '~/src/application/copy/settings.ts';
+  import { getAgentCatalog, isAvailableModel } from '~/src/lib/agent-definitions.ts';
+  import type { SchemaNode, SettingKeyState } from '~/src/lib/bureau-settings.ts';
+  import { phoneViewport } from '~/src/lib/phone-viewport.svelte.ts';
+  import { queryKeys } from '~/src/lib/query.ts';
   import { modelDisplayName } from './models/format-model.ts';
   import {
     DURATION_SETTINGS,

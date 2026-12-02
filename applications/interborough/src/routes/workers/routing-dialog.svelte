@@ -14,7 +14,7 @@
   import type { WorkerDeploymentVersion } from '@lostgradient/weft';
   import { untrack } from 'svelte';
 
-  import { faultTreatment } from '../../lib/faults.ts';
+  import { faultTreatment } from '~/src/lib/faults.ts';
   import {
     staleGenerationOf,
     type PreviewResult,

@@ -8,11 +8,11 @@ import { rejectionOf, throwingRejectionOf } from '@lostgradient/testing';
 import { HttpClient, HttpClientError } from '@lostgradient/weft';
 import { afterEach, describe, expect, test } from 'bun:test';
 
-import { installBureauStub, type BureauStub } from '../../lib/bureau-stub.test-support.ts';
-import { installFetchImplementation } from '../../lib/live-source/fetch.test-support.ts';
-import type { ScheduleKind } from '../../lib/schedule-kinds.ts';
-import type { WorkflowFileListing } from '../../lib/workflow-files.ts';
-import { workflowFaults } from '../../lib/workflow-world.test-support.ts';
+import { installBureauStub, type BureauStub } from '~/src/lib/bureau-stub.test-support.ts';
+import { installFetchImplementation } from '~/src/lib/live-source/fetch.test-support.ts';
+import type { ScheduleKind } from '~/src/lib/schedule-kinds.ts';
+import type { WorkflowFileListing } from '~/src/lib/workflow-files.ts';
+import { workflowFaults } from '~/src/lib/workflow-world.test-support.ts';
 import {
   actionsOf,
   cancelTarget,

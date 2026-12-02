@@ -24,10 +24,10 @@
    * and the goal has not ended, on a timer instead.
    *
    * The page draws its own loading and failed states under its own header (`ownsStatesOnPatterns`
-   * in `app/views.ts`): while the goal is read the heading is "Goal" and the Attempts heading is
+   * in `application/views.ts`): while the goal is read the heading is "Goal" and the Attempts heading is
    * real, placeholders show after 300 ms, and after 10 s Cinder's "Still loading this goal…" line
    * offers Cancel. A goal the caller does not own answers as a missing one does, and the view frame
-   * says so before this page opens (`app/view-probes.ts`).
+   * says so before this page opens (`application/view-probes.ts`).
    */
   import {
     Banner,
@@ -46,30 +46,30 @@
   import { Info, RotateCcw, Square } from '@lucide/svelte';
   import { createQueries, createQuery, useQueryClient } from '@tanstack/svelte-query';
 
-  import { usePageLabel } from '../../app/breadcrumbs.svelte.ts';
+  import { usePageLabel } from '~/src/application/breadcrumbs.svelte.ts';
   import {
     CONNECTION_MAX_ATTEMPTS,
     CONNECTION_RETRY_LABEL,
     connectionBannerPreset,
     getConnection,
-  } from '../../app/connection.svelte.ts';
-  import { GOALS_COPY } from '../../app/copy/goals.ts';
-  import { RETRY_LABEL } from '../../app/copy/views.ts';
-  import { useBureauEventsLive } from '../../app/live-polling.svelte.ts';
-  import { restartActivity } from '../../app/restart/host-restart-flow.svelte.ts';
-  import { useAgentDisplayName } from '../../lib/agent-display-name.svelte.ts';
-  import { listAgents, wireCodeOf } from '../../lib/bureau-client.ts';
-  import { faultErrorStateAdvice } from '../../lib/faults.ts';
-  import { cancelGoal, getGoal, goalHasEnded, type Goal } from '../../lib/bureau-goals.ts';
-  import { getBureauReview } from '../../lib/bureau-reviews.ts';
-  import { getTask, isTerminalState, type TaskView } from '../../lib/bureau-tasks.ts';
-  import { viewerTimeZone } from '../../lib/format/clock.ts';
-  import { getProviders } from '../../lib/host-providers.ts';
-  import { queryKeys } from '../../lib/query.ts';
-  import { router, workflowDetailPath } from '../../lib/router.svelte.ts';
-  import { getPrincipalStore, hasPrincipalStore } from '../../lib/scopes.svelte.ts';
+  } from '~/src/application/connection.svelte.ts';
+  import { GOALS_COPY } from '~/src/application/copy/goals.ts';
+  import { RETRY_LABEL } from '~/src/application/copy/views.ts';
+  import { useBureauEventsLive } from '~/src/application/live-polling.svelte.ts';
+  import { restartActivity } from '~/src/application/restart/host-restart-flow.svelte.ts';
+  import { useAgentDisplayName } from '~/src/lib/agent-display-name.svelte.ts';
+  import { listAgents, wireCodeOf } from '~/src/lib/bureau-client.ts';
+  import { faultErrorStateAdvice } from '~/src/lib/faults.ts';
+  import { cancelGoal, getGoal, goalHasEnded, type Goal } from '~/src/lib/bureau-goals.ts';
+  import { getBureauReview } from '~/src/lib/bureau-reviews.ts';
+  import { getTask, isTerminalState, type TaskView } from '~/src/lib/bureau-tasks.ts';
+  import { viewerTimeZone } from '~/src/lib/format/clock.ts';
+  import { getProviders } from '~/src/lib/host-providers.ts';
+  import { queryKeys } from '~/src/lib/query.ts';
+  import { router, workflowDetailPath } from '~/src/lib/router.svelte.ts';
+  import { getPrincipalStore, hasPrincipalStore } from '~/src/lib/scopes.svelte.ts';
   import GoalAsked from './goal-asked.svelte';
-  import { goalName } from '../workflows/runs/run-rows.ts';
+  import { goalName } from '~/src/routes/workflows/runs/run-rows.ts';
   import GoalAttempts from './goal-attempts.svelte';
   import GoalVerdictPanel from './goal-verdict-panel.svelte';
   import {

@@ -1,4 +1,4 @@
-import type { CatalogRow } from '../../../lib/workflow-catalog.ts';
+import type { CatalogRow } from '~/src/lib/workflow-catalog.ts';
 
 /**
  * The workflows a person can start a run of from the picker: every type that code registered and

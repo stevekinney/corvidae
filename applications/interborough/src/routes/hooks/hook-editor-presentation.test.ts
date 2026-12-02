@@ -5,8 +5,8 @@
  */
 import { describe, expect, test } from 'bun:test';
 
-import type { HookDelivery } from '../../lib/bureau-hooks.ts';
-import { clockTime, dayLabel } from '../health/health-times.ts';
+import type { HookDelivery } from '~/src/lib/bureau-hooks.ts';
+import { clockTime, dayLabel } from '~/src/routes/health/health-times.ts';
 import { HOOKS_COPY } from './hook-copy.ts';
 import {
   anyScopeOf,

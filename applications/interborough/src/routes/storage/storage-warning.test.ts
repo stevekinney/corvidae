@@ -7,7 +7,7 @@ import { HttpClient } from '@lostgradient/weft';
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/svelte';
 import { afterEach, describe, expect, test } from 'bun:test';
 
-import { router } from '../../lib/router.svelte.ts';
+import { router } from '~/src/lib/router.svelte.ts';
 import StorageRouteHarness from './storage-route-test-harness.test-harness.svelte';
 import { serveStorage } from './storage-server.test-support.ts';
 

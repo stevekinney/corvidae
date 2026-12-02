@@ -1,13 +1,13 @@
 /** How the Memory page words a memory's facts. */
 
-import { MEMORY_COPY } from '../../app/copy/memory.ts';
-import { calendarDay, clockTime, viewerTimeZone } from '../../lib/format/clock.ts';
+import { MEMORY_COPY } from '~/src/application/copy/memory.ts';
+import { calendarDay, clockTime, viewerTimeZone } from '~/src/lib/format/clock.ts';
 import type {
   Memory,
   MemoryFault,
   MemoryHistoryEntry,
   MemoryLineage,
-} from '../../lib/memory-client.ts';
+} from '~/src/lib/memory-client.ts';
 
 /** The words for `value` from `words`, or the value itself when the Bureau names one the page does not know. */
 export function labelFor(words: Readonly<Record<string, string>>, value: string): string {

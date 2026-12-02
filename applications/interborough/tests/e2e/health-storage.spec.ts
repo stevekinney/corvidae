@@ -17,9 +17,9 @@ import type { APIRequestContext, Locator, Page, Route } from '@playwright/test';
 import { dirname } from 'node:path';
 
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
-import { SAMPLE_NOW, SAMPLE_TIME_ZONE } from '../../fixtures/sample-now.ts';
-import { formatBytes } from '../../src/lib/format/index.ts';
-import type { HostPaths } from '../../src/lib/host-paths.ts';
+import { SAMPLE_NOW, SAMPLE_TIME_ZONE } from '~/fixtures/sample-now.ts';
+import { formatBytes } from '~/src/lib/format/index.ts';
+import type { HostPaths } from '~/src/lib/host-paths.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { E2E_SHOWCASE_URL } from './e2e-constants.ts';
 import { expect, test } from './fixtures.ts';

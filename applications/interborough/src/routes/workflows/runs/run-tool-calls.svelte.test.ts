@@ -6,16 +6,16 @@ import { cleanup, fireEvent, render, waitFor } from '@testing-library/svelte';
 import { afterEach, describe, expect, test } from 'bun:test';
 
 import { quietFor } from '@lostgradient/testing/wait-until';
-import { TASK_COPY } from '../../../app/copy/tasks.ts';
-import { RETRY_LABEL } from '../../../app/copy/views.ts';
+import { TASK_COPY } from '~/src/application/copy/tasks.ts';
+import { RETRY_LABEL } from '~/src/application/copy/views.ts';
 import {
   humanWaitFixture,
   taskFixture,
   toolApprovalFixture,
-} from '../../../lib/bureau-fixtures.test-support.ts';
-import { createQueryClient } from '../../../lib/query.ts';
-import { bureau, landAt } from '../../chat/pages.test-support.ts';
-import QueryPage from '../../chat/query-page.test-harness.svelte';
+} from '~/src/lib/bureau-fixtures.test-support.ts';
+import QueryPage from '~/src/lib/query-page.test-harness.svelte';
+import { createQueryClient } from '~/src/lib/query.ts';
+import { bureau, landAt } from '~/src/lib/route-component.test-support.ts';
 import RunToolCalls from './run-tool-calls.svelte';
 import Harness from './run-tool-calls.test-harness.svelte';
 

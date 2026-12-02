@@ -20,10 +20,10 @@
 
 import type { ApprovalResolution } from '@lostgradient/cinder';
 
-import { AGENT_EDITOR_COPY } from '../../app/copy/agents.ts';
-import { agentFaultOf, tryAgent, type AgentDefinitionInput } from '../../lib/agent-definitions.ts';
-import { deleteContext, wireCodeOf, type Fetcher } from '../../lib/bureau-client.ts';
-import { ChatSessionState } from '../chat/chat-session.svelte.ts';
+import { AGENT_EDITOR_COPY } from '~/src/application/copy/agents.ts';
+import { agentFaultOf, tryAgent, type AgentDefinitionInput } from '~/src/lib/agent-definitions.ts';
+import { deleteContext, wireCodeOf, type Fetcher } from '~/src/lib/bureau-client.ts';
+import { ChatSessionState } from '~/src/routes/chat/chat-session.svelte.ts';
 
 /** Where the trial is: waiting for a first message, starting the chat, or in the chat. */
 export type TryPhase = 'idle' | 'starting' | 'chatting';

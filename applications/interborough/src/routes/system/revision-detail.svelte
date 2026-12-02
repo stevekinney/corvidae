@@ -16,8 +16,8 @@
   } from '@lostgradient/cinder';
   import { createQuery } from '@tanstack/svelte-query';
 
-  import { getClient } from '../../lib/client.ts';
-  import { queryKeys } from '../../lib/query.ts';
+  import { getClient } from '~/src/lib/client.ts';
+  import { queryKeys } from '~/src/lib/query.ts';
   import QueryFaultBanner from './query-fault-banner.svelte';
   import { revisionDetail } from './revision-detail-view.ts';
 

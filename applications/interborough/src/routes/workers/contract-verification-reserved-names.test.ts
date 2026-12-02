@@ -5,7 +5,7 @@
  */
 import { describe, expect, test } from 'bun:test';
 
-import type { RegistrySnapshotSource } from '../system/registry-view.ts';
+import type { RegistrySnapshotSource } from '~/src/routes/system/registry-view.ts';
 import {
   matchingCheckout,
   REGISTRY_HASHES,

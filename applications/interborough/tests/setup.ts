@@ -30,7 +30,7 @@ import { Window } from 'happy-dom';
 
 import { configureAsyncUtilityDeadline, sveltePlugin } from '@lostgradient/testing';
 
-import { setAnswerUndoMilliseconds } from '../src/lib/answer-undo.ts';
+import { setAnswerUndoMilliseconds } from '~/src/lib/answer-undo.ts';
 
 declare module 'bun:test' {
   interface Matchers<T = unknown> extends TestingLibraryMatchers<
@@ -241,7 +241,7 @@ afterEach(() => {
 // The chat pages' session registry is a module-scope singleton too (COR-2293 B2): a chat page a
 // test unmounts with a run still going is retained for a route return, which in a test run would
 // be the next test's page reusing this test's session and its stubs. Each test starts with none.
-const { chatSessions } = await import('../src/routes/chat/chat-session-registry.svelte.ts');
+const { chatSessions } = await import('~/src/routes/chat/chat-session-registry.svelte.ts');
 afterEach(() => {
   chatSessions.dispose();
 });

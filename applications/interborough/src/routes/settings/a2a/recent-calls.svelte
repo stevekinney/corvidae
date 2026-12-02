@@ -16,14 +16,14 @@
   import { Activity } from '@lucide/svelte';
   import { createQuery } from '@tanstack/svelte-query';
 
-  import { A2A_COPY } from '../../../app/copy/a2a.ts';
-  import { getRecentCalls } from '../../../lib/a2a-calls.ts';
-  import { agentLabel } from '../../../lib/agent-label.ts';
-  import { faultErrorStateAdvice } from '../../../lib/faults.ts';
-  import { createBureauClient } from '../../../lib/bureau-api.ts';
-  import type { AgentSummary } from '../../../lib/bureau-client.ts';
-  import { queryKeys } from '../../../lib/query.ts';
-  import { getPrincipalStore, principalQueryScope } from '../../../lib/scopes.svelte.ts';
+  import { A2A_COPY } from '~/src/application/copy/a2a.ts';
+  import { getRecentCalls } from '~/src/lib/a2a-calls.ts';
+  import { agentLabel } from '~/src/lib/agent-label.ts';
+  import { faultErrorStateAdvice } from '~/src/lib/faults.ts';
+  import { createBureauClient } from '~/src/lib/bureau-api.ts';
+  import type { AgentSummary } from '~/src/lib/bureau-client.ts';
+  import { queryKeys } from '~/src/lib/query.ts';
+  import { getPrincipalStore, principalQueryScope } from '~/src/lib/scopes.svelte.ts';
 
   interface Props {
     /** The agents the host lists, which name an agent a call reached by its display name. */

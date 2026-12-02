@@ -11,7 +11,7 @@ import type { HttpClient, WorkflowSummary } from '@lostgradient/weft';
 import { HttpClientError } from '@lostgradient/weft/client';
 import type { QueryKey } from '@tanstack/svelte-query';
 
-import type { WorkflowActiveRevisionClient } from '../../../lib/workflow-revision.ts';
+import type { WorkflowActiveRevisionClient } from '~/src/lib/workflow-revision.ts';
 
 /** How many children or siblings are read; the rest are counted. */
 export const RELATED_LIMIT = 50;

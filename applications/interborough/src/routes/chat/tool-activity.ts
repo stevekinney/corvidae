@@ -17,9 +17,9 @@ import { parseStepRowIdentifier } from '@lostgradient/operative/message-identifi
 
 import { humanizeIdentifier, type ToolCallRailCall } from '@lostgradient/cinder';
 
-import { CHAT_COPY } from '../../app/copy/chat.ts';
-import { resultSummary } from '../../lib/tool-text.ts';
-import { workflowTypePath } from '../../lib/workflow-type-paths.ts';
+import { CHAT_COPY } from '~/src/application/copy/chat.ts';
+import { resultSummary } from '~/src/lib/tool-text.ts';
+import { workflowTypePath } from '~/src/lib/workflow-type-paths.ts';
 import {
   continuesAfterDecision,
   decidedLine,

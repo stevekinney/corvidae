@@ -8,9 +8,12 @@
   import type { HttpClient } from '@lostgradient/weft';
   import { untrack } from 'svelte';
 
-  import { provideConnection, type ConnectionMonitor } from '../../../app/connection.svelte.ts';
-  import RouteOutletHarness from '../../../app/shell/route-outlet.test-harness.svelte';
-  import type { AuthorizationScope } from '../../../lib/scopes.svelte.ts';
+  import {
+    provideConnection,
+    type ConnectionMonitor,
+  } from '~/src/application/connection.svelte.ts';
+  import RouteOutletHarness from '~/src/application/shell/route-outlet.test-harness.svelte';
+  import type { AuthorizationScope } from '~/src/lib/scopes.svelte.ts';
 
   interface Props {
     /** The client the views read through. */

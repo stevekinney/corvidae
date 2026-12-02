@@ -6,7 +6,7 @@
  */
 import type { ScheduleRevisionPolicy } from '@lostgradient/weft';
 
-import { FRESH_START_REVISION_HEDGE } from '../../lib/workflow-revision.ts';
+import { FRESH_START_REVISION_HEDGE } from '~/src/lib/workflow-revision.ts';
 
 export interface RevisionPolicyDescriptor {
   readonly value: ScheduleRevisionPolicy;

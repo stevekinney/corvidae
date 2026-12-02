@@ -23,25 +23,25 @@ import {
   type CreateQueryResult,
 } from '@tanstack/svelte-query';
 
-import { useBureauEventsLive, useFleetEventsLive } from '../../app/live-polling.svelte.ts';
-import { showFault } from '../../app/toast-host.svelte';
+import { useBureauEventsLive, useFleetEventsLive } from '~/src/application/live-polling.svelte.ts';
+import { showFault } from '~/src/application/toast-host.svelte';
 import {
   isReviewNoLongerWaiting,
   listBureauReviews,
   listPendingReviews,
   type BureauReview,
   type ListedReview,
-} from '../../lib/bureau-reviews.ts';
-import { respondToTask, type TaskRespondAnswer } from '../../lib/bureau-tasks.ts';
-import { faultTreatment } from '../../lib/faults.ts';
-import { queryKeys } from '../../lib/query.ts';
-import { invalidateReviewQueries } from '../../lib/review-queries.ts';
+} from '~/src/lib/bureau-reviews.ts';
+import { respondToTask, type TaskRespondAnswer } from '~/src/lib/bureau-tasks.ts';
+import { faultTreatment } from '~/src/lib/faults.ts';
+import { queryKeys } from '~/src/lib/query.ts';
+import { invalidateReviewQueries } from '~/src/lib/review-queries.ts';
 import {
   getPrincipalStore,
   hasPrincipalStore,
   principalQueryScope,
   type Principal,
-} from '../../lib/scopes.svelte.ts';
+} from '~/src/lib/scopes.svelte.ts';
 
 /** How often the list and the count ask what is waiting, while the feed that carries it is not live. */
 export const REVIEW_POLL_MILLISECONDS = 5_000;

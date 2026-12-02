@@ -21,7 +21,7 @@
   } from '@lostgradient/cinder';
   import { useQueryClient } from '@tanstack/svelte-query';
 
-  import { MODELS_COPY } from '../../../app/copy/models.ts';
+  import { MODELS_COPY } from '~/src/application/copy/models.ts';
   import { maskedKey, providerCreditsPage, providerKeyPage } from './format-model.ts';
   import { KeyFlow } from './key-flow.svelte.ts';
   import {

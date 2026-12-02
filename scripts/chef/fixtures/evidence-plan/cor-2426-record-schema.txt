@@ -1,6 +1,6 @@
 applications/interborough/scripts/design-review-capture.test.ts
 applications/interborough/scripts/design-review-capture.ts
-applications/interborough/src/app/copy/reviews.ts
+applications/interborough/src/application/copy/reviews.ts
 applications/interborough/src/lib/bureau-reviews.ts
 applications/interborough/src/lib/bureau-world.test-support.ts
 applications/interborough/src/lib/format/clock.ts

@@ -4,12 +4,12 @@
  * Bureau's order, which is most recent first, so nothing here sorts. A row states no capacity or
  * threshold figure: only what was measured.
  */
-import { agentLabel } from '../../lib/agent-label.ts';
-import type { AttentionItem } from '../../lib/bureau-attention.ts';
-import { formatCost } from '../../lib/format/cost.ts';
-import { hookPath } from '../../lib/identifier-paths.ts';
-import { scheduleDetailPath, workflowDetailPath } from '../../lib/router.svelte.ts';
-import { providerDisplayName } from '../settings/models/format-model.ts';
+import { agentLabel } from '~/src/lib/agent-label.ts';
+import type { AttentionItem } from '~/src/lib/bureau-attention.ts';
+import { formatCost } from '~/src/lib/format/cost.ts';
+import { hookPath } from '~/src/lib/identifier-paths.ts';
+import { scheduleDetailPath, workflowDetailPath } from '~/src/lib/router.svelte.ts';
+import { providerDisplayName } from '~/src/routes/settings/models/format-model.ts';
 import { HEALTH_ATTENTION_COPY as copy } from './health-copy.ts';
 import { clockTime, dayLabel, joinWords } from './health-times.ts';
 

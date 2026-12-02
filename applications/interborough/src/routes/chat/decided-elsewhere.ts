@@ -11,7 +11,7 @@
  * the same review at another round is a different approval, and what this page shows of the old one
  * is out of date.
  */
-import type { BureauReview } from '../../lib/bureau-reviews.ts';
+import type { BureauReview } from '~/src/lib/bureau-reviews.ts';
 
 /** What a read of the pending reviews shows to be decided. */
 export type DecidedReviews = {

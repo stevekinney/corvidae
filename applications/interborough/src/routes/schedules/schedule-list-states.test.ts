@@ -13,11 +13,11 @@ import { afterEach, beforeEach, describe, expect, jest, test } from 'bun:test';
 import { Window } from 'happy-dom';
 import { flushSync } from 'svelte';
 
-import { ConnectionMonitor } from '../../app/connection.svelte.ts';
-import { SCHEDULE_COPY } from '../../app/copy/schedules.ts';
-import { installFetchImplementation } from '../../lib/live-source/fetch.test-support.ts';
-import { queryKeys } from '../../lib/query.ts';
-import { router } from '../../lib/router.svelte.ts';
+import { ConnectionMonitor } from '~/src/application/connection.svelte.ts';
+import { SCHEDULE_COPY } from '~/src/application/copy/schedules.ts';
+import { installFetchImplementation } from '~/src/lib/live-source/fetch.test-support.ts';
+import { queryKeys } from '~/src/lib/query.ts';
+import { router } from '~/src/lib/router.svelte.ts';
 import {
   codeDefinition,
   emptyWorld,
@@ -25,7 +25,7 @@ import {
   scheduleFixture,
   type WorkflowStub,
   type World,
-} from '../../lib/workflow-world.test-support.ts';
+} from '~/src/lib/workflow-world.test-support.ts';
 import IndexHarness from './index-test-harness.test-harness.svelte';
 import {
   LIST_LOADING_DELAY_MILLISECONDS,

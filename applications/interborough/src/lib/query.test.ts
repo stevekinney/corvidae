@@ -183,7 +183,7 @@ describe('createQueryClient — keepPreviousData on paginated/filtered lists onl
 
 describe('createQueryClient — mutation error reports a toast via the fault mapping', () => {
   test('a mutation failure shows a toast built from the classified treatment', async () => {
-    const toastHostModule = await import('../app/toast-host.svelte');
+    const toastHostModule = await import('~/src/application/toast-host.svelte');
     const ToastHost = toastHostModule.default;
     const { findByText } = render(ToastHost);
 

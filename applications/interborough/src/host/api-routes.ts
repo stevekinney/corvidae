@@ -29,8 +29,8 @@
 import { BureauError, WorkflowInputInvalidError } from '@lostgradient/bureau';
 import type { z } from 'zod';
 
-import { API_SCOPES, type ApiScope } from '../lib/api-scopes.ts';
-import { HOST_SESSION_ROUTE, type HostSession } from '../lib/host-session.ts';
+import { API_SCOPES, type ApiScope } from '~/src/lib/api-scopes.ts';
+import { HOST_SESSION_ROUTE, type HostSession } from '~/src/lib/host-session.ts';
 import {
   agentList,
   chatParameters,

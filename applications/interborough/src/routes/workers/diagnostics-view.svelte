@@ -5,9 +5,9 @@
    */
   import { Badge, Button, EmptyState } from '@lostgradient/cinder';
 
-  import { keyedByOccurrence } from '../../lib/list-keys.ts';
-  import { formatRelativeTime, truncateId } from '../../lib/format/index.ts';
-  import { router, workflowDetailPath } from '../../lib/router.svelte.ts';
+  import { keyedByOccurrence } from '~/src/lib/list-keys.ts';
+  import { formatRelativeTime, truncateId } from '~/src/lib/format/index.ts';
+  import { router, workflowDetailPath } from '~/src/lib/router.svelte.ts';
   import { DIAGNOSTIC_GUIDANCE } from './diagnostics-guidance.ts';
   import { workerDeepLink } from './provenance-filters.ts';
   import type { TaskDiagnosticItem, TaskDiagnosticsSummary } from './worker-catalog-types.ts';

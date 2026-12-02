@@ -8,8 +8,8 @@
 import type { APIRequestContext, Page } from '@playwright/test';
 
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
-import { SETTINGS_COPY } from '../../src/app/copy/settings.ts';
-import { NOTIFICATION_COPY, PALETTE_COPY, SHORTCUT_COPY } from '../../src/app/copy/shell.ts';
+import { SETTINGS_COPY } from '~/src/application/copy/settings.ts';
+import { NOTIFICATION_COPY, PALETTE_COPY, SHORTCUT_COPY } from '~/src/application/copy/shell.ts';
 import { createAgentFile, readCatalog, removeAgent } from './agent-support.ts';
 import { assertedWidths } from './asserted-widths.ts';
 import { deleteChats, newThreadId, runToEnd } from './chat-support.ts';

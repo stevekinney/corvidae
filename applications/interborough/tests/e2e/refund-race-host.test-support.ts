@@ -9,10 +9,10 @@ import inspectors from '@lostgradient/plugin-inspectors';
 import { BunSQLiteStorage } from '@lostgradient/storage-bun-sqlite';
 import { createToolbox } from 'armorer';
 import * as client from 'openid-client';
-import { processEnvironment } from '../../src/host/environment-configuration.ts';
-import { startHost } from '../../src/host/host.ts';
-import { reviewedRefundContribution } from '../../src/host/refund-operations.ts';
-import { durableApprovalStore } from '../../src/host/server-integration/refund.test-support.ts';
+import { processEnvironment } from '~/src/host/environment-configuration.ts';
+import { startHost } from '~/src/host/host.ts';
+import { reviewedRefundContribution } from '~/src/host/refund-operations.ts';
+import { durableApprovalStore } from '~/src/host/server-integration/refund.test-support.ts';
 
 type Configuration = {
   environment: Record<string, string>;

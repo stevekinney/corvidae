@@ -14,9 +14,9 @@ import { quietFor } from '@lostgradient/testing/wait-until';
 import {
   applyFleetEventFrame,
   applyScheduleFleetFrame,
-} from '../../lib/live-source/cache-integration.ts';
-import type { FleetEventFrame } from '../../lib/live-source/fleet-event-source.svelte.ts';
-import { AUTHORIZATION_SCOPES, principalQueryScope } from '../../lib/scopes.svelte.ts';
+} from '~/src/lib/live-source/cache-integration.ts';
+import type { FleetEventFrame } from '~/src/lib/live-source/fleet-event-source.svelte.ts';
+import { AUTHORIZATION_SCOPES, principalQueryScope } from '~/src/lib/scopes.svelte.ts';
 import ScheduleLastFireHarness from './schedule-last-fire-test-harness.test-harness.svelte';
 import { scheduleRunHistoryQueryKey } from './schedule-queries.ts';
 

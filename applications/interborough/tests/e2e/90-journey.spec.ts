@@ -17,11 +17,11 @@
  */
 import type { APIRequestContext, Page } from '@playwright/test';
 
-import { AGENT_EDITOR_COPY } from '../../src/app/copy/agents.ts';
-import { MEMORY_COPY } from '../../src/app/copy/memory.ts';
-import { TASK_COPY } from '../../src/app/copy/tasks.ts';
-import { WORKFLOW_COPY } from '../../src/app/copy/workflows.ts';
-import { describeCadence } from '../../src/routes/schedules/cadence.ts';
+import { AGENT_EDITOR_COPY } from '~/src/application/copy/agents.ts';
+import { MEMORY_COPY } from '~/src/application/copy/memory.ts';
+import { TASK_COPY } from '~/src/application/copy/tasks.ts';
+import { WORKFLOW_COPY } from '~/src/application/copy/workflows.ts';
+import { describeCadence } from '~/src/routes/schedules/cadence.ts';
 import { addTools, bureau, readAgent, removeAgent } from './agent-support.ts';
 import { conversation, untilChatLoaded } from './chat-support.ts';
 import { E2E_BARRIER_URL, E2E_JOURNEY_URL } from './e2e-constants.ts';

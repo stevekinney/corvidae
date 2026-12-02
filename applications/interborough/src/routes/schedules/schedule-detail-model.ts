@@ -18,9 +18,9 @@ import {
 
 import type { ScheduleSummary } from '@lostgradient/weft';
 
-import { SCHEDULE_COPY } from '../../app/copy/schedules.ts';
-import { AGENT_RUN_TYPE } from '../../lib/schedule-kinds.ts';
-import type { WorkflowFileListing } from '../../lib/workflow-files.ts';
+import { SCHEDULE_COPY } from '~/src/application/copy/schedules.ts';
+import { AGENT_RUN_TYPE } from '~/src/lib/schedule-kinds.ts';
+import type { WorkflowFileListing } from '~/src/lib/workflow-files.ts';
 import { cadenceToScheduleValue, describeCadence } from './cadence.ts';
 import { cadenceText } from './schedule-cadence-text.ts';
 import { cadenceClause } from './schedule-presentation.ts';

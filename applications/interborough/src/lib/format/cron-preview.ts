@@ -5,7 +5,7 @@
  * integration bugs in `src/lib/**`" allowance): `./index.ts`'s generic
  * formatters (`truncateId`/`formatDuration`/`formatBytes`/
  * `formatRelativeTime`) are imported eagerly by the shell chrome
- * (`src/app/shell/notification-bell.svelte`'s relative-time column), and
+ * (`src/application/shell/notification-bell.svelte`'s relative-time column), and
  * bundling `cron-parser` into that same file pulled the whole cron-parsing
  * dependency into the app's eager entry chunk for every consumer of any
  * formatter, not just Schedule-domain ones — a measured +31 KB gzip

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import WorkflowList from '../workflows/list/workflow-list.svelte';
+  import WorkflowList from '~/src/routes/workflows/list/workflow-list.svelte';
   import HealthFrame from './health-frame.svelte';
 </script>
 

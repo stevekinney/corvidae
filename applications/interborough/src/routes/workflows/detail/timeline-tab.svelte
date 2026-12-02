@@ -44,14 +44,14 @@
     WorkflowFinalizerStatus,
     WorkflowTimelineEntry,
   } from '@lostgradient/weft';
-  import type { WorkflowReadState as WorkflowState } from '../../../lib/client.ts';
+  import type { WorkflowReadState as WorkflowState } from '~/src/lib/client.ts';
   import { untrack } from 'svelte';
 
-  import { RETRY_LABEL } from '../../../app/copy/views.ts';
-  import { RUN_STEPS_COPY, RUN_DETAIL_COPY } from '../../../app/copy/runs.ts';
-  import { faultErrorStateAdvice } from '../../../lib/faults.ts';
-  import { routerSelectionLocationFor } from '../../../lib/router-selection-location.ts';
-  import { router } from '../../../lib/router.svelte.ts';
+  import { RETRY_LABEL } from '~/src/application/copy/views.ts';
+  import { RUN_STEPS_COPY, RUN_DETAIL_COPY } from '~/src/application/copy/runs.ts';
+  import { faultErrorStateAdvice } from '~/src/lib/faults.ts';
+  import { routerSelectionLocationFor } from '~/src/lib/router-selection-location.ts';
+  import { router } from '~/src/lib/router.svelte.ts';
   import LogLines from '../runs/log-lines.svelte';
   import {
     LOGS_OPERATION,
@@ -97,7 +97,7 @@
     getPrincipalStore,
     hasPrincipalStore,
     principalQueryScope,
-  } from '../../../lib/scopes.svelte.ts';
+  } from '~/src/lib/scopes.svelte.ts';
 
   interface TimelineTabProps {
     readonly client: {

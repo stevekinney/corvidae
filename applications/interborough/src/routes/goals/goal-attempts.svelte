@@ -10,9 +10,9 @@
   import { DataList, EmptyState, StackedListItem, StatusDot } from '@lostgradient/cinder';
   import { Target } from '@lucide/svelte';
 
-  import { GOALS_COPY } from '../../app/copy/goals.ts';
-  import { clockTime } from '../../lib/format/clock.ts';
-  import { router, workflowDetailPath } from '../../lib/router.svelte.ts';
+  import { GOALS_COPY } from '~/src/application/copy/goals.ts';
+  import { clockTime } from '~/src/lib/format/clock.ts';
+  import { router, workflowDetailPath } from '~/src/lib/router.svelte.ts';
   import type { AttemptRow } from './goal-page-rows.ts';
 
   interface Props {

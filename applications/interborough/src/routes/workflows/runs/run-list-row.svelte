@@ -14,14 +14,14 @@
     type StackedListItemPhoneWidth,
   } from '@lostgradient/cinder';
 
-  import { COST_COPY } from '../../../app/copy/cost.ts';
-  import { RUN_ATTENTION_COPY } from '../../../app/copy/run-attention.ts';
-  import { TASK_COPY } from '../../../app/copy/tasks.ts';
-  import { WORKFLOW_COPY } from '../../../app/copy/workflows.ts';
-  import { clockTime } from '../../../lib/format/clock.ts';
-  import { formatAttemptsCost } from '../../../lib/format/cost.ts';
-  import { phoneViewport } from '../../../lib/phone-viewport.svelte.ts';
-  import { router, workflowDetailPath } from '../../../lib/router.svelte.ts';
+  import { COST_COPY } from '~/src/application/copy/cost.ts';
+  import { RUN_ATTENTION_COPY } from '~/src/application/copy/run-attention.ts';
+  import { TASK_COPY } from '~/src/application/copy/tasks.ts';
+  import { WORKFLOW_COPY } from '~/src/application/copy/workflows.ts';
+  import { clockTime } from '~/src/lib/format/clock.ts';
+  import { formatAttemptsCost } from '~/src/lib/format/cost.ts';
+  import { phoneViewport } from '~/src/lib/phone-viewport.svelte.ts';
+  import { router, workflowDetailPath } from '~/src/lib/router.svelte.ts';
   import { runLineTwo, runStatusWord, type RunRow } from './run-rows.ts';
 
   interface Props {

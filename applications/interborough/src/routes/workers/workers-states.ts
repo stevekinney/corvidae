@@ -5,7 +5,7 @@
  */
 import { HttpClientError } from '@lostgradient/weft/client';
 
-import { classifyFault, isNetworkFailure } from '../../lib/faults.ts';
+import { classifyFault, isNetworkFailure } from '~/src/lib/faults.ts';
 import { WORKER_COPY } from './worker-copy.ts';
 
 /** The states of the page with no worker list: being read, empty, failed, or stopped by the person. */

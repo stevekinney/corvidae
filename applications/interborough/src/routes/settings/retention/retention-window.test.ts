@@ -11,7 +11,7 @@ import { builtInSettingDefaults, SETTINGS_WITHOUT_DEFAULT } from '@lostgradient/
 import { DEFAULT_EPISODIC_RETENTION_MILLISECONDS } from '@lostgradient/memory';
 import { describe, expect, test } from 'bun:test';
 
-import type { SchemaNode } from '../../../lib/bureau-settings.ts';
+import type { SchemaNode } from '~/src/lib/bureau-settings.ts';
 import { PUBLISHED_SCHEMA } from '../settings-fixtures.test-support.ts';
 import {
   isRetentionWindowNode,

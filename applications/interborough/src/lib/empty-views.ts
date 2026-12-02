@@ -1,7 +1,7 @@
 /**
  * The views whose probe found nothing to list, asked again when the thing they list may have
  * arrived (COR-1725). A probe that answers `empty` is the one the frame used to ask on a timer
- * (`recheckMs`, `app/view-probes.ts`); an event that can add the first item asks it once instead.
+ * (`recheckMs`, `application/view-probes.ts`); an event that can add the first item asks it once instead.
  */
 import type { Query, QueryClient } from '@tanstack/svelte-query';
 

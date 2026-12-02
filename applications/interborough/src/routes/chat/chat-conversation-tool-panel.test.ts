@@ -8,9 +8,9 @@
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/svelte';
 import { afterEach, describe, expect, test } from 'bun:test';
 
+import { bureau, CONTEXT, landAt } from '~/src/lib/route-component.test-support.ts';
+import ChatToasts from '~/src/lib/toast-page.test-harness.svelte';
 import ChatConversation from './chat-conversation.svelte';
-import ChatToasts from './chat-toasts.test-harness.svelte';
-import { bureau, CONTEXT, landAt } from './pages.test-support.ts';
 
 let restore: (() => void) | undefined;
 afterEach(() => {

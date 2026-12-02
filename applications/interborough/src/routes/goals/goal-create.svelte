@@ -20,17 +20,17 @@
   import { createMutation, createQuery, useQueryClient } from '@tanstack/svelte-query';
   import { tick, untrack } from 'svelte';
 
-  import { AGENT_EDITOR_COPY } from '../../app/copy/agents.ts';
-  import { GOALS_COPY } from '../../app/copy/goals.ts';
-  import { RETRY_LABEL } from '../../app/copy/views.ts';
-  import { listAgents } from '../../lib/bureau-client.ts';
-  import { createGoal, getGoal, type GoalCreated } from '../../lib/bureau-goals.ts';
-  import { listValidators } from '../../lib/bureau-validators.ts';
-  import { faultErrorStateAdvice } from '../../lib/faults.ts';
-  import { getProviders } from '../../lib/host-providers.ts';
-  import { goalPath } from '../../lib/identifier-paths.ts';
-  import { queryKeys } from '../../lib/query.ts';
-  import { router } from '../../lib/router.svelte.ts';
+  import { AGENT_EDITOR_COPY } from '~/src/application/copy/agents.ts';
+  import { GOALS_COPY } from '~/src/application/copy/goals.ts';
+  import { RETRY_LABEL } from '~/src/application/copy/views.ts';
+  import { listAgents } from '~/src/lib/bureau-client.ts';
+  import { createGoal, getGoal, type GoalCreated } from '~/src/lib/bureau-goals.ts';
+  import { listValidators } from '~/src/lib/bureau-validators.ts';
+  import { faultErrorStateAdvice } from '~/src/lib/faults.ts';
+  import { getProviders } from '~/src/lib/host-providers.ts';
+  import { goalPath } from '~/src/lib/identifier-paths.ts';
+  import { queryKeys } from '~/src/lib/query.ts';
+  import { router } from '~/src/lib/router.svelte.ts';
   import { configurationIssuesOf, createFailure } from './goal-form-failure.ts';
   import {
     defaultAgentName,

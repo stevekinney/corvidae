@@ -24,8 +24,8 @@
    */
   import { ErrorState, Skeleton } from '@lostgradient/cinder';
 
-  import { RETRY_LABEL } from '../../../app/copy/views.ts';
-  import { TASK_COPY } from '../../../app/copy/tasks.ts';
+  import { RETRY_LABEL } from '~/src/application/copy/views.ts';
+  import { TASK_COPY } from '~/src/application/copy/tasks.ts';
   import { runDayGroup } from './run-rows.ts';
 
   interface Props {

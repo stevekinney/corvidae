@@ -2,7 +2,7 @@
  * The Hooks list in the states of its board (COR-2022, rows 84a-84k and 85l-85z): the sample
  * world's five hooks, nothing yet, filters that match nothing, a read in progress, a read that
  * failed with nothing to show, one that failed over hooks on screen, and a hook that gave up. The
- * page keeps its header in every one of them (`ownsStates` in `src/app/views.ts`), so each is read
+ * page keeps its header in every one of them (`ownsStates` in `src/application/views.ts`), so each is read
  * at the header as well as the body. The showcase host holds the sample world's hooks, so a state
  * that is not that world is drawn by answering `bureau.hooks.list` differently, which is also the
  * probe the view frame makes. Each state is a named capture for the design review. The timings the
@@ -15,12 +15,8 @@
 import type { Page } from '@playwright/test';
 
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
-import {
-  SAMPLE_NOW,
-  SAMPLE_NOW_MILLISECONDS,
-  SAMPLE_TIME_ZONE,
-} from '../../fixtures/sample-now.ts';
-import { designReviewCaptureDirectory } from '../../scripts/environment-configuration.ts';
+import { SAMPLE_NOW, SAMPLE_NOW_MILLISECONDS, SAMPLE_TIME_ZONE } from '~/fixtures/sample-now.ts';
+import { designReviewCaptureDirectory } from '~/scripts/environment-configuration.ts';
 import { assertedWidths } from './asserted-widths.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { E2E_SHOWCASE_URL } from './e2e-constants.ts';

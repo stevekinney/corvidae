@@ -3,7 +3,7 @@
   import type { HttpClient } from '@lostgradient/weft';
 
   import type { QueryClient } from '@tanstack/svelte-query';
-  import type { AuthorizationScope } from '../../lib/scopes.svelte.ts';
+  import type { AuthorizationScope } from '~/src/lib/scopes.svelte.ts';
 
   import ScheduleLastFire from './schedule-last-fire.svelte';
   import SchedulesTestHarness from './schedules-test-harness.test-harness.svelte';

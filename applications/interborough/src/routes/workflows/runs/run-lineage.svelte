@@ -14,14 +14,14 @@
    */
   import { createQuery } from '@tanstack/svelte-query';
 
-  import { RUN_DETAIL_COPY } from '../../../app/copy/runs.ts';
-  import { getContext, type ChatContext } from '../../../lib/bureau-client.ts';
-  import type { Goal } from '../../../lib/bureau-goals.ts';
-  import type { BureauSchedule } from '../../../lib/bureau-schedules.ts';
-  import { getTask, type TaskView } from '../../../lib/bureau-tasks.ts';
-  import { dayStamp, viewerTimeZone } from '../../../lib/format/clock.ts';
-  import { usePluginTitle } from '../../../lib/plugin-title.svelte.ts';
-  import { scheduleDetailPath } from '../../../lib/router.svelte.ts';
+  import { RUN_DETAIL_COPY } from '~/src/application/copy/runs.ts';
+  import { getContext, type ChatContext } from '~/src/lib/bureau-client.ts';
+  import type { Goal } from '~/src/lib/bureau-goals.ts';
+  import type { BureauSchedule } from '~/src/lib/bureau-schedules.ts';
+  import { getTask, type TaskView } from '~/src/lib/bureau-tasks.ts';
+  import { dayStamp, viewerTimeZone } from '~/src/lib/format/clock.ts';
+  import { usePluginTitle } from '~/src/lib/plugin-title.svelte.ts';
+  import { scheduleDetailPath } from '~/src/lib/router.svelte.ts';
   import { cadenceClauseOf } from './run-schedule-cadence.ts';
   import RunOrigin from './run-origin.svelte';
   import {

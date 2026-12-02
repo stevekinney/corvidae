@@ -33,27 +33,27 @@
   import { createMutation, createQuery, useQueryClient } from '@tanstack/svelte-query';
   import { tick, untrack, type Snippet } from 'svelte';
 
-  import { RETRY_LABEL } from '../../app/copy/views.ts';
-  import { WORKFLOW_COPY } from '../../app/copy/workflows.ts';
-  import { agentFaultOf } from '../../lib/agent-definitions.ts';
-  import { bureauClient } from '../../lib/bureau-api.ts';
-  import { getClient } from '../../lib/client.ts';
-  import { isNetworkFailure } from '../../lib/faults.ts';
-  import { queryKeys } from '../../lib/query.ts';
-  import { router, scheduleDetailPath, workflowRunPath } from '../../lib/router.svelte.ts';
-  import { getPrincipalStore, scopeGate } from '../../lib/scopes.svelte.ts';
-  import { startingSchedules } from '../../lib/workflow-catalog.ts';
-  import { startWorkflowFile } from '../../lib/workflow-files.ts';
-  import { workflowTypePath } from '../../lib/workflow-type-paths.ts';
+  import { RETRY_LABEL } from '~/src/application/copy/views.ts';
+  import { WORKFLOW_COPY } from '~/src/application/copy/workflows.ts';
+  import { agentFaultOf } from '~/src/lib/agent-definitions.ts';
+  import { bureauClient } from '~/src/lib/bureau-api.ts';
+  import { getClient } from '~/src/lib/client.ts';
+  import { isNetworkFailure } from '~/src/lib/faults.ts';
+  import { queryKeys } from '~/src/lib/query.ts';
+  import { router, scheduleDetailPath, workflowRunPath } from '~/src/lib/router.svelte.ts';
+  import { getPrincipalStore, scopeGate } from '~/src/lib/scopes.svelte.ts';
+  import { startingSchedules } from '~/src/lib/workflow-catalog.ts';
+  import { startWorkflowFile } from '~/src/lib/workflow-files.ts';
+  import { workflowTypePath } from '~/src/lib/workflow-type-paths.ts';
   import {
     browserTimeZone,
     scheduleValueTimeZone,
     scheduleValueToWireSpec,
-  } from '../schedules/cadence.ts';
-  import { MAX_NAME_LENGTH, takenNameOf } from '../schedules/new-schedule-model.ts';
-  import { createSchedule, fetchScheduleList } from '../schedules/schedule-queries.ts';
-  import { cadenceText } from '../schedules/schedule-cadence-text.ts';
-  import ScheduleWhen from '../schedules/schedule-when.svelte';
+  } from '~/src/routes/schedules/cadence.ts';
+  import { MAX_NAME_LENGTH, takenNameOf } from '~/src/routes/schedules/new-schedule-model.ts';
+  import { createSchedule, fetchScheduleList } from '~/src/routes/schedules/schedule-queries.ts';
+  import { cadenceText } from '~/src/routes/schedules/schedule-cadence-text.ts';
+  import ScheduleWhen from '~/src/routes/schedules/schedule-when.svelte';
   import {
     actionOffReason,
     inputIssuesOf,

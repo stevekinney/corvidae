@@ -14,29 +14,29 @@ import { afterEach, describe, expect, jest, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { flushSync } from 'svelte';
 
-import { ConnectionMonitor } from '../../app/connection.svelte.ts';
-import RouteOutletHarness from '../../app/shell/route-outlet.test-harness.svelte';
+import { ConnectionMonitor } from '~/src/application/connection.svelte.ts';
+import RouteOutletHarness from '~/src/application/shell/route-outlet.test-harness.svelte';
 import {
   installBureauStub,
   StubFault,
   type BureauStub,
-} from '../../lib/bureau-stub.test-support.ts';
-import { timesShowIn } from '../../lib/format/clock.ts';
-import { FleetEventSource } from '../../lib/live-source/fleet-event-source.svelte.ts';
-import { queryKeys } from '../../lib/query.ts';
-import { AUTHORIZATION_SCOPES } from '../../lib/scopes.svelte.ts';
+} from '~/src/lib/bureau-stub.test-support.ts';
+import { timesShowIn } from '~/src/lib/format/clock.ts';
+import { FleetEventSource } from '~/src/lib/live-source/fleet-event-source.svelte.ts';
+import { queryKeys } from '~/src/lib/query.ts';
+import { landAt } from '~/src/lib/route-component.test-support.ts';
+import { AUTHORIZATION_SCOPES } from '~/src/lib/scopes.svelte.ts';
 import {
   forbiddenVisibleText,
   PATH_ALLOWED_SELECTOR,
   visibleTextOutsideCopyControls,
-} from '../../lib/visible-text-rules.ts';
+} from '~/src/lib/visible-text-rules.ts';
 import {
   emptyWorld,
   installWorkflowWorld,
   runFixture,
   type WorkflowStub,
-} from '../../lib/workflow-world.test-support.ts';
-import { landAt } from '../chat/pages.test-support.ts';
+} from '~/src/lib/workflow-world.test-support.ts';
 import HealthCountsRow from './health-counts-row.svelte';
 
 let stub: BureauStub | undefined;
