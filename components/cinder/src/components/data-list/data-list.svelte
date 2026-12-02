@@ -130,7 +130,6 @@
   {#if insertionAnnouncement !== undefined}
     <li
       class="cinder-data-list-live"
-      role="presentation"
       data-announced={announcementText === '' ? undefined : ''}
     >
       <span role="status" aria-live="polite" aria-atomic="true">
