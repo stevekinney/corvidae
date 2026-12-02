@@ -130,7 +130,7 @@
     <col style="width: 7rem" />
     <col style="width: 10.25rem" />
     <col />
-    <col style="width: 6.5rem" />
+    <col style="width: 6.625rem" />
     <col style="width: 4.75rem" />
   </colgroup>
   <Table.Header {allSelected} {someSelected} onSelectAll={toggleAll}>
