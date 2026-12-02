@@ -4,6 +4,7 @@ import { join } from 'node:path';
 
 import { validateEvidence, type CollectedEvidence, type EvidenceExpectation } from './evidence.ts';
 import { withProviderTransitionLock, type ExecutionStateStore } from './execution-state.ts';
+import { GitHubRateLimitError } from './github-rate-limit.ts';
 import type { VerificationPlan } from './verification-plan.ts';
 
 export class CiEvidenceError extends Error {}
@@ -285,7 +286,9 @@ export async function reconcileCiEvidenceRequest(
     let observed: CiEvidenceObservation[];
     try {
       observed = await provider.findRuns(request);
-    } catch {
+    } catch (error) {
+      // A rate limit carries the retry time to the caller; the record stays as it is (COR-3004).
+      if (error instanceof GitHubRateLimitError) throw error;
       return previouslyObserved();
     }
     if (!Array.isArray(observed))
@@ -328,9 +331,10 @@ export async function reconcileCiEvidenceRequest(
       writeRecord(store, request.requestKey, record);
       try {
         await provider.dispatch(request);
-      } catch {
+      } catch (error) {
         record.state = 'unresolved';
         writeRecord(store, request.requestKey, record);
+        if (error instanceof GitHubRateLimitError) throw error;
         return { state: 'unresolved', requestKey: request.requestKey, runs: [] };
       }
     }

@@ -14,6 +14,7 @@ import {
 } from './ci-evidence.ts';
 import { collectProviderEvidence, type VerificationRequest } from './evidence.ts';
 import { createExecutionStateStore } from './execution-state.ts';
+import { GitHubRateLimitError } from './github-rate-limit.ts';
 import { createScenarios } from './scenario.test-support.ts';
 
 const scratch = join(process.cwd(), 'tmp/chef/p07-evidence');
@@ -73,6 +74,24 @@ scenarios.scenario('preflight failure leaves a new dispatch retryable', async ()
   );
   expect(source.dispatches).toBe(0);
   fail = false;
+  await reconcileCiEvidenceRequest(evidence, input, source);
+  expect(source.dispatches).toBe(1);
+});
+
+scenarios.scenario('a rate limit surfaces from reconciliation and dispatches nothing', async () => {
+  const evidence = store();
+  const input = request();
+  const source = provider([]);
+  const find = source.findRuns.bind(source);
+  const limit = new GitHubRateLimitError(429, new Date(0));
+  source.findRuns = async () => {
+    throw limit;
+  };
+  expect(await throwingRejectionOf(reconcileCiEvidenceRequest(evidence, input, source))).toThrow(
+    limit,
+  );
+  expect(source.dispatches).toBe(0);
+  source.findRuns = find;
   await reconcileCiEvidenceRequest(evidence, input, source);
   expect(source.dispatches).toBe(1);
 });

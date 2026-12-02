@@ -68,6 +68,10 @@
 // It prints the replacement file and digest to pass unchanged to `deliver.ts`; `--proof` performs
 // the authenticated attempt and artifact read but leaves the existing approval untouched.
 //
+// A GitHub rate limit stops the command with the provider's retry time: no further read, no
+// dispatch and no approval change (`github-rate-limit.ts`, COR-3004). The candidate preflight
+// records its run ID and verifies that run alone on the next entry.
+//
 // `check` runs what `deliver.ts` runs before it merges, without merging: it loads the request,
 // derives the current base, head and integration tree from git (`git fetch origin <default>`;
 // `--head`, else the worktree's HEAD), then `validateDeliveryVerification`,
@@ -130,6 +134,7 @@ import {
   type Authority,
   type ExecutionStateStore,
 } from './execution-state.ts';
+import { GitHubRateLimitError, rateLimitedRunner } from './github-rate-limit.ts';
 import { validateLandingEvidence } from './landing-evidence.ts';
 import { changedPaths } from './landing-plan.ts';
 import { createClient, LinearError, readProject } from './linear.ts';
@@ -845,8 +850,10 @@ export async function prepare(
                   automaticRun = reusable;
                   return;
                 }
-              } catch {
-                // The manually bound full run remains the only fallback after an unreadable receipt.
+              } catch (error) {
+                // A rate limit stops everything, dispatch included (COR-3004). Otherwise the
+                // manually bound full run is the only fallback after an unreadable receipt.
+                if (error instanceof GitHubRateLimitError) throw error;
               }
             }
             const found = await dependencies.provider.findRuns(identity);
@@ -915,7 +922,8 @@ export async function prepare(
       try {
         const runs = await dependencies.provider.findRuns(identity);
         return runs.length === 1 ? runs[0] : undefined;
-      } catch {
+      } catch (error) {
+        if (error instanceof GitHubRateLimitError) throw error;
         return undefined;
       }
     }));
@@ -1340,8 +1348,9 @@ async function productionDependencies(
   const config = loadRepositoryConfig(configPath);
   const mainCheckout = resolveMainCheckout();
   const client = createClient();
+  const runner = rateLimitedRunner(defaultRunner);
   return {
-    runner: defaultRunner,
+    runner,
     repository: config.repository,
     defaultBranch: config.defaultBranch,
     mainCheckout,
@@ -1384,7 +1393,7 @@ async function productionDependencies(
       repository: config.repository,
       cwd: worktree,
     }),
-    readJobs: (runId) => jobsOf(defaultRunner, config.repository, worktree, runId),
+    readJobs: (runId) => jobsOf(runner, config.repository, worktree, runId),
     wait: (milliseconds) => Bun.sleep(milliseconds),
     now: () => Date.now(),
     dispatch: (ref, binding, cwd) =>
@@ -1483,7 +1492,7 @@ export async function run(
         head: parsed.values['head'],
       },
       dependencies?.check ?? {
-        runner: defaultRunner,
+        runner: rateLimitedRunner(defaultRunner),
         defaultBranch: config.defaultBranch,
         verification,
       },
@@ -1550,7 +1559,8 @@ export async function run(
       error instanceof ExecutionStateError ||
       error instanceof EvidenceRequestError ||
       error instanceof CiEvidenceError ||
-      error instanceof LinearError
+      error instanceof LinearError ||
+      error instanceof GitHubRateLimitError
     )
       return {
         code: 1,
@@ -1579,8 +1589,14 @@ if (import.meta.main) {
     emitResult(Bun.argv.slice(2), { code, output });
     process.exitCode = code;
   } catch (error) {
-    if (!(error instanceof UsageError)) throw error;
-    process.stderr.write(`${error.message}\n`);
-    process.exitCode = 2;
+    // `reapprove-rerun` reads GitHub outside `prepare`'s refusal handling: a limit is a refusal.
+    if (error instanceof GitHubRateLimitError) {
+      process.stderr.write(`REFUSED: ${error.message}\n`);
+      process.exitCode = 1;
+    } else {
+      if (!(error instanceof UsageError)) throw error;
+      process.stderr.write(`${error.message}\n`);
+      process.exitCode = 2;
+    }
   }
 }

@@ -17,6 +17,7 @@ import {
   type RawCommandResponse,
   type RawCommandTransport,
 } from './evidence-provider.ts';
+import { GitHubRateLimitError, rateLimitedRaw } from './github-rate-limit.ts';
 
 interface GitHubObject {
   object?: unknown;
@@ -415,7 +416,8 @@ function failedJobsOf(
         ? {}
         : { unreadJobs: unread.map((job) => text(job.name)).toSorted() }),
     };
-  } catch {
+  } catch (error) {
+    if (error instanceof GitHubRateLimitError) throw error;
     return {};
   }
 }
@@ -427,7 +429,7 @@ function failedJobsOf(
 export function createGitHubCiEvidenceProvider(
   options: GitHubCiEvidenceProviderOptions,
 ): CiEvidenceProvider {
-  const raw = options.raw ?? defaultRaw();
+  const raw = rateLimitedRaw(options.raw ?? defaultRaw());
   const git = options.git ?? defaultGit(options.cwd ?? process.cwd());
   const transport = createGitHubEvidenceTransport(options.repository, raw, options.cwd);
   const dispatchRef = options.dispatchRef;
