@@ -1,0 +1,60 @@
+name: Stop UI focused exact root lint and FilterBar directory
+on:
+  push:
+    branches: [yes-chef/stop-ui-relocated-exact-lint-and-filter-lane]
+permissions:
+  contents: read
+jobs:
+  lint:
+    name: COR-${{ matrix.candidate.issue }} exact root and workspaces lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        candidate:
+          - {issue: 2816, revision: d63e85fed9ccd1116918b29e38c19ab83b6ac1d8}
+          - {issue: 2819, revision: b4661d050d7f50a4ad844db113f8f14e329fe424}
+          - {issue: 2820, revision: 3cf05b0608f97beacb7bd28821e3319444c827b9}
+          - {issue: 2848, revision: 200000c721a6eabce2262506b490d64d0ee9ef13}
+          - {issue: 2852, revision: f137aa1ce300996733360bac6acb07ba771de994}
+    env:
+      CORVIDAE_PLUGIN_IDENTITY_BASE: 51094fcc2c0717283174135723275bdf16636353
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ matrix.candidate.revision }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version-file: package.json
+      - run: |
+          test "$(git rev-parse HEAD)" = "${{ matrix.candidate.revision }}"
+          test "$(git rev-parse "$CORVIDAE_PLUGIN_IDENTITY_BASE")" = "51094fcc2c0717283174135723275bdf16636353"
+          test -z "$(git status --porcelain)"
+      - run: bun install --frozen-lockfile
+      - run: bun run lint
+  filter-bar:
+    name: COR-2819 exact FilterBar directory under browser and Svelte conditions
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: b4661d050d7f50a4ad844db113f8f14e329fe424
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version-file: package.json
+      - run: test "$(git rev-parse HEAD)" = b4661d050d7f50a4ad844db113f8f14e329fe424
+      - run: bun install --frozen-lockfile
+      - run: bunx turbo run metadata
+      - run: bun ../../scripts/bun-test-junit.ts --conditions browser --conditions svelte src/components/filter-bar
+        working-directory: components/cinder
+        env:
+          TZ: UTC
+          LANG: en_US.UTF-8
+      - run: bun ../../packages/component-tooling/scripts/generate-component-artifacts.ts --fix
+        working-directory: components/cinder
+      - run: git diff --exit-code
