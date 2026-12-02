@@ -83,7 +83,7 @@ describe('happenedOfRun', () => {
         },
       ],
       startedAt: STARTED,
-      startedDetail: 'The Daily summary schedule started this run, every day at 3:00 AM',
+      startedDetail: 'The Daily summary schedule started this run at 4:00 AM (9:00 AM UTC)',
       waiting: null,
       over: true,
       ended: { outcome: 'done', at: STARTED + 14_000 },
@@ -96,7 +96,7 @@ describe('happenedOfRun', () => {
       'Done 10:42 AM',
     ]);
     expect(entries[0]).toMatchObject({
-      detail: 'The Daily summary schedule started this run, every day at 3:00 AM',
+      detail: 'The Daily summary schedule started this run at 4:00 AM (9:00 AM UTC)',
     });
     expect(entries[1]).toMatchObject({ offsetMilliseconds: 4_000, detail: 'Read 0 chats' });
     expect(entries.at(-1)).toMatchObject({
