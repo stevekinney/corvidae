@@ -1,0 +1,39 @@
+{
+  "issue": "COR-2867",
+  "branch": "worktree-wf_47fa7081-4ab-2",
+  "checkedAt": "3f8ca903411d20b8763afeff14c291ae741c11c8",
+  "briefVersion": "2c610e037a0d",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "coverage.integration.test.ts probe: getBestEffortCoverage lists called function (count > 0), uncalled-but-referenced function (count 0); startPreciseCoverage refused with 'Profiler is not enabled'"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "runner.ts passes WORKERD_TESTING_COVERAGE dir and host file; load-suite.ts finish() reads coverage once and writes <path with / as __>.lcov.info; relative dirs tested; lane run wrote one file per host"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "coverage.integration.test.ts asserts DA hits >0 for coverage-subject.ts lines 2-3 and 0 for lines 7-8"
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "coverage.test.ts and the integration test assert node_modules, in-isolate, runtime.ts, scheme modules (node:, entry) absent"
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "inspector option only set when a coverage target exists; test asserts getInspectorUrl undefined without it and a child run with the variable removed writes no lcov"
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "README section 'Coverage for code that runs in workerd' covers variable, output path, merging, and function-level caveat"
+    }
+  ]
+}
