@@ -1,14 +1,14 @@
 {
   "issue": "COR-2992_COR-3001_COR-3000",
   "branch": "chef/cinder-dropzone-select-statistics",
-  "checkedAt": "f5dfcda1b01d4fef16dd35a3002105450c218409",
+  "checkedAt": "4d759e8b0d8d74e8172946f47067189c52f8f03c",
   "briefVersion": "3c20d10d7cd7",
   "status": "READY",
   "criteria": [
     {
       "id": "COR-2992 AC1",
       "status": "met-on-branch",
-      "evidence": "drop-zone.test.ts 'a file drag entering the window activates the overlay' passes (bun test --conditions browser --conditions svelte); fails when dragDepth is not incremented"
+      "evidence": "drop-zone.test.ts 'a file drag entering the window activates the overlay' passes; round 1 fixture drop-zone assertion opens the overlay with a real dragenter (spec NOT RUN)"
     },
     {
       "id": "COR-2992 AC2",
@@ -18,22 +18,22 @@
     {
       "id": "COR-2992 AC3",
       "status": "met-on-branch",
-      "evidence": "drop-zone.test.ts 'hands over only the files the accept filter allows' passes; fails (3 tests) with acceptsFile given no accept filter"
+      "evidence": "drop-zone.test.ts 'hands over only the files the accept filter allows' passes"
     },
     {
       "id": "COR-2992 AC4",
       "status": "met-on-branch",
-      "evidence": "drop-zone.test.ts nested dragenter/dragleave, drop and dragend tests pass; the nested test fails when dragenter sets depth to 1"
+      "evidence": "drop-zone.test.ts nested dragenter/dragleave, drop and dragend tests pass"
     },
     {
       "id": "COR-2992 AC5",
       "status": "met-on-branch",
-      "evidence": "drop-zone.test.ts paste tests (files through the accept filter; input, textarea, contenteditable and focus-in-input left alone) pass"
+      "evidence": "drop-zone.test.ts paste tests pass"
     },
     {
       "id": "COR-2992 AC6",
       "status": "met-on-branch",
-      "evidence": "label test passes; README, a11y record, examples.json, meta.json and a playground example exist; check-component-inventory, check-component-examples, check-placeholder-docs, generate-component-artifacts --check exit 0"
+      "evidence": "the default label is now 'Drop files to add them' (test 'the default label says what a drop does' passes); README, examples.json, playground example, a11y record regenerated with --fix and updated; check-component-inventory and check-component-examples run in focused-checks lint"
     },
     {
       "id": "COR-2992 AC7",
@@ -41,29 +41,64 @@
       "evidence": "drop-zone.test.ts 'after unmount, the window no longer reaches the component' passes"
     },
     {
+      "id": "COR-2992 R1 (2026-12-01 revision)",
+      "status": "met-on-branch",
+      "evidence": "onFiles is not called when every file is rejected ('calls nothing when no dropped file is allowed', 'when every file is refused onReject is called and onFiles is not'); a drop a nested target already prevented is left alone ('leaves a drop a nested drop target already took', and 'a paste into a text field and a drop a nested target took reject nothing'); drop-zone.svelte handleDrop returns on defaultPrevented"
+    },
+    {
+      "id": "COR-2992 C4 drag face",
+      "status": "met-on-branch",
+      "evidence": "drop-zone.css .cinder-drop-zone__label: 2px solid accent edge on color-mix(accent 8%, surface-raised), FileUpload's drag-active face with the same weight; no shared token or rule exists, so it is written in place; spec drop-zone.playwright.ts 'the label wears the drag-active face of a FileUpload dropzone' written, NOT RUN"
+    },
+    {
+      "id": "COR-2992 C5 onReject",
+      "status": "met-on-branch",
+      "evidence": "onReject?: (files: RejectedFile[]) => void reusing file-upload.types.ts RejectedFile and the 'wrong-type' reason and message; tests 'onReject receives the files accept refuses on a drop...', '...on a paste', 'onReject is not called when every file is allowed' pass; red before the change (3 failed against the unchanged component)"
+    },
+    {
+      "id": "COR-2992 C6 default label",
+      "status": "met-on-branch",
+      "evidence": "label default 'Drop files to add them' in drop-zone.svelte, drop-zone.types.ts, README (regenerated props table) and the test; red before the change"
+    },
+    {
+      "id": "COR-2992 C7 disabled",
+      "status": "met-on-branch",
+      "evidence": "disabled?: boolean attaches no listeners (drop-zone.svelte effects); tests 'a disabled zone shows no overlay and delivers and rejects nothing' and 'disabling closes an open overlay, and enabling again takes drops' pass; red before the change"
+    },
+    {
+      "id": "COR-2992 C8 fixture",
+      "status": "met-on-branch",
+      "evidence": "host fixture testing/browser-fixtures/src/fixtures/drop-zone.svelte (declared 'drop-zone': ['assertion'] in app-fixture-declarations.ts) dispatches a real dragenter with a File; spec testing/browser-fixtures/tests/drop-zone.playwright.ts asserts the overlay label and its drag-active face; NOT RUN (browser suite barred on this host)"
+    },
+    {
       "id": "COR-3001 AC1",
       "status": "met-on-branch",
-      "evidence": "select.test.ts 'Select - width' passes for fill (default), fill and auto, native and listbox; fails with data-cinder-width removed; api-contract.test.ts lists width"
+      "evidence": "select.test.ts 'Select - width' passes for fill and auto, native and listbox"
     },
     {
       "id": "COR-3001 AC2",
       "status": "met-on-branch",
-      "evidence": "select.css rules written and scripts/browser-fixtures/tests/select-width.playwright.ts written; NOT RUN (browser suite is banned on this host), the coordinator runs it"
+      "evidence": "select.css auto width rules and testing/browser-fixtures/tests/select-width.playwright.ts (moved to testing/browser-fixtures by the merge of main); NOT RUN, the coordinator runs it"
     },
     {
       "id": "COR-3001 AC3",
       "status": "met-on-branch",
-      "evidence": "CSS is scoped to the default variant; the spec compares ghost and inline width and height between fill and auto on the branch (not against main); NOT RUN"
+      "evidence": "CSS is scoped to the default variant; the spec compares ghost and inline fill against auto; NOT RUN"
     },
     {
       "id": "COR-3001 AC4",
       "status": "met-on-branch",
-      "evidence": "select/README.md has a Width section and a width row in the generated props table; check:prop-conventions and generate-component-artifacts --check exit 0"
+      "evidence": "select/README.md documents width beside variant and the generated props table lists it; check:prop-conventions runs in focused-checks lint"
+    },
+    {
+      "id": "COR-3001 R1 (2026-12-01 revision)",
+      "status": "met-on-branch",
+      "evidence": "an auto listbox panel is content-sized (select-listbox.svelte widthMode 'content') with the 16rem floor (select.css min-inline-size min(16rem, ...)); select-listbox.test.ts 'an auto-width bordered select marks its open panel as content-sized' passes; README states it"
     },
     {
       "id": "COR-3000 AC1",
       "status": "met-on-branch",
-      "evidence": "statistic-group.css: columns=3 with exactly three children is 1fr at or under 30rem; spec statistic-group.playwright.ts 'columns={3} is one column in a 24rem container...' written; NOT RUN"
+      "evidence": "statistic-group.css: columns=3 with exactly three children is 1fr at or under 30rem; spec 'columns={3} is one column in a 24rem container...' written; NOT RUN"
     },
     {
       "id": "COR-3000 AC2",
@@ -78,17 +113,32 @@
     {
       "id": "COR-3000 AC4",
       "status": "met-on-branch",
-      "evidence": "columns=auto with :has(> :nth-child(3):last-child) is 1fr, and 3 tracks at min-width 50rem container; spec asserts 1 track at 40rem and 3 at 60rem; no script; NOT RUN"
+      "evidence": "SUPERSEDED by owner decision and correction round 1: an auto group of exactly three is three columns above 30rem of content width and one at or below it (was 50rem), same as columns={3}; spec 'an automatic group of three takes the same 30rem step as columns={3}' asserts 1 track at 30rem, 3 at 31, 40 and 60; no script; NOT RUN"
     },
     {
       "id": "COR-3000 AC5",
       "status": "met-on-branch",
-      "evidence": "the quantity query does not reach four statistics; spec asserts 2 tracks at 40rem (the main value for a 38rem content box) and 3 at 60rem; NOT RUN"
+      "evidence": "SUPERSEDED in part by correction round 1: an automatic group of four steps 1, 2, 4 columns (33rem and 67rem content width) and is never 3 + 1; 2 tracks at 40rem outer as on main; spec 'an automatic group of four steps 1, 2, 4 columns and is never 3 + 1' sweeps 20 to 80rem and asserts 3 never appears; NOT RUN"
     },
     {
       "id": "COR-3000 AC6",
       "status": "met-on-branch",
-      "evidence": "statistic-group/README.md has a 'Three statistics' section stating three goes straight to one column; generate-component-artifacts --check exit 0"
+      "evidence": "statistic-group/README.md 'Three statistics' section states three goes straight to one column, the auto-three dividers, the 1, 2, 4 step for four and the split gap; --fix regenerated the props region"
+    },
+    {
+      "id": "COR-3000 C1 stacked divider",
+      "status": "met-on-branch",
+      "evidence": "statistic-group.css shared cell rule (padding-block-end and margin-block-end from --_cinder-statistic-divider-space, whole gap when unset) and every stacked border-block-end rule sets that to half the gap; test 'a divider under a cell sits midway' passes (CSS text); spec 'a stacked divider is centred between two statistics at 375px' asserts above and below within 1px for columns 1, fixed three, auto three and fixed four under 18rem; spec NOT RUN"
+    },
+    {
+      "id": "COR-3000 C2 auto three",
+      "status": "met-on-branch",
+      "evidence": "see COR-3000 AC4; dividers vertical in a row, horizontal stacked with the split gap; test \"columns='auto' draws dividers only for exactly three statistics\" passes (red against the unchanged CSS with the old expectation)"
+    },
+    {
+      "id": "COR-3000 C3 auto four",
+      "status": "met-on-branch",
+      "evidence": "see COR-3000 AC5; the same test asserts the three auto-four quantity rules set only 1fr, repeat(2) or repeat(4)"
     }
   ]
 }
