@@ -109,8 +109,29 @@ export const AGENT_EDITOR_COPY = {
     nameRequired: 'Enter a name.',
     /** The label before the saved identifier, which is shown small and monospaced (row 41s). */
     idLabel: 'ID',
+    /** The replacement identifier that will take effect only when Save succeeds. */
+    pendingIdLabel: 'Pending ID',
+    pendingIdDescription: 'Applies when you save.',
+    /** The title of the confirmation that stages a saved agent ID change. */
+    changeIdTitle: (name: string): string =>
+      name === '' ? 'Change saved agent ID' : `Change ID for ${name}`,
+    changeIdAction: 'Change ID',
+    newIdLabel: 'New ID',
+    changeIdDescription: 'This stages the saved identifier until Save.',
+    renameImpact: {
+      loading: 'Checking what Save will update.',
+      unavailable: 'The rename impact could not be checked. Close this dialog and try again.',
+      noRewrites: 'Save will update no schedules, workflows, or hooks.',
+      rewrites: (references: string): string => `Save will automatically update ${references}.`,
+      blocked: 'Save cannot apply this ID change:',
+    },
     /** The sticky bar's status for the version the agent is at (row 41y). */
     saved: (revision: number): string => `Saved, Version ${String(revision)}`,
+    /** The sticky bar says that the staged identifier still needs the ordinary Save. */
+    pendingSave: (identifier: string, revision: number | undefined): string =>
+      revision === undefined
+        ? `ID change to ${identifier} is pending. Save to apply.`
+        : `Version ${String(revision)} is saved. ID change to ${identifier} is pending. Save to apply.`,
     /** What the form announces and the sticky summary reads while the agent loads (rows 43h, 43i). */
     loading: 'Loading agent',
     /**

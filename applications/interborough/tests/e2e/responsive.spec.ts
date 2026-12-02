@@ -1058,16 +1058,40 @@ for (const pattern of ['/health/runs', '/workflows/:workflow/runs']) {
     await expect(revision).toBeVisible();
     const measured = await revision.evaluate((element) => {
       const style = getComputedStyle(element);
+      const wrapper = element.closest('.cinder-tooltip-wrapper') as HTMLElement | null;
+      const cell = element.closest('td') as HTMLElement | null;
       return {
+        text: element.textContent?.trim(),
         whiteSpace: style.whiteSpace,
         height: element.getBoundingClientRect().height,
         fontSize: Number.parseFloat(style.fontSize),
         clipped: element.scrollWidth > element.clientWidth,
+        revision: {
+          clientWidth: element.clientWidth,
+          scrollWidth: element.scrollWidth,
+          width: element.getBoundingClientRect().width,
+        },
+        wrapper:
+          wrapper === null
+            ? null
+            : {
+                clientWidth: wrapper.clientWidth,
+                scrollWidth: wrapper.scrollWidth,
+                width: wrapper.getBoundingClientRect().width,
+              },
+        cell:
+          cell === null
+            ? null
+            : {
+                clientWidth: cell.clientWidth,
+                scrollWidth: cell.scrollWidth,
+                width: cell.getBoundingClientRect().width,
+              },
       };
     });
     expect(measured.whiteSpace).toBe('nowrap');
     expect(measured.height).toBeLessThan(measured.fontSize * 2);
-    expect(measured.clipped).toBe(false);
+    expect(measured.clipped, `revision fit ${JSON.stringify(measured)}`).toBe(false);
   });
 }
 

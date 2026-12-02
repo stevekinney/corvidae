@@ -364,7 +364,9 @@ describe('recent chats', () => {
 
   test('says a chat that waits by its latest message when no question is read for it', () => {
     const [row] = recentChatRows(SAMPLE_CHATS, new Map(), new Set(), HOME_NOW, ZONE);
-    expect(row?.latest).toBe('I found order 4471 ($42.00). I need your approval to refund it.');
+    expect(row?.latest).toBe(
+      'Order 4471 is $42.00, delivered Monday, and the carrier flagged it as damaged. It is inside the 30-day window, so I can refund the full amount to the original card.',
+    );
   });
 
   test('says a chat with no title or message by its fallbacks, and one with no readable time with none', () => {

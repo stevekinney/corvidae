@@ -130,7 +130,7 @@
     <col style="width: 7rem" />
     <col style="width: 10.25rem" />
     <col />
-    <col style="width: 6.5rem" />
+    <col style="width: 6.625rem" />
     <col style="width: 4.75rem" />
   </colgroup>
   <Table.Header {allSelected} {someSelected} onSelectAll={toggleAll}>
@@ -200,7 +200,10 @@
         <Table.Cell>
           {#if row.revision !== undefined}
             <span class="weft-workflows-table__revision-cell">
-              <Tooltip text={`Revision (exact executable artifact): ${row.revision}`}>
+              <Tooltip
+                class="weft-workflows-table__revision-tooltip"
+                text={`Revision (exact executable artifact): ${row.revision}`}
+              >
                 <code class="weft-workflows-table__revision">{truncateRevision(row.revision)}</code>
               </Tooltip>
               {#if revisionComparison}
