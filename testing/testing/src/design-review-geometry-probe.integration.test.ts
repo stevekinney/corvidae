@@ -29,6 +29,43 @@ const tableStyles = `
 `;
 
 describe('design-review geometry probe', () => {
+  it('measures labelled field faces rather than their shells', async () => {
+    const browser = await chromium.launch();
+    try {
+      const page = await browser.newPage({
+        viewport: { width: 390, height: 640 },
+        hasTouch: true,
+        isMobile: true,
+      });
+      await page.setContent(`
+        <style>
+          :root { --cinder-space-8: 2rem; --cinder-space-10: 2.5rem; }
+          form { display: flex; align-items: start; }
+          .face { display: block; box-sizing: border-box; height: var(--cinder-space-10); }
+          .short { height: var(--cinder-space-8); }
+        </style>
+        <form>
+          <div><label>Status</label><div class="cinder-select face"><select><option>Open</option></select></div><p>Help</p></div>
+          <div class="cinder-combobox"><label>Owner</label><input class="cinder-combobox__input face"><p>Longer help text</p></div>
+          <div class="cinder-multi-select"><label>Tags</label><button class="cinder-multi-select__trigger face">Tags</button><p>Help</p></div>
+        </form>
+      `);
+      const findings = async () =>
+        auditCapture(await page.evaluate(collectGeometryFacts), capture).filter(
+          ({ rule }) => rule === 'control-height-mismatch',
+        );
+      expect(await findings()).toEqual([]);
+      await page
+        .locator('.cinder-multi-select__trigger')
+        .evaluate((element) => element.classList.add('short'));
+      expect((await findings()).map(({ measured }) => measured)).toEqual([
+        'div.cinder-multi-select (32px) and div.cinder-select (40px) share a row, 8px apart in height',
+      ]);
+    } finally {
+      await browser.close();
+    }
+  });
+
   it('compares outer painted control heights in rows under touch emulation', async () => {
     const browser = await chromium.launch();
     try {
