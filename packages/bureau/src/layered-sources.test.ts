@@ -7,6 +7,7 @@ import { mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import { throwingRejectionOf } from '@lostgradient/testing/promise-outcome';
 import { waitUntil } from '@lostgradient/testing/wait-until';
 import { createTool, type Tool } from 'armorer';
 import { afterEach, describe, expect, it } from 'bun:test';
@@ -203,7 +204,7 @@ describe('several owner layers', () => {
 
     await harness.bureau.agents.rename('legacy', 'renamed', { expectedHash: hash ?? '' });
 
-    await expect(readFile(join(first, 'renamed.md'))).rejects.toThrow();
+    expect(await throwingRejectionOf(readFile(join(first, 'renamed.md')))).toThrow();
     expect(await readFile(join(second, 'renamed.md'), 'utf8')).toContain('name: Legacy');
     const run = await harness.bureau.tasks.start('renamed', 'Use the references.');
     await run.result();
