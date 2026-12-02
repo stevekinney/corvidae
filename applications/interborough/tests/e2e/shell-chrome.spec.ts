@@ -697,7 +697,7 @@ test.describe('on a phone', () => {
     // one may leave a run on the showcase host whose chat it has since deleted, and that run's page
     // reads 404s.
     const href = await page
-      .locator('main a[href^="/runs/run-"]')
+      .locator('main a[href^="/runs/"]')
       .filter({ hasText: 'Refund order 4471' })
       .first()
       .getAttribute('href');

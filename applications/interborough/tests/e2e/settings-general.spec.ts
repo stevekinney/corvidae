@@ -626,11 +626,13 @@ test.describe('Settings › General', () => {
         name: 'Human input',
       });
       const tabs = page.getByRole('navigation', { name: 'Main tabs' });
-      await humanInput.scrollIntoViewIfNeeded();
+      // Centre it rather than scroll it just into view: aligning it to the outlet's edge can leave a
+      // fraction of a pixel under the bar. Too little room at the page's end still fails, since the
+      // scroll then stops short of the centre.
+      await humanInput.evaluate((element) => element.scrollIntoView({ block: 'center' }));
       const { target, bar } = await readBoxes(page, { target: humanInput, bar: tabs });
-      // Within a pixel: the switch's box can end a fraction of a pixel past the bar's edge.
       expect((target?.y ?? Number.POSITIVE_INFINITY) + (target?.height ?? 0)).toBeLessThanOrEqual(
-        (bar?.y ?? Number.NEGATIVE_INFINITY) + 1,
+        bar?.y ?? Number.NEGATIVE_INFINITY,
       );
       const touchTarget = await humanInput.evaluate((element) => {
         const box = element.getBoundingClientRect();
