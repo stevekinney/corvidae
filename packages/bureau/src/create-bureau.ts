@@ -2790,6 +2790,9 @@ async function constructBureau<const D extends AgentDefinitions>(
   /** COR-2429 — which agents a person disabled: the gate `agentCatalog.find` consults. */
   let agentDisabled: AgentDisabledStore;
   let workflowRuntime: WorkflowRuntime | undefined;
+  // This identity-only capability is minted by this construction and never crosses a public
+  // operation boundary. It lets the rename executor write exactly its own reserved dependents.
+  const renameDependentWrites = new WeakSet<object>();
   // COR-1952: a schedule a hook-started run creates records the hook, and the chain guard reads the
   // record for each run the schedule fires. These closures read `tasks`, declared far below, only
   // when a run is looked up, which is after construction.
@@ -3383,8 +3386,7 @@ async function constructBureau<const D extends AgentDefinitions>(
             },
             source: workflowInputs[0],
             admitAgentReferencesWrite: (definition, context) =>
-              (context as { readonly agentRenameRecord?: AgentIdRenameRecord } | undefined)
-                ?.agentRenameRecord === undefined
+              context === undefined || !renameDependentWrites.has(context)
                 ? admitSavedAgentWorkflowWrites(agentIdRenames, definition, () =>
                     runtimeServices.identifiers.next('workflow-agent-write'),
                   )
@@ -5085,11 +5087,11 @@ async function constructBureau<const D extends AgentDefinitions>(
               detail.text,
             ) as import('./workflow-file').WorkflowFileDefinition;
             const renamed = renameWorkflowAgent(definition, record.from, record.to);
-            if (JSON.stringify(renamed) !== JSON.stringify(definition))
-              await workflows.update(listed.id, renamed, {
-                expectedHash: listed.hash,
-                ...({ agentRenameRecord: record } as object),
-              });
+            if (JSON.stringify(renamed) !== JSON.stringify(definition)) {
+              const update = { expectedHash: listed.hash };
+              renameDependentWrites.add(update);
+              await workflows.update(listed.id, renamed, update);
+            }
           }
         }
         const hooks = hooksInstance?.hooks;
@@ -5098,11 +5100,12 @@ async function constructBureau<const D extends AgentDefinitions>(
             const sourceScope = hook.scope;
             if (sourceScope?.kind === 'agent' && sourceScope.id === record.from) {
               const scope = renameHookScope(sourceScope, record.from, record.to);
-              await hooks.update(hook.id, {
+              const update = {
                 scope: { kind: 'agent', id: scope.id },
                 expectedRevision: hook.revision,
-                ...({ agentRenameRecord: record } as object),
-              });
+              };
+              renameDependentWrites.add(update);
+              await hooks.update(hook.id, update);
             }
           }
         }
@@ -5625,7 +5628,7 @@ async function constructBureau<const D extends AgentDefinitions>(
     // COR-2226: the kinds running plugins declare, which a hook may list pinned to their version.
     declaredEvents: () => pluginRegistry.plugins.events(),
     admitAgentScopeWrite: (scope, input) =>
-      (input as { readonly agentRenameRecord?: AgentIdRenameRecord }).agentRenameRecord === undefined
+      !renameDependentWrites.has(input)
         ? admitSavedAgentHookWrite(agentIdRenames, scope, () =>
             runtimeServices.identifiers.next('hook-agent-write'),
           )
