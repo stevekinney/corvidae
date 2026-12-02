@@ -545,7 +545,15 @@ test.describe('/hooks: the hooks list states', () => {
       await row.getByRole('link', { name: 'Send a webhook to a very long address' }).click();
       const then = page.getByTestId('hook-step-summary-then');
       await then.getByRole('button', { name: 'Edit', exact: true }).click();
-      await expect(page.getByLabel('URL')).toHaveValue(url);
+      const urlField = page.getByLabel('URL');
+      await expect(urlField).toHaveValue(url);
+      // Browser-native title bubbles cannot be captured. Its title is asserted above; this witness
+      // instead records the editor's unredacted field at both supported phone widths.
+      await captureForDesignReview(page, {
+        route: '/hooks/:hook',
+        state: 'long address editor',
+        source: SOURCE,
+      });
     },
   );
 });
