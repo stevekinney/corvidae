@@ -1,0 +1,124 @@
+name: COR-2853 paired disabled hit targets
+on:
+  push:
+    branches: [yes-chef/cor-2853-exact-hit-targets-3591203e]
+permissions:
+  contents: read
+jobs:
+  capture:
+    name: Measure neighboring hits (${{ matrix.subject }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - subject: base
+            revision: 2d76e94a33ccbb255473976c08b90c07626eb0a8
+          - subject: candidate
+            revision: 3591203e710aa75b88a189bfcd28f18edb976b11
+    runs-on: ubuntu-24.04-arm
+    container: mcr.microsoft.com/playwright:v1.63.0-jammy
+    timeout-minutes: 25
+    steps:
+      - run: apt-get update && apt-get install -y --no-install-recommends git unzip make g++ python3
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ matrix.revision }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version-file: package.json
+      - name: Verify the revision and use identical measurement fixtures
+        shell: bash
+        env:
+          SUBJECT: ${{ matrix.revision }}
+          CANDIDATE: 3591203e710aa75b88a189bfcd28f18edb976b11
+        run: |
+          set -euo pipefail
+          git config --global --add safe.directory "$PWD"
+          test "$(git rev-parse HEAD)" = "$SUBJECT"
+          test -z "$(git status --porcelain)"
+          git show "$CANDIDATE:scripts/browser-fixtures/src/fixtures/segmented-control.svelte" > scripts/browser-fixtures/src/fixtures/segmented-control.svelte
+          mkdir -p "$RUNNER_TEMP/disabled"
+          git rev-parse HEAD > "$RUNNER_TEMP/disabled/revision.txt"
+          git hash-object scripts/browser-fixtures/src/fixtures/segmented-control.svelte > "$RUNNER_TEMP/disabled/fixture-blob.txt"
+          cat > scripts/browser-fixtures/tests/cor-2853-disabled-hit.playwright.ts <<'TYPESCRIPT'
+          import { join } from 'node:path';
+          import { THEME_STORAGE_KEY } from '@lostgradient/testing';
+          import { expect, test } from '@playwright/test';
+
+          import { fixtureRoute } from './layout-fixture.ts';
+
+          for (const width of [320, 375, 1280]) {
+            for (const theme of ['light', 'dark'] as const) {
+              test.describe('disabled segment hit map at ' + width + ' in ' + theme, () => {
+                test.use({ viewport: { width, height: 800 }, hasTouch: width !== 1280, isMobile: width !== 1280, colorScheme: theme });
+
+                test('samples painted options, their vertical extensions and neighbors', async ({ page }) => {
+                  await page.addInitScript(([key, scheme]) => localStorage.setItem(key, scheme), [THEME_STORAGE_KEY, theme]);
+                  await page.goto(fixtureRoute('segmented-control') + '&disabled=1');
+                  await expect(page.getByTestId('disabled-column')).toBeVisible();
+                  await page.evaluate(() => document.fonts.ready.then(() => undefined));
+                  const map = await page.evaluate(() => {
+                    const options = Array.from(document.querySelectorAll<HTMLElement>(
+                      ':is(#disabled-attached,#disabled-detached,#disabled-small,#disabled-tablist,#disabled-navigation) .cinder-segmented-control-option',
+                    ));
+                    function subjectAt(x: number, y: number) {
+                      const target = document.elementFromPoint(x, y);
+                      const option = target?.closest<HTMLElement>('.cinder-segmented-control-option');
+                      if (option) return 'option:' + options.indexOf(option);
+                      return target ? [target.localName, target.id, target.getAttribute('data-testid'), target.getAttribute('class')].join('|') : null;
+                    }
+                    const samples = options.map((option) => {
+                      const {left, right, top, bottom, width, height} = option.getBoundingClientRect();
+                      const x = left + width / 2;
+                      const y = top + height / 2;
+                      const points = {
+                        center: [x, y],
+                        insideUpperPaint: [x, top + 1],
+                        insideLowerPaint: [x, bottom - 1],
+                        upperExtension: [x, y - 20],
+                        lowerExtension: [x, y + 20],
+                        aboveHitArea: [x, y - 24],
+                        belowHitArea: [x, y + 24],
+                        leftNeighbor: [left - 1, y],
+                        rightNeighbor: [right + 1, y],
+                      };
+                      return {
+                        paintHeight: height,
+                        label: option.textContent?.trim(),
+                        hits: Object.fromEntries(Object.entries(points).map(([key, [a, b]]) => [key, subjectAt(a!, b!)])),
+                      };
+                    });
+                    return { coarse: matchMedia('(any-pointer: coarse)').matches, samples };
+                  });
+                  expect(map.samples).toHaveLength(15);
+                  expect(map.coarse).toBe(width !== 1280);
+                  for (const [index, sample] of map.samples.entries()) {
+                    expect(sample.hits.center).toBe('option:' + index);
+                  }
+                  if (width === 375) {
+                    expect(map.samples[0]?.paintHeight).toBeLessThan(40);
+                    expect(map.samples[0]?.hits.upperExtension).toBe('option:0');
+                    expect(map.samples[0]?.hits.lowerExtension).toBe('option:0');
+                    expect(map.samples[0]?.hits.aboveHitArea).not.toBe('option:0');
+                    expect(map.samples[0]?.hits.belowHitArea).not.toBe('option:0');
+                  }
+                  await Bun.write(join(process.env.RUNNER_TEMP!, 'disabled', 'hits-' + width + '-' + theme + '.json'), JSON.stringify(map, null, 2));
+                });
+              });
+            }
+          }
+          TYPESCRIPT
+      - run: bun install --frozen-lockfile
+      - name: Run the complete SegmentedControl test directory
+        if: matrix.subject == 'candidate'
+        run: bun scripts/bun-test.ts components/cinder/src/components/segmented-control
+      - run: bunx turbo run metadata
+      - run: bun scripts/browser-fixtures/scripts/prepare-manifest.ts
+      - run: bun --bun playwright test --config scripts/browser-fixtures/playwright.config.ts --project=chromium --workers=1 --reporter=line scripts/browser-fixtures/tests/cor-2853-disabled-hit.playwright.ts
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: COR-2853-disabled-${{ matrix.subject }}
+          path: ${{ runner.temp }}/disabled
+          if-no-files-found: error
