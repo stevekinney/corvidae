@@ -245,6 +245,13 @@ export interface GeometryFacts {
     readonly shortest: { readonly name: string; readonly height: number };
     readonly tallest: { readonly name: string; readonly height: number };
   }[];
+  /** Distances between the rendered single text lines of two direct layout children in one row. */
+  readonly rowTextPairs?: readonly {
+    readonly first: string;
+    readonly second: string;
+    readonly centreDifference: number;
+    readonly bottomDifference: number;
+  }[];
   /** Isolated controls in centred stacks, with their signed offset from the content-box centre. */
   readonly centredActions?: readonly {
     readonly name: string;
@@ -285,6 +292,8 @@ export const GEOMETRY_THRESHOLDS = {
   phoneControlHeightMaximum: 48,
   /** The maximum difference in painted heights between controls in one row. */
   controlHeightTolerance: 2,
+  /** How far apart text line centres or bottoms may be in one row. */
+  rowTextLineTolerance: 2,
   /** How far a lone action can sit from its centred stack's content-box centre. */
   centreAxisTolerance: 2,
   /**
@@ -428,6 +437,10 @@ export const GEOMETRY_RULES = {
   'control-height-mismatch': {
     title: 'Control heights differ in one row',
     principle: `Controls that overlap vertically inside a flex or grid container differ in painted height by no more than ${GEOMETRY_THRESHOLDS.controlHeightTolerance}px. Measure the outermost control box. Chips, icon-only buttons, checkboxes, radios, range inputs and textareas are exempt.`,
+  },
+  'row-text-off-line': {
+    title: 'Text lines misaligned in one row',
+    principle: `Single-line items that overlap vertically in a flex or grid row align their text line centres or baselines within ${GEOMETRY_THRESHOLDS.rowTextLineTolerance}px. Use the bottoms of the rendered text lines to measure baseline alignment.`,
   },
   'off-axis-in-centred-stack': {
     title: 'Action off a centred stack’s axis',
@@ -1124,7 +1137,7 @@ function auditRowRegions(facts: GeometryFacts, capture: GeometryCapture): Geomet
   return findings;
 }
 
-function auditControlAlignment(facts: GeometryFacts, capture: GeometryCapture): GeometryFinding[] {
+function auditAlignment(facts: GeometryFacts, capture: GeometryCapture): GeometryFinding[] {
   const findings: GeometryFinding[] = [];
   for (const { shortest, tallest } of facts.controlRows ?? []) {
     const difference = tallest.height - shortest.height;
@@ -1133,6 +1146,16 @@ function auditControlAlignment(facts: GeometryFacts, capture: GeometryCapture): 
       rule: 'control-height-mismatch',
       subject: `${shortest.name} and ${tallest.name}`,
       measured: `${shortest.name} (${round(shortest.height)}px) and ${tallest.name} (${round(tallest.height)}px) share a row, ${round(difference)}px apart in height`,
+      capture,
+    });
+  }
+  const tolerance = GEOMETRY_THRESHOLDS.rowTextLineTolerance;
+  for (const { first, second, centreDifference, bottomDifference } of facts.rowTextPairs ?? []) {
+    if (centreDifference <= tolerance || bottomDifference <= tolerance) continue;
+    findings.push({
+      rule: 'row-text-off-line',
+      subject: `${first} and ${second}`,
+      measured: `line centres differ by ${round(centreDifference)}px and line bottoms by ${round(bottomDifference)}px`,
       capture,
     });
   }
@@ -1152,7 +1175,7 @@ function auditControlAlignment(facts: GeometryFacts, capture: GeometryCapture): 
 export function auditCapture(facts: GeometryFacts, capture: GeometryCapture): GeometryFinding[] {
   return [
     ...auditControls(facts, capture),
-    ...auditControlAlignment(facts, capture),
+    ...auditAlignment(facts, capture),
     ...auditType(facts, capture),
     ...auditBorders(facts, capture),
     ...auditEdges(facts, capture),

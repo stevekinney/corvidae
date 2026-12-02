@@ -32,6 +32,21 @@ const PAGE = `
     li + li { margin-top: 8px; }
     li.item.late { margin-top: 12px; }
     .title { padding-left: 2px; }
+    .filter-row { display: flex; align-items: end; gap: var(--cinder-space-2); }
+    .filter-row .cinder-button {
+      box-sizing: border-box;
+      height: calc(2 * var(--cinder-space-4) + var(--cinder-space-3));
+      padding-inline: calc(var(--cinder-space-3) + var(--cinder-space-4));
+      border: 1px solid #ccc;
+      font: inherit;
+    }
+    .filter-row .cinder-badge {
+      background: #ddd;
+      border-radius: var(--cinder-space-3);
+      padding-inline: var(--cinder-space-2);
+      font-size: var(--cinder-space-3);
+    }
+    .filter-row .caption { font-size: calc(var(--cinder-space-3) + var(--cinder-space-4) / 16); }
   </style>
   <main>
     <section class="wrapper">
@@ -44,6 +59,11 @@ const PAGE = `
     <ul class="list"><li class="item">One</li><li class="item">Two</li><li class="item late">Three</li></ul>
     <p class="plain">First</p><p class="plain">Second</p>
     <p class="title">Third</p><p class="title">Fourth</p>
+    <div class="filter-row">
+      <button class="cinder-button">Apply filters</button>
+      <span class="cinder-badge">Open</span>
+      <span class="caption">Execution status</span>
+    </div>
   </main>
 `;
 
@@ -72,11 +92,26 @@ test('the probe sees each defect on a page built to hold it, and the audit names
 
   // The wrapper insets its heading 24 pixels, which passes; the row inside it is the one pushed right.
   expect(subjects('leading-space')).toEqual(['div.row']);
-  expect(subjects('target-oversized')).toEqual(['button.tall']);
+  expect(subjects('target-oversized')).toEqual(['button.tall', 'button.cinder-button']);
   expect(subjects('button-padding-ratio')).toEqual(['button.squat']);
   expect(subjects('border-thick')).toEqual(['div.thick']);
   expect(subjects('gap-uneven')).toEqual(['ul.list']);
   expect(subjects('edge-near-miss')).toEqual(['li.item and p.title']);
+  process.stdout.write(`COR-2767 end ${JSON.stringify(facts.rowTextPairs)}\n`);
+  expect(subjects('row-text-off-line').toSorted()).toEqual([
+    'button.cinder-button and span.caption',
+    'button.cinder-button and span.cinder-badge',
+  ]);
+
+  for (const alignment of ['center', 'baseline']) {
+    await page.locator('.filter-row').evaluate((row, value) => {
+      row.style.alignItems = value;
+    }, alignment);
+    const alignedFacts = await measureGeometry(page);
+    process.stdout.write(`COR-2767 ${alignment} ${JSON.stringify(alignedFacts.rowTextPairs)}\n`);
+    const aligned = auditCapture(alignedFacts, capture);
+    expect(aligned.filter(({ rule }) => rule === 'row-text-off-line')).toEqual([]);
+  }
 });
 
 /**
