@@ -2085,6 +2085,7 @@ async function openCase(
   // leaves the ordinary captures on a fixed instant with real browser timers.
   if (
     stressCase.slug === 'approval-expired' ||
+    stressCase.slug === 'loading' ||
     stressCase.slug === 'loading-slow' ||
     stressCase.slug === 'loading-canceled'
   )
@@ -2116,7 +2117,13 @@ async function openCase(
 }
 
 async function runSteps(opened: OpenCase, stressCase: StressCase, steps: readonly StressStep[]) {
-  if (stressCase.slug === 'loading-slow' || stressCase.slug === 'loading-canceled') {
+  // The page's own clock runs a second, so the status line says "Loading conversation, 1 s" (V2);
+  // the plain loading case is not slow until the default threshold, far past one second.
+  if (
+    stressCase.slug === 'loading' ||
+    stressCase.slug === 'loading-slow' ||
+    stressCase.slug === 'loading-canceled'
+  ) {
     await opened.page.clock.fastForward(1_000);
   }
   if (stressCase.slug === 'approval-expired') {
