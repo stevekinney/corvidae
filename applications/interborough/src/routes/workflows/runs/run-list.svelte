@@ -43,7 +43,7 @@
     type FilterSegment,
   } from '@lostgradient/cinder';
   import { createQuery, keepPreviousData, useQueryClient } from '@tanstack/svelte-query';
-  import { untrack } from 'svelte';
+  import { tick, untrack } from 'svelte';
   import { MediaQuery } from 'svelte/reactivity';
 
   import {
@@ -271,8 +271,21 @@
   const filterKey = $derived(serializeRunFilter(filter));
   let paging = $state({ filterKey: '', shown: RUN_PAGE_SIZE });
   const shown = $derived(paging.filterKey === filterKey ? paging.shown : RUN_PAGE_SIZE);
-  function showMore(): void {
-    paging = { filterKey, shown: shown + RUN_PAGE_SIZE };
+  // Cinder announces insertions and preserves the reader's scroll anchor. Suppress it for a
+  // deliberate page expansion: Load more reveals existing rows; it does not mean new runs arrived.
+  let announceInsertions = $state(true);
+  async function showMore(): Promise<void> {
+    announceInsertions = false;
+    try {
+      // The Bureau only exposes a complete task listing. Re-reading it here makes Load more a
+      // recoverable data operation instead of a local counter, and leaves the already read rows
+      // intact when the next read fails.
+      await tasks.refetch({ throwOnError: true });
+      paging = { filterKey, shown: shown + RUN_PAGE_SIZE };
+      await tick();
+    } finally {
+      announceInsertions = true;
+    }
   }
   // The missed runs are a schedule's, not a filter's: a filtered list leaves them out.
   const entries = $derived(
@@ -698,6 +711,12 @@
             key={(entry: RunListEntry) => entry.key}
             aria-label={TASK_COPY.list.rowsLabel}
             groupBy={(entry: RunListEntry) => runDayGroup(entry.at, now, zone)}
+            {...announceInsertions
+              ? {
+                  insertionAnnouncement: (count: number) =>
+                    `${String(count)} new run${count === 1 ? '' : 's'}`,
+                }
+              : {}}
             {...costColumn}
           >
             {#snippet children(entry: RunListEntry)}
@@ -726,7 +745,7 @@
               totalCount={rows.length}
               buttonLabel={TASK_COPY.loadMore}
               endOfListMessage=""
-              maxRetries={0}
+              itemLabel="runs"
               onLoadMore={showMore}
             />
           {/if}
