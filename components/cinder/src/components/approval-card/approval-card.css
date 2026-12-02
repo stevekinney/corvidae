@@ -1169,8 +1169,8 @@
     flex: 0 1 auto;
   }
 
-  /* A pending decision has no risk glyph gutter. Keep the shared risk word visible as its own
-   * quiet line, then omit it with the pending state so settled receipts remain compact. */
+  /* A pending reversible write has no risk glyph gutter. Keep its shared risk word visible as its
+   * own quiet line, then omit it for every other approval and settled receipt. */
   .cinder-approval-card__decision-risk {
     margin: calc(-1 * var(--cinder-space-1)) 0 0;
     font-size: var(--cinder-text-sm);

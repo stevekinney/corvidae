@@ -194,6 +194,9 @@
   const actionsOff = $derived(disabledReason !== undefined || isBusy);
   const irreversible = $derived(tool.irreversible === true);
   const riskWord = $derived(RISK_WORDS[tool.risk]);
+  const showReversibleRisk = $derived(
+    isPending && tool.risk === 'medium' && tool.irreversible === false,
+  );
   const primaryLabel = $derived(approveLabel ?? 'Approve');
   const armedLabel = $derived(
     `Press again to ${primaryLabel.charAt(0).toLowerCase()}${primaryLabel.slice(1)}`,
@@ -385,7 +388,7 @@
       </span>
     {/if}
   </div>
-  {#if isPending}
+  {#if showReversibleRisk}
     <p class="cinder-approval-card__decision-risk">
       <span class="cinder-approval-card__risk-word">{riskWord}</span>
     </p>

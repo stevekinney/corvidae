@@ -2199,6 +2199,12 @@ describe('ApprovalCard decision risk', () => {
     });
 
     expect(settled.container.querySelector('.cinder-approval-card__decision-risk')).toBeNull();
+
+    const irreversible = render(ApprovalCard, {
+      props: refundRow({ layout: 'decision' }),
+    });
+
+    expect(irreversible.container.querySelector('.cinder-approval-card__decision-risk')).toBeNull();
   });
 });
 
