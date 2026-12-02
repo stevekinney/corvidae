@@ -608,6 +608,161 @@ export function collectGeometryFacts(): GeometryFacts {
     return found;
   }
 
+  function controlAlignment(): Pick<GeometryFacts, 'controlRows' | 'centredActions'> {
+    const rowControls =
+      '.cinder-button, .cinder-select, .cinder-input, .cinder-combobox, .cinder-multi-select, .cinder-search-field, .cinder-segmented-control, input, select, button';
+    const actionControls = `${rowControls}, a[href]:is([role="button"], [class*="button"])`;
+    const excluded =
+      '.cinder-chip, [data-cinder-icon-only], textarea, input:is([type="hidden"], [type="checkbox"], [type="radio"], [type="range"])';
+    const controlRows: NonNullable<GeometryFacts['controlRows']>[number][] = [];
+    const centredActions: NonNullable<GeometryFacts['centredActions']>[number][] = [];
+    const centre = (bounds: Bounds): number => (bounds.left + bounds.right) / 2;
+    const sharesBand = (first: Bounds, second: Bounds): boolean =>
+      first.top < second.bottom && second.top < first.bottom;
+    const isFlex = (style: CSSStyleDeclaration): boolean => style.display.endsWith('flex');
+    const isGrid = (style: CSSStyleDeclaration): boolean => style.display.endsWith('grid');
+
+    type RowControl = {
+      readonly index: number;
+      readonly name: string;
+      readonly bounds: DOMRect;
+      readonly height: number;
+    };
+    const containers = new Map<Element, RowControl[]>();
+    type TextFragment = { parent: Element; bounds: DOMRect };
+    const centredStacks = new Map<
+      Element,
+      { axis: number; lines: TextFragment[]; hasCentredText: boolean }
+    >();
+
+    function hasCentredLine(lines: readonly TextFragment[], axis: number): boolean {
+      const textBlocks = new Map<Element, Bounds[]>();
+      for (const { parent, bounds } of lines) {
+        if (parent.closest(`${actionControls}, ${excluded}`) !== null) continue;
+        // Inline emphasis and links can split one rendered line across several text nodes.
+        let block = parent;
+        while (
+          block.parentElement !== null &&
+          ['inline', 'contents'].includes(getComputedStyle(block).display)
+        ) {
+          block = block.parentElement;
+        }
+        const blockLines = textBlocks.get(block) ?? [];
+        const lineIndex = blockLines.findIndex((line) => sharesBand(line, bounds));
+        blockLines[lineIndex === -1 ? blockLines.length : lineIndex] = union(
+          blockLines[lineIndex] ?? null,
+          bounds,
+        );
+        textBlocks.set(block, blockLines);
+      }
+      return [...textBlocks.values()].some((blockLines) =>
+        blockLines.some((line) => half(centre(line) - axis) === 0),
+      );
+    }
+
+    const candidates = document.querySelectorAll(actionControls);
+    for (const [index, element] of candidates.entries()) {
+      if (element.closest(excluded) !== null) continue;
+      const parent = element.parentElement;
+      const inRow = element.matches(rowControls) && parent?.closest(rowControls) === null;
+      const isAction = parent?.closest(actionControls) === null;
+      if (!inRow && !isAction) continue;
+      const bounds = element.getBoundingClientRect();
+      if (!isShown(element, bounds)) continue;
+      const face = faceBounds(element, getComputedStyle(element));
+      const name = nameOf(element);
+      const control = { index, name, bounds, height: face.bottom - face.top };
+      let foundStack = !isAction;
+      for (
+        let ancestor: Element | null = parent;
+        ancestor !== null;
+        ancestor = ancestor.parentElement
+      ) {
+        const style = getComputedStyle(ancestor);
+        const flex = isFlex(style);
+        const grid = isGrid(style);
+        if (inRow && (flex || grid)) {
+          const controlsInContainer = containers.get(ancestor) ?? [];
+          controlsInContainer.push(control);
+          containers.set(ancestor, controlsInContainer);
+        }
+        if (foundStack) continue;
+        const centred =
+          style.textAlign === 'center' ||
+          (flex && style.flexDirection.startsWith('column') && style.alignItems === 'center') ||
+          (grid && style.justifyItems === 'center');
+        if (!centred || !isShown(ancestor)) continue;
+        let stack = centredStacks.get(ancestor);
+        if (stack === undefined) {
+          const box = ancestor.getBoundingClientRect();
+          const axis =
+            centre(box) +
+            (Number.parseFloat(style.paddingLeft) +
+              Number.parseFloat(style.borderLeftWidth) -
+              Number.parseFloat(style.paddingRight) -
+              Number.parseFloat(style.borderRightWidth)) /
+              2;
+          const lines = textNodes(ancestor, true).flatMap((node) => {
+            const textParent = node.parentElement;
+            return textParent === null
+              ? []
+              : rectsOf(node).map((textBounds) => ({ parent: textParent, bounds: textBounds }));
+          });
+          stack = { axis, lines, hasCentredText: hasCentredLine(lines, axis) };
+          centredStacks.set(ancestor, stack);
+        }
+        if (!stack.hasCentredText) continue;
+        foundStack = true;
+        // An action's wrappers and its own contents occupy its band by construction.
+        if (
+          stack.lines.some(
+            (line) => !element.contains(line.parent) && sharesBand(bounds, line.bounds),
+          )
+        ) {
+          continue;
+        }
+        const hasPeer = [...ancestor.querySelectorAll('*')].some((peer) => {
+          if (peer.contains(element) || element.contains(peer) || SKIPPED_TAGS.has(peer.tagName)) {
+            return false;
+          }
+          const box = peer.getBoundingClientRect();
+          return sharesBand(bounds, box) && isShown(peer, box);
+        });
+        if (hasPeer) continue;
+        centredActions.push({ name, stack: nameOf(ancestor), offset: centre(bounds) - stack.axis });
+      }
+    }
+
+    const measured = new Set<string>();
+    function recordRow(row: readonly RowControl[]): void {
+      let shortest = row[0];
+      let tallest = row[0];
+      if (shortest === undefined || tallest === undefined || row.length < 2) return;
+      const key = row.map(({ index }) => index).join(',');
+      if (measured.has(key)) return;
+      measured.add(key);
+      for (const control of row) {
+        if (control.height < shortest.height) shortest = control;
+        if (control.height > tallest.height) tallest = control;
+      }
+      controlRows.push({
+        shortest: { name: shortest.name, height: shortest.height },
+        tallest: { name: tallest.name, height: tallest.height },
+      });
+    }
+    for (const controlsInContainer of containers.values()) {
+      // Measure each set of controls sharing a vertical span. A tall control can cross two rows.
+      let row: RowControl[] = [];
+      for (const control of controlsInContainer.toSorted((a, b) => a.bounds.top - b.bounds.top)) {
+        const overlapping = row.filter((other) => sharesBand(other.bounds, control.bounds));
+        if (overlapping.length < row.length) recordRow(row);
+        row = [...overlapping, control];
+      }
+      recordRow(row);
+    }
+    return { controlRows, centredActions };
+  }
+
   function textStyles(): GeometryFacts['textStyles'][number][] {
     const styles = new Map<
       string,
@@ -1453,6 +1608,7 @@ export function collectGeometryFacts(): GeometryFacts {
     pointerCoarse: window.matchMedia('(pointer: coarse)').matches,
     spaceScale: spaceScale(),
     controls: controls(),
+    ...controlAlignment(),
     textStyles: textStyles(),
     borders: borders(),
     edges: edges(),

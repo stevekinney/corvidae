@@ -29,6 +29,185 @@ const tableStyles = `
 `;
 
 describe('design-review geometry probe', () => {
+  it('compares outer painted control heights in rows under touch emulation', async () => {
+    const browser = await chromium.launch();
+    try {
+      const page = await browser.newPage({
+        viewport: { width: 390, height: 640 },
+        hasTouch: true,
+        isMobile: true,
+      });
+      const status =
+        '<div class="cinder-select"><select aria-label="Status"><option>Open</option></select></div>';
+      const filter = '<button class="cinder-button">Filter</button>';
+      const field = '<input class="field" aria-label="Search">';
+      const cases = [
+        { content: status + filter, layout: '', mismatch: true },
+        { content: status + filter, layout: 'compact', mismatch: false },
+        { content: status + filter, layout: 'padded', mismatch: false },
+        { content: status + filter, layout: 'column', mismatch: false },
+        { content: `<div>${status}</div><div>${filter}</div>`, layout: 'grid', mismatch: true },
+        {
+          content: `<div class="cinder-segmented-control"><button>Open</button><button>Closed</button></div>${field}`,
+          layout: '',
+          mismatch: false,
+        },
+        {
+          content: `<button class="cinder-chip">Open</button>${field}`,
+          layout: '',
+          mismatch: false,
+        },
+        {
+          content: `<button data-cinder-icon-only aria-label="Filter">+</button>${field}`,
+          layout: '',
+          mismatch: false,
+        },
+        {
+          content: `<input type="checkbox" aria-label="Archived">${filter}`,
+          layout: '',
+          mismatch: false,
+        },
+        {
+          content: `<textarea aria-label="Notes" rows="4"></textarea>${filter}`,
+          layout: '',
+          mismatch: false,
+        },
+      ];
+      for (const { content, layout, mismatch } of cases) {
+        await page.setContent(`
+          <meta name="viewport" content="width=device-width, initial-scale=1">
+          <style>
+            :root {
+              --cinder-space-2: 0.5rem;
+              --cinder-space-8: 2rem;
+              --cinder-space-10: 2.5rem;
+              --cinder-space-12: 3rem;
+            }
+            form { display: flex; align-items: center; gap: var(--cinder-space-2); }
+            form.column { flex-direction: column; }
+            form.grid { display: grid; grid-template-columns: auto auto; justify-content: start; }
+            button, input, .cinder-select, .cinder-segmented-control { box-sizing: border-box; }
+            .cinder-select { display: flex; align-items: center; height: var(--cinder-space-12); }
+            button, .compact .cinder-select { height: var(--cinder-space-8); }
+            .padded .cinder-select {
+              background: ButtonFace padding-box;
+              border-block: var(--cinder-space-2) solid transparent;
+            }
+            .cinder-segmented-control, .field { height: var(--cinder-space-10); }
+            .cinder-chip, [data-cinder-icon-only] { height: calc(3 * var(--cinder-space-2)); }
+            textarea { height: var(--cinder-space-12); }
+          </style>
+          <form class="${layout}">${content}</form>
+        `);
+        const facts = await page.evaluate(collectGeometryFacts);
+        expect(facts.pointerCoarse).toBe(true);
+        const findings = auditCapture(facts, { ...capture, width: 390 }).filter(
+          ({ rule }) => rule === 'control-height-mismatch',
+        );
+        expect(findings.map(({ measured }) => measured)).toEqual(
+          mismatch
+            ? [
+                'button.cinder-button (32px) and div.cinder-select (48px) share a row, 16px apart in height',
+              ]
+            : [],
+        );
+      }
+    } finally {
+      await browser.close();
+    }
+  });
+
+  it('flags solitary off-axis actions in centred stacks and passes shared bands', async () => {
+    const browser = await chromium.launch();
+    try {
+      const page = await browser.newPage({
+        viewport: { width: 390, height: 640 },
+        hasTouch: true,
+        isMobile: true,
+      });
+      const title = '<h2>No goals match</h2>';
+      const message = '<p>Try changing your filters.</p>';
+      const action = '<button class="cinder-button">Clear filters</button>';
+      const link = '<a href="#" role="button">Clear filters</a>';
+      const cases = [
+        {
+          layout: 'text-centred',
+          content: `${title}${message}<div>${action}</div>`,
+          subject: 'button.cinder-button in section.text-centred',
+        },
+        {
+          layout: 'text-centred',
+          content: `${title}${message}<div class="centred">${action}</div>`,
+          subject: null,
+        },
+        {
+          layout: 'text-centred',
+          content: `<div class="header">${title}${action}</div>${message}`,
+          subject: null,
+        },
+        {
+          layout: 'text-centred',
+          content: `${title}<div>${action}<span class="decoration" aria-hidden="true"></span></div>`,
+          subject: null,
+        },
+        {
+          layout: 'text-centred',
+          content: `<h2>No <em>goals</em> match</h2><div>${action}</div>`,
+          subject: 'button.cinder-button in section.text-centred',
+        },
+        {
+          layout: 'left-aligned',
+          content: `${title}${message}<div>${action}</div>`,
+          subject: null,
+        },
+        { layout: 'text-centred', content: `<div>${action}</div>`, subject: null },
+        {
+          layout: 'column',
+          content: `${title}${message}<div>${link}</div>`,
+          subject: 'a in section.column',
+        },
+        {
+          layout: 'column',
+          content: `${title}<div><a href="#" class="link-button">Clear filters</a></div>`,
+          subject: 'a.link-button in section.column',
+        },
+        {
+          layout: 'grid',
+          content: `${title}${message}<div>${action}</div>`,
+          subject: 'button.cinder-button in section.grid',
+        },
+      ];
+      for (const { layout, content, subject } of cases) {
+        await page.setContent(`
+          <meta name="viewport" content="width=device-width, initial-scale=1">
+          <style>
+            :root { --cinder-space-4: 1rem; --cinder-space-8: 2rem; }
+            section { padding-inline-start: var(--cinder-space-4); }
+            .text-centred { text-align: center; }
+            .column { display: flex; flex-direction: column; align-items: center; }
+            .grid { display: grid; justify-items: center; }
+            section > div { width: 100%; display: flex; justify-content: end; }
+            section > .centred { justify-content: center; }
+            .header { position: relative; justify-content: center; }
+            .header button { position: absolute; inset-inline-end: 0; align-self: center; }
+            button, a[role="button"], .decoration { block-size: var(--cinder-space-8); }
+            .decoration { inline-size: var(--cinder-space-8); background: currentColor; }
+          </style>
+          <section class="${layout}">${content}</section>
+        `);
+        const findings = auditCapture(await page.evaluate(collectGeometryFacts), {
+          ...capture,
+          width: 390,
+        }).filter(({ rule }) => rule === 'off-axis-in-centred-stack');
+        expect(findings.map((finding) => finding.subject)).toEqual(
+          subject === null ? [] : [subject],
+        );
+      }
+    } finally {
+      await browser.close();
+    }
+  });
+
   it('reports an expanded selected body row and passes the same review beside the table', async () => {
     const browser = await chromium.launch();
     try {
