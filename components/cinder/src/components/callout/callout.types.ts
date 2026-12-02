@@ -24,6 +24,27 @@ export type CalloutVariant = 'neutral' | 'info' | 'success' | 'warning' | 'dange
  *   should not appear in landmark navigation.
  */
 export type CalloutSemantic = 'aside' | 'note';
+/** JSON-expressible component props. The runtime also accepts a title snippet. */
+export type CalloutSchemaProps = {
+  /** Visual + semantic variant. Default `'neutral'`, a quiet note of an icon and muted text with no tint; the status variants are tinted, so keep them for a warning or a blocking condition. */
+  variant?: CalloutVariant;
+  /** Root semantics. Default `'aside'`; use `'note'` for static note semantics without a complementary landmark. */
+  semantic?: CalloutSemantic;
+  /**
+   * Optional title rendered in a paragraph. In Svelte, a title snippet must emit phrasing content.
+   * The string title or its plain-text equivalent names the root unless an ARIA label takes precedence.
+   */
+  title?: string;
+  /** Plain text for a snippet title. Used as the accessible name after `aria-labelledby` and `aria-label`. */
+  titleText?: string;
+  /** Layout for the action slot. Default `'inline'`: one compact action at the trailing end of the message while it fits, wrapping under the message at its start edge when it cannot. `stacked` always puts the action under the message, at the trailing edge. `stacked-start` puts it under the message, at the leading edge, for a notice whose action is the next step and should lead. `beside` keeps one icon-only action at the trailing end of the message at every width, so a phone's callout is not made a row taller by a glyph. `fit` is `inline` that keeps its action beside the message at every width, a phone's too, while both fit in one row, and drops it under the message, at the trailing edge, only when they cannot. */
+  actionLayout?: 'stacked' | 'stacked-start' | 'inline' | 'beside' | 'fit';
+  /** Accessible name of the dismiss button. Default `'Dismiss'`. */
+  dismissLabel?: string;
+  /** Extra classes appended to the root element. */
+  class?: string;
+};
+
 /**
  * Props for the {@link Callout} component — an inline admonition block
  * for documentation and long-form content. See `callout.a11y.md` for
@@ -57,63 +78,50 @@ export type CalloutSemantic = 'aside' | 'note';
  */
 export type CalloutProps = Omit<
   HTMLAttributes<HTMLElement>,
-  'children' | 'class' | 'role' | 'aria-live' | 'aria-atomic' | 'aria-relevant' | 'aria-busy'
-> & {
-  /** Visual + semantic variant. Default `'neutral'`, a quiet note of an icon and muted text with no tint; the status variants are tinted, so keep them for a warning or a blocking condition. */
-  variant?: CalloutVariant;
-  /** Root semantics. Default `'aside'`; use `'note'` for static note semantics without a complementary landmark. */
-  semantic?: CalloutSemantic;
-  /**
-   * Optional title rendered as a `<p class="cinder-callout__title">`.
-   *
-   * Rendered as a paragraph rather than a heading element so the
-   * callout does not inject an entry into the document outline. If a
-   * callout genuinely participates in the outline (e.g. it titles a
-   * standalone section), wrap it in a `<section>` with its own heading
-   * rather than promoting this prop to `<h*>`.
-   *
-   * When supplied and no `aria-label` or `aria-labelledby` is passed
-   * on rest props, the title also becomes the `aria-label` of the
-   * root element so the landmark or note has an accessible name.
-   */
-  title?: string;
-  /**
-   * Optional decorative icon rendered inside an `aria-hidden` wrapper.
-   *
-   * The icon is a second visual channel alongside variant color — it
-   * helps satisfy WCAG 1.4.1 (Use of Color) by ensuring the variant is
-   * conveyed by more than color alone. The accessible meaning still
-   * lives in `title` and/or `children`; the icon must not be the only
-   * carrier of information.
-   */
-  icon?: Snippet;
-  /**
-   * Optional action rendered under the message, usually one `Link` or `Button`, such as "Open
-   * attempt 5". Several actions sit in a row that wraps, and a button label never wraps. It is
-   * interactive content, so it is the one part of a callout a person can act on; the callout
-   * itself stays static.
-   */
-  action?: Snippet;
-  /** Layout for the action slot. Default `'inline'`: one compact action at the trailing end of the message while it fits, wrapping under the message at its start edge when it cannot. `stacked` always puts the action under the message, at the trailing edge. `stacked-start` puts it under the message at the leading edge, for a notice whose action is the next step and should lead. `beside` keeps one icon-only action at the trailing end of the message at every width, so a phone's callout is not made a row taller by a glyph. `fit` is `inline` that keeps its action beside the message at every width, a phone's too, while both fit in one row, and drops it under the message, at the trailing edge, only when they cannot. */
-  actionLayout?: 'stacked' | 'stacked-start' | 'inline' | 'beside' | 'fit';
-  /**
-   * Optional progress line rendered under the message inside the content column, usually a small
-   * `Progress`. It is decorative to the callout: give the Progress its own accessible name.
-   */
-  progress?: Snippet;
-  /**
-   * When set, a compact dismiss button renders at the trailing end and calls this on activation.
-   * The callout stays static: the caller removes it.
-   */
-  onDismiss?: () => void;
-  /** Accessible name of the dismiss button. Default `'Dismiss'`. */
-  dismissLabel?: string;
-  /** Callout body content. */
-  children: Snippet;
-  /**
-   * Extra classes appended to the root element. Pass via the explicit
-   * `class` prop — it is excluded from rest-prop spread, so writing
-   * `class="x"` inside spread attributes will not reach the root.
-   */
-  class?: string;
-};
+  | 'children'
+  | 'class'
+  | 'title'
+  | 'role'
+  | 'aria-live'
+  | 'aria-atomic'
+  | 'aria-relevant'
+  | 'aria-busy'
+> &
+  Omit<CalloutSchemaProps, 'title'> &
+  (
+    | { title?: string }
+    | ({
+        /** Title rendered in a paragraph. The snippet must emit phrasing content. */
+        title: Snippet;
+      } & ({ titleText: string } | { 'aria-label': string } | { 'aria-labelledby': string }))
+  ) & {
+    /**
+     * Optional decorative icon rendered inside an `aria-hidden` wrapper.
+     *
+     * The icon is a second visual channel alongside variant color — it
+     * helps satisfy WCAG 1.4.1 (Use of Color) by ensuring the variant is
+     * conveyed by more than color alone. The accessible meaning still
+     * lives in `title` and/or `children`; the icon must not be the only
+     * carrier of information.
+     */
+    icon?: Snippet;
+    /**
+     * Optional action rendered under the message, usually one `Link` or `Button`, such as "Open
+     * attempt 5". Several actions sit in a row that wraps, and a button label never wraps. It is
+     * interactive content, so it is the one part of a callout a person can act on; the callout
+     * itself stays static.
+     */
+    action?: Snippet;
+    /**
+     * Optional progress line rendered under the message inside the content column, usually a small
+     * `Progress`. It is decorative to the callout: give the Progress its own accessible name.
+     */
+    progress?: Snippet;
+    /**
+     * When set, a compact dismiss button renders at the trailing end and calls this on activation.
+     * The callout stays static: the caller removes it.
+     */
+    onDismiss?: () => void;
+    /** Callout body content. */
+    children: Snippet;
+  };

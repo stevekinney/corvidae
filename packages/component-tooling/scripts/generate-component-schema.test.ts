@@ -27,6 +27,25 @@ describe('parseDefaultValue', () => {
   });
 });
 
+describe('title snippet JSON schemas', () => {
+  for (const component of ['callout', 'drawer'] as const) {
+    test(`${component} preserves its string title contract`, () => {
+      const schema = generateSchemaForComponent({
+        typesFilePath: join(
+          import.meta.dir,
+          `../../../components/cinder/src/components/${component}/${component}.types.ts`,
+        ),
+        componentName: component,
+      }).schema;
+      const validate = new Ajv2020({ strict: false }).compile(schema);
+      expect(schema.properties['title']?.type).toBe('string');
+      expect(validate({ title: 'Event 12' })).toBe(true);
+      expect(validate({ title: 12 })).toBe(false);
+      expect(validate({})).toBe(component === 'callout');
+    });
+  }
+});
+
 describe('run-step-timeline generated schema', () => {
   const schema = generateSchemaForComponent({
     typesFilePath: join(
