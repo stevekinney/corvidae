@@ -434,6 +434,18 @@ describe('waitForStatus', () => {
   });
 });
 
+test('applyD1Migrations applies what it was given, though the caller changes the list meanwhile', async () => {
+  const { database, ran } = recordingDatabase([]);
+  const given = [{ name: '0001.sql', queries: ['create table a (x)'] }];
+  const applying = applyD1Migrations(database, given);
+  given.push({ name: '0002.sql', queries: ['create table b (x)'] });
+  given[0]?.queries.push('create table c (x)');
+  expect(await applying).toEqual(['0001.sql']);
+  expect(ran).toContain('create table a (x)');
+  expect(ran).not.toContain('create table b (x)');
+  expect(ran).not.toContain('create table c (x)');
+});
+
 test('applyD1Migrations refuses a table name that is not a plain identifier', async () => {
   const { database, ran } = recordingDatabase([]);
   expect(await rejectionOf(applyD1Migrations(database, [], 'x; drop table y'))).toBeInstanceOf(

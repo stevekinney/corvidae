@@ -479,6 +479,8 @@ export async function applyD1Migrations(
   if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(table)) {
     throw new Error(`The migrations table name is not a plain identifier: ${table}`);
   }
+  // The caller's array and objects may change while the awaits below run.
+  const pending = migrations.map(({ name, queries }) => ({ name, queries: [...queries] }));
   await database
     .prepare(
       `CREATE TABLE IF NOT EXISTS ${table} (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT UNIQUE, applied_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP)`,
@@ -487,7 +489,7 @@ export async function applyD1Migrations(
   const listed = await database.prepare(`SELECT name FROM ${table}`).all<{ name: string }>();
   const applied = new Set(listed.results.map((row) => row.name));
   const newlyApplied: string[] = [];
-  for (const migration of migrations) {
+  for (const migration of pending) {
     if (applied.has(migration.name)) continue;
     await database.batch([
       ...migration.queries.map((query) => database.prepare(query)),

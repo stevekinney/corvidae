@@ -85,6 +85,18 @@ describe('splitSqlStatements', () => {
     expect(splitSqlStatements(`${trigger}\nselect 1;`)).toEqual([trigger, 'select 1;']);
   });
 
+  test('unclosed text stays in its statement, for the database to refuse', () => {
+    expect(splitSqlStatements("select 'unclosed; select 2;")).toEqual([
+      "select 'unclosed; select 2;",
+    ]);
+    expect(splitSqlStatements('select 1 /* unclosed; select 2;')).toEqual([
+      'select 1 /* unclosed; select 2;',
+    ]);
+    expect(splitSqlStatements('create trigger t after insert on a begin select 1;')).toEqual([
+      'create trigger t after insert on a begin select 1;',
+    ]);
+  });
+
   test('a word like end or begin outside a trigger changes nothing', () => {
     expect(splitSqlStatements('begin transaction; select ending, a.end from t; commit;')).toEqual([
       'begin transaction;',
