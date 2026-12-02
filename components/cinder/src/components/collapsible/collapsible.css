@@ -51,8 +51,8 @@
   /* State and variant rules select through child combinators, so a Collapsible's own attributes
    * never reach a Collapsible nested in its panel (COR-2634). */
   .cinder-collapsible[data-cinder-expanded] > .cinder-collapsible__trigger {
-    border-end-start-radius: 0;
-    border-end-end-radius: 0;
+    border-bottom-left-radius: 0;
+    border-bottom-right-radius: 0;
   }
 
   /* Sticky-hover suppression on touch. */
@@ -137,8 +137,8 @@
     padding: var(--cinder-space-4) var(--cinder-space-5) var(--cinder-space-5);
     font-size: var(--cinder-text-base);
     background: var(--cinder-surface);
-    border-end-start-radius: var(--cinder-radius-md);
-    border-end-end-radius: var(--cinder-radius-md);
+    border-bottom-left-radius: var(--cinder-radius-md);
+    border-bottom-right-radius: var(--cinder-radius-md);
     line-height: var(--cinder-leading-normal);
     color: var(--cinder-text-default);
   }
