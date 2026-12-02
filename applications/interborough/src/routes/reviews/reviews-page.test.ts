@@ -241,7 +241,7 @@ describe('the reviews page', () => {
     expect(rows(container)).toHaveLength(0);
   });
 
-  test('keeps a high-risk approval consequence after its two core lines, with its comma (rows 07c, 07f)', async () => {
+  test('keeps an irreversible approval consequence after its two core lines, with its comma (rows 07c, 07f)', async () => {
     const { container } = open({ reviews: [APPROVAL] });
     await waitFor(() => expect(rows(container).length).toBe(1));
     const risk = container.querySelector('[data-testid="review-row-risk"]');
@@ -350,6 +350,7 @@ describe('deciding a Bureau tool approval', () => {
         action: {
           type: 'approval',
           risk: 'high',
+          irreversible: true,
           operation: { kind: 'other' },
           message: 'Refund order 4471 for $42.00?',
           consequence: 'Sends $42.00 back to the original card.',
