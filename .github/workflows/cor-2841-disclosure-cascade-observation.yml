@@ -1,0 +1,57 @@
+name: Observe the actual DisclosureTrigger cascade
+on:
+  push:
+    branches: [yes-chef/cor-2841-disclosure-cascade-observation]
+permissions:
+  contents: read
+jobs:
+  witness:
+    runs-on: ubuntu-24.04-arm
+    container: mcr.microsoft.com/playwright:v1.63.0-jammy
+    steps:
+      - run: apt-get update && apt-get install -y --no-install-recommends git unzip make g++ python3
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ad45f1a5d52e21aaa9f986d26b0671ed446b91c7
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version-file: package.json
+      - run: bun install --frozen-lockfile
+      - run: bunx turbo run metadata
+      - name: Record the compared rules without changing product CSS
+        run: |
+          set -euo pipefail
+          git config --global --add safe.directory "$PWD"
+          test "$(git rev-parse HEAD)" = ad45f1a5d52e21aaa9f986d26b0671ed446b91c7
+          python3 - <<'PROBE'
+          from pathlib import Path
+          file=Path('testing/browser-fixtures/tests/rtl-logical-insets.playwright.ts')
+          source=file.read_text()
+          before="return { left: Number.parseFloat(style.left), right: Number.parseFloat(style.right) };"
+          after="""const rules: unknown[] = [];
+                    function walk(container: CSSStyleSheet | CSSGroupingRule, context: string) {
+                      for (const rule of Array.from(container.cssRules)) {
+                        if (rule instanceof CSSStyleRule &&
+                          rule.selectorText.includes('disclosure-trigger') &&
+                          /::?before/.test(rule.selectorText)) {
+                          rules.push({ context, selector: rule.selectorText,
+                            matches: trigger.matches(rule.selectorText.replace(/::?before/g, '')),
+                            declarations: rule.style.cssText });
+                        } else if ('cssRules' in rule) {
+                          walk(rule as CSSGroupingRule, context + '/' + rule.cssText.split('{')[0]?.trim());
+                        }
+                      }
+                    }
+                    for (const sheet of [...document.styleSheets]) walk(sheet, sheet.href ?? 'inline');
+                    return { left: Number.parseFloat(style.left), right: Number.parseFloat(style.right),
+                      resolved: getComputedStyle(trigger).direction,
+                      triggerDir: trigger.getAttribute('dir'), outerDir: container.getAttribute('dir'),
+                      ancestorDirections: [...document.querySelectorAll('[dir]')].filter(el=>el.contains(trigger)).map(el=>[el.localName,el.getAttribute('dir')]),
+                      rules };"""
+          assert source.count(before)==1
+          file.write_text(source.replace(before,after))
+          PROBE
+          test "$(git diff --name-only)" = testing/browser-fixtures/tests/rtl-logical-insets.playwright.ts
+          bun testing/browser-fixtures/scripts/prepare-manifest.ts
+          bun --bun playwright test --config testing/browser-fixtures/playwright.config.ts --project=chromium --workers=1 --reporter=line testing/browser-fixtures/tests/rtl-logical-insets.playwright.ts
