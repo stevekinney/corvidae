@@ -706,7 +706,7 @@
               id="agent-settings-effort"
               label={copy.effortLabel}
               selectionMode="single"
-              selectionRequired={false}
+              selectionRequired={true}
               value={effort === '' ? 'none' : effort}
               disabled={save.isPending}
               onValueChange={chooseEffort}

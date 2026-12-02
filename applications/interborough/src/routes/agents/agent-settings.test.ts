@@ -217,6 +217,18 @@ describe('the Settings form (rows 38u to 38w)', () => {
     expect(written['instructions']).toBe(DEFINITION.instructions);
   });
 
+  test('keeps the chosen effort selected when it is pressed again', async () => {
+    landAt('/agents/researcher/settings');
+    serve();
+    const { findByRole } = mount();
+
+    const high = await findByRole('radio', { name: 'High' });
+    await fireEvent.click(high);
+    await fireEvent.click(high);
+
+    expect(high.getAttribute('aria-checked')).toBe('true');
+  });
+
   test('refuses a step limit of 0 at its field and focuses it, with Save still enabled and nothing written (row 39s)', async () => {
     landAt('/agents/researcher/settings');
     const installed = serve();
