@@ -124,9 +124,4 @@
   .weft-no-provider__text {
     margin: 0 0 var(--cinder-space-2);
   }
-
-  .weft-no-provider__path {
-    margin: 0 0 var(--cinder-space-2);
-    overflow-wrap: anywhere;
-  }
 </style>
