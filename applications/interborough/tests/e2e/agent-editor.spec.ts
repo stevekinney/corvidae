@@ -767,7 +767,7 @@ test.beforeEach(async ({ request }) => {
   trialsBefore = new Set(rows.map((row) => row.id));
 });
 
-test('stages and saves a saved agent ID change with its authorized impact preview at supported widths', async ({
+test('/agents/:agent/edit stages and saves a saved agent ID change with its authorized impact preview at supported widths', async ({
   page,
   request,
 }) => {
