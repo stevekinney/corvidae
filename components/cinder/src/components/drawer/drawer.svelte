@@ -517,6 +517,7 @@
       data-cinder-closing={dialogState.isClosing ? '' : undefined}
       onclose={() => dialogState.handleClose()}
       oncancel={(event) => dialogState.handleNativeCancel(event)}
+      {@attach (element) => dialogState.trackBackdropPress(element)}
       onclick={(event) => dialogState.handleBackdropClick(event)}
     >
       {#if dialogState.renderPanel}

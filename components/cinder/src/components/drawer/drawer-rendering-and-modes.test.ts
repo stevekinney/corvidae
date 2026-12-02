@@ -74,6 +74,7 @@ describe('Drawer', () => {
       if (via === 'Escape') {
         await fireEvent(dialog, new Event('cancel', { cancelable: true }));
       } else {
+        await fireEvent.pointerDown(dialog);
         await fireEvent.click(dialog);
       }
       expect(openValue).toBe(false);

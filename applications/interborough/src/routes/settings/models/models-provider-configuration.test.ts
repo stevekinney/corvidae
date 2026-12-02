@@ -582,6 +582,7 @@ describe('managing a provider whose plugin has settings', () => {
           if (view === null) throw new Error('Expected the dialog to belong to a window');
           await fireEvent(current, new view.Event('cancel', { cancelable: true }));
         } else if (intent === 'backdrop') {
+          await fireEvent.pointerDown(current);
           await fireEvent.click(current);
         } else {
           const label = intent === 'remove' ? copy.removeKey : copy.replaceKey;
