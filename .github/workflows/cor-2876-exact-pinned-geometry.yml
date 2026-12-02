@@ -1,0 +1,73 @@
+name: COR-2876 exact Plugins headings before changes
+on:
+  push:
+    branches: [yes-chef/cor-2876-pinned-geometry-48d6dbf5be]
+permissions:
+  contents: read
+jobs:
+  measurements:
+    runs-on: ubuntu-latest
+    container: mcr.microsoft.com/playwright:v1.63.0-jammy
+    timeout-minutes: 20
+    steps:
+      - run: apt-get update && apt-get install -y --no-install-recommends git unzip make g++ python3
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 48d6dbf5be04ed26990d7bf69263c5c95ccefceb
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version-file: package.json
+      - run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          test "$(git rev-parse HEAD)" = "$EXPECTED"
+          bun install --frozen-lockfile
+          bunx turbo run metadata
+        env:
+          EXPECTED: 48d6dbf5be04ed26990d7bf69263c5c95ccefceb
+      - name: Measure the real Runs disclosure and Plugins list
+        run: |
+          cat >> applications/interborough/tests/e2e/settings-plugins.spec.ts <<'TYPESCRIPT'
+
+          for (const width of [1280, 768, 375]) {
+            test.describe(`COR-2876 pinned Plugins at ${width}`, () => {
+              test.use({ hasTouch: width === 375, isMobile: width === 375, deviceScaleFactor: 1 });
+              test('measure the actual Plugins list and heading text', async ({ page }) => {
+                await resizeAndSettle(page, { width, height: 900 });
+                await page.goto(`${E2E_SHOWCASE_URL}${ROUTE}`);
+                const first = page.locator('[data-plugin-row]').first();
+                await expect(first).toHaveAttribute('data-plugin-row','inspectors');
+                const heading = page.getByTestId('plugins-count');
+                await expect(heading).toContainText('Plugins');
+                await expect(first).toContainText('Inspectors');
+                await page.evaluate(() => document.fonts.ready);
+                const result = await page.evaluate(() => {
+                  const scan = (target: Element | null, text: string) => {
+                    if (!target) throw new Error('Missing source for ' + text);
+                    const walker = document.createTreeWalker(target, NodeFilter.SHOW_TEXT);
+                    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+                      const content = node.textContent ?? '';
+                      const at = content.indexOf(text);
+                      if (at < 0) continue;
+                      const range = document.createRange();
+                      range.setStart(node, at);
+                      range.setEnd(node, at + text.length);
+                      const rect = range.getBoundingClientRect();
+                      if (rect.width > 0) return rect;
+                    }
+                    throw new Error('No painted text for ' + text);
+                  };
+                  return {
+                    width: innerWidth,
+                    page: scan(document.querySelector('main h1'), 'Plugins'),
+                    heading: scan(document.querySelector('[data-testid="plugins-count"]'), 'Plugins'),
+                    row: scan(document.querySelector('[data-plugin-row="inspectors"]'), 'Inspectors'),
+                  };
+                });
+                expect(result.width).toBe(width);
+                console.log('COR-2876_PINNED_MEASUREMENTS ' + JSON.stringify(result));
+              });
+            });
+          }
+          TYPESCRIPT
+          bun applications/interborough/scripts/run-gated-browser-suite.ts tests/e2e/settings-plugins.spec.ts --grep 'COR-2876 pinned' --reporter=line
