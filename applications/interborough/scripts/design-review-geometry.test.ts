@@ -854,17 +854,38 @@ describe('auditGeometry', () => {
     );
   });
 
-  test('writes measured control heights and centred-stack offsets to the report', async () => {
+  test('writes measured control heights, row text and centred-stack offsets to the report', async () => {
     const directory = await captureDirectory([{ ...capture(), geometry: 'geometry/agents.json' }]);
     const shortest = { name: 'button.filter', height: 32 };
     const tallest = { name: 'div.cinder-select', height: 48 };
     const action = { name: 'a.cinder-button', stack: 'section.empty', offset: -24 };
     const measurements = facts({
       controlRows: [{ shortest, tallest }],
+      rowTextPairs: [
+        {
+          first: 'button.filter',
+          second: 'span.caption',
+          centreDifference: 11,
+          bottomDifference: 9,
+        },
+        {
+          first: 'button.filter',
+          second: 'span.centred',
+          centreDifference: 2,
+          bottomDifference: 3,
+        },
+        {
+          first: 'button.filter',
+          second: 'span.baseline',
+          centreDifference: 3,
+          bottomDifference: 2,
+        },
+      ],
       centredActions: [action],
     });
     expect(rules(audit(measurements, capture()))).toEqual([
       'control-height-mismatch',
+      'row-text-off-line',
       'off-axis-in-centred-stack',
     ]);
     await writeFile(join(directory, 'geometry', 'agents.json'), JSON.stringify(measurements));
@@ -873,6 +894,10 @@ describe('auditGeometry', () => {
     expect(report).toContain('## Control heights differ in one row');
     expect(report).toContain('button.filter (32px) and div.cinder-select (48px)');
     expect(report).toContain(`more than ${GEOMETRY_THRESHOLDS.controlHeightTolerance}px`);
+    expect(report).toContain(`## ${GEOMETRY_RULES['row-text-off-line'].title}`);
+    expect(report).toContain(`within ${GEOMETRY_THRESHOLDS.rowTextLineTolerance}px`);
+    expect(report).toContain('button.filter and span.caption');
+    expect(report).toContain('line centres differ by 11px and line bottoms by 9px');
     expect(report).toContain('## Action off a centred stack’s axis');
     expect(report).toContain('a.cinder-button in section.empty');
     expect(report).toContain('24px left of the content-box centre');
