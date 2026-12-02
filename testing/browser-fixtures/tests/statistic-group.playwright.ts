@@ -348,6 +348,32 @@ test.describe('StatisticGroup three statistics (computed style)', () => {
     });
   }
 
+  /**
+   * The track count changes the frame a container query flips, but the first cell's rule and end
+   * padding keep their pre-resize values for about two more frames. Wait until the rule is drawn
+   * (1px) and the cell has end padding, then measure.
+   */
+  async function drawnDividerOffsets(
+    root: Locator,
+    message: string,
+  ): Promise<Array<{ above: number; below: number }>> {
+    const firstCell = root.locator('> .cinder-statistic-group__grid > .cinder-statistic').first();
+    await expect
+      .poll(
+        () =>
+          firstCell.evaluate((cell) => {
+            const style = getComputedStyle(cell);
+            return {
+              rule: style.borderBlockEndWidth,
+              padded: parseFloat(style.paddingBlockEnd) > 0,
+            };
+          }),
+        { message: `${message}: the stacked rule is drawn` },
+      )
+      .toEqual({ rule: '1px', padded: true });
+    return dividerOffsets(root);
+  }
+
   test('a stacked divider is centred between two statistics at 375px', async ({
     componentPage,
   }) => {
@@ -362,7 +388,7 @@ test.describe('StatisticGroup three statistics (computed style)', () => {
     ]) {
       const root = page.locator(`#${id}`);
       await expect.poll(() => trackCount(root), { message: `${id} is stacked` }).toBe(1);
-      const offsets = await dividerOffsets(root);
+      const offsets = await drawnDividerOffsets(root, id);
       expect(offsets).toHaveLength(2);
       for (const { above, below } of offsets) {
         expect(above, `${id}: space above the rule`).toBeGreaterThan(0);
@@ -376,7 +402,7 @@ test.describe('StatisticGroup three statistics (computed style)', () => {
     await setInlineSize(four, 240);
     await expectContentWidth(four, 240);
     await expect.poll(() => trackCount(four)).toBe(1);
-    for (const { above, below } of await dividerOffsets(four)) {
+    for (const { above, below } of await drawnDividerOffsets(four, 'fixed four at 240px')) {
       expect(above).toBeGreaterThan(0);
       expect(Math.abs(above - below)).toBeLessThanOrEqual(1);
     }
@@ -417,7 +443,7 @@ test.describe('StatisticGroup three statistics (computed style)', () => {
         { inlineEnd: '0px', blockEnd: '1px' },
         { inlineEnd: '0px', blockEnd: '0px' },
       ]);
-    const stacked = await dividerOffsets(auto);
+    const stacked = await drawnDividerOffsets(auto, 'auto four stacked');
     expect(stacked).toHaveLength(3);
     for (const { above, below } of stacked) {
       expect(above, 'space above the rule').toBeGreaterThan(0);
