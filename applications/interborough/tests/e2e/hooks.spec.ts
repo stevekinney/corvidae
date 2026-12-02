@@ -2129,6 +2129,49 @@ for (const width of WIDTHS) {
   });
 }
 
+test('[new-hook-remote-webhook] /hooks/new: Webhook is visible and unavailable on a remote host', async ({
+  page,
+}, testInfo) => {
+  await resizeAndSettle(page, { width: 1280, height: 900 });
+  await page.route('**/host/paths', async (route) => {
+    const response = await route.fetch();
+    const paths = (await response.json()) as Record<string, unknown>;
+    await route.fulfill({ response, json: { ...paths, mode: 'remote' } });
+  });
+  await openHooks(page, '/hooks/new', []);
+
+  const action = copy.action;
+  const strip = page.locator('#ib-hook-action');
+  await expect(strip).toHaveAttribute('role', 'radiogroup');
+  await expect(strip).toBeVisible();
+  const webhook = strip.getByRole('radio', { name: action.webhook, exact: true });
+  const idle = strip.getByRole('radio', { name: action.startWorkflow, exact: true });
+  const selected = strip.getByRole('radio', { name: action.notify, exact: true });
+  await expect(webhook).toBeInViewport();
+  await expect(webhook).toBeDisabled();
+  await expect(idle).toBeEnabled();
+  await expect(idle).not.toBeChecked();
+  await expect(selected).toBeChecked();
+
+  await webhook.click({ force: true });
+  await expect(webhook).not.toBeChecked();
+  await expect(selected).toBeChecked();
+  await expect(page.getByLabel(copy.webhook.urlLabel)).toHaveCount(0);
+
+  const disabledBackground = await webhook.evaluate(
+    (element) => getComputedStyle(element).backgroundColor,
+  );
+  const idleBackground = await idle.evaluate(
+    (element) => getComputedStyle(element).backgroundColor,
+  );
+  await testInfo.attach('remote-webhook-backgrounds', {
+    body: JSON.stringify({ disabledBackground, idleBackground }),
+    contentType: 'application/json',
+  });
+  expect(idleBackground).toBe('rgba(0, 0, 0, 0)');
+  expect(disabledBackground).not.toBe(idleBackground);
+});
+
 // R10-20 holds at the narrowest phone too.
 for (const width of [320, ...WIDTHS] as const) {
   test(`[new-hook-plugin-action] /hooks/new: every action choice is on screen, and a plugin’s action is chosen from a grouped Select, at ${width} pixels`, async ({
