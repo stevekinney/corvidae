@@ -1,7 +1,7 @@
-name: COR-2841 exact current named RTL Chromium
+name: COR-2841 rendered ApprovalCard auto direction
 on:
   push:
-    branches: [yes-chef/cor-2841-current-rtl-geometry]
+    branches: [yes-chef/cor-2841-approval-auto-probe]
 permissions:
   contents: read
 jobs:
@@ -12,7 +12,7 @@ jobs:
       matrix:
         include:
           - arm: candidate
-            revision: 0ed0e2784fe5b11348140e338da80c79d9f5e066
+            revision: 202d03246dd26caf3a624792632d39a66fecd8f8
     runs-on: ubuntu-24.04-arm
     container: mcr.microsoft.com/playwright:v1.63.0-jammy
     timeout-minutes: 20
@@ -40,4 +40,4 @@ jobs:
           git rev-parse HEAD "HEAD^{tree}"
           bunx turbo run metadata
           bun testing/browser-fixtures/scripts/prepare-manifest.ts
-          bun --bun playwright test --config testing/browser-fixtures/playwright.config.ts --project=chromium testing/browser-fixtures/tests/rtl-logical-insets.playwright.ts --reporter=line
+          bun --bun playwright test --config testing/browser-fixtures/playwright.config.ts --project=chromium testing/browser-fixtures/tests/rtl-logical-insets.playwright.ts --grep "approval row follows its auto-resolved direction" --reporter=line
