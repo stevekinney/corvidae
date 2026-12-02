@@ -58,10 +58,7 @@ describe('the tables that hold long values', () => {
     // Eleven 0.75rem monospace glyphs need more than the 6.5rem column leaves after cell padding.
     expect(columns).toContain(' style="width: 6.625rem" ');
     const stylesheet = await read('./workflows.css');
-    const revisionTrigger = ruleOf(
-      stylesheet,
-      '.weft-workflows-table__revision-tooltip',
-    );
+    const revisionTrigger = ruleOf(stylesheet, '.weft-workflows-table__revision-tooltip');
     expect(revisionTrigger).toMatch(/flex:\s*none/);
     expect(revisionTrigger).toMatch(/max-inline-size:\s*100%/);
   });

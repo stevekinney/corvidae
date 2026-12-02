@@ -11,8 +11,8 @@ import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-set
 import { AGENT_EDITOR_COPY, AGENT_PAGE_COPY } from '~/src/application/copy/agents.ts';
 import { NAVIGATION_COPY } from '~/src/application/copy/shell.ts';
 import { agentDuplicatePath } from '~/src/lib/agent-paths.ts';
-import { providerDisplayName } from '~/src/routes/settings/models/format-model.ts';
 import { AGENT_EDITOR_TOOL_PICKER_COPY } from '~/src/routes/agent-editor/agent-editor-tool-picker-copy.ts';
+import { providerDisplayName } from '~/src/routes/settings/models/format-model.ts';
 import { ACCESS_LOOKUP_MARKER } from './access-provider.ts';
 import {
   addTools,

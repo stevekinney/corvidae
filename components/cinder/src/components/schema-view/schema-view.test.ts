@@ -153,7 +153,9 @@ describe('SchemaView', () => {
     const type = container.querySelector('.cinder-schema-view__type');
     expect(type?.textContent).toBe('date');
     expect(type?.getAttribute('data-cinder-kind')).toBe('text');
-    expect(container.querySelector('.cinder-schema-view__facts')?.textContent).toContain('Format: date');
+    expect(container.querySelector('.cinder-schema-view__facts')?.textContent).toContain(
+      'Format: date',
+    );
   });
 
   test('shows allowed values, the default, the format and the limits as quiet facts', () => {

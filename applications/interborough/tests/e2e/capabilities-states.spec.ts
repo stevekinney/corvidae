@@ -241,10 +241,7 @@ for (const width of WIDTHS) {
     );
     const connectButton = form.getByRole('button', { name: connect.actions.connect, exact: true });
     await expect(connectButton).toContainClass('button-variant-primary');
-    await expect(connectButton).toHaveAttribute(
-      'aria-disabled',
-      'true',
-    );
+    await expect(connectButton).toHaveAttribute('aria-disabled', 'true');
     await captureForDesignReview(page, {
       route: '/capabilities/connect',
       state: 'filled new connection, unreachable',

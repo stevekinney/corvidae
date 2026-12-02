@@ -471,7 +471,8 @@ function fieldKind(schema: SchemaRecord, isChoice: boolean): SchemaViewKind {
  */
 function typeMark(schema: SchemaRecord, kind: SchemaViewKind): string {
   const format = schema['format'];
-  if (kind === 'text' && typeof format === 'string') return FORMAT_WORDS.get(format) ?? TYPE_MARKS[kind];
+  if (kind === 'text' && typeof format === 'string')
+    return FORMAT_WORDS.get(format) ?? TYPE_MARKS[kind];
   return TYPE_MARKS[kind];
 }
 
