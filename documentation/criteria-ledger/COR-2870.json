@@ -1,14 +1,14 @@
 {
   "issue": "COR-2870",
   "branch": "worktree-wf_9d543c0b-1a5-2",
-  "checkedAt": "7df2e6ede75f5bb0354d726b9ca4fdee2be07061",
+  "checkedAt": "df41a5c859f812217df0ee399ea8265316a31cd8",
   "briefVersion": "83ab3825dc19",
   "status": "READY",
   "criteria": [
     {
       "id": "AC1",
       "status": "met-on-branch",
-      "evidence": "14 workerd.workerd-suite.ts run through runSuiteInWorkerd; test:slow exit 0"
+      "evidence": "14 workerd.workerd-suite.ts run through runSuiteInWorkerd; test:slow exit 0 after merging main"
     },
     {
       "id": "AC2",
@@ -28,7 +28,7 @@
     {
       "id": "AC5",
       "status": "met-on-branch",
-      "evidence": "filter test:slow command exit 0 across 14 packages"
+      "evidence": "filter test:slow exit 0; focused-checks isolated tests 16 exit 0 at df41a5c859"
     }
   ]
 }
