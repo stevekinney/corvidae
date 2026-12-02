@@ -6,7 +6,9 @@
 
 ## Workspace usage
 
-Declare `"@lostgradient/chat": "workspace:*"` in the consuming workspace's dependencies and run `bun install` from the Corvidae root. Shared external versions come from the root Bun catalog. This private package exports TypeScript and Svelte source; the application compiles it.
+Declare `"@lostgradient/chat": "workspace:*"` in the consuming workspace's dependencies and run `bun install` from the Corvidae root. Shared external versions come from the root Bun catalog. Within the workspace the package exports its TypeScript and Svelte source; the application compiles it.
+
+The npm package resolves the `svelte` and `browser` conditions to its `lib` directory: the same modules with their TypeScript stripped to JavaScript, and the Svelte components as authored. A Svelte-aware bundler such as Vite with `@sveltejs/vite-plugin-svelte` compiles it with no `optimizeDeps` or `ssr.noExternal` configuration. Node resolves the `default` condition to a server build in `dist`.
 
 Chat declares its Cinder, Markdown, Conversationalist, and Svelte dependencies directly. Add an explicit dependency in your own workspace when you import one of those packages yourself. Import Chat's conversation surface and supported types from `@lostgradient/chat`; import headless conversation APIs from `conversationalist`.
 
