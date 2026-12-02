@@ -25,7 +25,7 @@ export type CalloutVariant = 'neutral' | 'info' | 'success' | 'warning' | 'dange
  */
 export type CalloutSemantic = 'aside' | 'note';
 /** JSON-expressible component props. The runtime also accepts a title snippet. */
-type CalloutSchemaProps = {
+export type CalloutSchemaProps = {
   /** Visual + semantic variant. Default `'neutral'`, a quiet note of an icon and muted text with no tint; the status variants are tinted, so keep them for a warning or a blocking condition. */
   variant?: CalloutVariant;
   /** Root semantics. Default `'aside'`; use `'note'` for static note semantics without a complementary landmark. */

@@ -132,7 +132,7 @@ type DrawerComponentProps = {
 };
 
 /** JSON-expressible component props. The runtime also accepts a title snippet. */
-type DrawerSchemaProps = DrawerComponentProps & {
+export type DrawerSchemaProps = DrawerComponentProps & {
   /** Title rendered in the default heading. In Svelte, a title snippet must emit phrasing content and requires `titleText`. */
   title: string;
 };

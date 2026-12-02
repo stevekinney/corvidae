@@ -73,11 +73,10 @@ A callout is a note beside the content it qualifies. Do not wrap a form control 
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
 | `actionLayout` | `"stacked"` \| `"stacked-start"` \| `"inline"` \| `"beside"` \| `"fit"` | no | — | Layout for the action slot. Default `'inline'`: one compact action at the trailing end of the message while it fits, wrapping under the message at its start edge when it cannot. `stacked` always puts the action under the message, at the trailing edge. `stacked-start` puts it under the message, at the leading edge, for a notice whose action is the next step and should lead. `beside` keeps one icon-only action at the trailing end of the message at every width, so a phone's callout is not made a row taller by a glyph. `fit` is `inline` that keeps its action beside the message at every width, a phone's too, while both fit in one row, and drops it under the message, at the trailing edge, only when they cannot. |
-| `aria-label` | `string` \| `null` | no | — | Defines a string value that labels the current element. |
-| `aria-labelledby` | `string` \| `null` | no | — | Identifies the element (or elements) that labels the current element. |
 | `class` | `string` | no | — | Extra classes appended to the root element. |
 | `dismissLabel` | `string` | no | — | Accessible name of the dismiss button. Default `'Dismiss'`. |
 | `semantic` | `"aside"` \| `"note"` | no | — | Root semantics. Default `'aside'`; use `'note'` for static note semantics without a complementary landmark. |
+| `title` | `string` | no | — | Optional title rendered in a paragraph. In Svelte, a title snippet must emit phrasing content. The string title or its plain-text equivalent names the root unless an ARIA label takes precedence. |
 | `titleText` | `string` | no | — | Plain text for a snippet title. Used as the accessible name after `aria-labelledby` and `aria-label`. |
 | `variant` | `"neutral"` \| `"info"` \| `"success"` \| `"warning"` \| `"danger"` | no | — | Visual + semantic variant. Default `'neutral'`, a quiet note of an icon and muted text with no tint; the status variants are tinted, so keep them for a warning or a blocking condition. |
 | `action` | `(opaque)` | no | — | Optional action rendered under the message, usually one `Link` or `Button`, such as "Open attempt 5". Several actions sit in a row that wraps, and a button label never wraps. It is interactive content, so it is the one part of a callout a person can act on; the callout itself stays static. Not expressible in JSON Schema; see the component types for the signature. |
@@ -85,7 +84,6 @@ A callout is a note beside the content it qualifies. Do not wrap a form control 
 | `icon` | `(opaque)` | no | — | Optional decorative icon rendered inside an `aria-hidden` wrapper. The icon is a second visual channel alongside variant color — it helps satisfy WCAG 1.4.1 (Use of Color) by ensuring the variant is conveyed by more than color alone. The accessible meaning still lives in `title` and/or `children`; the icon must not be the only carrier of information. Not expressible in JSON Schema; see the component types for the signature. |
 | `onDismiss` | `(opaque)` | no | — | When set, a compact dismiss button renders at the trailing end and calls this on activation. The callout stays static: the caller removes it. Not expressible in JSON Schema; see the component types for the signature. |
 | `progress` | `(opaque)` | no | — | Optional progress line rendered under the message inside the content column, usually a small `Progress`. It is decorative to the callout: give the Progress its own accessible name. Not expressible in JSON Schema; see the component types for the signature. |
-| `title` | `(opaque)` | no | — | Title rendered in a paragraph. The snippet must emit phrasing content. Not expressible in JSON Schema; see the component types for the signature. |
 
 <!-- generated:props:end -->
 
