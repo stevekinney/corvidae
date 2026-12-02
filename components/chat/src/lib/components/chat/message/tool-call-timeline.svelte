@@ -853,7 +853,8 @@
     box-sizing: border-box;
     min-inline-size: 0;
     font-size: 12.5px;
-    line-height: 1.4;
+    --_chat-tool-leading: 1.4;
+    line-height: var(--_chat-tool-leading);
     color: var(--cinder-text-muted);
     /* A group, folded or open, is its own block above the answer, a band of its own above it (the
      * 16px step: with the line itself, about 36px to the reply), never a bold first line of the
@@ -1196,6 +1197,12 @@
     white-space: nowrap;
     font-family: var(--cinder-font-mono);
     font-size: 12px;
+    /* The row's line, not the tool's own. A 12px tool name on the unitless leading draws a 16.8px
+     * line against the 18.2px line of the 13px title and status glyph beside it, and sat 0.7px
+     * above their shared centre when it led the row. */
+    line-height: calc(
+      var(--_cinder-chat-text-sm, var(--cinder-text-sm)) * var(--_chat-tool-leading)
+    );
     color: var(--cinder-text-default);
   }
 
