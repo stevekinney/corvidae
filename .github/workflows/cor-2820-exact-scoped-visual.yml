@@ -1,0 +1,13 @@
+name: COR-2820 exact scoped Drawer and Modal visual comparison
+on:
+  push:
+    branches: [yes-chef/cor-2820-exact-scoped-visual]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  compare:
+    uses: ./.github/workflows/visual-diff.yml
+    with:
+      ref: '785d0eb12bdc99705995cfb26b3206bc734da2de'
+      components: 'drawer,modal-region'
