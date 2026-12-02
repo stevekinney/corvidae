@@ -36,7 +36,9 @@ test('fit DataTable can select and sort without horizontal overflow', async ({ p
   await expect(row).toBeChecked();
   await expect(fit.getByLabel('Sort by')).toBeVisible();
   const layout = await fit.locator('.cinder-data-table').evaluate((wrapper) => {
-    const sort = wrapper.querySelector('.cinder-table__stack-sort')!.getBoundingClientRect();
+    // The first row moves up into the gap under the sort control, so its padding can meet the
+    // control's (COR-2790); it still starts below the select itself.
+    const sort = wrapper.querySelector('.cinder-table__stack-sort select')!.getBoundingClientRect();
     const table = wrapper.querySelector('[data-cinder-stack-card]')!.getBoundingClientRect();
     const bounds = wrapper.getBoundingClientRect();
     // The scroll box pads its start by the gutter the row tint reaches into (COR-2760), so the

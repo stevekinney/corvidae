@@ -154,9 +154,11 @@ for (const width of [320, 375]) {
               difference: Math.abs(centerY - lineCenter),
               points: [centerX, centerX - 20, centerX + 20, trailing].map((x) => {
                 const target = document.elementFromPoint(x, centerY);
+                // Table's label and DataTable's Checkbox row each extend the press area.
                 return (
                   target === input ||
-                  (target !== null && target === input.closest('.cinder-table__selection-hit'))
+                  (target !== null &&
+                    target === input.closest('.cinder-table__selection-hit, .cinder-checkbox-row'))
                 );
               }),
               trailing,
