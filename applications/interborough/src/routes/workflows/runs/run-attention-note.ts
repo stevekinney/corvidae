@@ -5,15 +5,15 @@
  * Operative judge the run `alive-but-stalled`, not the instant of the last pulse. Pure, so each
  * state is a row in a table test.
  */
-import { RUN_ATTENTION_COPY } from '../../../app/copy/run-attention.ts';
+import { RUN_ATTENTION_COPY } from '~/src/application/copy/run-attention.ts';
 import {
   isTerminalState,
   TASK_ATTENTION_KINDS,
   type TaskAttention,
   type TaskView,
-} from '../../../lib/bureau-tasks.ts';
-import { rowTime } from '../../../lib/format/clock.ts';
-import { formatCost } from '../../../lib/format/cost.ts';
+} from '~/src/lib/bureau-tasks.ts';
+import { rowTime } from '~/src/lib/format/clock.ts';
+import { formatCost } from '~/src/lib/format/cost.ts';
 
 /** One note: the state it is for, its title, and the sentence under it. */
 export type RunAttentionNote = {

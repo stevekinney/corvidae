@@ -5,8 +5,8 @@
  */
 import type { ChatContextMeterLabels, ChatContextReport } from '@lostgradient/chat';
 
-import { CHAT_COPY } from '../../app/copy/chat.ts';
-import type { ContextWindow } from '../../lib/bureau-client.ts';
+import { CHAT_COPY } from '~/src/application/copy/chat.ts';
+import type { ContextWindow } from '~/src/lib/bureau-client.ts';
 
 const WINDOW = CHAT_COPY.contextWindow;
 const SHORT = CHAT_COPY.contextMeter;

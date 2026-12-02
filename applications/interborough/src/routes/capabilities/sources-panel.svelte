@@ -25,12 +25,12 @@
   import { createQuery } from '@tanstack/svelte-query';
   import { onDestroy } from 'svelte';
 
-  import { CAPABILITIES_COPY } from '../../app/copy/capabilities.ts';
-  import ListPageEmpty from '../../app/list-page-empty.svelte';
-  import { RETRY_LABEL } from '../../app/copy/views.ts';
-  import { getToolSources } from '../../lib/host-tool-sources.ts';
-  import { queryKeys } from '../../lib/query.ts';
-  import { routerSelectionLocationFor } from '../../lib/router-selection-location.ts';
+  import { CAPABILITIES_COPY } from '~/src/application/copy/capabilities.ts';
+  import ListPageEmpty from '~/src/application/list-page-empty.svelte';
+  import { RETRY_LABEL } from '~/src/application/copy/views.ts';
+  import { getToolSources } from '~/src/lib/host-tool-sources.ts';
+  import { queryKeys } from '~/src/lib/query.ts';
+  import { routerSelectionLocationFor } from '~/src/lib/router-selection-location.ts';
   import {
     matchesSourceFilter,
     sourceHeading,

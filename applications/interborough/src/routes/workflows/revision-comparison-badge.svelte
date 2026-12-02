@@ -17,7 +17,7 @@
   import {
     EAGER_REVISION_HEDGE,
     type RevisionActiveComparison,
-  } from '../../lib/workflow-revision.ts';
+  } from '~/src/lib/workflow-revision.ts';
 
   interface Props {
     readonly comparison: RevisionActiveComparison;

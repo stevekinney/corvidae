@@ -13,9 +13,11 @@ import {
   deleteAgent,
   getAgentCatalog,
   getAgentDefinition,
+  getAgentRenameImpact,
   hasAvailableModel,
   listAgentDefinitions,
   listAgentRevisions,
+  renameAgent,
   updateAgent,
   type AgentDefinitionInput,
 } from './agent-definitions.ts';
@@ -43,6 +45,63 @@ const definition: AgentDefinitionInput = {
   card: [],
   instructions: 'Be careful.',
 };
+
+describe('renaming a saved agent with staged edits', () => {
+  test('reads the authorized identifier-change impact from the Bureau', async () => {
+    stub = installBureauStub({
+      'bureau.agents.definitions.renameimpact': () => ({
+        rewrites: {
+          schedules: [{ id: 'daily', name: 'Daily research' }],
+          workflows: [{ id: 'digest', title: 'Research digest' }],
+          hooks: [{ id: 'settled', name: 'Research settled' }],
+        },
+        blocked: [],
+      }),
+    });
+
+    expect(await getAgentRenameImpact('researcher', 'investigator')).toMatchObject({
+      rewrites: { schedules: [{ id: 'daily' }] },
+      blocked: [],
+    });
+    expect(stub.calls[0]).toMatchObject({
+      method: 'bureau.agents.definitions.renameimpact',
+      params: { id: 'researcher', to: 'investigator' },
+    });
+  });
+
+  test('freezes the definition and references into the rename request', async () => {
+    stub = installBureauStub({
+      'bureau.agents.definitions.rename': () => ({
+        from: 'researcher',
+        to: 'investigator',
+        sourceHash: 'hash-1',
+        phase: 'cutover',
+      }),
+    });
+
+    await renameAgent(
+      'researcher',
+      'investigator',
+      'hash-1',
+      undefined,
+      { ...definition, name: 'Investigator' },
+      [{ path: 'references/investigator/digest/brief.md', text: 'Brief.' }],
+    );
+
+    expect(stub.calls).toEqual([
+      {
+        method: 'bureau.agents.definitions.rename',
+        params: {
+          id: 'researcher',
+          to: 'investigator',
+          expectedHash: 'hash-1',
+          definition: { ...definition, name: 'Investigator' },
+          referenceDocuments: [{ path: 'references/investigator/digest/brief.md', text: 'Brief.' }],
+        },
+      },
+    ]);
+  });
+});
 
 describe('the models list', () => {
   test('get reads the models a file lists, and null for a file that lists none', async () => {

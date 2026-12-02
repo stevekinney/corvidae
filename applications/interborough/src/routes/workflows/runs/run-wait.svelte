@@ -26,32 +26,32 @@
   import { Text, humanizeIdentifier } from '@lostgradient/cinder';
   import { createQuery, useQueryClient } from '@tanstack/svelte-query';
 
-  import { REVIEWS_COPY } from '../../../app/copy/reviews.ts';
-  import { TASK_COPY } from '../../../app/copy/tasks.ts';
-  import { getAgentCatalog, hasAvailableModel } from '../../../lib/agent-definitions.ts';
-  import { useAgentDisplayName } from '../../../lib/agent-display-name.svelte.ts';
-  import { answerUndoMilliseconds } from '../../../lib/answer-undo.ts';
-  import { uploadAsset } from '../../../lib/bureau-assets.ts';
+  import { REVIEWS_COPY } from '~/src/application/copy/reviews.ts';
+  import { TASK_COPY } from '~/src/application/copy/tasks.ts';
+  import { getAgentCatalog, hasAvailableModel } from '~/src/lib/agent-definitions.ts';
+  import { useAgentDisplayName } from '~/src/lib/agent-display-name.svelte.ts';
+  import { answerUndoMilliseconds } from '~/src/lib/answer-undo.ts';
+  import { uploadAsset } from '~/src/lib/bureau-assets.ts';
   import {
     getBureauReview,
     isReviewRoundChanged,
     resolveBureauReview,
-  } from '../../../lib/bureau-reviews.ts';
+  } from '~/src/lib/bureau-reviews.ts';
   import {
     answerRefusalIssues,
     respondToTask,
     taskAnswerText,
     type TaskOpenWait,
-  } from '../../../lib/bureau-tasks.ts';
-  import ApprovalDecision from '../../../lib/decision/approval-decision.svelte';
-  import { classifyFault, faultTreatment } from '../../../lib/faults.ts';
-  import IdentifierText from '../../../lib/identifier-text.svelte';
-  import { formatRelativeTime } from '../../../lib/format/index.ts';
-  import { createPendingCommandKey } from '../../../lib/pending-command-key.ts';
-  import { queryKeys } from '../../../lib/query.ts';
-  import { invalidateReviewQueries } from '../../../lib/review-queries.ts';
-  import { approvalQuestion, declaredSummary } from '../../../lib/tool-text.ts';
-  import { phoneViewport } from '../../../lib/phone-viewport.svelte.ts';
+  } from '~/src/lib/bureau-tasks.ts';
+  import ApprovalDecision from '~/src/lib/decision/approval-decision.svelte';
+  import { classifyFault, faultTreatment } from '~/src/lib/faults.ts';
+  import IdentifierText from '~/src/lib/identifier-text.svelte';
+  import { formatRelativeTime } from '~/src/lib/format/index.ts';
+  import { createPendingCommandKey } from '~/src/lib/pending-command-key.ts';
+  import { queryKeys } from '~/src/lib/query.ts';
+  import { invalidateReviewQueries } from '~/src/lib/review-queries.ts';
+  import { approvalQuestion, declaredSummary } from '~/src/lib/tool-text.ts';
+  import { phoneViewport } from '~/src/lib/phone-viewport.svelte.ts';
 
   interface RunWaitProps {
     taskId: string;

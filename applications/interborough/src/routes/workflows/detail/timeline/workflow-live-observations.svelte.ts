@@ -27,8 +27,8 @@
  * **Confirmed empirically (live browser, fresh tab, dev harness) that this
  * NEVER actually recovers replay in this app today.** This class is
  * instantiated from `runs/run-engine.svelte.ts`'s mount specifically to join
- * as early as this track's files can reach — but `src/app/shell/shell.svelte`
- * constructs `EngineStatusController` (`src/app/engine-status.svelte.ts`),
+ * as early as this track's files can reach — but `src/application/shell/shell.svelte`
+ * constructs `EngineStatusController` (`src/application/engine-status.svelte.ts`),
  * whose constructor calls `this.fleetSource.subscribe(...)` SYNCHRONOUSLY,
  * and the shell mounts before any route (including workflow detail) ever
  * does. That shell subscription is therefore always the first subscriber on
@@ -64,7 +64,7 @@
  */
 import type { QueryClient } from '@tanstack/svelte-query';
 
-import type { FleetEventFrame } from '../../../../lib/live-source/fleet-event-source.svelte.ts';
+import type { FleetEventFrame } from '~/src/lib/live-source/fleet-event-source.svelte.ts';
 import { pendingAsyncActivitiesQueryKey } from '../async-activity/async-activity-query.ts';
 import { workflowTimelineQueryKey } from '../workflow-timeline-data.ts';
 

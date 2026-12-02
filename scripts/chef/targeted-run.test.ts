@@ -3,7 +3,7 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSy
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { defaultManifestLayout } from '../browser-fixtures/scripts/prepare-manifest.ts';
+import { defaultManifestLayout } from '../../testing/browser-fixtures/scripts/prepare-manifest.ts';
 
 import { MANIFEST_PATH, manifestSlugs } from './evidence-plan.ts';
 import { landingPlan } from './landing-plan.ts';
@@ -110,8 +110,8 @@ describe('deriveInputs', () => {
     const inputs = deriveInputs([
       'components/cinder/src/components/approval-card/approval-card.svelte',
       'components/cinder/src/components/not-fixtured/x.svelte',
-      'scripts/browser-fixtures/src/fixtures/terminal.svelte',
-      'scripts/browser-fixtures/tests/approval-card-input-rows.playwright.ts',
+      'testing/browser-fixtures/src/fixtures/terminal.svelte',
+      'testing/browser-fixtures/tests/approval-card-input-rows.playwright.ts',
       'applications/interborough/tests/e2e/chat-responsive.spec.ts',
       'components/cinder/src/components/approval-card/approval-card.test.ts',
       'components/cinder/src/components/table/table.test.ts',
@@ -120,7 +120,7 @@ describe('deriveInputs', () => {
     ]);
     expect(inputs).toEqual({
       fixtureComponents: ['approval-card', 'terminal'],
-      fixtureSpecs: ['scripts/browser-fixtures/tests/approval-card-input-rows.playwright.ts'],
+      fixtureSpecs: ['testing/browser-fixtures/tests/approval-card-input-rows.playwright.ts'],
       e2eSpecs: ['tests/e2e/chat-responsive.spec.ts'],
       unitLanes: [
         {
@@ -140,11 +140,11 @@ describe('deriveInputs', () => {
 describe('unit lanes', () => {
   test('an Interborough UI test runs under bunfig.ui.toml, a host test under the default', () => {
     expect(
-      deriveInputs(['applications/interborough/src/views/standalone-view.test.ts']).unitLanes,
+      deriveInputs(['applications/interborough/src/application/view-frame.test.ts']).unitLanes,
     ).toEqual([
       {
         workspace: 'applications/interborough',
-        paths: ['src/views/standalone-view.test.ts'],
+        paths: ['src/application/view-frame.test.ts'],
         config: './bunfig.ui.toml',
       },
     ]);
@@ -163,14 +163,14 @@ describe('unit lanes', () => {
     const { inputs, undispatchable } = inputsFromPlan(
       planOf([
         'applications/interborough/src/host/a.test.ts',
-        'applications/interborough/src/views/b.test.ts',
+        'applications/interborough/src/application/b.test.ts',
         'applications/interborough/src/routes/c.test.ts',
       ]),
     );
     expect(inputs.unitLanes).toEqual([
       {
         workspace: 'applications/interborough',
-        paths: ['src/routes/c.test.ts', 'src/views/b.test.ts'],
+        paths: ['src/application/b.test.ts', 'src/routes/c.test.ts'],
         config: './bunfig.ui.toml',
       },
       { workspace: 'applications/interborough', paths: ['src/host/a.test.ts'], config: '' },
@@ -348,11 +348,11 @@ describe('run', () => {
 
   test('builds the command from the diff and passes only inputs that name something', () => {
     const { dependencies, calls } = fake([
-      'scripts/browser-fixtures/src/fixtures/description-list.svelte',
+      'testing/browser-fixtures/src/fixtures/description-list.svelte',
     ]);
     const result = run(['--dry-run'], dependencies);
     expect(result.output).toBe(
-      `'gh' 'workflow' 'run' 'targeted-checks.yml' '--ref' 'chef/x' '-f' 'plan_digest=${landingPlan(['scripts/browser-fixtures/src/fixtures/description-list.svelte']).digest}' '-f' 'fixture_components=description-list'\n# requires_full_run: false`,
+      `'gh' 'workflow' 'run' 'targeted-checks.yml' '--ref' 'chef/x' '-f' 'plan_digest=${landingPlan(['testing/browser-fixtures/src/fixtures/description-list.svelte']).digest}' '-f' 'fixture_components=description-list'\n# requires_full_run: false`,
     );
     expect(calls.some((call) => call[0] === 'gh')).toBe(false);
   });
@@ -360,14 +360,14 @@ describe('run', () => {
   test('a plan with root, Interborough and Cinder lanes dispatches all of them whole, with a digest', () => {
     const changed = [
       'scripts/chef/a.test.ts',
-      'applications/interborough/src/views/b.test.ts',
+      'applications/interborough/src/application/b.test.ts',
       'components/cinder/src/components/table/table.test.ts',
     ];
     const { dependencies } = fake(changed, [
       'scripts/chef/a.test.ts',
       'applications/interborough/package.json',
       'applications/interborough/./bunfig.ui.toml',
-      'applications/interborough/src/views/b.test.ts',
+      'applications/interborough/src/application/b.test.ts',
       'components/cinder/package.json',
       'components/cinder/src/components/table/table.test.ts',
     ]);
@@ -515,7 +515,7 @@ describe('run', () => {
     const unregistered = 'applications/interborough/tests/e2e/24-define-agents.spec.ts';
     const sources = new Map([
       [
-        'applications/interborough/src/app/routes.ts',
+        'applications/interborough/src/application/routes.ts',
         `{
   pattern: '/agents/new',
   load: () => import('../routes/agent-editor/index.svelte'),
@@ -676,7 +676,7 @@ describe('run', () => {
 
   test('a plan without requires_full_run still dispatches targeted-checks.yml', () => {
     const { dependencies } = fake([
-      'scripts/browser-fixtures/src/fixtures/description-list.svelte',
+      'testing/browser-fixtures/src/fixtures/description-list.svelte',
     ]);
     const json = JSON.parse(run(['--dry-run', '--json'], dependencies).output);
     expect(json.requiresFullRun).toBe(false);

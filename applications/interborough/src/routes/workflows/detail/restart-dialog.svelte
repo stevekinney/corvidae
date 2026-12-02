@@ -54,18 +54,18 @@
   import { Button, Input, Modal, Skeleton, Tooltip } from '@lostgradient/cinder';
   import { createMutation, createQuery, useQueryClient } from '@tanstack/svelte-query';
   import type { ClientOperationTypes, WorkerStartOverridePreview } from '@lostgradient/weft';
-  import type { WorkflowReadState as WorkflowState } from '../../../lib/client.ts';
+  import type { WorkflowReadState as WorkflowState } from '~/src/lib/client.ts';
 
-  import { faultTreatment } from '../../../lib/faults.ts';
-  import { truncateId } from '../../../lib/format/index.ts';
-  import { WORKFLOWS_LIST_KEY_PREFIX } from '../../../lib/live-source/cache-integration.ts';
-  import { queryKeys } from '../../../lib/query.ts';
-  import { getPrincipalStore, scopeGate } from '../../../lib/scopes.svelte.ts';
+  import { faultTreatment } from '~/src/lib/faults.ts';
+  import { truncateId } from '~/src/lib/format/index.ts';
+  import { WORKFLOWS_LIST_KEY_PREFIX } from '~/src/lib/live-source/cache-integration.ts';
+  import { queryKeys } from '~/src/lib/query.ts';
+  import { getPrincipalStore, scopeGate } from '~/src/lib/scopes.svelte.ts';
   import {
     fetchActiveWorkflowRevision,
     FRESH_START_REVISION_HEDGE,
     type WorkflowActiveRevisionClient,
-  } from '../../../lib/workflow-revision.ts';
+  } from '~/src/lib/workflow-revision.ts';
   import RestartWorkerOverride from './restart-worker-override.svelte';
   import {
     describeOverrideFault,

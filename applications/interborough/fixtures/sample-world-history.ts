@@ -34,8 +34,8 @@ import { StorageSizeReportedEvent, UpstreamHttpError } from '@lostgradient/weft'
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
-import { WORKFLOW_DIRECTORY_NAME } from '../src/host/host.ts';
-import { SHOWCASE_GOAL_CHECKS } from '../src/host/showcase-agents.ts';
+import { WORKFLOW_DIRECTORY_NAME } from '~/src/host/host.ts';
+import { SHOWCASE_GOAL_CHECKS } from '~/src/host/showcase-agents.ts';
 import { GITHUB_SOURCE_ID } from './github-stub-mcp.ts';
 import {
   bureauCall,

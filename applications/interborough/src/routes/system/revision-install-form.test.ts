@@ -2,8 +2,8 @@
 import { fireEvent, render, waitFor } from '@testing-library/svelte';
 import { afterEach, describe, expect, test } from 'bun:test';
 
-import ToastHost from '../../app/toast-host.svelte';
-import { createQueryClient } from '../../lib/query.ts';
+import ToastHost from '~/src/application/toast-host.svelte';
+import { createQueryClient } from '~/src/lib/query.ts';
 import RevisionInstallFormFixture from './revision-install-form-fixture.test-harness.svelte';
 import SystemRouteTestHarness from './system-route-test-harness.test-harness.svelte';
 import { ScriptedFetch, jsonRpcRequests, realClient } from './system-test-support.test-support.ts';

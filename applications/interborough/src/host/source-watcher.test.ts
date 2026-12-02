@@ -32,7 +32,7 @@ describe('watchTargets', () => {
     const targets = watchTargets(
       [
         `${repository}/applications/interborough/src/main.ts`,
-        `${repository}/applications/interborough/src/app/app.svelte`,
+        `${repository}/applications/interborough/src/application/app.svelte`,
         `${repository}/components/cinder/src/index.ts`,
         `${repository}/components/cinder/src/_internal/portal.ts`,
         `${repository}/components/chat/src/index.ts`,

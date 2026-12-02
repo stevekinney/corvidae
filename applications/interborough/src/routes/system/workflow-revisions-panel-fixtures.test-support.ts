@@ -9,9 +9,9 @@
 import type { QueryClient } from '@tanstack/svelte-query';
 import { render } from '@testing-library/svelte';
 
-import ToastHost from '../../app/toast-host.svelte';
-import { createQueryClient } from '../../lib/query.ts';
-import { AUTHORIZATION_SCOPES } from '../../lib/scopes.svelte.ts';
+import ToastHost from '~/src/application/toast-host.svelte';
+import { createQueryClient } from '~/src/lib/query.ts';
+import { AUTHORIZATION_SCOPES } from '~/src/lib/scopes.svelte.ts';
 import SystemRouteTestHarness from './system-route-test-harness.test-harness.svelte';
 import { realClient } from './system-test-support.test-support.ts';
 import WorkflowRevisionsPanelFixture from './workflow-revisions-panel-fixture.test-harness.svelte';

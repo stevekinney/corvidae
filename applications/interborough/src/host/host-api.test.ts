@@ -9,7 +9,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { API_SCOPES, type ApiScope } from '../lib/api-scopes.ts';
+import { API_SCOPES, type ApiScope } from '~/src/lib/api-scopes.ts';
 import { startHost, type Host } from './host.ts';
 import { BUREAU_METHOD_SCOPES } from './scope-gate.ts';
 

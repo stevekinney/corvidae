@@ -6,8 +6,8 @@
 import { cleanup, render, within } from '@testing-library/svelte';
 import { afterEach, describe, expect, test } from 'bun:test';
 
-import { COST_COPY } from '../../app/copy/cost.ts';
-import { goalAttemptFixture, goalFixture } from '../../lib/bureau-fixtures.test-support.ts';
+import { COST_COPY } from '~/src/application/copy/cost.ts';
+import { goalAttemptFixture, goalFixture } from '~/src/lib/bureau-fixtures.test-support.ts';
 import GoalListRow from './goal-list-row.svelte';
 import { goalRow } from './goal-rows.ts';
 

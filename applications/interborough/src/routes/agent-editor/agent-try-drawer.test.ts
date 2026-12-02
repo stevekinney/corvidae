@@ -10,7 +10,7 @@ import { fireEvent, render, waitFor, within } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { Window } from 'happy-dom';
 
-import { AGENT_EDITOR_COPY } from '../../app/copy/agents.ts';
+import { AGENT_EDITOR_COPY } from '~/src/application/copy/agents.ts';
 import {
   catalogFixture,
   faults,
@@ -19,8 +19,8 @@ import {
   StubFault,
   type BureauHandler,
   type BureauStub,
-} from '../../lib/bureau-stub.test-support.ts';
-import { router } from '../../lib/router.svelte.ts';
+} from '~/src/lib/bureau-stub.test-support.ts';
+import { router } from '~/src/lib/router.svelte.ts';
 import { chooseModel } from './agent-editor-model-support.test-support.ts';
 import Harness from './agent-editor-test-harness.test-harness.svelte';
 import { TRY_BOTTOM_SHEET_QUERY, TRY_SHEET_QUERY } from './agent-try-session.svelte.ts';

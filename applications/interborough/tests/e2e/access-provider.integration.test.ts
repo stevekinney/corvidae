@@ -2,9 +2,9 @@ import { expect, test } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { startHost } from '../../src/host/host.ts';
-import { fakeProvider, writeProviderHome } from '../../src/host/stub-provider.ts';
-import { initializeWorkspaceHome } from '../../src/host/workspace-home.test-support.ts';
+import { startHost } from '~/src/host/host.ts';
+import { fakeProvider, writeProviderHome } from '~/src/host/stub-provider.ts';
+import { initializeWorkspaceHome } from '~/src/host/workspace-home.test-support.ts';
 import {
   createAccessProviderResolver,
   REVIEW_REMEMBER_MARKER,

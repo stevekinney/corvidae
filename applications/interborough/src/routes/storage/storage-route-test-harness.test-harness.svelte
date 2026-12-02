@@ -12,8 +12,8 @@
 
   import { QueryClient, QueryClientProvider } from '@tanstack/svelte-query';
 
-  import { provideClient } from '../../lib/client.ts';
-  import { providePrincipalStore, type AuthorizationScope } from '../../lib/scopes.svelte.ts';
+  import { provideClient } from '~/src/lib/client.ts';
+  import { providePrincipalStore, type AuthorizationScope } from '~/src/lib/scopes.svelte.ts';
   import StorageRoute from './index.svelte';
   import { STORAGE_WATCH_INTERVAL } from './queries.ts';
 

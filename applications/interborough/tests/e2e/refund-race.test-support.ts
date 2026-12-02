@@ -9,15 +9,15 @@ import {
 } from '@lostgradient/testing/temporary-path';
 import { waitUntil } from '@lostgradient/testing/wait-until';
 import { join } from 'node:path';
-import { prebuildPanels, workspacePanels } from '../../scripts/build-release.ts';
-import { startHost } from '../../src/host/host.ts';
-import { createHostStorage, disposeHostStorage } from '../../src/host/locations.ts';
-import { PANEL_PREBUILT_DIRECTORY_VARIABLE } from '../../src/host/panel-mounts.ts';
+import { prebuildPanels, workspacePanels } from '~/scripts/build-release.ts';
+import { startHost } from '~/src/host/host.ts';
+import { createHostStorage, disposeHostStorage } from '~/src/host/locations.ts';
+import { PANEL_PREBUILT_DIRECTORY_VARIABLE } from '~/src/host/panel-mounts.ts';
 import {
   createFreshDatabaseUrl,
   remoteEnvironment,
-} from '../../src/host/remote-backends.test-support.ts';
-import { createSyntheticIssuer } from '../../src/host/server-integration/synthetic-issuer.test-support.ts';
+} from '~/src/host/remote-backends.test-support.ts';
+import { createSyntheticIssuer } from '~/src/host/server-integration/synthetic-issuer.test-support.ts';
 import { startRefundProxy } from './refund-https-proxy.test-support.ts';
 
 type Host = { pid: number; url: string; control: string };

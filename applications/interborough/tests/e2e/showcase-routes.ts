@@ -5,7 +5,7 @@
  * keeps the table honest in the unit lane, so a new route cannot be added without an address.
  */
 
-import type { SampleWorldRecords } from '../../fixtures/sample-world-records.ts';
+import type { SampleWorldRecords } from '~/fixtures/sample-world-records.ts';
 
 /** The address of each shared-showcase route, by pattern, with the sample world's identifiers filled in. */
 export function showcaseAddresses(world: SampleWorldRecords): Readonly<Record<string, string>> {

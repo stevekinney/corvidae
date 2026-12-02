@@ -10,10 +10,10 @@
   import { Badge, DescriptionList, EmptyState, Skeleton } from '@lostgradient/cinder';
   import Lock from '@lucide/svelte/icons/lock';
 
-  import { keyedByOccurrence } from '../../lib/list-keys.ts';
-  import { getClient } from '../../lib/client.ts';
-  import { truncateId } from '../../lib/format/index.ts';
-  import { isForbidden, scopeReason } from '../../lib/scopes.svelte.ts';
+  import { keyedByOccurrence } from '~/src/lib/list-keys.ts';
+  import { getClient } from '~/src/lib/client.ts';
+  import { truncateId } from '~/src/lib/format/index.ts';
+  import { isForbidden, scopeReason } from '~/src/lib/scopes.svelte.ts';
   import { exactTimestamp } from './task-attempt-evidence.ts';
   import PanelFault from './panel-fault.svelte';
   import { presentDelivery, type TaskDelivery } from './task-delivery-evidence.ts';

@@ -14,7 +14,7 @@
  */
 import type { Page } from '@playwright/test';
 
-import { FORK_COMPARISON_RUN_ID } from '../../fixtures/fork-comparison-ids.ts';
+import { FORK_COMPARISON_RUN_ID } from '~/fixtures/fork-comparison-ids.ts';
 import { expect, test } from './fixtures.ts';
 import { openHowItRan } from './workflow-support.ts';
 

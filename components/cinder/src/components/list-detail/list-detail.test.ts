@@ -151,6 +151,21 @@ describe('ListDetail', () => {
     ).toBe(false);
   });
 
+  test('flushList marks the root without changing the default', () => {
+    const flush = render(ListDetailFixture, {
+      props: { selectionLocation: memoryLocation(), flushList: true },
+    });
+    expect(
+      flush.container.querySelector('.cinder-list-detail')?.hasAttribute('data-cinder-flush-list'),
+    ).toBe(true);
+    flush.unmount();
+
+    const padded = render(ListDetailFixture, { props: { selectionLocation: memoryLocation() } });
+    expect(
+      padded.container.querySelector('.cinder-list-detail')?.hasAttribute('data-cinder-flush-list'),
+    ).toBe(false);
+  });
+
   test('renders the list empty state and a custom empty detail title', () => {
     const { getByText } = render(ListDetailFixture, {
       props: { items: [], selectionLocation: memoryLocation(), emptyTitle: 'Pick a chat' },
@@ -933,7 +948,9 @@ describe('ListDetail', () => {
       const rule = declarationsFor(css, '.cinder-list-detail__toggle');
       expect(rule.get('position')).toBe('absolute');
       expect(rule.get('inset-block-start')).toBe('var(--cinder-space-3-5)');
-      expect(rule.get('inset-inline-start')).toBe('var(--cinder-space-2)');
+      expect(css).toMatch(
+        /\.cinder-list-detail__toggle:where[^{}]*\{\s*left: var\(--cinder-space-2\);/,
+      );
       // While the list shows: against the divider, inside the list pane, centred on its length.
       const handle = declarationsFor(
         css,
@@ -942,8 +959,8 @@ describe('ListDetail', () => {
       expect(handle.get('inset-block-start')).toBe(
         'calc(50% - var(--cinder-button-height-sm) / 2)',
       );
-      expect(handle.get('inset-inline-start')?.replace(/\s+/g, ' ')).toBe(
-        'calc( var(--_cinder-list-detail-list-width, 0px) - var(--cinder-button-height-sm) - var(--cinder-space-1) )',
+      expect(css).toMatch(
+        /\.cinder-list-detail:not\(\[data-cinder-list-collapsed\]\)\s+\.cinder-list-detail__toggle:where[^{}]*\{\s*left: calc\(\s*var\(--_cinder-list-detail-list-width, 0px\) - var\(--cinder-button-height-sm\) -\s*var\(--cinder-space-1\)\s*\);/,
       );
       // The handle floats over the list's rows at the divider, with a mouse or a finger alike. The
       // pane itself is never padded (its search, segments and heading bands keep their width); the
@@ -1082,9 +1099,11 @@ describe('ListDetail', () => {
     const css = stripCinderComponentsLayer(
       await Bun.file(new URL('./list-detail.css', import.meta.url)).text(),
     );
-    expect(css).toMatch(
-      /\.cinder-list-detail__row \{[^}]*--cinder-selectable-row-padding-inline: var\(--cinder-space-2\);[^}]*margin: 0;[^}]*padding: var\(--cinder-space-0-5\) var\(--cinder-space-2\);/,
-    );
+    const header = css.match(/\.cinder-list-detail__header \{[^}]*\}/)?.[0];
+    const row = css.match(/\.cinder-list-detail__row \{[^}]*\}/)?.[0];
+    expect(header).toContain('padding: var(--cinder-space-4);');
+    expect(row).toContain('margin: 0;');
+    expect(row).toContain('padding: var(--cinder-space-0-5) var(--cinder-space-2);');
     expect(css).toMatch(
       /\.cinder-list-detail__row:not\(\.cinder-list-detail__row \+ \.cinder-list-detail__row\) \{\s*padding-block-start: var\(--cinder-space-2\);/,
     );

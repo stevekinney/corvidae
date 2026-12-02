@@ -9,11 +9,12 @@ import { cleanup, fireEvent, render, waitFor, within } from '@testing-library/sv
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { Window } from 'happy-dom';
 
-import { VIEW_COPY } from '../../app/copy/view-pages.ts';
-import { WORKFLOW_COPY } from '../../app/copy/workflows.ts';
-import { STUB_REMOTE_WORKFLOW_DIRECTORY, StubFault } from '../../lib/bureau-stub.test-support.ts';
-import { router } from '../../lib/router.svelte.ts';
-import { AUTHORIZATION_SCOPES } from '../../lib/scopes.svelte.ts';
+import { SHOWCASE_RELEASE_NOTES_FILE } from '~/fixtures/showcase-content.ts';
+import { VIEW_COPY } from '~/src/application/copy/view-pages.ts';
+import { WORKFLOW_COPY } from '~/src/application/copy/workflows.ts';
+import { STUB_REMOTE_WORKFLOW_DIRECTORY, StubFault } from '~/src/lib/bureau-stub.test-support.ts';
+import { router } from '~/src/lib/router.svelte.ts';
+import { AUTHORIZATION_SCOPES } from '~/src/lib/scopes.svelte.ts';
 import {
   codeDefinition,
   emptyWorld,
@@ -29,8 +30,9 @@ import {
   type RevisionFixture,
   type WorkflowStub,
   type World,
-} from '../../lib/workflow-world.test-support.ts';
+} from '~/src/lib/workflow-world.test-support.ts';
 import RouteOutletHarness from './area-harness.test-harness.svelte';
+import { WORKFLOW_OVERVIEW_COPY } from './workflow-overview-copy.ts';
 
 let stub: WorkflowStub | undefined;
 
@@ -170,16 +172,51 @@ describe('a code-defined type', () => {
     const root = await ready(container);
     expect(tabNames(root)).toEqual([TABS.overview, TABS.code, TABS.runs, TABS.history]);
 
-    // One line per field, the name humanised, and the raw schema behind a disclosure.
+    // One line per field, with raw JSON available from the matching section heading.
     const input = testId(root, 'workflow-input-schema');
     const output = testId(root, 'workflow-output-schema');
     expect(input?.textContent).toContain('Order ID');
     expect(output?.textContent).toContain('Shipped');
     expect(root.querySelector('pre')).toBeNull();
+    expect(
+      within(root).getByRole('button', {
+        name: WORKFLOW_OVERVIEW_COPY.viewSchemaLabel(WORKFLOW_COPY.page.overview.inputLabel),
+      }),
+    ).toBeTruthy();
+    expect(
+      within(root).getByRole('button', {
+        name: WORKFLOW_OVERVIEW_COPY.viewSchemaLabel(WORKFLOW_COPY.page.overview.outputLabel),
+      }),
+    ).toBeTruthy();
     const definition = testId(root, 'workflow-definition');
     expect(definition?.textContent).toContain('pause-it');
     expect(definition?.textContent).toContain('progress');
     expect(testId(root, 'workflow-file-path')).toBeNull();
+  });
+
+  test('toggles each declared JSON Schema from its heading', async () => {
+    const view = open('/workflows/order-processing');
+    const root = await ready(view.container);
+    for (const [label, property] of [
+      [WORKFLOW_COPY.page.overview.inputLabel, 'orderId'],
+      [WORKFLOW_COPY.page.overview.outputLabel, 'shipped'],
+    ] as const) {
+      const trigger = within(root).getByRole('button', {
+        name: WORKFLOW_OVERVIEW_COPY.viewSchemaLabel(label),
+      });
+      const panelId = trigger.getAttribute('aria-controls');
+      expect(trigger.getAttribute('aria-expanded')).toBe('false');
+      expect(panelId).not.toBeNull();
+      const panel = root.querySelector<HTMLElement>(`#${panelId ?? ''}`);
+      expect(panel?.hidden).toBe(true);
+      await fireEvent.click(trigger);
+      expect(trigger.getAttribute('aria-expanded')).toBe('true');
+      expect(panel?.hidden).toBe(false);
+      expect(panel?.textContent).toContain(`"${property}"`);
+      await fireEvent.click(trigger);
+      expect(trigger.getAttribute('aria-expanded')).toBe('false');
+      expect(panel?.hidden).toBe(true);
+    }
   });
 
   test('has no row for what its contract lacks, and says it declares no schema', async () => {
@@ -202,6 +239,9 @@ describe('a code-defined type', () => {
     expect(testId(root, 'workflow-output-schema')?.textContent).toContain(
       WORKFLOW_COPY.page.overview.noSchema,
     );
+    expect(
+      within(root).queryByRole('button', { name: /View (Input|Output) JSON Schema/ }),
+    ).toBeNull();
     expect(testId(root, 'workflow-description')).toBeNull();
     expect(root.textContent).not.toMatch(/\bNone\b/);
   });
@@ -350,6 +390,69 @@ describe('a code-defined type', () => {
       testId(root, 'workflow-recent-runs')?.querySelector('.cinder-empty-state'),
     ).not.toBeNull();
     expect(testId(root, 'workflow-runs-hint')?.textContent).toBe(WORKFLOW_COPY.page.runs.emptyHint);
+  });
+});
+
+describe('the Release notes workflow', () => {
+  test('presents its fixture-backed input and output schemas as aligned field grids', async () => {
+    const document = JSON.parse(SHOWCASE_RELEASE_NOTES_FILE.text) as {
+      inputSchema: Record<string, unknown>;
+      outputSchema: Record<string, unknown>;
+    };
+    const { container } = open('/workflows/release-notes', {
+      definitions: [sourceDefinition('release-notes')],
+      files: [
+        readyFile('release-notes', {
+          inputSchema: document.inputSchema,
+          outputSchema: document.outputSchema,
+          text: SHOWCASE_RELEASE_NOTES_FILE.text,
+        }),
+      ],
+    });
+    const root = await ready(container);
+    const input = testId(root, 'workflow-input-schema')!;
+    const output = testId(root, 'workflow-output-schema')!;
+
+    for (const schema of [input, output]) {
+      expect(schema.getAttribute('data-cinder-layout')).toBe('table');
+      expect(schema.getAttribute('data-cinder-raw')).toBe('none');
+      expect(
+        [...schema.querySelectorAll('[role="columnheader"]')].map((cell) => cell.textContent),
+      ).toEqual(['Field', 'Type', 'Description']);
+    }
+
+    const inputRows = [...input.querySelectorAll<HTMLElement>('[role="row"]')].slice(1);
+    expect(inputRows.map((row) => row.textContent)).toEqual([
+      expect.stringContaining('Branch'),
+      expect.stringContaining('Since'),
+    ]);
+    expect(
+      inputRows.map((row) => row.querySelector('.cinder-schema-view__kind')?.textContent),
+    ).toEqual(['text', 'date']);
+    expect(inputRows[0]?.textContent).toContain('The branch to release from.');
+    expect(inputRows[0]?.querySelector('[role="img"][aria-label="Required"]')).not.toBeNull();
+    expect(inputRows[1]?.textContent).toContain(
+      'Only include changes merged after this date. Leave empty to start from the last release.',
+    );
+    expect(inputRows[1]?.querySelector('[role="img"][aria-label="Required"]')).toBeNull();
+
+    const outputRows = [...output.querySelectorAll<HTMLElement>('[role="row"]')].slice(1);
+    expect(outputRows).toHaveLength(1);
+    expect(outputRows[0]?.textContent).toContain('Notes');
+    expect(outputRows[0]?.querySelector('.cinder-schema-view__kind')?.textContent).toBe('text');
+    expect(outputRows[0]?.textContent).toContain('The approved release notes.');
+    expect(outputRows[0]?.querySelector('[role="img"][aria-label="Required"]')).not.toBeNull();
+
+    for (const label of [
+      WORKFLOW_COPY.page.overview.inputLabel,
+      WORKFLOW_COPY.page.overview.outputLabel,
+    ]) {
+      expect(
+        within(root).getByRole('button', {
+          name: WORKFLOW_OVERVIEW_COPY.viewSchemaLabel(label),
+        }),
+      ).toBeTruthy();
+    }
   });
 });
 

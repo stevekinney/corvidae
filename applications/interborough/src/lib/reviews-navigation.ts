@@ -1,5 +1,5 @@
 import { getContext, hasContext, setContext } from 'svelte';
-import { routes } from '../app/routes.ts';
+import { routes } from '~/src/application/routes.ts';
 import { matchRoute, router } from './router.svelte.ts';
 
 type Navigation = Pick<typeof router, 'pathname' | 'search' | 'current' | 'href' | 'navigate'>;

@@ -8,7 +8,7 @@
    */
   import { Badge, DescriptionList } from '@lostgradient/cinder';
 
-  import { formatDuration, formatRelativeTime } from '../../lib/format/index.ts';
+  import { formatDuration, formatRelativeTime } from '~/src/lib/format/index.ts';
   import {
     buildLeaseClocks,
     describeCancellation,

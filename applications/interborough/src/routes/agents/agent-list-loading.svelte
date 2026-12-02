@@ -13,7 +13,7 @@
    */
   import { FilterBar, Skeleton, Stack, type FilterSegment } from '@lostgradient/cinder';
 
-  import { AGENTS_COPY } from '../../app/copy/agents.ts';
+  import { AGENTS_COPY } from '~/src/application/copy/agents.ts';
 
   interface Props {
     segments: readonly FilterSegment[];
@@ -30,6 +30,7 @@
 </script>
 
 <Skeleton
+  class="ib-spaced-loading-placeholder"
   label={AGENTS_COPY.loading}
   delay={AGENT_LOADING_DELAY_MILLISECONDS}
   stillLoadingAfter={AGENT_STILL_LOADING_MILLISECONDS}

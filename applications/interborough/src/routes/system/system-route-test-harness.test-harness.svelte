@@ -5,8 +5,8 @@
    * `provideClient()` (`src/lib/client.ts`), `QueryClientProvider`
    * (`@tanstack/svelte-query`), `providePrincipalStore()`
    * (`src/lib/scopes.svelte.ts`), and `provideFleetEventSource()`
-   * (`src/app/engine-status.svelte.ts`) — mirroring how
-   * `src/app/shell/shell.svelte` and `src/app/app.svelte` wire them in the
+   * (`src/application/engine-status.svelte.ts`) — mirroring how
+   * `src/application/shell/shell.svelte` and `src/application/app.svelte` wire them in the
    * real app. One generic harness (rather than one per tab) since every tab
    * under test needs some subset of this same set — `<AlertsTab>` is the one
    * that reads `getFleetEventSource()`.
@@ -23,14 +23,14 @@
   import { QueryClientProvider, type QueryClient } from '@tanstack/svelte-query';
   import { onDestroy, untrack, type Component } from 'svelte';
 
-  import { provideFleetEventSource } from '../../app/engine-status.svelte.ts';
-  import { provideClient } from '../../lib/client.ts';
-  import { FleetEventSource } from '../../lib/live-source/fleet-event-source.svelte.ts';
+  import { provideFleetEventSource } from '~/src/application/engine-status.svelte.ts';
+  import { provideClient } from '~/src/lib/client.ts';
+  import { FleetEventSource } from '~/src/lib/live-source/fleet-event-source.svelte.ts';
   import {
     AUTHORIZATION_SCOPES,
     providePrincipalStore,
     type AuthorizationScope,
-  } from '../../lib/scopes.svelte.ts';
+  } from '~/src/lib/scopes.svelte.ts';
 
   interface Props {
     client: HttpClient;

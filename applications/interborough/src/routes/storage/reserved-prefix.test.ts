@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 
 import { SHARED_KEY_FAMILIES_OF_A_CHAT } from '@lostgradient/bureau';
 
-import { MANAGED_KEY_PREFIXES } from '../../host/host-storage.ts';
+import { MANAGED_KEY_PREFIXES } from '~/src/host/host-storage.ts';
 import {
   assertWritable,
   isManagedKey,

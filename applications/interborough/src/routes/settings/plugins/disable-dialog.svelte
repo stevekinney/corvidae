@@ -12,11 +12,10 @@
    */
   import { ConfirmDialog, GroupedList, GroupedListItem } from '@lostgradient/cinder';
 
-  import { PLUGINS_COPY } from '../../../app/copy/plugins.ts';
-  import type { PluginStanding } from '../../../lib/host-plugins.ts';
+  import { PLUGINS_COPY } from '~/src/application/copy/plugins.ts';
+  import type { PluginStanding, PluginWrite } from '~/src/lib/host-plugins.ts';
   import PendingWritesList from './pending-writes-list.svelte';
-  import type { PluginWrite } from './plugin-drafts.svelte.ts';
-  import { disableImpacts, NO_RUNS, type InFlightRuns } from './plugin-presentation.ts';
+  import { disableImpacts, NO_RUNS, type InFlightRuns } from '~/src/lib/plugin-presentation.ts';
 
   interface Props {
     /** The plugin the question is about, or `null` while it is closed. */

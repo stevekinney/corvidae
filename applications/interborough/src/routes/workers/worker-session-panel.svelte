@@ -17,8 +17,8 @@
     Skeleton,
   } from '@lostgradient/cinder';
 
-  import { formatDuration, formatRelativeTime } from '../../lib/format/index.ts';
-  import { isForbidden, scopeReason } from '../../lib/scopes.svelte.ts';
+  import { formatDuration, formatRelativeTime } from '~/src/lib/format/index.ts';
+  import { isForbidden, scopeReason } from '~/src/lib/scopes.svelte.ts';
   import { exactTimestamp } from './task-attempt-evidence.ts';
   import { describeSessionLifecycle } from './worker-session-lifecycle.ts';
   import PanelFault from './panel-fault.svelte';

@@ -8,18 +8,18 @@ import { cleanup, fireEvent, render, waitFor } from '@testing-library/svelte';
 import { afterEach, describe, expect, test } from 'bun:test';
 import { tick } from 'svelte';
 
-import { CHAT_COPY } from '../../app/copy/chat.ts';
-import { createQueryClient } from '../../lib/query.ts';
-import type { Principal } from '../../lib/scopes.svelte.ts';
-import ChatConversation from './chat-conversation.svelte';
+import { CHAT_COPY } from '~/src/application/copy/chat.ts';
 import {
   chooseOption,
   optionDescriptions,
   shownLabel,
   shownPrefix,
-} from './listbox.test-support.ts';
-import { AGENT, bureau, CONTEXT, landAt } from './pages.test-support.ts';
-import QueryPage from './query-page.test-harness.svelte';
+} from '~/src/lib/listbox.test-support.ts';
+import QueryPage from '~/src/lib/query-page.test-harness.svelte';
+import { createQueryClient } from '~/src/lib/query.ts';
+import { AGENT, bureau, CONTEXT, landAt } from '~/src/lib/route-component.test-support.ts';
+import type { Principal } from '~/src/lib/scopes.svelte.ts';
+import ChatConversation from './chat-conversation.svelte';
 
 let restore: (() => void) | undefined;
 afterEach(() => {

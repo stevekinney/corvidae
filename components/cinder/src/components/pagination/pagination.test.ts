@@ -376,7 +376,7 @@ describe('Pagination', () => {
 });
 
 // COR-2921: happy-dom performs no layout, so the narrow layout and the 44px step target are
-// measured by `scripts/browser-fixtures/tests/pagination-phone.playwright.ts`; these pin the
+// measured by `testing/browser-fixtures/tests/pagination-phone.playwright.ts`; these pin the
 // label each mode renders.
 describe('Pagination on a phone (COR-2921)', () => {
   test('numbered paging with no total still renders a position, without a page count', () => {

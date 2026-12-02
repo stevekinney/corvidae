@@ -53,28 +53,28 @@
   import { createMutation, createQuery, useQueryClient } from '@tanstack/svelte-query';
   import { tick, untrack } from 'svelte';
 
-  import { RETRY_LABEL } from '../../app/copy/views.ts';
-  import { SCHEDULE_COPY } from '../../app/copy/schedules.ts';
-  import { AGENT_RUN_TYPE } from '../../lib/schedule-kinds.ts';
-  import { readScheduleAttention } from '../../lib/bureau-attention.ts';
-  import { agentFaultOf } from '../../lib/agent-definitions.ts';
-  import { agentLabel } from '../../lib/agent-label.ts';
-  import { listAgents } from '../../lib/bureau-client.ts';
-  import { createAgentSchedule, updateAgentSchedule } from '../../lib/bureau-schedules.ts';
-  import { getClient } from '../../lib/client.ts';
-  import { defaultAgentQuery } from '../../lib/default-agent.ts';
-  import { faultErrorStateAdvice, faultTreatment, isNetworkFailure } from '../../lib/faults.ts';
-  import { queryKeys } from '../../lib/query.ts';
-  import { LeaveGuard, router, scheduleDetailPath } from '../../lib/router.svelte.ts';
-  import { getPrincipalStore, principalQueryScope, scopeGate } from '../../lib/scopes.svelte.ts';
+  import { RETRY_LABEL } from '~/src/application/copy/views.ts';
+  import { SCHEDULE_COPY } from '~/src/application/copy/schedules.ts';
+  import { AGENT_RUN_TYPE } from '~/src/lib/schedule-kinds.ts';
+  import { readScheduleAttention } from '~/src/lib/bureau-attention.ts';
+  import { agentFaultOf } from '~/src/lib/agent-definitions.ts';
+  import { agentLabel } from '~/src/lib/agent-label.ts';
+  import { listAgents } from '~/src/lib/bureau-client.ts';
+  import { createAgentSchedule, updateAgentSchedule } from '~/src/lib/bureau-schedules.ts';
+  import { getClient } from '~/src/lib/client.ts';
+  import { defaultAgentQuery } from '~/src/lib/default-agent.ts';
+  import { faultErrorStateAdvice, faultTreatment, isNetworkFailure } from '~/src/lib/faults.ts';
+  import { queryKeys } from '~/src/lib/query.ts';
+  import { LeaveGuard, router, scheduleDetailPath } from '~/src/lib/router.svelte.ts';
+  import { getPrincipalStore, principalQueryScope, scopeGate } from '~/src/lib/scopes.svelte.ts';
   import {
     CATALOG_STALE_TIME_MS,
     loadCatalog,
     resolveWorkflow,
-  } from '../../lib/workflow-catalog.ts';
-  import { workflowNewPath } from '../../lib/workflow-type-paths.ts';
-  import { inputIssuesOf } from '../workflow-definitions/run-setup-model.ts';
-  import WorkflowInput from '../workflow-definitions/workflow-input.svelte';
+  } from '~/src/lib/workflow-catalog.ts';
+  import { workflowNewPath } from '~/src/lib/workflow-type-paths.ts';
+  import { inputIssuesOf } from '~/src/routes/workflow-definitions/run-setup-model.ts';
+  import WorkflowInput from '~/src/routes/workflow-definitions/workflow-input.svelte';
   import {
     agentScheduleInput,
     defaultNameOf,

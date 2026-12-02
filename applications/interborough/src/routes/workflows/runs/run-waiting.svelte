@@ -12,9 +12,9 @@
   import type { QuestionAnswerRecord } from '@lostgradient/chat';
   import { Section, Stack } from '@lostgradient/cinder';
 
-  import { RUN_DETAIL_COPY } from '../../../app/copy/runs.ts';
-  import { TASK_COPY } from '../../../app/copy/tasks.ts';
-  import type { TaskOpenWait, TaskView } from '../../../lib/bureau-tasks.ts';
+  import { RUN_DETAIL_COPY } from '~/src/application/copy/runs.ts';
+  import { TASK_COPY } from '~/src/application/copy/tasks.ts';
+  import type { TaskOpenWait, TaskView } from '~/src/lib/bureau-tasks.ts';
   import RunWait from './run-wait.svelte';
 
   interface RunWaitingProps {

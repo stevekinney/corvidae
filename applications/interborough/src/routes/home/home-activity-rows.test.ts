@@ -6,9 +6,9 @@
 import { Activity, CalendarClock, Server, Workflow } from '@lucide/svelte';
 import { describe, expect, test } from 'bun:test';
 
-import type { FormattedBureauEvent } from '../../lib/bureau-event-format.ts';
-import type { BureauEventFrame } from '../../lib/live-source/bureau-event-frame.ts';
-import type { FleetEventFrame } from '../../lib/live-source/fleet-event-source.svelte.ts';
+import type { FormattedBureauEvent } from '~/src/lib/bureau-event-format.ts';
+import type { BureauEventFrame } from '~/src/lib/live-source/bureau-event-frame.ts';
+import type { FleetEventFrame } from '~/src/lib/live-source/fleet-event-source.svelte.ts';
 import {
   ACTIVITY_ROW_LIMIT,
   ACTIVITY_WINDOW_LIMIT,

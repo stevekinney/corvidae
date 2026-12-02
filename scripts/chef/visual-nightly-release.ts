@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { FIXTURE_RASTERIZATION_FLAG } from '../browser-fixtures/scripts/historical-capture.ts';
+import { FIXTURE_RASTERIZATION_FLAG } from '../../testing/browser-fixtures/scripts/historical-capture.ts';
 import { defaultRunner, type Runner } from './process-runner.ts';
 
 type ScheduledRun = {

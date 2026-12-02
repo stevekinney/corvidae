@@ -17,9 +17,9 @@ import type { APIRequestContext, Locator, Page, Route } from '@playwright/test';
 import { dirname } from 'node:path';
 
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
-import { SAMPLE_NOW, SAMPLE_TIME_ZONE } from '../../fixtures/sample-now.ts';
-import { formatBytes } from '../../src/lib/format/index.ts';
-import type { HostPaths } from '../../src/lib/host-paths.ts';
+import { SAMPLE_NOW, SAMPLE_TIME_ZONE } from '~/fixtures/sample-now.ts';
+import { formatBytes } from '~/src/lib/format/index.ts';
+import type { HostPaths } from '~/src/lib/host-paths.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { E2E_SHOWCASE_URL } from './e2e-constants.ts';
 import { expect, test } from './fixtures.ts';
@@ -459,13 +459,15 @@ test.describe('Health › Storage on the sample world', () => {
   test('shortens a UUID in the table, keeps the whole key in its title and pane, and narrows by what a key starts with', async ({
     page,
   }) => {
+    await answerStorageFrom(page, [...BOARD_KEYS, ...BOARD_RANGE_KEYS]);
     await openStorage(page);
     const main = page.locator('main');
 
     // A key with a UUID in it reads "415b1fd8…" in the table, whole in its title and pane.
     const search = main.getByPlaceholder('Keys starting with');
-    await search.fill('durable-run:');
-    const row = main.locator('tbody tr[data-cinder-row-id]').first();
+    const sessionKey = 'agent-session:415b1fd8-77c2-4f0e-9a6d-2b1c0e5f3a11:messages';
+    await search.fill('agent-session:');
+    const row = main.locator(`tbody tr[data-cinder-row-id="${sessionKey}"]`);
     const key = (await row.getAttribute('data-cinder-row-id')) ?? '';
     const shortened = await row.locator('th').innerText();
     expect(shortened).toMatch(/…/);
@@ -483,14 +485,14 @@ test.describe('Health › Storage on the sample world', () => {
     const ids = await main
       .locator('tbody tr[data-cinder-row-id]')
       .evaluateAll((rows) => rows.slice(0, 5).map((row) => row.getAttribute('data-cinder-row-id')));
-    for (const rowKey of ids) expect(rowKey?.startsWith('durable-run:')).toBe(true);
+    for (const rowKey of ids) expect(rowKey?.startsWith('agent-session:')).toBe(true);
     await expect(main.getByTestId('storage-count')).toHaveText(
       /^(?:\d+ keys?|Showing \d+ of \d+ keys\. Scroll to load more\.)$/,
     );
 
-    await search.fill('audit:v1:');
+    await search.fill('audit:');
     const nextKey = main.getByTestId('storage-key-name');
-    await expect(nextKey).toHaveText(/^audit:v1:/);
+    await expect(nextKey).toHaveText(/^audit:/);
     await expect(page).toHaveURL(/\/health\/storage$/);
     await captureForDesignReview(page, {
       route: '/health/storage',
@@ -501,9 +503,7 @@ test.describe('Health › Storage on the sample world', () => {
     // A chosen group and typed text that part ways match nothing.
     await main.getByLabel('Group', { exact: true }).selectOption({ label: 'Chat sessions' });
     // The empty state names the prefix still in the search box (COR-2023, 41a04a9262).
-    await expect(
-      main.getByRole('heading', { name: 'No keys start with “audit:v1:”' }),
-    ).toBeVisible();
+    await expect(main.getByRole('heading', { name: 'No keys start with “audit:”' })).toBeVisible();
     await main.getByRole('button', { name: 'Clear filters' }).click();
     await expect(main.getByTestId('storage-count')).toBeVisible();
   });

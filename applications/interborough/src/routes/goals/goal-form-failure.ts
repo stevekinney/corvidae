@@ -5,9 +5,9 @@
  */
 import { HttpClientError } from '@lostgradient/weft/client';
 
-import { GOALS_COPY } from '../../app/copy/goals.ts';
-import { wireCodeOf } from '../../lib/bureau-client.ts';
-import { faultTreatment } from '../../lib/faults.ts';
+import { GOALS_COPY } from '~/src/application/copy/goals.ts';
+import { wireCodeOf } from '~/src/lib/bureau-client.ts';
+import { faultTreatment } from '~/src/lib/faults.ts';
 
 const copy = GOALS_COPY.form;
 

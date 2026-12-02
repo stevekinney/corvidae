@@ -1,6 +1,6 @@
 import { SvelteSet } from 'svelte/reactivity';
-import { velveteenRouteId } from '../src/app/routes.ts';
-import { matchRoute, router } from '../src/lib/router.svelte.ts';
+import { velveteenRouteId } from '~/src/application/routes.ts';
+import { matchRoute, router } from '~/src/lib/router.svelte.ts';
 
 type NavigationState = Parameters<typeof router.bindNative>[0];
 type Hook = Parameters<NonNullable<NavigationState['registerNavigationHook']>>[1];

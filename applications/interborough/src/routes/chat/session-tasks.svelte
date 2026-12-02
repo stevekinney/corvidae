@@ -9,12 +9,12 @@
 
   import { createInfiniteQuery } from '@tanstack/svelte-query';
 
-  import { listTasks } from '../../lib/bureau-tasks.ts';
-  import { CHAT_COPY } from '../../app/copy/chat.ts';
-  import { combinePages } from '../../lib/combine-pages.ts';
+  import { listTasks } from '~/src/lib/bureau-tasks.ts';
+  import { CHAT_COPY } from '~/src/application/copy/chat.ts';
+  import { combinePages } from '~/src/lib/combine-pages.ts';
   import { chatsWithStoppedRun } from './session-groups.ts';
-  import { queryKeys } from '../../lib/query.ts';
-  import { router, workflowDetailPath } from '../../lib/router.svelte.ts';
+  import { queryKeys } from '~/src/lib/query.ts';
+  import { router, workflowDetailPath } from '~/src/lib/router.svelte.ts';
 
   interface SessionTasksProps {
     sessionId: string;

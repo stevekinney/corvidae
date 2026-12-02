@@ -3,8 +3,8 @@
    * Why the Bureau cannot use a workflow file: the problem's code and message, and each issue with
    * the path it names. The list, a workflow's page, and the editor all say it the same way.
    */
-  import { keyedByOccurrence } from '../../lib/list-keys.ts';
-  import type { WorkflowProblem } from '../../lib/workflow-files.ts';
+  import { keyedByOccurrence } from '~/src/lib/list-keys.ts';
+  import type { WorkflowProblem } from '~/src/lib/workflow-files.ts';
 
   interface Props {
     problem: WorkflowProblem;

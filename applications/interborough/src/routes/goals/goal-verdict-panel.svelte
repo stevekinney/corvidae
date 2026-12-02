@@ -20,11 +20,11 @@
   } from '@lostgradient/cinder';
   import { createQuery } from '@tanstack/svelte-query';
 
-  import { GOALS_COPY } from '../../app/copy/goals.ts';
-  import { RETRY_LABEL } from '../../app/copy/views.ts';
-  import { wireCodeOf } from '../../lib/bureau-client.ts';
-  import { getGoalVerdict } from '../../lib/bureau-goals.ts';
-  import { queryKeys } from '../../lib/query.ts';
+  import { GOALS_COPY } from '~/src/application/copy/goals.ts';
+  import { RETRY_LABEL } from '~/src/application/copy/views.ts';
+  import { wireCodeOf } from '~/src/lib/bureau-client.ts';
+  import { getGoalVerdict } from '~/src/lib/bureau-goals.ts';
+  import { queryKeys } from '~/src/lib/query.ts';
   import {
     verdictFacts,
     verdictFailure,

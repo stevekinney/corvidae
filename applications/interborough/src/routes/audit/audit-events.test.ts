@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 
-import type { AuditRecord } from '../../lib/bureau-audit.ts';
-import type { BureauToolApproval } from '../../lib/bureau-reviews.ts';
+import type { AuditRecord } from '~/src/lib/bureau-audit.ts';
+import type { BureauToolApproval } from '~/src/lib/bureau-reviews.ts';
 import {
   amountOf,
   callLabelOf,

@@ -6,10 +6,10 @@
  */
 import { describe, expect, test } from 'bun:test';
 
-import { AGENT_EDITOR_COPY } from '../../app/copy/agents.ts';
-import type { Effort } from '../../lib/agent-definitions.ts';
-import { catalogFixture, readyAgent } from '../../lib/bureau-stub.test-support.ts';
-import { defaultAsks } from '../capabilities/capability-presentation.ts';
+import { AGENT_EDITOR_COPY } from '~/src/application/copy/agents.ts';
+import type { Effort } from '~/src/lib/agent-definitions.ts';
+import { catalogFixture, readyAgent } from '~/src/lib/bureau-stub.test-support.ts';
+import { defaultAsks } from '~/src/routes/capabilities/capability-presentation.ts';
 import { restrictionsOf } from './agent-editor-models.ts';
 import { AgentEditorState, FIELD_IDS, slugify, wordCount } from './agent-editor-state.svelte.ts';
 
@@ -949,6 +949,12 @@ describe('the tools the form shows', () => {
     expect(form.chosenTools.map((tool) => tool.name)).toEqual(['a-read', 'c-read']);
     form.setTool('b-change', true);
     expect(form.chosenTools.map((tool) => tool.name)).toEqual(['a-read', 'b-change', 'c-read']);
+  });
+
+  test('replaces tools in catalog order and drops a name the catalog does not offer', () => {
+    const form = withTools(['a-read'], null);
+    form.setTools(['c-read', 'gone', 'a-read']);
+    expect(form.tools).toEqual(['a-read', 'c-read']);
   });
 
   test('says what the file states about a tool, and nothing for a name it does not state', () => {

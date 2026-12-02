@@ -313,7 +313,7 @@
 
 .ib-workflow-steps__row {
   display: flex;
-  gap: var(--cinder-space-3);
+  gap: var(--cinder-space-0-5);
   min-width: 0;
   padding: var(--cinder-space-3);
   border-block-end: 1px solid var(--cinder-border-faint);

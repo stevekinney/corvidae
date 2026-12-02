@@ -5,7 +5,7 @@
  */
 import type { DurationUnit } from '@lostgradient/cinder';
 
-import { WORKFLOW_COPY } from '../../app/copy/workflows.ts';
+import { WORKFLOW_COPY } from '~/src/application/copy/workflows.ts';
 import { WAIT_UNITS, type WaitUnit } from './workflow-builder-model.ts';
 
 const MILLISECONDS: Readonly<Record<WaitUnit, number>> = {

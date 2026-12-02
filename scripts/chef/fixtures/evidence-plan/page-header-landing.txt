@@ -1,4 +1,4 @@
-applications/interborough/src/app/shell/topbar.test.ts
+applications/interborough/src/application/shell/topbar.test.ts
 applications/interborough/src/lib/status-label.svelte
 applications/interborough/src/routes/chat/chat-approval.svelte
 applications/interborough/src/routes/chat/chat-decided-elsewhere.test.ts

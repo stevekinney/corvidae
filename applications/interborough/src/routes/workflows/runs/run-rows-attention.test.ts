@@ -6,8 +6,8 @@
  */
 import { describe, expect, test } from 'bun:test';
 
-import { taskFixture } from '../../../lib/bureau-fixtures.test-support.ts';
-import type { TaskView } from '../../../lib/bureau-tasks.ts';
+import { taskFixture } from '~/src/lib/bureau-fixtures.test-support.ts';
+import type { TaskView } from '~/src/lib/bureau-tasks.ts';
 import {
   buildRunRows,
   filterRunRows,

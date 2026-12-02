@@ -28,7 +28,7 @@ import { AUTHORIZATION_SCOPES, Engine, HttpClient, serve } from '@lostgradient/w
 import { bunServerHost } from '@lostgradient/weft/bun';
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 
-import { workflows } from '../../fixtures/workflows.ts';
+import { workflows } from '~/fixtures/workflows.ts';
 import { resolvePrincipal, type AuthorizationScope } from './scopes.svelte.ts';
 
 /** Not a secret — a fixed key for an ephemeral, localhost-only test server. */

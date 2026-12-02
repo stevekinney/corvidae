@@ -9,7 +9,7 @@
  */
 import type { Page } from '@playwright/test';
 
-import { GOALS_COPY } from '../../src/app/copy/goals.ts';
+import { GOALS_COPY } from '~/src/application/copy/goals.ts';
 import { expect } from './fixtures.ts';
 
 /** The goal the sample world seeds, which has one attempt (`29-goals.spec.ts`). */

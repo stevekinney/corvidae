@@ -5,7 +5,7 @@
  */
 import { describe, expect, test } from 'bun:test';
 
-import { taskFixture } from '../../../lib/bureau-fixtures.test-support.ts';
+import { taskFixture } from '~/src/lib/bureau-fixtures.test-support.ts';
 import { runAgainBlocked, runAgainOf } from './run-again.ts';
 
 describe('what Run again does', () => {

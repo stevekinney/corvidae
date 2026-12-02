@@ -19,10 +19,10 @@
  * not read the settings, or the Bureau serves no such stream) ends the following for good; the page
  * still reads the settings again when the window regains focus.
  */
-import type { Fetcher } from '../../lib/bureau-client.ts';
-import { followSettingsEvents } from '../../lib/bureau-settings.ts';
-import { classifyFault } from '../../lib/faults.ts';
-import { computeReconnectDelayMs } from '../../lib/live-source/backoff.ts';
+import type { Fetcher } from '~/src/lib/bureau-client.ts';
+import { followSettingsEvents } from '~/src/lib/bureau-settings.ts';
+import { classifyFault } from '~/src/lib/faults.ts';
+import { computeReconnectDelayMs } from '~/src/lib/live-source/backoff.ts';
 
 function sleepFor(milliseconds: number, signal: AbortSignal): Promise<void> {
   return new Promise((resolve) => {

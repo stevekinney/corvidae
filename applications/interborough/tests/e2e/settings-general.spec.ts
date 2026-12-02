@@ -16,9 +16,9 @@
 import type { Page } from '@playwright/test';
 
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
-import { SETTINGS_COPY } from '../../src/app/copy/settings.ts';
-import { VIEW_COPY } from '../../src/app/copy/view-pages.ts';
-import { API_SCOPES } from '../../src/lib/api-scopes.ts';
+import { SETTINGS_COPY } from '~/src/application/copy/settings.ts';
+import { VIEW_COPY } from '~/src/application/copy/view-pages.ts';
+import { API_SCOPES } from '~/src/lib/api-scopes.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { E2E_SHOWCASE_URL } from './e2e-constants.ts';
 import { expect, loggedFailedResponse, test } from './fixtures.ts';
@@ -626,7 +626,9 @@ test.describe('Settings › General', () => {
         name: 'Human input',
       });
       const tabs = page.getByRole('navigation', { name: 'Main tabs' });
-      await humanInput.scrollIntoViewIfNeeded();
+      await humanInput.evaluate((element) =>
+        element.scrollIntoView({ block: 'center', behavior: 'instant' }),
+      );
       const { target, bar } = await readBoxes(page, { target: humanInput, bar: tabs });
       expect((target?.y ?? Number.POSITIVE_INFINITY) + (target?.height ?? 0)).toBeLessThanOrEqual(
         bar?.y ?? Number.NEGATIVE_INFINITY,

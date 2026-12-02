@@ -8,7 +8,7 @@
  * the epoch). An empty entry, one that does not parse, or one with no text is no draft. Sending the
  * draft, emptying the box, or Discard draft writes the entry empty.
  */
-import { rowTime, viewerTimeZone } from '../../lib/format/clock.ts';
+import { rowTime, viewerTimeZone } from '~/src/lib/format/clock.ts';
 
 /** A draft the store holds. */
 export interface ChatDraft {

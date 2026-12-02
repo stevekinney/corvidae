@@ -15,8 +15,8 @@ import {
   type QueryClient,
 } from '@tanstack/svelte-query';
 
-import { useFleetEventsLive } from '../../app/live-polling.svelte.ts';
-import { queryKeys } from '../../lib/query.ts';
+import { useFleetEventsLive } from '~/src/application/live-polling.svelte.ts';
+import { queryKeys } from '~/src/lib/query.ts';
 import { invalidateDeadLetterQueries } from './workers-data.ts';
 
 type Operations = HttpClient['operations'];

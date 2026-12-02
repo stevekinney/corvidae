@@ -7,11 +7,44 @@ import {
   restorePortalGlobalState,
   waitFor,
 } from './portal-test-helpers.ts';
+import { anchorIsInModalDialog } from './portal.utilities-top-layer.svelte.ts';
 
 beforeEach(() => document.body.replaceChildren());
 afterEach(restorePortalGlobalState);
 
 describe('Portal', () => {
+  test('detects an open modal even when a nearer portal scope owns the anchor', () => {
+    const dialog = document.createElement('dialog');
+    dialog.setAttribute('open', '');
+    const scope = document.createElement('div');
+    scope.id = 'modal-scope';
+    const panel = document.createElement('div');
+    panel.dataset['cinderPortalOwner'] = scope.id;
+    const anchor = document.createElement('button');
+    panel.append(anchor);
+    dialog.append(scope, panel);
+    document.body.append(dialog);
+
+    expect(anchorIsInModalDialog(anchor, (element) => element === dialog)).toBe(true);
+  });
+
+  test('does not treat an open non-modal dialog as modal', () => {
+    const dialog = document.createElement('dialog');
+    dialog.setAttribute('open', '');
+    const anchor = document.createElement('button');
+    dialog.append(anchor);
+    document.body.append(dialog);
+
+    expect(anchorIsInModalDialog(anchor, () => false)).toBe(false);
+  });
+
+  test('does not identify a modal when there is no enclosing dialog', () => {
+    const anchor = document.createElement('button');
+    document.body.append(anchor);
+
+    expect(anchorIsInModalDialog(anchor, () => true)).toBe(false);
+  });
+
   test('finds the innermost open dialog as the top-layer portal target', () => {
     const outerDialog = document.createElement('dialog');
     outerDialog.setAttribute('open', '');

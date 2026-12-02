@@ -9,17 +9,17 @@ import type { StatusDotWord } from '@lostgradient/cinder';
 import { HttpClientError } from '@lostgradient/weft/client';
 
 import { formatDateTime } from '@lostgradient/cinder';
-import { agentLabel } from '../../lib/agent-label.ts';
+import { agentLabel } from '~/src/lib/agent-label.ts';
 import type {
   Hook,
   HookDelivery,
   HookDeliverySummary,
   HookScope,
   HookScopeKind,
-} from '../../lib/bureau-hooks.ts';
-import { faultTreatment, isNetworkFailure } from '../../lib/faults.ts';
-import { clockTime, dayLabel } from '../health/health-times.ts';
-import { humanizeName } from '../settings/plugins/plugin-presentation.ts';
+} from '~/src/lib/bureau-hooks.ts';
+import { faultTreatment, isNetworkFailure } from '~/src/lib/faults.ts';
+import { humanizeName } from '~/src/lib/plugin-presentation.ts';
+import { clockTime, dayLabel } from '~/src/routes/health/health-times.ts';
 import { HOOKS_COPY } from './hook-copy.ts';
 import {
   eventClauses,

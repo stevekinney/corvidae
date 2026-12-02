@@ -6,13 +6,13 @@
  * section; it never reads the whole trail for lines. The total is asked for once, on the first page.
  */
 import type { CatalogOperations } from '@lostgradient/bureau-sdk';
-import type { AttentionItem } from '../../lib/bureau-attention.ts';
-import type { AuditRecord } from '../../lib/bureau-audit.ts';
-import { queryAudit } from '../../lib/bureau-audit.ts';
-import { getContext } from '../../lib/bureau-client.ts';
-import { getBureauReview } from '../../lib/bureau-reviews.ts';
-import { listBureauSchedules } from '../../lib/bureau-schedules.ts';
-import { reviewIdOf, summaryOf, withoutAmount } from '../audit/audit-events.ts';
+import type { AttentionItem } from '~/src/lib/bureau-attention.ts';
+import type { AuditRecord } from '~/src/lib/bureau-audit.ts';
+import { queryAudit } from '~/src/lib/bureau-audit.ts';
+import { getContext } from '~/src/lib/bureau-client.ts';
+import { getBureauReview } from '~/src/lib/bureau-reviews.ts';
+import { listBureauSchedules } from '~/src/lib/bureau-schedules.ts';
+import { reviewIdOf, summaryOf, withoutAmount } from '~/src/routes/audit/audit-events.ts';
 import type { WaitKind } from './health-overview-data.ts';
 import {
   ACTIVITY_LINE_LIMIT,

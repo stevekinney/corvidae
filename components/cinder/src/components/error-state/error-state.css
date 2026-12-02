@@ -196,6 +196,13 @@
     font-size: var(--cinder-text-xs);
   }
 
+  /* Retry comes before Details. Keep the shared disclosure target out of Retry's press area by
+     extending into the detail that follows instead. The face and the ErrorState rhythm stay put. */
+  .cinder-error-state-details-summary {
+    --_cinder-disclosure-hit-block-end: min(0px, calc(1lh - var(--_cinder-disclosure-hit-target)));
+    --_cinder-disclosure-hit-block-start: 0px;
+  }
+
   .cinder-error-state[data-cinder-variant='flat'] .cinder-error-state-details {
     max-inline-size: none;
   }

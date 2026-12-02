@@ -13,7 +13,7 @@
 import type { APIResponse, Page, Route } from '@playwright/test';
 
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
-import { SAMPLE_NOW, SAMPLE_TIME_ZONE } from '../../fixtures/sample-now.ts';
+import { SAMPLE_NOW, SAMPLE_TIME_ZONE } from '~/fixtures/sample-now.ts';
 import { assertedWidths } from './asserted-widths.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { E2E_SHOWCASE_URL } from './e2e-constants.ts';
@@ -61,13 +61,13 @@ test.describe('New Schedule Workflow picker on touch', () => {
     await expect(list.getByRole('option').first()).toBeVisible();
     const panel = page.locator('.cinder-combobox__panel').filter({ has: list });
     await expect(panel).toHaveAttribute('data-cinder-sheet', 'docked');
-    const { left, width } = await panel.evaluate((element) => {
-      const { left, width } = element.getBoundingClientRect();
-      return { left, width };
+    const edges = await panel.evaluate((element) => {
+      const box = element.getBoundingClientRect();
+      return { left: box.left, right: box.right, width: box.width, viewport: window.innerWidth };
     });
-    const viewportWidth = page.viewportSize()?.width ?? 0;
-    expect(Math.abs(left)).toBeLessThanOrEqual(1);
-    expect(Math.abs(width - viewportWidth)).toBeLessThanOrEqual(1);
+    expect(Math.abs(edges.left)).toBeLessThanOrEqual(1);
+    expect(Math.abs(edges.right - edges.viewport)).toBeLessThanOrEqual(1);
+    expect(Math.abs(edges.width - edges.viewport)).toBeLessThanOrEqual(1);
   });
 });
 

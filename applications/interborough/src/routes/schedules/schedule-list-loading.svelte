@@ -26,7 +26,7 @@
     type FilterSegment,
   } from '@lostgradient/cinder';
 
-  import { SCHEDULE_COPY } from '../../app/copy/schedules.ts';
+  import { SCHEDULE_COPY } from '~/src/application/copy/schedules.ts';
 
   interface Props {
     /** The viewport is a phone: the real rows carry a third line, so the placeholder draws one. */

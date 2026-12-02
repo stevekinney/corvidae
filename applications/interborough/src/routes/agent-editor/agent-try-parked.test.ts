@@ -8,15 +8,15 @@ import { fireEvent, render, waitFor, within } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { Window } from 'happy-dom';
 
-import { AGENT_EDITOR_COPY } from '../../app/copy/agents.ts';
+import { AGENT_EDITOR_COPY } from '~/src/application/copy/agents.ts';
 import {
   catalogFixture,
   installBureauStub,
   readyAgent,
   type BureauStub,
-} from '../../lib/bureau-stub.test-support.ts';
-import { installFetchImplementation } from '../../lib/live-source/fetch.test-support.ts';
-import { router } from '../../lib/router.svelte.ts';
+} from '~/src/lib/bureau-stub.test-support.ts';
+import { installFetchImplementation } from '~/src/lib/live-source/fetch.test-support.ts';
+import { router } from '~/src/lib/router.svelte.ts';
 import Harness from './agent-editor-test-harness.test-harness.svelte';
 
 const copy = AGENT_EDITOR_COPY;

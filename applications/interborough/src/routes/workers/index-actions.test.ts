@@ -5,7 +5,7 @@
  * Split out of `index.test.ts` (which owns the fault-title-mapping
  * regression coverage) purely to stay under this repo's `max-lines` lint
  * budget — both files exercise the same `index.svelte` route root and share
- * the same `ScriptedFetch`/harness support (`workers-route-test-support.test-support.ts`,
+ * the same `ScriptedFetch`/harness support (`lib/workers-route.test-support.ts`,
  * `workers-route-test-harness.test-harness.svelte`).
  */
 import { waitUntil } from '@lostgradient/testing/wait-until';
@@ -13,17 +13,17 @@ import { fireEvent, render, waitFor, within } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { Window, type DetachedWindowAPI } from 'happy-dom';
 
-import { createQueryClient, queryKeys } from '../../lib/query.ts';
-import { router } from '../../lib/router.svelte.ts';
-import WorkersRoute from './index.svelte';
-import WorkersRouteTestHarness from './workers-route-test-harness.test-harness.svelte';
+import { createQueryClient, queryKeys } from '~/src/lib/query.ts';
+import { router } from '~/src/lib/router.svelte.ts';
 import {
   openAdvanced,
   parseJsonObject,
   realClient,
   ScriptedFetch,
   workersTabs,
-} from './workers-route-test-support.test-support.ts';
+} from '~/src/lib/workers-route.test-support.ts';
+import WorkersRoute from './index.svelte';
+import WorkersRouteTestHarness from './workers-route-test-harness.test-harness.svelte';
 
 import { diagnosticsBody, NOW, routing, version } from './deployments-test-support.test-support.ts';
 import {

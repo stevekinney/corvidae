@@ -7,7 +7,7 @@
  * on its engine: one process serves the built application, the engine API, and a Bureau, on one
  * loopback origin, and every request acts as `anonymous:local`, so the suite needs no credential.
  */
-import { endToEndPort } from '../../scripts/environment-configuration.ts';
+import { endToEndPort } from '~/scripts/environment-configuration.ts';
 
 export function isBindCollision(error: unknown): boolean {
   const visited = new Set<object>();

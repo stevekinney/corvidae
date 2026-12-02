@@ -23,11 +23,11 @@
   } from '@lostgradient/cinder';
   import { createQuery } from '@tanstack/svelte-query';
 
-  import { getClient } from '../../../lib/client.ts';
-  import { serializeWorkflowListFilter, type WorkflowListQuery } from '../../../lib/filters.ts';
-  import { queryKeys, type WorkflowAggregateGroupBy } from '../../../lib/query.ts';
-  import { router } from '../../../lib/router.svelte.ts';
-  import { getPrincipalStore, scopeGate } from '../../../lib/scopes.svelte.ts';
+  import { getClient } from '~/src/lib/client.ts';
+  import { serializeWorkflowListFilter, type WorkflowListQuery } from '~/src/lib/filters.ts';
+  import { queryKeys, type WorkflowAggregateGroupBy } from '~/src/lib/query.ts';
+  import { router } from '~/src/lib/router.svelte.ts';
+  import { getPrincipalStore, scopeGate } from '~/src/lib/scopes.svelte.ts';
   import QueryFaultBanner from '../list/query-fault-banner.svelte';
   import {
     aggregateDrillThroughFilter,
