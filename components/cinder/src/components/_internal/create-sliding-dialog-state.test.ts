@@ -299,7 +299,6 @@ describe('createSlidingDialogState', () => {
     // `handleClose()` is now the SOLE trigger for `onClosed` — called only
     // after its own scroll-lock/escape release and focus restoration have
     // already run — so nothing can execute afterward to interfere.
-    document.body.replaceChildren();
     const triggerButton = document.createElement('button');
     triggerButton.textContent = 'Open';
     document.body.appendChild(triggerButton);
@@ -344,26 +343,32 @@ describe('createSlidingDialogState', () => {
       },
     });
 
-    dialogState.syncOpenState();
-    expect(dialogElement.open).toBe(true);
+    try {
+      dialogState.syncOpenState();
+      expect(dialogElement.open).toBe(true);
 
-    open = false;
-    dialogState.syncOpenState();
-    expect(dialogElement.open).toBe(false);
+      open = false;
+      dialogState.syncOpenState();
+      expect(dialogElement.open).toBe(false);
 
-    // The queued native close event arrives: `handleClose()` runs its own
-    // cleanup and focus restoration SYNCHRONOUSLY here, then merely
-    // SCHEDULES the deferred `onClosed` report — which only actually runs
-    // once the `await tick()` below resolves, strictly after this call has
-    // already returned.
-    dialogState.handleClose();
+      // The queued native close event arrives: `handleClose()` runs its own
+      // cleanup and focus restoration SYNCHRONOUSLY here, then merely
+      // SCHEDULES the deferred `onClosed` report — which only actually runs
+      // once the `await tick()` below resolves, strictly after this call has
+      // already returned.
+      dialogState.handleClose();
 
-    await tick();
+      await tick();
 
-    expect(focusWhenClosedFired.current).toBe(triggerButton);
-    // The follow-up overlay's own focus placement (from inside `onClosed`)
-    // must SURVIVE — nothing runs afterward to steal it back.
-    expect(document.activeElement).toBe(followUpOverlayFocusTarget);
+      expect(focusWhenClosedFired.current).toBe(triggerButton);
+      // The follow-up overlay's own focus placement (from inside `onClosed`)
+      // must SURVIVE — nothing runs afterward to steal it back.
+      expect(document.activeElement).toBe(followUpOverlayFocusTarget);
+    } finally {
+      dialogState.destroy();
+      triggerButton.remove();
+      followUpOverlayFocusTarget.remove();
+    }
   });
 
   test('a second event resolving to an ALREADY-COMPLETED generation is a complete no-op — focus is not re-stolen from a follow-up overlay (PR #1422 review, round 6)', async () => {
@@ -386,7 +391,6 @@ describe('createSlidingDialogState', () => {
     // per-generation guard makes completing the same generation twice a
     // hard no-op — cleanup included, not merely the `onClosed` report —
     // regardless of how the second event came to resolve to it.
-    document.body.replaceChildren();
     const triggerButton = document.createElement('button');
     triggerButton.textContent = 'Open';
     document.body.appendChild(triggerButton);
@@ -417,42 +421,48 @@ describe('createSlidingDialogState', () => {
       },
     });
 
-    dialogState.syncOpenState();
-    expect(dialogElement.open).toBe(true);
+    try {
+      dialogState.syncOpenState();
+      expect(dialogElement.open).toBe(true);
 
-    // Internal close: `#finishClosing()` runs synchronously here — pushes
-    // this cycle's generation onto the queue and closes the native dialog
-    // — but its OWN real native `close` event has not been simulated yet.
-    open = false;
-    dialogState.syncOpenState();
-    expect(dialogElement.open).toBe(false);
-    expect(closedCount).toBe(0);
+      // Internal close: `#finishClosing()` runs synchronously here — pushes
+      // this cycle's generation onto the queue and closes the native dialog
+      // — but its OWN real native `close` event has not been simulated yet.
+      open = false;
+      dialogState.syncOpenState();
+      expect(dialogElement.open).toBe(false);
+      expect(closedCount).toBe(0);
 
-    // A MISATTRIBUTED event arrives first — modeling a stale/duplicate
-    // event delivered out of band, consuming this cycle's queue entry
-    // even though it isn't genuinely that entry's own native event. Since
-    // nothing has changed `#closeGeneration` since the close began, this
-    // still passes validation as if it were legitimate.
-    dialogState.handleClose();
-    await tick();
-    expect(closedCount).toBe(1);
-    // The follow-up overlay's focus placement from inside `onClosed` above
-    // must be in place now.
-    expect(document.activeElement).toBe(followUpOverlayFocusTarget);
+      // A MISATTRIBUTED event arrives first — modeling a stale/duplicate
+      // event delivered out of band, consuming this cycle's queue entry
+      // even though it isn't genuinely that entry's own native event. Since
+      // nothing has changed `#closeGeneration` since the close began, this
+      // still passes validation as if it were legitimate.
+      dialogState.handleClose();
+      await tick();
+      expect(closedCount).toBe(1);
+      // The follow-up overlay's focus placement from inside `onClosed` above
+      // must be in place now.
+      expect(document.activeElement).toBe(followUpOverlayFocusTarget);
 
-    // NOW the GENUINE native close event for this same cycle finally
-    // arrives too (the queue is empty, so it resolves via the external
-    // path, to the same still-current generation). Before this fix, this
-    // would run cleanup — including `#returnFocus()` — a second time.
-    dialogState.handleClose();
+      // NOW the GENUINE native close event for this same cycle finally
+      // arrives too (the queue is empty, so it resolves via the external
+      // path, to the same still-current generation). Before this fix, this
+      // would run cleanup — including `#returnFocus()` — a second time.
+      dialogState.handleClose();
 
-    // A complete no-op: no second report, and — the actual bug this test
-    // targets — focus must NOT have been stolen back from the follow-up
-    // overlay onto `triggerButton`.
-    expect(document.activeElement).toBe(followUpOverlayFocusTarget);
-    await tick();
-    expect(closedCount).toBe(1);
-    expect(document.activeElement).toBe(followUpOverlayFocusTarget);
+      // A complete no-op: no second report, and — the actual bug this test
+      // targets — focus must NOT have been stolen back from the follow-up
+      // overlay onto `triggerButton`.
+      expect(document.activeElement).toBe(followUpOverlayFocusTarget);
+      await tick();
+      expect(closedCount).toBe(1);
+      expect(document.activeElement).toBe(followUpOverlayFocusTarget);
+    } finally {
+      dialogState.destroy();
+      triggerButton.remove();
+      followUpOverlayFocusTarget.remove();
+    }
   });
 
   test('external close then reopen then internal reduced-motion close each report onClosed exactly once, per completed cycle (PR #1422 review, provenance-aware event matching)', async () => {
