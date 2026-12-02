@@ -4,8 +4,11 @@
  * feed replays what it still holds when the page connects, so the samples are what this page has
  * seen, never a history the server keeps. A card with fewer than two of them draws no chart.
  */
-import { getFleetEventSource, hasFleetEventSource } from '../../app/engine-status.svelte.ts';
-import type { FleetEventFrame } from '../../lib/live-source/fleet-event-source.svelte.ts';
+import {
+  getFleetEventSource,
+  hasFleetEventSource,
+} from '~/src/application/engine-status.svelte.ts';
+import type { FleetEventFrame } from '~/src/lib/live-source/fleet-event-source.svelte.ts';
 import { OVERVIEW_WINDOW_MS } from './health-overview-data.ts';
 
 /** One reported size. */

@@ -12,7 +12,7 @@ import {
   createBarrier,
   createBarrierAgents,
   type Barrier,
-} from '../../tests/e2e/barrier-agent.ts';
+} from '~/tests/e2e/barrier-agent.ts';
 import { startHost, type Host } from './host.ts';
 
 const directories: string[] = [];

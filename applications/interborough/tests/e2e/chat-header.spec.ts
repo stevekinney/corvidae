@@ -10,8 +10,8 @@
 import type { Page } from '@playwright/test';
 
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
-import { CHAT_COPY } from '../../src/app/copy/chat.ts';
-import { UPLOAD_CHUNK_BYTES } from '../../src/lib/bureau-assets.ts';
+import { CHAT_COPY } from '~/src/application/copy/chat.ts';
+import { UPLOAD_CHUNK_BYTES } from '~/src/lib/bureau-assets.ts';
 import { assertedViewports } from './asserted-widths.ts';
 import { hideModelPicker, newThreadId, revealSettings, runToEnd } from './chat-support.ts';
 import { captureForDesignReview } from './design-review-capture.ts';

@@ -12,11 +12,11 @@
   import { PayloadInspector, type PayloadInspectorField } from '@lostgradient/cinder';
   import { createQueries, createQuery } from '@tanstack/svelte-query';
 
-  import { getContext, listAgents } from '../../../lib/bureau-client.ts';
-  import { getTask } from '../../../lib/bureau-tasks.ts';
-  import { agentLabel } from '../../../lib/agent-label.ts';
-  import { queryKeys } from '../../../lib/query.ts';
-  import { router } from '../../../lib/router.svelte.ts';
+  import { getContext, listAgents } from '~/src/lib/bureau-client.ts';
+  import { getTask } from '~/src/lib/bureau-tasks.ts';
+  import { agentLabel } from '~/src/lib/agent-label.ts';
+  import { queryKeys } from '~/src/lib/query.ts';
+  import { router } from '~/src/lib/router.svelte.ts';
   import {
     ownRunIdKeys,
     payloadLinkFor,

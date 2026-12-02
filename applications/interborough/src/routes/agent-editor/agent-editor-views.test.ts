@@ -8,10 +8,10 @@ import { fireEvent, render, waitFor, within } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { Window } from 'happy-dom';
 
-import { AGENT_EDITOR_COPY, AGENT_PAGE_COPY } from '../../app/copy/agents.ts';
-import { VIEW_COPY } from '../../app/copy/view-pages.ts';
-import { RETRY_LABEL } from '../../app/copy/views.ts';
-import RouteOutletHarness from '../../app/shell/route-outlet.test-harness.svelte';
+import { AGENT_EDITOR_COPY, AGENT_PAGE_COPY } from '~/src/application/copy/agents.ts';
+import { VIEW_COPY } from '~/src/application/copy/view-pages.ts';
+import { RETRY_LABEL } from '~/src/application/copy/views.ts';
+import RouteOutletHarness from '~/src/application/shell/route-outlet.test-harness.svelte';
 import {
   catalogFixture,
   faults,
@@ -19,9 +19,9 @@ import {
   readyAgent,
   StubFault,
   type BureauStub,
-} from '../../lib/bureau-stub.test-support.ts';
-import { router } from '../../lib/router.svelte.ts';
-import { AUTHORIZATION_SCOPES } from '../../lib/scopes.svelte.ts';
+} from '~/src/lib/bureau-stub.test-support.ts';
+import { router } from '~/src/lib/router.svelte.ts';
+import { AUTHORIZATION_SCOPES } from '~/src/lib/scopes.svelte.ts';
 
 let stub: BureauStub | undefined;
 

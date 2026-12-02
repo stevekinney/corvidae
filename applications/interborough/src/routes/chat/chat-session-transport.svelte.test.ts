@@ -4,8 +4,8 @@
 import { appendMessages } from '@lostgradient/chat';
 import { waitUntil } from '@lostgradient/testing/wait-until';
 import { afterEach, expect, test } from 'bun:test';
-import type { Fetcher } from '../../lib/bureau-client.ts';
-import { installFetchImplementation } from '../../lib/live-source/fetch.test-support.ts';
+import type { Fetcher } from '~/src/lib/bureau-client.ts';
+import { installFetchImplementation } from '~/src/lib/live-source/fetch.test-support.ts';
 import { ChatSessionState } from './chat-session.svelte.ts';
 import { AG_UI_PATH } from './run-wiring.ts';
 

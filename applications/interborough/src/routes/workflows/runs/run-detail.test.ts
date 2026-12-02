@@ -9,33 +9,33 @@ import { cleanup, fireEvent, render, waitFor } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 
-import { RUN_DETAIL_COPY, RUN_PAGE_COPY } from '../../../app/copy/runs.ts';
-import { TASK_COPY } from '../../../app/copy/tasks.ts';
-import RouteOutletHarness from '../../../app/shell/route-outlet.test-harness.svelte';
+import { RUN_DETAIL_COPY, RUN_PAGE_COPY } from '~/src/application/copy/runs.ts';
+import { TASK_COPY } from '~/src/application/copy/tasks.ts';
+import RouteOutletHarness from '~/src/application/shell/route-outlet.test-harness.svelte';
 import {
   contextDetailFixture,
   goalAttemptFixture,
   goalFixture,
   taskFixture,
   toolApprovalFixture,
-} from '../../../lib/bureau-fixtures.test-support.ts';
-import type { Goal } from '../../../lib/bureau-goals.ts';
-import type { BureauReview } from '../../../lib/bureau-reviews.ts';
+} from '~/src/lib/bureau-fixtures.test-support.ts';
+import type { Goal } from '~/src/lib/bureau-goals.ts';
+import type { BureauReview } from '~/src/lib/bureau-reviews.ts';
 import {
   catalogModelFixture,
   type CatalogModelFixture,
-} from '../../../lib/bureau-stub.test-support.ts';
-import { SCHEDULER_ACTOR, type TaskView } from '../../../lib/bureau-tasks.ts';
+} from '~/src/lib/bureau-stub.test-support.ts';
+import { SCHEDULER_ACTOR, type TaskView } from '~/src/lib/bureau-tasks.ts';
 import {
   emptyBureauWorld,
   installBureauWorld,
   snapshotElement,
   statusElement,
   type BureauWorldStub,
-} from '../../../lib/bureau-world.test-support.ts';
-import { router } from '../../../lib/router.svelte.ts';
-import { AUTHORIZATION_SCOPES, type AuthorizationScope } from '../../../lib/scopes.svelte.ts';
-import { landAt } from '../../chat/pages.test-support.ts';
+} from '~/src/lib/bureau-world.test-support.ts';
+import { landAt } from '~/src/lib/route-component.test-support.ts';
+import { router } from '~/src/lib/router.svelte.ts';
+import { AUTHORIZATION_SCOPES, type AuthorizationScope } from '~/src/lib/scopes.svelte.ts';
 import RunDetailEngineHarness from './run-detail-engine.test-harness.svelte';
 import RunInputOutputHarness from './run-input-output.test-harness.svelte';
 import { durationWords } from './run-rows.ts';

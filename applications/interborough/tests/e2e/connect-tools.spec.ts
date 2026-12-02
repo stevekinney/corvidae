@@ -11,7 +11,7 @@
 import type { APIRequestContext, Page } from '@playwright/test';
 
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
-import { CAPABILITIES_COPY } from '../../src/app/copy/capabilities.ts';
+import { CAPABILITIES_COPY } from '~/src/application/copy/capabilities.ts';
 import { assertedWidths } from './asserted-widths.ts';
 import { expect, test } from './fixtures.ts';
 import {

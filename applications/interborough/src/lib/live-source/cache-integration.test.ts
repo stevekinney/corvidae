@@ -8,7 +8,7 @@ import {
 import { QueryClient } from '@tanstack/svelte-query';
 import { describe, expect, test } from 'bun:test';
 
-import { updateHistoryQueryKey } from '../../routes/workflows/detail/updates/updates-data.ts';
+import { updateHistoryQueryKey } from '~/src/routes/workflows/detail/updates/updates-data.ts';
 import { queryKeys } from '../query.ts';
 import {
   applyFleetEventFrame,

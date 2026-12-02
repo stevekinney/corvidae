@@ -6,7 +6,7 @@
  */
 import { describe, expect, test } from 'bun:test';
 
-import { catalogFixture, catalogModelFixture } from '../../lib/bureau-stub.test-support.ts';
+import { catalogFixture, catalogModelFixture } from '~/src/lib/bureau-stub.test-support.ts';
 import {
   abilitiesOf,
   canonicalModel,

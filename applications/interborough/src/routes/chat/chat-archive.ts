@@ -10,16 +10,16 @@
  */
 import type { QueryClient } from '@tanstack/svelte-query';
 
-import { CHAT_COPY } from '../../app/copy/chat.ts';
-import { showToast } from '../../app/toast-host.svelte';
+import { CHAT_COPY } from '~/src/application/copy/chat.ts';
+import { showToast } from '~/src/application/toast-host.svelte';
 import {
   archiveContext,
   forkRefusalReason,
   unarchiveContext,
   wireCodeOf,
   type ChatContext,
-} from '../../lib/bureau-client.ts';
-import { queryKeys } from '../../lib/query.ts';
+} from '~/src/lib/bureau-client.ts';
+import { queryKeys } from '~/src/lib/query.ts';
 import { chatIsGone } from './chat-gone.ts';
 
 const COPY = CHAT_COPY.more.archiving;

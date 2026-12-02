@@ -12,8 +12,8 @@
 import type { Page } from '@playwright/test';
 
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
-import { API_REFERENCE_COPY } from '../../src/app/copy/api-reference.ts';
-import { API_SCOPE_CATALOG } from '../../src/lib/api-scopes.ts';
+import { API_REFERENCE_COPY } from '~/src/application/copy/api-reference.ts';
+import { API_SCOPE_CATALOG } from '~/src/lib/api-scopes.ts';
 import { rewriteBureauAnswer } from './bureau-answer-support.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { E2E_SHOWCASE_URL } from './e2e-constants.ts';

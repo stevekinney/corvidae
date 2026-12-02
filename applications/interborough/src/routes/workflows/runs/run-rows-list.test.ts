@@ -7,14 +7,14 @@
 import { statusForStatusDotWord } from '@lostgradient/cinder';
 import { describe, expect, test } from 'bun:test';
 
-import { SIGNAL_WAIT_WORD, TASK_COPY } from '../../../app/copy/tasks.ts';
+import { SIGNAL_WAIT_WORD, TASK_COPY } from '~/src/application/copy/tasks.ts';
 import {
   contextFixture,
   goalAttemptFixture,
   goalFixture,
   taskFixture,
-} from '../../../lib/bureau-fixtures.test-support.ts';
-import { isRunning } from '../../../lib/bureau-tasks.ts';
+} from '~/src/lib/bureau-fixtures.test-support.ts';
+import { isRunning } from '~/src/lib/bureau-tasks.ts';
 import type { MissedRuns } from './missed-runs.ts';
 import {
   buildRunRows,

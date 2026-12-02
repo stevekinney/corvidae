@@ -7,7 +7,7 @@
 import { faultToJsonRpcError } from '@lostgradient/backchannel/internals';
 import { describe, expect, test } from 'bun:test';
 
-import { API_SCOPES, type ApiScope } from '../lib/api-scopes.ts';
+import { API_SCOPES, type ApiScope } from '~/src/lib/api-scopes.ts';
 import { API_OPERATIONS } from './api-description.ts';
 import { localApiPrincipal, type ApiPrincipal } from './api-routes.ts';
 import {

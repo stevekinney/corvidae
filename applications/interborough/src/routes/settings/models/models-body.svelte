@@ -14,22 +14,22 @@
   import { createQuery, useQueryClient } from '@tanstack/svelte-query';
   import { onDestroy, untrack } from 'svelte';
 
-  import { MODELS_COPY } from '../../../app/copy/models.ts';
-  import { RETRY_LABEL } from '../../../app/copy/views.ts';
-  import { SETTINGS_COPY } from '../../../app/copy/settings.ts';
-  import { HostRestartFlow } from '../../../app/restart/host-restart-flow.svelte.ts';
-  import { dismissToast, showToast } from '../../../app/toast-host.svelte';
+  import { MODELS_COPY } from '~/src/application/copy/models.ts';
+  import { RETRY_LABEL } from '~/src/application/copy/views.ts';
+  import { SETTINGS_COPY } from '~/src/application/copy/settings.ts';
+  import { HostRestartFlow } from '~/src/application/restart/host-restart-flow.svelte.ts';
+  import { dismissToast, showToast } from '~/src/application/toast-host.svelte';
   import {
     getSettings,
     updateSettings,
     type SettingKeyState,
     type SettingsSchema,
     type SettingsSnapshot,
-  } from '../../../lib/bureau-settings.ts';
-  import { getProviders, HostProviderError } from '../../../lib/host-providers.ts';
-  import { returnPathOf } from '../../../lib/provider-return.ts';
-  import { queryKeys } from '../../../lib/query.ts';
-  import { router } from '../../../lib/router.svelte.ts';
+  } from '~/src/lib/bureau-settings.ts';
+  import { getProviders, HostProviderError } from '~/src/lib/host-providers.ts';
+  import { returnPathOf } from '~/src/lib/provider-return.ts';
+  import { queryKeys } from '~/src/lib/query.ts';
+  import { router } from '~/src/lib/router.svelte.ts';
   import { policyOf } from '../model-policy-edit.ts';
   import { controlFor, inSection, MODEL_POLICY_KEY, type Control } from '../settings-controls.ts';
   import { numbersCommitted } from '../settings-form-schema.ts';

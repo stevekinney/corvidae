@@ -42,8 +42,16 @@ type CatalogOptions<Host> = Pick<OperationHandlerOptions<Host>, 'operations' | '
             origin: string;
             resourcePath: string;
             scopes: string[];
+            additionalScopes?: Record<string, string>;
           }): CatalogAuthority;
         };
+    /**
+     * Scopes the application enforces on its own routes, as a name-to-description map. They join
+     * the issuer's scopes and the protected-resource metadata after the catalog's scopes, and a
+     * client holds one only when the principal's `delegableScopes` lists it. Only a hosted profile
+     * (`configure`) accepts them.
+     */
+    additionalScopes?: Record<string, string>;
     requiredScopes?: readonly string[];
     /**
      * The full public path of the MCP resource, such as `/mcp`. It is used verbatim and is not
@@ -146,6 +154,9 @@ export function mountCatalog<Host>(options: CatalogOptions<Host>) {
     mcp: {
       ...options.mcp,
       authorization: capturedProfile,
+      ...(options.mcp.additionalScopes === undefined
+        ? {}
+        : { additionalScopes: { ...options.mcp.additionalScopes } }),
       serverInfo: { ...options.mcp.serverInfo },
       ...(options.mcp.requiredScopes === undefined
         ? {}
@@ -161,6 +172,19 @@ export function mountCatalog<Host>(options: CatalogOptions<Host>) {
       ),
     ),
   ];
+  const additionalScopes = options.mcp.additionalScopes;
+  if (additionalScopes !== undefined) {
+    if (!('configure' in profile)) throw new TypeError('Invalid additional scopes');
+    for (const [name, description] of Object.entries(additionalScopes))
+      if (
+        scopes.includes(name) ||
+        !/^[\x21\x23-\x5B\x5D-\x7E]+$/.test(name) ||
+        typeof description !== 'string' ||
+        description.trim() === ''
+      )
+        throw new TypeError('Invalid additional scopes');
+  }
+  const advertisedScopes = [...scopes, ...Object.keys(additionalScopes ?? {})];
   const api = createOperationHandler({
     host: options.host,
     operations: options.operations,
@@ -195,14 +219,19 @@ export function mountCatalog<Host>(options: CatalogOptions<Host>) {
         const resourcePath = rootResourcePath ?? `${canonicalPath(base)}${options.basePath}/mcp`;
         const authorization =
           'configure' in profile
-            ? profile.configure({ origin: options.publicOrigin, resourcePath, scopes })
+            ? profile.configure({
+                origin: options.publicOrigin,
+                resourcePath,
+                scopes,
+                ...(additionalScopes === undefined ? {} : { additionalScopes }),
+              })
             : profile;
         const metadataPath = `/.well-known/oauth-protected-resource${resourcePath}`;
         const protectedHttp = createProtectedHttpHandler({
           origin: options.publicOrigin,
           resourcePath,
           issuer: authorization.issuer,
-          scopes,
+          scopes: advertisedScopes,
           verifyAccessToken: (token) => authorization.verifyAccessToken(token),
           resolvePrincipal: (grant) => authorization.resolvePrincipal(grant),
           ...(authorization.subscribeGrantRevocation === undefined
@@ -346,6 +375,7 @@ export function mountCatalog<Host>(options: CatalogOptions<Host>) {
           close: () => {
             closed = true;
           },
+          verifyAccessToken: (token: string) => authorization.verifyAccessToken(token),
         };
       },
     },

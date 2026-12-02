@@ -23,15 +23,15 @@
   } from '@lostgradient/cinder';
   import Lock from '@lucide/svelte/icons/lock';
 
-  import { getClient } from '../../lib/client.ts';
-  import { FAULT_TREATMENT_TITLE, faultTreatment } from '../../lib/faults.ts';
-  import { formatDuration, formatRelativeTime } from '../../lib/format/index.ts';
+  import { getClient } from '~/src/lib/client.ts';
+  import { FAULT_TREATMENT_TITLE, faultTreatment } from '~/src/lib/faults.ts';
+  import { formatDuration, formatRelativeTime } from '~/src/lib/format/index.ts';
   import {
     getPrincipalStore,
     isForbidden,
     scopeGate,
     scopeReason,
-  } from '../../lib/scopes.svelte.ts';
+  } from '~/src/lib/scopes.svelte.ts';
   import {
     MalformedConformanceError,
     summarizeConformance,

@@ -3,7 +3,7 @@
  * does for the plugins among the waiting changes: each one's stored choices are written again as
  * the host reports it runs them (`PluginStanding.running`), so nothing waits for a restart.
  */
-import { updatePlugin, type PluginStanding } from '../../../lib/host-plugins.ts';
+import { updatePlugin, type PluginStanding } from '~/src/lib/host-plugins.ts';
 
 /**
  * The choices that put `plugin` back: whether it runs, and its configuration, or `null` (which

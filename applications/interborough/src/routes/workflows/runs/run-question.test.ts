@@ -9,21 +9,21 @@ import { QueryClient } from '@tanstack/svelte-query';
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/svelte';
 import { afterEach, describe, expect, jest, test } from 'bun:test';
 
-import RouteOutletHarness from '../../../app/shell/route-outlet.test-harness.svelte';
-import { setAnswerUndoMilliseconds } from '../../../lib/answer-undo.ts';
-import { humanWaitFixture, taskFixture } from '../../../lib/bureau-fixtures.test-support.ts';
+import RouteOutletHarness from '~/src/application/shell/route-outlet.test-harness.svelte';
+import { setAnswerUndoMilliseconds } from '~/src/lib/answer-undo.ts';
+import { humanWaitFixture, taskFixture } from '~/src/lib/bureau-fixtures.test-support.ts';
 import {
   catalogModelFixture,
   unkeyedModelFixtures,
   type CatalogModelFixture,
-} from '../../../lib/bureau-stub.test-support.ts';
+} from '~/src/lib/bureau-stub.test-support.ts';
 import {
   emptyBureauWorld,
   installBureauWorld,
   type BureauWorldStub,
-} from '../../../lib/bureau-world.test-support.ts';
-import { AUTHORIZATION_SCOPES } from '../../../lib/scopes.svelte.ts';
-import { landAt } from '../../chat/pages.test-support.ts';
+} from '~/src/lib/bureau-world.test-support.ts';
+import { landAt } from '~/src/lib/route-component.test-support.ts';
+import { AUTHORIZATION_SCOPES } from '~/src/lib/scopes.svelte.ts';
 
 let stub: BureauWorldStub | undefined;
 let restoreWindow: (() => void) | undefined;

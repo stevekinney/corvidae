@@ -8,13 +8,16 @@
   import { type QueryClient, QueryClientProvider } from '@tanstack/svelte-query';
   import { untrack } from 'svelte';
 
-  import { provideConnection, type ConnectionMonitor } from '../../app/connection.svelte.ts';
-  import { provideFleetEventSource } from '../../app/engine-status.svelte.ts';
-  import RouteOutlet from '../../app/shell/route-outlet.svelte';
-  import { provideClient } from '../../lib/client.ts';
-  import { FleetEventSource } from '../../lib/live-source/fleet-event-source.svelte.ts';
-  import { createQueryClient } from '../../lib/query.ts';
-  import { providePrincipalStore, type AuthorizationScope } from '../../lib/scopes.svelte.ts';
+  import {
+    provideConnection,
+    type ConnectionMonitor,
+  } from '~/src/application/connection.svelte.ts';
+  import { provideFleetEventSource } from '~/src/application/engine-status.svelte.ts';
+  import RouteOutlet from '~/src/application/shell/route-outlet.svelte';
+  import { provideClient } from '~/src/lib/client.ts';
+  import { FleetEventSource } from '~/src/lib/live-source/fleet-event-source.svelte.ts';
+  import { createQueryClient } from '~/src/lib/query.ts';
+  import { providePrincipalStore, type AuthorizationScope } from '~/src/lib/scopes.svelte.ts';
 
   interface AreaHarnessProps {
     client: HttpClient;

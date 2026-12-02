@@ -11,7 +11,7 @@
    */
   import { Badge, Button, Collapsible, ErrorState, Stack, Text } from '@lostgradient/cinder';
   import { FailureExplanation } from '@lostgradient/plugin-inspectors/failure-explanation';
-  import { displayStack } from '../../../lib/run-diagnostic-display.ts';
+  import { displayStack } from '~/src/lib/run-diagnostic-display.ts';
   import {
     buildExplanationModel,
     FAILURE_EXPLANATION_LABELS,
@@ -22,21 +22,21 @@
 
   import { Plug } from '@lucide/svelte';
 
-  import { CHAT_COPY } from '../../../app/copy/chat.ts';
-  import FaultErrorState from '../../../app/fault-error-state.svelte';
-  import { RUN_DETAIL_COPY, RUN_EXPLAIN_FURTHER_COPY } from '../../../app/copy/runs.ts';
-  import { CHAT_READINESS_PATHS, providerConnected } from '../../../app/first-run.ts';
+  import { CHAT_COPY } from '~/src/application/copy/chat.ts';
+  import FaultErrorState from '~/src/application/fault-error-state.svelte';
+  import { RUN_DETAIL_COPY, RUN_EXPLAIN_FURTHER_COPY } from '~/src/application/copy/runs.ts';
+  import { CHAT_READINESS_PATHS, providerConnected } from '~/src/application/first-run.ts';
   import {
     explainRunFailure,
     generateModelExplanation,
     readModelExplanation,
-  } from '../../../lib/bureau-tasks.ts';
-  import { faultTreatment } from '../../../lib/faults.ts';
-  import { sentenceTime } from '../../../lib/format/clock.ts';
-  import { formatCost } from '../../../lib/format/cost.ts';
-  import { getProviders } from '../../../lib/host-providers.ts';
-  import { queryKeys } from '../../../lib/query.ts';
-  import { FAILURE_EXPLANATION_ANCHOR, router } from '../../../lib/router.svelte.ts';
+  } from '~/src/lib/bureau-tasks.ts';
+  import { faultTreatment } from '~/src/lib/faults.ts';
+  import { sentenceTime } from '~/src/lib/format/clock.ts';
+  import { formatCost } from '~/src/lib/format/cost.ts';
+  import { getProviders } from '~/src/lib/host-providers.ts';
+  import { queryKeys } from '~/src/lib/query.ts';
+  import { FAILURE_EXPLANATION_ANCHOR, router } from '~/src/lib/router.svelte.ts';
   import { failureCategoryLabel, failureCategoryTone } from '../detail/failure-category.ts';
 
   interface RunFailureExplanationProps {

@@ -22,8 +22,8 @@ import {
   proveWitnessFrame,
   settleForCapture,
   withPointerCleanup,
-} from '../tests/e2e/design-review-capture.ts';
-import { E2E_FIRST_RUN_PORT, E2E_PORT, E2E_SHOWCASE_PORT } from '../tests/e2e/e2e-constants.ts';
+} from '~/tests/e2e/design-review-capture.ts';
+import { E2E_FIRST_RUN_PORT, E2E_PORT, E2E_SHOWCASE_PORT } from '~/tests/e2e/e2e-constants.ts';
 import {
   captureCount,
   captureDesignReview,

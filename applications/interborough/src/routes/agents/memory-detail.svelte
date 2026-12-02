@@ -24,16 +24,16 @@
   import { Pencil, Trash2 } from '@lucide/svelte';
   import { createMutation, createQuery, useQueryClient } from '@tanstack/svelte-query';
 
-  import { MEMORY_COPY } from '../../app/copy/memory.ts';
-  import { RETRY_LABEL } from '../../app/copy/views.ts';
+  import { MEMORY_COPY } from '~/src/application/copy/memory.ts';
+  import { RETRY_LABEL } from '~/src/application/copy/views.ts';
   import {
     correctMemory,
     getMemory,
     memoryFaultOf,
     type Memory,
     type MemoryFault,
-  } from '../../lib/memory-client.ts';
-  import { queryKeys } from '../../lib/query.ts';
+  } from '~/src/lib/memory-client.ts';
+  import { queryKeys } from '~/src/lib/query.ts';
   import MemoryCameFrom from './memory-came-from.svelte';
   import {
     contextLine,

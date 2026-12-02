@@ -18,9 +18,9 @@
 import type { Page } from '@playwright/test';
 
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
-import { readSampleWorldRecords } from '../../fixtures/sample-world-records.ts';
-import { designReviewCaptureDirectory } from '../../scripts/environment-configuration.ts';
-import { routes } from '../../src/app/routes.ts';
+import { readSampleWorldRecords } from '~/fixtures/sample-world-records.ts';
+import { designReviewCaptureDirectory } from '~/scripts/environment-configuration.ts';
+import { routes } from '~/src/application/routes.ts';
 import { connectProviderWithModels } from './chat-states-support.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { E2E_BASE_URL, E2E_SHOWCASE_URL } from './e2e-constants.ts';

@@ -1,0 +1,54 @@
+{
+  "issue": "COR-2730",
+  "branch": "worktree-wf_0b689b59-819-2",
+  "checkedAt": "b040918e78a910689b75535b6a13f521e300d06a",
+  "briefVersion": "46da3613cfc5",
+  "status": "BLOCKED",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "needs-decision",
+      "evidence": "Every synthetic and prose mention now says src/application (tests/directory-names.test.ts scans interborough src, scripts, tests, scripts/chef and documentation/repository and finds none). Remaining by design: the archived comparison bytes scripts/chef/fixtures/archived-comparison-46620687203/scope.json:7-8 and landing-comparison.test.ts:152-154 that assert their pinned sha256, plus the historical ledger documentation/criteria-ledger/COR-2547.json. Coordinator: waive these as byte-pinned history, or approve regenerating the fixture."
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "RestartFlow moved to src/application/restart/restart-flow.svelte.ts beside HostRestartFlow; PluginWrite moved to src/lib/host-plugins.ts so application does not import Settings; no file outside Settings imports from src/routes/settings restart modules; src/application/restart and settings-restart tests pass in the focused test run"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "284 route-to-route edges scanned; 118 resolved by moving plugin-presentation, secret-dialog, the restart flow and seven shared test supports out of features; 166 kept and listed with justification in tmp/chef/scratch/COR-2730-6f1f3bea/delivery-listing.md; a rescan finds only the listed edges"
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "src/views deleted with standalone-view.test.ts and the README mention; no consumer found outside its own test; unused-code baselines updated"
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "paths {~/*: ./*} in applications/interborough tsconfig.json and tsconfig.browser.json and a root tsconfig.json entry for the root program that reaches the host; interborough typecheck (tsc -b plus three svelte-check projects) 0, root typecheck 0, oxlint 0 on 2455 files, build 0, test passes under bunfig.toml and bunfig.ui.toml; alias imports exist in src/routes and src/application"
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "tests/specifier-resolution.test.ts and the changing-controls guard test fail when the resolver cannot read an aliased import (observed red with the alias branch broken: 3 specifier tests and 8 routes.test.ts tests failed) and pass with it; the catalog inventory test does not follow imports, so its inventory keys were renamed and the real import readers (route table test, changing-controls guard, playwright-spec-boundary, affected-tests graph, destructive guard, verification plan, process-spawn guard) now resolve the alias; the workspace-imports guard (scripts/workspace-imports.test.ts) now resolves a ~/ import through the workspace tsconfig paths via scripts/workspace-import-alias.ts (red at 65d7224c: interborough reviews-page.svelte imports undeclared ~; green after), and a direct test shows ~/ resolves locally, an unmapped ~/ and an undeclared package still fail"
+    },
+    {
+      "id": "AC7",
+      "status": "met-on-branch",
+      "evidence": "bun run build exit 0 (1278 files); bun run test:slow exit 0 (417 pass, 45 pass) including build.slow.test.ts and catalog-consumer-inventory.slow.test.ts, run with no build directory present"
+    },
+    {
+      "id": "AC8",
+      "status": "needs-decision",
+      "evidence": "No cross-area specifier inside src climbs two or more directories except 5 same-feature routes/workflows paths. 41 remaining imports leave the workspace for other workspaces or repository scripts (host/dev.ts, host cli-data/cli-runs integration tests, scripts/*.ts, playwright.config.ts); the application-local alias cannot name them. Coordinator: waive as cross-workspace, or direct a repository alias."
+    },
+    {
+      "id": "AC9",
+      "status": "met-on-branch",
+      "evidence": "host non-test files now reach src/lib and src/application by the ~/ alias (tests/directory-names.test.ts fails on the 12 relative imports before and passes after); host listener, supervisor and route behavior unchanged; host and route-policy tests pass"
+    }
+  ]
+}

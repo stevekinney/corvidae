@@ -17,7 +17,7 @@ import {
   type SettingsFault,
   type SettingsSnapshot,
   type SettingsUpdateReceipt,
-} from '../../lib/bureau-settings.ts';
+} from '~/src/lib/bureau-settings.ts';
 import { sameValue, type SettingsForm } from './settings-form.svelte.ts';
 
 /** Where one setting's own save has got to. */

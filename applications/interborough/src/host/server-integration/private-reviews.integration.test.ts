@@ -3,7 +3,7 @@ import { expect, test } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { EXPLICIT_CODE_HIGHLIGHTER_CONDITION } from '../../../scripts/browser-build.ts';
+import { EXPLICIT_CODE_HIGHLIGHTER_CONDITION } from '~/scripts/browser-build.ts';
 import { buildTestDocuments } from '../build-info.test-support.ts';
 import { startHost, type Host } from '../host.ts';
 import { startSignedInRefundFixture } from './signed-in-refund.test-support.ts';

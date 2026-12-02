@@ -20,14 +20,17 @@
     CONNECTION_MAX_ATTEMPTS,
     CONNECTION_RETRY_LABEL,
     getConnection,
-  } from '../../app/connection.svelte.ts';
-  import { getFleetEventSource, hasFleetEventSource } from '../../app/engine-status.svelte.ts';
-  import { getHostPaths } from '../../lib/host-paths.ts';
-  import { readAttention } from '../../lib/bureau-attention.ts';
-  import { queryKeys } from '../../lib/query.ts';
-  import { router } from '../../lib/router.svelte.ts';
-  import { getPrincipalStore, isForbidden, principalQueryScope } from '../../lib/scopes.svelte.ts';
-  import StorageBackend from '../storage/storage-backend.svelte';
+  } from '~/src/application/connection.svelte.ts';
+  import {
+    getFleetEventSource,
+    hasFleetEventSource,
+  } from '~/src/application/engine-status.svelte.ts';
+  import { getHostPaths } from '~/src/lib/host-paths.ts';
+  import { readAttention } from '~/src/lib/bureau-attention.ts';
+  import { queryKeys } from '~/src/lib/query.ts';
+  import { router } from '~/src/lib/router.svelte.ts';
+  import { getPrincipalStore, isForbidden, principalQueryScope } from '~/src/lib/scopes.svelte.ts';
+  import StorageBackend from '~/src/routes/storage/storage-backend.svelte';
   import {
     HEALTH_FRAME_COPY,
     HEALTH_PAGE_TABS,

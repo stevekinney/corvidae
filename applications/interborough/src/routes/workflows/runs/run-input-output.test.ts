@@ -9,16 +9,16 @@ import { readFileSync } from 'node:fs';
 
 import type { WorkflowState } from '@lostgradient/weft';
 
-import { RUN_DETAIL_COPY } from '../../../app/copy/runs.ts';
-import { TASK_COPY } from '../../../app/copy/tasks.ts';
+import { RUN_DETAIL_COPY } from '~/src/application/copy/runs.ts';
+import { TASK_COPY } from '~/src/application/copy/tasks.ts';
 import {
   contextDetailFixture,
   explainAnswers,
   FAILED_RUN_EXPLANATION,
   taskFixture,
-} from '../../../lib/bureau-fixtures.test-support.ts';
-import { SCHEDULER_ACTOR } from '../../../lib/bureau-tasks.ts';
-import { bureau, landAt } from '../../chat/pages.test-support.ts';
+} from '~/src/lib/bureau-fixtures.test-support.ts';
+import { SCHEDULER_ACTOR } from '~/src/lib/bureau-tasks.ts';
+import { bureau, landAt } from '~/src/lib/route-component.test-support.ts';
 import Harness from './run-input-output.test-harness.svelte';
 import { payloadViewPreference } from './run-payload-view.svelte.ts';
 

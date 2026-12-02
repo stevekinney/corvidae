@@ -50,6 +50,7 @@
     scrollable = true,
     stackBelow = '640px',
     fit = false,
+    labelStackedTitle = false,
     cell,
     rowMessage,
     hasRowMessage,
@@ -624,6 +625,7 @@
     {density}
     scrollable={false}
     {fit}
+    {labelStackedTitle}
     sortable={columns.some((column) => column.sortable === true)}
     {stackBelow}
     bind:sort

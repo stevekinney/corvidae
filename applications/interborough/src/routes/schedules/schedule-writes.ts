@@ -19,13 +19,13 @@ import {
   unskipAgentSchedule,
   type MissedFire,
   type RunNowOutcome,
-} from '../../lib/bureau-schedules.ts';
-import { AGENT_RUN_TYPE, type ScheduleKind } from '../../lib/schedule-kinds.ts';
+} from '~/src/lib/bureau-schedules.ts';
+import { AGENT_RUN_TYPE, type ScheduleKind } from '~/src/lib/schedule-kinds.ts';
 import {
   pauseWorkflowFile,
   resumeWorkflowFile,
   startWorkflowFile,
-} from '../../lib/workflow-files.ts';
+} from '~/src/lib/workflow-files.ts';
 import { triggerInput } from './schedule-detail-model.ts';
 import {
   cancelSchedule,

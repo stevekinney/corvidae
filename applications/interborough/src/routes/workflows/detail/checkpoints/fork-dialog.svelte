@@ -77,15 +77,15 @@
   import { createMutation, createQuery } from '@tanstack/svelte-query';
   import { ChevronDown, ChevronRight, GitFork } from '@lucide/svelte';
 
-  import { RUN_FORK_PREVIEW_COPY } from '../../../../app/copy/runs.ts';
+  import { RUN_FORK_PREVIEW_COPY } from '~/src/application/copy/runs.ts';
   import { HttpClientError } from '@lostgradient/weft/client';
-  import { faultTreatment } from '../../../../lib/faults.ts';
-  import { formatRelativeTime } from '../../../../lib/format/index.ts';
-  import { queryKeys } from '../../../../lib/query.ts';
-  import { getPrincipalStore, scopeGate } from '../../../../lib/scopes.svelte.ts';
-  import WorkerInheritanceNote from '../../../../lib/worker-inheritance-note.svelte';
-  import { EAGER_REVISION_HEDGE } from '../../../../lib/workflow-revision.ts';
-  import { router, workflowDetailPath } from '../../../../lib/router.svelte.ts';
+  import { faultTreatment } from '~/src/lib/faults.ts';
+  import { formatRelativeTime } from '~/src/lib/format/index.ts';
+  import { queryKeys } from '~/src/lib/query.ts';
+  import { getPrincipalStore, scopeGate } from '~/src/lib/scopes.svelte.ts';
+  import WorkerInheritanceNote from '~/src/lib/worker-inheritance-note.svelte';
+  import { EAGER_REVISION_HEDGE } from '~/src/lib/workflow-revision.ts';
+  import { router, workflowDetailPath } from '~/src/lib/router.svelte.ts';
   import type { ForkSourceClient } from './checkpoints-data.ts';
   import {
     fetchForkPreview,

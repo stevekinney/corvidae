@@ -1,9 +1,9 @@
 /**
  * The sections of Settings, in the order the section navigation lists them: the Bureau's runtime
  * settings, the providers and models, A2A and MCP, the data and retention overview, and the API reference. Each is a route of its own
- * (`app/routes.ts`), so a section is linked to, and survives a reload.
+ * (`application/routes.ts`), so a section is linked to, and survives a reload.
  */
-import { SETTINGS_SECTION_COPY } from '../../app/copy/settings.ts';
+import { SETTINGS_SECTION_COPY } from '~/src/application/copy/settings.ts';
 
 /** One section of Settings. */
 export interface SettingsSection {

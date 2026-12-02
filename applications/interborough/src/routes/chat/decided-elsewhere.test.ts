@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 
-import { humanWaitFixture, toolApprovalFixture } from '../../lib/bureau-fixtures.test-support.ts';
+import { humanWaitFixture, toolApprovalFixture } from '~/src/lib/bureau-fixtures.test-support.ts';
 import { decidedKey, SeenReviews } from './decided-elsewhere.ts';
 
 const approval = (callId: string, round = 0) =>

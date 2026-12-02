@@ -31,15 +31,15 @@
   import { createQuery } from '@tanstack/svelte-query';
   import { untrack } from 'svelte';
 
-  import { RUN_DETAIL_COPY } from '../../../app/copy/runs.ts';
-  import { RETRY_LABEL } from '../../../app/copy/views.ts';
-  import { agentLabel } from '../../../lib/agent-label.ts';
-  import { listAgents } from '../../../lib/bureau-client.ts';
-  import { inspectTaskHooks, type TaskView } from '../../../lib/bureau-tasks.ts';
-  import { classifyFault, faultErrorStateAdvice } from '../../../lib/faults.ts';
-  import { clockTime, viewerTimeZone } from '../../../lib/format/clock.ts';
-  import { usePluginTitle } from '../../../lib/plugin-title.svelte.ts';
-  import { queryKeys } from '../../../lib/query.ts';
+  import { RUN_DETAIL_COPY } from '~/src/application/copy/runs.ts';
+  import { RETRY_LABEL } from '~/src/application/copy/views.ts';
+  import { agentLabel } from '~/src/lib/agent-label.ts';
+  import { listAgents } from '~/src/lib/bureau-client.ts';
+  import { inspectTaskHooks, type TaskView } from '~/src/lib/bureau-tasks.ts';
+  import { classifyFault, faultErrorStateAdvice } from '~/src/lib/faults.ts';
+  import { clockTime, viewerTimeZone } from '~/src/lib/format/clock.ts';
+  import { usePluginTitle } from '~/src/lib/plugin-title.svelte.ts';
+  import { queryKeys } from '~/src/lib/query.ts';
   import {
     hookLineParts,
     hookLineString,

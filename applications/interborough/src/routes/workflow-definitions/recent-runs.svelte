@@ -29,20 +29,20 @@
   import { Play } from '@lucide/svelte';
   import { createQuery } from '@tanstack/svelte-query';
 
-  import { RETRY_LABEL } from '../../app/copy/views.ts';
-  import { TASK_COPY } from '../../app/copy/tasks.ts';
-  import { WORKFLOW_COPY } from '../../app/copy/workflows.ts';
-  import { agentLabel as agentLabelOf } from '../../lib/agent-label.ts';
-  import { getClient } from '../../lib/client.ts';
-  import { viewerTimeZone } from '../../lib/format/clock.ts';
-  import { serializeWorkflowListFilter } from '../../lib/filters.ts';
-  import { usePluginTitle } from '../../lib/plugin-title.svelte.ts';
-  import { queryKeys } from '../../lib/query.ts';
-  import { router, workflowRunPath } from '../../lib/router.svelte.ts';
-  import { getPrincipalStore } from '../../lib/scopes.svelte.ts';
-  import { listWorkflowFileRuns } from '../../lib/workflow-files.ts';
-  import { ENGINE_RUNS_PATH } from '../../lib/workflow-type-paths.ts';
-  import { HOME_CLOCK_MILLISECONDS } from '../home/home-clock.svelte.ts';
+  import { RETRY_LABEL } from '~/src/application/copy/views.ts';
+  import { TASK_COPY } from '~/src/application/copy/tasks.ts';
+  import { WORKFLOW_COPY } from '~/src/application/copy/workflows.ts';
+  import { agentLabel as agentLabelOf } from '~/src/lib/agent-label.ts';
+  import { getClient } from '~/src/lib/client.ts';
+  import { viewerTimeZone } from '~/src/lib/format/clock.ts';
+  import { serializeWorkflowListFilter } from '~/src/lib/filters.ts';
+  import { usePluginTitle } from '~/src/lib/plugin-title.svelte.ts';
+  import { queryKeys } from '~/src/lib/query.ts';
+  import { router, workflowRunPath } from '~/src/lib/router.svelte.ts';
+  import { getPrincipalStore } from '~/src/lib/scopes.svelte.ts';
+  import { listWorkflowFileRuns } from '~/src/lib/workflow-files.ts';
+  import { ENGINE_RUNS_PATH } from '~/src/lib/workflow-type-paths.ts';
+  import { HOME_CLOCK_MILLISECONDS } from '~/src/routes/home/home-clock.svelte.ts';
   import {
     filterRunRows,
     RUN_STATUS_SEGMENTS,
@@ -51,9 +51,12 @@
     visibleRunSegments,
     type RunFilter,
     type RunRow,
-  } from '../workflows/runs/run-rows.ts';
-  import RunListRow from '../workflows/runs/run-list-row.svelte';
-  import { STARTED_BY_FILTER_LABELS, STARTED_BY_KINDS } from '../workflows/runs/started-by.ts';
+  } from '~/src/routes/workflows/runs/run-rows.ts';
+  import RunListRow from '~/src/routes/workflows/runs/run-list-row.svelte';
+  import {
+    STARTED_BY_FILTER_LABELS,
+    STARTED_BY_KINDS,
+  } from '~/src/routes/workflows/runs/started-by.ts';
   import type { HeaderSchedule } from './workflow-page-presentation.ts';
   import { workflowRunRows, type WorkflowRunSummary } from './workflow-run-rows.ts';
 

@@ -3,7 +3,7 @@
  * has anything for the run page's Versioning tab (COR-2424, row 54i).
  */
 import type { HttpClient } from '@lostgradient/weft';
-import type { WorkflowReadState as WorkflowState } from '../../../lib/client.ts';
+import type { WorkflowReadState as WorkflowState } from '~/src/lib/client.ts';
 
 import type { AttributesClient } from '../detail/attributes/attributes-data.ts';
 

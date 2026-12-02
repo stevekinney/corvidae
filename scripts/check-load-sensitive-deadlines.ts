@@ -177,6 +177,7 @@ import { readdirSync } from 'node:fs';
 import { basename, join, relative, sep } from 'node:path';
 import ts from 'typescript';
 import { HANG_GUARD_MILLISECONDS } from '../testing/testing/src/hang-guard.ts';
+import { followRenames, renamesSinceBase } from './owner-rule-guard-support';
 import { TEST_TIMEOUT_MILLISECONDS } from './test-deadlines.ts';
 import { scannedSourceDirectories } from './workspace-directories.ts';
 
@@ -2351,7 +2352,10 @@ function baselineAllowlist(path: string): Record<string, number> | null {
   const shown = Bun.spawnSync(['git', 'show', `origin/main:${path}`], { cwd: root });
   if (shown.exitCode !== 0) return null;
   try {
-    return JSON.parse(shown.stdout.toString()) as Record<string, number>;
+    return followRenames(
+      JSON.parse(shown.stdout.toString()) as Record<string, number>,
+      renamesSinceBase(),
+    );
   } catch {
     return null;
   }

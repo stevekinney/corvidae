@@ -29,16 +29,16 @@
   import { MessageSquare } from '@lucide/svelte';
   import { createInfiniteQuery, createQuery } from '@tanstack/svelte-query';
 
-  import { AGENT_PAGE_COPY } from '../../app/copy/agents.ts';
-  import { CHAT_COPY } from '../../app/copy/chat.ts';
-  import { listContexts } from '../../lib/bureau-client.ts';
-  import { listBureauReviews } from '../../lib/bureau-reviews.ts';
-  import { combinePages } from '../../lib/combine-pages.ts';
-  import { clockTime, viewerTimeZone } from '../../lib/format/clock.ts';
-  import { chatSessionPath } from '../../lib/identifier-paths.ts';
-  import { queryKeys } from '../../lib/query.ts';
-  import { chatsWithFailedRun, recentTasksQuery } from '../../lib/recent-tasks.ts';
-  import { router } from '../../lib/router.svelte.ts';
+  import { AGENT_PAGE_COPY } from '~/src/application/copy/agents.ts';
+  import { CHAT_COPY } from '~/src/application/copy/chat.ts';
+  import { listContexts } from '~/src/lib/bureau-client.ts';
+  import { listBureauReviews } from '~/src/lib/bureau-reviews.ts';
+  import { combinePages } from '~/src/lib/combine-pages.ts';
+  import { clockTime, viewerTimeZone } from '~/src/lib/format/clock.ts';
+  import { chatSessionPath } from '~/src/lib/identifier-paths.ts';
+  import { queryKeys } from '~/src/lib/query.ts';
+  import { chatsWithFailedRun, recentTasksQuery } from '~/src/lib/recent-tasks.ts';
+  import { router } from '~/src/lib/router.svelte.ts';
   import {
     chatDayGroup,
     chatsWithStoppedRun,
@@ -46,8 +46,8 @@
     sessionRow,
     waitingChatIds,
     type SessionRow,
-  } from '../chat/session-groups.ts';
-  import { useMinuteClock } from '../home/home-clock.svelte.ts';
+  } from '~/src/routes/chat/session-groups.ts';
+  import { useMinuteClock } from '~/src/routes/home/home-clock.svelte.ts';
   import {
     CHAT_ORIGINS,
     CHAT_SORTS,

@@ -12,11 +12,11 @@
    * with it in the box.
    */
   import { Chat, createConversationHistory, type ChatAvailability } from '@lostgradient/chat';
-  import { chatCodeHighlighter } from '../../lib/code-highlighter.ts';
+  import { chatCodeHighlighter } from '~/src/lib/code-highlighter.ts';
   import { Skeleton, VisuallyHidden } from '@lostgradient/cinder';
   import { untrack } from 'svelte';
 
-  import { CHAT_COPY } from '../../app/copy/chat.ts';
+  import { CHAT_COPY } from '~/src/application/copy/chat.ts';
 
   interface ChatUnavailableProps {
     /** The chat's identifier, for the stand-in conversation's own. */

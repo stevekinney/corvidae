@@ -23,12 +23,12 @@
   } from '@lostgradient/bureau-sdk/reviews/ui';
   import type { Snippet } from 'svelte';
 
-  import { getConnection } from '../../app/connection.svelte.ts';
-  import { CHAT_COPY } from '../../app/copy/chat.ts';
-  import { REVIEWS_COPY } from '../../app/copy/reviews.ts';
-  import type { BureauToolApproval } from '../../lib/bureau-reviews.ts';
-  import { getPrincipalStore } from '../../lib/scopes.svelte.ts';
-  import { approvalQuestion, argumentEntries, declaredSummary } from '../../lib/tool-text.ts';
+  import { getConnection } from '~/src/application/connection.svelte.ts';
+  import { CHAT_COPY } from '~/src/application/copy/chat.ts';
+  import { REVIEWS_COPY } from '~/src/application/copy/reviews.ts';
+  import type { BureauToolApproval } from '~/src/lib/bureau-reviews.ts';
+  import { getPrincipalStore } from '~/src/lib/scopes.svelte.ts';
+  import { approvalQuestion, argumentEntries, declaredSummary } from '~/src/lib/tool-text.ts';
   import { decidedByName } from './review-items.ts';
   import ReviewSource from './review-source.svelte';
   import type { ReviewOutcome } from './review-outcome.ts';

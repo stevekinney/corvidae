@@ -16,8 +16,8 @@ import {
   CREATED_WORKFLOW,
   WORKFLOW_CREATED_ASK,
   WORKFLOW_CREATED_REPLY,
-} from '../../fixtures/chat-states.ts';
-import { SAMPLE_NOW, SAMPLE_TIME_ZONE } from '../../fixtures/sample-now.ts';
+} from '~/fixtures/chat-states.ts';
+import { SAMPLE_NOW, SAMPLE_TIME_ZONE } from '~/fixtures/sample-now.ts';
 import {
   connectProvider,
   connectProviderWithModels,

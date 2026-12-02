@@ -12,20 +12,20 @@ import { cleanup, fireEvent, render, waitFor, within } from '@testing-library/sv
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { Window } from 'happy-dom';
 
-import { RETRY_LABEL } from '../../app/copy/views.ts';
-import { WORKFLOW_COPY } from '../../app/copy/workflows.ts';
-import { STUB_TRIGGERS_URL, StubFault } from '../../lib/bureau-stub.test-support.ts';
-import { router } from '../../lib/router.svelte.ts';
-import { AUTHORIZATION_SCOPES } from '../../lib/scopes.svelte.ts';
+import { RETRY_LABEL } from '~/src/application/copy/views.ts';
+import { WORKFLOW_COPY } from '~/src/application/copy/workflows.ts';
+import { STUB_TRIGGERS_URL, StubFault } from '~/src/lib/bureau-stub.test-support.ts';
+import { router } from '~/src/lib/router.svelte.ts';
+import { AUTHORIZATION_SCOPES } from '~/src/lib/scopes.svelte.ts';
 import {
   emptyWorld,
   type FileFixture,
   installWorkflowWorld,
   readyFile,
   type WorkflowStub,
-} from '../../lib/workflow-world.test-support.ts';
-import RunOrigin from '../workflows/runs/run-origin.svelte';
-import { triggerOrigin } from '../workflows/runs/run-rows.ts';
+} from '~/src/lib/workflow-world.test-support.ts';
+import RunOrigin from '~/src/routes/workflows/runs/run-origin.svelte';
+import { triggerOrigin } from '~/src/routes/workflows/runs/run-rows.ts';
 import Harness from './area-harness.test-harness.svelte';
 import ToastAreaHarness from './toast-area-harness.test-harness.svelte';
 

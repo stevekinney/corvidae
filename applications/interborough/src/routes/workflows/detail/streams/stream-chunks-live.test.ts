@@ -9,11 +9,8 @@ import { afterEach, beforeEach, describe, expect, jest, test } from 'bun:test';
 
 import type { WorkflowStatus } from '@lostgradient/weft';
 
-import { settle, until } from '../../../../lib/fake-timers.test-support.ts';
-import {
-  createLiveFeeds,
-  type LiveFeeds,
-} from '../../../../lib/live-source/live-feeds.test-support.ts';
+import { settle, until } from '~/src/lib/fake-timers.test-support.ts';
+import { createLiveFeeds, type LiveFeeds } from '~/src/lib/live-source/live-feeds.test-support.ts';
 import { STREAM_POLL_INTERVAL_MS, type StreamChunksClient } from './stream-chunks-data.ts';
 import StreamChunksViewHarness from './stream-chunks-view.test-harness.svelte';
 

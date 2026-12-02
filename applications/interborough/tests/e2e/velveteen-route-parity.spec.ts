@@ -4,14 +4,14 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { readProductionGeneration } from '@lostgradient/velveteen/build/publication';
-import { buildCheckoutApplication } from '../../scripts/build.ts';
-import { NOT_FOUND_ROUTE_COPY } from '../../src/app/copy/views.ts';
-import { routes, velveteenRouteId } from '../../src/app/routes.ts';
-import { startHost, type Host } from '../../src/host/host.ts';
+import { buildCheckoutApplication } from '~/scripts/build.ts';
+import { NOT_FOUND_ROUTE_COPY } from '~/src/application/copy/views.ts';
+import { routes, velveteenRouteId } from '~/src/application/routes.ts';
+import { startHost, type Host } from '~/src/host/host.ts';
 import {
   NATIVE_DOCUMENT_DIRECTORY,
   UNOWNED_DOCUMENT_ROUTE,
-} from '../../src/host/native-document-path.ts';
+} from '~/src/host/native-document-path.ts';
 import { createTextEchoAgents, TEXT_ECHO_AGENT_NAME } from './text-echo-agent.ts';
 
 test.describe.configure({ mode: 'serial' });

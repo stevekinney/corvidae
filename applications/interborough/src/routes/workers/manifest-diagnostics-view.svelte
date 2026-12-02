@@ -1,8 +1,8 @@
 <script lang="ts">
   import { Badge, EmptyState, Skeleton, Table } from '@lostgradient/cinder';
 
-  import { keyedByOccurrence } from '../../lib/list-keys.ts';
-  import { formatRelativeTime, truncateId } from '../../lib/format/index.ts';
+  import { keyedByOccurrence } from '~/src/lib/list-keys.ts';
+  import { formatRelativeTime, truncateId } from '~/src/lib/format/index.ts';
   import PanelFault from './panel-fault.svelte';
   import {
     compareDeploymentManifests,

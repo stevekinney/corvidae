@@ -8,13 +8,13 @@
  */
 import { createMutation, createQuery, useQueryClient } from '@tanstack/svelte-query';
 
-import { SCHEDULE_COPY } from '../../../app/copy/schedules.ts';
-import { showFault, showToast } from '../../../app/toast-host.svelte';
-import { readScheduleAttention } from '../../../lib/bureau-attention.ts';
-import { runNowAgentSchedule, type RunNowOutcome } from '../../../lib/bureau-schedules.ts';
-import { faultTreatment } from '../../../lib/faults.ts';
-import { router, workflowDetailPath } from '../../../lib/router.svelte.ts';
-import { loadModelAgents } from '../../schedules/schedule-row-context.ts';
+import { SCHEDULE_COPY } from '~/src/application/copy/schedules.ts';
+import { showFault, showToast } from '~/src/application/toast-host.svelte';
+import { readScheduleAttention } from '~/src/lib/bureau-attention.ts';
+import { runNowAgentSchedule, type RunNowOutcome } from '~/src/lib/bureau-schedules.ts';
+import { faultTreatment } from '~/src/lib/faults.ts';
+import { router, workflowDetailPath } from '~/src/lib/router.svelte.ts';
+import { loadModelAgents } from '~/src/routes/schedules/schedule-row-context.ts';
 import { runAgainBlocked, runAgainOf, type RunAgainInput, type RunAgainKind } from './run-again.ts';
 
 /** What the page hands Run again: what it has read of the run, and the agents the run uses. */

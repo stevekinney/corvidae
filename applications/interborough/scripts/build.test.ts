@@ -14,7 +14,7 @@ import { dirname, join } from 'node:path';
 
 import { rejectionOf, waitUntil } from '@lostgradient/testing';
 
-import { BUILD_INFO_FILE, publishedBrowserBuildDirectory } from '../src/host/build-info.ts';
+import { BUILD_INFO_FILE, publishedBrowserBuildDirectory } from '~/src/host/build-info.ts';
 import { wasmPlugin } from './browser-build.ts';
 import {
   assertSafeOutputDirectory,
@@ -168,8 +168,8 @@ describe('runBuildCommand', () => {
 describe('the recorded build inputs', () => {
   const metafile = {
     inputs: {
-      'src/app/native-document.svelte': { bytes: 1, imports: [] },
-      'src/app/routes.ts': { bytes: 1, imports: [] },
+      'src/application/native-document.svelte': { bytes: 1, imports: [] },
+      'src/application/routes.ts': { bytes: 1, imports: [] },
       '../../components/chat/src/index.ts': { bytes: 1, imports: [] },
       'wasm-asset:/somewhere/onig.wasm.binary.wasm': { bytes: 1, imports: [] },
       '.cache/native-documents-generated/+layout.svelte': { bytes: 1, imports: [] },
@@ -180,8 +180,8 @@ describe('the recorded build inputs', () => {
 
   it('names every input as an absolute path, resolved against the working directory', () => {
     expect(buildInputPaths(metafile, '/repository/applications/interborough')).toEqual([
-      '/repository/applications/interborough/src/app/native-document.svelte',
-      '/repository/applications/interborough/src/app/routes.ts',
+      '/repository/applications/interborough/src/application/native-document.svelte',
+      '/repository/applications/interborough/src/application/routes.ts',
       '/repository/components/chat/src/index.ts',
     ]);
   });

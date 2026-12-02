@@ -4,7 +4,7 @@ import { AUTHORIZATION_SCOPES } from '@lostgradient/weft';
 import { lstat, readFile, readdir, realpath, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
-import { createHostAuthority } from '../src/host/host-authority.ts';
+import { createHostAuthority } from '~/src/host/host-authority.ts';
 import { resetOwnedFixture } from './fixture-ownership.ts';
 
 /** A test-only service. Its root must be a newly created disposable directory. */

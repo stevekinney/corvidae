@@ -3,7 +3,7 @@ import { render } from '@testing-library/svelte';
 import { describe, expect, test } from 'bun:test';
 import { Window } from 'happy-dom';
 
-import { router } from '../../lib/router.svelte.ts';
+import { router } from '~/src/lib/router.svelte.ts';
 import Placeholder from './index.svelte';
 
 function landAt(path: string): void {

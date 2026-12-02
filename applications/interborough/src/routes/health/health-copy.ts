@@ -3,7 +3,7 @@
  * the tab names, the four counts, the Needs attention list, Recent activity, the metric cards and
  * the Advanced disclosure. The design is the canvas's Health board (rows 76a to 77m).
  */
-import { formatBytes } from '../../lib/format/index.ts';
+import { formatBytes } from '~/src/lib/format/index.ts';
 
 /** The page heading, which is the same on every tab; the tab is the breadcrumb's leaf. */
 export const HEALTH_TITLE = 'Health';

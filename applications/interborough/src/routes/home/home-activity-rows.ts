@@ -68,13 +68,13 @@ import {
   Zap,
 } from '@lucide/svelte';
 
-import { HOME_COPY } from '../../app/copy/home.ts';
-import type { FormattedBureauEvent } from '../../lib/bureau-event-format.ts';
-import type { BureauEventFrame } from '../../lib/live-source/bureau-event-frame.ts';
-import type { FleetEventFrame } from '../../lib/live-source/fleet-event-source.svelte.ts';
-import { workflowDetailPath } from '../../lib/router.svelte.ts';
-import { workflowTypeName } from '../../lib/workflow-type-name.ts';
-import { eventWords } from '../hooks/hook-presentation.ts';
+import { HOME_COPY } from '~/src/application/copy/home.ts';
+import type { FormattedBureauEvent } from '~/src/lib/bureau-event-format.ts';
+import type { BureauEventFrame } from '~/src/lib/live-source/bureau-event-frame.ts';
+import type { FleetEventFrame } from '~/src/lib/live-source/fleet-event-source.svelte.ts';
+import { workflowDetailPath } from '~/src/lib/router.svelte.ts';
+import { workflowTypeName } from '~/src/lib/workflow-type-name.ts';
+import { eventWords } from '~/src/routes/hooks/hook-presentation.ts';
 import { RECENT_CHAT_LIMIT } from './home-rows.ts';
 
 /** How many rows a band shows: the limit of Home's other history list. */

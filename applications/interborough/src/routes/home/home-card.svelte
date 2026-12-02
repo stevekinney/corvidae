@@ -13,7 +13,7 @@
 
   import { Link, Section } from '@lostgradient/cinder';
 
-  import { router } from '../../lib/router.svelte.ts';
+  import { router } from '~/src/lib/router.svelte.ts';
 
   interface HomeCardProps {
     /** The section's title, a level-two heading. */

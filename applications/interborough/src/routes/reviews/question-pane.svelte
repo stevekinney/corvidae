@@ -13,14 +13,14 @@
   import { Button, Collapsible } from '@lostgradient/cinder';
   import { ChatQuestion, classifyQuestion } from '@lostgradient/chat';
 
-  import { REVIEWS_COPY } from '../../app/copy/reviews.ts';
-  import { agentLabel } from '../../lib/agent-label.ts';
-  import { useAgentDisplayName } from '../../lib/agent-display-name.svelte.ts';
-  import { answerUndoMilliseconds } from '../../lib/answer-undo.ts';
-  import { shorten } from '../../lib/tool-text.ts';
-  import { uploadAsset } from '../../lib/bureau-assets.ts';
-  import type { BureauHumanWait } from '../../lib/bureau-reviews.ts';
-  import IdentifierText from '../../lib/identifier-text.svelte';
+  import { REVIEWS_COPY } from '~/src/application/copy/reviews.ts';
+  import { agentLabel } from '~/src/lib/agent-label.ts';
+  import { useAgentDisplayName } from '~/src/lib/agent-display-name.svelte.ts';
+  import { answerUndoMilliseconds } from '~/src/lib/answer-undo.ts';
+  import { shorten } from '~/src/lib/tool-text.ts';
+  import { uploadAsset } from '~/src/lib/bureau-assets.ts';
+  import type { BureauHumanWait } from '~/src/lib/bureau-reviews.ts';
+  import IdentifierText from '~/src/lib/identifier-text.svelte';
   import { choiceButtons } from './choice-buttons.ts';
   import type { ReviewOutcome } from './review-outcome.ts';
   import ReviewResolution from './review-resolution.svelte';

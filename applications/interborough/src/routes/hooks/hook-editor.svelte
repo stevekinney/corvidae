@@ -56,11 +56,11 @@
   import { createMutation, createQuery, useQueryClient } from '@tanstack/svelte-query';
   import { tick, untrack } from 'svelte';
 
-  import { usePageLabel } from '../../app/breadcrumbs.svelte.ts';
-  import { RETRY_LABEL, STALE_COPY } from '../../app/copy/views.ts';
-  import NotFoundState from '../../app/not-found-state.svelte';
-  import { showFault, showToast } from '../../app/toast-host.svelte';
-  import { agentFaultOf } from '../../lib/agent-definitions.ts';
+  import { usePageLabel } from '~/src/application/breadcrumbs.svelte.ts';
+  import { RETRY_LABEL, STALE_COPY } from '~/src/application/copy/views.ts';
+  import NotFoundState from '~/src/application/not-found-state.svelte';
+  import { showFault, showToast } from '~/src/application/toast-host.svelte';
+  import { agentFaultOf } from '~/src/lib/agent-definitions.ts';
   import {
     createHook,
     deleteHook,
@@ -76,18 +76,18 @@
     HOOK_ACTION_TYPES,
     type Hook,
     type HookActionType,
-  } from '../../lib/bureau-hooks.ts';
-  import { hookActionKindId, listContributedKinds } from '../../lib/bureau-plugin-kinds.ts';
-  import { classifyFault, faultErrorStateAdvice, faultTreatment } from '../../lib/faults.ts';
-  import { getHostPaths } from '../../lib/host-paths.ts';
-  import { getPlugins } from '../../lib/host-plugins.ts';
-  import { hookPath } from '../../lib/identifier-paths.ts';
-  import { phoneViewport } from '../../lib/phone-viewport.svelte.ts';
-  import { queryKeys } from '../../lib/query.ts';
-  import { routerSelectionLocationFor } from '../../lib/router-selection-location.ts';
-  import { router } from '../../lib/router.svelte.ts';
-  import { listWorkflowFiles } from '../../lib/workflow-files.ts';
-  import SecretDialog, { type SecretTarget } from '../settings/plugins/secret-dialog.svelte';
+  } from '~/src/lib/bureau-hooks.ts';
+  import { hookActionKindId, listContributedKinds } from '~/src/lib/bureau-plugin-kinds.ts';
+  import { classifyFault, faultErrorStateAdvice, faultTreatment } from '~/src/lib/faults.ts';
+  import { getHostPaths } from '~/src/lib/host-paths.ts';
+  import { getPlugins } from '~/src/lib/host-plugins.ts';
+  import { hookPath } from '~/src/lib/identifier-paths.ts';
+  import { phoneViewport } from '~/src/lib/phone-viewport.svelte.ts';
+  import { queryKeys } from '~/src/lib/query.ts';
+  import { routerSelectionLocationFor } from '~/src/lib/router-selection-location.ts';
+  import { router } from '~/src/lib/router.svelte.ts';
+  import { listWorkflowFiles } from '~/src/lib/workflow-files.ts';
+  import SecretDialog, { type SecretTarget } from '~/src/lib/secret-dialog.svelte';
   import HookConfiguration from './hook-configuration.svelte';
   import { HOOKS_COPY } from './hook-copy.ts';
   import HookEditorHeader from './hook-editor-header.svelte';

@@ -2,7 +2,7 @@
 import { fireEvent, render, waitFor } from '@testing-library/svelte';
 import { afterEach, describe, expect, test } from 'bun:test';
 
-import { createQueryClient } from '../../lib/query.ts';
+import { createQueryClient } from '~/src/lib/query.ts';
 import RevisionDetailFixture from './revision-detail-fixture.test-harness.svelte';
 import SystemRouteTestHarness from './system-route-test-harness.test-harness.svelte';
 import { ScriptedFetch, jsonRpcRequests, realClient } from './system-test-support.test-support.ts';

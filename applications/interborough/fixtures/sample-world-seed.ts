@@ -36,12 +36,12 @@ import { createMemoryAuthority, type MemoryAuthority } from '@lostgradient/memor
 import { createAgentSession, SESSION_OWNER_METADATA_KEY } from '@lostgradient/operative';
 import { Conversation } from 'conversationalist';
 
-import { setPluginsEnabled } from '../src/host/demo-plugin-home.ts';
-import { startHost, type Host, type HostOptions } from '../src/host/host.ts';
-import { createOffsetRuntime, type OffsetRuntime } from '../src/host/offset-runtime.ts';
-import type { ShowcasePacing } from '../src/host/showcase-agents.ts';
-import { SHOWCASE_MODELS, showcaseHostOptions } from '../src/host/showcase.ts';
-import { writeProviderHome } from '../src/host/stub-provider.ts';
+import { setPluginsEnabled } from '~/src/host/demo-plugin-home.ts';
+import { startHost, type Host, type HostOptions } from '~/src/host/host.ts';
+import { createOffsetRuntime, type OffsetRuntime } from '~/src/host/offset-runtime.ts';
+import type { ShowcasePacing } from '~/src/host/showcase-agents.ts';
+import { SHOWCASE_MODELS, showcaseHostOptions } from '~/src/host/showcase.ts';
+import { writeProviderHome } from '~/src/host/stub-provider.ts';
 import { resetOwnedFixture, type FixtureOwnership } from './fixture-ownership.ts';
 import { checksRecorded } from './sample-world-checks.ts';
 import {

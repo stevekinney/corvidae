@@ -6,8 +6,8 @@
  */
 import { describe, expect, test } from 'bun:test';
 
-import type { ContributedHookActionKind } from '../../lib/bureau-plugin-kinds.ts';
-import type { PluginsSnapshot } from '../../lib/host-plugins.ts';
+import type { ContributedHookActionKind } from '~/src/lib/bureau-plugin-kinds.ts';
+import type { PluginsSnapshot } from '~/src/lib/host-plugins.ts';
 import { actionTitleOf, hookStanding, pluginTitleOf, type StandingHook } from './hook-standing.ts';
 
 type Plugins = PluginsSnapshot['plugins'];
