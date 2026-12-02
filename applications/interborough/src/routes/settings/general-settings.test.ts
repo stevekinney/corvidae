@@ -993,6 +993,9 @@ describe('a page whose read fails', () => {
 
     await view.findByRole('button', { name: 'Try again' });
     expect(view.getByRole('heading', { level: 1 }).textContent).toBe('General');
+    expect(view.getByRole('heading', { level: 2 }).textContent).toBe('Couldn’t load settings');
+    expect(view.getByRole('alert').textContent).toContain('The server broke.');
+    expect(view.getByRole('link', { name: 'Open Health' }).getAttribute('href')).toBe('/health');
     expect(
       within(view.container).getByRole('navigation', { name: 'Settings sections' }),
     ).not.toBeNull();

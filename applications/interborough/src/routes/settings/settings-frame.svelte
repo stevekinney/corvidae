@@ -20,7 +20,6 @@
     Alert,
     Banner,
     Button,
-    ErrorState,
     PageHeader,
     Skeleton,
     VisuallyHidden,
@@ -31,15 +30,15 @@
   import { MediaQuery } from 'svelte/reactivity';
 
   import { RETRY_LABEL } from '~/src/application/copy/views.ts';
+  import FaultErrorState from '~/src/application/fault-error-state.svelte';
   import { SETTINGS_COPY } from '~/src/application/copy/settings.ts';
-  import { VIEW_COPY } from '~/src/application/copy/view-pages.ts';
   import {
     getSettings,
     getSettingsSchema,
     type SettingsSchema,
     type SettingsSnapshot,
   } from '~/src/lib/bureau-settings.ts';
-  import { faultAdvisingRetry, faultErrorStateAdvice } from '~/src/lib/faults.ts';
+  import { faultAdvisingRetry, faultTreatment } from '~/src/lib/faults.ts';
   import { queryKeys } from '~/src/lib/query.ts';
   import SettingsSectionNav from './settings-section-nav.svelte';
   import { SettingsFollower } from './settings-follower.ts';
@@ -144,6 +143,8 @@
 
   /** Whether a read of the settings failed after they were shown: the old values stay, under a banner. */
   const refreshFailed = $derived(snapshot.isRefetchError && snapshot.data !== undefined);
+  /** The read fault becomes the shared diagnosed recovery state when no settings were loaded. */
+  const readFault = $derived(faultTreatment(faultAdvisingRetry([schema.error, snapshot.error])));
 
   // A refetch of a query that holds no data joins the fetch in flight, which may have read the
   // settings before the change; the reader reads again when the read it got is not known to be new
@@ -234,13 +235,7 @@
   {:else}
     <div class="weft-settings__content">
       {#if phase === 'error'}
-        <ErrorState
-          title={VIEW_COPY.settings.error.title}
-          description={VIEW_COPY.settings.error.description}
-          headingLevel={2}
-          retryLabel={RETRY_LABEL}
-          {...faultErrorStateAdvice(faultAdvisingRetry([schema.error, snapshot.error]), tryAgain)}
-        />
+        <FaultErrorState treatment={readFault} subject="settings" onRetry={tryAgain} />
       {:else if phase === 'canceled'}
         <div data-testid="settings-canceled">
           <p class="weft-settings__alert-body">{SETTINGS_COPY.general.loading.canceled}</p>
