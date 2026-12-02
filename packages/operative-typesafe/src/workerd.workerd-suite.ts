@@ -6,10 +6,11 @@ import type { TypesafePeers } from './index.ts';
 import { runRuntimeSmoke } from './runtime-smoke.ts';
 
 let outboundRequests = 0;
-const countingFetch: typeof fetch = (...parameters) => {
+// Bun's `typeof fetch` also carries `preconnect`, which the smoke never calls.
+const countingFetch = ((...parameters: Parameters<typeof fetch>) => {
   outboundRequests += 1;
   return globalThis.fetch(...parameters);
-};
+}) as typeof fetch;
 
 test('operative-typesafe runtime smoke', async () => {
   await runRuntimeSmoke(
