@@ -107,7 +107,7 @@ test.describe('/hooks: the hooks list states', () => {
       'Refund audit',
     ]);
     await expect(rows.nth(0)).toContainText(
-      'When a run fails, send a webhook to events.pagerduty.com',
+      'When a run fails, send a webhook to https://events.pagerduty.com/v2/enqueue',
     );
     // The hook that is off leads with Off, says no time, and keeps its switch off.
     const refund = rows.nth(4);
@@ -411,7 +411,7 @@ test.describe('/hooks: the hooks list states', () => {
       await expect(rows.first()).toHaveAttribute('data-hook', 'hook-gave-up');
       await expect(rows.first().locator('[data-status-word="Gave up"]')).toBeVisible();
       await expect(rows.first()).toContainText(
-        'When a run fails, send a webhook to events.pagerduty.com',
+        'When a run fails, send a webhook to https://events.pagerduty.com/v2/enqueue',
       );
 
       await captureForDesignReview(page, { route: '/hooks', state: 'gave up', source: SOURCE });

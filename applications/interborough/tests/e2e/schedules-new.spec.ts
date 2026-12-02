@@ -143,11 +143,12 @@ for (const width of WIDTHS) {
     } else {
       expect(at).toBeGreaterThan(repeats);
       expect(catchUp).toBeGreaterThan(overlap);
-      // Create schedule is above Cancel, and each is the width of the column.
+      // Phone actions remain natural-width controls on one row; Cancel must not become a full-width field.
       const create = await createButton(page).boundingBox();
       const cancel = await cancelLink(page).boundingBox();
-      expect(create?.y ?? 0).toBeLessThan(cancel?.y ?? 0);
-      expect(Math.round(create?.width ?? 0)).toBeGreaterThan(300);
+      expect(Math.round(create?.y ?? 0)).toBe(Math.round(cancel?.y ?? 1));
+      expect(cancel?.x ?? 0).toBeLessThan(create?.x ?? 0);
+      expect(Math.round(cancel?.width ?? 0)).toBeLessThan(200);
     }
 
     await captureForDesignReview(page, { route: ROUTE, state: 'initial', source: SOURCE });
