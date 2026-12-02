@@ -1,0 +1,101 @@
+name: COR-2853 rendered contrast and remote Hooks comparison
+on:
+  push:
+    branches: [yes-chef/evidence/cor-2853-final-hit-and-hooks-867895ce]
+permissions:
+  contents: read
+jobs:
+  compare:
+    name: ${{ matrix.scope }} on ${{ matrix.subject }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {subject: base, revision: 867895ce006382de2e2ade087122d7edc3b6ab8a, scope: hooks, os: ubuntu-latest}
+          - {subject: candidate, revision: 1eeed59c3923c83ef471e9df6d9956a22c0d4221, scope: hooks, os: ubuntu-latest}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    container:
+      image: mcr.microsoft.com/playwright:v1.63.0-jammy
+    steps:
+      - run: apt-get update && apt-get install -y --no-install-recommends git unzip make g++ python3
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ matrix.revision }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version-file: package.json
+      - name: Prepare exact source
+        env:
+          EXPECTED: ${{ matrix.revision }}
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          test "$(git rev-parse HEAD)" = "$EXPECTED"
+          test -z "$(git status --porcelain)"
+          bun install --frozen-lockfile
+          bunx turbo run metadata
+      - name: Record actual rendered values
+        shell: bash
+        env:
+          SUBJECT: ${{ matrix.subject }}
+          SCOPE: ${{ matrix.scope }}
+        run: |
+          set -eu
+          directory="$RUNNER_TEMP/rendered"
+          mkdir -p "$directory"
+          git rev-parse HEAD 'HEAD^{tree}' > "$directory/identity"
+          export PLAYWRIGHT_JSON_OUTPUT_FILE="$directory/report.json"
+          status=0
+          if [ "$SCOPE" = 'hooks' ]; then
+            spec=applications/interborough/tests/e2e/hooks.spec.ts
+            if [ "$SUBJECT" = base ]; then
+              git show "1eeed59c3923c83ef471e9df6d9956a22c0d4221:$spec" > "$directory/candidate-spec.ts"
+              python3 - "$directory/candidate-spec.ts" "$spec" <<'PY'
+          from pathlib import Path
+          import sys
+          source = Path(sys.argv[1]).read_text()
+          marker = 'remote-webhook-backgrounds'
+          start = source.rfind("\ntest(", 0, source.index(marker))
+          end = source.index("\n});", source.index(marker)) + len("\n});")
+          assert start > 0
+          spec = Path(sys.argv[2])
+          assert marker not in spec.read_text()
+          with spec.open('a') as file:
+              file.write(source[start:end] + '\n')
+          PY
+              test "$(git diff --name-only)" = "$spec"
+            fi
+            bun applications/interborough/scripts/run-gated-browser-suite.ts tests/e2e/hooks.spec.ts --grep '\[new\-hook\-remote\-webhook\]\ /hooks/new:\ Webhook\ is\ visible\ and\ unavailable\ on\ a\ remote\ host' --reporter=line,json > "$directory/browser.log" 2>&1 || status=$?
+          else
+            bun testing/browser-fixtures/scripts/prepare-manifest.ts
+            bun --bun playwright test --config testing/browser-fixtures/playwright.config.ts testing/browser-fixtures/tests/segmented-control-disabled.playwright.ts --grep '1280px' --reporter=line,json > "$directory/browser.log" 2>&1 || status=$?
+          fi
+          cat "$directory/browser.log"
+          printf '%s\n' "$status" > "$directory/exit"
+          python3 - "$directory/report.json" "$SCOPE" <<'PY'
+          import base64, json, sys
+          from pathlib import Path
+          data = json.loads(Path(sys.argv[1]).read_text())
+          name = 'remote-webhook-backgrounds' if sys.argv[2] == 'hooks' else 'disabled-text-contrast'
+          def find(obj):
+              if isinstance(obj, dict):
+                  if obj.get('name') == name and obj.get('body'):
+                      yield json.loads(base64.b64decode(obj['body']))
+                  for value in obj.values():
+                      yield from find(value)
+              elif isinstance(obj, list):
+                  for value in obj:
+                      yield from find(value)
+          values = list(find(data))
+          assert len(values) == (1 if sys.argv[2] == 'hooks' else 2), values
+          print('COR-2853_ACTUAL ' + json.dumps(values))
+          PY
+          exit "$status"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: ${{ !cancelled() }}
+        with:
+          name: rendered-${{ matrix.scope }}-${{ matrix.subject }}
+          path: ${{ runner.temp }}/rendered
+          if-no-files-found: error
