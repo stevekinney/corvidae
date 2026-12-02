@@ -133,6 +133,24 @@ export default {
     if (url.pathname === '/variable') return new Response(environment.PUBLIC_ORIGIN ?? 'unbound');
     if (url.pathname === '/asset')
       return environment.ASSETS.fetch(new Request('https://assets.test/fixture.txt'));
+    /* eslint-disable no-console -- the log tests read what these routes write. */
+    if (url.pathname === '/log') {
+      for (const message of url.searchParams.getAll('message')) console.log(message);
+      return new Response('logged');
+    }
+    if (url.pathname === '/log-levels') {
+      console.log('from log');
+      console.info('from info');
+      console.warn('from warn');
+      console.error('from error');
+      console.debug('from debug');
+      return new Response('logged');
+    }
+    if (url.pathname === '/log-error') {
+      console.error(new Error('x'));
+      return new Response('logged');
+    }
+    /* eslint-enable no-console */
     return new Response('round trip');
   },
 

@@ -79,6 +79,7 @@ import {
   buildCompletedWorkflowState,
   terminalCommitterStamp,
 } from './completion-operations.ts';
+import { beginFailureTeardown, type FailureTeardown } from './failure-teardown.ts';
 import {
   cancellationOutcomeFromRefusal,
   captureTerminatedRun,
@@ -611,6 +612,32 @@ export async function failWorkflow(
   failureCategory: FailureCategory = 'system',
   failureOrigin: FailureOrigin = 'execution',
 ): Promise<void> {
+  // Registered before the write that makes `failed` readable: a retry waits for it to end.
+  const teardown = beginFailureTeardown(internals, workflowId);
+  try {
+    await commitFailureAndTearDown(
+      internals,
+      workflowId,
+      error,
+      callbacks,
+      failureCategory,
+      failureOrigin,
+      teardown,
+    );
+  } finally {
+    teardown.end();
+  }
+}
+
+async function commitFailureAndTearDown(
+  internals: EngineInternals,
+  workflowId: string,
+  error: Error,
+  callbacks: TerminationCallbacks,
+  failureCategory: FailureCategory,
+  failureOrigin: FailureOrigin,
+  teardown: FailureTeardown,
+): Promise<void> {
   // Captured before the first await: see `staleFailureGuard`.
   const skipCommitIf = staleFailureGuard(internals, workflowId, failureOrigin);
   const attributeBytes = await internals.storage.get(KEYS.attribute(workflowId));
@@ -701,13 +728,9 @@ export async function failWorkflow(
   // A superseded run touches neither the attribute record nor the deadline timer.
   await cleanupAttributeIndex(internals, workflowId, attributes, fenced);
   const deadline = [`deadline:${workflowId}`];
-  cancelRunTimers(
-    internals,
-    workflowId,
-    fence,
-    isSuperseded,
-    deadline,
-    callbacks.swallowPromiseRejection,
+  // The cancel is not awaited here, but it can still land on the retried run's deadline: tracked.
+  cancelRunTimers(internals, workflowId, fence, isSuperseded, deadline, (cancel) =>
+    teardown.track(callbacks.swallowPromiseRejection(cancel)),
   );
   // Keep engine-managed terminal attributes queryable after the cleanup above.
   await writeRetainedTerminalSearchAttributes(workflowId, retainedAttributes, fenced);

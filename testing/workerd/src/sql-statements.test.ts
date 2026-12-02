@@ -1,3 +1,4 @@
+import { Database } from 'bun:sqlite';
 import { describe, expect, test } from 'bun:test';
 
 import { splitSqlStatements } from './sql-statements.ts';
@@ -105,5 +106,92 @@ describe('splitSqlStatements', () => {
       'select ending, a.end from t;',
       'commit;',
     ]);
+  });
+});
+
+/** A trigger that copies each row of `a` into `b`, written with comments where SQLite allows them. */
+const commented: ReadonlyArray<readonly [placement: string, trigger: string]> = [
+  [
+    'a block comment between CREATE and TRIGGER',
+    'create /* c */ trigger t after insert on a begin insert into b values (new.x); end;',
+  ],
+  [
+    'block comments with no whitespace around CREATE and TRIGGER',
+    'create/* c */trigger/* d */t after insert on a begin insert into b values (new.x); end;',
+  ],
+  [
+    'a line comment with no whitespace before it',
+    'create-- c\ntrigger-- d\nt after insert on a begin insert into b values (new.x); end;',
+  ],
+  [
+    'several comments of both kinds',
+    'create/*1*//*2*/ -- 3\n  /*4*/trigger t after insert on a begin insert into b values (new.x); end;',
+  ],
+  [
+    'comments around TEMP',
+    'create/**/temp/**/trigger/**/t after insert on a begin insert into b values (new.x); end;',
+  ],
+  [
+    'comments around TEMPORARY',
+    'create--\ntemporary/* c */trigger t after insert on a begin insert into b values (new.x); end;',
+  ],
+  [
+    'semicolons in a comment',
+    'create/* ; end; */trigger t after insert on a begin insert into b values (new.x); end;',
+  ],
+  [
+    'keywords in a comment',
+    '/* create table */create/* table begin case end */trigger t after insert on a begin insert into b values (new.x); end;',
+  ],
+  [
+    'quote characters in a comment',
+    'create/* it\'s "x [ ` */trigger t after insert on a begin insert into b values (new.x); end;',
+  ],
+  [
+    'comments next to BEGIN, CASE and END',
+    'create trigger t after insert on a/**/begin/**/insert into b values (/**/case/**/when new.x > 0 then new.x/**/else/**/0/**/end/**/);/**/end/**/;',
+  ],
+  [
+    'a comment between a dot and a column named end',
+    'create/**/trigger t after insert on a begin insert into b select new./**/x from (select 1 as end) as e where e./**/end = 1; end;',
+  ],
+  [
+    'comment markers inside quoted tokens',
+    'create/**/trigger "t/*;" after insert on a begin insert into b select new.x from (select 1 as `*/;--`) where \'--;/*\' <> [*/;--]; end;',
+  ],
+];
+
+describe('a trigger with comments between its words', () => {
+  test.each(commented)('stays one statement SQLite runs: %s', (_placement, trigger) => {
+    const setup = ['create table a (x);', 'create table b (x);'];
+    const following = 'insert into a values (1);';
+
+    const statements = splitSqlStatements([...setup, trigger, following].join('\n'));
+
+    expect(statements).toEqual([...setup, trigger, following]);
+    using database = new Database(':memory:');
+    for (const statement of statements) database.run(statement);
+    expect(database.query('select x from b').all()).toEqual([{ x: 1 }]);
+  });
+
+  test('a comment that opens or closes the text changes no statement', () => {
+    expect(splitSqlStatements('/**/select 1/**/;/**/select/**/2;--')).toEqual([
+      '/**/select 1/**/;',
+      '/**/select/**/2;',
+    ]);
+  });
+
+  test('an unclosed comment or quote after CREATE stays with its statement', () => {
+    for (const sql of [
+      'create /* trigger t after insert on a begin select 1; end;',
+      "create/**/trigger t after insert on a begin select 'x; end;",
+    ]) {
+      const statements = splitSqlStatements(sql);
+
+      expect(statements).toEqual([sql]);
+      using database = new Database(':memory:');
+      database.run('create table a (x);');
+      expect(() => database.run(statements[0]!)).toThrow();
+    }
   });
 });
