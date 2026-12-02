@@ -78,10 +78,12 @@ export type WorkerOptions = {
   wrangler?: string;
 };
 
+/** Workflow bindings, keyed by binding name. The Worker's entry must export each class. */
+export type WorkflowBindings = Readonly<Record<string, { name: string; className: string }>>;
+
 /** What `startBundledWorker` accepts: the options with any `wrangler` file already applied. */
 export type ResolvedWorkerOptions = Omit<WorkerOptions, 'entry' | 'wrangler'> & {
-  /** Workflow bindings, keyed by binding name. The Worker's entry must export each class. */
-  workflows?: Readonly<Record<string, { name: string; className: string }>>;
+  workflows?: WorkflowBindings;
 };
 
 export type WorkerBindings = {

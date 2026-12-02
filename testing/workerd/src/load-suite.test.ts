@@ -24,6 +24,7 @@ describe('a reserved binding name', () => {
       ['kvNamespaces', { kvNamespaces: [reserved] }],
       ['queueProducers', { queueProducers: { [reserved]: 'jobs' } }],
       ['serviceBindings', { serviceBindings: { [reserved]: 'auxiliary' } }],
+      ['workflows', { workflows: { [reserved]: { name: 'flow', className: 'Flow' } } }],
     ];
     for (const [kind, options] of kinds) {
       test(`${reserved} in ${kind} fails and names it`, async () => {
@@ -35,6 +36,25 @@ describe('a reserved binding name', () => {
   test('one that comes from a wrangler file fails too', async () => {
     expect(await messageOf({ wrangler: fixture('wrangler/reserved-name.jsonc') })).toContain(
       '__WORKERD_TESTING_RUNNER',
+    );
+  });
+});
+
+describe('a Workflow', () => {
+  test('needs a class name that is an identifier of its own', async () => {
+    for (const className of ['not an identifier', 'WorkerdTestingRunner', 'Shared']) {
+      expect(
+        await messageOf({
+          workflows: { FLOW: { name: 'flow', className } },
+          durableObjectClasses: { Shared: fixture('counter-durable-object.ts') },
+        }),
+      ).toContain(className);
+    }
+  });
+
+  test('needs a name', async () => {
+    expect(await messageOf({ workflows: { FLOW: { name: '', className: 'Flow' } } })).toContain(
+      'workflows.FLOW.name',
     );
   });
 });

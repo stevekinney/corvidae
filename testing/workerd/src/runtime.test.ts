@@ -1,4 +1,4 @@
-import { expect, test } from 'bun:test';
+import { describe, expect, test } from 'bun:test';
 
 import { rejectionOf } from '@lostgradient/testing';
 import { quietFor } from '@lostgradient/testing/wait-until';
@@ -11,7 +11,11 @@ import {
   evictDurableObject,
   getQueueResult,
   instrumentDurableObjectClass,
+  instrumentWorkflowClass,
+  introspectWorkflow,
+  introspectWorkflowInstance,
   proxyIntoDurableObject,
+  registerWorkflowBindings,
   runInDurableObject,
   waitOnExecutionContext,
   type D1Database,
@@ -221,6 +225,213 @@ test('applyD1Migrations creates Wrangler’s table and applies only the unlisted
     'create table third (x)',
     'INSERT INTO d1_migrations (name) VALUES (?)',
   ]);
+});
+
+type FakeStep = {
+  do(name: string, ...rest: unknown[]): Promise<unknown>;
+  sleep(name: string, duration: unknown): Promise<void>;
+  sleepUntil(name: string, timestamp: unknown): Promise<void>;
+  waitForEvent(name: string, options: unknown): Promise<unknown>;
+};
+
+/** A step whose `do` runs its last argument and whose sleeps are recorded. */
+function fakeStep(slept: string[] = []): FakeStep {
+  return {
+    do: async (_name, ...rest) => (rest.at(-1) as () => unknown)(),
+    sleep: async (name) => void slept.push(name),
+    sleepUntil: async (name) => void slept.push(name),
+    waitForEvent: async () => 'event',
+  };
+}
+
+class FakeFlow {
+  async run(_event: unknown, step: FakeStep): Promise<unknown[]> {
+    return [
+      await step.do('first', () => 'real first'),
+      await step.do('second', { retries: { limit: 0 } }, () => 'real second'),
+      await step.waitForEvent('approval', {}),
+    ];
+  }
+}
+
+type FlowInstance = { run(event: unknown, step: FakeStep): Promise<unknown[]> };
+const InstrumentedFlow = instrumentWorkflowClass(FakeFlow, 'FakeFlow') as new () => FlowInstance;
+
+/** A Workflow that hands back the step it was given, which is the instrumented one. */
+class StepFlow {
+  async run(_event: unknown, step: FakeStep): Promise<FakeStep> {
+    return step;
+  }
+}
+const InstrumentedStepFlow = instrumentWorkflowClass(StepFlow, 'FakeFlow') as new () => {
+  run(event: unknown, step: FakeStep): Promise<FakeStep>;
+};
+
+/** A binding whose instance `id` does not exist until `exists`, then reports `statuses` in turn. */
+function fakeBinding(statuses: string[]) {
+  let exists = false;
+  return {
+    appear: () => void (exists = true),
+    binding: {
+      get: async (_id: string) => {
+        if (!exists) throw new Error('instance.not_found');
+        return { status: async () => ({ status: statuses.shift() ?? 'complete' }) };
+      },
+    },
+  };
+}
+
+function registerFakeFlow(binding: object): void {
+  registerWorkflowBindings({ FLOW: binding }, { FLOW: 'FakeFlow' });
+}
+
+const runInstance = (id: string) => new InstrumentedFlow().run({ instanceId: id }, fakeStep());
+
+async function firstResult(id: string): Promise<unknown> {
+  const results = await runInstance(id);
+  return results[0];
+}
+
+describe('Workflow instrumentation', () => {
+  test('runs the real steps when nothing is mocked, and passes waitForEvent through', async () => {
+    registerFakeFlow({});
+    expect(await runInstance('plain')).toEqual(['real first', 'real second', 'event']);
+  });
+
+  test('mocks a step result and a step error by name, with or without a retry config', async () => {
+    const binding = {};
+    registerFakeFlow(binding);
+    const handle = introspectWorkflowInstance(binding, 'mocked');
+    await handle.modify(async (modifier) => {
+      await modifier.mockStepResult({ name: 'first' }, 'mocked first');
+      await modifier.mockStepError({ name: 'second' }, new Error('mocked second'));
+    });
+    expect(await rejectionOf(runInstance('mocked'))).toHaveProperty('message', 'mocked second');
+    await handle.modify((modifier) => modifier.mockStepError({ name: 'second' }, new Error('x')));
+    await handle.dispose();
+    expect(await runInstance('mocked')).toEqual(['real first', 'real second', 'event']);
+  });
+
+  test('disables every sleep, or only the ones named', async () => {
+    const binding = {};
+    registerFakeFlow(binding);
+    const slept: string[] = [];
+    const stepOf = (id: string) =>
+      new InstrumentedStepFlow().run({ instanceId: id }, fakeStep(slept));
+    const all = introspectWorkflowInstance(binding, 'all');
+    await all.modify((modifier) => modifier.disableSleeps());
+    const allSteps = await stepOf('all');
+    await allSteps.sleep('nap', '1 day');
+    await allSteps.sleepUntil('later', 1);
+    expect(slept).toEqual([]);
+
+    const named = introspectWorkflowInstance(binding, 'named');
+    await named.modify((modifier) => modifier.disableSleeps([{ name: 'nap' }]));
+    const namedSteps = await stepOf('named');
+    await namedSteps.sleep('nap', '1 day');
+    await namedSteps.sleep('other', '1 day');
+    expect(slept).toEqual(['other']);
+  });
+
+  test('a handle for the binding applies to every instance, and an instance handle wins', async () => {
+    const binding = {};
+    registerFakeFlow(binding);
+    const every = introspectWorkflow(binding);
+    await every.modify((modifier) => modifier.mockStepResult({ name: 'first' }, 'class-wide'));
+    expect(await firstResult('one')).toBe('class-wide');
+    expect(await firstResult('two')).toBe('class-wide');
+    expect(every.get().map((instance) => instance.id)).toEqual(['one', 'two']);
+
+    const own = introspectWorkflowInstance(binding, 'three');
+    await own.modify((modifier) => modifier.mockStepResult({ name: 'first' }, 'instance-only'));
+    expect(await firstResult('three')).toBe('instance-only');
+    expect(await firstResult('four')).toBe('class-wide');
+
+    await every.dispose();
+    expect(await firstResult('four')).toBe('real first');
+    expect(await firstResult('three')).toBe('instance-only');
+    await own[Symbol.asyncDispose]();
+  });
+
+  test('modify fails once the handle is disposed', async () => {
+    const binding = {};
+    registerFakeFlow(binding);
+    const handle = introspectWorkflow(binding);
+    await handle.dispose();
+    expect(await rejectionOf(handle.modify(() => undefined))).toBeInstanceOf(Error);
+  });
+
+  test('a class the suite does not export fails and names it', () => {
+    expect(() => instrumentWorkflowClass(undefined, 'Missing')).toThrow('Missing');
+  });
+
+  test('a binding that is not registered fails', () => {
+    registerFakeFlow({});
+    expect(() => introspectWorkflow({})).toThrow('workflows option');
+  });
+
+  test('accepts the binding name as well as the binding', async () => {
+    const binding = {};
+    registerFakeFlow(binding);
+    const handle = introspectWorkflow('FLOW');
+    await handle.modify((modifier) => modifier.mockStepResult({ name: 'first' }, 'by name'));
+    expect(await firstResult('named-binding')).toBe('by name');
+    await handle.dispose();
+  });
+});
+
+describe('waitForStatus', () => {
+  test('waits through an unknown instance and other statuses until it has the status', async () => {
+    const { appear, binding } = fakeBinding(['queued', 'running', 'complete']);
+    registerFakeFlow(binding);
+    const handle = introspectWorkflowInstance(binding, 'waits');
+    const waiting = handle.waitForStatus('complete');
+    appear();
+    await waiting;
+    await handle.dispose();
+  });
+
+  test('rejects when the instance reaches a final status that is not the one waited for', async () => {
+    for (const reached of ['errored', 'terminated']) {
+      const { appear, binding } = fakeBinding(['running', reached]);
+      appear();
+      registerFakeFlow(binding);
+      const handle = introspectWorkflowInstance(binding, 'ends');
+      const failure = (await rejectionOf(handle.waitForStatus('complete'))) as Error & {
+        status: string;
+      };
+      expect(failure.status).toBe(reached);
+      expect(failure.message).toContain(reached);
+      await handle.dispose();
+    }
+  });
+
+  test('resolves for a final status it waits for, and rejects for another after complete', async () => {
+    const reachedErrored = fakeBinding(['errored']);
+    reachedErrored.appear();
+    registerFakeFlow(reachedErrored.binding);
+    await introspectWorkflowInstance(reachedErrored.binding, 'e').waitForStatus('errored');
+
+    const reachedComplete = fakeBinding(['complete']);
+    reachedComplete.appear();
+    registerFakeFlow(reachedComplete.binding);
+    const failure = await rejectionOf(
+      introspectWorkflowInstance(reachedComplete.binding, 'c').waitForStatus('errored'),
+    );
+    expect(failure).toHaveProperty('status', 'complete');
+  });
+
+  test('rethrows a failure that is not a missing instance', async () => {
+    const binding = {
+      get: async () => {
+        throw new Error('engine unavailable');
+      },
+    };
+    registerFakeFlow(binding);
+    expect(
+      await rejectionOf(introspectWorkflowInstance(binding, 'x').waitForStatus('complete')),
+    ).toHaveProperty('message', 'engine unavailable');
+  });
 });
 
 test('applyD1Migrations refuses a table name that is not a plain identifier', async () => {

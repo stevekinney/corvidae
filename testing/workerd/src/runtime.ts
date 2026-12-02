@@ -497,3 +497,322 @@ export async function applyD1Migrations(
   }
   return newlyApplied;
 }
+
+/** The statuses a Workflow instance reports. `errored`, `terminated` and `complete` are final. */
+export type WorkflowStatus =
+  | 'queued'
+  | 'running'
+  | 'paused'
+  | 'waiting'
+  | 'waitingForPause'
+  | 'errored'
+  | 'terminated'
+  | 'complete';
+
+const FINAL_STATUSES: ReadonlySet<string> = new Set(['errored', 'terminated', 'complete']);
+
+/** The part of a Workflow binding these helpers use. */
+export type WorkflowBinding = {
+  get(id: string): Promise<WorkflowInstance>;
+};
+
+/** The part of a Workflow instance these helpers use. */
+export type WorkflowInstance = {
+  status(): Promise<{
+    status: string;
+    output?: unknown;
+    error?: { name?: string; message?: string };
+  }>;
+};
+
+/** Names a step by the name its `step.do`, `step.sleep` or `step.sleepUntil` call gave it. */
+export type StepSelector = { name: string };
+
+/** What `modify` passes to its callback. */
+export type WorkflowModifier = {
+  /** Make every `step.do` named `step.name` resolve to `value` without running its callback. */
+  mockStepResult(step: StepSelector, value: unknown): Promise<void>;
+  /** Make every `step.do` named `step.name` reject with `error` without running its callback. */
+  mockStepError(step: StepSelector, error: unknown): Promise<void>;
+  /** Make `step.sleep` and `step.sleepUntil` return at once: all of them, or those named. */
+  disableSleeps(steps?: readonly StepSelector[]): Promise<void>;
+};
+
+/** What every handle can do. A handle applies until it is disposed. */
+export type WorkflowHandle = {
+  modify(callback: (modifier: WorkflowModifier) => void | Promise<void>): Promise<void>;
+  dispose(): Promise<void>;
+  [Symbol.asyncDispose](): Promise<void>;
+};
+
+/** The handle `introspectWorkflowInstance` returns, for one instance. */
+export type WorkflowInstanceHandle = WorkflowHandle & {
+  readonly id: string;
+  /**
+   * Resolve once the instance has the status. Rejects, with the status it reached in the message
+   * and as a `status` property, when the instance reaches a final status that is not this one.
+   * There is no deadline: the caller's own test timeout ends a wait on an instance that never gets
+   * there.
+   */
+  waitForStatus(status: WorkflowStatus): Promise<void>;
+};
+
+/** The handle `introspectWorkflow` returns, for every instance a binding starts. */
+export type WorkflowBindingHandle = WorkflowHandle & {
+  /** The instances that began running since the handle was made, in the order they began. */
+  get(): WorkflowInstanceHandle[];
+};
+
+type StepRule = { kind: 'result'; value: unknown } | { kind: 'error'; error: unknown };
+
+/** The changes one handle makes: to one instance, or to every instance of a class. */
+type Scope = {
+  className: string;
+  instanceId: string | undefined;
+  rules: Map<string, StepRule>;
+  allSleepsDisabled: boolean;
+  disabledSleeps: Set<string>;
+  started: string[];
+  disposed: boolean;
+};
+
+const scopes: Scope[] = [];
+
+type WorkflowRegistration = {
+  env: Record<string, unknown>;
+  classes: ReadonlyMap<string, string>;
+};
+
+let registration: WorkflowRegistration | undefined;
+
+/**
+ * Tell the helpers which binding names are Workflows, and the class each one runs. The generated
+ * entry calls this with the Worker's `env`; a caller never does.
+ */
+export function registerWorkflowBindings(
+  env: Record<string, unknown>,
+  classes: Readonly<Record<string, string>>,
+): void {
+  registration = { env, classes: new Map(Object.entries(classes)) };
+}
+
+function applicableScopes(className: string, instanceId: string): Scope[] {
+  const applicable = scopes.filter(
+    (scope) =>
+      scope.className === className &&
+      (scope.instanceId === undefined || scope.instanceId === instanceId),
+  );
+  // An instance's own changes beat its class's, and a later change beats an earlier one.
+  return [
+    ...applicable.filter((scope) => scope.instanceId !== undefined).toReversed(),
+    ...applicable.filter((scope) => scope.instanceId === undefined).toReversed(),
+  ];
+}
+
+function ruleFor(className: string, instanceId: string, name: string): StepRule | undefined {
+  for (const scope of applicableScopes(className, instanceId)) {
+    const rule = scope.rules.get(name);
+    if (rule !== undefined) return rule;
+  }
+  return undefined;
+}
+
+function sleepIsDisabled(className: string, instanceId: string, name: string): boolean {
+  return applicableScopes(className, instanceId).some(
+    (scope) => scope.allSleepsDisabled || scope.disabledSleeps.has(name),
+  );
+}
+
+/** The step methods the instrumentation sees. `waitForEvent` and the rest are not intercepted. */
+type WorkflowStep = {
+  do(name: string, ...rest: unknown[]): Promise<unknown>;
+  sleep(name: string, duration: unknown): Promise<void>;
+  sleepUntil(name: string, timestamp: unknown): Promise<void>;
+  waitForEvent(name: string, options: unknown): Promise<unknown>;
+};
+
+function instrumentStep(step: WorkflowStep, className: string, instanceId: string): WorkflowStep {
+  // The step is an RPC stub, so each method is forwarded by name instead of through a Proxy.
+  return {
+    do(name, ...rest) {
+      const rule = ruleFor(className, instanceId, name);
+      if (rule?.kind === 'result') return Promise.resolve(rule.value);
+      if (rule?.kind === 'error') return Promise.reject(rule.error);
+      return step.do(name, ...rest);
+    },
+    sleep(name, duration) {
+      return sleepIsDisabled(className, instanceId, name)
+        ? Promise.resolve()
+        : step.sleep(name, duration);
+    },
+    sleepUntil(name, timestamp) {
+      return sleepIsDisabled(className, instanceId, name)
+        ? Promise.resolve()
+        : step.sleepUntil(name, timestamp);
+    },
+    waitForEvent: (name, options) => step.waitForEvent(name, options),
+  };
+}
+
+/**
+ * Return a subclass of the Workflow class `original` whose `run` passes the instance's modified
+ * `step`, and records that the instance began. The generated entry applies this to each class in
+ * `workflows`; a caller never calls it.
+ */
+export function instrumentWorkflowClass(original: unknown, className: string): unknown {
+  if (typeof original !== 'function') {
+    throw new Error(
+      `The suite does not export a Workflow class named ${className}. Export the class, or re-export it, from the suite module.`,
+    );
+  }
+  const Base = original as unknown as new (...parameters: unknown[]) => {
+    run(event: unknown, step: unknown): unknown;
+  };
+  const Instrumented = class extends Base {
+    override run(event: { instanceId: string }, step: WorkflowStep): unknown {
+      for (const scope of applicableScopes(className, event.instanceId)) {
+        if (!scope.started.includes(event.instanceId)) scope.started.push(event.instanceId);
+      }
+      return super.run(event, instrumentStep(step, className, event.instanceId));
+    }
+  };
+  Object.defineProperty(Instrumented, 'name', { value: original.name });
+  return Instrumented;
+}
+
+type ResolvedBinding = { className: string; binding: WorkflowBinding };
+
+function resolveWorkflowBinding(binding: unknown): ResolvedBinding {
+  if (registration === undefined) {
+    throw new Error(
+      'No Workflow is registered. Name the binding in the workflows option of runSuiteInWorkerd.',
+    );
+  }
+  for (const [name, className] of registration.classes) {
+    const bound = registration.env[name];
+    if (bound === binding || name === binding) {
+      return { className, binding: bound as WorkflowBinding };
+    }
+  }
+  throw new Error(
+    'The binding is not one of the Workflows named in the workflows option of runSuiteInWorkerd',
+  );
+}
+
+function newScope(className: string, instanceId: string | undefined): Scope {
+  const scope: Scope = {
+    className,
+    instanceId,
+    rules: new Map(),
+    allSleepsDisabled: false,
+    disabledSleeps: new Set(),
+    started: [],
+    disposed: false,
+  };
+  scopes.push(scope);
+  return scope;
+}
+
+function modifierFor(scope: Scope): WorkflowModifier {
+  return {
+    async mockStepResult(step, value) {
+      scope.rules.set(step.name, { kind: 'result', value });
+    },
+    async mockStepError(step, error) {
+      scope.rules.set(step.name, { kind: 'error', error });
+    },
+    async disableSleeps(steps) {
+      if (steps === undefined) scope.allSleepsDisabled = true;
+      else for (const { name } of steps) scope.disabledSleeps.add(name);
+    },
+  };
+}
+
+function handleFor(scope: Scope, onDispose: () => void = () => undefined): WorkflowHandle {
+  const dispose = async (): Promise<void> => {
+    scope.disposed = true;
+    const index = scopes.indexOf(scope);
+    if (index !== -1) scopes.splice(index, 1);
+    onDispose();
+  };
+  return {
+    async modify(callback) {
+      if (scope.disposed) throw new Error('The Workflow handle was disposed');
+      await callback(modifierFor(scope));
+    },
+    dispose,
+    [Symbol.asyncDispose]: dispose,
+  };
+}
+
+/** The status of the instance, or `undefined` until the binding knows it. */
+async function statusOfInstance(binding: WorkflowBinding, id: string): Promise<string | undefined> {
+  let instance: WorkflowInstance;
+  try {
+    instance = await binding.get(id);
+  } catch (failure) {
+    // The binding creates an instance's engine after `create` returns, so `get` fails until then.
+    if (failure instanceof Error && failure.message.includes('instance.not_found')) {
+      return undefined;
+    }
+    throw failure;
+  }
+  const { status } = await instance.status();
+  return status;
+}
+
+function instanceHandle(resolved: ResolvedBinding, id: string): WorkflowInstanceHandle {
+  const scope = newScope(resolved.className, id);
+  return {
+    id,
+    ...handleFor(scope),
+    async waitForStatus(status) {
+      // Each turn awaits the binding, so the loop yields to the runtime between checks.
+      for (;;) {
+        const current = await statusOfInstance(resolved.binding, id);
+        if (current === status) return;
+        if (current !== undefined && FINAL_STATUSES.has(current)) {
+          throw Object.assign(
+            new Error(
+              `The Workflow instance ${id} reached the status ${current} while waiting for ${status}`,
+            ),
+            { status: current },
+          );
+        }
+      }
+    },
+  };
+}
+
+/**
+ * Change how every instance of the Workflow behind `binding` runs, until the handle is disposed:
+ * `modify` mocks a step's result or error and disables sleeps. Call it before the instances start.
+ * `binding` is the Workflow binding from `env`, or its name, and its name must be a key of the
+ * `workflows` option of `runSuiteInWorkerd`.
+ */
+export function introspectWorkflow(binding: unknown): WorkflowBindingHandle {
+  const resolved = resolveWorkflowBinding(binding);
+  const scope = newScope(resolved.className, undefined);
+  const children: WorkflowInstanceHandle[] = [];
+  const own = handleFor(scope, () => {
+    for (const child of children) void child.dispose();
+  });
+  return {
+    ...own,
+    get() {
+      return scope.started.map((id) => {
+        const child = instanceHandle(resolved, id);
+        children.push(child);
+        return child;
+      });
+    },
+  };
+}
+
+/**
+ * Change how the one instance `id` of the Workflow behind `binding` runs, and wait for its status.
+ * Call it before `create` starts the instance, and pass `create` the same `id`.
+ */
+export function introspectWorkflowInstance(binding: unknown, id: string): WorkflowInstanceHandle {
+  return instanceHandle(resolveWorkflowBinding(binding), id);
+}

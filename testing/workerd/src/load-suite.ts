@@ -12,6 +12,7 @@ import {
   startBundledWorker,
   type RunningWorker,
   type WorkerOptions,
+  type WorkflowBindings,
 } from './workerd.ts';
 
 type WorkerResponse = Awaited<ReturnType<RunningWorker['dispatchFetch']>>;
@@ -36,6 +37,13 @@ export type RunSuiteOptions = Omit<WorkerOptions, 'entry'> & {
    * path of a module that exports a class of that name. The generated entry re-exports each one.
    */
   durableObjectClasses?: Readonly<Record<string, string>>;
+  /**
+   * Workflow bindings, keyed by binding name, as `{ name, className }`. The suite module must
+   * export each class, which can be a re-export of the class under test. The generated entry
+   * exports an instrumented subclass of it, so `introspectWorkflow` and
+   * `introspectWorkflowInstance` in `./runtime` can reach its instances.
+   */
+  workflows?: WorkflowBindings;
 };
 
 /** The options once any `wrangler` file has been applied. */
@@ -60,6 +68,29 @@ function entrySource(options: ResolvedSuiteOptions): string {
     `import { ${className} as __original_${className} } from ${JSON.stringify(modulePath)};`,
     `export const ${className} = __instrument(__original_${className});`,
   ]);
+  // Each Workflow class is the suite's own export, exported again under its name as a subclass.
+  const workflowClasses = [
+    ...new Set(Object.values(options.workflows ?? {}).map(({ className }) => className)),
+  ];
+  const workflowExports =
+    workflowClasses.length === 0
+      ? []
+      : [
+          "import { env as __env } from 'cloudflare:workers';",
+          `import { instrumentWorkflowClass as __instrumentWorkflow, registerWorkflowBindings as __registerWorkflows } from ${JSON.stringify(runtimePath)};`,
+          `__registerWorkflows(__env, ${JSON.stringify(
+            Object.fromEntries(
+              Object.entries(options.workflows ?? {}).map(([binding, { className }]) => [
+                binding,
+                className,
+              ]),
+            ),
+          )});`,
+          ...workflowClasses.map(
+            (className) =>
+              `export const ${className} = __instrumentWorkflow(__suite[${JSON.stringify(className)}], ${JSON.stringify(className)});`,
+          ),
+        ];
   return [
     // A bare import is dropped when the suite's package declares "sideEffects": false, which
     // registers no cases. Using the namespace keeps the module and its evaluation.
@@ -68,6 +99,7 @@ function entrySource(options: ResolvedSuiteOptions): string {
     `import { instrumentDurableObjectClass as __instrument } from ${JSON.stringify(runtimePath)};`,
     `export { ${RUNNER_CLASS_NAME} } from ${JSON.stringify(runnerPath)};`,
     ...classExports,
+    ...workflowExports,
     'export default {',
     '  fetch(request, env) {',
     `    const runner = env.${RUNNER_BINDING_NAME};`,
@@ -138,6 +170,7 @@ function validate(options: ResolvedSuiteOptions): void {
     ...(options.kvNamespaces ?? []),
     ...Object.keys(options.queueProducers ?? {}),
     ...Object.keys(options.serviceBindings ?? {}),
+    ...Object.keys(options.workflows ?? {}),
   ];
   for (const reserved of [RUNNER_BINDING_NAME, CALLBACK_HEADER]) {
     if (callerBindingNames.includes(reserved)) {
@@ -151,6 +184,16 @@ function validate(options: ResolvedSuiteOptions): void {
     if (!isAbsolute(worker.entry)) {
       throw new Error(`auxiliaryWorkers.${name}.entry must be an absolute path: ${worker.entry}`);
     }
+  }
+  for (const [binding, { name, className }] of Object.entries(options.workflows ?? {})) {
+    if (
+      !/^[A-Za-z_$][\w$]*$/.test(className) ||
+      className === RUNNER_CLASS_NAME ||
+      Object.hasOwn(options.durableObjectClasses ?? {}, className)
+    ) {
+      throw new Error(`workflows.${binding} has an unusable class name: ${className}`);
+    }
+    if (name === '') throw new Error(`workflows.${binding}.name must not be empty`);
   }
   for (const [className, modulePath] of Object.entries(options.durableObjectClasses ?? {})) {
     if (!/^[A-Za-z_$][\w$]*$/.test(className) || className === RUNNER_CLASS_NAME) {

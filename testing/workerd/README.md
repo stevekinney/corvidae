@@ -263,6 +263,68 @@ Any other key fails with an error that names it, such as `triggers` or `assets`,
 
 An option passed directly wins over the file: it replaces the file's value for that option as a whole, so `bindings: { A: '1' }` replaces every variable in `vars` instead of adding to them.
 
+## Mocking Workflow steps
+
+A suite can run a Cloudflare Workflow and control it: replace a named step's result, make a step throw, skip `step.sleep` and `step.sleepUntil`, and wait for an instance to reach a status. The helpers are exported from `@lostgradient/workerd-testing/runtime`, and their names and the `modify` shape follow `introspectWorkflow` and `introspectWorkflowInstance` in `@cloudflare/vitest-plugin`. No `wrangler` and no internal workerd test binding is involved.
+
+`runSuiteInWorkerd` takes `workflows`, a map from a binding name to `{ name, className }`. The suite module must export each class, which can be a re-export of the class under test. The generated entry exports an instrumented subclass of it under the same name, and Miniflare runs that subclass. The instrumentation wraps `run(event, step)` and hands the class a `step` whose `do`, `sleep` and `sleepUntil` it controls. It sees only those three methods: `waitForEvent` goes straight to the real `step`, and so does any config argument of `step.do`. A mocked `step.do` never runs its callback and is not retried, and the engine does not record it as a step.
+
+```ts file=report-workflow.ts
+import { WorkflowEntrypoint, type WorkflowStep } from 'cloudflare:workers';
+
+export class ReportWorkflow extends WorkflowEntrypoint {
+  async run(_event: unknown, step: WorkflowStep): Promise<number> {
+    const rows = await step.do('fetch-rows', async () => [1, 2, 3]);
+    await step.sleep('settle', '1 hour');
+    return rows.length;
+  }
+}
+```
+
+```ts file=workflow.integration.test.ts
+import { runSuiteInWorkerd } from '@lostgradient/workerd-testing';
+
+await runSuiteInWorkerd({
+  suite: new URL('./workflow.workerd-suite.ts', import.meta.url).pathname,
+  workflows: { REPORT: { name: 'report', className: 'ReportWorkflow' } },
+});
+```
+
+- `introspectWorkflowInstance(binding, id)` returns a handle for one instance, with `modify`, `waitForStatus`, `dispose`, `[Symbol.asyncDispose]` and `id`. Call it before `create` starts the instance, and give `create` the same `id`, because an instance begins running as soon as it is created.
+- `introspectWorkflow(binding)` returns a handle that applies to every instance the binding starts until it is disposed, with `modify`, `dispose` and `[Symbol.asyncDispose]`. `get()` returns a handle for each instance that began running since the handle was made, in the order they began. An instance can lag `create`, so wait on one before reading `get()`.
+- `modify(callback)` calls `callback` with a modifier: `mockStepResult({ name }, value)` and `mockStepError({ name }, error)` replace every `step.do` of that name, and `disableSleeps(steps?)` skips every sleep, or only those named. A change on an instance's handle beats one on its binding's handle. A disposed handle stops applying, and its `modify` fails.
+- `waitForStatus(status)` resolves when the instance has the status, which is `queued`, `running`, `paused`, `waiting`, `waitingForPause`, `errored`, `terminated` or `complete`. It also resolves before the instance exists. When the instance reaches a final status (`errored`, `terminated` or `complete`) that is not the one it waits for, it rejects with an error whose message and `status` property say which status the instance reached. **`waitForStatus` has no deadline of its own**: an instance that never gets there leaves the wait pending until the test's own timeout ends it. It polls the binding, one round trip per check, instead of waiting on a timer.
+
+`binding` is the Workflow binding from `env`, or its name. Its name must be a key of `workflows`; any other binding fails with an error that says so.
+
+```ts file=workflow.workerd-suite.ts
+import { expect, test } from 'bun:test';
+import { env } from 'cloudflare:workers';
+
+import {
+  introspectWorkflowInstance,
+  type WorkflowBinding,
+} from '@lostgradient/workerd-testing/runtime';
+
+// The class under test: the generated entry instruments the suite's export.
+export { ReportWorkflow } from './report-workflow.ts';
+
+type Binding = WorkflowBinding & { create(options: { id: string }): Promise<unknown> };
+
+test('completes without the real fetch or the real sleep', async () => {
+  const binding = env['REPORT'] as Binding;
+  const instance = introspectWorkflowInstance(binding, 'report-1');
+  await instance.modify(async (modifier) => {
+    await modifier.mockStepResult({ name: 'fetch-rows' }, [1, 2, 3]);
+    await modifier.disableSleeps();
+  });
+  await binding.create({ id: 'report-1' });
+  await instance.waitForStatus('complete');
+  const status = await (await binding.get('report-1')).status();
+  expect(status.output).toBeDefined();
+});
+```
+
 ## Reaching inside a Durable Object
 
 A suite holds a Durable Object stub, which only sends requests. The helpers exported from `@lostgradient/workerd-testing/runtime` run code inside the object instead, with its live instance and state. Their names follow `cloudflare:test` in `@cloudflare/vitest-plugin`.
