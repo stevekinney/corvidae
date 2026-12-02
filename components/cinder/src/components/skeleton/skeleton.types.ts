@@ -23,6 +23,11 @@ export type SkeletonProps = {
   width?: string;
   /** CSS height value applied as an inline style on the skeleton block (e.g. `'1rem'`, `'48px'`). */
   height?: string;
+  /**
+   * Content sized under a single bar. The content is hidden and inert, and measures the bar
+   * within the available width. Explicit `width` and `height` override the measured dimensions.
+   */
+  holds?: Snippet;
   /** CSS border-radius value applied as an inline style, overriding the default pill shape (e.g. `'4px'`, `'50%'`). */
   radius?: string;
   /** Additional class merged onto the root element: `.cinder-skeleton` for a single block, or `.cinder-skeleton-group` when `lines`, `variant`, or `stillLoadingAfter` render a group. */
@@ -122,16 +127,15 @@ export type SkeletonProps = {
    */
   detailLine?: boolean;
   /**
-   * Draw a day band (a tinted header with one bar) above the rows when `variant` is `'list'`,
+   * Draw a ruled day heading with one bar above the rows when `variant` is `'list'`,
    * the placeholder for a list that groups its rows by day. Ignored by other variants.
    * @default false
    */
   dayBand?: boolean;
   /**
-   * The text of the day band, when the page knows the day it is about to list ("Today, Monday,
-   * Nov 2"): the band then draws it, in the type of a real day band, in place of the bar, so a
-   * placeholder under a real band does not change what it says when the rows arrive. Setting it
-   * draws the band without `dayBand`. Ignored by variants other than `'list'`.
+   * The text of the day heading when the page knows which day it will list ("Today, Monday, Nov
+   * 2"). The placeholder draws it in DataList’s group-label type in place of the bar. Setting it
+   * draws the heading without `dayBand`. Ignored by variants other than `'list'`.
    */
   dayBandLabel?: string | undefined;
   /**
@@ -185,9 +189,9 @@ export type SkeletonProps = {
    * whole page (real labels and headings with placeholder values and rows). The group still owns
    * the timing: nothing is drawn until `delay` has passed, and the "Still loading" status leads
    * the content, above it, after `stillLoadingAfter`, or takes the place of the block marked
-   * `holdsStatusLine`. The group is marked busy while it shows. Draw each placeholder block with a
-   * `Skeleton` of its own; the content is not hidden from assistive technology, so text in it is
-   * read as written.
+   * `holdsStatusLine`. The group is marked busy while it shows and adds no gap between blocks.
+   * Set spacing in the page layout and draw each placeholder block with a `Skeleton` of its own.
+   * Assistive technology reads the content as written.
    */
   children?: Snippet;
 };

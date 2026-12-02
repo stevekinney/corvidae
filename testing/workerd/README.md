@@ -98,7 +98,7 @@ describe('counter', () => {
 - `modules`: a map from a module specifier to an absolute path. The bundler resolves an import written exactly as the specifier to that path instead, so a suite can run against a substitute for a module that does not load under workerd.
 - `durableObjectClasses`: a map from a class name to the absolute path of a module that exports a class of that name. The generated entry re-exports each class, which is how a Durable Object binding in `durableObjects` finds its class.
 
-A call allows one `runSuiteInWorkerd` per host file, and a second call in the same file throws. The call starts one Miniflare instance and disposes it after the file's last case. It also disposes it when listing fails. The binding name `__WORKERD_TESTING_RUNNER` is reserved for the runner Durable Object, and a `durableObjects` entry that uses it is refused.
+A call allows one `runSuiteInWorkerd` per host file, and a second call in the same file throws. The call starts one Miniflare instance and disposes it after the file's last case. It also disposes it when listing fails. The binding name `__WORKERD_TESTING_RUNNER` is reserved for the runner Durable Object, and the name `x-workerd-testing-callback` is reserved for the callback header described below. A binding of any kind (`durableObjects`, `d1Databases`, `r2Buckets`, `hyperdrives` or `bindings`) that uses either name fails `runSuiteInWorkerd` with an error that names it.
 
 ### The runner Durable Object
 
@@ -117,3 +117,47 @@ Jest's `expect` has a larger surface than Bun's, and these matchers are supporte
 Anything else is refused rather than quietly ignored. Importing a `bun:test` member the stand-in lacks fails the bundle, and the error names the member. `describe.each`, `test.each`, `test.skip`, `test.only`, `test.todo` and the other modifiers throw when the suite loads, naming the modifier, so a suite never reports green with a case silently missing. A `describe` callback that returns a promise fails the suite as it loads, because cases registered after its first `await` would land in the parent scope. `expect.assertions` and `expect.hasAssertions` fail their case, because nothing checks the count they set.
 
 `jest` is among the refused members. While tracing which module asks the bundler for a `jest` export from `bun:test`, the importer turned out to be `testing/testing/src/fake-timers.ts`, the fake-timer helpers of `@lostgradient/testing`, which a suite reaches through the durability suites in the `@lostgradient/storage/testing` barrel. The stand-in leaves `jest` out on purpose: Bun's fake timers have no counterpart under workerd, and an empty `jest` export would let a suite bundle and then fail at its first `jest.useFakeTimers()` call with a worse error. A suite that reaches that module fails to bundle naming `jest`; import the specific modules it needs, such as `storage-contract.ts`, or replace the module through `modules`.
+
+## Reaching inside a Durable Object
+
+A suite holds a Durable Object stub, which only sends requests. The helpers exported from `@lostgradient/workerd-testing/runtime` run code inside the object instead, with its live instance and state. Their names follow `cloudflare:test` in `@cloudflare/vitest-plugin`.
+
+### Instrumentation
+
+`runSuiteInWorkerd` instruments every class in `durableObjectClasses`, with no change to the class's source, whether it is a plain class or a subclass of `DurableObject`. The generated entry exports, under the original name, a subclass of the class. The subclass records the id of each instance it constructs. Its `fetch` checks for the reserved header `x-workerd-testing-callback`: with the header it runs the callback that `runInDurableObject` registered, with `(instance, state)`, and without it the request goes to the original `fetch`. A class that defines no `fetch` keeps the runtime's own answer to a plain request, which is the error `Handler does not export a fetch() function.`, and a test asserts it. The test module and the objects run in one isolate, so a module-scope registry carries the callback in and its outcome back with no serialization. A class that is not listed in `durableObjectClasses` is not instrumented, and the helpers fail on it.
+
+### The I/O-context rule
+
+workerd ties a Durable Object's storage to the object. SQL used from anywhere else, including the suite's own runner object, throws `Cannot perform I/O on behalf of a different Durable Object`. So a value such as `state.storage.sql`, or an adapter built on it, cannot be returned from `runInDurableObject` and used outside. `proxyIntoDurableObject` exists for that case.
+
+### The helpers
+
+- `runInDurableObject(stub, callback)` runs `callback(instance, state)` inside the object. It resolves to the callback's return value, or rejects with the error it threw.
+- `runDurableObjectAlarm(stub)` resolves to `false` when the object has no alarm set. Otherwise it clears the alarm, awaits `alarm()` and resolves to `true`.
+- `listDurableObjectIds(namespace)` returns the id string of every object of that namespace constructed in this host file's Miniflare instance, in construction order. This differs from the Vitest plugin, which lists the objects that have persisted storage: an object whose storage persisted but that nothing constructed in this run is absent, and an object constructed without storing anything is present.
+- `evictDurableObject(stub)` aborts the object with `ctx.abort()`. The next request to the object builds a new instance from storage: instance fields reset and `ctx.storage` survives. workerd breaks every stub it handed out for the object, so after eviction take a new stub from the namespace; the stub you passed rejects every later request with the abort reason.
+- `proxyIntoDurableObject(stub, create)` runs `create(instance, state)` inside the object and returns a proxy of what it built. Each method call on the proxy runs inside the object. A method that returns an async iterable (`scan`, `keys`, `scanWithMetadata`) is collected inside, and the proxy yields the items outside: iterate the result with `for await`, or await it for the array. Properties that are not functions are read directly. The proxy keeps the object it built, so call `proxyIntoDurableObject` again after an eviction.
+
+```ts file=storage-in-object.workerd-suite.ts
+import { expect, test } from 'bun:test';
+import { env } from 'cloudflare:workers';
+
+import { proxyIntoDurableObject } from '@lostgradient/workerd-testing/runtime';
+import { CloudflareDurableObjectSQLiteStorage, type Sql } from '@lostgradient/storage-cloudflare';
+
+test('puts and scans inside the object', async () => {
+  const namespace = env['SQL_OBJECT'] as {
+    idFromName(name: string): unknown;
+    get(id: unknown): { fetch(input: string): Promise<Response> };
+  };
+  const storage = await proxyIntoDurableObject(
+    namespace.get(namespace.idFromName('proxied')),
+    (_instance, state) =>
+      new CloudflareDurableObjectSQLiteStorage({ sql: state.storage.sql as Sql }),
+  );
+  await storage.put('a:one', new Uint8Array([1]));
+  const keys: string[] = [];
+  for await (const [key] of storage.scan('a:')) keys.push(key);
+  expect(keys).toEqual(['a:one']);
+});
+```

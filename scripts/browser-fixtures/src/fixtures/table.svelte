@@ -16,6 +16,8 @@
   } from '@lostgradient/cinder';
 
   const showCurrent = new URLSearchParams(globalThis.location.search).has('current');
+  const stackedCard = new URLSearchParams(globalThis.location.search).get('stackedCard') === '1';
+  const stackedSelection = new URLSearchParams(globalThis.location.search).has('stackedSelection');
   let openContributor = $state('ada');
   const headerTokens = new URLSearchParams(globalThis.location.search).get('header-tokens') === '1';
   const densities = ['comfortable', 'condensed', 'spacious'] as const satisfies TableDensity[];
@@ -65,8 +67,12 @@
   // a control outside its box, and the cell's text wrapper and the cell itself both clip.
   const cellControls = new URLSearchParams(globalThis.location.search).has('cellControls');
   const cellControlRows = ['first', 'controls', 'last'] as const;
+  const emptyControls = new URLSearchParams(globalThis.location.search).has('emptyControls');
+  const emptyControlRows = ['absent', 'empty', 'populated'] as const;
   /** A name longer than half of any viewport the test uses, which its column must cut at half. */
   const longName = `Workflow ${'very-long-segment-'.repeat(12)}name`;
+  const workflowNames = [longName, 'Daily import'];
+  let selectedWorkflows = $state<string[]>([]);
 </script>
 
 {#if headerTokens}
@@ -92,6 +98,31 @@
       </TableBody>
     </Table>
   {/each}
+{/if}
+
+{#if emptyControls}
+  <Table caption="Versions with optional actions" fit>
+    <TableHeader>
+      <TableRow>
+        <TableHeaderCell label="Version" sizing="fill">Version</TableHeaderCell>
+        <TableHeaderCell label="Status">Status</TableHeaderCell>
+        <TableHeaderCell label="Actions" sizing="content">Actions</TableHeaderCell>
+      </TableRow>
+    </TableHeader>
+    <TableBody>
+      {#each emptyControlRows as row (row)}
+        <TableRow data-testid={`version-${row}`}>
+          <TableCell as="th"><Link href="/versions">Version 1</Link></TableCell>
+          <TableCell>{row === 'populated' ? 'Drained' : 'Ready'}</TableCell>
+          {#if row !== 'absent'}
+            <TableCell controls="fit">
+              {#if row === 'populated'}<Button size="sm">Remove</Button>{/if}
+            </TableCell>
+          {/if}
+        </TableRow>
+      {/each}
+    </TableBody>
+  </Table>
 {/if}
 
 <div class="table-fixture">
@@ -382,7 +413,52 @@
   </div>
 {/if}
 
+{#if stackedCard}
+  <section data-testid="stacked-card">
+    <h2 class="stacked-card-heading">Workflow executions</h2>
+    <div class="stacked-card-table">
+      <Table fit labelStackedTitle selectable={stackedSelection}>
+        <TableHeader
+          allSelected={selectedWorkflows.length === workflowNames.length}
+          someSelected={selectedWorkflows.length > 0}
+          onSelectAll={(next) => (selectedWorkflows = next ? workflowNames : [])}
+        >
+          <TableRow>
+            <TableHeaderCell label="Workflow ID">Workflow ID</TableHeaderCell>
+            <TableHeaderCell label="Status">Status</TableHeaderCell>
+            <TableHeaderCell label="Namespace">Namespace</TableHeaderCell>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {#each workflowNames as name (name)}
+            <TableRow
+              selected={selectedWorkflows.includes(name)}
+              onSelectedChange={(next) =>
+                (selectedWorkflows = next
+                  ? [...selectedWorkflows, name]
+                  : selectedWorkflows.filter((selected) => selected !== name))}
+              selectionLabel={`Select ${name}`}
+            >
+              <TableCell as="th"><Link href="#workflow">{name}</Link></TableCell>
+              <TableCell stack="status">Running</TableCell>
+              <TableCell><Link href="#namespace">default</Link></TableCell>
+            </TableRow>
+          {/each}
+        </TableBody>
+      </Table>
+    </div>
+  </section>
+{/if}
+
 <style>
+  .stacked-card-heading {
+    margin: 0;
+  }
+
+  .stacked-card-table {
+    margin-block-start: var(--cinder-space-6);
+  }
+
   .table-fixture {
     max-inline-size: 42rem;
   }

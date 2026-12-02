@@ -19,6 +19,7 @@
   let {
     width,
     height,
+    holds,
     radius,
     class: className,
     lines = 1,
@@ -186,6 +187,21 @@
   {/if}
 {/snippet}
 
+{#snippet singleBar(barClass: string | undefined)}
+  <div
+    class={classNames('cinder-skeleton', barClass)}
+    data-cinder-holds={holds ? '' : undefined}
+    aria-hidden="true"
+    {style}
+  >
+    {#if holds}
+      <div class="cinder-skeleton-held-content" aria-hidden="true" inert>
+        {@render holds()}
+      </div>
+    {/if}
+  </div>
+{/snippet}
+
 {#if shape === 'list' || shape === 'grouped'}
   <!-- The region is in the DOM from the first pass so its name is announced when the rows
        appear at the end of `delay`, not inserted together with its text. -->
@@ -251,7 +267,7 @@
         aria-hidden="true"
       >
         {#if dayBandLabel?.trim()}
-          <div class="cinder-skeleton-day-band" data-cinder-day-band-text="">
+          <div class="cinder-skeleton-day-band cinder-group-label" data-cinder-day-band-text="">
             <span class="cinder-skeleton-day-label">{dayBandLabel}</span>
             {#if dayBandDetail?.trim()}
               <span class="cinder-skeleton-day-detail">{dayBandDetail}</span>
@@ -372,6 +388,8 @@
             </Table>
           {/key}
         </div>
+      {:else if shape === 'row' && lineCount === 1 && holds}
+        {@render singleBar(undefined)}
       {:else}
         <div class="cinder-skeleton-lines" aria-hidden="true">
           {#if shape === 'card'}
@@ -403,9 +421,9 @@
       style={height === undefined ? undefined : `block-size: ${height}`}
     >
       {@render statusHolder.line()}
-      <div class={classNames('cinder-skeleton', className)} aria-hidden="true" {style}></div>
+      {@render singleBar(className)}
     </div>
   {:else}
-    <div class={classNames('cinder-skeleton', className)} aria-hidden="true" {style}></div>
+    {@render singleBar(className)}
   {/if}
 {/if}

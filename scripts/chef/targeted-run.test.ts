@@ -12,6 +12,7 @@ import {
   fitUnitLanes,
   inputsFromPlan,
   OVERSIZE_RULE,
+  validateInputs,
   WHOLE_SUITE_FILE_LIMIT,
   WORKSPACE,
   type TargetedDependencies,
@@ -285,6 +286,37 @@ describe('unit lanes', () => {
   });
 });
 
+describe('validateInputs unit lanes', () => {
+  const cinderPath = 'components/cinder/src/api-contract.test.ts';
+  const validate = (workspace: string, paths: string[]) =>
+    validateInputs(
+      {
+        fixtureComponents: [],
+        fixtureSpecs: [],
+        e2eSpecs: [],
+        unitLanes: [{ workspace, paths, config: '' }],
+      },
+      fake([], [...paths, 'components/cinder/package.json', `components/cinder/${paths[0]}`])
+        .dependencies,
+    );
+
+  test('a root lane path that lives in another workspace names the lane it belongs to', () => {
+    const problems = validate('.', [cinderPath]);
+    expect(problems).toHaveLength(1);
+    expect(problems[0]).toContain("belongs to the workspace 'components/cinder'");
+    expect(problems[0]).toContain("'components/cinder' lane");
+  });
+
+  test('root scripts tests and the groom tests the root runs stay valid on the root lane', () => {
+    expect(validate('.', ['scripts/chef/a.test.ts'])).toEqual([]);
+    expect(validate('.', ['scripts/groom/b.test.ts'])).toEqual([]);
+  });
+
+  test('the same path on its own workspace lane stays valid', () => {
+    expect(validate('components/cinder', ['src/api-contract.test.ts'])).toEqual([]);
+  });
+});
+
 describe('run', () => {
   test('a unit config without a unit workspace is refused, never checked as an absolute path', () => {
     const checked: string[] = [];
@@ -408,7 +440,16 @@ describe('run', () => {
     const source = 'packages/bureau/src/http/__fixtures__/wire-golden/local.openrpc.json';
     const { dependencies } = fake([destination], [], [], [source]);
     const result = JSON.parse(run(['--dry-run', '--json'], dependencies).output);
-    expect(result.command).toEqual(['gh', 'workflow', 'run', 'main.yml', '--ref', 'chef/x']);
+    expect(result.command).toEqual([
+      'gh',
+      'workflow',
+      'run',
+      'main.yml',
+      '--ref',
+      'chef/x',
+      '-f',
+      'heavy_suites=true',
+    ]);
   });
 
   test('a deleted protected golden dispatches the full workflow with no targeted digest', () => {
@@ -422,6 +463,8 @@ describe('run', () => {
       'main.yml',
       '--ref',
       'chef/x',
+      '-f',
+      'heavy_suites=true',
     ]);
     expect(JSON.parse(command).command.join(' ')).not.toContain('plan_digest');
     expect(landingPlan(['scripts/chef/a.ts', golden]).digest).not.toBe(
@@ -458,12 +501,59 @@ describe('run', () => {
     expect(Object.keys(parsed).toSorted()).toEqual([
       'command',
       'inputs',
+      'missingCaptures',
       'ref',
       'requiresFullRun',
       'visualComparisons',
     ]);
     expect(parsed.ref).toBe('chef/x');
     expect(parsed.requiresFullRun).toBe(true);
+  });
+
+  test('reports a route no registered capture renders before any hosted comparison is requested (COR-2980)', () => {
+    const route = 'applications/interborough/src/routes/agent-editor/index.svelte';
+    const unregistered = 'applications/interborough/tests/e2e/24-define-agents.spec.ts';
+    const sources = new Map([
+      [
+        'applications/interborough/src/app/routes.ts',
+        `{
+  pattern: '/agents/new',
+  load: () => import('../routes/agent-editor/index.svelte'),
+},`,
+      ],
+      [unregistered, "captureForDesignReview(page, { route: '/agents/new' })"],
+      [
+        'applications/interborough/scripts/design-review-capture.ts',
+        "const SPECIFICATIONS = { responsive: 'tests/e2e/responsive.spec.ts' } as const;\nconst SHOWCASE_SPECIFICATIONS = ['tests/e2e/hooks.spec.ts'] as const;",
+      ],
+      [
+        'applications/interborough/tests/e2e/hooks.spec.ts',
+        "captureForDesignReview(page, { route: '/hooks' })",
+      ],
+    ]);
+    const { dependencies, calls } = fake([route], [unregistered]);
+    const result = run(['--dry-run', '--json'], {
+      ...dependencies,
+      context: () => ({
+        knownSlugs: known,
+        paths: new Set(sources.keys()),
+        read: (path) => sources.get(path),
+        selectUnitTests: () => [],
+      }),
+    });
+    const parsed = JSON.parse(result.output);
+    // The unregistered test is not planned as a hosted comparison; the gap is reported instead.
+    expect(parsed.visualComparisons).toEqual([]);
+    expect(parsed.missingCaptures).toEqual([
+      {
+        route: '/agents/new',
+        data: 'showcase',
+        paths: [route],
+        unregistered: ['tests/e2e/24-define-agents.spec.ts'],
+      },
+    ]);
+    expect(result.notes.join('\n')).toContain('no registered capture renders /agents/new');
+    expect(calls.filter((call) => call[0] === 'gh')).toEqual([]);
   });
 
   test('a plan that requires a full run dispatches main.yml, and says so in text and JSON', () => {
@@ -474,7 +564,16 @@ describe('run', () => {
     ]) {
       const { dependencies, calls } = fake(changed);
       const json = JSON.parse(run(['--dry-run', '--json'], dependencies).output);
-      expect(json.command).toEqual(['gh', 'workflow', 'run', 'main.yml', '--ref', 'chef/x']);
+      expect(json.command).toEqual([
+        'gh',
+        'workflow',
+        'run',
+        'main.yml',
+        '--ref',
+        'chef/x',
+        '-f',
+        'heavy_suites=true',
+      ]);
       expect(json.requiresFullRun).toBe(true);
       expect(json.inputs.fixtureComponents).toEqual([]);
       const text = run(['--dry-run'], fake(changed).dependencies).output;

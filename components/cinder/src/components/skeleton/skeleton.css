@@ -26,6 +26,18 @@
     animation: cinder-skeleton-shimmer 1.5s ease-in-out infinite;
   }
 
+  .cinder-skeleton[data-cinder-holds] {
+    height: auto;
+    width: fit-content;
+    max-inline-size: 100%;
+  }
+
+  .cinder-skeleton-held-content {
+    display: flow-root;
+    visibility: hidden;
+    opacity: 0;
+  }
+
   /* A group stacks several bars and, when asked, a "Still loading" status line. Only the bars
    * are decorative: the status sits outside the aria-hidden wrapper so it can be announced. */
   .cinder-skeleton-group {
@@ -33,6 +45,10 @@
     flex-direction: column;
     gap: var(--cinder-space-3);
     inline-size: 100%;
+  }
+
+  .cinder-skeleton-group[data-cinder-variant='custom'] {
+    gap: 0;
   }
 
   /* A stack of bars stands for lines of text, so each bar is one line box of the surrounding text:
@@ -130,23 +146,15 @@
   .cinder-skeleton-day-band {
     padding-block: var(--cinder-space-2);
     padding-inline: var(--cinder-space-3-5);
-    /* A tint toward the inset, quieter than the inset itself, so the band stays a band. */
-    background: color-mix(in oklch, var(--cinder-surface), var(--cinder-surface-inset) 40%);
     border-block-end: var(--cinder-border-width) solid var(--cinder-border-muted);
   }
 
-  /* A band that carries the day's real text is the real group header (`DataList`'s): the day at the
-   * start, the zone at the end, in the same inset band and type, so the page does not change when the
-   * rows arrive. */
+  /* A known day and zone use the same group-label pattern as the loaded DataList. */
   .cinder-skeleton-day-band[data-cinder-day-band-text] {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: var(--cinder-space-3);
-    background: var(--cinder-surface-inset);
-    color: var(--cinder-text-muted);
-    font-size: var(--cinder-text-xs);
-    font-weight: var(--cinder-font-semibold);
     line-height: var(--cinder-leading-normal);
   }
 
@@ -439,6 +447,11 @@
     grid-area: 1 / 1;
   }
 
+  .cinder-skeleton-group[data-cinder-variant='row'] > .cinder-skeleton[data-cinder-holds] {
+    grid-area: 1 / 1;
+    align-self: start;
+  }
+
   .cinder-skeleton-group:is(
       [data-cinder-variant='row'],
       [data-cinder-variant='card'],
@@ -454,6 +467,8 @@
     padding: calc(var(--cinder-density-pad-card) + 1px);
   }
 
+  .cinder-skeleton-group[data-cinder-variant='row']:has(> .cinder-skeleton-status:not(:empty))
+    > .cinder-skeleton[data-cinder-holds],
   .cinder-skeleton-group:is(
       [data-cinder-variant='row'],
       [data-cinder-variant='card'],

@@ -3,7 +3,7 @@ import { isAbsolute, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import type { CaseListing, CaseOutcome } from './in-isolate/runner-durable-object.ts';
-import { RUNNER_BINDING_NAME } from './runtime.ts';
+import { CALLBACK_HEADER, RUNNER_BINDING_NAME } from './runtime.ts';
 import {
   bundleWorker,
   startBundledWorker,
@@ -21,6 +21,7 @@ const NAME_SEPARATOR = ' > ';
 
 const standInPath = fileURLToPath(new URL('./in-isolate/bun-test-standin.ts', import.meta.url));
 const runnerPath = fileURLToPath(new URL('./in-isolate/runner-durable-object.ts', import.meta.url));
+const runtimePath = fileURLToPath(new URL('./runtime.ts', import.meta.url));
 
 export type RunSuiteOptions = Omit<WorkerOptions, 'entry'> & {
   /** Absolute path to the in-isolate test module, which imports from `bun:test`. */
@@ -46,14 +47,19 @@ type LoadedSuite = {
 };
 
 function entrySource(options: RunSuiteOptions): string {
-  const classExports = Object.entries(options.durableObjectClasses ?? {}).map(
-    ([className, modulePath]) => `export { ${className} } from ${JSON.stringify(modulePath)};`,
-  );
+  // Each class is exported under its own name as a generated subclass that lets the helpers in
+  // `./runtime` reach into its objects. The original's source is untouched.
+  const classes = Object.entries(options.durableObjectClasses ?? {});
+  const classExports = classes.flatMap(([className, modulePath]) => [
+    `import { ${className} as __original_${className} } from ${JSON.stringify(modulePath)};`,
+    `export const ${className} = __instrument(__original_${className});`,
+  ]);
   return [
-    // A namespace import that is used, not a bare one: a suite inside a package that declares
-    // `"sideEffects": false` would otherwise be tree-shaken away and register no cases.
-    `import * as suiteModule from ${JSON.stringify(options.suite)};`,
-    'globalThis.__workerdTestingSuite = suiteModule;',
+    // A bare import is dropped when the suite's package declares "sideEffects": false, which
+    // registers no cases. Using the namespace keeps the module and its evaluation.
+    `import * as __suite from ${JSON.stringify(options.suite)};`,
+    'globalThis.__workerdTestingSuite = __suite;',
+    `import { instrumentDurableObjectClass as __instrument } from ${JSON.stringify(runtimePath)};`,
     `export { ${RUNNER_CLASS_NAME} } from ${JSON.stringify(runnerPath)};`,
     ...classExports,
     'export default {',
@@ -101,8 +107,17 @@ function validate(options: RunSuiteOptions): void {
         'Miniflare resolves module paths against process.cwd(), so run bun test from a directory that contains the suite.',
     );
   }
-  if (options.durableObjects !== undefined && RUNNER_BINDING_NAME in options.durableObjects) {
-    throw new Error(`The Durable Object binding name ${RUNNER_BINDING_NAME} is reserved`);
+  const callerBindingNames = [
+    ...Object.keys(options.durableObjects ?? {}),
+    ...(options.d1Databases ?? []),
+    ...(options.r2Buckets ?? []),
+    ...Object.keys(options.hyperdrives ?? {}),
+    ...Object.keys(options.bindings ?? {}),
+  ];
+  for (const reserved of [RUNNER_BINDING_NAME, CALLBACK_HEADER]) {
+    if (callerBindingNames.includes(reserved)) {
+      throw new Error(`The binding name ${reserved} is reserved by @lostgradient/workerd-testing`);
+    }
   }
   for (const [className, modulePath] of Object.entries(options.durableObjectClasses ?? {})) {
     if (!/^[A-Za-z_$][\w$]*$/.test(className) || className === RUNNER_CLASS_NAME) {

@@ -56,6 +56,78 @@ const row = (page: Page, name: string) => page.locator(`[data-plugin-row="${name
 const detail = (page: Page, name: string) => page.locator(`[data-plugin-detail="${name}"]`);
 
 test.describe('Settings › Plugins', () => {
+  test.describe('on a touch phone', () => {
+    test.use({ hasTouch: true, isMobile: true });
+
+    test('matches the Checks select and names the section once (COR-2885)', async ({ page }) => {
+      await resizeAndSettle(page, { width: 375, height: 900 });
+      await page.goto(`${E2E_SHOWCASE_URL}/checks`);
+      const kind = page
+        .getByRole('search', { name: 'Filter checks' })
+        .getByRole('combobox', { name: 'Kind', exact: true });
+      await expect(kind).toContainText('All');
+      await expect(kind).toHaveCSS('box-sizing', 'border-box');
+      const checksFaceHeight = await kind.evaluate((control) =>
+        Number.parseFloat(getComputedStyle(control).height),
+      );
+
+      await page.goto(`${E2E_SHOWCASE_URL}${ROUTE}`);
+      const section = page.getByRole('combobox', { name: 'Section', exact: true });
+      await expect(section).toBeVisible();
+      await expect(page.getByTestId('plugins-count')).toBeVisible();
+      const target = await section.evaluate((control) => {
+        const { x, y, width, height } = control.getBoundingClientRect();
+        const centerX = x + width / 2;
+        const centerY = y + height / 2;
+        // Probe the actual hit area along the centerline, including outside the painted border.
+        const offsets = Array.from({ length: 44 }, (_, index) => index - 21.5);
+        return {
+          height,
+          coarse: matchMedia('(any-pointer: coarse)').matches,
+          hitSamples: offsets.filter((offset) =>
+            control.contains(document.elementFromPoint(centerX, centerY + offset)),
+          ).length,
+        };
+      });
+      await test.info().attach('phone select geometry', {
+        contentType: 'application/json',
+        body: JSON.stringify({
+          checksFaceHeight,
+          settingsFaceHeight: target.height,
+          coarse: target.coarse,
+          hitSamples: target.hitSamples,
+        }),
+      });
+      expect(target.coarse).toBe(true);
+      expect(Math.abs(target.height - checksFaceHeight)).toBeLessThanOrEqual(0.5);
+      expect(target.hitSamples).toBe(44);
+
+      await expect(section).toHaveText('Plugins');
+      await expect(section).toHaveAttribute('aria-expanded', 'false');
+      await expect(
+        page.getByRole('heading', { level: 1, name: 'Plugins', exact: true }),
+      ).toBeAttached();
+      await expect(
+        page
+          .getByRole('navigation', { name: 'Breadcrumb' })
+          .getByText('Settings', { exact: true })
+          .filter({ visible: true }),
+      ).toHaveCount(1);
+      const visibleSectionLabels = page
+        .locator('.weft-shell-topbar__trail, .weft-settings__nav, .weft-settings__title-area')
+        .getByText('Plugins', { exact: true })
+        .filter({ visible: true })
+        .and(page.locator(':not(.cinder-sr-only)'));
+      await expect(visibleSectionLabels).toHaveCount(1);
+      await expect(section.getByText('Plugins', { exact: true })).toBeVisible();
+
+      await section.tap();
+      await page.getByRole('option', { name: 'General', exact: true }).tap();
+      await expect(page).toHaveURL(/\/settings$/);
+      await expect(section).toHaveText('General');
+    });
+  });
+
   test('list and detail: the plugins by name with version, status and kind, and the open one with what it adds, its configuration form, and what uses it', async ({
     page,
     checkA11y,
@@ -140,23 +212,19 @@ test.describe('Settings › Plugins', () => {
     const summary = page.getByTestId('settings-restart-summary');
     const revertButton = summary.getByRole('button', { name: 'Revert 1 change' });
     const restartButton = summary.getByRole('button', { name: 'Restart now' });
-    for (const width of [1280, 375] as const) {
-      await resizeAndSettle(page, { width, height: 900 });
-      await expect(revertButton).toBeVisible();
-      await expect(restartButton).toBeVisible();
-      await expect(revertButton, `Revert stays secondary at ${width}px`).toContainClass(
-        'button-variant-secondary',
-      );
-      await expect
-        .soft(restartButton, `Restart now is primary at ${width}px`)
-        .toContainClass('button-variant-primary');
-    }
+    await expect(revertButton).toBeVisible();
+    await expect(restartButton).toBeVisible();
+    await expect(revertButton).toContainClass('button-variant-secondary');
+    await expect(restartButton).toContainClass('button-variant-primary');
 
     // On a phone the restart banner's two buttons are compact and side by side, not bars across
     // the banner (COR-2511).
     for (const width of [375, 320] as const) {
       await resizeAndSettle(page, { width, height: 900 });
       await expect(summary).toBeVisible();
+      await summary.locator('summary').press('Enter');
+      await expect(revertButton).toContainClass('button-variant-secondary');
+      await expect(restartButton).toContainClass('button-variant-primary');
       await expect(page.getByTestId('settings-revert')).toBeVisible();
       await expect(summary.getByRole('button', { name: 'Restart now' })).toBeVisible();
       // One evaluation reads every box, so they all come from one layout.
@@ -178,6 +246,7 @@ test.describe('Settings › Plugins', () => {
           'the two buttons share a line at 375px',
         ).toBe(true);
       }
+      await summary.locator('summary').press('Enter');
     }
 
     // On a phone the plugin is flat on the page: no border, radius or background of its own, and
@@ -206,15 +275,12 @@ test.describe('Settings › Plugins', () => {
       expect(overflow, `nothing overflows horizontally at ${width}px`).toBe(0);
       if (width === 320) {
         const boxes = await readBoxes(page, {
-          pageHeading: page.getByRole('heading', {
-            level: 1,
-            name: SETTINGS_COPY.general.narrowTitle,
-          }),
+          sectionSelect: page.getByRole('combobox', { name: SETTINGS_COPY.sectionSelect }),
           pluginName: opened.getByRole('heading', { level: 3, name: 'Guardrails' }),
         });
         expect(
-          Math.abs(boxes.pluginName.x - boxes.pageHeading.x),
-          'the plugin text starts at the page heading’s edge at 320px',
+          Math.abs(boxes.pluginName.x - boxes.sectionSelect.x),
+          'the plugin text starts at the section select’s edge at 320px',
         ).toBeLessThanOrEqual(2);
       }
     }
@@ -995,5 +1061,103 @@ test.describe('Settings › Plugins', () => {
     await expect(card.getByRole('button', { name: 'Fix the setting' })).toBeVisible();
     await checkA11y('settings plugins problems');
     await captureAtEveryWidth(page, 'problems');
+  });
+});
+
+test.describe('COR-2886 phone Plugins', () => {
+  test.use({ viewport: { width: 320, height: 640 }, hasTouch: true });
+  test('shows four first-open rows and discloses the pending restart', async ({ page }) => {
+    await page.goto(`${E2E_SHOWCASE_URL}${ROUTE}`);
+    await expect(row(page, 'inspectors')).toBeVisible();
+    const notice = page.getByTestId('settings-restart-summary');
+    const summary = notice.locator('summary');
+    const revert = notice.getByRole('button', { name: 'Revert 1 change' });
+    const restart = notice.getByRole('button', { name: 'Restart now' });
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Plugins', exact: true }),
+    ).toBeVisible();
+    await expect(summary).toHaveText('1 change waits for a restart');
+    await expect(summary).toBeInViewport({ ratio: 1 });
+    await expect(notice).not.toHaveAttribute('open');
+    await expect(revert).toBeHidden();
+    await expect(restart).toBeHidden();
+    await expect(page.getByRole('navigation', { name: 'Main tabs', exact: true })).toBeVisible();
+    const measurement = await page.evaluate(() => {
+      const rectangle = (element: Element) => {
+        const box = element.getBoundingClientRect();
+        return {
+          top: box.top,
+          bottom: box.bottom,
+          left: box.left,
+          right: box.right,
+          height: box.height,
+        };
+      };
+      const outlet = document.querySelector('.weft-shell-outlet')!;
+      const outletTop = outlet.getBoundingClientRect().top;
+      const bar = rectangle(document.querySelector('nav[aria-label="Main tabs"]')!);
+      const notice = rectangle(document.querySelector('[data-testid="settings-restart-summary"]')!);
+      const rows = Array.from(document.querySelectorAll('[data-plugin-row]'), (row) => ({
+        ...rectangle(row),
+        text: (row as HTMLElement).innerText.trim(),
+      }));
+      const fullyVisible = rows.filter(
+        (row) =>
+          row.text &&
+          row.height > 0 &&
+          row.top >= Math.max(0, outletTop) &&
+          row.bottom <= bar.top &&
+          row.left >= 0 &&
+          row.right <= window.innerWidth,
+      ).length;
+      return {
+        bar,
+        notice,
+        rows: rows.slice(0, 5),
+        fullyVisible,
+        horizontalOverflow: [document.documentElement, outlet].some(
+          (element) => element.scrollWidth > element.clientWidth,
+        ),
+        scrollY: window.scrollY,
+        outletScrollTop: outlet.scrollTop,
+        viewport: { width: window.innerWidth, height: window.innerHeight },
+        coarsePointer: matchMedia('(pointer: coarse)').matches,
+      };
+    });
+    console.log('COR-2886 ready Plugins', JSON.stringify(measurement));
+    expect(measurement.viewport).toEqual({ width: 320, height: 640 });
+    expect(measurement.coarsePointer).toBe(true);
+    expect(measurement.scrollY).toBe(0);
+    expect(measurement.outletScrollTop).toBe(0);
+    expect(measurement.horizontalOverflow).toBe(false);
+    expect(measurement.fullyVisible).toBeGreaterThanOrEqual(4);
+    for (const row of measurement.rows.slice(0, 4)) {
+      expect(row.height).toBeGreaterThanOrEqual(62.89);
+    }
+    await captureForDesignReview(page, {
+      route: ROUTE,
+      state: 'first-open at 320px',
+      source: SOURCE,
+    });
+
+    await summary.tap();
+    await expect(notice).toHaveAttribute('open');
+    await expect(notice.getByText(/Running work picks up where it stopped/)).toBeVisible();
+    await expect(revert).toBeVisible();
+    await expect(revert).toBeEnabled();
+    await expect(restart).toBeVisible();
+    await expect(restart).toBeEnabled();
+    await restart.tap();
+    const confirmation = page.getByRole('dialog', { name: 'Restart Interborough now?' });
+    await expect(confirmation).toBeVisible();
+    await confirmation.getByRole('button', { name: 'Cancel' }).tap();
+    await expect(confirmation).toBeHidden();
+    await summary.press('Enter');
+    await expect(notice).not.toHaveAttribute('open');
+    await expect(page).toHaveURL((url) => !url.searchParams.has('plugin'));
+
+    await row(page, 'inspectors').tap();
+    await expect(page).toHaveURL(/plugin=inspectors/);
+    await expect(detail(page, 'inspectors').getByRole('switch', { name: 'Enabled' })).toBeChecked();
   });
 });

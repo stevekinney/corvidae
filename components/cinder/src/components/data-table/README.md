@@ -52,6 +52,10 @@ Pass a `cell` snippet to draw the content of every body cell, and mark the colum
 
 Pass `onRowOpen` and `openRowId` to make each row open a detail pane. Rows take one tab stop, Arrow keys, Home and End move between them, Enter or Space opens, and the open row is highlighted and `aria-current`. Put the table in the list slot of `ListDetail` through its `listBody`.
 
+### Stacked card titles and selection
+
+Set `labelStackedTitle` on a `fit` DataTable to show the column's label above each stacked card title. It defaults to `false`. A selectable card puts the row checkbox at the trailing edge of the title line, with a 44px touch target. The column header's select-all checkbox is hidden in the card layout.
+
 ## Props
 
 <!-- generated:props:start -->
@@ -63,6 +67,7 @@ Pass `onRowOpen` and `openRowId` to make each row open a detail pane. Rows take 
 | `density` | `"comfortable"` \| `"condensed"` \| `"spacious"` | no | — | Vertical padding density for header and body cells. Defaults to `'comfortable'`. |
 | `fit` | `boolean` | no | — | Fit the table to its container and use flat rows when it stacks. Defaults to false. |
 | `height` | `string` | no | — | CSS block-size for the virtualized native scroll container. Defaults to `"24rem"` when `virtualized` is true. |
+| `labelStackedTitle` | `boolean` | no | `false` | Shows the column label above each stacked card title. |
 | `openRowId` | `string` \| `null` | no | — | Id of the open row, the one a detail pane shows. It is marked `aria-current` and drawn highlighted. Ids are the ones `getRowId` returns. |
 | `overscan` | `number` | no | — | Extra body rows rendered before and after the visible virtualized window. Defaults to 5. |
 | `resizable` | `boolean` | no | — | Enables pointer and keyboard resizing handles in column headers. |

@@ -27,6 +27,13 @@
     min-block-size: 0;
   }
 
+  .cinder-tabs[data-cinder-orientation='horizontal'] {
+    /* Inline-size containment gives an auto-sized flex item no content width.
+     * Give the root a width the parent can shrink, so the list has a scrollport
+     * and overflow collapse can measure the space available. */
+    inline-size: 100%;
+  }
+
   .cinder-tabs[data-cinder-orientation='vertical'] {
     flex-direction: row;
   }
@@ -63,6 +70,11 @@
      * to, so the scrollport keeps the fade's width clear: a focused tab is never under the fade. */
     --_cinder-scroll-fade-color: var(--cinder-surface);
     scroll-padding-inline-end: var(--cinder-space-6);
+  }
+
+  .cinder-tab-list[data-cinder-orientation='horizontal'] {
+    /* Leave room beyond the last trigger when the scroll offset rounds to a CSS pixel. */
+    padding-inline-end: var(--cinder-border-width);
   }
 
   .cinder-tab-list[data-cinder-orientation='vertical'] {

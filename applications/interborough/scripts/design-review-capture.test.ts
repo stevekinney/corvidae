@@ -18,7 +18,9 @@ import {
   designReviewWorld,
   drawnColorScheme,
   nextFrame,
+  ownsCapturePass,
   proveWitnessFrame,
+  settleForCapture,
   withPointerCleanup,
 } from '../tests/e2e/design-review-capture.ts';
 import { E2E_FIRST_RUN_PORT, E2E_PORT, E2E_SHOWCASE_PORT } from '../tests/e2e/e2e-constants.ts';
@@ -147,65 +149,8 @@ describe('parseArguments', () => {
   });
 });
 
-/**
- * The showcase specifications whose titles do not yet name every route they capture, so a route
- * filter can skip their captures. This list only shrinks: a specification leaves it once its
- * titles name its routes, and none may join it.
- */
-const TITLES_WITHOUT_ROUTES: readonly string[] = [
-  'tests/e2e/shell-chrome.spec.ts',
-  'tests/e2e/shell-search.spec.ts',
-  'tests/e2e/schedules-list.spec.ts',
-  'tests/e2e/schedules-states.spec.ts',
-  'tests/e2e/schedules-edit.spec.ts',
-  'tests/e2e/schedules-detail.spec.ts',
-  'tests/e2e/health-overview.spec.ts',
-  'tests/e2e/health-states.spec.ts',
-  'tests/e2e/health-workers-states.spec.ts',
-  'tests/e2e/health-storage.spec.ts',
-  'tests/e2e/health-audit.spec.ts',
-  'tests/e2e/health-audit-states.spec.ts',
-  'tests/e2e/settings-allowed-models.spec.ts',
-  'tests/e2e/first-run.spec.ts',
-  'tests/e2e/home.spec.ts',
-  'tests/e2e/chat-list.spec.ts',
-  'tests/e2e/chat-page.spec.ts',
-  'tests/e2e/chat-responsive.spec.ts',
-  'tests/e2e/chat-tool-call-turn.spec.ts',
-  'tests/e2e/chat-states.spec.ts',
-  'tests/e2e/chat-composer-states.spec.ts',
-  'tests/e2e/chat-new.spec.ts',
-  'tests/e2e/chat-new-states.spec.ts',
-  'tests/e2e/chat-new-workflows.spec.ts',
-  'tests/e2e/agent-duplicate.spec.ts',
-  'tests/e2e/agent-plugin-editing.spec.ts',
-  'tests/e2e/chat-availability.spec.ts',
-  'tests/e2e/chat-archive.spec.ts',
-  'tests/e2e/workflow-builder-cards.spec.ts',
-];
-
 describe('the showcase specifications’ titles', () => {
-  const applicationDirectory = join(import.meta.dir, '..');
-
-  test('name, in the test or the describe around it, every route the test captures', async () => {
-    const missing: string[] = [];
-    for (const specification of SHOWCASE_SPECIFICATION_PATHS) {
-      if (TITLES_WITHOUT_ROUTES.includes(specification)) continue;
-      const source = await readFile(join(applicationDirectory, specification), 'utf8');
-      for (const { title, route } of routesMissingFromTitles(source)) {
-        missing.push(`${specification}: "${title}" captures ${route}`);
-      }
-    }
-    expect(missing).toEqual([]);
-  });
-
-  test('the allowance only shrinks: every specification on it still misses a route', async () => {
-    for (const specification of TITLES_WITHOUT_ROUTES) {
-      const source = await readFile(join(applicationDirectory, specification), 'utf8');
-      expect(routesMissingFromTitles(source).length, specification).toBeGreaterThan(0);
-    }
-  });
-
+  // The scan over every real specification runs from `scripts/check-capture-titles.ts`.
   test('find a capture whose route neither its test nor its describe names', () => {
     const source = [
       "test.describe('/runs at 375 pixels', () => {",
@@ -1788,6 +1733,121 @@ describe('hostEnvironment', () => {
     } finally {
       await rm(directory, { recursive: true, force: true });
     }
+  });
+});
+
+// COR-2952: the same revision, captured twice, differed from itself because a capture photographed
+// the page as soon as its specification's assertions held, before the page's data had arrived.
+describe('settling a page before it is photographed', () => {
+  type Look = {
+    layout?: number;
+    skeletons?: number;
+    fontsLoaded?: boolean;
+    imagesPending?: number;
+  };
+
+  /** A page that answers each look from `looks` in turn, then keeps answering the last one. */
+  function pageShowing(looks: readonly Look[]) {
+    let taken = 0;
+    return {
+      get looksTaken() {
+        return taken;
+      },
+      async evaluate(work: () => unknown) {
+        if (String(work).includes('ResizeObserver')) return undefined;
+        const look = looks[Math.min(taken, looks.length - 1)];
+        taken += 1;
+        return look;
+      },
+    };
+  }
+  const settled: Look = { layout: 7, skeletons: 0, fontsLoaded: true, imagesPending: 0 };
+  const capture = { route: '/agents/:agent', state: 'access', source: 'x.spec.ts' };
+
+  test('waits out a loading page until its placeholders are gone and its layout holds still', async () => {
+    const page = pageShowing([
+      { ...settled, skeletons: 3 },
+      { ...settled, skeletons: 1, layout: 8 },
+      // The table arrives: the layout changes once more before it holds.
+      { ...settled, layout: 9 },
+      settled,
+      settled,
+      settled,
+    ]);
+    await settleForCapture(page as never, capture);
+    expect(page.looksTaken).toBe(6);
+  });
+
+  test('waits out a dialog that is still opening, and a font or image still arriving', async () => {
+    const page = pageShowing([
+      { ...settled, layout: 1 },
+      { ...settled, layout: 2 },
+      { ...settled, layout: 3, fontsLoaded: false },
+      { ...settled, layout: 3, imagesPending: 1 },
+      { ...settled, layout: 3 },
+      { ...settled, layout: 3 },
+      { ...settled, layout: 3 },
+    ]);
+    await settleForCapture(page as never, { ...capture, state: 'delete confirmation' });
+    expect(page.looksTaken).toBe(7);
+  });
+
+  test('does not wait out the placeholders of a state that is a loading one', async () => {
+    const page = pageShowing([{ ...settled, skeletons: 4 }]);
+    await settleForCapture(page as never, { ...capture, state: 'list loading' });
+    expect(page.looksTaken).toBe(3);
+  });
+});
+
+// COR-2943: a specification that loops over both themes ran in both hosted scheme passes, and each
+// pass published the other pass's explicitly themed screens under the same file names.
+describe('explicitly themed cases and the capture pass', () => {
+  const specificationsDirectory = join(import.meta.dir, '..', 'tests', 'e2e');
+
+  function withScheme(scheme: string | undefined, run: () => void): void {
+    const previous = process.env['INTERBOROUGH_DESIGN_REVIEW_COLOR_SCHEME'];
+    if (scheme === undefined) delete process.env['INTERBOROUGH_DESIGN_REVIEW_COLOR_SCHEME'];
+    else process.env['INTERBOROUGH_DESIGN_REVIEW_COLOR_SCHEME'] = scheme;
+    try {
+      run();
+    } finally {
+      if (previous === undefined) delete process.env['INTERBOROUGH_DESIGN_REVIEW_COLOR_SCHEME'];
+      else process.env['INTERBOROUGH_DESIGN_REVIEW_COLOR_SCHEME'] = previous;
+    }
+  }
+
+  test('a case owns the screens of the pass whose scheme is its theme, and only that one', () => {
+    withScheme('light', () => {
+      expect([ownsCapturePass('light'), ownsCapturePass('dark')]).toEqual([true, false]);
+    });
+    withScheme('dark', () => {
+      expect([ownsCapturePass('light'), ownsCapturePass('dark')]).toEqual([false, true]);
+    });
+    // An unset scheme is the light pass, as the capture names its screens.
+    withScheme(undefined, () => {
+      expect([ownsCapturePass('light'), ownsCapturePass('dark')]).toEqual([true, false]);
+    });
+  });
+
+  test('a specification that loops over both themes names no state by its theme and guards its capture', async () => {
+    const problems: string[] = [];
+    for await (const name of new Bun.Glob('*.spec.ts').scan(specificationsDirectory)) {
+      const whole = await readFile(join(specificationsDirectory, name), 'utf8');
+      const loopsOverThemes = /for \(const (\w+) of \['light', 'dark'\]/.exec(whole);
+      if (loopsOverThemes === null) continue;
+      // Only what the loop contains and follows: a helper above it captures in every pass by design.
+      const source = whole.slice(loopsOverThemes.index);
+      if (!source.includes('captureForDesignReview(')) continue;
+      const variable = loopsOverThemes[1] ?? 'theme';
+      // A state named by its theme is a different identity in each pass, so the pair never lines up.
+      for (const line of source.split('\n')) {
+        if (/^\s*(state|tab):/.test(line) && line.includes(`\${${variable}}`))
+          problems.push(`${name}: ${line.trim()} names its state by the theme`);
+      }
+      if (!source.includes('ownsCapturePass(') && !source.includes('designReviewColorScheme()'))
+        problems.push(`${name} loops over both themes and captures in both capture passes`);
+    }
+    expect(problems).toEqual([]);
   });
 });
 

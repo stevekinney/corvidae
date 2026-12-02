@@ -35,7 +35,7 @@
 
 <div class={classNames('cinder-grouped-list', className)}>
   {#if header}
-    <p id={headerId} class="cinder-grouped-list__header">{header}</p>
+    <p id={headerId} class="cinder-grouped-list__header cinder-group-label">{header}</p>
   {/if}
   <ul {...rest} class="cinder-grouped-list__group" aria-labelledby={header ? headerId : undefined}>
     {#if onItemAdd}

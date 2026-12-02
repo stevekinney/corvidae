@@ -464,6 +464,47 @@ describe('borders', () => {
     ]);
   });
 
+  test('weighs a 3.5:1 control edge as heavy in light and as wanted in dark', () => {
+    const edge = { borders: [border(3.5, true, 1, 'textarea.cinder-_input-frame')] };
+    const light = audit(facts(edge), capture());
+    expect(rules(light)).toEqual(['border-heavy']);
+    expect(light[0]?.measured).toContain('in light');
+    expect(audit(facts(edge), capture({ colorScheme: 'dark' }))).toEqual([]);
+  });
+
+  test('holds a control edge in dark to the 3:1 floor instead of the light ceiling', () => {
+    const minimum = GEOMETRY_THRESHOLDS.darkControlBorderContrastMinimum;
+    const dark = capture({ colorScheme: 'dark' });
+    expect(audit(facts({ borders: [border(minimum, true)] }), dark)).toEqual([]);
+    expect(audit(facts({ borders: [border(4.2, true)] }), dark)).toEqual([]);
+    const faint = audit(facts({ borders: [border(minimum - 0.03, true)] }), dark);
+    expect(rules(faint)).toEqual(['border-faint']);
+    // Never shown as the threshold it fails.
+    expect(faint[0]?.measured).toContain(`${minimum - 0.03}:1 against`);
+    expect(faint[0]?.measured).toContain(`under the ${minimum}:1 minimum`);
+    expect(faint[0]?.measured).toContain('in dark');
+    // A faint control edge is the light default, not a defect.
+    expect(audit(facts({ borders: [border(1.3, true)] }), capture())).toEqual([]);
+  });
+
+  test('keeps the structural limit and the width limit in both themes', () => {
+    for (const colorScheme of ['light', 'dark'] as const) {
+      const scheme = capture({ colorScheme });
+      expect(rules(audit(facts({ borders: [border(2.4, false)] }), scheme))).toEqual([
+        'border-heavy',
+      ]);
+      expect(audit(facts({ borders: [border(1.4, false)] }), scheme)).toEqual([]);
+      // A control at a contrast its theme accepts is still too thick at two pixels.
+      const accepted = colorScheme === 'light' ? 2.4 : 3.5;
+      expect(rules(audit(facts({ borders: [border(accepted, true, 2)] }), scheme))).toEqual([
+        'border-thick',
+      ]);
+      expect(rules(audit(facts({ borders: [border(1.2, false, 2)] }), scheme))).toEqual([
+        'border-thick',
+      ]);
+    }
+  });
+
   test('flags a border thicker than one pixel', () => {
     expect(rules(audit(facts({ borders: [border(1.2, false, 2)] }), capture()))).toEqual([
       'border-thick',
@@ -734,6 +775,43 @@ describe('renderGeometryReport', () => {
     expect(report).toContain('screens/agents--ready--1280--light.png');
   });
 
+  test('reports a dark control edge against the dark floor the Craft rubric states', async () => {
+    const minimum = GEOMETRY_THRESHOLDS.darkControlBorderContrastMinimum;
+    const borders = [
+      {
+        name: 'button.quiet',
+        width: 1,
+        style: 'solid',
+        contrast: 1.3,
+        interactive: true,
+        count: 1,
+      },
+    ];
+    const dark = capture({ colorScheme: 'dark', viewport: 'screens/home--1280--dark.png' });
+    const report = renderGeometryReport(consolidateFindings(audit(facts({ borders }), dark)), {
+      captures: 1,
+      measured: 1,
+      coarse: 1,
+      unscaled: 0,
+    });
+    expect(report).toContain(`## ${GEOMETRY_RULES['border-faint'].title}`);
+    expect(report).toContain(GEOMETRY_RULES['border-faint'].principle);
+    expect(report).toContain(`under the ${minimum}:1 minimum for a control edge in dark`);
+    expect(report).not.toContain(`## ${GEOMETRY_RULES['border-heavy'].title}`);
+
+    // The rubric's Border weight rule names the dark rule and the same floor.
+    const rubric = await readFile(
+      join(import.meta.dir, '../../../.agents/skills/design-review/references/rubric.md'),
+      'utf8',
+    );
+    const rule = rubric.split('\n').find((line) => line.startsWith('- **Border weight**'));
+    expect(rule).toContain('`border-faint`');
+    expect(rule).toContain(`in dark a control's resting and hover edge reach ${minimum}:1`);
+    expect(rule).toContain(
+      `under ${GEOMETRY_THRESHOLDS.lightControlBorderContrastMaximum}:1 in light`,
+    );
+  });
+
   test('says so when nothing was found, and when no capture emulated touch', () => {
     const report = renderGeometryReport([], { captures: 2, measured: 2, coarse: 0, unscaled: 0 });
     expect(report).toContain('No findings.');
@@ -935,6 +1013,55 @@ describe('primary-lighter', () => {
         capture(),
       ),
     ).toEqual([]);
+  });
+});
+
+describe('table details and selection tint', () => {
+  const detail = { name: 'tr.review', height: 100, peerMedian: 30, hasHeading: false, buttons: 2 };
+  const selected = {
+    name: 'li.selected',
+    height: 40,
+    siblingMedian: 20,
+    background: 'rgb(230, 240, 255)',
+    regions: [{ name: 'aside.review', height: 80 }],
+  };
+
+  test('passes exact threshold heights and a tall row with only one button', () => {
+    expect(
+      audit(
+        facts({
+          detailRows: [
+            { ...detail, height: 90 },
+            { ...detail, buttons: 1 },
+          ],
+          selectedRows: [selected],
+        }),
+        capture(),
+      ),
+    ).toEqual([]);
+  });
+
+  test('reports a tall detail row and a panel sharing a selection tint', () => {
+    const found = audit(
+      facts({
+        detailRows: [detail],
+        selectedRows: [{ ...selected, regions: [{ name: 'aside.review', height: 120 }] }],
+      }),
+      capture(),
+    );
+    expect(rules(found)).toEqual(['detail-in-table', 'selection-region']);
+    const report = renderGeometryReport(consolidateFindings(found), {
+      captures: 1,
+      measured: 1,
+      coarse: 0,
+      unscaled: 0,
+    });
+    expect(report).toContain('## Details expanded inside table rows');
+    expect(report).toContain('100px tall, other body rows have a 30px median, contains 2 buttons');
+    expect(report).toContain('## Selection tint covering a region');
+    expect(report).toContain(
+      '120px tall, selected row is 40px tall, both backgrounds are rgb(230, 240, 255)',
+    );
   });
 });
 

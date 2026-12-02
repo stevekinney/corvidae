@@ -86,9 +86,9 @@ test.describe('Settings › MCP', () => {
     await checkA11y('settings mcp at 1280px');
     await captureAtEveryWidth(page, 'ready');
 
-    // Below 640px the navigation is a select under the heading Settings.
+    // Below 640px the select displays the current section.
     await resizeAndSettle(page, { width: 375, height: 900 });
-    await expect(page.getByRole('combobox', { name: 'Section' })).toHaveValue('/settings/mcp');
+    await expect(page.getByRole('combobox', { name: 'Section' })).toHaveText('MCP');
     await resizeAndSettle(page, { width: 1280, height: 900 });
   });
 });
@@ -102,7 +102,7 @@ test.describe('Settings › MCP on a touch phone', () => {
       await page.goto(`${E2E_SHOWCASE_URL}${ROUTE}`);
       const section = page.getByRole('combobox', { name: 'Section' });
       const banner = page.getByTestId('settings-restart-summary');
-      await expect(section).toHaveValue(ROUTE);
+      await expect(section).toHaveText('MCP');
       await expect(banner).toBeVisible();
       const coverSeparation = await banner.evaluate((element) => {
         const select = document.querySelector('#weft-settings-section');
@@ -124,9 +124,10 @@ test.describe('Settings › MCP on a touch phone', () => {
           source: SOURCE,
         });
       }
-      await section.selectOption('/settings');
+      await section.click();
+      await page.getByRole('option', { name: 'General', exact: true }).click();
       await expect(page).toHaveURL(/\/settings$/u);
-      await expect(page.getByRole('combobox', { name: 'Section' })).toHaveValue('/settings');
+      await expect(page.getByRole('combobox', { name: 'Section' })).toHaveText('General');
     }
   });
 });

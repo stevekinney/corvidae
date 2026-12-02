@@ -16,6 +16,7 @@ import { assertedWidths } from './asserted-widths.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { E2E_SHOWCASE_URL } from './e2e-constants.ts';
 import { expect, test } from './fixtures.ts';
+import { expectTabOpen } from './workflow-support.ts';
 
 test.use({ baseURL: E2E_SHOWCASE_URL, timezoneId: SAMPLE_TIME_ZONE });
 
@@ -76,6 +77,91 @@ for (const width of WIDTHS) {
         state: 'after the Why it failed link, scrolled to the explanation',
         source: SOURCE,
       });
+    });
+  });
+}
+
+for (const width of [1920, 375]) {
+  test.describe(`/workflows/:workflow/runs/:run failure action at ${width}px (COR-2879)`, () => {
+    test.use({ hasTouch: width === 375, isMobile: width === 375 });
+
+    test('aligns the Open step label while preserving focus, target, and destination', async ({
+      page,
+    }) => {
+      const world = await readSampleWorldRecords(E2E_SHOWCASE_URL);
+      await page.clock.setFixedTime(SAMPLE_NOW_MILLISECONDS);
+      await resizeAndSettle(page, { width, height: 900 });
+      const workflow = encodeURIComponent(world.workflows.releaseNotes);
+      const run = encodeURIComponent(world.runs.failed);
+      await page.goto(`/workflows/${workflow}/runs/${run}`);
+
+      const card = page.getByTestId('run-step-failure');
+      const summary = card.locator('[data-explanation="summary"]');
+      const action = card.getByRole('button', { name: 'Open step 2', exact: true });
+      await expect(summary).toContainText('GitHub returned HTTP 503');
+      await expect(action).toBeVisible();
+      await action.scrollIntoViewIfNeeded();
+      const facts = await action.evaluate((button) => {
+        function firstPaintedTextEdge(element: Element): number {
+          const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+          for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+            if (!node.textContent?.trim()) continue;
+            const range = document.createRange();
+            range.selectNodeContents(node);
+            const first = [...range.getClientRects()].find(
+              (rect) => rect.width > 0 && rect.height > 0,
+            );
+            if (first) return first.left;
+          }
+          throw new Error('Expected painted text');
+        }
+        const card = button.closest('[data-testid="run-step-failure"]');
+        const summary = card?.querySelector('[data-explanation="summary"]');
+        if (!summary) throw new Error('Expected the failure summary');
+        const center = button.getBoundingClientRect();
+        const x = center.left + center.width / 2;
+        const y = center.top + center.height / 2;
+        const hits = (
+          [
+            [-21.5, 0],
+            [21.5, 0],
+            [0, -21.5],
+            [0, 21.5],
+          ] as const
+        ).map(([dx, dy]) => button.contains(document.elementFromPoint(x + dx, y + dy)));
+        return {
+          action: firstPaintedTextEdge(button),
+          summary: firstPaintedTextEdge(summary),
+          hits,
+        };
+      });
+      expect(Math.abs(facts.action - facts.summary)).toBeLessThanOrEqual(0.5);
+      if (width === 375) expect(facts.hits).toEqual([true, true, true, true]);
+
+      const restingShadow = await action.evaluate((button) => getComputedStyle(button).boxShadow);
+      await action.focus();
+      await page.keyboard.press('Tab');
+      await page.keyboard.press('Shift+Tab');
+      await expect(action).toBeFocused();
+      await expect
+        .poll(() => action.evaluate((button) => button.matches(':focus-visible')))
+        .toBe(true);
+      await expect
+        .poll(() => action.evaluate((button) => getComputedStyle(button).boxShadow))
+        .not.toBe(restingShadow);
+      await captureForDesignReview(page, {
+        route: '/workflows/:workflow/runs/:run',
+        state: 'failed run step action aligned and focused',
+        source: SOURCE,
+      });
+
+      await action.press('Enter');
+      const details = page.locator('[data-section="how-it-ran"]');
+      await expect(details.getByRole('button', { name: /^How it ran/ })).toHaveAttribute(
+        'aria-expanded',
+        'true',
+      );
+      await expectTabOpen(details, 'Steps');
     });
   });
 }

@@ -5,11 +5,14 @@
 <script lang="ts">
   import { getAccordionContext } from '../accordion/accordion.context.ts';
   import { classNames } from '../../utilities/class-names.ts';
+  import { devWarn } from '../../utilities/dev-warn.ts';
   import type { AccordionItemProps } from './accordion-item.types.ts';
 
   let {
     id,
     title,
+    meta,
+    headingLevel,
     disabled = false,
     class: className,
     style,
@@ -20,6 +23,7 @@
   const instanceId = $props.id();
 
   const isExpanded = $derived(context.expandedIds.includes(id));
+  const headingTag = $derived(`h${headingLevel ?? context.headingLevel}`);
 
   const headerId = $derived(`${instanceId}-header`);
   const panelId = $derived(`${instanceId}-panel`);
@@ -27,6 +31,19 @@
   function handleClick(): void {
     if (disabled) return;
     context.toggle(id);
+  }
+
+  function checkMeta(element: HTMLElement): void {
+    if (
+      element.querySelector(
+        'button, a[href], area[href], input:not([type="hidden"]), select, textarea, label, summary, details, iframe, embed, audio[controls], video[controls], img[usemap], [tabindex], [contenteditable]:not([contenteditable="false"])',
+      )
+    ) {
+      devWarn(
+        'AccordionItem meta must not contain interactive content.',
+        'Keep interactive actions outside the trigger.',
+      );
+    }
   }
 </script>
 
@@ -36,7 +53,7 @@
   data-cinder-expanded={isExpanded ? '' : undefined}
   data-cinder-disabled={disabled ? '' : undefined}
 >
-  <h3 class="cinder-accordion-item__heading">
+  <svelte:element this={headingTag} class="cinder-accordion-item__heading">
     <button
       type="button"
       id={headerId}
@@ -46,7 +63,14 @@
       {disabled}
       onclick={handleClick}
     >
-      <span class="cinder-accordion-item__title">{title}</span>
+      {#if meta}
+        <span class="cinder-accordion-item__label">
+          <span class="cinder-accordion-item__title">{title}</span>
+          <span class="cinder-accordion-item__meta" {@attach checkMeta}>{@render meta()}</span>
+        </span>
+      {:else}
+        <span class="cinder-accordion-item__title">{title}</span>
+      {/if}
       <svg
         class="cinder-accordion-item__chevron"
         xmlns="http://www.w3.org/2000/svg"
@@ -62,7 +86,7 @@
         />
       </svg>
     </button>
-  </h3>
+  </svelte:element>
 
   <div id={panelId} class="cinder-accordion-item__panel" hidden={!isExpanded}>
     {#if isExpanded}

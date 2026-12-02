@@ -8,6 +8,7 @@ const job = z.object({
   steps: z.array(
     z.object({
       id: z.string().optional(),
+      if: z.string().optional(),
       run: z.string().optional(),
       uses: z.string().optional(),
       with: z.record(z.string(), z.unknown()).optional(),
@@ -150,4 +151,10 @@ test('releases Velveteen and the API Keys and Connected apps packages', () => {
   ]) {
     expect(inputCheck?.run, requirement).toContain(requirement);
   }
+});
+
+test('installs Bun unconditionally, since a package declares its own smoke runtime', () => {
+  const setupBun = jobs.verify.steps.find((step) => step.uses?.startsWith('oven-sh/setup-bun@'));
+  expect(setupBun).toBeDefined();
+  expect(setupBun?.if).toBeUndefined();
 });

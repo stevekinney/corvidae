@@ -24,9 +24,11 @@ import {
 } from '../../fixtures/sample-now.ts';
 
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
+import { designReviewCaptureDirectory } from '../../scripts/environment-configuration.ts';
 import { AGENTS_COPY, AGENT_EDITOR_COPY, AGENT_PAGE_COPY } from '../../src/app/copy/agents.ts';
 import { MEMORY_COPY } from '../../src/app/copy/memory.ts';
 import { REVIEWS_COPY } from '../../src/app/copy/reviews.ts';
+import { CONNECTION_COPY } from '../../src/app/copy/views.ts';
 import { REVIEW_ALREADY_RESOLVED } from '../../src/lib/bureau-reviews.ts';
 import {
   agentDirectory,
@@ -39,7 +41,7 @@ import { assertedWidths } from './asserted-widths.ts';
 import { deleteChats, newThreadId, runToEnd } from './chat-support.ts';
 import { captureForDesignReview, nextFrame } from './design-review-capture.ts';
 import { E2E_SHOWCASE_URL } from './e2e-constants.ts';
-import { expect, loggedFailedResponse, test } from './fixtures.ts';
+import { expect, goOffline, loggedFailedResponse, test } from './fixtures.ts';
 import { touchHeight } from './hit-area.ts';
 import { SINGLE_MODEL_AGENT_NAME } from './model-agents.ts';
 import { readBoxes } from './read-boxes.ts';
@@ -62,8 +64,21 @@ test.afterEach(async () => {
   await deleteChats(threads.splice(0));
 });
 
-/** A label no other case stores: it is both what the echo agent is sent and what it remembers. */
-const uniqueLabel = (prefix: string) => `${prefix} ${crypto.randomUUID().slice(0, 8)}`;
+const labelsMade = new Map<string, number>();
+
+/**
+ * A label no other case stores: it is both what the echo agent is sent and what it remembers. A
+ * design-review capture photographs these labels, and a random suffix made the same revision
+ * differ from itself, so a capture counts them instead: the nth label of a prefix is the same in
+ * every run (COR-2952).
+ */
+const uniqueLabel = (prefix: string) => {
+  if (designReviewCaptureDirectory() === undefined)
+    return `${prefix} ${crypto.randomUUID().slice(0, 8)}`;
+  const count = (labelsMade.get(prefix) ?? 0) + 1;
+  labelsMade.set(prefix, count);
+  return `${prefix} ${count.toString(16).padStart(8, '0')}`;
+};
 
 /** Enables `id` again when a case left it disabled; an agent already enabled is left as it is. */
 async function enableAgain(request: APIRequestContext, id: string): Promise<void> {
@@ -118,6 +133,56 @@ async function showFileBackedToolRunner(page: Page): Promise<void> {
       toolRunner['displayName'] = 'Tool runner';
     });
   });
+}
+
+/** Gives the sample-world Tool runner a connected provider so New chat is a live action. */
+async function connectProvider(page: Page): Promise<void> {
+  await page.route('**/host/providers', async (route) => {
+    const response = await route.fetch();
+    const body = (await response.json()) as { providers: { hasKey: boolean }[] };
+    await route.fulfill({
+      response,
+      json: {
+        ...body,
+        providers: body.providers.map((provider) => ({
+          ...provider,
+          hasKey: true,
+          connected: true,
+        })),
+      },
+    });
+  });
+}
+
+/** The phone list must show whole identifiers without pushing any of its readable facts past a row. */
+async function agentPhoneInkBounds(page: Page, ids: readonly string[]) {
+  return page.locator('[data-agent]').evaluateAll(
+    (rows, expectedIds) =>
+      rows
+        .filter((row) => expectedIds.includes(row.getAttribute('data-agent') ?? ''))
+        .map((row) => {
+          const bounds = row.getBoundingClientRect();
+          const read = (selector: string) => {
+            const element = row.querySelector<HTMLElement>(selector);
+            const box = element?.getBoundingClientRect();
+            return {
+              text: element?.innerText.trim() ?? '',
+              scrollWidth: element?.scrollWidth ?? 0,
+              clientWidth: element?.clientWidth ?? 0,
+              left: box?.left ?? 0,
+              right: box?.right ?? 0,
+            };
+          };
+          return {
+            id: row.getAttribute('data-agent'),
+            bounds: { left: bounds.left, right: bounds.right },
+            identifier: read('[data-testid="agent-identifier"]'),
+            name: read('.ib-agent-name'),
+            count: read('[data-testid="agent-chat-count"]'),
+          };
+        }),
+    ids,
+  );
 }
 
 const ORDERS = ['4471', '4472', '4480', '4493', '4501'] as const;
@@ -204,6 +269,145 @@ test('[agents-row-actions-witness] /agents shows the ready file-agent action slo
     if (!page.isClosed()) await page.unrouteAll({ behavior: 'wait' });
   }
 });
+
+for (const width of [1280, 375] as const) {
+  test(`[agents-offline-actions-witness] /agents holds mutations but keeps reads at ${width}px`, async ({
+    page,
+    context,
+    pageErrors,
+  }) => {
+    await resizeAndSettle(page, { width, height: 900 });
+    await showFileBackedToolRunner(page);
+    await connectProvider(page);
+
+    try {
+      await page.goto(`${E2E_SHOWCASE_URL}/agents`);
+      const newAgent = page.getByRole('link', { name: AGENT_EDITOR_COPY.newAction, exact: true });
+      const toolRunner = page.locator('[data-agent="tool-runner"]');
+      await expect(newAgent).toBeEnabled();
+      await expect(toolRunner).toBeVisible();
+      const initialRows = await page
+        .locator('[data-agent]')
+        .evaluateAll((rows) => rows.map((row) => row.getAttribute('data-agent')).filter(Boolean));
+      const otherRetainedId = initialRows.find((id) => id !== 'tool-runner');
+      if (otherRetainedId === undefined)
+        throw new Error('The offline Agents witness needs a second retained row to filter.');
+      const otherRetainedRow = page.locator(`[data-agent="${otherRetainedId}"]`);
+
+      const desktopActions = width >= 640;
+      const memory = toolRunner.getByTestId('agent-memory');
+      const newChat = toolRunner.getByTestId('agent-new-chat');
+      const edit = toolRunner.getByTestId('agent-edit');
+      if (desktopActions) {
+        await expect(memory).toBeEnabled();
+        await expect(newChat).toBeEnabled();
+        await expect(edit).toBeEnabled();
+      } else {
+        await expect(memory).toHaveCount(0);
+        await expect(newChat).toHaveCount(0);
+        await expect(edit).toHaveCount(0);
+      }
+
+      await goOffline(context, pageErrors);
+      await page.evaluate(() => window.dispatchEvent(new Event('offline')));
+      await expect(page.getByRole('region', { name: 'Connection problem' })).toBeVisible();
+      await expect(newAgent).toHaveAttribute('aria-disabled', 'true');
+      await expect(newAgent).toHaveAttribute('aria-describedby', /.+/);
+      const reasonId = await newAgent.getAttribute('aria-describedby');
+      if (reasonId === null) throw new Error('The held New agent action must describe its reason.');
+      await expect(page.locator(`#${reasonId}`)).toHaveText(CONNECTION_COPY.changesOff);
+
+      // Both pointer and keyboard leave a held create action on the readable list.
+      const bounds = await newAgent.boundingBox();
+      if (bounds === null) throw new Error('The held New agent action must have a pointer target.');
+      await page.mouse.click(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
+      await expect(page).toHaveURL(/\/agents$/);
+      await newAgent.focus();
+      await page.keyboard.press('Enter');
+      await expect(page).toHaveURL(/\/agents$/);
+
+      if (desktopActions) {
+        for (const action of [memory, newChat]) {
+          await expect(action).toHaveAttribute('aria-disabled', 'true');
+          await expect(action).toHaveAttribute('aria-describedby', /.+/);
+        }
+        await expect(edit).not.toHaveAttribute('aria-disabled', 'true');
+        await expect(edit).toHaveAttribute('href', '/agents/tool-runner/edit');
+      }
+
+      if (desktopActions) {
+        // The already-loaded list remains locally filterable while the host is unreachable; this
+        // reads retained data instead of asking an uncached route chunk to load offline.
+        const search = page.getByRole('searchbox', { name: AGENTS_COPY.searchLabel, exact: true });
+        await search.fill('tool');
+        await expect(toolRunner).toBeVisible();
+        await expect(otherRetainedRow).toHaveCount(0);
+        await search.fill('');
+        await expect(search).toHaveValue('');
+        await expect(otherRetainedRow).toBeVisible();
+      }
+
+      await captureForDesignReview(page, {
+        route: '/agents',
+        state: `offline actions held at ${width}px`,
+        source: SOURCE,
+      });
+
+      await context.setOffline(false);
+      await page.goto(`${E2E_SHOWCASE_URL}/agents`);
+      await expect(newAgent).not.toHaveAttribute('aria-disabled', 'true');
+      if (desktopActions) {
+        await expect(memory).not.toHaveAttribute('aria-disabled', 'true');
+        await expect(newChat).not.toHaveAttribute('aria-disabled', 'true');
+      }
+    } finally {
+      await context.setOffline(false);
+      if (!page.isClosed()) await page.unrouteAll({ behavior: 'wait' });
+    }
+  });
+}
+
+for (const width of [320, 375] as const) {
+  test(`[agents-phone-meta-witness] /agents keeps full IDs and readable facts at ${width}px online and offline`, async ({
+    page,
+    context,
+    pageErrors,
+  }) => {
+    const ids = ['tool-runner', 'request-human-input'] as const;
+    await resizeAndSettle(page, { width, height: 900 });
+    await page.goto(`${E2E_SHOWCASE_URL}/agents`);
+    for (const id of ids) await expect(page.locator(`[data-agent="${id}"]`)).toBeVisible();
+
+    const assertInkBounds = async () => {
+      const rows = await agentPhoneInkBounds(page, ids);
+      expect(rows).toHaveLength(ids.length);
+      for (const row of rows) {
+        expect(row.identifier.text).toBe(row.id);
+        expect(row.identifier.scrollWidth).toBeLessThanOrEqual(row.identifier.clientWidth);
+        for (const fact of [row.identifier, row.name, row.count]) {
+          expect(fact.text).not.toBe('');
+          expect(fact.left).toBeGreaterThanOrEqual(row.bounds.left);
+          expect(fact.right).toBeLessThanOrEqual(row.bounds.right);
+        }
+      }
+    };
+
+    await assertInkBounds();
+    await captureForDesignReview(page, {
+      route: '/agents',
+      state: `phone metadata fits at ${width}px`,
+      source: SOURCE,
+    });
+    await goOffline(context, pageErrors);
+    try {
+      await page.evaluate(() => window.dispatchEvent(new Event('offline')));
+      await expect(page.getByRole('region', { name: 'Connection problem' })).toBeVisible();
+      await assertInkBounds();
+    } finally {
+      await context.setOffline(false);
+    }
+  });
+}
 
 for (const width of [1280, 375] as const) {
   test.describe(`Agents loading at ${width}px`, () => {
