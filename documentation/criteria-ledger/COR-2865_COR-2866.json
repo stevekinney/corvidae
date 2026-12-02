@@ -1,0 +1,89 @@
+{
+  "issue": "COR-2865_COR-2866",
+  "branch": "worktree-agent-a0f9465e1bf64af05",
+  "checkedAt": "1f5cfbae7ab3c7e1dcf37d79e8f81e53303ee774",
+  "briefVersion": "9e867d440ce4",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "COR-2865 AC1",
+      "status": "met-on-branch",
+      "evidence": "handlers.workerd-suite.ts 'waits for every waitUntil promise'; handlers.integration.test.ts passes"
+    },
+    {
+      "id": "COR-2865 AC2",
+      "status": "met-on-branch",
+      "evidence": "handlers.workerd-suite.ts scheduled case asserts the D1 row"
+    },
+    {
+      "id": "COR-2865 AC3",
+      "status": "met-on-branch",
+      "evidence": "handlers.workerd-suite.ts queue case asserts every result field; runtime.test.ts covers ackAll and retryAll"
+    },
+    {
+      "id": "COR-2865 AC4",
+      "status": "met-on-branch",
+      "evidence": "workerd.integration.test.ts 'binds KV, a queue consumer and an auxiliary Worker' (producer to queue handler); handlers suite covers KV, producer and aux service binding"
+    },
+    {
+      "id": "COR-2865 AC5",
+      "status": "met-on-branch",
+      "evidence": "workerd.integration.test.ts applies two-file directory twice; sql-statements.test.ts covers each splitter exception; d1-migrations.test.ts missing directory"
+    },
+    {
+      "id": "COR-2865 AC6",
+      "status": "met-on-branch",
+      "evidence": "fixtures/wrangler/full.jsonc: wrangler-options.test.ts and workerd.integration.test.ts 'honors every key'; explicit option wins test"
+    },
+    {
+      "id": "COR-2865 AC7",
+      "status": "met-on-branch",
+      "evidence": "wrangler-options.test.ts unknown key and date cases; workerd.test.ts through withWorker/startWorker"
+    },
+    {
+      "id": "COR-2865 AC8",
+      "status": "met-on-branch",
+      "evidence": "README sections Binding options, Driving handlers, D1 migrations, Using a wrangler file"
+    },
+    {
+      "id": "COR-2866 AC1",
+      "status": "met-on-branch",
+      "evidence": "workflows.workerd-suite.ts 'starts through the binding and has its output once it completes'"
+    },
+    {
+      "id": "COR-2866 AC2",
+      "status": "met-on-branch",
+      "evidence": "binding handle case plus runtime.test.ts instrumentation cases"
+    },
+    {
+      "id": "COR-2866 AC3",
+      "status": "met-on-branch",
+      "evidence": "introspectWorkflowInstance cases and waitForStatus unit cases"
+    },
+    {
+      "id": "COR-2866 AC4",
+      "status": "met-on-branch",
+      "evidence": "suite 'uses a mocked step result, skips the sleep and makes no request'"
+    },
+    {
+      "id": "COR-2866 AC5",
+      "status": "met-on-branch",
+      "evidence": "suite 'errors the instance, which carries the mocked message'"
+    },
+    {
+      "id": "COR-2866 AC6",
+      "status": "met-on-branch",
+      "evidence": "suite errored and terminated rejection cases"
+    },
+    {
+      "id": "COR-2866 AC7",
+      "status": "met-on-branch",
+      "evidence": "suite 'leaves a new instance to run its real steps'; mutation control made 6 of 7 cases fail"
+    },
+    {
+      "id": "COR-2866 AC8",
+      "status": "met-on-branch",
+      "evidence": "README Mocking Workflow steps"
+    }
+  ]
+}
