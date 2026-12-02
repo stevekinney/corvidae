@@ -135,6 +135,12 @@ export const SAMPLE_WORLD_CHATS = {
     message: 'Please refund order 4472, $18.50.',
     title: 'Refund order 4472',
   },
+  /** A readable chat the disabled Demo plugin's Release helper leaves behind (rows 39c, 39m). */
+  releaseHelper: {
+    threadId: 'sample-chat-release-helper-held',
+    agent: 'demo:release-helper',
+    message: 'Draft notes for 2.4',
+  },
 } as const;
 
 /**
@@ -556,6 +562,33 @@ async function sayHelloChat({ host, runtime, director }: SessionContext): Promis
 }
 
 /**
+ * The Demo plugin was disabled after this chat began, so Release helper still has one readable
+ * chat even though it cannot start another. No task is invented while the plugin is unavailable.
+ */
+async function releaseHelperChatHeldByPlugin({ host, runtime }: SessionContext): Promise<void> {
+  const chat = SAMPLE_WORLD_CHATS.releaseHelper;
+  const store = host.bureau.internals.sessionStore;
+  if (store === undefined) throw new Error('The host has no session store.');
+  const previousTime = runtime.clock.now();
+  runtime.setTime(SAMPLE_WORLD_TIMES.releaseAsked);
+  try {
+    const conversation = new Conversation(undefined, { now: () => runtime.clock.nowISO() });
+    conversation.appendUserMessage(chat.message);
+    await store.save(
+      createAgentSession({
+        id: chat.threadId,
+        agentName: chat.agent,
+        conversationHistory: conversation.current,
+        metadata: { [SESSION_OWNER_METADATA_KEY]: ANONYMOUS_LOCAL_OWNER },
+        runs: [],
+      }),
+    );
+  } finally {
+    runtime.setTime(previousTime);
+  }
+}
+
+/**
  * The chat the person tries things in and deletes on Nov 1 at 4:12 PM: its title, which is its
  * first message, and the twelve messages it held (six of yours, six of the agent's).
  */
@@ -642,6 +675,7 @@ async function monday(
   const refund4472 = await pendingReviewOf(host, refundEarlier.threadId);
   const memories = await correctToolRunnerMemory(host, runtime, refund4472.runId);
   await writeReleaseHelperMemory(host, runtime);
+  await releaseHelperChatHeldByPlugin(context);
 
   // Decided in process, as you: the Bureau writes the refund's outcome into the chat and starts no
   // run, so the 4472 refund is one row on Runs (owner decision, COR-2423, 2026-11-19: All 19, Done

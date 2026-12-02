@@ -363,9 +363,9 @@ describe('the page of an agent a disabled plugin ships', () => {
       name: AGENT_PAGE_COPY.plugin.duplicate,
     });
     expect(duplicate.classList.contains('button-variant-secondary')).toBe(true);
-    // A secondary action is an icon: the name is the accessible name, never visible text.
-    expect(duplicate.hasAttribute('data-cinder-icon-only')).toBe(true);
-    expect(duplicate.textContent?.trim()).toBe('');
+    // A held agent names its one recovery action in full. Its New chat action cannot start a chat.
+    expect(duplicate.hasAttribute('data-cinder-icon-only')).toBe(false);
+    expect(duplicate.textContent?.trim()).toBe(AGENT_PAGE_COPY.plugin.duplicate);
     // The name shows in a Tooltip, not a native title, and the glyph is not CopyButton's "copy".
     expect(duplicate.hasAttribute('title')).toBe(false);
     expect(duplicate.closest('.cinder-tooltip-wrapper')).not.toBeNull();
