@@ -19,9 +19,10 @@ Declare `"@lostgradient/operative-openrouter": "workspace:*"` in the consuming w
 
 ## Behavior
 
-- Every request carries `provider: { data_collection: "deny" }`. The plugin configuration's `dataCollection: 'allow'` is the only way to send `"allow"`.
+- Every request carries `provider: { data_collection: "deny" }`. The plugin configuration's `dataCollection: 'allow'` is the only way to send `"allow"`. Set `providerRoute: { name, requireParameters: true }` to send the named upstream in `order`, set `allow_fallbacks: false`, and require the selected endpoint to support all request parameters.
 - An effort, steered or configured, goes as `reasoning: { effort }` with the same tier name, and only when the row for the model lists native effort. `reasoning_effort` is never sent, and `effectiveEffort` reports the tier sent or `none`.
 - No `stream_options` is sent: OpenRouter always reports usage. `prompt` excludes cached tokens, `cacheReadTokens` comes from `cached_tokens`, `cacheCreationTokens` from `cache_write_tokens`, and `reportedCost` from `usage.cost`. An absent field stays absent.
+- Whole and streamed responses expose `metadata.providerResponse` with OpenRouter's `id`, serving `model`, and serving `provider`; each value is `null` when OpenRouter omits it.
 - Every error is a `ProviderError` for `openrouter`. OpenRouter's own message is kept, so a refusal such as "No endpoints found matching your data policy" reaches the caller. A 429 is retryable; a 400, 401, 402 or 404 is not.
 - No attribution header is sent, and the provider never falls back to `OPENAI_API_KEY`: without a key it fails as a 401 before any request.
 - A response that stops at `finish_reason: "length"` with no content, as a reasoning model does under a tiny limit, is a response, not an error.

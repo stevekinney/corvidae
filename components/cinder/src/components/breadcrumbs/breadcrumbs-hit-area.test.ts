@@ -82,3 +82,13 @@ describe('Breadcrumbs overflow button hit area', () => {
     expect(list?.index).toBeGreaterThan(coarse.indexOf('.cinder-breadcrumbs__list:has('));
   });
 });
+
+test('coarse crumb links extend their clip and pseudo-element into the list’s touch room', () => {
+  const link = /\.cinder-breadcrumbs__link \{([^}]*)\}/su.exec(coarse)?.[1] ?? '';
+  expect(link).toContain(
+    '--_cinder-breadcrumbs-link-overhang: var(--_cinder-breadcrumbs-hit-overhang);',
+  );
+  expect(coarse).toContain(
+    '.cinder-breadcrumbs__list:has(> .cinder-breadcrumbs__item > .cinder-breadcrumbs__link),',
+  );
+});
