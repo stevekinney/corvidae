@@ -1,0 +1,115 @@
+name: COR-2779 exact delivery fixture receipts
+on:
+  push:
+    branches: [yes-chef/evidence/cor-2779-scoped-fixture-6f12d58e15f8]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  render:
+    name: Render default fixtures (${{ matrix.arm.name }}, ${{ matrix.pass }})
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        arm:
+          - name: before
+            revision: 7427aa6b6889deddb535becb0dffc7b4ee681602
+          - name: after
+            revision: 137a51ec3b8b8ba139600a89c490a35e1ad5231c
+        pass: [a, b]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ matrix.arm.revision }}
+          path: render-source
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version-file: package.json
+      - run: bun install --frozen-lockfile
+      - name: Capture and verify the complete selected frames
+        env:
+          RENDER_SHA: ${{ matrix.arm.revision }}
+        run: |
+          set -eu
+          test "$(git -C render-source rev-parse HEAD)" = "$RENDER_SHA"
+          renderer=testing/browser-fixtures/scripts/render-fixtures-ci.ts
+          bun "$renderer" render --shard=1/1 --out "$RUNNER_TEMP/visual-input/one" --source-directory render-source --components breadcrumbs
+          bun "$renderer" merge --in "$RUNNER_TEMP/visual-input" --out "$RUNNER_TEMP/visual-output" --sha "$RENDER_SHA" --shard-total 1 --components breadcrumbs
+          bun "$renderer" verify-run --in "$RUNNER_TEMP/visual-output" --sha "$RENDER_SHA"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: frames-${{ matrix.arm.name }}-${{ matrix.pass }}
+          path: ${{ runner.temp }}/visual-output/
+          if-no-files-found: error
+  compare:
+    needs: render
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version-file: package.json
+      - run: bun install --frozen-lockfile
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: frames-before-a
+          path: ${{ runner.temp }}/visual-before
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: frames-after-a
+          path: ${{ runner.temp }}/visual-after
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: frames-before-b
+          path: ${{ runner.temp }}/visual-before-repeat
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: frames-after-b
+          path: ${{ runner.temp }}/visual-after-repeat
+      - name: Compare fixture images
+        id: compare
+        env:
+          BASE_SHA: 7427aa6b6889deddb535becb0dffc7b4ee681602
+          HEAD_SHA: 137a51ec3b8b8ba139600a89c490a35e1ad5231c
+          SELECTION: '{"changedInterfacePaths":["components/cinder/src/components/breadcrumbs/breadcrumbs.css"],"selectedSpecifications":[],"fixtureComponentSlugs":["breadcrumbs"],"armComponentSlugs":{"before":["breadcrumbs"],"after":["breadcrumbs"]}}'
+          REQUIRE_IDENTICAL: 'true'
+        run: |
+          printf '%s\n' "$SELECTION" > "$RUNNER_TEMP/visual-selection.json"
+          strict=()
+          if [[ "$REQUIRE_IDENTICAL" == true ]]; then
+            strict+=(--require-identical)
+          fi
+          output="$RUNNER_TEMP/visual-diff"
+          result=0
+          bun testing/browser-fixtures/scripts/visual-diff.ts \
+            --before "$RUNNER_TEMP/visual-before" --after "$RUNNER_TEMP/visual-after" \
+            --before-repeat "$RUNNER_TEMP/visual-before-repeat" --after-repeat "$RUNNER_TEMP/visual-after-repeat" \
+            --before-sha "$BASE_SHA" --after-sha "$HEAD_SHA" --out "$output" \
+            --selection "$RUNNER_TEMP/visual-selection.json" "${strict[@]}" || result=$?
+          report="$output/diff-report.json"
+          if [[ ! -f "$report" ]]; then
+            echo "Fixture comparison did not produce a report." >&2
+            exit 1
+          fi
+          jq '{beforeSha, afterSha, counts, scope, repeatStatus: .repeatEvidence.status, affected: .repeatEvidence.affected}' "$report" >> "$GITHUB_STEP_SUMMARY"
+          digest="$(sha256sum "$report")"
+          printf '\nReport SHA-256 %s\n' "${digest%% *}" >> "$GITHUB_STEP_SUMMARY"
+          printf 'report=true\n' >> "$GITHUB_OUTPUT"
+          exit "$result"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() && steps.compare.outputs.report == 'true' }}
+        with:
+          name: visual-diff-${{ github.run_id }}
+          overwrite: true
+          path: ${{ runner.temp }}/visual-diff/
+          if-no-files-found: error
