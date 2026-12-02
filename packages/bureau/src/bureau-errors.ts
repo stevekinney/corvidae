@@ -1,8 +1,8 @@
 import { type SignedPendingToolApproval } from 'armorer';
-import type { ResolveReviewResult } from './bureau-types/reviews.ts';
-import { formatReviewAnswerIssues, type ReviewAnswerIssue } from './review-answer';
 import type { BureauToolbox } from './runtime-composition-types';
+import { formatReviewAnswerIssues, type ReviewAnswerIssue } from './review-answer';
 import { type TaskRespondRefusal } from './tasks/respond-to-task';
+import type { ResolveReviewResult } from './bureau-types/reviews.ts';
 
 /**
  * Discriminates *why* a `BureauError` with code `NOT_CONFIGURED` was thrown.
@@ -17,7 +17,6 @@ export type BureauErrorNotConfiguredSubject =
   | 'durable'
   | 'persistence'
   | 'approval'
-  | 'saved-agent-rename'
   /** COR-1920: a secret answer arrived, and the Bureau has no `answerEncryption` key or no storage for it. */
   | 'encryption';
 

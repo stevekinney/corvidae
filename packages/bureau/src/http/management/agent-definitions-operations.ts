@@ -861,7 +861,14 @@ const agentDefinitionsRenameOperation = defineOperation<
       }
       return { from, to, sourceHash, phase };
     } catch (error) {
-      return faultOf(error, input.id, input.expectedHash);
+      return faultOf(
+        bureauFaultOf(error, {
+          forms: { UNSUPPORTED_CAPABILITY: 'unsupported-capability' },
+          capability: 'saved-agent-rename',
+        }),
+        input.id,
+        input.expectedHash,
+      );
     }
   },
 });

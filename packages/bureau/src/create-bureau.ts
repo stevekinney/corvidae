@@ -1,6 +1,15 @@
 import { createHash } from 'node:crypto';
 
-import type { PluginHost } from '@lostgradient/interborough-plugin';
+import {
+  resolveWorkspaceOwner,
+  runtimeWorkspaceOwnerAuthority,
+} from './http/workspace-principal.ts';
+import { reviewedProvenanceOf } from './reviewed-provenance.ts';
+import { isTaskOrigin } from './task-origin.ts';
+import {
+  recoveredReservedSessionOrListed,
+  reservedStartCapability,
+} from './reserved-review-recovery.ts';
 import {
   CompletableEventTarget,
   createDefaultRuntimeServices,
@@ -12,8 +21,13 @@ import {
   type ActiveRun,
   type AgentRun,
   type AgentSession,
-  type BackendDescriptor,
   type ChildSignalContract,
+  // COR-625: operative's OBJECT-form cleanup acknowledgement, aliased on
+  // import because `./types` exports an unrelated string-union type under
+  // the same name (armorer's shutdown-owner outcome vocabulary). The two are
+  // genuinely different values and must not shadow each other here.
+  type CleanupAcknowledgement as RunCleanupAcknowledgement,
+  type BackendDescriptor,
   createAgentRunEventRegistry,
   createFlowController,
   createSessionInputDeliveryStore,
@@ -23,16 +37,10 @@ import {
   hasDefinitionResolver,
   type JSONValue,
   OPERATIVE_RESOLVE_RUN_OPTIONS,
-  type OperativeHookMap,
-  type PeerCallJournal,
-  readDurableRunResult,
   readGenerationProfile,
   resolvesOwnGuardrails,
-  // COR-625: operative's OBJECT-form cleanup acknowledgement, aliased on
-  // import because `./types` exports an unrelated string-union type under
-  // the same name (armorer's shutdown-owner outcome vocabulary). The two are
-  // genuinely different values and must not shadow each other here.
-  type CleanupAcknowledgement as RunCleanupAcknowledgement,
+  RunRegisteredEvent as StoreRunRegisteredEvent,
+  RunRemovedEvent as StoreRunRemovedEvent,
   ScheduleAttemptedEvent,
   ScheduleCompletedEvent,
   ScheduleFailedEvent,
@@ -42,371 +50,12 @@ import {
   SessionOutboxAppendedEvent,
   type SessionSummary,
   type SteeringRequestedValue,
+  type PeerCallJournal,
   type Store,
   StoreActionEvent,
-  RunRegisteredEvent as StoreRunRegisteredEvent,
-  RunRemovedEvent as StoreRunRemovedEvent,
+  readDurableRunResult,
+  type OperativeHookMap,
 } from '@lostgradient/operative';
-import { MemoryStorage, textValueStore } from '@lostgradient/storage';
-import { type Engine, KEYS, Mailbox, type RecoveredWorkflowInfo } from '@lostgradient/weft';
-import { type Tool, type ToolRequestContext } from 'armorer';
-import {
-  type AgentDefinitions,
-  type AgentNames,
-  createAgentCatalog,
-  type CreateAgentCatalogOptions,
-} from './agent-catalog';
-import { definitionDrift } from './agent-definition-pin';
-import { type AgentDisabledStore, createAgentDisabledStore } from './agent-disabled-store';
-import { type AgentFileDefinitionInput, AgentSnapshotError, guardrailIdOf } from './agent-file';
-import {
-  createAgentFileCatalog,
-  type FileAgentBinding,
-  readFileAgentBinding,
-} from './agent-file-catalog';
-import { createFileAgentRuntime, type FileAgentRuntime } from './agent-file-runtime';
-import type { AgentReferenceDocument } from './agent-file-writer';
-import { renameHookScope, renameWorkflowAgent } from './agent-id-rename-dependencies';
-import { createAgentIdRenameExecutor } from './agent-id-rename-executor';
-import { createAgentIdRenameStore } from './agent-id-rename-store';
-import { createAgentOverrideStore } from './agent-override-store';
-import { findAgentReferences } from './agent-references';
-import { createAgentSnapshotStore } from './agent-snapshot-store';
-import { agentTaintThresholdField } from './agent-taint-threshold.ts';
-import { createTryAgents, isTryAgentName } from './agent-try';
-import { bureauOwnTools, withAgentsBuiltFromBureauTools } from './agents-with-bureau-tools';
-import { createPendingApprovalPersistHook, NotifyingReviewIdSet } from './approval-state-records';
-import { createAssetClaimReconciler } from './asset-claim-reconciliation';
-import { createAssetTools } from './asset-tools';
-import { createAssetService } from './assets/asset-service';
-import {
-  createAssetContentSourceResolver,
-  createMcpResourceContentSourceResolver,
-} from './assets/content-source-resolver';
-import { createAssetGeneratedMediaAdmitter } from './assets/generated-media-admitter';
-import { runRowHolderId, sessionRowHolderId } from './assets/row-asset-claims';
-import type { AssetService } from './assets/types';
-import { everySchedule, readAttention } from './attention-feed';
-import { type AuditTrail, computeInitialAuditSequence, createAuditTrail } from './audit-trail';
-import { createAudit } from './audit/create-audit';
-import { catalogRunGuardrailsContext, createCatalogDispatcher } from './bureau-catalog-dispatch';
-import {
-  assertMemoryTenantIsStable,
-  assertNoMemoryToolCollision,
-  BUREAU_AGENT_NAME,
-  type BureauConstruction,
-  composeHooks,
-  createBureauMemoryTools,
-  createSessionPersistenceSleep,
-  createShutdownTimeoutSleep,
-  detachBestEffortPromise,
-  FIRE_REVIEW_RECONCILIATION_MAXIMUM_DELAY_MILLISECONDS,
-  notifyPeerCallsReady,
-  rejectHooksWithoutStorage,
-  rejectOptInToolOption,
-  resumeHooks,
-  SESSION_PERSISTENCE_MAXIMUM_ATTEMPTS,
-  SESSION_PERSISTENCE_RETRY_DELAY_MILLISECONDS,
-  snapshotAnswerEncryption,
-  snapshotWorkspaceOptions,
-  taskRetentionOf,
-  validateExpiredRecordsOption,
-  wantsWebhookNotifier,
-  watcherHealthOf,
-  webhookNotifierOptionsOf,
-  withLayeredSources,
-  withPluginContentLayers,
-} from './bureau-construction-support';
-import { BureauError, TaskRespondError, toBadRequest } from './bureau-errors';
-import { createBureauEventFeed } from './bureau-event-feed.ts';
-import { createBureauEventFormatter } from './bureau-event-formatting.ts';
-import {
-  createDiagnosticDispatcher,
-  forwardAssetEvents,
-  forwardDefinitionChanges,
-  forwardHostEvents,
-  forwardMemoryGovernance,
-  forwardMissedFires,
-  forwardSkillChanges,
-  forwardWorkflowVersionMismatches,
-  subscribeEventFeed,
-} from './bureau-event-forwarders.ts';
-import {
-  type ApprovalPersistencePeers,
-  createApprovalPersistence,
-} from './bureau-seams/approval-persistence';
-import {
-  type ApprovedToolScanPeers,
-  createApprovedToolScan,
-} from './bureau-seams/approved-tool-scan';
-import { type ChildRunsPeers, createChildRuns } from './bureau-seams/child-runs';
-import {
-  type BureauCore,
-  type SessionDeletionRecord,
-  type SteeringCursor,
-  type SteeringPoller,
-} from './bureau-seams/core';
-import { createDurableRecovery, type DurableRecoveryPeers } from './bureau-seams/durable-recovery';
-import { createEventHistoryReads, type EventHistoryPeers } from './bureau-seams/event-history';
-import {
-  createFireApprovalRestore,
-  type FireApprovalRestorePeers,
-} from './bureau-seams/fire-approval-restore';
-import { createLiveFrames, type LiveFramesPeers } from './bureau-seams/live-frames';
-import { createMaintenance, type MaintenancePeers } from './bureau-seams/maintenance';
-import { createOutbox, type OutboxPeers } from './bureau-seams/outbox';
-import { createRecoveredRuns, type RecoveredRunsPeers } from './bureau-seams/recovered-runs';
-import {
-  createReviewAnnouncements,
-  type ReviewAnnouncementsPeers,
-} from './bureau-seams/review-announcements';
-import { createReviewRecords, type ReviewRecordsPeers } from './bureau-seams/review-records';
-import {
-  createReviewResolution,
-  type ReviewResolutionPeers,
-} from './bureau-seams/review-resolution';
-import { createRunBookkeeping, type RunBookkeepingPeers } from './bureau-seams/run-bookkeeping';
-import { createRunCreation, type RunCreationPeers } from './bureau-seams/run-creation';
-import { createRunOperations, type RunOperationsPeers } from './bureau-seams/run-operations';
-import { createRunOwnership, type RunOwnershipPeers } from './bureau-seams/run-ownership';
-import {
-  createScheduleOperations,
-  type ScheduleOperationsPeers,
-} from './bureau-seams/schedule-operations';
-import { createSessionDiscard, type SessionDiscardPeers } from './bureau-seams/session-discard';
-import { createSessionForks, type SessionForksPeers } from './bureau-seams/session-forks';
-import {
-  createSessionInputAdmission,
-  type SessionInputAdmissionPeers,
-} from './bureau-seams/session-input-admission';
-import {
-  createSessionInputGates,
-  type SessionInputGatesPeers,
-} from './bureau-seams/session-input-gates';
-import {
-  createSessionRegeneration,
-  type SessionRegenerationPeers,
-} from './bureau-seams/session-regeneration';
-import { createSessionRestore, type SessionRestorePeers } from './bureau-seams/session-restore';
-import { createSessionResume, type SessionResumePeers } from './bureau-seams/session-resume';
-import { createSessions, type SessionsPeers } from './bureau-seams/sessions';
-import { createShutdown, type ShutdownPeers } from './bureau-seams/shutdown';
-import {
-  createSteeringAdmission,
-  type SteeringAdmissionPeers,
-} from './bureau-seams/steering-admission';
-import { createSteeringLog, type SteeringLogPeers } from './bureau-seams/steering-log';
-import { createTaskStart, type TaskStartPeers } from './bureau-seams/task-start';
-import {
-  createTerminalSessions,
-  type TerminalSessionsPeers,
-} from './bureau-seams/terminal-sessions';
-import { createSessionPersistence } from './bureau-session-persistence';
-import type { ContextDeletionReport } from './bureau-types/contexts';
-import type { Bureau, BureauRecoveryReport, BureauShutdownReport } from './bureau-types/facade';
-import type { ServerFrame } from './bureau-types/frames';
-import type { BureauOptions } from './bureau-types/options';
-import {
-  DEFAULT_PRINCIPAL_SESSION_INPUT_BACKLOG_LIMIT,
-  DEFAULT_SESSION_INPUT_BACKLOG_LIMIT,
-} from './bureau-types/options';
-import type {
-  ApprovalDecisionSurface,
-  PendingReview,
-  ResolvedReview,
-  ResolveReviewInput,
-} from './bureau-types/reviews';
-import {
-  createCatalogAssetReleaseDrain,
-  createCatalogRunAssetReleaser,
-  createRecoveredRunReleaseListener,
-} from './catalog-run-asset-release';
-import {
-  createCatalogRunSettlementHook,
-  createCatalogSettlementTracker,
-  type DurableEnd,
-  type DurableEndReader,
-} from './catalog-run-settlement';
-import { createCatalogTaskSettler } from './catalog-task-settlement';
-import { purgeChatAssets } from './chat-asset-purge';
-import { createChatContentPurge } from './chat-content-purge';
-import { purgeChatLedgerEntries } from './chat-ledger-purge';
-import { purgeChatMemories } from './chat-memory-purge';
-import { purgeReviewRecords } from './chat-review-purge';
-import { createChatSpendLedger } from './chat-spend-ledger';
-import { announceChildOnParent } from './child-announcement';
-import { createChildRunTools } from './child-run-tools';
-import { type BureauChildren, type ChildTopology, createChildTopology } from './child-topology';
-import { createChildTopologyStore } from './child-topology-store';
-import { createRunCreationLedger, type RunCreationObservation } from './command-ledger';
-import { shutdownThenRethrow } from './composition-failure';
-import { createContexts } from './contexts/create-contexts';
-import { createAgentDiscoveryTool } from './create-agent-discovery-tool';
-import {
-  createDecisions,
-  decisionModelNames,
-  validateDecisionsModelChoice,
-  validateDecisionsOptions,
-} from './decisions/create-decisions';
-import { createLateDecisions } from './decisions/late-decisions';
-import { recoverDeletionReleases } from './deletion-release';
-import { admitsRunOnDisabledAgent } from './disabled-agent-admission';
-import {
-  createDurableEventHistory,
-  createDurableEventProducer,
-  type DurableEventHistory,
-  type DurableEventProducer,
-} from './durable-event-history';
-import { isCommittedElsewhere, terminalActionTimestamp } from './durable-run-waits';
-import { createEngineRunTasksOf } from './engine-run-tasks';
-import { createEventTimestampResolver } from './event-timestamp';
-import {
-  ActionEvent,
-  type BureauEventMap,
-  DiagnosticEvent,
-  NotificationCreatedEvent,
-  ReviewApprovedEvent,
-  ReviewDeniedEvent,
-  ReviewRejectedEvent,
-  ReviewRequestedEvent,
-  RunRegisteredEvent,
-  RunRemovedEvent,
-  SessionTaintEvent,
-  TaskCleanupAcknowledgedEvent,
-  TriggerLifecycleEvent,
-} from './events';
-import {
-  createFireReviewFollower,
-  type FireReviewFollower,
-  trackFireReviewFollower,
-} from './fire-review-follower';
-import { createFireReviewSeeds, trackFireReviewSeeds } from './fire-review-seeds';
-import { createGoalAttemptFenceHost } from './goal-attempt-fence';
-import { createGoalWorkflowHost } from './goal-ports';
-import { attemptAgentName } from './goal-state';
-import type { BureauGoals } from './goal-types';
-import { createGoalValidatorCatalog } from './goal-validator-catalog';
-import { createGoalForPlugin } from './goals';
-import { composeBureauGoals } from './goals-composition';
-import { createGuardrailFileCatalog, type GuardrailFileCatalog } from './guardrail-file-catalog';
-import { type CreatedHooks } from './hooks/create-hooks';
-import { reconcilePluginHooks } from './hooks/reconcile-plugin-hooks';
-import { createRunHookOrigins } from './hooks/run-hook-origins';
-import { workspaceHookEvents } from './hooks/workspace-hook-events.ts';
-import {
-  resolveWorkspaceOwner,
-  runtimeWorkspaceOwnerAuthority,
-} from './http/workspace-principal.ts';
-import { validateHumanInputOption } from './human-input-option';
-import { createBureauInteractiveSurfaces } from './interactive-surface/bureau-wiring';
-import { auditMemoryCorrections } from './memory-correction-audit.ts';
-import { createMemoryEmbedderSetting, type MemoryEmbedderSetting } from './memory-embedder-setting';
-import {
-  createModels,
-  findDecisionRow,
-  type Models,
-  validateModelsOptions,
-} from './models/create-models';
-import { createNotifications } from './notifications/create-notifications';
-import {
-  validateChildrenOption,
-  validateLogsMaximumLinesPerRun,
-  validateRetentionOptions,
-  validateSessionInputBacklogLimit,
-} from './option-validators.ts';
-import { forwardOwnerFileChanges, openOwnerFileCatalog } from './owner-file-startup';
-import { ownerGuardrailRows } from './owner-guardrails';
-import { ANONYMOUS_LOCAL_OWNER, ownerOrLocal, SCHEDULER_ACTOR } from './owner-of-record';
-import {
-  BUREAU_PLUGIN_NAME,
-  validateBuiltInPluginOptions,
-  withBuiltInPlugin,
-} from './plugins/bureau-plugin';
-import { composePlugins } from './plugins/compose-plugins';
-import { createPluginEventPublisher } from './plugins/plugin-event-publish';
-import { createPluginDecide } from './plugins/plugin-host-decisions';
-import { createPluginRegistry, hostGuardrailRows } from './plugins/plugin-registry';
-import { createAbandonedTaskSweeper, openProcessLease } from './process-lease';
-import { recordedRunEvent as recordedRunEventOf } from './recorded-run-events.ts';
-import {
-  dedupeRecoveryPerRunFailures,
-  hasRecoverableTransportAuthority,
-} from './recovered-run-classification';
-import {
-  recoveredReservedSessionOrListed,
-  reservedStartCapability,
-} from './reserved-review-recovery.ts';
-import { createResolvedReviewStore } from './resolved-review-record';
-import { createReviewDecisionRecords } from './review-decision-record';
-import { reviewedProvenanceOf } from './reviewed-provenance.ts';
-import { createReviews } from './reviews/create-reviews';
-import {
-  createRunAuthorityValidator,
-  mayRunUseSharedConfiguration,
-  validateRunWorkspaceAuthority,
-} from './run-authority.ts';
-import { disposeRunEventFeed } from './run-event-feed-attachment.ts';
-import { readRunVerdicts } from './run-failure-verdicts';
-import { createRunHumanWaits } from './run-human-waits';
-import { createMaintenanceMemoryAuthority } from './run-memory';
-import { announceRunOutcome } from './run-outcome-announcement.ts';
-import { createRunOutcomeDetails, peekTaskFailure } from './run-outcome-details.ts';
-import { createTasksRespondLedger, validateAgentRunInput } from './run-request-validation';
-import { isSettlingRunAction } from './run-settlement';
-import { runStatusOfTask, serveRunTimeline } from './run-timeline';
-import { createRunTimelineTool } from './run-timeline-tool';
-import { createRuntimeComposition } from './runtime-composition';
-import type {
-  BureauToolbox,
-  CatalogAgentRunOptionsResolution,
-  ScheduledFireNotice,
-  ScheduledFireServicesNotice,
-  ScheduledFireSettlement,
-  ScheduledSessionNotice,
-} from './runtime-composition-types';
-import {
-  admitSavedAgentHookWrite,
-  admitSavedAgentWorkflowWrites,
-} from './saved-agent-rename-admissions';
-import { rewriteSavedAgentScheduleReferences } from './saved-agent-schedule-rewrite';
-import {
-  attributeScheduledFire,
-  recordScheduleFired,
-  releaseScheduledFire as releaseScheduledFireAttribution,
-} from './scheduled-fire-record';
-import {
-  endContinuingScheduledFire,
-  type ScheduledFireReviewState,
-  trackScheduledFireReviewState,
-} from './scheduled-fire-review-state';
-import { createSchedules } from './schedules/create-schedules';
-import { createScorerSampler, type ScorerSampler } from './scorers';
-import { type SecretAnswerAuditEntry, secretResolverOf } from './secret-answers';
-import {
-  resolveDiagnosticSink,
-  type RunAttribution,
-  serializeRunState,
-  serializeUnknownError,
-} from './serialization';
-import { isPlainAuthorityRecord } from './session-authority';
-import { createDiscardLedger } from './session-discard';
-import { createForkLedger } from './session-fork';
-import { SESSION_INPUT_DELIVERY_RETENTION_MS } from './session-input-durability';
-import { createSessionInputSettlement } from './session-input-settlement';
-import { generateSessionOutboxDrainOwnerSuffix } from './session-outbox-drain-owner-suffix';
-import { createRegenerateLedger } from './session-regenerate';
-import { createSettings, type SettingsComposition } from './settings/create-settings';
-import { builtInSettingDefaults } from './settings/setting-defaults';
-import {
-  bootSettings,
-  enginePatchOf,
-  modelPolicyOf,
-  settingsDefaultsOf,
-  toolGrantOf,
-  validateSettingsOptions,
-} from './settings/settings-options';
-import { createSettingsTools } from './settings/settings-tools';
-import { decisionModelFailures, summarizerFailures } from './settings/settings-validation';
 import {
   createSkillArtifactLoader,
   SkillActivatedEvent,
@@ -415,47 +64,398 @@ import {
   SkillLoadedEvent,
   SkillRejectedEvent,
 } from './skills';
+import { MemoryStorage, textValueStore } from '@lostgradient/storage';
+import { type Engine, KEYS, Mailbox, type RecoveredWorkflowInfo } from '@lostgradient/weft';
+import { type Tool, type ToolRequestContext } from 'armorer';
+import type { PluginHost } from '@lostgradient/interborough-plugin';
+import { shutdownThenRethrow } from './composition-failure';
+import {
+  BUREAU_PLUGIN_NAME,
+  validateBuiltInPluginOptions,
+  withBuiltInPlugin,
+} from './plugins/bureau-plugin';
+import { bureauOwnTools, withAgentsBuiltFromBureauTools } from './agents-with-bureau-tools';
+import { composePlugins } from './plugins/compose-plugins';
+import { createAgentDiscoveryTool } from './create-agent-discovery-tool';
+import { createChildRunTools } from './child-run-tools';
+import { createAssetTools } from './asset-tools';
+import { createPluginEventPublisher } from './plugins/plugin-event-publish';
+import { createPluginDecide } from './plugins/plugin-host-decisions';
+import { createPluginRegistry, hostGuardrailRows } from './plugins/plugin-registry';
+import { createGoalForPlugin } from './goals';
+import {
+  type AgentDefinitions,
+  type AgentNames,
+  createAgentCatalog,
+  type CreateAgentCatalogOptions,
+} from './agent-catalog';
+import { definitionDrift } from './agent-definition-pin';
+import { AgentSnapshotError, guardrailIdOf, type AgentFileDefinitionInput } from './agent-file';
+import type { AgentReferenceDocument } from './agent-file-writer';
+import { createTryAgents, isTryAgentName } from './agent-try';
+import {
+  createAgentFileCatalog,
+  type FileAgentBinding,
+  readFileAgentBinding,
+} from './agent-file-catalog';
+import { createFileAgentRuntime, type FileAgentRuntime } from './agent-file-runtime';
+import { createAgentIdRenameExecutor } from './agent-id-rename-executor';
+import { createAgentIdRenameStore } from './agent-id-rename-store';
+import { renameHookScope, renameWorkflowAgent } from './agent-id-rename-dependencies';
+import { findAgentReferences } from './agent-references';
+import { createAgentSnapshotStore } from './agent-snapshot-store';
+import { createAssetService } from './assets/asset-service';
+import {
+  createAssetContentSourceResolver,
+  createMcpResourceContentSourceResolver,
+} from './assets/content-source-resolver';
+import { createAssetGeneratedMediaAdmitter } from './assets/generated-media-admitter';
+import { runRowHolderId, sessionRowHolderId } from './assets/row-asset-claims';
+import { validateHumanInputOption } from './human-input-option';
+import {
+  validateChildrenOption,
+  validateLogsMaximumLinesPerRun,
+  validateRetentionOptions,
+  validateSessionInputBacklogLimit,
+} from './option-validators.ts';
+import type { AssetService } from './assets/types';
+import { createAssetClaimReconciler } from './asset-claim-reconciliation';
+import { purgeChatAssets } from './chat-asset-purge';
+import { purgeChatMemories } from './chat-memory-purge';
+import { type AuditTrail, computeInitialAuditSequence, createAuditTrail } from './audit-trail';
+import { catalogRunGuardrailsContext, createCatalogDispatcher } from './bureau-catalog-dispatch';
+import { createBureauEventFeed } from './bureau-event-feed.ts';
+import { createBureauEventFormatter } from './bureau-event-formatting.ts';
+import {
+  createDiagnosticDispatcher,
+  forwardAssetEvents,
+  forwardDefinitionChanges,
+  forwardSkillChanges,
+  forwardMemoryGovernance,
+  forwardHostEvents,
+  forwardMissedFires,
+  forwardWorkflowVersionMismatches,
+  subscribeEventFeed,
+} from './bureau-event-forwarders.ts';
+import { publishWorkflowScheduleOutcomes } from './workflow-schedule-outcomes';
+import { announceTransitions } from './steering-transition-events';
+import { auditMemoryCorrections } from './memory-correction-audit.ts';
+import { createSessionPersistence } from './bureau-session-persistence';
+import { type BureauChildren, type ChildTopology, createChildTopology } from './child-topology';
+import { announceChildOnParent } from './child-announcement';
+import { createChildTopologyStore } from './child-topology-store';
+import { createRunCreationLedger, type RunCreationObservation } from './command-ledger';
+import {
+  createDurableEventHistory,
+  createDurableEventProducer,
+  type DurableEventHistory,
+  type DurableEventProducer,
+} from './durable-event-history';
+import { createEventTimestampResolver } from './event-timestamp';
+import {
+  ActionEvent,
+  type BureauEventMap,
+  ReviewApprovedEvent,
+  ReviewRequestedEvent,
+  ReviewDeniedEvent,
+  ReviewRejectedEvent,
+  RunRegisteredEvent,
+  RunRemovedEvent,
+  NotificationCreatedEvent,
+  SessionTaintEvent,
+  TaskCleanupAcknowledgedEvent,
+  TriggerLifecycleEvent,
+  DiagnosticEvent,
+} from './events';
+import { createGoalAttemptFenceHost } from './goal-attempt-fence';
+import { createGoalWorkflowHost } from './goal-ports';
+import { attemptAgentName } from './goal-state';
+import type { BureauGoals } from './goal-types';
+import { createGoalValidatorCatalog } from './goal-validator-catalog';
+import { createGuardrailFileCatalog, type GuardrailFileCatalog } from './guardrail-file-catalog';
+import { ownerGuardrailRows } from './owner-guardrails';
+import { forwardOwnerFileChanges, openOwnerFileCatalog } from './owner-file-startup';
 import type { GuardrailSource, ValidatorSource } from './sources/definition-source';
+import { createValidatorFileCatalog, type ValidatorFileCatalog } from './validator-file-catalog';
+import { createWorkflowContributions } from './workflow-contributions';
+import { composeBureauGoals } from './goals-composition';
+import { createAbandonedTaskSweeper, openProcessLease } from './process-lease';
+import {
+  createDecisions,
+  decisionModelNames,
+  validateDecisionsModelChoice,
+  validateDecisionsOptions,
+} from './decisions/create-decisions';
+import { createLateDecisions } from './decisions/late-decisions';
+import { createSettings, type SettingsComposition } from './settings/create-settings';
+import { builtInSettingDefaults } from './settings/setting-defaults';
+import { decisionModelFailures, summarizerFailures } from './settings/settings-validation';
+import { createMemoryEmbedderSetting, type MemoryEmbedderSetting } from './memory-embedder-setting';
+import {
+  bootSettings,
+  enginePatchOf,
+  modelPolicyOf,
+  settingsDefaultsOf,
+  toolGrantOf,
+  validateSettingsOptions,
+} from './settings/settings-options';
+import {
+  createModels,
+  findDecisionRow,
+  validateModelsOptions,
+  type Models,
+} from './models/create-models';
+import { createScorerSampler, type ScorerSampler } from './scorers';
+import { agentTaintThresholdField } from './agent-taint-threshold.ts';
+import { disposeRunEventFeed } from './run-event-feed-attachment.ts';
+import { recordedRunEvent as recordedRunEventOf } from './recorded-run-events.ts';
+import { announceRunOutcome } from './run-outcome-announcement.ts';
+import { createRunOutcomeDetails, peekTaskFailure } from './run-outcome-details.ts';
+import type {
+  BureauToolbox,
+  CatalogAgentRunOptionsResolution,
+  ScheduledFireNotice,
+  ScheduledFireServicesNotice,
+  ScheduledFireSettlement,
+  ScheduledSessionNotice,
+} from './runtime-composition-types';
+import { createRuntimeComposition } from './runtime-composition';
+import { createMaintenanceMemoryAuthority } from './run-memory';
+import {
+  resolveDiagnosticSink,
+  type RunAttribution,
+  serializeRunState,
+  serializeUnknownError,
+} from './serialization';
+import { createCatalogTaskSettler } from './catalog-task-settlement';
+import {
+  createCatalogAssetReleaseDrain,
+  createCatalogRunAssetReleaser,
+  createRecoveredRunReleaseListener,
+} from './catalog-run-asset-release';
+import {
+  createCatalogRunSettlementHook,
+  type DurableEnd,
+  type DurableEndReader,
+  createCatalogSettlementTracker,
+} from './catalog-run-settlement';
+import {
+  createTaskRegistry,
+  originatingMessageText,
+  settledTaskState,
+  TASK_ARTIFACT_TEXT_LIMIT,
+  TASK_STATUS_MESSAGE_LIMIT,
+  type LiveTask,
+  type TaskRegistry,
+  type TaskToolGrant,
+} from './task-registry';
+import { createTaskResync, type TaskResync } from './task-resync';
+import { createEngineRunTasksOf } from './engine-run-tasks';
+import { ANONYMOUS_LOCAL_OWNER, ownerOrLocal, SCHEDULER_ACTOR } from './owner-of-record';
+import { storedScheduleInput, workflowScheduleBinding } from './workflow-schedule';
+import {
+  createWorkflowRuntime,
+  payloadMaximumBytesOf,
+  type WorkflowRuntime,
+} from './workflow-runtime';
+import { createBureauWorkerDeployments } from './worker-deployments';
+import { everySchedule, readAttention } from './attention-feed';
+import { readRunVerdicts } from './run-failure-verdicts';
+import { createRunTimelineTool } from './run-timeline-tool';
+import { runStatusOfTask, serveRunTimeline } from './run-timeline';
+import { createTasksExplainTool } from './tasks-explain-tool';
+import { createWorkflowTools } from './workflow-tools';
+import { createSettingsTools } from './settings/settings-tools';
+import { createWorkflowRevisionLedger } from './workflow-revision-ledger';
+import { createWorkflowRetryReceipts } from './workflow-retry-receipts';
+import { createWorkflowScheduleHolds } from './workflow-schedule-holds';
+import { createAgentOverrideStore } from './agent-override-store';
+import { type AgentDisabledStore, createAgentDisabledStore } from './agent-disabled-store';
+import { createWorkflowSnapshotStore } from './workflow-snapshot-store';
+import { createWorkflowDocumentHost } from './workflow-host';
+import { createFireReviewSeeds, trackFireReviewSeeds } from './fire-review-seeds';
+import {
+  createFireReviewFollower,
+  type FireReviewFollower,
+  trackFireReviewFollower,
+} from './fire-review-follower';
+import { createBureauInteractiveSurfaces } from './interactive-surface/bureau-wiring';
+import {
+  endContinuingScheduledFire,
+  type ScheduledFireReviewState,
+  trackScheduledFireReviewState,
+} from './scheduled-fire-review-state';
+import {
+  attributeScheduledFire,
+  recordScheduleFired,
+  releaseScheduledFire as releaseScheduledFireAttribution,
+} from './scheduled-fire-record';
+import { isPlainAuthorityRecord } from './session-authority';
+import { createReviewDecisionRecords } from './review-decision-record';
+import { createResolvedReviewStore } from './resolved-review-record';
+import { type SecretAnswerAuditEntry, secretResolverOf } from './secret-answers';
+import { createRunHumanWaits } from './run-human-waits';
+import { createWorkflowReviewWaits } from './workflow-review-waits';
+import { createChatSpendLedger } from './chat-spend-ledger';
+import { SESSION_INPUT_DELIVERY_RETENTION_MS } from './session-input-durability';
+import { createSessionInputSettlement } from './session-input-settlement';
+import { generateSessionOutboxDrainOwnerSuffix } from './session-outbox-drain-owner-suffix';
+import { createForkLedger } from './session-fork';
+import { createRegenerateLedger } from './session-regenerate';
+import { createDiscardLedger } from './session-discard';
 import {
   type BureauSteeringGate,
   createSteeringCommandLedger,
   type SteeringCommandAdmissionOutcome,
   type SteeringGateTransition,
 } from './steering';
-import { announceTransitions } from './steering-transition-events';
-import { isTaskOrigin } from './task-origin.ts';
+import type { Bureau, BureauRecoveryReport, BureauShutdownReport } from './bureau-types/facade';
+import type { BureauOptions } from './bureau-types/options';
+import type {
+  ApprovalDecisionSurface,
+  PendingReview,
+  ResolvedReview,
+  ResolveReviewInput,
+} from './bureau-types/reviews';
+import { admitsRunOnDisabledAgent } from './disabled-agent-admission';
+import type { ContextDeletionReport } from './bureau-types/contexts';
+import type { ServerFrame } from './bureau-types/frames';
 import {
-  createTaskRegistry,
-  type LiveTask,
-  originatingMessageText,
-  settledTaskState,
-  TASK_ARTIFACT_TEXT_LIMIT,
-  TASK_STATUS_MESSAGE_LIMIT,
-  type TaskRegistry,
-  type TaskToolGrant,
-} from './task-registry';
-import { createTaskResync, type TaskResync } from './task-resync';
-import { createTasksExplainTool } from './tasks-explain-tool';
+  DEFAULT_PRINCIPAL_SESSION_INPUT_BACKLOG_LIMIT,
+  DEFAULT_SESSION_INPUT_BACKLOG_LIMIT,
+} from './bureau-types/options';
+import { isSettlingRunAction } from './run-settlement';
+import { createAudit } from './audit/create-audit';
+import { createChatContentPurge } from './chat-content-purge';
+import { purgeReviewRecords } from './chat-review-purge';
+import { purgeChatLedgerEntries } from './chat-ledger-purge';
+import { createNotifications } from './notifications/create-notifications';
+import { createContexts } from './contexts/create-contexts';
 import { createTasks } from './tasks/create-tasks';
 import { readFailedHooks } from './tasks/failed-hooks';
-import { createValidatorFileCatalog, type ValidatorFileCatalog } from './validator-file-catalog';
-import { createWebhookNotifier, type WebhookNotifier } from './webhook-notifier';
-import { createBureauWorkerDeployments } from './worker-deployments';
-import { createWorkflowContributions } from './workflow-contributions';
-import { createWorkflowDocumentHost } from './workflow-host';
-import { createWorkflowRetryReceipts } from './workflow-retry-receipts';
-import { createWorkflowReviewWaits } from './workflow-review-waits';
-import { createWorkflowRevisionLedger } from './workflow-revision-ledger';
+import { createReviews } from './reviews/create-reviews';
+import { createSchedules } from './schedules/create-schedules';
+import { rewriteSavedAgentScheduleReferences } from './saved-agent-schedule-rewrite';
 import {
-  createWorkflowRuntime,
-  payloadMaximumBytesOf,
-  type WorkflowRuntime,
-} from './workflow-runtime';
-import { storedScheduleInput, workflowScheduleBinding } from './workflow-schedule';
-import { createWorkflowScheduleHolds } from './workflow-schedule-holds';
-import { publishWorkflowScheduleOutcomes } from './workflow-schedule-outcomes';
-import { createWorkflowSnapshotStore } from './workflow-snapshot-store';
-import { createWorkflowTools } from './workflow-tools';
+  admitSavedAgentHookWrite,
+  admitSavedAgentWorkflowWrites,
+} from './saved-agent-rename-admissions';
+import { createWebhookNotifier, type WebhookNotifier } from './webhook-notifier';
+import { workspaceHookEvents } from './hooks/workspace-hook-events.ts';
+import {
+  validateRunWorkspaceAuthority,
+  createRunAuthorityValidator,
+  mayRunUseSharedConfiguration,
+} from './run-authority.ts';
+import { type CreatedHooks } from './hooks/create-hooks';
+import { createRunHookOrigins } from './hooks/run-hook-origins';
+import { reconcilePluginHooks } from './hooks/reconcile-plugin-hooks';
+import { BureauError, TaskRespondError, toBadRequest } from './bureau-errors';
+import { isCommittedElsewhere, terminalActionTimestamp } from './durable-run-waits';
+import {
+  hasRecoverableTransportAuthority,
+  dedupeRecoveryPerRunFailures,
+} from './recovered-run-classification';
+import {
+  type BureauConstruction,
+  snapshotWorkspaceOptions,
+  withLayeredSources,
+  snapshotAnswerEncryption,
+  rejectOptInToolOption,
+  validateExpiredRecordsOption,
+  assertMemoryTenantIsStable,
+  BUREAU_AGENT_NAME,
+  withPluginContentLayers,
+  createBureauMemoryTools,
+  assertNoMemoryToolCollision,
+  detachBestEffortPromise,
+  SESSION_PERSISTENCE_RETRY_DELAY_MILLISECONDS,
+  createSessionPersistenceSleep,
+  createShutdownTimeoutSleep,
+  SESSION_PERSISTENCE_MAXIMUM_ATTEMPTS,
+  taskRetentionOf,
+  FIRE_REVIEW_RECONCILIATION_MAXIMUM_DELAY_MILLISECONDS,
+  notifyPeerCallsReady,
+  watcherHealthOf,
+  rejectHooksWithoutStorage,
+  wantsWebhookNotifier,
+  webhookNotifierOptionsOf,
+  composeHooks,
+  resumeHooks,
+} from './bureau-construction-support';
+import { createPendingApprovalPersistHook, NotifyingReviewIdSet } from './approval-state-records';
+import { validateAgentRunInput, createTasksRespondLedger } from './run-request-validation';
+import {
+  type BureauCore,
+  type SteeringCursor,
+  type SteeringPoller,
+  type SessionDeletionRecord,
+} from './bureau-seams/core';
+import { createEventHistoryReads, type EventHistoryPeers } from './bureau-seams/event-history';
+import { createTaskStart, type TaskStartPeers } from './bureau-seams/task-start';
+import { createRunCreation, type RunCreationPeers } from './bureau-seams/run-creation';
+import { createShutdown, type ShutdownPeers } from './bureau-seams/shutdown';
+import { createDurableRecovery, type DurableRecoveryPeers } from './bureau-seams/durable-recovery';
+import {
+  createScheduleOperations,
+  type ScheduleOperationsPeers,
+} from './bureau-seams/schedule-operations';
+import {
+  createSessionInputAdmission,
+  type SessionInputAdmissionPeers,
+} from './bureau-seams/session-input-admission';
+import { createSessionForks, type SessionForksPeers } from './bureau-seams/session-forks';
+import {
+  createSessionRegeneration,
+  type SessionRegenerationPeers,
+} from './bureau-seams/session-regeneration';
+import { createSessionDiscard, type SessionDiscardPeers } from './bureau-seams/session-discard';
+import { createSessionResume, type SessionResumePeers } from './bureau-seams/session-resume';
+import {
+  createSteeringAdmission,
+  type SteeringAdmissionPeers,
+} from './bureau-seams/steering-admission';
+import { createRecoveredRuns, type RecoveredRunsPeers } from './bureau-seams/recovered-runs';
+import { createSessions, type SessionsPeers } from './bureau-seams/sessions';
+import { createChildRuns, type ChildRunsPeers } from './bureau-seams/child-runs';
+import { createOutbox, type OutboxPeers } from './bureau-seams/outbox';
+import { createSessionRestore, type SessionRestorePeers } from './bureau-seams/session-restore';
+import { createMaintenance, type MaintenancePeers } from './bureau-seams/maintenance';
+import { createRunOwnership, type RunOwnershipPeers } from './bureau-seams/run-ownership';
+import { createRunOperations, type RunOperationsPeers } from './bureau-seams/run-operations';
+import { recoverDeletionReleases } from './deletion-release';
+import {
+  createTerminalSessions,
+  type TerminalSessionsPeers,
+} from './bureau-seams/terminal-sessions';
+import {
+  createReviewAnnouncements,
+  type ReviewAnnouncementsPeers,
+} from './bureau-seams/review-announcements';
+import {
+  createApprovalPersistence,
+  type ApprovalPersistencePeers,
+} from './bureau-seams/approval-persistence';
+import {
+  createReviewResolution,
+  type ReviewResolutionPeers,
+} from './bureau-seams/review-resolution';
+import {
+  createFireApprovalRestore,
+  type FireApprovalRestorePeers,
+} from './bureau-seams/fire-approval-restore';
+import { createSteeringLog, type SteeringLogPeers } from './bureau-seams/steering-log';
+import {
+  createSessionInputGates,
+  type SessionInputGatesPeers,
+} from './bureau-seams/session-input-gates';
+import { createReviewRecords, type ReviewRecordsPeers } from './bureau-seams/review-records';
+import { createLiveFrames, type LiveFramesPeers } from './bureau-seams/live-frames';
+import { createRunBookkeeping, type RunBookkeepingPeers } from './bureau-seams/run-bookkeeping';
+import {
+  createApprovedToolScan,
+  type ApprovedToolScanPeers,
+} from './bureau-seams/approved-tool-scan';
 
 /**
  * The callables the seams of `constructBureau` read from one another and from the parent: the
@@ -5056,8 +5056,7 @@ async function constructBureau<const D extends AgentDefinitions>(
     if (!savedAgentRenameAdmissionEnabled) {
       throw new BureauError(
         'Saved-agent identifier changes require an exclusive source and schedule owner.',
-        'NOT_CONFIGURED',
-        'saved-agent-rename',
+        'UNSUPPORTED_CAPABILITY',
       );
     }
     const inputHash = renameTargetInputHash(targetDefinition, referenceDocuments);
