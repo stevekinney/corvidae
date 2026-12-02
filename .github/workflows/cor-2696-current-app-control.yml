@@ -1,7 +1,7 @@
-name: COR-2696 current main application controls
+name: COR-2696 current Interborough browser contracts
 on:
   push:
-    branches: [yes-chef/cor-2696-current-app-control]
+    branches: [yes-chef/cor-2696-browser-controls-proof]
 permissions:
   contents: read
 env:
@@ -30,7 +30,7 @@ jobs:
       fail-fast: false
       matrix:
         candidate:
-          - {arm: base, revision: 7e963db26c76ae97f2dba02b31207b5c5edf8269}
+          - {arm: candidate, revision: da1e588990e63896655772b7b021ea05e62523a0}
     env:
       PLAYWRIGHT_BASE_IMAGE: mcr.microsoft.com/playwright:v1.63.0-jammy
       WEFT_TEST_POSTGRES_URL: postgresql://corvidae:corvidae@postgres:5432/corvidae
