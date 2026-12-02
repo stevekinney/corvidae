@@ -393,27 +393,24 @@ describe('Dropdown', () => {
   test('dropdown CSS defines explicit top placement rules for both compound and legacy popover surfaces', async () => {
     const dropdownCss = await Bun.file(new URL('./dropdown.css', import.meta.url)).text();
 
+    expect(dropdownCss).toContain(".cinder-dropdown-menu[popover][data-cinder-placement^='top-']");
     expect(dropdownCss).toContain(
-      ".cinder-dropdown-menu[popover][data-cinder-placement='top-start']",
+      ".cinder-dropdown[data-cinder-placement^='top-'] .cinder-dropdown__menu[popover]",
     );
     expect(dropdownCss).toContain(
-      ".cinder-dropdown-menu[popover][data-cinder-placement='top-end']",
+      ".cinder-dropdown[data-cinder-placement^='top-'] .cinder-dropdown__menu:not([popover])",
     );
     expect(dropdownCss).toContain(
-      ".cinder-dropdown[data-cinder-placement='top-start'] .cinder-dropdown__menu[popover]",
+      ".cinder-dropdown[data-cinder-placement^='bottom-'] .cinder-dropdown__menu:not([popover])",
     );
     expect(dropdownCss).toContain(
-      ".cinder-dropdown-menu[popover][data-cinder-placement='bottom-start']",
+      ".cinder-dropdown-menu[popover][data-cinder-placement$='-start']",
     );
     expect(dropdownCss).toContain(
-      ".cinder-dropdown[data-cinder-placement='top-end'] .cinder-dropdown__menu[popover]",
+      ".cinder-dropdown-menu[popover]:where(:not([data-cinder-placement$='-start']))",
     );
-    expect(dropdownCss).toContain(
-      ".cinder-dropdown[data-cinder-placement='top-start'] .cinder-dropdown__menu:not([popover])",
-    );
-    expect(dropdownCss).toContain(
-      ".cinder-dropdown[data-cinder-placement='top-end'] .cinder-dropdown__menu:not([popover])",
-    );
+    expect(dropdownCss).toContain(".cinder-dropdown[data-cinder-placement$='-end']");
+    expect(dropdownCss).toContain(".cinder-dropdown[data-cinder-placement$='-start']");
   });
 
   test('compound trigger wires menu ARIA to the button', () => {
@@ -943,16 +940,10 @@ describe('Dropdown', () => {
   test('popover dropdown menu preserves start/end anchoring in RTL', async () => {
     const css = await readDropdownCss();
     expect(css).toMatch(
-      /\.cinder-dropdown-menu\[popover\]\s*\{[^}]*inset-inline-end:\s*anchor\(right\);[^}]*inset-inline-start:\s*auto;/,
+      /\.cinder-dropdown-menu\[popover\]\[data-cinder-placement\$='-start'\]:where\(\s*:is\(\[dir='rtl'\][^{}]*\{\s*right: anchor\(right\);/,
     );
     expect(css).toMatch(
-      /\.cinder-dropdown-menu\[popover\]\[data-cinder-placement='bottom-start'\]\s*\{[^}]*inset-inline-start:\s*anchor\(left\);[^}]*inset-inline-end:\s*auto;/,
-    );
-    expect(css).toMatch(
-      /\.cinder-dropdown-menu\[popover\]\[dir='rtl'\]\[data-cinder-placement='bottom-start'\],\s*\.cinder-dropdown-menu\[popover\]\[dir='rtl'\]\[data-cinder-placement='top-start'\]\s*\{[^}]*inset-inline-end:\s*anchor\(right\);[^}]*inset-inline-start:\s*auto;/,
-    );
-    expect(css).toMatch(
-      /\.cinder-dropdown-menu\[popover\]\[dir='rtl'\]\[data-cinder-placement='bottom-end'\],\s*\.cinder-dropdown-menu\[popover\]\[dir='rtl'\]\[data-cinder-placement='top-end'\]\s*\{[^}]*inset-inline-start:\s*anchor\(left\);[^}]*inset-inline-end:\s*auto;/,
+      /\.cinder-dropdown-menu\[popover\]:where\(\s*:not\(\[data-cinder-placement\$='-start'\]\)\s*\):where\(\s*:is\(\[dir='rtl'\][^{}]*\{\s*left: anchor\(left\);/,
     );
   });
 

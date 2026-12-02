@@ -262,7 +262,7 @@ describe('ThemeSwitch — quiet sky and night track', () => {
   });
 
   test('the thumb slides by a logical offset and honours reduced motion and forced colors', () => {
-    expect(themeSwitchCss).toContain('inset-inline-start: calc(');
+    expect(themeSwitchCss).toContain('margin-inline: calc(');
     expect(themeSwitchCss).toContain('@media (prefers-reduced-motion: reduce)');
     expect(themeSwitchCss).toContain('@media (forced-colors: active)');
   });

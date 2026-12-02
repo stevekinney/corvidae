@@ -461,7 +461,7 @@ const CARD_RULES: readonly StackRule[] = [
   {
     selectors: ['& .cinder-table__body .cinder-table__row::after'],
     declarations:
-      "content: ''; position: absolute; inset-block: 0; inset-inline: calc(var(--cinder-space-3) * -1) 0; z-index: -1; border-radius: var(--cinder-radius-control); transition: background var(--cinder-duration-fast) var(--cinder-ease-standard);",
+      "content: ''; position: absolute; inset-block: 0; inset-inline: 0; margin-inline-start: calc(var(--cinder-space-3) * -1); z-index: -1; border-radius: var(--cinder-radius-control); transition: background var(--cinder-duration-fast) var(--cinder-ease-standard);",
   },
   {
     selectors: ['& .cinder-table__body .cinder-table__row:hover::after'],

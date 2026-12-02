@@ -68,11 +68,32 @@
   .cinder-permission-matrix__corner,
   .cinder-permission-matrix__row-header {
     position: sticky;
-    inset-inline-start: 0;
     /* cinder-z-index-local: row header stays above scrolling matrix cells. */
     z-index: 2;
     inline-size: 12rem;
     max-inline-size: 16rem;
+  }
+
+  .cinder-permission-matrix__corner:where(
+    :not([dir='rtl'], [dir='rtl'] *),
+    [dir='rtl'] [dir='ltr'],
+    [dir='rtl'] [dir='ltr'] *
+  ),
+  .cinder-permission-matrix__row-header:where(
+    :not([dir='rtl'], [dir='rtl'] *),
+    [dir='rtl'] [dir='ltr'],
+    [dir='rtl'] [dir='ltr'] *
+  ) {
+    left: 0;
+  }
+
+  .cinder-permission-matrix__corner:where(
+    :is([dir='rtl'], [dir='rtl'] *):not([dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *)
+  ),
+  .cinder-permission-matrix__row-header:where(
+    :is([dir='rtl'], [dir='rtl'] *):not([dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *)
+  ) {
+    right: 0;
   }
 
   .cinder-permission-matrix__corner {
