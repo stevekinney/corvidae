@@ -121,6 +121,8 @@ export interface VerificationBinding {
   /** The candidate's base commit. */
   base: string;
   candidate?: string;
+  /** Set when the diff's plan requires a full run: the bound run takes `tests-slow` and `browser`. */
+  heavySuites?: boolean;
 }
 
 /** Why `binding` is not a well-formed one, or `undefined` when it is. */
@@ -137,12 +139,14 @@ function bindingProblem(binding: VerificationBinding): string | undefined {
 /**
  * The full sharded run. A plan that requires one dispatches this, never `targeted-checks.yml`. With
  * a binding it carries the three inputs a delivery request pins (`main.yml` `on.workflow_dispatch`)
- * and leaves the nightly-only suites to the nightly (owner decision, 2026-12-01). Without one it is
- * the run a one-way door or whole-suite plan asked for, so it sets `heavy_suites` and runs them.
+ * and leaves the nightly-only suites to the nightly (owner decision, 2026-12-01) unless the binding
+ * asks for them, which a one-way door or whole-suite delivery does (COR-2946). Without one it is
+ * the run such a plan asked for outside delivery, so it sets `heavy_suites` and runs them.
  */
 export function buildFullRunCommand(ref: string, binding?: VerificationBinding): string[] {
   const command = ['gh', 'workflow', 'run', 'main.yml', '--ref', ref];
-  if (binding === undefined) command.push('-f', 'heavy_suites=true');
+  if (binding === undefined || binding.heavySuites === true)
+    command.push('-f', 'heavy_suites=true');
   if (binding !== undefined)
     command.push(
       '-f',

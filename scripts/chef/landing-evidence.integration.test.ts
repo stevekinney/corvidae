@@ -270,6 +270,86 @@ test('a delivery run that skipped the nightly-only suites still carries a comple
 });
 
 // spawn-free: an in-process Runner and CI provider supply all Git and GitHub observations.
+test('a shared or one-way-door change lands only on a run that ran the heavy suites (COR-2946)', async () => {
+  const skipped = {
+    ...fullReceiptJobs,
+    'tests-slow': 'not-applicable',
+    browser: 'not-applicable',
+  } as const;
+  const leaf = 'applications/interborough/src/routes/agents/agent-memory.svelte';
+  // The leaf route skips both suites and still owes its independent comparison.
+  expect(await evidence([leaf], undefined, skipped)).toContain('is an interface path and requires');
+  for (const path of [
+    'components/cinder/src/components/button/button.svelte',
+    'packages/weft/src/core/types/index.ts',
+  ])
+    for (const receipt of [
+      skipped,
+      { ...fullReceiptJobs, browser: 'not-applicable' },
+      { ...fullReceiptJobs, 'tests-slow': 'not-applicable' },
+    ] as const)
+      expect(await evidence([path], undefined, receipt)).toContain(
+        'did not run the heavy suites the plan requires',
+      );
+  expect(await evidence(['packages/weft/src/core/types/index.ts'], undefined)).toBeUndefined();
+});
+
+// spawn-free: an in-process Runner and CI provider supply all Git and GitHub observations.
+test('a red run covered by shared failures still shows that the heavy suites ran (COR-2946)', async () => {
+  const land = async (jobs: { name: string; conclusion: string }[], total = jobs.length) => {
+    const loaded = loadedVerification();
+    const { request } = loaded;
+    request.sharedFailures = [
+      {
+        job: 'Tests (weft)',
+        evidence: { kind: 'run', runId: 1 },
+        tests: ['a test'],
+        runId: 4242,
+        attempt: 1,
+      } as unknown as NonNullable<typeof request.sharedFailures>[number],
+    ];
+    const path = 'packages/weft/src/core/types/index.ts';
+    const answers: Record<string, RunnerResult> = {
+      ...runsAnswer(request.repository, request.revision, [
+        { head_sha: request.revision, conclusion: 'failure' },
+      ]),
+      ...changedAnswer(request.base, request.revision, [path]),
+      [`api repos/${request.repository}/actions/runs/4242/jobs?per_page=100`]: {
+        code: 0,
+        stderr: '',
+        stdout: JSON.stringify({ total_count: total, jobs }),
+      },
+    };
+    return validateLandingEvidence(
+      loaded,
+      { route: 'pull-request', defaultBranch: 'main', integrationTree: request.integrationTree },
+      {
+        runner: (command) =>
+          answers[command.slice(1).join(' ')] ?? { code: 1, stdout: '', stderr: 'unexpected' },
+        ciProvider: {
+          findRuns: async () => [
+            { state: 'failed', id: 4242, attempt: 1, failedJobs: ['Tests (weft)'] },
+          ],
+        },
+      },
+    );
+  };
+  const weft = { name: 'Tests (weft)', conclusion: 'failure' };
+  const slow = { name: 'Slow and integration tests', conclusion: 'success' };
+  const browser = { name: 'Browser suites / Chromium fixtures (1/4)', conclusion: 'success' };
+  for (const [jobs, total] of [
+    [[weft, { ...slow, conclusion: 'skipped' }, { name: 'Browser suites', conclusion: 'skipped' }]],
+    [[weft, slow, { name: 'Browser suites', conclusion: 'skipped' }]],
+    [[weft, browser]],
+    [[weft, slow, browser], 101],
+  ] as const)
+    expect(await land([...jobs], total)).toContain(
+      'did not run the heavy suites the plan requires',
+    );
+  expect((await land([weft, slow, browser])) ?? '').not.toContain('heavy suites');
+});
+
+// spawn-free: an in-process Runner and CI provider supply all Git and GitHub observations.
 
 test('keeps pinned, failed, incomplete, and wrong-tree evidence blocking', async () => {
   expect(
@@ -1049,7 +1129,9 @@ test('keeps Memory and Reviews visual selections smaller than their behavioral p
   const behavioral = computeEvidencePlan([memory], context);
   const visual = computeVisualEvidencePlan([memory], context);
   expect(behavioral.e2e_specs).toHaveLength(43);
+  // The selection is by route directory: the showcase captures the `/agents` list (COR-2023 15a).
   expect(visual.comparisons).toEqual([
+    { specification: 'tests/e2e/00-showcase.spec.ts', reason: 'route-consumer' },
     { specification: 'tests/e2e/agents-reviews-design-states.spec.ts', reason: 'route-consumer' },
   ]);
   expect(visual.comparisons.map(({ specification }) => specification)).not.toContain(

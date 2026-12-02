@@ -32,7 +32,9 @@
 //      coordinator attests is that each criterion was accepted. No criterion has a test of its own.
 //   3. The identity, its request key and the batch plan digest are computed before anything is sent.
 //      `targeted-run.ts` dispatches `main.yml` with `verification_request`, `verification_plan` and
-//      `verification_base` unless a run with that key already exists. Before it sends anything,
+//      `verification_base` unless a run with that key already exists. A diff whose landing plan
+//      requires a full run (a one-way door or whole-suite change) also sends `heavy_suites`, and
+//      landing refuses it without `tests-slow` and `browser`; other diffs skip both. Before it sends anything,
 //      `prepare` saves the members it built beside the request (`<operation>.pending.json`), and a
 //      second `prepare` with the same arguments loads them instead of reading Linear again, so the
 //      key, and with it the run, is the same. The run id and the runner of the evidence job are
@@ -136,7 +138,7 @@ import {
 } from './execution-state.ts';
 import { GitHubRateLimitError, rateLimitedRunner } from './github-rate-limit.ts';
 import { validateLandingEvidence } from './landing-evidence.ts';
-import { changedPaths } from './landing-plan.ts';
+import { changedPaths, landingPlan } from './landing-plan.ts';
 import { createClient, LinearError, readProject } from './linear.ts';
 import { acceptMovedMain } from './moved-base.ts';
 import {
@@ -899,6 +901,8 @@ export async function prepare(
                 plan: identity.verificationPlanDigest,
                 base: options.base,
                 candidate: options.head,
+                // The same rule landing applies to this diff (COR-2946).
+                ...(landingPlan(changed).requiresFullRun ? { heavySuites: true } : {}),
               },
               cwd,
             );

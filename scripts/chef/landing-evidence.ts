@@ -75,9 +75,13 @@ const FULL_RECEIPT_JOBS = ['root', 'workspaces', 'tests', 'test-durations'] as c
 /**
  * The nightly-only suites (owner decision, 2026-12-01): a delivery dispatch skips them unless it sets
  * `heavy_suites`, and `main.yml` then records them as not applicable. Either answer completes a
- * receipt; a failure never reaches one, because the evidence job refuses to write it.
+ * receipt; a failure never reaches one, because the evidence job refuses to write it. A plan that
+ * requires a full run (a one-way door or whole-suite change) needs both to have succeeded
+ * (COR-2946), and `delivery-request.ts` sets `heavy_suites` for it.
  */
 const NIGHTLY_ONLY_RECEIPT_JOBS = ['tests-slow', 'browser'] as const;
+const HEAVY_SUITES_MISSING =
+  'did not run the heavy suites the plan requires (tests-slow and browser): push a new head and prepare again';
 
 /** The workflows whose runs on a head are judged. */
 export const landingWorkflows: ReadonlySet<string> = new Set([
@@ -181,6 +185,36 @@ function jobsProblem(
   }
 }
 
+/**
+ * Whether a red run, which has no receipt, ran both heavy suites: the slow job and at least one
+ * browser job finished with a result, in a job list that is complete. A skipped or unlisted suite
+ * did not run.
+ */
+function ranHeavySuites(runner: Runner, repository: string, id: number): boolean {
+  const answer = runner(['gh', 'api', `repos/${repository}/actions/runs/${id}/jobs?per_page=100`]);
+  if (answer.code !== 0) return false;
+  try {
+    const { jobs, total_count: total } = JSON.parse(answer.stdout) as {
+      jobs?: { name?: unknown; conclusion?: unknown }[];
+      total_count?: unknown;
+    };
+    if (!Array.isArray(jobs) || (typeof total === 'number' && total > jobs.length)) return false;
+    const ran = (matches: (name: string) => boolean) =>
+      jobs.some(
+        (job) =>
+          matches(String(job.name)) &&
+          ['success', 'failure', 'timed_out'].includes(String(job.conclusion)),
+      );
+    return (
+      ran((name) => name === 'Slow and integration tests') &&
+      // The browser job calls a reusable workflow, whose jobs GitHub names under the caller's.
+      ran((name) => name.startsWith('Browser suites / '))
+    );
+  } catch {
+    return false;
+  }
+}
+
 interface BoundRuns {
   ids: ReadonlySet<number>;
   reusableFullIds: ReadonlySet<number>;
@@ -211,6 +245,8 @@ async function checkDigests(
   verification: LoadedDeliveryVerification,
   listed: readonly ListedRun[],
   source: Pick<CiEvidenceProvider, 'findRuns'>,
+  /** Set when the plan requires a full run: whether a red run ran the heavy suites. */
+  heavySuites: ((id: number) => boolean) | undefined,
 ): Promise<BoundRuns | string> {
   const { request } = verification;
   const batch = batchVerificationPlanDigest(request.members);
@@ -245,6 +281,8 @@ async function checkDigests(
         return `run ${run.id} is red and not covered by the recorded shared failures: ${problem}`;
       if (!listed.some((entry) => entry.id === run.id && entry.path === identity.workflowPath))
         return `run ${run.id} is not among the workflow runs on the head`;
+      if (heavySuites !== undefined && !heavySuites(run.id))
+        return `run ${run.id} ${HEAVY_SUITES_MISSING}`;
       ids.add(run.id);
       sharedIds.add(run.id);
       continue;
@@ -284,6 +322,12 @@ async function checkDigests(
       identity.workflowPath === FULL_WORKFLOW && hasCompleteFullReceipt(run.receiptJobs);
     if (identity.workflowPath === FULL_WORKFLOW && !fullReceipt)
       return `pinned main.yml evidence run ${run.id} does not have a complete full receipt`;
+    if (
+      heavySuites !== undefined &&
+      identity.workflowPath === FULL_WORKFLOW &&
+      !NIGHTLY_ONLY_RECEIPT_JOBS.every((name) => run.receiptJobs[name] === 'success')
+    )
+      return `pinned main.yml evidence run ${run.id} ${HEAVY_SUITES_MISSING}`;
     ids.add(run.id);
     if (
       identity.event === 'workflow_dispatch' &&
@@ -374,6 +418,10 @@ export async function validateLandingEvidence(
   if (elsewhere !== undefined)
     return `run ${elsewhere.id} is on ${elsewhere.head}, not the head ${request.revision}`;
 
+  const changed = changedPaths(runner, request.worktree, request.base, request.revision);
+  if (typeof changed === 'string') return changed;
+  const plan = landingPlan(changed);
+
   let bound: BoundRuns = { ids: new Set(), reusableFullIds: new Set(), sharedIds: new Set() };
   if ((request.ciEvidence ?? []).length > 0) {
     const result = await checkDigests(
@@ -384,14 +432,12 @@ export async function validateLandingEvidence(
           repository: request.repository,
           cwd: request.worktree,
         }),
+      plan.requiresFullRun ? (id) => ranHeavySuites(runner, request.repository, id) : undefined,
     );
     if (typeof result === 'string') return result;
     bound = result;
   }
 
-  const changed = changedPaths(runner, request.worktree, request.base, request.revision);
-  if (typeof changed === 'string') return changed;
-  const plan = landingPlan(changed);
   const runProblem = checkRuns(
     runner,
     request.repository,
