@@ -19,6 +19,7 @@ import { captureForDesignReview } from './design-review-capture.ts';
 import { E2E_SHOWCASE_URL } from './e2e-constants.ts';
 import { expect, loggedFailedResponse, test } from './fixtures.ts';
 import { jsonEditor } from './json-editor-support.ts';
+import { readBoxes } from './read-boxes.ts';
 
 test.use({ baseURL: E2E_SHOWCASE_URL, timezoneId: SAMPLE_TIME_ZONE });
 
@@ -133,22 +134,24 @@ for (const width of WIDTHS) {
       // Repeats and At share a row, and so do the two policy selects.
       expect(at).toBe(repeats);
       expect(catchUp).toBe(overlap);
-      const buttons = await Promise.all([
-        cancelLink(page).boundingBox(),
-        createButton(page).boundingBox(),
-      ]);
+      const buttons = await readBoxes(page, {
+        cancel: cancelLink(page),
+        create: createButton(page),
+      });
       // Cancel first, Create schedule last, on one row.
-      expect(buttons[0]?.x ?? 0).toBeLessThan(buttons[1]?.x ?? 0);
-      expect(Math.round(buttons[0]?.y ?? 0)).toBe(Math.round(buttons[1]?.y ?? 1));
+      expect(buttons.cancel.x).toBeLessThan(buttons.create.x);
+      expect(Math.round(buttons.cancel.y)).toBe(Math.round(buttons.create.y));
     } else {
       expect(at).toBeGreaterThan(repeats);
       expect(catchUp).toBeGreaterThan(overlap);
       // Phone actions remain natural-width controls on one row; Cancel must not become a full-width field.
-      const create = await createButton(page).boundingBox();
-      const cancel = await cancelLink(page).boundingBox();
-      expect(Math.round(create?.y ?? 0)).toBe(Math.round(cancel?.y ?? 1));
-      expect(cancel?.x ?? 0).toBeLessThan(create?.x ?? 0);
-      expect(Math.round(cancel?.width ?? 0)).toBeLessThan(200);
+      const buttons = await readBoxes(page, {
+        cancel: cancelLink(page),
+        create: createButton(page),
+      });
+      expect(Math.round(buttons.create.y)).toBe(Math.round(buttons.cancel.y));
+      expect(buttons.cancel.x).toBeLessThan(buttons.create.x);
+      expect(Math.round(buttons.cancel.width)).toBeLessThan(200);
     }
 
     await captureForDesignReview(page, { route: ROUTE, state: 'initial', source: SOURCE });
