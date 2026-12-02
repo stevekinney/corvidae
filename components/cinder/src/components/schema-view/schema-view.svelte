@@ -160,7 +160,7 @@
             <span class="cinder-schema-view__required-word">Required</span>
           {/if}
           <span class="cinder-schema-view__kind-word" data-cinder-kind={field.kind}
-            >{field.type}</span
+            >{field.typeMark}</span
           >
           {#if field.fields.length > 0}
             {@render foldControl(field)}
@@ -218,7 +218,7 @@
               </div>
               <div class="cinder-schema-view__cell cinder-schema-view__kind" role="cell">
                 <span class="cinder-schema-view__type" data-cinder-kind={field.kind}
-                  >{field.type}</span
+                  >{field.typeMark}</span
                 >
               </div>
               <div class="cinder-schema-view__cell cinder-schema-view__about" role="cell">
