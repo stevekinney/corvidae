@@ -5044,7 +5044,7 @@ async function constructBureau<const D extends AgentDefinitions>(
     if (!savedAgentRenameAdmissionEnabled) {
       throw new BureauError(
         'Saved-agent identifier changes require an exclusive source and schedule owner.',
-        'UNSUPPORTED_CAPABILITY',
+        'NOT_CONFIGURED',
       );
     }
     const inputHash =

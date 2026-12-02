@@ -191,6 +191,7 @@ describe('several owner layers', () => {
     const harness = await startFileBureau({
       overrides: {
         agentSource: [agentFileDirectory(first, { tools }), agentFileDirectory(second, { tools })],
+        savedAgentRenameRecovery: { exclusiveSourceAndScheduleOwner: true },
       },
     });
     harnesses.push(harness);
