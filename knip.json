@@ -10,8 +10,6 @@
         "scripts/**/*.slow.test.ts",
         "scripts/**/*.bench.ts",
         "scripts/**/*.playwright.ts",
-        "scripts/weft-durable-object.workerd-suite.ts",
-        "scripts/weft-durable-object.workerd-fixture.ts",
         "scripts/affected-tests.ts",
         "scripts/chef/evaluate-outcomes.ts",
         "scripts/chef/process-deadline.ts",
@@ -514,6 +512,14 @@
     "testing/terminal": {
       "entry": ["**/*.test.ts", "**/*.integration.test.ts", "**/*.slow.test.ts"],
       "project": ["src/**/*.ts!", "!src/**/*.test.ts!", "scripts/**/*.ts"]
+    },
+    "testing/weft-cloudflare": {
+      "entry": [
+        "src/**/*.test.ts",
+        "src/weft-durable-object.workerd-suite.ts",
+        "src/weft-durable-object.workerd-fixture.ts"
+      ],
+      "project": ["src/**/*.ts"]
     },
     "testing/workerd": {
       "entry": [

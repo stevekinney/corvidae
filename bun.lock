@@ -7,11 +7,7 @@
       "devDependencies": {
         "@arethetypeswrong/cli": "catalog:",
         "@lostgradient/environmentalist": "catalog:",
-        "@lostgradient/storage-cloudflare": "workspace:*",
-        "@lostgradient/testing": "workspace:*",
         "@lostgradient/typescript": "workspace:*",
-        "@lostgradient/weft": "workspace:*",
-        "@lostgradient/workerd-testing": "workspace:*",
         "@playwright/test": "catalog:",
         "@shikijs/langs": "catalog:",
         "@shikijs/themes": "catalog:",
@@ -1519,6 +1515,19 @@
         "oxlint": "catalog:",
       },
     },
+    "testing/weft-cloudflare": {
+      "name": "@lostgradient/weft-cloudflare-testing",
+      "devDependencies": {
+        "@lostgradient/storage-cloudflare": "workspace:*",
+        "@lostgradient/testing": "workspace:*",
+        "@lostgradient/typescript": "workspace:*",
+        "@lostgradient/weft": "workspace:*",
+        "@lostgradient/workerd-testing": "workspace:*",
+        "@types/bun": "catalog:",
+        "oxlint": "catalog:",
+        "typescript": "catalog:",
+      },
+    },
     "testing/workerd": {
       "name": "@lostgradient/workerd-testing",
       "version": "0.0.0",
@@ -2058,6 +2067,8 @@
     "@lostgradient/ventriloquist": ["@lostgradient/ventriloquist@workspace:packages/ventriloquist"],
 
     "@lostgradient/weft": ["@lostgradient/weft@workspace:packages/weft"],
+
+    "@lostgradient/weft-cloudflare-testing": ["@lostgradient/weft-cloudflare-testing@workspace:testing/weft-cloudflare"],
 
     "@lostgradient/workerd-testing": ["@lostgradient/workerd-testing@workspace:testing/workerd"],
 
