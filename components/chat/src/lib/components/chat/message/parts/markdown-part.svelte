@@ -48,10 +48,9 @@
           markerLabel={markerSource.label}
           labels={{ noLink: copy.internalDocument, unsafeLink: copy.unsafeLink }}
           closeOnSourceRemoval
+          chip
         >
-          <span class="chat-claim-marker" title={markerSource.label}>
-            {markerSource.label}
-          </span>
+          {markerSource.label}
         </Citation>
       {/if}
     </div>
@@ -72,27 +71,10 @@
     display: inline;
   }
 
-  .chat-claim-marker::before {
-    content: '[';
-  }
-
-  .chat-claim-marker::after {
-    content: ']';
-  }
-
-  .chat-claim-marker {
-    display: inline-block;
-    max-inline-size: 12ch;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    vertical-align: bottom;
-    white-space: nowrap;
-  }
-
   /* Citation keeps its compact painted line and owns a 44px coarse-pointer target. Reserve the
    * lower overhang before the message actions, so the target never falls through to Details. */
   @media (any-pointer: coarse) {
-    .chat-markdown-claim:has(.chat-claim-marker) {
+    .chat-markdown-claim:has(:global(.cinder-citation__marker)) {
       padding-block-end: calc((var(--cinder-touch-target-min) - 1lh) / 2);
     }
   }
