@@ -22,6 +22,8 @@ const library = z
     'hoard',
     'mcp',
     'operative',
+    'operative-openai',
+    'operative-openrouter',
     'storage',
     'storage-cloudflare',
     'storage-d1',
@@ -763,11 +765,18 @@ try {
           ? `import { materializeToolResult as owner } from 'armorer/protocol';
          import { materializeToolResult as shared } from 'conversationalist/conversation';
          if (owner !== shared) throw new Error('Conversationalist duplicated the Armorer protocol');`
-          : // Storage identity is shared: the dependents resolve the one installed Storage.
-            `import { MemoryStorage } from '@lostgradient/storage';
+          : library === 'operative-openai' || library === 'operative-openrouter'
+            ? ''
+            : // Storage identity is shared: the dependents resolve the one installed Storage.
+              `import { MemoryStorage } from '@lostgradient/storage';
          if (typeof MemoryStorage !== 'function') throw new Error('Storage did not export MemoryStorage');`,
     ];
-    if (library !== 'armorer' && library !== 'conversationalist') {
+    if (
+      library !== 'armorer' &&
+      library !== 'conversationalist' &&
+      library !== 'operative-openai' &&
+      library !== 'operative-openrouter'
+    ) {
       await assertSingleStorage(consumer, [
         'storage',
         'storage-cloudflare',
