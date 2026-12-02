@@ -1,9 +1,16 @@
 import * as ai from '@tanstack/ai';
 import * as typesafe from '@tanstack/ai-typesafe';
-import { test } from 'bun:test';
+import { expect, test } from 'bun:test';
 
 import type { TypesafePeers } from './index.ts';
 import { runRuntimeSmoke } from './runtime-smoke.ts';
+
+let outboundRequests = 0;
+// Bun's `typeof fetch` also carries `preconnect`, which the smoke never calls.
+const countingFetch = ((...parameters: Parameters<typeof fetch>) => {
+  outboundRequests += 1;
+  return globalThis.fetch(...parameters);
+}) as typeof fetch;
 
 test('operative-typesafe runtime smoke', async () => {
   await runRuntimeSmoke(
@@ -19,6 +26,7 @@ test('operative-typesafe runtime smoke', async () => {
         };
       },
     },
-    globalThis.fetch,
+    countingFetch,
   );
+  expect(outboundRequests).toBe(1);
 });

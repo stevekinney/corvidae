@@ -1,9 +1,7 @@
 import { runSuiteInWorkerd } from '@lostgradient/workerd-testing';
-import { expect, test } from 'bun:test';
+import { expect } from 'bun:test';
 
-let calls = 0;
 const outboundService = (request: Request) => {
-  calls += 1;
   expect(request.method).toBe('POST');
   return Response.json({
     model: 'jev-smoke',
@@ -15,8 +13,4 @@ const outboundService = (request: Request) => {
 await runSuiteInWorkerd({
   suite: new URL('./workerd.workerd-suite.ts', import.meta.url).pathname,
   outboundService,
-});
-
-test('operative-gemini workerd smoke made one outbound request', () => {
-  expect(calls).toBe(1);
 });
