@@ -1,0 +1,89 @@
+name: COR-2779 exact Agents hit-target report
+on:
+  push:
+    branches: [yes-chef/evidence/cor-2779-agents-exact-report-6f12d58e15f8]
+permissions:
+  contents: read
+jobs:
+  capture:
+    name: Measure scoped Agents pages (${{ matrix.arm }})
+    runs-on: ubuntu-latest
+    container: mcr.microsoft.com/playwright:v1.63.0-jammy
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arm: base
+            revision: 7427aa6b6889deddb535becb0dffc7b4ee681602
+          - arm: candidate
+            revision: 137a51ec3b8b8ba139600a89c490a35e1ad5231c
+    steps:
+      - run: apt-get update && apt-get install -y --no-install-recommends git unzip make g++ python3
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ matrix.revision }}
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version-file: package.json
+      - name: Capture the exact scoped pages
+        shell: bash
+        env:
+          EXPECTED: ${{ matrix.revision }}
+          ARM: ${{ matrix.arm }}
+        run: |
+          set -euo pipefail
+          git config --global --add safe.directory "$PWD"
+          test "$(git rev-parse HEAD)" = "$EXPECTED"
+          test -z "$(git status --porcelain)"
+          output="$GITHUB_WORKSPACE/cor-2779-agents-evidence"
+          mkdir -p "$output"
+          git rev-parse HEAD 'HEAD^{tree}' > "$output/identity"
+          bun install --frozen-lockfile
+          bunx turbo run metadata
+          cd applications/interborough
+          bun scripts/design-review-capture.ts --grep '/agents' --out "$output"
+          python3 - "$output" "$ARM" <<'PYTHON'
+          import json,sys
+          from pathlib import Path
+          directory,arm = Path(sys.argv[1]),sys.argv[2]
+          rows=[json.loads(line) for line in (directory/'manifest.jsonl').read_text().splitlines()]
+          control='button.cinder-breadcrumbs__overflow'
+          report=(directory/'geometry-report.md').read_text()
+          findings=json.loads((directory/'geometry-findings.json').read_text())
+          measured=[]
+          for row in rows:
+              if not row.get('geometry'): continue
+              facts=json.loads((directory/row['geometry']).read_text())
+              matches=[control_facts for control_facts in facts['controls'] if control_facts['name']==control]
+              if matches: measured.append({'capture':row,'controls':matches,'pointerCoarse':facts['pointerCoarse'],'viewport':facts['viewport']})
+          relevant=[item for item in findings['findings'] if item.get('subject')==control]
+          report_rows=[line for line in report.splitlines() if control in line]
+          proof={'renderedControls':len(measured),'findings':relevant,'reportRows':report_rows,'coverage':findings['coverage']}
+          (directory/'overflow-proof.json').write_text(json.dumps(proof,indent=2)+'\n')
+          (directory/'overflow-measurements.json').write_text(json.dumps(measured,indent=2)+'\n')
+          print(json.dumps(proof,indent=2), flush=True)
+          assert measured, 'The scoped capture has no measured Breadcrumbs overflow control'
+          size_findings=[item for item in relevant if item['rule'] in ('target-undersized','hit-unreached')]
+          if sys.argv[2]=='candidate':
+              assert not size_findings, size_findings
+          else:
+              assert any(item['rule']=='target-undersized' for item in size_findings), size_findings
+          PYTHON
+      - name: Pack proof without screenshot or DOM bodies
+        if: always()
+        shell: bash
+        run: |
+          cd "$GITHUB_WORKSPACE/cor-2779-agents-evidence"
+          files=(identity)
+          for file in manifest.jsonl summary.json geometry-report.md geometry-findings.json overflow-proof.json overflow-measurements.json; do
+            if [[ -f "$file" ]]; then files+=("$file"); fi
+          done
+          tar -czf "$GITHUB_WORKSPACE/cor-2779-agents-evidence.tar.gz" "${files[@]}"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: agents-exact-report-${{ matrix.arm }}
+          path: cor-2779-agents-evidence.tar.gz
+          if-no-files-found: error
