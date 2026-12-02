@@ -476,7 +476,7 @@ export interface HooksDependencies {
   readonly kv: ConditionalTextValueStore;
   /** Admits an ordinary hook write against a saved-ID reservation until it settles. */
   readonly admitAgentScopeWrite?:
-    ((scope: HookScope | undefined) => Promise<() => Promise<void>>) | undefined;
+    ((scope: HookScope | undefined, input: object) => Promise<() => Promise<void>>) | undefined;
   /**
    * COR-2178 — writes an event as a person reads it: what a reaction's `format` returns and what a
    * `notify` delivery stores as its title and body when a formatter claims the event's kind. Absent,
@@ -1675,7 +1675,7 @@ export function createHooks(dependencies: HooksDependencies): CreatedHooks {
         updatedAt: now,
         revision: 1,
       };
-      const releaseAdmission = await dependencies.admitAgentScopeWrite?.(scope);
+      const releaseAdmission = await dependencies.admitAgentScopeWrite?.(scope, input);
       try {
         const sealed = secret === undefined ? undefined : await sealSecret(record.id, secret);
         if (sealed !== undefined) await secrets.set(record.id, sealed);
@@ -1831,7 +1831,7 @@ export function createHooks(dependencies: HooksDependencies): CreatedHooks {
         };
         // Sealed (and the lock and key checked) before the commit, written after it: a writer that
         // loses the compare-and-swap leaves the secret the winner's, not its own.
-        const releaseAdmission = await dependencies.admitAgentScopeWrite?.(nextScope);
+        const releaseAdmission = await dependencies.admitAgentScopeWrite?.(nextScope, input);
         try {
           const sealed = secret === undefined ? undefined : await sealSecret(hookId, secret);
           if (!(await store.replaceHook(stored, after))) {

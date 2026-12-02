@@ -838,6 +838,7 @@ const agentDefinitionsRenameOperation = defineOperation<
     'NotFound',
     'StaleRevision',
     'Conflict',
+    'Unprocessable',
     'UnsupportedCapability',
   ],
   access: { kind: 'authenticated' },
