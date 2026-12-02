@@ -1,24 +1,24 @@
 {
   "issue": "COR-2728",
-  "branch": "worktree-wf_7f8cda4b-83f-2",
-  "checkedAt": "700133bc28a4c0b87a41ea79f75529076872c2cf",
+  "branch": "chef/cor-2728-fixes",
+  "checkedAt": "503895b1a7",
   "briefVersion": "cfc20e885b05",
   "status": "BLOCKED",
   "criteria": [
     {
       "id": "AC1",
       "status": "not-met",
-      "evidence": "workflow chat-stress-capture.yml added; not yet run"
+      "evidence": "fix-forward only: the stress capture is rerun in CI by the coordinator; run 46931391270 had 452 errors in six classes, two fixed here (documentation/criteria-ledger/COR-2728-stress-classes.md)"
     },
     {
       "id": "AC2",
       "status": "not-met",
-      "evidence": "needs design-reviewer agent"
+      "evidence": "verdicts come from the design-reviewer agent, not this worker"
     },
     {
       "id": "AC3",
       "status": "not-met",
-      "evidence": "capture not run on host"
+      "evidence": "capture not run on this host"
     },
     {
       "id": "AC4",
@@ -28,22 +28,22 @@
     {
       "id": "AC5",
       "status": "not-met",
-      "evidence": "needs verdict index"
+      "evidence": "needs the verdict index"
     },
     {
       "id": "AC6",
       "status": "met-on-branch",
-      "evidence": "diff touches only the workflow and doc"
+      "evidence": "git diff origin/main...HEAD changes one Chat component and one markdown table; no snapshot, baseline, chat-stress.json or rows entry"
     },
     {
       "id": "AC7",
       "status": "not-met",
-      "evidence": "no run yet"
+      "evidence": "no run on this branch yet"
     },
     {
       "id": "AC8",
       "status": "not-met",
-      "evidence": "browser suites not run on host"
+      "evidence": "browser suites are not run on this host"
     }
   ]
 }
