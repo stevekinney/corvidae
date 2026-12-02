@@ -4,7 +4,7 @@
    * is written out as text next to its badge color, so no state is conveyed
    * by color alone.
    */
-  import { keyedByOccurrence } from '../../lib/list-keys.ts';
+  import { keyedByOccurrence } from '~/src/lib/list-keys.ts';
   import { Badge, Table } from '@lostgradient/cinder';
 
   import {

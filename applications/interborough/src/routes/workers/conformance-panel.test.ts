@@ -2,14 +2,14 @@ import { fireEvent, render, waitFor } from '@testing-library/svelte';
 import { afterEach, describe, expect, test } from 'bun:test';
 
 import { QueryClient } from '@tanstack/svelte-query';
-import type { AuthorizationScope } from '../../lib/scopes.svelte.ts';
-import ConformancePanel from './conformance-panel.svelte';
-import TaskEvidenceHarness from './task-evidence-harness.test-harness.svelte';
+import type { AuthorizationScope } from '~/src/lib/scopes.svelte.ts';
 import {
   parseJsonObject,
   realClient,
   ScriptedFetch,
-} from './workers-route-test-support.test-support.ts';
+} from '~/src/lib/workers-route.test-support.ts';
+import ConformancePanel from './conformance-panel.svelte';
+import TaskEvidenceHarness from './task-evidence-harness.test-harness.svelte';
 
 let scripted: ScriptedFetch | undefined;
 afterEach(() => {

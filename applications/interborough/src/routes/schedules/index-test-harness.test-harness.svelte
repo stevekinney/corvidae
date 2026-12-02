@@ -3,11 +3,11 @@
   import type { HttpClient } from '@lostgradient/weft';
   import type { QueryClient } from '@tanstack/svelte-query';
 
-  import type { ConnectionMonitor } from '../../app/connection.svelte.ts';
+  import type { ConnectionMonitor } from '~/src/application/connection.svelte.ts';
   import SchedulesIndex from './index.svelte';
   import SchedulesTestHarness from './schedules-test-harness.test-harness.svelte';
 
-  import type { AuthorizationScope } from '../../lib/scopes.svelte.ts';
+  import type { AuthorizationScope } from '~/src/lib/scopes.svelte.ts';
 
   interface Props {
     client: HttpClient;

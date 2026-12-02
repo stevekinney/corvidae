@@ -20,19 +20,19 @@ import type { HttpClient, WorkflowFinalizerStatus } from '@lostgradient/weft';
 import { createMutation, createQuery, useQueryClient } from '@tanstack/svelte-query';
 import { onDestroy } from 'svelte';
 
-import { fetchWorkflowState, getClient, type WorkflowReadState } from '../../../lib/client.ts';
-import { faultTreatment, type FaultTreatment } from '../../../lib/faults.ts';
-import { queryKeys } from '../../../lib/query.ts';
+import { fetchWorkflowState, getClient, type WorkflowReadState } from '~/src/lib/client.ts';
+import { faultTreatment, type FaultTreatment } from '~/src/lib/faults.ts';
+import { queryKeys } from '~/src/lib/query.ts';
 import {
   getPrincipalStore,
   principalQueryScope,
   scopeGate,
   type ScopeGate,
-} from '../../../lib/scopes.svelte.ts';
+} from '~/src/lib/scopes.svelte.ts';
 import {
   fetchActiveWorkflowRevision,
   type WorkflowCatalogActivePointerLike,
-} from '../../../lib/workflow-revision.ts';
+} from '~/src/lib/workflow-revision.ts';
 import { TickingClock } from '../detail/ticking-clock.svelte.ts';
 import { finalizerQueryKey, getFinalizerStatus } from '../detail/workflow-observability.ts';
 import {

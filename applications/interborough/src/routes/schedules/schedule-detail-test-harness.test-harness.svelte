@@ -2,8 +2,8 @@
   /** Test-only composition of `<SchedulesTestHarness>` + `<ScheduleDetail>` — see `schedule-list-test-harness.test-harness.svelte`'s doc for why this wrapper exists. */
   import type { HttpClient } from '@lostgradient/weft';
 
-  import type { FleetEventSource } from '../../lib/live-source/fleet-event-source.svelte.ts';
-  import type { AuthorizationScope } from '../../lib/scopes.svelte.ts';
+  import type { FleetEventSource } from '~/src/lib/live-source/fleet-event-source.svelte.ts';
+  import type { AuthorizationScope } from '~/src/lib/scopes.svelte.ts';
   import ScheduleDetail from './schedule-detail.svelte';
   import SchedulesTestHarness from './schedules-test-harness.test-harness.svelte';
 

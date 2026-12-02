@@ -8,7 +8,7 @@ import { parse } from 'svelte/compiler';
 import ts from 'typescript';
 
 import { CLIENT_OPERATION_NAMES as BUREAU_CLIENT_NAMES } from '@lostgradient/bureau-sdk';
-import { CLI_OPERATION_MAPPINGS } from '../src/host/cli-client.ts';
+import { CLI_OPERATION_MAPPINGS } from '~/src/host/cli-client.ts';
 import inventory from './catalog-consumer-inventory.json';
 import { assertClassified, callerOf, scanTransport } from './catalog-consumer-transport.ts';
 
@@ -403,7 +403,7 @@ test('catalog consumers remain classified against the served catalogs', async ()
   expect(() => assertClassified(discovered.slice(scopedBefore), [])).toThrow(
     'Unclassified call: fixtures/unlisted-consumer.ts inspect bureau.tasks.get',
   );
-  const existingPath = 'app/engine-status.svelte.ts';
+  const existingPath = 'application/engine-status.svelte.ts';
   const previous = "function probe() { return fetch('/v1/health'); }";
   const replacement = "function probe() { return fetch('/v1/unlisted'); }";
   const transportBefore = discoveredTransport.length;
@@ -425,13 +425,13 @@ test('catalog consumers remain classified against the served catalogs', async ()
   ]);
   expect(() =>
     assertClassified(discoveredTransport.slice(replacementBefore), expectedTransport),
-  ).toThrow("Unclassified call: app/engine-status.svelte.ts probe fetch('/v1/unlisted')");
+  ).toThrow("Unclassified call: application/engine-status.svelte.ts probe fetch('/v1/unlisted')");
   expect(() =>
     assertClassified(
       [...expectedTransport, ...discoveredTransport.slice(replacementBefore)],
       expectedTransport,
     ),
-  ).toThrow("Unclassified call: app/engine-status.svelte.ts probe fetch('/v1/unlisted')");
+  ).toThrow("Unclassified call: application/engine-status.svelte.ts probe fetch('/v1/unlisted')");
   for (const example of [
     "function probe() { return window.fetch('/unlisted'); }",
     "function probe() { return globalThis.fetch('/unlisted'); }",
@@ -455,7 +455,7 @@ test('catalog consumers remain classified against the served catalogs', async ()
     const calls = discoveredTransport.slice(before);
     expect(calls.some((call) => call.includes("('/unlisted')"))).toBe(true);
     expect(() => assertClassified(calls, [])).toThrow(
-      'Unclassified call: app/engine-status.svelte.ts',
+      'Unclassified call: application/engine-status.svelte.ts',
     );
   }
 });

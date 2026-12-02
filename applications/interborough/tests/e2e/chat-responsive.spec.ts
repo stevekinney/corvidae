@@ -10,10 +10,10 @@
 import type { Locator, Page } from '@playwright/test';
 
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
-import { SAMPLE_NOW, SAMPLE_TIME_ZONE } from '../../fixtures/sample-now.ts';
-import { SAMPLE_WORLD_THREADS } from '../../fixtures/sample-world-records.ts';
-import { CHAT_COPY } from '../../src/app/copy/chat.ts';
-import { NAVIGATION_COPY } from '../../src/app/copy/shell.ts';
+import { SAMPLE_NOW, SAMPLE_TIME_ZONE } from '~/fixtures/sample-now.ts';
+import { SAMPLE_WORLD_THREADS } from '~/fixtures/sample-world-records.ts';
+import { CHAT_COPY } from '~/src/application/copy/chat.ts';
+import { NAVIGATION_COPY } from '~/src/application/copy/shell.ts';
 import { REFUND_DECISIONS, REFUND_PRIMARY, refundPrimary } from './approval-primary.ts';
 import { rewriteBureauAnswer } from './bureau-answer-support.ts';
 import { hideModelPicker, revealSettings } from './chat-support.ts';

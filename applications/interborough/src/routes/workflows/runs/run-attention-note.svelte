@@ -10,8 +10,8 @@
    */
   import { Callout } from '@lostgradient/cinder';
 
-  import type { TaskView } from '../../../lib/bureau-tasks.ts';
-  import { viewerTimeZone } from '../../../lib/format/clock.ts';
+  import type { TaskView } from '~/src/lib/bureau-tasks.ts';
+  import { viewerTimeZone } from '~/src/lib/format/clock.ts';
   import { runAttentionNotes } from './run-attention-note.ts';
 
   interface RunAttentionNoteProps {

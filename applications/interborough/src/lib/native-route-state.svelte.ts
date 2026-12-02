@@ -1,5 +1,5 @@
 import type { ApplicationState } from '@lostgradient/velveteen/navigation';
-import { routes, velveteenRouteId } from '../app/routes.ts';
+import { routes, velveteenRouteId } from '~/src/application/routes.ts';
 import { identifierViewKey, withEscapedIdentifier } from './identifier-paths.ts';
 
 function readLocation(

@@ -14,13 +14,13 @@
    */
   import { Button, Callout, Combobox, type ComboboxOption } from '@lostgradient/cinder';
 
-  import { AGENT_EDITOR_COPY } from '../../app/copy/agents.ts';
-  import { router } from '../../lib/router.svelte.ts';
+  import { AGENT_EDITOR_COPY } from '~/src/application/copy/agents.ts';
+  import { router } from '~/src/lib/router.svelte.ts';
   import {
     modelDisplayName,
     modelVendorName,
     providerDisplayName,
-  } from '../settings/models/format-model.ts';
+  } from '~/src/routes/settings/models/format-model.ts';
   import { abilitiesOf, abilitiesSentence, type ModelChoice } from './agent-editor-models.ts';
   import type { AgentEditorState } from './agent-editor-state.svelte.ts';
 

@@ -16,14 +16,14 @@
 import type { Page, Route } from '@playwright/test';
 
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
-import { SAMPLE_NOW, SAMPLE_TIME_ZONE } from '../../fixtures/sample-now.ts';
+import { SAMPLE_NOW, SAMPLE_TIME_ZONE } from '~/fixtures/sample-now.ts';
 import {
   readSampleWorldRecords,
   type SampleWorldRecords,
-} from '../../fixtures/sample-world-records.ts';
-import { RUN_ATTENTION_COPY } from '../../src/app/copy/run-attention.ts';
-import type { TaskAttention } from '../../src/lib/bureau-tasks.ts';
-import { HEALTH_ATTENTION_COPY } from '../../src/routes/health/health-copy.ts';
+} from '~/fixtures/sample-world-records.ts';
+import { RUN_ATTENTION_COPY } from '~/src/application/copy/run-attention.ts';
+import type { TaskAttention } from '~/src/lib/bureau-tasks.ts';
+import { HEALTH_ATTENTION_COPY } from '~/src/routes/health/health-copy.ts';
 import { assertedWidths } from './asserted-widths.ts';
 import { isBureauCall } from './bureau-answer-support.ts';
 import { captureForDesignReview } from './design-review-capture.ts';

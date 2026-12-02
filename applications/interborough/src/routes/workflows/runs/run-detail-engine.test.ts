@@ -13,18 +13,18 @@ import { readFileSync } from 'node:fs';
 import { QueryClient } from '@tanstack/svelte-query';
 import { cleanup, fireEvent, render, waitFor, within } from '@testing-library/svelte';
 
-import { RUN_DETAIL_COPY } from '../../../app/copy/runs.ts';
-import { TASK_COPY } from '../../../app/copy/tasks.ts';
-import { contextDetailFixture, taskFixture } from '../../../lib/bureau-fixtures.test-support.ts';
-import { installFetchImplementation } from '../../../lib/live-source/fetch.test-support.ts';
-import { queryKeys } from '../../../lib/query.ts';
-import { router } from '../../../lib/router.svelte.ts';
+import { RUN_DETAIL_COPY } from '~/src/application/copy/runs.ts';
+import { TASK_COPY } from '~/src/application/copy/tasks.ts';
+import { contextDetailFixture, taskFixture } from '~/src/lib/bureau-fixtures.test-support.ts';
+import { installFetchImplementation } from '~/src/lib/live-source/fetch.test-support.ts';
+import { queryKeys } from '~/src/lib/query.ts';
+import { router } from '~/src/lib/router.svelte.ts';
 import {
   AUTHORIZATION_SCOPES,
   principalQueryScope,
   type Principal,
-} from '../../../lib/scopes.svelte.ts';
-import { workflowTypeName } from '../../../lib/workflow-type-name.ts';
+} from '~/src/lib/scopes.svelte.ts';
+import { workflowTypeName } from '~/src/lib/workflow-type-name.ts';
 import { openStepNumber } from '../detail/steps/open-step.test-support.ts';
 import {
   parseJsonObject,

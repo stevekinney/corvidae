@@ -18,10 +18,10 @@
     SectionHeading,
   } from '@lostgradient/cinder';
 
-  import { WORKFLOW_COPY } from '../../app/copy/workflows.ts';
-  import { agentLabel } from '../../lib/agent-label.ts';
-  import { formatRelativeTime } from '../../lib/format/index.ts';
-  import { router, scheduleDetailPath } from '../../lib/router.svelte.ts';
+  import { WORKFLOW_COPY } from '~/src/application/copy/workflows.ts';
+  import { agentLabel } from '~/src/lib/agent-label.ts';
+  import { formatRelativeTime } from '~/src/lib/format/index.ts';
+  import { router, scheduleDetailPath } from '~/src/lib/router.svelte.ts';
   import { stepRows, type WorkflowStepSource } from './workflow-page-presentation.ts';
   import { WORKFLOW_OVERVIEW_COPY } from './workflow-overview-copy.ts';
   import WorkflowDetails from './workflow-details.svelte';

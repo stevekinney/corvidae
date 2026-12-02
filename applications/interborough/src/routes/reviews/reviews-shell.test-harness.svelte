@@ -9,18 +9,18 @@
   import type { HttpClient } from '@lostgradient/weft';
   import { QueryClientProvider, type QueryClient } from '@tanstack/svelte-query';
 
-  import { provideFleetEventSource } from '../../app/engine-status.svelte.ts';
-  import RouteOutlet from '../../app/shell/route-outlet.svelte';
-  import ToastHost, { provideToastHost } from '../../app/toast-host.svelte';
-  import Sidebar from '../../app/shell/sidebar.svelte';
-  import { provideClient } from '../../lib/client.ts';
-  import { FleetEventSource } from '../../lib/live-source/index.ts';
-  import { createQueryClient } from '../../lib/query.ts';
+  import { provideFleetEventSource } from '~/src/application/engine-status.svelte.ts';
+  import RouteOutlet from '~/src/application/shell/route-outlet.svelte';
+  import ToastHost, { provideToastHost } from '~/src/application/toast-host.svelte';
+  import Sidebar from '~/src/application/shell/sidebar.svelte';
+  import { provideClient } from '~/src/lib/client.ts';
+  import { FleetEventSource } from '~/src/lib/live-source/index.ts';
+  import { createQueryClient } from '~/src/lib/query.ts';
   import {
     providePrincipalStore,
     type AuthorizationScope,
     type PrincipalStore,
-  } from '../../lib/scopes.svelte.ts';
+  } from '~/src/lib/scopes.svelte.ts';
 
   interface ReviewsShellHarnessProps {
     client: HttpClient;

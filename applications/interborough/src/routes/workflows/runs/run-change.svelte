@@ -7,10 +7,10 @@
    * The signals and updates the run has already received are listed with their forms.
    */
   import { Collapsible, Section } from '@lostgradient/cinder';
-  import type { WorkflowReadState as WorkflowState } from '../../../lib/client.ts';
+  import type { WorkflowReadState as WorkflowState } from '~/src/lib/client.ts';
 
-  import { RUN_PAGE_COPY } from '../../../app/copy/runs.ts';
-  import { getPrincipalStore, scopeGate } from '../../../lib/scopes.svelte.ts';
+  import { RUN_PAGE_COPY } from '~/src/application/copy/runs.ts';
+  import { getPrincipalStore, scopeGate } from '~/src/lib/scopes.svelte.ts';
   import SignalsTab from '../detail/signals-tab.svelte';
   import UpdatesTab from '../detail/updates-tab.svelte';
   import RunQuery from './run-query.svelte';

@@ -18,16 +18,9 @@
 import type { Locator, Page, Route } from '@playwright/test';
 
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
-import {
-  SAMPLE_NOW,
-  SAMPLE_NOW_MILLISECONDS,
-  SAMPLE_TIME_ZONE,
-} from '../../fixtures/sample-now.ts';
-import { SAMPLE_WORLD_THREADS } from '../../fixtures/sample-world-records.ts';
-import {
-  humanInputAnsweredReply,
-  toolRunnerRefundedReply,
-} from '../../src/host/showcase-sentences.ts';
+import { SAMPLE_NOW, SAMPLE_NOW_MILLISECONDS, SAMPLE_TIME_ZONE } from '~/fixtures/sample-now.ts';
+import { SAMPLE_WORLD_THREADS } from '~/fixtures/sample-world-records.ts';
+import { humanInputAnsweredReply, toolRunnerRefundedReply } from '~/src/host/showcase-sentences.ts';
 import {
   captureForDesignReview,
   captureForDesignReviewWithPhone,

@@ -8,7 +8,7 @@
   import { Tabs } from '@lostgradient/cinder';
   import type { Snippet } from 'svelte';
 
-  import { RUN_DETAIL_COPY } from '../../../app/copy/runs.ts';
+  import { RUN_DETAIL_COPY } from '~/src/application/copy/runs.ts';
 
   interface RunHowItRanTabsProps {
     steps: Snippet;

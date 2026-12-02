@@ -12,7 +12,7 @@ import type { APIRequestContext, Page } from '@playwright/test';
 
 import { HUMAN_INPUT_PROMPT } from '@lostgradient/plugin-demo';
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
-import { SETTINGS_COPY } from '../../src/app/copy/settings.ts';
+import { SETTINGS_COPY } from '~/src/application/copy/settings.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { E2E_LOCKED_SETTING } from './e2e-constants.ts';
 import { expect, test } from './fixtures.ts';

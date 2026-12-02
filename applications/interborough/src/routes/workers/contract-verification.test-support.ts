@@ -1,7 +1,7 @@
 /** Shared fixtures for the COR-162 contract-verification tests. */
 import { activityContractHash, contractHash } from '@lostgradient/weft';
 
-import type { RegistrySnapshotSource } from '../system/registry-view.ts';
+import type { RegistrySnapshotSource } from '~/src/routes/system/registry-view.ts';
 import { registryActivityContractHashes } from './contract-verification.ts';
 import type { WorkerManifestDiagnostics } from './worker-manifest-diagnostics.ts';
 

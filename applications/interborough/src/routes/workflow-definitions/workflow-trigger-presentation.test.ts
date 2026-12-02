@@ -4,7 +4,7 @@
  */
 import { describe, expect, test } from 'bun:test';
 
-import type { WorkflowListener } from '../../lib/workflow-files.ts';
+import type { WorkflowListener } from '~/src/lib/workflow-files.ts';
 import { nextTryClockPeriod, triggerStatus } from './workflow-trigger-presentation.ts';
 
 const NOW = Date.UTC(2026, 10, 16, 12, 0, 0);

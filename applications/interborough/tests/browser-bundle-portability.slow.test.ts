@@ -3,7 +3,7 @@ import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve, sep } from 'node:path';
 
-import { buildNativeDocuments } from '../scripts/build-native-documents.ts';
+import { buildNativeDocuments } from '~/scripts/build-native-documents.ts';
 
 it('bundles the plain Reviews client without Svelte, Cinder or server modules', async () => {
   const result = await Bun.build({

@@ -38,9 +38,9 @@
   import { Ellipsis, Wrench } from '@lucide/svelte';
   import { createMutation, useQueryClient } from '@tanstack/svelte-query';
 
-  import { AGENT_PAGE_COPY } from '../../app/copy/agents.ts';
-  import { CAPABILITIES_COPY } from '../../app/copy/capabilities.ts';
-  import { showFault } from '../../app/toast-host.svelte';
+  import { AGENT_PAGE_COPY } from '~/src/application/copy/agents.ts';
+  import { CAPABILITIES_COPY } from '~/src/application/copy/capabilities.ts';
+  import { showFault } from '~/src/application/toast-host.svelte';
   import {
     authorizeToolSource,
     isToolOn,
@@ -51,10 +51,10 @@
     toolsOnCount,
     type ToolSourceStanding,
     type ToolSourceToolSettings,
-  } from '../../lib/host-tool-sources.ts';
-  import { queryKeys } from '../../lib/query.ts';
-  import { router } from '../../lib/router.svelte.ts';
-  import { CONNECT_TOOLS_PATH } from '../../lib/tool-source-form.ts';
+  } from '~/src/lib/host-tool-sources.ts';
+  import { queryKeys } from '~/src/lib/query.ts';
+  import { router } from '~/src/lib/router.svelte.ts';
+  import { CONNECT_TOOLS_PATH } from '~/src/lib/tool-source-form.ts';
   import {
     riskLabel,
     sourceHeading,

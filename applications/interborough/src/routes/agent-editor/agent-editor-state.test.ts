@@ -6,10 +6,10 @@
  */
 import { describe, expect, test } from 'bun:test';
 
-import { AGENT_EDITOR_COPY } from '../../app/copy/agents.ts';
-import type { Effort } from '../../lib/agent-definitions.ts';
-import { catalogFixture, readyAgent } from '../../lib/bureau-stub.test-support.ts';
-import { defaultAsks } from '../capabilities/capability-presentation.ts';
+import { AGENT_EDITOR_COPY } from '~/src/application/copy/agents.ts';
+import type { Effort } from '~/src/lib/agent-definitions.ts';
+import { catalogFixture, readyAgent } from '~/src/lib/bureau-stub.test-support.ts';
+import { defaultAsks } from '~/src/routes/capabilities/capability-presentation.ts';
 import { restrictionsOf } from './agent-editor-models.ts';
 import { AgentEditorState, FIELD_IDS, slugify, wordCount } from './agent-editor-state.svelte.ts';
 

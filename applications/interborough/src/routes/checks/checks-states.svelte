@@ -22,8 +22,8 @@
    */
   import { ErrorState, Skeleton } from '@lostgradient/cinder';
 
-  import { CHECKS_COPY } from '../../app/copy/checks.ts';
-  import { RETRY_LABEL } from '../../app/copy/views.ts';
+  import { CHECKS_COPY } from '~/src/application/copy/checks.ts';
+  import { RETRY_LABEL } from '~/src/application/copy/views.ts';
 
   interface Props {
     /** Whether the results are being read, or the person canceled the read. */

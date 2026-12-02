@@ -65,13 +65,13 @@
   import { HttpClientError } from '@lostgradient/weft/client';
   import { createMutation, createQuery, useQueryClient } from '@tanstack/svelte-query';
 
-  import { usePageLabel } from '../../app/breadcrumbs.svelte.ts';
+  import { usePageLabel } from '~/src/application/breadcrumbs.svelte.ts';
   import {
     AGENT_EDITOR_COPY,
     AGENT_PAGE_COPY,
     droppedBehaviorWords,
-  } from '../../app/copy/agents.ts';
-  import { RETRY_LABEL } from '../../app/copy/views.ts';
+  } from '~/src/application/copy/agents.ts';
+  import { RETRY_LABEL } from '~/src/application/copy/views.ts';
   import {
     agentFaultOf,
     addAgentReference,
@@ -88,18 +88,18 @@
     updateAgent,
     type AgentCatalog,
     type AgentFault,
-  } from '../../lib/agent-definitions.ts';
-  import { agentPath } from '../../lib/agent-paths.ts';
-  import { shortcuts } from '../../lib/shortcuts.ts';
-  import { getSettings } from '../../lib/bureau-settings.ts';
-  import { agentFilePath, agentRelativePath, getHostPaths } from '../../lib/host-paths.ts';
-  import { getProviders } from '../../lib/host-providers.ts';
-  import { keyedByOccurrence } from '../../lib/list-keys.ts';
-  import { queryKeys } from '../../lib/query.ts';
-  import { LeaveGuard, router } from '../../lib/router.svelte.ts';
+  } from '~/src/lib/agent-definitions.ts';
+  import { agentPath } from '~/src/lib/agent-paths.ts';
+  import { shortcuts } from '~/src/lib/shortcuts.ts';
+  import { getSettings } from '~/src/lib/bureau-settings.ts';
+  import { agentFilePath, agentRelativePath, getHostPaths } from '~/src/lib/host-paths.ts';
+  import { getProviders } from '~/src/lib/host-providers.ts';
+  import { keyedByOccurrence } from '~/src/lib/list-keys.ts';
+  import { queryKeys } from '~/src/lib/query.ts';
+  import { LeaveGuard, router } from '~/src/lib/router.svelte.ts';
   import { restrictionsOf } from './agent-editor-models.ts';
-  import { MODEL_POLICY_KEY } from '../settings/settings-controls.ts';
-  import { dependentsLine } from '../agents/agent-settings.ts';
+  import { MODEL_POLICY_KEY } from '~/src/routes/settings/settings-controls.ts';
+  import { dependentsLine } from '~/src/routes/agents/agent-settings.ts';
   import {
     AgentEditorState,
     RESERVED_IDENTIFIER,
@@ -116,7 +116,7 @@
     tryPlacementOf,
   } from './agent-try-session.svelte.ts';
   import { SAVE_TIMEOUT_MS } from './agent-editor-save.ts';
-  import AgentDeleteDialog from '../agents/agent-delete-dialog.svelte';
+  import AgentDeleteDialog from '~/src/routes/agents/agent-delete-dialog.svelte';
 
   interface Props {
     /** The identifier of the agent to edit; absent on `/agents/new`. */

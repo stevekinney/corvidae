@@ -12,14 +12,14 @@
 import { cleanup, fireEvent, render, waitFor, within } from '@testing-library/svelte';
 import { afterEach, describe, expect, test } from 'bun:test';
 
-import { ConnectionMonitor } from '../../app/connection.svelte.ts';
-import { AGENT_PAGE_COPY } from '../../app/copy/agents.ts';
-import { CAPABILITIES_COPY } from '../../app/copy/capabilities.ts';
-import type { OpenApiInspection, ToolSourceProbe } from '../../lib/host-tool-sources.ts';
-import { installFetchImplementation } from '../../lib/live-source/fetch.test-support.ts';
-import { router } from '../../lib/router.svelte.ts';
-import QueryPage from '../chat/chat-toasts.test-harness.svelte';
-import { bureau, landAt } from '../chat/pages.test-support.ts';
+import { ConnectionMonitor } from '~/src/application/connection.svelte.ts';
+import { AGENT_PAGE_COPY } from '~/src/application/copy/agents.ts';
+import { CAPABILITIES_COPY } from '~/src/application/copy/capabilities.ts';
+import type { OpenApiInspection, ToolSourceProbe } from '~/src/lib/host-tool-sources.ts';
+import { installFetchImplementation } from '~/src/lib/live-source/fetch.test-support.ts';
+import { bureau, landAt } from '~/src/lib/route-component.test-support.ts';
+import { router } from '~/src/lib/router.svelte.ts';
+import QueryPage from '~/src/lib/toast-page.test-harness.svelte';
 import { connectTiming } from './connect-tools-state.svelte.ts';
 import ConnectTools from './connect-tools.svelte';
 import { fakeToolSources, source, type FakeToolSources } from './sources-host.test-support.ts';

@@ -1,4 +1,4 @@
-import { RETRY_LABEL } from '../../app/copy/views.ts';
+import { RETRY_LABEL } from '~/src/application/copy/views.ts';
 
 /**
  * The words the hooks pages (`/hooks`, `/hooks/new`, `/hooks/:hook`) use outside the view states,

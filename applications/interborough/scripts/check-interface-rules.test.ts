@@ -42,14 +42,14 @@ describe('the copy rules', () => {
     expect(rulesIn(component('<p>The Bureau did not answer.</p>'))).toEqual(['product-word']);
     expect(rulesIn(component('<p title="Engine status">Hello</p>'))).toEqual(['product-word']);
     expect(
-      rulesIn({ 'src/app/copy.ts': "export const A = { x: 'This engine is slow' };" }),
+      rulesIn({ 'src/application/copy.ts': "export const A = { x: 'This engine is slow' };" }),
     ).toEqual(['product-word']);
   });
 
   test('let identifiers, scopes and keys through', () => {
     expect(
       rulesIn({
-        'src/app/copy.ts':
+        'src/application/copy.ts':
           "export const A = { engine: 'Workflow', scope: 'Needs bureau.memory:write to continue' };",
         ...component(
           "<p>{x === 'engine' ? 'Workflow' : 'Summary'}</p><a href=\"/bureau-tasks\">Tasks</a>",
@@ -68,9 +68,9 @@ describe('the copy rules', () => {
     expect(rulesIn(component('<button aria-label="Copy id">Copy</button>'))).toEqual([
       'lowercase-acronym',
     ]);
-    expect(rulesIn({ 'src/app/copy.ts': "export const A = { x: 'Open the json file' };" })).toEqual(
-      ['lowercase-acronym'],
-    );
+    expect(
+      rulesIn({ 'src/application/copy.ts': "export const A = { x: 'Open the json file' };" }),
+    ).toEqual(['lowercase-acronym']);
     expect(rulesIn(component('<button aria-label="Copy ID">Copy</button>'))).toEqual([]);
     expect(rulesIn(component('<CodeBlock language="json" code={x} />'))).toEqual([]);
     expect(rulesIn(component('<p>{x.id}</p>'))).toEqual([]);

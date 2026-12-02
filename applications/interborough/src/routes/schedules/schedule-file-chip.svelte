@@ -9,9 +9,9 @@
   import { Lock } from '@lucide/svelte';
   import { createQuery } from '@tanstack/svelte-query';
 
-  import { SCHEDULE_COPY } from '../../app/copy/schedules.ts';
-  import { getHostPaths, workflowFilePath, workflowRelativePath } from '../../lib/host-paths.ts';
-  import { queryKeys } from '../../lib/query.ts';
+  import { SCHEDULE_COPY } from '~/src/application/copy/schedules.ts';
+  import { getHostPaths, workflowFilePath, workflowRelativePath } from '~/src/lib/host-paths.ts';
+  import { queryKeys } from '~/src/lib/query.ts';
 
   interface Props {
     /** The workflow file's identifier: its name without `.json`. */

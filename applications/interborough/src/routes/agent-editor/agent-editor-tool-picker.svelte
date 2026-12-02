@@ -10,16 +10,16 @@
   } from '@lostgradient/cinder';
   import { createQuery } from '@tanstack/svelte-query';
 
-  import { AGENT_EDITOR_COPY, AGENT_PAGE_COPY } from '../../app/copy/agents.ts';
-  import { listSkills } from '../../lib/bureau-skills.ts';
-  import type { Skill } from '../../lib/bureau-skills.ts';
-  import { queryKeys } from '../../lib/query.ts';
-  import { groupByOrigin, matchesSearch, type ToolGroup } from '../../lib/tool-sources.ts';
+  import { AGENT_EDITOR_COPY, AGENT_PAGE_COPY } from '~/src/application/copy/agents.ts';
+  import { listSkills } from '~/src/lib/bureau-skills.ts';
+  import type { Skill } from '~/src/lib/bureau-skills.ts';
+  import { queryKeys } from '~/src/lib/query.ts';
+  import { groupByOrigin, matchesSearch, type ToolGroup } from '~/src/lib/tool-sources.ts';
   import {
     matchesSkillFilter,
     skillHeading,
     skillKey,
-  } from '../capabilities/capability-presentation.ts';
+  } from '~/src/routes/capabilities/capability-presentation.ts';
   import type { AgentEditorState } from './agent-editor-state.svelte.ts';
   import { AGENT_EDITOR_TOOL_PICKER_COPY } from './agent-editor-tool-picker-copy.ts';
   import AgentEditorToolRow from './agent-editor-tool-row.svelte';

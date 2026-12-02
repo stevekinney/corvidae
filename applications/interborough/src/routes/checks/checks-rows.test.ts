@@ -6,9 +6,9 @@
 import { statusForStatusDotWord } from '@lostgradient/cinder';
 import { describe, expect, test } from 'bun:test';
 
-import { CHECK_OUTCOME_WORDS } from '../../app/copy/checks.ts';
-import { CHECK_OUTCOMES } from '../../lib/bureau-checks.ts';
-import { checkFixture } from '../../lib/bureau-fixtures.test-support.ts';
+import { CHECK_OUTCOME_WORDS } from '~/src/application/copy/checks.ts';
+import { CHECK_OUTCOMES } from '~/src/lib/bureau-checks.ts';
+import { checkFixture } from '~/src/lib/bureau-fixtures.test-support.ts';
 import {
   checkLineTwo,
   checkOptions,

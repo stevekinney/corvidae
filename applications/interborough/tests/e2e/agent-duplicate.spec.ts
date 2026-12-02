@@ -9,8 +9,8 @@
 import { readFile } from 'node:fs/promises';
 
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
-import { designReviewCaptureDirectory } from '../../scripts/environment-configuration.ts';
-import { AGENT_PAGE_COPY } from '../../src/app/copy/agents.ts';
+import { designReviewCaptureDirectory } from '~/scripts/environment-configuration.ts';
+import { AGENT_PAGE_COPY } from '~/src/application/copy/agents.ts';
 import {
   agentFilePath,
   bureau,

@@ -7,7 +7,7 @@
    * Settings › Plugins shows it, and is a plain line, never a callout or a banner: the banner over
    * the tabs of an unavailable agent already says why it cannot run.
    */
-  import { AGENT_PAGE_COPY } from '../../app/copy/agents.ts';
+  import { AGENT_PAGE_COPY } from '~/src/application/copy/agents.ts';
 
   interface Props {
     /** The plugin that ships the agent, or `null` for a built-in agent. */

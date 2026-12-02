@@ -4,7 +4,7 @@
  * agent that allows exactly one model has no other to run on, so that one is its model even when the
  * Bureau names no default. Anything else is unknown, and the page says "Agent default".
  */
-import type { AgentModels } from '../../lib/bureau-client.ts';
+import type { AgentModels } from '~/src/lib/bureau-client.ts';
 
 /** The model name an agent runs on with no override, or `null` when it is not known. */
 export function agentModel(

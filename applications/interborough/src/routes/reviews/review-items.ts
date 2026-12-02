@@ -4,9 +4,9 @@
  * key that is unique across the sources, for selection and keyed rendering. The server orders the
  * list (waiting: the longest first; decided: the latest decision first), and this keeps its order.
  */
-import { REVIEWS_COPY } from '../../app/copy/reviews.ts';
-import type { ListedReview } from '../../lib/bureau-reviews.ts';
-import { approvalQuestion, declaredSummary } from '../../lib/tool-text.ts';
+import { REVIEWS_COPY } from '~/src/application/copy/reviews.ts';
+import type { ListedReview } from '~/src/lib/bureau-reviews.ts';
+import { approvalQuestion, declaredSummary } from '~/src/lib/tool-text.ts';
 
 /**
  * How long a review that is no longer waiting stays in the list, its place saying so, before it

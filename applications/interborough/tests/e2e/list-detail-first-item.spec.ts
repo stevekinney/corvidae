@@ -12,7 +12,7 @@
 import type { Locator, Page, Route } from '@playwright/test';
 
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
-import { CAPABILITIES_COPY } from '../../src/app/copy/capabilities.ts';
+import { CAPABILITIES_COPY } from '~/src/application/copy/capabilities.ts';
 import { assertedWidths } from './asserted-widths.ts';
 import { E2E_BASE_URL, E2E_SHOWCASE_URL } from './e2e-constants.ts';
 import { expect, test } from './fixtures.ts';

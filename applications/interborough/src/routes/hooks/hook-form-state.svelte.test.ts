@@ -5,7 +5,7 @@
  */
 import { describe, expect, test } from 'bun:test';
 
-import type { Hook } from '../../lib/bureau-hooks.ts';
+import type { Hook } from '~/src/lib/bureau-hooks.ts';
 import { HOOKS_COPY } from './hook-copy.ts';
 import { EVENTS_MAXIMUM, HookFormState } from './hook-form-state.svelte.ts';
 

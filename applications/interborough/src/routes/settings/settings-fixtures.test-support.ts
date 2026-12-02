@@ -7,13 +7,13 @@
 import { SETTING_APPLY, SETTING_KEYS, settingsSchema } from '@lostgradient/bureau';
 import { z } from 'zod';
 
-import type { SchemaNode, SettingKeyState } from '../../lib/bureau-settings.ts';
+import type { SchemaNode, SettingKeyState } from '~/src/lib/bureau-settings.ts';
 import {
   installBureauStub,
   StubFault,
   type BureauStub,
   type StubSubscriptionRequest,
-} from '../../lib/bureau-stub.test-support.ts';
+} from '~/src/lib/bureau-stub.test-support.ts';
 
 /** The JSON Schema the Bureau publishes. */
 export const PUBLISHED_SCHEMA = z.toJSONSchema(settingsSchema, { io: 'input' }) as {

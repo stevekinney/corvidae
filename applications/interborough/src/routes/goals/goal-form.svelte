@@ -27,12 +27,12 @@
   } from '@lostgradient/cinder';
   import type { Snippet } from 'svelte';
 
-  import { GOALS_COPY } from '../../app/copy/goals.ts';
-  import type { AgentSummary } from '../../lib/bureau-client.ts';
-  import { agentLabel as agentName } from '../../lib/agent-label.ts';
-  import type { GoalCreated } from '../../lib/bureau-goals.ts';
-  import ContributedConfigurationForm from '../../lib/contributed-configuration-form.svelte';
-  import { router } from '../../lib/router.svelte.ts';
+  import { GOALS_COPY } from '~/src/application/copy/goals.ts';
+  import type { AgentSummary } from '~/src/lib/bureau-client.ts';
+  import { agentLabel as agentName } from '~/src/lib/agent-label.ts';
+  import type { GoalCreated } from '~/src/lib/bureau-goals.ts';
+  import ContributedConfigurationForm from '~/src/lib/contributed-configuration-form.svelte';
+  import { router } from '~/src/lib/router.svelte.ts';
   import type { GoalFormFailure } from './goal-form-failure.ts';
   import {
     GOAL_FIELD_IDS,

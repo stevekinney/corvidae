@@ -7,8 +7,8 @@ import { join } from 'node:path';
 
 import { rejectionOf } from '@lostgradient/testing';
 
-import { stubBrowserPublication } from '../src/host/build-info.test-support.ts';
-import { type GitRunner } from '../src/host/build-info.ts';
+import { stubBrowserPublication } from '~/src/host/build-info.test-support.ts';
+import { type GitRunner } from '~/src/host/build-info.ts';
 import {
   buildThenStart,
   guideText,

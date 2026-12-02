@@ -3,7 +3,7 @@
  */
 import type { JsonProblem } from '@lostgradient/bureau/workflow-json';
 
-import { WORKFLOW_COPY } from '../../app/copy/workflows.ts';
+import { WORKFLOW_COPY } from '~/src/application/copy/workflows.ts';
 
 /**
  * The sentence that opens the banner of a file that cannot load. A file whose JSON is broken and

@@ -1,5 +1,5 @@
 import type { ServerLoadEvent } from '@lostgradient/velveteen/server';
-import { resolveHostPrincipal } from '../../lib/scopes.svelte.ts';
+import { resolveHostPrincipal } from '~/src/lib/scopes.svelte.ts';
 
 export async function load(event: ServerLoadEvent) {
   const principal = await resolveHostPrincipal({}, event.fetch);

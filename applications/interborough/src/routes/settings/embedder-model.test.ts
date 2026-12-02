@@ -6,8 +6,8 @@
  */
 import { describe, expect, test } from 'bun:test';
 
-import type { EmbeddingStatus } from '../../lib/bureau-embedding.ts';
-import type { PluginStanding } from '../../lib/host-plugins.ts';
+import type { EmbeddingStatus } from '~/src/lib/bureau-embedding.ts';
+import type { PluginStanding } from '~/src/lib/host-plugins.ts';
 import {
   embedderName,
   embedderOptions,

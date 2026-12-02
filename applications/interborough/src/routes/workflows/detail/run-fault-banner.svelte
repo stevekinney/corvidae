@@ -5,7 +5,7 @@
    * for the fault of loading the run itself (`weft-workflow-detail__fault-banner`), so every fault on
    * this page reads the same way, from the same classification (`faults.ts`).
    */
-  import type { FaultTreatment } from '../../../lib/faults.ts';
+  import type { FaultTreatment } from '~/src/lib/faults.ts';
 
   interface RunFaultBannerProps {
     /** `faultTreatment(error)` for a rejected call, or a treatment built for a refusal the client answered as a value. */

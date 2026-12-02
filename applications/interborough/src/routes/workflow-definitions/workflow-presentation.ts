@@ -1,25 +1,25 @@
 /**
  * What the Workflows area says of a catalog row, a file's steps, and its trigger, in the words
- * `app/copy/workflows.ts` holds. Plain functions over data, so the rows and the labels are tested without a
+ * `application/copy/workflows.ts` holds. Plain functions over data, so the rows and the labels are tested without a
  * page.
  */
 import type { StatusDotWordLabel } from '@lostgradient/cinder';
 import { humanizeIdentifier } from '@lostgradient/cinder';
 
-import { WORKFLOW_COPY } from '../../app/copy/workflows.ts';
-import type { ContributedTriggerKind } from '../../lib/bureau-plugin-kinds.ts';
-import { calendarDay, clockTime, rowTime, viewerTimeZone } from '../../lib/format/clock.ts';
-import { formatRelativeTime } from '../../lib/format/index.ts';
+import { WORKFLOW_COPY } from '~/src/application/copy/workflows.ts';
+import type { ContributedTriggerKind } from '~/src/lib/bureau-plugin-kinds.ts';
+import { calendarDay, clockTime, rowTime, viewerTimeZone } from '~/src/lib/format/clock.ts';
+import { formatRelativeTime } from '~/src/lib/format/index.ts';
 import type {
   CatalogRow,
   CodeActivity,
   CodeRunCounts,
   DefinitionDetail,
   InternalActivity,
-} from '../../lib/workflow-catalog.ts';
-import type { WorkflowRunCounts } from '../../lib/workflow-files.ts';
-import { describeCadence } from '../schedules/cadence.ts';
-import { cadenceText } from '../schedules/schedule-cadence-text.ts';
+} from '~/src/lib/workflow-catalog.ts';
+import type { WorkflowRunCounts } from '~/src/lib/workflow-files.ts';
+import { describeCadence } from '~/src/routes/schedules/cadence.ts';
+import { cadenceText } from '~/src/routes/schedules/schedule-cadence-text.ts';
 import { problemSentence } from './workflow-source.ts';
 
 /** The segments above the list: every workflow, the paused ones, and the ones that cannot load. */

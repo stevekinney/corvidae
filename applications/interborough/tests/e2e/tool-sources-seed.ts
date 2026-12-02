@@ -18,7 +18,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { z } from 'zod';
 
-import { startOAuthMcpServer } from '../../src/host/tool-source-servers.test-support.ts';
+import { startOAuthMcpServer } from '~/src/host/tool-source-servers.test-support.ts';
 import {
   E2E_FLAGGED_TOOL,
   E2E_LONG_OPERATION,

@@ -9,8 +9,8 @@ import { expect } from '@playwright/test';
 import { rename, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 
-import { AGENT_EDITOR_COPY } from '../../src/app/copy/agents.ts';
-import { AGENT_EDITOR_TOOL_PICKER_COPY } from '../../src/routes/agent-editor/agent-editor-tool-picker-copy.ts';
+import { AGENT_EDITOR_COPY } from '~/src/application/copy/agents.ts';
+import { AGENT_EDITOR_TOOL_PICKER_COPY } from '~/src/routes/agent-editor/agent-editor-tool-picker-copy.ts';
 
 /** What a spec writes through the management plane to create an agent, unless it says otherwise. */
 export const BASE_DEFINITION = {

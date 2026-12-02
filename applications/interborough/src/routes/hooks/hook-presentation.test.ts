@@ -11,9 +11,9 @@ import type {
   HookDeliverySummary,
   HookEventKind,
   ListedHook,
-} from '../../lib/bureau-hooks.ts';
-import { ServerUnreachableError } from '../../lib/faults.ts';
-import { activityTime } from '../health/health-times.ts';
+} from '~/src/lib/bureau-hooks.ts';
+import { ServerUnreachableError } from '~/src/lib/faults.ts';
+import { activityTime } from '~/src/routes/health/health-times.ts';
 import { HOOKS_COPY } from './hook-copy.ts';
 import { editorSentence, whenSummary } from './hook-editor-presentation.ts';
 import {

@@ -10,8 +10,8 @@ import { afterEach, beforeEach, describe, expect, jest, test } from 'bun:test';
 import { Window } from 'happy-dom';
 import { flushSync, tick } from 'svelte';
 
-import { AGENT_EDITOR_COPY, AGENT_PAGE_COPY } from '../../app/copy/agents.ts';
-import type { AgentCatalog, AgentDetail } from '../../lib/agent-definitions.ts';
+import { AGENT_EDITOR_COPY, AGENT_PAGE_COPY } from '~/src/application/copy/agents.ts';
+import type { AgentCatalog, AgentDetail } from '~/src/lib/agent-definitions.ts';
 import {
   catalogFixture,
   faults,
@@ -26,10 +26,10 @@ import {
   StubFault,
   unkeyedModelFixtures,
   type BureauStub,
-} from '../../lib/bureau-stub.test-support.ts';
-import { queryKeys } from '../../lib/query.ts';
-import { router } from '../../lib/router.svelte.ts';
-import { shortcuts } from '../../lib/shortcuts.ts';
+} from '~/src/lib/bureau-stub.test-support.ts';
+import { queryKeys } from '~/src/lib/query.ts';
+import { router } from '~/src/lib/router.svelte.ts';
+import { shortcuts } from '~/src/lib/shortcuts.ts';
 import {
   chooseModel,
   openModelOptions,

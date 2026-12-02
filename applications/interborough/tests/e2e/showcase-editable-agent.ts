@@ -4,7 +4,7 @@
  * Anthropic key near its end, which empties the model catalog, so the file is written through
  * `seedSampleWorld`'s `beforeProviderKeyRemoved`, while the catalog still holds the model it names.
  */
-import type { Host } from '../../src/host/host.ts';
+import type { Host } from '~/src/host/host.ts';
 import { E2E_SHOWCASE_EDITABLE_AGENT } from './e2e-constants.ts';
 
 export async function createShowcaseEditableAgent(host: Host): Promise<void> {

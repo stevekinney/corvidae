@@ -62,18 +62,18 @@
   import { createQuery, useQueryClient } from '@tanstack/svelte-query';
   import { HttpClientError } from '@lostgradient/weft/client';
   import type { HttpClient, WorkflowEvent } from '@lostgradient/weft';
-  import type { WorkflowReadState as WorkflowState } from '../../../lib/client.ts';
+  import type { WorkflowReadState as WorkflowState } from '~/src/lib/client.ts';
   import { Funnel, X } from '@lucide/svelte';
   import { onDestroy, untrack } from 'svelte';
 
-  import type { LiveSourceStatus } from '../../../lib/live-source/index.ts';
+  import type { LiveSourceStatus } from '~/src/lib/live-source/index.ts';
   import {
     applyWorkflowTailFrame,
     createWorkflowCheckpointRefresher,
     fetchWorkflowEventsMerged,
     workflowEventsKey,
-  } from '../../../lib/live-source/cache-integration.ts';
-  import { WorkflowTailSource } from '../../../lib/live-source/workflow-tail-source.svelte.ts';
+  } from '~/src/lib/live-source/cache-integration.ts';
+  import { WorkflowTailSource } from '~/src/lib/live-source/workflow-tail-source.svelte.ts';
   import { stepNumberFromRunStepId } from './timeline/timeline-mapping.ts';
   import {
     clearTimelineSelection,

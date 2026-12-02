@@ -14,9 +14,9 @@ import type { Page } from '@playwright/test';
 import { readFile, rm, writeFile } from 'node:fs/promises';
 
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
-import { VIEW_COPY } from '../../src/app/copy/view-pages.ts';
-import { WORKFLOW_COPY } from '../../src/app/copy/workflows.ts';
-import { describeCadence } from '../../src/routes/schedules/cadence.ts';
+import { VIEW_COPY } from '~/src/application/copy/view-pages.ts';
+import { WORKFLOW_COPY } from '~/src/application/copy/workflows.ts';
+import { describeCadence } from '~/src/routes/schedules/cadence.ts';
 import { bureau } from './agent-support.ts';
 import { assertedWidths } from './asserted-widths.ts';
 import { connectProvider } from './chat-states-support.ts';
