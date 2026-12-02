@@ -19,7 +19,7 @@
    * under the action in reading order: the description, Connect a provider, the line under it, "Or
    * set it up by hand:", then the steps.
    */
-  import { Button, CodeBlock, CopyableValue, EmptyState } from '@lostgradient/cinder';
+  import { Button, CodeBlock, EmptyState } from '@lostgradient/cinder';
   import { Plug } from '@lucide/svelte';
 
   import { AGENT_EDITOR_COPY } from '~/src/application/copy/agents.ts';
@@ -95,16 +95,6 @@
   <ol class="weft-no-provider__steps">
     <li>
       <p class="weft-no-provider__text">{copy.configurationStep}</p>
-      {#if paths !== undefined}
-        <!-- A host path is shown only inside a copy control (owner, 2026-11-19). -->
-        <p class="weft-no-provider__path">
-          <CopyableValue
-            value={paths.configurationFile}
-            label={copy.copyConfigurationFile}
-            data-testid="provider-configuration-file"
-          />
-        </p>
-      {/if}
       {#if snippet !== undefined}
         <CodeBlock code={snippet} language="json" copyable highlight={false} />
       {/if}

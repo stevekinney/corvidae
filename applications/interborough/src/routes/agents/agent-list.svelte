@@ -513,7 +513,7 @@
                   {#snippet description()}
                     {#if entry.problem}
                       <span class="ib-agent-row__description" data-testid="agent-problem">
-                        <code>{entry.problem.code}</code>: {entry.problem.message}
+                        <code>{entry.problem.code}</code>: {AGENT_EDITOR_COPY.invalid.description}
                       </span>
                     {/if}
                   {/snippet}

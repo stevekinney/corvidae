@@ -848,12 +848,12 @@
       <p class="weft-agent-editor__alert-body">{copy.invalid.description}</p>
       {#if invalidAgent.problem !== null}
         <p class="weft-agent-editor__alert-body" data-testid="agent-problem">
-          <code>{invalidAgent.problem.code}</code>: {invalidAgent.problem.message}
+          <code>{invalidAgent.problem.code}</code>: {copy.invalid.description}
         </p>
         {#if invalidAgent.problem.issues !== null}
           <ul class="weft-agent-editor__issues">
             {#each keyedByOccurrence(invalidAgent.problem.issues, (issue) => `${issue.path}:${issue.message}`) as { key, item: issue } (key)}
-              <li><code>{issue.path}</code>: {issue.message}</li>
+              <li><code>{issue.path}</code></li>
             {/each}
           </ul>
         {/if}
