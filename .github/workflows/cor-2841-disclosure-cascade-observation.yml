@@ -20,6 +20,7 @@ jobs:
       - run: bun install --frozen-lockfile
       - run: bunx turbo run metadata
       - name: Record the compared rules without changing product CSS
+        shell: bash
         run: |
           set -euo pipefail
           git config --global --add safe.directory "$PWD"
