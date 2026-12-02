@@ -167,11 +167,15 @@
         "src/core/realm/__fixtures__/node-runtime-activity-handler.fixture.ts",
         "src/core/realm/__fixtures__/node-runtime-activity-worker.fixture.ts",
         "src/core/realm/__fixtures__/node-runtime-activity-child.fixture.ts",
-        "src/__fixtures__/node-worker-factory-gated.fixture.ts"
+        "src/__fixtures__/node-worker-factory-gated.fixture.ts",
+        "src/**/*.workerd-suite.ts",
+        "src/**/*.workerd-fixture.ts"
       ],
       "project": [
         "src/**/*.ts!",
         "scripts/**/*.ts",
+        "!src/**/*.workerd-suite.ts!",
+        "!src/**/*.workerd-fixture.ts!",
         "!src/**/*.test.ts!",
         "!src/**/*.test-support.ts!",
         "!src/**/*.spec.ts!",

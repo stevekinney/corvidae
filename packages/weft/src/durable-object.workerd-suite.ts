@@ -34,7 +34,10 @@ function begin(name: string, type: 'sleeper' | 'greeter', input: unknown): Promi
 }
 
 function statusOf(name: string, id: string): Promise<string | undefined> {
-  return inHost(name, async (host) => (await host.engine.get(id))?.status);
+  return inHost(name, async (host) => {
+    const state = await host.engine.get(id);
+    return state?.status;
+  });
 }
 
 function resultOf(name: string, id: string): Promise<unknown> {
