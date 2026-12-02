@@ -12,16 +12,20 @@ async function open(page: Page): Promise<void> {
   await page.locator(TRIGGER).waitFor({ state: 'visible' });
 }
 
-async function target(page: Page) {
-  return page.locator(TRIGGER).evaluate((element) => {
+/** A point one pixel inside each block edge of a `size` px target centred on the trigger's line. */
+async function target(page: Page, size: number) {
+  return page.locator(TRIGGER).evaluate((element, size) => {
     const box = element.getBoundingClientRect();
+    // The target grows evenly above and below the line, and inline only toward the start, never
+    // toward the adjacent Edit action. Its edges come from the measured box and the target size.
+    const reach = (size - box.height) / 2;
+    const x = box.right - size + 1;
     return {
       face: { width: box.width, height: box.height },
-      // The target grows toward block and inline start, never toward the adjacent Edit action.
-      fineEdge: { x: box.right - 24 + 1, y: box.bottom - 24 + 1 },
-      coarseEdge: { x: box.right - 44 + 1, y: box.bottom - 44 + 1 },
+      top: { x, y: box.top - reach + 1 },
+      bottom: { x, y: box.bottom + reach - 1 },
     };
-  });
+  }, size);
 }
 
 test('keeps its compact face while a fine-pointer edge press reaches the 24px target', async ({
@@ -29,11 +33,15 @@ test('keeps its compact face while a fine-pointer edge press reaches the 24px ta
 }) => {
   await open(page);
   expect(await page.evaluate(() => matchMedia('(any-pointer: coarse)').matches)).toBe(false);
-  const geometry = await target(page);
+  const geometry = await target(page, 24);
   expect(geometry.face.height).toBeLessThan(24);
-  await page.mouse.click(geometry.fineEdge.x, geometry.fineEdge.y);
+  await page.mouse.click(geometry.top.x, geometry.top.y);
   await expect(page.locator(TRIGGER)).toHaveAttribute('aria-expanded', 'true');
   await expect(page.getByTestId('fixture-input-schema')).toBeVisible();
+  await page.mouse.click(geometry.bottom.x, geometry.bottom.y);
+  await expect(page.locator(TRIGGER)).toHaveAttribute('aria-expanded', 'false');
+  await page.mouse.click(geometry.bottom.x, geometry.bottom.y);
+  await expect(page.locator(TRIGGER)).toHaveAttribute('aria-expanded', 'true');
   await page.getByRole('button', { name: 'Edit input' }).click();
   await expect(page.getByTestId('fixture-input-edited')).toHaveText('edited');
 });
@@ -48,11 +56,15 @@ test('keeps the 44px coarse target away from the adjacent action', async ({ brow
   try {
     await open(page);
     expect(await page.evaluate(() => matchMedia('(any-pointer: coarse)').matches)).toBe(true);
-    const geometry = await target(page);
+    const geometry = await target(page, 44);
     expect(geometry.face.height).toBeLessThan(44);
-    await page.touchscreen.tap(geometry.coarseEdge.x, geometry.coarseEdge.y);
+    await page.touchscreen.tap(geometry.top.x, geometry.top.y);
     await expect(page.locator(TRIGGER)).toHaveAttribute('aria-expanded', 'true');
     await expect(page.getByTestId('fixture-input-schema')).toBeVisible();
+    await page.touchscreen.tap(geometry.bottom.x, geometry.bottom.y);
+    await expect(page.locator(TRIGGER)).toHaveAttribute('aria-expanded', 'false');
+    await page.touchscreen.tap(geometry.bottom.x, geometry.bottom.y);
+    await expect(page.locator(TRIGGER)).toHaveAttribute('aria-expanded', 'true');
     await expect(page.getByTestId('fixture-input-edited')).toHaveText('not edited');
     await page.getByRole('button', { name: 'Edit input' }).tap();
     await expect(page.getByTestId('fixture-input-edited')).toHaveText('edited');

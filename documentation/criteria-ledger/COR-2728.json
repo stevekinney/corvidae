@@ -1,7 +1,7 @@
 {
   "issue": "COR-2728",
   "branch": "chef/cor-2728-fixes",
-  "checkedAt": "cb2c661b47",
+  "checkedAt": "6056a6998351e504f4709c222e8f9cf8f56eec07",
   "briefVersion": "cfc20e885b05",
   "status": "BLOCKED",
   "criteria": [

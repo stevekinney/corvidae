@@ -1,8 +1,10 @@
 # COR-2728: Chat stress capture error classes
 
-Evidence: CI run 46931391270 on `main` (the Chat stress capture), 657 images (425 primary), 452 geometry errors in six classes (285, 127, 20, 10, 8 and 2, with no remainder). This table records each class, its disposition and the commit that fixed it. The fixed classes carry no new test: each is a CSS change whose result is a layout the in-process Bun and happy-dom tests cannot measure, so the proof is the next stress capture in CI. Classes 1 and 5 share one cause, the `DisclosureTrigger` press area Cinder changed in `5282de39dd` (COR-2023), and one Cinder change fixes both.
+Evidence: CI run 46931391270 on `main` (the Chat stress capture), 657 images (425 primary). It reported 452 geometry errors in six classes (285, 127, 20, 10, 8 and 2, with no remainder). This table records each class, its disposition and the commit that fixed it.
 
-The two `chat-stress.json` edits (classes 3 and 6) are decided corrections by the coordinator (2026-12-02), which the owner's rule allows once named: each brings the fixture in line with an approved design and hides no drift. No baseline, snapshot or `chat-stress.rows.txt` entry changes.
+The fixed classes carry no new test. Each is a CSS change whose result is a layout the in-process Bun and happy-dom tests cannot measure, so the proof is the stress capture in CI. Classes 1 and 5 share one cause, the `DisclosureTrigger` press area Cinder changed in `5282de39dd` (COR-2023), and one Cinder change fixes both. The hit-area fixture spec `disclosure-trigger-hit-area.playwright.ts` now checks both block edges of the centred target.
+
+The two `chat-stress.json` edits (classes 3 and 6) are decided corrections by the coordinator (2026-12-02), which the owner's rule allows once named. Each brings the fixture in line with an approved design and hides no drift. No baseline, snapshot or `chat-stress.rows.txt` entry changes.
 
 | Class | Errors | Disposition | Root cause | Commit |
 | --- | --- | --- | --- | --- |
