@@ -1,4 +1,5 @@
 /// <reference lib="dom" />
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { expect, test } from '@playwright/test';
 import { fixtureRoute } from './layout-fixture.ts';
 
@@ -11,7 +12,7 @@ for (const width of [390, 1280]) {
   test(`a step's words, answer and time stand together at ${width}px`, async ({
     page,
   }, testInfo) => {
-    await page.setViewportSize({ width, height: 812 });
+    await resizeAndSettle(page, { width, height: 812 });
     await page.goto(fixtureRoute('chat-tool-rows'), { waitUntil: 'load' });
     const row = page.locator('.chat-tool-call-row').filter({ hasText: 'Lookup order' });
     await expect(row.locator('.chat-tool-call-duration')).toBeVisible();

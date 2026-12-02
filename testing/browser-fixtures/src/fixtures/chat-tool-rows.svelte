@@ -67,6 +67,6 @@
 
 <style>
   .frame {
-    block-size: 640px;
+    block-size: calc(var(--cinder-space-16) * 10);
   }
 </style>

@@ -364,7 +364,9 @@ describe('the run a decision on another page continues the chat with (design row
     await until(() =>
       expect(container.querySelector('.chat-tool-call-row-spinner') === null).toBe(false),
     );
-    expect(container.querySelector('.chat-tool-call-summary .chat-tool-call-spinner')).not.toBeNull();
+    expect(
+      container.querySelector('.chat-tool-call-summary .chat-tool-call-spinner'),
+    ).not.toBeNull();
     expect(container.querySelector('.chat-tool-call-summary [data-elapsed]')).not.toBeNull();
 
     // The continuation stops. The decision is no longer running, even though the chat as last read
