@@ -1,6 +1,6 @@
-import { createRuntimeSmokeHandler, runRuntimeSmoke } from './runtime-smoke.ts';
+import { createRuntimeSmokeHandler } from './runtime-smoke.ts';
 
-const handler = createRuntimeSmokeHandler();
+export const handler = createRuntimeSmokeHandler();
 
 type WorkerSocket = WebSocket & { accept(): void };
 declare const WebSocketPair: new () => { 0: WorkerSocket; 1: WorkerSocket };
@@ -27,7 +27,7 @@ async function upgradeSocket(request: Request): Promise<WorkerSocket | undefined
   return accepted ? pair[0] : undefined;
 }
 
-async function exchangeWebSocket(url: URL, request: string): Promise<string> {
+export async function exchangeWebSocket(url: URL, request: string): Promise<string> {
   const socket = await upgradeSocket(new Request(url, { headers: { upgrade: 'websocket' } }));
   if (socket === undefined) throw new Error('Worker WebSocket upgrade failed');
   socket.accept();
@@ -54,12 +54,6 @@ async function exchangeWebSocket(url: URL, request: string): Promise<string> {
 
 export default {
   async fetch(request: Request): Promise<Response> {
-    if (new URL(request.url).pathname === '/smoke') {
-      await runRuntimeSmoke(new URL(request.url), exchangeWebSocket, (url, init) =>
-        handler(new Request(url, init)),
-      );
-      return new Response('ok');
-    }
     if (request.headers.get('upgrade') !== 'websocket') return handler(request);
     const socket = await upgradeSocket(request);
     if (socket === undefined) return new Response('Upgrade rejected', { status: 400 });

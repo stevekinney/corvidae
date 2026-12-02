@@ -73,7 +73,7 @@ describe('parsing', () => {
 describe('auditProcesses', () => {
   test('lists an orphan by its working directory, though its command names no path', () => {
     const table = new Map([[10, entry(1, 'bun scripts/serve.ts --preview')]]);
-    const findings = audit(table, { 10: `${worktree}/scripts/browser-fixtures` });
+    const findings = audit(table, { 10: `${worktree}/testing/browser-fixtures` });
     expect(findings).toHaveLength(1);
     expect(findings[0]).toMatchObject({
       pid: 10,

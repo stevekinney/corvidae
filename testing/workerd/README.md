@@ -102,7 +102,7 @@ A call allows one `runSuiteInWorkerd` per host file, and a second call in the sa
 
 ### The runner Durable Object
 
-The bundler resolves `bun:test` to an in-isolate stand-in and bundles the suite with a generated entry. The entry exports a Worker whose `fetch` forwards to one runner Durable Object, `WorkerdTestingRunner`. The object answers `/__list` with every case and its `describe` path, `/__run?id=` with one case's outcome as JSON (`{ ok: true }`, or `{ ok: false, name, message, stack }`), and `/__finish` with the `afterAll` hooks that have not run yet. The host fetches the list while it loads, then each case's body fetches its own outcome and rebuilds the `Error` on a failure.
+The bundler resolves `bun:test` to an in-isolate stand-in and bundles the suite with a generated entry. The entry keeps a reference to the suite module, so a suite inside a package that declares `"sideEffects": false` is not tree-shaken into registering no cases. The entry exports a Worker whose `fetch` forwards to one runner Durable Object, `WorkerdTestingRunner`. The object answers `/__list` with every case and its `describe` path, `/__run?id=` with one case's outcome as JSON (`{ ok: true }`, or `{ ok: false, name, message, stack }`), and `/__finish` with the `afterAll` hooks that have not run yet. The host fetches the list while it loads, then each case's body fetches its own outcome and rebuilds the `Error` on a failure.
 
 Every case runs inside that one object, not in a request of its own. workerd refuses to reuse I/O across requests, so a stub or a `Storage` opened in `beforeAll` would otherwise throw `Cannot perform I/O on behalf of a different request` in a later case. Inside the object it keeps working.
 

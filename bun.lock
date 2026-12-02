@@ -1433,7 +1433,7 @@
         "typescript": "catalog:",
       },
     },
-    "scripts/browser-fixtures": {
+    "testing/browser-fixtures": {
       "name": "@lostgradient/browser-fixtures",
       "devDependencies": {
         "@lostgradient/chat": "workspace:*",
@@ -1931,7 +1931,7 @@
 
     "@lostgradient/backchannel-svelte": ["@lostgradient/backchannel-svelte@workspace:packages/backchannel-svelte"],
 
-    "@lostgradient/browser-fixtures": ["@lostgradient/browser-fixtures@workspace:scripts/browser-fixtures"],
+    "@lostgradient/browser-fixtures": ["@lostgradient/browser-fixtures@workspace:testing/browser-fixtures"],
 
     "@lostgradient/bungalow": ["@lostgradient/bungalow@workspace:packages/bungalow"],
 

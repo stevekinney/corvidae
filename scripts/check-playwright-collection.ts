@@ -25,7 +25,7 @@ import { existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
 const repositoryRoot = join(import.meta.dir, '..');
-const ROOT_CONFIGURATION = 'scripts/browser-fixtures/playwright.config.ts';
+const ROOT_CONFIGURATION = 'testing/browser-fixtures/playwright.config.ts';
 
 /** One configuration to list, and the command that writes the manifest its specs read. */
 export type CollectionStep = { configuration: string; prepare: string[] };
@@ -36,7 +36,7 @@ export function collectionSteps(root: string = repositoryRoot): CollectionStep[]
   if (existsSync(join(root, ROOT_CONFIGURATION))) {
     steps.push({
       configuration: ROOT_CONFIGURATION,
-      prepare: ['bun', 'scripts/browser-fixtures/scripts/prepare-manifest.ts'],
+      prepare: ['bun', 'testing/browser-fixtures/scripts/prepare-manifest.ts'],
     });
   }
   const packageConfigurations = [

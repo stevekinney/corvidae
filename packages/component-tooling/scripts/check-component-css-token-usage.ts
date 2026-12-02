@@ -48,7 +48,7 @@
  *      the same defect this audit exists to catch. {@link defaultScanRoots}
  *      additionally walks every `components/*` workspace the root
  *      `package.json` names, each one's `browser/fixtures` (the application fixtures
- *      COR-2080 moved), and `scripts/browser-fixtures/src` ({@link workspaceScanRoots}):
+ *      COR-2080 moved), and `testing/browser-fixtures/src` ({@link workspaceScanRoots}):
  *      a fixture tree has no per-directory
  *      component-ownership convention of its own (a test fixture), but COR-348
  *      found undeclared `--cinder-border-*` references in exactly that kind of
@@ -482,7 +482,7 @@ const COMPONENT_DIRECTORIES = ['src/components', 'src/lib/components'];
 /** A package's own browser-fixture directory (COR-2080 moved the application fixtures there). */
 export const PACKAGE_FIXTURE_DIRECTORY = 'browser/fixtures';
 /** The repository's shared browser-fixture tree, walked while it exists. */
-const SHARED_FIXTURE_DIRECTORY = 'scripts/browser-fixtures/src';
+const SHARED_FIXTURE_DIRECTORY = 'testing/browser-fixtures/src';
 
 /** Every `components/*` workspace directory the root `package.json` names, sorted. */
 export function componentWorkspaces(repositoryRoot: string): string[] {
@@ -502,7 +502,7 @@ export function componentWorkspaces(repositoryRoot: string): string[] {
 /**
  * The scan roots the workspace list gives, beyond Cinder's own: each other component workspace's
  * component directory, each component workspace's browser-fixture directory where one exists, and
- * the shared `scripts/browser-fixtures/src` while it exists. Report prefixes start with the
+ * the shared `testing/browser-fixtures/src` while it exists. Report prefixes start with the
  * workspace's folder name (`chat/src/lib/components`), so baseline entries keep their identity.
  */
 export function workspaceScanRoots(repositoryRoot: string): ScanRoot[] {

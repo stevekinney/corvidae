@@ -1072,7 +1072,7 @@ export function createScheduleOperations<D extends AgentDefinitions>(
         renamedSessionAgentName: _renamed,
         ...rest
       } = storedInput as ScheduledAgentRunInput & { readonly renamedSessionAgentName?: unknown };
-      const retainedSessionAgentName =
+      const nextRetainedSessionAgentName =
         storedInput.sessionId === undefined
           ? undefined
           : allowRetainedSessionAgentMismatch && update.agentName !== undefined
@@ -1094,9 +1094,9 @@ export function createScheduleOperations<D extends AgentDefinitions>(
         // Cutover retains the session's original agent across every later identifier change.
         // A public input/cadence edit may keep that exact authorization, but any actual agent or
         // session change drops it and remains subject to the normal ownership checks.
-        ...(retainedSessionAgentName === undefined
+        ...(nextRetainedSessionAgentName === undefined
           ? {}
-          : { renamedSessionAgentName: retainedSessionAgentName }),
+          : { renamedSessionAgentName: nextRetainedSessionAgentName }),
       };
     }
     // Whatever was read decided what this update may do (the input it rebuilds, and whether

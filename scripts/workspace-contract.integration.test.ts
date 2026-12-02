@@ -19,6 +19,11 @@ import { isMetadataExport, sourceExportViolations } from './workspace-exports';
 const root = join(import.meta.dir, '..');
 const componentLibraries = ['cinder', 'chat', 'editor', 'terminal'];
 const verificationLibraries = ['testing', 'evaluation', 'workerd'];
+/**
+ * The private host of the root browser fixtures. It has no README or `scripts` field of its own:
+ * the root `test:browser-fixtures`, `lint:root` and `typecheck:root` commands run it.
+ */
+const browserFixtureHost = 'testing/browser-fixtures';
 function checksSourcesAfterReferenceBuild(
   command: string,
   sourceConfigurations: readonly string[] = ['tsconfig.json'],
@@ -108,6 +113,7 @@ const expectedWorkspaceNames = new Set([
   '@lostgradient/cryptography',
   '@lostgradient/credentials',
   '@lostgradient/evaluation',
+  '@lostgradient/browser-fixtures',
   '@lostgradient/lifecycle',
   '@lostgradient/bungalow',
   '@lostgradient/bureau',
@@ -360,6 +366,7 @@ describe('internal workspace architecture', () => {
       `${directoryGlob(workspaceParentDirectories)}/*/package.json`,
     ).scan(root)) {
       const directory = dirname(manifestPath);
+      if (directory === browserFixtureHost) continue;
       const readme = Bun.file(join(root, directory, 'README.md'));
       expect(await readme.exists(), directory).toBe(true);
       expect(await readme.text(), directory).toMatch(/^# /);
@@ -371,6 +378,7 @@ describe('internal workspace architecture', () => {
       `${directoryGlob(workspaceParentDirectories.filter((directory) => directory !== 'configuration'))}/*/package.json`,
     ).scan(root)) {
       const directory = dirname(manifestPath);
+      if (directory === browserFixtureHost) continue;
       const manifest = await readManifest(directory);
       const scripts = manifest.scripts ?? {};
 
@@ -692,7 +700,6 @@ describe('internal workspace architecture', () => {
     const manifest = (await readManifest('.')) as Manifest & { workspaces?: string[] };
     expect(manifest.workspaces).toEqual([
       ...workspaceParentDirectories.map((directory) => `${directory}/*`),
-      'scripts/browser-fixtures',
       'scripts/groom',
     ]);
   });

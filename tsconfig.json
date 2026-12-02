@@ -5,7 +5,7 @@
     "types": ["bun"],
     "paths": { "~/*": ["./applications/interborough/*"] }
   },
-  "include": ["scripts"],
+  "include": ["scripts", "testing/browser-fixtures"],
   "exclude": ["node_modules", "applications", "packages", "components", "configuration"],
   "references": [{ "path": "./packages/velveteen/tsconfig.source.json" }]
 }
