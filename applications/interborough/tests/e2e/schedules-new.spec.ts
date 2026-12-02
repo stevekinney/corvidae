@@ -50,7 +50,7 @@ test.describe('New Schedule Workflow picker on touch', () => {
       const arrow = chevron.getBoundingClientRect();
       return (text.top + text.bottom - arrow.top - arrow.bottom) / 2;
     });
-    // The exact pinned-main touch control has a -7.5px text offset and a 359px panel.
+    // The exact pinned-main touch control has a -7.5px text offset and a full-width docked panel.
     expect(Math.abs(offset + 7.5)).toBeLessThanOrEqual(1);
     await trigger.tap();
     await expect(trigger).toHaveAttribute('aria-expanded', 'true');
@@ -60,8 +60,13 @@ test.describe('New Schedule Workflow picker on touch', () => {
     await expect(list.getByRole('option').first()).toBeVisible();
     const panel = page.locator('.cinder-combobox__panel').filter({ has: list });
     await expect(panel).toHaveAttribute('data-cinder-sheet', 'docked');
-    const width = await panel.evaluate((element) => element.getBoundingClientRect().width);
-    expect(Math.abs(width - 359)).toBeLessThanOrEqual(1);
+    const edges = await panel.evaluate((element) => {
+      const box = element.getBoundingClientRect();
+      return { left: box.left, right: box.right, width: box.width, viewport: window.innerWidth };
+    });
+    expect(Math.abs(edges.left)).toBeLessThanOrEqual(1);
+    expect(Math.abs(edges.right - edges.viewport)).toBeLessThanOrEqual(1);
+    expect(Math.abs(edges.width - edges.viewport)).toBeLessThanOrEqual(1);
   });
 });
 

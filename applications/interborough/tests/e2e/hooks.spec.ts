@@ -55,14 +55,23 @@ function catalogOptionLabel(kind: string): string {
   return `${clause.charAt(0).toUpperCase()}${clause.slice(1)}`;
 }
 
-/** The `fail` search's catalog-derived result count, independent of the mounted listbox. */
-function catalogFailResultCount(events: readonly CatalogEvent[]): number {
-  return events.filter((event) =>
-    [catalogOptionLabel(event.kind), catalogEventWords(event.kind), event.kind, event.description]
+/** The picker's catalog-derived result count, independent of its mounted listbox. */
+function catalogSearchResultCount(events: readonly CatalogEvent[], query: string): number {
+  const terms = query
+    .toLowerCase()
+    .split(/\s+/)
+    .filter((term) => term !== '');
+  return events.filter((event) => {
+    const words = [
+      catalogOptionLabel(event.kind),
+      catalogEventWords(event.kind),
+      event.kind,
+      event.description,
+    ]
       .join(' ')
-      .toLowerCase()
-      .includes('fail'),
-  ).length;
+      .toLowerCase();
+    return terms.every((term) => words.includes(term));
+  }).length;
 }
 
 /** A receiver on the host's loopback that answers `200` and keeps what it was sent. */
@@ -2166,16 +2175,19 @@ for (const width of WIDTHS) {
     request,
   }) => {
     await resizeAndSettle(page, { width, height: 900 });
+    // The page and the expected picker choices must read one catalog: the request context can
+    // otherwise be a different owner from the route's served Bureau response.
     const catalog = (await bureauCall(request, 'bureau.events.catalog', {})) as {
       events: CatalogEvent[];
     };
-    const expectedCount = catalogFailResultCount(catalog.events);
+    const expectedCount = catalogSearchResultCount(catalog.events, 'fail');
     const runError = catalog.events.find((event) => event.kind === 'run.error');
     const goalFailure = catalog.events.find((event) => event.kind === 'goal.failed');
     expect(runError?.scopes).toEqual(['agent', 'workflow', 'schedule']);
     expect(goalFailure?.scopes).toEqual(['agent']);
+    expect(expectedCount).toBe(2);
 
-    await openHooks(page, '/hooks/new', []);
+    await openHooks(page, '/hooks/new', [], { 'bureau.events.catalog': () => catalog });
     const picker = page.getByRole('combobox', { name: copy.event.label });
     await picker.click();
     await picker.fill('fail');
@@ -2219,7 +2231,7 @@ for (const width of WIDTHS) {
     });
 
     await picker.fill('run.error');
-    await expect(options).toHaveCount(1);
+    await expect(options).toHaveCount(catalogSearchResultCount(catalog.events, 'run.error'));
     await picker.press('ArrowDown');
     await picker.press('Enter');
     await expect(page.locator('[data-event="run.error"]')).toContainText('A run fails');

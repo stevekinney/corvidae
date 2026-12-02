@@ -639,9 +639,12 @@ test.describe('on a phone', () => {
     page,
   }) => {
     await open(page, '/agents/demo:assistant/memory', 375, 812, false);
+    await expect(page).toHaveURL(/\/agents\/demo:assistant\/memory$/);
     const trail = page.getByRole('banner').getByRole('navigation', { name: 'Breadcrumb' });
     const back = trail.getByRole('link', { name: /Back to/ });
+    const heading = page.getByRole('main').getByRole('heading', { level: 1 });
     await expect(back).toBeVisible();
+    await expect(heading).toBeVisible();
     // The leaf truncates first (04f): the parent's label is cut only when the current page is cut
     // too, never while the current page still shows whole.
     const cut = (locator: Locator) =>
@@ -651,14 +654,13 @@ test.describe('on a phone', () => {
     }
     // The back chevron's ink starts on the page title's edge, and the link's box (its hit area)
     // inside the trail, which clips sideways (2026-11-28 design review).
-    const edges = await page.evaluate(() => {
+    const edges = await heading.evaluate((title) => {
       const path = document.querySelector<SVGGraphicsElement>(
         'header .cinder-breadcrumbs__back-icon path',
       )!;
       const svg = path.ownerSVGElement!;
       const scale = svg.getBoundingClientRect().width / svg.viewBox.baseVal.width;
       const half = Number.parseFloat(getComputedStyle(path).strokeWidth) / 2;
-      const title = document.querySelector('main h1')!;
       const range = document.createRange();
       range.selectNodeContents(title);
       return {
