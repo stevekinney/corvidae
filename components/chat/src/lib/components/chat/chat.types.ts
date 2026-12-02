@@ -578,8 +578,9 @@ export type ChatProps = Omit<HTMLAttributes<HTMLElement>, 'class' | 'onsubmit'> 
    * attachment as `uploading` (`data-state` on its preview), keeps Send disabled until every
    * upload has settled, and hands back the hook's reference on the attachment it submits as
    * `ChatAttachment.reference`. A rejection puts the attachment in the `error` state, shown with
-   * {@link ChatProps.formatAttachmentError}'s words. A file refused for its size or type never
-   * reaches the hook. The signal aborts when the person removes the attachment.
+   * {@link ChatProps.formatAttachmentError}'s words and omitted from a submitted message. A file
+   * refused for its size or type never reaches the hook. The signal aborts when the person removes
+   * the attachment.
    */
   uploadAttachment?: ChatAttachmentUpload | undefined;
   /** Largest file the composer takes, in bytes. A larger file shows as an `error` attachment and is never uploaded. Default 10 MiB. */
