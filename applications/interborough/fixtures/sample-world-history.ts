@@ -44,7 +44,6 @@ import {
   fireScheduleAt,
   hostRequest,
   sendChatMessage,
-  waitForActiveWorkflowSchedule,
   waitForSettledRuns,
   type EngineRun,
   type SessionContext,
@@ -376,9 +375,9 @@ async function scheduledRun(
   runsBefore: number,
 ): Promise<void> {
   const ofWorkflow = runOfWorkflow(workflow);
-  await waitForActiveWorkflowSchedule(context.host, workflow);
   await fireScheduleAt(
     context.runtime,
+    context.host,
     at,
     async () => {
       const runs = await engineRuns(context.host);
@@ -620,6 +619,7 @@ export async function october29DailySummary(context: SessionContext): Promise<vo
   };
   await fireScheduleAt(
     runtime,
+    context.host,
     SAMPLE_WORLD_HISTORY_TIMES.dailySummaryRan,
     async () => {
       const runs = await engineRuns(context.host);
