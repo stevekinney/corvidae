@@ -749,7 +749,7 @@ describe('Popover — focus management', () => {
         addEventListener: () => {},
         removeEventListener: () => {},
         dispatchEvent: () => false,
-      }) as MediaQueryList) as typeof window.matchMedia;
+      }) as MediaQueryList);
     const triggerInput = document.createElement('input');
     attachScratch(triggerInput);
 
