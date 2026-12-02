@@ -21,3 +21,11 @@ Quality checks for responsive components should include both cases:
 
 - a narrow component container inside a wide viewport
 - a wide component container inside a narrow viewport
+
+## Right-to-left in a `Bun.build` consumer
+
+Bun's default CSS targets can lower `inset-inline-start`, `inset-inline-end`, asymmetric `inset-inline` values, logical corner radii, and `:dir()` selectors to a fixed list of languages. An explicit `dir="rtl"` must work independently of the page language.
+
+Prefer symmetric insets with direction-aware alignment, or logical margins and padding. For physical insets, corners, transforms, and gradients, use `:where([dir='rtl']) .cinder-part` or an equivalent attribute selector. Reset the LTR values in a following `:where([dir='rtl']) :where([dir='ltr']) .cinder-part` rule or exclude that island from the RTL selector. These selectors read explicit `dir` attributes on the element or an ancestor. They do not infer direction from `lang`, `dir="auto"`, or a CSS `direction` declaration.
+
+Cinder's lint command checks the source conventions. The `src/styles/rtl-lowering.test.ts` check builds the full `all.css` inventory with Bun's default targets and reports any generated `:lang(ae)` on a Cinder selector.

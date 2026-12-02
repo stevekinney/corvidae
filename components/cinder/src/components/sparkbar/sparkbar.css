@@ -42,8 +42,8 @@
 
   .cinder-sparkbar__fill {
     position: absolute;
+    inset-inline: 0;
     inset-block: 0;
-    inset-inline-start: 0;
     inline-size: 100%;
     border-radius: inherit;
     background: var(--_cinder-chart-accent, currentColor);
@@ -52,7 +52,10 @@
     transition: transform var(--cinder-duration-moderate) var(--cinder-ease-in-out);
   }
 
-  .cinder-sparkbar:dir(rtl) .cinder-sparkbar__fill {
+  .cinder-sparkbar:is([dir='rtl'], [dir='rtl'] *):where(
+      :not([dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *)
+    )
+    .cinder-sparkbar__fill {
     transform-origin: center right;
   }
 
@@ -137,7 +140,6 @@
 
   .cinder-sparkbar__endpoint {
     position: absolute;
-    inset-inline-end: 0;
     inline-size: 0.4375rem;
     block-size: 0.4375rem;
     border-radius: var(--cinder-radius-full);
@@ -145,7 +147,24 @@
     transform: translate(50%, -50%);
   }
 
-  .cinder-sparkbar:dir(rtl) .cinder-sparkbar__endpoint {
+  .cinder-sparkbar__endpoint:where(
+    :not([dir='rtl'], [dir='rtl'] *),
+    [dir='rtl'] [dir='ltr'],
+    [dir='rtl'] [dir='ltr'] *
+  ) {
+    right: 0;
+  }
+
+  .cinder-sparkbar__endpoint:where(
+    :is([dir='rtl'], [dir='rtl'] *):not([dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *)
+  ) {
+    left: 0;
+  }
+
+  .cinder-sparkbar:is([dir='rtl'], [dir='rtl'] *):where(
+      :not([dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *)
+    )
+    .cinder-sparkbar__endpoint {
     transform: translate(-50%, -50%);
   }
 
@@ -159,7 +178,10 @@
   }
 
   /* RTL: the series still runs oldest to newest, so mirror the line with the axis. */
-  .cinder-sparkbar:dir(rtl) .cinder-sparkbar__line {
+  .cinder-sparkbar:is([dir='rtl'], [dir='rtl'] *):where(
+      :not([dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *)
+    )
+    .cinder-sparkbar__line {
     transform: scaleX(-1);
   }
 
