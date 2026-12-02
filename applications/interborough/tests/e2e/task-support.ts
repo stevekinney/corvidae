@@ -14,7 +14,9 @@ export async function approveReview(pane: Locator): Promise<void> {
   const button = pane.getByRole('button', { name: 'Approve', exact: true });
   // Risk and reversibility are separate facts. The card writes this visible irreversible fact only
   // when the approval needs the second press, including a medium-risk irreversible operation.
-  const irreversible = await pane.locator('.cinder-approval-card__irreversible').isVisible();
+  const irreversible =
+    (await pane.locator('.cinder-approval-card__irreversible').isVisible()) ||
+    (await pane.locator('.cinder-approval-card__undone').isVisible());
   await button.click();
   if (irreversible) await pane.getByRole('button', { name: 'Press again to approve' }).click();
 }
