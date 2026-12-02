@@ -1,7 +1,7 @@
 name: COR-2876 fresh first-open list visual comparison
 on:
   push:
-    branches: [yes-chef/stop-ui-a8a6c673-matched-interborough]
+    branches: [yes-chef/cor-2876-a8a6c673-visible-section-recheck]
 permissions:
   contents: read
 jobs:
@@ -63,11 +63,14 @@ jobs:
               await captureForDesignReview(page, { route: ROUTE, state: 'fresh-first-open-list', source: SOURCE });
               const pageHeading = page.getByRole('heading', { level: 1, name: 'Plugins', exact: true });
               await expect(pageHeading).toHaveCount(1);
-              if (width === 375) await expect(pageHeading).toHaveClass(/\bcinder-sr-only\b/);
+              if (width === 375) {
+                await expect(pageHeading).toHaveClass(/\bcinder-sr-only\b/);
+                await expect(page.getByRole('combobox', { name: 'Section', exact: true })).toBeVisible();
+              }
               const pageTitle = width === 1280
                 ? null
                 : width === 375
-                  ? page.locator('label').filter({ hasText: /^Section$/ })
+                  ? page.locator('.weft-settings-section-select').getByText('Section', { exact: true })
                   : pageHeading;
               if (pageTitle) await expect(pageTitle).toBeVisible();
               const subjects = {
