@@ -91,9 +91,17 @@ export function documentResponse(options: DocumentOptions): Response {
     ? `<script type="module" async>import {start} from ${escapeJson(registryUrl)}; await start({target:document.getElementById("app"),appid:"app"});</script>`
     : "";
   const body = `<div id="app">${rendered.body}</div>${initial}${bootstrap}`;
-  const document = template
-    .replace("%sveltekit.head%", `${rendered.head}${styles}`)
-    .replace("%sveltekit.body%", body);
+  // One pass with a replacer function: page content is inserted as written, so a `$` pattern or a
+  // placeholder inside it is never expanded.
+  const unfilled = new Map([
+    ["%sveltekit.head%", `${rendered.head}${styles}`],
+    ["%sveltekit.body%", body],
+  ]);
+  const document = template.replace(/%sveltekit\.(?:head|body)%/g, (name) => {
+    const content = unfilled.get(name);
+    unfilled.delete(name);
+    return content ?? name;
+  });
   if (!csr)
     return new Response(document, {
       status: payload.status,

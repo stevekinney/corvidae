@@ -125,6 +125,20 @@ test("csr false omits bootstrap and data scripts", async () => {
   expect(text).not.toContain('type="module"');
 });
 
+test("page content reaches the document exactly as rendered", async () => {
+  const head = "<title>%sveltekit.body%</title>";
+  const body = "<p>$$5, $&, $` and $' with %sveltekit.head%</p>";
+  const response = documentResponse({
+    payload: payload({}, false),
+    rendered: { body, head },
+    registryUrl: "/client.js",
+    template: "<head>%sveltekit.head%</head><body>%sveltekit.body%</body>",
+  });
+  const text = await response.text();
+  expect(text).toStartWith(`<head>${head}`);
+  expect(text).toEndWith(`<body><div id="app">${body}</div></body>`);
+});
+
 test("the default document declares its language, encoding and device width", async () => {
   const response = documentResponse({
     payload: payload({}, false),
