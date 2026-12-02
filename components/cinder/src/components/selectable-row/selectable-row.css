@@ -28,6 +28,7 @@
 
   .cinder-selectable-row__primary {
     display: grid;
+    min-block-size: var(--cinder-list-row-min-height);
     min-inline-size: 0;
     grid-template-columns: minmax(0, 1fr);
     grid-template-areas: 'body';
