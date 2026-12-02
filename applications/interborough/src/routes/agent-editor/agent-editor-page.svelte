@@ -57,7 +57,6 @@
     CodeLocation,
     ConfirmDialog,
     CopyButton,
-    Input,
     PageHeader,
     Skeleton,
     Tooltip,
@@ -75,16 +74,12 @@
   import {
     agentFaultOf,
     addAgentReference,
-    AGENT_IDENTIFIER_MAX_LENGTH,
-    AGENT_IDENTIFIER_PATTERN,
     createAgent,
     deleteAgent,
     getAgentCatalog,
     getAgentDefinition,
-    getAgentRenameImpact,
     hasAvailableModel,
     listAgentVersions,
-    renameAgent,
     updateAgent,
     type AgentCatalog,
     type AgentFault,
@@ -99,12 +94,7 @@
   import { LeaveGuard, router } from '~/src/lib/router.svelte.ts';
   import { restrictionsOf } from './agent-editor-models.ts';
   import { MODEL_POLICY_KEY } from '~/src/routes/settings/settings-controls.ts';
-  import { dependentsLine } from '~/src/routes/agents/agent-settings.ts';
-  import {
-    AgentEditorState,
-    RESERVED_IDENTIFIER,
-    type ModelContext,
-  } from './agent-editor-state.svelte.ts';
+  import { AgentEditorState, type ModelContext } from './agent-editor-state.svelte.ts';
   import { copyIdentifierOf, copySeedOf } from './agent-copy.ts';
   import AgentEditorForm from './agent-editor-form.svelte';
   import AgentEditorLoading from './agent-editor-loading.svelte';
@@ -233,10 +223,6 @@
   /** A save had no answer within {@link SAVE_TIMEOUT_MS}, so the page stopped waiting (row 14x). */
   let timedOut = $state(false);
   let confirmingDelete = $state(false);
-  let confirmingRename = $state(false);
-  let renameTo = $state('');
-  let renameError = $state<string | undefined>();
-  let stagedIdentifier = $state<string | null>(null);
   let deleteError = $state<string | undefined>();
   let trying = $state(false);
   // Where Try it is drawn: beside the form at desktop width, else a sheet the header opens.
@@ -254,66 +240,8 @@
   /** A new agent with no copy to fill it: the form that can be built before the catalog has loaded. */
   const freshAgent = agentId === undefined && copiedFrom === null;
 
-  /** The candidate under review, distinct from the accepted ID staged for the next Save. */
-  const renameCandidate = $derived(renameTo.trim());
-  const renameCandidateValid = $derived(
-    renameCandidate !== '' &&
-      renameCandidate !== RESERVED_IDENTIFIER &&
-      renameCandidate.length <= AGENT_IDENTIFIER_MAX_LENGTH &&
-      AGENT_IDENTIFIER_PATTERN.test(renameCandidate),
-  );
-  const renameNeedsImpact = $derived(renameCandidateValid && renameCandidate !== editor?.identifier);
-  let activeRenamePreview:
-    | readonly ['agents', 'rename-impact', string, string]
-    | undefined;
-  // The preview is keyed by both IDs. A new candidate receives no prior candidate's cached impact,
-  // and the query signal aborts its read when it closes or the candidate changes.
-  const renameImpact = createQuery(() => ({
-    queryKey: ['agents', 'rename-impact', agentId ?? '', renameCandidate],
-    queryFn: ({ signal }) => getAgentRenameImpact(agentId ?? '', renameCandidate, { signal }),
-    enabled: confirmingRename && agentId !== undefined && renameNeedsImpact,
-    staleTime: 0,
-    gcTime: 0,
-    retry: false,
-  }));
-  $effect(() => {
-    const next =
-      confirmingRename && renameNeedsImpact
-        ? (['agents', 'rename-impact', agentId ?? '', renameCandidate] as const)
-        : undefined;
-    const previous = activeRenamePreview;
-    if (previous !== undefined && previous.join('\u0000') !== next?.join('\u0000')) {
-      void queryClient.cancelQueries({ queryKey: previous });
-      queryClient.removeQueries({ queryKey: previous });
-    }
-    activeRenamePreview = next;
-  });
-  const renameImpactReady = $derived(
-    renameNeedsImpact &&
-      renameImpact.data !== undefined &&
-      !renameImpact.isFetching &&
-      !renameImpact.isError,
-  );
-  const renameIsBlocked = $derived(
-    renameImpactReady && (renameImpact.data?.blocked.length ?? 0) > 0,
-  );
-  const renameCanStage = $derived(
-    renameCandidateValid &&
-      (renameCandidate === editor?.identifier || (renameImpactReady && !renameIsBlocked)),
-  );
-  const renameImpactDescription = $derived.by(() => {
-    if (!renameCandidateValid) return copy.newAgent.identifierHint;
-    if (renameCandidate === editor?.identifier) return copy.edit.pendingIdDescription;
-    if (renameImpact.isError) return copy.edit.renameImpact.unavailable;
-    if (!renameImpactReady) return copy.edit.renameImpact.loading;
-    const rewritten = dependentsLine(renameImpact.data?.rewrites);
-    return rewritten === ''
-      ? copy.edit.renameImpact.noRewrites
-      : copy.edit.renameImpact.rewrites(rewritten);
-  });
-
   // Leaving a form that differs from what it was built with asks first (rows 42o, 42p).
-  const leaveGuard = new LeaveGuard(() => editor?.changed === true || stagedIdentifier !== null);
+  const leaveGuard = new LeaveGuard(() => editor?.changed === true);
   $effect(() => leaveGuard.attach());
 
   // Builds the form once, when everything it is filled from has arrived. A reload builds it again.
@@ -453,17 +381,9 @@
       const request = new AbortController();
       saveRequest = request;
       const options = { signal: request.signal };
-      if (form.mode === 'create') return createAgent(form.identifier, form.toDefinition(), options);
-      if (stagedIdentifier !== null && stagedIdentifier !== form.identifier) {
-        return renameAgent(
-          form.identifier,
-          stagedIdentifier,
-          form.hash ?? '',
-          options,
-          form.toDefinition(),
-        ).then((result) => ({ id: result.to }));
-      }
-      return updateAgent(form.identifier, form.hash ?? '', form.toDefinition(), options);
+      return form.mode === 'create'
+        ? createAgent(form.identifier, form.toDefinition(), options)
+        : updateAgent(form.identifier, form.hash ?? '', form.toDefinition(), options);
     },
     onMutate: () => {
       failure = null;
@@ -546,27 +466,6 @@
       };
     },
   }));
-
-  /** Stages a syntactically valid saved ID. Nothing is persisted until the ordinary Save. */
-  function stageRename(): void {
-    const candidate = renameTo.trim();
-    if (candidate === RESERVED_IDENTIFIER) {
-      renameError = copy.identifierReserved;
-      return;
-    }
-    if (
-      candidate === '' ||
-      candidate.length > AGENT_IDENTIFIER_MAX_LENGTH ||
-      !AGENT_IDENTIFIER_PATTERN.test(candidate)
-    ) {
-      renameError = copy.identifierInvalid;
-      return;
-    }
-    if (!renameCanStage) return;
-    stagedIdentifier = candidate === editor?.identifier ? null : candidate;
-    renameError = undefined;
-    confirmingRename = false;
-  }
 
   /** A save is in flight and the page is still waiting for it: Save shows its loading state. */
   const saving = $derived(save.isPending && !timedOut);
@@ -932,13 +831,6 @@
               deleteError = undefined;
               confirmingDelete = true;
             }}
-            onChangeId={() => {
-              if (editor === undefined) return;
-              renameTo = stagedIdentifier ?? editor.identifier;
-              renameError = undefined;
-              confirmingRename = true;
-            }}
-            pendingIdentifier={stagedIdentifier ?? undefined}
             retryingModels={catalog.isFetching}
             onRetryModels={() => void catalog.refetch()}
             savedRevision={latestVersion?.revision}
@@ -968,37 +860,6 @@
   error={deleteError}
   onConfirm={confirmDelete}
 />
-
-<ConfirmDialog
-  bind:open={confirmingRename}
-  title={copy.edit.changeIdTitle(savedName)}
-  description={copy.edit.changeIdDescription}
-  confirmLabel={copy.edit.changeIdAction}
-  confirmEnabled={renameCanStage}
-  closeOnConfirm={false}
-  onConfirm={stageRename}
->
-  {#snippet options()}
-    <Input
-      id="agent-new-identifier"
-      label={copy.edit.newIdLabel}
-      description={copy.newAgent.identifierHint}
-      variant="code"
-      required
-      {...(renameError === undefined ? {} : { error: renameError })}
-      bind:value={renameTo}
-    />
-    <p data-testid="agent-rename-impact">{renameImpactDescription}</p>
-    {#if renameIsBlocked}
-      <p>{copy.edit.renameImpact.blocked}</p>
-      <ul data-testid="agent-rename-blocked">
-        {#each renameImpact.data?.blocked ?? [] as blocked (blocked.code)}
-          <li>{blocked.message}</li>
-        {/each}
-      </ul>
-    {/if}
-  {/snippet}
-</ConfirmDialog>
 
 <!-- Asked before a form that differs from what was saved is left (rows 42o, 42p). -->
 <ConfirmDialog

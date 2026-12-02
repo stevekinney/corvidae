@@ -406,7 +406,8 @@
   // modal backdrops still remain above both.
   const isAboveOpenPopover = $derived(
     visible &&
-      anchorElement?.closest('.cinder-popover__trigger[data-cinder-portal-owner]') !== null,
+      anchorElement !== null &&
+      anchorElement.closest('.cinder-popover__trigger[data-cinder-portal-owner]') !== null,
   );
 
   onDestroy(clearPendingShow);

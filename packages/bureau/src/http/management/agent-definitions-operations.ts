@@ -151,7 +151,6 @@ export type BureauAgentDefinitionsOperationHost = BureauOwnershipHost & {
       | 'create'
       | 'update'
       | 'addReference'
-      | 'rename'
       | 'delete'
       | 'duplicate'
       | 'try'
@@ -424,19 +423,6 @@ function definitionOf(input: z.infer<typeof definitionInputSchema>): AgentFileDe
 
 const writeResultSchema = z.object({ id: z.string(), hash: z.string() });
 
-const referenceDocumentInputSchema = z
-  .object({
-    path: z.string().min(1),
-    text: z.string(),
-  })
-  .strict()
-  .describe('One UTF-8 reference document staged beside the agent file.');
-
-const referenceDocumentsInput = z
-  .array(referenceDocumentInputSchema)
-  .optional()
-  .describe('UTF-8 reference documents to publish only if this definition write succeeds.');
-
 /** COR-2231 — a duplicate also names what the copy loses; empty for a copy of a file agent. */
 const duplicateResultSchema = writeResultSchema.extend({
   dropped: z.array(z.enum(DROPPED_CODE_AGENT_BEHAVIORS)),
@@ -591,7 +577,7 @@ export function requireAccess(
  * definition is code, its A2A opt-in is the allowlist's, and no file is read, written, or
  * removed on its behalf, whether or not a same-named file lies in the directory.
  */
-export function requireWritableAgent(
+function requireWritableAgent(
   host: BureauAgentDefinitionsOperationHost,
   principal: Principal,
   identifier: string,
@@ -801,65 +787,6 @@ const addReferenceInput = z.object({
   content: z.string().describe('The UTF-8 text of the document, up to 64 KiB.'),
 });
 const addReferenceResultSchema = writeResultSchema.extend({ path: z.string() });
-
-const renameInput = z.object({
-  id: agentIdentifier,
-  to: agentIdentifier,
-  expectedHash: hash,
-  /** The form Save payload, frozen into the durable identifier-change receipt. */
-  definition: definitionInputSchema.optional(),
-  referenceDocuments: referenceDocumentsInput.optional(),
-});
-const renameResultSchema = z.object({
-  from: z.string(),
-  to: z.string(),
-  sourceHash: z.string(),
-  phase: z.enum(['prepared', 'target-published', 'cutover']),
-});
-
-/** Changes a saved identifier and every supported durable reference to it. */
-const agentDefinitionsRenameOperation = defineOperation<
-  typeof renameInput,
-  typeof renameResultSchema,
-  BureauAgentDefinitionsOperationHost
->({
-  name: 'bureau.agents.definitions.rename',
-  authorize: authorizeWorkspaceOperation('bureau.agents.definitions.rename'),
-  mcpExposable: false,
-  summary: 'Change a saved agent identifier',
-  description:
-    'Changes a saved file agent identifier if it still has expectedHash. Supplying definition saves those staged edits and reference documents in the same durable operation. Schedules, workflow agent references and agent-scoped hooks move to the new identifier from the caller perspective; retained schedule chats keep their existing chat. Code and plugin agents cannot be changed this way.',
-  destructive: true,
-  tags: ['Agents'],
-  inputSchema: renameInput,
-  outputSchema: renameResultSchema,
-  producibleFaults: [
-    'InvalidParams',
-    'NotFound',
-    'StaleRevision',
-    'Conflict',
-    'Unprocessable',
-    'UnsupportedCapability',
-  ],
-  access: { kind: 'authenticated' },
-  discoverable: true,
-  transports,
-  unknownKeyPolicy,
-  invoke: async ({ input, host, principal }) => {
-    const definitions = requireWritableAgent(host, principal, input.id);
-    try {
-      return await definitions.agents.rename(input.id, input.to, {
-        expectedHash: input.expectedHash,
-        ...(input.definition === undefined ? {} : { definition: definitionOf(input.definition) }),
-        ...(input.referenceDocuments === undefined
-          ? {}
-          : { referenceDocuments: input.referenceDocuments }),
-      });
-    } catch (error) {
-      return faultOf(error, input.id, input.expectedHash);
-    }
-  },
-});
 
 /** Adds one new UTF-8 text reference document beside an editable saved agent. */
 const agentDefinitionsAddReferenceOperation = defineOperation<
@@ -1554,7 +1481,6 @@ export const bureauAgentDefinitionsOperations = [
   agentDefinitionsCreateOperation,
   agentDefinitionsUpdateOperation,
   agentDefinitionsAddReferenceOperation,
-  agentDefinitionsRenameOperation,
   agentDefinitionsDeleteOperation,
   agentDefinitionsDuplicateOperation,
   agentDefinitionsGetOperation,

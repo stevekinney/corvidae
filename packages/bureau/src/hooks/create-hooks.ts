@@ -474,9 +474,6 @@ export interface HooksDependencies {
     | undefined;
   /** The Bureau's key-value store. */
   readonly kv: ConditionalTextValueStore;
-  /** Admits an ordinary hook write against a saved-ID reservation until it settles. */
-  readonly admitAgentScopeWrite?:
-    ((scope: HookScope | undefined, input: object) => Promise<() => Promise<void>>) | undefined;
   /**
    * COR-2178 — writes an event as a person reads it: what a reaction's `format` returns and what a
    * `notify` delivery stores as its title and body when a formatter claims the event's kind. Absent,
@@ -1675,26 +1672,21 @@ export function createHooks(dependencies: HooksDependencies): CreatedHooks {
         updatedAt: now,
         revision: 1,
       };
-      const releaseAdmission = await dependencies.admitAgentScopeWrite?.(scope, input);
+      const sealed = secret === undefined ? undefined : await sealSecret(record.id, secret);
+      if (sealed !== undefined) await secrets.set(record.id, sealed);
+      let created = false;
       try {
-        const sealed = secret === undefined ? undefined : await sealSecret(record.id, secret);
-        if (sealed !== undefined) await secrets.set(record.id, sealed);
-        let created = false;
-        try {
-          created = await store.createHook(record);
-        } finally {
-          if (!created && sealed !== undefined)
-            await secrets.delete(record.id).catch(() => undefined);
-        }
-        if (!created) throw new Error(`Hook id "${record.id}" is already in use`);
-        // The creator is the owner, so the owner is also the actor.
-        recordChange('hook.created', record, owner);
-        return generated === undefined
-          ? viewOf(record)
-          : { ...viewOf(record), signingSecret: generated };
+        created = await store.createHook(record);
       } finally {
-        await releaseAdmission?.();
+        if (!created && sealed !== undefined)
+          await secrets.delete(record.id).catch(() => undefined);
       }
+      if (!created) throw new Error(`Hook id "${record.id}" is already in use`);
+      // The creator is the owner, so the owner is also the actor.
+      recordChange('hook.created', record, owner);
+      return generated === undefined
+        ? viewOf(record)
+        : { ...viewOf(record), signingSecret: generated };
     },
     async replaceSigningSecret(hookId, options) {
       // The caller owns `options`: read before the first await.
@@ -1831,24 +1823,19 @@ export function createHooks(dependencies: HooksDependencies): CreatedHooks {
         };
         // Sealed (and the lock and key checked) before the commit, written after it: a writer that
         // loses the compare-and-swap leaves the secret the winner's, not its own.
-        const releaseAdmission = await dependencies.admitAgentScopeWrite?.(nextScope, input);
-        try {
-          const sealed = secret === undefined ? undefined : await sealSecret(hookId, secret);
-          if (!(await store.replaceHook(stored, after))) {
-            const current = await store.getHook(hookId);
-            if (current === undefined) return undefined;
-            throw new HookError('stale-revision', 'The hook has changed since it was read', {
-              currentRevision: current.record.revision,
-            });
-          }
-          // After the commit, never before it: a disable that lost the compare-and-swap aborts nothing.
-          if (before.enabled && !after.enabled) deliveries.abortHook(hookId);
-          if (sealed !== undefined) await secrets.set(hookId, sealed);
-          recordChange('hook.updated', after, actor);
-          return viewOf(after);
-        } finally {
-          await releaseAdmission?.();
+        const sealed = secret === undefined ? undefined : await sealSecret(hookId, secret);
+        if (!(await store.replaceHook(stored, after))) {
+          const current = await store.getHook(hookId);
+          if (current === undefined) return undefined;
+          throw new HookError('stale-revision', 'The hook has changed since it was read', {
+            currentRevision: current.record.revision,
+          });
         }
+        // After the commit, never before it: a disable that lost the compare-and-swap aborts nothing.
+        if (before.enabled && !after.enabled) deliveries.abortHook(hookId);
+        if (sealed !== undefined) await secrets.set(hookId, sealed);
+        recordChange('hook.updated', after, actor);
+        return viewOf(after);
       });
     },
     async delete(hookId, options) {

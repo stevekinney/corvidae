@@ -87,14 +87,6 @@ function bureau(
         hash: 'created',
       }),
       'bureau.agents.definitions.update': () => ({ id: agent.id, hash: 'hash-2' }),
-      'bureau.agents.definitions.rename': (params) => ({
-        to: String(params['to']),
-        hash: 'renamed',
-      }),
-      'bureau.agents.definitions.renameimpact': () => ({
-        rewrites: { schedules: [], workflows: [], hooks: [] },
-        blocked: [],
-      }),
       'bureau.agents.definitions.delete': () => ({ id: agent.id, hash: 'deleted' }),
       ...(options.modelPolicy === undefined
         ? {}
@@ -1271,44 +1263,6 @@ describe('the Save in the sticky bar', () => {
         AGENT_EDITOR_COPY.edit.saved(4),
       ),
     );
-  });
-
-  test('stages a saved ID without writing, then saves the staged ID and edited definition once', async () => {
-    const calls = bureau();
-    const { findByRole, getByRole, getByTestId } = mountEditor('researcher');
-    const instructions = await findByRole('textbox', { name: /^Instructions/ });
-    await type(instructions, 'Keep this edited form.');
-
-    await fireEvent.click(getByRole('button', { name: AGENT_EDITOR_COPY.edit.changeIdAction }));
-    const dialog = await findByRole('dialog', {
-      name: AGENT_EDITOR_COPY.edit.changeIdTitle('Researcher'),
-    });
-    await type(
-      within(dialog).getByRole('textbox', { name: AGENT_EDITOR_COPY.edit.newIdLabel }),
-      'investigator',
-    );
-    await waitFor(() =>
-      expect(calls.callsTo('bureau.agents.definitions.renameimpact')).toHaveLength(1),
-    );
-    await fireEvent.click(
-      within(dialog).getByRole('button', { name: AGENT_EDITOR_COPY.edit.changeIdAction }),
-    );
-
-    expect(calls.callsTo('bureau.agents.definitions.rename')).toHaveLength(0);
-    expect(calls.callsTo('bureau.agents.definitions.update')).toHaveLength(0);
-    expect(getByTestId('agent-pending-identifier').textContent).toContain('investigator');
-    expect(getByRole('textbox', { name: /^Instructions/ })).toHaveValue('Keep this edited form.');
-
-    await fireEvent.click(getByRole('button', { name: AGENT_EDITOR_COPY.saveAction }));
-    await waitFor(() => expect(calls.callsTo('bureau.agents.definitions.rename')).toHaveLength(1));
-    expect(calls.callsTo('bureau.agents.definitions.update')).toHaveLength(0);
-    expect(calls.callsTo('bureau.agents.definitions.rename')[0]?.params).toMatchObject({
-      id: 'researcher',
-      to: 'investigator',
-      expectedHash: 'hash-1',
-      definition: { instructions: 'Keep this edited form.' },
-    });
-    expect(router.pathname).toBe('/agents/investigator');
   });
 
   test('registers ⌘Enter, which saves from a field, and removes it when the page goes', async () => {

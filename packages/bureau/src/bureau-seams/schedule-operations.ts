@@ -87,10 +87,6 @@ export interface ScheduleOperationsPeers {
   ) => Promise<ScheduledAgentRunInput | undefined>;
   /** The owner of a stored session, if it exists. */
   readonly sessionOwner: (sessionId: string) => Promise<string | undefined>;
-  /** Durable cutover admission for a registration that can otherwise race the rename scan. */
-  readonly beginSavedAgentScheduleWrite: (agentName: string, scheduleId: string) => Promise<void>;
-  /** Releases that admission only after the engine registration and its synchronous event settle. */
-  readonly finishSavedAgentScheduleWrite: (agentName: string, scheduleId: string) => Promise<void>;
 }
 
 /** Builds the schedule operations of one Bureau. Synchronous, and registers nothing. */
@@ -174,12 +170,6 @@ export function createScheduleOperations<D extends AgentDefinitions>(
     if (core.agentCatalog.find(definition.agentName) === undefined) {
       throw new UnknownScheduleAgentError(definition.agentName);
     }
-    // The durable admission and rename reservation are one conditional transaction in the journal.
-    // Once this succeeds the schedule writer wins: the rename cannot scan past an uncommitted
-    // registration, and this operation holds the record through Weft's synchronous created event.
-    // Use the Bureau's identifier source even when no hook origin exists (COR-2952).
-    const scheduleId = runtimeServices.identifiers.next('schedule');
-    await peers.beginSavedAgentScheduleWrite(definition.agentName, scheduleId);
     // Register a native weft schedule that fires the `agentRun` workflow on each
     // tick. The fire path is wired through `resolveRunServices`' scheduled-fire
     // branch (see runtime-composition.ts): each tick builds fresh run deps from
@@ -215,18 +205,21 @@ export function createScheduleOperations<D extends AgentDefinitions>(
     });
     // COR-1952: a schedule a hook-started run creates records the hook before it exists, under an
     // id minted here, so no fire can run before its origin is readable.
-    let hookOrigin: string | undefined;
+    const hookOrigin =
+      scheduleOptions?.createdByRun === undefined || core.scheduleHookOrigins === undefined
+        ? undefined
+        : await peers.hookOriginOfRun(scheduleOptions.createdByRun);
+    const originId =
+      hookOrigin === undefined ? undefined : runtimeServices.identifiers.next('schedule');
+    if (originId !== undefined && hookOrigin !== undefined) {
+      await core.scheduleHookOrigins!.recordSchedule(originId, hookOrigin);
+    }
     let handle;
     try {
-      hookOrigin =
-        scheduleOptions?.createdByRun === undefined || core.scheduleHookOrigins === undefined
-          ? undefined
-          : await peers.hookOriginOfRun(scheduleOptions.createdByRun);
-      if (hookOrigin !== undefined) {
-        await core.scheduleHookOrigins!.recordSchedule(scheduleId, hookOrigin);
-      }
       handle = await scheduler.schedule(definition.agentName, {
-        id: scheduleId,
+        // The Bureau's own identifiers name a schedule with no origin to record (COR-2952); the
+        // scheduler would otherwise mint one on a default runtime of its own.
+        id: originId ?? runtimeServices.identifiers.next('schedule'),
         spec: toScheduleSpec(definition.spec),
         input: definition.input,
         ...(definition.description !== undefined ? { description: definition.description } : {}),
@@ -238,13 +231,11 @@ export function createScheduleOperations<D extends AgentDefinitions>(
       });
     } catch (error) {
       // Nothing was registered under the id, so its origin names no schedule.
-      if (hookOrigin !== undefined) await core.scheduleHookOrigins?.clearSchedule(scheduleId);
+      if (originId !== undefined) await core.scheduleHookOrigins?.clearSchedule(originId);
       if (error instanceof InvalidScheduleError) {
         toBadRequest(error.message);
       }
       throw error;
-    } finally {
-      await peers.finishSavedAgentScheduleWrite(definition.agentName, scheduleId);
     }
     // The schedule is already registered at this point — a `describe()`
     // rejection here means only its locator (summary) is unavailable, not
@@ -917,7 +908,6 @@ export function createScheduleOperations<D extends AgentDefinitions>(
     scheduleId: string,
     update: DurableScheduleUpdate,
     guard?: ScheduleRevisionGuard,
-    allowRetainedSessionAgentMismatch = false,
   ): Promise<true | undefined> {
     if (!runtime.durable) return undefined;
     refuseWorkflowSchedule(scheduleId);
@@ -1031,11 +1021,7 @@ export function createScheduleOperations<D extends AgentDefinitions>(
     const nextAgent = update.agentName ?? storedInput?.agentName;
     if (allocatedChat === undefined && nextSession !== undefined && nextAgent !== undefined) {
       const held = await runtime.sessionStore?.load(nextSession);
-      if (
-        held !== undefined &&
-        held.agentName !== nextAgent &&
-        !allowRetainedSessionAgentMismatch
-      ) {
+      if (held !== undefined && held.agentName !== nextAgent) {
         throw new BureauError(
           `Schedule "${scheduleId}" would run agent "${nextAgent}" in a chat that belongs to agent "${held.agentName}". Start a new chat with the change, or keep the agent.`,
           'BAD_REQUEST',
@@ -1101,15 +1087,6 @@ export function createScheduleOperations<D extends AgentDefinitions>(
     });
     await recordScheduleUpdated(scheduleId, update, actor);
     return true;
-  }
-
-  /** The saved-agent executor is the only cutover path that may retain its historical chat. */
-  async function rewriteRenamedAgentSchedule(
-    scheduleId: string,
-    update: DurableScheduleUpdate,
-    expectedRevision: number,
-  ): Promise<true | undefined> {
-    return await updateSchedule(scheduleId, update, { expectedRevision }, true);
   }
 
   /**
@@ -1216,6 +1193,5 @@ export function createScheduleOperations<D extends AgentDefinitions>(
     runScheduleNow,
     listScheduleMissed,
     updateSchedule,
-    rewriteRenamedAgentSchedule,
   };
 }

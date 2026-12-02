@@ -380,8 +380,6 @@ export const WORKSPACE_CONFORMANCE_GROUPS = [
       ['bureau.agents.definitions.addreference', 'administrator'],
       ['bureau.agents.definitions.create', 'administrator'],
       ['bureau.agents.definitions.update', 'administrator'],
-      ['bureau.agents.definitions.rename', 'administrator'],
-      ['bureau.agents.definitions.renameimpact', 'administrator'],
       ['bureau.agents.definitions.delete', 'administrator'],
       ['bureau.agents.definitions.duplicate', 'administrator'],
       ['bureau.agents.definitions.get', 'shared'],

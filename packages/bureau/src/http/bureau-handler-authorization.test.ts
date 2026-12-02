@@ -126,8 +126,6 @@ const WORKFLOW_PARAMETERS = {
  */
 const AGENT_DEFINITION_PARAMETERS = {
   expectedHash: 'x',
-  // An identifier change names the target it reserves beside its source agent.
-  to: 'renamed-agent',
   // `bureau.agents.versions.restore` names the version to restore beside the agent.
   revision: 1,
   definition: { model: 'nobody/none', instructions: '' },

@@ -42,12 +42,11 @@ import { rejectionOf } from '@lostgradient/testing/promise-outcome';
 afterEach(disposeServed);
 
 describe('the operations list', () => {
-  it('serves the thirteen agent definition operations, with their scopes registered', () => {
+  it('serves the twelve agent definition operations, with their scopes registered', () => {
     expect(bureauAgentDefinitionsOperations.map((operation) => operation.name)).toEqual([
       'bureau.agents.definitions.create',
       'bureau.agents.definitions.update',
       'bureau.agents.definitions.addreference',
-      'bureau.agents.definitions.rename',
       'bureau.agents.definitions.delete',
       'bureau.agents.definitions.duplicate',
       'bureau.agents.definitions.get',
@@ -159,12 +158,6 @@ const CALLS: readonly Call[] = [
       name: 'guide.txt',
       content: 'Shared guide',
     }),
-    scope: 'write',
-    denial: 'not-found',
-  },
-  {
-    method: 'bureau.agents.definitions.rename',
-    params: (hash) => ({ id: 'researcher', to: 'renamed-researcher', expectedHash: hash }),
     scope: 'write',
     denial: 'not-found',
   },

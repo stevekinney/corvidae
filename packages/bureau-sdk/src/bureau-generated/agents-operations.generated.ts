@@ -6,14 +6,12 @@ import type {
   SharedA2aApprovalsCard_6f7a4eaa,
   SharedApprovalsEffortEscalatio_e53f28b9,
   SharedCodeIssuesMessage_037571b6,
-  SharedCodeMessage_77459a3f,
   SharedConfigurationId_7db0b255,
   SharedCostStepsTools_95f40410,
   SharedDescriptionExamplesId_fe67aedf,
   SharedDryRunEffectsTarget_b07628bd,
   SharedDryRunExpectedHashId_50848f66,
   SharedHashId_cce87f20,
-  SharedIdName_c56172fc,
 } from './shared-operation-types.generated.ts';
 export type AgentsOperationTypes = {
   'bureau.agents.catalog': {
@@ -182,35 +180,6 @@ export type AgentsOperationTypes = {
     };
     readonly faults: 'InvalidParams';
   };
-  'bureau.agents.definitions.rename': {
-    readonly input: {
-      readonly definition?: SharedA2aApprovalsCard_147b5b16;
-      readonly expectedHash: string;
-      readonly id: string;
-      readonly referenceDocuments?: ReadonlyArray<{ readonly path: string; readonly text: string }>;
-      readonly to: string;
-    };
-    readonly output: {
-      readonly from: string;
-      readonly phase: 'prepared' | 'target-published' | 'cutover';
-      readonly sourceHash: string;
-      readonly to: string;
-    };
-    readonly faults:
-      'Conflict' | 'InvalidParams' | 'NotFound' | 'StaleRevision' | 'UnsupportedCapability';
-  };
-  'bureau.agents.definitions.renameimpact': {
-    readonly input: { readonly id: string; readonly to: string };
-    readonly output: {
-      readonly blocked: ReadonlyArray<SharedCodeMessage_77459a3f>;
-      readonly rewrites: {
-        readonly hooks: ReadonlyArray<SharedIdName_c56172fc>;
-        readonly schedules: ReadonlyArray<SharedIdName_c56172fc>;
-        readonly workflows: ReadonlyArray<{ readonly id: string; readonly title: string | null }>;
-      };
-    };
-    readonly faults: 'InvalidParams' | 'NotFound';
-  };
   'bureau.agents.definitions.revisions': {
     readonly input: { readonly id: string };
     readonly output: {
@@ -298,8 +267,8 @@ export type AgentsOperationTypes = {
     readonly input: { readonly agentName: string };
     readonly output: {
       readonly agentName: string;
-      readonly hooks: ReadonlyArray<SharedIdName_c56172fc>;
-      readonly schedules: ReadonlyArray<SharedIdName_c56172fc>;
+      readonly hooks: ReadonlyArray<{ readonly id: string; readonly name: string | null }>;
+      readonly schedules: ReadonlyArray<{ readonly id: string; readonly name: string | null }>;
       readonly workflows: ReadonlyArray<{ readonly id: string; readonly title: string | null }>;
     };
     readonly faults: 'Forbidden' | 'InvalidParams' | 'NotFound';

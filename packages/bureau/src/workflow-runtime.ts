@@ -895,9 +895,6 @@ export interface WorkflowRuntimeOptions {
   readonly resumeAdministrator?: ((actor: string | undefined) => Promise<boolean>) | undefined;
   /** Where the workflow files come from and are written back to. */
   readonly source: WorkflowSource;
-  /** Admits a workflow write against saved-ID reservations until the write settles. */
-  readonly admitAgentReferencesWrite?:
-    ((definition: WorkflowFileDefinition, context: WorkflowWriteContext | undefined) => Promise<() => Promise<void>>) | undefined;
   readonly engine: Engine;
   readonly host: DocumentWorkflowHost;
   /**
@@ -2886,34 +2883,22 @@ export function createWorkflowRuntime(options: WorkflowRuntimeOptions): Workflow
       };
     },
 
-    create: async (id, definition, context) => {
-      const release = await options.admitAgentReferencesWrite?.(definition, context);
-      try {
-        return await write(
-          'workflow.created',
-          context,
-          undefined,
-          (onWritten) => catalog.create(id, definition, { onWritten }),
-          id,
-        );
-      } finally {
-        await release?.();
-      }
-    },
-    update: async (id, definition, update) => {
-      const release = await options.admitAgentReferencesWrite?.(definition, update);
-      try {
-        return await write(
-          'workflow.updated',
-          update,
-          update.expectedHash,
-          (onWritten) => catalog.update(id, definition, { ...update, onWritten }),
-          id,
-        );
-      } finally {
-        await release?.();
-      }
-    },
+    create: (id, definition, context) =>
+      write(
+        'workflow.created',
+        context,
+        undefined,
+        (onWritten) => catalog.create(id, definition, { onWritten }),
+        id,
+      ),
+    update: (id, definition, update) =>
+      write(
+        'workflow.updated',
+        update,
+        update.expectedHash,
+        (onWritten) => catalog.update(id, definition, { ...update, onWritten }),
+        id,
+      ),
     validate: (id, definition, expectedHash) => catalog.validate(id, definition, expectedHash),
     async retryTrigger(id) {
       if (!catalog.list().some((listing) => listing.id === id)) return undefined;
