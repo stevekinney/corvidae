@@ -151,6 +151,7 @@ export const appFixtureDeclarations = {
   'error-state': ['assertion'],
   feed: ['assertion'],
   'feed-boundary': ['assertion'],
+  'drop-zone': ['assertion'],
   'file-upload': ['assertion'],
   'filter-bar': ['assertion'],
   'filter-bar-first-paint': ['assertion'],

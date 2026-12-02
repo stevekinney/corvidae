@@ -23,11 +23,14 @@
     display: flex;
   }
 
+  /* The label is always the drag-active face of FileUpload's dropzone (a solid accent edge on an
+     8% accent tint, the same 2px weight), because it only shows while a file is dragged over. The
+     tint mixes into the opaque raised surface, so the scrim does not show through it. */
   .cinder-drop-zone__label {
     margin: 0;
-    border: 2px dashed var(--cinder-accent-solid);
+    border: 2px solid var(--cinder-accent-solid);
     border-radius: var(--cinder-radius-lg);
-    background: var(--cinder-surface-raised);
+    background: color-mix(in srgb, var(--cinder-accent-solid) 8%, var(--cinder-surface-raised));
     padding: var(--cinder-space-6) var(--cinder-space-8);
     color: var(--cinder-text-default);
     font-size: var(--cinder-text-lg);

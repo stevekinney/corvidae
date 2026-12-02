@@ -14,13 +14,16 @@
 
   import { classNames } from '../../utilities/class-names.ts';
   import { acceptsFile, dataTransferHasFiles } from '../file-upload/file-upload-utilities.ts';
+  import type { RejectedFile } from '../file-upload/file-upload.types.ts';
   import type { DropZoneProps } from './drop-zone.types.ts';
 
   let {
     onFiles,
+    onReject,
     accept,
-    label = 'Drop files to upload',
+    label = 'Drop files to add them',
     paste = false,
+    disabled = false,
     class: customClassName,
     ...rest
   }: DropZoneProps = $props();
@@ -30,12 +33,26 @@
   let dragDepth = $state(0);
   const active = $derived(dragDepth > 0);
 
-  /** Hands over the files `accept` allows, and reports whether there were any. */
+  /**
+   * Hands over the files `accept` allows and reports the ones it refuses, then says whether any
+   * were allowed. Neither callback is called with an empty list.
+   */
   function deliver(files: FileList | null | undefined): boolean {
-    const accepted = Array.from(files ?? []).filter((file) => acceptsFile(file, accept));
-    if (accepted.length === 0) return false;
-    onFiles(accepted);
-    return true;
+    const accepted: File[] = [];
+    const rejected: RejectedFile[] = [];
+    for (const file of Array.from(files ?? [])) {
+      if (acceptsFile(file, accept)) accepted.push(file);
+      else {
+        rejected.push({
+          file,
+          reason: 'wrong-type',
+          message: `${file.name} is not an accepted file type`,
+        });
+      }
+    }
+    if (accepted.length > 0) onFiles(accepted);
+    if (rejected.length > 0) onReject?.(rejected);
+    return accepted.length > 0;
   }
 
   function handleDragEnter(event: DragEvent) {
@@ -76,7 +93,10 @@
     if (deliver(event.clipboardData?.files)) event.preventDefault();
   }
 
+  // A disabled zone attaches nothing. Turning it off mid-drag runs this cleanup, which also closes
+  // an overlay the drag had opened, because no `dragleave` or `drop` will reach it now.
   $effect(() => {
+    if (disabled) return;
     const removers = [
       on(window, 'dragenter', handleDragEnter),
       on(window, 'dragleave', handleDragLeave),
@@ -86,11 +106,12 @@
     ];
     return () => {
       for (const remove of removers) remove();
+      dragDepth = 0;
     };
   });
 
   $effect(() => {
-    if (!paste) return;
+    if (!paste || disabled) return;
     return on(window, 'paste', handlePaste);
   });
 </script>

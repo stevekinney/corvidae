@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, mock, test } from 'bun:test';
 
 import { setupHappyDom } from '@lostgradient/testing';
+import type { RejectedFile } from '../file-upload/file-upload.types.ts';
 
 // setupHappyDom() MUST run before any `@testing-library/svelte` import: testing-library reads
 // `globalThis.document` at module-init, so happy-dom's globals are registered first.
@@ -143,7 +144,126 @@ describe('DropZone overlay', () => {
 
   test('the default label says what a drop does', () => {
     const { container } = render(DropZone, { props: { onFiles: () => {} } });
-    expect(overlayOf(container).textContent?.trim()).toBe('Drop files to upload');
+    expect(overlayOf(container).textContent?.trim()).toBe('Drop files to add them');
+  });
+});
+
+describe('DropZone rejections', () => {
+  test('onReject receives the files accept refuses on a drop, with FileUpload reasons', () => {
+    const onFiles = mock((_files: File[]) => {});
+    const onReject = mock((_files: RejectedFile[]) => {});
+    render(DropZone, { props: { onFiles, onReject, accept: 'image/*' } });
+    const accepted = png();
+    const refused = pdf();
+
+    send(dragEvent('drop', [accepted, refused]));
+
+    expect(onFiles.mock.calls[0]?.[0]).toEqual([accepted]);
+    expect(onReject).toHaveBeenCalledTimes(1);
+    expect(onReject.mock.calls[0]?.[0]).toEqual([
+      { file: refused, reason: 'wrong-type', message: 'report.pdf is not an accepted file type' },
+    ]);
+  });
+
+  test('when every file is refused onReject is called and onFiles is not', () => {
+    const onFiles = mock((_files: File[]) => {});
+    const onReject = mock((_files: RejectedFile[]) => {});
+    render(DropZone, { props: { onFiles, onReject, accept: 'image/*' } });
+
+    send(dragEvent('drop', [pdf(), createFile('notes.txt', 'text/plain')]));
+
+    expect(onFiles).not.toHaveBeenCalled();
+    expect(onReject.mock.calls[0]?.[0].map((entry) => entry.file.name)).toEqual([
+      'report.pdf',
+      'notes.txt',
+    ]);
+  });
+
+  test('onReject is not called when every file is allowed', () => {
+    const onReject = mock((_files: RejectedFile[]) => {});
+    render(DropZone, { props: { onFiles: () => {}, onReject, accept: 'image/*' } });
+
+    send(dragEvent('drop', [png()]));
+    send(dragEvent('drop', []));
+
+    expect(onReject).not.toHaveBeenCalled();
+  });
+
+  test('onReject receives the files accept refuses on a paste', () => {
+    const onFiles = mock((_files: File[]) => {});
+    const onReject = mock((_files: RejectedFile[]) => {});
+    render(DropZone, { props: { onFiles, onReject, paste: true, accept: 'image/*' } });
+    const refused = pdf();
+
+    send(pasteEvent([png(), refused]));
+
+    expect(onFiles).toHaveBeenCalledTimes(1);
+    expect(onReject.mock.calls[0]?.[0].map((entry) => entry.file)).toEqual([refused]);
+  });
+
+  test('a paste into a text field and a drop a nested target took reject nothing', () => {
+    const onReject = mock((_files: RejectedFile[]) => {});
+    render(DropZone, { props: { onFiles: () => {}, onReject, paste: true, accept: 'image/*' } });
+
+    const input = document.createElement('input');
+    document.body.append(input);
+    input.focus();
+    input.dispatchEvent(pasteEvent([pdf()]));
+
+    const target = document.createElement('div');
+    target.addEventListener('drop', (event) => event.preventDefault());
+    document.body.append(target);
+    target.dispatchEvent(dragEvent('drop', [pdf()]));
+
+    expect(onReject).not.toHaveBeenCalled();
+  });
+});
+
+describe('DropZone disabled', () => {
+  test('a disabled zone shows no overlay and delivers and rejects nothing', () => {
+    const onFiles = mock((_files: File[]) => {});
+    const onReject = mock((_files: RejectedFile[]) => {});
+    const { container } = render(DropZone, {
+      props: { onFiles, onReject, paste: true, accept: 'image/*', disabled: true },
+    });
+    const overlay = overlayOf(container);
+
+    send(dragEvent('dragenter', []));
+    expect(overlay.hasAttribute('data-cinder-active')).toBe(false);
+    const over = dragEvent('dragover', []);
+    send(over);
+    const drop = dragEvent('drop', [png(), pdf()]);
+    send(drop);
+    send(pasteEvent([png(), pdf()]));
+
+    expect(overlay.hasAttribute('data-cinder-active')).toBe(false);
+    expect(onFiles).not.toHaveBeenCalled();
+    expect(onReject).not.toHaveBeenCalled();
+    // The browser keeps its own behaviour for a drop this zone does not take.
+    expect(over.defaultPrevented).toBe(false);
+    expect(drop.defaultPrevented).toBe(false);
+  });
+
+  test('disabling closes an open overlay, and enabling again takes drops', async () => {
+    const onFiles = mock((_files: File[]) => {});
+    const { container, rerender } = render(DropZone, { props: { onFiles } });
+    const overlay = overlayOf(container);
+
+    send(dragEvent('dragenter', []));
+    expect(overlay.hasAttribute('data-cinder-active')).toBe(true);
+
+    await rerender({ onFiles, disabled: true });
+    flushSync();
+    expect(overlay.hasAttribute('data-cinder-active')).toBe(false);
+    send(dragEvent('drop', [png()]));
+    expect(onFiles).not.toHaveBeenCalled();
+
+    await rerender({ onFiles, disabled: false });
+    flushSync();
+    send(dragEvent('dragenter', []));
+    expect(overlay.hasAttribute('data-cinder-active')).toBe(true);
+    send(dragEvent('drop', [png()]));
+    expect(onFiles).toHaveBeenCalledTimes(1);
   });
 });
 

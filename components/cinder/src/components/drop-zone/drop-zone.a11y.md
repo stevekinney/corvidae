@@ -33,4 +33,4 @@ DropZone never takes focus and has no tab stop. Dragging a file is a pointer ges
 
 ### Assistive-technology announcements
 
-The overlay is `aria-hidden="true"`: it only draws what the pointer is doing, and a screen reader user cannot drag. DropZone announces nothing itself. The page says what it did with the files, in its own live region or list, as it does for any other intake.
+The overlay is `aria-hidden="true"`: it only draws what the pointer is doing, and a screen reader user cannot drag. DropZone announces nothing itself. The page says what it did with the files, in its own live region or list, as it does for any other intake, and `onReject` hands it the refused files and their messages for that. Set `disabled` while a modal dialog is open, so a file dropped on the dialog's backdrop is not taken by the page behind it.
