@@ -151,15 +151,19 @@ function verify({
         return reply([]);
       }
       const event = args[args.indexOf('--event') + 1];
+      const completedOnly = args.includes('--status');
+      // An older green run sits beneath every newer one, as it would on GitHub.
+      const older = { ...scheduledRun, id: 7, createdAt: '2026-12-01T00:00:00Z' };
       return reply(
-        [current]
-          .filter((listed) => listed.id && listed.event === event && listed.status === 'completed')
+        [{ ...current, createdAt: '2026-12-02T00:00:00Z' }, ...(current === run ? [] : [older])]
+          .filter((listed) => listed.id && listed.event === event)
+          .filter((listed) => !completedOnly || listed.status === 'completed')
           .map((listed) => ({
             databaseId: listed.id,
             conclusion: listed.conclusion,
             headSha: listed.head_sha,
             url: '',
-            createdAt: '2026-12-02T00:00:00Z',
+            createdAt: listed.createdAt,
             event: listed.event,
             displayTitle: listed.displayTitle,
           })),
@@ -204,7 +208,9 @@ test.each([
     'Missing nightly',
   ],
   [{ run: { ...scheduledRun, conclusion: 'failure' } }, 'failure'],
-  [{ run: { ...scheduledRun, conclusion: 'cancelled' } }, 'Missing nightly'],
+  [{ run: { ...scheduledRun, conclusion: 'cancelled' } }, 'cancelled'],
+  [{ run: { ...scheduledRun, status: 'in_progress', conclusion: '' } }, 'in_progress'],
+  [{ newer: { ...scheduledRun, id: 43, status: 'queued', conclusion: '' } }, 'queued'],
   [{ status: 'diverged' }, 'ancestor'],
   [{ mergeBase: source }, 'ancestor'],
   [{ newer: { ...scheduledRun, id: 43, conclusion: 'failure' } }, 'failure'],

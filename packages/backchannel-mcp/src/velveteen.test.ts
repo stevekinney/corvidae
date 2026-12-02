@@ -1,8 +1,10 @@
 import { defineOperation, principalFromApiKey } from '@lostgradient/backchannel';
 import { externalOAuth } from '@lostgradient/mcp/oauth';
+import { rejectionOf } from '@lostgradient/testing/promise-outcome';
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 import { expect, test } from 'bun:test';
 import { z } from 'zod';
+import type { OperationMcpResource } from './operation-tools.ts';
 import { mountCatalog } from './velveteen.ts';
 
 test('declares machine endpoints for the hosted issuer path only', () => {
@@ -75,6 +77,41 @@ test.each(['/café space', '/caf%C3%A9%20space'])(
   },
 );
 
+/** An MCP client that reaches a started mount's default resource with a bearer token. */
+async function connectWithBearer(
+  service: (request: Request) => Promise<Response>,
+  token: string,
+  mode: 'modern' | 'legacy',
+) {
+  const transport = new StreamableHTTPClientTransport(
+    new URL('https://equipment.example/app/api/mcp'),
+    {
+      fetch: (url, init) => {
+        const request = new Request(url, init);
+        const target = new URL(request.url);
+        target.pathname = '/mcp';
+        const headers = new Headers(request.headers);
+        headers.set('authorization', `Bearer ${token}`);
+        return service(
+          new Request(target, {
+            method: request.method,
+            headers,
+            body: request.body,
+            signal: request.signal,
+            duplex: 'half',
+          } as RequestInit),
+        );
+      },
+    },
+  );
+  const client = new Client(
+    { name: 'test', version: '1' },
+    { versionNegotiation: { mode: mode === 'modern' ? { pin: '2026-07-28' } : 'legacy' } },
+  );
+  await client.connect(transport);
+  return client;
+}
+
 test.each(['modern', 'legacy'] as const)(
   'dispatches catalog tools with current authority (%s)',
   async (mode) => {
@@ -142,32 +179,7 @@ test.each(['modern', 'legacy'] as const)(
     const service = group.start('/app').fetch;
     const clients: Client[] = [];
     async function connect(token: string, fetchService = service) {
-      const transport = new StreamableHTTPClientTransport(
-        new URL('https://equipment.example/app/api/mcp'),
-        {
-          fetch: (url, init) => {
-            const request = new Request(url, init);
-            const target = new URL(request.url);
-            target.pathname = '/mcp';
-            const headers = new Headers(request.headers);
-            headers.set('authorization', `Bearer ${token}`);
-            return fetchService(
-              new Request(target, {
-                method: request.method,
-                headers,
-                body: request.body,
-                signal: request.signal,
-                duplex: 'half',
-              } as RequestInit),
-            );
-          },
-        },
-      );
-      const client = new Client(
-        { name: 'test', version: '1' },
-        { versionNegotiation: { mode: mode === 'modern' ? { pin: '2026-07-28' } : 'legacy' } },
-      );
-      await client.connect(transport);
+      const client = await connectWithBearer(fetchService, token, mode);
       clients.push(client);
       return client;
     }
@@ -530,6 +542,131 @@ test.each<[string, (authority: ReturnType<typeof prebuilt>) => Authorization]>([
   expect(await service.approveDeviceCode?.('BCDF-GHJK', member)).toBe('approved');
   expect(await service.denyDeviceCode?.('BCDF-GHJK', member)).toBe('denied');
   expect(calls).toEqual([['BCDF-GHJK', member]]);
+});
+
+const appPage = {
+  uri: 'ui://equipment/page',
+  name: 'equipment-page',
+  mimeType: 'text/html;profile=mcp-app',
+  text: '<!doctype html><title>equipment</title>',
+};
+const appPageMeta = () => ({ ui: { csp: { connectDomains: ['https://equipment.example'] } } });
+
+test.each(['modern', 'legacy'] as const)(
+  'forwards MCP Apps resources and tool metadata as they were at the call (%s)',
+  async (mode) => {
+    const page = { ...appPage, _meta: appPageMeta() };
+    const editorPage: OperationMcpResource = {
+      ...appPage,
+      uri: 'ui://equipment/editor',
+      name: 'equipment-editor',
+      authorize: ({ principal }) =>
+        principal.method !== 'unauthenticated' && principal.scopes.has('equipment:write'),
+    };
+    const resources: OperationMcpResource[] = [page, editorPage];
+    const toolMeta = { 'equipment.lookup': { ui: { resourceUri: appPage.uri } } };
+    const defaultToolMeta = { ui: { visibility: ['app'] } };
+    const principal = principalFromApiKey({
+      subject: 'user',
+      scopes: ['equipment:read', 'equipment:write'],
+    });
+    const service = mountCatalog({
+      basePath: '/api',
+      publicOrigin: 'https://equipment.example',
+      operations: [rootLookup, defineOperation({ ...rootLookup, name: 'equipment.count' })],
+      host: {},
+      authenticateApi: async () => ({ method: 'api-key', principal }),
+      mcp: {
+        serverInfo: { name: 'equipment', version: '1' },
+        authorization: externalOAuth({
+          issuer: 'https://login.example',
+          verifyAccessToken: async (token: string) => ({
+            issuer: 'https://login.example',
+            audience: 'https://equipment.example/app/api/mcp',
+            expiresAt: Date.now() + 60000,
+            subject: token,
+            scopes: token === 'editor' ? ['equipment:read', 'equipment:write'] : ['equipment:read'],
+          }),
+          resolvePrincipal: async () => ({
+            principal,
+            delegableScopes: ['equipment:read', 'equipment:write'],
+          }),
+        }),
+        resources,
+        toolMeta,
+        defaultToolMeta,
+      },
+    })['/api']!.start('/app').fetch;
+    page.text = 'changed';
+    page._meta.ui.csp.connectDomains.push('https://changed.example');
+    Object.assign(editorPage, { uri: 'ui://changed', authorize: () => true });
+    resources.push({ ...appPage, uri: 'ui://equipment/late' });
+    toolMeta['equipment.lookup'].ui.resourceUri = 'ui://changed';
+    defaultToolMeta.ui.visibility.push('model');
+
+    const reader = await connectWithBearer(service, 'reader', mode);
+    const editor = await connectWithBearer(service, 'editor', mode);
+    try {
+      const listed = await reader.listResources();
+      expect(listed.resources.map((resource) => resource.uri)).toEqual([appPage.uri]);
+      expect(listed.resources[0]?._meta).toEqual(appPageMeta());
+      const read = await reader.readResource({ uri: appPage.uri });
+      expect(read.contents).toEqual([
+        { uri: appPage.uri, mimeType: appPage.mimeType, text: appPage.text, _meta: appPageMeta() },
+      ]);
+      const refused = await rejectionOf(reader.readResource({ uri: 'ui://equipment/editor' }));
+      expect(refused).toBeInstanceOf(Error);
+      const editorListed = await editor.listResources();
+      expect(editorListed.resources.map((resource) => resource.uri)).toEqual([
+        appPage.uri,
+        'ui://equipment/editor',
+      ]);
+      const { tools } = await reader.listTools();
+      expect(tools.find((tool) => tool.name === 'equipment.lookup')?._meta).toMatchObject({
+        ui: { resourceUri: appPage.uri },
+      });
+      expect(tools.find((tool) => tool.name === 'equipment.count')?._meta?.['ui']).toEqual({
+        visibility: ['app'],
+      });
+    } finally {
+      await Promise.all([reader.close(), editor.close()]);
+    }
+  },
+);
+
+test('accepts a resource class whose members live on its prototype, and metadata JSON can carry', () => {
+  class Page implements OperationMcpResource {
+    get uri() {
+      return appPage.uri;
+    }
+    get name() {
+      return appPage.name;
+    }
+    get mimeType() {
+      return appPage.mimeType;
+    }
+    get text() {
+      return appPage.text;
+    }
+  }
+  const second = { ...appPage, uri: 'ui://equipment/second' };
+  expect(() =>
+    catalogWith({
+      resources: [new Page(), second],
+      defaultToolMeta: { home: new URL('https://equipment.example') },
+    }),
+  ).not.toThrow();
+  // Reading the members, not spreading them, is what keeps the duplicate check seeing the URI.
+  expect(() => catalogWith({ resources: [new Page(), new Page()] })).toThrow(appPage.uri);
+});
+
+test.each<[string, OperationMcpResource[]]>([
+  ['a duplicate URI', [appPage, appPage]],
+  ['an empty URI', [{ ...appPage, uri: '' }]],
+  ['an empty name', [{ ...appPage, name: '' }]],
+  ['an empty media type', [{ ...appPage, mimeType: '' }]],
+])('refuses resources with %s at the call', (_label, resources) => {
+  expect(() => catalogWith({ resources })).toThrow(RangeError);
 });
 
 test('omits the device functions an authority does not provide', () => {

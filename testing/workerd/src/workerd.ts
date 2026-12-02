@@ -84,6 +84,8 @@ export type WorkflowBindings = Readonly<Record<string, { name: string; className
 /** What `startBundledWorker` accepts: the options with any `wrangler` file already applied. */
 export type ResolvedWorkerOptions = Omit<WorkerOptions, 'entry' | 'wrangler'> & {
   workflows?: WorkflowBindings;
+  /** Open workerd's inspector on a free port, which `getInspectorUrl` then reports. */
+  inspector?: boolean;
 };
 
 /** One thing the Worker wrote to its console: `console.warn` gives the level `warn`, and so on. */
@@ -105,6 +107,8 @@ export type WorkerBindings = {
 /** A running local workerd instance and the bindings its Worker receives. */
 export type RunningWorker = WorkerBindings & {
   dispose(): Promise<void>;
+  /** The inspector's URL; undefined unless the worker started with `inspector: true`. */
+  getInspectorUrl: (() => Promise<URL>) | undefined;
 };
 
 /** What `bundleWorker` adds beyond bundling one entry file. */
@@ -276,8 +280,11 @@ export function startBundledWorker(
   const entries: WorkerLogEntry[] = [];
   // With auxiliary Workers Miniflare needs the Workers array, and its first Worker is the one
   // that `dispatchFetch` and the binding accessors address.
+  // Port 0 lets workerd take a free port, so parallel test files never collide.
+  const inspectorOption = options.inspector === true ? { inspectorPort: 0 } : {};
   const miniflare = new Miniflare({
     ...(auxiliaries.length === 0 ? main : { workers: [main, ...auxiliaries] }),
+    ...inspectorOption,
     // With a handler Miniflare writes nothing itself, so this echoes each entry. It must return
     // nothing, or Miniflare refuses it.
     handleStructuredLogs: ({ level, message }: WorkerLogEntry): void => {
@@ -302,6 +309,7 @@ export function startBundledWorker(
       await miniflare.dispose();
       entries.length = 0;
     },
+    getInspectorUrl: options.inspector === true ? () => miniflare.getInspectorURL() : undefined,
   };
 }
 

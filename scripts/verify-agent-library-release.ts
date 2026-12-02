@@ -19,6 +19,7 @@ const library = z
     'connected-apps',
     'conversationalist',
     'credentials',
+    'cryptography',
     'hoard',
     'mcp',
     'operative',
@@ -252,10 +253,39 @@ try {
       join(consumer, 'installed.workerd-suite.ts'),
       `
       import { expect, test } from 'bun:test';
+      import { env } from 'cloudflare:workers';
+      import { runInDurableObject } from '@lostgradient/workerd-testing/runtime';
 
       test('runs inside the installed runner', () => {
         expect(1 + 1).toBe(2);
       });
+
+      test('runs a callback inside a Durable Object through the installed runtime subpath', async () => {
+        const namespace = env.COUNTER as {
+          idFromName(name: string): unknown;
+          get(id: unknown): { fetch(input: string): Promise<Response> };
+        };
+        const stub = namespace.get(namespace.idFromName('installed'));
+        await stub.fetch('https://example.test/');
+        const count = await runInDurableObject<{ count: number }, number>(
+          stub,
+          (instance) => instance.count,
+        );
+        expect(count).toBe(1);
+      });
+    `,
+    );
+    await Bun.write(
+      join(consumer, 'counter.ts'),
+      `
+      export class Counter {
+        count = 0;
+
+        fetch(): Response {
+          this.count += 1;
+          return new Response(String(this.count));
+        }
+      }
     `,
     );
     const runnerVerificationFile = join(consumer, 'runner.integration.test.ts');
@@ -265,7 +295,11 @@ try {
       import { runSuiteInWorkerd } from '@lostgradient/workerd-testing';
 
       process.chdir(import.meta.dir);
-      await runSuiteInWorkerd({ suite: new URL('./installed.workerd-suite.ts', import.meta.url).pathname });
+      await runSuiteInWorkerd({
+        suite: new URL('./installed.workerd-suite.ts', import.meta.url).pathname,
+        durableObjects: { COUNTER: 'Counter' },
+        durableObjectClasses: { Counter: new URL('./counter.ts', import.meta.url).pathname },
+      });
     `,
     );
     await $`bun ${join(import.meta.dir, 'bun-test.ts')} ${runnerVerificationFile}`;
@@ -750,6 +784,44 @@ try {
       browserEntry,
       "export { parseStepRowIdentifier } from '@lostgradient/operative';",
     );
+    const browser = await Bun.build({ entrypoints: [browserEntry], target: 'browser' });
+    if (!browser.success || browser.logs.length > 0) {
+      throw new Error(browser.logs.map((log) => log.message).join('\n'));
+    }
+  } else if (library === 'cryptography') {
+    // The installed package seals a value and opens it under the exported, re-imported key, and its
+    // synchronous hash finds `node:crypto`, on Node and on Bun.
+    const verificationFile = join(consumer, 'verify.mjs');
+    await Bun.write(
+      verificationFile,
+      `
+      import { strictEqual } from 'node:assert';
+      import {
+        decrypt,
+        encrypt,
+        exportEncryptionKey,
+        generateEncryptionKey,
+        importEncryptionKey,
+        sha256Hex,
+        sha256HexSync,
+      } from '@lostgradient/cryptography';
+
+      for (const specifier of ${JSON.stringify(specifiers)}) {
+        await import(specifier);
+      }
+      const key = await generateEncryptionKey();
+      const restored = await importEncryptionKey(await exportEncryptionKey(key));
+      strictEqual(restored.keyId, key.keyId);
+      const stored = await encrypt('release smoke', key);
+      strictEqual(await decrypt(stored, { current: restored }), 'release smoke');
+      strictEqual(sha256HexSync('release smoke'), await sha256Hex('release smoke'));
+    `,
+    );
+    await $`node ${verificationFile}`.cwd(consumer);
+    await $`bun ${verificationFile}`.cwd(consumer);
+    // Encryption runs on Web Crypto alone, so the root entry bundles for a browser.
+    const browserEntry = join(consumer, 'browser.js');
+    await Bun.write(browserEntry, `export * from ${JSON.stringify(packageName)};`);
     const browser = await Bun.build({ entrypoints: [browserEntry], target: 'browser' });
     if (!browser.success || browser.logs.length > 0) {
       throw new Error(browser.logs.map((log) => log.message).join('\n'));

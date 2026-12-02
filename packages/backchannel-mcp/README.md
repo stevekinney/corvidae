@@ -88,6 +88,33 @@ export async function main(): Promise<void> {
 
 For a Velveteen application, `mountCatalog` from `@lostgradient/backchannel-mcp/velveteen` registers the catalog, MCP endpoint and discovery routes together. Supply `basePath`, `publicOrigin`, the catalog operations and host, the application's `authenticateApi` function, and `mcp.serverInfo` with an authorization profile. `externalOAuth` from `@lostgradient/mcp/oauth` accepts an issuer, token verifier and current-principal resolver; the resolver returns the Backchannel `principal` and its `delegableScopes`. `hostedOAuth` accepts the application's session callbacks, OAuth store, default scopes and descriptions, and configures its issuer when the catalog starts. The resource URL includes the application's base path; its protected-resource metadata is served at the public root. A missing grantable scope receives an OAuth challenge, while a permanent policy denial remains a catalog fault.
 
+For MCP Apps, `mountCatalog` also accepts the optional `mcp.resources`, `mcp.toolMeta` and `mcp.defaultToolMeta`, which mean what the same-named `createOperationMcpMount` options above mean: `resources` lists the `OperationMcpResource` entries to serve, each with optional `_meta` (such as a `ui://` page's CSP) and a per-caller `authorize`; `toolMeta` attaches `_meta` to a tool's listing by operation name; and `defaultToolMeta` attaches `_meta` to every tool without a `toolMeta` entry, such as the `ui.visibility` that keeps a tool from MCP App pages. A resource's `authorize` and `text` functions see the caller's effective principal. The values are copied when you call `mountCatalog` (metadata as JSON will carry it), so later changes to your objects have no effect, though a resource's functions stay bound to your entry. A duplicate resource URI or an empty `uri`, `name` or `mimeType` throws a `RangeError` at that call.
+
+```ts
+import { mountCatalog } from '@lostgradient/backchannel-mcp/velveteen';
+
+declare const options: Parameters<typeof mountCatalog>[0];
+
+export const mounts = mountCatalog({
+  ...options,
+  mcp: {
+    ...options.mcp,
+    resources: [
+      {
+        uri: 'ui://equipment/page',
+        name: 'equipment-page',
+        mimeType: 'text/html;profile=mcp-app',
+        text: '<!doctype html><title>equipment</title>',
+        _meta: { ui: { csp: { connectDomains: [], resourceDomains: [] } } },
+        authorize: ({ principal }) => principal.method !== 'unauthenticated',
+      },
+    ],
+    toolMeta: { 'equipment.lookup': { ui: { resourceUri: 'ui://equipment/page' } } },
+    defaultToolMeta: { ui: { visibility: ['model'] } },
+  },
+});
+```
+
 An application often protects a route that is not a catalog operation, such as a WebSocket that needs `events:receive`. Declare that scope with `mcp.additionalScopes`, a name-to-description map. It requires a hosted profile (`hostedOAuth`): a prebuilt authority with `additionalScopes` makes `mountCatalog` throw a `TypeError` at the call, as does a name equal to a catalog operation's scope, a name that is empty or outside the OAuth scope pattern, or an empty or whitespace description. `mountCatalog` passes the map to the profile's `configure` and lists the catalog's scopes then the additional names in the protected-resource metadata's `scopes_supported`. Because that list is also the allow-list `requireScopes` checks, `mcp.requiredScopes` may name an additional scope. A client holds an additional scope only when the principal's `delegableScopes` lists it, and it joins a client's starting scopes only when the profile's `defaultScopes` lists it. A grant's audience stays the MCP resource URL, so the application's own route checks scopes and audience itself. If you call the profile's `configure` again (for example to list connected apps), pass the same `additionalScopes`, or the grant is described by its bare scope name.
 
 `start()` returns `{ fetch, close, verifyAccessToken }`, plus the [device functions](#device-authorization-grant) when the authorization provides them. Capture `verifyAccessToken` by wrapping the mount's `start`, and use it on the application's own route; it resolves the verified grant or `null`, and keeps working after `close()`, which only stops `fetch`.

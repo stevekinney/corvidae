@@ -406,3 +406,24 @@ test('puts and scans inside the object', async () => {
   expect(keys).toEqual(['a:one']);
 });
 ```
+
+## Coverage for code that runs in workerd
+
+Bun's `--coverage` sees only the host process, so source that an in-workerd suite exercises counts as uncovered there. Set `WORKERD_TESTING_COVERAGE` to a directory (absolute, or relative to `process.cwd()`) and `runSuiteInWorkerd` collects coverage from workerd and writes it as LCOV. With the variable unset it opens no inspector port and writes nothing.
+
+```bash
+WORKERD_TESTING_COVERAGE="$PWD/coverage/workerd" bun test
+```
+
+Each host file that calls `runSuiteInWorkerd` writes one file into the directory when its last case ends. The file name is the host file's path relative to `process.cwd()` with `/` replaced by `__`, plus `.lcov.info` (`src/queue.integration.test.ts` becomes `src__queue.integration.test.ts.lcov.info`), so two host files never collide. It holds one `SF:` record for each repository source file the suite executed, with the original path (relative to `process.cwd()`, the form Bun's own LCOV reporter writes) and a `DA:` line for each line with code. Dependencies under `node_modules`, the runner's own modules (the `bun:test` stand-in, `runtime.ts` and the generated entry) and modules that are not files, such as `node:assert`, are left out. A suite that is cancelled or hangs, so that the host disposes workerd without waiting on it, writes no file.
+
+The data is function-level. workerd intercepts V8's `Profiler` domain, so the precise coverage that Bun and Node report (`Profiler.takePreciseCoverage`) is unavailable. The collector reads `Profiler.getBestEffortCoverage` through Miniflare's inspector, once, as the instance is disposed. V8 answers with each function it has compiled and the number of times it ran, and the bundle's inline source map turns those ranges into source lines. Every line of a function that ran counts as hit, and every line of a function that did not run counts as zero, so a branch inside a function that ran is not told apart. A function that never ran and that nothing in the bundle references is not listed by V8 at all, and a function the bundler dropped is not in the bundle: neither gets a line. `coverage.integration.test.ts` asserts that `Profiler.startPreciseCoverage` is still refused, so a workerd release that allows it turns that test red and prompts a move to line-level data.
+
+To merge the report with a workspace's own `coverage/lcov.info`, concatenate the records. LCOV readers add up the hits of a repeated `SF:` record, and both files name sources relative to the workspace:
+
+```bash
+bun test --coverage --coverage-reporter=lcov
+cat coverage/workerd/*.lcov.info >> coverage/lcov.info
+```
+
+`lcov --add-tracefile coverage/lcov.info --add-tracefile coverage/workerd/<file> --output-file coverage/merged.info` does the same where `lcov` is installed. The report adds no threshold: coverage never fails a run.
