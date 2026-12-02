@@ -3,7 +3,7 @@ import { DurableObject } from 'cloudflare:workers';
 import { CloudflareDurableObjectSQLiteStorage, type Sql } from '@lostgradient/storage-cloudflare';
 
 import { Engine, activity, workflow } from './index.ts';
-import { hasOpenRuns } from './open-runs.ts';
+import { hasOpenRuns } from './open-runs.test-support.ts';
 
 /** How long the host waits between alarms while any run is open: well under the 5-second claim renewal. */
 export const ALARM_CADENCE_MILLISECONDS = 500;
