@@ -122,17 +122,14 @@
    * height and collapse it to zero. Relative positioning keeps the rows
    * contributing their height while still shifting the window to the scroll offset.
    *
-   * `inset-inline-end: auto` is load-bearing: the base rule pins both inline edges
-   * to stretch the window across a vertical list. Left in place, an over-constrained
-   * relative box drops whichever edge is the end one for the writing direction —
-   * which silently means the START edge under RTL, and the window would not move.
+   * Reset the vertical window’s symmetric insets so the inline scroll offset supplied
+   * by the virtualizer can move the horizontal window in either direction.
    */
   .cinder-virtual-list[data-cinder-orientation='horizontal'] .cinder-virtual-list__window {
     position: relative;
+    inset-inline: auto;
     display: flex;
-    inset-inline-end: auto;
   }
-
   /* Rows are sized along the inline axis; flex must not shrink them to fit. */
   .cinder-virtual-list[data-cinder-orientation='horizontal'] .cinder-virtual-list__row {
     flex: 0 0 auto;
@@ -246,6 +243,21 @@
   .cinder-virtual-list[data-cinder-orientation='horizontal']
     .cinder-virtual-list__row[data-cinder-sticky-active='true'] {
     inset-block-start: auto;
-    inset-inline-start: 0;
+  }
+
+  .cinder-virtual-list[data-cinder-orientation='horizontal']
+    .cinder-virtual-list__row[data-cinder-sticky-active='true']:where(
+      :not([dir='rtl'], [dir='rtl'] *),
+      [dir='rtl'] [dir='ltr'],
+      [dir='rtl'] [dir='ltr'] *
+    ) {
+    left: 0;
+  }
+
+  .cinder-virtual-list[data-cinder-orientation='horizontal']
+    .cinder-virtual-list__row[data-cinder-sticky-active='true']:where(
+      :is([dir='rtl'], [dir='rtl'] *):not([dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *)
+    ) {
+    right: 0;
   }
 }
