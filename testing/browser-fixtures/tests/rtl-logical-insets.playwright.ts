@@ -146,7 +146,10 @@ for (const width of [1280, 375]) {
           trigger.setAttribute('dir', direction);
           trigger.style.inlineSize = '1px';
           const style = getComputedStyle(trigger, '::before');
-          return { left: Number.parseFloat(style.left), right: Number.parseFloat(style.right) };
+          return {
+            left: Number.parseFloat(style.left) + Number.parseFloat(style.marginLeft),
+            right: Number.parseFloat(style.right) + Number.parseFloat(style.marginRight),
+          };
         }, direction);
         console.log('Disclosure hit area', direction, offsets);
         expect.soft(offsets[direction === 'rtl' ? 'left' : 'right']).toBe(0);
