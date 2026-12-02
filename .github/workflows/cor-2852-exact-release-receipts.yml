@@ -4,6 +4,7 @@ on:
     branches: [yes-chef/cor-2852-exact-release-receipts]
 permissions:
   contents: read
+  actions: read
 env:
   TURBO_TELEMETRY_DISABLED: '1'
   DO_NOT_TRACK: '1'
