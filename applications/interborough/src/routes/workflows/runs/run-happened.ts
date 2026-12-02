@@ -38,6 +38,8 @@ export type HappenedEntry = {
 
 /** A recorded progress milestone a generator attaches to its completed assistant row. */
 type RunPhase = {
+  /** Stable among repeated phase names and assistant rows of the same run. */
+  readonly key: string;
   readonly id: string;
   readonly title: string;
   readonly detail: string;
@@ -87,7 +89,10 @@ function phasesOfRun(runId: string, messages: readonly unknown[]): readonly RunP
     const parsed = z
       .array(runPhaseSchema)
       .safeParse(assistant.data.metadata?.['interborough:runPhases']);
-    if (parsed.success) phases.push(...parsed.data);
+    if (!parsed.success) continue;
+    parsed.data.forEach((phase, index) => {
+      phases.push({ ...phase, key: `phase:${assistant.data.id}:${phase.id}:${index}` });
+    });
   }
   return phases.sort((left, right) => left.offsetMilliseconds - right.offsetMilliseconds);
 }
@@ -165,7 +170,11 @@ export function happenedOfRun(input: HappenedInput): HappenedEntry[] {
   const { startedAt, waiting, over, zone } = input;
   const times = timesOfThread(input.runId, input.messages);
   const calls = toolCallsOfRun(input.runId, input.messages);
-  const phases = phasesOfRun(input.runId, input.messages);
+  const endOffset =
+    input.over && input.ended !== undefined ? offsetOf(input.ended.at, startedAt) : undefined;
+  const phases = phasesOfRun(input.runId, input.messages).filter(
+    (phase) => endOffset === undefined || phase.offsetMilliseconds <= endOffset,
+  );
 
   const entries: HappenedEntry[] = [
     {
@@ -180,21 +189,20 @@ export function happenedOfRun(input: HappenedInput): HappenedEntry[] {
     },
   ];
 
+  const activity: HappenedEntry[] = phases.map((phase) => ({
+    key: phase.key,
+    title: phase.title,
+    detail: phase.detail,
+    offsetMilliseconds: phase.offsetMilliseconds,
+    state: 'done',
+  }));
+
   let askedApproval = false;
-  for (const phase of phases) {
-    entries.push({
-      key: `phase:${phase.id}`,
-      title: phase.title,
-      detail: phase.detail,
-      offsetMilliseconds: phase.offsetMilliseconds,
-      state: 'done',
-    });
-  }
   for (const call of calls) {
     const offsetMilliseconds = offsetOf(times.callStarts.get(call.callId), startedAt);
     if (call.state === 'needs-you') {
       askedApproval = true;
-      entries.push({
+      activity.push({
         key: `call:${call.callId}`,
         title: copy.askedApproval,
         offsetMilliseconds,
@@ -206,7 +214,7 @@ export function happenedOfRun(input: HappenedInput): HappenedEntry[] {
     const name = toolDisplayName(call.name);
     const subject = keyInput(call.arguments);
     const duration = times.callDurations.get(call.callId);
-    entries.push({
+    activity.push({
       key: `call:${call.callId}`,
       title: subject === '' ? name : `${name} ${subject}`,
       offsetMilliseconds,
@@ -214,6 +222,13 @@ export function happenedOfRun(input: HappenedInput): HappenedEntry[] {
       state: call.state === 'running' ? 'current' : 'done',
     });
   }
+
+  activity.sort(
+    (left, right) =>
+      (left.offsetMilliseconds ?? Number.POSITIVE_INFINITY) -
+      (right.offsetMilliseconds ?? Number.POSITIVE_INFINITY),
+  );
+  entries.push(...activity);
 
   if (waiting === 'approval' && !askedApproval) {
     entries.push({

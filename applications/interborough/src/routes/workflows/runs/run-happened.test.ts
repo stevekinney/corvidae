@@ -120,6 +120,108 @@ describe('happenedOfRun', () => {
     expect(entries.map((entry) => entry.title)).toEqual(['Started 10:42:11 AM', 'Done 10:42 AM']);
   });
 
+  test('merges recorded phases and calls by their offsets', () => {
+    const entries = happenedOfRun({
+      runId: 'run-1',
+      messages: [
+        {
+          id: 'run-1:step:0',
+          role: 'assistant',
+          createdAt: '2026-11-02T10:42:14-06:00',
+          toolCalls: [
+            { id: 'call-1', function: { name: 'lookup-order', arguments: '{"order":"4471"}' } },
+          ],
+          metadata: {
+            'interborough:runPhases': [
+              {
+                id: 'gathered',
+                title: 'Gathered yesterday’s chats',
+                detail: 'Read 0 chats',
+                offsetMilliseconds: 4_000,
+              },
+            ],
+          },
+        },
+        THREAD_WITH_LOOKUP[0],
+        THREAD_WITH_LOOKUP[2],
+      ],
+      startedAt: STARTED,
+      waiting: null,
+      over: true,
+      ended: { outcome: 'done', at: STARTED + 12_000 },
+      zone: ZONE,
+    });
+    expect(entries.map((entry) => entry.title)).toEqual([
+      'Started 10:42:11 AM',
+      'Lookup order 4471',
+      'Gathered yesterday’s chats',
+      'Done 10:42 AM',
+    ]);
+  });
+
+  test('gives same-named phases from repeated assistant rows distinct keys', () => {
+    const entries = happenedOfRun({
+      runId: 'run-1',
+      messages: [
+        {
+          id: 'run-1:step:0',
+          role: 'assistant',
+          metadata: {
+            'interborough:runPhases': [
+              { id: 'progress', title: 'First', detail: 'One', offsetMilliseconds: 1_000 },
+              { id: 'progress', title: 'Second', detail: 'Two', offsetMilliseconds: 2_000 },
+            ],
+          },
+        },
+        {
+          id: 'run-1:step:1',
+          role: 'assistant',
+          metadata: {
+            'interborough:runPhases': [
+              { id: 'progress', title: 'Third', detail: 'Three', offsetMilliseconds: 3_000 },
+            ],
+          },
+        },
+      ],
+      startedAt: STARTED,
+      waiting: null,
+      over: true,
+      ended: { outcome: 'done', at: STARTED + 12_000 },
+      zone: ZONE,
+    });
+    const phaseKeys = entries
+      .filter((entry) => entry.key.startsWith('phase:'))
+      .map((entry) => entry.key);
+    expect(phaseKeys).toEqual([
+      'phase:run-1:step:0:progress:0',
+      'phase:run-1:step:0:progress:1',
+      'phase:run-1:step:1:progress:0',
+    ]);
+  });
+
+  test('does not place a phase after the terminal event before that event', () => {
+    const entries = happenedOfRun({
+      runId: 'run-1',
+      messages: [
+        {
+          id: 'run-1:step:0',
+          role: 'assistant',
+          metadata: {
+            'interborough:runPhases': [
+              { id: 'late', title: 'Late phase', detail: 'Too late', offsetMilliseconds: 13_000 },
+            ],
+          },
+        },
+      ],
+      startedAt: STARTED,
+      waiting: null,
+      over: true,
+      ended: { outcome: 'done', at: STARTED + 12_000 },
+      zone: ZONE,
+    });
+    expect(entries.map((entry) => entry.title)).toEqual(['Started 10:42:11 AM', 'Done 10:42 AM']);
+  });
+
   test('a run waiting on an approval: the start, the lookup, the ask, and what comes next (55s)', () => {
     const entries = happenedOfRun({
       runId: 'run-1',
