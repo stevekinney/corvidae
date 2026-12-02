@@ -113,6 +113,12 @@ export type EmptyStateProps = Omit<HTMLAttributes<HTMLDivElement>, 'class'> & {
    */
   action?: Snippet;
   /**
+   * Names the group of buttons when they are a set of choices (such as suggested prompts) and not
+   * one call to action: the group is then announced with this name. The group wraps and starts at
+   * the leading edge as every empty state's buttons do, so a host never draws a group of its own.
+   */
+  actionsLabel?: string;
+  /**
    * Supporting content under the buttons, such as the steps of a manual set-up; the action stays
    * buttons. It holds the same measure as the words and draws no border or background.
    */

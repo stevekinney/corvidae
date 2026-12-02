@@ -35,6 +35,22 @@ describe('EmptyState rendering', () => {
     ).toBe('page');
   });
 
+  test('names the action group only when the host says the buttons are a set of choices', () => {
+    const action = createRawSnippet(() => ({ render: () => '<button>Summarize</button>' }));
+    const named = render(EmptyState, {
+      props: { title: 'Start', action, actionsLabel: 'Suggested prompts' },
+    });
+    const group = named.container.querySelector('.cinder-empty-state-action');
+    expect(group?.getAttribute('role')).toBe('group');
+    expect(group?.getAttribute('aria-label')).toBe('Suggested prompts');
+    cleanup();
+
+    const plain = render(EmptyState, { props: { title: 'Start', action } });
+    const unnamed = plain.container.querySelector('.cinder-empty-state-action');
+    expect(unnamed?.hasAttribute('role')).toBe(false);
+    expect(unnamed?.hasAttribute('aria-label')).toBe(false);
+  });
+
   test('shows title text', () => {
     const { container } = render(EmptyState, { props: { title: 'Nothing here yet' } });
     const heading = container.querySelector('.cinder-empty-state-title');
