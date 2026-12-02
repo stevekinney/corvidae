@@ -98,6 +98,8 @@ describe('a file that does not upload', () => {
     const state = () =>
       view.container.querySelector('.chat-attachment-preview')?.getAttribute('data-state');
     await waitUntil(() => state() === 'error', { message: 'the upload to fail' });
+    const composer = await loadedComposer(view.container);
+    await fireEvent.input(composer, { target: { value: 'Keep the text I wrote.' } });
     const send = () => view.container.querySelector<HTMLButtonElement>('[data-chat-send]')!;
     expect(send().disabled).toBe(false);
     const retry = view.container.querySelector<HTMLButtonElement>(
