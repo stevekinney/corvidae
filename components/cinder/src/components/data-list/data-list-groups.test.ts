@@ -142,6 +142,9 @@ describe('DataList live insertion', () => {
     });
     const list = container.querySelector('.cinder-data-list');
     expect([...(list?.children ?? [])].every((child) => child.tagName === 'LI')).toBe(true);
+    // Keep the polite status inside a real list item. A presentational wrapper makes axe treat
+    // the status as an invalid direct child of the list.
+    expect(container.querySelector('.cinder-data-list-live')?.getAttribute('role')).toBeNull();
   });
 });
 
