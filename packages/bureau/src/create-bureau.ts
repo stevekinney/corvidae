@@ -5042,8 +5042,6 @@ async function constructBureau<const D extends AgentDefinitions>(
         'CONFLICT',
       );
     }
-    // A deleted target can still own retained revisions. Refuse that permanent identity conflict
-    // before reserving either name, so a caller can correct it without a stranded journal entry.
     let target = existingTarget;
     if (targetDefinition !== undefined) {
       if (inputHash === undefined) throw new Error('expected an edited rename input hash');
@@ -5064,6 +5062,7 @@ async function constructBureau<const D extends AgentDefinitions>(
           );
       },
       validateTarget: async (record) => {
+        // Refuse retained revision history before publication begins, while both names are reserved.
         const files = fileAgents?.files;
         if (files === undefined) return;
         if (

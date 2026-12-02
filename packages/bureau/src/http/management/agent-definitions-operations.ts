@@ -848,13 +848,18 @@ const agentDefinitionsRenameOperation = defineOperation<
   invoke: async ({ input, host, principal }) => {
     const definitions = requireWritableAgent(host, principal, input.id);
     try {
-      return await definitions.agents.rename(input.id, input.to, {
+      const result = await definitions.agents.rename(input.id, input.to, {
         expectedHash: input.expectedHash,
         ...(input.definition === undefined ? {} : { definition: definitionOf(input.definition) }),
         ...(input.referenceDocuments === undefined
           ? {}
           : { referenceDocuments: input.referenceDocuments }),
       });
+      const { from, to, sourceHash, phase } = result;
+      if (phase !== 'cutover') {
+        throw new Error('The saved agent identifier change did not complete.');
+      }
+      return { from, to, sourceHash, phase };
     } catch (error) {
       return faultOf(error, input.id, input.expectedHash);
     }
