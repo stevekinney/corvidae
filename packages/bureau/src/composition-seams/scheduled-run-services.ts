@@ -767,10 +767,12 @@ export function createScheduledRunServices(
     // COR-323 — a fire runs as its named agent, and a continued session keeps the system prompt
     // of the agent that began it, so a session another agent owns is refused rather than run
     // under instructions that are not the fire's own.
-    const renamedSessionAgentName =
-      typeof (scheduledInput as Record<string, unknown>)['renamedSessionAgentName'] === 'string'
-        ? (scheduledInput as Record<string, unknown>)['renamedSessionAgentName']
-        : undefined;
+    const renamedSessionAgentName: unknown = Object.hasOwn(
+      scheduledInput,
+      'renamedSessionAgentName',
+    )
+      ? Reflect.get(scheduledInput, 'renamedSessionAgentName')
+      : undefined;
     if (
       fireAgent !== undefined &&
       existing !== undefined &&
