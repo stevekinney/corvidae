@@ -250,14 +250,8 @@ const CARD_RULES: readonly StackRule[] = [
     ],
     declarations: 'display: flex;',
   },
-  // DataTable uses Checkbox. Give its input the same reach as its enclosing Checkbox row.
-  {
-    selectors: [
-      '& .cinder-table__cell--selection .cinder-checkbox.cinder-table__selection-checkbox::before',
-    ],
-    declarations:
-      "content: ''; position: absolute; inset: calc((100% - var(--_cinder-checkbox-hit)) / 2);",
-  },
+  // DataTable uses Checkbox, whose row already pads its press area out to the hit size and forwards
+  // a press to the input. An input draws no pseudo-element, so nothing extends the input itself.
   // Table uses a native checkbox, so its label extends the hit area without changing the face.
   {
     selectors: ['& .cinder-table__cell--selection .cinder-table__selection-hit'],
