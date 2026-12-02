@@ -168,6 +168,10 @@
     color: var(--cinder-text-muted);
   }
 
+  .ib-run-list-cost:not(.ib-run-list-cost--line) {
+    inline-size: 100%;
+  }
+
   .ib-run-list-cost--line {
     text-align: start;
   }

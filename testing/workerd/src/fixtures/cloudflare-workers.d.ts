@@ -6,6 +6,8 @@ declare module 'cloudflare:workers' {
     protected ctx: {
       storage: {
         sql: { exec(query: string): { toArray(): Record<string, unknown>[] } };
+        get(key: string): Promise<unknown>;
+        put(key: string, value: unknown): Promise<void>;
       };
     };
     constructor(ctx: unknown, env: unknown);

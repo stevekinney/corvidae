@@ -18,6 +18,7 @@ Use the optional `meta` snippet for status and count badges beside the required 
 | --- | --- | --- | --- | --- |
 | `class` | `string` | no | — | Additional CSS class merged with `.cinder-accordion-item`. |
 | `disabled` | `boolean` | no | `false` | When true, the item cannot be toggled. |
+| `headingLevel` | `2` \| `3` \| `4` \| `5` \| `6` | no | — | Heading level for the trigger. Inherits the enclosing Accordion's level when omitted. |
 | `id` | `string` | yes | — | Unique identifier matched against Accordion's expandedIds. |
 | `style` | `string` | no | — | Inline style string applied to the `.cinder-accordion-item` root. |
 | `title` | `string` | yes | — | Visible header label for the item. |
