@@ -125,7 +125,7 @@ export type ChatLabels = {
   /** Host-overridable text. The default reads `Attached files`. */
   attachedFiles: string;
   /**
-   * The line under the attachment strip while failed files block Send. A file that did not upload
+   * The line under the attachment strip when a failed file is omitted from Send. A file that did not upload
    * for want of a connection, a file over the limit (`limit` is the limit in words, such as
    * "25 MB", or `undefined` when the host did not say), a file the composer cannot take, and a file
    * that failed for another reason. `accepted` is what the composer takes, in words such as "an

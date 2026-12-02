@@ -431,7 +431,7 @@ describe('attachments', () => {
     unmount(instance);
   });
 
-  test('a failed file turns Send off, keeps its reason in the line under the strip, and Send names it', async () => {
+  test('a failed file stays out of the message while Send keeps text available', async () => {
     const submissions: unknown[] = [];
     const { target, instance } = mountInput({
       maxFileSize: 100,
@@ -444,11 +444,11 @@ describe('attachments', () => {
     await tick();
 
     const send = target.querySelector<HTMLButtonElement>('[data-chat-send]')!;
-    expect(send.disabled).toBe(true);
+    expect(send.disabled).toBe(false);
     const reason = target.querySelector<HTMLElement>('.chat-input-attachment-reason')!;
     const words = reason.querySelector<HTMLElement>('.chat-input-attachment-reason-text')!;
     expect(words.textContent).toBe('photo.png is over the 100 B limit.');
-    // Send is described by the words alone, not by the line's action as well.
+    // The recovery notice identifies the omitted file while Send remains available.
     expect(send.getAttribute('aria-describedby')?.split(' ')).toContain(words.id);
     expect(reason.contains(words)).toBe(true);
     expect(target.querySelector('.chat-input-attachment-strip')?.contains(reason)).toBe(true);
@@ -457,15 +457,11 @@ describe('attachments', () => {
 
     await fireEvent.keyDown(editor, { key: 'Enter' });
     await tick();
-    expect(submissions).toEqual([]);
+    expect(submissions).toEqual(['Please refund order 4471.']);
 
-    // Removing the file clears the reason, and the message sends.
-    await fireEvent.click(
-      target.querySelector<HTMLButtonElement>('[aria-label="Remove photo.png"]')!,
-    );
-    await tick();
+    // The submitted text clears its omitted attachment and the recovery notice.
     expect(target.querySelector('.chat-input-attachment-reason')).toBeNull();
-    expect(send.disabled).toBe(false);
+    expect(target.querySelector('[aria-label="Attached files"]')).toBeNull();
     unmount(instance);
   });
 
