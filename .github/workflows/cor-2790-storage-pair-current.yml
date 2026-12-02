@@ -1,7 +1,7 @@
 name: COR-2790 paired no-prop Storage Audit card
 on:
   push:
-    branches: [yes-chef/cor-2790-storage-card-9485e2ac77]
+    branches: [yes-chef/cor-2790-storage-card-corrected-9485e2ac77]
 permissions:
   contents: read
 jobs:
@@ -48,9 +48,10 @@ jobs:
             try {
               await page.goto('/health/storage');
               await expect(page.locator('[data-view="storage"]')).toHaveAttribute('data-state', 'ready');
-              const search = page.getByLabel(STORAGE_COPY.searchLabel);
-              await search.fill('cor-2790-evidence');
-              await search.press('Enter');
+              const group = page.getByLabel(STORAGE_COPY.groupLabel, { exact: true });
+              await expect(group.locator('option', { hasText: 'e2e-storage:' })).toHaveCount(1);
+              await group.selectOption('e2e-storage:');
+              await expect(page.getByTestId('storage-count')).toBeVisible();
               const row = page.locator('tr[data-cinder-row-id="e2e-storage:cor-2790-evidence"]');
               await expect(row).toBeVisible();
               const facts = await row.evaluate((element) => {
