@@ -145,13 +145,14 @@ for (const width of [1280, 375]) {
           if (!trigger) throw new Error('Missing disclosure trigger');
           trigger.setAttribute('dir', direction);
           trigger.style.inlineSize = '1px';
+          trigger.scrollIntoView({ block: 'center', inline: 'nearest' });
           await new Promise<void>((resolve) =>
             requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
           );
           const style = getComputedStyle(trigger, '::before');
           const bounds = trigger.getBoundingClientRect();
           const x = bounds.left + bounds.width / 2;
-          const y = bounds.top + bounds.height / 2;
+          const y = bounds.top + Math.min(2, bounds.height / 2);
           const ownsHit = (point: number) => {
             const hit = document.elementFromPoint(point, y);
             return hit !== null && trigger.contains(hit);
