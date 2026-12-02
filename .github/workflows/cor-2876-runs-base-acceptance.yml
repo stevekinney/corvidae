@@ -1,7 +1,7 @@
-name: COR-2876 exact post-Runs acceptance
+name: COR-2876 exact current-base Settings Plugins acceptance
 on:
   push:
-    branches: [yes-chef/cor-2876-runs-base-acceptance-a2a6e8a0]
+    branches: [yes-chef/cor-2876-input-base-acceptance-b5179cb7]
 permissions:
   contents: read
   actions: read
@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include: [{"ticket": 2876, "commit": "e7e4e59a2abe8be270a1232bebafe723e3d67103", "tree": "bab30607aa9a0c0bf81598477acd4d92080023ce", "command": "bun scripts/chef/focused-checks.ts"}]
+        include: [{"ticket": 2876, "commit": "608fc34c28c484a45d0bd0164922139eca7b2708", "tree": "74b7143603c0b09a1acc30659360830cd8c8edee", "command": "bun scripts/chef/focused-checks.ts"}]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -103,7 +103,7 @@ jobs:
       fail-fast: false
       matrix:
         candidate:
-          - {arm: candidate, revision: e7e4e59a2abe8be270a1232bebafe723e3d67103}
+          - {arm: candidate, revision: 608fc34c28c484a45d0bd0164922139eca7b2708}
     env:
       PLAYWRIGHT_BASE_IMAGE: mcr.microsoft.com/playwright:v1.63.0-jammy
       WEFT_TEST_POSTGRES_URL: postgresql://corvidae:corvidae@postgres:5432/corvidae
