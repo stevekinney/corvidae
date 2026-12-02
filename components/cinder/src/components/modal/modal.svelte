@@ -218,7 +218,7 @@
   });
 
   function handleBackdropClick(event: MouseEvent) {
-    if (!dismissOnBackdropClick) return;
+    if (!dialogState.consumeMatchingPress(event) || !dismissOnBackdropClick) return;
     if (event.target === dialogElement) {
       dismiss();
       return;
@@ -295,6 +295,7 @@
         : {}}
     data-cinder-closing={dialogState.isClosing ? '' : undefined}
     onclose={() => dialogState.handleClose()}
+    {@attach (element) => dialogState.trackBackdropPress(element)}
     onclick={handleBackdropClick}
     oncancel={handleNativeCancel}
   >

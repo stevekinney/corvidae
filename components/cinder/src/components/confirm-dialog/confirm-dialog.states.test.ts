@@ -242,6 +242,7 @@ describe('ConfirmDialog busy', () => {
     const { container, onCancel, isOpen } = renderBusy();
     const dialog = requiredInstance(container.querySelector('dialog'), HTMLDialogElement);
     await fireEvent(dialog, new Event('cancel', { cancelable: true }));
+    await fireEvent.pointerDown(dialog);
     await fireEvent.click(dialog);
     await tick();
     expect(onCancel).not.toHaveBeenCalled();

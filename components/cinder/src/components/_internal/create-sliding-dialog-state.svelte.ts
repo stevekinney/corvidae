@@ -49,6 +49,7 @@ export class SlidingDialogState {
   #releaseScrollLock: (() => void) | null = null;
   #releaseEscape: (() => void) | null = null;
   #cancelPendingClose: (() => void) | null = null;
+  #pressTarget: EventTarget | null = null;
   #suppressedNativeCloseEvents = 0;
   #disposed = false;
   // Hard, per-generation idempotence guard for `#completeCloseOnce()` (PR
@@ -131,6 +132,7 @@ export class SlidingDialogState {
       // closed state rather than `isClosing` alone, covers both cases.
       const wasClosingOrClosed = this.isClosing || !dialogElement.open;
       if (wasClosingOrClosed) {
+        this.#pressTarget = null;
         this.#closeGeneration += 1;
       }
 
@@ -385,8 +387,31 @@ export class SlidingDialogState {
     this.beginClosing();
   }
 
+  trackBackdropPress(dialogElement: HTMLDialogElement): () => void {
+    const recordPress = (event: PointerEvent) => {
+      this.#pressTarget = event.target;
+    };
+    const clearPress = () => {
+      this.#pressTarget = null;
+    };
+    dialogElement.addEventListener('pointerdown', recordPress, true);
+    dialogElement.addEventListener('pointercancel', clearPress, true);
+    return () => {
+      dialogElement.removeEventListener('pointerdown', recordPress, true);
+      dialogElement.removeEventListener('pointercancel', clearPress, true);
+      clearPress();
+    };
+  }
+
+  consumeMatchingPress(event: MouseEvent): boolean {
+    // A click can retarget to the dialog when the pressed child disappears before release.
+    const matches = this.#pressTarget !== null && this.#pressTarget === event.target;
+    this.#pressTarget = null;
+    return matches;
+  }
+
   handleBackdropClick(event: MouseEvent): void {
-    if (event.target === this.#options.getDialogElement()) {
+    if (this.consumeMatchingPress(event) && event.target === this.#options.getDialogElement()) {
       this.requestClose();
     }
   }
