@@ -307,10 +307,20 @@ export function toolCallSummaryParts(
   const total = totalToolCallDuration(durations);
   const asking = (status: ToolCallRowStatus | undefined) =>
     status === 'waiting' || status === 'waiting-input' || status === 'answered';
+  // A group with a failed step names that step, never a finished one: "Checked 2 of 3 sources, 1
+  // failed" is not followed by "Fetched a source", which says the opposite (R7).
+  const failedDescription =
+    failed > 0
+      ? descriptions.find(
+          (description, index) => description !== undefined && statuses[index] === 'failed',
+        )
+      : undefined;
   return {
-    description: descriptions.find(
-      (description, index) => description !== undefined && !asking(statuses[index]),
-    ),
+    description:
+      failedDescription ??
+      descriptions.find(
+        (description, index) => description !== undefined && !asking(statuses[index]),
+      ),
     tools: toolNamesSegment(pairs.filter((_pair, index) => !asking(statuses[index]))),
     problems,
     problemStatuses,

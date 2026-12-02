@@ -217,6 +217,25 @@ describe('toolCallSummaryParts', () => {
   const lookup = { call: { id: 'a', name: 'lookup-order' } } as ToolCallPair;
   const refund = { call: { id: 'b', name: 'issue-refund' } } as ToolCallPair;
 
+  test('a group with a failed step describes that step, not a finished one (R7, COR-2728)', () => {
+    const parts = toolCallSummaryParts(
+      [lookup, lookup, refund],
+      ['succeeded', 'succeeded', 'failed'],
+      [400, 300, 100],
+      undefined,
+      ['Fetched a source', 'Fetched a source', 'Failed to fetch a source'],
+    );
+    expect(parts.problems).toEqual(['1 failed']);
+    expect(parts.description).toBe('Failed to fetch a source');
+    // With no failure the first finished step still speaks for the group.
+    expect(
+      toolCallSummaryParts([lookup, lookup], ['succeeded', 'succeeded'], [1, 1], undefined, [
+        'Fetched a source',
+        'Fetched a source',
+      ]).description,
+    ).toBe('Fetched a source');
+  });
+
   test('names each tool once with a count, then the problems, then the total time', () => {
     const parts = toolCallSummaryParts(
       [lookup, lookup, refund],
