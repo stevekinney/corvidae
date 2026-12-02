@@ -1,0 +1,108 @@
+name: COR-2819 labeled FilterBar captures and generator
+on:
+  push:
+    branches: [yes-chef/cor-2819-labeled-captures-30f071ef6b]
+permissions:
+  contents: read
+jobs:
+  capture:
+    runs-on: ubuntu-24.04-arm
+    container: mcr.microsoft.com/playwright:v1.63.0-jammy
+    timeout-minutes: 20
+    steps:
+      - run: apt-get update && apt-get install -y --no-install-recommends git unzip make g++ python3
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 30f071ef6b4518bfe7eb12c0a9c259fb586cf147
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version-file: package.json
+      - run: bun install --frozen-lockfile
+      - run: bunx turbo run metadata && bun scripts/browser-fixtures/scripts/prepare-manifest.ts
+      - name: Capture the labeled FilterBars
+        shell: bash
+        env:
+          EXPECTED_COMMIT: 30f071ef6b4518bfe7eb12c0a9c259fb586cf147
+        run: |
+          set -euo pipefail
+          git config --global --add safe.directory "$PWD"
+          test "$(git rev-parse HEAD)" = "$EXPECTED_COMMIT"
+          test -z "$(git status --porcelain)"
+          export BROWSER_FIXTURE_MANIFEST="$PWD/scripts/browser-fixtures/.playwright/manifest.json"
+          export CAPTURE_OUTPUT="$RUNNER_TEMP/cor-2819-captures"
+          mkdir -p "$CAPTURE_OUTPUT"
+          cd scripts/browser-fixtures
+          bun scripts/serve.ts --port 4189 > "$CAPTURE_OUTPUT/server.log" 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 45); do
+            if curl -fsS http://127.0.0.1:4189/ready >/dev/null 2>&1; then break; fi
+            kill -0 "$server"
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:4189/ready >/dev/null
+          cat > .yes-chef-capture.ts <<'TYPESCRIPT'
+          import { chromium } from '@playwright/test';
+          import { join } from 'node:path';
+          import { fixtureRoute } from './tests/layout-fixture.ts';
+          const browser = await chromium.launch();
+          const captures = [];
+          const output = Bun.env.CAPTURE_OUTPUT!;
+          try {
+            for (const theme of ['light', 'dark'] as const) {
+              for (const width of [1280, 375] as const) {
+                const touch = width === 375;
+                const height = touch ? 812 : 900;
+                const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1, colorScheme: theme, hasTouch: touch, isMobile: touch, reducedMotion: 'reduce' });
+                await context.addInitScript(value => localStorage.setItem('browser-fixture-theme', value), theme);
+                const page = await context.newPage();
+                const route = fixtureRoute('filter-bar') + '&menuLabel=1';
+                await page.goto('http://127.0.0.1:4189' + route, { waitUntil: 'load' });
+                const defaultBar = page.getByRole('search', { name: 'Default filter menu' });
+                const labeledBar = page.getByRole('search', { name: 'Labeled filter menu' });
+                const labeledButton = labeledBar.getByRole('button', { name: 'Add filter, 1 applied', exact: true });
+                await labeledButton.waitFor({ state: 'visible' });
+                await defaultBar.evaluate(element => element.scrollIntoView({ block: 'start' }));
+                await page.evaluate(() => document.fonts.ready);
+                const layout = await labeledBar.getAttribute('data-cinder-layout');
+                if (layout !== (touch ? 'narrow' : 'medium')) throw new Error('Wrong labeled FilterBar layout');
+                const key = theme + '-' + width;
+                await page.screenshot({ path: join(output, key + '.png'), animations: 'disabled' });
+                await Bun.write(join(output, key + '.txt'), [await defaultBar.ariaSnapshot(), await labeledBar.ariaSnapshot()].join('\n'));
+                captures.push({ key, route, theme, viewport: { width, height }, touch, layout });
+                await context.close();
+              }
+            }
+          } finally { await browser.close(); }
+          await Bun.write(join(output, 'capture.json'), JSON.stringify({ commit: Bun.env.EXPECTED_COMMIT, captures }, null, 2));
+          TYPESCRIPT
+          bun .yes-chef-capture.ts
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: COR-2819-filter-bar-label-captures
+          path: ${{ runner.temp }}/cor-2819-captures
+          if-no-files-found: error
+
+  generator:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 30f071ef6b4518bfe7eb12c0a9c259fb586cf147
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version-file: package.json
+      - run: |
+          test "$(git rev-parse HEAD)" = 30f071ef6b4518bfe7eb12c0a9c259fb586cf147
+          bun install --frozen-lockfile
+          bunx turbo run metadata
+      - name: Run the named generator and Cinder lint
+        working-directory: components/cinder
+        run: |
+          bun ../../packages/component-tooling/scripts/generate-component-artifacts.ts --fix
+          git diff --name-only
+          bun run lint
