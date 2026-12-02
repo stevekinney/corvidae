@@ -233,6 +233,12 @@ export type SampleWorldHostOptions = Omit<
 /** How {@link seedSampleWorld} leaves its host. */
 export interface SampleWorldOptions {
   readonly ownership: FixtureOwnership;
+  /**
+   * Starts each story host. The E2E fixture supplies a serialized starter because Bun's
+   * SQLite-backed host construction is process-global, while the story's actions can overlap
+   * other fixture work once each host has been constructed.
+   */
+  readonly startHost?: (options: HostOptions) => Promise<Host>;
   /** Options for the Nov 2 host the seed leaves running; the earlier hosts listen on a free port. */
   readonly host?: SampleWorldHostOptions;
   /**
@@ -425,6 +431,7 @@ interface Story {
   readonly onStep: (step: string) => void;
   readonly acquireLock: (root: string) => RootLock;
   readonly validateHome: () => Promise<void>;
+  readonly startHost: (options: HostOptions) => Promise<Host>;
 }
 
 /**
@@ -435,7 +442,7 @@ async function startAt(story: Story, at: number, options?: SampleWorldHostOption
   const { home, runtime, director } = story;
   runtime.setTime(at);
   await story.validateHome();
-  return startHost({
+  return story.startHost({
     ...(options ?? { port: 0 }),
     environment: { ...options?.environment, INTERBOROUGH_HOME: home },
     runtime,
@@ -859,6 +866,7 @@ async function seedOwnedSampleWorld(
     },
     acquireLock,
     validateHome,
+    startHost: options.startHost ?? startHost,
   };
   const { runtime } = story;
   const times = SAMPLE_WORLD_TIMES;

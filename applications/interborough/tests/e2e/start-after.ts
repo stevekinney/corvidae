@@ -12,3 +12,20 @@ export async function startAfter<T>(
   await dependency;
   return start();
 }
+
+/**
+ * Serializes host construction while allowing the work that follows each host's
+ * construction to proceed independently. A failed construction releases the
+ * next one, so fixture cleanup can still settle every scheduled startup.
+ */
+export function createHostStartupQueue(): <T>(start: () => Promise<T>) => Promise<T> {
+  let previous: Promise<void> = Promise.resolve();
+  return <T>(start: () => Promise<T>): Promise<T> => {
+    const scheduled = previous.then(start);
+    previous = scheduled.then(
+      () => undefined,
+      () => undefined,
+    );
+    return scheduled;
+  };
+}
