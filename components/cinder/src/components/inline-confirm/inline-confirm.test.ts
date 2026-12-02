@@ -80,6 +80,34 @@ describe('InlineConfirm', () => {
     expect(confirmations).toBe(1);
   });
 
+  test('a two-press button reserves the other face, so arming changes its words and not its size', async () => {
+    const view = render(InlineConfirm, {
+      presentation: 'two-press',
+      confirmLabel: 'Refund $42.00',
+      armedLabel: 'Press again to refund $42.00',
+    });
+    const label = () => view.container.querySelector('.cinder-button__label')!;
+
+    expect(label().textContent).toBe('Refund $42.00');
+    expect(label().getAttribute('data-cinder-reserve')).toBe('Press again to refund $42.00');
+    await fireEvent.click(view.getByRole('button', { name: 'Refund $42.00' }));
+    expect(label().textContent).toBe('Press again to refund $42.00');
+    expect(label().getAttribute('data-cinder-reserve')).toBe('Refund $42.00');
+    // The reserved words are generated content: no text of the button, nothing in its name.
+    expect(view.getByRole('button', { name: 'Press again to refund $42.00' })).not.toBeNull();
+  });
+
+  test('a two-press button that needs no second press reserves nothing', () => {
+    const view = render(InlineConfirm, {
+      presentation: 'two-press',
+      confirmLabel: 'Approve',
+      requiresSecondPress: false,
+    });
+    expect(
+      view.container.querySelector('.cinder-button__label')!.hasAttribute('data-cinder-reserve'),
+    ).toBe(false);
+  });
+
   test('a destructive two-press action is solid danger at rest and marks itself armed (COR-2683)', async () => {
     const view = render(InlineConfirm, {
       presentation: 'two-press',

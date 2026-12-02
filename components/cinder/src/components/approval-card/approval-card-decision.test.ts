@@ -1144,13 +1144,13 @@ describe('ApprovalCard decision layout stylesheet', () => {
     expect(css).not.toMatch(/__row-question \{[^}]*flex: 1 1 12rem;/);
   });
 
-  test('the armed hint sits at the start edge', () => {
+  test('the armed hint sits under the primary, at the trailing edge (A1, COR-2728)', () => {
     const css = readFileSync(new URL('./approval-card.css', import.meta.url), 'utf8').replace(
       /\s+/g,
       ' ',
     );
     expect(css).toMatch(
-      /__two-press-hint \{[^}]*flex: 1 0 100%;[^}]*order: 3;[^}]*text-align: start;/,
+      /__two-press-hint \{[^}]*flex: 1 0 100%;[^}]*order: 3;[^}]*text-align: end;/,
     );
   });
 

@@ -907,7 +907,8 @@
     flex: 1 0 100%;
     order: 3;
     margin: 0;
-    text-align: start;
+    /* Under the primary, which ends the row at the trailing edge, and not across the card. */
+    text-align: end;
   }
 
   /* Approval words are critical confirmation text. Keep them inside the equal action faces even

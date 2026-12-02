@@ -144,6 +144,17 @@
     onConfirm?.();
   }
 
+  const armedText = $derived(armedLabel ?? `Press again to ${confirmLabel.toLowerCase()}`);
+  const twoPressLabel = $derived(
+    loading ? (loadingLabel ?? confirmLabel) : armed ? armedText : confirmLabel,
+  );
+  // The button is as wide as the longer of its two faces at rest and armed, so arming changes the
+  // words and nothing around them: the armed face stands where the resting one did and a
+  // neighbour in the row never moves. The other face is reserved by the label's generated content.
+  const reservedLabel = $derived(
+    loading || !requiresSecondPress ? undefined : armed ? confirmLabel : armedText,
+  );
+
   function pressTwoPressAction(): void {
     if (disabled || blocked || loading) return;
     if (requiresSecondPress && !armed) {
@@ -170,12 +181,9 @@
       {...loadingLabel !== undefined ? { loadingStatus: loadingLabel } : {}}
       {...ariaDescribedBy !== undefined ? { 'aria-describedby': ariaDescribedBy } : {}}
       onclick={pressTwoPressAction}
-      label={loading
-        ? (loadingLabel ?? confirmLabel)
-        : armed
-          ? (armedLabel ?? `Press again to ${confirmLabel.toLowerCase()}`)
-          : confirmLabel}
-    ></Button>
+    >
+      <span class="cinder-button__label" data-cinder-reserve={reservedLabel}>{twoPressLabel}</span>
+    </Button>
     {#if armed && armedHint !== undefined}
       <span
         id={hintId}
