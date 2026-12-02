@@ -71,6 +71,8 @@ export interface AgentDisabledStore {
   isDisabled(id: string): boolean;
   /** The record of `id`, as last read, or `undefined` when it is enabled. */
   record(id: string): AgentDisabledRecord | undefined;
+  /** Move an existing disabled gate during an exact saved-agent identifier cutover. */
+  moveForRename(from: string, to: string): Promise<void>;
   /**
    * Disable `id`. Disabling an agent that is already disabled keeps its first record and writes
    * nothing. The write is fenced on what was read, so of two disables at once exactly one writes:
@@ -126,6 +128,41 @@ export function createAgentDisabledStore(options: AgentDisabledStoreOptions): Ag
     },
     record(id) {
       return disabled.get(id);
+    },
+    async moveForRename(from, to) {
+      const fromKey = agentDisabledKey(from);
+      const toKey = agentDisabledKey(to);
+      for (let attempt = 0; attempt < FENCED_WRITE_ATTEMPTS; attempt += 1) {
+        const [fromText, toText] = await Promise.all([store.get(fromKey), store.get(toKey)]);
+        const source = parseRecord(fromText);
+        const target = parseRecord(toText);
+        if (source === undefined && target?.id === to) {
+          disabled.delete(from);
+          disabled.set(to, target);
+          return;
+        }
+        if (source?.id !== from) return;
+        if (target?.id === to)
+          throw new Error(`The disabled record for renamed agent "${to}" already exists.`);
+        const moved: AgentDisabledRecord = { ...source, id: to };
+        if (
+          await store.conditionalBatch(
+            [
+              { key: fromKey, expectedValue: fromText },
+              { key: toKey, expectedValue: toText },
+            ],
+            [
+              { type: 'delete', key: fromKey },
+              { type: 'set', key: toKey, value: JSON.stringify(moved) },
+            ],
+          )
+        ) {
+          disabled.delete(from);
+          disabled.set(to, moved);
+          return;
+        }
+      }
+      throw new Error(`The disabled record of renamed agent "${from}" kept changing; try again.`);
     },
     async disable(id, disableOptions) {
       const key = agentDisabledKey(id);

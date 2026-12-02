@@ -302,6 +302,30 @@ describe('an edit of the run a schedule starts (COR-2018)', () => {
     expect(fresh.result).toMatchObject({ revision: 3 });
   });
 
+  it('refuses a public schedule update that carries the former retained-chat bypass', async () => {
+    const opened = await serveTwoAgents();
+    const retained = await opened.bureau.tasks.start('writer', 'Begin the chat', {
+      principal: OWNER.alice,
+    });
+    const id = await createdBy(opened, 'alice-key', { sessionId: retained.contextId });
+    const legacyLookingUpdate = {
+      spec: '2h',
+      agentName: 'editor',
+      allowRetainedSessionAgentMismatch: true,
+    };
+
+    expect(
+      await rejectionOf(
+        opened.bureau.schedules.update(id, legacyLookingUpdate, { expectedRevision: 1 }),
+      ),
+    ).toMatchObject({ code: 'BAD_REQUEST' });
+    expect(await read(opened, id)).toMatchObject({
+      agentName: 'writer',
+      continuesChat: true,
+      revision: 1,
+    });
+  });
+
   it('refuses a new chat named together with an existing one', async () => {
     const opened = await serveTwoAgents();
     const id = await createdBy(opened, 'alice-key');
