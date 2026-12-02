@@ -1207,7 +1207,7 @@ test.describe('an open chat whose approval was denied with a note (18h)', () => 
               id: 'a1',
               role: 'assistant',
               content: '',
-              metadata: stamped('16:38:01'),
+              metadata: stamped('16:39:59.900'),
               toolCalls: [
                 {
                   id: 'call-lookup',
@@ -1233,7 +1233,7 @@ test.describe('an open chat whose approval was denied with a note (18h)', () => 
                 delivered: 'Friday',
                 flagged: 'damaged',
               }),
-              metadata: stamped('16:38:02'),
+              metadata: stamped('16:39:59.950'),
             },
             {
               id: 'r2',
@@ -1297,14 +1297,21 @@ test.describe('an open chat whose approval was denied with a note (18h)', () => 
     ).toHaveCount(0);
     // The reason is quoted once, in the receipt's body, with no Details to open first.
     await expect(denied.locator('.cinder-approval-card__decision-quote')).toContainText(NOTE);
+    await expect(denied.locator('.cinder-approval-card__decision-quote')).toContainText(
+      'Your note: Check the carrier’s claim first. Sent to the agent as the reason.',
+    );
     const refusalOutcome = denied.locator('.cinder-approval-card__result');
     await expect(refusalOutcome).toBeVisible();
     await expect(refusalOutcome).toContainText(
       'No refund issued because approval stopped this call before execution.',
     );
-    await expect(
-      conversationArea(page).locator('.chat-tool-call-item[data-cinder-tool-call-status="denied"]'),
-    ).toContainText('Asked to use Issue refund 4398');
+    const deniedRail = conversationArea(page).locator(
+      '.chat-tool-call-item[data-cinder-tool-call-status="denied"]',
+    );
+    await expect(deniedRail).toContainText('Asked to use Issue refund 4398');
+    await expect(deniedRail).toContainText('Denied by you 10:40 AM');
+    await expect(deniedRail).toContainText('nothing refunded');
+    await expect(deniedRail.locator('.chat-tool-call-duration')).toHaveText('0.1s');
     await expect(
       conversationArea(page).locator(
         '.chat-tool-call-item[data-cinder-tool-call-status="denied"] svg',

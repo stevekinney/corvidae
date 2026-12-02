@@ -4,7 +4,7 @@
  */
 import { describe, expect, test } from 'bun:test';
 
-import type { ToolCallEntry, ToolInfo } from './tool-activity.ts';
+import type { ApprovalDecision, ToolCallEntry, ToolInfo } from './tool-activity.ts';
 import {
   approvalIrreversible,
   approvalNaming,
@@ -129,7 +129,7 @@ describe('what the page says of a call beyond its messages', () => {
     expect(toolCallFacts(entry(), { decisions: {} }).inspect).toBeUndefined();
   });
 
-  const decisions = {};
+  const decisions = { owner: 'anonymous:local', zone: 'America/Chicago' };
 
   test('is its recorded time and the clock it started on', () => {
     expect(
@@ -159,10 +159,26 @@ describe('what the page says of a call beyond its messages', () => {
   });
 
   test('reads a refusal the run reported as an error as denied, never failed', () => {
-    expect(toolCallFacts(entry({ state: 'denied', summary: '' }), { decisions })).toMatchObject({
+    const decision: ApprovalDecision = {
+      outcome: 'denied',
+      decidedBy: 'anonymous:local',
+      decidedAt: Date.parse('2026-11-02T16:40:00.000Z'),
+    };
+    expect(
+      toolCallFacts(
+        entry({
+          state: 'denied',
+          name: 'issue-refund',
+          summary: '',
+          decision: { ...decision, asked: 'Refund order 4398?' },
+        }),
+        { decisions },
+      ),
+    ).toMatchObject({
       status: 'denied',
-      // The reason is the receipt's to say; the row says nothing of it, so it is said once.
-      resultLine: '',
+      // The reason remains on the receipt; this narrow action can state its recorded effect.
+      resultLine: 'nothing refunded',
+      statusLabel: 'Denied by you 10:40 AM',
     });
   });
 
