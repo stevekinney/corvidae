@@ -937,6 +937,14 @@
       min-block-size: auto;
     }
 
+    /* DisclosureTrigger grows its own press target 27px toward the block start from a 17px line,
+     * which here lies over the line above the group (the Copy, Quote and Regenerate actions of
+     * the message before it) and takes their taps. The child below already owns the 44px target,
+     * evenly about the toggle, so the trigger's own growth is switched off on touch. */
+    .chat-tool-call-heading > :global(.chat-tool-call-toggle)::before {
+      content: none;
+    }
+
     .chat-tool-call-hit-target {
       position: absolute;
       z-index: 0;
