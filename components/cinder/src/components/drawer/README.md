@@ -22,7 +22,7 @@ A bottom drawer is a sheet, and every sheet follows the same rules (design rows 
 
 ## Footer bar and header bar
 
-Side drawer headers use the same padding at the top and inline edges. Set `closeButtonVisible={false}` when a custom header provides its own accessible close button. Escape and backdrop dismissal still work in a modal drawer.
+Side drawer headers use the same padding at the top and inline edges. Set `closeButtonVisible={false}` when a custom header provides its own accessible close button. Escape closes a modal drawer. A backdrop click dismisses it only when the press starts and the click ends on the backdrop.
 
 Set `fitContent` to place the footer directly below a short body. Long content still scrolls above a footer pinned to the bottom of the panel. Keep the body's keyboard focus ring so users who tab to the scrolling region can see where focus landed.
 
