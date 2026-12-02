@@ -218,10 +218,40 @@ test.describe('Settings › Plugins', () => {
     const summary = page.getByTestId('settings-restart-summary');
     const revertButton = summary.getByRole('button', { name: 'Revert 1 change' });
     const restartButton = summary.getByRole('button', { name: 'Restart now' });
-    await expect(revertButton).toBeVisible();
-    await expect(restartButton).toBeVisible();
-    await expect(revertButton).toContainClass('button-variant-secondary');
-    await expect(restartButton).toContainClass('button-variant-primary');
+    await expect(summary).toHaveCount(1);
+    await expect(summary).toContainText('1 change waits for a restart');
+    await expect(summary).toContainText(
+      'Running work picks up where it stopped; reviews stay waiting.',
+    );
+    for (const width of [1280, 375] as const) {
+      await resizeAndSettle(page, { width, height: 900 });
+      if (width === 375) {
+        // The compact notice starts collapsed on a phone; keyboard activation opens its actions.
+        await expect(revertButton).toBeHidden();
+        await expect(restartButton).toBeHidden();
+        await summary.locator('summary').press('Enter');
+        await expect(revertButton).toBeVisible();
+        await expect(restartButton).toBeVisible();
+        await expect(revertButton, `Revert stays secondary at ${width}px`).toContainClass(
+          'button-variant-secondary',
+        );
+        await expect
+          .soft(restartButton, `Restart now is primary at ${width}px`)
+          .toContainClass('button-variant-primary');
+        await summary.locator('summary').press('Enter');
+        await expect(revertButton).toBeHidden();
+        await expect(restartButton).toBeHidden();
+      } else {
+        await expect(revertButton).toBeVisible();
+        await expect(restartButton).toBeVisible();
+        await expect(revertButton, `Revert stays secondary at ${width}px`).toContainClass(
+          'button-variant-secondary',
+        );
+        await expect
+          .soft(restartButton, `Restart now is primary at ${width}px`)
+          .toContainClass('button-variant-primary');
+      }
+    }
 
     // On a phone the restart banner's two buttons are compact and side by side, not bars across
     // the banner (COR-2511).
@@ -246,6 +276,14 @@ test.describe('Settings › Plugins', () => {
         ).toBeLessThan(boxes.banner.width / 2);
       }
       if (width === 375) {
+        console.log('COR-2887 ready Plugins notice ' + JSON.stringify({ width, ...boxes }));
+        await expect(summary).toHaveCount(1);
+        await expect(summary).toBeInViewport({ ratio: 1 });
+        await restartButton.click();
+        const confirmation = page.getByRole('dialog', { name: 'Restart Interborough now?' });
+        await expect(confirmation).toBeVisible();
+        await confirmation.getByRole('button', { name: 'Cancel' }).click();
+        await expect(confirmation).toHaveCount(0);
         const { revert, restartNow } = boxes;
         expect(
           revert.y < restartNow.y + restartNow.height && restartNow.y < revert.y + revert.height,
@@ -302,15 +340,21 @@ test.describe('Settings › Plugins', () => {
         heading: page.locator('.weft-settings__title-area'),
         frame,
       });
+      if (width === 1920) {
+        console.log('COR-2887 ready Plugins notice ' + JSON.stringify({ width, ...edges }));
+        await expect(summary).toHaveCount(1);
+        await expect(revertButton).toBeEnabled();
+        await expect(restartButton).toBeEnabled();
+      }
       for (const key of ['heading', 'frame'] as const) {
         expect(
           Math.abs(edges[key].x - edges.banner.x),
           `${key} starts where the banner does at ${width}px`,
-        ).toBeLessThanOrEqual(2);
+        ).toBeLessThanOrEqual(width === 1920 ? 1 : 2);
         expect(
           Math.abs(edges[key].x + edges[key].width - (edges.banner.x + edges.banner.width)),
           `${key} ends where the banner does at ${width}px`,
-        ).toBeLessThanOrEqual(2);
+        ).toBeLessThanOrEqual(width === 1920 ? 1 : 2);
       }
     }
     await resizeAndSettle(page, { width: 1280, height: 900 });
@@ -320,6 +364,20 @@ test.describe('Settings › Plugins', () => {
       375,
       ...WIDE_DESKTOP_WIDTHS,
     ]);
+
+    await resizeAndSettle(page, { width: 375, height: 900 });
+    const undo = page
+      .locator('.cinder-toast', { hasText: 'Reverted 1 change. Nothing needs a restart.' })
+      .getByRole('button', { name: 'Undo' });
+    await revertButton.click();
+    try {
+      await expect(undo).toBeVisible();
+      await expect(summary).toHaveCount(0);
+    } finally {
+      // Restore the shared showcase setting for the other specs.
+      await undo.click();
+      await expect(summary).toBeVisible();
+    }
   });
 
   for (const property of ['version', 'source kind'] as const) {
