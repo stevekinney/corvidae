@@ -854,6 +854,41 @@ describe('auditGeometry', () => {
     );
   });
 
+  test('writes measured control heights and centred-stack offsets to the report', async () => {
+    const directory = await captureDirectory([{ ...capture(), geometry: 'geometry/agents.json' }]);
+    const shortest = { name: 'button.filter', height: 32 };
+    const tallest = { name: 'div.cinder-select', height: 48 };
+    const action = { name: 'a.cinder-button', stack: 'section.empty', offset: -24 };
+    const measurements = facts({
+      controlRows: [{ shortest, tallest }],
+      centredActions: [action],
+    });
+    expect(rules(audit(measurements, capture()))).toEqual([
+      'control-height-mismatch',
+      'off-axis-in-centred-stack',
+    ]);
+    await writeFile(join(directory, 'geometry', 'agents.json'), JSON.stringify(measurements));
+    await auditGeometry(directory);
+    const report = await readFile(join(directory, 'geometry-report.md'), 'utf8');
+    expect(report).toContain('## Control heights differ in one row');
+    expect(report).toContain('button.filter (32px) and div.cinder-select (48px)');
+    expect(report).toContain(`more than ${GEOMETRY_THRESHOLDS.controlHeightTolerance}px`);
+    expect(report).toContain('## Action off a centred stack’s axis');
+    expect(report).toContain('a.cinder-button in section.empty');
+    expect(report).toContain('24px left of the content-box centre');
+    expect(report).toContain(`within ${GEOMETRY_THRESHOLDS.centreAxisTolerance}px`);
+
+    expect(
+      audit(
+        facts({
+          controlRows: [{ shortest, tallest: { ...tallest, height: 34 } }],
+          centredActions: [{ ...action, offset: 2 }],
+        }),
+        capture(),
+      ),
+    ).toEqual([]);
+  });
+
   test('answers nothing measured for a directory with no manifest', async () => {
     const directory = await mkdtemp(join(tmpdir(), 'design-review-geometry-'));
     directories.push(directory);

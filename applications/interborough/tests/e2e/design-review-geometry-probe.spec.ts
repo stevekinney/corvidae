@@ -455,3 +455,52 @@ test('the probe uses body peers in an ARIA grid and finds a panel sharing its se
   const fewerPeers = auditCapture(await measureGeometry(page), { ...capture, width: 800 });
   expect(fewerPeers.filter(({ rule }) => rule === 'detail-in-table')).toEqual([]);
 });
+
+test.describe('Goals controls on a phone', () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 640 } });
+
+  test('reports mismatched filters and a trailing empty-state action, then passes the aligned layout', async ({
+    page,
+  }) => {
+    await page.setContent(`
+      <meta name="viewport" content="width=device-width, initial-scale=1">
+      <style>
+        :root { --cinder-space-2: 0.5rem; --cinder-space-8: 2rem; --cinder-space-12: 3rem; }
+        form, footer { display: flex; gap: var(--cinder-space-2); }
+        form, .aligned footer { align-items: center; }
+        .cinder-select, button { box-sizing: border-box; }
+        .cinder-select { display: flex; align-items: center; height: var(--cinder-space-12); }
+        button, .aligned .cinder-select { height: var(--cinder-space-8); }
+        section { text-align: center; }
+        footer { justify-content: end; }
+        .aligned footer { justify-content: center; }
+      </style>
+      <main>
+        <form>
+          <div class="cinder-select"><select aria-label="Status"><option>Open</option></select></div>
+          <button class="cinder-button">Filter</button>
+        </form>
+        <section class="empty-state">
+          <h2>No goals match</h2>
+          <p>Try changing your filters.</p>
+          <footer><button class="cinder-button">Clear filters</button></footer>
+        </section>
+      </main>
+    `);
+    const findings = async () => {
+      const facts = await measureGeometry(page);
+      expect(facts.pointerCoarse).toBe(true);
+      return auditCapture(facts, { ...capture, width: 390 })
+        .filter(
+          ({ rule }) => rule === 'control-height-mismatch' || rule === 'off-axis-in-centred-stack',
+        )
+        .map(({ rule, subject }) => [rule, subject]);
+    };
+    expect(await findings()).toEqual([
+      ['control-height-mismatch', 'button.cinder-button and div.cinder-select'],
+      ['off-axis-in-centred-stack', 'button.cinder-button in section.empty-state'],
+    ]);
+    await page.locator('main').evaluate((main) => main.classList.add('aligned'));
+    expect(await findings()).toEqual([]);
+  });
+});

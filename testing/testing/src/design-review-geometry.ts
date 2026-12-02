@@ -240,6 +240,17 @@ export interface GeometryFacts {
   readonly detailRows?: readonly DetailRowFact[];
   /** Absent in captures made before the selection region check. */
   readonly selectedRows?: readonly SelectedRowFact[];
+  /** The shortest and tallest painted controls in each group sharing a layout row. */
+  readonly controlRows?: readonly {
+    readonly shortest: { readonly name: string; readonly height: number };
+    readonly tallest: { readonly name: string; readonly height: number };
+  }[];
+  /** Isolated controls in centred stacks, with their signed offset from the content-box centre. */
+  readonly centredActions?: readonly {
+    readonly name: string;
+    readonly stack: string;
+    readonly offset: number;
+  }[];
   /** `null` when nothing on the page scrolls. */
   readonly chrome: ChromeFact | null;
   /** The tooltips visible when the page was measured; empty when none was open. */
@@ -272,6 +283,10 @@ export const GEOMETRY_THRESHOLDS = {
   phoneWidthMaximum: 480,
   /** A single-line control drawn taller than this on a phone is oversized. */
   phoneControlHeightMaximum: 48,
+  /** The maximum difference in painted heights between controls in one row. */
+  controlHeightTolerance: 2,
+  /** How far a lone action can sit from its centred stack's content-box centre. */
+  centreAxisTolerance: 2,
   /**
    * A button drawn taller than this on a phone or a touch screen is oversized. A minimum target is
    * not a goal: the drawn size and the hit area are two numbers.
@@ -409,6 +424,14 @@ export const GEOMETRY_RULES = {
   'target-undersized': {
     title: 'Undersized targets',
     principle: `A control's hit area is at least ${GEOMETRY_THRESHOLDS.targetMinimum} by ${GEOMETRY_THRESHOLDS.targetMinimum} pixels (WCAG 2.5.8), and at least ${GEOMETRY_THRESHOLDS.touchTargetMinimum} by ${GEOMETRY_THRESHOLDS.touchTargetMinimum} on a touch screen. The hit area may extend past what is drawn.`,
+  },
+  'control-height-mismatch': {
+    title: 'Control heights differ in one row',
+    principle: `Controls that overlap vertically inside a flex or grid container differ in painted height by no more than ${GEOMETRY_THRESHOLDS.controlHeightTolerance}px. Measure the outermost control box. Chips, icon-only buttons, checkboxes, radios, range inputs and textareas are exempt.`,
+  },
+  'off-axis-in-centred-stack': {
+    title: 'Action off a centred stack’s axis',
+    principle: `A control or button-styled link alone in its horizontal band in a stack with centred text sits within ${GEOMETRY_THRESHOLDS.centreAxisTolerance}px of the stack's content-box centre.`,
   },
   'type-sizes': {
     title: 'Too many type sizes',
@@ -1101,10 +1124,35 @@ function auditRowRegions(facts: GeometryFacts, capture: GeometryCapture): Geomet
   return findings;
 }
 
+function auditControlAlignment(facts: GeometryFacts, capture: GeometryCapture): GeometryFinding[] {
+  const findings: GeometryFinding[] = [];
+  for (const { shortest, tallest } of facts.controlRows ?? []) {
+    const difference = tallest.height - shortest.height;
+    if (difference <= GEOMETRY_THRESHOLDS.controlHeightTolerance) continue;
+    findings.push({
+      rule: 'control-height-mismatch',
+      subject: `${shortest.name} and ${tallest.name}`,
+      measured: `${shortest.name} (${round(shortest.height)}px) and ${tallest.name} (${round(tallest.height)}px) share a row, ${round(difference)}px apart in height`,
+      capture,
+    });
+  }
+  for (const { name, stack, offset } of facts.centredActions ?? []) {
+    if (Math.abs(offset) <= GEOMETRY_THRESHOLDS.centreAxisTolerance) continue;
+    findings.push({
+      rule: 'off-axis-in-centred-stack',
+      subject: `${name} in ${stack}`,
+      measured: `${round(Math.abs(offset))}px ${offset < 0 ? 'left' : 'right'} of the content-box centre`,
+      capture,
+    });
+  }
+  return findings;
+}
+
 /** Holds one capture's measured facts to every rule. */
 export function auditCapture(facts: GeometryFacts, capture: GeometryCapture): GeometryFinding[] {
   return [
     ...auditControls(facts, capture),
+    ...auditControlAlignment(facts, capture),
     ...auditType(facts, capture),
     ...auditBorders(facts, capture),
     ...auditEdges(facts, capture),
