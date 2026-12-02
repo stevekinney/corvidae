@@ -1,0 +1,152 @@
+name: COR-2779 exact overflow screenshots and DOM
+on:
+  push:
+    branches: [yes-chef/evidence/cor-2779-overflow-captures-6f12d58e15f8]
+permissions:
+  contents: read
+jobs:
+  calibration:
+    name: Verify actual mouse and touch edges (${{ matrix.arm }})
+    runs-on: ubuntu-24.04-arm
+    container: mcr.microsoft.com/playwright:v1.63.0-jammy
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arm: candidate
+            revision: 137a51ec3b8b8ba139600a89c490a35e1ad5231c
+    steps:
+      - run: apt-get update && apt-get install -y --no-install-recommends git unzip make g++ python3
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ matrix.revision }}
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version-file: package.json
+      - run: bun install --frozen-lockfile
+      - run: bunx turbo run metadata && bun testing/browser-fixtures/scripts/prepare-manifest.ts
+      - name: Read rendered bounds and real pointer ownership
+        shell: bash
+        env:
+          EXPECTED: ${{ matrix.revision }}
+          ARM: ${{ matrix.arm }}
+        run: |
+          set -euo pipefail
+          git config --global --add safe.directory "$PWD"
+          test "$(git rev-parse HEAD)" = "$EXPECTED"
+          test -z "$(git status --porcelain)"
+          export BROWSER_FIXTURE_MANIFEST="$PWD/testing/browser-fixtures/.playwright/manifest.json"
+          export CAPTURE_OUTPUT="$RUNNER_TEMP/cor-2779-fine"
+          mkdir -p "$CAPTURE_OUTPUT"
+          git rev-parse HEAD 'HEAD^{tree}' > "$CAPTURE_OUTPUT/identity"
+          cd testing/browser-fixtures
+          bun scripts/serve.ts --port 4189 > "$CAPTURE_OUTPUT/server.log" 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 45); do
+            if curl -fsS http://127.0.0.1:4189/ready >/dev/null 2>&1; then break; fi
+            kill -0 "$server"
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:4189/ready >/dev/null
+          cat > .yes-chef-fine.ts <<'TYPESCRIPT'
+          import assert from 'node:assert/strict';
+          import { chromium } from '@playwright/test';
+          import { fixtureRoute } from '@lostgradient/testing/playwright/overlay-fixture';
+          const browser = await chromium.launch();
+          const result = [];
+          try {
+            for (const width of [768, 1280]) {
+              for (const coarse of [false, true]) {
+                const context = await browser.newContext({ viewport: { width, height: 844 }, deviceScaleFactor: 1, hasTouch: coarse, isMobile: coarse });
+                try {
+                  const page = await context.newPage();
+                  await page.goto('http://127.0.0.1:4189' + fixtureRoute('breadcrumbs') + '&overflow=1');
+                  const trail = page.getByTestId('overflow-trail');
+                  const button = trail.getByRole('button', { name: 'Show earlier pages' });
+                  await button.waitFor();
+                  await page.evaluate(() => document.fonts.ready);
+                  await page.evaluate(() => {
+                    document.addEventListener('click', (event) => {
+                      if ((event.target as Element).closest('a[href]')) event.preventDefault();
+                    }, { capture: true });
+                  });
+                  const output = Bun.env.CAPTURE_OUTPUT;
+                  const capture = async (state: string) => {
+                    const name = width + '-' + (coarse ? 'touch' : 'mouse') + '-' + state;
+                    const viewport = page.viewportSize();
+                    assert.equal(viewport?.width, width);
+                    await page.screenshot({ path: output + '/' + name + '.png', animations: 'disabled' });
+                    const surface = page.locator('body');
+                    await Bun.write(output + '/' + name + '.json', JSON.stringify({
+                      viewport,
+                      coarse: await page.evaluate(() => matchMedia('(any-pointer: coarse)').matches),
+                      state,
+                      aria: await surface.ariaSnapshot(),
+                      html: await surface.evaluate((element) => element.innerHTML),
+                    }, null, 2));
+                  };
+                  assert.equal(await button.getAttribute('aria-expanded'), 'false');
+                  await capture('closed');
+                  let capturedOpen = false;
+                  const offsets = coarse ? [-22.5, -21.5, 21.5, 22.5] : [-12.5, -11.5, 11.5, 12.5];
+                  for (const delta of offsets) {
+                      const measured = await button.evaluate((element, offset) => {
+                        const box = element.getBoundingClientRect();
+                        const style = getComputedStyle(element, '::before');
+                        const x = box.x + box.width / 2;
+                        const y = box.y + box.height / 2 + offset;
+                        const at = document.elementFromPoint(x, y);
+                        Reflect.set(window, 'lastProbe', null);
+                        window.addEventListener('pointerdown', (event) => {
+                          Reflect.set(window, 'lastProbe', { x: event.clientX, y: event.clientY, owner: element.contains(event.target as Node), type: event.pointerType });
+                        }, { capture: true, once: true });
+                        return { x, y, top: box.top, painted: box.height, height: style.height, inset: style.top, domOwner: element.contains(at), dpr: devicePixelRatio };
+                      }, delta);
+                      if (coarse) await page.touchscreen.tap(measured.x, measured.y);
+                      else await page.mouse.click(measured.x, measured.y);
+                      const pointer = await page.evaluate(() => Reflect.get(window, 'lastProbe'));
+                      const expanded = (await button.getAttribute('aria-expanded')) === 'true';
+                      if (expanded) {
+                        if (!capturedOpen && Math.abs(delta) === (coarse ? 21.5 : 11.5)) {
+                          await capture('open');
+                          capturedOpen = true;
+                        }
+                        await page.keyboard.press('Escape');
+                      }
+                      result.push({ width, coarse, delta, ...measured, pointer, expanded });
+                  }
+                  assert(capturedOpen);
+                } finally {
+                  await context.close();
+                }
+              }
+            }
+          } finally {
+            await browser.close();
+          }
+          await Bun.write(Bun.env.CAPTURE_OUTPUT + '/fine.json', JSON.stringify(result, null, 2));
+          assert.equal(result.length, 16);
+          for (const row of result) {
+            const inside = Math.abs(row.delta) === (row.coarse ? 21.5 : 11.5);
+            assert.equal(row.painted, 20, JSON.stringify(row));
+            if (Bun.env.ARM === 'base') {
+              if (inside) assert.equal(row.expanded, false, JSON.stringify(row));
+              continue;
+            }
+            assert.equal(row.height, row.coarse ? '44px' : '24px', JSON.stringify(row));
+            if (inside || !row.coarse) {
+              assert.equal(row.domOwner, inside, JSON.stringify(row));
+              assert.equal(row.expanded, inside, JSON.stringify(row));
+            }
+          }
+          TYPESCRIPT
+          bun .yes-chef-fine.ts
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: overflow-captures-${{ matrix.arm }}
+          path: ${{ runner.temp }}/cor-2779-fine
+          if-no-files-found: error
