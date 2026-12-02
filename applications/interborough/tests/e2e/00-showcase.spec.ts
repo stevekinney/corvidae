@@ -111,7 +111,13 @@ async function isCompactPhoneViewport(page: Page): Promise<boolean> {
 function blockedRefundApprovalIsReady(): boolean {
   const transcript = document.querySelector<HTMLElement>('.chat-timeline');
   const approval = document.querySelector<HTMLElement>('[data-chat-approval-open]');
-  const tool = document.querySelector<HTMLElement>('.chat-tool-call-row');
+  // The group also retains folded, completed calls. The waiting refund is the row which labels
+  // this pending decision; a first-row lookup can therefore be hidden and have no geometry.
+  const tool = approval
+    ?.closest<HTMLElement>('.chat-tool-call-group')
+    ?.querySelector<HTMLElement>(
+      '.chat-tool-call-item[data-cinder-tool-call-status="waiting"] .chat-tool-call-row',
+    );
   const question =
     approval?.querySelector<HTMLElement>(
       '.cinder-approval-card__row-question, .cinder-approval-card__decision-title',
@@ -133,8 +139,21 @@ function blockedRefundApprovalIsReady(): boolean {
     const hit = document.elementFromPoint(x, y);
     return hit !== null && element.contains(hit);
   };
-  const withinTranscript = (box: DOMRect) => {
+  const arrivalBox = () => {
     const bounds = transcript.getBoundingClientRect();
+    const style = getComputedStyle(transcript);
+    const covered = Number.parseFloat(style.getPropertyValue('--cinder-chat-overlay-inset-start'));
+    const padding = Number.parseFloat(style.paddingTop);
+    const hasOverlay = Number.isFinite(covered) && covered > 0;
+    return {
+      top:
+        bounds.top + (hasOverlay ? Math.max(Number.isFinite(padding) ? padding : 0, covered) : 0),
+      bottom: bounds.bottom,
+      fullUnitClearance: hasOverlay ? 32 : 12,
+    };
+  };
+  const withinArrivalBox = (box: DOMRect) => {
+    const bounds = arrivalBox();
     return box.top >= bounds.top && box.bottom <= bounds.bottom;
   };
   const toolBox = tool.getBoundingClientRect();
@@ -149,14 +168,22 @@ function blockedRefundApprovalIsReady(): boolean {
   const actionsReachable = actions.every((action) => {
     const actionBox = action.getBoundingClientRect();
     return (
-      withinTranscript(actionBox) &&
+      withinArrivalBox(actionBox) &&
       reaches(action, actionBox.x + actionBox.width / 2, actionBox.y + actionBox.height / 2)
     );
   });
+  const bounds = arrivalBox();
+  // This mirrors Chat's arrival rule: when the label and decision fit as one protected unit, both
+  // must be hit-testable. At 320px the real refund's unit is taller than that box, so the product
+  // deliberately prioritizes its visible, operable decision row and permits the label under the
+  // header instead.
+  const fullUnitFits =
+    approval.getBoundingClientRect().bottom + bounds.fullUnitClearance - toolBox.top <=
+    bounds.bottom - bounds.top + 0.5;
   return (
-    withinTranscript(questionBox) &&
+    withinArrivalBox(questionBox) &&
     actionsReachable &&
-    toolCorners.every(([x, y]) => reaches(tool, x, y))
+    (!fullUnitFits || toolCorners.every(([x, y]) => reaches(tool, x, y)))
   );
 }
 
