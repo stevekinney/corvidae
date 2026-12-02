@@ -721,7 +721,7 @@
       padding-inline-end: 0;
     }
 
-    .cinder-stacked-list-item--lines.cinder-stacked-list-item--has-trailing:not(
+    .cinder-stacked-list-item--lines.cinder-stacked-list-item--compact-time-before-title.cinder-stacked-list-item--has-trailing:not(
         .cinder-stacked-list-item--band,
         .cinder-stacked-list-item--group,
         .cinder-stacked-list-item--phone-buttons
@@ -758,11 +758,11 @@
      smallest supported phone width. Put the timestamp in the compact line before the title so
      the action's name remains useful instead of becoming a few clipped letters. */
   @container cinder-stacked-list-item (max-width: 375px) {
-    .cinder-stacked-list-item--lines.cinder-stacked-list-item--has-trailing:not(
+    .cinder-stacked-list-item--lines.cinder-stacked-list-item--compact-time-before-title.cinder-stacked-list-item--has-trailing:not(
         .cinder-stacked-list-item--band,
         .cinder-stacked-list-item--group,
         [data-cinder-phone-width='viewport']
-      ).cinder-stacked-list-item--status-leading:has(.cinder-stacked-list-item__badge)
+      ).cinder-stacked-list-item--status-leading
       > .cinder-stacked-list-item__layout {
       grid-template-areas:
         'leading time time time trailing'
@@ -771,11 +771,11 @@
         '. . details details .';
     }
 
-    .cinder-stacked-list-item--lines.cinder-stacked-list-item--has-trailing:not(
+    .cinder-stacked-list-item--lines.cinder-stacked-list-item--compact-time-before-title.cinder-stacked-list-item--has-trailing:not(
         .cinder-stacked-list-item--band,
         .cinder-stacked-list-item--group,
         [data-cinder-phone-width='viewport']
-      ).cinder-stacked-list-item--status-leading:has(.cinder-stacked-list-item__badge)
+      ).cinder-stacked-list-item--status-leading
       .cinder-stacked-list-item__time {
       margin-inline-start: 0;
     }
