@@ -37,6 +37,9 @@ describe('scroll edge fade', () => {
 
   test('the inline fade flips for right-to-left', async () => {
     const css = await readCss();
-    expect(css).toMatch(/\[data-cinder-edge-fade='inline'\]:dir\(rtl\)\s*\{[^}]*to left/);
+    expect(css).toMatch(/\[data-cinder-edge-fade='inline'\]\s*\{[^}]*to right/);
+    expect(css).toMatch(/\[data-cinder-edge-fade='inline'\]:is\(\[dir='rtl'\], \[dir='rtl'\] \*\)[^{]*\{[^}]*to left/);
+    expect(css).toMatch(/\[data-cinder-overflows-inline-start\]\s*\{\s*--_cinder-edge-fade-start:\s*var\(--_cinder-edge-fade-size\)/);
+    expect(css).toMatch(/\[data-cinder-overflows-inline-end\]\s*\{\s*--_cinder-edge-fade-end:\s*var\(--_cinder-edge-fade-size\)/);
   });
 });

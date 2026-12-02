@@ -769,9 +769,7 @@ describe('Toggle — size contract in the stylesheet (COR-1552)', () => {
     );
     expect(css).toMatch(/padding-inline-start:\s*var\(--_cinder-toggle-pad-inline-start\);/);
     expect(css).toMatch(/padding-inline-end:\s*var\(--_cinder-toggle-pad-inline-end\);/);
-    expect(css).toMatch(
-      /inset-inline-start:\s*calc\(var\(--_cinder-toggle-pad-inline-start\) \+ 0\.125rem\);/,
-    );
+    expect(css).toMatch(/left:\s*calc\(var\(--_cinder-toggle-pad-inline-start\) \+ 0\.125rem\);/);
   });
 });
 

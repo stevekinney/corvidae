@@ -1,0 +1,193 @@
+/// <reference lib="dom" />
+
+import { openFixture } from '@lostgradient/testing/playwright/overlay-fixture';
+import { expect, test, type Page } from '@playwright/test';
+
+const parts = [
+  ['select', '.cinder-_field-chevron'],
+  ['sidebar', '.cinder-sidebar'],
+  ['sidebar', '.cinder-side-navigation-item__count'],
+  ['sparkbar', '.cinder-sparkbar__fill'],
+  ['button-group', '.cinder-button'],
+  ['steps', '.cinder-steps__connector'],
+  ['list-detail', '.cinder-list-detail__list'],
+  ['list-detail', '.cinder-list-detail__toggle'],
+  ['json-editor', '.cinder-json-editor__actions'],
+  ['carousel', '.cinder-carousel__control--next svg'],
+  ['disclosure', '.cinder-disclosure-trigger__chevron'],
+] as const;
+
+async function readPart(page: Page, part: string, selector: string, direction: 'ltr' | 'rtl') {
+  const wrapper = page.locator(`[data-part="${part}"][data-direction="${direction}"]`);
+  await expect(wrapper.locator(selector).first()).toBeVisible();
+  return wrapper.evaluate(
+    (container, { selector, direction }) => {
+      const target = container.querySelector(selector);
+      if (!target) throw new Error(`Missing part ${selector}`);
+      const bounds = container.getBoundingClientRect();
+      const box = target.getBoundingClientRect();
+      const style = getComputedStyle(target);
+      return {
+        inset: direction === 'ltr' ? box.left - bounds.left : bounds.right - box.right,
+        width: box.width,
+        wrapperWidth: bounds.width,
+        radii: [
+          style.borderTopLeftRadius,
+          style.borderTopRightRadius,
+          style.borderBottomLeftRadius,
+          style.borderBottomRightRadius,
+        ],
+        scale: style.transform === 'none' ? 1 : new DOMMatrixReadOnly(style.transform).a,
+      };
+    },
+    { selector, direction },
+  );
+}
+
+async function readFades(page: Page, direction: 'ltr' | 'rtl') {
+  const wrapper = page.locator(`[data-part="scroll"][data-direction="${direction}"]`);
+  await expect(wrapper.locator('.cinder-scroll-area')).toBeVisible();
+  return wrapper.evaluate(async (container, direction) => {
+    const scroller = container.querySelector<HTMLElement>('.cinder-scroll-area');
+    if (!scroller) throw new Error('Missing horizontal scroller');
+    const overflow = scroller.scrollWidth - scroller.clientWidth;
+    if (overflow <= 0) throw new Error('Expected horizontal overflow');
+    scroller.scrollLeft = (direction === 'rtl' ? -1 : 1) * (overflow / 2);
+    await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+
+    const bounds = container.getBoundingClientRect();
+    const scrollport = scroller.getBoundingClientRect();
+    return (['::before', '::after'] as const).map((pseudo) => {
+      const style = getComputedStyle(scroller, pseudo);
+      if (style.position !== 'sticky' || style.content === 'none') {
+        throw new Error(`Missing sticky fade ${pseudo}`);
+      }
+      // At the midpoint both pseudo-elements are sticky at the scrollport edge.
+      // Resolve their border boxes from the physical sticky inset and the computed width.
+      const width = Number.parseFloat(style.width);
+      const left =
+        style.left === 'auto'
+          ? scrollport.right - Number.parseFloat(style.right) - width
+          : scrollport.left + Number.parseFloat(style.left);
+      return {
+        inset: direction === 'ltr' ? left - bounds.left : bounds.right - (left + width),
+        width,
+        left: style.left,
+        right: style.right,
+        gradient: style.maskImage === 'none' ? style.backgroundImage : style.maskImage,
+      };
+    });
+  }, direction);
+}
+
+function gradientAngle(gradient: string): number {
+  const direction = /^linear-gradient\(\s*(to (?:left|right)|-?[\d.]+deg),/.exec(gradient)?.[1];
+  if (direction === 'to left') return 270;
+  if (direction === 'to right') return 90;
+  if (direction === undefined) throw new Error(`Expected an inline gradient, got ${gradient}`);
+  return ((Number.parseFloat(direction) % 360) + 360) % 360;
+}
+
+for (const width of [1280, 375]) {
+  test.describe(`RTL logical insets at ${width}px`, () => {
+    test.use({
+      viewport: { width, height: 900 },
+      hasTouch: width === 375,
+      isMobile: width === 375,
+      reducedMotion: 'reduce',
+    });
+
+    test('Cinder parts mirror on an RTL page with no RTL language', async ({ page }) => {
+      await openFixture(page, 'rtl-logical-insets');
+      for (const [name, angle, start, end] of [
+        ['rtl-descendant', 270, true, false],
+        ['ltr-island', 90, false, true],
+        ['ltr-descendant', 90, false, false],
+        ['local-rtl', 270, false, false],
+      ] as const) {
+        const mask = await page.locator(`[data-edge-case="${name}"]`).evaluate((element) => {
+          const style = getComputedStyle(element);
+          return {
+            image: style.maskImage,
+            start: style.getPropertyValue('--_cinder-edge-fade-start').trim(),
+            end: style.getPropertyValue('--_cinder-edge-fade-end').trim(),
+          };
+        });
+        console.log('Scroll edge mask', name, mask);
+        expect.soft(gradientAngle(mask.image), name).toBe(angle);
+        expect.soft(mask.start === '0px', name).toBe(!start);
+        expect.soft(mask.end === '0px', name).toBe(!end);
+      }
+      for (const [part, selector] of parts) {
+        const ltr = await readPart(page, part, selector, 'ltr');
+        const rtl = await readPart(page, part, selector, 'rtl');
+        const label = `${part} ${selector}`;
+        expect.soft(rtl.wrapperWidth, label).toBe(ltr.wrapperWidth);
+        if (width === 1280) expect.soft(ltr.wrapperWidth, label).toBe(600);
+        else expect.soft(ltr.wrapperWidth, label).toBeLessThanOrEqual(width);
+        expect.soft(Math.abs(rtl.inset - ltr.inset), label).toBeLessThanOrEqual(1);
+        expect.soft(Math.abs(rtl.width - ltr.width), label).toBeLessThanOrEqual(1);
+        if (part === 'button-group') {
+          const [topLeft, topRight, bottomLeft, bottomRight] = ltr.radii;
+          expect.soft(topLeft).not.toBe(topRight);
+          expect.soft(rtl.radii).toEqual([topRight, topLeft, bottomRight, bottomLeft]);
+        }
+        if (part === 'carousel' || part === 'disclosure') {
+          expect.soft(ltr.scale, label).toBe(1);
+          expect.soft(rtl.scale, label).toBe(-ltr.scale);
+        }
+      }
+
+      const [ltrStart, ltrEnd] = await readFades(page, 'ltr');
+      const [rtlStart, rtlEnd] = await readFades(page, 'rtl');
+      if (!ltrStart || !ltrEnd || !rtlStart || !rtlEnd) throw new Error('Missing inline fades');
+      expect.soft(ltrStart.right).toBe('auto');
+      expect.soft(ltrEnd.left).toBe('auto');
+      expect.soft(rtlStart.left).toBe('auto');
+      expect.soft(rtlEnd.right).toBe('auto');
+      expect
+        .soft([gradientAngle(ltrStart.gradient), gradientAngle(ltrEnd.gradient)])
+        .toEqual([270, 90]);
+      for (const [ltr, rtl] of [
+        [ltrStart, rtlStart],
+        [ltrEnd, rtlEnd],
+      ] as const) {
+        expect.soft(ltr.width).toBeGreaterThan(0);
+        expect.soft(Math.abs(rtl.width - ltr.width)).toBeLessThanOrEqual(1);
+        expect.soft(Math.abs(rtl.inset - ltr.inset)).toBeLessThanOrEqual(1);
+        expect.soft(gradientAngle(rtl.gradient)).toBe((360 - gradientAngle(ltr.gradient)) % 360);
+      }
+
+      if (width === 375) {
+        for (const direction of ['ltr', 'rtl'] as const) {
+          const step = page
+            .locator(
+              `[data-part="pagination"][data-direction="${direction}"] .cinder-pagination__step`,
+            )
+            .first();
+          for (const faceWidth of [36, 80]) {
+            const target = await step.evaluate((element, faceWidth) => {
+              element.style.width = `${faceWidth}px`;
+              const face = element.getBoundingClientRect();
+              const style = getComputedStyle(element, '::after');
+              return {
+                offset: Number.parseFloat(style.left) - Number.parseFloat(style.width) / 2,
+                width: Number.parseFloat(style.width),
+                faceWidth: face.width,
+              };
+            }, faceWidth);
+            console.log('Pagination touch target', {
+              direction,
+              requestedFaceWidth: faceWidth,
+              ...target,
+            });
+            expect.soft(target.width).toBeGreaterThanOrEqual(44);
+            expect
+              .soft(Math.abs(target.offset + target.width / 2 - target.faceWidth / 2))
+              .toBeLessThanOrEqual(1);
+          }
+        }
+      }
+    });
+  });
+}
