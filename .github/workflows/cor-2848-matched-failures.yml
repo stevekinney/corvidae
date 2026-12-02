@@ -1,0 +1,66 @@
+name: COR-2848 exact source and merge-base failure controls
+on:
+  push:
+    branches: [yes-chef/cor-2848-matched-failures-69c188b04139]
+permissions:
+  contents: read
+jobs:
+  controls:
+    name: Replay ${{ matrix.suite }} on ${{ matrix.subject }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {subject: main-control, revision: 81aab8c87cf945c23340a45e0033d9e139b13e87, suite: fixtures, runner: ubuntu-24.04-arm}
+          - {subject: candidate, revision: 69c188b04139107bf32069646a4dddb9dbbfa346, suite: fixtures, runner: ubuntu-24.04-arm}
+          - {subject: main-control, revision: 81aab8c87cf945c23340a45e0033d9e139b13e87, suite: app, runner: ubuntu-latest}
+          - {subject: candidate, revision: 69c188b04139107bf32069646a4dddb9dbbfa346, suite: app, runner: ubuntu-latest}
+    runs-on: ${{ matrix.runner }}
+    container: mcr.microsoft.com/playwright:v1.63.0-jammy
+    timeout-minutes: 20
+    steps:
+      - run: apt-get update && apt-get install -y --no-install-recommends git unzip make g++ python3
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ matrix.revision }}
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version-file: package.json
+      - name: Prepare the exact source
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          test "$(git rev-parse HEAD)" = "$EXPECTED"
+          test -z "$(git status --porcelain)"
+          bun install --frozen-lockfile
+          bunx turbo run metadata
+        env:
+          EXPECTED: ${{ matrix.revision }}
+      - name: Reproduce the exact named test failures
+        shell: bash
+        run: |
+          set -eu
+          directory="$RUNNER_TEMP/controls"
+          mkdir -p "$directory"
+          git rev-parse HEAD 'HEAD^{tree}' > "$directory/identity"
+          export PLAYWRIGHT_JSON_OUTPUT_FILE="$directory/results.json"
+          result=0
+          if [ "$SUITE" = fixtures ]; then
+            bun scripts/browser-fixtures/scripts/prepare-manifest.ts
+            export CINDER_VISUAL_DIFF=capture
+            export CINDER_VISUAL_CAPTURE_DIRECTORY=scripts/browser-fixtures/test-results/fixture-screenshots
+            bun --bun playwright test --config scripts/browser-fixtures/playwright.config.ts scripts/browser-fixtures/tests/filter-bar-applied-first.playwright.ts --grep 'at 768px the column bar folds Started into the Filter menu and keeps the applied chips in order' --reporter=line,json > "$directory/output.log" 2>&1 || result=$?
+          else
+            bun applications/interborough/scripts/run-gated-browser-suite.ts tests/e2e/health-storage.spec.ts tests/e2e/settings-general.spec.ts tests/e2e/shell-chrome.spec.ts --grep 'shortens a UUID in the table|keeps Human input above Main tabs with its whole touch target|on a tablet the current page gives way before the ancestor does' --reporter=line,json > "$directory/output.log" 2>&1 || result=$?
+          fi
+          cat "$directory/output.log"
+          printf '%s\n' "$result" > "$directory/exit"
+          exit "$result"
+        env:
+          SUITE: ${{ matrix.suite }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: ${{ !cancelled() }}
+        with:
+          name: exact-control-${{ matrix.suite }}-${{ matrix.subject }}
+          path: ${{ runner.temp }}/controls
+          if-no-files-found: error
