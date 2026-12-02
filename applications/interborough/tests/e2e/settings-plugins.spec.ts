@@ -149,13 +149,15 @@ test.describe('Settings › Plugins', () => {
       const listEdge = await heading.evaluate(paintedLeft);
       const rowEdge = await title.evaluate(paintedLeft);
       let pageEdge: number | undefined;
-      if (width !== 1280) {
-        const pageHeading = page.getByRole('heading', {
-          level: 1,
-          name: width === 375 ? 'Settings' : 'Plugins',
-        });
-        await expect(pageHeading).toBeVisible();
-        pageEdge = await pageHeading.evaluate(paintedLeft);
+      if (width < 1280) {
+        expect(new URL(page.url()).search).toBe('');
+        const pageHeading = page.getByRole('heading', { level: 1, name: 'Plugins', exact: true });
+        await expect(pageHeading).toHaveCount(1);
+        const visiblePageLabel =
+          width === 375 ? page.locator('label').filter({ hasText: /^Section$/ }) : pageHeading;
+        if (width === 375) await expect(pageHeading).toHaveClass(/\bcinder-sr-only\b/);
+        await expect(visiblePageLabel).toBeVisible();
+        pageEdge = await visiblePageLabel.evaluate(paintedLeft);
       }
       console.log(JSON.stringify({ width, listEdge, rowEdge, pageEdge }));
       expect(Math.abs(listEdge - rowEdge)).toBeLessThanOrEqual(0.5);
