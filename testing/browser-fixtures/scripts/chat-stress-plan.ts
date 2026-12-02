@@ -22,7 +22,7 @@ export interface StressProfile {
 }
 
 /**
- * The four profiles of the board, 1440 light, 768 dark, 390 light and 320 dark, and the 375 light
+ * The five default profiles: the board's 1440 light, 768 dark, 390 light and 320 dark, and the 375 light
  * phone Interborough's consuming pages are reviewed at (COR-2440), so a compact-on-touch change can
  * be judged at the width the pages use.
  */

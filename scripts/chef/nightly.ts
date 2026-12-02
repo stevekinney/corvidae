@@ -61,12 +61,25 @@ function parseJson(stdout: string): unknown {
 export const NIGHTLY_EVENTS = ['schedule', 'workflow_dispatch'] as const;
 
 /**
- * The newest conclusive nightly `main.yml` run on `<branch>`. Each event is listed on its own, so a
- * day of many push runs never pushes the nightly out of the listing.
+ * The newest conclusive nightly `main.yml` run on `<branch>`. GitHub's filtered listings can omit a
+ * recent run for hours (seen 2026-12-02), which would let an older green run hide a newer red one,
+ * so the unfiltered listing is read too. Each event is also listed on its own, so many other runs
+ * never push the nightly out of reach.
  */
 export function latestNightly(runner: Runner, repository: string, branch: string): NightlyVerdict {
   const candidates: Record<string, unknown>[] = [];
-  for (const event of NIGHTLY_EVENTS) {
+  const filters = [
+    [],
+    ...NIGHTLY_EVENTS.map((event) => [
+      '--branch',
+      branch,
+      '--event',
+      event,
+      '--status',
+      'completed',
+    ]),
+  ];
+  for (const filter of filters) {
     const listed = runner([
       'gh',
       'run',
@@ -75,16 +88,11 @@ export function latestNightly(runner: Runner, repository: string, branch: string
       repository,
       '--workflow',
       MAIN_WORKFLOW,
-      '--branch',
-      branch,
-      '--event',
-      event,
-      '--status',
-      'completed',
+      ...filter,
       '--limit',
-      '20',
+      filter.length === 0 ? '100' : '20',
       '--json',
-      'databaseId,conclusion,headSha,url,createdAt,event,displayTitle',
+      'databaseId,conclusion,headSha,url,createdAt,event,displayTitle,headBranch,status',
     ]);
     if (listed.code !== 0)
       return {
@@ -95,7 +103,12 @@ export function latestNightly(runner: Runner, repository: string, branch: string
     candidates.push(
       ...parsed.filter(
         (candidate): candidate is Record<string, unknown> =>
-          candidate !== null && typeof candidate === 'object',
+          candidate !== null &&
+          typeof candidate === 'object' &&
+          (filter.length > 0 ||
+            (candidate['headBranch'] === branch &&
+              candidate['status'] === 'completed' &&
+              NIGHTLY_EVENTS.some((event) => event === candidate['event']))),
       ),
     );
   }

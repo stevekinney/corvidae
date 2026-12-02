@@ -1050,6 +1050,8 @@ test('keeps Memory and Reviews visual selections smaller than their behavioral p
   const visual = computeVisualEvidencePlan([memory], context);
   expect(behavioral.e2e_specs).toHaveLength(43);
   expect(visual.comparisons).toEqual([
+    // It captures the `/agents` list, which shares the Memory page's route directory.
+    { specification: 'tests/e2e/00-showcase.spec.ts', reason: 'route-consumer' },
     { specification: 'tests/e2e/agents-reviews-design-states.spec.ts', reason: 'route-consumer' },
   ]);
   expect(visual.comparisons.map(({ specification }) => specification)).not.toContain(

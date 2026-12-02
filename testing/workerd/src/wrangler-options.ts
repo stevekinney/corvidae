@@ -53,6 +53,14 @@ class WranglerError extends Error {
 
 type Fail = (message: string) => never;
 
+/**
+ * An accumulator keyed by a name the configuration supplies. It has no prototype, so a binding
+ * named `__proto__` or `constructor` is an ordinary own key instead of a write to the prototype.
+ */
+function recordOf<Value>(): Record<string, Value> {
+  return Object.create(null) as Record<string, Value>;
+}
+
 function recordAt(value: unknown, where: string, fail: Fail): Record<string, unknown> {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) {
     return fail(`${where} must be an object`);
@@ -119,7 +127,7 @@ function compatibilityOf(
 
 function varsOf(value: unknown, fail: Fail): Record<string, string> {
   const vars = recordAt(value, 'vars', fail);
-  const bindings: Record<string, string> = {};
+  const bindings = recordOf<string>();
   for (const [name, variable] of Object.entries(vars)) {
     if (typeof variable !== 'string') {
       fail(`vars.${name} must be a string: only plain-text variables are supported`);
@@ -165,7 +173,7 @@ function durableObjectsOf(
     if (key !== 'bindings') fail(`durable_objects.${key} is not supported`);
   }
   const storage = storageOfClasses(config['migrations'] ?? [], fail);
-  const bindings: Record<string, DurableObjectBinding> = {};
+  const bindings = recordOf<DurableObjectBinding>();
   entriesAt(
     object['bindings'] ?? [],
     'durable_objects.bindings',
@@ -198,7 +206,7 @@ function bindingNames(
 }
 
 function hyperdrivesOf(value: unknown, fail: Fail): Record<string, string> {
-  const hyperdrives: Record<string, string> = {};
+  const hyperdrives = recordOf<string>();
   entriesAt(
     value,
     'hyperdrive',
@@ -225,7 +233,7 @@ function queuesOf(
   }
   const result: Pick<WranglerOptions, 'queueProducers' | 'queueConsumers'> = {};
   if (section['producers'] !== undefined) {
-    const producers: Record<string, QueueProducer> = {};
+    const producers = recordOf<QueueProducer>();
     entriesAt(
       section['producers'],
       'queues.producers',
@@ -243,7 +251,7 @@ function queuesOf(
     result.queueProducers = producers;
   }
   if (section['consumers'] !== undefined) {
-    const consumers: Record<string, QueueConsumerOptions> = {};
+    const consumers = recordOf<QueueConsumerOptions>();
     const numericKeys = [
       ['max_batch_size', 'maxBatchSize'],
       ['max_batch_timeout', 'maxBatchTimeout'],
@@ -278,7 +286,7 @@ function queuesOf(
 }
 
 function servicesOf(value: unknown, fail: Fail): Record<string, ServiceBinding> {
-  const services: Record<string, ServiceBinding> = {};
+  const services = recordOf<ServiceBinding>();
   entriesAt(value, 'services', { read: ['binding', 'service', 'entrypoint'] }, fail).forEach(
     (entry, index) => {
       const where = `services[${index}]`;
