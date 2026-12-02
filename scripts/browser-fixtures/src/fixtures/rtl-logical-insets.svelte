@@ -113,6 +113,17 @@
   </div>
 {/each}
 
+<div dir="rtl">
+  <div data-edge-case="rtl-descendant" data-cinder-edge-fade="inline" data-cinder-overflows-inline-start>Fade</div>
+  <div dir="ltr">
+    <div data-edge-case="ltr-island" data-cinder-edge-fade="inline" data-cinder-overflows-inline-end>Fade</div>
+  </div>
+</div>
+<div dir="ltr">
+  <div data-edge-case="ltr-descendant" data-cinder-edge-fade="inline">Fade</div>
+  <div data-edge-case="local-rtl" dir="rtl" data-cinder-edge-fade="inline">Fade</div>
+</div>
+
 <style>
   [data-part] {
     inline-size: calc(var(--cinder-space-1) * 150);

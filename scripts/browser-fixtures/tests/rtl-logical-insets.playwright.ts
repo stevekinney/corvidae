@@ -99,6 +99,25 @@ for (const width of [1280, 375]) {
 
     test('Cinder parts mirror on an RTL page with no RTL language', async ({ page }) => {
       await openFixture(page, 'rtl-logical-insets');
+      for (const [name, angle, start, end] of [
+        ['rtl-descendant', 270, true, false],
+        ['ltr-island', 90, false, true],
+        ['ltr-descendant', 90, false, false],
+        ['local-rtl', 270, false, false],
+      ] as const) {
+        const mask = await page.locator(`[data-edge-case="${name}"]`).evaluate((element) => {
+          const style = getComputedStyle(element);
+          return {
+            image: style.maskImage,
+            start: style.getPropertyValue('--_cinder-edge-fade-start').trim(),
+            end: style.getPropertyValue('--_cinder-edge-fade-end').trim(),
+          };
+        });
+        console.log('Scroll edge mask', name, mask);
+        expect.soft(gradientAngle(mask.image), name).toBe(angle);
+        expect.soft(mask.start === '0px', name).toBe(!start);
+        expect.soft(mask.end === '0px', name).toBe(!end);
+      }
       for (const [part, selector] of parts) {
         const ltr = await readPart(page, part, selector, 'ltr');
         const rtl = await readPart(page, part, selector, 'rtl');
