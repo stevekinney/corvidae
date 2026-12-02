@@ -21,7 +21,9 @@ Because `<aside>` can become a landmark depending on placement, an unlabeled cal
 
 1. If the consumer passes `aria-labelledby`, the root emits `aria-labelledby` alone — the derived `aria-label` is suppressed so accessible-name computation has a single unambiguous source.
 2. Else if the consumer passes `aria-label`, that value is used.
-3. Else if the `title` prop is supplied, the title text is promoted to `aria-label`.
+3. Otherwise a string `title`, or `titleText` for a snippet title, becomes the `aria-label`.
+
+A snippet title must emit phrasing content inside the paragraph. Supply `titleText` with the same words as the snippet unless `aria-label` or `aria-labelledby` supplies the name.
 
 When none of the three is supplied, the root is unnamed. That is intentional: a callout nested inside `<article>` or `<section>` has no landmark role to name anyway, and a titleless top-level callout is expected to be rare. Consumers placing callouts at landmark level or rendering named notes should supply `title` or `aria-label`.
 

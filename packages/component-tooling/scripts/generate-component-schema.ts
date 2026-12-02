@@ -158,18 +158,20 @@ export function generateSchemaForComponent(options: GenerateOptions): GenerateRe
   const project = options.project ?? getProject();
   const sourceFile = project.addSourceFileAtPath(typesFilePath);
 
-  // Prefer a focused `<Name>SchemaProps` type if exported — that's the explicit
+  // Prefer a focused `<Name>SchemaProps` type if declared — that's the explicit
   // allowlist of cinder-specific props, free of HTML attribute spread. Fall back
   // to `<Name>Props`, which works for components without HTML attribute spread.
   const base = toPascalCase(componentName);
   const schemaPropsName = `${base}SchemaProps`;
   const propsTypeName = `${base}Props`;
-  const propsType =
-    findExportedType(sourceFile, schemaPropsName) ?? findExportedType(sourceFile, propsTypeName);
+  const focusedType =
+    sourceFile.getInterface(schemaPropsName)?.getType() ??
+    sourceFile.getTypeAlias(schemaPropsName)?.getType();
+  const propsType = focusedType ?? findExportedType(sourceFile, propsTypeName);
 
   if (!propsType) {
     throw new Error(
-      `generate-component-schema: ${basename(typesFilePath)} does not export ${schemaPropsName} or ${propsTypeName}`,
+      `generate-component-schema: ${basename(typesFilePath)} does not declare ${schemaPropsName} or export ${propsTypeName}`,
     );
   }
 
@@ -184,7 +186,7 @@ export function generateSchemaForComponent(options: GenerateOptions): GenerateRe
   // cinder-specific props in noise. A focused `<Name>SchemaProps` interface
   // (when present) is the authored allowlist; in its absence, we apply a
   // declared-in-svelte-elements heuristic.
-  const usedFocusedAllowList = Boolean(findExportedType(sourceFile, schemaPropsName));
+  const usedFocusedAllowList = Boolean(focusedType);
 
   const memberSymbols = propsType.getProperties();
   for (const symbol of memberSymbols) {
