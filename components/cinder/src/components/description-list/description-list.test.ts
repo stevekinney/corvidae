@@ -135,9 +135,9 @@ describe('DescriptionList', () => {
       'var(--cinder-space-2) var(--cinder-space-3)',
     );
     // A linked default row keeps its tint 12px past the row's start.
-    expect(declarationsFor(css, '.cinder-description-list__link::after').get('inset-inline')).toBe(
-      'calc(var(--cinder-space-3) * -1) 0',
-    );
+    expect(
+      declarationsFor(css, '.cinder-description-list__link::after').get('margin-inline-start'),
+    ).toBe('calc(var(--cinder-space-3) * -1)');
   });
 
   test('fields variant is flat by default and `framed` opts into the tinted frame', () => {

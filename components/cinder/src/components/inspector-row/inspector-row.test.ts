@@ -273,7 +273,7 @@ describe('InspectorRow stylesheet', () => {
     expect(css).toMatch(/\.cinder-inspector-row \{[^}]*grid-template-columns: 8\.75rem/);
     expect(css).toMatch(/\.cinder-inspector-row \{[^}]*min-block-size: 2\.75rem/);
     expect(css).toMatch(
-      /:not\(:last-child\)::after \{[^}]*inset-inline: var\(--cinder-space-4\) 0/,
+      /:not\(:last-child\)::after \{[^}]*margin-inline-start: var\(--cinder-space-4\)/,
     );
   });
 
