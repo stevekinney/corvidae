@@ -250,10 +250,39 @@ try {
       join(consumer, 'installed.workerd-suite.ts'),
       `
       import { expect, test } from 'bun:test';
+      import { env } from 'cloudflare:workers';
+      import { runInDurableObject } from '@lostgradient/workerd-testing/runtime';
 
       test('runs inside the installed runner', () => {
         expect(1 + 1).toBe(2);
       });
+
+      test('runs a callback inside a Durable Object through the installed runtime subpath', async () => {
+        const namespace = env.COUNTER as {
+          idFromName(name: string): unknown;
+          get(id: unknown): { fetch(input: string): Promise<Response> };
+        };
+        const stub = namespace.get(namespace.idFromName('installed'));
+        await stub.fetch('https://example.test/');
+        const count = await runInDurableObject<{ count: number }, number>(
+          stub,
+          (instance) => instance.count,
+        );
+        expect(count).toBe(1);
+      });
+    `,
+    );
+    await Bun.write(
+      join(consumer, 'counter.ts'),
+      `
+      export class Counter {
+        count = 0;
+
+        fetch(): Response {
+          this.count += 1;
+          return new Response(String(this.count));
+        }
+      }
     `,
     );
     const runnerVerificationFile = join(consumer, 'runner.integration.test.ts');
@@ -263,7 +292,11 @@ try {
       import { runSuiteInWorkerd } from '@lostgradient/workerd-testing';
 
       process.chdir(import.meta.dir);
-      await runSuiteInWorkerd({ suite: new URL('./installed.workerd-suite.ts', import.meta.url).pathname });
+      await runSuiteInWorkerd({
+        suite: new URL('./installed.workerd-suite.ts', import.meta.url).pathname,
+        durableObjects: { COUNTER: 'Counter' },
+        durableObjectClasses: { Counter: new URL('./counter.ts', import.meta.url).pathname },
+      });
     `,
     );
     await $`bun ${join(import.meta.dir, 'bun-test.ts')} ${runnerVerificationFile}`;
