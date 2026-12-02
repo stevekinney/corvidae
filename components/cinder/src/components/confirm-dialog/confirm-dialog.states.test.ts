@@ -119,7 +119,7 @@ describe('ConfirmDialog confirm button', () => {
   test('leaves docked default actions to the shared wrapping row instead of forcing full-width stacks', () => {
     expect(modalStylesheet).not.toContain('data-cinder-stacked');
     expect(modalStylesheet).toMatch(
-      /\.cinder-confirm-dialog__actions > button:not\([\s\S]*?min-inline-size:\s*0;[\s\S]*?white-space:\s*normal;/,
+      /\.cinder-confirm-dialog__actions\s*> button:not\([\s\S]*?min-inline-size:\s*0;[\s\S]*?white-space:\s*normal;/,
     );
   });
 
