@@ -37,6 +37,8 @@ concurrency:
 env:
   TURBO_TELEMETRY_DISABLED: '1'
   DO_NOT_TRACK: '1'
+  TURBO_TOKEN: ${{ secrets.TURBO_TOKEN }}
+  TURBO_TEAM: ${{ vars.TURBO_TEAM }}
 
 jobs:
   capture:
@@ -61,6 +63,9 @@ jobs:
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
           git -C "$GITHUB_WORKSPACE" rev-parse --verify HEAD
       - run: bun install --frozen-lockfile
+      - uses: ./.github/actions/turbo-cache/restore
+        with:
+          name: chat-stress-capture
       # Component packages' derived files (Cinder's `utilities.css`, schemas, variables, manifests)
       # are generated, not committed; the capture runs outside Turborepo, so make them first, as
       # `targeted-checks.yml` and `//#ci:browser-fixtures` do.
@@ -96,3 +101,5 @@ jobs:
             !chat-stress-capture/build/
           retention-days: 7
           if-no-files-found: warn
+      - uses: ./.github/actions/turbo-cache/save
+        if: ${{ !cancelled() }}

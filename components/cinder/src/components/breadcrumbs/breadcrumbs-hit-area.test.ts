@@ -46,3 +46,39 @@ describe('Breadcrumbs title switcher hit area', () => {
     );
   });
 });
+
+describe('Breadcrumbs overflow button hit area', () => {
+  test('a fine pointer extends the 20px button into the existing crumb link room', () => {
+    const button = /\.cinder-breadcrumbs__overflow \{([^}]*)\}/su.exec(fine)?.[1] ?? '';
+    const hit = /\.cinder-breadcrumbs__overflow::before \{([^}]*)\}/su.exec(fine)?.[1] ?? '';
+    expect(button).toContain('position: relative;');
+    expect(hit).toContain("content: '';");
+    expect(hit).toContain('position: absolute;');
+    expect(hit).toContain('inset-block: calc(var(--_cinder-breadcrumbs-link-overhang) * -1);');
+    expect(hit).toContain('inset-inline: 0;');
+    expect(hit).toContain('clip-path: inset(0);');
+  });
+
+  test('a coarse pointer sizes the overflow hit area from the touch target token', () => {
+    const selector = '.cinder-breadcrumbs__overflow::before';
+    const hit = /\.cinder-breadcrumbs__overflow::before \{([^}]*)\}/su.exec(coarse)?.[1] ?? '';
+    expect(hit).toContain(
+      'inset-block: min(0px, calc((100% - var(--cinder-touch-target-min)) / 2));',
+    );
+    expect(hit).toContain('clip-path: none;');
+    expect(css.lastIndexOf(selector)).toBe(coarseStart + coarse.lastIndexOf(selector));
+  });
+
+  test('the overflow list room takes precedence over the trigger-only room', () => {
+    const list =
+      /\.cinder-breadcrumbs__list:has\(> \.cinder-breadcrumbs__item > \.cinder-breadcrumbs__overflow\) \{([^}]*)\}/su.exec(
+        coarse,
+      );
+    expect(list?.[1]).toContain('calc((var(--cinder-touch-target-min) - 1.25rem) / 2)');
+    expect(list?.[1]).toContain('padding-block: var(--_cinder-breadcrumbs-hit-overhang);');
+    expect(list?.[1]).toContain(
+      'margin-block: calc(var(--_cinder-breadcrumbs-hit-overhang) * -1);',
+    );
+    expect(list?.index).toBeGreaterThan(coarse.indexOf('.cinder-breadcrumbs__list:has('));
+  });
+});
