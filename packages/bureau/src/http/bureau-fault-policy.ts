@@ -71,8 +71,9 @@ for (const code of BUREAU_ERROR_CODES) {
 
 /**
  * The other form a code takes where an operation's contract differs from the default:
- * `unprocessable` answers `Unprocessable` with the message as its reason, and `shutting-down`
- * answers `Unavailable` with the reason `shutting-down`.
+ * `unprocessable` answers `Unprocessable` with the message as its reason.
+ * `shutting-down` answers `Unavailable` with the reason `shutting-down`.
+ * `unsupported-capability` answers `UnsupportedCapability` with the capability the operation names.
  */
 type BureauRefusalForm = 'unprocessable' | 'shutting-down' | 'unsupported-capability';
 
