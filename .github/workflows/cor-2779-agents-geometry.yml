@@ -1,0 +1,77 @@
+name: COR-2779 exact scoped Agents geometry
+on:
+  push:
+    branches: [yes-chef/evidence/cor-2779-final-proof-6f12d58e15f8]
+permissions:
+  contents: read
+jobs:
+  capture:
+    name: Measure scoped Agents pages (${{ matrix.arm }})
+    runs-on: ubuntu-latest
+    container: mcr.microsoft.com/playwright:v1.63.0-jammy
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arm: base
+            revision: 7427aa6b6889deddb535becb0dffc7b4ee681602
+          - arm: candidate
+            revision: 137a51ec3b8b8ba139600a89c490a35e1ad5231c
+    steps:
+      - run: apt-get update && apt-get install -y --no-install-recommends git unzip make g++ python3
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ matrix.revision }}
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version-file: package.json
+      - name: Capture the exact scoped pages
+        shell: bash
+        env:
+          EXPECTED: ${{ matrix.revision }}
+          ARM: ${{ matrix.arm }}
+        run: |
+          set -euo pipefail
+          git config --global --add safe.directory "$PWD"
+          test "$(git rev-parse HEAD)" = "$EXPECTED"
+          test -z "$(git status --porcelain)"
+          output="$RUNNER_TEMP/cor-2779-agents"
+          mkdir -p "$output"
+          git rev-parse HEAD 'HEAD^{tree}' > "$output/identity"
+          bun install --frozen-lockfile
+          bunx turbo run metadata
+          cd applications/interborough
+          bun scripts/design-review-capture.ts --grep '/agents' --out "$output"
+          python3 - "$output" "$ARM" <<'PYTHON'
+          import json,sys
+          from pathlib import Path
+          directory,arm = Path(sys.argv[1]),sys.argv[2]
+          rows=[json.loads(line) for line in (directory/'manifest.jsonl').read_text().splitlines()]
+          control='cinder-breadcrumbs__overflow'
+          rendered=[]
+          for row in rows:
+              if '/agents' not in row.get('address','') or not row.get('geometry'): continue
+              if control in (directory/row['geometry']).read_text():
+                  rendered.append({key:row.get(key) for key in ('address','width','height','colorScheme','geometry')})
+          findings=(directory/'geometry-report.md').read_text()
+          results={'renderedOverflowControls':rendered,'reportMentionsOverflow':control in findings}
+          (directory/'overflow-proof.json').write_text(json.dumps(results,indent=2)+'\n')
+          assert rendered, 'The scoped capture has no measured Breadcrumbs overflow control'
+          if arm=='candidate':
+              assert not results['reportMentionsOverflow'], 'The candidate still reports the overflow target'
+          PYTHON
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: agents-geometry-${{ matrix.arm }}
+          path: |
+            ${{ runner.temp }}/cor-2779-agents/identity
+            ${{ runner.temp }}/cor-2779-agents/manifest.jsonl
+            ${{ runner.temp }}/cor-2779-agents/summary.json
+            ${{ runner.temp }}/cor-2779-agents/geometry-report.md
+            ${{ runner.temp }}/cor-2779-agents/geometry-findings.json
+            ${{ runner.temp }}/cor-2779-agents/overflow-proof.json
+            ${{ runner.temp }}/cor-2779-agents/geometry/*.json
+          if-no-files-found: error
