@@ -9,6 +9,7 @@
 </script>
 
 <script lang="ts" generics="T extends string = string">
+  import type { Attachment } from 'svelte/attachments';
   import { SvelteSet } from 'svelte/reactivity';
 
   import type { SelectProps } from './select.types.ts';
@@ -112,6 +113,20 @@
   // The effect remains because `options` can change reactively (e.g. async load).
   // A native select has no `readonly`: block the picker from opening (pointer and keyboard)
   // and put the value back if anything still changes it. Tab and the other keys stay free.
+  // A native select can draw no pseudo-element, so on a coarse pointer the span around it draws the
+  // 44px hit area (select.css). A tap there, outside the drawn select, opens its list.
+  const openFromHitArea: Attachment<HTMLElement> = (control) => {
+    const open = (event: MouseEvent): void => {
+      const select = control.querySelector('select');
+      if (event.target !== control || !select || select.disabled) return;
+      event.preventDefault();
+      select.focus();
+      if (!blocked) select.showPicker?.();
+    };
+    control.addEventListener('click', open);
+    return () => control.removeEventListener('click', open);
+  };
+
   function blockWhenReadonly(event: MouseEvent & { currentTarget: HTMLSelectElement }): void {
     if (blocked) event.preventDefault();
     else (consumerOnMouseDown as ((event: MouseEvent) => void) | undefined)?.(event);
@@ -185,7 +200,7 @@
       {...rest as Record<string, unknown>}
     />
   {:else}
-    <span class="cinder-select-field__control">
+    <span class="cinder-select-field__control" {@attach openFromHitArea}>
       {#if options.length === 0}
         <select
           id={field.id}
