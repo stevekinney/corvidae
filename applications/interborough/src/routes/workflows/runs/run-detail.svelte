@@ -103,6 +103,7 @@
   import { RunRetry } from './run-retry.svelte.ts';
   import RunHowItRan from './run-how-it-ran.svelte';
   import RunHowItRanTabs from './run-how-it-ran-tabs.svelte';
+  import { occurrenceClauseOf } from './run-schedule-cadence.ts';
   import RunEngineHistory from './run-engine-history.svelte';
   import { attributesClientOf, hasVersioning } from './run-engine-attributes.ts';
   import { attributesQueryKey, readAttributes } from '../detail/attributes/attributes-data.ts';
@@ -1052,7 +1053,7 @@
                 ? undefined
                 : RUN_DETAIL_COPY.happened.startedBySchedule(
                     startingSchedule.description ?? startingSchedule.id,
-                    cadenceClauseOf(startingSchedule),
+                    occurrenceClauseOf(summary.startedAt, startingSchedule),
                   )}
               events={taskEvents}
               description={canceledGoalAttempt ? CANCELED_GOAL_ATTEMPT_DESCRIPTION : undefined}

@@ -611,9 +611,9 @@ export const RUN_DETAIL_COPY = {
     started: (clock: string): string => `Started ${clock}`,
     /** Under Started: what set the run going, when the message in is known. */
     startedByMessage: (clock: string): string => `You sent a message in the chat at ${clock}`,
-    /** Under Started: the schedule and cadence that fired this run. */
-    startedBySchedule: (name: string, cadence: string): string =>
-      `The ${name} schedule started this run, ${cadence}`,
+    /** Under Started: the schedule and actual occurrence that fired this run. */
+    startedBySchedule: (name: string, occurrence: string): string =>
+      `The ${name} schedule started this run ${occurrence}`,
     /** The entry of a run waiting for a person, and what it waits for. */
     askedApproval: 'Asked for approval',
     askedAnswer: 'Asked a question',
