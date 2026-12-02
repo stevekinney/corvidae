@@ -1150,7 +1150,7 @@ test.describe('an open chat whose approval was denied with a note (18h)', () => 
   const NOTE = 'Check the carrier’s claim first.';
   const THREAD = 'sample-chat-denied-refund';
   const TITLE = 'Please refund order 4398, it arrived damaged.';
-  const at = (time: string) => `2026-11-02T${time}.000Z`;
+  const at = (time: string) => `2026-11-02T${time}${time.includes('.') ? 'Z' : '.000Z'}`;
   const stamped = (time: string) => ({ 'conversationalist:createdAt': at(time) });
 
   /**
@@ -1207,7 +1207,7 @@ test.describe('an open chat whose approval was denied with a note (18h)', () => 
               id: 'a1',
               role: 'assistant',
               content: '',
-              metadata: stamped('16:38:01'),
+              metadata: stamped('16:39:59.900'),
               toolCalls: [
                 {
                   id: 'call-lookup',
@@ -1233,7 +1233,7 @@ test.describe('an open chat whose approval was denied with a note (18h)', () => 
                 delivered: 'Friday',
                 flagged: 'damaged',
               }),
-              metadata: stamped('16:38:02'),
+              metadata: stamped('16:39:59.950'),
             },
             {
               id: 'r2',
@@ -1242,6 +1242,7 @@ test.describe('an open chat whose approval was denied with a note (18h)', () => 
               content: `Tool call denied: ${NOTE}`,
               error: `Tool call denied: ${NOTE}`,
               metadata: {
+                toolTiming: { startedAt: at('16:39:59.900'), endedAt: at('16:40:00') },
                 ...stamped('16:40:00'),
                 approvalDecision: {
                   decision: 'deny',
@@ -1297,14 +1298,34 @@ test.describe('an open chat whose approval was denied with a note (18h)', () => 
     ).toHaveCount(0);
     // The reason is quoted once, in the receipt's body, with no Details to open first.
     await expect(denied.locator('.cinder-approval-card__decision-quote')).toContainText(NOTE);
+    await expect(denied.locator('.cinder-approval-card__decision-quote')).toContainText(
+      'Your note: Check the carrier’s claim first. Sent to the agent as the reason.',
+    );
     const refusalOutcome = denied.locator('.cinder-approval-card__result');
     await expect(refusalOutcome).toBeVisible();
     await expect(refusalOutcome).toContainText(
       'No refund issued because approval stopped this call before execution.',
     );
-    await expect(
-      conversationArea(page).locator('.chat-tool-call-item[data-cinder-tool-call-status="denied"]'),
-    ).toContainText('Asked to use Issue refund 4398');
+    const deniedRail = conversationArea(page).locator(
+      '.chat-tool-call-item[data-cinder-tool-call-status="denied"]',
+    );
+    const deniedGroup = deniedRail.locator('xpath=ancestor::ol[1]');
+    const deniedToggle = deniedGroup.locator('xpath=preceding-sibling::h3[1]').getByRole('button');
+    // The receipt is visible above the rail; prove the row survives the rail's own collapsed state
+    // and then expand that group before reading its durable decision facts or capturing it.
+    if ((await deniedToggle.getAttribute('aria-expanded')) === 'true') {
+      await deniedToggle.click();
+      await expect(deniedToggle).toHaveAttribute('aria-expanded', 'false');
+    }
+    await deniedToggle.click();
+    await expect(deniedToggle).toHaveAttribute('aria-expanded', 'true');
+    await expect(deniedRail).toBeVisible();
+    await expect(deniedRail).toContainText('Asked to use Issue refund 4398');
+    await expect(deniedRail).toContainText('Denied by you 10:40 AM');
+    await expect(deniedRail).toContainText('nothing refunded');
+    const deniedDuration = deniedToggle.locator('.chat-tool-call-summary-duration');
+    await expect(deniedDuration).toBeVisible();
+    await expect(deniedDuration).toHaveText('0.1s');
     await expect(
       conversationArea(page).locator(
         '.chat-tool-call-item[data-cinder-tool-call-status="denied"] svg',
