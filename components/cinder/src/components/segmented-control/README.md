@@ -44,6 +44,12 @@ An attached horizontal option pads 12px inline at `sm` and `md`, which keeps a l
 </SegmentedControl>
 ```
 
+## Disabled options
+
+Keep an unavailable choice visible when people need to know it exists. Add a note or use `aria-describedby` to explain why it is unavailable.
+
+In attached and detached horizontal controls, an idle disabled option pairs disabled text with a flat `--cinder-fill-disabled` background. A selected disabled option keeps its raised pill. A disabled tab or navigation option uses disabled text on a transparent background.
+
 ## Overflow to a Select
 
 `overflow="select"` keeps every option on screen when the segments are wider than the room the control has, such as four long choices on a phone. The control then draws the same options as a `Select` with the same accessible name, the same value and the same change callback, and returns to the strip when the room is there again. The strip stays in the document, out of sight and out of reach (`aria-hidden`, `inert`), so the control knows how wide the segments are by themselves and the choice never flips back and forth on its own: it measures the strip against the room its parent gives it, and showing the Select changes neither. It applies to a single-choice `radiogroup`; a tab list, a navigation and a multiple selection ignore it, because each is something a Select does not hold. Without the prop (`scroll`, the default) a control that does not fit scrolls sideways, as before.

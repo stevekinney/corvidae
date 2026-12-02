@@ -720,6 +720,16 @@
     color: var(--cinder-text-disabled);
   }
 
+  /* A flat face distinguishes an unavailable idle choice on touch screens, too. */
+  .cinder-segmented-control:not([aria-disabled='true']):not([data-cinder-variant='tablist']):not(
+      [data-cinder-variant='navigation']
+    )[data-cinder-orientation='horizontal']
+    .cinder-segmented-control-option:is(:disabled, [aria-disabled='true']):not(
+      [data-cinder-selected]
+    ):not([data-cinder-current]):not([data-cinder-pressed]) {
+    background: var(--cinder-fill-disabled);
+  }
+
   /* A disabled control reads as disabled at a glance (s2#15): the inset track loses its fill for
      the disabled control edge, and the chosen segment drops its raised pill, shadow and contrast
      ring for the disabled fill, as a disabled Input does. Its choice still shows. */
