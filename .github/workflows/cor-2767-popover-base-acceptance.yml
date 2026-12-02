@@ -1,7 +1,7 @@
-name: COR-2841 exact repaired automatic direction
+name: COR-2841 exact reactive automatic direction
 on:
   push:
-    branches: [yes-chef/cor-2841-approval-auto-acceptance-7c19ba16cd]
+    branches: [yes-chef/cor-2841-approval-auto-empty-correction]
 permissions:
   contents: read
   actions: read
@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include: [{"ticket": 2841, "commit": "257cd0cb8b736788a4a44821615bb848a38fe724", "tree": "bde5e824daf3bd541dfd904f1debbbff63a03548", "command": "bun scripts/chef/focused-checks.ts"}]
+        include: [{"ticket": 2841, "commit": "0a46a10d4f1977bff0dc7bdead7068a094988cea", "tree": "b7ecb41824b97187e855a34c1941c3f4efe1dc9c", "command": "bun scripts/chef/focused-checks.ts"}]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -90,7 +90,7 @@ jobs:
       matrix:
         include:
           - arm: candidate
-            revision: 257cd0cb8b736788a4a44821615bb848a38fe724
+            revision: 0a46a10d4f1977bff0dc7bdead7068a094988cea
     runs-on: ubuntu-24.04-arm
     container: mcr.microsoft.com/playwright:v1.63.0-jammy
     timeout-minutes: 20
