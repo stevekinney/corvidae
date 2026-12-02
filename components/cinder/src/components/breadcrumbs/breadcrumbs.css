@@ -241,7 +241,12 @@
       clip-path: none;
     }
 
-    /* The 20px overflow button needs more room than the trigger, including when both are present. */
+    .cinder-breadcrumbs__link {
+      --_cinder-breadcrumbs-link-overhang: var(--_cinder-breadcrumbs-hit-overhang);
+    }
+
+    /* The 20px links and overflow button need more room than the trigger. */
+    .cinder-breadcrumbs__list:has(> .cinder-breadcrumbs__item > .cinder-breadcrumbs__link),
     .cinder-breadcrumbs__list:has(> .cinder-breadcrumbs__item > .cinder-breadcrumbs__overflow) {
       --_cinder-breadcrumbs-hit-overhang: max(
         0px,
@@ -417,6 +422,10 @@
     box-shadow: var(--_cinder-focus-ring-shadow);
   }
 
+  .cinder-breadcrumbs__monospace {
+    font-family: var(--cinder-font-mono);
+  }
+
   /* The phone form at the default `collapseBelow`: a viewport query, as `collapseBelow` is a viewport
      width. Only a trail marked with that length takes it, so `collapseBelow={false}` and other
      lengths keep their own form. The ancestors and the "…" item hide, the back link shows, and the
@@ -450,6 +459,30 @@
 
     .cinder-breadcrumbs[data-cinder-phone-below='640px'] .cinder-breadcrumbs__current {
       font-weight: var(--cinder-font-semibold);
+    }
+
+    .cinder-breadcrumbs[data-cinder-phone-below='640px'][data-cinder-phone-layout='stacked'] {
+      flex-direction: column;
+      align-items: flex-start;
+    }
+
+    .cinder-breadcrumbs[data-cinder-phone-below='640px'][data-cinder-phone-layout='stacked']
+      .cinder-breadcrumbs__back {
+      flex: none;
+      max-inline-size: 100%;
+      min-block-size: var(--cinder-touch-target-min);
+    }
+
+    .cinder-breadcrumbs[data-cinder-phone-below='640px'][data-cinder-phone-layout='stacked']
+      .cinder-breadcrumbs__back-separator {
+      display: none;
+    }
+
+    .cinder-breadcrumbs[data-cinder-phone-below='640px'][data-cinder-phone-layout='stacked']
+      .cinder-breadcrumbs__list {
+      flex: none;
+      align-self: stretch;
+      min-inline-size: 0;
     }
   }
 }

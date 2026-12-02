@@ -10,6 +10,12 @@
   // query parameter for the same reason.
   const overflowTrail = parameters.get('overflow') === '1';
   const overflowPopover = parameters.get('overflowPopover') === '1';
+  const phoneLayout = parameters.get('phoneLayout');
+  const identifierTrail = [
+    { label: 'Runs', href: '#runs' },
+    { label: 'workflow-4472', href: '#workflow-4472', monospace: true },
+    { label: 'run-9c10b3e2', monospace: true },
+  ];
 </script>
 
 <Breadcrumbs
@@ -45,3 +51,25 @@
     />
   </div>
 {/if}
+
+{#if phoneLayout === 'inline' || phoneLayout === 'stacked'}
+  <div class="identifier-trails" data-testid="identifier-trails">
+    <Breadcrumbs label="Run trail" {phoneLayout} items={identifierTrail} />
+    <Breadcrumbs
+      label="Run details trail"
+      {phoneLayout}
+      items={[
+        ...identifierTrail.slice(0, -1),
+        { label: 'run-9c10b3e2', monospace: true, popover: true },
+      ]}
+    />
+  </div>
+{/if}
+
+<style>
+  .identifier-trails {
+    display: grid;
+    gap: var(--cinder-space-4);
+    margin-block-start: var(--cinder-space-4);
+  }
+</style>
