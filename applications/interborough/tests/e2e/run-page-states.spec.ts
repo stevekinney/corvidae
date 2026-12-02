@@ -86,21 +86,17 @@ test('/runs/:run desktop content width keeps the failed alert and Details togeth
   const alert = page.getByTestId('run-step-failure');
   const rail = page.getByRole('complementary', { name: 'Details' });
   await expect(alert.locator('[data-explanation="summary"]')).toBeVisible();
-  const { layoutBox, alertBox, railBox } = await readBoxes(page, {
+  const { layoutBox, alertBox, railBox, headerBox } = await readBoxes(page, {
     layoutBox: layout,
     alertBox: alert,
     railBox: rail,
+    headerBox: page.locator('[data-run-header]'),
   });
-  const contentWidth = await layout.evaluate((element) =>
-    parseFloat(getComputedStyle(element).maxInlineSize),
-  );
-  expect(layoutBox.width).toBeLessThanOrEqual(contentWidth + 1);
+  expect(layoutBox.width).toBeLessThanOrEqual(1152);
   expect(alertBox.x + alertBox.width).toBeLessThanOrEqual(railBox.x);
   expect(railBox.width).toBeCloseTo(320, 0);
   expect(railBox.x + railBox.width).toBeLessThanOrEqual(layoutBox.x + layoutBox.width + 1);
-  const header = page.locator('[data-run-header]');
-  const { headerBox } = await readBoxes(page, { headerBox: header });
-  expect(headerBox.width).toBeLessThanOrEqual(contentWidth + 1);
+  expect(Math.abs(headerBox.width - layoutBox.width)).toBeLessThanOrEqual(1);
   expect(headerBox.x + headerBox.width).toBeLessThanOrEqual(layoutBox.x + layoutBox.width + 1);
   const disclosure = alert.getByRole('button', { name: 'Show the error details' });
   await disclosure.click();
@@ -114,10 +110,53 @@ test('/runs/:run desktop content width preserves completed runs', async ({ page 
   const main = layout.locator('.ib-run__main');
   const rail = page.getByRole('complementary', { name: 'Details' });
   await expect(layout).toHaveCount(1);
-  expect(await layout.evaluate((element) => getComputedStyle(element).maxInlineSize)).toBe('none');
-  const { mainBox, railBox } = await readBoxes(page, { mainBox: main, railBox: rail });
+  const { layoutBox, mainBox, railBox } = await readBoxes(page, {
+    layoutBox: layout,
+    mainBox: main,
+    railBox: rail,
+  });
+  expect(layoutBox.width).toBeLessThanOrEqual(1152);
   expect(mainBox.x + mainBox.width).toBeLessThanOrEqual(railBox.x);
   expect(railBox.width).toBeCloseTo(320, 0);
+});
+
+test('COR-2880 /runs/:run and /workflows/:workflow/runs/:run contain their phone actions', async ({
+  page,
+}) => {
+  const world = await readSampleWorldRecords(E2E_SHOWCASE_URL);
+  const run = encodeURIComponent(world.runs.failed);
+  const workflow = encodeURIComponent(world.workflows.releaseNotes);
+  for (const path of [`/runs/${run}`, `/workflows/${workflow}/runs/${run}`]) {
+    await openRun(page, path, 375);
+    await expect(page.locator('.ib-run__layout')).toBeVisible();
+    const header = page.locator('[data-run-header]');
+    await expect(header.getByRole('link', { name: 'Run again' })).toBeVisible();
+    const geometry = await header.evaluate((element) => {
+      const outlet = element.closest('.weft-shell-outlet')!;
+      const { left, right } = outlet.getBoundingClientRect();
+      const actions = Array.from(element.querySelectorAll('a, button'))
+        .filter((action) => action.getClientRects().length > 0)
+        .map((action) => {
+          const box = action.getBoundingClientRect();
+          return { left: box.left, right: box.right };
+        });
+      return {
+        outlet: { left, right, width: outlet.clientWidth, scrollWidth: outlet.scrollWidth },
+        page: {
+          width: document.documentElement.clientWidth,
+          scrollWidth: document.documentElement.scrollWidth,
+        },
+        actions,
+      };
+    });
+    process.stdout.write(`COR-2880 ${path} at 375px ${JSON.stringify(geometry)}\n`);
+    expect(geometry.page.scrollWidth).toBeLessThanOrEqual(geometry.page.width);
+    expect(geometry.outlet.scrollWidth).toBeLessThanOrEqual(geometry.outlet.width);
+    for (const action of geometry.actions) {
+      expect(action.left).toBeGreaterThanOrEqual(geometry.outlet.left - 1);
+      expect(action.right).toBeLessThanOrEqual(geometry.outlet.right + 1);
+    }
+  }
 });
 
 for (const width of WIDTHS) {
