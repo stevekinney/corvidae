@@ -1,5 +1,5 @@
 /** Captioned workflow detail, history, and run-list states from PageWorkflow (COR-2431). */
-import type { Page, Route } from '@playwright/test';
+import type { Locator, Page, Route } from '@playwright/test';
 
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { SAMPLE_NOW, SAMPLE_TIME_ZONE } from '~/fixtures/sample-now.ts';
@@ -7,6 +7,7 @@ import { readSampleWorldRecords } from '~/fixtures/sample-world-records.ts';
 import { designReviewCaptureDirectory } from '~/scripts/environment-configuration.ts';
 import { TASK_COPY } from '~/src/application/copy/tasks.ts';
 import { WORKFLOW_COPY } from '~/src/application/copy/workflows.ts';
+import { WORKFLOW_OVERVIEW_COPY } from '~/src/routes/workflow-definitions/workflow-overview-copy.ts';
 import { assertedWidths } from './asserted-widths.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { E2E_SHOWCASE_URL } from './e2e-constants.ts';
@@ -95,6 +96,24 @@ async function openWorkflow(page: Page, path: string, width: number): Promise<vo
       .locator('[data-testid="workflow-overview"], [data-testid="workflow-recent-runs"]')
       .first(),
   ).toBeAttached();
+}
+
+/** Presses the start-side edge of DisclosureTrigger's invisible pointer target. */
+async function pressSchemaDisclosureEdge(page: Page, trigger: Locator): Promise<void> {
+  await trigger.scrollIntoViewIfNeeded();
+  const point = await trigger.evaluate((element) => {
+    const box = element.getBoundingClientRect();
+    const coarse = matchMedia('(any-pointer: coarse)').matches;
+    return {
+      coarse,
+      x: box.right - 1,
+      y: box.top - (coarse ? 20 : 4),
+      height: box.height,
+    };
+  });
+  expect(point.height).toBeLessThan(point.coarse ? 44 : 24);
+  if (point.coarse) await page.touchscreen.tap(point.x, point.y);
+  else await page.mouse.click(point.x, point.y);
 }
 
 /** Triage inbox as the board draws it: started by a signal, and run by an outside, paused schedule. */
@@ -193,6 +212,8 @@ test('Triage inbox shows the undeclared input and output schema sentences', asyn
 
 for (const width of WIDTHS) {
   test.describe(`workflow detail design states on /workflows/:workflow at ${String(width)} pixels`, () => {
+    if (width === 375) test.use({ hasTouch: true, isMobile: true });
+
     test('Release notes overview and the current file (62b, 62c, 62k)', async ({ page }) => {
       const world = await readSampleWorldRecords(E2E_SHOWCASE_URL);
       const path = `/workflows/${encodeURIComponent(world.workflows.releaseNotes)}`;
@@ -232,6 +253,39 @@ for (const width of WIDTHS) {
         });
       }
     });
+
+    if (CAPTURING) {
+      test('Release notes expands each JSON Schema from its heading (62h)', async ({ page }) => {
+        const world = await readSampleWorldRecords(E2E_SHOWCASE_URL);
+        const path = `/workflows/${encodeURIComponent(world.workflows.releaseNotes)}`;
+        await openWorkflow(page, path, width);
+        const root = detail(page);
+
+        for (const [label, property] of [
+          [WORKFLOW_COPY.page.overview.inputLabel, 'branch'],
+          [WORKFLOW_COPY.page.overview.outputLabel, 'notes'],
+        ] as const) {
+          const trigger = root.getByRole('button', {
+            name: WORKFLOW_OVERVIEW_COPY.viewSchemaLabel(label),
+          });
+          const raw = root.getByTestId(`workflow-${label.toLowerCase()}-schema-raw`);
+          await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+          await expect(raw).toBeHidden();
+          await pressSchemaDisclosureEdge(page, trigger);
+          await expect(trigger).toHaveAttribute('aria-expanded', 'true');
+          await expect(raw).toBeVisible();
+          await expect(raw).toContainText(`"${property}"`);
+          await captureForDesignReview(page, {
+            route: '/workflows/:workflow',
+            state: `release notes ${label.toLowerCase()} JSON Schema open`,
+            source: SOURCE,
+          });
+          await trigger.click();
+          await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+          await expect(raw).toBeHidden();
+        }
+      });
+    }
 
     test('/workflows/:workflow/runs/:run Release notes failed run and the saved version history (62n, 62o, 62p)', async ({
       page,

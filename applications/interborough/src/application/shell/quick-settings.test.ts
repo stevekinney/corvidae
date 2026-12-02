@@ -38,8 +38,12 @@ describe('quick settings', () => {
   test('is the sliders icon, not the gear that is Settings', () => {
     const view = mount();
 
-    const icon = view.getByRole('button', { name: 'Quick settings' }).querySelector('svg');
+    const trigger = view.getByRole('button', { name: 'Quick settings' });
+    const icon = trigger.querySelector('svg');
     expect(icon?.getAttribute('class')).toContain('lucide-sliders-horizontal');
+    expect(trigger.getAttribute('title')).toBeNull();
+    expect(trigger.closest('.cinder-tooltip-wrapper')).not.toBeNull();
+    expect(trigger.getAttribute('aria-describedby')).not.toBeNull();
   });
 
   test('is titled Quick settings, with a Theme row, a Sidebar row and All settings, and no density', async () => {

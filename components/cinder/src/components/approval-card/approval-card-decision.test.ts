@@ -525,6 +525,7 @@ describe('ApprovalCard decision layout: the retained receipt', () => {
         decidedBy: 'you',
         decidedAt: '2026-11-02T10:40:00.000Z',
         decisionNote: 'Refund it through the original card instead',
+        result: 'Refund it through the original card instead',
       }),
     });
     const row = container.querySelector('.cinder-approval-card__settled-row');
@@ -545,9 +546,31 @@ describe('ApprovalCard decision layout: the retained receipt', () => {
         '.cinder-approval-card__receipt-details .cinder-approval-card__decision-note',
       ),
     ).toBeNull();
+    expect(container.querySelector('.cinder-approval-card__result')).toBeNull();
     expect(
       container.textContent?.split('Refund it through the original card instead'),
     ).toHaveLength(2);
+  });
+
+  test('keeps a denied action’s recorded result visible with its reason', () => {
+    const { container } = render(ApprovalCard, {
+      props: decisionCard({
+        state: 'denied',
+        decidedBy: 'you',
+        decidedAt: '2026-11-02T10:40:00.000Z',
+        decisionNote: 'Check the carrier’s claim first.',
+        result: 'No refund issued because approval stopped this call before execution.',
+      }),
+    });
+    const result = container.querySelector<HTMLElement>('.cinder-approval-card__result');
+
+    expect(result?.textContent).toContain(
+      'No refund issued because approval stopped this call before execution.',
+    );
+    expect(result?.closest('[hidden]')).toBeNull();
+    expect(
+      container.querySelector('.cinder-approval-card__receipt-details')?.textContent,
+    ).not.toContain('No refund issued because approval stopped this call before execution.');
   });
 
   test('approved, denied and expired share one structure and differ only in tone and words', () => {
@@ -731,17 +754,29 @@ describe('ApprovalCard decision layout: the retained receipt', () => {
     expect(queryByRole('button', { name: 'Refund $42.00' })).toBeNull();
   });
 
-  test('shows the input in the open as rows at the content edge, with no disclosure', () => {
-    const { getByRole, container, queryByRole } = render(ApprovalCard, {
+  test('starts Input closed and opens its rows at the content edge', async () => {
+    const { getByRole, container } = render(ApprovalCard, {
       props: decisionCard(),
     });
-    const input = getByRole('group', { name: 'Input' });
+    const inputToggle = getByRole('button', { name: 'Input' });
+    const inputId = inputToggle.getAttribute('aria-controls');
+    if (inputId === null) throw new Error('Input disclosure must name its controlled group.');
+    const input = container.querySelector<HTMLElement>(`[id="${inputId}"]`);
+    if (input === null) throw new Error('Input disclosure must control its input group.');
 
-    expect(queryByRole('button', { name: /^Input/ })).toBeNull();
+    expect(inputToggle.getAttribute('aria-expanded')).toBe('false');
+    expect(input.id).toBe(inputId);
+    expect(input.hasAttribute('hidden')).toBe(true);
     expect(container.querySelector('.cinder-approval-card__row-input')).toBeNull();
     expect(input.querySelectorAll('.cinder-description-list__row').length).toBeGreaterThan(0);
-    // The group sits straight in the card, after the facts, not inside a button or a box.
-    expect(input.parentElement?.classList.contains('cinder-approval-card--decision')).toBe(true);
+    // The group sits in its disclosure after the facts, not inside the trigger or another box.
+    expect(
+      input.parentElement?.parentElement?.classList.contains('cinder-approval-card--decision'),
+    ).toBe(true);
+    await fireEvent.click(inputToggle);
+    expect(inputToggle.getAttribute('aria-expanded')).toBe('true');
+    expect(input.hidden).toBe(false);
+    expect(getByRole('group', { name: 'Input' })).toBe(input);
   });
 
   test('draws no empty facts list, which would stand a second stack gap under the title', () => {
