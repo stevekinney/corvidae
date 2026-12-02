@@ -107,6 +107,13 @@ function prepare<Client extends OpenAIClient | OpenAIStreamingClient>(
 ) {
   // A snapshot: the options object is the caller's, and the request is built after an `await`.
   const options = { ...callerOptions };
+  const providerRoute =
+    options.providerRoute === undefined
+      ? undefined
+      : {
+          name: options.providerRoute.name,
+          requireParameters: options.providerRoute.requireParameters,
+        };
   const model = options.model;
   const common = resolveCommonParameters(options);
   const rows: readonly BackendDescriptor[] = (options.rows ?? []).filter(
@@ -161,10 +168,10 @@ function prepare<Client extends OpenAIClient | OpenAIStreamingClient>(
       messages,
       provider: { data_collection: dataCollection },
     };
-    if (options.providerRoute !== undefined) {
-      params.provider.order = [options.providerRoute.name];
+    if (providerRoute !== undefined) {
+      params.provider.order = [providerRoute.name];
       params.provider.allow_fallbacks = false;
-      if (options.providerRoute.requireParameters === true) {
+      if (providerRoute.requireParameters === true) {
         params.provider.require_parameters = true;
       }
     }

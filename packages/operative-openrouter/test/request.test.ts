@@ -103,6 +103,45 @@ describe('the request to OpenRouter', () => {
     });
   });
 
+  it('snapshots the explicit upstream route before asynchronous tool conversion', async () => {
+    const recorder = recordingFetch(() => Response.json(openRouterPlainResponse));
+    const route = { name: 'Anthropic', requireParameters: true };
+    let beginToolConversion!: () => void;
+    let unblockToolConversion!: () => void;
+    const toolConversionStarted = new Promise<void>((resolve) => {
+      beginToolConversion = resolve;
+    });
+    const toolConversion = new Promise<void>((resolve) => {
+      unblockToolConversion = resolve;
+    });
+    const toolbox = {
+      toOpenAITools: async () => {
+        beginToolConversion();
+        await toolConversion;
+        return [];
+      },
+    } as unknown as GenerateContext['toolbox'];
+
+    const request = createOpenRouterProvider({
+      model: 'anthropic/claude-sonnet-4.5',
+      apiKey: 'sk-or-test',
+      fetch: recorder.fetch,
+      providerRoute: route,
+    })(context({ toolbox }));
+    await toolConversionStarted;
+    route.name = 'Google AI Studio';
+    route.requireParameters = false;
+    unblockToolConversion();
+    await request;
+
+    expect(recorder.bodies[0]!['provider']).toEqual({
+      data_collection: 'deny',
+      order: ['Anthropic'],
+      allow_fallbacks: false,
+      require_parameters: true,
+    });
+  });
+
   it('sends no stream_options on a streamed request, and reads the stream the SDK parses', async () => {
     const { fetch, requests, bodies } = recordingFetch(() => sse(openRouterStreamPlainChunks));
 
