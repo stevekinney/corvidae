@@ -1,44 +1,14 @@
 {
   "issue": "COR-2868",
   "branch": "worktree-wf_ebbab3b0-be9-2",
-  "checkedAt": "f53229c0d94fe9c8e7eabe5192c7fed1ccd8f928",
+  "checkedAt": "48010f0414ebc22e617a14059c8bf37a16be07a3",
   "briefVersion": "d519fdf92f53",
-  "status": "READY",
+  "status": "BLOCKED",
   "criteria": [
     {
       "id": "AC1",
       "status": "met-on-branch",
-      "evidence": "cloudflare.workerd-suite.ts and cloudflare.workerd.integration.test.ts; 52 cases pass"
-    },
-    {
-      "id": "AC2",
-      "status": "met-on-branch",
-      "evidence": "test and test:slow scripts already in place on main; test:slow exit 0"
-    },
-    {
-      "id": "AC3",
-      "status": "met-on-branch",
-      "evidence": "atomicity case passes; control with a yielding subclass failed with a scan count of 1, not committed"
-    },
-    {
-      "id": "AC4",
-      "status": "met-on-branch",
-      "evidence": "cross-encoding mismatch case runs in the object and matches the same message"
-    },
-    {
-      "id": "AC5",
-      "status": "met-on-branch",
-      "evidence": "cloudflare.test.ts untouched; test exit 0"
-    },
-    {
-      "id": "AC6",
-      "status": "met-on-branch",
-      "evidence": "README Test it names both lanes"
-    },
-    {
-      "id": "AC7",
-      "status": "met-on-branch",
-      "evidence": "suite uses only toBe, toContain, toHaveLength"
+      "evidence": "run 46787867659 success"
     }
   ]
 }
