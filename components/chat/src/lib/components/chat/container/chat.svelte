@@ -714,6 +714,8 @@
       availability !== undefined ||
       streamingFenceIsOpen(streamingState.content),
     getMessageTurnState: () => messageTurnState,
+    // The step's own row turns on the host's same word (ToolCallTimeline).
+    isToolCallResuming: (toolCallId) => toolCallHost?.facts?.(toolCallId)?.status === 'approved',
     // A call whose question was answered here, or whose approval was decided here, keeps its own
     // row so the answer or the receipt stays readable once the run resumes. So does a call that
     // carries reasoning or steps of its own, which a group does not draw, and, while the host

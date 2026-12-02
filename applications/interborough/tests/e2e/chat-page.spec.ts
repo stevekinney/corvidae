@@ -1099,6 +1099,13 @@ test.describe('an open chat whose approval is answered in Reviews (18i, 18j)', (
         .locator('.chat-tool-call-item[data-cinder-tool-call-status="approved"]')
         .filter({ hasText: '4471' }),
     ).toContainText('Approved, resuming');
+    // Its group is closed, so the header line turns and says how long the call has run (COR-2978).
+    const resuming = conversationArea(page)
+      .locator('.chat-tool-call-timeline')
+      .filter({ has: page.locator('[data-cinder-tool-call-status="approved"]') })
+      .filter({ hasText: '4471' });
+    await expect(resuming.locator('.chat-tool-call-summary .chat-tool-call-spinner')).toBeVisible();
+    await expect(resuming.locator('.chat-tool-call-summary [data-elapsed]')).toBeVisible();
     await expect(conversationArea(page).getByTestId('chat-header')).toContainText('Running');
     // The transcript rests at the top of the chat, so its first reply is read whole and not from
     // its last line. (The 4472 refund, approved at 10:33 AM, is a chat of its own.)

@@ -17,6 +17,7 @@ export const appFixtureDeclarations = {
   'chat-navigation-rail': ['assertion'],
   'chat-stress': ['assertion'],
   'chat-sub-session': ['assertion'],
+  'chat-tool-rows': ['assertion'],
   'json-schema-editor': ['assertion'],
   citation: ['assertion'],
   'code-location': ['assertion'],

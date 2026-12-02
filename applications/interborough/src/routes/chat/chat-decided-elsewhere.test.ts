@@ -158,8 +158,8 @@ describe('an approval decided on another page', () => {
 
     await until(() => expect(container.querySelector('[data-chat-approval-open]')).toBeNull());
     const row = container.querySelector('.cinder-approval-card--decision');
-    // The receipt names the action that was approved, as its facts say it.
-    expect(row?.querySelector('h4')?.textContent).toContain('Issue refund');
+    // The receipt names the action that was approved, in the words its primary had (COR-2978).
+    expect(row?.querySelector('h4')?.textContent).toContain('Refund $42.00, order 4471');
     expect(
       row?.querySelector('.cinder-approval-card__settled-note')?.textContent?.replace(/\s+/g, ' '),
     ).toMatch(/^\s*Approved by you in Reviews, 4:46 PM\s*$/);
@@ -360,6 +360,12 @@ describe('the run a decision on another page continues the chat with (design row
     const railRow = () => container.querySelector('.chat-tool-call-item');
     expect(railRow()?.getAttribute('data-cinder-tool-call-status')).toBe('approved');
     expect(railRow()?.textContent).toContain('Approved, resuming');
+    // It turns, on its row and on its group's header line, with how long it has run (COR-2978).
+    await until(() =>
+      expect(container.querySelector('.chat-tool-call-row-spinner') === null).toBe(false),
+    );
+    expect(container.querySelector('.chat-tool-call-summary .chat-tool-call-spinner')).not.toBeNull();
+    expect(container.querySelector('.chat-tool-call-summary [data-elapsed]')).not.toBeNull();
 
     // The continuation stops. The decision is no longer running, even though the chat as last read
     // still says a run is going: "running…" belongs to the run the decision continued, not the page.

@@ -562,6 +562,7 @@
         "src/fixtures/backchannel-svelte.svelte",
         "src/fixtures/grouped-list-more.svelte",
         "src/fixtures/grouped-list-header-edge.svelte",
+        "src/fixtures/chat-tool-rows.svelte",
         "src/fixtures/input-touch.svelte",
         "src/fixtures/select-touch.svelte",
         "src/fixtures/shared-surfaces.svelte",

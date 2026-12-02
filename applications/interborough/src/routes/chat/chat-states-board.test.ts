@@ -354,7 +354,7 @@ describe('a chat waiting on its person, with no provider connected (19e, 19f, 19
   async function open(connected = false) {
     serve(refund, { connected, context: { activity: 'awaiting-input' } });
     const view = mount(REFUND_TITLE);
-    await view.findByRole('button', { name: 'Approve' });
+    await view.findByRole('button', { name: 'Refund $42.00' });
     return view;
   }
 
@@ -408,7 +408,7 @@ describe('a chat waiting on its person, with no provider connected (19e, 19f, 19
   test('keeps Approve and Deny enabled, queues nothing, and says nothing of a provider under the approval (19h, COR-2327 N4)', async () => {
     const view = await open();
 
-    for (const name of ['Approve', 'Deny']) {
+    for (const name of ['Refund $42.00', 'Deny']) {
       const button = view.getByRole('button', { name }) as HTMLButtonElement;
       expect(button.disabled).toBe(false);
       expect(button.getAttribute('aria-disabled')).not.toBe('true');
@@ -422,9 +422,9 @@ describe('a chat waiting on its person, with no provider connected (19e, 19f, 19
   test('leaves the approval answerable when a provider is connected too (19e)', async () => {
     const view = await open(true);
 
-    expect((view.getByRole('button', { name: 'Approve' }) as HTMLButtonElement).disabled).toBe(
-      false,
-    );
+    expect(
+      (view.getByRole('button', { name: 'Refund $42.00' }) as HTMLButtonElement).disabled,
+    ).toBe(false);
     expect(text(header(view.container))).not.toContain('Waiting on you');
   });
 });

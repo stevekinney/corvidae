@@ -23,13 +23,14 @@ import {
   HELD_BY_PLUGIN_TITLE,
   messagesOf,
   REFUND_TITLE,
+  RUNNING_STEP_RUN,
   tasksOf,
 } from '~/fixtures/chat-states.ts';
 import { SAMPLE_NOW_MILLISECONDS, SAMPLE_TIME_ZONE } from '~/fixtures/sample-now.ts';
 import { SAMPLE_WORLD_THREADS } from '~/fixtures/sample-world-records.ts';
 import { designReviewCaptureDirectory } from '~/scripts/environment-configuration.ts';
 import { REFUND_DECISIONS, refundPrimary } from './approval-primary.ts';
-import { connectProvider, open, openStatesChat } from './chat-states-support.ts';
+import { connectProvider, holdRunStream, open, openStatesChat } from './chat-states-support.ts';
 import {
   captureForDesignReview,
   captureForDesignReviewWithPhone,
@@ -1297,8 +1298,15 @@ if (CAPTURING) {
       request,
     }) => {
       await connectProvider(page);
+      await holdRunStream(page, 'running-step', RUNNING_STEP_RUN);
       await openStatesChat(page, request, 'running-step');
-      await expect(page.locator('.chat-tool-call-timeline').first()).toBeVisible();
+      const timeline = page.locator('.chat-tool-call-timeline').first();
+      await expect(timeline.locator('.chat-tool-call-spinner')).toBeVisible();
+      await expect(timeline.locator('.chat-tool-call-row-spinner')).toBeVisible();
+      await expect(timeline.locator('[data-step-position]')).toBeVisible();
+      await expect(timeline.locator('[data-elapsed]')).toBeVisible();
+      // Nothing beside "Using …" says it has not started.
+      await expect(timeline.locator('.chat-tool-call-row .chat-tool-call-status')).toHaveCount(0);
       await captureForDesignReview(page, {
         route: '/chats/:chat',
         state: 'a step under way',

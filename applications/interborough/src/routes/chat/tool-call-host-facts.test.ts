@@ -137,6 +137,21 @@ describe('what the page says of a call beyond its messages', () => {
     ).toMatchObject({ durationMilliseconds: 400, startedAt: 1_000 });
   });
 
+  test('counts a resuming call from the decision, never from the wait before it (COR-2978)', () => {
+    const decision: ApprovalDecision = {
+      outcome: 'approved',
+      decidedBy: 'anonymous:local',
+      decidedAt: Date.parse('2026-11-02T16:46:00.000Z'),
+      decisionSurface: 'reviews',
+    };
+    expect(
+      toolCallFacts(entry({ state: 'done', decision }), {
+        decisions: { ...decisions, continuing: new Set(['call-1']) },
+        startedAt: Date.parse('2026-11-02T16:42:00.000Z'),
+      }),
+    ).toMatchObject({ status: 'approved', startedAt: decision.decidedAt });
+  });
+
   test('reads an interrupted call with the words of what it may have done, and an expired approval as expired', () => {
     expect(
       toolCallFacts(entry({ state: 'interrupted', tier: 'read-only' }), { decisions }),
@@ -265,6 +280,22 @@ describe('the words of a call that never ran, and of one resuming (COR-2723 revi
         NO_TOOLS,
       ).detail,
     ).toBe('Lookup order order-1001');
+  });
+
+  test('an input that holds an identifier is one: the tool stands alone (COR-2978)', () => {
+    const run = 'run-16-4a28f00c-d67a-4dd0-b220-77abfa2d88c4';
+    expect(
+      describeToolCall(CALL, undefined, entry({ input: run, arguments: {} }), NO_TOOLS).detail,
+    ).toBe('Lookup order');
+    // Nor does the order stand in when it is an identifier too.
+    expect(
+      describeToolCall(
+        CALL,
+        undefined,
+        entry({ input: run, arguments: { orderId: run } }),
+        NO_TOOLS,
+      ).detail,
+    ).toBe('Lookup order');
   });
 });
 
