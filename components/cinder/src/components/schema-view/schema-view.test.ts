@@ -146,6 +146,16 @@ describe('SchemaView', () => {
     expect(marks).toEqual(['text', 'object', 'text', 'text', 'number']);
   });
 
+  test('uses the known date format as a scalar text field’s type mark', () => {
+    const { container } = render(SchemaView, {
+      schema: { type: 'object', properties: { since: { type: 'string', format: 'date' } } },
+    });
+    const type = container.querySelector('.cinder-schema-view__type');
+    expect(type?.textContent).toBe('date');
+    expect(type?.getAttribute('data-cinder-kind')).toBe('text');
+    expect(container.querySelector('.cinder-schema-view__facts')?.textContent).toContain('Format: date');
+  });
+
   test('shows allowed values, the default, the format and the limits as quiet facts', () => {
     const { container } = render(SchemaView, {
       schema: {
