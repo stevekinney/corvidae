@@ -1,7 +1,7 @@
 name: COR-2876 fresh first-open list visual comparison
 on:
   push:
-    branches: [yes-chef/cor-2876-independent-first-open-f3dc3cbc3c33]
+    branches: [yes-chef/cor-2876-independent-first-open-f3dc3cbc3c33-semantic]
 permissions:
   contents: read
 jobs:
@@ -57,34 +57,37 @@ jobs:
               await expect(title).toBeVisible();
               if (width < 1280) expect(new URL(page.url()).search).toBe('');
               await page.evaluate(() => document.fonts.ready.then(() => undefined));
-              const edges = await page.evaluate((viewport) => {
-                const measure = (element: Element | undefined | null) => {
-                  if (!element) throw new Error('Expected the visible list text node');
-                  const text = Array.from(element.childNodes).find(
-                    (node) => node.nodeType === Node.TEXT_NODE && node.textContent?.trim(),
-                  );
-                  if (!text) throw new Error('Expected the actual painted text');
-                  const range = document.createRange();
-                  range.selectNodeContents(text);
-                  const box = range.getBoundingClientRect();
-                  if (box.width <= 0) throw new Error('Expected the visible text to occupy space');
-                  return box.left;
-                };
-                const pageName = viewport === 375 ? 'Settings' : 'Plugins';
-                const pageHeading = Array.from(document.querySelectorAll('h1')).find(
-                  (element) => element.textContent?.trim() === pageName && element.getClientRects().length > 0,
-                );
-                return {
-                  list: measure(document.querySelector('[data-testid="plugins-count"]')),
-                  firstRow: measure(document.querySelector('[data-plugin-row="inspectors"] .ib-plugins__row-name')),
-                  page: viewport === 1280 ? null : measure(pageHeading),
-                };
-              }, width);
-              console.log('COR-2876_FIRST_OPEN ' + JSON.stringify({ width, initial: address.pathname, finalQuery: new URL(page.url()).search, ...edges }));
               const directory = process.env.INTERBOROUGH_DESIGN_REVIEW_CAPTURE;
               if (!directory) throw new Error('Expected the hosted capture directory');
               await Bun.write(directory + '/first-open-list-' + width + '.aria.txt', await page.locator('body').ariaSnapshot());
               await captureForDesignReview(page, { route: ROUTE, state: 'fresh-first-open-list', source: SOURCE });
+              const pageTitle = width === 1280 ? null : page.getByRole('heading', {
+                level: 1,
+                name: width === 375 ? 'Settings' : 'Plugins',
+                exact: true,
+              });
+              if (pageTitle) await expect(pageTitle).toBeVisible();
+              const subjects = {
+                list: await heading.elementHandle(),
+                firstRow: await title.elementHandle(),
+                pageTitle: pageTitle ? await pageTitle.elementHandle() : null,
+              };
+              const edges = await page.evaluate(({ list, firstRow, pageTitle }) => {
+                const measure = (element: Element | null) => {
+                  if (!element) throw new Error('Expected the visible measurement subject');
+                  const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+                  for (let text = walker.nextNode(); text; text = walker.nextNode()) {
+                    if (!text.textContent?.trim()) continue;
+                    const range = document.createRange();
+                    range.selectNodeContents(text);
+                    const rectangle = range.getBoundingClientRect();
+                    if (rectangle.width > 0 && rectangle.height > 0) return rectangle.left;
+                  }
+                  throw new Error('Expected painted text in ' + element.outerHTML);
+                };
+                return { list: measure(list), firstRow: measure(firstRow), page: pageTitle ? measure(pageTitle) : null };
+              }, subjects);
+              console.log('COR-2876_FIRST_OPEN ' + JSON.stringify({ width, initial: address.pathname, finalQuery: new URL(page.url()).search, ...edges }));
             });
           }
           TYPESCRIPT
