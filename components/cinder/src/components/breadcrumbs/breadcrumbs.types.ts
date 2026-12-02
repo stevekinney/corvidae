@@ -8,6 +8,8 @@ import type { HTMLAttributes } from 'svelte/elements';
 export type BreadcrumbItem = {
   /** Visible label for the entry. */
   label: string;
+  /** Set the entry's label in Cinder's monospace font. */
+  monospace?: boolean;
   /** Link target. Omit for the current page (last entry). */
   href?: string;
   /**
@@ -35,6 +37,8 @@ export type BreadcrumbsProps = Omit<HTMLAttributes<HTMLElement>, 'class'> & {
    * A length other than the default brings its rules in a small inline `<style>`.
    */
   collapseBelow?: string | false;
+  /** Arrange the phone back link and current page on one line or stack them. Default `'inline'`. */
+  phoneLayout?: 'inline' | 'stacked';
   /**
    * Accessible name of the phone back link; `{label}` is replaced by the parent's label.
    * Default `"Back to {label}"`.
@@ -87,6 +91,11 @@ export interface BreadcrumbsSchemaProps {
    * @default "640px"
    */
   collapseBelow?: string | false;
+  /**
+   * Arrange the phone back link and current page on one line or stack them.
+   * @default "inline"
+   */
+  phoneLayout?: 'inline' | 'stacked';
   /**
    * Accessible name of the phone back link; `{label}` is replaced by the parent's label.
    * @default "Back to {label}"
