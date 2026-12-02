@@ -437,7 +437,7 @@ describe('the Hooks tab', () => {
     const row = view.container.querySelector<HTMLElement>('li[data-hook="hook-1"]');
     expect(row?.querySelector('.ib-hooks__event')?.textContent).toBe('review.approved');
     expect(row?.textContent).toContain(
-      'When a review is approved, send a webhook to audit.example.com',
+      'When a review is approved, send a webhook to https://audit.example.com/refunds',
     );
     // Delivered and on, with the time of its last delivery (row 38t).
     expect(row?.querySelector('[data-status-word="Delivered"]')).not.toBeNull();
@@ -535,20 +535,18 @@ describe('the Settings tab', () => {
         definition: { ...agent.definition, effort: 'high' },
       },
     );
-    const { findByLabelText } = mount();
-    const effort = (await findByLabelText('Effort')) as HTMLSelectElement;
-    await waitFor(() => expect(effort.value).toBe('high'));
-    expect(effort.selectedOptions[0]?.textContent?.trim()).toBe('High');
+    const { findByRole } = mount();
+    const effort = await findByRole('radio', { name: 'High' });
+    expect(effort.getAttribute('aria-checked')).toBe('true');
   });
 
   test('marks no effort for an agent whose file sets none', async () => {
     landAt('/agents/researcher/settings');
     serve({ 'bureau.agents.versions.list': () => ({ versions: [] }) }, withSettings());
-    const { findByLabelText } = mount();
-    const effort = (await findByLabelText('Effort')) as HTMLSelectElement;
-    expect(effort.value).toBe('');
-    expect(effort.selectedOptions[0]?.textContent?.trim()).toBe('None');
-    expect([...effort.options].map((option) => option.textContent?.trim())).toEqual([
+    const { findAllByRole, findByRole } = mount();
+    const effort = await findByRole('radio', { name: 'None' });
+    expect(effort.getAttribute('aria-checked')).toBe('true');
+    expect((await findAllByRole('radio')).map((option) => option.textContent?.trim())).toEqual([
       'None',
       'Low',
       'Medium',

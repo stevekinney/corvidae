@@ -198,7 +198,7 @@ describe('the Settings form (rows 38u to 38w)', () => {
     });
     const { findByRole, findByLabelText } = mount();
 
-    await fireEvent.change(await findByLabelText('Effort'), { target: { value: 'high' } });
+    await fireEvent.click(await findByRole('radio', { name: 'High' }));
     const steps = await findByLabelText('Step limit');
     await fireEvent.input(steps, { target: { value: '20' } });
     await fireEvent.blur(steps);
@@ -263,7 +263,7 @@ describe('leaving the Settings tab with changes (row 39b)', () => {
     serve();
     const { findByRole, findByLabelText } = mount();
 
-    await fireEvent.change(await findByLabelText('Effort'), { target: { value: 'high' } });
+    await fireEvent.click(await findByRole('radio', { name: 'High' }));
     const steps = await findByLabelText('Step limit');
     await fireEvent.input(steps, { target: { value: '20' } });
     await fireEvent.blur(steps);

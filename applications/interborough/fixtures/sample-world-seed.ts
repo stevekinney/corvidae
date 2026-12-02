@@ -140,8 +140,8 @@ export const SAMPLE_WORLD_CHATS = {
 /**
  * Tool runner's saved overrides, Version 1 to 4 (PageAgent's Versions list): created on Oct 12, its
  * Role rewritten on Oct 20, moved from Haiku 5.5 to Sonnet 5.5 on Oct 27, and on Oct 29 the $25
- * refund rule added with Issue refund. Asks: Lookup order Never, Issue refund Always, Triage refunds
- * On changes.
+ * refund rule added with Issue refund, its switchable models, Medium effort and a 20-step limit.
+ * Asks: Lookup order Never, Issue refund Always, Triage refunds On changes.
  */
 export const TOOL_RUNNER_VERSIONS = [
   {
@@ -193,6 +193,9 @@ export const TOOL_RUNNER_VERSIONS = [
       'triage-refunds': 'on-changes',
     },
     model: 'anthropic/claude-sonnet-5-5',
+    models: ['anthropic/claude-haiku-5-5', 'anthropic/claude-opus-5-5'],
+    effort: 'medium',
+    limits: { steps: 20 },
   },
 ] as const;
 
