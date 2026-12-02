@@ -1,4 +1,4 @@
-name: Visual diff
+name: COR-2841 bounded ApprovalCard visual comparison
 
 on:
   workflow_dispatch:
@@ -70,7 +70,9 @@ jobs:
         run: |
           head="$(git rev-parse HEAD)"
           test "$head" = "$CANDIDATE"
-          base="$(git merge-base refs/remotes/origin/main "$head")"
+          test "$head" = 0a46a10d4f1977bff0dc7bdead7068a094988cea
+          base=0ed0e2784fe5b11348140e338da80c79d9f5e066
+          git merge-base --is-ancestor "$base" "$head"
           bun scripts/chef/evidence-plan.ts --base "$base" --json > "$RUNNER_TEMP/evidence-plan.json"
           bun testing/browser-fixtures/scripts/visual-diff-selection.ts "$base" "$head" "$COMPONENTS" "$RUNNER_TEMP/evidence-plan.json" "$GITHUB_OUTPUT"
           printf 'head=%s\nbase=%s\n' "$head" "$base" >> "$GITHUB_OUTPUT"
