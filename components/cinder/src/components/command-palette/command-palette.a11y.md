@@ -30,6 +30,7 @@ Invariants asserted in tests:
 2. Exactly one `<li>` has `aria-selected="true"` when any item is active; zero when no items match.
 3. `aria-activedescendant` on the input matches the `id` of the `aria-selected` `<li>`, or is absent when no items match.
 4. Disabled items never become the active descendant — arrow keys skip them.
+5. A change of query moves the highlight back to the first enabled item, including one that mounts after the change.
 
 ## Keyboard Contract
 
