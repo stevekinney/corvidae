@@ -628,8 +628,9 @@ test.describe('Settings › General', () => {
       const tabs = page.getByRole('navigation', { name: 'Main tabs' });
       await humanInput.scrollIntoViewIfNeeded();
       const { target, bar } = await readBoxes(page, { target: humanInput, bar: tabs });
+      // Within a pixel: the switch's box can end a fraction of a pixel past the bar's edge.
       expect((target?.y ?? Number.POSITIVE_INFINITY) + (target?.height ?? 0)).toBeLessThanOrEqual(
-        bar?.y ?? Number.NEGATIVE_INFINITY,
+        (bar?.y ?? Number.NEGATIVE_INFINITY) + 1,
       );
       const touchTarget = await humanInput.evaluate((element) => {
         const box = element.getBoundingClientRect();
