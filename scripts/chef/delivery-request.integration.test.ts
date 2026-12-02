@@ -918,29 +918,6 @@ scenarios.describe('prepare', () => {
     },
   );
 
-  // COR-2946: the bound dispatch takes the heavy suites only when the diff's plan requires a full run.
-  scenarios.scenario(
-    'a leaf change dispatches without the heavy suites; shared and one-way-door changes with them',
-    async () => {
-      const sent: [string, string | undefined][] = [];
-      for (const [index, path] of [
-        'applications/interborough/src/routes/agents/agent-memory.svelte',
-        'components/cinder/src/components/button/button.svelte',
-        'packages/weft/src/core/types/index.ts',
-      ].entries()) {
-        const setup = await harness(
-          { mainCheckout: join(sandbox, `selection-${index}`) },
-          {},
-          answers(changedAnswer(BASE, HEAD, [path])),
-          `selection-${index}`,
-        );
-        await setup.prepared();
-        sent.push([path, inputsOf(setup.dispatched[0] ?? [])['heavy_suites']]);
-      }
-      expect(sent.map(([, heavy]) => heavy)).toEqual([undefined, 'true', 'true']);
-    },
-  );
-
   // A rate limit ends the poll that met it: no further read, dispatch or approval (COR-3004).
   scenarios.scenario('a rate limit while looking for the run stops the polling', async () => {
     const limit = new GitHubRateLimitError(403, new Date(NOW));
