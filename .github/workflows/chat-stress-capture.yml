@@ -1,0 +1,86 @@
+# Runs the Chat stress capture (`testing/browser-fixtures/scripts/capture-chat-stress.ts`,
+# `documentation/repository/chat-stress-capture.md`) on a GitHub runner and uploads its gallery,
+# manifest, summary and source identity (the captured SHA), so the 425 primaries of the 85 cases at the
+# five default profiles have a hosted path instead of a developer host (COR-2728):
+#
+#   gh workflow run chat-stress-capture.yml --ref <branch>
+#   gh run download <run id> --name chat-stress-capture-<run id> --dir tmp/chat-stress/<run id>
+#
+# It runs in the image of the other browser suites, so the fonts, and with them the layout, are the
+# ones the layout measurements expect. The capture's own exit code decides the job; the upload runs
+# either way, so a failed gallery (which says Failed at its top) is still there to read. A dispatch
+# captures its own ref. `testing/browser-fixtures/scripts/browser-suites-workflow.test.ts` keeps the
+# image tag equal to the Playwright that `bun.lock` resolves.
+name: Chat stress capture
+
+on:
+  workflow_dispatch:
+    inputs:
+      cases:
+        description: Capture just these cases, for example 9,10,14-15. Empty captures all 85.
+        type: string
+        required: false
+        default: ''
+      supplemental:
+        description: Add the 390 dark phone profile.
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+env:
+  TURBO_TELEMETRY_DISABLED: '1'
+  DO_NOT_TRACK: '1'
+
+jobs:
+  capture:
+    name: Capture
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    # The image ships the Chromium the lockfile's Playwright launches, so there is no browser install.
+    container:
+      image: mcr.microsoft.com/playwright:v1.63.0-jammy
+    steps:
+      # The image has neither Git (which `actions/checkout` needs for a repository rather than a
+      # tarball) nor `unzip` (which `setup-bun` needs).
+      - run: apt-get update && apt-get install -y --no-install-recommends git unzip make g++ python3
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - name: Verify Git checkout in the container
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          git -C "$GITHUB_WORKSPACE" rev-parse --verify HEAD
+      - run: bun install --frozen-lockfile
+      # Inputs reach the shell through the environment, never by interpolation into the script.
+      - name: Capture
+        shell: bash
+        env:
+          CAPTURE_CASES: ${{ inputs.cases }}
+          CAPTURE_SUPPLEMENTAL: ${{ inputs.supplemental }}
+        run: |
+          arguments=(--out "$GITHUB_WORKSPACE/chat-stress-capture")
+          if [[ -n "$CAPTURE_CASES" ]]; then
+            if [[ ! "$CAPTURE_CASES" =~ ^[0-9]+(-[0-9]+)?(,[0-9]+(-[0-9]+)?)*$ ]]; then
+              echo "cases must be numbers and ranges such as 9,10,14-15, not '$CAPTURE_CASES'" >&2
+              exit 1
+            fi
+            arguments+=(--cases "$CAPTURE_CASES")
+          fi
+          if [[ "$CAPTURE_SUPPLEMENTAL" == 'true' ]]; then
+            export CHAT_STRESS_SUPPLEMENTAL=1
+          fi
+          bun run capture:chat-stress -- "${arguments[@]}"
+      # A failed upload must not hide the capture's own conclusion, so it does not fail the job.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ always() }}
+        continue-on-error: true
+        with:
+          name: chat-stress-capture-${{ github.run_id }}
+          path: chat-stress-capture/
+          retention-days: 7
+          if-no-files-found: warn
