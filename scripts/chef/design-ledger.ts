@@ -233,7 +233,7 @@ export async function searchIssues(client: LinearClient, term: string): Promise<
 }
 
 /** One issue's hold on a row, as the issue-derived fallback preserves it. */
-export interface RowOwner {
+interface RowOwner {
   issue: string;
   coverage: 'criterion' | 'deferred' | 'context';
   /** The issue's criteria lines, or its deferral line, naming the row. */
@@ -336,7 +336,8 @@ async function recordedParts(
   issue: string,
   canvas: string,
 ): Promise<RecordedPart[]> {
-  return (await fetchComments(client, issue)).flatMap((comment) => {
+  const comments = await fetchComments(client, issue);
+  return comments.flatMap((comment) => {
     const [first = '', ...rest] = comment.body.split('\n');
     const header = partHeader.exec(first.trim());
     if (header === null || header[1] !== canvas) return [];
@@ -419,9 +420,8 @@ async function recordSource(
 ): Promise<string> {
   const lines = sourceLines(source);
   const sha256 = checksumOf(lines);
-  const existing = (await recordedParts(client, issue, source.canvas)).filter(
-    (part) => part.revision === source.revision,
-  );
+  const parts = await recordedParts(client, issue, source.canvas);
+  const existing = parts.filter((part) => part.revision === source.revision);
   if (existing.some((part) => part.sha256 !== sha256))
     throw new LinearError(
       `${issue}: revision ${source.revision} is already recorded with other content; record a new revision.`,

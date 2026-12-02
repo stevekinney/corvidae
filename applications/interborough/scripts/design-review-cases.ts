@@ -27,10 +27,9 @@ export interface CaptureInputs {
   readonly expectation: string | null;
 }
 
-export type CaseOutcome =
-  'passed' | 'failed' | 'skipped' | 'infrastructure' | 'interrupted' | 'unstarted';
+type CaseOutcome = 'passed' | 'failed' | 'skipped' | 'infrastructure' | 'interrupted' | 'unstarted';
 
-export interface CaptureArtifact {
+interface CaptureArtifact {
   readonly path: string;
   readonly sha256: string;
 }
@@ -153,7 +152,7 @@ export async function recordScheme(
 }
 
 /** Why `previous` cannot be reused by a run with `current` inputs, or nothing. */
-export function inputsProblem(previous: CaptureInputs, current: CaptureInputs): string | undefined {
+function inputsProblem(previous: CaptureInputs, current: CaptureInputs): string | undefined {
   if (current.revision === '' || previous.revision === '')
     return 'the source revision of a capture could not be read, so nothing can be reused';
   if (!current.clean || !previous.clean)

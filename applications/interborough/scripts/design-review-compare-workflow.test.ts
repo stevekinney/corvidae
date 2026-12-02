@@ -1124,3 +1124,23 @@ describe('the comparison intent: a control and an expected fixture change (COR-2
     expect(resolve?.run).toContain('needs a candidate that differs from its merge base');
   });
 });
+
+test('a declared expectation is checked before any capture and covered after the merge (COR-2986)', () => {
+  const script = 'design-review-source-receipts.ts';
+  expect(Object.keys(capture.on['workflow_dispatch']?.inputs ?? {})).toContain('expectation');
+  for (const [job, command] of [
+    ['plan', 'check'],
+    ['merge', 'cover'],
+  ] as const) {
+    const step = capture.jobs[job]?.steps?.find((candidate) =>
+      candidate.run?.includes(`${script}" ${command}`),
+    );
+    expect(step?.env?.['CAPTURE_EXPECTATION']).toBe('${{ inputs.expectation }}');
+    // The dispatching revision's rules judge it, never the candidate's.
+    expect(step?.run).toContain('$GITHUB_WORKSPACE/tooling/');
+  }
+  const render = capture.jobs['capture']?.steps?.find((step) => step.env?.['ARCHIVED_SOURCE']);
+  // A declared expectation always renders from an archive of the exact revision.
+  expect(render?.env?.['ARCHIVED_SOURCE']).toContain("inputs.expectation != ''");
+  expect(render?.env?.['CAPTURE_REF']).toContain('github.sha');
+});

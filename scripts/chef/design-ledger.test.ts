@@ -147,7 +147,7 @@ function programme(issues: ReturnType<typeof issue>[]) {
   const comments: { id: string; issue: string; body: string; createdAt: string }[] = [];
   const reply = (data: unknown) => new Response(JSON.stringify({ data }), { status: 200 });
   const fetch: FetchLike = async (_url, init) => {
-    const { query, variables } = JSON.parse(String(init.body)) as {
+    const { query, variables } = JSON.parse(typeof init.body === 'string' ? init.body : '{}') as {
       query: string;
       variables: Record<string, string>;
     };
@@ -308,7 +308,8 @@ describe('recorded design sources', () => {
     const linear = programme(issues());
     const arguments_ = [...record, '--from-issues', '--revision', '11'];
     await run(arguments_, linear.dependencies);
-    expect((await run(arguments_, linear.dependencies)).code).toBe(0);
+    const repeated = await run(arguments_, linear.dependencies);
+    expect(repeated.code).toBe(0);
     expect(linear.comments).toHaveLength(1);
     linear.issues.push(issue('COR-3', `${link}\n\n## Acceptance criteria\n\n- [ ] 31a: new.`));
     const changed = await run(arguments_, linear.dependencies);
@@ -333,7 +334,8 @@ describe('recorded design sources', () => {
     }
     expect(linear.comments.length).toBeGreaterThan(1);
     const read = () => readRecordedSource(createClient(linear.dependencies), 'COR-9', canvas);
-    expect((await read()).rows).toHaveLength(900);
+    const whole = await read();
+    expect(whole.rows).toHaveLength(900);
     const [first, ...rest] = linear.comments.splice(0);
     linear.comments.push(...rest);
     expect(await throwingRejectionOf(read())).toThrow('is missing part');

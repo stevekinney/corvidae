@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test';
+import { rejectionOf } from '../../testing/testing/src/helpers/promise-outcome.ts';
 import { createGitHubCiEvidenceProvider } from './ci-evidence-github.ts';
 import { ciEvidenceRequestKey, type CiEvidenceRequest } from './ci-evidence.ts';
 import { createGitHubEvidenceTransport, type RawCommandTransport } from './evidence-provider.ts';
@@ -114,10 +115,10 @@ describe('GitHub rate limits are recognized with their retry time (COR-3004)', (
   test('other commands and artifact bytes are passed through untouched', () => {
     const { commands, raw } = limitedTransport(() => ({ code: 0, stdout: 'bytes', stderr: '' }));
     const wrapped = rateLimitedRaw(raw);
-    wrapped.run(['gh', 'workflow', 'run', 'main.yml']);
+    wrapped.run(['gh', 'workflow', 'run', 'design-review-capture.yml']);
     wrapped.run(['gh', 'api', 'repos/o/r/actions/artifacts/1/zip']);
     expect(commands).toEqual([
-      ['gh', 'workflow', 'run', 'main.yml'],
+      ['gh', 'workflow', 'run', 'design-review-capture.yml'],
       ['gh', 'api', 'repos/o/r/actions/artifacts/1/zip'],
     ]);
   });
@@ -138,13 +139,15 @@ const identity = {
 const request: CiEvidenceRequest = { ...identity, requestKey: ciEvidenceRequestKey(identity) };
 
 describe('a rate limit ends the evidence reads (COR-3004)', () => {
+  // spawn-free: `limitedTransport` answers every `gh` command in process.
   test('the provider stops at the first limited read', async () => {
     const { commands, raw } = limitedTransport();
     const provider = createGitHubCiEvidenceProvider({ repository: 'o/r', raw });
-    await expect(provider.findRuns(request)).rejects.toBeInstanceOf(GitHubRateLimitError);
+    expect(await rejectionOf(provider.findRuns(request))).toBeInstanceOf(GitHubRateLimitError);
     expect(commands).toHaveLength(1);
   });
 
+  // spawn-free: `limitedTransport` answers every `gh` command in process.
   test('a failed run whose jobs are limited is not reported as an unexplained failure', async () => {
     const ok = (value: unknown) => ({ code: 0, stdout: JSON.stringify(value), stderr: '' });
     const run = {
@@ -168,9 +171,10 @@ describe('a rate limit ends the evidence reads (COR-3004)', () => {
       return ok(run);
     });
     const provider = createGitHubCiEvidenceProvider({ repository: 'o/r', raw });
-    await expect(provider.findRuns(request)).rejects.toBeInstanceOf(GitHubRateLimitError);
+    expect(await rejectionOf(provider.findRuns(request))).toBeInstanceOf(GitHubRateLimitError);
   });
 
+  // spawn-free: `limitedTransport` answers every `gh` command in process.
   test('the transport does not try a second endpoint for a limited first page', () => {
     const ok = {
       code: 0,

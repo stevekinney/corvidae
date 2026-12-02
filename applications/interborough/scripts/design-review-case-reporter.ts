@@ -34,7 +34,7 @@ const LOST_BROWSER =
 const LOCAL_PORT = /(?:localhost|127\.0\.0\.1|\[::1\]):(\d{2,5})/u;
 
 /** A case's identity: its file, describes and title, as `test.info().titlePath` also names it. */
-export const caseIdentity = (titlePath: readonly string[]): string => titlePath.join(' › ');
+const caseIdentity = (titlePath: readonly string[]): string => titlePath.join(' › ');
 
 /** Whether anything accepts a connection on `port` of this machine. */
 function accepts(port: number): Promise<boolean> {

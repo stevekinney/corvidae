@@ -116,7 +116,7 @@ interface MissingScreen {
   readonly theme: string;
 }
 
-export interface CaptureCoverage {
+interface CaptureCoverage {
   readonly candidate: string;
   readonly specification: string;
   readonly case: string;
@@ -150,7 +150,7 @@ async function manifestLines(out: string, problems: string[]): Promise<Record<st
  * clean, every scheme's render receipt names this revision, case and fixture, every line is from the
  * declared specification, and each declared screen has exactly one viewport image on disk.
  */
-export async function writeCoverage(options: {
+async function writeCoverage(options: {
   readonly out: string;
   readonly shardsDirectory: string;
   readonly sha: string;

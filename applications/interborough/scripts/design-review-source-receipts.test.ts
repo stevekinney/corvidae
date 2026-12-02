@@ -189,35 +189,3 @@ describe('a named hosted capture with a declared expectation (COR-2986)', () => 
     expect(typeof parseExpectation(JSON.stringify(declared), selection)).toBe('object');
   });
 });
-
-describe('the capture workflow binds the expectation (COR-2986)', () => {
-  type Step = { if?: string; env?: Record<string, string>; run?: string };
-  const workflow = async () =>
-    Bun.YAML.parse(
-      await Bun.file(
-        new URL('../../../.github/workflows/design-review-capture.yml', import.meta.url),
-      ).text(),
-    ) as {
-      on: { workflow_dispatch: { inputs: Record<string, unknown> } };
-      jobs: Record<string, { steps: Step[] }>;
-    };
-
-  test('it is checked before any capture and covered after the merge', async () => {
-    const { on, jobs } = await workflow();
-    expect(Object.keys(on.workflow_dispatch.inputs)).toContain('expectation');
-    const check = jobs['plan']?.steps.find((step) =>
-      step.run?.includes('design-review-source-receipts.ts" check'),
-    );
-    const cover = jobs['merge']?.steps.find((step) =>
-      step.run?.includes('design-review-source-receipts.ts" cover'),
-    );
-    for (const step of [check, cover]) {
-      expect(step?.env?.['CAPTURE_EXPECTATION']).toBe('${{ inputs.expectation }}');
-      expect(step?.run).toContain('$GITHUB_WORKSPACE/tooling/');
-    }
-    const render = jobs['capture']?.steps.find((step) => step.env?.['ARCHIVED_SOURCE']);
-    // A declared expectation always renders from an archive of the exact revision.
-    expect(render?.env?.['ARCHIVED_SOURCE']).toContain("inputs.expectation != ''");
-    expect(render?.env?.['CAPTURE_REF']).toContain('github.sha');
-  });
-});

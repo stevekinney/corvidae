@@ -131,11 +131,11 @@ function coverageProblem(capture: string, head: string): string | undefined {
   if (!(typeof coverage.expected === 'number' && coverage.expected > 0))
     return `${capture} expected no captures, so its coverage proves nothing`;
   const { candidate, problems } = coverage;
-  if (
-    candidate !== undefined &&
-    (typeof candidate !== 'string' || !candidate.toLowerCase().startsWith(head))
-  )
-    return `${capture} captured ${String(candidate)}, not --head ${head}: capture the head being reviewed`;
+  if (candidate !== undefined) {
+    const captured = typeof candidate === 'string' ? candidate : 'an unreadable revision';
+    if (!captured.toLowerCase().startsWith(head))
+      return `${capture} captured ${captured}, not --head ${head}: capture the head being reviewed`;
+  }
   if (coverage.complete) return undefined;
   const list = Array.isArray(coverage.missing) ? (coverage.missing as { width?: unknown }[]) : [];
   if (Array.isArray(problems) && problems.length > 0)

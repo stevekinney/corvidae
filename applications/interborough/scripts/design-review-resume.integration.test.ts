@@ -4,7 +4,8 @@
  * the merge are the real ones; only Playwright is stood in for, by a driver that runs each listed
  * case against the host and reports it as Playwright would.
  */
-import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
+import { outcomeOf, rethrow, spawnWithHangGuard } from '@lostgradient/testing';
+import { expect, test } from 'bun:test';
 import { existsSync } from 'node:fs';
 import { cp, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -25,14 +26,11 @@ interface Host {
 
 /** A fixture host in a process of its own, on a port it chooses. */
 async function startHost(): Promise<Host> {
-  const child = Bun.spawn(
-    [
-      process.execPath,
-      '-e',
-      "const server = Bun.serve({ port: 0, fetch: () => new Response('ready') }); console.log(server.port);",
-    ],
-    { stdin: 'ignore', stdout: 'pipe', stderr: 'inherit' },
-  );
+  const child = spawnWithHangGuard([
+    'bun',
+    '-e',
+    "const server = Bun.serve({ port: 0, fetch: () => new Response('ready') }); console.log(server.port);",
+  ]);
   const reader = child.stdout.getReader();
   let text = '';
   while (!text.includes('\n')) {
@@ -79,6 +77,11 @@ function playwright(host: Host, ran: string[], stopHostBefore?: string): Capture
         },
       });
       reporter.onBegin({ rootDir: '/tests' }, { allTests: () => reported });
+      const append = async (name: string, line: unknown) => {
+        const path = join(out, name);
+        const earlier = (await Bun.file(path).exists()) ? await readFile(path, 'utf8') : '';
+        await writeFile(path, `${earlier}${JSON.stringify(line)}\n`);
+      };
       let failed = false;
       for (const entry of reported) {
         if (stopped) break;
@@ -89,25 +92,19 @@ function playwright(host: Host, ran: string[], stopHostBefore?: string): Capture
           const slug = `${entry.title.replaceAll(' ', '-')}-${scheme}`;
           const viewport = `screens/${slug}.png`;
           await Bun.write(join(out, viewport), `${await page.text()} ${slug}`);
-          const line = {
+          await append('manifest.jsonl', {
             source: '15-view-states.spec.ts',
             route: '/agents',
             state: entry.title,
             width: 1280,
             colorScheme: scheme,
             viewport,
-          };
-          const manifest = join(out, 'manifest.jsonl');
-          const earlier = (await Bun.file(manifest).exists())
-            ? await readFile(manifest, 'utf8')
-            : '';
-          await writeFile(manifest, `${earlier}${JSON.stringify(line)}\n`);
-          const taken = join(out, 'case-captures.jsonl');
-          const cases = (await Bun.file(taken).exists()) ? await readFile(taken, 'utf8') : '';
-          await writeFile(
-            taken,
-            `${cases}${JSON.stringify({ case: `${FILE} › ${entry.title}`, scheme, viewport })}\n`,
-          );
+          });
+          await append('case-captures.jsonl', {
+            case: `${FILE} › ${entry.title}`,
+            scheme,
+            viewport,
+          });
           reporter.onTestEnd(entry, { status: 'passed' });
         } catch {
           failed = true;
@@ -125,30 +122,21 @@ function playwright(host: Host, ran: string[], stopHostBefore?: string): Capture
   };
 }
 
-let root = '';
-let first: Host;
-let second: Host;
-beforeAll(async () => {
-  root = await mkdtemp(join(tmpdir(), 'design-review-resume-'));
-});
-afterAll(async () => {
-  await first?.stop();
-  await second?.stop();
-  await rm(root, { recursive: true, force: true });
-});
-
-const arguments_ = (out: string, ...more: string[]) => [
+const read = async <T>(path: string): Promise<T> => JSON.parse(await readFile(path, 'utf8')) as T;
+const outcomes = (cases: CaptureCases, scheme: string) =>
+  cases.schemes[scheme]?.map((record) => [record.titles[0], record.outcome]);
+const arguments_ = (scheme: string, out: string, ...more: string[]) => [
   '--out',
   out,
   '--scheme',
-  'light',
+  scheme,
   '--specs',
   'states',
   ...more,
 ];
 
 /** The merge a hosted run makes of one scheme's one shard. */
-async function merge(attempt: string, name: string) {
+async function merge(root: string, attempt: string, name: string) {
   const shardsDirectory = join(root, `${name}-shards`);
   await cp(attempt, join(shardsDirectory, 'capture-light-1'), { recursive: true });
   return mergeShards({
@@ -158,17 +146,34 @@ async function merge(attempt: string, name: string) {
     shardCount: 1,
   });
 }
-const read = async <T>(path: string): Promise<T> => JSON.parse(await readFile(path, 'utf8')) as T;
-const outcomes = (cases: CaptureCases, scheme: string) =>
-  cases.schemes[scheme]?.map((record) => [record.titles[0], record.outcome]);
 
-describe('an interrupted design capture resumes (COR-3015)', () => {
-  test('stops at the lost host, then reuses what finished and runs only the rest', async () => {
+/** Runs `scenario` with its own directory, and stops every host it started. */
+async function withHosts(
+  scenario: (root: string, start: () => Promise<Host>) => Promise<void>,
+): Promise<void> {
+  const root = await mkdtemp(join(tmpdir(), 'design-review-resume-'));
+  const hosts: Host[] = [];
+  try {
+    await scenario(root, async () => {
+      const host = await startHost();
+      hosts.push(host);
+      return host;
+    });
+  } finally {
+    for (const host of hosts) await host.stop();
+    await rm(root, { recursive: true, force: true });
+  }
+}
+
+// The real hosts start at module scope, off Bun's per-test clock; each test rethrows its own.
+const interruptedAndResumed = await outcomeOf(() =>
+  withHosts(async (root, start) => {
+    const light = (out: string, ...more: string[]) => arguments_('light', out, ...more);
     const attempt = join(root, 'attempt-1');
-    first = await startHost();
+    const first = await start();
     const ranFirst: string[] = [];
     expect(
-      await captureDesignReview(arguments_(attempt), playwright(first, ranFirst, 'agents failed')),
+      await captureDesignReview(light(attempt), playwright(first, ranFirst, 'agents failed')),
     ).toBe(1);
     // The dead host stopped the shard: the fourth case never ran.
     expect(ranFirst).toEqual(['agents ready', 'agents empty', 'agents failed']);
@@ -189,21 +194,18 @@ describe('an interrupted design capture resumes (COR-3015)', () => {
       cases: { passed: 2, infrastructure: 1, unstarted: 1 },
     });
     // The merge still refuses the interrupted attempt as it is.
-    expect((await merge(attempt, 'merged-interrupted')).clean).toBe(false);
+    expect((await merge(root, attempt, 'merged-interrupted')).clean).toBe(false);
 
     // A copy whose first frame was lost: that case is incomplete and runs again.
     const damaged = join(root, 'damaged');
     await cp(attempt, damaged, { recursive: true });
     await rm(join(damaged, 'screens/agents-ready-light.png'));
 
-    second = await startHost();
+    const second = await start();
     const ranSecond: string[] = [];
     const resumed = join(root, 'attempt-2');
     expect(
-      await captureDesignReview(
-        arguments_(resumed, '--resume', attempt),
-        playwright(second, ranSecond),
-      ),
+      await captureDesignReview(light(resumed, '--resume', attempt), playwright(second, ranSecond)),
     ).toBe(0);
     expect(ranSecond).toEqual(['agents failed', 'agents loading']);
     expect(await read(join(resumed, 'summary.json'))).toMatchObject({
@@ -217,7 +219,7 @@ describe('an interrupted design capture resumes (COR-3015)', () => {
     );
     // The first attempt's receipt is as it was.
     expect(await read(join(attempt, 'summary.json'))).toEqual(receipt);
-    expect(await merge(resumed, 'merged')).toMatchObject({
+    expect(await merge(root, resumed, 'merged')).toMatchObject({
       captures: 4,
       clean: true,
       problems: [],
@@ -226,7 +228,7 @@ describe('an interrupted design capture resumes (COR-3015)', () => {
     const ranDamaged: string[] = [];
     expect(
       await captureDesignReview(
-        arguments_(join(root, 'attempt-3'), '--resume', damaged),
+        light(join(root, 'attempt-3'), '--resume', damaged),
         playwright(second, ranDamaged),
       ),
     ).toBe(0);
@@ -245,7 +247,7 @@ describe('an interrupted design capture resumes (COR-3015)', () => {
         sourceRevision: () => ({ revision, clean }),
       };
       expect(
-        await captureDesignReview(arguments_(refused, '--resume', attempt, ...extra), environment),
+        await captureDesignReview(light(refused, '--resume', attempt, ...extra), environment),
       ).toBe(2);
       expect(ran).toEqual([]);
       expect(existsSync(refused)).toBe(false);
@@ -253,25 +255,18 @@ describe('an interrupted design capture resumes (COR-3015)', () => {
     const manifest = await readFile(join(attempt, 'manifest.jsonl'), 'utf8');
     await writeFile(join(damaged, 'manifest.jsonl'), `${manifest}${manifest}`);
     expect(
-      await captureDesignReview(arguments_(refused, '--resume', damaged), playwright(second, [])),
+      await captureDesignReview(light(refused, '--resume', damaged), playwright(second, [])),
     ).toBe(2);
-  });
+  }),
+);
 
-  test('a host lost in the first scheme leaves the second unstarted by name, then runs it', async () => {
+const secondSchemeUnstarted = await outcomeOf(() =>
+  withHosts(async (root, start) => {
+    const both = (out: string, ...more: string[]) => arguments_('both', out, ...more);
     const attempt = join(root, 'both-1');
-    const host = await startHost();
     const ranFirst: string[] = [];
-    const both = (out: string, ...more: string[]) => [
-      '--out',
-      out,
-      '--scheme',
-      'both',
-      '--specs',
-      'states',
-      ...more,
-    ];
     expect(
-      await captureDesignReview(both(attempt), playwright(host, ranFirst, 'agents empty')),
+      await captureDesignReview(both(attempt), playwright(await start(), ranFirst, 'agents empty')),
     ).toBe(1);
     expect(ranFirst).toEqual(['agents ready', 'agents empty']);
     const interrupted = await read<CaptureCases>(join(attempt, 'cases.json'));
@@ -281,9 +276,17 @@ describe('an interrupted design capture resumes (COR-3015)', () => {
     expect(
       await captureDesignReview(
         both(join(root, 'both-2'), '--resume', attempt),
-        playwright(second, ranSecond),
+        playwright(await start(), ranSecond),
       ),
     ).toBe(0);
     expect(ranSecond).toEqual([...TITLES.slice(1), ...TITLES]);
-  });
+  }),
+);
+
+test('stops at the lost host, then reuses what finished and runs only the rest (COR-3015)', () => {
+  rethrow(interruptedAndResumed);
+});
+
+test('a host lost in the first scheme leaves the second unstarted by name, then runs it', () => {
+  rethrow(secondSchemeUnstarted);
 });
