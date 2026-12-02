@@ -10,10 +10,10 @@
    */
   import { Button, Card, copyToClipboard, StatusDot } from '@lostgradient/cinder';
 
-  import { PLUGINS_COPY } from '../../../app/copy/plugins.ts';
-  import { showToast } from '../../../app/toast-host.svelte';
-  import type { PluginProblem, PluginStanding } from '../../../lib/host-plugins.ts';
-  import { router } from '../../../lib/router.svelte.ts';
+  import { PLUGINS_COPY } from '~/src/application/copy/plugins.ts';
+  import { showToast } from '~/src/application/toast-host.svelte';
+  import type { PluginProblem, PluginStanding } from '~/src/lib/host-plugins.ts';
+  import { router } from '~/src/lib/router.svelte.ts';
   import { problemView } from './plugin-problems.ts';
 
   interface Props {

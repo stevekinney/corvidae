@@ -4,8 +4,8 @@
  */
 import { describe, expect, test } from 'bun:test';
 
-import { taskFixture } from '../../../lib/bureau-fixtures.test-support.ts';
-import { dayStamp } from '../../../lib/format/clock.ts';
+import { taskFixture } from '~/src/lib/bureau-fixtures.test-support.ts';
+import { dayStamp } from '~/src/lib/format/clock.ts';
 import { runInspectorRows } from './run-inspector.ts';
 
 function valuesOf(rows: ReturnType<typeof runInspectorRows>): Record<string, string> {

@@ -20,14 +20,14 @@
   import { Banner, Button, type ButtonVariant } from '@lostgradient/cinder';
   import { RotateCw, TriangleAlert } from '@lucide/svelte';
 
-  import { RESTART_COPY } from '../../app/copy/restart.ts';
-  import { SETTINGS_COPY } from '../../app/copy/settings.ts';
-  import type { HostRestartFlow } from '../../app/restart/host-restart-flow.svelte.ts';
-  import RestartBackBanner from '../../app/restart/restart-back-banner.svelte';
-  import RestartConfirmDialog from '../../app/restart/restart-confirm-dialog.svelte';
-  import RestartDialog from '../../app/restart/restart-dialog.svelte';
-  import type { SettingsSnapshot } from '../../lib/bureau-settings.ts';
-  import { phoneViewport } from '../../lib/phone-viewport.svelte.ts';
+  import { RESTART_COPY } from '~/src/application/copy/restart.ts';
+  import { SETTINGS_COPY } from '~/src/application/copy/settings.ts';
+  import type { HostRestartFlow } from '~/src/application/restart/host-restart-flow.svelte.ts';
+  import RestartBackBanner from '~/src/application/restart/restart-back-banner.svelte';
+  import RestartConfirmDialog from '~/src/application/restart/restart-confirm-dialog.svelte';
+  import RestartDialog from '~/src/application/restart/restart-dialog.svelte';
+  import type { SettingsSnapshot } from '~/src/lib/bureau-settings.ts';
+  import { phoneViewport } from '~/src/lib/phone-viewport.svelte.ts';
   import { settingLabel } from './settings-controls.ts';
   import type { SettingsRevert } from './settings-revert.svelte.ts';
 

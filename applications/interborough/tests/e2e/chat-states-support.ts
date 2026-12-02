@@ -14,9 +14,9 @@ import {
   tasksOf,
   threadOf,
   type StatesChat,
-} from '../../fixtures/chat-states.ts';
-import { SAMPLE_NOW } from '../../fixtures/sample-now.ts';
-import { SAMPLE_WORLD_THREADS } from '../../fixtures/sample-world-records.ts';
+} from '~/fixtures/chat-states.ts';
+import { SAMPLE_NOW } from '~/fixtures/sample-now.ts';
+import { SAMPLE_WORLD_THREADS } from '~/fixtures/sample-world-records.ts';
 import { E2E_SHOWCASE_URL } from './e2e-constants.ts';
 import { expandToolCalls } from './expand-tool-calls.ts';
 import { expect } from './fixtures.ts';

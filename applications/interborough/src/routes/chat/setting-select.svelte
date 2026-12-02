@@ -19,8 +19,8 @@
    */
   import { Select } from '@lostgradient/cinder';
 
-  import type { SteerOutcome } from '../../lib/bureau-client.ts';
-  import { createPendingCommandKey } from '../../lib/pending-command-key.ts';
+  import type { SteerOutcome } from '~/src/lib/bureau-client.ts';
+  import { createPendingCommandKey } from '~/src/lib/pending-command-key.ts';
   import { changeSetting, type SteerNotices } from './steer-change.ts';
 
   interface SettingSelectProps {

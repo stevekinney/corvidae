@@ -9,7 +9,7 @@ import {
   PostMessageTransport,
   type McpUiResourceCsp,
 } from '@modelcontextprotocol/ext-apps/app-bridge';
-import { pluginToolCaller } from '../../src/lib/host-panels.ts';
+import { pluginToolCaller } from '~/src/lib/host-panels.ts';
 import type { RawToolResult, ReferenceHost } from './reference-host.types.ts';
 
 function policy(csp: McpUiResourceCsp): string {

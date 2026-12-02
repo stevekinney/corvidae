@@ -70,10 +70,10 @@ import {
   ASSET_PART_EVENT_NAME,
   ASSET_PARTS_METADATA_KEY,
   type AssetPartReference,
-} from '../../lib/bureau-assets.ts';
-import { BUREAU_PATH, getThreadMessages, type Fetcher } from '../../lib/bureau-client.ts';
-import type { BureauClock } from '../../lib/bureau-clock.ts';
-import { getLastRun, getTask, listChildRuns, type TaskView } from '../../lib/bureau-tasks.ts';
+} from '~/src/lib/bureau-assets.ts';
+import { BUREAU_PATH, getThreadMessages, type Fetcher } from '~/src/lib/bureau-client.ts';
+import type { BureauClock } from '~/src/lib/bureau-clock.ts';
+import { getLastRun, getTask, listChildRuns, type TaskView } from '~/src/lib/bureau-tasks.ts';
 import { acknowledgeEvent, readEvents } from './ag-ui-events.ts';
 import {
   FOLLOW_UP_METADATA_KEY,

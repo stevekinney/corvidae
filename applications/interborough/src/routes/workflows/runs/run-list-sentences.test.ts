@@ -6,8 +6,8 @@
 import { HttpClientError } from '@lostgradient/weft';
 import { describe, expect, test } from 'bun:test';
 
-import { TASK_COPY } from '../../../app/copy/tasks.ts';
-import { ServerUnreachableError } from '../../../lib/faults.ts';
+import { TASK_COPY } from '~/src/application/copy/tasks.ts';
+import { ServerUnreachableError } from '~/src/lib/faults.ts';
 import { runListFailure, runNoMatchDescription, startedByPhrase } from './run-list-states.ts';
 import { STARTED_BY_KINDS } from './started-by.ts';
 

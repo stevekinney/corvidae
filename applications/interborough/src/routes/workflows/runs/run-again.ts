@@ -8,10 +8,10 @@
  *
  * Pure, so each kind of run is a row in a table test and the page only hands it what it has read.
  */
-import type { TaskView } from '../../../lib/bureau-tasks.ts';
-import { isBuiltInWorkflow } from '../../../lib/workflow-type-name.ts';
-import { workflowRunSetupPath } from '../../../lib/workflow-type-paths.ts';
-import { newChatPath } from '../../agents/agent-presentation.ts';
+import type { TaskView } from '~/src/lib/bureau-tasks.ts';
+import { isBuiltInWorkflow } from '~/src/lib/workflow-type-name.ts';
+import { workflowRunSetupPath } from '~/src/lib/workflow-type-paths.ts';
+import { newChatPath } from '~/src/routes/agents/agent-presentation.ts';
 
 /** What Run again does when it is chosen. */
 export type RunAgainKind =

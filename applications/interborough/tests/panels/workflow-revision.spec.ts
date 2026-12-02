@@ -9,8 +9,8 @@ import { workflowRevisionReview } from '@lostgradient/plugin-inspectors';
 import type { McpUiHostContext, McpUiResourceCsp } from '@modelcontextprotocol/ext-apps/app-bridge';
 import { expect, test, type Page } from '@playwright/test';
 
-import { buildPanelPage } from '../../src/host/panel-build.ts';
-import { MCP_APP_UI_META } from '../../src/host/panel-mounts.ts';
+import { buildPanelPage } from '~/src/host/panel-build.ts';
+import { MCP_APP_UI_META } from '~/src/host/panel-mounts.ts';
 import { expectFollowsHost, hostContextFor, SCHEMES, type Scheme } from './host-theme.ts';
 
 const HOST_ORIGIN = 'http://reference-host.test';

@@ -10,18 +10,18 @@ import { focusManager } from '@tanstack/svelte-query';
 import { cleanup, fireEvent, render, waitFor, within } from '@testing-library/svelte';
 import { afterEach, describe, expect, test } from 'bun:test';
 
-import { chooseFilterOption } from '../../../tests/dom.test-support.ts';
-import { RETRY_LABEL } from '../../app/copy/views.ts';
-import RouteOutletHarness from '../../app/shell/route-outlet.test-harness.svelte';
-import { taskFixture } from '../../lib/bureau-fixtures.test-support.ts';
+import { RETRY_LABEL } from '~/src/application/copy/views.ts';
+import RouteOutletHarness from '~/src/application/shell/route-outlet.test-harness.svelte';
+import { taskFixture } from '~/src/lib/bureau-fixtures.test-support.ts';
 import {
   installBureauStub,
   StubFault,
   type BureauStub,
-} from '../../lib/bureau-stub.test-support.ts';
-import { router } from '../../lib/router.svelte.ts';
-import { AUTHORIZATION_SCOPES } from '../../lib/scopes.svelte.ts';
-import { AGENT, landAt } from '../chat/pages.test-support.ts';
+} from '~/src/lib/bureau-stub.test-support.ts';
+import { AGENT, landAt } from '~/src/lib/route-component.test-support.ts';
+import { router } from '~/src/lib/router.svelte.ts';
+import { AUTHORIZATION_SCOPES } from '~/src/lib/scopes.svelte.ts';
+import { chooseFilterOption } from '~/tests/dom.test-support.ts';
 import { HOOKS_COPY } from './hook-copy.ts';
 import { eventOptionLabel } from './hook-presentation.ts';
 

@@ -23,17 +23,17 @@
   } from '@lostgradient/cinder';
   import { createMutation, createQuery, useQueryClient } from '@tanstack/svelte-query';
 
-  import { STALE_COPY } from '../../app/copy/views.ts';
-  import { showFault } from '../../app/toast-host.svelte';
-  import { agentFaultOf } from '../../lib/agent-definitions.ts';
-  import { updateHook, type ListedHook } from '../../lib/bureau-hooks.ts';
-  import { listContributedKinds } from '../../lib/bureau-plugin-kinds.ts';
-  import { faultTreatment } from '../../lib/faults.ts';
-  import { getPlugins } from '../../lib/host-plugins.ts';
-  import { hookPath } from '../../lib/identifier-paths.ts';
-  import { keyedByOccurrence } from '../../lib/list-keys.ts';
-  import { queryKeys } from '../../lib/query.ts';
-  import { router } from '../../lib/router.svelte.ts';
+  import { STALE_COPY } from '~/src/application/copy/views.ts';
+  import { showFault } from '~/src/application/toast-host.svelte';
+  import { agentFaultOf } from '~/src/lib/agent-definitions.ts';
+  import { updateHook, type ListedHook } from '~/src/lib/bureau-hooks.ts';
+  import { listContributedKinds } from '~/src/lib/bureau-plugin-kinds.ts';
+  import { faultTreatment } from '~/src/lib/faults.ts';
+  import { getPlugins } from '~/src/lib/host-plugins.ts';
+  import { hookPath } from '~/src/lib/identifier-paths.ts';
+  import { keyedByOccurrence } from '~/src/lib/list-keys.ts';
+  import { queryKeys } from '~/src/lib/query.ts';
+  import { router } from '~/src/lib/router.svelte.ts';
   import { HOOKS_COPY } from './hook-copy.ts';
   import {
     failingFirst,

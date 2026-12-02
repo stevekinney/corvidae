@@ -14,14 +14,10 @@
 import type { Locator, Page, Route, TestInfo } from '@playwright/test';
 
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
-import {
-  SAMPLE_NOW,
-  SAMPLE_NOW_MILLISECONDS,
-  SAMPLE_TIME_ZONE,
-} from '../../fixtures/sample-now.ts';
-import { readSampleWorldRecords } from '../../fixtures/sample-world-records.ts';
-import { designReviewCaptureDirectory } from '../../scripts/environment-configuration.ts';
-import { SIGNAL_WAIT_WORD } from '../../src/app/copy/tasks.ts';
+import { SAMPLE_NOW, SAMPLE_NOW_MILLISECONDS, SAMPLE_TIME_ZONE } from '~/fixtures/sample-now.ts';
+import { readSampleWorldRecords } from '~/fixtures/sample-world-records.ts';
+import { designReviewCaptureDirectory } from '~/scripts/environment-configuration.ts';
+import { SIGNAL_WAIT_WORD } from '~/src/application/copy/tasks.ts';
 import { assertedWidths } from './asserted-widths.ts';
 import { rewriteBureauAnswer } from './bureau-answer-support.ts';
 import { captureForDesignReview } from './design-review-capture.ts';

@@ -3,7 +3,7 @@
    * Shared component-test harness for the Schedules track. Wires the three
    * contexts every route component needs — `QueryClientProvider`
    * (`@tanstack/svelte-query`), `provideClient()`, `providePrincipalStore()`
-   * — around a `children` snippet, mirroring how `src/app/app.svelte` /
+   * — around a `children` snippet, mirroring how `src/application/app.svelte` /
    * `shell.svelte` actually provide them in the real app. Test-only; not
    * built into the production bundle (`.test-harness.svelte` is a
    * build-excluded pattern per `weft`'s conventions this repo mirrors).
@@ -14,18 +14,21 @@
   import type { Snippet } from 'svelte';
   import { onDestroy, untrack } from 'svelte';
 
-  import { provideConnection, type ConnectionMonitor } from '../../app/connection.svelte.ts';
-  import { provideFleetEventSource } from '../../app/engine-status.svelte.ts';
-  import ToastHost, { provideToastHost } from '../../app/toast-host.svelte';
+  import {
+    provideConnection,
+    type ConnectionMonitor,
+  } from '~/src/application/connection.svelte.ts';
+  import { provideFleetEventSource } from '~/src/application/engine-status.svelte.ts';
+  import ToastHost, { provideToastHost } from '~/src/application/toast-host.svelte';
   import {
     installBureauStub,
     type BureauHandler,
     type BureauStub,
-  } from '../../lib/bureau-stub.test-support.ts';
-  import { provideClient } from '../../lib/client.ts';
-  import { FleetEventSource } from '../../lib/live-source/fleet-event-source.svelte.ts';
-  import type { AuthorizationScope, Principal } from '../../lib/scopes.svelte.ts';
-  import { AUTHORIZATION_SCOPES, providePrincipalStore } from '../../lib/scopes.svelte.ts';
+  } from '~/src/lib/bureau-stub.test-support.ts';
+  import { provideClient } from '~/src/lib/client.ts';
+  import { FleetEventSource } from '~/src/lib/live-source/fleet-event-source.svelte.ts';
+  import type { AuthorizationScope, Principal } from '~/src/lib/scopes.svelte.ts';
+  import { AUTHORIZATION_SCOPES, providePrincipalStore } from '~/src/lib/scopes.svelte.ts';
 
   interface Props {
     client: HttpClient;

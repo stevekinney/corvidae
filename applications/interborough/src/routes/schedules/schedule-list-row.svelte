@@ -9,7 +9,7 @@
    */
   import { StackedListItem, StatusDot } from '@lostgradient/cinder';
 
-  import { router, scheduleDetailPath } from '../../lib/router.svelte.ts';
+  import { router, scheduleDetailPath } from '~/src/lib/router.svelte.ts';
   import ScheduleLastFire from './schedule-last-fire.svelte';
   import ScheduleLine from './schedule-line.svelte';
   import type { ScheduleRow } from './schedule-row-model.ts';

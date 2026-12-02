@@ -14,8 +14,8 @@ import { existsSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
-import { competitionDirectory } from '../../scripts/environment-configuration.ts';
-import { GOALS_COPY } from '../../src/app/copy/goals.ts';
+import { competitionDirectory } from '~/scripts/environment-configuration.ts';
+import { GOALS_COPY } from '~/src/application/copy/goals.ts';
 import { assertedWidths } from './asserted-widths.ts';
 import { rewriteBureauAnswer } from './bureau-answer-support.ts';
 import { expect, goOffline, test } from './fixtures.ts';

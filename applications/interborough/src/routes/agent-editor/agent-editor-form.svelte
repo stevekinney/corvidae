@@ -48,11 +48,11 @@
   import { Check, X } from '@lucide/svelte';
   import { tick } from 'svelte';
 
-  import { AGENT_EDITOR_COPY } from '../../app/copy/agents.ts';
-  import { agentTabPath } from '../../lib/agent-paths.ts';
-  import { keyedByOccurrence } from '../../lib/list-keys.ts';
-  import { router } from '../../lib/router.svelte.ts';
-  import { referenceSizeText } from '../agents/agent-presentation.ts';
+  import { AGENT_EDITOR_COPY } from '~/src/application/copy/agents.ts';
+  import { agentTabPath } from '~/src/lib/agent-paths.ts';
+  import { keyedByOccurrence } from '~/src/lib/list-keys.ts';
+  import { router } from '~/src/lib/router.svelte.ts';
+  import { referenceSizeText } from '~/src/routes/agents/agent-presentation.ts';
   import { AGENT_EDITOR_FORM_ID } from './agent-editor-form-id.ts';
   import type { AgentEditorState } from './agent-editor-state.svelte.ts';
   import AgentEditorEffortField from './agent-editor-effort-field.svelte';

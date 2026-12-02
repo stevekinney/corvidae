@@ -438,7 +438,7 @@ test('carries an approved comparison to a test-only successor and keeps the arch
   const comparison = withComparisonArtifacts(approved);
   const reply = (stdout = '', code = 0): RunnerResult => ({ code, stdout, stderr: '' });
   const names = (paths: string[]) => reply(paths.map((path) => `${path}\0`).join(''));
-  const walk = 'applications/interborough/src/app/view-states-walk.test.ts';
+  const walk = 'applications/interborough/src/application/view-states-walk.test.ts';
   const git = (between: string[]) => ({
     ...comparisonAnswers(comparison.baseline, approved, [UI_PATH]),
     ...changedAnswer(comparison.baseline, approved, [UI_PATH]),
@@ -760,7 +760,7 @@ test('requires both single-spec capture artifacts for a health route change', as
   const comparison = withComparisonArtifacts();
   const paths = ['applications/interborough/src/routes/health/index.svelte'];
   const states = 'applications/interborough/tests/e2e/health-states.spec.ts';
-  const routes = 'applications/interborough/src/app/routes.ts';
+  const routes = 'applications/interborough/src/application/routes.ts';
   const { baseline, head } = comparison;
   const selected = captureScope(baseline, head, paths, COMPARISON_OTHER_SPEC);
   const secondScope = captureScope(baseline, head, paths, states);
@@ -912,7 +912,7 @@ test.each(['baseline', 'candidate'] as const)(
   async (unavailableOn) => {
     const comparison = withComparisonArtifacts();
     const path = 'applications/interborough/src/routes/health/index.svelte';
-    const routes = 'applications/interborough/src/app/routes.ts';
+    const routes = 'applications/interborough/src/application/routes.ts';
     const behaviorOnly = 'applications/interborough/tests/e2e/health-live.spec.ts';
     const witness = COMPARISON_OTHER_SPEC;
     const { baseline, head } = comparison;
@@ -1079,7 +1079,7 @@ test('lands the real Health visual plan without importing behavioral-only specif
   const comparison = withComparisonArtifacts();
   const application = 'applications/interborough';
   const path = `${application}/src/routes/health/index.svelte`;
-  const routes = `${application}/src/app/routes.ts`;
+  const routes = `${application}/src/application/routes.ts`;
   const { baseline, head } = comparison;
   const specs = [...new Bun.Glob('tests/{e2e,panels}/**/*.spec.ts').scanSync(application)].map(
     (spec) => `${application}/${spec}`,

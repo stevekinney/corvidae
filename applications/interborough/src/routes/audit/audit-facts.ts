@@ -6,12 +6,12 @@
  */
 import { humanizeIdentifier } from '@lostgradient/cinder';
 
-import { AUDIT_COPY } from '../../app/copy/audit.ts';
-import { agentPath } from '../../lib/agent-paths.ts';
-import type { BureauToolApproval } from '../../lib/bureau-reviews.ts';
-import { chatSessionPath } from '../../lib/identifier-paths.ts';
-import { scheduleDetailPath } from '../../lib/router.svelte.ts';
-import type { StatusWord } from '../../lib/status.ts';
+import { AUDIT_COPY } from '~/src/application/copy/audit.ts';
+import { agentPath } from '~/src/lib/agent-paths.ts';
+import type { BureauToolApproval } from '~/src/lib/bureau-reviews.ts';
+import { chatSessionPath } from '~/src/lib/identifier-paths.ts';
+import { scheduleDetailPath } from '~/src/lib/router.svelte.ts';
+import type { StatusWord } from '~/src/lib/status.ts';
 import {
   amountOf,
   LONG_TARGET_CHARACTERS,

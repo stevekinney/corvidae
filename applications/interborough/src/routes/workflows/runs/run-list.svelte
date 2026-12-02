@@ -19,7 +19,7 @@
    * own table of workflows is the Health area's; it is not here.
    *
    * The page keeps its header in every state, so it draws its own (`ownsStatesOnPatterns` in
-   * `app/views.ts`): nothing yet is an empty state that is the page, with no filter bar and a
+   * `application/views.ts`): nothing yet is an empty state that is the page, with no filter bar and a
    * primary Start run beside a secondary Chat with an agent; filters that match nothing keep the
    * bar, every count at 0, over a Clear filters state that names the agent; a read in progress
    * shows placeholders after 300 ms (`run-list-states.svelte`), and once it is slow, a Cancel that
@@ -43,28 +43,28 @@
   import { createQuery, keepPreviousData, useQueryClient } from '@tanstack/svelte-query';
   import { untrack } from 'svelte';
 
-  import { getConnection } from '../../../app/connection.svelte.ts';
-  import ListPageEmpty from '../../../app/list-page-empty.svelte';
-  import { CONNECTION_COPY, RETRY_LABEL } from '../../../app/copy/views.ts';
-  import { RUN_ATTENTION_COPY } from '../../../app/copy/run-attention.ts';
-  import { TASK_COPY } from '../../../app/copy/tasks.ts';
-  import { useBureauEventsLive } from '../../../app/live-polling.svelte.ts';
-  import { agentLabel as agentLabelOf } from '../../../lib/agent-label.ts';
-  import { readScheduleAttention } from '../../../lib/bureau-attention.ts';
-  import { listAgents, listAllContexts } from '../../../lib/bureau-client.ts';
-  import { faultErrorStateAdvice } from '../../../lib/faults.ts';
-  import { listAllGoals } from '../../../lib/bureau-goals.ts';
-  import { listAllTasks, listAllTasksNeedingAttention } from '../../../lib/bureau-tasks.ts';
-  import { viewerTimeZone } from '../../../lib/format/clock.ts';
-  import { phoneViewport } from '../../../lib/phone-viewport.svelte.ts';
-  import { usePluginTitle } from '../../../lib/plugin-title.svelte.ts';
-  import { workflowTypeName } from '../../../lib/workflow-type-name.ts';
-  import { queryKeys } from '../../../lib/query.ts';
-  import { router } from '../../../lib/router.svelte.ts';
-  import { getPrincipalStore } from '../../../lib/scopes.svelte.ts';
-  import { HOME_CLOCK_MILLISECONDS } from '../../home/home-clock.svelte.ts';
-  import { REVIEW_POLL_MILLISECONDS } from '../../reviews/reviews-data.ts';
-  import { loadModelAgents } from '../../schedules/schedule-row-context.ts';
+  import { getConnection } from '~/src/application/connection.svelte.ts';
+  import ListPageEmpty from '~/src/application/list-page-empty.svelte';
+  import { CONNECTION_COPY, RETRY_LABEL } from '~/src/application/copy/views.ts';
+  import { RUN_ATTENTION_COPY } from '~/src/application/copy/run-attention.ts';
+  import { TASK_COPY } from '~/src/application/copy/tasks.ts';
+  import { useBureauEventsLive } from '~/src/application/live-polling.svelte.ts';
+  import { agentLabel as agentLabelOf } from '~/src/lib/agent-label.ts';
+  import { readScheduleAttention } from '~/src/lib/bureau-attention.ts';
+  import { listAgents, listAllContexts } from '~/src/lib/bureau-client.ts';
+  import { faultErrorStateAdvice } from '~/src/lib/faults.ts';
+  import { listAllGoals } from '~/src/lib/bureau-goals.ts';
+  import { listAllTasks, listAllTasksNeedingAttention } from '~/src/lib/bureau-tasks.ts';
+  import { viewerTimeZone } from '~/src/lib/format/clock.ts';
+  import { phoneViewport } from '~/src/lib/phone-viewport.svelte.ts';
+  import { usePluginTitle } from '~/src/lib/plugin-title.svelte.ts';
+  import { workflowTypeName } from '~/src/lib/workflow-type-name.ts';
+  import { queryKeys } from '~/src/lib/query.ts';
+  import { router } from '~/src/lib/router.svelte.ts';
+  import { getPrincipalStore } from '~/src/lib/scopes.svelte.ts';
+  import { HOME_CLOCK_MILLISECONDS } from '~/src/routes/home/home-clock.svelte.ts';
+  import { REVIEW_POLL_MILLISECONDS } from '~/src/routes/reviews/reviews-data.ts';
+  import { loadModelAgents } from '~/src/routes/schedules/schedule-row-context.ts';
   import MissedRunsRow from './missed-runs-row.svelte';
   import { readRunSchedules } from './missed-runs.ts';
   import RunListRow from './run-list-row.svelte';
@@ -113,7 +113,7 @@
   const engineReadable = $derived(getPrincipalStore().hasScope('workflows:read'));
 
   // The queries below follow `bureau.events`: a run by `run.*` and `action`, a goal by `goal.*`,
-  // a chat by `session.*` (`app/bureau-event-queries.ts`). Each asks again on a timer only while the
+  // a chat by `session.*` (`application/bureau-event-queries.ts`). Each asks again on a timer only while the
   // feed is not live, read in the option getter so the timer returns when the feed is lost.
   const bureauLive = useBureauEventsLive();
   /** Whether the list still holds an engine-only instance waiting for an execution slot. */

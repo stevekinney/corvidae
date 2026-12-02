@@ -12,8 +12,8 @@
 import type { APIRequestContext, Locator, Page, Route } from '@playwright/test';
 
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
-import { SAMPLE_NOW, SAMPLE_TIME_ZONE } from '../../fixtures/sample-now.ts';
-import { SAMPLE_WORLD_THREADS } from '../../fixtures/sample-world-records.ts';
+import { SAMPLE_NOW, SAMPLE_TIME_ZONE } from '~/fixtures/sample-now.ts';
+import { SAMPLE_WORLD_THREADS } from '~/fixtures/sample-world-records.ts';
 import {
   TOOL_CALL_TURN_CALLS,
   TOOL_CALL_TURN_MESSAGE,
@@ -22,7 +22,7 @@ import {
   TOOL_CALL_TURN_TITLE,
   toolCallTurnContext,
   toolCallTurnMessages,
-} from '../../fixtures/tool-call-turn.ts';
+} from '~/fixtures/tool-call-turn.ts';
 import { decisionPrimary } from './approval-primary.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { E2E_SHOWCASE_URL } from './e2e-constants.ts';

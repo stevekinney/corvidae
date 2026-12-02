@@ -13,7 +13,7 @@
 import { HttpClient } from '@lostgradient/weft';
 import { describe, expect, test } from 'bun:test';
 
-import { startLiveSourceTestServer } from '../../lib/live-source/live-source-test-server.test-support.ts';
+import { startLiveSourceTestServer } from '~/src/lib/live-source/live-source-test-server.test-support.ts';
 import {
   storageBatch,
   storageConditionalBatch,

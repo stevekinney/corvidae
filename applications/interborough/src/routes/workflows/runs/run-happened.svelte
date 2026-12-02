@@ -14,9 +14,9 @@
   import { createQuery, keepPreviousData } from '@tanstack/svelte-query';
   import { untrack } from 'svelte';
 
-  import { RUN_DETAIL_COPY } from '../../../app/copy/runs.ts';
-  import { getThreadMessages } from '../../../lib/bureau-client.ts';
-  import { isTerminalState, type TaskView } from '../../../lib/bureau-tasks.ts';
+  import { RUN_DETAIL_COPY } from '~/src/application/copy/runs.ts';
+  import { getThreadMessages } from '~/src/lib/bureau-client.ts';
+  import { isTerminalState, type TaskView } from '~/src/lib/bureau-tasks.ts';
   import { threadIdForTask } from './run-activity.ts';
   import { happenedOfRun, type HappenedInput } from './run-happened.ts';
   import { durationWords } from './run-rows.ts';

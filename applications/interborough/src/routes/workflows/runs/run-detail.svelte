@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { browserWorkspaceStorage } from '../../../app/workspace-lifetime.ts';
+  import { browserWorkspaceStorage } from '~/src/application/workspace-lifetime.ts';
 
   /**
    * `/runs/:run`: one run, as one page with one header and one status; only How it ran, the
@@ -30,49 +30,49 @@
   import { Button, ErrorState, Section, Skeleton } from '@lostgradient/cinder';
   import { createQuery, useQueryClient } from '@tanstack/svelte-query';
 
-  import { usePageLabel } from '../../../app/breadcrumbs.svelte.ts';
-  import { getConnection } from '../../../app/connection.svelte.ts';
-  import { RETRY_LABEL } from '../../../app/copy/views.ts';
-  import { RUN_DETAIL_COPY } from '../../../app/copy/runs.ts';
-  import { TASK_COPY } from '../../../app/copy/tasks.ts';
-  import { answerUndoMilliseconds } from '../../../lib/answer-undo.ts';
-  import { useBureauEventsLive } from '../../../app/live-polling.svelte.ts';
-  import NotFoundState from '../../../app/not-found-state.svelte';
-  import { readScheduleAttention } from '../../../lib/bureau-attention.ts';
-  import { getContext, getThreadMessages } from '../../../lib/bureau-client.ts';
-  import { getAgentCatalog, hasAvailableModel } from '../../../lib/agent-definitions.ts';
-  import { listAllGoals } from '../../../lib/bureau-goals.ts';
-  import { listBureauSchedules } from '../../../lib/bureau-schedules.ts';
-  import { phoneViewport } from '../../../lib/phone-viewport.svelte.ts';
+  import { usePageLabel } from '~/src/application/breadcrumbs.svelte.ts';
+  import { getConnection } from '~/src/application/connection.svelte.ts';
+  import { RETRY_LABEL } from '~/src/application/copy/views.ts';
+  import { RUN_DETAIL_COPY } from '~/src/application/copy/runs.ts';
+  import { TASK_COPY } from '~/src/application/copy/tasks.ts';
+  import { answerUndoMilliseconds } from '~/src/lib/answer-undo.ts';
+  import { useBureauEventsLive } from '~/src/application/live-polling.svelte.ts';
+  import NotFoundState from '~/src/application/not-found-state.svelte';
+  import { readScheduleAttention } from '~/src/lib/bureau-attention.ts';
+  import { getContext, getThreadMessages } from '~/src/lib/bureau-client.ts';
+  import { getAgentCatalog, hasAvailableModel } from '~/src/lib/agent-definitions.ts';
+  import { listAllGoals } from '~/src/lib/bureau-goals.ts';
+  import { listBureauSchedules } from '~/src/lib/bureau-schedules.ts';
+  import { phoneViewport } from '~/src/lib/phone-viewport.svelte.ts';
   import {
     getTask,
     isTerminalState,
     type TaskCleanup,
     type TaskView,
-  } from '../../../lib/bureau-tasks.ts';
+  } from '~/src/lib/bureau-tasks.ts';
   import {
     classifyFault,
     faultErrorStateAdvice,
     treatmentErrorStateAdvice,
-  } from '../../../lib/faults.ts';
-  import { chatSessionPath } from '../../../lib/identifier-paths.ts';
-  import { queryKeys } from '../../../lib/query.ts';
-  import { router } from '../../../lib/router.svelte.ts';
-  import { getPrincipalStore, principalQueryScope } from '../../../lib/scopes.svelte.ts';
+  } from '~/src/lib/faults.ts';
+  import { chatSessionPath } from '~/src/lib/identifier-paths.ts';
+  import { queryKeys } from '~/src/lib/query.ts';
+  import { router } from '~/src/lib/router.svelte.ts';
+  import { getPrincipalStore, principalQueryScope } from '~/src/lib/scopes.svelte.ts';
   import {
     attemptStatusWord,
     taskStatusWord,
     workflowRunStatusWord,
     type StatusWord,
-  } from '../../../lib/status.ts';
-  import { getWorkflowFileRun } from '../../../lib/workflow-files.ts';
+  } from '~/src/lib/status.ts';
+  import { getWorkflowFileRun } from '~/src/lib/workflow-files.ts';
   import {
     builtInWorkflowName,
     isBuiltInWorkflow,
     workflowTypeName,
-  } from '../../../lib/workflow-type-name.ts';
-  import { workflowTypePath } from '../../../lib/workflow-type-paths.ts';
-  import { agentsOfSteps } from '../../schedules/schedule-row-model.ts';
+  } from '~/src/lib/workflow-type-name.ts';
+  import { workflowTypePath } from '~/src/lib/workflow-type-paths.ts';
+  import { agentsOfSteps } from '~/src/routes/schedules/schedule-row-model.ts';
   import '../detail/workflow-detail.css';
   import { isTerminalStatus } from '../detail/workflow-status.ts';
   import RestartDialog from '../detail/restart-dialog.svelte';

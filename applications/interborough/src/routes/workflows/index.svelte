@@ -1,6 +1,6 @@
 <script lang="ts">
   /**
-   * Runs dispatcher. `src/app/routes.ts` maps `/runs`, `/runs/:run` and
+   * Runs dispatcher. `src/application/routes.ts` maps `/runs`, `/runs/:run` and
    * `/workflows/:workflow/runs/:run` to this one component (a run reached by its ID alone, and the
    * same page under the workflow it belongs to):
    * this file is the only place that can tell those apart, plus the `/runs/new` start picker and the
@@ -12,11 +12,11 @@
    * aggregate view read the engine, so a caller without `workflows:read` is told so here instead of
    * being sent to a form the engine would refuse.
    */
-  import { VIEW_COPY } from '../../app/copy/view-pages.ts';
-  import ForbiddenState from '../../app/forbidden-state.svelte';
-  import { router } from '../../lib/router.svelte.ts';
-  import { getPrincipalStore } from '../../lib/scopes.svelte.ts';
-  import { runStartPath } from '../../lib/workflow-type-paths.ts';
+  import { VIEW_COPY } from '~/src/application/copy/view-pages.ts';
+  import ForbiddenState from '~/src/application/forbidden-state.svelte';
+  import { router } from '~/src/lib/router.svelte.ts';
+  import { getPrincipalStore } from '~/src/lib/scopes.svelte.ts';
+  import { runStartPath } from '~/src/lib/workflow-type-paths.ts';
   import AggregateView from './aggregate/aggregate-view.svelte';
   import RunDetail from './runs/run-detail.svelte';
   import RunList from './runs/run-list.svelte';

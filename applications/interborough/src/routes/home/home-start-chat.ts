@@ -2,8 +2,8 @@
  * What Home's Start a chat card decides before it hands off to New chat: which agent it starts with
  * and the address it opens. Plain functions, so a test reads them without the card.
  */
-import { isOfferedInChat } from '../../lib/agent-visibility.ts';
-import type { AgentSummary } from '../../lib/bureau-client.ts';
+import { isOfferedInChat } from '~/src/lib/agent-visibility.ts';
+import type { AgentSummary } from '~/src/lib/bureau-client.ts';
 
 /**
  * The Assistant a host offers in Chat, or `undefined`: `assistant`, or a plugin's copy of it

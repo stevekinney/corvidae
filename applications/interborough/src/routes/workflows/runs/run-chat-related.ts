@@ -3,7 +3,7 @@
  * task: every task of the chat's session but this one, the most recently started first, a few of
  * them. Plain functions over the task list, so the rule is tested without a page.
  */
-import type { TaskView } from '../../../lib/bureau-tasks.ts';
+import type { TaskView } from '~/src/lib/bureau-tasks.ts';
 
 /** How many related runs the rail lists. */
 export const CHAT_RELATED_LIMIT = 5;

@@ -38,10 +38,10 @@
   } from '@lostgradient/cinder';
   import { createQuery } from '@tanstack/svelte-query';
 
-  import { RETRY_LABEL } from '../../../../app/copy/views.ts';
-  import { RUN_CHECKPOINTS_COPY, RUN_COMPARISON_COPY } from '../../../../app/copy/runs.ts';
-  import { faultTitle, faultTreatment, treatmentErrorStateAdvice } from '../../../../lib/faults.ts';
-  import { formatBytes, formatRelativeTime } from '../../../../lib/format/index.ts';
+  import { RETRY_LABEL } from '~/src/application/copy/views.ts';
+  import { RUN_CHECKPOINTS_COPY, RUN_COMPARISON_COPY } from '~/src/application/copy/runs.ts';
+  import { faultTitle, faultTreatment, treatmentErrorStateAdvice } from '~/src/lib/faults.ts';
+  import { formatBytes, formatRelativeTime } from '~/src/lib/format/index.ts';
   import ForkComparison from './fork-comparison.svelte';
   import type { ForkComparisonClient, ForkPreviewClient } from './fork-comparison-data.ts';
   import {

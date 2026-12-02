@@ -10,8 +10,8 @@ import { afterEach, describe, expect, test } from 'bun:test';
 
 import { HttpClient, HttpClientError, isWeftFault, type ScheduleSummary } from '@lostgradient/weft';
 
-import { classifyFault } from '../../lib/faults.ts';
-import { installFetchImplementation } from '../../lib/live-source/fetch.test-support.ts';
+import { classifyFault } from '~/src/lib/faults.ts';
+import { installFetchImplementation } from '~/src/lib/live-source/fetch.test-support.ts';
 
 import {
   cancelSchedule,

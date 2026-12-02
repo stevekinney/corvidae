@@ -4,7 +4,7 @@ import { describe, expect, test } from 'bun:test';
 import { HttpClientError } from '@lostgradient/weft';
 import { QueryClient } from '@tanstack/svelte-query';
 
-import { AUTHORIZATION_SCOPES, type Principal } from '../../../../lib/scopes.svelte.ts';
+import { AUTHORIZATION_SCOPES, type Principal } from '~/src/lib/scopes.svelte.ts';
 import {
   confirmFork,
   forkOperations,

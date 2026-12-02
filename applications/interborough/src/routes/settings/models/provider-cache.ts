@@ -4,8 +4,8 @@
  */
 import type { QueryClient } from '@tanstack/svelte-query';
 
-import type { ProvidersSnapshot } from '../../../lib/host-providers.ts';
-import { queryKeys } from '../../../lib/query.ts';
+import type { ProvidersSnapshot } from '~/src/lib/host-providers.ts';
+import { queryKeys } from '~/src/lib/query.ts';
 
 /**
  * Marks `provider` as holding a key in the cached providers, so the row reads Connected whether or

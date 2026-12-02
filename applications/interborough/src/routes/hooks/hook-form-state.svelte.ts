@@ -14,7 +14,7 @@ import type {
   HookInput,
   HookScope,
   HookScopeInput,
-} from '../../lib/bureau-hooks.ts';
+} from '~/src/lib/bureau-hooks.ts';
 import { HOOKS_COPY } from './hook-copy.ts';
 import { isScopeKind, type DraftAction } from './hook-presentation.ts';
 

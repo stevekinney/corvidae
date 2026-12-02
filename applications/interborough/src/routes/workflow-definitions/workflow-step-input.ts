@@ -6,7 +6,7 @@
  */
 import { schemaFormInitialDraft } from '@lostgradient/cinder';
 
-import { formSchemaOf } from '../settings/settings-form-schema.ts';
+import { formSchemaOf } from '~/src/routes/settings/settings-form-schema.ts';
 
 /** The schema as the form reads it, without the dialect marker Zod writes, titled as the settings forms are. */
 export function stepFormSchema(

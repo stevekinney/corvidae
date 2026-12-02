@@ -16,7 +16,7 @@
  */
 import type { InvocationRuleCondition } from '@lostgradient/cinder';
 
-import type { AttributeFilter, AttributeScalar } from '../../../lib/attribute-filters.ts';
+import type { AttributeFilter, AttributeScalar } from '~/src/lib/attribute-filters.ts';
 
 export type QueryConditionOperator = 'eq' | 'gt' | 'lt' | 'gte' | 'lte';
 

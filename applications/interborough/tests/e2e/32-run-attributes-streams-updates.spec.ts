@@ -20,7 +20,7 @@ import {
   CHUNK_STREAMER_RUN_ID,
   UPDATE_DESK_REPLAY_RUN_ID,
   UPDATE_DESK_RUN_ID,
-} from '../../fixtures/engine-console-ids.ts';
+} from '~/fixtures/engine-console-ids.ts';
 import { expect, loggedFailedResponse, test } from './fixtures.ts';
 import { jsonEditor } from './json-editor-support.ts';
 import { openHowItRan, openSendUpdate } from './workflow-support.ts';

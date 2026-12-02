@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 
-import type { WorkflowListQuery } from '../../lib/filters.ts';
+import type { WorkflowListQuery } from '~/src/lib/filters.ts';
 import {
   aggregateInputFor,
   FAILED_STATUSES,

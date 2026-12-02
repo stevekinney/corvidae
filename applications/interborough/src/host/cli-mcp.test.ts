@@ -8,7 +8,7 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { mcpConnection } from '../lib/mcp-connection.ts';
+import { mcpConnection } from '~/src/lib/mcp-connection.ts';
 import type { CliClientDependencies } from './cli-client.ts';
 import { executeCliWithDispatchAssertions as executeCli } from './cli-dispatch.test-support.ts';
 

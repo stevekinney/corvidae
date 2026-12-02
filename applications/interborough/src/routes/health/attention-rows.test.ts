@@ -5,7 +5,7 @@
  */
 import { describe, expect, test } from 'bun:test';
 
-import type { AttentionItem } from '../../lib/bureau-attention.ts';
+import type { AttentionItem } from '~/src/lib/bureau-attention.ts';
 import { attentionRow, attentionRows, statusWords } from './attention-rows.ts';
 
 const AT = Date.UTC(2026, 10, 2, 15, 5);

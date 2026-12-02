@@ -6,11 +6,11 @@
 import { HttpClientError } from '@lostgradient/weft';
 import { describe, expect, test } from 'bun:test';
 
-import { bureauClient } from '../../lib/bureau-api.ts';
+import { bureauClient } from '~/src/lib/bureau-api.ts';
 import {
   RECORDED_GOAL_REFUSAL,
   RECORDED_GOAL_REFUSAL_FIELD_MESSAGE,
-} from '../../lib/recorded-goal-refusal.test-support.ts';
+} from '~/src/lib/recorded-goal-refusal.test-support.ts';
 import { configurationIssuesOf, createFailure } from './goal-form-failure.ts';
 
 /** The fault `bureau.goals.create` throws when the Bureau answers as recorded. */

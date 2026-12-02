@@ -21,9 +21,9 @@ import {
   getAgentDefinition,
   updateAgent,
   type AgentDefinitionInput,
-} from '../lib/agent-definitions.ts';
-import type { Fetcher } from '../lib/bureau-client.ts';
-import { urlOf } from '../lib/bureau-stub.test-support.ts';
+} from '~/src/lib/agent-definitions.ts';
+import type { Fetcher } from '~/src/lib/bureau-client.ts';
+import { urlOf } from '~/src/lib/bureau-stub.test-support.ts';
 import { enableDemoPlugin } from './demo-plugin-home.ts';
 import { pluginsWithUnseededDemo } from './demo-plugin.test-support.ts';
 import { startHost, type Host, type HostOptions } from './host.ts';

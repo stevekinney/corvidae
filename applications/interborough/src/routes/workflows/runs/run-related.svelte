@@ -9,10 +9,10 @@
   import { createQuery } from '@tanstack/svelte-query';
   import type { Snippet } from 'svelte';
 
-  import { RETRY_LABEL } from '../../../app/copy/views.ts';
-  import { RUN_DETAIL_COPY, RUN_RELATED_COPY } from '../../../app/copy/runs.ts';
-  import { createActiveRevisionComparisons } from '../../../lib/active-revision-comparisons.svelte.ts';
-  import { faultErrorStateAdvice, faultTreatment } from '../../../lib/faults.ts';
+  import { RETRY_LABEL } from '~/src/application/copy/views.ts';
+  import { RUN_DETAIL_COPY, RUN_RELATED_COPY } from '~/src/application/copy/runs.ts';
+  import { createActiveRevisionComparisons } from '~/src/lib/active-revision-comparisons.svelte.ts';
+  import { faultErrorStateAdvice, faultTreatment } from '~/src/lib/faults.ts';
   import RelatedRunLink from './related-run-link.svelte';
   import {
     fetchRelatedRuns,

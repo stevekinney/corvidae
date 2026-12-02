@@ -9,18 +9,18 @@
  * missed fires at all, and `bureau.schedules.missed` lists each one's occurrences. A caller who may
  * not read schedules sees no missed row; the runs list never fails for it.
  */
-import { TASK_COPY } from '../../../app/copy/tasks.ts';
+import { TASK_COPY } from '~/src/application/copy/tasks.ts';
 import {
   listAgentScheduleMissed,
   listBureauSchedules,
   type BureauSchedule,
   type MissedFire,
-} from '../../../lib/bureau-schedules.ts';
-import { clockTime } from '../../../lib/format/clock.ts';
-import { scheduleDetailPath } from '../../../lib/router.svelte.ts';
-import { workflowTypeName } from '../../../lib/workflow-type-name.ts';
-import type { ScheduleCadence } from '../../schedules/cadence.ts';
-import { cadenceText } from '../../schedules/schedule-cadence-text.ts';
+} from '~/src/lib/bureau-schedules.ts';
+import { clockTime } from '~/src/lib/format/clock.ts';
+import { scheduleDetailPath } from '~/src/lib/router.svelte.ts';
+import { workflowTypeName } from '~/src/lib/workflow-type-name.ts';
+import type { ScheduleCadence } from '~/src/routes/schedules/cadence.ts';
+import { cadenceText } from '~/src/routes/schedules/schedule-cadence-text.ts';
 import { cadenceClauseOf } from './run-schedule-cadence.ts';
 
 /** The runs one schedule missed since it last fired. */

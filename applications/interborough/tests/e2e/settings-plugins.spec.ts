@@ -12,9 +12,9 @@
 import type { Page } from '@playwright/test';
 
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
-import { PLUGINS_COPY } from '../../src/app/copy/plugins.ts';
-import { SETTINGS_COPY } from '../../src/app/copy/settings.ts';
-import type { PluginsSnapshot } from '../../src/lib/host-plugins.ts';
+import { PLUGINS_COPY } from '~/src/application/copy/plugins.ts';
+import { SETTINGS_COPY } from '~/src/application/copy/settings.ts';
+import type { PluginsSnapshot } from '~/src/lib/host-plugins.ts';
 import { assertedWidths } from './asserted-widths.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { E2E_BASE_URL, E2E_SHOWCASE_URL } from './e2e-constants.ts';

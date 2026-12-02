@@ -11,14 +11,14 @@ import { stubPrototypeMethod } from '@lostgradient/testing';
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 
-import { ConnectionMonitor } from '../../app/connection.svelte.ts';
-import { CHAT_COPY } from '../../app/copy/chat.ts';
-import type { ProvidersSnapshot } from '../../lib/host-providers.ts';
-import { createQueryClient } from '../../lib/query.ts';
+import { ConnectionMonitor } from '~/src/application/connection.svelte.ts';
+import { CHAT_COPY } from '~/src/application/copy/chat.ts';
+import type { ProvidersSnapshot } from '~/src/lib/host-providers.ts';
+import { chooseOption } from '~/src/lib/listbox.test-support.ts';
+import QueryPage from '~/src/lib/query-page.test-harness.svelte';
+import { createQueryClient } from '~/src/lib/query.ts';
+import { AGENT, bureau, CONTEXT, landAt } from '~/src/lib/route-component.test-support.ts';
 import ChatConversation from './chat-conversation.svelte';
-import { chooseOption } from './listbox.test-support.ts';
-import { AGENT, bureau, CONTEXT, landAt } from './pages.test-support.ts';
-import QueryPage from './query-page.test-harness.svelte';
 
 const MEDIA = { modalities: {}, mimeFamilies: [], mediaLimits: [] };
 const AUTHOR = {

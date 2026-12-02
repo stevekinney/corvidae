@@ -6,12 +6,12 @@
  * and what only one has: a built-in agent, a model that needs a provider, an agent file that can be
  * edited, the reason a plugin's agent cannot run.
  */
-import { AGENTS_COPY } from '../../app/copy/agents.ts';
-import type { AgentListing } from '../../lib/agent-definitions.ts';
-import { agentLabel } from '../../lib/agent-label.ts';
-import { pluginOfAgent } from '../../lib/agent-paths.ts';
-import type { AgentSummary } from '../../lib/bureau-client.ts';
-import { calendarDay, clockTime, viewerTimeZone } from '../../lib/format/clock.ts';
+import { AGENTS_COPY } from '~/src/application/copy/agents.ts';
+import type { AgentListing } from '~/src/lib/agent-definitions.ts';
+import { agentLabel } from '~/src/lib/agent-label.ts';
+import { pluginOfAgent } from '~/src/lib/agent-paths.ts';
+import type { AgentSummary } from '~/src/lib/bureau-client.ts';
+import { calendarDay, clockTime, viewerTimeZone } from '~/src/lib/format/clock.ts';
 import type { AgentChatUsage } from './agent-presentation.ts';
 
 /** The locale the product's words are written in, as `lib/format/clock.ts` reads it. */

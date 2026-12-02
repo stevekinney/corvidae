@@ -66,11 +66,11 @@
   import { createMutation, createQuery, useQueryClient } from '@tanstack/svelte-query';
   import { untrack } from 'svelte';
 
-  import { usePageLabel } from '../../app/breadcrumbs.svelte.ts';
-  import { getConnection } from '../../app/connection.svelte.ts';
-  import { AGENT_PAGE_COPY } from '../../app/copy/agents.ts';
-  import { CAPABILITIES_COPY } from '../../app/copy/capabilities.ts';
-  import { agentTabPath } from '../../lib/agent-paths.ts';
+  import { usePageLabel } from '~/src/application/breadcrumbs.svelte.ts';
+  import { getConnection } from '~/src/application/connection.svelte.ts';
+  import { AGENT_PAGE_COPY } from '~/src/application/copy/agents.ts';
+  import { CAPABILITIES_COPY } from '~/src/application/copy/capabilities.ts';
+  import { agentTabPath } from '~/src/lib/agent-paths.ts';
   import {
     connectToolSource,
     getToolSourceEditing,
@@ -82,9 +82,9 @@
     type OpenApiInspection,
     type OpenApiSpecInput,
     type ToolSourceRequest,
-  } from '../../lib/host-tool-sources.ts';
-  import { queryKeys } from '../../lib/query.ts';
-  import { LeaveGuard, router } from '../../lib/router.svelte.ts';
+  } from '~/src/lib/host-tool-sources.ts';
+  import { queryKeys } from '~/src/lib/query.ts';
+  import { LeaveGuard, router } from '~/src/lib/router.svelte.ts';
   import {
     API_KEY_CREDENTIAL,
     authenticationChoices,
@@ -103,7 +103,7 @@
     toolSourceIdentifier,
     type ToolSourceForm,
     type ToolSourceFormField,
-  } from '../../lib/tool-source-form.ts';
+  } from '~/src/lib/tool-source-form.ts';
   import { sourceHeading, sourceToolHeading } from './capability-presentation.ts';
   import ConnectChooseTools, {
     type ChooseToolRow,

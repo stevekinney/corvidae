@@ -5,12 +5,12 @@
   import { Alert, Button, CopyButton, EmptyState, Skeleton, StatusDot } from '@lostgradient/cinder';
   import { createQuery } from '@tanstack/svelte-query';
 
-  import { RETRY_LABEL } from '../../app/copy/views.ts';
-  import { WORKFLOW_COPY } from '../../app/copy/workflows.ts';
-  import { dayAndTime } from '../../lib/format/clock.ts';
-  import { queryKeys } from '../../lib/query.ts';
-  import { CATALOG_STALE_TIME_MS } from '../../lib/workflow-catalog.ts';
-  import { listWorkflowSavedVersions } from '../../lib/workflow-files.ts';
+  import { RETRY_LABEL } from '~/src/application/copy/views.ts';
+  import { WORKFLOW_COPY } from '~/src/application/copy/workflows.ts';
+  import { dayAndTime } from '~/src/lib/format/clock.ts';
+  import { queryKeys } from '~/src/lib/query.ts';
+  import { CATALOG_STALE_TIME_MS } from '~/src/lib/workflow-catalog.ts';
+  import { listWorkflowSavedVersions } from '~/src/lib/workflow-files.ts';
   import { savedChangeSummary } from './workflow-impact.ts';
 
   interface Props {

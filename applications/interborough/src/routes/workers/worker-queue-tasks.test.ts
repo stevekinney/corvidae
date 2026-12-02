@@ -1,7 +1,7 @@
 import { fireEvent, render, within } from '@testing-library/svelte';
 import { describe, expect, test } from 'bun:test';
 
-import type { ScopeGate } from '../../lib/scopes.svelte.ts';
+import type { ScopeGate } from '~/src/lib/scopes.svelte.ts';
 import type { QueueTask, QueueTaskTab } from './queue-tasks-data.ts';
 import WorkerQueueTasks from './worker-queue-tasks.svelte';
 

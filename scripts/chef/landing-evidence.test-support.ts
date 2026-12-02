@@ -235,7 +235,7 @@ export function captureScope(
 
 /** Git observations for an interface diff and a candidate with a concrete schedule witness. */
 export function comparisonAnswers(base: string, head: string, paths: string[]) {
-  const routes = 'applications/interborough/src/app/routes.ts';
+  const routes = 'applications/interborough/src/application/routes.ts';
   const names = (paths: string[]) => reply(paths.map((path) => `${path}\0`).join(''));
   const specs = [COMPARISON_SPEC, COMPARISON_OTHER_SPEC, COMPARISON_PANEL_SPEC];
   return {
@@ -330,7 +330,7 @@ export function focusedFixtureEvidence(base: string, head: string, path: string)
       renders: { before: fixtureRender(base), after: fixtureRender(head) },
     },
   };
-  const routes = 'applications/interborough/src/app/routes.ts';
+  const routes = 'applications/interborough/src/application/routes.ts';
   const specs = [COMPARISON_SPEC, COMPARISON_OTHER_SPEC, COMPARISON_PANEL_SPEC];
   const names = (paths: string[]) => reply(paths.map((entry) => `${entry}\0`).join(''));
   const answers = {

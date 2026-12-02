@@ -3,7 +3,7 @@
  * about a contributed configuration schema: the schema as the form reads it, whether it has any
  * field to draw, and whether two configurations are the same value.
  */
-import { formSchemaOf } from '../routes/settings/settings-form-schema.ts';
+import { formSchemaOf } from '~/src/routes/settings/settings-form-schema.ts';
 
 /** The schema as the form reads it, without the dialect marker Zod writes; `undefined` for a `null` schema. */
 export function contributedFormSchema(

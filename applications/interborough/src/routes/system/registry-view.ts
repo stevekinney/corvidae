@@ -7,7 +7,7 @@
  * fabricated narrow type.
  */
 import type { Duration, RetryPolicy } from '@lostgradient/weft';
-import { compareCodepoint } from '../../lib/compare-codepoint.ts';
+import { compareCodepoint } from '~/src/lib/compare-codepoint.ts';
 
 /** One signal, update, or query contract's schema pair. Mirrors `WorkflowMessageContract` (`@lostgradient/weft`) structurally. */
 export interface WorkflowMessageContractSource {

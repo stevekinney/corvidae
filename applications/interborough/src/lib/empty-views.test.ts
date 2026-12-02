@@ -2,7 +2,7 @@ import { quietFor, waitUntil } from '@lostgradient/testing/wait-until';
 import { QueryClient, QueryObserver } from '@tanstack/svelte-query';
 import { describe, expect, test } from 'bun:test';
 
-import { askAgainAfterOutage } from '../app/connection.svelte.ts';
+import { askAgainAfterOutage } from '~/src/application/connection.svelte.ts';
 import { invalidateEmptyViews } from './empty-views.ts';
 import { queryKeys } from './query.ts';
 

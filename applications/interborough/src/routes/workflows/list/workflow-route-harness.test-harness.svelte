@@ -15,10 +15,10 @@
   import type { HttpClient } from '@lostgradient/weft';
   import { QueryClientProvider, type QueryClient } from '@tanstack/svelte-query';
 
-  import { provideFleetEventSource } from '../../../app/engine-status.svelte.ts';
-  import { provideClient } from '../../../lib/client.ts';
-  import { FleetEventSource } from '../../../lib/live-source/fleet-event-source.svelte.ts';
-  import { providePrincipalStore, type Principal } from '../../../lib/scopes.svelte.ts';
+  import { provideFleetEventSource } from '~/src/application/engine-status.svelte.ts';
+  import { provideClient } from '~/src/lib/client.ts';
+  import { FleetEventSource } from '~/src/lib/live-source/fleet-event-source.svelte.ts';
+  import { providePrincipalStore, type Principal } from '~/src/lib/scopes.svelte.ts';
 
   interface WorkflowRouteHarnessProps {
     client: HttpClient;

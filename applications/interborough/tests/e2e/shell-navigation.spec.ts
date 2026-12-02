@@ -5,7 +5,7 @@
  * reload, and the top bar's breadcrumb trail follows the route.
  */
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
-import { VIEW_COPY } from '../../src/app/copy/view-pages.ts';
+import { VIEW_COPY } from '~/src/application/copy/view-pages.ts';
 import { E2E_SHOWCASE_URL } from './e2e-constants.ts';
 import { expect, test } from './fixtures.ts';
 import { chordKeyboard, pressChord } from './shortcut-support.ts';

@@ -9,8 +9,8 @@ import { HttpClientError } from '@lostgradient/weft';
 import { afterEach, describe, expect, test } from 'bun:test';
 
 import { rejectionOf } from '@lostgradient/testing';
-import { classifyFault } from '../../lib/faults.ts';
-import { installFetchImplementation } from '../../lib/live-source/fetch.test-support.ts';
+import { classifyFault } from '~/src/lib/faults.ts';
+import { installFetchImplementation } from '~/src/lib/live-source/fetch.test-support.ts';
 import {
   storageConditionalBatch,
   storageDelete,
