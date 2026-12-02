@@ -458,6 +458,15 @@
     clip-path: inset(0);
   }
 
+  @media (pointer: coarse) {
+    .cinder-input-group > .cinder-input {
+      /* Reach across the group's two block borders without changing its flex
+         layout or moving the chrome that the group paints. */
+      min-height: var(--_cinder-input-height);
+      margin-block: -1px;
+    }
+  }
+
   /* When an addon is present on a given side, the input trims its padding on
    that side; the addon container owns the visual inset. */
   .cinder-input-group--leading > .cinder-input {
