@@ -760,9 +760,8 @@ describe('ApprovalCard decision layout: the retained receipt', () => {
     });
     const inputToggle = getByRole('button', { name: 'Input' });
     const inputId = inputToggle.getAttribute('aria-controls');
-    expect(inputId).not.toBeNull();
-    const input =
-      inputId === null ? null : container.querySelector<HTMLElement>(`[id="${inputId}"]`);
+    if (inputId === null) throw new Error('Input disclosure must name its controlled group.');
+    const input = container.querySelector<HTMLElement>(`[id="${inputId}"]`);
     if (input === null) throw new Error('Input disclosure must control its input group.');
 
     expect(inputToggle.getAttribute('aria-expanded')).toBe('false');

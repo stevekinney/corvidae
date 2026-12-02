@@ -1511,9 +1511,8 @@ describe('ApprovalCard row layout', () => {
     // Input begins closed, then opens to the same short, labelled facts the person signs off on.
     const inputToggle = getByRole('button', { name: 'Input' });
     const inputId = inputToggle.getAttribute('aria-controls');
-    expect(inputId).not.toBeNull();
-    const input =
-      inputId === null ? null : container.querySelector<HTMLElement>(`[id="${inputId}"]`);
+    if (inputId === null) throw new Error('Input disclosure must name its controlled group.');
+    const input = container.querySelector<HTMLElement>(`[id="${inputId}"]`);
     if (input === null) throw new Error('Input disclosure must control its input group.');
 
     expect(inputToggle.getAttribute('aria-expanded')).toBe('false');
@@ -1585,7 +1584,7 @@ describe('ApprovalCard row layout', () => {
   });
 
   test('keeps the row input when a command preview has additional values', () => {
-    const { container, getByRole } = render(ApprovalCard, {
+    const { container } = render(ApprovalCard, {
       props: refundRow({
         operation: {
           kind: 'command',
@@ -1693,7 +1692,7 @@ describe('ApprovalCard row layout', () => {
   });
 
   test('keeps Input as a closed disclosure of label and value rows', () => {
-    const { container, getByRole } = render(ApprovalCard, {
+    const { container } = render(ApprovalCard, {
       props: refundRow({
         id: 'refund-row',
         operation: {
@@ -2276,7 +2275,7 @@ describe('ApprovalCard answers in flight, failed and read-only', () => {
     });
 
     test('a row decided here keeps its tool line, its closed Input disclosure and the dot', () => {
-      const { container, getByRole } = render(ApprovalCard, {
+      const { container } = render(ApprovalCard, {
         props: refundRow({
           state: 'approved',
           decidedBy: 'you',
@@ -2798,7 +2797,7 @@ describe('ApprovalCard view', () => {
 
   test('the row and decision layouts show their input as rows, so view does not apply there', () => {
     for (const layout of ['row', 'decision'] as const) {
-      const { container, getByRole } = render(ApprovalCard, {
+      const { container } = render(ApprovalCard, {
         props: refundRow({ layout, view: 'json' }),
       });
       expect(container.querySelector('.cinder-payload-inspector')).toBeNull();
