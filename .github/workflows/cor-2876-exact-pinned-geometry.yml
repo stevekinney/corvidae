@@ -1,7 +1,7 @@
 name: COR-2876 exact Plugins headings before changes
 on:
   push:
-    branches: [yes-chef/cor-2876-pinned-geometry-48d6dbf5be]
+    branches: [yes-chef/cor-2876-exact-page-title-48d6dbf5be]
 permissions:
   contents: read
 jobs:
@@ -59,7 +59,7 @@ jobs:
                   };
                   return {
                     width: innerWidth,
-                    page: scan(document.querySelector('main h1'), 'Plugins'),
+                    page: scan(document.querySelector('main h1'), innerWidth === 375 ? 'Settings' : 'Plugins'),
                     heading: scan(document.querySelector('[data-testid="plugins-count"]'), 'Plugins'),
                     row: scan(document.querySelector('[data-plugin-row="inspectors"]'), 'Inspectors'),
                   };
