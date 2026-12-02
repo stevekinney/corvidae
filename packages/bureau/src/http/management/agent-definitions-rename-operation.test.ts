@@ -12,7 +12,7 @@ import {
 } from '../../sources/agent-file-operations.ts';
 import { agentFileDirectory } from '../../sources/agent-file-directory.ts';
 import { workflowFileDirectory } from '../../sources/workflow-file-directory.ts';
-import { lookupTool } from '../../testing/agent-file-fixtures.test-support.ts';
+import { KNOWN_MODEL, lookupTool } from '../../testing/agent-file-fixtures.test-support.ts';
 
 import { callAs, disposeServed, seed, serve } from './agent-definitions-fixtures.test-support.ts';
 
@@ -46,7 +46,7 @@ describe('bureau.agents.definitions.rename', () => {
       definition: {
         name: 'Investigator',
         description: null,
-        model: 'test/model',
+        model: KNOWN_MODEL,
         tools: ['lookup-order'],
         card: [],
         a2a: false,

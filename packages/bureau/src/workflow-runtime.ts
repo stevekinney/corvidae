@@ -897,7 +897,7 @@ export interface WorkflowRuntimeOptions {
   readonly source: WorkflowSource;
   /** Admits a workflow write against saved-ID reservations until the write settles. */
   readonly admitAgentReferencesWrite?:
-    ((definition: WorkflowFileDefinition) => Promise<() => Promise<void>>) | undefined;
+    ((definition: WorkflowFileDefinition, context: WorkflowWriteContext | undefined) => Promise<() => Promise<void>>) | undefined;
   readonly engine: Engine;
   readonly host: DocumentWorkflowHost;
   /**
@@ -2887,7 +2887,7 @@ export function createWorkflowRuntime(options: WorkflowRuntimeOptions): Workflow
     },
 
     create: async (id, definition, context) => {
-      const release = await options.admitAgentReferencesWrite?.(definition);
+      const release = await options.admitAgentReferencesWrite?.(definition, context);
       try {
         return await write(
           'workflow.created',
@@ -2901,7 +2901,7 @@ export function createWorkflowRuntime(options: WorkflowRuntimeOptions): Workflow
       }
     },
     update: async (id, definition, update) => {
-      const release = await options.admitAgentReferencesWrite?.(definition);
+      const release = await options.admitAgentReferencesWrite?.(definition, update);
       try {
         return await write(
           'workflow.updated',
