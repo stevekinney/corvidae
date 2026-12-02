@@ -2141,6 +2141,7 @@
           "name": "id",
           "required": true,
           "schema": {
+            "description": "The saved agent identifier to inspect.",
             "maxLength": 64,
             "minLength": 1,
             "type": "string"
@@ -2150,6 +2151,7 @@
           "name": "to",
           "required": true,
           "schema": {
+            "description": "The proposed replacement identifier.",
             "maxLength": 64,
             "minLength": 1,
             "type": "string"
@@ -2279,11 +2281,13 @@
         "additionalProperties": false,
         "properties": {
           "id": {
+            "description": "The saved agent identifier to inspect.",
             "maxLength": 64,
             "minLength": 1,
             "type": "string"
           },
           "to": {
+            "description": "The proposed replacement identifier.",
             "maxLength": 64,
             "minLength": 1,
             "type": "string"
