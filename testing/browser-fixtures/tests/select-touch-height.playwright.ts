@@ -149,9 +149,7 @@ for (const { width, hasTouch } of [
             const opened = /^(showPicker|mousedown select) touch-native-md$/;
 
             await page.touchscreen.tap(x, y);
-            await expect
-              .poll(() => pressesOf(page))
-              .toContainEqual(expect.stringMatching(opened));
+            await expect.poll(() => pressesOf(page)).toContainEqual(expect.stringMatching(opened));
             await expect(select).toBeFocused();
             const presses = await pressesOf(page);
             expect(
