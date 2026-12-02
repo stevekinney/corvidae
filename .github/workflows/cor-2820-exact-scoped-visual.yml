@@ -10,4 +10,4 @@ jobs:
     uses: ./.github/workflows/visual-diff.yml
     with:
       ref: '785d0eb12bdc99705995cfb26b3206bc734da2de'
-      components: 'drawer,modal-region'
+      components: 'alert-dialog,command-palette,confirm-dialog,drawer,modal,modal-region,restart-state'
