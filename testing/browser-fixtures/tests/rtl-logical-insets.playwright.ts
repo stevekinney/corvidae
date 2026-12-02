@@ -47,37 +47,96 @@ async function readPart(page: Page, part: string, selector: string, direction: '
 async function readFades(page: Page, direction: 'ltr' | 'rtl') {
   const wrapper = page.locator(`[data-part="scroll"][data-direction="${direction}"]`);
   await expect(wrapper.locator('.cinder-scroll-area')).toBeVisible();
-  return wrapper.evaluate(async (container, direction) => {
+  const styles = await wrapper.evaluate(async (container, direction) => {
     const scroller = container.querySelector<HTMLElement>('.cinder-scroll-area');
     if (!scroller) throw new Error('Missing horizontal scroller');
     const overflow = scroller.scrollWidth - scroller.clientWidth;
     if (overflow <= 0) throw new Error('Expected horizontal overflow');
     scroller.scrollLeft = (direction === 'rtl' ? -1 : 1) * (overflow / 2);
     await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
-
-    const bounds = container.getBoundingClientRect();
-    const scrollport = scroller.getBoundingClientRect();
     return (['::before', '::after'] as const).map((pseudo) => {
       const style = getComputedStyle(scroller, pseudo);
       if (style.position !== 'sticky' || style.content === 'none') {
         throw new Error(`Missing sticky fade ${pseudo}`);
       }
-      // At the midpoint both pseudo-elements are sticky at the scrollport edge.
-      // Resolve their border boxes from the physical sticky inset and the computed width.
-      const width = Number.parseFloat(style.width);
-      const left =
-        style.left === 'auto'
-          ? scrollport.right - Number.parseFloat(style.right) - width
-          : scrollport.left + Number.parseFloat(style.left);
       return {
-        inset: direction === 'ltr' ? left - bounds.left : bounds.right - (left + width),
-        width,
         left: style.left,
         right: style.right,
         gradient: style.maskImage === 'none' ? style.backgroundImage : style.maskImage,
       };
     });
   }, direction);
+
+  const session = await page.context().newCDPSession(page);
+  try {
+    const snapshot = await session.send('DOMSnapshot.captureSnapshot', { computedStyles: [] });
+    const document = snapshot.documents[0];
+    if (!document) throw new Error('Missing snapshot document');
+    const { nodes, layout } = document;
+    const { attributes: nodeAttributes, nodeName, parentIndex, pseudoType } = nodes;
+    if (!nodeAttributes || !nodeName || !parentIndex || !pseudoType) {
+      throw new Error('Incomplete DOM snapshot for rendered scroll fades');
+    }
+    const attributes = (index: number) => {
+      const values = nodeAttributes[index] ?? [];
+      const result = new Map<string, string>();
+      for (let offset = 0; offset < values.length; offset += 2) {
+        result.set(snapshot.strings[values[offset]!]!, snapshot.strings[values[offset + 1]!]!);
+      }
+      return result;
+    };
+    const wrapperIndex = nodeName.findIndex((_, index) => {
+      const attrs = attributes(index);
+      return attrs.get('data-part') === 'scroll' && attrs.get('data-direction') === direction;
+    });
+    const scrollerIndex = nodeName.findIndex((_, index) => {
+      if (!attributes(index).get('class')?.split(/\s+/).includes('cinder-scroll-area'))
+        return false;
+      for (
+        let parent = parentIndex[index];
+        parent !== undefined && parent >= 0;
+        parent = parentIndex[parent]
+      ) {
+        if (parent === wrapperIndex) return true;
+      }
+      return false;
+    });
+    const box = (index: number) => {
+      const layoutIndex = layout.nodeIndex.indexOf(index);
+      const bounds = layout.bounds[layoutIndex];
+      if (index < 0 || layoutIndex < 0 || !bounds)
+        throw new Error(`Missing snapshot box for node ${index}`);
+      return bounds;
+    };
+    const wrapperBox = box(wrapperIndex);
+    return (['before', 'after'] as const).map((pseudo, index) => {
+      const sparseIndex = pseudoType.index.findIndex(
+        (nodeIndex, entry) =>
+          parentIndex[nodeIndex] === scrollerIndex &&
+          snapshot.strings[pseudoType.value[entry]!] === pseudo,
+      );
+      if (scrollerIndex < 0 || sparseIndex < 0)
+        throw new Error(`Missing snapshot pseudo box ::${pseudo}`);
+      const bounds = box(pseudoType.index[sparseIndex]!);
+      const [left, , width] = bounds;
+      if (
+        left === undefined ||
+        width === undefined ||
+        wrapperBox[0] === undefined ||
+        wrapperBox[2] === undefined
+      ) {
+        throw new Error(`Incomplete snapshot box ::${pseudo}`);
+      }
+      return {
+        ...styles[index]!,
+        inset:
+          direction === 'ltr' ? left - wrapperBox[0] : wrapperBox[0] + wrapperBox[2] - left - width,
+        width,
+      };
+    });
+  } finally {
+    await session.detach();
+  }
 }
 
 function gradientAngle(gradient: string): number {
