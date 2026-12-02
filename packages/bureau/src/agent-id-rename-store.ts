@@ -15,7 +15,12 @@ const AGENT_ID_RENAME_KEY_PREFIX = 'bureau-agent-id-rename:v1:';
 const AGENT_ID_RENAME_COMPLETION_KEY_PREFIX = 'bureau-agent-id-rename-complete:v1:';
 const AGENT_ID_RENAME_SCHEDULE_WRITE_KEY_PREFIX = 'bureau-agent-id-rename-schedule-write:v1:';
 
-const agentIdRenamePhases = ['prepared', 'target-published', 'cutover'] as const;
+const agentIdRenamePhases = [
+  'prepared',
+  'target-validated',
+  'target-published',
+  'cutover',
+] as const;
 type AgentIdRenamePhase = (typeof agentIdRenamePhases)[number];
 
 export interface AgentIdRenameRecord {

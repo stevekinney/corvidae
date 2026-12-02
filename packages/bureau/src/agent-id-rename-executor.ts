@@ -13,6 +13,8 @@ import type { AgentIdRenameRecord, AgentIdRenameStore } from './agent-id-rename-
 export interface AgentIdRenameAdapter {
   /** Capture every dependent mutation and confirm the source hash before reserving the target. */
   capture(from: string, expectedHash: string): Promise<void>;
+  /** Refuse a known unavailable target before any target publication begins. */
+  validateTarget(record: AgentIdRenameRecord): Promise<void>;
   /** Publish the unchanged source bytes to the absent target. Must be idempotent for this intent. */
   publishTarget(record: AgentIdRenameRecord): Promise<void>;
   /** Rewrite schedules, workflows, and hooks using their captured conditional fences. */
@@ -73,6 +75,17 @@ export function createAgentIdRenameExecutor(
         ...(target === undefined ? {} : { target }),
       });
       if (record.phase === 'prepared') {
+        try {
+          await adapter.validateTarget(record);
+        } catch (error) {
+          // Validation runs before a target write. Only this exact prepared receipt can be
+          // released; later phases may have published bytes and must remain resumable.
+          await store.clear(record);
+          throw error;
+        }
+        record = await store.advance(record, 'target-validated');
+      }
+      if (record.phase === 'target-validated') {
         await adapter.publishTarget(record);
         record = await store.advance(record, 'target-published');
       }

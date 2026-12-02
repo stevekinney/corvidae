@@ -20,6 +20,7 @@ describe('saved-agent identifier executor', () => {
       createAgentIdRenameStore(textValueStore(new MemoryStorage())),
       {
         capture: async () => void calls.push('capture'),
+        validateTarget: async () => void calls.push('validate'),
         publishTarget: async () => void calls.push('publish'),
         rewriteDependents: async () => void calls.push('rewrite'),
         retireSource: async () => void calls.push('retire'),
@@ -31,9 +32,9 @@ describe('saved-agent identifier executor', () => {
       to: 'new-id',
       phase: 'cutover',
     });
-    expect(calls).toEqual(['capture', 'publish', 'rewrite', 'retire']);
+    expect(calls).toEqual(['capture', 'validate', 'publish', 'rewrite', 'retire']);
     await executor.rename('old-id', 'new-id', HASH);
-    expect(calls).toEqual(['capture', 'publish', 'rewrite', 'retire']);
+    expect(calls).toEqual(['capture', 'validate', 'publish', 'rewrite', 'retire']);
   });
 
   it('resumes after target publication without publishing it twice', async () => {
@@ -43,6 +44,7 @@ describe('saved-agent identifier executor', () => {
     const calls: string[] = [];
     const executor = createAgentIdRenameExecutor(store, {
       capture: async () => void calls.push('capture'),
+      validateTarget: async () => void calls.push('validate'),
       publishTarget: async () => void calls.push('publish'),
       rewriteDependents: async () => void calls.push('rewrite'),
       retireSource: async () => void calls.push('retire'),
@@ -56,6 +58,7 @@ describe('saved-agent identifier executor', () => {
     const store = createAgentIdRenameStore(textValueStore(new MemoryStorage()));
     const executor = createAgentIdRenameExecutor(store, {
       capture: async () => undefined,
+      validateTarget: async () => undefined,
       publishTarget: async () => undefined,
       rewriteDependents: async () => undefined,
       retireSource: async () => undefined,
@@ -69,6 +72,25 @@ describe('saved-agent identifier executor', () => {
     ).toThrow('another target payload');
   });
 
+  it('releases only a prepared receipt when target validation refuses before publication', async () => {
+    const store = createAgentIdRenameStore(textValueStore(new MemoryStorage()));
+    const executor = createAgentIdRenameExecutor(store, {
+      capture: async () => undefined,
+      validateTarget: async () => {
+        throw new Error('target has retained history');
+      },
+      publishTarget: async () => {
+        throw new Error('must not publish');
+      },
+      rewriteDependents: async () => undefined,
+      retireSource: async () => undefined,
+    });
+
+    await expect(executor.rename('old-id', 'new-id', HASH)).rejects.toThrow('retained history');
+    expect(await store.get('old-id')).toBeUndefined();
+    expect(await store.get('new-id')).toBeUndefined();
+  });
+
   it('restarts from its cutover journal after the source has retired', async () => {
     const store = createAgentIdRenameStore(textValueStore(new MemoryStorage()));
     const prepared = await store.reserve({ from: 'old-id', to: 'new-id', sourceHash: HASH });
@@ -77,6 +99,7 @@ describe('saved-agent identifier executor', () => {
     const calls: string[] = [];
     const executor = createAgentIdRenameExecutor(store, {
       capture: async () => void calls.push('capture'),
+      validateTarget: async () => void calls.push('validate'),
       publishTarget: async () => void calls.push('publish'),
       rewriteDependents: async () => void calls.push('rewrite'),
       retireSource: async () => void calls.push('retire'),

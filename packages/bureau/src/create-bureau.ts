@@ -5044,13 +5044,6 @@ async function constructBureau<const D extends AgentDefinitions>(
     }
     // A deleted target can still own retained revisions. Refuse that permanent identity conflict
     // before reserving either name, so a caller can correct it without a stranded journal entry.
-    const targetVersions = await fileAgents?.files.versions.list(to);
-    if (existing === undefined && targetVersions !== undefined && targetVersions.length !== 0) {
-      throw new BureauError(
-        `Saved agent identifier "${to}" was used before and cannot be reused by an identifier change.`,
-        'CONFLICT',
-      );
-    }
     let target = existingTarget;
     if (targetDefinition !== undefined) {
       if (inputHash === undefined) throw new Error('expected an edited rename input hash');
@@ -5067,6 +5060,18 @@ async function constructBureau<const D extends AgentDefinitions>(
         if (source === undefined || source.hash !== hash)
           throw new BureauError(
             `Saved agent "${id}" has changed. Reload it before changing its ID.`,
+            'CONFLICT',
+          );
+      },
+      validateTarget: async (record) => {
+        const files = fileAgents?.files;
+        if (files === undefined) return;
+        if (
+          (await files.versions.list(record.to)).length !== 0 ||
+          (await files.read(record.to)) !== undefined
+        )
+          throw new BureauError(
+            `Saved agent identifier "${record.to}" was used before and cannot be reused by an identifier change.`,
             'CONFLICT',
           );
       },
