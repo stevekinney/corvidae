@@ -138,37 +138,46 @@ for (const width of [1280, 375]) {
         }
       }
 
-      const disclosure = page.locator('[data-part="disclosure"][data-direction="rtl"]');
+      const disclosure = page.locator(
+        '[data-part="disclosure"][data-direction="rtl"] .cinder-disclosure-trigger',
+      );
       for (const direction of ['rtl', 'ltr'] as const) {
-        const offsets = await disclosure.evaluate(async (container, direction) => {
-          const trigger = container.querySelector<HTMLElement>('.cinder-disclosure-trigger');
-          if (!trigger) throw new Error('Missing disclosure trigger');
+        await disclosure.evaluate((trigger, direction) => {
           trigger.setAttribute('dir', direction);
           trigger.style.inlineSize = '1px';
           trigger.scrollIntoView({ block: 'center', inline: 'nearest' });
-          await new Promise<void>((resolve) =>
-            requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
-          );
-          const style = getComputedStyle(trigger, '::before');
-          const bounds = trigger.getBoundingClientRect();
-          const x = bounds.left + bounds.width / 2;
-          const y = bounds.top + Math.min(2, bounds.height / 2);
-          const ownsHit = (point: number) => {
-            const hit = document.elementFromPoint(point, y);
-            return hit !== null && trigger.contains(hit);
-          };
-          return {
-            left: Number.parseFloat(style.left) + Number.parseFloat(style.marginLeft),
-            right: Number.parseFloat(style.right) + Number.parseFloat(style.marginRight),
-            hits: [ownsHit(x - 5), ownsHit(x), ownsHit(x + 5)],
-          };
         }, direction);
-        console.log('Disclosure hit area', direction, offsets);
-        expect.soft(offsets[direction === 'rtl' ? 'left' : 'right']).toBe(0);
-        expect.soft(offsets[direction === 'rtl' ? 'right' : 'left']).toBeLessThan(0);
-        expect
-          .soft(offsets.hits)
-          .toEqual(direction === 'rtl' ? [false, true, true] : [true, true, false]);
+        const rtl = direction === 'rtl';
+        await expect
+          .poll(
+            async () => {
+              const offsets = await disclosure.evaluate((trigger) => {
+                const style = getComputedStyle(trigger, '::before');
+                const bounds = trigger.getBoundingClientRect();
+                const x = bounds.left + bounds.width / 2;
+                const y = bounds.top + Math.min(2, bounds.height / 2);
+                const ownsHit = (point: number) =>
+                  trigger.contains(document.elementFromPoint(point, y));
+                return {
+                  left: Number.parseFloat(style.left) + Number.parseFloat(style.marginLeft),
+                  right: Number.parseFloat(style.right) + Number.parseFloat(style.marginRight),
+                  hits: [ownsHit(x - 5), ownsHit(x), ownsHit(x + 5)],
+                };
+              });
+              console.log('Disclosure hit area', direction, offsets);
+              return {
+                outsideOffset: rtl ? offsets.left : offsets.right,
+                extendsAtStart: (rtl ? offsets.right : offsets.left) < 0,
+                hits: offsets.hits,
+              };
+            },
+            { message: `Disclosure hit ownership and physical insets for ${direction}` },
+          )
+          .toEqual({
+            outsideOffset: 0,
+            extendsAtStart: true,
+            hits: rtl ? [false, true, true] : [true, true, false],
+          });
       }
 
       const [ltrStart, ltrEnd] = await readFades(page, 'ltr');
