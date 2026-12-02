@@ -2,8 +2,8 @@ import { waitUntil } from '@lostgradient/testing/wait-until';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 
+import { competitionDirectory } from '~/scripts/environment-configuration.ts';
 import { performCompetitionActions } from '../../../../scripts/chef/cor-2653-overlap.ts';
-import { competitionDirectory } from '../../scripts/environment-configuration.ts';
 import { E2E_BARRIER_URL } from './e2e-constants.ts';
 import { expect, test } from './fixtures.ts';
 

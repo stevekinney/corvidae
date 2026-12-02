@@ -5,7 +5,7 @@
 # The Chromium fixture suite runs in native linux/arm64 in
 # `mcr.microsoft.com/playwright:v<version>-jammy`, where Playwright's Chromium and the image's
 # fonts agree. It saves screenshots for review; focused visual comparisons run separately against main.
-# `scripts/browser-fixtures/scripts/browser-suites-workflow.test.ts` keeps the image tag equal to the Playwright that `bun.lock`
+# `testing/browser-fixtures/scripts/browser-suites-workflow.test.ts` keeps the image tag equal to the Playwright that `bun.lock`
 # resolves. Interborough's end-to-end suite compares no screenshots, but its layout checks measure text,
 # and Cinder's font stack is the system's: a bare runner's default sans (DejaVu Sans) is wider than the
 # image's and cuts off text that fits on macOS (COR-2412). So it runs in the same image, on x64.
@@ -90,7 +90,7 @@ jobs:
         shard: [1, 2, 3, 4]
     env:
       CINDER_VISUAL_DIFF: capture
-      CINDER_VISUAL_CAPTURE_DIRECTORY: scripts/browser-fixtures/test-results/fixture-screenshots
+      CINDER_VISUAL_CAPTURE_DIRECTORY: testing/browser-fixtures/test-results/fixture-screenshots
       # The task's hash holds the shard and the image, so a shard replays only a run of the same
       # slice on the same renderer (`//#ci:browser-fixtures` in `turbo.json`).
       PLAYWRIGHT_BASE_IMAGE: mcr.microsoft.com/playwright:v1.63.0-jammy
@@ -136,7 +136,7 @@ jobs:
         continue-on-error: true
         with:
           name: fixture-captures-${{ matrix.shard }}
-          path: scripts/browser-fixtures/test-results/fixture-screenshots/**/*.png
+          path: testing/browser-fixtures/test-results/fixture-screenshots/**/*.png
           retention-days: 14
           if-no-files-found: ignore
       # A failed report upload must not fail the suite's job.
@@ -145,7 +145,7 @@ jobs:
         continue-on-error: true
         with:
           name: playwright-fixtures-${{ matrix.shard }}
-          path: scripts/browser-fixtures/test-results/**/*-actual.png
+          path: testing/browser-fixtures/test-results/**/*-actual.png
           retention-days: 14
           if-no-files-found: ignore
       - name: Retain first-failure replay record

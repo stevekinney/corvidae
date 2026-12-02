@@ -5,7 +5,8 @@
 // The guards run in a detached Git worktree of the commit, not in an extracted archive. An archive
 // has no `.git`, and two guards need one: `check-plugin-identities` resolves `origin/main` as its
 // baseline and fails when it cannot, and `check-load-sensitive-deadlines` reads its allowlist
-// ratchet's baseline with `git show origin/main:...` and passes without checking when there is none.
+// ratchet's baseline at the merge base of `HEAD` and `origin/main` (`git show <base>:...`) and
+// passes without checking when there is no `origin/main`.
 // A linked worktree shares the repository's object store and remote-tracking refs, so both resolve
 // `origin/main` exactly as they do in a normal checkout. Every guard finds its root from its own
 // file's location (`import.meta.dir`), so each one checks the tree it is in.
@@ -133,7 +134,7 @@ function setupFailure(output: string): GuardsResult {
  * workspace link resolves through the source checkout's `packages/`, as it does in that checkout.
  */
 export function linkNodeModules(source: string, tree: string): string[] {
-  const directories = ['.', 'scripts/browser-fixtures'];
+  const directories = ['.', 'testing/browser-fixtures'];
   for (const parent of workspaceParentDirectories) {
     if (!existsSync(join(source, parent))) continue;
     for (const child of readdirSync(join(source, parent))) directories.push(`${parent}/${child}`);

@@ -53,7 +53,7 @@
 import type { WorkflowEvent, WorkflowStatus } from '@lostgradient/weft';
 import type { QueryClient, QueryKey } from '@tanstack/svelte-query';
 
-import { isReviewFleetEventKind } from '../../routes/reviews/review-domain.ts';
+import { isReviewFleetEventKind } from '~/src/routes/reviews/review-domain.ts';
 import { invalidateEmptyViews } from '../empty-views.ts';
 import type { FleetEventFrame } from './fleet-event-source.svelte.ts';
 import { workflowStatusForEventType } from './workflow-lifecycle-events.ts';

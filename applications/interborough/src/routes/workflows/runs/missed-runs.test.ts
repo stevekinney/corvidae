@@ -5,8 +5,8 @@
  */
 import { afterEach, describe, expect, test } from 'bun:test';
 
-import type { BureauSchedule, MissedFire } from '../../../lib/bureau-schedules.ts';
-import { installBureauStub, type BureauStub } from '../../../lib/bureau-stub.test-support.ts';
+import type { BureauSchedule, MissedFire } from '~/src/lib/bureau-schedules.ts';
+import { installBureauStub, type BureauStub } from '~/src/lib/bureau-stub.test-support.ts';
 import {
   missedDay,
   missedLineTwo,

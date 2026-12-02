@@ -2,7 +2,7 @@ import { fireEvent, render } from '@testing-library/svelte';
 import { describe, expect, test } from 'bun:test';
 import { createRawSnippet } from 'svelte';
 
-import type { ScopeGate } from '../../lib/scopes.svelte.ts';
+import type { ScopeGate } from '~/src/lib/scopes.svelte.ts';
 import type { WorkerSummary } from './worker-catalog-types.ts';
 import WorkerDetailView from './worker-detail-view.svelte';
 

@@ -105,6 +105,8 @@ The native select never shows the browser's caret: it uses `appearance: none` an
 </div>
 ```
 
+Inside an open modal dialog, including a bottom sheet, the drawn listbox stays anchored to the field at every viewport width.
+
 ## Props
 
 <!-- generated:props:start -->

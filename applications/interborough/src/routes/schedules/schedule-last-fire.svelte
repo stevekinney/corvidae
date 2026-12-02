@@ -16,12 +16,12 @@
   import { createQuery } from '@tanstack/svelte-query';
   import type { Snippet } from 'svelte';
 
-  import { SCHEDULE_COPY } from '../../app/copy/schedules.ts';
-  import { fetchWorkflowState, getClient } from '../../lib/client.ts';
-  import { getPrincipalStore, principalQueryScope } from '../../lib/scopes.svelte.ts';
-  import { queryKeys } from '../../lib/query.ts';
-  import { RunInstance } from '../workflows/runs/run-instance.svelte.ts';
-  import { progressPhrase } from '../workflows/runs/run-instance.ts';
+  import { SCHEDULE_COPY } from '~/src/application/copy/schedules.ts';
+  import { fetchWorkflowState, getClient } from '~/src/lib/client.ts';
+  import { getPrincipalStore, principalQueryScope } from '~/src/lib/scopes.svelte.ts';
+  import { queryKeys } from '~/src/lib/query.ts';
+  import { RunInstance } from '~/src/routes/workflows/runs/run-instance.svelte.ts';
+  import { progressPhrase } from '~/src/routes/workflows/runs/run-instance.ts';
   import { fetchRunDetail, runDetailQueryKey } from './schedule-run-details.ts';
   import { fetchScheduleRunHistory, scheduleRunHistoryQueryKey } from './schedule-queries.ts';
 

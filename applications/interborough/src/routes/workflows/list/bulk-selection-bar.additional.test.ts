@@ -1,12 +1,12 @@
-import { requireElement } from '../../../../tests/dom.test-support.ts';
+import { requireElement } from '~/tests/dom.test-support.ts';
 
 import { faultToJsonRpcError } from '@lostgradient/backchannel/internals';
 import { fireEvent, render, waitFor } from '@testing-library/svelte';
 import { describe, expect, test } from 'bun:test';
 import { tick } from 'svelte';
 
-import type { WorkflowListQuery } from '../../../lib/filters.ts';
-import type { ScopeGate } from '../../../lib/scopes.svelte.ts';
+import type { WorkflowListQuery } from '~/src/lib/filters.ts';
+import type { ScopeGate } from '~/src/lib/scopes.svelte.ts';
 import BulkSelectionBar from './bulk-selection-bar.svelte';
 import { realClient, ScriptedFetch, type FetchCall } from './workflow-test-support.test-support.ts';
 

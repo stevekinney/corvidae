@@ -11,10 +11,10 @@
  */
 import type { StatusDotWordLabel } from '@lostgradient/cinder';
 
-import { RUN_DETAIL_COPY } from '../../../app/copy/runs.ts';
-import { SIGNAL_WAIT_WORD } from '../../../app/copy/tasks.ts';
-import { isTerminalState, type TaskView } from '../../../lib/bureau-tasks.ts';
-import type { StatusWord } from '../../../lib/status.ts';
+import { RUN_DETAIL_COPY } from '~/src/application/copy/runs.ts';
+import { SIGNAL_WAIT_WORD } from '~/src/application/copy/tasks.ts';
+import { isTerminalState, type TaskView } from '~/src/lib/bureau-tasks.ts';
+import type { StatusWord } from '~/src/lib/status.ts';
 import { durationWords, waitedWords } from './run-rows.ts';
 
 /** What the status line is made from. */

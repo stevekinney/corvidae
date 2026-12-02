@@ -7,7 +7,7 @@
  * @module connection-details
  */
 
-import { mcpEndpoint } from '../lib/mcp-connection.ts';
+import { mcpEndpoint } from '~/src/lib/mcp-connection.ts';
 
 /** The path Interborough's own HTTP API is served under (`api-routes.ts`). */
 export const API_PATH = '/api';

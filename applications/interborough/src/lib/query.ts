@@ -11,7 +11,7 @@
  *
  * This client intentionally never sets `throwOnError` on queries — a query
  * failure is meant to degrade the surface to its last-known cached state
- * (plan §5), not unmount it — so `<FaultBoundary>` (`src/app/fault-boundary.svelte`)
+ * (plan §5), not unmount it — so `<FaultBoundary>` (`src/application/fault-boundary.svelte`)
  * does NOT see query errors; it only catches exceptions thrown while
  * rendering (a rendering bug, not a wire fault). Route components read
  * `$query.error` directly and pass it through `classifyFault`/`faultTreatment`
@@ -25,7 +25,7 @@ import type { ReviewListFilter, ScheduleFilter } from '@lostgradient/weft';
 
 import { keepPreviousData, QueryClient, type QueryKey } from '@tanstack/svelte-query';
 
-import { showFault } from '../app/toast-host.svelte';
+import { showFault } from '~/src/application/toast-host.svelte';
 import type { AuditFilter } from './bureau-audit.ts';
 import { classifyFault, faultTreatment } from './faults.ts';
 import type { WorkflowListQuery } from './filters.ts';
@@ -374,7 +374,7 @@ export const queryKeys = {
   hostPanels: () => ['host', 'panels'] as const,
   /** One panel's page and its security metadata, which a plugin's page mounts (`/host/plugins/<plugin>/apps/<app>`). */
   hostPanelPage: (plugin: string, app: string) => ['host', 'panels', 'page', plugin, app] as const,
-  /** The probe behind a view's loading, empty, error, and forbidden states (`app/view-frame.svelte`). */
+  /** The probe behind a view's loading, empty, error, and forbidden states (`application/view-frame.svelte`). */
   view: (view: string, instance: string | null) => ['view', view, instance] as const,
   /** `weft.system.lease` (COR-124), read only by the Health page's Health tab. */
   systemLease: () => ['system', 'lease'] as const,

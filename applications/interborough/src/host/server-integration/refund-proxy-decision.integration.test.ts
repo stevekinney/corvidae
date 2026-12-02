@@ -2,7 +2,7 @@ import { rethrow } from '@lostgradient/testing/module-scope-scenario';
 import { waitUntil } from '@lostgradient/testing/wait-until';
 import { expect, it } from 'bun:test';
 import { format } from 'node:util';
-import { startRefundRace } from '../../../tests/e2e/refund-race.test-support.ts';
+import { startRefundRace } from '~/tests/e2e/refund-race.test-support.ts';
 import { refundScenario, releaseRefundOnHang } from './refund-scenario.test-support.ts';
 
 for (const row of ['reviews', 'panel', 'deny', 'regate'] as const) {

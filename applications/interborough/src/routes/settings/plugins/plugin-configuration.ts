@@ -5,7 +5,7 @@
  * field a refusal names. The form itself, with the control each field's shape calls for, is the
  * `setting-rows` variant of `SchemaForm`, so a plugin that adds a field gets a row with no change here.
  */
-import { isSameJson } from '../../../lib/contributed-configuration.ts';
+import { isSameJson } from '~/src/lib/contributed-configuration.ts';
 
 type Json = Record<string, unknown>;
 

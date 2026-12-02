@@ -24,11 +24,11 @@ import { Window } from 'happy-dom';
 import { readFileSync } from 'node:fs';
 import { flushSync } from 'svelte';
 
-import { CONNECTION_RETRY_LABEL, ConnectionMonitor } from '../../app/connection.svelte.ts';
-import { CONNECTION_COPY, RETRY_LABEL } from '../../app/copy/views.ts';
-import { holdChangingActions } from '../../app/shell/changing-actions.ts';
-import { StubFault } from '../../lib/bureau-stub.test-support.ts';
-import { installFetchImplementation } from '../../lib/live-source/fetch.test-support.ts';
+import { CONNECTION_RETRY_LABEL, ConnectionMonitor } from '~/src/application/connection.svelte.ts';
+import { CONNECTION_COPY, RETRY_LABEL } from '~/src/application/copy/views.ts';
+import { holdChangingActions } from '~/src/application/shell/changing-actions.ts';
+import { StubFault } from '~/src/lib/bureau-stub.test-support.ts';
+import { installFetchImplementation } from '~/src/lib/live-source/fetch.test-support.ts';
 import { START_CHAT_MESSAGE_HEIGHT } from './home-start-chat.ts';
 import HomeHarness from './home-test-harness.test-harness.svelte';
 import {
@@ -534,7 +534,7 @@ describe('Home when the server does not answer (02g to 02j)', () => {
     const card = getByTestId('home-start-chat');
     await within(card).findByRole('button', { name: 'Send' });
     monitor.reportUnreachable();
-    // What the shell does while the server does not answer (`app/shell/shell.svelte`).
+    // What the shell does while the server does not answer (`application/shell/shell.svelte`).
     const release = holdChangingActions(container, CONNECTION_COPY.changesOff);
     try {
       flushSync();

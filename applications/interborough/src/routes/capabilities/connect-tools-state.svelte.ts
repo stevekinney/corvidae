@@ -17,13 +17,13 @@
  * Every request carries the number of the attempt that started it, and an answer to an attempt that
  * is no longer current (one Cancel stopped, or one a new test replaced) changes nothing.
  */
-import type { ToolSourceChange, ToolSourceProbe } from '../../lib/host-tool-sources.ts';
+import type { ToolSourceChange, ToolSourceProbe } from '~/src/lib/host-tool-sources.ts';
 import {
   startingToolChoices,
   type ToolChoice,
   type ToolSourceFormKind,
   type ToolSourceTransportChoice,
-} from '../../lib/tool-source-form.ts';
+} from '~/src/lib/tool-source-form.ts';
 
 /** A test that found the source there: it listed its tools, or asked for the sign-in that follows connecting. */
 export type PassedProbe = Exclude<ToolSourceProbe, { outcome: 'failed' }>;

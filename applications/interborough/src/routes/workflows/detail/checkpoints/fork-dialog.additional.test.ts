@@ -4,8 +4,8 @@ import { describe, expect, test } from 'bun:test';
 import { HttpClientError } from '@lostgradient/weft';
 import { QueryClient } from '@tanstack/svelte-query';
 
-import { queryKeys } from '../../../../lib/query.ts';
-import { AUTHORIZATION_SCOPES, type Principal } from '../../../../lib/scopes.svelte.ts';
+import { queryKeys } from '~/src/lib/query.ts';
+import { AUTHORIZATION_SCOPES, type Principal } from '~/src/lib/scopes.svelte.ts';
 import type { ForkPreviewClient } from './fork-comparison-data.ts';
 import { confirmFork, previewAnswer } from './fork-comparison.test-support.ts';
 import ForkDialogHarness from './fork-dialog.test-harness.svelte';

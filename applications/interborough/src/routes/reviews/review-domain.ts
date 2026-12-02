@@ -33,7 +33,7 @@ import type {
 
 import { humanizeIdentifier } from '@lostgradient/cinder';
 
-import { formatDuration } from '../../lib/format/index.ts';
+import { formatDuration } from '~/src/lib/format/index.ts';
 
 /** Reactive query properties consumed by the review views. */
 export interface ReviewQuery<Entry> {

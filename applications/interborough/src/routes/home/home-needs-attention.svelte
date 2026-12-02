@@ -18,11 +18,11 @@
   import { GroupedList, GroupedListItem, Skeleton } from '@lostgradient/cinder';
   import { createQuery } from '@tanstack/svelte-query';
 
-  import { HOME_COPY } from '../../app/copy/home.ts';
-  import { listBureauSchedules } from '../../lib/bureau-schedules.ts';
-  import { queryKeys } from '../../lib/query.ts';
-  import { router } from '../../lib/router.svelte.ts';
-  import { listIsClear } from '../../lib/worth-showing.ts';
+  import { HOME_COPY } from '~/src/application/copy/home.ts';
+  import { listBureauSchedules } from '~/src/lib/bureau-schedules.ts';
+  import { queryKeys } from '~/src/lib/query.ts';
+  import { router } from '~/src/lib/router.svelte.ts';
+  import { listIsClear } from '~/src/lib/worth-showing.ts';
   import { useMinuteClock } from './home-clock.svelte.ts';
   import HomeCard from './home-card.svelte';
   import HomeCardError from './home-card-error.svelte';

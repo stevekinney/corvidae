@@ -10,8 +10,8 @@
   import { Window } from 'happy-dom';
   import { untrack } from 'svelte';
 
-  import { router, scheduleEditPath } from '../../lib/router.svelte.ts';
-  import type { AuthorizationScope } from '../../lib/scopes.svelte.ts';
+  import { router, scheduleEditPath } from '~/src/lib/router.svelte.ts';
+  import type { AuthorizationScope } from '~/src/lib/scopes.svelte.ts';
   import ScheduleEdit from './schedule-edit.svelte';
   import SchedulesTestHarness from './schedules-test-harness.test-harness.svelte';
 

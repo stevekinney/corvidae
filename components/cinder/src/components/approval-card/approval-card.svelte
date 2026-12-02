@@ -617,6 +617,20 @@
     data-cinder-state={effectiveState}
     data-cinder-risk={tool.risk}
     data-cinder-layout="row"
+    {@attach (article) => {
+      // The first span is the text source for native dir="auto".
+      const directionSource = article.firstElementChild;
+      if (!directionSource) return;
+      const synchronize = () =>
+        article.toggleAttribute(
+          'data-cinder-auto-rtl',
+          getComputedStyle(article).direction === 'rtl',
+        );
+      synchronize();
+      const observer = new MutationObserver(synchronize);
+      observer.observe(directionSource, { childList: true, characterData: true, subtree: true });
+      return () => observer.disconnect();
+    }}
   >
     <span class="cinder-sr-only" aria-hidden="true">{question}</span>
     <ApprovalCardRow
@@ -702,6 +716,7 @@
       decidedTime={outcomeTime}
       {onAskAgain}
       {decisionNote}
+      {decisionNoteCaption}
       {context}
       requestKey={idempotencyKey}
       operationBody={hasOpenOperation ? openOperationBody : undefined}

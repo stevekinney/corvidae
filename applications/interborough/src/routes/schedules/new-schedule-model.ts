@@ -12,11 +12,14 @@
 import { humanizeIdentifier, type ComboboxOption, type ScheduleValue } from '@lostgradient/cinder';
 import type { ScheduleOverlapPolicy } from '@lostgradient/weft';
 
-import { SCHEDULE_COPY } from '../../app/copy/schedules.ts';
-import { bureauSpecOf, type AgentScheduleInput } from '../../lib/bureau-schedules.ts';
-import { AGENT_RUN_TYPE } from '../../lib/schedule-kinds.ts';
-import type { CatalogRow, WorkflowResolution } from '../../lib/workflow-catalog.ts';
-import { runSetupTarget, type RunSetupTarget } from '../workflow-definitions/run-setup-model.ts';
+import { SCHEDULE_COPY } from '~/src/application/copy/schedules.ts';
+import { bureauSpecOf, type AgentScheduleInput } from '~/src/lib/bureau-schedules.ts';
+import { AGENT_RUN_TYPE } from '~/src/lib/schedule-kinds.ts';
+import type { CatalogRow, WorkflowResolution } from '~/src/lib/workflow-catalog.ts';
+import {
+  runSetupTarget,
+  type RunSetupTarget,
+} from '~/src/routes/workflow-definitions/run-setup-model.ts';
 import {
   browserTimeZone,
   intervalAmount,

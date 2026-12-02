@@ -16,12 +16,12 @@
   import { keepPreviousData, createQuery } from '@tanstack/svelte-query';
   import { untrack } from 'svelte';
 
-  import { RETRY_LABEL } from '../../../app/copy/views.ts';
-  import { TASK_COPY } from '../../../app/copy/tasks.ts';
-  import { getThreadMessages } from '../../../lib/bureau-client.ts';
-  import { faultErrorStateAdvice } from '../../../lib/faults.ts';
-  import type { TaskView } from '../../../lib/bureau-tasks.ts';
-  import ToolCalls from '../../chat/tool-calls.svelte';
+  import { RETRY_LABEL } from '~/src/application/copy/views.ts';
+  import { TASK_COPY } from '~/src/application/copy/tasks.ts';
+  import { getThreadMessages } from '~/src/lib/bureau-client.ts';
+  import { faultErrorStateAdvice } from '~/src/lib/faults.ts';
+  import type { TaskView } from '~/src/lib/bureau-tasks.ts';
+  import ToolCalls from '~/src/routes/chat/tool-calls.svelte';
   import { toolCallsOfRun } from './run-tool-calls.ts';
   import RunWait from './run-wait.svelte';
 

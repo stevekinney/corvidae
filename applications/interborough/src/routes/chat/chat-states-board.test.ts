@@ -24,14 +24,14 @@ import {
   heldByPluginMessages,
   REFUND_TITLE,
   tasksOf,
-} from '../../../fixtures/chat-states.ts';
-import { CHAT_COPY } from '../../app/copy/chat.ts';
-import { clockTime } from '../../lib/format/clock.ts';
-import type { ProvidersSnapshot } from '../../lib/host-providers.ts';
+} from '~/fixtures/chat-states.ts';
+import { CHAT_COPY } from '~/src/application/copy/chat.ts';
+import { clockTime } from '~/src/lib/format/clock.ts';
+import type { ProvidersSnapshot } from '~/src/lib/host-providers.ts';
+import QueryPage from '~/src/lib/query-page.test-harness.svelte';
+import { AGENT, bureau, CONTEXT, landAt } from '~/src/lib/route-component.test-support.ts';
 import Harness from './chat-page.test-harness.svelte';
 import Chats from './chats.svelte';
-import { AGENT, bureau, CONTEXT, landAt } from './pages.test-support.ts';
-import QueryPage from './query-page.test-harness.svelte';
 
 let restore: (() => void) | undefined;
 afterEach(() => {
@@ -507,10 +507,10 @@ describe('an approval of an agent a disabled plugin holds back (19k)', () => {
     expect(view.container.textContent?.split('Release helper isn’t available')).toHaveLength(2);
   });
 
-  test('holds the approval as a medium-risk decision card from Release helper, 12 minutes old, with its input and reason and no buttons (20f)', async () => {
+  test('keeps an unavailable approval’s input readable without exposing decision actions (20f)', async () => {
     const view = await open();
 
-    const card = transcript(view.container).querySelector('.cinder-approval-card')!;
+    const card = transcript(view.container).querySelector<HTMLElement>('.cinder-approval-card')!;
     expect(card.getAttribute('data-cinder-layout')).toBe('decision');
     expect(card.getAttribute('data-cinder-risk')).toBe('medium');
     expect(card.textContent).toContain('Publish notes for 2.4?');
@@ -519,10 +519,19 @@ describe('an approval of an agent a disabled plugin holds back (19k)', () => {
       'Approval from Release helper',
     );
     expect(text(card.querySelector('.cinder-approval-card__asker-time'))).toBe('12 min ago');
-    expect(card.textContent).toContain('Version 2.4');
-    expect(card.textContent).toContain('Changes 12');
     expect(card.textContent).toContain(HELD_BY_PLUGIN_REASON);
-    expect(card.querySelectorAll('button')).toHaveLength(0);
+    const controls = within(card);
+    expect(controls.queryByRole('group', { name: 'Approval actions' })).toBeNull();
+    expect(controls.queryByRole('button', { name: /^(Approve|Deny)$/ })).toBeNull();
+
+    const inputDisclosure = controls.getByRole('button', { name: 'Input' });
+    expect(inputDisclosure.getAttribute('aria-expanded')).toBe('false');
+    expect(controls.queryByRole('group', { name: 'Input' })).toBeNull();
+    await fireEvent.click(inputDisclosure);
+    expect(inputDisclosure.getAttribute('aria-expanded')).toBe('true');
+    const input = controls.getByRole('group', { name: 'Input' });
+    expect(input.textContent).toContain('Version 2.4');
+    expect(input.textContent).toContain('Changes 12');
     await openToolCalls(view.container);
     expect(railRow(view.container, 'List changes').textContent).toContain('0.8s');
   });
@@ -722,7 +731,7 @@ describe('a chat turn of only tool calls and how it ended (COR-2725)', () => {
   });
 
   test('says a refused Discard once, on the turn, in words that name no reply, and brings both controls back', async () => {
-    const { StubFault } = await import('../../lib/bureau-stub.test-support.ts');
+    const { StubFault } = await import('~/src/lib/bureau-stub.test-support.ts');
     serve(endedOnToolCallMessages(), {
       answers: {
         'bureau.tasks.list': stoppedRun('canceled'),

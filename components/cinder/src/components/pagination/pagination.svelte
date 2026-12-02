@@ -145,6 +145,12 @@
         </p>
       {/if}
     {:else}
+      <!-- The page list gives way to this label under a narrow container (COR-2921), so a
+           person on a phone still reads where they are. A wide container shows the list alone.
+           Without `totalPages` the page count is unknown, so the label says only "Page N". -->
+      <p class="cinder-pagination__position cinder-pagination__position--compact">
+        {totalPages === undefined ? `Page ${currentPage}` : `Page ${currentPage} of ${totalPages}`}
+      </p>
       <!-- Page number buttons -->
       <ul class="cinder-pagination__pages" role="list">
         {#each pageItems as item (typeof item === 'string' ? item : `page-${item}`)}

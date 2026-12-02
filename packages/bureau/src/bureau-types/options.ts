@@ -537,6 +537,15 @@ export interface BureauOptions<D extends AgentDefinitions = AgentDefinitions> {
    */
   agentSource?: AgentSource | readonly AgentSource[];
   /**
+   * Proves this Bureau starts while an external, crash-released lock owns all
+   * managed agent-source and schedule writers. It permits saved-agent ID
+   * changes and clears their transient admissions at boot.
+   *
+   * Shared and generic sources cannot make this proof. Without it, saved-agent
+   * ID changes are unsupported and ordinary writes create no rename admission.
+   */
+  savedAgentRenameRecovery?: { readonly exclusiveSourceAndScheduleOwner: true };
+  /**
    * COR-1897 — the agent source of a running plugin's shipped content. For each running plugin
    * whose descriptor declares `content`, Bureau calls it with the plugin's name and that URL, and
    * layers what it returns beneath {@link BureauOptions.agentSource} (a source with `plugin` set to
@@ -1104,6 +1113,14 @@ export interface BureauOptions<D extends AgentDefinitions = AgentDefinitions> {
    * `lifecycle`, which `@lostgradient/operative` re-exports it from).
    */
   runtime?: RuntimeServices;
+  /**
+   * Where a durable run gets its id when its start names none, and where every schedule run gets its
+   * id: a workflow file's manual, trigger and signal starts, and the runs a schedule starts. Omit it
+   * and each is `crypto.randomUUID()`. A fixture world that is seeded again and again supplies one so
+   * its runs keep the same ids each time; it must return an id no run has had. Forked runs and
+   * default child-workflow ids keep random ids.
+   */
+  generateWorkflowId?: () => string;
 }
 /**
  * AB-42/AB-194 coordinator-chosen default for

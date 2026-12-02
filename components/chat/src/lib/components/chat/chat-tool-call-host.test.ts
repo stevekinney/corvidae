@@ -609,16 +609,66 @@ describe('Chat — a restrained host draws the timeline for a reader (COR-2723)'
     expect(textOf(container.querySelector('.chat-tool-call-status'))).toBe('Waiting for approval');
   });
 
-  test('a denial the host draws as a receipt does not open its group (R9)', async () => {
+  test('a denial the host draws as a receipt opens its durable decision (R9)', async () => {
     const { container } = render(Chat, {
       id: 'restrained-denied',
-      conversation: answered('restrained-denied'),
+      conversation: waiting('restrained-denied'),
       adapter: quiet,
-      toolCallHost: { restrained: true, facts: () => ({ status: 'denied', resultLine: '' }) },
+      toolCallHost: {
+        restrained: true,
+        facts: () => ({
+          status: 'denied',
+          statusLabel: 'Denied by you 10:40 AM',
+          resultLine: 'nothing refunded',
+          durationMilliseconds: 100,
+        }),
+      },
     });
     await tick();
 
-    expect(container.querySelector('.chat-tool-call-list')?.hasAttribute('hidden')).toBe(true);
+    expect(container.querySelector('.chat-tool-call-list')?.hasAttribute('hidden')).toBe(false);
+    expect(textOf(container.querySelector('.chat-tool-call-item'))).toContain(
+      'Denied by you 10:40 AM',
+    );
+    expect(textOf(container.querySelector('.chat-tool-call-item'))).toContain('nothing refunded');
+    expect(textOf(container.querySelector('.chat-tool-call-duration'))).toBe('100ms');
+  });
+
+  test('a denied approval has the neutral prohibition glyph, its action and only its recorded duration', async () => {
+    const { container } = render(Chat, {
+      id: 'denied-approval-row',
+      conversation: waiting('denied-approval-row'),
+      adapter: {
+        ...quiet,
+        describeToolCall: () => ({
+          verb: 'Asked to use',
+          detail: 'Issue refund 4471',
+          tense: 'past',
+        }),
+      },
+      toolCallHost: {
+        restrained: true,
+        facts: () => ({
+          status: 'denied',
+          statusLabel: 'Denied by you 10:40 AM',
+          durationMilliseconds: 1_200,
+        }),
+        formatDuration: (milliseconds) => `${(milliseconds / 1_000).toFixed(1)}s`,
+      },
+    });
+    await tick();
+
+    const row = container.querySelector<HTMLElement>('[data-cinder-tool-call-status="denied"]');
+    expect(row?.querySelector('.lucide-ban')).not.toBeNull();
+    expect(row?.querySelector('.lucide-x')).toBeNull();
+    expect(textOf(row)).toContain('Asked to use Issue refund 4471');
+    expect(textOf(row)).toContain('Denied by you 10:40 AM');
+    expect(textOf(row?.querySelector('.chat-tool-call-duration'))).toBe('1.2s');
+    expect(
+      row
+        ?.querySelector('.chat-tool-call-status .cinder-badge')
+        ?.getAttribute('data-cinder-variant'),
+    ).toBe('neutral');
   });
 
   test('a step the host words as no longer waiting carries that as its badge, folded or open (R12)', async () => {

@@ -7,17 +7,18 @@ import { AUTHORIZATION_SCOPES, WEFT_SCOPE_VOCABULARY } from '@lostgradient/weft'
 import { join } from 'node:path';
 
 import {
+  type AuthenticatedPrincipal,
   type AuthorizationScope,
   createOperationHandler,
   unauthenticatedLocalAuthContext,
-  type AuthenticatedPrincipal,
 } from '@lostgradient/backchannel';
 
-import { agentFileText, KNOWN_MODEL } from '../../testing/agent-file-fixtures.test-support.ts';
+import { runTask } from '../../test';
 import {
   type FileBureauHarness,
   startFileBureau,
 } from '../../testing/agent-file-bureau.test-support.ts';
+import { agentFileText, KNOWN_MODEL } from '../../testing/agent-file-fixtures.test-support.ts';
 import { BUREAU_SCOPES } from '../bureau-scopes.ts';
 import {
   buildBureauHandlerHost,
@@ -25,7 +26,6 @@ import {
   createBureauHandler,
 } from '../create-bureau-handler.ts';
 import { authentication, type Handler, type RpcBody } from './management-fixtures.test-support.ts';
-import { runTask } from '../../test';
 
 const harnesses: FileBureauHarness[] = [];
 /** Disposes every Bureau `serve` opened, newest first. Call it from `afterEach`. */
@@ -109,6 +109,16 @@ export async function serve(options: Parameters<typeof startFileBureau>[0] = {})
       return hash;
     },
   };
+}
+
+export function serveWithExclusiveRename(options: Parameters<typeof serve>[0] = {}) {
+  return serve({
+    ...options,
+    overrides: {
+      savedAgentRenameRecovery: { exclusiveSourceAndScheduleOwner: true },
+      ...options.overrides,
+    },
+  });
 }
 
 export async function callAs(handler: Handler, method: string, params: unknown): Promise<RpcBody> {

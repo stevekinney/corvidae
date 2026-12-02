@@ -49,7 +49,7 @@ import type {
   RunStepTimelineEntry,
 } from '@lostgradient/cinder';
 
-import { formatDuration } from '../../../../lib/format/index.ts';
+import { formatDuration } from '~/src/lib/format/index.ts';
 import { timelineStepStatus } from './timeline-step-state.ts';
 
 const COMPENSATE_PREFIX = 'compensate:';

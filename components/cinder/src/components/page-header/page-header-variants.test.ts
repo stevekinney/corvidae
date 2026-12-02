@@ -447,7 +447,10 @@ describe('PageHeader hero (COR-2320)', () => {
     const pattern = declarationsFor(stylesheet, '.cinder-page-header__pattern');
     expect(pattern.get('mask-image')).toBe('linear-gradient(to left, black, transparent 65%)');
     expect(
-      declarationsFor(stylesheet, '.cinder-page-header__pattern:dir(rtl)').get('mask-image'),
+      declarationsFor(
+        stylesheet,
+        ".cinder-page-header__pattern:is([dir='rtl'], [dir='rtl'] *):where( :not([dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *) )",
+      ).get('mask-image'),
     ).toBe('linear-gradient(to right, black, transparent 65%)');
   });
 

@@ -30,7 +30,7 @@ import { parseWorkflowRevisionManifest, REGISTRY_VERSION } from '@lostgradient/w
 import type {
   RegistrySnapshotSource,
   WorkflowRevisionManifestSource,
-} from '../system/registry-view.ts';
+} from '~/src/routes/system/registry-view.ts';
 
 export class MalformedRegistrySnapshotError extends Error {
   constructor() {

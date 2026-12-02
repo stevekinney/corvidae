@@ -32,6 +32,21 @@ const PAGE = `
     li + li { margin-top: 8px; }
     li.item.late { margin-top: 12px; }
     .title { padding-left: 2px; }
+    .filter-row { display: flex; align-items: end; gap: var(--cinder-space-2); }
+    .filter-row .cinder-button {
+      box-sizing: border-box;
+      height: calc(2 * var(--cinder-space-4) + var(--cinder-space-3));
+      padding-inline: calc(var(--cinder-space-3) + var(--cinder-space-4));
+      border: 1px solid #ccc;
+      font: inherit;
+    }
+    .filter-row .cinder-badge {
+      background: #ddd;
+      border-radius: var(--cinder-space-3);
+      padding-inline: var(--cinder-space-2);
+      font-size: var(--cinder-space-3);
+    }
+    .filter-row .caption { font-size: calc(var(--cinder-space-3) + var(--cinder-space-4) / 16); }
   </style>
   <main>
     <section class="wrapper">
@@ -44,6 +59,11 @@ const PAGE = `
     <ul class="list"><li class="item">One</li><li class="item">Two</li><li class="item late">Three</li></ul>
     <p class="plain">First</p><p class="plain">Second</p>
     <p class="title">Third</p><p class="title">Fourth</p>
+    <div class="filter-row">
+      <button class="cinder-button">Apply filters</button>
+      <span class="cinder-badge">Open</span>
+      <span class="caption">Execution status</span>
+    </div>
   </main>
 `;
 
@@ -72,11 +92,24 @@ test('the probe sees each defect on a page built to hold it, and the audit names
 
   // The wrapper insets its heading 24 pixels, which passes; the row inside it is the one pushed right.
   expect(subjects('leading-space')).toEqual(['div.row']);
-  expect(subjects('target-oversized')).toEqual(['button.tall']);
+  expect(subjects('target-oversized')).toEqual(['button.tall', 'button.cinder-button']);
   expect(subjects('button-padding-ratio')).toEqual(['button.squat']);
   expect(subjects('border-thick')).toEqual(['div.thick']);
   expect(subjects('gap-uneven')).toEqual(['ul.list']);
   expect(subjects('edge-near-miss')).toEqual(['li.item and p.title']);
+  expect(subjects('row-text-off-line').toSorted()).toEqual([
+    'button.cinder-button and span.caption',
+    'button.cinder-button and span.cinder-badge',
+  ]);
+
+  for (const alignment of ['center', 'baseline']) {
+    await page.locator('.filter-row').evaluate((row, value) => {
+      row.style.alignItems = value;
+    }, alignment);
+    const alignedFacts = await measureGeometry(page);
+    const aligned = auditCapture(alignedFacts, capture);
+    expect(aligned.filter(({ rule }) => rule === 'row-text-off-line')).toEqual([]);
+  }
 });
 
 /**
@@ -419,4 +452,88 @@ test('the probe measures a hovered tooltip and the weight of a primary beside a 
   expect(
     found.filter((finding) => finding.rule === 'primary-lighter').map((finding) => finding.subject),
   ).toEqual(['button.cinder-button[variant=soft-danger]']);
+});
+
+test('the probe uses body peers in an ARIA grid and finds a panel sharing its selection tint', async ({
+  page,
+}) => {
+  await resizeAndSettle(page, { width: 800, height: 400 });
+  await page.setContent(`
+    <style>
+      [role="row"] { display: flex; height: 24px; }
+      .header { height: 100px; }
+      .detail, .review { height: 100px; }
+      [aria-selected="true"], .review { background: #e6f0ff; }
+    </style>
+    <div role="grid">
+      <div role="row" class="header"><div role="columnheader">Name</div></div>
+      <div role="rowgroup">
+        <div role="row" aria-selected="true"><div role="gridcell">First</div></div>
+        <div role="row"><div role="gridcell">Second</div></div>
+        <div role="row"><div role="gridcell">Third</div></div>
+        <div role="row" class="detail"><div role="gridcell"><h2>Review</h2></div></div>
+      </div>
+    </div>
+    <aside class="review">Details</aside>
+  `);
+  const found = auditCapture(await measureGeometry(page), { ...capture, width: 800 });
+  expect(
+    found.filter(({ rule }) => rule === 'detail-in-table').map(({ subject }) => subject),
+  ).toEqual(['div.detail']);
+  expect(
+    found.filter(({ rule }) => rule === 'selection-region').map(({ subject }) => subject),
+  ).toEqual(['aside.review shares the tint of div']);
+
+  await page.getByRole('row', { name: 'Third' }).evaluate((row) => row.remove());
+  const fewerPeers = auditCapture(await measureGeometry(page), { ...capture, width: 800 });
+  expect(fewerPeers.filter(({ rule }) => rule === 'detail-in-table')).toEqual([]);
+});
+
+test.describe('Goals controls on a phone', () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 640 } });
+
+  test('reports mismatched filters and a trailing empty-state action, then passes the aligned layout', async ({
+    page,
+  }) => {
+    await page.setContent(`
+      <meta name="viewport" content="width=device-width, initial-scale=1">
+      <style>
+        :root { --cinder-space-2: 0.5rem; --cinder-space-8: 2rem; --cinder-space-12: 3rem; }
+        form, footer { display: flex; gap: var(--cinder-space-2); }
+        form, .aligned footer { align-items: center; }
+        .cinder-select, button { box-sizing: border-box; }
+        .cinder-select { display: flex; align-items: center; height: var(--cinder-space-12); }
+        button, .aligned .cinder-select { height: var(--cinder-space-8); }
+        section { text-align: center; }
+        footer { justify-content: end; }
+        .aligned footer { justify-content: center; }
+      </style>
+      <main>
+        <form>
+          <div class="cinder-select"><select aria-label="Status"><option>Open</option></select></div>
+          <button class="cinder-button">Filter</button>
+        </form>
+        <section class="empty-state">
+          <h2>No goals match</h2>
+          <p>Try changing your filters.</p>
+          <footer><button class="cinder-button">Clear filters</button></footer>
+        </section>
+      </main>
+    `);
+    const findings = async () => {
+      const facts = await measureGeometry(page);
+      expect(facts.pointerCoarse).toBe(true);
+      return auditCapture(facts, { ...capture, width: 390 })
+        .filter(
+          ({ rule }) => rule === 'control-height-mismatch' || rule === 'off-axis-in-centred-stack',
+        )
+        .map(({ rule, subject }) => [rule, subject]);
+    };
+    expect(await findings()).toEqual([
+      ['control-height-mismatch', 'button.cinder-button and div.cinder-select'],
+      ['off-axis-in-centred-stack', 'button.cinder-button in section.empty-state'],
+    ]);
+    await page.locator('main').evaluate((main) => main.classList.add('aligned'));
+    expect(await findings()).toEqual([]);
+  });
 });

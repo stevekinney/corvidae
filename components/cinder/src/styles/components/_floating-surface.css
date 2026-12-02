@@ -43,7 +43,14 @@
       var(--_cinder-docked-action-bar-height, 0px),
       max(10dvh, calc(100dvh - var(--_cinder-sheet-min-height)))
     );
-    --_cinder-sheet-max-height: min(90dvh, max(0px, 100dvh - var(--_cinder-sheet-bottom)));
+    /* The sheet never reaches higher than 10dvh below the top, so the page's app bar stays
+     * clear above it even when a bottom bar lifts the sheet: the 90dvh cap counts from the
+     * top of the viewport, not from the sheet's own bottom. The 16rem floor still wins on a
+     * viewport too short to leave both. */
+    --_cinder-sheet-max-height: max(
+      min(var(--_cinder-sheet-min-height), calc(100dvh - var(--_cinder-sheet-bottom))),
+      min(90dvh, calc(100dvh - var(--_cinder-sheet-bottom) - 10dvh))
+    );
 
     top: auto;
     right: 0;

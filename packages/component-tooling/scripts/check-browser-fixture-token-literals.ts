@@ -10,7 +10,7 @@ import { COLOR_PROBES } from './check-component-css-raw-colors.ts';
 const repository = resolve(import.meta.dir, '../../..');
 const baselinePath = join(import.meta.dir, 'browser-fixture-token-literals-baseline.json');
 const fixtureLocations = [
-  { directory: 'scripts/browser-fixtures/src/fixtures', pattern: '**/*.{css,svelte}' },
+  { directory: 'testing/browser-fixtures/src/fixtures', pattern: '**/*.{css,svelte}' },
   { directory: 'components/cinder/src/components', pattern: '**/*.fixture.svelte' },
 ];
 

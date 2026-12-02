@@ -21,8 +21,8 @@
  * same alert `name`, so a resolved alert reads as resolved wherever it
  * appears in the log.
  */
-import { formatBytes } from '../../lib/format/index.ts';
-import type { FleetEventFrame } from '../../lib/live-source/fleet-event-source.svelte.ts';
+import { formatBytes } from '~/src/lib/format/index.ts';
+import type { FleetEventFrame } from '~/src/lib/live-source/fleet-event-source.svelte.ts';
 
 /** `info` is a routine report that says nothing is wrong, such as the periodic storage size. */
 export type AlertRowState = 'firing' | 'resolved' | 'warning' | 'info';

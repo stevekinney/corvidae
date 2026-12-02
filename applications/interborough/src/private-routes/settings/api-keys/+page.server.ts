@@ -1,5 +1,5 @@
 import type { ServerLoadEvent } from '@lostgradient/velveteen/server';
-import { readSettingsAccess } from '../../../routes/settings/section-access.ts';
+import { readSettingsAccess } from '~/src/routes/settings/section-access.ts';
 
 export async function load(event: ServerLoadEvent) {
   return {

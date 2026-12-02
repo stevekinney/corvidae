@@ -13,8 +13,8 @@
 import type { APIRequestContext, Page } from '@playwright/test';
 
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
-import { MODELS_COPY } from '../../src/app/copy/models.ts';
-import { SETTINGS_COPY } from '../../src/app/copy/settings.ts';
+import { MODELS_COPY } from '~/src/application/copy/models.ts';
+import { SETTINGS_COPY } from '~/src/application/copy/settings.ts';
 import { E2E_BASE_URL } from './e2e-constants.ts';
 import { expect, loggedFailedResponse, test } from './fixtures.ts';
 import { bureauCall } from './task-support.ts';
@@ -80,7 +80,7 @@ for (const width of WIDTHS) {
         }),
       ).toHaveAttribute('aria-current', 'page');
     } else {
-      await expect(page.getByRole('combobox', { name: 'Section' })).toHaveValue('/settings/models');
+      await expect(page.getByRole('combobox', { name: 'Section' })).toHaveText('Models');
     }
     // A connected provider has a green Connected dot and Manage; one that is not has only Connect.
     await expect(provider(page, 'anthropic')).toContainText(MODELS_COPY.providers.connected);

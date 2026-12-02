@@ -281,11 +281,11 @@
   }
 
   .cinder-select.select-variant-ghost + .cinder-select-field__chevron {
-    inset-inline-end: var(--cinder-pad-control);
     inline-size: 0.875rem;
     block-size: 0.875rem;
     -webkit-mask-size: 0.875rem 0.875rem;
     mask-size: 0.875rem 0.875rem;
+    margin-inline-end: var(--cinder-pad-control);
   }
 
   @media (hover: hover) {

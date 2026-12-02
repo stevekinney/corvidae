@@ -186,6 +186,7 @@
     aria-modal="true"
     oncancel={handleCancel}
     onclose={handleClose}
+    {@attach (element) => dialogState.trackBackdropPress(element)}
     onclick={handleBackdropClick}
     data-cinder-sheet={sheet ? 'docked' : undefined}
   >

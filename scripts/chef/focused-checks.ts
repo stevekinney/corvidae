@@ -44,7 +44,7 @@
 // document's path or its directory prefix (the word budgets, moved rules, references, command
 // spellings, charter), because no sibling test sits beside a Markdown file. An integration test
 // that names it joins the isolated set.
-// Tests under `scripts/browser-fixtures` are left to CI: their lane builds a curated site.
+// Tests under `testing/browser-fixtures` are left to CI: their lane builds a curated site.
 // Steps run one after another and a failure does not stop the rest. A diff of more than 3,000 added
 // and deleted lines outside test files, or of more than 60 files, prints a warning suggesting a
 // split; it never fails the run.
@@ -67,7 +67,7 @@
 // a signal to this command also names the step it interrupted.
 //
 // A change to a Cinder, Chat or Editor component also prints a warning naming the Chromium fixture
-// specs (`scripts/browser-fixtures/tests`) that cover it and the command that runs them, for
+// specs (`testing/browser-fixtures/tests`) that cover it and the command that runs them, for
 // whoever runs the design-review capture to run before dispatching the reviewer. A change to
 // Cinder's styles, tokens or shared code, or one more than `FIXTURE_SPEC_LIMIT` specs name, gets
 // the whole suite's command instead. No step runs them.
@@ -166,7 +166,7 @@ export interface DirectSelection {
 }
 
 const testSuffix = /\.test\.[cm]?[jt]sx?$/;
-const browserFixtures = 'scripts/browser-fixtures/';
+const browserFixtures = 'testing/browser-fixtures/';
 
 /** Whether `path` is a test file `bun test` would pick up. */
 export function isTestFile(path: string): boolean {
@@ -256,7 +256,7 @@ export function directTests(
 /**
  * The manifest that narrows the lanes to `tests`, with the lanes it reaches. A test inside a
  * package workspace is listed relative to it; every other test is a root test, relative to the
- * repository root. Tests under `scripts/browser-fixtures` are left to CI.
+ * repository root. Tests under `testing/browser-fixtures` are left to CI.
  */
 export function directManifest(
   tests: readonly string[],
@@ -287,7 +287,7 @@ export function directManifest(
 /**
  * The isolated tests among `tests`, each with the stage that runs it: a test inside a package
  * workspace runs in `tests:isolated`, any other in `tests:root:isolated`, as `directManifest` and
- * `planSteps` route them. A test under `scripts/browser-fixtures` has no stage here.
+ * `planSteps` route them. A test under `testing/browser-fixtures` has no stage here.
  */
 function isolatedTestReceipts(
   tests: readonly string[],
@@ -379,9 +379,12 @@ export function workspaceOf(
   return owner;
 }
 
-/** Whether `path` is a root file or lives under `scripts/`, which the root type-check covers. */
+/**
+ * Whether `path` is a root file, lives under `scripts/`, or lives in the browser fixture workspace,
+ * which the root type-check covers.
+ */
 export function touchesRootTypecheck(path: string): boolean {
-  return !path.includes('/') || path.startsWith('scripts/');
+  return !path.includes('/') || path.startsWith('scripts/') || path.startsWith(browserFixtures);
 }
 
 /** The task concurrency of the turbo lint and type-check step. */
@@ -559,14 +562,14 @@ export function fixtureSpecAdvice(
     );
   const argumentsForSpecs = [...selected]
     .toSorted()
-    .map((spec) => `--fixture-spec scripts/browser-fixtures/tests/${spec}`)
+    .map((spec) => `--fixture-spec testing/browser-fixtures/tests/${spec}`)
     .join(' ');
   return `${subject}. Check the Chromium fixtures in CI before the design-review capture with \`${command} ${argumentsForSpecs}\`.`;
 }
 
 /** Each Chromium fixture spec's file name and source; empty where the directory is missing. */
 export function readFixtureSpecs(root: string): Map<string, string> {
-  const directory = join(root, 'scripts/browser-fixtures/tests');
+  const directory = join(root, 'testing/browser-fixtures/tests');
   const specs = new Map<string, string>();
   if (!existsSync(directory)) return specs;
   for (const name of new Bun.Glob('*.playwright.ts').scanSync({ cwd: directory }))
@@ -648,7 +651,7 @@ export interface FocusedDependencies {
 export function discoverWorkspaceReferences(root: string): WorkspaceReference[] {
   const patterns = [
     `${directoryGlob(workspaceParentDirectories)}/*/package.json`,
-    'scripts/browser-fixtures/package.json',
+    'testing/browser-fixtures/package.json',
     'scripts/groom/package.json',
   ];
   const found: WorkspaceReference[] = [];

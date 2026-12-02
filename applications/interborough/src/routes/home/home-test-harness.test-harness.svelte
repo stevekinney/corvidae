@@ -3,8 +3,11 @@
   import type { HttpClient } from '@lostgradient/weft';
   import { untrack } from 'svelte';
 
-  import { provideConnection, type ConnectionMonitor } from '../../app/connection.svelte.ts';
-  import type { AuthorizationScope } from '../../lib/scopes.svelte.ts';
+  import {
+    provideConnection,
+    type ConnectionMonitor,
+  } from '~/src/application/connection.svelte.ts';
+  import type { AuthorizationScope } from '~/src/lib/scopes.svelte.ts';
   import HomeRouteHarness from './home-route-harness.test-harness.svelte';
   import Home from './index.svelte';
 

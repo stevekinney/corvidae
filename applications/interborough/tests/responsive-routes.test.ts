@@ -5,8 +5,8 @@
  */
 import { describe, expect, test } from 'bun:test';
 
-import { routes } from '../src/app/routes.ts';
-import { matchRoute } from '../src/lib/router.svelte.ts';
+import { routes } from '~/src/application/routes.ts';
+import { matchRoute } from '~/src/lib/router.svelte.ts';
 import { pending, responsiveAddresses, responsiveVariants } from './e2e/responsive-routes.ts';
 
 const SEED = {

@@ -2,7 +2,7 @@
   /**
    * The open chat of `chats.svelte`'s list: one chat session, or a new chat. The view frame has
    * already asked the Bureau whether the session exists and may be seen, or whether the agent a new
-   * chat names is one the Bureau lists (`app/view-probes.ts`), so this pane reads a session again only for
+   * chat names is one the Bureau lists (`application/view-probes.ts`), so this pane reads a session again only for
    * what the header and the run need: its title and its agent. That second read can fail too, such
    * as for a session deleted since the first, and then the pane says so instead of waiting.
    */
@@ -12,23 +12,23 @@
   import { createQuery, useQueryClient } from '@tanstack/svelte-query';
   import { Button, EmptyState } from '@lostgradient/cinder';
 
-  import { usePageLabel } from '../../app/breadcrumbs.svelte.ts';
-  import { getConnection } from '../../app/connection.svelte.ts';
-  import { CHAT_COPY } from '../../app/copy/chat.ts';
-  import { VIEW_COPY } from '../../app/copy/view-pages.ts';
-  import ForbiddenState from '../../app/forbidden-state.svelte';
-  import NotFoundState from '../../app/not-found-state.svelte';
+  import { usePageLabel } from '~/src/application/breadcrumbs.svelte.ts';
+  import { getConnection } from '~/src/application/connection.svelte.ts';
+  import { CHAT_COPY } from '~/src/application/copy/chat.ts';
+  import { VIEW_COPY } from '~/src/application/copy/view-pages.ts';
+  import ForbiddenState from '~/src/application/forbidden-state.svelte';
+  import NotFoundState from '~/src/application/not-found-state.svelte';
   import {
     getContext,
     getContextShareStatus,
     requestContextShare,
-  } from '../../lib/bureau-client.ts';
-  import { defaultAgentQuery, workflowAuthorQuery } from '../../lib/default-agent.ts';
-  import { classifyFault, isNetworkFailure } from '../../lib/faults.ts';
-  import { chatSessionPath } from '../../lib/identifier-paths.ts';
-  import { startedFromWorkflows } from '../../lib/new-chat-address.ts';
-  import { queryKeys } from '../../lib/query.ts';
-  import { router } from '../../lib/router.svelte.ts';
+  } from '~/src/lib/bureau-client.ts';
+  import { defaultAgentQuery, workflowAuthorQuery } from '~/src/lib/default-agent.ts';
+  import { classifyFault, isNetworkFailure } from '~/src/lib/faults.ts';
+  import { chatSessionPath } from '~/src/lib/identifier-paths.ts';
+  import { startedFromWorkflows } from '~/src/lib/new-chat-address.ts';
+  import { queryKeys } from '~/src/lib/query.ts';
+  import { router } from '~/src/lib/router.svelte.ts';
   import ChatConversation from './chat-conversation.svelte';
   import ChatUnavailable from './chat-unavailable.svelte';
   import NewChatLoading from './new-chat-loading.svelte';

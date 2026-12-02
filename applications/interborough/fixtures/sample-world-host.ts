@@ -9,9 +9,9 @@
 
 import { waitUntil } from '@lostgradient/testing/wait-until';
 
-import type { Host } from '../src/host/host.ts';
-import type { OffsetRuntime } from '../src/host/offset-runtime.ts';
-import type { ShowcasePacing } from '../src/host/showcase-agents.ts';
+import type { Host } from '~/src/host/host.ts';
+import type { OffsetRuntime } from '~/src/host/offset-runtime.ts';
+import type { ShowcasePacing } from '~/src/host/showcase-agents.ts';
 
 /** An instant of the story in Central time, from its local date and time and its UTC offset. */
 export const central = (local: string, offset: '-05:00' | '-06:00'): number =>
@@ -95,8 +95,16 @@ export async function sendChatMessage(
     headers: { 'content-type': 'application/json', accept: 'text/event-stream' },
     body: JSON.stringify({
       threadId,
-      runId: `run-${crypto.randomUUID()}`,
-      messages: [{ id: `user-${crypto.randomUUID()}`, role: 'user', content: message }],
+      // Named by the chat and the message, so the run's id, which its page shows, is the same each
+      // time the sample world is seeded (COR-2952).
+      runId: `run-${threadId}-${Bun.hash(message).toString(36)}`,
+      messages: [
+        {
+          id: `user-${threadId}-${Bun.hash(message).toString(36)}`,
+          role: 'user',
+          content: message,
+        },
+      ],
       tools: [],
       context: [],
       state: {},

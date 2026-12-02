@@ -2,6 +2,8 @@
 
 `SelectableRow` keeps its primary action and trailing controls as siblings. The primary region is either a native `<button>` or `<a>`, so the browser supplies its role, Tab stop, and activation behavior without `role="button"`, `tabindex`, or manual key handlers.
 
+On touch, the row and its primary action are at least 44px tall, including condensed rows without a description. The target takes up space in the list so adjacent rows keep distinct touch areas.
+
 ## Keyboard behavior
 
 | Key | Primary button | Primary link |

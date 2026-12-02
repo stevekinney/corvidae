@@ -5,7 +5,7 @@
  */
 import { describe, expect, test } from 'bun:test';
 
-import { goalAttemptFixture, goalFixture } from '../../../lib/bureau-fixtures.test-support.ts';
+import { goalAttemptFixture, goalFixture } from '~/src/lib/bureau-fixtures.test-support.ts';
 import { otherAttempts, scheduleRailRules, scheduleRelatedSentence } from './run-related-lines.ts';
 
 describe('scheduleRailRules', () => {

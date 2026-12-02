@@ -7,8 +7,8 @@
  */
 import { afterEach, describe, expect, jest, test } from 'bun:test';
 
-import type { ToolSourceChange, ToolSourceProbe } from '../../lib/host-tool-sources.ts';
-import type { ToolChoice } from '../../lib/tool-source-form.ts';
+import type { ToolSourceChange, ToolSourceProbe } from '~/src/lib/host-tool-sources.ts';
+import type { ToolChoice } from '~/src/lib/tool-source-form.ts';
 import {
   ConnectFlow,
   connectFooterLine,

@@ -7,15 +7,15 @@
  */
 import { describe, expect, test } from 'bun:test';
 
-import { GOALS_COPY } from '../../app/copy/goals.ts';
+import { GOALS_COPY } from '~/src/application/copy/goals.ts';
 import {
   goalAttemptFixture,
   goalFixture,
   humanWaitFixture,
   taskFixture,
   toolApprovalFixture,
-} from '../../lib/bureau-fixtures.test-support.ts';
-import type { Goal } from '../../lib/bureau-goals.ts';
+} from '~/src/lib/bureau-fixtures.test-support.ts';
+import type { Goal } from '~/src/lib/bureau-goals.ts';
 import {
   attemptRows,
   attemptWaitOf,

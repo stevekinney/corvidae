@@ -112,7 +112,7 @@ Bun also ignores source maps from plugin output, so LCOV lines for `.svelte` fil
 
 ## Browser fixtures
 
-`scripts/browser-fixtures` owns the Cinder, Chat, and Editor interaction fixtures. Run a scoped check from a pushed candidate branch with `bun scripts/chef/targeted-run.ts --ref <branch> --fixture-spec scripts/browser-fixtures/tests/<name>.playwright.ts`. Repeat `--fixture-spec` for additional specs or use `--fixture-components <slug>[,<slug>]` to check a set of components. The scheduled `main.yml` runs the full browser and visual suites. Use CI or a Sprite for broad browser runs.
+`testing/browser-fixtures` owns the Cinder, Chat, and Editor interaction fixtures. Run a scoped check from a pushed candidate branch with `bun scripts/chef/targeted-run.ts --ref <branch> --fixture-spec testing/browser-fixtures/tests/<name>.playwright.ts`. Repeat `--fixture-spec` for additional specs or use `--fixture-components <slug>[,<slug>]` to check a set of components. The scheduled `main.yml` runs the full browser and visual suites. Use CI or a Sprite for broad browser runs.
 
 The chat, editor and terminal packages own their browser suites (COR-2080). Their `browser/` directories hold specs, application fixtures and baselines. Their Chromium suites run as cached Turborepo tasks in the nightly browser workflow. They share the harness in `src/browser` (`packageSuite` for the fixture host, `packageSuiteConfiguration` for Playwright) and the Playwright helpers in `src/playwright`, which the root suite imports too.
 
@@ -122,4 +122,4 @@ The host generates its fixture manifest and lazy-import catalog before starting.
 
 Fixture screenshots are retained for manual review. Set `CINDER_VISUAL_DIFF=capture` and `CINDER_VISUAL_CAPTURE_DIRECTORY` to save `<directory>/<component>/<theme>-<viewport>-<fixture>.png`; with no mode, the helper writes disposable images under `testing/testing/screenshots/`.
 
-Focused candidate-versus-`main` comparisons are the visual evidence for a UI change. The scheduled browser workflow runs the full fixture matrix. See the [fixture screenshot guide](../../scripts/browser-fixtures/visual-baselines.md) for the scoped CI plan and review flow.
+Focused candidate-versus-`main` comparisons are the visual evidence for a UI change. The scheduled browser workflow runs the full fixture matrix. See the [fixture screenshot guide](../../testing/browser-fixtures/visual-baselines.md) for the scoped CI plan and review flow.

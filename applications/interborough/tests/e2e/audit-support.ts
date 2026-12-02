@@ -5,7 +5,7 @@
  */
 import type { Page } from '@playwright/test';
 
-import { VIEW_COPY } from '../../src/app/copy/view-pages.ts';
+import { VIEW_COPY } from '~/src/application/copy/view-pages.ts';
 import { expect } from './fixtures.ts';
 
 /** Chooses an Audit filter through its accessible listbox. */

@@ -21,7 +21,7 @@
  *
  * @module
  */
-import { formatDuration } from '../../lib/format/index.ts';
+import { formatDuration } from '~/src/lib/format/index.ts';
 import { exactTimestamp } from './task-attempt-evidence.ts';
 import type { WorkerManifestDiagnostics } from './worker-manifest-diagnostics.ts';
 

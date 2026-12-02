@@ -8,10 +8,10 @@ import { describe, expect, test } from 'bun:test';
 
 import type { ScheduleSummary } from '@lostgradient/weft';
 
-import type { ScheduleAttention } from '../../lib/bureau-attention.ts';
-import type { AgentSummary } from '../../lib/bureau-client.ts';
-import type { ScheduleOverlay } from '../../lib/schedule-kinds.ts';
-import type { WorkflowFileListing } from '../../lib/workflow-files.ts';
+import type { ScheduleAttention } from '~/src/lib/bureau-attention.ts';
+import type { AgentSummary } from '~/src/lib/bureau-client.ts';
+import type { ScheduleOverlay } from '~/src/lib/schedule-kinds.ts';
+import type { WorkflowFileListing } from '~/src/lib/workflow-files.ts';
 import { browserTimeZone } from './cadence.ts';
 import {
   agentsOfSteps,

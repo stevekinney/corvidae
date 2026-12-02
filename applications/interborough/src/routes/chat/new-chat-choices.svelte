@@ -9,11 +9,11 @@
    */
   import { Avatar, Button } from '@lostgradient/cinder';
 
-  import { CHAT_COPY } from '../../app/copy/chat.ts';
-  import { agentLabel } from '../../lib/agent-label.ts';
-  import { isOfferedInChat } from '../../lib/agent-visibility.ts';
-  import type { AgentSummary } from '../../lib/bureau-client.ts';
-  import { keyedByOccurrence } from '../../lib/list-keys.ts';
+  import { CHAT_COPY } from '~/src/application/copy/chat.ts';
+  import { agentLabel } from '~/src/lib/agent-label.ts';
+  import { isOfferedInChat } from '~/src/lib/agent-visibility.ts';
+  import type { AgentSummary } from '~/src/lib/bureau-client.ts';
+  import { keyedByOccurrence } from '~/src/lib/list-keys.ts';
   import { examplePrompts } from './new-chat.ts';
   import { agentAvatarName, agentTone } from './session-groups.ts';
 

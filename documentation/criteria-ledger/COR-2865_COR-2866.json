@@ -1,0 +1,89 @@
+{
+  "issue": "COR-2865_COR-2866",
+  "branch": "worktree-agent-a0f9465e1bf64af05",
+  "checkedAt": "e9e6595184b96092d08cf398c6dafb9dd5431f43",
+  "briefVersion": "9e867d440ce4",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "COR-2865 AC1",
+      "status": "met-on-branch",
+      "evidence": "handlers.workerd-suite.ts 'waits for every waitUntil promise'; handlers.integration.test.ts passes"
+    },
+    {
+      "id": "COR-2865 AC2",
+      "status": "met-on-branch",
+      "evidence": "handlers.workerd-suite.ts scheduled case asserts the D1 row"
+    },
+    {
+      "id": "COR-2865 AC3",
+      "status": "met-on-branch",
+      "evidence": "handlers.workerd-suite.ts queue case asserts every result field; runtime.test.ts covers ackAll and retryAll"
+    },
+    {
+      "id": "COR-2865 AC4",
+      "status": "met-on-branch",
+      "evidence": "queue-consumers.integration.test.ts: under runSuiteInWorkerd a producer message reaches the suite queue handler (red before the entry change: timeout 5002ms; green after); loud failure naming queueConsumers when no handler; workerd.integration.test.ts covers withWorker; handlers suite covers KV and aux Worker"
+    },
+    {
+      "id": "COR-2865 AC5",
+      "status": "met-on-branch",
+      "evidence": "workerd.integration.test.ts applies two-file directory twice; sql-statements.test.ts covers each splitter exception; d1-migrations.test.ts missing directory"
+    },
+    {
+      "id": "COR-2865 AC6",
+      "status": "met-on-branch",
+      "evidence": "fixtures/wrangler/full.jsonc: wrangler-options.test.ts and workerd.integration.test.ts 'honors every key'; explicit option wins test"
+    },
+    {
+      "id": "COR-2865 AC7",
+      "status": "met-on-branch",
+      "evidence": "wrangler-options.test.ts unknown key and date cases; workerd.test.ts through withWorker/startWorker"
+    },
+    {
+      "id": "COR-2865 AC8",
+      "status": "met-on-branch",
+      "evidence": "README sections Binding options, Driving handlers, D1 migrations, Using a wrangler file"
+    },
+    {
+      "id": "COR-2866 AC1",
+      "status": "met-on-branch",
+      "evidence": "workflows.workerd-suite.ts 'starts through the binding and has its output once it completes'"
+    },
+    {
+      "id": "COR-2866 AC2",
+      "status": "met-on-branch",
+      "evidence": "binding handle case plus runtime.test.ts instrumentation cases"
+    },
+    {
+      "id": "COR-2866 AC3",
+      "status": "met-on-branch",
+      "evidence": "introspectWorkflowInstance cases and waitForStatus unit cases"
+    },
+    {
+      "id": "COR-2866 AC4",
+      "status": "met-on-branch",
+      "evidence": "suite 'uses a mocked step result, skips the sleep and makes no request'"
+    },
+    {
+      "id": "COR-2866 AC5",
+      "status": "met-on-branch",
+      "evidence": "suite 'errors the instance, which carries the mocked message'"
+    },
+    {
+      "id": "COR-2866 AC6",
+      "status": "met-on-branch",
+      "evidence": "suite errored and terminated rejection cases"
+    },
+    {
+      "id": "COR-2866 AC7",
+      "status": "met-on-branch",
+      "evidence": "suite 'leaves a new instance to run its real steps'; mutation control made 6 of 7 cases fail"
+    },
+    {
+      "id": "COR-2866 AC8",
+      "status": "met-on-branch",
+      "evidence": "README Mocking Workflow steps"
+    }
+  ]
+}

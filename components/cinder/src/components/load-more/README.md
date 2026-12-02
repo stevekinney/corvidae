@@ -47,6 +47,7 @@ A table that loads its next page as its end scrolls into view makes the request 
 | `buttonLabel` | `string` | no | `"Load more"` | Visible label for the load-more button. |
 | `class` | `string` | no | — | Custom class merged with `.cinder-load-more`. |
 | `countNoun` | `string` | no | — | What the count counts, said after it: "waiting tasks" gives "Showing 3 of 12 waiting tasks". Without it the footer reads "Showing 3 of 12". |
+| `disabled` | `boolean` | no | `false` | Disables loading from both the button and the scroll sentinel. |
 | `endOfListMessage` | `string` | no | `"End of list"` | Politely announced when the end of the list is reached. |
 | `errorMessage` | `string` | no | — | Replaces the whole failure message shown after `onLoadMore` rejects. By default it reads "Couldn’t load more {itemLabel}." followed by the count when `loadedCount` and `totalCount` are set. |
 | `failed` | `boolean` | no | `false` | Opens in the failed state: the footer says "Couldn’t load more {itemLabel}." with the count and offers the retry button, as if the last load had rejected. For a list whose own trigger (a table that loads as its end scrolls into view) made the request and it failed, so the footer can take over with the same retry any keyboard user can press. Pressing the button clears it, and a rejection sets it again. |

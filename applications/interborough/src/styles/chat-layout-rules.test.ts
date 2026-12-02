@@ -38,8 +38,8 @@ describe('the chat page’s layout', () => {
   });
 
   test('the chat routes carry the panes width, so the outlet has it before the page loads', async () => {
-    const { routes } = await import('../app/routes.ts');
-    const { pageWidth } = await import('../app/views.ts');
+    const { routes } = await import('~/src/application/routes.ts');
+    const { pageWidth } = await import('~/src/application/views.ts');
     for (const pattern of ['/chats', '/chats/new', '/chats/:chat']) {
       const route = routes.find((candidate) => candidate.pattern === pattern);
       expect(route?.kind, pattern).toBe('panes');

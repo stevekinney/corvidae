@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 
-import { SAMPLE_NOW, SAMPLE_NOW_MILLISECONDS, SAMPLE_TIME_ZONE } from '../fixtures/sample-now.ts';
+import { SAMPLE_NOW, SAMPLE_NOW_MILLISECONDS, SAMPLE_TIME_ZONE } from '~/fixtures/sample-now.ts';
 import { captureClock } from './e2e/capture-clock.ts';
 
 describe('the sample world clock', () => {

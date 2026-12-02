@@ -7,10 +7,10 @@
   import { HttpClient } from '@lostgradient/weft';
   import { QueryClientProvider } from '@tanstack/svelte-query';
 
-  import ViewFrame from '../../app/view-frame.svelte';
-  import { provideClient } from '../../lib/client.ts';
-  import { createQueryClient } from '../../lib/query.ts';
-  import { AUTHORIZATION_SCOPES, providePrincipalStore } from '../../lib/scopes.svelte.ts';
+  import ViewFrame from '~/src/application/view-frame.svelte';
+  import { provideClient } from '~/src/lib/client.ts';
+  import { createQueryClient } from '~/src/lib/query.ts';
+  import { AUTHORIZATION_SCOPES, providePrincipalStore } from '~/src/lib/scopes.svelte.ts';
   import AgentMemory from './agent-memory.svelte';
 
   let {

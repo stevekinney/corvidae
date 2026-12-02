@@ -7,9 +7,9 @@
  *
  * Pure, so each rule is a table test and the page only hands it what it has read.
  */
-import { RUN_DETAIL_COPY } from '../../../app/copy/runs.ts';
-import type { WorkflowRunHistoryEvent } from '../../../lib/workflow-files.ts';
-import { stepLabel } from '../../workflow-definitions/workflow-presentation.ts';
+import { RUN_DETAIL_COPY } from '~/src/application/copy/runs.ts';
+import type { WorkflowRunHistoryEvent } from '~/src/lib/workflow-files.ts';
+import { stepLabel } from '~/src/routes/workflow-definitions/workflow-presentation.ts';
 import { durationWords } from './run-rows.ts';
 
 /** One step as a workflow file writes it. */

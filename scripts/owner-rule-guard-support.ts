@@ -5,7 +5,9 @@
  * Each such guard scans source text, finds the sites that break its rule, and judges the count per
  * file against an allowlist of today's offenders: `{ "<path relative to the repository root>":
  * <count> }`. The allowlist only shrinks. A file with more sites than its entry (or any with no
- * entry) fails, a count above the same allowlist on `origin/main` fails, and an entry that names
+ * entry) fails, a count above the same allowlist at the merge base of `HEAD` and `origin/main` fails
+ * (the `main` the branch was built on, so a branch that has fallen behind is never refused for an
+ * entry `main` removed since), and an entry that names
  * more sites than remain is reported so it can be lowered or removed. The fix for an offender is
  * product work and never part of the change that adds the guard.
  */
@@ -76,7 +78,27 @@ export function judgeCounts(
   return { problems, stale };
 }
 
-/** The entries of an allowlist that are higher than the same allowlist on `origin/main`. */
+/**
+ * The commit every ratchet compares against: the merge base of `HEAD` and `origin/main`, which is the
+ * `main` the branch was built on. A ratchet that compared with the tip of `origin/main` refused a
+ * branch for an entry `main` removed after the branch forked, an entry the branch never touched. On
+ * `main`, or when `HEAD` is an ancestor of `origin/main`, the merge base is `HEAD` itself. When there
+ * is no merge base (a shallow clone that lacks the common history) the tip of `origin/main` stands in,
+ * and `null` means there is no `origin/main` at all, so nothing is compared.
+ */
+export function ratchetBase(root: string = repositoryRoot): string | null {
+  const merged = Bun.spawnSync(['git', 'merge-base', 'HEAD', 'origin/main'], { cwd: root });
+  if (merged.exitCode === 0) return merged.stdout.toString().trim();
+  const tip = Bun.spawnSync(['git', 'rev-parse', '--verify', '--quiet', 'origin/main^{commit}'], {
+    cwd: root,
+  });
+  return tip.exitCode === 0 ? tip.stdout.toString().trim() : null;
+}
+
+/** How a ratchet's message names its baseline: the merge base, never the tip of `origin/main`. */
+export const ratchetBaseName = 'the merge base with origin/main';
+
+/** The entries of an allowlist that are higher than the same allowlist at the merge base. */
 export function allowlistRaises(
   current: CountAllowlist,
   baseline: CountAllowlist | null,
@@ -86,16 +108,57 @@ export function allowlistRaises(
     .filter(([file, count]) => count > (Object.hasOwn(baseline, file) ? baseline[file]! : 0))
     .map(
       ([file, count]) =>
-        `${file} - the allowlist now allows ${count} where origin/main allows ${Object.hasOwn(baseline, file) ? baseline[file] : 0}: an allowlist only shrinks`,
+        `${file} - the allowlist now allows ${count} where ${ratchetBaseName} allows ${Object.hasOwn(baseline, file) ? baseline[file] : 0}: an allowlist only shrinks`,
     );
 }
 
-/** The allowlist at `path` on `origin/main`, or `null` when the file is new or there is no `origin/main`. */
-export function baselineAllowlist(path: string): CountAllowlist | null {
-  const shown = Bun.spawnSync(['git', 'show', `origin/main:${path}`], { cwd: repositoryRoot });
+/**
+ * The files `git` sees renamed between the merge base and the working tree, from the old path to the
+ * new one. An allowlist keyed by path must follow its file across a rename, or the move reads as a
+ * new entry above the baseline's zero.
+ */
+export function renamesSinceBase(root: string = repositoryRoot): ReadonlyMap<string, string> {
+  const renames = new Map<string, string>();
+  const base = ratchetBase(root);
+  if (base === null) return renames;
+  const shown = Bun.spawnSync(['git', 'diff', '--name-status', '--find-renames', base], {
+    cwd: root,
+  });
+  if (shown.exitCode !== 0) return renames;
+  for (const line of shown.stdout.toString().split('\n')) {
+    const [status, from, to] = line.split('\t');
+    if (status?.startsWith('R') && from !== undefined && to !== undefined) renames.set(from, to);
+  }
+  return renames;
+}
+
+/** A baseline allowlist with each renamed file's entry moved to the file's new path. */
+export function followRenames(
+  baseline: CountAllowlist,
+  renames: ReadonlyMap<string, string>,
+): CountAllowlist {
+  const followed: Record<string, number> = {};
+  for (const [file, count] of Object.entries(baseline)) followed[renames.get(file) ?? file] = count;
+  return followed;
+}
+
+/**
+ * The allowlist at `path` at the merge base, following renames since, or `null` when the file is new
+ * or there is no `origin/main`.
+ */
+export function baselineAllowlist(
+  path: string,
+  root: string = repositoryRoot,
+): CountAllowlist | null {
+  const base = ratchetBase(root);
+  if (base === null) return null;
+  const shown = Bun.spawnSync(['git', 'show', `${base}:${path}`], { cwd: root });
   if (shown.exitCode !== 0) return null;
   try {
-    return JSON.parse(shown.stdout.toString()) as CountAllowlist;
+    return followRenames(
+      JSON.parse(shown.stdout.toString()) as CountAllowlist,
+      renamesSinceBase(root),
+    );
   } catch {
     return null;
   }

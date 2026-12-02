@@ -1,6 +1,7 @@
 {
   "name": "@lostgradient/process-lease",
   "private": true,
+  "registrySmokeRuntime": "bun",
   "description": "Process identity, owner records, reclaim guards, and owned process leases and groups for Bun on macOS and Linux",
   "type": "module",
   "exports": {

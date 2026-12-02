@@ -6,7 +6,7 @@
    * with the settings that do, and Revert and Restart now act on both.
    *
    * A plugin's switch is a draft the page holds (`plugin-drafts.svelte.ts`); Restart now writes each
-   * switched plugin and restarts the host (`restart-flow.svelte.ts`), then waits for the host to
+   * switched plugin and restarts the host (`application/restart/restart-flow.svelte.ts`), then waits for the host to
    * answer again. A plugin's configuration is saved by its own Save and waits for a restart. A
    * secret is saved at once, because it needs no restart. The page reads `GET /host/plugins`; whether
    * the host may be changed at all is the host's to say (`lockReason`).
@@ -25,27 +25,27 @@
   import { onDestroy, tick, untrack } from 'svelte';
   import { MediaQuery } from 'svelte/reactivity';
 
-  import { PLUGINS_COPY } from '../../../app/copy/plugins.ts';
-  import { SETTINGS_COPY } from '../../../app/copy/settings.ts';
-  import type { RestartIntent } from '../../../app/restart/host-restart-flow.svelte.ts';
-  import { dismissToast, showToast } from '../../../app/toast-host.svelte';
+  import { PLUGINS_COPY } from '~/src/application/copy/plugins.ts';
+  import { SETTINGS_COPY } from '~/src/application/copy/settings.ts';
+  import type { RestartIntent } from '~/src/application/restart/host-restart-flow.svelte.ts';
+  import { dismissToast, showToast } from '~/src/application/toast-host.svelte';
   import {
     getSettings,
     updateSettings,
     type SettingKeyState,
     type SettingsSchema,
     type SettingsSnapshot,
-  } from '../../../lib/bureau-settings.ts';
+  } from '~/src/lib/bureau-settings.ts';
   import {
     didNotLoadCount,
     PluginsReadError,
     type PluginProblem,
     type PluginsSnapshot,
     type PluginStanding,
-  } from '../../../lib/host-plugins.ts';
-  import { queryKeys } from '../../../lib/query.ts';
-  import { router } from '../../../lib/router.svelte.ts';
-  import { routerSelectionLocationFor } from '../../../lib/router-selection-location.ts';
+  } from '~/src/lib/host-plugins.ts';
+  import { queryKeys } from '~/src/lib/query.ts';
+  import { router } from '~/src/lib/router.svelte.ts';
+  import { routerSelectionLocationFor } from '~/src/lib/router-selection-location.ts';
   import ConnectDialog from '../models/connect-dialog.svelte';
   import { controlFor, settingLabel, type Control } from '../settings-controls.ts';
   import { SettingsForm } from '../settings-form.svelte.ts';
@@ -68,11 +68,11 @@
     statusOf,
     unavailableAfterDisable,
     type InFlightRuns,
-  } from './plugin-presentation.ts';
+  } from '~/src/lib/plugin-presentation.ts';
   import { revertPlugins } from './plugin-revert.ts';
   import { readInFlightRuns } from './plugin-runs.ts';
-  import { RestartFlow } from './restart-flow.svelte.ts';
-  import SecretDialog, { type SecretTarget } from './secret-dialog.svelte';
+  import { RestartFlow } from '~/src/application/restart/restart-flow.svelte.ts';
+  import SecretDialog, { type SecretTarget } from '~/src/lib/secret-dialog.svelte';
   import UnloadedFolders from './unloaded-folders.svelte';
 
   interface Props {
@@ -87,6 +87,7 @@
   const copy = PLUGINS_COPY;
   /** A phone: the open plugin's pane takes no inset of its own, so its text starts at the page's edge. */
   const phone = new MediaQuery('(max-width: 39.99rem)', false);
+  const compact = new MediaQuery('(max-width: 63.99rem)', false);
   const queryClient = useQueryClient();
   const selectionLocation = routerSelectionLocationFor('/settings/plugins');
 
@@ -147,6 +148,14 @@
   let reverting = $state(false);
 
   const snapshot = $derived(plugins.data);
+  const showVersions = $derived(
+    snapshot?.plugins.some(
+      (plugin) => plugin.descriptor.version !== snapshot.plugins[0]?.descriptor.version,
+    ) ?? false,
+  );
+  const showSourceKinds = $derived(
+    snapshot?.plugins.some((plugin) => plugin.source !== snapshot.plugins[0]?.source) ?? false,
+  );
   const loading = $derived(snapshot === undefined && !plugins.isError && !canceled);
   const locked = $derived(snapshot?.lockReason !== undefined);
   /** The plugins that wait for a restart: the switches the page holds and the choices the host stores. */
@@ -351,6 +360,7 @@
   {flow}
   {revert}
   restartVariant="primary"
+  collapseOnPhone={snapshot !== undefined && snapshot.plugins.length > 0}
   extra={{
     labels: waiting.map((plugin) => plugin.descriptor.title),
     revert: revertWaiting,
@@ -422,6 +432,7 @@
         selectionParameter={loading ? null : 'plugin'}
         {selectionLocation}
         flushDetail={!loading && phone.current}
+        flushList={!loading && compact.current}
         storageKey="interborough-settings-plugins"
       >
         {#snippet header()}
@@ -452,13 +463,17 @@
               {#snippet title()}
                 <span class="ib-plugins__row-line">
                   <span class="ib-plugins__row-name">{plugin.descriptor.title}</span>
-                  <span class="ib-plugins__row-version">{plugin.descriptor.version}</span>
+                  {#if showVersions}
+                    <span class="ib-plugins__row-version">{plugin.descriptor.version}</span>
+                  {/if}
                 </span>
               {/snippet}
               {#snippet description()}
                 <span class="ib-plugins__row-line">
                   <Badge variant={status.variant} size="sm">{status.label}</Badge>
-                  <span class="ib-plugins__row-kind">{sourceWord(plugin.source)}</span>
+                  {#if showSourceKinds}
+                    <span class="ib-plugins__row-kind">{sourceWord(plugin.source)}</span>
+                  {/if}
                 </span>
               {/snippet}
             </SelectableRow>
@@ -573,7 +588,7 @@
     align-items: center;
     justify-content: space-between;
     gap: var(--cinder-space-2);
-    padding: var(--cinder-space-2) var(--cinder-space-3);
+    padding-block: var(--cinder-space-2);
   }
 
   .ib-plugins__heading {

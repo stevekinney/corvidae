@@ -1,9 +1,9 @@
-import { requireElement } from '../../../../tests/dom.test-support.ts';
+import { requireElement } from '~/tests/dom.test-support.ts';
 
 import { fireEvent, render } from '@testing-library/svelte';
 import { describe, expect, test } from 'bun:test';
 
-import type { AttributeFilter } from '../../../lib/attribute-filters.ts';
+import type { AttributeFilter } from '~/src/lib/attribute-filters.ts';
 import QueryBuilder from './query-builder.svelte';
 
 describe('QueryBuilder', () => {

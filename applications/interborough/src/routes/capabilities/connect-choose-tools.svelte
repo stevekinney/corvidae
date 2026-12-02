@@ -42,14 +42,14 @@
     Table,
   } from '@lostgradient/cinder';
 
-  import { AGENT_PAGE_COPY } from '../../app/copy/agents.ts';
-  import { CAPABILITIES_COPY } from '../../app/copy/capabilities.ts';
-  import { SOURCE_TOOL_APPROVALS, type SourceToolApproval } from '../../lib/host-tool-sources.ts';
+  import { AGENT_PAGE_COPY } from '~/src/application/copy/agents.ts';
+  import { CAPABILITIES_COPY } from '~/src/application/copy/capabilities.ts';
+  import { SOURCE_TOOL_APPROVALS, type SourceToolApproval } from '~/src/lib/host-tool-sources.ts';
   import {
     chosenToolCount,
     type ToolChoice,
     type ToolSourceFormKind,
-  } from '../../lib/tool-source-form.ts';
+  } from '~/src/lib/tool-source-form.ts';
   import {
     riskLabel,
     sourceToolHeading,

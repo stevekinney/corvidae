@@ -31,8 +31,19 @@ export function lookupOrderResult(order: {
 }
 
 /** What Tool runner says as it asks for a person's approval to refund an order: what it found, and that it needs the approval. */
-export function toolRunnerRefundAsk(orderId: string, totalCents: number): string {
-  return `I found order ${orderId} (${dollars(totalCents)}). I need your approval to refund it.`;
+export function toolRunnerRefundAsk(
+  orderId: string,
+  order: {
+    readonly totalCents: number;
+    readonly delivered: string;
+    readonly flagged?: string | undefined;
+    readonly refundWindowDays?: number | undefined;
+  },
+): string {
+  if (order.refundWindowDays === 30 && order.flagged === 'damaged') {
+    return `Order ${orderId} is ${dollars(order.totalCents)}, delivered ${order.delivered}, and the carrier flagged it as damaged. It is inside the 30-day window, so I can refund the full amount to the original card.`;
+  }
+  return `I found order ${orderId} (${dollars(order.totalCents)}). I need your approval to refund it.`;
 }
 
 /** What Tool runner says once the person approved the refund and it was issued, which is the last thing a decided refund chat says. */

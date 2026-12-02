@@ -5,9 +5,9 @@
  */
 import { describe, expect, test } from 'bun:test';
 
-import { REVIEWS_COPY } from '../../app/copy/reviews.ts';
-import { humanWaitFixture, toolApprovalFixture } from '../../lib/bureau-fixtures.test-support.ts';
-import type { EngineReview, ListedReview } from '../../lib/bureau-reviews.ts';
+import { REVIEWS_COPY } from '~/src/application/copy/reviews.ts';
+import { humanWaitFixture, toolApprovalFixture } from '~/src/lib/bureau-fixtures.test-support.ts';
+import type { EngineReview, ListedReview } from '~/src/lib/bureau-reviews.ts';
 import {
   doneItems,
   inboxKey,
@@ -175,15 +175,20 @@ describe('a row’s second line (rows 25x, 07c, COR-2426)', () => {
     });
   });
 
-  test('says nothing of undoing for a call that is not high risk, a decided one, or a question', () => {
+  test('says nothing of undoing for a reversible high-risk call, a decided one, or a question', () => {
     const fixture = toolApprovalFixture();
-    const medium = toolApprovalFixture({
+    const reversibleHighRisk = toolApprovalFixture({
       approval: {
         ...fixture.approval,
-        action: { type: 'approval', risk: 'medium', operation: { kind: 'other' } },
+        action: {
+          type: 'approval',
+          risk: 'high',
+          irreversible: false,
+          operation: { kind: 'other' },
+        },
       },
     });
-    expect(reviewLineTwo(medium, 'Tool runner').risk).toBeUndefined();
+    expect(reviewLineTwo(reversibleHighRisk, 'Tool runner').risk).toBeUndefined();
     // A Done row has nothing left to undo (row 25x).
     expect(
       reviewLineTwo(toolApprovalFixture({ status: 'approved' }), 'Tool runner').risk,

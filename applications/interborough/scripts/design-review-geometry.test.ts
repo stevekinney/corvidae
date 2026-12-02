@@ -854,6 +854,68 @@ describe('auditGeometry', () => {
     );
   });
 
+  test('writes measured control heights, row text and centred-stack offsets to the report', async () => {
+    const directory = await captureDirectory([{ ...capture(), geometry: 'geometry/agents.json' }]);
+    const shortest = { name: 'button.filter', height: 32 };
+    const tallest = { name: 'div.cinder-select', height: 48 };
+    const action = { name: 'a.cinder-button', stack: 'section.empty', offset: -24 };
+    const measurements = facts({
+      controlRows: [{ shortest, tallest }],
+      rowTextPairs: [
+        {
+          first: 'button.filter',
+          second: 'span.caption',
+          centreDifference: 11,
+          bottomDifference: 9,
+        },
+        {
+          first: 'button.filter',
+          second: 'span.centred',
+          centreDifference: 2,
+          bottomDifference: 3,
+        },
+        {
+          first: 'button.filter',
+          second: 'span.baseline',
+          centreDifference: 3,
+          bottomDifference: 2,
+        },
+      ],
+      centredActions: [action],
+    });
+    expect(rules(audit(measurements, capture()))).toEqual([
+      'control-height-mismatch',
+      'row-text-off-line',
+      'off-axis-in-centred-stack',
+    ]);
+    await writeFile(join(directory, 'geometry', 'agents.json'), JSON.stringify(measurements));
+    await auditGeometry(directory);
+    const report = await readFile(join(directory, 'geometry-report.md'), 'utf8');
+    expect(report).toContain('## Control heights differ in one row');
+    expect(report).toContain('button.filter (32px) and div.cinder-select (48px)');
+    expect(report).toContain(`more than ${GEOMETRY_THRESHOLDS.controlHeightTolerance}px`);
+    expect(report).toContain(`## ${GEOMETRY_RULES['row-text-off-line'].title}`);
+    expect(report).toContain(
+      `rendered text line centres or bottoms within ${GEOMETRY_THRESHOLDS.rowTextLineTolerance}px`,
+    );
+    expect(report).toContain('button.filter and span.caption');
+    expect(report).toContain('line centres differ by 11px and line bottoms by 9px');
+    expect(report).toContain('## Action off a centred stack’s axis');
+    expect(report).toContain('a.cinder-button in section.empty');
+    expect(report).toContain('24px left of the content-box centre');
+    expect(report).toContain(`within ${GEOMETRY_THRESHOLDS.centreAxisTolerance}px`);
+
+    expect(
+      audit(
+        facts({
+          controlRows: [{ shortest, tallest: { ...tallest, height: 34 } }],
+          centredActions: [{ ...action, offset: 2 }],
+        }),
+        capture(),
+      ),
+    ).toEqual([]);
+  });
+
   test('answers nothing measured for a directory with no manifest', async () => {
     const directory = await mkdtemp(join(tmpdir(), 'design-review-geometry-'));
     directories.push(directory);
@@ -1013,6 +1075,55 @@ describe('primary-lighter', () => {
         capture(),
       ),
     ).toEqual([]);
+  });
+});
+
+describe('table details and selection tint', () => {
+  const detail = { name: 'tr.review', height: 100, peerMedian: 30, hasHeading: false, buttons: 2 };
+  const selected = {
+    name: 'li.selected',
+    height: 40,
+    siblingMedian: 20,
+    background: 'rgb(230, 240, 255)',
+    regions: [{ name: 'aside.review', height: 80 }],
+  };
+
+  test('passes exact threshold heights and a tall row with only one button', () => {
+    expect(
+      audit(
+        facts({
+          detailRows: [
+            { ...detail, height: 90 },
+            { ...detail, buttons: 1 },
+          ],
+          selectedRows: [selected],
+        }),
+        capture(),
+      ),
+    ).toEqual([]);
+  });
+
+  test('reports a tall detail row and a panel sharing a selection tint', () => {
+    const found = audit(
+      facts({
+        detailRows: [detail],
+        selectedRows: [{ ...selected, regions: [{ name: 'aside.review', height: 120 }] }],
+      }),
+      capture(),
+    );
+    expect(rules(found)).toEqual(['detail-in-table', 'selection-region']);
+    const report = renderGeometryReport(consolidateFindings(found), {
+      captures: 1,
+      measured: 1,
+      coarse: 0,
+      unscaled: 0,
+    });
+    expect(report).toContain('## Details expanded inside table rows');
+    expect(report).toContain('100px tall, other body rows have a 30px median, contains 2 buttons');
+    expect(report).toContain('## Selection tint covering a region');
+    expect(report).toContain(
+      '120px tall, selected row is 40px tall, both backgrounds are rgb(230, 240, 255)',
+    );
   });
 });
 

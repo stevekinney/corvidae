@@ -8,7 +8,7 @@
  *
  * The scan is textual and covers two places:
  *
- * - Copy: every string literal in `applications/interborough/src/app/copy/**` (`.ts`, tests
+ * - Copy: every string literal in `applications/interborough/src/application/copy/**` (`.ts`, tests
  *   excluded), with `${...}` interpolations removed.
  * - Templates: the text nodes of each Svelte file under `applications/interborough/src` (`<script>`,
  *   `<style>`, comments and `{...}` expressions removed), and the string value of a `label`, `title`,
@@ -27,7 +27,7 @@ import { lineOf, runCountGuard, shorten } from '../../../scripts/owner-rule-guar
 
 export const SCANNED_DIRECTORIES = ['applications/interborough/src'];
 export const ALLOWLIST_PATH = 'applications/interborough/scripts/visible-text-leaks-allowlist.json';
-const COPY_DIRECTORY = 'applications/interborough/src/app/copy/';
+const COPY_DIRECTORY = 'applications/interborough/src/application/copy/';
 
 const EXTENSIONS =
   'ts|js|mjs|json|jsonc|md|svelte|css|html|ya?ml|toml|sqlite|db|log|env|lock|txt|sh';

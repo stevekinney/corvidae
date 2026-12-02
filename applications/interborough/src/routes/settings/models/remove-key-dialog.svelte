@@ -14,16 +14,16 @@
   import { ConfirmDialog, GroupedList, GroupedListItem } from '@lostgradient/cinder';
   import { createQuery, useQueryClient } from '@tanstack/svelte-query';
 
-  import { EMBEDDER_COPY } from '../../../app/copy/embedder.ts';
-  import { MODELS_COPY } from '../../../app/copy/models.ts';
-  import { showToast } from '../../../app/toast-host.svelte';
-  import { agentLabel } from '../../../lib/agent-label.ts';
-  import { getEmbeddingStatus } from '../../../lib/bureau-embedding.ts';
-  import { listContributedProviders } from '../../../lib/bureau-plugin-kinds.ts';
-  import { getPlugins } from '../../../lib/host-plugins.ts';
-  import { disconnectProvider, HostProviderError } from '../../../lib/host-providers.ts';
-  import { listProviderAgents } from '../../../lib/provider-agents.ts';
-  import { queryKeys } from '../../../lib/query.ts';
+  import { EMBEDDER_COPY } from '~/src/application/copy/embedder.ts';
+  import { MODELS_COPY } from '~/src/application/copy/models.ts';
+  import { showToast } from '~/src/application/toast-host.svelte';
+  import { agentLabel } from '~/src/lib/agent-label.ts';
+  import { getEmbeddingStatus } from '~/src/lib/bureau-embedding.ts';
+  import { listContributedProviders } from '~/src/lib/bureau-plugin-kinds.ts';
+  import { getPlugins } from '~/src/lib/host-plugins.ts';
+  import { disconnectProvider, HostProviderError } from '~/src/lib/host-providers.ts';
+  import { listProviderAgents } from '~/src/lib/provider-agents.ts';
+  import { queryKeys } from '~/src/lib/query.ts';
   import { embedderName, providerEmbedder } from '../embedder-model.ts';
   import { providerDisplayName } from './format-model.ts';
   import { refreshAfterKeyChange } from './provider-cache.ts';

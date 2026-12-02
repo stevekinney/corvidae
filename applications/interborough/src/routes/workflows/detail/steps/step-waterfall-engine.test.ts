@@ -9,7 +9,7 @@ import { Engine } from '@lostgradient/weft';
 
 import { openStepNumbers, stepWaterfall } from '@lostgradient/interborough-plugin/step-waterfall';
 import { waitUntil } from '@lostgradient/testing/wait-until';
-import { workflows } from '../../../../../fixtures/workflows.ts';
+import { workflows } from '~/fixtures/workflows.ts';
 
 let engines: AsyncDisposable[] = [];
 

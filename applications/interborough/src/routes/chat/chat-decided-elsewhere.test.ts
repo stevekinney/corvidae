@@ -7,11 +7,11 @@
 import { cleanup, render } from '@testing-library/svelte';
 import { afterEach, describe, expect, jest, test } from 'bun:test';
 
-import { taskFixture, toolApprovalFixture } from '../../lib/bureau-fixtures.test-support.ts';
-import { settle, until } from '../../lib/fake-timers.test-support.ts';
+import { taskFixture, toolApprovalFixture } from '~/src/lib/bureau-fixtures.test-support.ts';
+import { settle, until } from '~/src/lib/fake-timers.test-support.ts';
+import QueryPage from '~/src/lib/query-page.test-harness.svelte';
+import { bureau, CONTEXT, landAt } from '~/src/lib/route-component.test-support.ts';
 import ChatConversation from './chat-conversation.svelte';
-import { bureau, CONTEXT, landAt } from './pages.test-support.ts';
-import QueryPage from './query-page.test-harness.svelte';
 
 let restore: (() => void) | undefined;
 afterEach(() => {
@@ -212,6 +212,11 @@ describe('an approval decided on another page', () => {
     expect(row?.querySelector('.cinder-approval-card__decision-quote')?.textContent).toContain(
       'Check the carrier’s claim first.',
     );
+    const result = row?.querySelector<HTMLElement>('.cinder-approval-card__result');
+    expect(result?.textContent).toContain(
+      'No refund issued because approval stopped this call before execution.',
+    );
+    expect(result?.closest('[hidden]')).toBeNull();
   });
 
   test('is still one receipt, with Reviews a link, when the page mounts again on a phone (CI run 44323536625)', async () => {

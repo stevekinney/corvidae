@@ -1,7 +1,11 @@
 import { describe, expect, test } from 'bun:test';
 
-import { TASK_COPY } from '../../app/copy/tasks.ts';
-import { runLineTwo, runSegmentCounts, runStatusWord } from '../workflows/runs/run-rows.ts';
+import { TASK_COPY } from '~/src/application/copy/tasks.ts';
+import {
+  runLineTwo,
+  runSegmentCounts,
+  runStatusWord,
+} from '~/src/routes/workflows/runs/run-rows.ts';
 import {
   workflowRunOrigin,
   workflowRunRow,

@@ -10,8 +10,8 @@
 import type { Page } from '@playwright/test';
 
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
-import { CHAT_COPY } from '../../src/app/copy/chat.ts';
-import { UPLOAD_CHUNK_BYTES } from '../../src/lib/bureau-assets.ts';
+import { CHAT_COPY } from '~/src/application/copy/chat.ts';
+import { UPLOAD_CHUNK_BYTES } from '~/src/lib/bureau-assets.ts';
 import { assertedViewports } from './asserted-widths.ts';
 import { hideModelPicker, newThreadId, revealSettings, runToEnd } from './chat-support.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
@@ -105,7 +105,7 @@ for (const viewport of VIEWPORTS) {
     const meter = page.locator('.chat-input-footer-right .cinder-chat-context-meter');
     await expect(meter).toBeVisible();
     await expect(meter).toHaveAttribute('aria-label', /^Context window: .* Opens the breakdown$/);
-    await expect(meter.locator('.cinder-chat-context-meter__reading')).toHaveText(/^\d+%$/);
+    await expect(meter.locator('.cinder-chat-context-meter__reading')).toHaveText(/^(?:\d+|<1)%$/);
 
     await meter.click();
     const panel = page.getByTestId('context-window');

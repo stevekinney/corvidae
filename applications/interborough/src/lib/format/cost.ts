@@ -5,7 +5,7 @@
  *
  * @module cost
  */
-import { COST_COPY } from '../../app/copy/cost.ts';
+import { COST_COPY } from '~/src/application/copy/cost.ts';
 
 /** One cent, in dollars: an amount below it is said as {@link COST_COPY.underOneCent}. */
 const ONE_CENT = 0.01;
@@ -56,10 +56,10 @@ export function attemptsCost(
   return { costUsd: total, partial: priced < attempts.length };
 }
 
-/** A goal's cost as its row says it: the amount, and "At least" before it when it is partial. */
+/** Formats a goal's cost and identifies a partial amount as a subtotal or a floor. */
 export function formatAttemptsCost(cost: AttemptsCost | null): string | undefined {
   if (cost === null) return undefined;
   const amount = formatCost(cost.costUsd);
-  if (amount === undefined) return undefined;
-  return cost.partial ? COST_COPY.atLeast(amount) : amount;
+  if (amount === undefined || !cost.partial) return amount;
+  return cost.costUsd < ONE_CENT ? COST_COPY.partialUnderOneCent : COST_COPY.atLeast(amount);
 }

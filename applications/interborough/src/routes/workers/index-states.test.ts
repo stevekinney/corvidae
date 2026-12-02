@@ -11,8 +11,9 @@ import { Window } from 'happy-dom';
 import { flushSync } from 'svelte';
 
 import { quietFor } from '@lostgradient/testing/wait-until';
-import { createQueryClient } from '../../lib/query.ts';
-import { router } from '../../lib/router.svelte.ts';
+import { createQueryClient } from '~/src/lib/query.ts';
+import { router } from '~/src/lib/router.svelte.ts';
+import { realClient, ScriptedFetch, workersTabs } from '~/src/lib/workers-route.test-support.ts';
 import {
   EMPTY_DIAGNOSTICS_SUMMARY,
   queue,
@@ -22,11 +23,6 @@ import {
 import WorkersRoute from './index.svelte';
 import { WORKER_COPY } from './worker-copy.ts';
 import WorkersRouteTestHarness from './workers-route-test-harness.test-harness.svelte';
-import {
-  realClient,
-  ScriptedFetch,
-  workersTabs,
-} from './workers-route-test-support.test-support.ts';
 
 const EMPTY_TITLE = 'No workers connected';
 const copy = WORKER_COPY.states;

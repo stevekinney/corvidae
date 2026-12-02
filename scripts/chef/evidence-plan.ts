@@ -38,12 +38,12 @@ export { UsageError };
 export const REPOSITORY_ROOT = resolve(import.meta.dirname, '..', '..');
 
 /**
- * Where `scripts/browser-fixtures/scripts/prepare-manifest.ts` writes the root suite's manifest
+ * Where `testing/browser-fixtures/scripts/prepare-manifest.ts` writes the root suite's manifest
  * (`defaultManifestLayout.outputDirectory`), which `components.playwright.ts` reads its slugs from.
  */
 export const MANIFEST_PATH = resolve(
   REPOSITORY_ROOT,
-  'scripts/browser-fixtures/.playwright/manifest.json',
+  'testing/browser-fixtures/.playwright/manifest.json',
 );
 
 /**
@@ -56,7 +56,7 @@ export function manifestSlugs(path = MANIFEST_PATH): ReadonlySet<string> {
 
 /** Regenerates the manifest (a no-op when its inputs are unchanged), then reads its slugs. */
 export function preparedSlugs(runner: Runner): ReadonlySet<string> {
-  const result = runner(['bun', 'scripts/browser-fixtures/scripts/prepare-manifest.ts']);
+  const result = runner(['bun', 'testing/browser-fixtures/scripts/prepare-manifest.ts']);
   if (result.code !== 0)
     throw new UsageError(
       `prepare-manifest.ts failed: ${result.stderr.trim().split('\n')[0] ?? ''}`,
@@ -116,6 +116,10 @@ export function formatPlan(plan: EvidencePlan): string {
   lines.push(
     `visual comparisons: ${plan.visual_comparisons.map(({ specification, reason }) => `${specification} (${reason})`).join(' ') || 'none'}`,
   );
+  for (const { route, data, unregistered } of plan.missing_visual_captures)
+    lines.push(
+      `missing registered capture: ${route} (data ${data}); outside the registry: ${unregistered.join(' ') || 'none'}`,
+    );
   lines.push(`requires_full_run: ${plan.requires_full_run}`);
   for (const { rule, path } of plan.full_run_rules) lines.push(`  ${path}: ${rule}`);
   return lines.join('\n');

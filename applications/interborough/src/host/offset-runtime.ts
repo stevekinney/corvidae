@@ -16,7 +16,11 @@
  * @module offset-runtime
  */
 
-import { createDefaultRuntimeServices, type RuntimeServices } from '@lostgradient/operative';
+import {
+  createDefaultRuntimeServices,
+  type RuntimeIdentifiers,
+  type RuntimeServices,
+} from '@lostgradient/operative';
 
 /** Runtime services on a wall clock that the caller sets and moves forward. */
 export interface OffsetRuntime extends RuntimeServices {
@@ -44,6 +48,12 @@ interface OffsetRuntimeOptions {
    * itself, to stand for real time passing without waiting for it.
    */
   readonly realNow?: () => number;
+  /**
+   * The source of the runtime's identifiers (`identifiers.next(kind)`): the process's own, random,
+   * unless one is supplied. The sample world supplies ones it derives from its story, so a record's
+   * id is the same each time the world is seeded (COR-2952).
+   */
+  readonly identifiers?: RuntimeIdentifiers;
 }
 
 /**
@@ -66,6 +76,7 @@ export function createOffsetRuntime(
   };
   return {
     ...real,
+    ...(options.identifiers === undefined ? {} : { identifiers: options.identifiers }),
     clock: { now, nowISO: () => new Date(now()).toISOString() },
     setTime,
     advance: (milliseconds) => {

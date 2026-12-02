@@ -1,6 +1,6 @@
 <script lang="ts">
   /**
-   * One result on `/checks`, using Cinder's `StackedListItem`. The title and time share the first
+   * One result on `/checks`, using Cinder's `StackedListItem`. The title and trailing time share the first
    * line. The status leads in a fixed column on desktop and starts the metadata line on phones.
    * The metadata says what kind of result it is, which agent it judged, a scorer's score and the
    * check's version (`checkLineTwo`). The whole row is one link, to the goal when it has one and
@@ -8,9 +8,9 @@
    */
   import { StackedListItem, StatusDot } from '@lostgradient/cinder';
 
-  import type { CheckRow } from '../../lib/bureau-checks.ts';
-  import { clockTime } from '../../lib/format/clock.ts';
-  import { router } from '../../lib/router.svelte.ts';
+  import type { CheckRow } from '~/src/lib/bureau-checks.ts';
+  import { clockTime } from '~/src/lib/format/clock.ts';
+  import { router } from '~/src/lib/router.svelte.ts';
   import { checkLineTwo, checkPath, checkTitle, checkWord } from './checks-rows.ts';
 
   interface Props {
@@ -40,22 +40,15 @@
 >
   {#snippet status()}<StatusDot {word} />{/snippet}
   {#snippet title()}
-    <span class="ib-checks-row__heading">
-      <span class="ib-checks-row__name">{name}</span>
-      <time class="ib-checks-row__time" datetime={row.timestamp}>{clockTime(at, zone)}</time>
-    </span>
+    <span class="ib-checks-row__name">{name}</span>
+  {/snippet}
+  {#snippet time()}
+    <time class="ib-checks-row__time" datetime={row.timestamp}>{clockTime(at, zone)}</time>
   {/snippet}
   {#snippet meta()}{lineTwo}{/snippet}
 </StackedListItem>
 
 <style>
-  .ib-checks-row__heading {
-    display: inline-flex;
-    align-items: baseline;
-    gap: var(--cinder-space-3);
-    max-inline-size: 100%;
-  }
-
   .ib-checks-row__name {
     display: -webkit-box;
     -webkit-box-orient: vertical;
@@ -64,14 +57,5 @@
     min-inline-size: 0;
     overflow: hidden;
     overflow-wrap: anywhere;
-  }
-
-  .ib-checks-row__time {
-    flex: none;
-    color: var(--cinder-text-subtle);
-    font-size: var(--cinder-text-xs);
-    font-weight: normal;
-    font-variant-numeric: tabular-nums;
-    white-space: nowrap;
   }
 </style>

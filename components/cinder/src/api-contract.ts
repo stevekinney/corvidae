@@ -85,6 +85,7 @@ export const CONTRACT: Record<string, ComponentContract> = {
     kind: 'literal',
     props: {
       multiple: { optional: true, type_kind: 'TSBooleanKeyword', default: L(false) },
+      headingLevel: { optional: true, type_kind: 'TSTypeReference', default: L(3) },
       expandedIds: { optional: false, type_kind: 'TSArrayType', default: B([]) },
       class: { optional: true, type_kind: 'TSStringKeyword', default: L(undefined) },
     },
@@ -98,11 +99,13 @@ export const CONTRACT: Record<string, ComponentContract> = {
     props: {
       id: { optional: false, type_kind: 'TSStringKeyword', default: REQUIRED },
       title: { optional: false, type_kind: 'TSStringKeyword', default: REQUIRED },
+      headingLevel: { optional: true, type_kind: 'TSTypeReference', default: NO_DEFAULT },
       disabled: { optional: true, type_kind: 'TSBooleanKeyword', default: L(false) },
       style: { optional: true, type_kind: 'TSStringKeyword', default: NO_DEFAULT },
       class: { optional: true, type_kind: 'TSStringKeyword', default: L(undefined) },
     },
     snippets: {
+      meta: s0(true),
       children: s0(false),
     },
   },
@@ -576,6 +579,7 @@ export const CONTRACT: Record<string, ComponentContract> = {
       defaultListWidth: { optional: true, type_kind: 'TSNumberKeyword', default: L(280) },
       maximumListWidth: { optional: true, type_kind: 'TSNumberKeyword', default: L(560) },
       flushDetail: { optional: true, type_kind: 'TSBooleanKeyword', default: B(false) },
+      flushList: { optional: true, type_kind: 'TSBooleanKeyword', default: B(false) },
       listCollapsible: { optional: true, type_kind: 'TSBooleanKeyword', default: L(false) },
       listCollapsed: { optional: true, type_kind: 'TSBooleanKeyword', default: B(false) },
       collapseListLabel: {
@@ -861,7 +865,7 @@ export const CONTRACT: Record<string, ComponentContract> = {
       holdsStatusLine: { optional: true, type_kind: 'TSBooleanKeyword', default: L(false) },
       statusMarker: { optional: true, type_kind: 'TSTypeReference', default: L('bar') },
     },
-    snippets: { children: s0(true) },
+    snippets: { children: s0(true), holds: s0(true) },
   },
 
   spotlight: {

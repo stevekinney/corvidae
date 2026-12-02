@@ -10,8 +10,8 @@
 import { fireEvent, waitFor } from '@testing-library/svelte';
 import { afterEach, describe, expect, test } from 'bun:test';
 
-import { RETRY_LABEL } from '../../app/copy/views.ts';
-import { AUTHORIZATION_SCOPES } from '../../lib/scopes.svelte.ts';
+import { RETRY_LABEL } from '~/src/application/copy/views.ts';
+import { AUTHORIZATION_SCOPES } from '~/src/lib/scopes.svelte.ts';
 import { ScriptedFetch } from './system-test-support.test-support.ts';
 import {
   activePointer,

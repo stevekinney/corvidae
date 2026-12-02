@@ -2,7 +2,7 @@
   /**
    * Inline fault banner for a query-level error (plan §10.4's six-treatment
    * `FaultDisplay`; design `Weft Patterns.dc.html` "Fault / error banner").
-   * `<FaultBoundary>` (`src/app/fault-boundary.svelte`) only catches
+   * `<FaultBoundary>` (`src/application/fault-boundary.svelte`) only catches
    * exceptions thrown while rendering — `src/lib/query.ts`'s own doc is
    * explicit that a query's `query.error` must be classified and rendered
    * inline by the route component instead. No shared `FaultDisplay`
@@ -14,14 +14,14 @@
    */
   import { Alert, Button } from '@lostgradient/cinder';
 
-  import { RETRY_LABEL } from '../../app/copy/views.ts';
+  import { RETRY_LABEL } from '~/src/application/copy/views.ts';
 
   import {
     canRetryFault,
     FAULT_TREATMENT_TITLE,
     type FaultTreatment,
     type FaultTreatmentKind,
-  } from '../../lib/faults.ts';
+  } from '~/src/lib/faults.ts';
 
   interface FaultBannerProps {
     treatment: FaultTreatment;

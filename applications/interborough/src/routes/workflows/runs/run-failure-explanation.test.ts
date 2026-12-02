@@ -7,14 +7,11 @@ import { stubPrototypeMethod } from '@lostgradient/testing';
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/svelte';
 import { afterEach, describe, expect, test } from 'bun:test';
 
-import {
-  explainAnswers,
-  FAILED_RUN_EXPLANATION,
-} from '../../../lib/bureau-fixtures.test-support.ts';
-import { StubFault } from '../../../lib/bureau-stub.test-support.ts';
-import { failureExplanationPath, router } from '../../../lib/router.svelte.ts';
-import { bureau, landAt } from '../../chat/pages.test-support.ts';
-import QueryPage from '../../chat/query-page.test-harness.svelte';
+import { explainAnswers, FAILED_RUN_EXPLANATION } from '~/src/lib/bureau-fixtures.test-support.ts';
+import { StubFault } from '~/src/lib/bureau-stub.test-support.ts';
+import QueryPage from '~/src/lib/query-page.test-harness.svelte';
+import { bureau, landAt } from '~/src/lib/route-component.test-support.ts';
+import { failureExplanationPath, router } from '~/src/lib/router.svelte.ts';
 import RunFailureExplanation from './run-failure-explanation.svelte';
 
 /** The section below a query client, as the Run page shows it. */

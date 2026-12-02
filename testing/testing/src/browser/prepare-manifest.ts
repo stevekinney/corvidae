@@ -9,7 +9,7 @@ import { assertUniqueFixtureNames } from './manifest.ts';
 
 /**
  * Where a fixture host's manifest inputs live and where its outputs go. Each suite (the root
- * `scripts/browser-fixtures` suite and every package's `browser/` suite) describes its own; tests
+ * `testing/browser-fixtures` suite and every package's `browser/` suite) describes its own; tests
  * pass a layout over a temporary tree.
  */
 export type ManifestLayout = {

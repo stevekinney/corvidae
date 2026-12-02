@@ -8,7 +8,7 @@
 
 ## Acceptance criteria
 
-<!-- AC1, AC2, …: each binary and naming how it is checked (a test or a command). A bug's criteria include the test that fails before the fix; add a criterion for anything that must keep working. These are the requirements; there is no separate list. -->
+<!-- AC1, AC2, …: each binary and naming how it is checked (a test or a command). A bug's criteria include the test that fails before the fix; add a criterion for anything that must keep working. Concurrency, authorization after an `await`, claim or reservation ledgers, token or grant stores, storage adapters, and parser or API ports add an outcome and interleaving matrix (one regression test per `await` or IO gap) and a malformed-input matrix. A gate, receipt, or evidence ticket lists its negative controls as criteria: stale artifact, wrong head, partial failure, cached replay, foreign run. A performance bound is a `*.bench.ts` criterion, never a gating test. These are the requirements; there is no separate list. -->
 
 ## Decisions
 

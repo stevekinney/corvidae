@@ -2,7 +2,7 @@
  * The switches Settings › Plugins holds before they are applied: which plugins are switched on or
  * off. Nothing here reaches the host. A choice is kept only while it differs from what the host has
  * stored, so putting a switch back leaves nothing pending. Applying them is one step with the
- * restart (`restart-flow.svelte.ts`): each switched plugin is written with
+ * restart (`application/restart/restart-flow.svelte.ts`): each switched plugin is written with
  * `PUT /host/plugins/<name>`, then the host restarts.
  *
  * A plugin's configuration is not a draft: it is saved by its own explicit Save
@@ -11,13 +11,7 @@
  */
 import { SvelteMap } from 'svelte/reactivity';
 
-import type { PluginStanding, PluginsSnapshot } from '../../../lib/host-plugins.ts';
-
-/** One plugin's write: the switch a person changed. */
-export type PluginWrite = {
-  readonly name: string;
-  readonly enabled: boolean;
-};
+import type { PluginsSnapshot, PluginStanding, PluginWrite } from '~/src/lib/host-plugins.ts';
 
 /** The drafts of one page. */
 export class PluginDrafts {

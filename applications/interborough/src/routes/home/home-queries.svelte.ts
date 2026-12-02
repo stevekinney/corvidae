@@ -5,18 +5,18 @@
  */
 import { createQuery, type CreateQueryResult } from '@tanstack/svelte-query';
 
-import { useBureauEventsLive } from '../../app/live-polling.svelte.ts';
-import { ATTENTION_POLL_MILLISECONDS } from '../../app/shell/attention-count.svelte.ts';
-import { listAttentionItems, type AttentionItem } from '../../lib/bureau-attention.ts';
+import { useBureauEventsLive } from '~/src/application/live-polling.svelte.ts';
+import { ATTENTION_POLL_MILLISECONDS } from '~/src/application/shell/attention-count.svelte.ts';
+import { listAttentionItems, type AttentionItem } from '~/src/lib/bureau-attention.ts';
 import {
   listAgents,
   listContexts,
   type AgentSummary,
   type ContextPage,
-} from '../../lib/bureau-client.ts';
-import { listRunningTasks, type TaskView } from '../../lib/bureau-tasks.ts';
-import { getProviders, type ProvidersSnapshot } from '../../lib/host-providers.ts';
-import { queryKeys } from '../../lib/query.ts';
+} from '~/src/lib/bureau-client.ts';
+import { listRunningTasks, type TaskView } from '~/src/lib/bureau-tasks.ts';
+import { getProviders, type ProvidersSnapshot } from '~/src/lib/host-providers.ts';
+import { queryKeys } from '~/src/lib/query.ts';
 import { RECENT_CHAT_LIMIT } from './home-rows.ts';
 
 /** How often the running runs are read again while the Bureau's event feed is not live. */

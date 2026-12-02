@@ -1,7 +1,7 @@
 import { quietFor, waitUntil } from '@lostgradient/testing/wait-until';
 import { describe, expect, test } from 'bun:test';
 
-import type { SettingsSnapshot } from '../../lib/bureau-settings.ts';
+import type { SettingsSnapshot } from '~/src/lib/bureau-settings.ts';
 import { controlFor, type Control } from './settings-controls.ts';
 import { PUBLISHED_SCHEMA, SETTING_VALUES } from './settings-fixtures.test-support.ts';
 import { problemWith, sameValue, SettingsForm } from './settings-form.svelte.ts';

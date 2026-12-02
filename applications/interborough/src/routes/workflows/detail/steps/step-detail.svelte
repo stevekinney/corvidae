@@ -10,9 +10,9 @@
   import type { WorkflowTimelineEntry } from '@lostgradient/weft';
   import type { Snippet } from 'svelte';
 
-  import { RUN_STEPS_COPY } from '../../../../app/copy/runs.ts';
-  import { displayDocumentActivityInput } from '../../../../lib/run-diagnostic-display.ts';
-  import { formatDuration } from '../../../../lib/format/index.ts';
+  import { RUN_STEPS_COPY } from '~/src/application/copy/runs.ts';
+  import { displayDocumentActivityInput } from '~/src/lib/run-diagnostic-display.ts';
+  import { formatDuration } from '~/src/lib/format/index.ts';
   import LogLines from '../../runs/log-lines.svelte';
   import type { RunLogLine } from '../../runs/run-logs-data.ts';
   import { isDegradedCoordinationEntry } from '../timeline/timeline-mapping.ts';

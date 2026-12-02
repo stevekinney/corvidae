@@ -15,8 +15,8 @@
  */
 import type { APIRequestContext, Locator, Page } from '@playwright/test';
 
-import { FORK_COMPARISON_RUN_ID } from '../../fixtures/fork-comparison-ids.ts';
-import { designReviewCaptureDirectory } from '../../scripts/environment-configuration.ts';
+import { FORK_COMPARISON_RUN_ID } from '~/fixtures/fork-comparison-ids.ts';
+import { designReviewCaptureDirectory } from '~/scripts/environment-configuration.ts';
 import { CHANGED_LEAF_ROW } from '../panels/diff-rows.ts';
 import { captureForDesignReviewWithPhone } from './design-review-capture.ts';
 import { expect, test } from './fixtures.ts';

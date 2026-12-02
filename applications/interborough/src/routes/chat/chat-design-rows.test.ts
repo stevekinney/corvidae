@@ -11,10 +11,10 @@
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/svelte';
 import { afterEach, describe, expect, jest, test } from 'bun:test';
 
-import { settle, until } from '../../lib/fake-timers.test-support.ts';
+import { settle, until } from '~/src/lib/fake-timers.test-support.ts';
+import QueryPage from '~/src/lib/query-page.test-harness.svelte';
+import { bureau, CONTEXT, landAt, loadedComposer } from '~/src/lib/route-component.test-support.ts';
 import ChatConversation from './chat-conversation.svelte';
-import { bureau, CONTEXT, landAt, loadedComposer } from './pages.test-support.ts';
-import QueryPage from './query-page.test-harness.svelte';
 
 let restore: (() => void) | undefined;
 afterEach(() => {
@@ -342,6 +342,10 @@ describe('Approvals.dc.html A2: a reversible approval offers why', () => {
     await send(container, 'Refund it');
 
     const why = await findByRole('button', { name: /Why the agent wants to do this/ });
+    const card = container.querySelector<HTMLElement>('[data-chat-approval-open]');
+    expect(textOf(card?.querySelector('.cinder-approval-card__decision-risk'))).toBe(
+      'Changes things',
+    );
     expect(why.getAttribute('aria-expanded')).toBe('false');
     await fireEvent.click(why);
     expect(why.getAttribute('aria-expanded')).toBe('true');

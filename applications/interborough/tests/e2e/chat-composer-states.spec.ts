@@ -9,8 +9,8 @@
 import type { Page } from '@playwright/test';
 
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
-import { messagesOf, threadOf } from '../../fixtures/chat-states.ts';
-import { UPLOAD_CHUNK_BYTES } from '../../src/lib/bureau-assets.ts';
+import { messagesOf, threadOf } from '~/fixtures/chat-states.ts';
+import { UPLOAD_CHUNK_BYTES } from '~/src/lib/bureau-assets.ts';
 import { connectProviderWithModels, openStatesChat } from './chat-states-support.ts';
 import { captureForDesignReviewWithPhone } from './design-review-capture.ts';
 import { E2E_SHOWCASE_URL } from './e2e-constants.ts';
@@ -106,7 +106,7 @@ test.describe('the composer on a chat the sample world holds', () => {
   }) => {
     // The two files the page is told of are not served, which is what makes the image break.
     for (const asset of ['missing-receipt', 'missing-photo']) {
-      pageErrors.expect({
+      pageErrors.expectEvery({
         pattern: loggedFailedResponse(404, new RegExp(`/bureau/assets/${asset}/content`)),
         reason: 'the spec answers the file with a 404 so the image does not load',
       });

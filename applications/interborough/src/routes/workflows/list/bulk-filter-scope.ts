@@ -23,8 +23,8 @@
  * client-side safety rail, not because the wire contract requires it. See
  * `bulk-purge-dialog.svelte`'s module doc.
  */
-import type { AttributeFilter } from '../../../lib/attribute-filters.ts';
-import type { WorkflowListQuery } from '../../../lib/filters.ts';
+import type { AttributeFilter } from '~/src/lib/attribute-filters.ts';
+import type { WorkflowListQuery } from '~/src/lib/filters.ts';
 
 const ID_PREFIX_MIN_LENGTH = 3;
 

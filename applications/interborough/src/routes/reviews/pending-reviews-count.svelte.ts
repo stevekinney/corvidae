@@ -4,7 +4,7 @@
  * Reviews badge, the Health overview's "Needs you" count and the page's Waiting tab can never
  * disagree.
  */
-import { reviewsNavigation } from '../../lib/reviews-navigation.ts';
+import { reviewsNavigation } from '~/src/lib/reviews-navigation.ts';
 import { waitingItems } from './review-items.ts';
 import { waitingReviewsQuery } from './reviews-data.ts';
 
