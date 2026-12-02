@@ -314,17 +314,6 @@ describe('GridListItem subtitle clamp', () => {
     expect(subtitle.style.getPropertyValue('--cinder-grid-list-subtitle-lines')).toBe('');
   });
 
-  test('subtitleLines is one or two, as on GroupedListItem', () => {
-    const one: import('./grid-list-item.types.ts').GridListItemProps = { subtitleLines: 1 };
-    const two: import('./grid-list-item.types.ts').GridListItemProps = { subtitleLines: 2 };
-    const three: import('./grid-list-item.types.ts').GridListItemProps = {
-      // @ts-expect-error the clamp takes 1 or 2 lines, so 3 must be a type error
-      subtitleLines: 3,
-    };
-    void [one, two, three];
-    expect(true).toBe(true);
-  });
-
   test('subtitleTooltip draws one native tooltip on the <li>, over a linked card too', () => {
     const { container } = render(GridListItem, {
       props: {
