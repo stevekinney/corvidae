@@ -164,6 +164,20 @@ export async function engineRuns(host: Host): Promise<readonly EngineRun[]> {
   return listed.items;
 }
 
+/**
+ * Waits for a recovered workflow file's native schedule to be active before the story moves its
+ * clock to an occurrence. A host can answer its HTTP readiness probe while it is still rebuilding
+ * file schedules after a restart; jumping to the occurrence during that window loses it forever.
+ */
+export async function waitForActiveWorkflowSchedule(host: Host, workflow: string): Promise<void> {
+  await waitUntil(
+    async () =>
+      (await host.engine.listSchedules({ workflowType: workflow, status: 'active', limit: 1 }))
+        .items.length === 1,
+    { message: `the active schedule for ${workflow}` },
+  );
+}
+
 /** The statuses a run of the engine ends in. */
 const SETTLED = new Set(['completed', 'failed', 'cancelled']);
 

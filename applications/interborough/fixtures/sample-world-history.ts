@@ -44,6 +44,7 @@ import {
   fireScheduleAt,
   hostRequest,
   sendChatMessage,
+  waitForActiveWorkflowSchedule,
   waitForSettledRuns,
   type EngineRun,
   type SessionContext,
@@ -375,6 +376,7 @@ async function scheduledRun(
   runsBefore: number,
 ): Promise<void> {
   const ofWorkflow = runOfWorkflow(workflow);
+  await waitForActiveWorkflowSchedule(context.host, workflow);
   await fireScheduleAt(
     context.runtime,
     at,
