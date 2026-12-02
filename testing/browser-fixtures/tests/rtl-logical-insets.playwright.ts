@@ -195,6 +195,24 @@ for (const [language, direction] of [
   });
 }
 
+test('approval row stops mirroring when its Arabic question becomes empty', async ({ page }) => {
+  await openFixture(page, 'rtl-logical-insets');
+  const card = page.locator('[data-approval-direction="Arabic"] .cinder-approval-card');
+  const readClosedChevron = () =>
+    card.evaluate((element) => {
+      const chevron = element.querySelector('.cinder-disclosure-trigger__chevron');
+      if (!chevron) throw new Error('Missing approval disclosure chevron');
+      const transform = getComputedStyle(chevron).transform;
+      return {
+        direction: getComputedStyle(element).direction,
+        scale: transform === 'none' ? 1 : new DOMMatrixReadOnly(transform).a,
+      };
+    });
+  await expect.poll(readClosedChevron).toEqual({ direction: 'rtl', scale: -1 });
+  await page.getByRole('button', { name: 'Clear Arabic approval question' }).click();
+  await expect.poll(readClosedChevron).toEqual({ direction: 'ltr', scale: 1 });
+});
+
 for (const width of [1280, 375]) {
   test.describe(`RTL logical insets at ${width}px`, () => {
     test.use({

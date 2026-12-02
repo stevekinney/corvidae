@@ -30,14 +30,16 @@
     { id: 'two', label: 'Second slide' },
   ];
   const items = ['First', 'Second'];
+  let arabicQuestion = $state('هل توافق على الطلب؟');
 </script>
 
 <div dir="ltr">
+  <Button onclick={() => (arabicQuestion = '')}>Clear Arabic approval question</Button>
   {#each ['Arabic', 'Latin'] as language (language)}
     <div data-approval-direction={language}>
       <ApprovalCard
         layout="row"
-        question={language === 'Arabic' ? 'هل توافق على الطلب؟' : 'Approve this request?'}
+        question={language === 'Arabic' ? arabicQuestion : 'Approve this request?'}
         tool={{ name: 'run', label: 'Run', risk: 'medium' }}
         operation={{ kind: 'command', command: 'echo hello', argsPreview: { target: 'example' } }}
         policyVersion="policy-2026-06"
