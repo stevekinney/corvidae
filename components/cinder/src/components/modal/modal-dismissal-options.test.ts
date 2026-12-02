@@ -86,6 +86,7 @@ describe('Modal', () => {
     });
 
     const dialog = requiredInstance(container.querySelector('dialog'), HTMLDialogElement);
+    await fireEvent.pointerDown(dialog);
     await fireEvent.click(dialog);
     expect(openValue).toBe(true);
   });
@@ -157,6 +158,7 @@ describe('Modal', () => {
     });
 
     const dialog = requiredInstance(container.querySelector('dialog'), HTMLDialogElement);
+    await fireEvent.pointerDown(dialog);
     await fireEvent.click(dialog);
     expect(openValue).toBe(false);
   });
