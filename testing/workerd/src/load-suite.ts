@@ -22,6 +22,8 @@ const RUNNER_CLASS_NAME = 'WorkerdTestingRunner';
 const ENTRY_SPECIFIER = 'workerd-testing:runner-entry';
 const ENTRY_NAMESPACE = 'workerd-testing';
 const NAME_SEPARATOR = ' > ';
+/** The path on which the generated entry reports which handlers the suite defines. */
+const HANDLERS_PATH = '/__handlers';
 
 const standInPath = fileURLToPath(new URL('./in-isolate/bun-test-standin.ts', import.meta.url));
 const runnerPath = fileURLToPath(new URL('./in-isolate/runner-durable-object.ts', import.meta.url));
@@ -100,10 +102,28 @@ function entrySource(options: ResolvedSuiteOptions): string {
     `export { ${RUNNER_CLASS_NAME} } from ${JSON.stringify(runnerPath)};`,
     ...classExports,
     ...workflowExports,
+    // The suite's `queue` handler is a named export, or a member of its default export, as a
+    // Worker module defines it. The Worker's `queue` event goes to it the way `fetch` goes to the
+    // runner, and `${HANDLERS_PATH}` tells the host whether there is one.
+    'function __suiteQueueHandler() {',
+    '  const suite = globalThis.__workerdTestingSuite;',
+    "  if (typeof suite.queue === 'function') return suite.queue.bind(suite);",
+    '  const worker = suite.default;',
+    "  if (worker && typeof worker.queue === 'function') return worker.queue.bind(worker);",
+    '  return undefined;',
+    '}',
     'export default {',
     '  fetch(request, env) {',
+    `    if (new URL(request.url).pathname === ${JSON.stringify(HANDLERS_PATH)}) {`,
+    '      return Response.json({ queue: __suiteQueueHandler() !== undefined });',
+    '    }',
     `    const runner = env.${RUNNER_BINDING_NAME};`,
     "    return runner.get(runner.idFromName('runner')).fetch(request);",
+    '  },',
+    '  queue(batch, env, context) {',
+    '    const handler = __suiteQueueHandler();',
+    "    if (handler === undefined) throw new Error('The suite has no queue handler');",
+    '    return handler(batch, env, context);',
     '  },',
     '};',
   ].join('\n');
@@ -237,6 +257,15 @@ async function readOutcome(response: WorkerResponse): Promise<CaseOutcome> {
   return JSON.parse(text) as CaseOutcome;
 }
 
+async function suiteDefinesQueueHandler(
+  request: (path: string) => Promise<WorkerResponse>,
+): Promise<boolean> {
+  const response = await request(HANDLERS_PATH);
+  const text = await response.text();
+  if (!response.ok) throw new Error(`The runner answered ${response.status}: ${text}`);
+  return (JSON.parse(text) as { queue: boolean }).queue;
+}
+
 async function listCases(
   request: (path: string) => Promise<WorkerResponse>,
   suite: string,
@@ -293,6 +322,12 @@ export async function loadSuite(given: RunSuiteOptions): Promise<LoadedSuite> {
   const request = (path: string): Promise<WorkerResponse> =>
     worker.dispatchFetch(`https://workerd-testing.invalid${path}`);
   try {
+    const consumed = Object.keys(options.queueConsumers ?? {}).length > 0;
+    if (consumed && !(await suiteDefinesQueueHandler(request))) {
+      throw new Error(
+        `queueConsumers is set, but the suite ${suite} defines no queue handler. Export a queue function from the suite, or a default export with a queue method, for the generated entry to deliver batches to.`,
+      );
+    }
     const listing = await listCases(request, suite);
     if (listing.length === 0) throw new Error(`The suite ${suite} registered no cases`);
     const names = listing.map(({ id, path }) => ({ id, name: path.join(NAME_SEPARATOR) }));
