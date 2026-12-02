@@ -6,12 +6,12 @@ import { join } from 'node:path';
 import { spawnWithHangGuard } from '@lostgradient/testing/hang-guard';
 
 import {
-  COVERAGE_VARIABLE,
   coverageDirectory,
   coverageFileName,
   openInspector,
   readBestEffortCoverage,
 } from './coverage.ts';
+import { environmentWithCoverage } from './fixtures/environment-configuration.ts';
 import { bundleWorker, MAIN_WORKER_NAME, startBundledWorker } from './workerd.ts';
 
 const fixture = (name: string): string => new URL(`./fixtures/${name}`, import.meta.url).pathname;
@@ -79,12 +79,6 @@ async function runHost(environment: Record<string, string | undefined>): Promise
   return exitCode;
 }
 
-/** The environment of this process, with the coverage variable set to `value` or removed. */
-function environmentWith(value: string | undefined): Record<string, string | undefined> {
-  const { [COVERAGE_VARIABLE]: _inherited, ...rest } = process.env;
-  return value === undefined ? rest : { ...rest, [COVERAGE_VARIABLE]: value };
-}
-
 type Records = Map<string, Map<number, number>>;
 
 function parseLcov(text: string): Records {
@@ -106,7 +100,7 @@ function parseLcov(text: string): Records {
 const hostFile = fixture('coverage.workerd-host.ts');
 const expectedName = coverageFileName(hostFile, process.cwd());
 const collectedDirectory = await mkdtemp(join(tmpdir(), 'workerd-testing-coverage-'));
-const collectedExit = await runHost(environmentWith(collectedDirectory));
+const collectedExit = await runHost(environmentWithCoverage(collectedDirectory));
 const collectedFiles = await readdir(collectedDirectory);
 const collected = collectedFiles.includes(expectedName)
   ? parseLcov(await readFile(join(collectedDirectory, expectedName), 'utf8'))
@@ -115,13 +109,13 @@ await rm(collectedDirectory, { recursive: true });
 
 const relativeDirectory = await mkdtemp(join(process.cwd(), 'coverage-relative-'));
 const relativeExit = await runHost(
-  environmentWith(relativeDirectory.slice(process.cwd().length + 1)),
+  environmentWithCoverage(relativeDirectory.slice(process.cwd().length + 1)),
 );
 const relativeFiles = await readdir(relativeDirectory);
 await rm(relativeDirectory, { recursive: true });
 
 const unsetDirectory = await mkdtemp(join(tmpdir(), 'workerd-testing-coverage-'));
-const unsetExit = await runHost({ ...environmentWith(undefined), TMPDIR: unsetDirectory });
+const unsetExit = await runHost({ ...environmentWithCoverage(undefined), TMPDIR: unsetDirectory });
 const unsetFiles = await readdir(unsetDirectory);
 const unsetFixtureFiles = await readdir(join(process.cwd(), 'src', 'fixtures'));
 await rm(unsetDirectory, { recursive: true });

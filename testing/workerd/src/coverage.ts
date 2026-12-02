@@ -1,9 +1,6 @@
 import { mkdir } from 'node:fs/promises';
 import { dirname, isAbsolute, join, relative, resolve as resolvePath, sep } from 'node:path';
 
-/** The environment variable that turns workerd coverage on: a directory for the LCOV files. */
-export const COVERAGE_VARIABLE = 'WORKERD_TESTING_COVERAGE';
-
 /** One function of a script, as the Chrome DevTools Protocol's `Profiler` domain reports it. */
 export type FunctionCoverage = {
   functionName: string;
