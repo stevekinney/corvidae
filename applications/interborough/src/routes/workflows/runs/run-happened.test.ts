@@ -57,7 +57,7 @@ const APPROVAL_CALL: readonly unknown[] = [
 ];
 
 describe('happenedOfRun', () => {
-  test('draws recorded generator phases between start and completion', () => {
+  test('draws recorded generator phases between a schedule start and a successful completion', () => {
     const entries = happenedOfRun({
       runId: 'run-1',
       messages: [
@@ -83,9 +83,10 @@ describe('happenedOfRun', () => {
         },
       ],
       startedAt: STARTED,
+      startedDetail: 'The Daily summary schedule started this run, every day at 3:00 AM',
       waiting: null,
       over: true,
-      ended: { outcome: 'done', at: STARTED + 12_000 },
+      ended: { outcome: 'done', at: STARTED + 14_000 },
       zone: ZONE,
     });
     expect(entries.map((entry) => entry.title)).toEqual([
@@ -94,7 +95,14 @@ describe('happenedOfRun', () => {
       'Wrote the summary',
       'Done 10:42 AM',
     ]);
+    expect(entries[0]).toMatchObject({
+      detail: 'The Daily summary schedule started this run, every day at 3:00 AM',
+    });
     expect(entries[1]).toMatchObject({ offsetMilliseconds: 4_000, detail: 'Read 0 chats' });
+    expect(entries.at(-1)).toMatchObject({
+      offsetMilliseconds: 14_000,
+      detail: 'Finished without errors',
+    });
   });
 
   test('does not draw malformed generator phases as completed work', () => {

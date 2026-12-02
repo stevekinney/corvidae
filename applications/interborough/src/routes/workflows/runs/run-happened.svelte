@@ -30,6 +30,8 @@
     threadId?: string | null | undefined;
     /** When the run started, in epoch milliseconds. */
     startedAt: number;
+    /** What started the run, when its durable origin names it more precisely than a chat message. */
+    startedDetail?: string | undefined;
     /** How many elements the run's stream has reported; the thread is read again when it grows. */
     events?: number;
     /** A recorded run-level explanation for this activity sequence, when one applies. */
@@ -43,6 +45,7 @@
     task,
     threadId = undefined,
     startedAt,
+    startedDetail = undefined,
     events = 0,
     description = undefined,
   }: RunHappenedProps = $props();
@@ -104,6 +107,7 @@
       runId: task.id,
       messages: thread.data ?? [],
       startedAt,
+      startedDetail,
       waiting,
       over: isTerminalState(task.status),
       ended: endedOf(task),
