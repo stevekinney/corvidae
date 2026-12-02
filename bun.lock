@@ -1197,6 +1197,7 @@
       },
       "devDependencies": {
         "@a2a-js/sdk": "catalog:",
+        "@lostgradient/storage-cloudflare": "workspace:*",
         "@lostgradient/testing": "workspace:*",
         "@lostgradient/typescript": "workspace:*",
         "@lostgradient/workerd-testing": "workspace:*",
@@ -1433,7 +1434,7 @@
         "typescript": "catalog:",
       },
     },
-    "scripts/browser-fixtures": {
+    "testing/browser-fixtures": {
       "name": "@lostgradient/browser-fixtures",
       "devDependencies": {
         "@lostgradient/chat": "workspace:*",
@@ -1931,7 +1932,7 @@
 
     "@lostgradient/backchannel-svelte": ["@lostgradient/backchannel-svelte@workspace:packages/backchannel-svelte"],
 
-    "@lostgradient/browser-fixtures": ["@lostgradient/browser-fixtures@workspace:scripts/browser-fixtures"],
+    "@lostgradient/browser-fixtures": ["@lostgradient/browser-fixtures@workspace:testing/browser-fixtures"],
 
     "@lostgradient/bungalow": ["@lostgradient/bungalow@workspace:packages/bungalow"],
 

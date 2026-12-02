@@ -88,8 +88,8 @@ describe('the saved-agent identifier rename fence', () => {
     const restarted = createAgentIdRenameStore(storage);
     await restarted.recoverAfterExclusiveOwnerRestart();
 
-    await expect(
-      restarted.reserve({ from: 'old-id', to: 'new-id', sourceHash: HASH }),
-    ).resolves.toMatchObject({ phase: 'prepared' });
+    expect(
+      await restarted.reserve({ from: 'old-id', to: 'new-id', sourceHash: HASH }),
+    ).toMatchObject({ phase: 'prepared' });
   });
 });

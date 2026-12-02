@@ -95,6 +95,7 @@
         "src/runtime-smoke.ts",
         "src/node-runtime.test-support.ts",
         "src/workerd-fixture.test-support.ts",
+        "src/workerd.workerd-suite.ts",
         "**/*.fixture.svelte",
         "**/*.playwright.ts",
         "**/*.spec.ts"
@@ -103,6 +104,7 @@
         "src/**/*.ts!",
         "scripts/**/*.ts",
         "!src/**/*.test.ts!",
+        "!src/workerd.workerd-suite.ts!",
         "!src/node-runtime.test-support.ts!",
         "!src/rendering/remote-images.test-support.ts!",
         "!src/**/*.spec.ts!",
@@ -167,11 +169,15 @@
         "src/core/realm/__fixtures__/node-runtime-activity-handler.fixture.ts",
         "src/core/realm/__fixtures__/node-runtime-activity-worker.fixture.ts",
         "src/core/realm/__fixtures__/node-runtime-activity-child.fixture.ts",
-        "src/__fixtures__/node-worker-factory-gated.fixture.ts"
+        "src/__fixtures__/node-worker-factory-gated.fixture.ts",
+        "src/**/*.workerd-suite.ts",
+        "src/**/*.workerd-fixture.ts"
       ],
       "project": [
         "src/**/*.ts!",
         "scripts/**/*.ts",
+        "!src/**/*.workerd-suite.ts!",
+        "!src/**/*.workerd-fixture.ts!",
         "!src/**/*.test.ts!",
         "!src/**/*.test-support.ts!",
         "!src/**/*.spec.ts!",
@@ -212,12 +218,14 @@
         "src/runtime-smoke.ts",
         "src/node-runtime.test-support.ts",
         "src/workerd-fixture.test-support.ts",
+        "src/workerd.workerd-suite.ts",
         "src/human-input-schema.workerd-fixture.test-support.ts"
       ],
       "project": [
         "src/**/*.ts!",
         "scripts/**/*.ts",
         "!src/**/*.test.ts!",
+        "!src/workerd.workerd-suite.ts!",
         "!src/**/*.test-support.ts!",
         "!src/human-input-schema.workerd-fixture.test-support.ts!",
         "!src/**/*.spec.ts!",
@@ -420,6 +428,7 @@
         "src/runtime-smoke.ts",
         "src/node-runtime.test-support.ts",
         "src/workerd-fixture.test-support.ts",
+        "src/workerd.workerd-suite.ts",
         "src/authentication/credential-stores.test-d.ts",
         "src/client/__fixtures__/remote-client-entry.ts",
         "src/__fixtures__/probe-client/{fetch,portable}-operation-client.generated.ts"
@@ -428,6 +437,7 @@
         "src/**/*.ts!",
         "scripts/**/*.ts",
         "!src/**/*.test.ts!",
+        "!src/workerd.workerd-suite.ts!",
         "!src/**/*.spec.ts!",
         "!src/**/*.fixture.svelte!",
         "!src/**/*.bench.ts!",
@@ -515,8 +525,12 @@
         "src/fixture-worker.ts",
         "src/fixtures/runtime-modules-worker.ts",
         "src/fixtures/*.workerd-suite.ts",
+        "src/fixtures/*/*.workerd-suite.ts",
         "src/fixtures/*.workerd-host.ts",
         "src/fixtures/counter-durable-object.ts",
+        "src/fixtures/auxiliary-worker.ts",
+        "src/fixtures/handler-gates.ts",
+        "src/fixtures/workflow-fixtures.ts",
         "src/fixtures/runtime-messages.ts",
         "src/fixtures/durable-object-fixtures.ts",
         "src/fixtures/uninstrumented-worker.ts",
@@ -531,7 +545,7 @@
     "packages/storage-cloudflare": {
       "entry": ["src/**/*.workerd-suite.ts", "src/fixtures/**"]
     },
-    "scripts/browser-fixtures": {
+    "testing/browser-fixtures": {
       "entry": [
         "tests/**/*.playwright.ts",
         "scripts/**/*.slow.test.ts",

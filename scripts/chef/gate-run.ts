@@ -276,7 +276,7 @@ export function workspaceDirectories(repository: string): Map<string, string> {
         .filter((entry) => entry.isDirectory())
         .map((entry) => `${parent}/${entry.name}`);
     }),
-    'scripts/browser-fixtures',
+    'testing/browser-fixtures',
   ];
   const byName = new Map<string, string>();
   for (const directory of directories.toSorted()) {

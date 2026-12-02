@@ -163,7 +163,7 @@ export function classifyRisks(
     }
   }
   return {
-    'root-scripts': has(/^scripts\//),
+    'root-scripts': has(/^(?:scripts|testing\/browser-fixtures)\//),
     'shared-configuration': has(/(?:^|\/)(?:package\.json|turbo\.json|.*\.(?:json|ya?ml|toml))$/),
     'transitive-consumers': has(/^packages\/|^components\//),
     'dynamic-entrypoints': has(/^applications\/|(?:^|\/)bin\//),
@@ -383,16 +383,16 @@ export interface VisualEvidencePlan {
 const COMPONENT_DIRECTORIES = [
   /^components\/cinder\/src\/components\/([\w-]+)\//,
   /^components\/chat\/src\/lib\/components\/([\w-]+)\//,
-  /^scripts\/browser-fixtures\/src\/fixtures\/([\w-]+)\.svelte$/,
+  /^testing\/browser-fixtures\/src\/fixtures\/([\w-]+)\.svelte$/,
 ];
 
 const CINDER_SOURCE = 'components/cinder/src/';
-const FIXTURE_TESTS = 'scripts/browser-fixtures/tests/';
+const FIXTURE_TESTS = 'testing/browser-fixtures/tests/';
 const E2E_DIRECTORY = 'applications/interborough/tests/e2e/';
 const INTERBOROUGH_ROUTES = 'applications/interborough/src/routes/';
 const ROUTES_FILE = 'applications/interborough/src/application/routes.ts';
 const VIEWS_FILE = 'applications/interborough/src/application/views.ts';
-const FIXTURE_SPEC_PATH = /^scripts\/browser-fixtures\/tests\/[\w.-]+\.playwright\.ts$/;
+const FIXTURE_SPEC_PATH = /^testing\/browser-fixtures\/tests\/[\w.-]+\.playwright\.ts$/;
 const ISOLATED = /\.(?:slow|integration)\.test\.ts$/;
 /**
  * A Playwright specification. Every `*.spec.*` file in the repository is one (Interborough's
