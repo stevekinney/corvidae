@@ -169,15 +169,11 @@
         "src/core/realm/__fixtures__/node-runtime-activity-handler.fixture.ts",
         "src/core/realm/__fixtures__/node-runtime-activity-worker.fixture.ts",
         "src/core/realm/__fixtures__/node-runtime-activity-child.fixture.ts",
-        "src/__fixtures__/node-worker-factory-gated.fixture.ts",
-        "src/**/*.workerd-suite.ts",
-        "src/**/*.workerd-fixture.ts"
+        "src/__fixtures__/node-worker-factory-gated.fixture.ts"
       ],
       "project": [
         "src/**/*.ts!",
         "scripts/**/*.ts",
-        "!src/**/*.workerd-suite.ts!",
-        "!src/**/*.workerd-fixture.ts!",
         "!src/**/*.test.ts!",
         "!src/**/*.test-support.ts!",
         "!src/**/*.spec.ts!",
@@ -516,6 +512,14 @@
     "testing/terminal": {
       "entry": ["**/*.test.ts", "**/*.integration.test.ts", "**/*.slow.test.ts"],
       "project": ["src/**/*.ts!", "!src/**/*.test.ts!", "scripts/**/*.ts"]
+    },
+    "testing/weft-cloudflare": {
+      "entry": [
+        "src/**/*.test.ts",
+        "src/weft-durable-object.workerd-suite.ts",
+        "src/weft-durable-object.workerd-fixture.ts"
+      ],
+      "project": ["src/**/*.ts"]
     },
     "testing/workerd": {
       "entry": [
