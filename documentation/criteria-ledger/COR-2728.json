@@ -1,7 +1,7 @@
 {
   "issue": "COR-2728",
   "branch": "chef/cor-2728-fixes",
-  "checkedAt": "503895b1a7",
+  "checkedAt": "cb2c661b47",
   "briefVersion": "cfc20e885b05",
   "status": "BLOCKED",
   "criteria": [
@@ -33,7 +33,7 @@
     {
       "id": "AC6",
       "status": "met-on-branch",
-      "evidence": "git diff origin/main...HEAD changes one Chat component and one markdown table; no snapshot, baseline, chat-stress.json or rows entry"
+      "evidence": "no snapshot, baseline or rows entry changes; chat-stress.json changes only the two offline expect-text steps (cases 15, 79) and case 52's two scroll-list steps, both named as coordinator-decided corrections (2026-12-02) in documentation/criteria-ledger/COR-2728-stress-classes.md; the verdict index must name them"
     },
     {
       "id": "AC7",
