@@ -10,6 +10,7 @@ import type { hostedOAuth } from '@lostgradient/mcp/oauth';
 import {
   createOperationMcpMount,
   isMcpTool,
+  operationServerFactory,
   type OperationMcpMountOptions,
 } from './operation-tools.ts';
 
@@ -18,6 +19,9 @@ type DeviceCodeFunctions = Pick<
   ReturnType<ReturnType<typeof hostedOAuth>['configure']>,
   'lookupDeviceCode' | 'approveDeviceCode' | 'denyDeviceCode'
 >;
+
+/** The MCP Apps options `mountCatalog` forwards to the MCP mount. */
+type AppOptions = Pick<OperationMcpMountOptions, 'resources' | 'toolMeta' | 'defaultToolMeta'>;
 
 /** The verified connector grant and the application's current authority for it. */
 export type CatalogAuthority = Partial<DeviceCodeFunctions> & {
@@ -52,7 +56,7 @@ type CatalogOptions<Host> = Pick<OperationHandlerOptions<Host>, 'operations' | '
   basePath: string;
   publicOrigin: string;
   authenticateApi: NonNullable<OperationHandlerOptions<Host>['authenticate']>;
-  mcp: {
+  mcp: AppOptions & {
     serverInfo: OperationMcpMountOptions['serverInfo'];
     authorization:
       | CatalogAuthority
@@ -118,6 +122,40 @@ function deviceFunctions(authority: Partial<DeviceCodeFunctions>): Partial<Devic
   };
 }
 
+/** A copy of metadata as the wire will carry it: what JSON serialization of the original gives. */
+function wireCopy<Value>(value: Value): Value {
+  return JSON.parse(JSON.stringify(value)) as Value;
+}
+
+/**
+ * The caller's MCP Apps options as they are now, because each request reads them later. Absent
+ * keys stay absent. Each resource is read member by member, so a class instance keeps the members
+ * its prototype provides, and its functions stay bound to the caller's entry.
+ */
+function appOptionsSnapshot({ resources, toolMeta, defaultToolMeta }: AppOptions): AppOptions {
+  return {
+    ...(resources === undefined
+      ? {}
+      : {
+          resources: resources.map((resource) => {
+            const { uri, name, title, description, mimeType, text, _meta, authorize } = resource;
+            return {
+              uri,
+              name,
+              mimeType,
+              text: typeof text === 'string' ? text : text.bind(resource),
+              ...(title === undefined ? {} : { title }),
+              ...(description === undefined ? {} : { description }),
+              ...(authorize === undefined ? {} : { authorize: authorize.bind(resource) }),
+              ...(_meta === undefined ? {} : { _meta: wireCopy(_meta) }),
+            };
+          }),
+        }),
+    ...(toolMeta === undefined ? {} : { toolMeta: wireCopy(toolMeta) }),
+    ...(defaultToolMeta === undefined ? {} : { defaultToolMeta: wireCopy(defaultToolMeta) }),
+  };
+}
+
 function canonicalPath(path: string): string {
   if (path !== '' && !/^\/(?:[^/?#\\]+)(?:\/[^/?#\\]+)*$/.test(path))
     throw new TypeError('Invalid catalog mount path');
@@ -170,6 +208,9 @@ export function mountCatalog<Host>(options: CatalogOptions<Host>) {
                   suppliedProfile.subscribeGrantRevocation.bind(suppliedProfile),
               }),
         };
+  const appOptions = appOptionsSnapshot(options.mcp);
+  // The core mount's own validation, run now: the mount itself is only built per request.
+  operationServerFactory({ serverInfo: options.mcp.serverInfo, ...appOptions });
   options = {
     ...options,
     basePath: canonicalPath(options.basePath),
@@ -315,6 +356,7 @@ export function mountCatalog<Host>(options: CatalogOptions<Host>) {
                 createOperationMcpMount({
                   oauth: true,
                   serverInfo: options.mcp.serverInfo,
+                  ...appOptions,
                   async scopeChallenge(operation, _context, input, signal) {
                     const latest = await context.requireScopes([]);
                     if (!latest.ok) return {};
