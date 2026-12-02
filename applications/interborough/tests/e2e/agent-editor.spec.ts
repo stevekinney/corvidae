@@ -808,14 +808,16 @@ test('/agents/:agent/edit stages and saves a saved agent ID change with its auth
     await expect(dialog).toBeHidden();
     await expect(page).toHaveURL(new RegExp(`/agents/${sourceId}/edit$`));
     await expect(page.getByTestId('agent-pending-identifier')).toContainText(targetId);
-    expect((await readAgent(request, sourceId)).id).toBe(sourceId);
+    const sourceAfterChange = await readAgent(request, sourceId);
+    expect(sourceAfterChange.id).toBe(sourceId);
 
     await page.getByRole('button', { name: words.saveAction }).click();
     await expect(page).toHaveURL(new RegExp(`/agents/${targetId}$`));
     created.delete(sourceId);
     created.add(targetId);
     expect(await faultCodeOf(request, sourceId)).toBe('NotFound');
-    expect((await readAgent(request, targetId)).id).toBe(targetId);
+    const renamedAgent = await readAgent(request, targetId);
+    expect(renamedAgent.id).toBe(targetId);
   }
 });
 
