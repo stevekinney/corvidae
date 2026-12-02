@@ -151,6 +151,21 @@ describe('ListDetail', () => {
     ).toBe(false);
   });
 
+  test('flushList marks the root without changing the default', () => {
+    const flush = render(ListDetailFixture, {
+      props: { selectionLocation: memoryLocation(), flushList: true },
+    });
+    expect(
+      flush.container.querySelector('.cinder-list-detail')?.hasAttribute('data-cinder-flush-list'),
+    ).toBe(true);
+    flush.unmount();
+
+    const padded = render(ListDetailFixture, { props: { selectionLocation: memoryLocation() } });
+    expect(
+      padded.container.querySelector('.cinder-list-detail')?.hasAttribute('data-cinder-flush-list'),
+    ).toBe(false);
+  });
+
   test('renders the list empty state and a custom empty detail title', () => {
     const { getByText } = render(ListDetailFixture, {
       props: { items: [], selectionLocation: memoryLocation(), emptyTitle: 'Pick a chat' },
@@ -1082,9 +1097,12 @@ describe('ListDetail', () => {
     const css = stripCinderComponentsLayer(
       await Bun.file(new URL('./list-detail.css', import.meta.url)).text(),
     );
-    expect(css).toMatch(
-      /\.cinder-list-detail__row \{[^}]*--cinder-selectable-row-padding-inline: var\(--cinder-space-2\);[^}]*margin: 0;[^}]*padding: var\(--cinder-space-0-5\) var\(--cinder-space-2\);/,
-    );
+    const header = css.match(/\.cinder-list-detail__header \{[^}]*\}/)?.[0];
+    const row = css.match(/\.cinder-list-detail__row \{[^}]*\}/)?.[0];
+    expect(header).toContain('padding: var(--cinder-space-4);');
+    expect(row).toContain('--cinder-selectable-row-padding-inline: var(--cinder-space-2);');
+    expect(row).toContain('margin: 0;');
+    expect(row).toContain('padding: var(--cinder-space-0-5) var(--cinder-space-2);');
     expect(css).toMatch(
       /\.cinder-list-detail__row:not\(\.cinder-list-detail__row \+ \.cinder-list-detail__row\) \{\s*padding-block-start: var\(--cinder-space-2\);/,
     );

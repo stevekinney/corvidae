@@ -576,6 +576,7 @@ export const CONTRACT: Record<string, ComponentContract> = {
       defaultListWidth: { optional: true, type_kind: 'TSNumberKeyword', default: L(280) },
       maximumListWidth: { optional: true, type_kind: 'TSNumberKeyword', default: L(560) },
       flushDetail: { optional: true, type_kind: 'TSBooleanKeyword', default: B(false) },
+      flushList: { optional: true, type_kind: 'TSBooleanKeyword', default: B(false) },
       listCollapsible: { optional: true, type_kind: 'TSBooleanKeyword', default: L(false) },
       listCollapsed: { optional: true, type_kind: 'TSBooleanKeyword', default: B(false) },
       collapseListLabel: {

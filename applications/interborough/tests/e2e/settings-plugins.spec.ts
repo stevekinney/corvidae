@@ -56,6 +56,42 @@ const row = (page: Page, name: string) => page.locator(`[data-plugin-row="${name
 const detail = (page: Page, name: string) => page.locator(`[data-plugin-detail="${name}"]`);
 
 test.describe('Settings › Plugins', () => {
+  for (const width of [1280, 768, 375]) {
+    test(`list text shares its leading edge at ${width}px`, async ({ page }) => {
+      await resizeAndSettle(page, { width, height: 900 });
+      await page.goto(`${E2E_SHOWCASE_URL}${ROUTE}`);
+      const heading = page.getByTestId('plugins-count');
+      const title = row(page, 'inspectors').locator('.ib-plugins__row-name');
+      await expect(heading).toBeVisible();
+      await expect(title).toBeVisible();
+      const paintedLeft = (element: Element) => {
+        const text = [...element.childNodes].find(
+          (node) => node.nodeType === Node.TEXT_NODE && node.textContent?.trim(),
+        );
+        if (!text) throw new Error('Missing painted text');
+        const range = document.createRange();
+        range.selectNodeContents(text);
+        return range.getBoundingClientRect().left;
+      };
+      const listEdge = await heading.evaluate(paintedLeft);
+      const rowEdge = await title.evaluate(paintedLeft);
+      let pageEdge: number | undefined;
+      if (width !== 1280) {
+        const pageHeading = page.getByRole('heading', {
+          level: 1,
+          name: width === 375 ? 'Settings' : 'Plugins',
+        });
+        await expect(pageHeading).toBeVisible();
+        pageEdge = await pageHeading.evaluate(paintedLeft);
+      }
+      console.log(JSON.stringify({ width, listEdge, rowEdge, pageEdge }));
+      expect(Math.abs(listEdge - rowEdge)).toBeLessThanOrEqual(0.5);
+      if (pageEdge !== undefined) expect(Math.abs(listEdge - pageEdge)).toBeLessThanOrEqual(0.5);
+      await row(page, 'inspectors').click();
+      await expect(detail(page, 'inspectors')).toBeVisible();
+    });
+  }
+
   test('list and detail: the plugins by name with version, status and kind, and the open one with what it adds, its configuration form, and what uses it', async ({
     page,
     checkA11y,
