@@ -1,0 +1,37 @@
+name: COR-2795 exact literal lint and generator
+on:
+  push:
+    branches: [yes-chef/evidence/cor-2795-lint-106fb4feb777]
+permissions:
+  contents: read
+jobs:
+  metadata:
+    name: Literal repo lint and generator against the pinned base
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 26082f107e838c9c99460f482578828017fa2642
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version-file: package.json
+      - name: Verify exact source identity
+        run: |
+          test "$(git rev-parse HEAD)" = 26082f107e838c9c99460f482578828017fa2642
+          test "$(git rev-parse 'HEAD^{tree}')" = 34930ea1018667fa76c868704bd244f2c8a49502
+      - run: bun install --frozen-lockfile
+      - run: bunx turbo run metadata
+      - working-directory: components/cinder
+        run: |
+          bun ../../packages/component-tooling/scripts/generate-component-artifacts.ts --package-root . --fix
+          bun run lint
+      - run: git diff --exit-code
+      - env:
+          CORVIDAE_PLUGIN_IDENTITY_BASE: 20027bcd6a8ea10f7b6edf4e5d112b359373c819
+        run: |
+          git cat-file -e "$CORVIDAE_PLUGIN_IDENTITY_BASE^{commit}"
+          git merge-base --is-ancestor "$CORVIDAE_PLUGIN_IDENTITY_BASE" HEAD
+          bun run lint
