@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -14,6 +14,7 @@ import {
 import { agentFileDirectory } from '../../sources/agent-file-directory.ts';
 import { workflowFileDirectory } from '../../sources/workflow-file-directory.ts';
 import { KNOWN_MODEL, lookupTool } from '../../testing/agent-file-fixtures.test-support.ts';
+import { workflowFileText } from '../../testing/workflow-file-fixtures.test-support.ts';
 
 import { callAs, disposeServed, seed, serve } from './agent-definitions-fixtures.test-support.ts';
 
@@ -72,6 +73,54 @@ describe('bureau.agents.definitions.rename', () => {
       id: 'investigator',
       definition: { name: 'Investigator', instructions: 'Investigate carefully.\n' },
     });
+  });
+
+  it('refuses a rename before publication when an invalid workflow still names the source', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'bureau-rename-invalid-workflow-'));
+    const agents = join(root, 'agents');
+    const workflows = join(root, 'workflows');
+    await Promise.all([mkdir(agents, { recursive: true }), mkdir(workflows, { recursive: true })]);
+    const served = await serve({
+      directory: agents,
+      overrides: { workflowSource: workflowFileDirectory(workflows) },
+    });
+    try {
+      await seed(served);
+      await writeFile(
+        join(workflows, 'broken.json'),
+        workflowFileText('broken', {
+          agent: 'researcher',
+          steps: [
+            {
+              kind: 'activity',
+              handler: 'not-registered',
+              input: { agent: 'researcher', message: 'Still names the source.' },
+            },
+          ],
+        }),
+      );
+      await served.bureau.workflows?.refresh();
+      expect(served.bureau.workflows?.list()).toContainEqual(
+        expect.objectContaining({ id: 'broken', state: 'invalid' }),
+      );
+
+      const renamed = await callAs(served.local, 'bureau.agents.definitions.rename', {
+        id: 'researcher',
+        to: 'investigator',
+        expectedHash: served.hashOf('researcher'),
+      });
+
+      expect(renamed.error?.message).toContain('cannot be updated until it is repaired');
+      expect(served.bureau.agents.list()).toContainEqual(
+        expect.objectContaining({ id: 'researcher' }),
+      );
+      expect(served.bureau.agents.list()).not.toContainEqual(
+        expect.objectContaining({ id: 'investigator' }),
+      );
+    } finally {
+      await served.dispose();
+      await rm(root, { recursive: true, force: true });
+    }
   });
 
   it('resumes one durable rename after restart without duplicating its agent or losing its live references', async () => {

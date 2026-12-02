@@ -1947,7 +1947,7 @@ export function createAgentFileCatalog(options: AgentFileCatalogOptions): AgentF
       const completed = await options.renameStore?.completed(intent.from, intent.to);
       return completed?.sourceHash === intent.sourceHash ? source.hash : undefined;
     },
-    async validate(id, definition, before) {
+    async validate(id, definition, before, referenceDefinitionId) {
       // A file may name the tools of a disabled plugin (COR-2236): it is written, and listed
       // `needs-setup` until the plugin is enabled.
       const checked = checkDeployment(id, definition, true);
@@ -1971,7 +1971,7 @@ export function createAgentFileCatalog(options: AgentFileCatalogOptions): AgentF
           options.source,
           definition.references,
           undefined,
-          id,
+          referenceDefinitionId ?? id,
         );
         if (!loaded.ok) return loaded.problem;
       }

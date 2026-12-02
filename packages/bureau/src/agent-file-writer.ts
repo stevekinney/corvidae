@@ -52,6 +52,7 @@ export interface AgentFileWriterDependencies {
     id: string,
     definition: AgentFileDefinition,
     before?: AgentFileDefinition,
+    referenceDefinitionId?: string,
   ): AgentFileProblem | undefined | Promise<AgentFileProblem | undefined>;
   /** The definition as the source holds it now, read from the source and not from the last scan. */
   read(id: string): Promise<DefinitionEntry | undefined>;
@@ -251,6 +252,7 @@ export function createAgentFileWriter(dependencies: AgentFileWriterDependencies)
     savedBy: string | undefined,
     confirmed?: () => void,
     cutoverWrite = false,
+    renameFrom?: string,
   ): Promise<AgentFileWriteResult> {
     if (!cutoverWrite) await dependencies.assertWriteAllowed?.(id);
     const releaseAdmission = cutoverWrite ? undefined : await dependencies.admitSourceWrite?.(id);
@@ -258,7 +260,12 @@ export function createAgentFileWriter(dependencies: AgentFileWriterDependencies)
     // between the write and this call would otherwise record it as an edit made outside the writer.
     const endSave = dependencies.expectSave?.(id, hashAgentFileBytes(bytes), savedBy);
     try {
-      const written = await throughSource(() => source.write(id, bytes, { expectedHash }));
+      const written = await throughSource(() =>
+        source.write(id, bytes, {
+          expectedHash,
+          ...(renameFrom === undefined ? {} : { renameFrom }),
+        }),
+      );
       confirmed?.();
       await dependencies.refresh();
       return { id, hash: written.hash };
@@ -347,7 +354,7 @@ export function createAgentFileWriter(dependencies: AgentFileWriterDependencies)
     id: string,
     bytes: Uint8Array,
     before?: AgentFileDefinition,
-    options: { readonly skipReferences?: boolean } = {},
+    options: { readonly skipReferences?: boolean; readonly referenceDefinitionId?: string } = {},
   ): Promise<void> {
     if (bytes.length > AGENT_FILE_SIZE_LIMIT) {
       refuse({
@@ -370,7 +377,12 @@ export function createAgentFileWriter(dependencies: AgentFileWriterDependencies)
           references: null,
         })
       : parsed.file.definition;
-    const problem = await dependencies.validate(id, definition, before);
+    const problem = await dependencies.validate(
+      id,
+      definition,
+      before,
+      options.referenceDefinitionId,
+    );
     if (problem !== undefined) refuse(problem);
   }
 
@@ -378,6 +390,7 @@ export function createAgentFileWriter(dependencies: AgentFileWriterDependencies)
     id: string,
     definition: AgentFileDefinition,
     documents: readonly AgentReferenceDocument[],
+    referenceDefinitionId?: string,
   ): Promise<void> {
     if (documents.length === 0) return;
     if (source.writeSibling === undefined) {
@@ -409,12 +422,14 @@ export function createAgentFileWriter(dependencies: AgentFileWriterDependencies)
     for (const document of documents) {
       const bytes = new TextEncoder().encode(document.text);
       try {
-        await source.writeSibling(document.path, bytes, { definitionId: id });
+        await source.writeSibling(document.path, bytes, {
+          definitionId: referenceDefinitionId ?? id,
+        });
       } catch (error) {
         if (!(error instanceof SourceConflictError) || error.expectedHash !== null) throw error;
         const existing = await source.readSibling(document.path, {
           limit: bytes.byteLength,
-          definitionId: id,
+          definitionId: referenceDefinitionId ?? id,
         });
         if (
           existing.kind !== 'found' ||
@@ -622,11 +637,14 @@ export function createAgentFileWriter(dependencies: AgentFileWriterDependencies)
         }
         const parsed = parseAgentFile(to, decodeAgentFile(bytes) ?? '');
         if (parsed.ok && target !== undefined) {
-          await checkWritable(to, bytes, undefined, { skipReferences: true });
-          await writeRenameReferences(to, parsed.file.definition, target.referenceDocuments);
+          await checkWritable(to, bytes, undefined, {
+            skipReferences: true,
+            referenceDefinitionId: from,
+          });
+          await writeRenameReferences(to, parsed.file.definition, target.referenceDocuments, from);
         }
-        await checkWritable(to, bytes);
-        return replace(to, bytes, null, savedBy, undefined, true);
+        await checkWritable(to, bytes, undefined, { referenceDefinitionId: from });
+        return replace(to, bytes, null, savedBy, undefined, true, from);
       });
     },
 

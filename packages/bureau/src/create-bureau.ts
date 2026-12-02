@@ -102,6 +102,7 @@ import { createFileAgentRuntime, type FileAgentRuntime } from './agent-file-runt
 import { createAgentIdRenameExecutor } from './agent-id-rename-executor';
 import { createAgentIdRenameStore } from './agent-id-rename-store';
 import { renameHookScope, renameWorkflowAgent } from './agent-id-rename-dependencies';
+import { findAgentReferences } from './agent-references';
 import { createAgentSnapshotStore } from './agent-snapshot-store';
 import { createAssetService } from './assets/asset-service';
 import {
@@ -5006,6 +5007,28 @@ async function constructBureau<const D extends AgentDefinitions>(
   // A file source and the durable stores have different commit boundaries.  The executor's journal
   // makes every retry resume these idempotent, revision-fenced steps instead of exposing a half
   // rename as success.
+  const assertNoUnrewritableWorkflowReferences = async (agentName: string): Promise<void> => {
+    const workflows = workflowRuntime?.workflows;
+    if (workflows === undefined) return;
+    const listings = workflows.list();
+    const invalid = new Set(
+      listings.filter((listing) => listing.state === 'invalid').map((listing) => listing.id),
+    );
+    if (invalid.size === 0) return;
+    const references = await findAgentReferences(agentName, {
+      schedules: async () => [],
+      workflows: () => listings,
+      workflowText: async (id) => (await workflows.get(id))?.text,
+    });
+    const blocked = references.workflows.find((workflow) => invalid.has(workflow.id));
+    if (blocked !== undefined) {
+      throw new BureauError(
+        `Workflow "${blocked.id}" names saved agent "${agentName}" but is invalid and cannot be updated until it is repaired.`,
+        'CONFLICT',
+      );
+    }
+  };
+
   renameSavedAgent = async (from, to, expectedHash, targetDefinition, referenceDocuments) => {
     const inputHash =
       targetDefinition === undefined
@@ -5073,6 +5096,7 @@ async function constructBureau<const D extends AgentDefinitions>(
             `Saved agent identifier "${record.to}" was used before and cannot be reused by an identifier change.`,
             'CONFLICT',
           );
+        await assertNoUnrewritableWorkflowReferences(record.from);
       },
       publishTarget: async (record) => {
         await fileAgents?.files.publishRenameTarget(record.from, record.to, {
@@ -5081,6 +5105,10 @@ async function constructBureau<const D extends AgentDefinitions>(
         });
       },
       rewriteDependents: async (record) => {
+        // The workflow admission fence keeps managed writes from introducing a source reference
+        // after this check; re-check under that fence so an invalid dependent never survives a
+        // cutover because it was skipped by the executable rewrite below.
+        await assertNoUnrewritableWorkflowReferences(record.from);
         await rewriteSavedAgentScheduleReferences(
           {
             list: listSchedules,
