@@ -1,0 +1,49 @@
+{
+  "issue": "COR-2728",
+  "branch": "worktree-wf_7f8cda4b-83f-2",
+  "checkedAt": "700133bc28a4c0b87a41ea79f75529076872c2cf",
+  "briefVersion": "cfc20e885b05",
+  "status": "BLOCKED",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "not-met",
+      "evidence": "workflow chat-stress-capture.yml added; not yet run"
+    },
+    {
+      "id": "AC2",
+      "status": "not-met",
+      "evidence": "needs design-reviewer agent"
+    },
+    {
+      "id": "AC3",
+      "status": "not-met",
+      "evidence": "capture not run on host"
+    },
+    {
+      "id": "AC4",
+      "status": "not-met",
+      "evidence": "needs CI"
+    },
+    {
+      "id": "AC5",
+      "status": "not-met",
+      "evidence": "needs verdict index"
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "diff touches only the workflow and doc"
+    },
+    {
+      "id": "AC7",
+      "status": "not-met",
+      "evidence": "no run yet"
+    },
+    {
+      "id": "AC8",
+      "status": "not-met",
+      "evidence": "browser suites not run on host"
+    }
+  ]
+}
