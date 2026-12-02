@@ -1,0 +1,38 @@
+name: Exact FilterBar and ListDetail feedback
+on:
+  push:
+    branches: [yes-chef/stop-ui-filter-and-list-generator]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  generator:
+    name: Generator ${{ matrix.ticket }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include: [{"ticket": 2819, "commit": "19592b370896d8435e036653b52042853be431c3", "tree": "6885ba2cbb8961e455459dd69c9a6b569dbafc21"}, {"ticket": 2876, "commit": "34cd4182add51369dbc8dcdcec1b133bdf9234d1", "tree": "f34af6cfa9c46b5bb5b5692d4c0cc01251f30d2c"}]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ matrix.commit }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version-file: package.json
+      - run: bun install --frozen-lockfile
+      - run: bunx turbo run metadata
+      - name: Verify exact product and clean generation
+        working-directory: components/cinder
+        env:
+          EXPECTED_COMMIT: ${{ matrix.commit }}
+          EXPECTED_TREE: ${{ matrix.tree }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED_COMMIT"
+          test "$(git rev-parse 'HEAD^{tree}')" = "$EXPECTED_TREE"
+          bun ../../packages/component-tooling/scripts/generate-component-artifacts.ts --fix
+          git diff --exit-code
+          bun run lint
