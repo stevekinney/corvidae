@@ -1,0 +1,50 @@
+name: Compare Bureau rename SDK inventory
+on:
+  push:
+    branches: ['yes-chef/bureau-rename-sdk-reproduction']
+permissions:
+  contents: read
+jobs:
+  reproduce:
+    name: Bureau inventory at ${{ matrix.target }}
+    runs-on: ubuntu-26.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: pinned main
+            commit: 0898fbf4206434e6b50ed26fb43ba6cc593cc92f
+          - target: failed integration
+            commit: e74b79bb8fb4e98416f07116139faea00fa32cc4
+          - target: new main
+            commit: 0634d0ca7ed7390f4cf25e3ae778d73627e6198e
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ matrix.commit }}
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version: 1.4.4
+      - run: |
+          test "$(git rev-parse HEAD)" = '${{ matrix.commit }}'
+          bun --version
+          bun install --frozen-lockfile
+      - name: Reproduce against the committed SDK
+        working-directory: packages/bureau-sdk
+        run: bun test scripts/generate.test.ts
+      - name: Regenerate and capture the exact inventory change
+        if: always()
+        working-directory: packages/bureau-sdk
+        run: |
+          bun run generate
+          git diff --check
+          git diff --binary -- src/bureau-generated src/generated > "${{ runner.temp }}/inventory.patch"
+          git diff --stat -- src/bureau-generated src/generated
+          bun test scripts/generate.test.ts
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: 'bureau-inventory-${{ matrix.commit }}'
+          path: ${{ runner.temp }}/inventory.patch
+          if-no-files-found: error
