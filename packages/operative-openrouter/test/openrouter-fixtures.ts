@@ -23,6 +23,9 @@ export const openRouterCachedResponse: OpenRouterChatCompletion = {
 
 /** A completion whose usage reports only token counts: no cache breakdown and no cost. */
 export const openRouterPlainResponse: OpenRouterChatCompletion = {
+  id: 'gen-plain',
+  model: 'anthropic/claude-sonnet-4.5',
+  provider: 'Anthropic',
   choices: [{ message: { content: 'Hello from OpenRouter!' }, finish_reason: 'stop' }],
   usage: { prompt_tokens: 10, completion_tokens: 5, total_tokens: 15 },
 };
@@ -59,7 +62,12 @@ export const openRouterStreamCachedChunks: OpenRouterChatCompletionChunk[] = [
 
 /** A stream whose usage reports only token counts. */
 export const openRouterStreamPlainChunks: OpenRouterChatCompletionChunk[] = [
-  { choices: [{ delta: { content: 'Hello from OpenRouter!' }, finish_reason: null }] },
+  {
+    id: 'gen-stream',
+    model: 'anthropic/claude-sonnet-4.5',
+    provider: 'Anthropic',
+    choices: [{ delta: { content: 'Hello from OpenRouter!' }, finish_reason: null }],
+  },
   {
     choices: [{ delta: {}, finish_reason: 'stop' }],
     usage: { prompt_tokens: 10, completion_tokens: 5, total_tokens: 15 },
