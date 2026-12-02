@@ -1,7 +1,7 @@
 {
   "issue": "COR-3004_COR-2946_COR-2983_COR-2912_COR-3010_COR-2986_COR-3015_COR-3012",
   "branch": "chef/delivery-tooling",
-  "checkedAt": "241e8a9d7c77814065070b86d42b55d444282d8f",
+  "checkedAt": "46e452da3be6053cc2fd88aa0aa52127b70d7a14",
   "briefVersion": "2e2c33bfb2f2",
   "status": "BLOCKED",
   "criteria": [
@@ -13,27 +13,12 @@
     {
       "id": "COR-3004 AC2",
       "status": "met-on-branch",
-      "evidence": "candidate-preflight.test.ts: every mismatched, missing, unreadable or altered record fails closed; zero, one and several matches after an uncertain dispatch; a second entry before each command sends one dispatch."
+      "evidence": "candidate-preflight.test.ts: every mismatched, missing, unreadable or altered record fails closed; zero, one and several matches after an uncertain dispatch; a second entry before each command sends one dispatch; the unresolved message names the run to look for and the reservation to remove."
     },
     {
       "id": "COR-3004 AC3",
       "status": "met-on-branch",
-      "evidence": "github-rate-limit.test.ts, candidate-preflight.test.ts, ci-evidence.integration.test.ts and delivery-request.integration.test.ts: retry time surfaced, polling stops, no dispatch or approval; real gh api --include output parsed once."
-    },
-    {
-      "id": "COR-2946 AC1",
-      "status": "met-on-branch",
-      "evidence": "Policy resolved on main by #1512. Branch: the bound dispatch's suite selection follows the landing plan and landing refuses a full-run head without both suites (delivery-request and landing-evidence integration tests). Head, base, tree and jobs stay pinned in the existing receipt."
-    },
-    {
-      "id": "COR-2946 AC2",
-      "status": "needs-decision",
-      "evidence": "Leaf skips and full-run expansion are tested. Targeted browser specs and directly changed isolated tests have not been required since #1512; requiring them conflicts with the 2026-12-01 'landing no longer waits on the nightly suites' decision, so nothing was built for it."
-    },
-    {
-      "id": "COR-2946 AC3",
-      "status": "met-on-branch",
-      "evidence": "Nightly selection and shared-failure accounting unchanged apart from the full-run check; replay table with job counts and critical path in pull request 1573 (new counts are planned for this branch, the measured current run is a different candidate)."
+      "evidence": "github-rate-limit.test.ts, candidate-preflight.test.ts, ci-evidence.integration.test.ts and delivery-request.integration.test.ts: retry time surfaced, polling stops, no dispatch or approval. ci-evidence-github.integration.test.ts: a rate limit or failure before the send leaves the request dispatchable once; a failed send is never resent."
     },
     {
       "id": "COR-2983 AC1",
@@ -63,7 +48,7 @@
     {
       "id": "COR-2912 AC3",
       "status": "met-on-branch",
-      "evidence": "design-ledger.test.ts: both recorded sources feed the ledger with exact expected output."
+      "evidence": "design-ledger.test.ts: both recorded sources feed the ledger with exact expected output; both receipts are in pull request 1573."
     },
     {
       "id": "COR-3010 AC1",
