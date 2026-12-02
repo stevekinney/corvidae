@@ -77,6 +77,16 @@ describe('the design capture case reporter (COR-3015)', () => {
     expect(stops).toBe(0);
   });
 
+  test('an expected failure is the case passing', async () => {
+    const { lines } = await journalOf(true, (reporter) =>
+      reporter.onTestEnd(
+        { ...reported('one'), expectedStatus: 'failed' },
+        { status: 'failed', error: { message: 'expected' } },
+      ),
+    );
+    expect(lines.map((line) => line['outcome'])).toEqual(['passed']);
+  });
+
   test('a lost browser stops the run without asking the host', async () => {
     const { lines, stops, probed } = await journalOf(true, fails('browserType.launch: crashed'));
     expect(probed).toEqual([]);

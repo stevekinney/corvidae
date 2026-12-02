@@ -942,13 +942,14 @@ export async function captureDesignReview(
   environment.standardOutput(
     `design review: ${captures} captures in ${options.out}${summary.clean ? '' : ' (a specification failed; see summary.json)'}\n`,
   );
+  // Only a lost host or browser changes the exit: cases a product failure left unrun keep the
+  // capture's exit as it was, and its summary unclean.
   if (infrastructure[0] !== undefined) {
     environment.standardError(
       `design review: lost the ${infrastructure[0].kind} in ${infrastructure[0].scheme}: ${infrastructure[0].message}. ${owed} case(s) need a fresh host: run this again with --resume ${options.out} and a new --out.\n`,
     );
     return 1;
   }
-  if (owed > 0) return 1;
   if ((declarationOnly || captures > 0) && !ranNothing) return (coverage?.complete ?? true) ? 0 : 1;
   // An empty selection is expected only when Playwright reported it. The merge still requires
   // captures from the run as a whole.

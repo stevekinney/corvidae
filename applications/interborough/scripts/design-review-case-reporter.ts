@@ -21,6 +21,8 @@ import {
 interface ReportedTest {
   titlePath(): string[];
   readonly location: { readonly file: string };
+  /** `failed` for a `test.fail` case, whose failure is what passes. */
+  readonly expectedStatus?: ReportedResult['status'];
 }
 interface ReportedResult {
   readonly status: 'passed' | 'failed' | 'timedOut' | 'skipped' | 'interrupted';
@@ -104,6 +106,10 @@ export default class DesignReviewCaseReporter {
 
   onTestEnd(test: ReportedTest, result: ReportedResult): void {
     const identity = this.identify(test);
+    if (result.status === 'failed' && test.expectedStatus === 'failed') {
+      this.write({ event: 'end', case: identity, outcome: 'passed' });
+      return;
+    }
     this.pending.push(this.settle(identity, result));
   }
 
