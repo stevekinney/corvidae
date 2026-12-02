@@ -1,7 +1,15 @@
 import { SourceMap } from 'node:module';
-import { isAbsolute, relative, resolve } from 'node:path';
+import { dirname, isAbsolute, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import {
+  lcovOf,
+  lineHitsOf,
+  mergeLineHits,
+  readBestEffortCoverage,
+  writeCoverageFile,
+  type LineHits,
+} from './coverage.ts';
 import type { CaseListing, CaseOutcome } from './in-isolate/runner-durable-object.ts';
 import { CALLBACK_HEADER, RUNNER_BINDING_NAME } from './runtime.ts';
 import {
@@ -47,6 +55,37 @@ export type RunSuiteOptions = Omit<WorkerOptions, 'entry'> & {
    */
   workflows?: WorkflowBindings;
 };
+
+/** Where `loadSuite` writes the suite's coverage: a directory, and the host test file it is for. */
+export type CoverageTarget = { directory: string; hostFile: string };
+
+/** The runner's own modules, which a coverage report leaves out. */
+const RUNNER_MODULES = [dirname(standInPath), runtimePath];
+
+/** One Worker of the suite, the main one or an auxiliary one, with its bundle and its source map. */
+type CoveredWorker = { name: string; script: string; map: SourceMap | undefined };
+
+async function writeCoverage(
+  target: CoverageTarget,
+  worker: RunningWorker,
+  covered: readonly CoveredWorker[],
+): Promise<void> {
+  if (worker.getInspectorUrl === undefined) return;
+  const inspectorUrl = await worker.getInspectorUrl();
+  const hits: LineHits = new Map();
+  for (const { name, script, map } of covered) {
+    if (map === undefined) continue;
+    const scripts = await readBestEffortCoverage(inspectorUrl, name);
+    mergeLineHits(hits, lineHitsOf(script, map.payload, scripts));
+  }
+  const workingDirectory = process.cwd();
+  await writeCoverageFile(
+    target.directory,
+    target.hostFile,
+    workingDirectory,
+    lcovOf(hits, workingDirectory, RUNNER_MODULES),
+  );
+}
 
 /** The options once any `wrangler` file has been applied. */
 type ResolvedSuiteOptions = Omit<RunSuiteOptions, 'wrangler'>;
@@ -286,7 +325,10 @@ async function listCases(
  * Bundle a suite, start it under workerd and list its cases. Disposes workerd and rethrows when
  * any step after the start fails.
  */
-export async function loadSuite(given: RunSuiteOptions): Promise<LoadedSuite> {
+export async function loadSuite(
+  given: RunSuiteOptions,
+  coverage?: CoverageTarget,
+): Promise<LoadedSuite> {
   const options = await resolveWranglerOptions(given);
   validate(options);
   const script = await bundleWorker(ENTRY_SPECIFIER, {
@@ -303,12 +345,23 @@ export async function loadSuite(given: RunSuiteOptions): Promise<LoadedSuite> {
   });
   const auxiliaryScripts = await bundleAuxiliaryWorkers(options.auxiliaryWorkers, {
     plugins: [modulesPlugin(options.modules)],
+    // Only a coverage run reads the source maps of the auxiliary Workers.
+    ...(coverage === undefined ? {} : { sourcemap: 'inline' as const }),
   });
   const map = sourceMapOf(script);
+  const coveredWorkers: CoveredWorker[] = [
+    { name: MAIN_WORKER_NAME, script, map },
+    ...Object.entries(auxiliaryScripts).map(([name, bundle]) => ({
+      name,
+      script: bundle,
+      map: sourceMapOf(bundle),
+    })),
+  ];
   const { suite, modules: _modules, durableObjectClasses: _classes, ...workerOptions } = options;
   const worker: RunningWorker = startBundledWorker(
     {
       ...workerOptions,
+      ...(coverage === undefined ? {} : { inspector: true }),
       ...(options.workflows === undefined
         ? {}
         : {
@@ -365,7 +418,12 @@ export async function loadSuite(given: RunSuiteOptions): Promise<LoadedSuite> {
             throw error;
           }
         } finally {
-          await worker.dispose();
+          try {
+            // Only here: the isolate is idle, so the inspector answers.
+            if (coverage !== undefined) await writeCoverage(coverage, worker, coveredWorkers);
+          } finally {
+            await worker.dispose();
+          }
         }
       },
       dispose: () => worker.dispose(),
