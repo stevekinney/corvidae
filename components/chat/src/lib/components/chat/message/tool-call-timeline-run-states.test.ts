@@ -363,6 +363,54 @@ describe('R7: a failed step', () => {
     expect(container.textContent).toContain('The user denied this call');
   });
 
+  test('a denied or pending step the host words nothing for gets a sentence title, so its glyph shares a line (M2, P1)', async () => {
+    const denied: ToolCallPair = {
+      call: { id: 'refund-1', name: 'issue_refund', arguments: { orderId: '4471' } },
+      result: {
+        callId: 'refund-1',
+        outcome: 'error',
+        content: null,
+        error: { code: 'denied', category: 'internal', retryable: false, message: 'Denied' },
+      },
+    };
+    const pending = running('s2', 'read_ledger');
+    const { container } = render(ToolCallTimeline, {
+      props: {
+        pairs: [denied, pending],
+        approvalStates: new Map([['refund-1', 'denied' as const]]),
+        onRetryStep: () => undefined,
+      },
+    });
+    await tick();
+    const titles = [...container.querySelectorAll('.chat-tool-call-label')].map(
+      (label) => label.textContent,
+    );
+    expect(titles).toEqual(['Denied issue refund', 'Using read ledger']);
+    // The tool stays in code beside its sentence, never its only mark.
+    expect(
+      [...container.querySelectorAll('code.chat-tool-call-name')].map((code) => code.textContent),
+    ).toEqual(['issue_refund', 'read_ledger']);
+  });
+
+  test('a call argument breaks only at its spaces: each word is its own unit', async () => {
+    const pending: ToolCallPair = {
+      call: {
+        id: 'c1',
+        name: 'run_command',
+        arguments: { command: 'refund order 4471 --amount 4200' },
+      },
+    };
+    const { container } = render(ToolCallTimeline, { props: { pairs: [pending] } });
+    await tick();
+    const argument = container.querySelector('.chat-tool-call-argument');
+    expect(argument?.textContent).toBe('refund order 4471 --amount 4200');
+    expect(
+      [...(argument?.querySelectorAll('.chat-tool-call-argument-token') ?? [])].map(
+        (token) => token.textContent,
+      ),
+    ).toEqual(['refund', 'order', '4471', '--amount', '4200']);
+  });
+
   test('without the callback only Copy error shows', async () => {
     const { queryByRole, getByRole } = render(ToolCallTimeline, {
       props: { pairs: [failed('s1')], describeToolCall },

@@ -145,6 +145,20 @@
   const readToolCallHost = useToolCallHost();
   const toolCallHost = $derived(readToolCallHost());
   const restrained = $derived(toolCallHost?.restrained === true);
+  /** The tool's name as a person says it: `issue_refund` is `issue refund`. */
+  const toolLabelOf = (name: string): string => name.replace(/[_-]+/gu, ' ').trim() || name;
+  function fallbackTitle(status: ToolCallRowStatus, name: string): string | undefined {
+    if (status === 'denied') return words.deniedTool(toolLabelOf(name));
+    if (
+      status === 'pending' ||
+      status === 'waiting' ||
+      status === 'waiting-input' ||
+      status === 'approved'
+    ) {
+      return words.usingTool(toolLabelOf(name));
+    }
+    return undefined;
+  }
   const rows = $derived(
     pairs.map((pair, index) => {
       const presentation = describeToolCall?.(pair);
@@ -184,6 +198,11 @@
         pair,
         presentation,
         prose: presentation ? formatToolCallProse(presentation) : undefined,
+        // The row's sentence: the host's, else one the page words from the call's state, so a
+        // step still to run, waiting or denied never leaves its glyph alone on a line.
+        title: presentation
+          ? formatToolCallProse(presentation)
+          : fallbackTitle(status, pair.call.name),
         status,
         // The host worded this call's state itself (a receipt it draws says the rest).
         hostSaid: facts?.status !== undefined,
@@ -724,6 +743,8 @@
                     aria-hidden={restrained ? 'true' : undefined}>{row.pair.call.name}</code
                   >
                 {:else}
+                  <!-- No sentence from the host: the page words one, so the glyph shares its line. -->
+                  {#if row.title}<span class="chat-tool-call-label">{row.title}</span>{/if}
                   <code class="chat-tool-call-name">{row.pair.call.name}</code>
                 {/if}
                 <span class="chat-tool-call-status"
@@ -767,8 +788,19 @@
                     aria-hidden={restrained ? 'true' : undefined}>{row.pair.call.name}</code
                   >
                 {:else}
+                  <!-- No sentence from the host: the page words one for a step still to run, waiting
+                       or denied, so the glyph shares its line; the tool stays in code. -->
+                  {#if row.title}<span class="chat-tool-call-label">{row.title}</span>{/if}
                   <code class="chat-tool-call-name">{row.pair.call.name}</code>
-                  {#if row.keyArgument}<span>{row.keyArgument}</span>{/if}
+                  {#if row.keyArgument}
+                    <!-- A command breaks only at its spaces; a token longer than the room is cut
+                         with an ellipsis and never runs under the status beside it. -->
+                    <span class="chat-tool-call-argument"
+                      >{#each row.keyArgument.split(' ') as token, index (index)}{#if index > 0}{' '}{/if}<span
+                          class="chat-tool-call-argument-token">{token}</span
+                        >{/each}</span
+                    >
+                  {/if}
                 {/if}
                 <span class="chat-tool-call-result">
                   {#if row.status !== 'failed' && row.resultLine && row.resultHref === undefined}→ {row.resultLine}{/if}
@@ -1124,6 +1156,12 @@
       grid-row: 3;
     }
 
+    /* The call's argument takes the line under the rest, across the whole row, so it never lands
+     * in the title's cell beside the glyph. */
+    .chat-tool-call-argument {
+      grid-column: 2 / -1;
+    }
+
     .chat-tool-call-status,
     .chat-tool-call-duration {
       grid-row: 1;
@@ -1213,6 +1251,24 @@
 
   .chat-tool-call-label + .chat-tool-call-name {
     color: var(--cinder-text-muted);
+  }
+
+  /* A call's own argument (a command, an order) breaks only at its spaces: each word is a unit,
+   * and one longer than the room is cut with an ellipsis instead of running under the status. */
+  .chat-tool-call-argument {
+    flex: 0 1 auto;
+    min-inline-size: 0;
+    overflow-wrap: normal;
+    word-break: normal;
+  }
+
+  .chat-tool-call-argument-token {
+    display: inline-block;
+    max-inline-size: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    vertical-align: top;
   }
 
   .chat-tool-call-label {

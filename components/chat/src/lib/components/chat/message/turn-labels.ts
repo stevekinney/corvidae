@@ -74,6 +74,13 @@ export type ChatTurnLabels = {
   stepsDone: (done: number, total: number) => string;
   /** The count in a step group's header while all steps are still successful. */
   steps: (count: number) => string;
+  /**
+   * A step's title when the host words none, for a call still to run or waiting: the verb and the
+   * tool's name for a person. Default `Using refund`.
+   */
+  usingTool: (tool: string) => string;
+  /** A denied step's title when the host words none. Default `Denied refund`. */
+  deniedTool: (tool: string) => string;
   /** What a failed step says when its result says nothing at all. Default `This step failed.`. */
   stepFailed: string;
   /** The button on a failed step that runs it again. Default `Retry this step`. */
@@ -126,6 +133,8 @@ export const DEFAULT_TURN_LABELS: ChatTurnLabels = {
   stepPosition: (position, total) => `Step ${position} of ${total}`,
   stepsDone: (done, total) => `${done} of ${total} ${total === 1 ? 'step' : 'steps'}`,
   steps: (count) => `${count} ${count === 1 ? 'step' : 'steps'}`,
+  usingTool: (tool) => `Using ${tool}`,
+  deniedTool: (tool) => `Denied ${tool}`,
   stepFailed: 'This step failed.',
   retryStep: 'Retry this step',
   copyError: 'Copy error',
