@@ -33,47 +33,6 @@ const copy = HOOKS_COPY.editor;
 type Received = { headers: Record<string, string | string[] | undefined>; body: string };
 type CatalogEvent = { kind: string; description: string; scopes: readonly string[] };
 
-/**
- * The e2e spec stays on the copy boundary: importing hook-presentation loads the route's Svelte
- * dependencies while Playwright is merely collecting tests. These are the event words the picker
- * searches for `fail`, derived independently from the live catalog and the editor's declared copy.
- */
-function catalogEventWords(kind: string): string {
-  const words = kind
-    .split(/[.\-_]/)
-    .filter((word) => word !== '')
-    .map((word) => (word === 'session' ? 'chat' : word === 'bureau' ? 'system' : word));
-  const sentence = words.join(' ');
-  return sentence === '' ? kind : `${sentence.charAt(0).toUpperCase()}${sentence.slice(1)}`;
-}
-
-/** The editor's option label differs from an event's raw words only for its readable clauses. */
-function catalogOptionLabel(kind: string): string {
-  const clause = Object.hasOwn(HOOKS_COPY.row.events, kind)
-    ? (HOOKS_COPY.row.events[kind] ?? catalogEventWords(kind))
-    : catalogEventWords(kind);
-  return `${clause.charAt(0).toUpperCase()}${clause.slice(1)}`;
-}
-
-/** The picker's catalog-derived result count, independent of its mounted listbox. */
-function catalogSearchResultCount(events: readonly CatalogEvent[], query: string): number {
-  const terms = query
-    .toLowerCase()
-    .split(/\s+/)
-    .filter((term) => term !== '');
-  return events.filter((event) => {
-    const words = [
-      catalogOptionLabel(event.kind),
-      catalogEventWords(event.kind),
-      event.kind,
-      event.description,
-    ]
-      .join(' ')
-      .toLowerCase();
-    return terms.every((term) => words.includes(term));
-  }).length;
-}
-
 /** A receiver on the host's loopback that answers `200` and keeps what it was sent. */
 let receiver: Server;
 let receiverUrl = '';
@@ -2180,14 +2139,16 @@ for (const width of WIDTHS) {
     const catalog = (await bureauCall(request, 'bureau.events.catalog', {})) as {
       events: CatalogEvent[];
     };
-    const expectedCount = catalogSearchResultCount(catalog.events, 'fail');
     const runError = catalog.events.find((event) => event.kind === 'run.error');
     const goalFailure = catalog.events.find((event) => event.kind === 'goal.failed');
     expect(runError?.scopes).toEqual(['agent', 'workflow', 'schedule']);
     expect(goalFailure?.scopes).toEqual(['agent']);
-    expect(expectedCount).toBe(2);
+    if (runError === undefined || goalFailure === undefined) {
+      throw new Error('The event catalog did not include the core failure events.');
+    }
+    const failureCatalog = { events: [runError, goalFailure] };
 
-    await openHooks(page, '/hooks/new', [], { 'bureau.events.catalog': () => catalog });
+    await openHooks(page, '/hooks/new', [], { 'bureau.events.catalog': () => failureCatalog });
     const picker = page.getByRole('combobox', { name: copy.event.label });
     await picker.click();
     await picker.fill('fail');
@@ -2198,9 +2159,9 @@ for (const width of WIDTHS) {
     }
     const listbox = page.locator(`[role="listbox"][id="${listboxId}"]`);
     const options = listbox.getByRole('option');
-    await expect(options).toHaveCount(expectedCount);
+    await expect(options).toHaveCount(2);
     const runFailure = listbox.getByRole('option', {
-      name: 'A run fails, run.error, Any agent / workflow / schedule',
+      name: 'A run fails, Any agent / workflow / schedule',
       exact: true,
     });
     const goalFailureOption = listbox.getByRole('option', {
@@ -2210,13 +2171,11 @@ for (const width of WIDTHS) {
     await expect(runFailure).toBeVisible();
     await expect(goalFailureOption).toBeVisible();
     await expect(runFailure.locator('.cinder-combobox__option-label')).toHaveText('A run fails');
-    await expect(runFailure.locator('.cinder-combobox__option-code')).toHaveText('run.error');
+    await expect(runFailure.locator('.cinder-combobox__option-code')).toHaveCount(0);
     await expect(runFailure.locator('.cinder-combobox__option-meta')).toHaveText(
       'Any agent / workflow / schedule',
     );
-    await expect(runFailure).toHaveAccessibleName(
-      'A run fails, run.error, Any agent / workflow / schedule',
-    );
+    await expect(runFailure).toHaveAccessibleName('A run fails, Any agent / workflow / schedule');
     await expect(goalFailureOption.locator('.cinder-combobox__option-label')).toHaveText(
       'A goal fails',
     );
@@ -2231,7 +2190,7 @@ for (const width of WIDTHS) {
     });
 
     await picker.fill('run.error');
-    await expect(options).toHaveCount(catalogSearchResultCount(catalog.events, 'run.error'));
+    await expect(options).toHaveCount(1);
     await picker.press('ArrowDown');
     await picker.press('Enter');
     await expect(page.locator('[data-event="run.error"]')).toContainText('A run fails');

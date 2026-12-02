@@ -5101,7 +5101,7 @@ async function constructBureau<const D extends AgentDefinitions>(
             if (sourceScope?.kind === 'agent' && sourceScope.id === record.from) {
               const scope = renameHookScope(sourceScope, record.from, record.to);
               const update = {
-                scope: { kind: 'agent', id: scope.id },
+                scope: { kind: 'agent' as const, id: scope.id },
                 expectedRevision: hook.revision,
               };
               renameDependentWrites.add(update);
