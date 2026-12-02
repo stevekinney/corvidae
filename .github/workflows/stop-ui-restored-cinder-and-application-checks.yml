@@ -1,0 +1,106 @@
+name: Stop UI exact application and Cinder checks
+on:
+  push:
+    branches: [yes-chef/stop-ui-restored-cinder-and-application-checks]
+permissions:
+  contents: read
+env:
+  TURBO_TELEMETRY_DISABLED: '1'
+  DO_NOT_TRACK: '1'
+  TURBO_TOKEN: ${{ secrets.TURBO_TOKEN }}
+  TURBO_TEAM: ${{ vars.TURBO_TEAM }}
+jobs:
+  interborough:
+    name: COR-${{ matrix.candidate.issue }} Interborough (${{ matrix.shard }}/7)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    container:
+      image: mcr.microsoft.com/playwright:v1.63.0-jammy
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: corvidae
+          POSTGRES_PASSWORD: corvidae
+          POSTGRES_DB: corvidae
+        options: >-
+          --health-cmd "pg_isready -U corvidae -d corvidae"
+          --health-interval 10s --health-timeout 5s --health-retries 5
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6, 7]
+        candidate:
+          - {issue: 2819, revision: 29e212d6d7d950969feaa00e24105cf8ac6de00b}
+          - {issue: 2816, revision: 6c5d442447e6b8b48a153962c0037de37821b594}
+          - {issue: 2848, revision: 1e06f80a151757676b9c86d0e6d5adecbc9a27ca}
+          - {issue: 2852, revision: 05a553d3146f37fa7f60a3d5edb568dec5cd1962}
+          - {issue: 2820, revision: 785d0eb12bdc99705995cfb26b3206bc734da2de}
+          - {issue: 2853, revision: d57bdfb20c0d7eda6c748dc1e25f788721e1ea41}
+    env:
+      PLAYWRIGHT_BASE_IMAGE: mcr.microsoft.com/playwright:v1.63.0-jammy
+      PLAYWRIGHT_SHARD: ${{ matrix.shard }}/7
+      WEFT_TEST_POSTGRES_URL: postgresql://corvidae:corvidae@postgres:5432/corvidae
+    steps:
+      - run: apt-get update && apt-get install -y --no-install-recommends git unzip make g++ python3
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ matrix.candidate.revision }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version-file: package.json
+      - name: Verify and install the exact candidate
+        env:
+          EXPECTED: ${{ matrix.candidate.revision }}
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          test "$(git rev-parse HEAD)" = "$EXPECTED"
+          test -z "$(git status --porcelain)"
+          git rev-parse HEAD 'HEAD^{tree}'
+          bun --version
+          bun install --frozen-lockfile
+      - uses: ./.github/actions/turbo-cache/restore
+        with:
+          name: browser-interborough-${{ matrix.shard }}
+      - name: Run the existing application shard
+        run: bunx turbo run //#ci:browser-interborough --log-order=stream
+
+
+  cinder:
+    name: COR-${{ matrix.candidate.issue }} Cinder suite
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        candidate:
+          - {issue: 2819, revision: 29e212d6d7d950969feaa00e24105cf8ac6de00b}
+          - {issue: 2816, revision: 6c5d442447e6b8b48a153962c0037de37821b594}
+          - {issue: 2848, revision: 1e06f80a151757676b9c86d0e6d5adecbc9a27ca}
+          - {issue: 2852, revision: 05a553d3146f37fa7f60a3d5edb568dec5cd1962}
+          - {issue: 2820, revision: 785d0eb12bdc99705995cfb26b3206bc734da2de}
+          - {issue: 2853, revision: d57bdfb20c0d7eda6c748dc1e25f788721e1ea41}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ matrix.candidate.revision }}
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version-file: package.json
+      - name: Verify and install the exact candidate
+        env:
+          EXPECTED: ${{ matrix.candidate.revision }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$EXPECTED"
+          test -z "$(git status --porcelain)"
+          git rev-parse HEAD 'HEAD^{tree}'
+          bun install --frozen-lockfile
+          bunx turbo run metadata
+      - name: Run the existing Cinder package suite
+        working-directory: components/cinder
+        run: bun run test
+      - name: Run the existing repository lint
+        run: bun run lint
