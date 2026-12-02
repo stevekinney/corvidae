@@ -13,6 +13,7 @@ bun scripts/design-review-capture.ts --grep '<named spec>'
 The flags below also apply to captures on a Sprite.
 
 - `--shard` captures one shard of the specifications the other flags chose (whole files, planned by weight in `scripts/design-review-shards.ts`), for the workflow's matrix; a local run never needs it. A shard the filter does not reach exits 0 with nothing captured.
+- A lost host or browser stops a broad capture, which exits 1 and names it. `cases.json` lists every selected case as passed, failed, skipped, lost to the infrastructure or never started. To finish it, run the same arguments on the same clean commit with `--resume <that capture>` and a new `--out`: finished cases whose files are intact are copied, the rest run on a fresh host, and a product failure stays failed. Another revision, scheme, data, selection or `--expect` file is refused. A case that needs state an earlier case of its file left on the host can fail when resumed alone; capture that file again in full.
 - Every capture at 1280 is repeated at 1920 by 1080 (`tests/e2e/design-review-capture.ts`), as every phone capture is repeated at 320 by 640, so no specification lists 1920 itself.
 - Files are named `<spec>--<world>--<route>--<tab>--<state>--<width>--<scheme>.png`, where the world is `sample-world`, `stress`, `first-run`, `plugin-pages` or `e2e-host` (the main end-to-end host, as the view states read it). A capture that resolves to a name another capture of its process already wrote fails its test, and the merge fails on a file two captures claim.
 
