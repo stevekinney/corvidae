@@ -202,7 +202,9 @@ describe('R1: the step under way', () => {
     });
     await tick();
     const text = heading(container).textContent?.replace(/\s+/g, ' ').trim() ?? '';
-    expect(text).toContain('Compared 2 recent orders…');
+    // Both steps finished, so the host's sentence does not trail off as one under way does (M3).
+    expect(text).toContain('Compared 2 recent orders');
+    expect(text).not.toContain('Compared 2 recent orders…');
     expect(text).not.toContain('Searched sources');
     // No system name in a collapsed summary unless it is the repeated rollup.
     expect(heading(container).querySelector('.chat-tool-call-summary-tools')).toBeNull();

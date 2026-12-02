@@ -522,7 +522,7 @@
     "steps": [
       {
         "action": "expect-text",
-        "text": "Compared 20 recent orders…"
+        "text": "Compared 20 recent orders"
       }
     ],
     "variants": [],
@@ -1860,12 +1860,12 @@
       {
         "action": "click",
         "role": "button",
-        "name": "Compared 20 recent orders…"
+        "name": "Compared 20 recent orders"
       },
       {
         "action": "expect",
         "role": "button",
-        "name": "Compared 20 recent orders…"
+        "name": "Compared 20 recent orders"
       }
     ],
     "variants": [
@@ -1875,7 +1875,7 @@
           {
             "action": "expect",
             "role": "button",
-            "name": "Compared 20 recent orders…"
+            "name": "Compared 20 recent orders"
           }
         ]
       }

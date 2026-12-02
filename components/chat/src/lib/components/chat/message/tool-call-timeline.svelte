@@ -316,6 +316,11 @@
       rows.map((row) => cardOwnedCallIds?.has(row.pair.call.id) ?? false),
     ),
   );
+  // A folded run of identical calls says what it is on a second line of the header (the tool in
+  // code and the total time). Open, the rows under it say the same, so the line is not drawn.
+  const rollupLine = $derived(
+    hasRepeatedSummary && !!summary.tools && !hasProblem && !hasHumanAction,
+  );
   // The group's time: the host's, where calls ran together and count once, else the steps' sum.
   const hostGroupDuration = $derived(
     summary.duration === undefined
@@ -332,11 +337,18 @@
   });
   // Once a step failed, the header counts the steps that worked out of all of them (R7).
   const failedCount = $derived(rows.filter((row) => row.status === 'failed').length);
-  const countText = $derived(
+  // A group nobody is still working on or waiting for has finished: its header states what
+  // happened, and a host's sentence for it ("Compared 20 recent orders…") does not trail off as
+  // one still under way does (M3).
+  const settledGroup = $derived(
+    rows.every((row) => !['pending', 'waiting', 'waiting-input', 'approved'].includes(row.status)),
+  );
+  const rawCountText = $derived(
     failedCount > 0
       ? words.stepsDone(rows.filter((row) => row.status === 'succeeded').length, pairs.length)
       : words.steps(pairs.length),
   );
+  const countText = $derived(settledGroup ? rawCountText.replace(/\s*[…]+$/u, '') : rawCountText);
   // A host may supply a count-bearing semantic sentence (for example, "Compared 20 recent
   // orders…"). In that case the first row prose is the same meaning without the count; avoid
   // rendering both sentences in the collapsed header. Failure summaries keep their description
@@ -664,13 +676,13 @@
           {/if}
           <!-- The tool name is run machinery: the collapsed summary shows it only as the repeated
                rollup's identity ("lookup_order ×20"); the expanded row keeps the name. -->
-          {#if summary.tools && !hasProblem && !hasHumanAction && hasRepeatedSummary}
-            <span class="chat-tool-call-summary-tools">{summary.tools}</span>
+          {#if rollupLine && !groupOpen}
+            <code class="chat-tool-call-summary-tools">{summary.tools}</code>
           {/if}
           {#if restrained && !groupOpen && foldedStatus}
             <Badge variant="neutral" size="sm">{foldedStatus}</Badge>
           {/if}
-          {#if summaryDuration && !(restrained && anyWaiting)}
+          {#if summaryDuration && !(restrained && anyWaiting) && !(rollupLine && groupOpen)}
             <span class="chat-tool-call-summary-duration"
               >{whollyRepeatedSummary ? repeatedSummaryDuration : summaryDuration}</span
             >
@@ -1057,8 +1069,9 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    font-family: inherit;
-    font-size: inherit;
+    /* An identifier is code, as the tool is in an expanded row. */
+    font-family: var(--cinder-font-mono);
+    font-size: 12px;
   }
 
   .chat-tool-call-timeline[data-has-repeated-summary='true'] .chat-tool-call-summary {
