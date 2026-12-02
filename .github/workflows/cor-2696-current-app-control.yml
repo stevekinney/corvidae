@@ -1,0 +1,72 @@
+name: COR-2696 current main application controls
+on:
+  push:
+    branches: [yes-chef/cor-2696-current-app-control]
+permissions:
+  contents: read
+env:
+  TURBO_TELEMETRY_DISABLED: '1'
+  DO_NOT_TRACK: '1'
+  TURBO_TOKEN: ${{ secrets.TURBO_TOKEN }}
+  TURBO_TEAM: ${{ vars.TURBO_TEAM }}
+jobs:
+  interborough:
+    name: COR-2696 failing cases ${{ matrix.candidate.arm }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    container:
+      image: mcr.microsoft.com/playwright:v1.63.0-jammy
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: corvidae
+          POSTGRES_PASSWORD: corvidae
+          POSTGRES_DB: corvidae
+        options: >-
+          --health-cmd "pg_isready -U corvidae -d corvidae"
+          --health-interval 10s --health-timeout 5s --health-retries 5
+    strategy:
+      fail-fast: false
+      matrix:
+        candidate:
+          - {arm: base, revision: 7e963db26c76ae97f2dba02b31207b5c5edf8269}
+    env:
+      PLAYWRIGHT_BASE_IMAGE: mcr.microsoft.com/playwright:v1.63.0-jammy
+      WEFT_TEST_POSTGRES_URL: postgresql://corvidae:corvidae@postgres:5432/corvidae
+    steps:
+      - run: apt-get update && apt-get install -y --no-install-recommends git unzip make g++ python3
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ matrix.candidate.revision }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version-file: package.json
+      - name: Verify and install the exact candidate
+        env:
+          EXPECTED: ${{ matrix.candidate.revision }}
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          test "$(git rev-parse HEAD)" = "$EXPECTED"
+          test -z "$(git status --porcelain)"
+          git rev-parse HEAD 'HEAD^{tree}'
+          bun --version
+          bun install --frozen-lockfile
+      - uses: ./.github/actions/turbo-cache/restore
+        with:
+          name: browser-interborough-2
+      - run: bunx turbo run metadata
+      - name: Reproduce only the known failing app assertions on current main
+        run: |
+          mkdir -p "$RUNNER_TEMP/known-app-controls"
+          export PLAYWRIGHT_JSON_OUTPUT_FILE="$RUNNER_TEMP/known-app-controls/results.json"
+          export PLAYWRIGHT_HTML_OUTPUT_DIR="$RUNNER_TEMP/known-app-controls/report"
+          bun applications/interborough/scripts/run-gated-browser-suite.ts tests/e2e/27-audit.spec.ts tests/e2e/37-visual-system.spec.ts tests/e2e/chat-header.spec.ts tests/e2e/settings-a2a.spec.ts tests/e2e/settings-general.spec.ts tests/e2e/workflow-detail-states.spec.ts --grep 'keeps compact faces with 44px interactive regions at 320px|the outlet uses the reading, full, and list widths|reads the context window and opens to its breakdown, at 1280 pixels|ready: the Agent2Agent rows and an empty Recent calls under an A2A heading|keeps Human input above Main tabs with its whole touch target reachable|Release notes schema field inset at' --trace=retain-on-failure --reporter=line,html,json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: ${{ !cancelled() }}
+        with:
+          name: known-app-controls-${{ matrix.candidate.arm }}-receipt
+          path: ${{ runner.temp }}/known-app-controls
+          if-no-files-found: error
