@@ -1,9 +1,15 @@
 import * as ai from '@tanstack/ai';
 import * as typesafe from '@tanstack/ai-typesafe';
-import { test } from 'bun:test';
+import { expect, test } from 'bun:test';
 
 import type { TypesafePeers } from './index.ts';
 import { runRuntimeSmoke } from './runtime-smoke.ts';
+
+let outboundRequests = 0;
+const countingFetch: typeof fetch = (...parameters) => {
+  outboundRequests += 1;
+  return globalThis.fetch(...parameters);
+};
 
 test('operative-typesafe runtime smoke', async () => {
   await runRuntimeSmoke(
@@ -19,6 +25,7 @@ test('operative-typesafe runtime smoke', async () => {
         };
       },
     },
-    globalThis.fetch,
+    countingFetch,
   );
+  expect(outboundRequests).toBe(1);
 });

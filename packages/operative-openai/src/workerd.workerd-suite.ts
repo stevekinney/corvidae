@@ -1,7 +1,14 @@
-import { test } from 'bun:test';
+import { expect, test } from 'bun:test';
 
 import { runRuntimeSmoke } from './runtime-smoke.ts';
 
+let outboundRequests = 0;
+const countingFetch: typeof fetch = (...parameters) => {
+  outboundRequests += 1;
+  return globalThis.fetch(...parameters);
+};
+
 test('operative-openai runtime smoke', async () => {
-  await runRuntimeSmoke(globalThis.fetch);
+  await runRuntimeSmoke(countingFetch);
+  expect(outboundRequests).toBe(1);
 });
