@@ -1,7 +1,7 @@
 {
   "issue": "COR-2994_COR-2993",
   "branch": "chef/cinder-video",
-  "checkedAt": "35dbb3ecf97aeefdf62fc897461472554e3f172e",
+  "checkedAt": "4bd3f099e2d4c803d380c424b0237144d7c31526",
   "briefVersion": "40959fa01775",
   "status": "READY",
   "criteria": [
