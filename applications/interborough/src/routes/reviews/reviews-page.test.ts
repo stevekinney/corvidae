@@ -350,6 +350,7 @@ describe('deciding a Bureau tool approval', () => {
         action: {
           type: 'approval',
           risk: 'high',
+          irreversible: true,
           operation: { kind: 'other' },
           message: 'Refund order 4471 for $42.00?',
           consequence: 'Sends $42.00 back to the original card.',
