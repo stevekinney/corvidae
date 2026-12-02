@@ -9,7 +9,7 @@
   import { Button, ConfirmDialog } from '@lostgradient/cinder';
   import { useQueryClient } from '@tanstack/svelte-query';
 
-  import { TASK_COPY } from '../../../app/copy/tasks.ts';
+  import { TASK_COPY } from '~/src/application/copy/tasks.ts';
   import {
     cancelTask,
     isOwnedElsewhere,
@@ -17,9 +17,9 @@
     type TaskCancelAnswer,
     type TaskCancelReceipt,
     type TaskView,
-  } from '../../../lib/bureau-tasks.ts';
-  import { faultTreatment } from '../../../lib/faults.ts';
-  import { queryKeys } from '../../../lib/query.ts';
+  } from '~/src/lib/bureau-tasks.ts';
+  import { faultTreatment } from '~/src/lib/faults.ts';
+  import { queryKeys } from '~/src/lib/query.ts';
   import RunCancelNote from './run-cancel-note.svelte';
 
   interface RunCancelProps {

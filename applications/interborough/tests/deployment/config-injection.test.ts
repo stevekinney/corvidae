@@ -22,8 +22,8 @@ import { HttpClient } from '@lostgradient/weft';
 import { describe, expect, test } from 'bun:test';
 import { Window } from 'happy-dom';
 
-import { createClient } from '../../src/lib/client.ts';
-import { readRuntimeConfig } from '../../src/lib/config.ts';
+import { createClient } from '~/src/lib/client.ts';
+import { readRuntimeConfig } from '~/src/lib/config.ts';
 
 const CONFIG_ELEMENT_ID = 'weft-ui-config';
 const CONSOLE_ORIGIN = 'https://weft-ui.example.com';

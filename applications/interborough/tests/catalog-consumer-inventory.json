@@ -411,7 +411,7 @@
       ]
     },
     {
-      "path": "app/engine-status.svelte.ts",
+      "path": "application/engine-status.svelte.ts",
       "classification": "exceptional",
       "transport": "GET /v1/health",
       "owner": "Weft health",
@@ -421,7 +421,7 @@
       ]
     },
     {
-      "path": "app/shell/shell.svelte",
+      "path": "application/shell/shell.svelte",
       "classification": "exceptional",
       "transport": "GET /v1/health or /api/v1/principal",
       "owner": "Interborough host and Weft health",

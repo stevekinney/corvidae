@@ -7,9 +7,9 @@ import {
 import type { McpUiResourceCsp } from '@modelcontextprotocol/ext-apps/app-bridge';
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { join } from 'node:path';
-import { buildCheckoutApplication } from '../../scripts/build.ts';
-import { designReviewColorScheme } from '../../scripts/environment-configuration.ts';
-import { processEnvironment } from '../../src/host/environment-configuration.ts';
+import { buildCheckoutApplication } from '~/scripts/build.ts';
+import { designReviewColorScheme } from '~/scripts/environment-configuration.ts';
+import { processEnvironment } from '~/src/host/environment-configuration.ts';
 import {
   captureForDesignReview,
   captureForDesignReviewWithPhone,

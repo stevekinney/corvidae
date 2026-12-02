@@ -201,7 +201,7 @@ export function parseLcov(content: string): FileCoverage[] {
  * "area" for the summary table. Generic by directory depth instead of a
  * hardcoded surface list, so
  * a new `src/routes/<domain>` a track adds shows up automatically: direct
- * children of `src/` (`src/app`, `src/lib`, …), one level deeper for
+ * children of `src/` (`src/application`, `src/lib`, …), one level deeper for
  * `src/routes/<domain>`, and the top-level directory name (`fixtures`,
  * `scripts`, `tests`) for everything outside `src/`.
  */

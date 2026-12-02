@@ -28,7 +28,7 @@
   // initialization — there is deliberately no reactive dependency on it past
   // this point, so `untrack()` makes that explicit instead of triggering
   // Svelte's "state referenced locally" warning (same convention
-  // `src/app/shell/shell.svelte` uses).
+  // `src/application/shell/shell.svelte` uses).
   //
   // `onClient?.(getClient())` would short-circuit `getClient()` itself when
   // `onClient` is omitted — optional-chaining calls never evaluate their

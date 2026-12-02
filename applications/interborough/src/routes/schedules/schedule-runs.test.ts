@@ -10,9 +10,9 @@ import { afterEach, describe, expect, test } from 'bun:test';
 import { quietFor, waitUntil } from '@lostgradient/testing/wait-until';
 import type { HttpClient, ScheduleSummary, WorkflowSummary } from '@lostgradient/weft';
 
-import { ConnectionMonitor } from '../../app/connection.svelte.ts';
+import { ConnectionMonitor } from '~/src/application/connection.svelte.ts';
 
-import type { MissedFire } from '../../lib/bureau-schedules.ts';
+import type { MissedFire } from '~/src/lib/bureau-schedules.ts';
 import type { RowBlocker } from './schedule-row-model.ts';
 import ScheduleRunsHarness from './schedule-runs-test-harness.test-harness.svelte';
 

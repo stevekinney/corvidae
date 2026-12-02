@@ -20,9 +20,9 @@
 import type { Page } from '@playwright/test';
 
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
-import { designReviewCaptureDirectory } from '../../scripts/environment-configuration.ts';
-import { AGENT_EDITOR_COPY } from '../../src/app/copy/agents.ts';
-import { MODELS_COPY } from '../../src/app/copy/models.ts';
+import { designReviewCaptureDirectory } from '~/scripts/environment-configuration.ts';
+import { AGENT_EDITOR_COPY } from '~/src/application/copy/agents.ts';
+import { MODELS_COPY } from '~/src/application/copy/models.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { E2E_FIRST_RUN_URL } from './e2e-constants.ts';
 import { expect, test } from './fixtures.ts';

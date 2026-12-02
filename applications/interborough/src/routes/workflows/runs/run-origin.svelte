@@ -6,8 +6,8 @@
    * "Goal"), and a goal's attempt follows its link ("attempt 2 of 5"). A run recorded before origins
    * were kept reads "Not recorded".
    */
-  import { TASK_COPY } from '../../../app/copy/tasks.ts';
-  import { router } from '../../../lib/router.svelte.ts';
+  import { TASK_COPY } from '~/src/application/copy/tasks.ts';
+  import { router } from '~/src/lib/router.svelte.ts';
   import type { RunAttempt, RunOrigin } from './run-rows.ts';
   import { STARTED_BY_FILTER_LABELS, STARTED_BY_LABELS } from './started-by.ts';
 

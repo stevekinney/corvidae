@@ -38,11 +38,11 @@
   import { createMutation, createQuery, useQueryClient } from '@tanstack/svelte-query';
   import { getContext } from 'svelte';
 
-  import { STORAGE_COPY } from '../../app/copy/settings.ts';
-  import { showToast } from '../../app/toast-host.svelte';
-  import { faultTreatment, isNetworkFailure } from '../../lib/faults.ts';
-  import { queryKeys } from '../../lib/query.ts';
-  import { formatBytes } from '../../lib/format/index.ts';
+  import { STORAGE_COPY } from '~/src/application/copy/settings.ts';
+  import { showToast } from '~/src/application/toast-host.svelte';
+  import { faultTreatment, isNetworkFailure } from '~/src/lib/faults.ts';
+  import { queryKeys } from '~/src/lib/query.ts';
+  import { formatBytes } from '~/src/lib/format/index.ts';
   import { isJson, sameBytes, textOf } from './key-value.ts';
   import {
     DEFAULT_WATCH_INTERVAL_MILLISECONDS,

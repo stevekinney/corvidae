@@ -10,12 +10,12 @@
   import { Link, SettingRow, StatusDot } from '@lostgradient/cinder';
   import { createQuery } from '@tanstack/svelte-query';
 
-  import { DATA_RETENTION_COPY } from '../../../app/copy/settings.ts';
-  import { listAttentionAlerts } from '../../../lib/bureau-attention.ts';
-  import { formatBytes } from '../../../lib/format/index.ts';
-  import { getHostStorage } from '../../../lib/host-storage.ts';
-  import { queryKeys } from '../../../lib/query.ts';
-  import { router } from '../../../lib/router.svelte.ts';
+  import { DATA_RETENTION_COPY } from '~/src/application/copy/settings.ts';
+  import { listAttentionAlerts } from '~/src/lib/bureau-attention.ts';
+  import { formatBytes } from '~/src/lib/format/index.ts';
+  import { getHostStorage } from '~/src/lib/host-storage.ts';
+  import { queryKeys } from '~/src/lib/query.ts';
+  import { router } from '~/src/lib/router.svelte.ts';
 
   const copy = DATA_RETENTION_COPY.storage;
 

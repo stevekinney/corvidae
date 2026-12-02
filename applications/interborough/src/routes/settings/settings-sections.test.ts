@@ -8,7 +8,7 @@ import { fireEvent, render } from '@testing-library/svelte';
 import { beforeEach, describe, expect, test } from 'bun:test';
 import { Window } from 'happy-dom';
 
-import { router } from '../../lib/router.svelte.ts';
+import { router } from '~/src/lib/router.svelte.ts';
 import SettingsSectionNav from './settings-section-nav.svelte';
 import { SETTINGS_SECTIONS } from './settings-sections.ts';
 

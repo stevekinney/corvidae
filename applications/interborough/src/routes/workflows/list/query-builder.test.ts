@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 
-import { appendAttributeFilter, parseAttributeFilters } from '../../../lib/attribute-filters.ts';
+import { appendAttributeFilter, parseAttributeFilters } from '~/src/lib/attribute-filters.ts';
 import {
   attributeFiltersToInvocationConditions,
   attributeFiltersToQueryConditionRows,

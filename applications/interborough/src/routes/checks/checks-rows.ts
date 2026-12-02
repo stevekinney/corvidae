@@ -14,17 +14,17 @@ import {
   CHECKS_COPY,
   type CheckSegment,
   type CheckTime,
-} from '../../app/copy/checks.ts';
+} from '~/src/application/copy/checks.ts';
 import {
   CHECK_OUTCOMES,
   type CheckFilter,
   type CheckKind,
   type CheckOutcome,
   type CheckRow,
-} from '../../lib/bureau-checks.ts';
-import { checkText } from '../../lib/check-text.ts';
-import { goalPath } from '../../lib/identifier-paths.ts';
-import { workflowDetailPath } from '../../lib/router.svelte.ts';
+} from '~/src/lib/bureau-checks.ts';
+import { checkText } from '~/src/lib/check-text.ts';
+import { goalPath } from '~/src/lib/identifier-paths.ts';
+import { workflowDetailPath } from '~/src/lib/router.svelte.ts';
 
 /** The filter the address holds. A value the address names that the page does not know is no filter. */
 export type ChecksFilter = {

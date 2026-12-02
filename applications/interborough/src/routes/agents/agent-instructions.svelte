@@ -20,12 +20,12 @@
   } from '@lostgradient/cinder';
   import { createQuery } from '@tanstack/svelte-query';
 
-  import { AGENT_PAGE_COPY } from '../../app/copy/agents.ts';
-  import { listAgentVersions, type AgentDetail } from '../../lib/agent-definitions.ts';
-  import { agentTabPath } from '../../lib/agent-paths.ts';
-  import { keyedByOccurrence } from '../../lib/list-keys.ts';
-  import { queryKeys } from '../../lib/query.ts';
-  import { router } from '../../lib/router.svelte.ts';
+  import { AGENT_PAGE_COPY } from '~/src/application/copy/agents.ts';
+  import { listAgentVersions, type AgentDetail } from '~/src/lib/agent-definitions.ts';
+  import { agentTabPath } from '~/src/lib/agent-paths.ts';
+  import { keyedByOccurrence } from '~/src/lib/list-keys.ts';
+  import { queryKeys } from '~/src/lib/query.ts';
+  import { router } from '~/src/lib/router.svelte.ts';
   import AgentPluginNote from './agent-plugin-note.svelte';
   import { referenceSizeText, versionLine } from './agent-presentation.ts';
 

@@ -8,11 +8,11 @@
  */
 import { schemaFormFieldLabel, type StatusDotStatus } from '@lostgradient/cinder';
 
-import { PLUGINS_COPY } from '../../../app/copy/plugins.ts';
-import { nameList } from '../../../app/copy/shared.ts';
-import { agentEditPath } from '../../../lib/agent-paths.ts';
-import type { PluginProblem, PluginStanding } from '../../../lib/host-plugins.ts';
-import { identifierOf } from './plugin-presentation.ts';
+import { PLUGINS_COPY } from '~/src/application/copy/plugins.ts';
+import { nameList } from '~/src/application/copy/shared.ts';
+import { agentEditPath } from '~/src/lib/agent-paths.ts';
+import type { PluginProblem, PluginStanding } from '~/src/lib/host-plugins.ts';
+import { identifierOf } from '~/src/lib/plugin-presentation.ts';
 
 /** What a problem's button does. */
 export type ProblemAction =

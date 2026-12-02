@@ -4,7 +4,7 @@
    * `/workflows/:workflow/run`, and `/workflows/:workflow/edit`. The outlet keys a route by its path, so each address mounts a page of
    * its own, and the pattern says which.
    */
-  import { router } from '../../lib/router.svelte.ts';
+  import { router } from '~/src/lib/router.svelte.ts';
   import WorkflowCreator from './workflow-creator.svelte';
   import WorkflowDetail from './workflow-detail.svelte';
   import InternalWorkflows from './internal-workflows.svelte';

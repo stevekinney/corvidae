@@ -32,7 +32,7 @@ import {
   type AgentOverridesInput,
   type AgentOverridesState,
   type AgentWriteResult,
-} from '../../lib/agent-definitions.ts';
+} from '~/src/lib/agent-definitions.ts';
 
 /** The definition of an agent as the tabs read it. */
 type Definition = NonNullable<AgentDetail['definition']>;

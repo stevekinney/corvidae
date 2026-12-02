@@ -43,20 +43,20 @@
   import { createQuery } from '@tanstack/svelte-query';
   import { tick, untrack, type Snippet } from 'svelte';
 
-  import { WORKFLOW_COPY } from '../../app/copy/workflows.ts';
-  import { agentLabel } from '../../lib/agent-label.ts';
-  import { readScheduleAttention } from '../../lib/bureau-attention.ts';
-  import { listAgents } from '../../lib/bureau-client.ts';
-  import { listContributedKinds } from '../../lib/bureau-plugin-kinds.ts';
-  import { readWorkflowCatalog, type WorkflowCatalog } from '../../lib/bureau-workflow-catalog.ts';
-  import ContributedConfigurationForm from '../../lib/contributed-configuration-form.svelte';
-  import { phoneViewport } from '../../lib/phone-viewport.svelte.ts';
-  import { queryKeys } from '../../lib/query.ts';
-  import { router } from '../../lib/router.svelte.ts';
-  import { workflowTypePath } from '../../lib/workflow-type-paths.ts';
-  import { browserTimeZone } from '../schedules/cadence.ts';
-  import { loadModelAgents } from '../schedules/schedule-row-context.ts';
-  import ScheduleWhen from '../schedules/schedule-when.svelte';
+  import { WORKFLOW_COPY } from '~/src/application/copy/workflows.ts';
+  import { agentLabel } from '~/src/lib/agent-label.ts';
+  import { readScheduleAttention } from '~/src/lib/bureau-attention.ts';
+  import { listAgents } from '~/src/lib/bureau-client.ts';
+  import { listContributedKinds } from '~/src/lib/bureau-plugin-kinds.ts';
+  import { readWorkflowCatalog, type WorkflowCatalog } from '~/src/lib/bureau-workflow-catalog.ts';
+  import ContributedConfigurationForm from '~/src/lib/contributed-configuration-form.svelte';
+  import { phoneViewport } from '~/src/lib/phone-viewport.svelte.ts';
+  import { queryKeys } from '~/src/lib/query.ts';
+  import { router } from '~/src/lib/router.svelte.ts';
+  import { workflowTypePath } from '~/src/lib/workflow-type-paths.ts';
+  import { browserTimeZone } from '~/src/routes/schedules/cadence.ts';
+  import { loadModelAgents } from '~/src/routes/schedules/schedule-row-context.ts';
+  import ScheduleWhen from '~/src/routes/schedules/schedule-when.svelte';
   import { ROOT_ADDRESS } from './workflow-builder-addresses.ts';
   import {
     provideBuilderHost,

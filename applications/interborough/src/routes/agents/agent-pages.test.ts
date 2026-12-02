@@ -2,19 +2,19 @@ import { quietFor } from '@lostgradient/testing/wait-until';
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 
-import { breadcrumbTrail } from '../../app/breadcrumbs.svelte.ts';
-import { ConnectionMonitor } from '../../app/connection.svelte.ts';
-import { AGENT_EDITOR_COPY } from '../../app/copy/agents.ts';
+import { breadcrumbTrail } from '~/src/application/breadcrumbs.svelte.ts';
+import { ConnectionMonitor } from '~/src/application/connection.svelte.ts';
+import { AGENT_EDITOR_COPY } from '~/src/application/copy/agents.ts';
 import {
   STUB_REMOTE_AGENT_DIRECTORY,
   StubFault,
   stubHostPaths,
   stubRemoteHostPaths,
-} from '../../lib/bureau-stub.test-support.ts';
-import { createQueryClient, queryKeys } from '../../lib/query.ts';
-import { router } from '../../lib/router.svelte.ts';
-import { AGENT, bureau, CONTEXT, landAt } from '../chat/pages.test-support.ts';
-import QueryPage from '../chat/query-page.test-harness.svelte';
+} from '~/src/lib/bureau-stub.test-support.ts';
+import QueryPage from '~/src/lib/query-page.test-harness.svelte';
+import { createQueryClient, queryKeys } from '~/src/lib/query.ts';
+import { AGENT, bureau, CONTEXT, landAt } from '~/src/lib/route-component.test-support.ts';
+import { router } from '~/src/lib/router.svelte.ts';
 import AgentDetail from './agent-detail.svelte';
 import AgentList from './agent-list.svelte';
 

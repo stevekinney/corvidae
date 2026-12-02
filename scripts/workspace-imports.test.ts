@@ -10,6 +10,11 @@ import {
   workspaceParentDirectories,
 } from './workspace-directories.ts';
 import { declaresImportSpecifier } from './workspace-exports';
+import {
+  isInsideDirectory,
+  readAliasTargets,
+  resolveAliasImport,
+} from './workspace-import-alias.ts';
 
 const root = join(import.meta.dir, '..');
 const standaloneFixtures = ['packages/velveteen/tests/reference'];
@@ -259,6 +264,27 @@ describe('workspace imports', () => {
     expect(() => assertExternalDeclaration('cloudflared-tools', {}, 'worker.ts')).toThrow();
     expect(() => assertExternalDeclaration('undeclared-package', {}, 'worker.ts')).toThrow();
   });
+  test('resolves a ~/ import through the workspace tsconfig paths and keeps every other import a package', () => {
+    const interborough = 'applications/interborough';
+    const targets = readAliasTargets(root, interborough);
+    expect(targets).toEqual(['./*']);
+    expect(resolveAliasImport('~/fixtures/service.ts', interborough, targets)).toBe(
+      `${interborough}/fixtures/service.ts`,
+    );
+    // A specifier that is not the alias, or a workspace that maps no alias, resolves to nothing.
+    expect(resolveAliasImport('@lostgradient/weft', interborough, targets)).toBeUndefined();
+    expect(readAliasTargets(root, 'packages/velveteen')).toEqual([]);
+    expect(resolveAliasImport('~/x.ts', 'packages/velveteen', [])).toBeUndefined();
+    // The alias stays a package named `~` where nothing maps it, and an undeclared one still fails.
+    expect(() => assertExternalDeclaration('~/x.ts', {}, 'consumer.ts')).toThrow();
+    expect(() => assertExternalDeclaration('undeclared-package', {}, 'consumer.ts')).toThrow();
+    // A mapping that leaves the workspace is caught by the containment check, not allowed through.
+    const escaped = resolveAliasImport('~/../../packages/x.ts', interborough, targets);
+    expect(escaped).toBe('packages/x.ts');
+    expect(isInsideDirectory(escaped!, interborough)).toBe(false);
+    expect(isInsideDirectory(`${interborough}/src/a.ts`, interborough)).toBe(true);
+    expect(isInsideDirectory(`${interborough}-other/a.ts`, interborough)).toBe(false);
+  });
   test('finds namespace exports and escaped require names without scanning examples or AMD calls', () => {
     const source = `
       export * as workflow from '@lostgradient/weft';
@@ -308,10 +334,9 @@ describe('workspace imports', () => {
           ...dependencies,
         };
       }
-      const sources = await readWorkspaceSources(
-        directory,
-        directory === '.' ? 'scripts' : directory,
-      );
+      const sourceTree = directory === '.' ? 'scripts' : directory;
+      const aliasTargets = readAliasTargets(root, directory);
+      const sources = await readWorkspaceSources(directory, sourceTree);
       for (const { file, source } of sources.filter(
         ({ file }) =>
           directory !== '.' || !(file.startsWith('browser-fixtures/') || file.startsWith('groom/')),
@@ -320,6 +345,16 @@ describe('workspace imports', () => {
           /^\s*\/\/\s*@ts-(?:nocheck|ignore)\b/m,
         );
         for (const name of importedPackageNames(source, file)) {
+          // A `~/` import is a file of the workspace's own tree through its tsconfig `paths`, so
+          // the package rules below apply to what it resolves to, never to a package named `~`.
+          const aliased = resolveAliasImport(name, directory, aliasTargets);
+          if (aliased !== undefined) {
+            expect(
+              isInsideDirectory(aliased, sourceTree),
+              `${directory}/${file} imports ${name}, which resolves to ${aliased} outside ${sourceTree}`,
+            ).toBe(true);
+            continue;
+          }
           expect(
             isFormerPackageName(name),
             `${directory}/${file} imports former package ${name}`,

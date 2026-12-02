@@ -17,19 +17,15 @@
 import type { APIRequestContext, Locator, Page, Route } from '@playwright/test';
 import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import {
-  SAMPLE_NOW,
-  SAMPLE_NOW_MILLISECONDS,
-  SAMPLE_TIME_ZONE,
-} from '../../fixtures/sample-now.ts';
+import { SAMPLE_NOW, SAMPLE_NOW_MILLISECONDS, SAMPLE_TIME_ZONE } from '~/fixtures/sample-now.ts';
 
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
-import { designReviewCaptureDirectory } from '../../scripts/environment-configuration.ts';
-import { AGENTS_COPY, AGENT_EDITOR_COPY, AGENT_PAGE_COPY } from '../../src/app/copy/agents.ts';
-import { MEMORY_COPY } from '../../src/app/copy/memory.ts';
-import { REVIEWS_COPY } from '../../src/app/copy/reviews.ts';
-import { CONNECTION_COPY } from '../../src/app/copy/views.ts';
-import { REVIEW_ALREADY_RESOLVED } from '../../src/lib/bureau-reviews.ts';
+import { designReviewCaptureDirectory } from '~/scripts/environment-configuration.ts';
+import { AGENTS_COPY, AGENT_EDITOR_COPY, AGENT_PAGE_COPY } from '~/src/application/copy/agents.ts';
+import { MEMORY_COPY } from '~/src/application/copy/memory.ts';
+import { REVIEWS_COPY } from '~/src/application/copy/reviews.ts';
+import { CONNECTION_COPY } from '~/src/application/copy/views.ts';
+import { REVIEW_ALREADY_RESOLVED } from '~/src/lib/bureau-reviews.ts';
 import {
   agentDirectory,
   bureau,

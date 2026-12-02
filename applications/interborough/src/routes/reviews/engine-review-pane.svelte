@@ -8,9 +8,9 @@
    */
   import { Badge, CopyButton, DescriptionList, RelativeTime } from '@lostgradient/cinder';
 
-  import { REVIEWS_COPY } from '../../app/copy/reviews.ts';
-  import type { EngineReview } from '../../lib/bureau-reviews.ts';
-  import type { ScopeGate } from '../../lib/scopes.svelte.ts';
+  import { REVIEWS_COPY } from '~/src/application/copy/reviews.ts';
+  import type { EngineReview } from '~/src/lib/bureau-reviews.ts';
+  import type { ScopeGate } from '~/src/lib/scopes.svelte.ts';
   import ArtifactView from './artifact-view.svelte';
   import ReviewDecisionForm, { type ReviewDecisionSubmission } from './review-decision-form.svelte';
   import WorkflowReviewBar from './workflow-review-bar.svelte';

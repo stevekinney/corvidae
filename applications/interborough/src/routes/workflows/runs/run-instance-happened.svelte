@@ -10,8 +10,8 @@
   import type { WorkflowState } from '@lostgradient/weft';
   import { TriangleAlert } from '@lucide/svelte';
 
-  import { RUN_DETAIL_COPY } from '../../../app/copy/runs.ts';
-  import { clockTimeWithSeconds } from '../../../lib/format/clock.ts';
+  import { RUN_DETAIL_COPY } from '~/src/application/copy/runs.ts';
+  import { clockTimeWithSeconds } from '~/src/lib/format/clock.ts';
   import {
     failureHeading,
     sentenceOf,
@@ -19,7 +19,7 @@
     type InstanceEntry,
     type InstanceProgress,
   } from './run-instance.ts';
-  import { oneLine } from '../../../lib/one-line.ts';
+  import { oneLine } from '~/src/lib/one-line.ts';
   import { durationWords } from './run-rows.ts';
   import RunFailureExplanation from './run-failure-explanation.svelte';
 

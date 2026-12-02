@@ -1,7 +1,7 @@
 <script lang="ts">
   import { getNavigationState } from '@lostgradient/velveteen/navigation';
   import { onDestroy, type Snippet } from 'svelte';
-  import { router } from '../lib/router.svelte.ts';
+  import { router } from '~/src/lib/router.svelte.ts';
 
   let { children }: { children: Snippet } = $props();
 

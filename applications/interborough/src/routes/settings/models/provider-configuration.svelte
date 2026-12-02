@@ -10,8 +10,8 @@
    */
   import { Callout, SectionHeading } from '@lostgradient/cinder';
 
-  import { MODELS_COPY } from '../../../app/copy/models.ts';
-  import ContributedConfigurationForm from '../../../lib/contributed-configuration-form.svelte';
+  import { MODELS_COPY } from '~/src/application/copy/models.ts';
+  import ContributedConfigurationForm from '~/src/lib/contributed-configuration-form.svelte';
   import type { ProviderConfigurationDraft } from './provider-configuration.svelte.ts';
 
   interface Props {

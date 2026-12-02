@@ -8,7 +8,7 @@ import {
 } from '@lostgradient/weft';
 import { QueryClient } from '@tanstack/svelte-query';
 
-import { AUTHORIZATION_SCOPES, type Principal } from '../../../lib/scopes.svelte.ts';
+import { AUTHORIZATION_SCOPES, type Principal } from '~/src/lib/scopes.svelte.ts';
 import RestartDialogHarness from './restart-dialog.test-harness.svelte';
 
 const BINDING = {

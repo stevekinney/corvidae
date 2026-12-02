@@ -9,15 +9,15 @@ import { fireEvent, render, waitFor } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { Window } from 'happy-dom';
 
-import { AGENT_EDITOR_COPY } from '../../app/copy/agents.ts';
-import { CAPABILITIES_COPY } from '../../app/copy/capabilities.ts';
+import { AGENT_EDITOR_COPY } from '~/src/application/copy/agents.ts';
+import { CAPABILITIES_COPY } from '~/src/application/copy/capabilities.ts';
 import {
   catalogFixture,
   installBureauStub,
   type BureauStub,
   type CatalogToolFixture,
-} from '../../lib/bureau-stub.test-support.ts';
-import { router } from '../../lib/router.svelte.ts';
+} from '~/src/lib/bureau-stub.test-support.ts';
+import { router } from '~/src/lib/router.svelte.ts';
 import { chooseModel } from './agent-editor-model-support.test-support.ts';
 import Harness from './agent-editor-test-harness.test-harness.svelte';
 

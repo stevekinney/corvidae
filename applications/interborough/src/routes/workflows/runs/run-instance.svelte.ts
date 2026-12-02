@@ -10,14 +10,14 @@
  */
 import { createQuery } from '@tanstack/svelte-query';
 
-import type { WorkflowRunHistoryEvent } from '../../../lib/workflow-files.ts';
+import type { WorkflowRunHistoryEvent } from '~/src/lib/workflow-files.ts';
 import {
   getWorkflowFile,
   getWorkflowRevisionSummary,
   getWorkflowRunHistory,
   listWorkflowVersionLabels,
-} from '../../../lib/workflow-files.ts';
-import { isBuiltInWorkflow, workflowTypeName } from '../../../lib/workflow-type-name.ts';
+} from '~/src/lib/workflow-files.ts';
+import { isBuiltInWorkflow, workflowTypeName } from '~/src/lib/workflow-type-name.ts';
 import {
   instanceProgress,
   stepsOfVersion,

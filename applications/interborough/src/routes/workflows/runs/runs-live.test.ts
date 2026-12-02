@@ -9,30 +9,27 @@ import { HttpClient } from '@lostgradient/weft';
 import { cleanup, render } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, jest, test } from 'bun:test';
 
-import { TASK_COPY } from '../../../app/copy/tasks.ts';
-import RouteOutletHarness from '../../../app/shell/route-outlet.test-harness.svelte';
+import { TASK_COPY } from '~/src/application/copy/tasks.ts';
+import RouteOutletHarness from '~/src/application/shell/route-outlet.test-harness.svelte';
 import {
   contextFixture,
   goalFixture,
   taskFixture,
-} from '../../../lib/bureau-fixtures.test-support.ts';
-import type { BureauCall } from '../../../lib/bureau-stub.test-support.ts';
-import type { TaskView } from '../../../lib/bureau-tasks.ts';
+} from '~/src/lib/bureau-fixtures.test-support.ts';
+import type { BureauCall } from '~/src/lib/bureau-stub.test-support.ts';
+import type { TaskView } from '~/src/lib/bureau-tasks.ts';
 import {
   emptyBureauWorld,
   installBureauWorld,
   snapshotElement,
   type BureauWorldStub,
-} from '../../../lib/bureau-world.test-support.ts';
-import { until } from '../../../lib/fake-timers.test-support.ts';
-import {
-  createLiveFeeds,
-  type LiveFeeds,
-} from '../../../lib/live-source/live-feeds.test-support.ts';
-import { router } from '../../../lib/router.svelte.ts';
-import { AUTHORIZATION_SCOPES } from '../../../lib/scopes.svelte.ts';
-import { landAt } from '../../chat/pages.test-support.ts';
-import { REVIEW_POLL_MILLISECONDS } from '../../reviews/reviews-data.ts';
+} from '~/src/lib/bureau-world.test-support.ts';
+import { until } from '~/src/lib/fake-timers.test-support.ts';
+import { createLiveFeeds, type LiveFeeds } from '~/src/lib/live-source/live-feeds.test-support.ts';
+import { landAt } from '~/src/lib/route-component.test-support.ts';
+import { router } from '~/src/lib/router.svelte.ts';
+import { AUTHORIZATION_SCOPES } from '~/src/lib/scopes.svelte.ts';
+import { REVIEW_POLL_MILLISECONDS } from '~/src/routes/reviews/reviews-data.ts';
 
 let stub: BureauWorldStub | undefined;
 let feeds: LiveFeeds | undefined;

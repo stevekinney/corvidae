@@ -9,13 +9,13 @@
  * The Bureau takes no actor that fits how people read one (an agent is no principal) and no text, so
  * Who and the search narrow the events already read (`narrowEvents`).
  */
-import { agentPath } from '../../lib/agent-paths.ts';
-import type { AuditActionKind } from '../../lib/audit-event-types.ts';
-import { AUDIT_ACTION_KINDS, auditTypesOfKind } from '../../lib/audit-event-types.ts';
-import type { AuditFilter } from '../../lib/bureau-audit.ts';
-import { chatSessionPath } from '../../lib/identifier-paths.ts';
-import { scheduleDetailPath, workflowDetailPath } from '../../lib/router.svelte.ts';
-import { workflowTypePath } from '../../lib/workflow-type-paths.ts';
+import { agentPath } from '~/src/lib/agent-paths.ts';
+import type { AuditActionKind } from '~/src/lib/audit-event-types.ts';
+import { AUDIT_ACTION_KINDS, auditTypesOfKind } from '~/src/lib/audit-event-types.ts';
+import type { AuditFilter } from '~/src/lib/bureau-audit.ts';
+import { chatSessionPath } from '~/src/lib/identifier-paths.ts';
+import { scheduleDetailPath, workflowDetailPath } from '~/src/lib/router.svelte.ts';
+import { workflowTypePath } from '~/src/lib/workflow-type-paths.ts';
 
 /** Who the Who select narrows to; the empty string is anyone. */
 export const AUDIT_ACTORS = ['you', 'agents', 'interborough'] as const;

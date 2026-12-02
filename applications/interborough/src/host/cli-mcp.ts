@@ -9,7 +9,7 @@
  * @module cli-mcp
  */
 
-import { mcpConnection, type McpConnection } from '../lib/mcp-connection.ts';
+import { mcpConnection, type McpConnection } from '~/src/lib/mcp-connection.ts';
 import type { CliTarget } from './cli-client-transport.ts';
 import type { CliCommandResult, Parsed } from './cli-client.ts';
 

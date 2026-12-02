@@ -39,12 +39,9 @@
   import type { SelectOption } from '@lostgradient/cinder';
   import type { HttpClient } from '@lostgradient/weft';
 
-  import type { WorkflowListQuery } from '../../../lib/filters.ts';
-  import type { ScopeGate } from '../../../lib/scopes.svelte.ts';
-  import {
-    EAGER_REVISION_HEDGE,
-    FRESH_START_REVISION_HEDGE,
-  } from '../../../lib/workflow-revision.ts';
+  import type { WorkflowListQuery } from '~/src/lib/filters.ts';
+  import type { ScopeGate } from '~/src/lib/scopes.svelte.ts';
+  import { EAGER_REVISION_HEDGE, FRESH_START_REVISION_HEDGE } from '~/src/lib/workflow-revision.ts';
   import BulkActionDialog from './bulk-action-dialog.svelte';
   import { BULK_FILTER_UNSCOPED_REASON, isBulkOperationScoped } from './bulk-filter-scope.ts';
   import { toBulkListFilterInput } from './bulk-list-filter.ts';

@@ -10,14 +10,14 @@
  */
 import { z } from 'zod';
 
-import { RUN_DETAIL_COPY } from '../../../app/copy/runs.ts';
-import { clockTime, clockTimeWithSeconds } from '../../../lib/format/clock.ts';
+import { RUN_DETAIL_COPY } from '~/src/application/copy/runs.ts';
+import { clockTime, clockTimeWithSeconds } from '~/src/lib/format/clock.ts';
 import {
   formatCallDuration,
   keyInput,
   recordedTiming,
   toolDisplayName,
-} from '../../chat/tool-activity.ts';
+} from '~/src/routes/chat/tool-activity.ts';
 import { toolCallsOfRun } from './run-tool-calls.ts';
 
 /** Where an entry stands: it happened, it is what the run is on now, or it is still to come. */

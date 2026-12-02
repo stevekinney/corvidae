@@ -9,20 +9,20 @@ import { cleanup, fireEvent, render, waitFor, within } from '@testing-library/sv
 import { afterEach, describe, expect, test } from 'bun:test';
 import { tick } from 'svelte';
 
-import { ConnectionMonitor } from '../../app/connection.svelte.ts';
-import { AGENT_EDITOR_COPY, AGENT_PAGE_COPY } from '../../app/copy/agents.ts';
-import type { AgentDefinitionInput, ToolApproval } from '../../lib/agent-definitions.ts';
-import type { Skill } from '../../lib/bureau-skills.ts';
+import { ConnectionMonitor } from '~/src/application/connection.svelte.ts';
+import { AGENT_EDITOR_COPY, AGENT_PAGE_COPY } from '~/src/application/copy/agents.ts';
+import type { AgentDefinitionInput, ToolApproval } from '~/src/lib/agent-definitions.ts';
+import type { Skill } from '~/src/lib/bureau-skills.ts';
 import {
   catalogFixture,
   faults,
   readyAgent,
   StubFault,
-} from '../../lib/bureau-stub.test-support.ts';
-import { createQueryClient, queryKeys } from '../../lib/query.ts';
-import { LIMIT_BOUNDS } from '../agent-editor/agent-editor-state.svelte.ts';
-import { AGENT, bureau, landAt } from '../chat/pages.test-support.ts';
-import QueryPage from '../chat/query-page.test-harness.svelte';
+} from '~/src/lib/bureau-stub.test-support.ts';
+import QueryPage from '~/src/lib/query-page.test-harness.svelte';
+import { createQueryClient, queryKeys } from '~/src/lib/query.ts';
+import { AGENT, bureau, landAt } from '~/src/lib/route-component.test-support.ts';
+import { LIMIT_BOUNDS } from '~/src/routes/agent-editor/agent-editor-state.svelte.ts';
 import {
   AgentAccessState,
   groupAccessRows,

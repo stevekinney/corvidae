@@ -7,9 +7,9 @@
    * `attributes:read` (and `attributes:write` to edit); the rest need only the read of the run.
    */
   import { Stack } from '@lostgradient/cinder';
-  import type { WorkflowReadState as WorkflowState } from '../../../lib/client.ts';
+  import type { WorkflowReadState as WorkflowState } from '~/src/lib/client.ts';
 
-  import { getPrincipalStore } from '../../../lib/scopes.svelte.ts';
+  import { getPrincipalStore } from '~/src/lib/scopes.svelte.ts';
   import AttributesPanel from '../detail/attributes/attributes-panel.svelte';
   import LineagePanel from '../detail/lineage-panel.svelte';
   import WorkerBindingPanel from '../detail/worker-binding-panel.svelte';

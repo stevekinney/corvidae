@@ -14,14 +14,10 @@
 import type { Locator, Page, Route, TestInfo } from '@playwright/test';
 
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
-import {
-  SAMPLE_NOW,
-  SAMPLE_NOW_MILLISECONDS,
-  SAMPLE_TIME_ZONE,
-} from '../../fixtures/sample-now.ts';
-import { readSampleWorldRecords } from '../../fixtures/sample-world-records.ts';
-import { designReviewCaptureDirectory } from '../../scripts/environment-configuration.ts';
-import { SIGNAL_WAIT_WORD } from '../../src/app/copy/tasks.ts';
+import { SAMPLE_NOW, SAMPLE_NOW_MILLISECONDS, SAMPLE_TIME_ZONE } from '~/fixtures/sample-now.ts';
+import { readSampleWorldRecords } from '~/fixtures/sample-world-records.ts';
+import { designReviewCaptureDirectory } from '~/scripts/environment-configuration.ts';
+import { SIGNAL_WAIT_WORD } from '~/src/application/copy/tasks.ts';
 import { assertedWidths } from './asserted-widths.ts';
 import { rewriteBureauAnswer } from './bureau-answer-support.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
@@ -54,9 +50,78 @@ test('Cinder choice facet control on Runs /runs', async ({ page }) => {
     source: SOURCE,
   });
 });
-const WIDTHS = assertedWidths([1280, 375] as const);
+const WIDTHS = assertedWidths([1280, 1920, 375] as const);
 /** Every request the page makes of the host, which a test takes away to make the server stop answering. */
 const HOST_REQUESTS = /\/(v1|bureau|api)\/|\/jsonrpc$/;
+
+test('/runs cost text shares a trailing edge on desktop and stays visible on a phone', async ({
+  page,
+}) => {
+  const costs = [12.3456, 0.0042, 3.4];
+  await page.route('**/jsonrpc', async (route) => {
+    const body = JSON.parse(route.request().postData() ?? '{}') as {
+      method?: string;
+      params?: Record<string, unknown>;
+    };
+    if (body.method !== 'bureau.tasks.list') return route.fallback();
+    const response = await route.fetch();
+    const answer = (await response.json()) as {
+      result?: { tasks?: Array<Record<string, unknown>> };
+    };
+    const tasks = costs.map((costUsd, index) => {
+      const at = `2026-11-02T16:${String(45 - index).padStart(2, '0')}:00.000Z`;
+      return {
+        id: `run-cost-edge-${index}`,
+        contextId: `run-cost-edge-${index}`,
+        agentName: 'tool-runner',
+        owner: 'anonymous:local',
+        actor: null,
+        kind: 'chat',
+        origin: { kind: 'api' },
+        status: 'completed',
+        finishReason: 'stop',
+        statusMessage: null,
+        createdAt: at,
+        updatedAt: at,
+        cleanup: null,
+        openWaits: [],
+        usage: { promptTokens: 8, completionTokens: 2, totalTokens: 10, costUsd },
+      };
+    });
+    await route.fulfill({
+      response,
+      json: {
+        ...answer,
+        result: { ...answer.result, tasks: [...tasks, ...(answer.result?.tasks ?? [])] },
+      },
+    });
+  });
+  for (const width of [1280, 1920, 375]) {
+    await openRuns(page, width);
+    const selectors = costs.map(
+      (_, index) => `main [data-run="run-cost-edge-${index}"] [data-testid="run-cost"]`,
+    );
+    for (const selector of selectors) await expect(page.locator(selector)).toBeVisible();
+    if (width === 375) {
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= document.documentElement.clientWidth,
+        ),
+      ).toBe(true);
+      continue;
+    }
+    const edges = await page.locator(selectors.join(', ')).evaluateAll((elements) =>
+      elements.map((element) => {
+        const range = document.createRange();
+        range.selectNodeContents(element);
+        return range.getBoundingClientRect().right;
+      }),
+    );
+    expect(edges).toHaveLength(costs.length);
+    console.log(`Runs cost text right edges at ${width}px: ${edges.join(', ')}`);
+    expect(Math.max(...edges) - Math.min(...edges)).toBeLessThanOrEqual(0.5);
+  }
+});
 
 /**
  * The runs the sample world holds, as the segments count them and PageRuns draws them (owner
@@ -295,6 +360,21 @@ test.describe('/runs: the list on a phone, a tablet and in the dark', () => {
       () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
     );
     expect(scrolls, 'the page never scrolls sideways').toBe(false);
+    const geometry = await readBoxes(page, {
+      outlet: page.locator('.weft-shell-outlet'),
+      start: headerCreate(page),
+      filter: filterBar(page).getByRole('button', { name: 'Filter' }),
+    });
+    process.stdout.write(`COR-2880 /runs at 375px ${JSON.stringify(geometry)}\n`);
+    for (const action of [geometry.start, geometry.filter]) {
+      expect(action.x).toBeGreaterThanOrEqual(geometry.outlet.x - 1);
+      expect(action.x + action.width).toBeLessThanOrEqual(
+        geometry.outlet.x + geometry.outlet.width + 1,
+      );
+    }
+    expect(
+      await main.evaluate((element) => element.scrollWidth - element.clientWidth),
+    ).toBeLessThanOrEqual(0);
     await expectCompactMissedRuns(page, 375, testInfo);
     await expectGroupRowOnOneLine(page);
     await captureForDesignReview(page, { route: '/runs', state: 'ready', source: SOURCE });

@@ -11,7 +11,7 @@
    * shared. A row is one link to the schedule, whose own page pauses, edits and deletes it, so the
    * rows carry no actions. The header's "+" makes a schedule, and is gated on `schedules:write`.
    *
-   * The page keeps its header in every state, so it draws its own (`ownsStates` in `app/views.ts`):
+   * The page keeps its header in every state, so it draws its own (`ownsStates` in `application/views.ts`):
    * nothing yet is an empty state that is the page, with no filter bar and the one primary "New
    * schedule"; filters that match nothing keep the filter bar over a "Clear filters" state; a read
    * in progress shows placeholders after 300 ms; a read that failed with nothing to show is a full
@@ -45,19 +45,19 @@
     CONNECTION_RETRY_LABEL,
     connectionBannerPreset,
     getConnection,
-  } from '../../app/connection.svelte.ts';
-  import { CONNECTION_COPY, RETRY_LABEL } from '../../app/copy/views.ts';
-  import { SCHEDULE_COPY } from '../../app/copy/schedules.ts';
-  import ListPageEmpty from '../../app/list-page-empty.svelte';
-  import { restartActivity } from '../../app/restart/host-restart-flow.svelte.ts';
-  import { agentLabel } from '../../lib/agent-label.ts';
-  import { getClient } from '../../lib/client.ts';
-  import { faultErrorStateAdvice } from '../../lib/faults.ts';
-  import { phoneViewport } from '../../lib/phone-viewport.svelte.ts';
-  import { queryKeys } from '../../lib/query.ts';
-  import { router, scheduleCreatePath } from '../../lib/router.svelte.ts';
-  import { getPrincipalStore, principalQueryScope, scopeGate } from '../../lib/scopes.svelte.ts';
-  import { waitingReviewsQuery } from '../reviews/reviews-data.ts';
+  } from '~/src/application/connection.svelte.ts';
+  import { CONNECTION_COPY, RETRY_LABEL } from '~/src/application/copy/views.ts';
+  import { SCHEDULE_COPY } from '~/src/application/copy/schedules.ts';
+  import ListPageEmpty from '~/src/application/list-page-empty.svelte';
+  import { restartActivity } from '~/src/application/restart/host-restart-flow.svelte.ts';
+  import { agentLabel } from '~/src/lib/agent-label.ts';
+  import { getClient } from '~/src/lib/client.ts';
+  import { faultErrorStateAdvice } from '~/src/lib/faults.ts';
+  import { phoneViewport } from '~/src/lib/phone-viewport.svelte.ts';
+  import { queryKeys } from '~/src/lib/query.ts';
+  import { router, scheduleCreatePath } from '~/src/lib/router.svelte.ts';
+  import { getPrincipalStore, principalQueryScope, scopeGate } from '~/src/lib/scopes.svelte.ts';
+  import { waitingReviewsQuery } from '~/src/routes/reviews/reviews-data.ts';
   import FaultBanner from './fault-banner.svelte';
   import { OVERLAY_FAILURE } from './overlay-failure.ts';
   import { useScheduleOverlay } from './overlay-query.svelte.ts';

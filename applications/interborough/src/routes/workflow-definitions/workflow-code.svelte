@@ -22,15 +22,15 @@
   import { createQuery } from '@tanstack/svelte-query';
   import { MediaQuery } from 'svelte/reactivity';
 
-  import { RETRY_LABEL } from '../../app/copy/views.ts';
-  import { WORKFLOW_COPY } from '../../app/copy/workflows.ts';
-  import { classifyFault } from '../../lib/faults.ts';
-  import { queryKeys } from '../../lib/query.ts';
+  import { RETRY_LABEL } from '~/src/application/copy/views.ts';
+  import { WORKFLOW_COPY } from '~/src/application/copy/workflows.ts';
+  import { classifyFault } from '~/src/lib/faults.ts';
+  import { queryKeys } from '~/src/lib/query.ts';
   import {
     getCodeWorkflow,
     type WorkflowDocument,
     type WorkflowProblem,
-  } from '../../lib/workflow-files.ts';
+  } from '~/src/lib/workflow-files.ts';
   import WorkflowFileProblem from './workflow-file-problem.svelte';
   import { stepRows } from './workflow-page-presentation.ts';
   import { locateJsonProblem } from '@lostgradient/bureau/workflow-json';

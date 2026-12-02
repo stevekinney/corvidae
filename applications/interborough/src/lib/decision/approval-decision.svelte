@@ -13,8 +13,8 @@
   import { ShieldAlert, ShieldQuestion, SquareTerminal } from '@lucide/svelte';
   import type { Snippet } from 'svelte';
 
-  import { CHAT_COPY } from '../../app/copy/chat.ts';
-  import { REVIEWS_COPY } from '../../app/copy/reviews.ts';
+  import { CHAT_COPY } from '~/src/application/copy/chat.ts';
+  import { REVIEWS_COPY } from '~/src/application/copy/reviews.ts';
   import IdentifierText from '../identifier-text.svelte';
 
   interface ApprovalDecisionProps {

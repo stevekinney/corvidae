@@ -5,7 +5,7 @@
    */
   import type { ComponentProps } from 'svelte';
 
-  import ToastHost, { provideToastHost } from '../../../app/toast-host.svelte';
+  import ToastHost, { provideToastHost } from '~/src/application/toast-host.svelte';
   import PluginProblemCard from './plugin-problem-card.svelte';
 
   let props: ComponentProps<typeof PluginProblemCard> = $props();

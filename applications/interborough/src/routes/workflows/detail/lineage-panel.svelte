@@ -125,26 +125,23 @@
   import { Badge, Button, CopyButton, Section, Skeleton, Tooltip } from '@lostgradient/cinder';
   import { createQuery } from '@tanstack/svelte-query';
   import type { HttpClient } from '@lostgradient/weft';
-  import {
-    fetchWorkflowState,
-    type WorkflowReadState as WorkflowState,
-  } from '../../../lib/client.ts';
+  import { fetchWorkflowState, type WorkflowReadState as WorkflowState } from '~/src/lib/client.ts';
   import { ArrowRight, CalendarClock, GitFork } from '@lucide/svelte';
 
-  import { RUN_COMPARISON_COPY, RUN_PAGE_COPY } from '../../../app/copy/runs.ts';
-  import { formatRelativeTime, truncateId } from '../../../lib/format/index.ts';
-  import { queryKeys } from '../../../lib/query.ts';
+  import { RUN_COMPARISON_COPY, RUN_PAGE_COPY } from '~/src/application/copy/runs.ts';
+  import { formatRelativeTime, truncateId } from '~/src/lib/format/index.ts';
+  import { queryKeys } from '~/src/lib/query.ts';
   import {
     getPrincipalStore,
     hasPrincipalStore,
     principalQueryScope,
-  } from '../../../lib/scopes.svelte.ts';
-  import { router, scheduleDetailPath, workflowDetailPath } from '../../../lib/router.svelte.ts';
+  } from '~/src/lib/scopes.svelte.ts';
+  import { router, scheduleDetailPath, workflowDetailPath } from '~/src/lib/router.svelte.ts';
   import {
     EAGER_REVISION_HEDGE,
     FRESH_START_REVISION_HEDGE,
     type WorkflowActiveRevisionClient,
-  } from '../../../lib/workflow-revision.ts';
+  } from '~/src/lib/workflow-revision.ts';
   import ForkComparison from './checkpoints/fork-comparison.svelte';
   import type { ForkComparisonClient } from './checkpoints/fork-comparison-data.ts';
   import { workflowStatusBadge } from '../list/workflow-status-badge.ts';

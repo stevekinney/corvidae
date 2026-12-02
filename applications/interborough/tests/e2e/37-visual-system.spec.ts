@@ -7,8 +7,8 @@
 import type { Page } from '@playwright/test';
 
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
-import { routes } from '../../src/app/routes.ts';
-import { pageWidth, VIEW_NAMES } from '../../src/app/views.ts';
+import { routes } from '~/src/application/routes.ts';
+import { pageWidth, VIEW_NAMES } from '~/src/application/views.ts';
 import { approveThroughMount, conversation, newThreadId, runToEnd } from './chat-support.ts';
 import { E2E_BUREAU_URL } from './e2e-constants.ts';
 import { expandToolCalls } from './expand-tool-calls.ts';

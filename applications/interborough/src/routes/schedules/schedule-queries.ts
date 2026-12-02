@@ -31,8 +31,8 @@ import { HttpClientError, isWeftErrorCode } from '@lostgradient/weft/client';
 
 import type { QueryKey } from '@tanstack/svelte-query';
 
-import type { MissedFire, RunNowOutcome } from '../../lib/bureau-schedules.ts';
-import { faultAdviceOf } from '../../lib/faults.ts';
+import type { MissedFire, RunNowOutcome } from '~/src/lib/bureau-schedules.ts';
+import { faultAdviceOf } from '~/src/lib/faults.ts';
 
 export function scheduleDetailQueryKey(id: string): QueryKey {
   return ['schedules', 'detail', id] as const;

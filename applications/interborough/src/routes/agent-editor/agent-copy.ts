@@ -5,12 +5,12 @@
  * `codeDefinition` (what the agent states about itself) is read as one; it states no approvals or
  * budgets, so the copy has none. Nothing is written until the person saves the form.
  */
-import { AGENT_EDITOR_COPY } from '../../app/copy/agents.ts';
+import { AGENT_EDITOR_COPY } from '~/src/application/copy/agents.ts';
 import {
   AGENT_IDENTIFIER_MAX_LENGTH,
   AGENT_IDENTIFIER_PATTERN,
   type AgentDetail,
-} from '../../lib/agent-definitions.ts';
+} from '~/src/lib/agent-definitions.ts';
 import type { DefinitionSeed } from './agent-editor-state.svelte.ts';
 
 /** The suffix a copy's identifier and name start with, so the copy is not mistaken for the original. */

@@ -5,7 +5,7 @@
  * the current snapshot's hashes arrive, and never reads hashes computed for a
  * different snapshot.
  */
-import type { RegistrySnapshotSource } from '../system/registry-view.ts';
+import type { RegistrySnapshotSource } from '~/src/routes/system/registry-view.ts';
 import {
   registryActivityContractHashes,
   type RegistryActivityHashes,

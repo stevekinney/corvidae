@@ -19,7 +19,7 @@ import {
 const FILE = 'applications/interborough/src/routes/agents/example.svelte';
 const modules: CopyModules = new Map([
   [
-    'applications/interborough/src/app/copy/agents',
+    'applications/interborough/src/application/copy/agents',
     {
       AGENT_PAGE_COPY: {
         settings: { deleteDialog: { confirm: 'Delete agent' }, reset: 'Reset filters' },
@@ -34,7 +34,7 @@ const modules: CopyModules = new Map([
 const find = (markup: string, script = '') =>
   findDestructiveActions(`<script lang="ts">\n${script}\n</script>\n${markup}`, FILE, modules);
 
-const IMPORT = "import { AGENT_PAGE_COPY } from '../../app/copy/agents.ts';";
+const IMPORT = "import { AGENT_PAGE_COPY } from '../../application/copy/agents.ts';";
 const ALIAS = `${IMPORT}\nconst copy = AGENT_PAGE_COPY.settings;`;
 
 beforeEach(() => {
@@ -58,6 +58,14 @@ describe('destructive actions look dangerous', () => {
     expect(find('<ConfirmDialog confirmLabel="Purge" destructive={false} />')).toHaveLength(1);
     expect(find('<InlineConfirm confirmLabel="Delete it" destructive />')).toEqual([]);
     expect(find('<ConfirmDialog confirmLabel="Wipe" destructive={true} />')).toEqual([]);
+  });
+
+  test('resolves a copy import written with the `~/` application alias', () => {
+    const aliased = "import { AGENT_PAGE_COPY } from '~/src/application/copy/agents.ts';";
+    expect(find('<ConfirmDialog confirmLabel={AGENT_PAGE_COPY.discard} />', aliased)).toEqual([]);
+    expect(
+      find('<Button variant="secondary" label={AGENT_PAGE_COPY.remove} />', aliased),
+    ).toHaveLength(1);
   });
 
   test('resolves a direct copy path', () => {

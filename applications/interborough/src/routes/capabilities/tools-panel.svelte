@@ -17,13 +17,13 @@
   } from '@lostgradient/cinder';
   import { createQuery } from '@tanstack/svelte-query';
 
-  import { CAPABILITIES_COPY } from '../../app/copy/capabilities.ts';
-  import { RETRY_LABEL } from '../../app/copy/views.ts';
-  import { getAgentCatalog } from '../../lib/agent-definitions.ts';
-  import { getPlugins } from '../../lib/host-plugins.ts';
-  import { getToolSources } from '../../lib/host-tool-sources.ts';
-  import { queryKeys } from '../../lib/query.ts';
-  import { router } from '../../lib/router.svelte.ts';
+  import { CAPABILITIES_COPY } from '~/src/application/copy/capabilities.ts';
+  import { RETRY_LABEL } from '~/src/application/copy/views.ts';
+  import { getAgentCatalog } from '~/src/lib/agent-definitions.ts';
+  import { getPlugins } from '~/src/lib/host-plugins.ts';
+  import { getToolSources } from '~/src/lib/host-tool-sources.ts';
+  import { queryKeys } from '~/src/lib/query.ts';
+  import { router } from '~/src/lib/router.svelte.ts';
   import {
     GROUP_TOOLS_FROM,
     groupToolsBySource,
@@ -35,12 +35,12 @@
     toolSummary,
     type ShownTool,
   } from './capability-presentation.ts';
-  import { routerSelectionLocationFor } from '../../lib/router-selection-location.ts';
+  import { routerSelectionLocationFor } from '~/src/lib/router-selection-location.ts';
   import CapabilitiesLoading from './capabilities-loading.svelte';
   import ToolBadge from './tool-badge.svelte';
   import ToolDetail from './tool-detail.svelte';
   import ToolPageState from './tool-page-state.svelte';
-  import ListPageEmpty from '../../app/list-page-empty.svelte';
+  import ListPageEmpty from '~/src/application/list-page-empty.svelte';
 
   interface Props {
     /** Opens the Connect tools page, the first-use state's one action. */

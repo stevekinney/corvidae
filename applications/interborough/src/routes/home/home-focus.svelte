@@ -16,10 +16,10 @@
    */
   import { Link, Skeleton, Spotlight } from '@lostgradient/cinder';
 
-  import { HOME_COPY } from '../../app/copy/home.ts';
-  import QuietLine from '../../lib/quiet-line.svelte';
-  import { router } from '../../lib/router.svelte.ts';
-  import { waitingReviewsQuery } from '../reviews/reviews-data.ts';
+  import { HOME_COPY } from '~/src/application/copy/home.ts';
+  import QuietLine from '~/src/lib/quiet-line.svelte';
+  import { router } from '~/src/lib/router.svelte.ts';
+  import { waitingReviewsQuery } from '~/src/routes/reviews/reviews-data.ts';
   import { needsYouRows } from './home-rows.ts';
 
   const reviews = waitingReviewsQuery();

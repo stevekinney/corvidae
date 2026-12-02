@@ -18,8 +18,8 @@
     Tooltip,
   } from '@lostgradient/cinder';
 
-  import { formatRelativeTime, truncateId } from '../../lib/format/index.ts';
-  import type { ScopeGate } from '../../lib/scopes.svelte.ts';
+  import { formatRelativeTime, truncateId } from '~/src/lib/format/index.ts';
+  import type { ScopeGate } from '~/src/lib/scopes.svelte.ts';
   import type { DeploymentOverview } from './deployments-data.ts';
   import {
     formatBasisPoints,

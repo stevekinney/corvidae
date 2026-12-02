@@ -23,7 +23,7 @@ import {
   startOAuthMcpServer,
   type OAuthMcpServer,
   type TestServer,
-} from '../../src/host/tool-source-servers.test-support.ts';
+} from '~/src/host/tool-source-servers.test-support.ts';
 import { E2E_CONNECT_TOKEN } from './e2e-constants.ts';
 
 /** The addresses of the servers the connect specification connects to. */
