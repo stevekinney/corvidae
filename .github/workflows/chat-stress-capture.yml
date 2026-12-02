@@ -1,7 +1,7 @@
 # Runs the Chat stress capture (`testing/browser-fixtures/scripts/capture-chat-stress.ts`,
 # `documentation/repository/chat-stress-capture.md`) on a GitHub runner and uploads its gallery,
 # manifest, summary and source identity (the captured SHA), so the 425 primaries of the 85 cases at the
-# five default profiles have a hosted path instead of a developer host (COR-2728):
+# five default profiles (510 with `supplemental`, which adds a sixth) have a hosted path instead of a developer host (COR-2728):
 #
 #   gh workflow run chat-stress-capture.yml --ref <branch>
 #   gh run download <run id> --name chat-stress-capture-<run id> --dir tmp/chat-stress/<run id>
@@ -28,6 +28,11 @@ on:
 
 permissions:
   contents: read
+
+# A second dispatch for the same ref waits for the first, so a capture is never cut short.
+concurrency:
+  group: chat-stress-capture-${{ github.ref }}
+  cancel-in-progress: false
 
 env:
   TURBO_TELEMETRY_DISABLED: '1'
@@ -81,6 +86,9 @@ jobs:
         continue-on-error: true
         with:
           name: chat-stress-capture-${{ github.run_id }}
-          path: chat-stress-capture/
+          # The gallery reads only the images beside it, so the built host (`build/`) stays out.
+          path: |
+            chat-stress-capture/
+            !chat-stress-capture/build/
           retention-days: 7
           if-no-files-found: warn
