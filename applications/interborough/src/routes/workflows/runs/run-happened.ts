@@ -36,6 +36,16 @@ export type HappenedEntry = {
   readonly state: HappenedState;
 };
 
+/** A recorded progress milestone a generator attaches to its completed assistant row. */
+type RunPhase = {
+  /** Stable among repeated phase names and assistant rows of the same run. */
+  readonly key: string;
+  readonly id: string;
+  readonly title: string;
+  readonly detail: string;
+  readonly offsetMilliseconds: number;
+};
+
 /** What the entries are made from. */
 export type HappenedInput = {
   readonly runId: string;
@@ -61,7 +71,31 @@ const assistantRow = z.object({
   role: z.literal('assistant'),
   createdAt: timeOf,
   toolCalls: z.array(z.object({ id: z.string() })).optional(),
+  metadata: z.record(z.string(), z.unknown()).optional(),
 });
+
+const runPhaseSchema = z.object({
+  id: z.string().min(1),
+  title: z.string().min(1),
+  detail: z.string().min(1),
+  offsetMilliseconds: z.number().nonnegative(),
+});
+
+function phasesOfRun(runId: string, messages: readonly unknown[]): readonly RunPhase[] {
+  const phases: RunPhase[] = [];
+  for (const message of messages) {
+    const assistant = assistantRow.safeParse(message);
+    if (!assistant.success || !assistant.data.id.startsWith(`${runId}:`)) continue;
+    const parsed = z
+      .array(runPhaseSchema)
+      .safeParse(assistant.data.metadata?.['interborough:runPhases']);
+    if (!parsed.success) continue;
+    parsed.data.forEach((phase, index) => {
+      phases.push({ ...phase, key: `phase:${assistant.data.id}:${phase.id}:${index}` });
+    });
+  }
+  return phases.sort((left, right) => left.offsetMilliseconds - right.offsetMilliseconds);
+}
 const toolRow = z.object({
   id: z.string(),
   role: z.literal('tool'),
@@ -126,15 +160,21 @@ function offsetOf(at: number | undefined, startedAt: number): number | undefined
 /**
  * What happened in the run, in order. The first entry is always the start.
  *
- * Bureau persists the run's assistant and tool rows, including tool timings, but it does not
- * persist a task-phase record for prose work such as drafting. This view therefore lists only
- * recorded calls and terminal state. A cancellation must not create an inferred drafting entry.
+ * Bureau persists the run's assistant and tool rows, including tool timings. A generator can
+ * attach completed progress phases to its committed assistant row, which this view renders as
+ * recorded work rather than inferring prose work from a terminal state. A cancellation must not
+ * create an inferred drafting entry.
  */
 export function happenedOfRun(input: HappenedInput): HappenedEntry[] {
   const copy = RUN_DETAIL_COPY.happened;
   const { startedAt, waiting, over, zone } = input;
   const times = timesOfThread(input.runId, input.messages);
   const calls = toolCallsOfRun(input.runId, input.messages);
+  const endOffset =
+    input.over && input.ended !== undefined ? offsetOf(input.ended.at, startedAt) : undefined;
+  const phases = phasesOfRun(input.runId, input.messages).filter(
+    (phase) => endOffset === undefined || phase.offsetMilliseconds <= endOffset,
+  );
 
   const entries: HappenedEntry[] = [
     {
@@ -149,12 +189,20 @@ export function happenedOfRun(input: HappenedInput): HappenedEntry[] {
     },
   ];
 
+  const activity: HappenedEntry[] = phases.map((phase) => ({
+    key: phase.key,
+    title: phase.title,
+    detail: phase.detail,
+    offsetMilliseconds: phase.offsetMilliseconds,
+    state: 'done',
+  }));
+
   let askedApproval = false;
   for (const call of calls) {
     const offsetMilliseconds = offsetOf(times.callStarts.get(call.callId), startedAt);
     if (call.state === 'needs-you') {
       askedApproval = true;
-      entries.push({
+      activity.push({
         key: `call:${call.callId}`,
         title: copy.askedApproval,
         offsetMilliseconds,
@@ -166,7 +214,7 @@ export function happenedOfRun(input: HappenedInput): HappenedEntry[] {
     const name = toolDisplayName(call.name);
     const subject = keyInput(call.arguments);
     const duration = times.callDurations.get(call.callId);
-    entries.push({
+    activity.push({
       key: `call:${call.callId}`,
       title: subject === '' ? name : `${name} ${subject}`,
       offsetMilliseconds,
@@ -174,6 +222,13 @@ export function happenedOfRun(input: HappenedInput): HappenedEntry[] {
       state: call.state === 'running' ? 'current' : 'done',
     });
   }
+
+  activity.sort(
+    (left, right) =>
+      (left.offsetMilliseconds ?? Number.POSITIVE_INFINITY) -
+      (right.offsetMilliseconds ?? Number.POSITIVE_INFINITY),
+  );
+  entries.push(...activity);
 
   if (waiting === 'approval' && !askedApproval) {
     entries.push({

@@ -118,7 +118,8 @@ for (const theme of ['light', 'dark'] as const) {
           .locator('.cinder-schema-view__row:not(.cinder-schema-view__row--header)')
           .first();
         await expect(first.locator('.cinder-schema-view__label')).toHaveText('Repository');
-        await expect(first.locator('.cinder-schema-view__type')).toHaveText('text');
+        // The first field is a `uri` string, and a known format reads as its own word.
+        await expect(first.locator('.cinder-schema-view__type')).toHaveText('link');
         const geometry = await first.evaluate((row) => {
           const box = (selector: string) => {
             const element = row.querySelector(selector);
