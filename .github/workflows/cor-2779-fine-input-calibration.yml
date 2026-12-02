@@ -1,0 +1,121 @@
+name: COR-2779 paired fine-pointer hit-region mechanics
+on:
+  push:
+    branches: [yes-chef/evidence/cor-2779-fine-hit-mechanics-7427aa6b]
+permissions:
+  contents: read
+jobs:
+  calibration:
+    name: Observe actual mouse coordinates (${{ matrix.arm }})
+    runs-on: ubuntu-24.04-arm
+    container: mcr.microsoft.com/playwright:v1.63.0-jammy
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arm: base
+            revision: 7427aa6b6889deddb535becb0dffc7b4ee681602
+          - arm: candidate
+            revision: 7723dd5f5c4ab9bde4a99376daa9e63f33ac79fb
+    steps:
+      - run: apt-get update && apt-get install -y --no-install-recommends git unzip make g++ python3
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ matrix.revision }}
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version-file: package.json
+      - run: bun install --frozen-lockfile
+      - run: bunx turbo run metadata && bun testing/browser-fixtures/scripts/prepare-manifest.ts
+      - name: Read rendered bounds and real pointer ownership
+        shell: bash
+        env:
+          EXPECTED: ${{ matrix.revision }}
+        run: |
+          set -euo pipefail
+          git config --global --add safe.directory "$PWD"
+          test "$(git rev-parse HEAD)" = "$EXPECTED"
+          test -z "$(git status --porcelain)"
+          export BROWSER_FIXTURE_MANIFEST="$PWD/testing/browser-fixtures/.playwright/manifest.json"
+          export CAPTURE_OUTPUT="$RUNNER_TEMP/cor-2779-fine"
+          mkdir -p "$CAPTURE_OUTPUT"
+          git rev-parse HEAD 'HEAD^{tree}' > "$CAPTURE_OUTPUT/identity"
+          cd testing/browser-fixtures
+          bun scripts/serve.ts --port 4189 > "$CAPTURE_OUTPUT/server.log" 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 45); do
+            if curl -fsS http://127.0.0.1:4189/ready >/dev/null 2>&1; then break; fi
+            kill -0 "$server"
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:4189/ready >/dev/null
+          cat > .yes-chef-fine.ts <<'TYPESCRIPT'
+          import { chromium } from '@playwright/test';
+          import { fixtureRoute } from '@lostgradient/testing/playwright/overlay-fixture';
+          const browser = await chromium.launch();
+          const result = [];
+          try {
+            for (const width of [768, 1280]) {
+              for (const scale of [1]) {
+                const context = await browser.newContext({ viewport: { width, height: 844 }, deviceScaleFactor: scale });
+                try {
+                  const page = await context.newPage();
+                  await page.goto('http://127.0.0.1:4189' + fixtureRoute('breadcrumbs') + '&overflow=1');
+                  const trail = page.getByTestId('overflow-trail');
+                  const button = trail.getByRole('button', { name: 'Show earlier pages' });
+                  await button.waitFor();
+                  await page.evaluate(() => document.fonts.ready);
+                  await page.evaluate(() => {
+                    document.addEventListener('click', (event) => {
+                      if ((event.target as Element).closest('a[href]')) event.preventDefault();
+                    }, { capture: true });
+                  });
+                  const variants = {
+                    natural: '',
+                    clip: 'clip-path: inset(0)',
+                    transformed: 'transform: translateZ(0)',
+                    centered: 'inset-block: 50% auto; block-size: 24px; transform: translateY(-50%)',
+                  };
+                  for (const [variant, declarations] of Object.entries(variants)) {
+                    const override = await page.addStyleTag({ content: '.cinder-breadcrumbs__overflow::before { ' + declarations + ' }' });
+                    for (const delta of [-12.5, -11.5, 11.5, 12.5]) {
+                      const measured = await button.evaluate((element, offset) => {
+                        const box = element.getBoundingClientRect();
+                        const style = getComputedStyle(element, '::before');
+                        const x = box.x + box.width / 2;
+                        const y = box.y + box.height / 2 + offset;
+                        const at = document.elementFromPoint(x, y);
+                        Reflect.set(window, 'lastProbe', null);
+                        window.addEventListener('pointerdown', (event) => {
+                          Reflect.set(window, 'lastProbe', { x: event.clientX, y: event.clientY, owner: element.contains(event.target as Node), type: event.pointerType });
+                        }, { capture: true, once: true });
+                        return { x, y, top: box.top, painted: box.height, height: style.height, inset: style.top, domOwner: element.contains(at), dpr: devicePixelRatio };
+                      }, delta);
+                      await page.mouse.click(measured.x, measured.y);
+                      const pointer = await page.evaluate(() => Reflect.get(window, 'lastProbe'));
+                      const expanded = (await button.getAttribute('aria-expanded')) === 'true';
+                      if (expanded) await page.keyboard.press('Escape');
+                      result.push({ width, scale, variant, delta, ...measured, pointer, expanded });
+                    }
+                    await override.evaluate((element) => element.remove());
+                  }
+                } finally {
+                  await context.close();
+                }
+              }
+            }
+          } finally {
+            await browser.close();
+          }
+          await Bun.write(Bun.env.CAPTURE_OUTPUT + '/fine.json', JSON.stringify(result, null, 2));
+          TYPESCRIPT
+          bun .yes-chef-fine.ts
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: fine-${{ matrix.arm }}
+          path: ${{ runner.temp }}/cor-2779-fine
+          if-no-files-found: error
