@@ -1,5 +1,5 @@
 import { mkdir } from 'node:fs/promises';
-import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { dirname, isAbsolute, join, relative, resolve as resolvePath, sep } from 'node:path';
 
 /** The environment variable that turns workerd coverage on: a directory for the LCOV files. */
 export const COVERAGE_VARIABLE = 'WORKERD_TESTING_COVERAGE';
@@ -35,9 +35,9 @@ export async function openInspector(inspectorUrl: URL, targetId: string): Promis
     );
   }
   const socket = new WebSocket(target.webSocketDebuggerUrl);
-  await new Promise<void>((settle, fail) => {
-    socket.addEventListener('open', () => settle(), { once: true });
-    socket.addEventListener('error', () => fail(new Error('The workerd inspector refused')), {
+  await new Promise<void>((resolve, reject) => {
+    socket.addEventListener('open', () => resolve(), { once: true });
+    socket.addEventListener('error', () => reject(new Error('The workerd inspector refused')), {
       once: true,
     });
   });
@@ -56,12 +56,12 @@ export async function openInspector(inspectorUrl: URL, targetId: string): Promis
   });
   return {
     send: (method, parameters = {}) =>
-      new Promise((settle, fail) => {
+      new Promise((resolve, reject) => {
         identifier += 1;
         pending.set(identifier, (message) =>
           message.error === undefined
-            ? settle(message.result)
-            : fail(new Error(`${method}: ${message.error.message}`)),
+            ? resolve(message.result)
+            : reject(new Error(`${method}: ${message.error.message}`)),
         );
         socket.send(JSON.stringify({ id: identifier, method, params: parameters }));
       }),
@@ -149,7 +149,7 @@ function rangesOf(script: ScriptCoverage): Range[] {
         count,
       })),
     )
-    .sort((left, right) => left.start - right.start || right.end - left.end);
+    .toSorted((left, right) => left.start - right.start || right.end - left.end);
 }
 
 /** The scripts that hold the bundle: the one whose root range spans the whole generated text. */
@@ -212,7 +212,7 @@ export function coverageDirectory(
   workingDirectory: string,
 ): string | undefined {
   if (value === undefined || value === '') return undefined;
-  return isAbsolute(value) ? value : resolve(workingDirectory, value);
+  return isAbsolute(value) ? value : resolvePath(workingDirectory, value);
 }
 
 /**
@@ -225,16 +225,18 @@ export function lcovOf(
   excluded: readonly string[],
 ): string {
   const records: string[] = [];
-  for (const [source, lines] of [...hits].sort(([left], [right]) => left.localeCompare(right))) {
-    const path = source.replace(/^file:\/\//, '');
+  for (const [source, lines] of [...hits].toSorted(([left], [right]) =>
+    left.localeCompare(right),
+  )) {
+    const sourcePath = source.replace(/^file:\/\//, '');
     // A scheme names a module that is not a file: `node:assert`, or the generated entry.
-    if (/^[a-z][a-z0-9+.-]*:/.test(path)) continue;
-    const absolute = resolve(workingDirectory, path);
+    if (/^[a-z][a-z0-9+.-]*:/.test(sourcePath)) continue;
+    const absolute = resolvePath(workingDirectory, sourcePath);
     if (absolute.split(sep).includes('node_modules')) continue;
     if (excluded.some((path) => absolute === path || absolute.startsWith(`${path}${sep}`))) {
       continue;
     }
-    const sorted = [...lines].sort(([left], [right]) => left - right);
+    const sorted = [...lines].toSorted(([left], [right]) => left - right);
     records.push(
       [
         'TN:',

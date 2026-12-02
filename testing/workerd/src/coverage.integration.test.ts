@@ -70,11 +70,12 @@ async function runHost(environment: Record<string, string | undefined>): Promise
       env: environment,
     },
   );
-  const [, , exitCode] = await Promise.all([
+  const [out, err, exitCode] = await Promise.all([
     new Response(child.stdout).text(),
     new Response(child.stderr).text(),
     child.exited,
   ]);
+  if (exitCode !== 0) throw new Error(`The host failed with ${exitCode}: ${out}\n${err}`);
   return exitCode;
 }
 
@@ -101,65 +102,69 @@ function parseLcov(text: string): Records {
   return records;
 }
 
+// A child `bun test` is the behavior under test, so each run is at module scope.
+const hostFile = fixture('coverage.workerd-host.ts');
+const expectedName = coverageFileName(hostFile, process.cwd());
+const collectedDirectory = await mkdtemp(join(tmpdir(), 'workerd-testing-coverage-'));
+const collectedExit = await runHost(environmentWith(collectedDirectory));
+const collectedFiles = await readdir(collectedDirectory);
+const collected = collectedFiles.includes(expectedName)
+  ? parseLcov(await readFile(join(collectedDirectory, expectedName), 'utf8'))
+  : new Map();
+await rm(collectedDirectory, { recursive: true });
+
+const relativeDirectory = await mkdtemp(join(process.cwd(), 'coverage-relative-'));
+const relativeExit = await runHost(
+  environmentWith(relativeDirectory.slice(process.cwd().length + 1)),
+);
+const relativeFiles = await readdir(relativeDirectory);
+await rm(relativeDirectory, { recursive: true });
+
+const unsetDirectory = await mkdtemp(join(tmpdir(), 'workerd-testing-coverage-'));
+const unsetExit = await runHost({ ...environmentWith(undefined), TMPDIR: unsetDirectory });
+const unsetFiles = await readdir(unsetDirectory);
+const unsetFixtureFiles = await readdir(join(process.cwd(), 'src', 'fixtures'));
+await rm(unsetDirectory, { recursive: true });
+
 describe('coverage collected by runSuiteInWorkerd', () => {
-  test('writes one LCOV file with hits for the called function and zero for the other', async () => {
-    const directory = await mkdtemp(join(tmpdir(), 'workerd-testing-coverage-'));
-    try {
-      expect(await runHost(environmentWith(directory))).toBe(0);
-      const hostFile = fixture('coverage.workerd-host.ts');
-      const name = coverageFileName(hostFile, process.cwd());
-      expect(name.endsWith('fixtures__coverage.workerd-host.ts.lcov.info')).toBe(true);
-      expect(name).not.toContain('/');
-      expect(await readdir(directory)).toEqual([name]);
-      const records = parseLcov(await readFile(join(directory, name), 'utf8'));
+  test('writes one LCOV file with hits for the called function and zero for the other', () => {
+    expect(collectedExit).toBe(0);
+    expect(expectedName.endsWith('fixtures__coverage.workerd-host.ts.lcov.info')).toBe(true);
+    expect(expectedName).not.toContain('/');
+    expect(collectedFiles).toEqual([expectedName]);
 
-      const subject = [...records].find(([path]) => path.endsWith('fixtures/coverage-subject.ts'));
-      expect(subject).toBeDefined();
-      const lines = subject![1];
-      // Lines 2 and 3 are the called function's body; lines 7 and 8, the other function's.
-      expect(lines.get(2)).toBeGreaterThan(0);
-      expect(lines.get(3)).toBeGreaterThan(0);
-      expect(lines.get(7)).toBe(0);
-      expect(lines.get(8)).toBe(0);
+    const subject = [...collected].find(([path]) => path.endsWith('fixtures/coverage-subject.ts'));
+    expect(subject).toBeDefined();
+    const lines = subject![1];
+    // Lines 2 and 3 are the called function's body; lines 7 and 8, the other function's.
+    expect(lines.get(2)).toBeGreaterThan(0);
+    expect(lines.get(3)).toBeGreaterThan(0);
+    expect(lines.get(7)).toBe(0);
+    expect(lines.get(8)).toBe(0);
+  });
 
-      // The runner's own modules and dependencies are left out.
-      for (const path of records.keys()) {
-        expect(path).not.toContain('node_modules');
-        expect(path).not.toContain('in-isolate');
-        expect(path).not.toContain(':');
-        expect(await Bun.file(join(process.cwd(), path)).exists()).toBe(true);
-        expect(path.endsWith('src/runtime.ts')).toBe(false);
-      }
-    } finally {
-      await rm(directory, { recursive: true });
+  test('leaves out dependencies, the runner modules and modules that are not files', async () => {
+    expect(collected.size).toBeGreaterThan(0);
+    for (const path of collected.keys()) {
+      expect(path).not.toContain('node_modules');
+      expect(path).not.toContain('in-isolate');
+      expect(path).not.toContain(':');
+      expect(path.endsWith('src/runtime.ts')).toBe(false);
+      expect(await Bun.file(join(process.cwd(), path)).exists()).toBe(true);
     }
   });
 
-  test('a relative directory is relative to the working directory', async () => {
-    const directory = await mkdtemp(join(process.cwd(), 'coverage-relative-'));
-    try {
-      const relativeName = directory.slice(process.cwd().length + 1);
-      expect(await runHost(environmentWith(relativeName))).toBe(0);
-      expect(await readdir(directory)).toHaveLength(1);
-    } finally {
-      await rm(directory, { recursive: true });
-    }
+  test('a relative directory is relative to the working directory', () => {
+    expect(relativeExit).toBe(0);
+    expect(relativeFiles).toEqual([expectedName]);
   });
 
-  test('without the variable no file is written', async () => {
-    const directory = await mkdtemp(join(tmpdir(), 'workerd-testing-coverage-'));
-    try {
-      // The child's temporary directory is the one under watch, and the variable is absent.
-      expect(coverageDirectory(undefined, process.cwd())).toBeUndefined();
-      expect(coverageDirectory('', process.cwd())).toBeUndefined();
-      expect(await runHost({ ...environmentWith(undefined), TMPDIR: directory })).toBe(0);
-      // Miniflare keeps its own scratch directory in TMPDIR; no coverage file may appear.
-      expect((await readdir(directory)).filter((name) => name.endsWith('.lcov.info'))).toEqual([]);
-      expect(await readdir(join(process.cwd(), 'src', 'fixtures'))).not.toContain(
-        coverageFileName(fixture('coverage.workerd-host.ts'), process.cwd()),
-      );
-    } finally {
-      await rm(directory, { recursive: true });
-    }
+  test('without the variable no file is written', () => {
+    expect(coverageDirectory(undefined, process.cwd())).toBeUndefined();
+    expect(coverageDirectory('', process.cwd())).toBeUndefined();
+    expect(unsetExit).toBe(0);
+    // Miniflare keeps its own scratch directory in TMPDIR; no coverage file may appear.
+    expect(unsetFiles.filter((name) => name.endsWith('.lcov.info'))).toEqual([]);
+    expect(unsetFixtureFiles).not.toContain(expectedName);
   });
 });
