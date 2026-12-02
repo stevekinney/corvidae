@@ -29,6 +29,7 @@ jobs:
         with:
           bun-version-file: package.json
       - name: Verify the revision and use identical measurement fixtures
+        shell: bash
         env:
           SUBJECT: ${{ matrix.revision }}
           CANDIDATE: 2e58ad0e83478436d51214c70966d7dd2c56b8d1
