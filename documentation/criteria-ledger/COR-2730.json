@@ -1,7 +1,7 @@
 {
   "issue": "COR-2730",
   "branch": "worktree-wf_0b689b59-819-2",
-  "checkedAt": "fdc4433e44060fe507303fce8ef88b4e98d15934",
+  "checkedAt": "b040918e78a910689b75535b6a13f521e300d06a",
   "briefVersion": "46da3613cfc5",
   "status": "BLOCKED",
   "criteria": [
@@ -33,7 +33,7 @@
     {
       "id": "AC6",
       "status": "met-on-branch",
-      "evidence": "tests/specifier-resolution.test.ts and the changing-controls guard test fail when the resolver cannot read an aliased import (observed red with the alias branch broken: 3 specifier tests and 8 routes.test.ts tests failed) and pass with it; the catalog inventory test does not follow imports, so its inventory keys were renamed and the real import readers (route table test, changing-controls guard, playwright-spec-boundary, affected-tests graph, destructive guard, verification plan, process-spawn guard) now resolve the alias"
+      "evidence": "tests/specifier-resolution.test.ts and the changing-controls guard test fail when the resolver cannot read an aliased import (observed red with the alias branch broken: 3 specifier tests and 8 routes.test.ts tests failed) and pass with it; the catalog inventory test does not follow imports, so its inventory keys were renamed and the real import readers (route table test, changing-controls guard, playwright-spec-boundary, affected-tests graph, destructive guard, verification plan, process-spawn guard) now resolve the alias; the workspace-imports guard (scripts/workspace-imports.test.ts) now resolves a ~/ import through the workspace tsconfig paths via scripts/workspace-import-alias.ts (red at 65d7224c: interborough reviews-page.svelte imports undeclared ~; green after), and a direct test shows ~/ resolves locally, an unmapped ~/ and an undeclared package still fail"
     },
     {
       "id": "AC7",
