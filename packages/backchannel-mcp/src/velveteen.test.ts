@@ -381,3 +381,71 @@ test('serves MCP only for a root arrival when a path is set', async () => {
   const direct = await service(post());
   expect([served.status, stripped.status, direct.status]).toEqual([401, 404, 404]);
 });
+
+const hostedConfigurations = (additionalScopes?: Record<string, string>) => {
+  const received: Record<string, unknown>[] = [];
+  const group = catalogWith({
+    ...(additionalScopes === undefined ? {} : { additionalScopes }),
+    authorization: {
+      configure(options) {
+        received.push(options);
+        return rootAuthority();
+      },
+    },
+  });
+  return { group, received };
+};
+
+test('passes additional scopes to a hosted profile and lists them after the catalog scopes', async () => {
+  const { group, received } = hostedConfigurations({ 'events:receive': 'Receive events' });
+  const service = group.start('/app').fetch;
+  const metadata = await service(
+    new Request('https://equipment.example/.well-known/oauth-protected-resource/app/api/mcp'),
+  ).then((result) => result.json());
+  expect(metadata.scopes_supported).toEqual(['equipment:read', 'events:receive']);
+  expect(received).toEqual([
+    {
+      origin: 'https://equipment.example',
+      resourcePath: '/app/api/mcp',
+      scopes: ['equipment:read'],
+      additionalScopes: { 'events:receive': 'Receive events' },
+    },
+  ]);
+});
+
+test('omits the additional scopes key when the option is absent', () => {
+  const { group, received } = hostedConfigurations();
+  group.start('/app');
+  expect(received).toHaveLength(1);
+  expect('additionalScopes' in received[0]!).toBe(false);
+});
+
+test('lets requiredScopes name an additional scope', async () => {
+  const group = catalogWith({
+    additionalScopes: { 'events:receive': 'Receive events' },
+    requiredScopes: ['events:receive'],
+    authorization: { configure: () => rootAuthority() },
+  });
+  const response = await group
+    .start('/app')
+    .fetch(new Request('https://equipment.example/mcp', { method: 'POST' }));
+  expect(response.status).toBe(401);
+});
+
+test.each([
+  ['a name equal to an MCP operation scope', { 'equipment:read': 'Read' }],
+  ['an empty description', { 'events:receive': '' }],
+  ['a whitespace description', { 'events:receive': ' \t' }],
+  ['an empty name', { '': 'Nothing' }],
+  ['a name outside the scope pattern', { 'events receive': 'Receive' }],
+])('refuses additional scopes with %s at the call', (_label, additionalScopes) => {
+  expect(() =>
+    catalogWith({ additionalScopes, authorization: { configure: () => rootAuthority() } }),
+  ).toThrow(TypeError);
+});
+
+test('refuses additional scopes alongside a prebuilt authority at the call', () => {
+  expect(() => catalogWith({ additionalScopes: { 'events:receive': 'Receive events' } })).toThrow(
+    TypeError,
+  );
+});
