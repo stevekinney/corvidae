@@ -63,12 +63,15 @@ type DocumentOptions = ResponseOptions & {
 const attribute = (value: string) =>
   value.replaceAll("&", "&amp;").replaceAll('"', "&quot;");
 
+const defaultTemplate =
+  '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">%sveltekit.head%</head><body>%sveltekit.body%</body></html>';
+
 /** Assemble an HTML document while keeping all data frames inert. */
 export function documentResponse(options: DocumentOptions): Response {
   const {
     payload,
     rendered,
-    template = "<!doctype html><html><head>%sveltekit.head%</head><body>%sveltekit.body%</body></html>",
+    template = defaultTemplate,
     registryUrl,
     signal,
     onError,

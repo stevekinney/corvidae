@@ -77,3 +77,5 @@ export function snapshot<Value>(registration: SnapshotRegistration<Value>) {
 }
 
 export type { ApplicationState } from "../data/contract.ts";
+export type { FormEnhancementOptions } from "../data/contract.ts";
+export type { ActionResult } from "../actions/server.ts";

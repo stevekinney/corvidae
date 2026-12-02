@@ -1,7 +1,10 @@
 import type { ActionResult } from "./server.ts";
-export type EnhanceOptions = {
-  submit: (url: URL, init: RequestInit) => Promise<ActionResult>;
-  onError: (error: unknown) => void;
+import type { FormEnhancementOptions } from "../data/contract.ts";
+export type EnhanceOptions = FormEnhancementOptions & {
+  /** Resolve `undefined` when the submission committed nothing. */
+  submit: (url: URL, init: RequestInit) => Promise<ActionResult | undefined>;
+  /** Receive errors the page did not ask for with `onError`. */
+  report: (error: unknown) => void;
 };
 /** Native form submission with latest-submission ownership and explicit application commit. */
 export function enhance(
@@ -12,6 +15,8 @@ export function enhance(
   const properties = () => form.cloneNode(false) as HTMLFormElement;
   if (properties().method.toLowerCase() !== "post")
     throw new TypeError("Enhanced forms must use POST");
+  // Read once: a later change to the caller's object cannot alter a submission in flight.
+  const { reset, onResult, onError } = options;
   let disposed = false;
   let controller: AbortController | undefined;
   const submit = async (event: SubmitEvent) => {
@@ -59,10 +64,18 @@ export function enhance(
         headers,
         signal,
       });
-      if (disposed || signal.aborted) return;
-      if (result.type === "success") HTMLFormElement.prototype.reset.call(form);
+      if (result === undefined) return;
+      // A committed result can remove or supersede the form; only a current form is reset.
+      if (
+        !disposed &&
+        !signal.aborted &&
+        result.type === "success" &&
+        reset !== false
+      )
+        HTMLFormElement.prototype.reset.call(form);
+      onResult?.(result);
     } catch (error) {
-      if (!disposed && !signal.aborted) options.onError(error);
+      if (!disposed && !signal.aborted) (onError ?? options.report)(error);
     }
   };
   form.addEventListener("submit", submit);

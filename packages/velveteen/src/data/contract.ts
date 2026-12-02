@@ -1,4 +1,5 @@
 import type { Component } from "svelte";
+import type { ActionResult } from "../actions/server.ts";
 import type { Transport } from "./custom-transport.ts";
 import type {
   ClientRouteEntry,
@@ -117,8 +118,20 @@ export type SnapshotRegistration<Value> = {
   capture: () => Value;
   restore: (value: Value) => void;
 };
+/** What a page may ask of one enhanced form. */
+export type FormEnhancementOptions = {
+  /** Keep the field values after a successful submission with `false`. Defaults to `true`. */
+  reset?: boolean;
+  /** Receive the result of each submission the page committed, after any reset. */
+  onResult?: (result: ActionResult) => void;
+  /** Receive the failure of a submission that produced no result. */
+  onError?: (error: unknown) => void;
+};
 export type NavigationProtocol = {
-  enhance(form: HTMLFormElement): { destroy(): void };
+  enhance(
+    form: HTMLFormElement,
+    options?: FormEnhancementOptions,
+  ): { destroy(): void };
   goto(
     url: string | URL,
     options?: {

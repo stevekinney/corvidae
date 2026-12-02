@@ -125,6 +125,18 @@ test("csr false omits bootstrap and data scripts", async () => {
   expect(text).not.toContain('type="module"');
 });
 
+test("the default document declares its language, encoding and device width", async () => {
+  const response = documentResponse({
+    payload: payload({}, false),
+    rendered: { body: "", head: "" },
+    registryUrl: "/client.js",
+  });
+  const text = await response.text();
+  expect(text).toContain('<html lang="en">');
+  expect(text).toContain('<meta charset="utf-8">');
+  expect(text).toContain('content="width=device-width, initial-scale=1"');
+});
+
 test("data protocol carries page error status without a failing browser transport status", async () => {
   const value = payload({});
   value.status = 418;
