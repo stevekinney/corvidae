@@ -66,7 +66,8 @@ const GAPS: readonly Gap[] = [
   { gap: 'the scratch sweep', matches: deletesUnder(KEYS.workflowHeaders(ID)) },
 ];
 
-function resultNow(engine: Engine): Promise<unknown> {
+/** A `result()` asked for now, by an engine of any registry. */
+function resultNow(engine: object): Promise<unknown> {
   const result = new WorkflowHandle(ID, getInternals(engine).engine).result();
   void result.catch(() => {});
   return result;
