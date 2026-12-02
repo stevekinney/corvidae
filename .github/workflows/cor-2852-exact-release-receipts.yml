@@ -1,0 +1,87 @@
+name: COR-2852 exact visual, generation, and paired shard 2
+on:
+  push:
+    branches: [yes-chef/cor-2852-exact-release-receipts]
+permissions:
+  contents: read
+env:
+  TURBO_TELEMETRY_DISABLED: '1'
+  DO_NOT_TRACK: '1'
+  TURBO_TOKEN: ${{ secrets.TURBO_TOKEN }}
+  TURBO_TEAM: ${{ vars.TURBO_TEAM }}
+jobs:
+  interborough:
+    name: COR-2852 Interborough ${{ matrix.candidate.arm }} (${{ matrix.shard }}/7)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    container:
+      image: mcr.microsoft.com/playwright:v1.63.0-jammy
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: corvidae
+          POSTGRES_PASSWORD: corvidae
+          POSTGRES_DB: corvidae
+        options: >-
+          --health-cmd "pg_isready -U corvidae -d corvidae"
+          --health-interval 10s --health-timeout 5s --health-retries 5
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [2]
+        candidate:
+          - {arm: base, revision: a8a6c6731bdba5dce6d4b8610f5b6223c0ea1919}
+          - {arm: candidate, revision: 05a553d3146f37fa7f60a3d5edb568dec5cd1962}
+    env:
+      PLAYWRIGHT_BASE_IMAGE: mcr.microsoft.com/playwright:v1.63.0-jammy
+      PLAYWRIGHT_SHARD: ${{ matrix.shard }}/7
+      WEFT_TEST_POSTGRES_URL: postgresql://corvidae:corvidae@postgres:5432/corvidae
+    steps:
+      - run: apt-get update && apt-get install -y --no-install-recommends git unzip make g++ python3
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ matrix.candidate.revision }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version-file: package.json
+      - name: Verify and install the exact candidate
+        env:
+          EXPECTED: ${{ matrix.candidate.revision }}
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          test "$(git rev-parse HEAD)" = "$EXPECTED"
+          test -z "$(git status --porcelain)"
+          git rev-parse HEAD 'HEAD^{tree}'
+          bun --version
+          bun install --frozen-lockfile
+      - uses: ./.github/actions/turbo-cache/restore
+        with:
+          name: browser-interborough-${{ matrix.shard }}
+      - name: Run the existing application shard
+        run: bunx turbo run //#ci:browser-interborough --log-order=stream
+  exact-generator:
+    name: COR-2852 literal component artifact regeneration
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: '05a553d3146f37fa7f60a3d5edb568dec5cd1962'
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version-file: package.json
+      - run: bun install --frozen-lockfile
+      - working-directory: components/cinder
+        run: |
+          git rev-parse HEAD 'HEAD^{tree}'
+          bun ../../packages/component-tooling/scripts/generate-component-artifacts.ts --fix
+          git diff --exit-code
+          test -z "$(git status --porcelain)"
+  exact-visual:
+    uses: ./.github/workflows/visual-diff.yml
+    with:
+      ref: '05a553d3146f37fa7f60a3d5edb568dec5cd1962'
+      components: 'input,input-touch,selectable-row'
