@@ -29,6 +29,9 @@ jobs:
           from pathlib import Path
           file=Path('testing/browser-fixtures/tests/rtl-logical-insets.playwright.ts')
           source=file.read_text()
+          signature = 'disclosure.evaluate((container, direction) => {'
+          assert source.count(signature)==1
+          source=source.replace(signature, 'disclosure.evaluate(async (container, direction) => {')
           before="""return {
             left: Number.parseFloat(style.left) + Number.parseFloat(style.marginLeft),
             right: Number.parseFloat(style.right) + Number.parseFloat(style.marginRight),
@@ -36,25 +39,35 @@ jobs:
           before=before.replace("\n  ","\n            ").replace("\n};","\n          };")
           after="""const read = () => {
             const pseudo = getComputedStyle(trigger, '::before');
-            return {direction: pseudo.direction, left: Number.parseFloat(pseudo.left) + Number.parseFloat(pseudo.marginLeft), right: Number.parseFloat(pseudo.right) + Number.parseFloat(pseudo.marginRight), leftMargin: pseudo.marginLeft, rightMargin: pseudo.marginRight};
+            const box = trigger.getBoundingClientRect();
+            const centerX = box.left + box.width / 2;
+            const centerY = box.top + Math.min(2, box.height / 2);
+            const hit = (x: number) => trigger.contains(document.elementFromPoint(x, centerY));
+            return { direction: pseudo.direction,
+              left: Number.parseFloat(pseudo.left) + Number.parseFloat(pseudo.marginLeft),
+              right: Number.parseFloat(pseudo.right) + Number.parseFloat(pseudo.marginRight),
+              leftMargin: pseudo.marginLeft, rightMargin: pseudo.marginRight,
+              transition: pseudo.transitionProperty, target: pseudo.getPropertyValue('--_cinder-disclosure-hit-target'),
+              centerX, centerY, triggerWidth: box.width,
+              leftHit: hit(centerX - 5), centerHit: hit(centerX), rightHit: hit(centerX + 5) };
           };
-          const unchanged = read();
-          const nodeDirection = getComputedStyle(trigger).direction;
-          const matchesRtl = trigger.matches(':dir(rtl)');
+          const settle = () => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+          trigger.scrollIntoView({block: 'center', inline: 'nearest'});
+          const immediate = read();
+          await settle();
+          const settled = read();
+          const root = trigger.getRootNode();
           const override = document.createElement('style');
           trigger.setAttribute('data-cascade-probe', '');
-          override.textContent = '.cinder-disclosure-trigger[data-cascade-probe]::before {right:0; left:min(0px,calc(100% - var(--_cinder-disclosure-hit-target))); margin-left:0; margin-right:0} .cinder-disclosure-trigger[data-cascade-probe]:dir(rtl)::before {left:0; right:min(0px,calc(100% - var(--_cinder-disclosure-hit-target)))}';
-          document.head.append(override);
-          const nearest = read();
+          override.textContent = '.cinder-disclosure-trigger[data-cascade-probe]::before {right:0!important; left:min(0px,calc(100% - var(--_cinder-disclosure-hit-target)))!important; margin-left:0!important; margin-right:0!important} .cinder-disclosure-trigger[data-cascade-probe]:dir(rtl)::before {left:0!important; right:min(0px,calc(100% - var(--_cinder-disclosure-hit-target)))!important}';
+          if (root instanceof ShadowRoot) root.append(override);
+          else document.head.append(override);
+          await settle();
+          const overridden = read();
           const inlineRuleCount = override.sheet?.cssRules.length ?? null;
-          const adopted = new CSSStyleSheet();
-          adopted.replaceSync(override.textContent);
-          document.adoptedStyleSheets = [...document.adoptedStyleSheets, adopted];
-          const constructed = read();
-          document.adoptedStyleSheets = document.adoptedStyleSheets.filter(sheet => sheet !== adopted);
           override.remove();
           trigger.removeAttribute('data-cascade-probe');
-          return {left: constructed.left, right: constructed.right, nodeDirection,matchesRtl,unchanged,nearest,inlineRuleCount,constructed};"""
+          return {left: settled.left, right: settled.right, root: root.nodeName, immediate, settled, inlineRuleCount, overridden};"""
           assert source.count(before)==1
           file.write_text(source.replace(before,after))
           PROBE
