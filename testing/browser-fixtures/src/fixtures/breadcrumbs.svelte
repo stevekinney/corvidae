@@ -9,6 +9,7 @@
   // COR-2770: a trail whose earlier ancestors fold into the "…" menu at every width, behind its own
   // query parameter for the same reason.
   const overflowTrail = parameters.get('overflow') === '1';
+  const overflowPopover = parameters.get('overflowPopover') === '1';
 </script>
 
 <Breadcrumbs
@@ -23,12 +24,12 @@
 {#if overflowTrail}
   <div data-testid="overflow-trail">
     <Breadcrumbs
-      maxVisible={1}
+      maxVisible={overflowPopover ? 2 : 1}
       items={[
         { label: 'Home', href: '/' },
         { label: 'Agents', href: '/agents' },
         { label: 'Tool runner', href: '/agents/tool-runner' },
-        { label: 'Memory' },
+        overflowPopover ? { label: 'Memory', popover: true } : { label: 'Memory' },
       ]}
     />
   </div>
