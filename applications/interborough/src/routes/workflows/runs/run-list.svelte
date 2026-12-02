@@ -624,7 +624,12 @@
   />
 {/snippet}
 
-<section class="ib-runs ib-records" aria-label={TASK_COPY.listHeading} data-page="runs">
+<section
+  class="ib-runs ib-records"
+  aria-label={TASK_COPY.listHeading}
+  data-page="runs"
+  data-offline={connection.unreachable ? '' : undefined}
+>
   {#if wideDesktop.current && connection.unreachable && !connection.shownInPlace && !restartActivity.active}
     <Banner
       preset={connectionBannerPreset(connection)}
@@ -766,6 +771,13 @@
        rhythm, so its EmptyState begins 16px below the header like every other list. */
     .ib-runs:has(.ib-runs__list) {
       gap: var(--cinder-space-2);
+    }
+
+    /* The offline notice already occupies the shell's phone band. Keep the retained list's
+       controls together without spending another list gap, so four touch-safe rows remain above
+       the tab bar at 320 by 640. */
+    .ib-runs[data-offline]:has(.ib-runs__list) {
+      gap: 0;
     }
   }
 
