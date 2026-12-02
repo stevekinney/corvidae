@@ -1150,7 +1150,7 @@ test.describe('an open chat whose approval was denied with a note (18h)', () => 
   const NOTE = 'Check the carrier’s claim first.';
   const THREAD = 'sample-chat-denied-refund';
   const TITLE = 'Please refund order 4398, it arrived damaged.';
-  const at = (time: string) => `2026-11-02T${time}.000Z`;
+  const at = (time: string) => `2026-11-02T${time}${time.includes('.') ? 'Z' : '.000Z'}`;
   const stamped = (time: string) => ({ 'conversationalist:createdAt': at(time) });
 
   /**
@@ -1308,6 +1308,17 @@ test.describe('an open chat whose approval was denied with a note (18h)', () => 
     const deniedRail = conversationArea(page).locator(
       '.chat-tool-call-item[data-cinder-tool-call-status="denied"]',
     );
+    const deniedGroup = deniedRail.locator('xpath=ancestor::ol[1]');
+    const deniedToggle = deniedGroup.locator('xpath=preceding-sibling::h3[1]').getByRole('button');
+    // The receipt is visible above the rail; prove the row survives the rail's own collapsed state
+    // and then expand that group before reading its durable decision facts or capturing it.
+    if ((await deniedToggle.getAttribute('aria-expanded')) === 'true') {
+      await deniedToggle.click();
+      await expect(deniedToggle).toHaveAttribute('aria-expanded', 'false');
+    }
+    await deniedToggle.click();
+    await expect(deniedToggle).toHaveAttribute('aria-expanded', 'true');
+    await expect(deniedRail).toBeVisible();
     await expect(deniedRail).toContainText('Asked to use Issue refund 4398');
     await expect(deniedRail).toContainText('Denied by you 10:40 AM');
     await expect(deniedRail).toContainText('nothing refunded');
