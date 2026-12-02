@@ -702,6 +702,7 @@
       decidedTime={outcomeTime}
       {onAskAgain}
       {decisionNote}
+      {decisionNoteCaption}
       {context}
       requestKey={idempotencyKey}
       operationBody={hasOpenOperation ? openOperationBody : undefined}

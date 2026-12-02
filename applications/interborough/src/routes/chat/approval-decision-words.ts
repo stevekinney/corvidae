@@ -83,6 +83,14 @@ export function deniedApprovalOutcome(entry: ToolCallEntry): string | undefined 
     : undefined;
 }
 
+/**
+ * The compact, durable outcome a denied-refund rail can show. This is deliberately narrower than
+ * the receipt: a generic denied approval cannot claim that a refund was or was not issued.
+ */
+export function deniedApprovalRailOutcome(entry: ToolCallEntry): string | undefined {
+  return deniedApprovalOutcome(entry) === undefined ? undefined : 'nothing refunded';
+}
+
 /** Whether the call was decided away from the chat and the run its decision continues is going. */
 export function continuesAfterDecision(entry: ToolCallEntry, context: DecisionContext): boolean {
   return (
