@@ -669,9 +669,17 @@ export function collectGeometryFacts(): GeometryFacts {
       if (!inRow && !isAction) continue;
       const bounds = element.getBoundingClientRect();
       if (!isShown(element, bounds)) continue;
-      const face = faceBounds(element, getComputedStyle(element));
+      const paintedElement = element.matches('.cinder-combobox')
+        ? element.querySelector('.cinder-combobox__input')
+        : element.matches('.cinder-multi-select')
+          ? element.querySelector('.cinder-multi-select__trigger')
+          : element;
+      if (paintedElement === null) continue;
+      const paintedBounds = paintedElement.getBoundingClientRect();
+      if (!isShown(paintedElement, paintedBounds)) continue;
+      const face = faceBounds(paintedElement, getComputedStyle(paintedElement));
       const name = nameOf(element);
-      const control = { index, name, bounds, height: face.bottom - face.top };
+      const control = { index, name, bounds: paintedBounds, height: face.bottom - face.top };
       let foundStack = !isAction;
       for (
         let ancestor: Element | null = parent;
