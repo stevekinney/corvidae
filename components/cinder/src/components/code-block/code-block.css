@@ -639,10 +639,37 @@
     block-size: var(--_cinder-code-block-first-line-centre);
   }
 
-  /* The end cue hugs the scrollport edge, which already stops before the copy rail: the margin
-   * above shrinks the scrollport itself. The cue used to be pushed in by the rail's width as well,
-   * reserving it twice, which left the last characters before the edge cut mid-glyph with the
-   * fade drawn over earlier code instead of at the cut. */
+  /* The end cue. The shared fade is a sticky pseudo-element of the scroller with a width and no
+   * height, which a flex scroller stretches and this block-flow viewport does not: it was always
+   * zero tall, so overflowing code was cut mid-glyph with nothing to say more follows. The block
+   * draws the cue itself, over the viewport's end edge, while the viewport reports (through the
+   * attribute the fade attachment keeps) that code lies past that edge. The viewport's own margin
+   * already stops it before the copy rail, so the cue stands at that edge and the rail is never
+   * reserved twice. */
+  .cinder-code-block {
+    --_cinder-code-block-fade-end: 0px;
+  }
+
+  .cinder-code-block--floating-meta:not(.cinder-code-block--wrap):has(> .cinder-code-block__meta) {
+    --_cinder-code-block-fade-end: var(--_cinder-code-block-float-reserve);
+  }
+
+  .cinder-code-block:has(> .cinder-code-block__viewport[data-cinder-overflows-inline-end])::before {
+    content: '';
+    position: absolute;
+    inset-block: 0;
+    inset-inline-end: var(--_cinder-code-block-fade-end);
+    z-index: 1;
+    inline-size: var(--cinder-scroll-fade-size, var(--cinder-space-6));
+    background: linear-gradient(to right, transparent, var(--cinder-code-block-background));
+    pointer-events: none;
+  }
+
+  .cinder-code-block:is([dir='rtl'], [dir='rtl'] *):where(
+      :not([dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *)
+    ):has(> .cinder-code-block__viewport[data-cinder-overflows-inline-end])::before {
+    background: linear-gradient(to left, transparent, var(--cinder-code-block-background));
+  }
 
   /* The control is centred on the first code line: the line's centre is the block's padding plus
    * half a line box, and the translation puts the control's own middle there. */

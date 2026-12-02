@@ -418,10 +418,16 @@ describe('CodeBlock — static structure', () => {
     expect(css).toMatch(
       /\.cinder-code-block--floating-meta:not\(\.cinder-code-block--wrap\):has\(> \.cinder-code-block__meta\) \.cinder-code-block__viewport\s*\{[^}]*scroll-padding-inline-end:\s*var\(--_cinder-code-block-float-reserve\);[^}]*margin-inline-end:\s*var\(--_cinder-code-block-float-reserve\);/,
     );
-    // The cue hugs the scrollport edge: the margin already stops the scrollport before the rail, so
-    // pushing the cue in by the rail's width as well reserved it twice (X1, COR-2728).
+    // The viewport's shared fade pseudo-element has no height in block flow, so the block draws its
+    // own end cue over the viewport's end edge, stopped before the reserved rail once (X1, COR-2728).
     expect(css).not.toMatch(
       /cinder-_scroll-fade-inline-end\[data-cinder-overflows-inline-end\]:where[^{}]*::after\s*\{[^}]*(?:right|left):\s*var\(--_cinder-code-block-float-reserve\)/,
+    );
+    expect(css).toMatch(
+      /\.cinder-code-block--floating-meta:not\(\.cinder-code-block--wrap\):has\(> \.cinder-code-block__meta\) \{\s*--_cinder-code-block-fade-end: var\(--_cinder-code-block-float-reserve\);/,
+    );
+    expect(css).toMatch(
+      /\.cinder-code-block:has\(> \.cinder-code-block__viewport\[data-cinder-overflows-inline-end\]\)::before \{[^}]*position: absolute;[^}]*inset-inline-end: var\(--_cinder-code-block-fade-end\);[^}]*linear-gradient\(to right, transparent, var\(--cinder-code-block-background\)\)/,
     );
   });
 
