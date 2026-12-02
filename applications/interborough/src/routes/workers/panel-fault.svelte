@@ -6,7 +6,7 @@
    */
   import { Callout } from '@lostgradient/cinder';
 
-  import QueryFaultBanner from '../system/query-fault-banner.svelte';
+  import QueryFaultBanner from '~/src/routes/system/query-fault-banner.svelte';
   import { MalformedDeploymentsError } from './deployments-data.ts';
   import {
     MalformedDeadLetterError,

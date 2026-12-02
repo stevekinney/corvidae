@@ -1,7 +1,7 @@
 /**
  * The addresses of an agent: its page and each of its tabs, its editor, and its memory. This is the
  * one module that spells them, so a link to an agent from the agent list, a schedule, or a goal
- * cannot disagree about how a name is encoded (`app/routes.test.ts` fails if another file builds one).
+ * cannot disagree about how a name is encoded (`application/routes.test.ts` fails if another file builds one).
  */
 
 /**

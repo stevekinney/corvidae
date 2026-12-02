@@ -6,7 +6,9 @@
   "tags": ["feedback", "loading"],
   "useWhen": [
     "Reserving the rough shape of incoming content during an initial fetch to avoid layout shift.",
-    "Indicating progressive load of cards, table rows, or media tiles where the final shape is known."
+    "Indicating progressive load of cards, table rows, or media tiles where the final shape is known.",
+    "Measuring a single bar from hidden, inert content supplied through holds.",
+    "Composing a custom group through children when the page controls the spacing. The group adds no gap."
   ],
   "avoidWhen": [
     {

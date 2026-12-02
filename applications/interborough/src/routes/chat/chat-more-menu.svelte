@@ -20,11 +20,11 @@
   } from '@lucide/svelte';
   import { useQueryClient } from '@tanstack/svelte-query';
 
-  import { CHAT_COPY } from '../../app/copy/chat.ts';
-  import { showToast } from '../../app/toast-host.svelte';
-  import { deleteContext, wireCodeOf, type ContextDeleteReceipt } from '../../lib/bureau-client.ts';
-  import { queryKeys } from '../../lib/query.ts';
-  import { router } from '../../lib/router.svelte.ts';
+  import { CHAT_COPY } from '~/src/application/copy/chat.ts';
+  import { showToast } from '~/src/application/toast-host.svelte';
+  import { deleteContext, wireCodeOf, type ContextDeleteReceipt } from '~/src/lib/bureau-client.ts';
+  import { queryKeys } from '~/src/lib/query.ts';
+  import { router } from '~/src/lib/router.svelte.ts';
   import { chatIsGone } from './chat-gone.ts';
   import ChatRenameDialog from './chat-rename-dialog.svelte';
   import ChatShareDialog from './chat-share-dialog.svelte';

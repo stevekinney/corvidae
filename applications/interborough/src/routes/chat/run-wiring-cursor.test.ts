@@ -6,8 +6,8 @@ import type { ChatSessionRequest, ChatStreamEvent, ConversationHistory } from '@
 import { appendUserMessage, createConversationHistory } from '@lostgradient/chat';
 import { describe, expect, test } from 'bun:test';
 
-import type { Fetcher } from '../../lib/bureau-client.ts';
-import { BureauClock } from '../../lib/bureau-clock.ts';
+import type { Fetcher } from '~/src/lib/bureau-client.ts';
+import { BureauClock } from '~/src/lib/bureau-clock.ts';
 import { AG_UI_PATH, createChatRunWiring } from './run-wiring.ts';
 
 const THREAD = 'thread-cursor';

@@ -3,7 +3,7 @@ import { QueryClient } from '@tanstack/svelte-query';
 import { fireEvent, render, waitFor } from '@testing-library/svelte';
 import { describe, expect, test } from 'bun:test';
 
-import type { FleetEventFrame } from '../../../lib/live-source/fleet-event-source.svelte.ts';
+import type { FleetEventFrame } from '~/src/lib/live-source/fleet-event-source.svelte.ts';
 import { RUN_LOG_CASES, linesOf, logLine } from '../runs/run-log-cases.test-support.ts';
 import type { RunLogLine } from '../runs/run-logs-data.ts';
 import { openStepNumber } from './steps/open-step.test-support.ts';

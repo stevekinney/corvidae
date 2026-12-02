@@ -13,7 +13,8 @@
   .cinder-_field-chevron {
     position: absolute;
     inset-block-start: 50%;
-    inset-inline-end: var(--cinder-space-3);
+    inset-inline: 0;
+    margin-inline: auto var(--cinder-space-3);
     inline-size: 1.125rem;
     block-size: 1.125rem;
     transform: translateY(-50%);
@@ -34,7 +35,6 @@
     -webkit-mask-size: 1.125rem 1.125rem;
     mask-size: 1.125rem 1.125rem;
   }
-
   /* Forced Colors Mode suppresses `background-color: currentColor`, which would leave the masked
    * glyph invisible. Opt the glyph out and paint it with a system colour that survives. */
   @media (forced-colors: active) {

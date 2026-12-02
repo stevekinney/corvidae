@@ -271,8 +271,8 @@ describe('Steps checklist variant', () => {
       ".cinder-steps[data-cinder-variant='checklist'] .cinder-steps__item:not(:last-child)::after",
     );
     expect(separator.get('border-block-end')).toBe('1px solid var(--cinder-border-faint)');
-    expect(separator.get('inset-inline')).toBe(
-      'calc(var(--cinder-space-4) + var(--_marker-size) + var(--cinder-space-3)) 0',
+    expect(separator.get('margin-inline-start')).toBe(
+      'calc(var(--cinder-space-4) + var(--_marker-size) + var(--cinder-space-3))',
     );
   });
 

@@ -8,7 +8,7 @@
   import { Autocomplete, type AutocompleteSuggestion } from '@lostgradient/cinder';
   import { untrack } from 'svelte';
 
-  import { TASK_COPY } from '../../../app/copy/tasks.ts';
+  import { TASK_COPY } from '~/src/application/copy/tasks.ts';
   import { failedStepName } from './run-rows.ts';
 
   interface RunFailedStepProps {

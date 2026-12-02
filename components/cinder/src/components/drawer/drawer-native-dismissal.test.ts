@@ -41,7 +41,14 @@ describe('Drawer', () => {
     });
     const dialog = requiredInstance(container.querySelector('dialog'), HTMLDialogElement);
     expect(dialog).not.toBeNull();
-    // Dispatch click directly on the dialog element (simulates backdrop click)
+    // The removed content can leave the dialog as the click target.
+    await fireEvent.pointerDown(
+      requiredInstance(dialog.querySelector('.cinder-drawer__panel'), HTMLElement),
+    );
+    await fireEvent.click(dialog);
+    expect(openValue).toBe(true);
+
+    await fireEvent.pointerDown(dialog);
     await fireEvent.click(dialog);
     expect(openValue).toBe(false);
   });

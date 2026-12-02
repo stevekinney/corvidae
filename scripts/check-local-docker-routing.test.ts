@@ -25,7 +25,7 @@ test('allows hosted CI guidance and Chef test data', () => {
   expect(
     checkFixture({
       'AGENTS.md': 'Use hosted CI for visual checks.',
-      'scripts/browser-fixtures/visual-baselines.md': 'Run a focused fixture comparison in CI.',
+      'testing/browser-fixtures/visual-baselines.md': 'Run a focused fixture comparison in CI.',
       'scripts/chef/focused-checks.test.ts': update,
     }),
   ).toEqual([]);
@@ -35,14 +35,14 @@ test('rejects local Docker commands including inside former fallback sections', 
   expect(
     checkFixture({
       'AGENTS.md': 'bun run test:browser:visual:docker',
-      'scripts/browser-fixtures/visual-baselines.md': ['## Local Docker fallback', update].join(
+      'testing/browser-fixtures/visual-baselines.md': ['## Local Docker fallback', update].join(
         '\n',
       ),
       'testing/testing/README.md': update,
     }),
   ).toEqual([
     'AGENTS.md:1',
-    'scripts/browser-fixtures/visual-baselines.md:2',
+    'testing/browser-fixtures/visual-baselines.md:2',
     'testing/testing/README.md:1',
   ]);
 });

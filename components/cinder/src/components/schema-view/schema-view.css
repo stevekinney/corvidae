@@ -120,7 +120,10 @@
     transform: rotate(90deg);
   }
 
-  .cinder-schema-view__fold:dir(rtl)[aria-expanded='false'] > svg {
+  .cinder-schema-view__fold:is([dir='rtl'], [dir='rtl'] *):where(
+      :not([dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *)
+    )[aria-expanded='false']
+    > svg {
     transform: scaleX(-1);
   }
 
@@ -164,9 +167,10 @@
     background: var(--cinder-status-danger-solid);
   }
 
-  /* The type mark: a short word on a light wash of its kind's hue, with a dot of the full hue.
-   * The word is the default text colour, so it reads whatever the hue. Each kind keeps one hue
-   * everywhere: text green, number blue, yes or no amber, object violet, list teal, choice pink. */
+  /* The type mark: the field's resolved display type on a light wash of its generic kind's hue,
+   * with a dot of the full hue. The words are the default text colour, so they read whatever the
+   * hue. Each kind keeps one hue everywhere: text green, number blue, yes or no amber, object
+   * violet, list teal, choice pink. */
   .cinder-schema-view__type {
     --_cinder-schema-view-hue: var(--cinder-text-subtle);
     display: inline-flex;
@@ -179,7 +183,7 @@
     font-size: var(--cinder-text-xs);
     font-weight: var(--cinder-font-medium);
     line-height: 1.375rem;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
   }
 
   .cinder-schema-view__type::before {

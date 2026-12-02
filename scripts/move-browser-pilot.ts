@@ -1,8 +1,13 @@
 /**
  * `bun scripts/move-browser-pilot.ts [--dry-run]`
  *
+ * Retire this script once no unmerged branch changes these paths; as of 2026-12-01, 18 did
+ * (COR-2733). A branch merges `main` first, so Git's rename detection carries its edits of the
+ * legacy `scripts/browser-fixtures` files to `testing/browser-fixtures`, where this script finds
+ * them.
+ *
  * Moves the browser-pilot specs of the Cinder package split (COR-2080) out of
- * `scripts/browser-fixtures` into the chat, editor and terminal packages, moves the fixtures,
+ * `testing/browser-fixtures` into the chat, editor and terminal packages, moves the fixtures,
  * helpers, scripts and baselines they own beside them, moves the shared Playwright helpers
  * (`src/playwright/`) and the reusable harness modules (`src/browser/`) into
  * `@lostgradient/testing`, and rewrites every import
@@ -25,7 +30,7 @@ import { dirname, join, relative, resolve, sep } from 'node:path';
 const repositoryRoot = resolve(import.meta.dirname, '..');
 const dryRun = Bun.argv.includes('--dry-run');
 
-const fixtures = 'scripts/browser-fixtures';
+const fixtures = 'testing/browser-fixtures';
 const tests = `${fixtures}/tests`;
 const appFixtures = `${fixtures}/src/fixtures`;
 const testingBrowser = 'testing/testing/src/browser';

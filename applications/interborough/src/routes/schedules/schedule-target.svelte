@@ -6,11 +6,11 @@
    * Until the Bureau says what kind it is, the type is shown without a link, so a schedule never
    * links to a page that is not what it starts.
    */
-  import { SCHEDULE_COPY } from '../../app/copy/schedules.ts';
-  import { agentPath } from '../../lib/agent-paths.ts';
-  import { router } from '../../lib/router.svelte.ts';
-  import type { ScheduleKind } from '../../lib/schedule-kinds.ts';
-  import { workflowTypePath } from '../../lib/workflow-type-paths.ts';
+  import { SCHEDULE_COPY } from '~/src/application/copy/schedules.ts';
+  import { agentPath } from '~/src/lib/agent-paths.ts';
+  import { router } from '~/src/lib/router.svelte.ts';
+  import type { ScheduleKind } from '~/src/lib/schedule-kinds.ts';
+  import { workflowTypePath } from '~/src/lib/workflow-type-paths.ts';
 
   interface Props {
     schedule: { readonly workflowType: string };

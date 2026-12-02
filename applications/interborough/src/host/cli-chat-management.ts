@@ -1,6 +1,6 @@
 import { PERMISSION_MODES } from '@lostgradient/operative';
 
-import { EFFORTS } from '../lib/agent-definitions.ts';
+import { EFFORTS } from '~/src/lib/agent-definitions.ts';
 import { catalogCall, request, type CliTarget } from './cli-client-transport.ts';
 import type { CliClientDependencies, CliCommandResult, Parsed } from './cli-client.ts';
 import { isDryRun } from './cli-destructive.ts';

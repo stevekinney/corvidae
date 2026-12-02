@@ -4,9 +4,9 @@
  */
 import { describe, expect, test } from 'bun:test';
 
-import { agentPath } from '../../../lib/agent-paths.ts';
-import { chatSessionPath } from '../../../lib/identifier-paths.ts';
-import { workflowDetailPath } from '../../../lib/router.svelte.ts';
+import { agentPath } from '~/src/lib/agent-paths.ts';
+import { chatSessionPath } from '~/src/lib/identifier-paths.ts';
+import { workflowDetailPath } from '~/src/lib/router.svelte.ts';
 import {
   inputEnvelopeView,
   NO_LOOKUPS,

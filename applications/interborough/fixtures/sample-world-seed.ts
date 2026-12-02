@@ -36,12 +36,12 @@ import { createMemoryAuthority, type MemoryAuthority } from '@lostgradient/memor
 import { createAgentSession, SESSION_OWNER_METADATA_KEY } from '@lostgradient/operative';
 import { Conversation } from 'conversationalist';
 
-import { setPluginsEnabled } from '../src/host/demo-plugin-home.ts';
-import { startHost, type Host, type HostOptions } from '../src/host/host.ts';
-import { createOffsetRuntime, type OffsetRuntime } from '../src/host/offset-runtime.ts';
-import type { ShowcasePacing } from '../src/host/showcase-agents.ts';
-import { SHOWCASE_MODELS, showcaseHostOptions } from '../src/host/showcase.ts';
-import { writeProviderHome } from '../src/host/stub-provider.ts';
+import { setPluginsEnabled } from '~/src/host/demo-plugin-home.ts';
+import { startHost, type Host, type HostOptions } from '~/src/host/host.ts';
+import { createOffsetRuntime, type OffsetRuntime } from '~/src/host/offset-runtime.ts';
+import type { ShowcasePacing } from '~/src/host/showcase-agents.ts';
+import { SHOWCASE_MODELS, showcaseHostOptions } from '~/src/host/showcase.ts';
+import { writeProviderHome } from '~/src/host/stub-provider.ts';
 import { resetOwnedFixture, type FixtureOwnership } from './fixture-ownership.ts';
 import { checksRecorded } from './sample-world-checks.ts';
 import {
@@ -67,6 +67,7 @@ import {
   type Director,
   type SessionContext,
 } from './sample-world-host.ts';
+import { createSampleWorldIdentifiers } from './sample-world-identifiers.ts';
 import { SAMPLE_WORLD_THREADS } from './sample-world-records.ts';
 
 /**
@@ -217,7 +218,7 @@ const SEED_AUTHORIZATION_REVISION = 'interborough:sample-world-seed';
  */
 export type SampleWorldHostOptions = Omit<
   HostOptions,
-  'runtime' | keyof ReturnType<typeof showcaseHostOptions>
+  'runtime' | 'generateWorkflowId' | keyof ReturnType<typeof showcaseHostOptions>
 >;
 
 /** How {@link seedSampleWorld} leaves its host. */
@@ -408,6 +409,8 @@ function samplePacing(runtime: OffsetRuntime, director: Director): ShowcasePacin
 interface Story {
   readonly home: string;
   readonly runtime: OffsetRuntime;
+  /** The id of a run started without one (COR-2952), derived from the step the story is on. */
+  readonly generateWorkflowId: () => string;
   readonly director: Director;
   /** Told each step as it begins ({@link SampleWorldOptions.onStep}). */
   readonly onStep: (step: string) => void;
@@ -427,6 +430,7 @@ async function startAt(story: Story, at: number, options?: SampleWorldHostOption
     ...(options ?? { port: 0 }),
     environment: { ...options?.environment, INTERBOROUGH_HOME: home },
     runtime,
+    generateWorkflowId: story.generateWorkflowId,
     openHome: async (openOptions) => {
       await story.validateHome();
       const bungalow = await openLocalBungalow({
@@ -802,11 +806,20 @@ async function seedOwnedSampleWorld(
     Object.fromEntries(SAMPLE_WORLD_DISABLED_PLUGINS.map((name) => [name, false])),
     acquireLock,
   );
+  // The ids the story's records carry come from the step it is on (COR-2952).
+  let currentStep = 'seed';
+  const sampleIdentifiers = createSampleWorldIdentifiers(() => currentStep);
   const story: Story = {
     home,
-    runtime: createOffsetRuntime(SAMPLE_WORLD_TIMES.toolRunnerVersion1),
+    runtime: createOffsetRuntime(SAMPLE_WORLD_TIMES.toolRunnerVersion1, {
+      identifiers: sampleIdentifiers.identifiers,
+    }),
+    generateWorkflowId: sampleIdentifiers.generateWorkflowId,
     director: { scene: {} },
-    onStep: options.onStep ?? (() => {}),
+    onStep: (name) => {
+      currentStep = name;
+      options.onStep?.(name);
+    },
     acquireLock,
     validateHome,
   };

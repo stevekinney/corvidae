@@ -274,6 +274,12 @@ export async function getPlugins(options: Options = {}): Promise<PluginsSnapshot
   return pluginsSchema.parse(await response.json());
 }
 
+/** One plugin's write: the switch a person changed (`PUT /host/plugins/<name>`). */
+export type PluginWrite = {
+  readonly name: string;
+  readonly enabled: boolean;
+};
+
 /**
  * Stores the owner's choices for one plugin. A field left out keeps what is stored, and a
  * `configuration` of `null` removes it. The change reaches the running host at its next start,

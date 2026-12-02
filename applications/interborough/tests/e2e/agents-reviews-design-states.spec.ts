@@ -17,18 +17,15 @@
 import type { APIRequestContext, Locator, Page, Route } from '@playwright/test';
 import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import {
-  SAMPLE_NOW,
-  SAMPLE_NOW_MILLISECONDS,
-  SAMPLE_TIME_ZONE,
-} from '../../fixtures/sample-now.ts';
+import { SAMPLE_NOW, SAMPLE_NOW_MILLISECONDS, SAMPLE_TIME_ZONE } from '~/fixtures/sample-now.ts';
 
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
-import { AGENTS_COPY, AGENT_EDITOR_COPY, AGENT_PAGE_COPY } from '../../src/app/copy/agents.ts';
-import { MEMORY_COPY } from '../../src/app/copy/memory.ts';
-import { REVIEWS_COPY } from '../../src/app/copy/reviews.ts';
-import { CONNECTION_COPY } from '../../src/app/copy/views.ts';
-import { REVIEW_ALREADY_RESOLVED } from '../../src/lib/bureau-reviews.ts';
+import { designReviewCaptureDirectory } from '~/scripts/environment-configuration.ts';
+import { AGENTS_COPY, AGENT_EDITOR_COPY, AGENT_PAGE_COPY } from '~/src/application/copy/agents.ts';
+import { MEMORY_COPY } from '~/src/application/copy/memory.ts';
+import { REVIEWS_COPY } from '~/src/application/copy/reviews.ts';
+import { CONNECTION_COPY } from '~/src/application/copy/views.ts';
+import { REVIEW_ALREADY_RESOLVED } from '~/src/lib/bureau-reviews.ts';
 import {
   agentDirectory,
   bureau,
@@ -63,8 +60,21 @@ test.afterEach(async () => {
   await deleteChats(threads.splice(0));
 });
 
-/** A label no other case stores: it is both what the echo agent is sent and what it remembers. */
-const uniqueLabel = (prefix: string) => `${prefix} ${crypto.randomUUID().slice(0, 8)}`;
+const labelsMade = new Map<string, number>();
+
+/**
+ * A label no other case stores: it is both what the echo agent is sent and what it remembers. A
+ * design-review capture photographs these labels, and a random suffix made the same revision
+ * differ from itself, so a capture counts them instead: the nth label of a prefix is the same in
+ * every run (COR-2952).
+ */
+const uniqueLabel = (prefix: string) => {
+  if (designReviewCaptureDirectory() === undefined)
+    return `${prefix} ${crypto.randomUUID().slice(0, 8)}`;
+  const count = (labelsMade.get(prefix) ?? 0) + 1;
+  labelsMade.set(prefix, count);
+  return `${prefix} ${count.toString(16).padStart(8, '0')}`;
+};
 
 /** Enables `id` again when a case left it disabled; an agent already enabled is left as it is. */
 async function enableAgain(request: APIRequestContext, id: string): Promise<void> {

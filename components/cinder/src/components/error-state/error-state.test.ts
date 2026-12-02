@@ -416,7 +416,7 @@ describe('ErrorState retry status', () => {
 });
 
 describe('ErrorState details disclosure', () => {
-  test('uses the shared disclosure trigger for its glyph, focus, and coarse-pointer target', async () => {
+  test('uses the shared disclosure trigger for its glyph, focus, and safe coarse-pointer target', async () => {
     const css = await Bun.file(new URL('./error-state.css', import.meta.url)).text();
     const source = await Bun.file(new URL('./error-state.svelte', import.meta.url)).text();
     const triggerCss = await Bun.file(
@@ -424,9 +424,11 @@ describe('ErrorState details disclosure', () => {
     ).text();
     expect(source).toContain('import DisclosureTrigger');
     expect(source).toContain('class="cinder-error-state-details-summary"');
-    expect(css).not.toContain('.cinder-error-state-details-summary::before');
+    expect(css).toMatch(
+      /\.cinder-error-state-details-summary\s*\{[^}]*--_cinder-disclosure-hit-block-end:\s*min\([^}]*--_cinder-disclosure-hit-block-start:\s*0px/s,
+    );
     expect(triggerCss).toMatch(
-      /@media \(any-pointer: coarse\)\s*\{\s*\.cinder-disclosure-trigger\s*\{[^}]*min-block-size:\s*var\(--cinder-touch-target-min\)/s,
+      /@media \(any-pointer: coarse\)\s*\{\s*\.cinder-disclosure-trigger\s*\{[^}]*--_cinder-disclosure-hit-target:\s*var\(--cinder-touch-target-min\)/s,
     );
   });
 

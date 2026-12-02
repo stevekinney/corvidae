@@ -8,12 +8,12 @@
  */
 import type { HttpClient } from '@lostgradient/weft';
 
-import { getAgentDefinition, getAgentOverrideModel } from '../../lib/agent-definitions.ts';
-import type { ScheduleAttention } from '../../lib/bureau-attention.ts';
-import { readScheduleAttention } from '../../lib/bureau-attention.ts';
-import { listAgents, type AgentSummary } from '../../lib/bureau-client.ts';
-import { listDefinitions } from '../../lib/workflow-catalog.ts';
-import { getLatestSavedSteps } from '../../lib/workflow-files.ts';
+import { getAgentDefinition, getAgentOverrideModel } from '~/src/lib/agent-definitions.ts';
+import type { ScheduleAttention } from '~/src/lib/bureau-attention.ts';
+import { readScheduleAttention } from '~/src/lib/bureau-attention.ts';
+import { listAgents, type AgentSummary } from '~/src/lib/bureau-client.ts';
+import { listDefinitions } from '~/src/lib/workflow-catalog.ts';
+import { getLatestSavedSteps } from '~/src/lib/workflow-files.ts';
 import { agentsOfSteps } from './schedule-row-model.ts';
 
 /** The sources a row is made from beyond the schedule and its overlay, each `undefined` until it answers. */

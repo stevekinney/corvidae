@@ -5,8 +5,8 @@
 import { cleanup, render } from '@testing-library/svelte';
 import { afterEach, describe, expect, test } from 'bun:test';
 
-import { router } from '../../lib/router.svelte.ts';
-import { workflowEditPath } from '../../lib/workflow-type-paths.ts';
+import { router } from '~/src/lib/router.svelte.ts';
+import { workflowEditPath } from '~/src/lib/workflow-type-paths.ts';
 import ScheduleBlockers from './schedule-blockers.svelte';
 import type { RowBlocker } from './schedule-row-model.ts';
 

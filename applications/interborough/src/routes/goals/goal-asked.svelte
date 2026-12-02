@@ -8,7 +8,7 @@
    */
   import { Text } from '@lostgradient/cinder';
 
-  import { GOALS_COPY } from '../../app/copy/goals.ts';
+  import { GOALS_COPY } from '~/src/application/copy/goals.ts';
 
   interface Props {
     /** The goal's prompt, as its owner last set it. */

@@ -11,10 +11,7 @@
 import type { Page } from '@playwright/test';
 
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
-import {
-  ATTRIBUTE_SHOWCASE_RUN_ID,
-  UPDATE_DESK_RUN_ID,
-} from '../../fixtures/engine-console-ids.ts';
+import { ATTRIBUTE_SHOWCASE_RUN_ID, UPDATE_DESK_RUN_ID } from '~/fixtures/engine-console-ids.ts';
 import { assertedWidths } from './asserted-widths.ts';
 import { newThreadId, runToEnd } from './chat-support.ts';
 import { expect, test } from './fixtures.ts';

@@ -1,7 +1,7 @@
 /** Which model an agent's chat runs on when it was never switched. */
 import { describe, expect, test } from 'bun:test';
 
-import type { AgentModels } from '../../lib/bureau-client.ts';
+import type { AgentModels } from '~/src/lib/bureau-client.ts';
 import { agentModel, modelDisplayName, modelInUse } from './agent-model.ts';
 
 const SONNET = { provider: 'anthropic', model: 'claude-sonnet-5', displayName: 'Sonnet' };

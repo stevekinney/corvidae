@@ -1,7 +1,7 @@
 import { fireEvent, render, within } from '@testing-library/svelte';
 import { describe, expect, test } from 'bun:test';
 
-import type { ScopeGate } from '../../lib/scopes.svelte.ts';
+import type { ScopeGate } from '~/src/lib/scopes.svelte.ts';
 import DeploymentVersionsView from './deployment-versions-view.svelte';
 import type { DeploymentOverview } from './deployments-data.ts';
 import { NOW, routing, version } from './deployments-test-support.test-support.ts';

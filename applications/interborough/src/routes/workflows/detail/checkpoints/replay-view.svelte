@@ -14,10 +14,10 @@
   import { createQuery } from '@tanstack/svelte-query';
   import { Rewind } from '@lucide/svelte';
 
-  import { RUN_CHECKPOINTS_COPY } from '../../../../app/copy/runs.ts';
-  import { getPrincipalStore, scopeGate } from '../../../../lib/scopes.svelte.ts';
-  import { formatBytes } from '../../../../lib/format/index.ts';
-  import { EAGER_REVISION_HEDGE } from '../../../../lib/workflow-revision.ts';
+  import { RUN_CHECKPOINTS_COPY } from '~/src/application/copy/runs.ts';
+  import { getPrincipalStore, scopeGate } from '~/src/lib/scopes.svelte.ts';
+  import { formatBytes } from '~/src/lib/format/index.ts';
+  import { EAGER_REVISION_HEDGE } from '~/src/lib/workflow-revision.ts';
   import { replayQueryKey, replayWorkflow, type ReplayClient } from './checkpoints-data.ts';
 
   interface ReplayViewProps {

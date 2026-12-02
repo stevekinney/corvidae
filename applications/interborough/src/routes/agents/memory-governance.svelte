@@ -25,7 +25,7 @@
   import { onDestroy, tick } from 'svelte';
   import type { SvelteMap } from 'svelte/reactivity';
 
-  import { MEMORY_COPY } from '../../app/copy/memory.ts';
+  import { MEMORY_COPY } from '~/src/application/copy/memory.ts';
   import {
     changeLegalHold,
     changeMemoryShare,
@@ -35,10 +35,10 @@
     releaseQuarantine,
     type Memory,
     type MemoryFault,
-  } from '../../lib/memory-client.ts';
-  import { memoryListingsFilter, queryKeys } from '../../lib/query.ts';
-  import { dismissToast, hasToastHost, showToast } from '../../app/toast-host.svelte';
-  import { downloadJson } from '../workflows/detail/export-events.ts';
+  } from '~/src/lib/memory-client.ts';
+  import { memoryListingsFilter, queryKeys } from '~/src/lib/query.ts';
+  import { dismissToast, hasToastHost, showToast } from '~/src/application/toast-host.svelte';
+  import { downloadJson } from '~/src/routes/workflows/detail/export-events.ts';
   import { excerpt, refusalWords } from './memory-presentation.ts';
 
   type Props = {

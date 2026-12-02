@@ -10,10 +10,10 @@
 import type { Locator, Page } from '@playwright/test';
 
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
-import { SAMPLE_NOW, SAMPLE_TIME_ZONE } from '../../fixtures/sample-now.ts';
-import { SAMPLE_WORLD_THREADS } from '../../fixtures/sample-world-records.ts';
-import { CHAT_COPY } from '../../src/app/copy/chat.ts';
-import { NAVIGATION_COPY } from '../../src/app/copy/shell.ts';
+import { SAMPLE_NOW, SAMPLE_TIME_ZONE } from '~/fixtures/sample-now.ts';
+import { SAMPLE_WORLD_THREADS } from '~/fixtures/sample-world-records.ts';
+import { CHAT_COPY } from '~/src/application/copy/chat.ts';
+import { NAVIGATION_COPY } from '~/src/application/copy/shell.ts';
 import { REFUND_DECISIONS, REFUND_PRIMARY, refundPrimary } from './approval-primary.ts';
 import { rewriteBureauAnswer } from './bureau-answer-support.ts';
 import { hideModelPicker, revealSettings } from './chat-support.ts';
@@ -507,17 +507,32 @@ test.describe('Chat on a phone (04y, 06l, 06m)', () => {
       state: 'waiting approval at 390',
       source: SOURCE,
     });
-    // One press arms the irreversible action and decides nothing; Escape puts it away.
+    // One press arms the irreversible action and decides nothing. Disarm before capture work: its
+    // three-second arm can expire while screenshots are written, so a later Escape would confirm
+    // the action instead and consume the sample refund for the suite.
     await approval.getByRole('button', { name: 'Refund $42.00' }).click();
     await expect(approval.getByRole('button', { name: /^Press again to/ })).toBeVisible();
     await expect(approval).toContainText('Reverts in 3 seconds');
+    await page.keyboard.press('Escape');
+    await expect(approval.getByRole('button', { name: 'Refund $42.00' })).toBeVisible();
+
+    const armForCapture = async (current: Page): Promise<void> => {
+      const currentApproval = current.locator('[data-chat-approval-open]');
+      const firstPress = currentApproval.getByRole('button', {
+        name: 'Refund $42.00',
+        exact: true,
+      });
+      // A capture can resize or repaint the page more than once. Only the visible, unarmed
+      // control starts an arm; never click the armed confirmation during capture preparation.
+      if (await firstPress.isVisible()) await firstPress.click();
+      await expect(currentApproval.getByRole('button', { name: /^Press again to/ })).toBeVisible();
+    };
     await captureForDesignReview(page, {
       route: '/chats/:chat',
       state: 'tool approval armed after the first press',
       source: SOURCE,
+      ready: armForCapture,
     });
-    await page.keyboard.press('Escape');
-    await expect(approval.getByRole('button', { name: 'Refund $42.00' })).toBeVisible();
   });
 
   test('opens on the approval with its question in view, not only its buttons', async ({

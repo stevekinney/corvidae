@@ -3,7 +3,7 @@ import { describe, expect, test } from 'bun:test';
 
 import { HttpClientError } from '@lostgradient/weft';
 
-import { RETRY_LABEL } from '../../app/copy/views.ts';
+import { RETRY_LABEL } from '~/src/application/copy/views.ts';
 import TaskLedgerDetailView from './task-ledger-detail-view.svelte';
 import TaskLedgerPanel from './task-ledger-panel.svelte';
 import { MalformedTaskLedgerError, parseTaskLedgerDetail } from './workers-data.ts';

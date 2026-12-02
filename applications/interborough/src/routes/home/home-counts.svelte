@@ -15,13 +15,13 @@
   import type { HttpClient } from '@lostgradient/weft';
   import { createQuery } from '@tanstack/svelte-query';
 
-  import { HOME_COPY } from '../../app/copy/home.ts';
-  import { getClient } from '../../lib/client.ts';
-  import { queryKeys } from '../../lib/query.ts';
-  import { getPrincipalStore } from '../../lib/scopes.svelte.ts';
-  import { countIsWorthShowing } from '../../lib/worth-showing.ts';
-  import { parseWorkflowAggregateResult } from '../health/aggregate-output.ts';
-  import { aggregateInputFor, failedRecentlyFilter } from '../health/health-counts.ts';
+  import { HOME_COPY } from '~/src/application/copy/home.ts';
+  import { getClient } from '~/src/lib/client.ts';
+  import { queryKeys } from '~/src/lib/query.ts';
+  import { getPrincipalStore } from '~/src/lib/scopes.svelte.ts';
+  import { countIsWorthShowing } from '~/src/lib/worth-showing.ts';
+  import { parseWorkflowAggregateResult } from '~/src/routes/health/aggregate-output.ts';
+  import { aggregateInputFor, failedRecentlyFilter } from '~/src/routes/health/health-counts.ts';
 
   const client: HttpClient = getClient();
   const principalStore = getPrincipalStore();

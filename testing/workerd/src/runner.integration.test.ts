@@ -152,6 +152,21 @@ describe('refused bun:test members', () => {
   }
 });
 
+describe('a suite inside a package that declares no side effects', () => {
+  test('still registers its cases', async () => {
+    const loaded = await loadSuite({
+      suite: fixture('side-effect-free/registers.workerd-suite.ts'),
+    });
+    try {
+      expect(loaded.cases.map(({ name }) => name)).toEqual([
+        'registers although its package declares no side effects',
+      ]);
+    } finally {
+      await loaded.dispose();
+    }
+  });
+});
+
 describe('scopes under a name filter', () => {
   test("a group's afterAll runs before the next group's first case when its last case is not run", async () => {
     const loaded = await loadSuite({ suite: fixture('filtered-scopes.workerd-suite.ts') });

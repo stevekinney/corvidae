@@ -494,7 +494,7 @@ describe('a brief is lossless for the issue sections', () => {
       [
         '`testing/testing/src/design-review-geometry-probe.ts`',
         '`package.json`',
-        '`applications/interborough/src/app/copy/`',
+        '`applications/interborough/src/application/copy/`',
       ],
     ],
     [
@@ -930,7 +930,7 @@ describe('run', () => {
       writeSources();
       const result = await runWithRules(['COR-7'], uiIssue, [
         '--path',
-        'scripts/browser-fixtures/src/example.ts',
+        'testing/browser-fixtures/src/example.ts',
       ]);
       expect(result.code, result.output).toBe(0);
       expect(writtenBrief('COR-7')).toContain(expected);

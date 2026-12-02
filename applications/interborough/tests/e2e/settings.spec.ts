@@ -12,7 +12,7 @@ import type { APIRequestContext, Page } from '@playwright/test';
 
 import { HUMAN_INPUT_PROMPT } from '@lostgradient/plugin-demo';
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
-import { SETTINGS_COPY } from '../../src/app/copy/settings.ts';
+import { SETTINGS_COPY } from '~/src/application/copy/settings.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { E2E_LOCKED_SETTING } from './e2e-constants.ts';
 import { expect, test } from './fixtures.ts';
@@ -325,11 +325,12 @@ test.describe('Settings API keys on touch', () => {
     }) => {
       await resizeAndSettle(page, { width, height: width === 320 ? 640 : 812 });
       await page.goto('/settings/mcp');
-      await page.getByLabel('Section', { exact: true }).selectOption('/settings/api-keys');
+      await page.getByRole('combobox', { name: 'Section', exact: true }).click();
+      await page.getByRole('option', { name: 'API keys', exact: true }).click();
       await expect(page).toHaveURL(/\/settings\/api-keys$/);
-      await expect(page.getByRole('heading', { name: 'Settings', exact: true })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'API keys', exact: true })).toBeAttached();
       const section = page.getByLabel('Section', { exact: true });
-      await expect(section).toHaveValue('/settings/api-keys');
+      await expect(section).toHaveText('API keys');
       const visible = await section.evaluate((element) => {
         const bounds = element.getBoundingClientRect();
         return element.contains(
@@ -413,7 +414,8 @@ test.describe('Settings API keys on touch', () => {
           source: 'settings',
         });
       }
-      await section.selectOption('/settings/mcp');
+      await section.click();
+      await page.getByRole('option', { name: 'MCP', exact: true }).click();
       await expect(page).toHaveURL(/\/settings\/mcp$/);
     });
   }
@@ -476,7 +478,7 @@ test.describe('Connected apps on touch', () => {
       await connectedApps.click();
       await expect(page).toHaveURL(/\/settings\/connected-apps$/);
       const section = page.getByLabel('Section', { exact: true });
-      await expect(section).toHaveValue('/settings/connected-apps');
+      await expect(section).toHaveText('Connected apps');
       const bottom = await section.evaluate((element) => {
         const bounds = element.getBoundingClientRect();
         return {
@@ -494,9 +496,11 @@ test.describe('Connected apps on touch', () => {
           source: 'settings',
         });
       }
-      await section.selectOption('/settings/mcp');
+      await section.click();
+      await page.getByRole('option', { name: 'MCP', exact: true }).click();
       await expect(page).toHaveURL(/\/settings\/mcp$/);
-      await page.getByLabel('Section', { exact: true }).selectOption('/settings/connected-apps');
+      await page.getByRole('combobox', { name: 'Section', exact: true }).click();
+      await page.getByRole('option', { name: 'Connected apps', exact: true }).click();
       await expect(page).toHaveURL(/\/settings\/connected-apps$/);
     });
   }

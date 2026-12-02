@@ -44,6 +44,7 @@
    */
   import {
     Alert,
+    Banner,
     Button,
     Callout,
     ChoiceGrid,
@@ -66,11 +67,11 @@
   import { createMutation, createQuery, useQueryClient } from '@tanstack/svelte-query';
   import { untrack } from 'svelte';
 
-  import { usePageLabel } from '../../app/breadcrumbs.svelte.ts';
-  import { getConnection } from '../../app/connection.svelte.ts';
-  import { AGENT_PAGE_COPY } from '../../app/copy/agents.ts';
-  import { CAPABILITIES_COPY } from '../../app/copy/capabilities.ts';
-  import { agentTabPath } from '../../lib/agent-paths.ts';
+  import { usePageLabel } from '~/src/application/breadcrumbs.svelte.ts';
+  import { getConnection } from '~/src/application/connection.svelte.ts';
+  import { AGENT_PAGE_COPY } from '~/src/application/copy/agents.ts';
+  import { CAPABILITIES_COPY } from '~/src/application/copy/capabilities.ts';
+  import { agentTabPath } from '~/src/lib/agent-paths.ts';
   import {
     connectToolSource,
     getToolSourceEditing,
@@ -82,9 +83,9 @@
     type OpenApiInspection,
     type OpenApiSpecInput,
     type ToolSourceRequest,
-  } from '../../lib/host-tool-sources.ts';
-  import { queryKeys } from '../../lib/query.ts';
-  import { LeaveGuard, router } from '../../lib/router.svelte.ts';
+  } from '~/src/lib/host-tool-sources.ts';
+  import { queryKeys } from '~/src/lib/query.ts';
+  import { LeaveGuard, router } from '~/src/lib/router.svelte.ts';
   import {
     API_KEY_CREDENTIAL,
     authenticationChoices,
@@ -103,7 +104,7 @@
     toolSourceIdentifier,
     type ToolSourceForm,
     type ToolSourceFormField,
-  } from '../../lib/tool-source-form.ts';
+  } from '~/src/lib/tool-source-form.ts';
   import { sourceHeading, sourceToolHeading } from './capability-presentation.ts';
   import ConnectChooseTools, {
     type ChooseToolRow,
@@ -343,6 +344,11 @@
   const flow = new ConnectFlow(describe);
   const phase = $derived(flow.state.phase);
   const offline = $derived(flow.state.offline);
+  // A new source with unsaved changes owns the one connection account below its header. The shell
+  // continues to own it for untouched and saved-source forms, whose state this page must not alter.
+  const showConnectionBanner = $derived(
+    connection.unreachable && editId === undefined && flow.state.dirty,
+  );
   const testing = $derived(phase.kind === 'testing');
   const connecting = $derived(phase.kind === 'connecting' || phase.kind === 'slow');
   const passed = $derived(passedProbeOf(phase));
@@ -441,6 +447,11 @@
     () => flow.state.dirty && flow.state.phase.kind !== 'connected',
   );
   $effect(() => leaveGuard.attach());
+
+  $effect(() => {
+    if (!showConnectionBanner) return;
+    return connection.claimBanner();
+  });
 
   // A source that asks for a sign-in is signed in to from its own page, so it opens there, and so
   // does a source an edit saved: its tools are its own, kept as they were.
@@ -761,6 +772,17 @@
     description={editId === undefined ? copy.intro : copy.edit.intro}
     headingLevel={1}
   />
+
+  {#if showConnectionBanner}
+    <Banner
+      preset="unreachable"
+      retryLabel={copy.unreachable.retry}
+      onRetry={() => void connection.retryNow()}
+      data-testid="connect-unreachable"
+    >
+      {copy.unreachable.warning}
+    </Banner>
+  {/if}
 
   {#if editId !== undefined && editing.isError}
     <!-- The host refused the edit before anything was filled in: why, and the way back. -->

@@ -768,4 +768,168 @@ describe('hosted OAuth issuer', () => {
       storage[Symbol.dispose]();
     });
   });
+
+  describe('additional scopes', () => {
+    const profileFor = (
+      storage: MemoryStorage,
+      delegableScopes: string[],
+      overrides: { scopeDescriptions?: Record<string, string>; defaultScopes?: string[] } = {},
+    ) =>
+      hostedOAuth({
+        stores: new OAuthStore(storage),
+        defaultScopes: overrides.defaultScopes ?? ['read'],
+        scopeDescriptions: overrides.scopeDescriptions ?? { read: 'Read' },
+        identity: {
+          session: async () => ({ subject: 'subject', tenant: 'tenant', binding: 'session' }),
+          signIn: async () => new Response(null, { status: 401 }),
+          principalForGrant: async () => ({ delegableScopes }),
+        },
+      });
+    const additionalScopes = { 'events:receive': 'Receive events' };
+    const configuration = {
+      origin: 'https://issuer.test',
+      resourcePath: '/mcp',
+      scopes: ['read'],
+    };
+
+    const approve = async (
+      issuer: { handle(request: Request): Promise<Response> },
+      scope: string | null,
+    ) => {
+      const request = (path: string, init?: RequestInit) =>
+        issuer.handle(new Request(`https://issuer.test${path}`, init));
+      const registration = await request('/oauth/register', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          client_name: 'Client',
+          redirect_uris: ['https://client.test/callback'],
+          token_endpoint_auth_method: 'none',
+        }),
+      }).then((result) => result.json());
+      const verifier = 'v'.repeat(43);
+      const query = new URLSearchParams({
+        client_id: registration.client_id,
+        redirect_uri: 'https://client.test/callback',
+        response_type: 'code',
+        code_challenge: createHash('sha256').update(verifier).digest('base64url'),
+        code_challenge_method: 'S256',
+        resource: 'https://issuer.test/mcp',
+        ...(scope === null ? {} : { scope }),
+      });
+      const page = await request(`/oauth/authorize?${query}`);
+      if (page.status !== 200) return { page, html: '', token: null };
+      const html = await page.text();
+      const approved = await request('/oauth/authorize', {
+        method: 'POST',
+        headers: {
+          origin: 'https://issuer.test',
+          'content-type': 'application/x-www-form-urlencoded',
+        },
+        body: new URLSearchParams({
+          transaction: /name="transaction" value="([^"]+)"/.exec(html)![1]!,
+          csrf: /name="csrf" value="([^"]+)"/.exec(html)![1]!,
+          client_id: registration.client_id,
+          decision: 'approve',
+        }),
+      });
+      const token = await request('/oauth/token', {
+        method: 'POST',
+        headers: { 'content-type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({
+          grant_type: 'authorization_code',
+          client_id: registration.client_id,
+          code: new URL(approved.headers.get('location')!).searchParams.get('code')!,
+          redirect_uri: 'https://client.test/callback',
+          code_verifier: verifier,
+          resource: 'https://issuer.test/mcp',
+        }),
+      }).then((result) => result.json());
+      return { page, html, token };
+    };
+
+    test('lists the catalog scopes then the additional ones in discovery, consent and grants', async () => {
+      using storage = new MemoryStorage();
+      const issuer = profileFor(storage, ['read', 'events:receive']).configure({
+        ...configuration,
+        additionalScopes,
+      });
+      const metadata = await issuer
+        .handle(new Request('https://issuer.test/.well-known/oauth-authorization-server'))
+        .then((result) => result.json());
+      expect(metadata.scopes_supported).toEqual(['read', 'events:receive']);
+      const { html, token } = await approve(issuer, 'events:receive');
+      expect(html).toContain('Receive events');
+      expect(token.scope).toBe('events:receive');
+      const grants = await issuer.listConnectedApps({ subject: 'subject', tenant: 'tenant' });
+      expect(grants[0]!.permissions).toEqual([
+        { scope: 'events:receive', description: 'Receive events', available: true },
+      ]);
+    });
+
+    test('starts a client with exactly the default scopes', async () => {
+      using storage = new MemoryStorage();
+      const issuer = profileFor(storage, ['read', 'events:receive']).configure({
+        ...configuration,
+        additionalScopes,
+      });
+      const { token } = await approve(issuer, null);
+      expect(token.scope).toBe('read');
+    });
+
+    test('starts with an additional scope only when the defaults list it', async () => {
+      using storage = new MemoryStorage();
+      const issuer = profileFor(storage, ['read', 'events:receive'], {
+        defaultScopes: ['read', 'events:receive'],
+      }).configure({ ...configuration, additionalScopes });
+      const { token } = await approve(issuer, null);
+      expect(token.scope.split(' ').toSorted()).toEqual(['events:receive', 'read']);
+    });
+
+    test('grants an additional scope only when it is delegable', async () => {
+      using storage = new MemoryStorage();
+      const issuer = profileFor(storage, ['read']).configure({
+        ...configuration,
+        additionalScopes,
+      });
+      const { page } = await approve(issuer, 'events:receive');
+      expect(page.status).toBe(400);
+      expect(await page.json()).toMatchObject({ error: 'invalid_scope' });
+    });
+
+    test('describes a grant with the additional description, or the bare name without it', async () => {
+      using storage = new MemoryStorage();
+      const profile = profileFor(storage, ['read', 'events:receive']);
+      const first = profile.configure({ ...configuration, additionalScopes });
+      await approve(first, 'events:receive');
+      const identity = { subject: 'subject', tenant: 'tenant' };
+      const described = await profile
+        .configure({ ...configuration, additionalScopes })
+        .listConnectedApps(identity);
+      expect(described[0]!.permissions[0]!.description).toBe('Receive events');
+      const bare = await profile.configure(configuration).listConnectedApps(identity);
+      expect(bare[0]!.permissions[0]!.description).toBe('events:receive');
+    });
+
+    test.each([
+      ['a catalog scope name', { read: 'Read again' }],
+      ['a name outside the scope pattern', { 'bad scope': 'Bad' }],
+      ['an empty name', { '': 'Empty' }],
+      ['an empty description', { 'events:receive': '' }],
+      ['a whitespace description', { 'events:receive': '  ' }],
+    ])('refuses %s', (_label, additional) => {
+      using storage = new MemoryStorage();
+      expect(() =>
+        profileFor(storage, ['read']).configure({ ...configuration, additionalScopes: additional }),
+      ).toThrow(TypeError);
+    });
+
+    test('refuses a profile that also describes an additional scope', () => {
+      using storage = new MemoryStorage();
+      const profile = profileFor(storage, ['read'], {
+        scopeDescriptions: { read: 'Read', 'events:receive': 'Receive events' },
+      });
+      expect(() => profile.configure({ ...configuration, additionalScopes })).toThrow(TypeError);
+    });
+  });
 });

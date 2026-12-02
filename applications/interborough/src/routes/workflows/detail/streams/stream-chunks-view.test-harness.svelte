@@ -6,8 +6,8 @@
   import type { WorkflowStatus } from '@lostgradient/weft';
   import { untrack } from 'svelte';
 
-  import { provideFleetEventSource } from '../../../../app/engine-status.svelte.ts';
-  import type { FleetEventSource } from '../../../../lib/live-source/fleet-event-source.svelte.ts';
+  import { provideFleetEventSource } from '~/src/application/engine-status.svelte.ts';
+  import type { FleetEventSource } from '~/src/lib/live-source/fleet-event-source.svelte.ts';
   import type { StreamChunksClient } from './stream-chunks-data.ts';
   import StreamChunksView from './stream-chunks-view.svelte';
 

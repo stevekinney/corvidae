@@ -4,7 +4,10 @@ import { readFileSync } from 'node:fs';
 import { tick } from 'svelte';
 import { SvelteSet } from 'svelte/reactivity';
 
-import { declarationsFor } from '@lostgradient/component-tooling/test/css.ts';
+import {
+  atRuleDeclarationsFor,
+  declarationsFor,
+} from '@lostgradient/component-tooling/test/css.ts';
 import { setupHappyDom, trackTimers } from '@lostgradient/testing';
 import { waitUntil } from '@lostgradient/testing/wait-until';
 
@@ -1370,6 +1373,26 @@ describe('SegmentedControl — on a coarse pointer', () => {
     // The selected tab of a tablist keeps its indicator in that pseudo-element.
     expect(coarse.slice(0, coarse.indexOf('{', coarse.indexOf('::after')))).toContain(
       '.cinder-segmented-control-option:not([data-cinder-selected])::after',
+    );
+  });
+
+  test('the scroll box adds block-axis hit room only for horizontal controls under a coarse pointer', () => {
+    const selector = '.cinder-segmented-control-container';
+    const container = declarationsFor(css, selector);
+    expect(container.get('padding')).toBe('var(--_cinder-segmented-control-ring-room)');
+    expect(container.get('margin')).toBe('calc(-1 * var(--_cinder-segmented-control-ring-room))');
+    expect(container.has('padding-block')).toBe(false);
+    expect(container.has('margin-block')).toBe(false);
+
+    const horizontal = atRuleDeclarationsFor(
+      css,
+      'media',
+      '(any-pointer: coarse)',
+      `${selector}:not([data-cinder-overflowing]):has( > .cinder-segmented-control[data-cinder-orientation='horizontal'] )`,
+    );
+    expect(horizontal.get('padding-block')).toBe('var(--_cinder-segmented-control-hit-room)');
+    expect(horizontal.get('margin-block')).toBe(
+      'calc(-1 * var(--_cinder-segmented-control-hit-room))',
     );
   });
 });

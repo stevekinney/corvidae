@@ -11,10 +11,10 @@
   import { Button, CopyableValue, Link, StatusDot } from '@lostgradient/cinder';
   import { createMutation } from '@tanstack/svelte-query';
 
-  import { WORKFLOW_COPY } from '../../app/copy/workflows.ts';
-  import { faultTreatment } from '../../lib/faults.ts';
-  import { router } from '../../lib/router.svelte.ts';
-  import { retryWorkflowTrigger, type WorkflowListener } from '../../lib/workflow-files.ts';
+  import { WORKFLOW_COPY } from '~/src/application/copy/workflows.ts';
+  import { faultTreatment } from '~/src/lib/faults.ts';
+  import { router } from '~/src/lib/router.svelte.ts';
+  import { retryWorkflowTrigger, type WorkflowListener } from '~/src/lib/workflow-files.ts';
   import { nextTryClockPeriod, triggerStatus } from './workflow-trigger-presentation.ts';
 
   interface Props {

@@ -15,7 +15,7 @@
         "components/chat",
         "applications/playground",
         "applications/interborough",
-        "scripts/browser-fixtures/src"
+        "testing/browser-fixtures/src"
       ]
     },
     {

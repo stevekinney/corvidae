@@ -2,7 +2,7 @@
  * Every view in every state it can be in, with `@axe-core/playwright` run on each, at 1280 pixels
  * and measured for sideways scrolling at 375 (both widths open on their own while a design review
  * captures). What each state says, and how its page is built, is walked in-process by
- * `src/app/view-states-walk.test.ts` from the same table (`src/app/view-states.test-support.ts`). The page is the real application against the real host; only
+ * `src/application/view-states-walk.test.ts` from the same table (`src/application/view-states.test-support.ts`). The page is the real application against the real host; only
  * the one request a view's probe makes is answered by the test, the way the server would answer it:
  * slowly for loading, with nothing in it for empty, with a 500 for an error, with a 403 for
  * forbidden. A view in its ready state meets the real engine and its seeded fixtures.
@@ -17,29 +17,29 @@
 import type { Page, Route } from '@playwright/test';
 
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
-import { designReviewCaptureDirectory } from '../../scripts/environment-configuration.ts';
-import { AGENT_EDITOR_COPY } from '../../src/app/copy/agents.ts';
-import { CAPABILITIES_COPY } from '../../src/app/copy/capabilities.ts';
-import { GOALS_COPY } from '../../src/app/copy/goals.ts';
-import { MODELS_COPY } from '../../src/app/copy/models.ts';
-import { PALETTE_COPY } from '../../src/app/copy/shell.ts';
-import { VIEW_COPY } from '../../src/app/copy/view-pages.ts';
-import { NOT_FOUND_ROUTE_COPY, RETRY_LABEL } from '../../src/app/copy/views.ts';
-import { WORKFLOW_COPY } from '../../src/app/copy/workflows.ts';
+import { designReviewCaptureDirectory } from '~/scripts/environment-configuration.ts';
+import { AGENT_EDITOR_COPY } from '~/src/application/copy/agents.ts';
+import { CAPABILITIES_COPY } from '~/src/application/copy/capabilities.ts';
+import { GOALS_COPY } from '~/src/application/copy/goals.ts';
+import { MODELS_COPY } from '~/src/application/copy/models.ts';
+import { PALETTE_COPY } from '~/src/application/copy/shell.ts';
+import { VIEW_COPY } from '~/src/application/copy/view-pages.ts';
+import { NOT_FOUND_ROUTE_COPY, RETRY_LABEL } from '~/src/application/copy/views.ts';
+import { WORKFLOW_COPY } from '~/src/application/copy/workflows.ts';
 import {
   jsonRpcBody,
   VIEW_STATE_PATHS,
   viewStateProbe,
   viewStatesOf,
   type ViewStateOutcome,
-} from '../../src/app/view-states.test-support.ts';
-import { VIEW_NAMES, type ViewName } from '../../src/app/views.ts';
+} from '~/src/application/view-states.test-support.ts';
+import { VIEW_NAMES, type ViewName } from '~/src/application/views.ts';
 import {
   RECORDED_GOAL_REFUSAL,
   RECORDED_GOAL_REFUSAL_FIELD_MESSAGE,
-} from '../../src/lib/recorded-goal-refusal.test-support.ts';
-import { HEALTH_ATTENTION_COPY, HEALTH_COUNTS_COPY } from '../../src/routes/health/health-copy.ts';
-import { HOOKS_COPY } from '../../src/routes/hooks/hook-copy.ts';
+} from '~/src/lib/recorded-goal-refusal.test-support.ts';
+import { HEALTH_ATTENTION_COPY, HEALTH_COUNTS_COPY } from '~/src/routes/health/health-copy.ts';
+import { HOOKS_COPY } from '~/src/routes/hooks/hook-copy.ts';
 import { newThreadId, runToEnd } from './chat-support.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { E2E_BASE_URL } from './e2e-constants.ts';
@@ -73,7 +73,7 @@ import {
 import { bureauCall, expectEngineMissesForRuns, taskOfSession } from './task-support.ts';
 import { TEXT_ECHO_AGENT_NAME } from './text-echo-agent.ts';
 
-/** While a design review captures, every state is opened at both widths the application is built for (1920 repeats each 1280 capture, `design-review-capture.ts`). Otherwise each state is opened once, at 1280: its words and structure are walked in-process (`src/app/view-states-walk.test.ts`), and a phone's overflow is measured in place (`PHONE_WIDTH`). */
+/** While a design review captures, every state is opened at both widths the application is built for (1920 repeats each 1280 capture, `design-review-capture.ts`). Otherwise each state is opened once, at 1280: its words and structure are walked in-process (`src/application/view-states-walk.test.ts`), and a phone's overflow is measured in place (`PHONE_WIDTH`). */
 const CAPTURING = designReviewCaptureDirectory() !== undefined;
 const WIDTHS: readonly number[] = CAPTURING ? [375, 1280] : [1280];
 /** The not-found page is opened at both widths, captured or not. */
@@ -403,6 +403,8 @@ for (const width of WIDTHS) {
       route: '/health',
       state: 'waiting-on-attention',
       source: '15-view-states.spec.ts',
+      // The read above is never answered, so its three skeleton rows are the state being captured.
+      holdsPlaceholders: true,
     });
     await checkA11y(`health waiting on what needs attention at ${width}px`);
   });

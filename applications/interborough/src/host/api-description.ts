@@ -12,7 +12,7 @@
  */
 import { z } from 'zod';
 
-import type { ApiScope } from '../lib/api-scopes.ts';
+import type { ApiScope } from '~/src/lib/api-scopes.ts';
 import {
   agentList,
   apiFault,

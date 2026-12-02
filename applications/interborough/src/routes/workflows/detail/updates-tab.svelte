@@ -20,13 +20,13 @@
    * Without `updates:write` the send form is not drawn.
    */
   import { Button, EmptyState, Input, JsonEditor, Skeleton } from '@lostgradient/cinder';
-  import type { WorkflowReadState as WorkflowState } from '../../../lib/client.ts';
+  import type { WorkflowReadState as WorkflowState } from '~/src/lib/client.ts';
   import { createQuery, keepPreviousData, useQueryClient } from '@tanstack/svelte-query';
   import { onDestroy } from 'svelte';
 
-  import { RUN_DETAIL_COPY } from '../../../app/copy/runs.ts';
-  import { useFleetEventsLive } from '../../../app/live-polling.svelte.ts';
-  import { classifyFault, faultTreatment, type FaultTreatment } from '../../../lib/faults.ts';
+  import { RUN_DETAIL_COPY } from '~/src/application/copy/runs.ts';
+  import { useFleetEventsLive } from '~/src/application/live-polling.svelte.ts';
+  import { classifyFault, faultTreatment, type FaultTreatment } from '~/src/lib/faults.ts';
   import RunFaultBanner from './run-fault-banner.svelte';
   import { TickingClock } from './ticking-clock.svelte.ts';
   import UpdateHistoryRow from './updates/update-history-row.svelte';

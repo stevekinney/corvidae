@@ -17,7 +17,7 @@ import {
   WORKER_CONFLICT_REASONS,
 } from '@lostgradient/weft/client';
 
-import { faultTreatment } from '../../../lib/faults.ts';
+import { faultTreatment } from '~/src/lib/faults.ts';
 
 /** The optional override preview operation. */
 export interface WorkerOverrideClient {

@@ -5,7 +5,7 @@
    */
   import { Badge, EmptyState, Table } from '@lostgradient/cinder';
 
-  import { router } from '../../lib/router.svelte.ts';
+  import { router } from '~/src/lib/router.svelte.ts';
   import type { TaskDiagnosticItem, TaskQueueHealth } from './worker-catalog-types.ts';
   import { queueBacklogVariant } from './worker-presentation.ts';
 

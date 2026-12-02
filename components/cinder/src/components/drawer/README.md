@@ -22,7 +22,7 @@ A bottom drawer is a sheet, and every sheet follows the same rules (design rows 
 
 ## Footer bar and header bar
 
-Side drawer headers use the same padding at the top and inline edges. Set `closeButtonVisible={false}` when a custom header provides its own accessible close button. Escape and backdrop dismissal still work in a modal drawer.
+Side drawer headers use the same padding at the top and inline edges. Set `closeButtonVisible={false}` when a custom header provides its own accessible close button. Escape closes a modal drawer. A backdrop click dismisses it only when the press starts and the click ends on the backdrop.
 
 Set `fitContent` to place the footer directly below a short body. Long content still scrolls above a footer pinned to the bottom of the panel. Keep the body's keyboard focus ring so users who tab to the scrolling region can see where focus landed.
 
@@ -86,6 +86,10 @@ Set `fitContent` to place the footer directly below a short body. Long content s
 </Drawer>
 ```
 
+## Title
+
+Pass a string or a snippet to `title`. The default header renders it in an `<h2>`, so a snippet must emit phrasing content such as text and `<code>`. Supply `titleText` with a snippet. Drawer uses that plain text for its accessible name, the hidden heading when a custom header needs a label, and the sheet's peek bar.
+
 ## Props
 
 <!-- generated:props:start -->
@@ -107,7 +111,8 @@ Set `fitContent` to place the footer directly below a short body. Long content s
 | `placement` | `"left"` \| `"right"` \| `"bottom"` | no | `"right"` | Edge the drawer slides in from. |
 | `size` | `"xs"` \| `"sm"` \| `"md"` \| `"lg"` \| `"xl"` | no | `"md"` | Drawer width token for `left`/`right` placements. Ignored for `placement="bottom"`, which always spans the full viewport width and caps its height at 90dvh. `xs` is 280px, the width of a navigation drawer; `sm` is 360px, `md` 448px, `lg` 576px and `xl` 768px. |
 | `surface` | `"inset"` \| `"default"` | no | `"inset"` | Non-modal panel surface. Use `inset` for a region of the page or `default` for a detail panel beside a master list. Modal drawers ignore this prop. |
-| `title` | `string` | yes | — | Accessible name for the drawer. Required for screen-reader labelling. Rendered as a visible `<h2>` in the default header. When a custom `header` snippet is provided without `ariaLabelledby`, this text is rendered in a visually-hidden `<h2>` as the accessible name fallback. |
+| `title` | `string` | yes | — | Title rendered in the default heading. In Svelte, a title snippet must emit phrasing content and requires `titleText`. |
+| `titleText` | `string` | no | — | Plain text for a snippet title. Names the drawer and is shown in the hidden heading and sheet peek bar. |
 | `action` | `(opaque)` | no | — | The primary action of a bottom sheet's header, such as "Apply" or "Done", drawn at the trailing edge. With it, the sheet's default header is a three-column bar: the close control at the start (a text "Cancel" when `closeLabel` says so), the title centred as a small label, and this action at the end. Ignored for `left`/`right` placements and next to a custom `header`. Not expressible in JSON Schema; see the component types for the signature. |
 | `children` | `(opaque)` | yes | — | Drawer body content. Required. Not expressible in JSON Schema; see the component types for the signature. |
 | `footer` | `(opaque)` | no | — | Optional footer (e.g. action buttons). Not expressible in JSON Schema; see the component types for the signature. |

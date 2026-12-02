@@ -10,9 +10,9 @@
   import { ChatReplyDetails } from '@lostgradient/chat';
   import { createQuery } from '@tanstack/svelte-query';
 
-  import { inspectTaskStep } from '../../lib/bureau-tasks.ts';
-  import { faultErrorStateAdvice } from '../../lib/faults.ts';
-  import { queryKeys } from '../../lib/query.ts';
+  import { inspectTaskStep } from '~/src/lib/bureau-tasks.ts';
+  import { faultErrorStateAdvice } from '~/src/lib/faults.ts';
+  import { queryKeys } from '~/src/lib/query.ts';
   import { replyDetailsOf, REPLY_DETAILS_LABELS } from './reply-details.ts';
   import type { RunUsage } from './run-wiring.ts';
 

@@ -122,7 +122,7 @@ function readWorkspaceManifests(): Map<string, Manifest> {
     ...workspaceParentDirectories.flatMap((parent) =>
       workspaceChildDirectoryNames(root, parent).map((name) => join(root, parent, name)),
     ),
-    join(root, 'scripts/browser-fixtures'),
+    join(root, 'testing/browser-fixtures'),
   ];
   for (const directory of directories) {
     try {

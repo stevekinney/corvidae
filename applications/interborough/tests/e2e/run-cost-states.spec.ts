@@ -12,12 +12,12 @@
 import type { Page } from '@playwright/test';
 
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
-import { SAMPLE_NOW, SAMPLE_TIME_ZONE } from '../../fixtures/sample-now.ts';
-import { readSampleWorldRecords } from '../../fixtures/sample-world-records.ts';
-import { designReviewCaptureDirectory } from '../../scripts/environment-configuration.ts';
-import { CHAT_COPY } from '../../src/app/copy/chat.ts';
-import { COST_COPY } from '../../src/app/copy/cost.ts';
-import { RUN_PAGE_COPY } from '../../src/app/copy/runs.ts';
+import { SAMPLE_NOW, SAMPLE_TIME_ZONE } from '~/fixtures/sample-now.ts';
+import { readSampleWorldRecords } from '~/fixtures/sample-world-records.ts';
+import { designReviewCaptureDirectory } from '~/scripts/environment-configuration.ts';
+import { CHAT_COPY } from '~/src/application/copy/chat.ts';
+import { COST_COPY } from '~/src/application/copy/cost.ts';
+import { RUN_PAGE_COPY } from '~/src/application/copy/runs.ts';
 import { isBureauCall, rewriteBureauAnswer } from './bureau-answer-support.ts';
 import { untilChatLoaded } from './chat-support.ts';
 import { captureForDesignReview } from './design-review-capture.ts';

@@ -10,16 +10,16 @@
  */
 import type { WorkflowStatus } from '@lostgradient/weft';
 
-import type { TaskState } from '../../lib/bureau-tasks.ts';
-import { chatSessionPath, goalPath } from '../../lib/identifier-paths.ts';
-import { scheduleDetailPath, workflowDetailPath } from '../../lib/router.svelte.ts';
-import type { WorkflowFileRun } from '../../lib/workflow-files.ts';
+import type { TaskState } from '~/src/lib/bureau-tasks.ts';
+import { chatSessionPath, goalPath } from '~/src/lib/identifier-paths.ts';
+import { scheduleDetailPath, workflowDetailPath } from '~/src/lib/router.svelte.ts';
+import type { WorkflowFileRun } from '~/src/lib/workflow-files.ts';
 import {
   goalTitle,
   type RunOrigin,
   type RunRow,
   triggerOrigin,
-} from '../workflows/runs/run-rows.ts';
+} from '~/src/routes/workflows/runs/run-rows.ts';
 
 /**
  * How an instance's status reads on the Runs list. One that has not started yet is Running to

@@ -1,5 +1,5 @@
-import { browserQualification } from '../../scripts/environment-configuration.ts';
-import { WORKFLOW_COPY } from '../../src/app/copy/workflows.ts';
+import { browserQualification } from '~/scripts/environment-configuration.ts';
+import { WORKFLOW_COPY } from '~/src/application/copy/workflows.ts';
 import { E2E_BARRIER_URL } from './e2e-constants.ts';
 import { expect, test } from './fixtures.ts';
 import { createWorkflowFile, listWorkflowRuns, workflowRunStatus } from './workflow-support.ts';

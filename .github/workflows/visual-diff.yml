@@ -72,7 +72,7 @@ jobs:
           test "$head" = "$CANDIDATE"
           base="$(git merge-base refs/remotes/origin/main "$head")"
           bun scripts/chef/evidence-plan.ts --base "$base" --json > "$RUNNER_TEMP/evidence-plan.json"
-          bun scripts/browser-fixtures/scripts/visual-diff-selection.ts "$base" "$head" "$COMPONENTS" "$RUNNER_TEMP/evidence-plan.json" "$GITHUB_OUTPUT"
+          bun testing/browser-fixtures/scripts/visual-diff-selection.ts "$base" "$head" "$COMPONENTS" "$RUNNER_TEMP/evidence-plan.json" "$GITHUB_OUTPUT"
           printf 'head=%s\nbase=%s\n' "$head" "$base" >> "$GITHUB_OUTPUT"
 
   before:
@@ -160,7 +160,7 @@ jobs:
           fi
           output="$RUNNER_TEMP/visual-diff"
           result=0
-          bun scripts/browser-fixtures/scripts/visual-diff.ts \
+          bun testing/browser-fixtures/scripts/visual-diff.ts \
             --before "$RUNNER_TEMP/visual-before" --after "$RUNNER_TEMP/visual-after" \
             --before-repeat "$RUNNER_TEMP/visual-before-repeat" --after-repeat "$RUNNER_TEMP/visual-after-repeat" \
             --before-sha "$BASE_SHA" --after-sha "$HEAD_SHA" --out "$output" \

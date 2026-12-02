@@ -2,14 +2,14 @@
  * What the line under a workflow's "Starts" line says about its plugin trigger (COR-2171): the
  * status as a word beside its dot, the words after it that the word does not say, which control the
  * state offers (Retry now, or Edit for a configuration the plugin refused), and the code that goes
- * last. Plain data in the words `app/copy/workflows.ts` holds, so each state is tested without a page.
+ * last. Plain data in the words `application/copy/workflows.ts` holds, so each state is tested without a page.
  */
 import type { StatusDotWordLabel } from '@lostgradient/cinder';
 
-import { WORKFLOW_COPY } from '../../app/copy/workflows.ts';
-import { clockTime } from '../../lib/format/clock.ts';
-import { nextTryWords } from '../../lib/format/next-try.ts';
-import type { WorkflowListener } from '../../lib/workflow-files.ts';
+import { WORKFLOW_COPY } from '~/src/application/copy/workflows.ts';
+import { clockTime } from '~/src/lib/format/clock.ts';
+import { nextTryWords } from '~/src/lib/format/next-try.ts';
+import type { WorkflowListener } from '~/src/lib/workflow-files.ts';
 
 const copy = WORKFLOW_COPY.page.listener;
 

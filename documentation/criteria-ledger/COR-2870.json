@@ -1,0 +1,34 @@
+{
+  "issue": "COR-2870",
+  "branch": "worktree-wf_9d543c0b-1a5-2",
+  "checkedAt": "df41a5c859f812217df0ee399ea8265316a31cd8",
+  "briefVersion": "83ab3825dc19",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "14 workerd.workerd-suite.ts run through runSuiteInWorkerd; test:slow exit 0 after merging main"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "git grep -n \"new Response('ok')\" -- '*workerd-fixture*' prints nothing"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "backchannel host WebSocketPair test unchanged and passing"
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "PR 1511 quotes the failing host output with 'Storage lost a written value.'; runtime-smoke diff empty"
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "filter test:slow exit 0; focused-checks isolated tests 16 exit 0 at df41a5c859"
+    }
+  ]
+}

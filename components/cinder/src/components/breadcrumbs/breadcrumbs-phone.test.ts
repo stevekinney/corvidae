@@ -4,7 +4,7 @@
  * viewport (the whole trail and the back link to the parent), and a viewport query in
  * `breadcrumbs.css` shows one of them. happy-dom evaluates no viewport query, so these tests pin the
  * markup the component renders and the declarations the stylesheet holds; the browser checks in
- * `scripts/browser-fixtures/tests/breadcrumbs-first-paint.playwright.ts` measure what paints.
+ * `testing/browser-fixtures/tests/breadcrumbs-first-paint.playwright.ts` measure what paints.
  */
 import { afterEach, describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';

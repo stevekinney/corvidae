@@ -5,7 +5,7 @@
  * preview always shows something concrete rather than an arbitrary/empty
  * one when the registry has a mix of typed and untyped definitions.
  */
-import { compareCodepoint } from '../../lib/compare-codepoint.ts';
+import { compareCodepoint } from '~/src/lib/compare-codepoint.ts';
 import { inputInterfaceName, previewInterface } from './codegen-preview.ts';
 import type { RegistrySnapshotSource } from './registry-view.ts';
 

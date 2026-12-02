@@ -7,7 +7,7 @@
  */
 import type { APIRequestContext, Page } from '@playwright/test';
 
-import { REVIEWS_COPY } from '../../src/app/copy/reviews.ts';
+import { REVIEWS_COPY } from '~/src/application/copy/reviews.ts';
 import { E2E_BASE_URL } from './e2e-constants.ts';
 import { expect } from './fixtures.ts';
 

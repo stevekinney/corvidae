@@ -20,12 +20,12 @@
   } from '@lostgradient/cinder';
   import { createQuery } from '@tanstack/svelte-query';
 
-  import { AUDIT_COPY } from '../../app/copy/audit.ts';
-  import { showToast } from '../../app/toast-host.svelte';
-  import { listAgentVersions } from '../../lib/agent-definitions.ts';
+  import { AUDIT_COPY } from '~/src/application/copy/audit.ts';
+  import { showToast } from '~/src/application/toast-host.svelte';
+  import { listAgentVersions } from '~/src/lib/agent-definitions.ts';
   import type { CatalogOperations } from '@lostgradient/bureau-sdk';
-  import { queryKeys } from '../../lib/query.ts';
-  import { router } from '../../lib/router.svelte.ts';
+  import { queryKeys } from '~/src/lib/query.ts';
+  import { router } from '~/src/lib/router.svelte.ts';
   import { instructionPatch } from './audit-diff.ts';
   import { LONG_TARGET_CHARACTERS, type AuditEvent, type AuditLookups } from './audit-events.ts';
   import { detailOf } from './audit-facts.ts';

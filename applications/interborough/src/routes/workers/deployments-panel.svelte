@@ -15,14 +15,14 @@
   import { WORKER_CONFLICT_REASONS } from '@lostgradient/weft/client';
   import { useQueryClient } from '@tanstack/svelte-query';
 
-  import { getClient } from '../../lib/client.ts';
-  import { faultTreatment } from '../../lib/faults.ts';
+  import { getClient } from '~/src/lib/client.ts';
+  import { faultTreatment } from '~/src/lib/faults.ts';
   import {
     getPrincipalStore,
     isForbidden,
     scopeGate,
     scopeReason,
-  } from '../../lib/scopes.svelte.ts';
+  } from '~/src/lib/scopes.svelte.ts';
   import PanelFault from './panel-fault.svelte';
   import {
     applyRoutingMutation,

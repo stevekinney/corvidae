@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 
 import { fireEvent, render } from '@testing-library/svelte';
 
-import { router } from '../../lib/router.svelte.ts';
+import { router } from '~/src/lib/router.svelte.ts';
 
 import DiagnosticsView from './diagnostics-view.svelte';
 import type { StandardTaskDiagnosticItem, TaskDiagnosticsSummary } from './worker-catalog-types.ts';

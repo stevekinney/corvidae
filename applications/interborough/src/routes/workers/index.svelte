@@ -14,7 +14,7 @@
    *
    * An `Alert` gates the whole surface on `system:read`. The shell
    * applies the shell's ONE shared `FleetEventSource`
-   * (`src/app/engine-status.svelte.ts`) to the cache for every page, so a
+   * (`src/application/engine-status.svelte.ts`) to the cache for every page, so a
    * worker connecting, leaving or being refused, a deployment changing, or a
    * workflow definition registering asks the queries below again
    * (`../../lib/live-source/cache-integration.ts`), and their 30s poll
@@ -35,27 +35,27 @@
    * `weft.workers.list` snapshot; nothing here ever synthesizes a
    * client-side "disconnected" row).
    */
-  import HealthFrame from '../health/health-frame.svelte';
+  import HealthFrame from '~/src/routes/health/health-frame.svelte';
   import { Alert, Collapsible, Skeleton, Tab, TabList, TabPanel, Tabs } from '@lostgradient/cinder';
 
   import { createQuery, useQueryClient } from '@tanstack/svelte-query';
   import { onDestroy } from 'svelte';
   import { SvelteSet } from 'svelte/reactivity';
 
-  import { useFleetEventsLive } from '../../app/live-polling.svelte.ts';
-  import { dismissToast, showFault, showToast } from '../../app/toast-host.svelte';
-  import { getClient } from '../../lib/client.ts';
-  import { combinePages } from '../../lib/combine-pages.ts';
-  import { faultTreatment } from '../../lib/faults.ts';
-  import { queryKeys } from '../../lib/query.ts';
-  import { router } from '../../lib/router.svelte.ts';
+  import { useFleetEventsLive } from '~/src/application/live-polling.svelte.ts';
+  import { dismissToast, showFault, showToast } from '~/src/application/toast-host.svelte';
+  import { getClient } from '~/src/lib/client.ts';
+  import { combinePages } from '~/src/lib/combine-pages.ts';
+  import { faultTreatment } from '~/src/lib/faults.ts';
+  import { queryKeys } from '~/src/lib/query.ts';
+  import { router } from '~/src/lib/router.svelte.ts';
   import {
     getPrincipalStore,
     isForbidden,
     scopeGate,
     scopeReason,
-  } from '../../lib/scopes.svelte.ts';
-  import QueryFaultBanner from '../system/query-fault-banner.svelte';
+  } from '~/src/lib/scopes.svelte.ts';
+  import QueryFaultBanner from '~/src/routes/system/query-fault-banner.svelte';
   import type { DrainTarget } from './drain-dialog.svelte';
   import DrainDialog from './drain-dialog.svelte';
   import { drainFingerprint, type DrainFingerprint } from './drain-guard.ts';

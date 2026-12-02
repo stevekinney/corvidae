@@ -1,6 +1,6 @@
 <script lang="ts">
-  import type { SettingsAccess } from '../../../routes/settings/section-access.ts';
-  import ApiKeys from '../../../routes/settings/api-keys/index.svelte';
+  import type { SettingsAccess } from '~/src/routes/settings/section-access.ts';
+  import ApiKeys from '~/src/routes/settings/api-keys/index.svelte';
 
   let { data }: { data: { keyAccess: SettingsAccess } } = $props();
 </script>

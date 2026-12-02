@@ -10,17 +10,17 @@
    * the Bureau's record of its trigger, result and error.
    */
   import { Alert, Button, Markdown, Section, Stack, VisuallyHidden } from '@lostgradient/cinder';
-  import type { WorkflowReadState as WorkflowState } from '../../../lib/client.ts';
+  import type { WorkflowReadState as WorkflowState } from '~/src/lib/client.ts';
   import { createQuery } from '@tanstack/svelte-query';
 
-  import { RUN_DETAIL_COPY, RUN_PAGE_COPY } from '../../../app/copy/runs.ts';
-  import { TASK_COPY } from '../../../app/copy/tasks.ts';
-  import { agentLabel } from '../../../lib/agent-label.ts';
-  import { getThreadMessages } from '../../../lib/bureau-client.ts';
-  import { isScheduleFire, isTerminalState, type TaskView } from '../../../lib/bureau-tasks.ts';
-  import { dayAndTime } from '../../../lib/format/clock.ts';
-  import { oneLine } from '../../../lib/one-line.ts';
-  import type { WorkflowFileRunDetail } from '../../../lib/workflow-files.ts';
+  import { RUN_DETAIL_COPY, RUN_PAGE_COPY } from '~/src/application/copy/runs.ts';
+  import { TASK_COPY } from '~/src/application/copy/tasks.ts';
+  import { agentLabel } from '~/src/lib/agent-label.ts';
+  import { getThreadMessages } from '~/src/lib/bureau-client.ts';
+  import { isScheduleFire, isTerminalState, type TaskView } from '~/src/lib/bureau-tasks.ts';
+  import { dayAndTime } from '~/src/lib/format/clock.ts';
+  import { oneLine } from '~/src/lib/one-line.ts';
+  import type { WorkflowFileRunDetail } from '~/src/lib/workflow-files.ts';
   import { threadIdForTask } from './run-activity.ts';
   import RunFailureExplanation from './run-failure-explanation.svelte';
   import { messageInOfRun } from './run-message-in.ts';

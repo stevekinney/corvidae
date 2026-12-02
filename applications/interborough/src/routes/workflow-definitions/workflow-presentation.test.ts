@@ -1,15 +1,15 @@
 /** The words a catalog row carries: its list row, its segments, its steps and its trigger. */
 import { describe, expect, test } from 'bun:test';
 
-import { WORKFLOW_COPY } from '../../app/copy/workflows.ts';
-import { joinCatalog } from '../../lib/workflow-catalog.ts';
+import { WORKFLOW_COPY } from '~/src/application/copy/workflows.ts';
+import { joinCatalog } from '~/src/lib/workflow-catalog.ts';
 import {
   codeDefinition,
   invalidFile,
   readyFile,
   sourceDefinition,
-} from '../../lib/workflow-world.test-support.ts';
-import { cadenceText } from '../schedules/schedule-cadence-text.ts';
+} from '~/src/lib/workflow-world.test-support.ts';
+import { cadenceText } from '~/src/routes/schedules/schedule-cadence-text.ts';
 import {
   definitionDetails,
   hasDefinitionDetails,

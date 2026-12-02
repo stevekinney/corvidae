@@ -14,25 +14,33 @@
    *
    * Owner scoping does not apply: the settings are deployment-wide, and the caller holds the scopes
    * that read and change them (`bureau.settings:read`, `:write`). Whether the Bureau is failing or
-   * refusing is the view frame's to say (`app/view-probes.ts`).
+   * refusing is the view frame's to say (`application/view-probes.ts`).
    */
-  import { Alert, Banner, Button, ErrorState, PageHeader, Skeleton } from '@lostgradient/cinder';
+  import {
+    Alert,
+    Banner,
+    Button,
+    ErrorState,
+    PageHeader,
+    Skeleton,
+    VisuallyHidden,
+  } from '@lostgradient/cinder';
   import { CircleCheck } from '@lucide/svelte';
   import { createQuery, useQueryClient } from '@tanstack/svelte-query';
   import { onMount, type Snippet } from 'svelte';
   import { MediaQuery } from 'svelte/reactivity';
 
-  import { RETRY_LABEL } from '../../app/copy/views.ts';
-  import { SETTINGS_COPY } from '../../app/copy/settings.ts';
-  import { VIEW_COPY } from '../../app/copy/view-pages.ts';
+  import { RETRY_LABEL } from '~/src/application/copy/views.ts';
+  import { SETTINGS_COPY } from '~/src/application/copy/settings.ts';
+  import { VIEW_COPY } from '~/src/application/copy/view-pages.ts';
   import {
     getSettings,
     getSettingsSchema,
     type SettingsSchema,
     type SettingsSnapshot,
-  } from '../../lib/bureau-settings.ts';
-  import { faultAdvisingRetry, faultErrorStateAdvice } from '../../lib/faults.ts';
-  import { queryKeys } from '../../lib/query.ts';
+  } from '~/src/lib/bureau-settings.ts';
+  import { faultAdvisingRetry, faultErrorStateAdvice } from '~/src/lib/faults.ts';
+  import { queryKeys } from '~/src/lib/query.ts';
   import SettingsSectionNav from './settings-section-nav.svelte';
   import { SettingsFollower } from './settings-follower.ts';
   import { SettingsReader } from './settings-reader.ts';
@@ -81,7 +89,6 @@
 
   /** Whether the section navigation sits beside the content: 640px and wider. */
   const wide = new MediaQuery('(min-width: 40rem)', true);
-  const visibleTitle = $derived(wide.current ? title : SETTINGS_COPY.general.narrowTitle);
   const queryClient = useQueryClient();
   /** Whether the person gave up on a read that took longer than usual. */
   let canceled = $state(false);
@@ -168,7 +175,7 @@
   </span>
 {/snippet}
 
-{#snippet labelledHeading()}<span id={headingId}>{visibleTitle}</span>{/snippet}
+{#snippet labelledHeading()}<span id={headingId}>{title}</span>{/snippet}
 
 <section
   class="weft-settings"
@@ -180,12 +187,19 @@
 >
   <div class="weft-settings__nav"><SettingsSectionNav {documentPath} /></div>
   <div class="weft-settings__title-area">
-    <PageHeader
-      title={headingId === undefined ? visibleTitle : labelledHeading}
-      titleText={visibleTitle}
-      {...wide.current ? { description: intro } : {}}
-      {...headerStatus === undefined ? {} : { actions: headerStatusLine }}
-    />
+    {#if wide.current}
+      <PageHeader
+        title={headingId === undefined ? title : labelledHeading}
+        titleText={title}
+        description={intro}
+        {...headerStatus === undefined ? {} : { actions: headerStatusLine }}
+      />
+    {:else}
+      <VisuallyHidden as="h1" id={headingId}>{title}</VisuallyHidden>
+      {#if headerStatus !== undefined}
+        {@render headerStatusLine()}
+      {/if}
+    {/if}
     {#if staticBody === undefined && phase === 'ready' && refreshFailed}
       <div class="weft-settings__refresh-failed">
         <Banner
@@ -256,7 +270,7 @@
 <style>
   /*
    * One page: the section navigation in a 170px column beside one reading column, from 640px up
-   * (design rows 05f, 47a). Below it the heading, the section select, a notice and the content
+   * (design rows 05f, 47a). Below it the section select, any notices and the content
    * stack. A section can add a sticky notice in the `banner` area.
    */
   .weft-settings {
@@ -338,16 +352,23 @@
     .weft-settings {
       grid-template-columns: minmax(0, 1fr);
       grid-template-areas:
-        'header'
         'nav'
+        'header'
         'banner'
         'content';
       grid-template-rows: auto;
-      row-gap: var(--cinder-space-3);
+    }
+
+    .weft-settings__nav {
+      margin-block-end: var(--cinder-space-3);
     }
 
     .weft-settings__title-area {
       margin-block-end: 0;
+    }
+
+    .weft-settings:has(> :global(.weft-settings-restart[data-compact])) {
+      row-gap: var(--cinder-space-2);
     }
   }
 </style>

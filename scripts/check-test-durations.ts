@@ -60,6 +60,11 @@ const RUNNER_NAME = 'run-tests.ts';
 const root = join(import.meta.dir, '..');
 const ALLOWLIST_PATH = join(root, 'scripts', 'test-duration-allowlist.json');
 const WORKSPACE_DIRECTORIES = [...workspaceParentDirectories];
+/**
+ * Workspaces whose lanes the root scripts run (`test:browser-fixtures`, `test:self:slow`) because
+ * the workspace has no `scripts` field of its own. The root workspace owns their test files.
+ */
+const ROOT_LANE_WORKSPACES = ['testing/browser-fixtures'];
 const SKIPPED_DIRECTORIES = new Set([
   'node_modules',
   'build',
@@ -178,7 +183,8 @@ function walkWorkspaces(): string[] {
     if (!existsSync(groupPath)) continue;
     for (const entry of readdirSync(groupPath, { withFileTypes: true })) {
       if (entry.isDirectory() && existsSync(join(groupPath, entry.name, 'package.json'))) {
-        workspaces.push(`${group}/${entry.name}`);
+        const workspace = `${group}/${entry.name}`;
+        if (!ROOT_LANE_WORKSPACES.includes(workspace)) workspaces.push(workspace);
       }
     }
   }
@@ -355,8 +361,20 @@ export function laneWiringProblems(): string[] {
       workspace === '.'
         ? new Set([...SKIPPED_DIRECTORIES, ...WORKSPACE_DIRECTORIES])
         : SKIPPED_DIRECTORIES;
-    const slowFiles = laneTestFiles(directory, SLOW_LANE_SUFFIX, skipped);
-    const integrationFiles = laneTestFiles(directory, INTEGRATION_LANE_SUFFIX, skipped);
+    const rootLaneFiles = (suffix: string) =>
+      workspace === '.'
+        ? ROOT_LANE_WORKSPACES.flatMap((owned) =>
+            laneTestFiles(join(root, owned), suffix, SKIPPED_DIRECTORIES),
+          )
+        : [];
+    const slowFiles = [
+      ...laneTestFiles(directory, SLOW_LANE_SUFFIX, skipped),
+      ...rootLaneFiles(SLOW_LANE_SUFFIX),
+    ];
+    const integrationFiles = [
+      ...laneTestFiles(directory, INTEGRATION_LANE_SUFFIX, skipped),
+      ...rootLaneFiles(INTEGRATION_LANE_SUFFIX),
+    ];
     problems.push(
       ...laneProblems(
         workspace,

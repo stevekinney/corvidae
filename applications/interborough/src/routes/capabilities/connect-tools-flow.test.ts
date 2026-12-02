@@ -12,14 +12,14 @@
 import { cleanup, fireEvent, render, waitFor, within } from '@testing-library/svelte';
 import { afterEach, describe, expect, test } from 'bun:test';
 
-import { ConnectionMonitor } from '../../app/connection.svelte.ts';
-import { AGENT_PAGE_COPY } from '../../app/copy/agents.ts';
-import { CAPABILITIES_COPY } from '../../app/copy/capabilities.ts';
-import type { OpenApiInspection, ToolSourceProbe } from '../../lib/host-tool-sources.ts';
-import { installFetchImplementation } from '../../lib/live-source/fetch.test-support.ts';
-import { router } from '../../lib/router.svelte.ts';
-import QueryPage from '../chat/chat-toasts.test-harness.svelte';
-import { bureau, landAt } from '../chat/pages.test-support.ts';
+import { ConnectionMonitor } from '~/src/application/connection.svelte.ts';
+import { AGENT_PAGE_COPY } from '~/src/application/copy/agents.ts';
+import { CAPABILITIES_COPY } from '~/src/application/copy/capabilities.ts';
+import type { OpenApiInspection, ToolSourceProbe } from '~/src/lib/host-tool-sources.ts';
+import { installFetchImplementation } from '~/src/lib/live-source/fetch.test-support.ts';
+import { bureau, landAt } from '~/src/lib/route-component.test-support.ts';
+import { router } from '~/src/lib/router.svelte.ts';
+import QueryPage from '~/src/lib/toast-page.test-harness.svelte';
 import { connectTiming } from './connect-tools-state.svelte.ts';
 import ConnectTools from './connect-tools.svelte';
 import { fakeToolSources, source, type FakeToolSources } from './sources-host.test-support.ts';
@@ -424,27 +424,42 @@ describe('leaving', () => {
 
     const dialog = await findByRole('dialog', { name: copy.leave.title });
     expect(router.pathname).toBe('/capabilities/connect');
+    expect(dialog.textContent).toContain(copy.leave.description);
+    expect(
+      within(dialog)
+        .getByRole('button', { name: copy.leave.discard })
+        .classList.contains('button-variant-danger'),
+    ).toBe(true);
     await fireEvent.click(within(dialog).getByRole('button', { name: copy.leave.keep }));
     expect(router.pathname).toBe('/capabilities/connect');
     expect(field('connect-url').value).toBe(ADDRESS);
   });
 
-  test('while the server does not answer, the fields stay editable, Test and Connect say why they are off, and leaving still asks (row 35f)', async () => {
+  test('while the server does not answer, the filled new form owns one warning, keeps its fields, and recovers through Retry now (row 35e)', async () => {
+    let recovered = false;
+    let probes = 0;
     const monitor = new ConnectionMonitor({
       probe: async () => {
-        throw new TypeError('Failed to fetch');
+        probes += 1;
+        if (!recovered) throw new TypeError('Failed to fetch');
       },
       probeDelayMs: () => 60_000,
       browserOffline: false,
     });
     monitors.push(monitor);
     monitor.reportUnreachable();
-    const { host, findByRole } = await openPage({ sources: [] }, monitor);
+    const { host, findByRole, getAllByRole, queryByTestId } = await openPage(
+      { sources: [] },
+      monitor,
+    );
 
     await fillGitHub();
 
     expect(field('connect-url').disabled).toBe(false);
     expect(field('connect-name').value).toBe('GitHub');
+    expect(textOf('connect-unreachable')).toContain(copy.unreachable.warning);
+    expect(getAllByRole('region', { name: 'Connection problem' })).toHaveLength(1);
+    expect(monitor.bannerDrawnByPage).toBe(true);
     expect(textOf('connect-test-offline')).toBe(copy.probe.offline);
     expect(textOf('connect-summary')).toBe(copy.offline);
     await fireEvent.click(buttonLabelled(copy.actions.connect));
@@ -452,8 +467,16 @@ describe('leaving', () => {
     expect(host.requests.filter((request) => request.method !== 'GET')).toEqual([]);
 
     await fireEvent.click(buttonLabelled(copy.actions.cancel));
-    await findByRole('dialog', { name: copy.leave.title });
+    const dialog = await findByRole('dialog', { name: copy.leave.title });
     expect(router.pathname).toBe('/capabilities/connect');
+    await fireEvent.click(within(dialog).getByRole('button', { name: copy.leave.keep }));
+
+    recovered = true;
+    await fireEvent.click(buttonLabelled(copy.unreachable.retry));
+    await waitFor(() => expect(monitor.unreachable).toBe(false));
+    expect(probes).toBe(1);
+    expect(queryByTestId('connect-unreachable')).toBeNull();
+    expect(field('connect-url').value).toBe(ADDRESS);
   });
 });
 

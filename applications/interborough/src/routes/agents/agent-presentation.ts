@@ -1,8 +1,8 @@
-import { AGENT_PAGE_COPY, AGENTS_COPY } from '../../app/copy/agents.ts';
-import type { AgentDetail } from '../../lib/agent-definitions.ts';
-import type { AgentSummary, ChatContext } from '../../lib/bureau-client.ts';
-import { viewerTimeZone } from '../../lib/format/clock.ts';
-import { formatBytes } from '../../lib/format/index.ts';
+import { AGENT_PAGE_COPY, AGENTS_COPY } from '~/src/application/copy/agents.ts';
+import type { AgentDetail } from '~/src/lib/agent-definitions.ts';
+import type { AgentSummary, ChatContext } from '~/src/lib/bureau-client.ts';
+import { viewerTimeZone } from '~/src/lib/format/clock.ts';
+import { formatBytes } from '~/src/lib/format/index.ts';
 
 /** The path that opens a new chat with `agent`. */
 export function newChatPath(agent: string): string {

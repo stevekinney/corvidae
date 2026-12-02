@@ -1,9 +1,9 @@
 import { describe, expect, test } from 'bun:test';
 
-import { AGENT_PAGE_COPY } from '../../app/copy/agents.ts';
-import { CAPABILITIES_COPY } from '../../app/copy/capabilities.ts';
-import type { Skill } from '../../lib/bureau-skills.ts';
-import type { ToolSourceStanding, ToolSourceTool } from '../../lib/host-tool-sources.ts';
+import { AGENT_PAGE_COPY } from '~/src/application/copy/agents.ts';
+import { CAPABILITIES_COPY } from '~/src/application/copy/capabilities.ts';
+import type { Skill } from '~/src/lib/bureau-skills.ts';
+import type { ToolSourceStanding, ToolSourceTool } from '~/src/lib/host-tool-sources.ts';
 import {
   asksLabel,
   asksTooltip,

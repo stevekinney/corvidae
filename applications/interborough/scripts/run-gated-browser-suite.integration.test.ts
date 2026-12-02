@@ -4,7 +4,7 @@ import { chmod, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { processEnvironment } from '../src/host/environment-configuration.ts';
+import { processEnvironment } from '~/src/host/environment-configuration.ts';
 
 // The retry decision itself is covered in-process by `run-gated-browser-suite.test.ts`. This file
 // covers what that cannot: a real child's output scanned for the collision marker, the 73 it maps

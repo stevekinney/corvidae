@@ -6,7 +6,7 @@
 import { cleanup, fireEvent, waitFor } from '@testing-library/svelte';
 import { afterEach, describe, expect, test } from 'bun:test';
 
-import { ConnectionMonitor } from '../../app/connection.svelte.ts';
+import { ConnectionMonitor } from '~/src/application/connection.svelte.ts';
 import { mount, restoreBureau, serve, TURNS } from './chat-more-menu.test-support.ts';
 
 const monitors: ConnectionMonitor[] = [];

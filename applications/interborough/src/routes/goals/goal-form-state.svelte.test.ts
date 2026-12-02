@@ -6,9 +6,9 @@
  */
 import { describe, expect, test } from 'bun:test';
 
-import { GOALS_COPY } from '../../app/copy/goals.ts';
-import { goalFixture } from '../../lib/bureau-fixtures.test-support.ts';
-import type { GoalValidator } from '../../lib/bureau-validators.ts';
+import { GOALS_COPY } from '~/src/application/copy/goals.ts';
+import { goalFixture } from '~/src/lib/bureau-fixtures.test-support.ts';
+import type { GoalValidator } from '~/src/lib/bureau-validators.ts';
 import {
   checkKey,
   defaultAgentName,

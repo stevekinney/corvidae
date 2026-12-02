@@ -8,7 +8,7 @@
 import type { Page } from '@playwright/test';
 
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
-import { UPLOAD_CHUNK_BYTES } from '../../src/lib/bureau-assets.ts';
+import { UPLOAD_CHUNK_BYTES } from '~/src/lib/bureau-assets.ts';
 import { assertedViewports } from './asserted-widths.ts';
 import { conversation } from './chat-support.ts';
 import { ECHO_NOTHING_REPLY, IMAGE_ECHO_AGENT_NAME } from './echo-agent.ts';

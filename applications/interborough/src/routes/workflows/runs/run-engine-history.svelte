@@ -6,10 +6,10 @@
    */
   import { Collapsible, EmptyState } from '@lostgradient/cinder';
   import Lock from '@lucide/svelte/icons/lock';
-  import type { WorkflowReadState as WorkflowState } from '../../../lib/client.ts';
+  import type { WorkflowReadState as WorkflowState } from '~/src/lib/client.ts';
 
-  import { RUN_PAGE_COPY } from '../../../app/copy/runs.ts';
-  import { getPrincipalStore } from '../../../lib/scopes.svelte.ts';
+  import { RUN_PAGE_COPY } from '~/src/application/copy/runs.ts';
+  import { getPrincipalStore } from '~/src/lib/scopes.svelte.ts';
   import CheckpointsTab from '../detail/checkpoints/checkpoints-tab.svelte';
   import EventsTab from '../detail/events-tab.svelte';
   import type { RunEngine } from './run-engine.svelte.ts';

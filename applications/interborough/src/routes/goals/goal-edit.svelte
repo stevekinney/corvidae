@@ -20,20 +20,20 @@
   import { createMutation, createQuery, useQueryClient } from '@tanstack/svelte-query';
   import { tick, untrack } from 'svelte';
 
-  import { usePageLabel } from '../../app/breadcrumbs.svelte.ts';
-  import { GOALS_COPY } from '../../app/copy/goals.ts';
-  import { RETRY_LABEL } from '../../app/copy/views.ts';
-  import { listAgents } from '../../lib/bureau-client.ts';
-  import { faultErrorStateAdvice } from '../../lib/faults.ts';
-  import { getGoal, updateGoal, type GoalChange } from '../../lib/bureau-goals.ts';
-  import { listValidators } from '../../lib/bureau-validators.ts';
-  import { goalPath } from '../../lib/identifier-paths.ts';
-  import { queryKeys } from '../../lib/query.ts';
-  import { router } from '../../lib/router.svelte.ts';
+  import { usePageLabel } from '~/src/application/breadcrumbs.svelte.ts';
+  import { GOALS_COPY } from '~/src/application/copy/goals.ts';
+  import { RETRY_LABEL } from '~/src/application/copy/views.ts';
+  import { listAgents } from '~/src/lib/bureau-client.ts';
+  import { faultErrorStateAdvice } from '~/src/lib/faults.ts';
+  import { getGoal, updateGoal, type GoalChange } from '~/src/lib/bureau-goals.ts';
+  import { listValidators } from '~/src/lib/bureau-validators.ts';
+  import { goalPath } from '~/src/lib/identifier-paths.ts';
+  import { queryKeys } from '~/src/lib/query.ts';
+  import { router } from '~/src/lib/router.svelte.ts';
   import { configurationIssuesOf, saveFailure } from './goal-form-failure.ts';
   import { GOAL_FIELD_IDS, GoalFormState, type GoalField } from './goal-form-state.svelte.ts';
   import GoalForm from './goal-form.svelte';
-  import { goalName } from '../workflows/runs/run-rows.ts';
+  import { goalName } from '~/src/routes/workflows/runs/run-rows.ts';
 
   const copy = GOALS_COPY.form;
   /** How long a read is let to finish before its placeholders are drawn (Cinder's loading rule). */

@@ -55,8 +55,24 @@
 
   .cinder-phone-input__country .cinder-select {
     color: transparent;
-    border-start-end-radius: 0;
-    border-end-end-radius: 0;
+  }
+
+  .cinder-phone-input__country
+    .cinder-select:where(
+      :not([dir='rtl'], [dir='rtl'] *),
+      [dir='rtl'] [dir='ltr'],
+      [dir='rtl'] [dir='ltr'] *
+    ) {
+    border-top-right-radius: 0;
+    border-bottom-right-radius: 0;
+  }
+
+  .cinder-phone-input__country
+    .cinder-select:where(
+      :is([dir='rtl'], [dir='rtl'] *):not([dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *)
+    ) {
+    border-top-left-radius: 0;
+    border-bottom-left-radius: 0;
   }
 
   .cinder-phone-input__country .cinder-select option {
@@ -85,9 +101,22 @@
     margin-inline-start: -1px;
   }
 
-  .cinder-phone-input .cinder-phone-input__national {
-    border-start-start-radius: 0;
-    border-end-start-radius: 0;
+  .cinder-phone-input
+    .cinder-phone-input__national:where(
+      :not([dir='rtl'], [dir='rtl'] *),
+      [dir='rtl'] [dir='ltr'],
+      [dir='rtl'] [dir='ltr'] *
+    ) {
+    border-top-left-radius: 0;
+    border-bottom-left-radius: 0;
+  }
+
+  .cinder-phone-input
+    .cinder-phone-input__national:where(
+      :is([dir='rtl'], [dir='rtl'] *):not([dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *)
+    ) {
+    border-top-right-radius: 0;
+    border-bottom-right-radius: 0;
   }
 
   /* Whichever half has focus draws its ring over the shared border. */

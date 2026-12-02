@@ -1,5 +1,5 @@
 /** Interborough route metadata and application actions over Velveteen navigation. */
-import { routes, type RouteDefinition } from '../app/routes.ts';
+import { routes, type RouteDefinition } from '~/src/application/routes.ts';
 import { identifierPath } from './identifier-paths.ts';
 import { bindNativeRouteState } from './native-route-state.svelte.ts';
 

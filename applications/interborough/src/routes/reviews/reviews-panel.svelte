@@ -34,22 +34,22 @@
   import type { ApprovalOutcome } from '@lostgradient/bureau-sdk/reviews/ui';
   import type { ReviewsOperationTypes } from '@lostgradient/bureau-sdk/reviews';
 
-  import { REVIEWS_COPY } from '../../app/copy/reviews.ts';
-  import ListPageEmpty from '../../app/list-page-empty.svelte';
-  import type { BureauHumanWait, BureauReview, ListedReview } from '../../lib/bureau-reviews.ts';
+  import { REVIEWS_COPY } from '~/src/application/copy/reviews.ts';
+  import ListPageEmpty from '~/src/application/list-page-empty.svelte';
+  import type { BureauHumanWait, BureauReview, ListedReview } from '~/src/lib/bureau-reviews.ts';
   import {
     calendarDay,
     clockTime,
     dateLine,
     viewerTimeZone,
     zoneLabel,
-  } from '../../lib/format/clock.ts';
-  import { agentLabel } from '../../lib/agent-label.ts';
-  import { useAgentDisplayName } from '../../lib/agent-display-name.svelte.ts';
-  import { routerSelectionLocationFor } from '../../lib/router-selection-location.ts';
-  import { reviewsNavigation } from '../../lib/reviews-navigation.ts';
-  import type { ScopeGate } from '../../lib/scopes.svelte.ts';
-  import { shortcuts } from '../../lib/shortcuts.ts';
+  } from '~/src/lib/format/clock.ts';
+  import { agentLabel } from '~/src/lib/agent-label.ts';
+  import { useAgentDisplayName } from '~/src/lib/agent-display-name.svelte.ts';
+  import { routerSelectionLocationFor } from '~/src/lib/router-selection-location.ts';
+  import { reviewsNavigation } from '~/src/lib/reviews-navigation.ts';
+  import type { ScopeGate } from '~/src/lib/scopes.svelte.ts';
+  import { shortcuts } from '~/src/lib/shortcuts.ts';
   import ApprovalPane from './approval-pane.svelte';
   import { pickChoice } from './choice-buttons.ts';
   import EngineReviewPane from './engine-review-pane.svelte';
