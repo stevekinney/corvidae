@@ -1217,14 +1217,11 @@
      * 44px the finger needs is a reach around it, not height the card carries. */
     .cinder-approval-card__receipt .cinder-approval-card__input-toggle {
       position: relative;
+      /* The trigger's own ::before reaches the 44px about the line. Under a message the line
+       * under the card (Message details) is stacked at 1 and pulled up over the card's foot, so
+       * the reach stands above it. */
+      z-index: 2;
       min-block-size: auto;
-    }
-
-    .cinder-approval-card__receipt .cinder-approval-card__input-toggle::after {
-      content: '';
-      position: absolute;
-      inset-inline: 0;
-      inset-block: calc((1lh - var(--cinder-touch-target-min)) / 2);
     }
   }
 
