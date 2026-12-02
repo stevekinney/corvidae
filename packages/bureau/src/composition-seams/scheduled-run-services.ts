@@ -767,7 +767,16 @@ export function createScheduledRunServices(
     // COR-323 — a fire runs as its named agent, and a continued session keeps the system prompt
     // of the agent that began it, so a session another agent owns is refused rather than run
     // under instructions that are not the fire's own.
-    if (fireAgent !== undefined && existing !== undefined && existing.agentName !== agentName) {
+    const renamedSessionAgentName =
+      typeof (scheduledInput as Record<string, unknown>)['renamedSessionAgentName'] === 'string'
+        ? (scheduledInput as Record<string, unknown>)['renamedSessionAgentName']
+        : undefined;
+    if (
+      fireAgent !== undefined &&
+      existing !== undefined &&
+      existing.agentName !== agentName &&
+      renamedSessionAgentName !== existing.agentName
+    ) {
       return {
         status: 'unavailable',
         reason: `scheduled fire ${info.workflowId} runs agent "${agentName}" but session "${sessionId}" belongs to agent "${existing.agentName}"`,

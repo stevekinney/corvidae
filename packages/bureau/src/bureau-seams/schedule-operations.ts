@@ -1058,7 +1058,8 @@ export function createScheduleOperations<D extends AgentDefinitions>(
     }
     let nextInput: ScheduledAgentRunInput | undefined;
     if (changesRun && storedInput !== undefined) {
-      const { sessionId: _kept, ...rest } = storedInput;
+      const { sessionId: _kept, renamedSessionAgentName: _renamed, ...rest } =
+        storedInput as ScheduledAgentRunInput & { readonly renamedSessionAgentName?: unknown };
       nextInput = {
         ...rest,
         ...(update.agentName === undefined ? {} : { agentName: update.agentName }),
@@ -1066,6 +1067,11 @@ export function createScheduleOperations<D extends AgentDefinitions>(
           ? {}
           : { input: replaceInputText(storedInput.input, update.input) }),
         ...(nextSession === undefined ? {} : { sessionId: nextSession }),
+        // Only the identifier-cutover capability preserves a chat whose original agent was
+        // renamed. Public updates always remove this durable authorization.
+        ...(allowRetainedSessionAgentMismatch && update.agentName !== undefined
+          ? { renamedSessionAgentName: storedInput.agentName }
+          : {}),
       };
     }
     // Whatever was read decided what this update may do (the input it rebuilds, and whether
