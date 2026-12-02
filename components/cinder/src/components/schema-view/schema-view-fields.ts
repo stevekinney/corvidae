@@ -37,12 +37,24 @@ export type SchemaViewField = {
   truncated: boolean;
   /** What kind of value the field takes, for its type mark. */
   kind: SchemaViewKind;
+  /** The compact type label shown in the grid. Known scalar string formats keep their own label. */
+  typeMark: string;
   /** The quiet facts about the value: allowed values, the default, the format, its limits. */
   facts: SchemaViewFact[];
 };
 
 /** The kinds of value a type mark names, each with its own word and hue. */
 type SchemaViewKind = 'text' | 'number' | 'boolean' | 'object' | 'list' | 'choice' | 'any';
+
+const TYPE_MARKS: Readonly<Record<SchemaViewKind, string>> = {
+  text: 'text',
+  number: 'number',
+  boolean: 'yes or no',
+  object: 'object',
+  list: 'list',
+  choice: 'choice',
+  any: 'any',
+};
 
 /**
  * One fact about a field's value, read as `label`, then `detail` in words, then `values` in the
@@ -452,6 +464,17 @@ function fieldKind(schema: SchemaRecord, isChoice: boolean): SchemaViewKind {
   return 'any';
 }
 
+/**
+ * The compact type mark retains the generic kinds for compound schemas. A scalar string with one
+ * of the known JSON Schema formats gets the format's established label; arbitrary format strings
+ * stay text and remain visible as a quiet fact.
+ */
+function typeMark(schema: SchemaRecord, kind: SchemaViewKind): string {
+  const format = schema['format'];
+  if (kind === 'text' && typeof format === 'string') return FORMAT_WORDS.get(format) ?? TYPE_MARKS[kind];
+  return TYPE_MARKS[kind];
+}
+
 function finiteNumber(value: unknown): number | undefined {
   return typeof value === 'number' && Number.isFinite(value) ? value : undefined;
 }
@@ -593,6 +616,7 @@ function buildFields(
           fields: children,
           truncated: hasChildren && !expand,
           kind,
+          typeMark: typeMark(schema, kind),
           facts: fieldFacts(schema, kind, type, choices),
         },
         schema,
@@ -673,6 +697,7 @@ export function readSchemaFields(schema: unknown, requestedDepth = 8): SchemaVie
     fields: [],
     truncated: false,
     kind,
+    typeMark: typeMark(root, kind),
     facts: fieldFacts(root, kind, type, choices),
   };
   return [describeField(field, root)];
