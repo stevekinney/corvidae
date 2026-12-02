@@ -68,7 +68,7 @@ export function toolCallFacts(
       facts.status = 'interrupted';
       facts.resultLine = interruptedWords(entry);
       break;
-    case 'denied':
+    case 'denied': {
       // A refusal the run reported as an error result is a denial, not a failure. The reason is
       // the receipt's to say; only a refund whose stopped effect the durable record proves gets a
       // compact rail outcome.
@@ -76,8 +76,10 @@ export function toolCallFacts(
       facts.resultLine = deniedApprovalRailOutcome(entry) ?? '';
       // The durable decision carries who decided and when. A generic refusal has no record, so it
       // retains Cinder's neutral "Denied" label without inventing an actor or time.
-      facts.statusLabel = decidedLine(entry, context.decisions);
+      const statusLabel = decidedLine(entry, context.decisions);
+      if (statusLabel !== undefined) facts.statusLabel = statusLabel;
       break;
+    }
     case 'failed':
       facts.retry = context.retryable === true;
       // A failed call opens in the page's panel, with its retry guidance and its guarded action.
