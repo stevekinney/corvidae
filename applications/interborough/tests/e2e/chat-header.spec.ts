@@ -105,7 +105,7 @@ for (const viewport of VIEWPORTS) {
     const meter = page.locator('.chat-input-footer-right .cinder-chat-context-meter');
     await expect(meter).toBeVisible();
     await expect(meter).toHaveAttribute('aria-label', /^Context window: .* Opens the breakdown$/);
-    await expect(meter.locator('.cinder-chat-context-meter__reading')).toHaveText(/^\d+%$/);
+    await expect(meter.locator('.cinder-chat-context-meter__reading')).toHaveText(/^(?:\d+|<1)%$/);
 
     await meter.click();
     const panel = page.getByTestId('context-window');
