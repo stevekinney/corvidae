@@ -113,11 +113,12 @@ function blockedRefundApprovalIsReady(): boolean {
   const approval = document.querySelector<HTMLElement>('[data-chat-approval-open]');
   // The group also retains folded, completed calls. The waiting refund is the row which labels
   // this pending decision; a first-row lookup can therefore be hidden and have no geometry.
-  const tool = approval
-    ?.closest<HTMLElement>('.chat-tool-call-group')
-    ?.querySelector<HTMLElement>(
-      '.chat-tool-call-item[data-cinder-tool-call-status="waiting"] .chat-tool-call-row',
-    );
+  const tool =
+    approval
+      ?.closest<HTMLElement>('.chat-tool-call-group')
+      ?.querySelector<HTMLElement>(
+        '.chat-tool-call-item[data-cinder-tool-call-status="waiting"] .chat-tool-call-row',
+      ) ?? null;
   const question =
     approval?.querySelector<HTMLElement>(
       '.cinder-approval-card__row-question, .cinder-approval-card__decision-title',
@@ -127,8 +128,7 @@ function blockedRefundApprovalIsReady(): boolean {
   const actions = [...(actionGroup?.querySelectorAll<HTMLButtonElement>('button') ?? [])].filter(
     (button) => ['Deny', 'Refund $42.00'].includes(button.textContent?.trim() ?? ''),
   );
-  if (transcript === null || approval === null || tool === undefined || question === null)
-    return false;
+  if (transcript === null || approval === null || tool === null || question === null) return false;
   if (
     actionGroup === null ||
     actions.length !== 2 ||
