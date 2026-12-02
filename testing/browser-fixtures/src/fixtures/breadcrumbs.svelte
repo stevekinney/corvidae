@@ -59,7 +59,8 @@
       label="Run details trail"
       {phoneLayout}
       items={[
-        ...identifierTrail.slice(0, -1),
+        { label: 'Runs', href: '#runs' },
+        { label: 'workflow-4472', href: '#details-workflow-4472', monospace: true },
         { label: 'run-9c10b3e2', monospace: true, popover: true },
       ]}
     />
@@ -69,7 +70,8 @@
 <style>
   .identifier-trails {
     display: grid;
-    gap: var(--cinder-space-4);
+    /* Leave room for both neighbouring 44px targets when their labels align. */
+    gap: var(--cinder-space-6);
     margin-block-start: var(--cinder-space-4);
   }
 </style>

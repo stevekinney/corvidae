@@ -103,37 +103,40 @@ test('a coarse pointer opens a crumb from both edges of its 44px target without 
   const fine = await browser.newPage({ viewport });
   const coarse = await browser.newPage({ viewport, hasTouch: true, isMobile: true });
   try {
-    const fineTrail = await openTrails(fine, 'inline');
+    await openTrails(fine, 'inline');
     expect(await fine.evaluate(() => matchMedia('(any-pointer: coarse)').matches)).toBe(false);
-    const fineBox = await bounds(fineTrail);
-    for (const offset of [-21, 21]) {
-      const coarseTrail = await openTrails(coarse, 'inline');
-      expect(await coarse.evaluate(() => matchMedia('(any-pointer: coarse)').matches)).toBe(true);
-      const coarseBox = await bounds(coarseTrail);
-      const link = coarseTrail.getByRole('link', { name: 'workflow-4472' });
-      const hitHeight = await link.evaluate((element) =>
-        Number.parseFloat(getComputedStyle(element, '::before').height),
-      );
-      const box = await bounds(link);
-      const point = { x: box.x + box.width / 2, y: box.y + box.height / 2 + offset };
-      const hitsLink = await link.evaluate(
-        (element, { x, y }) => element.contains(document.elementFromPoint(x, y)),
-        point,
-      );
-      console.log('Crumb touch geometry', { fineBox, coarseBox, box, offset, hitHeight, hitsLink });
-      expect(hitHeight).toBeGreaterThanOrEqual(44);
-      expect(Math.abs(coarseBox.y - fineBox.y)).toBeLessThanOrEqual(0.5);
-      expect(Math.abs(coarseBox.height - fineBox.height)).toBeLessThanOrEqual(0.5);
-      expect(hitsLink).toBe(true);
-      const outside = { x: point.x, y: box.y + box.height / 2 + Math.sign(offset) * 22.5 };
-      expect(
-        await link.evaluate(
-          (element, { x, y }) => element.contains(document.elementFromPoint(x, y)),
-          outside,
-        ),
-      ).toBe(false);
-      await coarse.touchscreen.tap(point.x, point.y);
-      await expect(coarse).toHaveURL(/#workflow-4472$/u);
+    const trails = [
+      { name: 'Run trail', destination: '#workflow-4472' },
+      { name: 'Run details trail', destination: '#details-workflow-4472' },
+    ];
+    for (const { name, destination } of trails) {
+      const fineBox = await bounds(fine.getByRole('navigation', { name, exact: true }));
+      for (const offset of [-21, 21]) {
+        await openTrails(coarse, 'inline');
+        expect(await coarse.evaluate(() => matchMedia('(any-pointer: coarse)').matches)).toBe(true);
+        const coarseTrail = coarse.getByRole('navigation', { name, exact: true });
+        const coarseBox = await bounds(coarseTrail);
+        const link = coarseTrail.getByRole('link', { name: 'workflow-4472' });
+        const hitHeight = await link.evaluate((element) =>
+          Number.parseFloat(getComputedStyle(element, '::before').height),
+        );
+        const box = await bounds(link);
+        const center = box.y + box.height / 2;
+        const x = box.x + box.width / 2;
+        const y = center + offset;
+        const hitsLink = (position: number) =>
+          link.evaluate(
+            (element, point) => element.contains(document.elementFromPoint(point.x, point.y)),
+            { x, y: position },
+          );
+        expect(hitHeight).toBe(44);
+        expect(Math.abs(coarseBox.y - fineBox.y)).toBeLessThanOrEqual(0.5);
+        expect(Math.abs(coarseBox.height - fineBox.height)).toBeLessThanOrEqual(0.5);
+        expect(await hitsLink(y)).toBe(true);
+        expect(await hitsLink(center + Math.sign(offset) * 22.5)).toBe(false);
+        await coarse.touchscreen.tap(x, y);
+        await expect(coarse).toHaveURL((url) => url.hash === destination);
+      }
     }
   } finally {
     await Promise.all([fine.close(), coarse.close()]);
