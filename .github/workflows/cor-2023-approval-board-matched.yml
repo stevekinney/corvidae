@@ -1,7 +1,7 @@
 name: COR-2023 unavailable approval matched test
 on:
   push:
-    branches: [yes-chef/cor-2023-unavailable-approval-matched-pinned]
+    branches: [yes-chef/cor-2023-unavailable-approval-canonical-test]
 permissions:
   contents: read
 jobs:
@@ -34,4 +34,4 @@ jobs:
           EXPECTED: ${{ matrix.revision }}
       - name: Run the same approval board file
         working-directory: applications/interborough
-        run: bun test --config ./bunfig.ui.toml --conditions browser --conditions svelte src/routes/chat/chat-states-board.test.ts
+        run: bun scripts/run-ui-shards.ts --config=./bunfig.ui.toml --conditions browser --conditions svelte src/routes/chat/chat-states-board.test.ts
