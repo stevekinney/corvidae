@@ -767,14 +767,19 @@
   }
 
   /* A collapsed disclosure points toward the inline end, so RTL mirrors it. */
-  .cinder-approval-card__input-toggle:not(.cinder-disclosure-trigger):dir(rtl)
+  .cinder-approval-card__input-toggle:not(.cinder-disclosure-trigger):is(
+      [dir='rtl'],
+      [dir='rtl'] *
+    ):where(:not([dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *))
     svg:not([data-cinder-open]),
   .cinder-approval-card:has(
       :is(
-        .cinder-approval-card__title,
-        .cinder-approval-card__decision-title,
-        .cinder-approval-card__row-question
-      ):dir(rtl)
+          .cinder-approval-card__title,
+          .cinder-approval-card__decision-title,
+          .cinder-approval-card__row-question
+        ):is([dir='rtl'], [dir='rtl'] *):where(
+          :not([dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *)
+        )
     )
     :is(
       .cinder-approval-card__input-toggle:not(.cinder-disclosure-trigger),
@@ -886,6 +891,10 @@
     inline-size: 100%;
     min-inline-size: 0;
     direction: ltr;
+  }
+
+  .cinder-approval-card--row .cinder-approval-card__row-actions {
+    direction: inherit;
   }
 
   /* InlineConfirm owns the two-press state, but its action and status hint participate directly in
@@ -1274,7 +1283,9 @@
   /* The question and facts may contain mixed-direction prose. Keep the command's explicit LTR
    * reading order, but mirror the definition-list columns with the actual fact direction so RTL
    * labels, values, and their alignment do not leave the card half-LTR. */
-  .cinder-approval-card__fact:dir(rtl) {
+  .cinder-approval-card__fact:is([dir='rtl'], [dir='rtl'] *):where(
+      :not([dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *)
+    ) {
     display: flex;
     flex-wrap: wrap;
     align-items: baseline;
@@ -1283,13 +1294,20 @@
     direction: rtl;
   }
 
-  .cinder-approval-card__fact:dir(rtl) > dd {
+  .cinder-approval-card__fact:is([dir='rtl'], [dir='rtl'] *):where(
+      :not([dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *)
+    )
+    > dd {
     flex: 0 1 auto;
     direction: ltr;
     unicode-bidi: isolate;
   }
 
-  .cinder-approval-card:has(.cinder-approval-card__title:dir(rtl))
+  .cinder-approval-card:has(
+      .cinder-approval-card__title:is([dir='rtl'], [dir='rtl'] *):where(
+          :not([dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *)
+        )
+    )
     .cinder-approval-card__fact:not(.cinder-approval-card__fact--command) {
     display: flex;
     flex-wrap: wrap;
@@ -1299,7 +1317,11 @@
     direction: rtl;
   }
 
-  .cinder-approval-card:has(.cinder-approval-card__title:dir(rtl))
+  .cinder-approval-card:has(
+      .cinder-approval-card__title:is([dir='rtl'], [dir='rtl'] *):where(
+          :not([dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *)
+        )
+    )
     .cinder-approval-card__fact:not(.cinder-approval-card__fact--command)
     > dd {
     flex: 0 1 auto;
@@ -1311,10 +1333,12 @@
    * and the decision buttons end at the end edge in right-to-left content too. */
   .cinder-approval-card:has(
       :is(
-        .cinder-approval-card__title,
-        .cinder-approval-card__decision-title,
-        .cinder-approval-card__row-question
-      ):dir(rtl)
+          .cinder-approval-card__title,
+          .cinder-approval-card__decision-title,
+          .cinder-approval-card__row-question
+        ):is([dir='rtl'], [dir='rtl'] *):where(
+          :not([dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *)
+        )
     )
     .cinder-approval-card__row-actions {
     direction: rtl;
@@ -1342,7 +1366,15 @@
     direction: rtl;
   }
 
-  .cinder-approval-card__fact--command:dir(rtl) {
+  .cinder-approval-card[data-cinder-auto-rtl]
+    .cinder-approval-card__input-toggle[aria-expanded='false']
+    .cinder-disclosure-trigger__chevron {
+    transform: scaleX(-1);
+  }
+
+  .cinder-approval-card__fact--command:is([dir='rtl'], [dir='rtl'] *):where(
+      :not([dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *)
+    ) {
     grid-template-columns: minmax(0, 1fr);
   }
 
