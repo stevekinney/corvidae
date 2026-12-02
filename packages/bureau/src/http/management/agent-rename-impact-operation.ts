@@ -28,7 +28,10 @@ export type BureauAgentRenameImpactOperationHost = BureauAgentDefinitionsOperati
 };
 
 const identifier = z.string().min(1).max(64);
-const inputSchema = z.object({ id: identifier, to: identifier });
+const inputSchema = z.object({
+  id: identifier.describe('The saved agent identifier to inspect.'),
+  to: identifier.describe('The proposed replacement identifier.'),
+});
 const referencesSchema = z.object({
   schedules: z.array(z.object({ id: z.string(), name: z.string().nullable() })),
   workflows: z.array(z.object({ id: z.string(), title: z.string().nullable() })),
