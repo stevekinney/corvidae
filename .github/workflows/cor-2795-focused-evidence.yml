@@ -1,0 +1,107 @@
+name: COR-2795 exact focused browser and metadata checks
+on:
+  push:
+    branches: [yes-chef/evidence/cor-2795-focused-580993e20582]
+permissions:
+  contents: read
+jobs:
+  chromium:
+    name: Exact Breadcrumbs Chromium and design captures
+    runs-on: ubuntu-24.04-arm
+    container: mcr.microsoft.com/playwright:v1.63.0-jammy
+    timeout-minutes: 30
+    steps:
+      - run: apt-get update && apt-get install -y --no-install-recommends git unzip make g++ python3
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: f1c2c34bd0b2e121769dbdd05ac3ce550eedce9c
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version-file: package.json
+      - name: Install exact source and create fixture metadata
+        shell: bash
+        run: |
+          set -eu
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          test "$(git rev-parse HEAD)" = f1c2c34bd0b2e121769dbdd05ac3ce550eedce9c
+          test "$(git rev-parse 'HEAD^{tree}')" = b1c66f55d00778eb769374f56b6598657a98b972
+          bun install --frozen-lockfile
+          bunx turbo run metadata
+          bun testing/browser-fixtures/scripts/prepare-manifest.ts
+      - name: Run named fixture tests and retain the actual design captures
+        shell: bash
+        run: |
+          set -euo pipefail
+          output="$GITHUB_WORKSPACE/cor-2795-fixture-evidence"
+          mkdir -p "$output"
+          git rev-parse HEAD 'HEAD^{tree}' > "$output/identity"
+          export PLAYWRIGHT_JSON_OUTPUT_FILE="$output/results.json"
+          set +e
+          bun --bun playwright test --config testing/browser-fixtures/playwright.config.ts --project=chromium --workers=4 --reporter=line,json --trace=on --output "$output/traces" testing/browser-fixtures/tests/breadcrumbs-form.playwright.ts testing/browser-fixtures/tests/breadcrumbs-trigger-hit-area.playwright.ts 2>&1 | tee "$output/browser.log"
+          result=${PIPESTATUS[0]}
+          set -e
+          printf '%s\n' "$result" > "$output/exit"
+          if [[ "$result" == 0 ]]; then
+            python3 - "$output" <<'PYTHON'
+          import base64, json, sys
+          from pathlib import Path
+          root = Path(sys.argv[1])
+          report = json.loads((root/'results.json').read_text())
+          expected = {f'breadcrumbs-{w}-{layout}-{theme}' for w in [375,1280] for layout in ['inline','stacked'] for theme in ['light','dark']}
+          observed = set()
+          def collect(value):
+              if isinstance(value, list):
+                  for item in value: collect(item)
+              elif isinstance(value, dict):
+                  name = value.get('name')
+                  if name in expected and value.get('contentType') == 'image/png':
+                      assert name not in observed, name
+                      image = base64.b64decode(value['body'], validate=True) if 'body' in value else Path(value['path']).read_bytes()
+                      assert image.startswith(b'\x89PNG\r\n\x1a\n'), name
+                      (root/f'{name}.png').write_bytes(image)
+                      observed.add(name)
+                  for item in value.values(): collect(item)
+          collect(report['suites'])
+          assert observed == expected, sorted(expected - observed)
+          PYTHON
+          fi
+          exit "$result"
+      - name: Pack fixture evidence
+        if: always()
+        shell: bash
+        run: |
+          test -f cor-2795-fixture-evidence/identity
+          tar -czf cor-2795-fixture-evidence.tar.gz -C "$GITHUB_WORKSPACE" cor-2795-fixture-evidence
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: COR-2795-fixture-evidence
+          path: cor-2795-fixture-evidence.tar.gz
+          if-no-files-found: error
+
+  metadata:
+    name: Exact Breadcrumbs unit, Cinder generator and lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: f1c2c34bd0b2e121769dbdd05ac3ce550eedce9c
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version-file: package.json
+      - name: Verify exact source identity
+        run: |
+          test "$(git rev-parse HEAD)" = f1c2c34bd0b2e121769dbdd05ac3ce550eedce9c
+          test "$(git rev-parse 'HEAD^{tree}')" = b1c66f55d00778eb769374f56b6598657a98b972
+      - run: bun install --frozen-lockfile
+      - run: bunx turbo run metadata
+      - run: bun scripts/bun-test.ts components/cinder/src/components/breadcrumbs applications/interborough/src/application/breadcrumbs.test.ts
+      - working-directory: components/cinder
+        run: |
+          bun ../../packages/component-tooling/scripts/generate-component-artifacts.ts --package-root . --fix
+          bun run lint
+      - run: bun run lint
+      - run: git diff --exit-code
