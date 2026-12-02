@@ -454,6 +454,9 @@ test.describe('/runs: the list on a phone, a tablet and in the dark', () => {
       await expect(
         page.locator('main li[data-missed-schedule] .cinder-stacked-list-item__line-two'),
       ).toHaveText(/^\s*Schedule, Assistant, every day at .+, missed 4 times since Oct 30\s*$/);
+      // This ordinary ready frame owns the paired light and dark desktop captures. The dedicated
+      // dark case below remains an accessibility and legibility check only.
+      await captureForDesignReview(page, { route: '/runs', state: 'ready', source: SOURCE });
     });
   }
 
@@ -467,7 +470,6 @@ test.describe('/runs: the list on a phone, a tablet and in the dark', () => {
     await expect(page.locator('main .cinder-data-list-group__header').first()).toContainText(
       'Central time',
     );
-    await captureForDesignReview(page, { route: '/runs', state: 'ready (dark)', source: SOURCE });
     await checkA11y('runs in the dark');
   });
 });
