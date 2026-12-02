@@ -63,6 +63,19 @@ describe('bureauScopeRefusal', () => {
     },
   );
 
+  test.each(['bureau.agents.definitions.rename', 'bureau.agents.definitions.renameimpact'])(
+    'requires agents:write for %s',
+    async (method) => {
+      const refusal = await bureauScopeRefusal(jsonRpc(call(method)), lacking('agents:write'));
+      expect(await refusal?.json()).toMatchObject({
+        error: { data: { scope: 'agents:write', weftCode: 'Forbidden' } },
+      });
+      expect(
+        await bureauScopeRefusal(jsonRpc(call(method)), lacking('agents:read')),
+      ).toBeUndefined();
+    },
+  );
+
   // Every schedule-writing operation the Bureau serves (`schedules-operations.ts`); list, get and
   // missed are its reads.
   test.each([
