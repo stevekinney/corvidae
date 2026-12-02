@@ -202,7 +202,10 @@ export type ListDetailProps<T> = Omit<HTMLAttributes<HTMLDivElement>, 'children'
    * @default false
    */
   flushDetail?: boolean;
-  /** Removes the list pane's inline padding, for a list that sits flush with its containing page. */
+  /**
+   * Removes the list pane's inline padding, for a list that sits flush with its containing page.
+   * @default false
+   */
   flushList?: boolean;
   /**
    * Width in pixels of the list pane before the divider is moved.
