@@ -1,0 +1,99 @@
+name: COR-2790 paired no-prop Storage Audit card
+on:
+  push:
+    branches: [yes-chef/cor-2790-storage-card-9485e2ac77]
+permissions:
+  contents: read
+jobs:
+  storage:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arm: baseline
+            revision: 180d0af02a5903db9dc0af0e6ba21792b93023ca
+          - arm: candidate
+            revision: 9485e2ac7775ee75b60aae575a2fb4de981229b6
+    runs-on: ubuntu-latest
+    container: mcr.microsoft.com/playwright:v1.63.0-jammy
+    timeout-minutes: 20
+    steps:
+      - run: apt-get update && apt-get install -y --no-install-recommends git unzip make g++ python3
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ matrix.revision }}
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version-file: package.json
+      - run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          test "$(git rev-parse HEAD)" = "$EXPECTED"
+          bun install --frozen-lockfile
+          bunx turbo run metadata
+        env:
+          EXPECTED: ${{ matrix.revision }}
+      - name: Measure the actual Storage Audit card with no opt-in
+        env:
+          CANDIDATE_CONTROL: ${{ matrix.arm }}
+        run: |
+          cat > applications/interborough/tests/e2e/storage-audit-card-evidence.spec.ts <<'TYPESCRIPT'
+          import { STORAGE_COPY } from '../../src/app/copy/settings.ts';
+          import { expect, test } from './fixtures.ts';
+          test.use({ viewport: { width: 375, height: 900 }, hasTouch: true, isMobile: true });
+          test('measures first card position and labelled coarse-pointer fields on /health/storage', async ({ page, request }, testInfo) => {
+            const key = 'e2e-storage:cor-2790-evidence';
+            const url = '/v1/storage/' + encodeURIComponent(key);
+            await expect(await request.put(url, { data: 'Synthetic evidence record' })).toBeOK();
+            try {
+              await page.goto('/health/storage');
+              await expect(page.locator('[data-view="storage"]')).toHaveAttribute('data-state', 'ready');
+              const search = page.getByLabel(STORAGE_COPY.searchLabel);
+              await search.fill('cor-2790-evidence');
+              await search.press('Enter');
+              const row = page.locator('tr[data-cinder-row-id="e2e-storage:cor-2790-evidence"]');
+              await expect(row).toBeVisible();
+              const facts = await row.evaluate((element) => {
+                const table = element.closest('table');
+                const scroll = table?.closest('.cinder-table-scroll');
+                const title = element.querySelector('[data-cinder-stack-title]');
+                if (!table || !scroll || !title) throw new Error('Missing the actual card structure');
+                const first = table.querySelector('tbody > tr:first-child') === element;
+                const fields = [...element.querySelectorAll(':scope > [data-cinder-stack-label]:not([data-cinder-stack-title], [data-cinder-controls], [data-cinder-stack="end"], [data-cinder-stack="status"], [data-cinder-stack="plain"])')].map(cell => ({
+                  label: cell.getAttribute('data-cinder-stack-label'),
+                  height: cell.getBoundingClientRect().height,
+                }));
+                const token = document.createElement('span');
+                token.style.position = 'absolute';
+                token.style.blockSize = 'var(--cinder-touch-target-min)';
+                element.appendChild(token);
+                const touchMinimum = token.getBoundingClientRect().height;
+                token.remove();
+                return {
+                  coarse: matchMedia('(pointer: coarse)').matches,
+                  noLabelOptIn: !table.hasAttribute('data-cinder-label-title'),
+                  paint: getComputedStyle(element).display,
+                  first, fields, touchMinimum,
+                  titleText: title.textContent,
+                  rowMargin: parseFloat(getComputedStyle(element).marginBlockStart),
+                  scrollMargin: parseFloat(getComputedStyle(scroll).marginBlockStart),
+                  titleRelativeToTable: title.getBoundingClientRect().top - table.getBoundingClientRect().top,
+                };
+              });
+              console.log(JSON.stringify(facts));
+              await testInfo.attach('storage-no-prop-card', {body:JSON.stringify(facts),contentType:'application/json'});
+              expect(facts.coarse).toBe(true);
+              expect(facts.noLabelOptIn).toBe(true);
+              expect(facts.first).toBe(true);
+              expect(facts.paint).toBe('grid');
+              expect(facts.fields.length).toBeGreaterThan(0);
+              expect(facts.touchMinimum).toBeGreaterThanOrEqual(44);
+              if (process.env.CANDIDATE_CONTROL === 'candidate') {
+                for (const field of facts.fields) expect(field.height, field.label ?? 'field').toBeGreaterThanOrEqual(facts.touchMinimum);
+                expect(facts.rowMargin).toBeLessThan(0);
+                expect(facts.scrollMargin).toBe(facts.rowMargin);
+              }
+            } finally { await request.delete(url); }
+          });
+          TYPESCRIPT
+          bun applications/interborough/scripts/run-gated-browser-suite.ts tests/e2e/storage-audit-card-evidence.spec.ts --reporter=line
