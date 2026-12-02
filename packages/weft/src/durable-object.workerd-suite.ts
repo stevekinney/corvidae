@@ -90,8 +90,23 @@ describe('a Weft engine in a Durable Object driven by alarms', () => {
       inHost(name, async (host) => host.engine.get(shortId)),
       inHost(name, async (host) => host.engine.get(longId)),
     ]);
-    expect(short!.updatedAt - short!.createdAt).toBeGreaterThanOrEqual(1000);
-    expect(long!.updatedAt - long!.createdAt).toBeGreaterThanOrEqual(3000);
-    expect(short!.updatedAt).toBeLessThanOrEqual(long!.updatedAt);
+    expect(short).toBeTruthy();
+    expect(long).toBeTruthy();
+    if (!short || !long) return;
+    const shortElapsed = short.updatedAt - short.createdAt;
+    const longElapsed = long.updatedAt - long.createdAt;
+    expect({
+      shortElapsed,
+      longElapsed,
+      shortAtLeastOneSecond: shortElapsed >= 1000,
+      longAtLeastThreeSeconds: longElapsed >= 3000,
+      shortFinishedFirst: short.updatedAt <= long.updatedAt,
+    }).toEqual({
+      shortElapsed,
+      longElapsed,
+      shortAtLeastOneSecond: true,
+      longAtLeastThreeSeconds: true,
+      shortFinishedFirst: true,
+    });
   });
 });
