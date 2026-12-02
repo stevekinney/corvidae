@@ -455,20 +455,24 @@
 {#snippet headerActions()}
   {#if plugin !== null}
     <!-- A plugin's agent, running or held back, has Duplicate here for a copy the owner keeps. A
-         running agent defined in code is also changed in place, on its Settings and Access tabs. -->
+         held agent names its only available recovery action in full; a running code agent is also
+         changed in place, on its Settings and Access tabs. -->
     <Tooltip text={copy.plugin.duplicate}>
       <Button
         data-changes
         variant="secondary"
         size="sm"
-        iconOnly
+        iconOnly={!unavailable}
         aria-label={copy.plugin.duplicate}
         loading={reading || (duplicate.isPending && !confirmOpen)}
         onclick={(event) => {
           duplicateButton = event.currentTarget;
           void startDuplicate();
-        }}><CopyPlus aria-hidden="true" size={14} /></Button
+        }}
       >
+        <CopyPlus aria-hidden="true" size={14} />
+        {#if unavailable}{copy.plugin.duplicate}{/if}
+      </Button>
     </Tooltip>
   {:else if listed?.kind === 'file'}
     <Button href={router.href(editPath)} variant="secondary" size="sm" mutating>
