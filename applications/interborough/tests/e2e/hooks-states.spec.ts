@@ -465,7 +465,7 @@ test.describe('/hooks: the hooks list states', () => {
         await expect(row.getByRole('switch')).toHaveAttribute('aria-checked', 'true');
         await expect(row.locator('.ib-hooks__event')).toHaveText('review.approved');
         await expect(row).toContainText(
-          'When a review is approved, send a webhook to audit.example.com, only for Tool runner',
+          'When a review is approved, send a webhook to https://audit.example.com/refunds, only for Tool runner',
         );
         await expect(row.locator('.cinder-stacked-list-item__time')).toContainText('10:33 AM');
         await captureForDesignReview(page, {

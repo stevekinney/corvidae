@@ -35,6 +35,15 @@
     opacity: 0;
   }
 
+  /* A focus-preserving phone sheet is docked by its own layout. It does not use
+   * Floating UI coordinates, so waiting for an anchored position would leave a
+   * usable picker hidden on a short screen. */
+  .cinder-popover[data-cinder-sheet='docked'] {
+    visibility: visible;
+    pointer-events: auto;
+    opacity: 1;
+  }
+
   /* Exit transition (OVERLAY-POLICY.md § "Transition lifecycle"): the
    component keeps the panel mounted for the duration of this transition
    instead of removing it the instant `open` goes false. Declared after the

@@ -57,11 +57,21 @@ export async function nextFrame(page: Page): Promise<void> {
     await page.evaluate(
       () =>
         new Promise<void>((resolve) => {
+          // `documentElement` can already be the exact same size after an
+          // offscreen section changes. Chromium is then allowed to defer its
+          // observation indefinitely. A fresh, sized target has a mandatory
+          // initial observation in the next rendering step, while still not
+          // depending on rAF (which a fixed page clock owns).
+          const target = document.createElement('div');
+          target.style.cssText =
+            'position:fixed;inline-size:1px;block-size:1px;visibility:hidden;pointer-events:none;';
+          document.body.append(target);
           const observer = new ResizeObserver(() => {
             observer.disconnect();
+            target.remove();
             resolve();
           });
-          observer.observe(document.documentElement);
+          observer.observe(target);
         }),
     );
   }

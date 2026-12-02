@@ -1084,6 +1084,9 @@ test.describe('Home when one card cannot be read (01n, 01o)', () => {
       route: '/',
       state: 'one card fails',
       source: SOURCE,
+      // Agent activity is independent of the failed card and can legitimately
+      // remain loading while this recovery state is captured.
+      holdsPlaceholders: true,
     });
     await checkA11y('Home with one card failing');
 

@@ -739,6 +739,43 @@ describe('Popover — focus management', () => {
     expect(document.activeElement).toBe(triggerInput);
   }, 180_000);
 
+  test('a docked focus-preserving sheet is exposed before anchored positioning resolves', async () => {
+    const originalMatchMedia = window.matchMedia;
+    window.matchMedia = ((query: string) =>
+      ({
+        matches: query === '(width < 640px)',
+        media: query,
+        onchange: null,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+        dispatchEvent: () => false,
+      }) as MediaQueryList) as typeof window.matchMedia;
+    const triggerInput = document.createElement('input');
+    attachScratch(triggerInput);
+
+    try {
+      deferComputePosition = true;
+      render(Popover, {
+        props: {
+          open: true,
+          triggerRef: triggerInput,
+          focusManagement: 'preserve',
+          sheetBelow: '640px',
+          children: focusableSnippet(),
+        },
+      });
+
+      await waitFor(() => {
+        const panel = queryPopoverPanel();
+        expect(panel?.getAttribute('data-cinder-sheet')).toBe('docked');
+        expect(panel?.getAttribute('data-cinder-position-ready')).toBe('false');
+        expect(panel?.getAttribute('aria-hidden')).toBeNull();
+      });
+    } finally {
+      window.matchMedia = originalMatchMedia;
+    }
+  });
+
   test('focusManagement="preserve" closes on Escape without stealing focus from the input', async () => {
     const triggerInput = document.createElement('input');
     triggerInput.type = 'text';
