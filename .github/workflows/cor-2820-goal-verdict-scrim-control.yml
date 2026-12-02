@@ -30,7 +30,7 @@ jobs:
       fail-fast: false
       matrix:
         candidate:
-          - {issue: candidate, revision: 3cf05b0608f97beacb7bd28821e3319444c827b9}
+          - {issue: candidate, revision: a8811c9d7d71413f5d75909fa55371a37225ded1}
           - {issue: pinned-base, revision: 51094fcc2c0717283174135723275bdf16636353}
     env:
       PLAYWRIGHT_BASE_IMAGE: mcr.microsoft.com/playwright:v1.63.0-jammy
@@ -67,7 +67,7 @@ jobs:
             await expect(dialog).toHaveAttribute('open', '');
             await expect(page.getByTestId('goal-verdict-status')).toBeVisible();
             const point = { x: 8, y: 450 };
-            const panel = await dialog.boundingBox();
+            const panel = await dialog.locator('.cinder-drawer__panel').boundingBox();
             if (!panel) throw new Error('The real verdict Drawer has no panel');
             expect(point.x).toBeLessThan(panel.x);
             const hitsDialog = await dialog.evaluate((element, point) => document.elementFromPoint(point.x, point.y) === element, point);
