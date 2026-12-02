@@ -26,9 +26,10 @@ test('at 320px a localized confirmation is complete without widening Cancel or t
   await page.evaluate(() => document.fonts.ready.then(() => undefined));
 
   const read = await dialog.evaluate((element) => {
-    const cancel = element.querySelector<HTMLButtonElement>('.cinder-confirm-dialog__cancel');
-    const confirm = [...element.querySelectorAll<HTMLButtonElement>('button')].find(
-      (button) => !button.classList.contains('cinder-confirm-dialog__cancel'),
+    const actions = element.querySelector('.cinder-confirm-dialog__actions');
+    const cancel = actions?.querySelector<HTMLButtonElement>('.cinder-confirm-dialog__cancel');
+    const confirm = actions?.querySelector<HTMLButtonElement>(
+      'button:not(.cinder-confirm-dialog__cancel)',
     );
     if (!cancel || !confirm) throw new Error('Expected both confirmation actions.');
     const text = document.createRange();
