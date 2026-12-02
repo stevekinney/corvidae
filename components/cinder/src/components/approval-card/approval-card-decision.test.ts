@@ -537,7 +537,9 @@ describe('ApprovalCard decision layout: the retained receipt', () => {
     // The reason is quoted once, in the body: not behind Details, and not said again there.
     expect(
       squash(container.querySelector('.cinder-approval-card__decision-quote')?.textContent),
-    ).toBe('Refund it through the original card instead');
+    ).toBe(
+      'Your note: Refund it through the original card instead Sent to the agent as the reason.',
+    );
     expect(
       container.querySelector('.cinder-approval-card__receipt-details')?.textContent,
     ).not.toContain('Refund it through');
