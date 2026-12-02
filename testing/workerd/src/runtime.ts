@@ -131,9 +131,17 @@ export function listDurableObjectIds(namespace: DurableObjectNamespace): string[
  */
 export async function evictDurableObject(stub: DurableObjectStub): Promise<void> {
   // `abort` fails the request that called it, so the settled outcome is expected to be an error.
-  await dispatch(stub, (_instance, state) => {
+  let reachedAbort = false;
+  const { transportError } = await dispatch(stub, (_instance, state) => {
+    reachedAbort = true;
     state.abort('Evicted by @lostgradient/workerd-testing');
   });
+  if (reachedAbort) return;
+  // The callback never ran, so nothing was evicted: an uninstrumented stub or a failed request.
+  if (transportError !== undefined && !transportError.ok) throw transportError.error;
+  throw new Error(
+    'The Durable Object was not evicted. List its class in durableObjectClasses so runSuiteInWorkerd instruments it.',
+  );
 }
 
 type Remote<Target> = {
@@ -192,6 +200,8 @@ export async function proxyIntoDurableObject<Instance, Target extends object>(
         const settled = collected.then((outcome) =>
           'items' in outcome ? outcome.items : outcome.value,
         );
+        // An iterating caller never consumes `settled`; its failure reaches them through `collected`.
+        settled.catch(() => undefined);
         return Object.assign(settled, {
           async *[Symbol.asyncIterator]() {
             const outcome = await collected;
@@ -224,16 +234,30 @@ export function instrumentDurableObjectClass<Original extends DurableObjectConst
       super(...parameters);
       this.#state = parameters[0] as DurableObjectState;
       constructedIds.add(this.#state.id.toString());
+      // A `fetch` class field is an own property that shadows the prototype method below, so
+      // intercept it here, after construction, and keep the instance's own handler as the fallback.
+      if (Object.hasOwn(this, 'fetch')) {
+        const own: unknown = Reflect.get(this, 'fetch');
+        Object.defineProperty(this, 'fetch', {
+          configurable: true,
+          writable: true,
+          value: (request: Request) => this.#handle(request, own),
+        });
+      }
     }
 
-    async fetch(request: Request): Promise<Response> {
+    fetch(request: Request): Promise<Response> {
+      return this.#handle(request, inherited);
+    }
+
+    async #handle(request: Request, handler: unknown): Promise<Response> {
       const token = request.headers.get(CALLBACK_HEADER);
       if (token === null) {
-        if (typeof inherited !== 'function') {
+        if (typeof handler !== 'function') {
           // The runtime's own answer to a request that reaches a class with no fetch handler.
           throw new Error('Handler does not export a fetch() function.');
         }
-        return Reflect.apply(inherited, this, [request]) as Promise<Response>;
+        return Reflect.apply(handler, this, [request]) as Promise<Response>;
       }
       const entry = registered.get(token);
       if (entry === undefined) {
