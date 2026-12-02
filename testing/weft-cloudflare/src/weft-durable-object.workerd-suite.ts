@@ -4,7 +4,7 @@ import { env } from 'cloudflare:workers';
 import { waitUntil } from '@lostgradient/testing/wait-until';
 import { evictDurableObject, runInDurableObject } from '@lostgradient/workerd-testing/runtime';
 
-import type { EngineHost } from './durable-object.workerd-fixture.ts';
+import type { EngineHost } from './weft-durable-object.workerd-fixture.ts';
 
 type Namespace = {
   idFromName(name: string): unknown;
