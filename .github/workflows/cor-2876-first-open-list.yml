@@ -1,0 +1,105 @@
+name: COR-2876 fresh first-open list visual comparison
+on:
+  push:
+    branches: [yes-chef/cor-2876-independent-first-open-f3dc3cbc3c33]
+permissions:
+  contents: read
+jobs:
+  captures:
+    name: Capture first-open list ${{ matrix.subject }} in ${{ matrix.scheme }}
+    runs-on: ubuntu-latest
+    container: mcr.microsoft.com/playwright:v1.63.0-jammy
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {subject: base, revision: 2d76e94a33ccbb255473976c08b90c07626eb0a8, scheme: light}
+          - {subject: base, revision: 2d76e94a33ccbb255473976c08b90c07626eb0a8, scheme: dark}
+          - {subject: candidate, revision: f3dc3cbc3c3385d8208b553e68800fa9ee9cc117, scheme: light}
+          - {subject: candidate, revision: f3dc3cbc3c3385d8208b553e68800fa9ee9cc117, scheme: dark}
+    steps:
+      - run: apt-get update && apt-get install -y --no-install-recommends git unzip make g++ python3
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ matrix.revision }}
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version-file: package.json
+      - name: Prepare the exact revision
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          test "$(git rev-parse HEAD)" = "$EXPECTED"
+          test -z "$(git status --porcelain)"
+          bun install --frozen-lockfile
+          bunx turbo run metadata
+        env:
+          EXPECTED: ${{ matrix.revision }}
+      - name: Independently navigate without a plugin selection at each width
+        shell: bash
+        run: |
+          set -euo pipefail
+          directory="$INTERBOROUGH_DESIGN_REVIEW_CAPTURE"
+          mkdir -p "$directory"
+          git rev-parse HEAD 'HEAD^{tree}' > "$directory/revision.txt"
+          cat >> applications/interborough/tests/e2e/settings-plugins.spec.ts <<'TYPESCRIPT'
+
+          for (const width of [1280, 768, 375]) {
+            test('COR-2876 fresh first-open list at ' + width, async ({ page }) => {
+              await resizeAndSettle(page, { width, height: 900 });
+              const address = new URL(ROUTE, E2E_SHOWCASE_URL);
+              expect(address.search).toBe('');
+              await page.goto(address.href);
+              const heading = page.getByTestId('plugins-count');
+              const title = row(page, 'inspectors').locator('.ib-plugins__row-name');
+              await expect(heading).toBeVisible();
+              await expect(title).toBeVisible();
+              if (width < 1280) expect(new URL(page.url()).search).toBe('');
+              await page.evaluate(() => document.fonts.ready.then(() => undefined));
+              const edges = await page.evaluate((viewport) => {
+                const measure = (element: Element | undefined | null) => {
+                  if (!element) throw new Error('Expected the visible list text node');
+                  const text = Array.from(element.childNodes).find(
+                    (node) => node.nodeType === Node.TEXT_NODE && node.textContent?.trim(),
+                  );
+                  if (!text) throw new Error('Expected the actual painted text');
+                  const range = document.createRange();
+                  range.selectNodeContents(text);
+                  const box = range.getBoundingClientRect();
+                  if (box.width <= 0) throw new Error('Expected the visible text to occupy space');
+                  return box.left;
+                };
+                const pageName = viewport === 375 ? 'Settings' : 'Plugins';
+                const pageHeading = Array.from(document.querySelectorAll('h1')).find(
+                  (element) => element.textContent?.trim() === pageName && element.getClientRects().length > 0,
+                );
+                return {
+                  list: measure(document.querySelector('[data-testid="plugins-count"]')),
+                  firstRow: measure(document.querySelector('[data-plugin-row="inspectors"] .ib-plugins__row-name')),
+                  page: viewport === 1280 ? null : measure(pageHeading),
+                };
+              }, width);
+              console.log('COR-2876_FIRST_OPEN ' + JSON.stringify({ width, initial: address.pathname, finalQuery: new URL(page.url()).search, ...edges }));
+              const directory = process.env.INTERBOROUGH_DESIGN_REVIEW_CAPTURE;
+              if (!directory) throw new Error('Expected the hosted capture directory');
+              await Bun.write(directory + '/first-open-list-' + width + '.aria.txt', await page.locator('body').ariaSnapshot());
+              await captureForDesignReview(page, { route: ROUTE, state: 'fresh-first-open-list', source: SOURCE });
+            });
+          }
+          TYPESCRIPT
+          test "$(git diff --name-only)" = applications/interborough/tests/e2e/settings-plugins.spec.ts
+          bun applications/interborough/scripts/run-gated-browser-suite.ts tests/e2e/settings-plugins.spec.ts --grep 'COR-2876 fresh first-open list' --reporter=line
+          test "$(find "$directory" -maxdepth 1 -name '*.aria.txt' | wc -l)" -eq 3
+          for width in 1280 768 375; do
+            test -n "$(find "$directory/screens" -name "*fresh-first-open-list--$width--*.png" ! -name '*.full.png' -print -quit)"
+          done
+        env:
+          INTERBOROUGH_DESIGN_REVIEW_CAPTURE: ${{ runner.temp }}/first-open
+          INTERBOROUGH_DESIGN_REVIEW_COLOR_SCHEME: ${{ matrix.scheme }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: ${{ !cancelled() }}
+        with:
+          name: first-open-${{ matrix.subject }}-${{ matrix.scheme }}
+          path: ${{ runner.temp }}/first-open
+          if-no-files-found: error
