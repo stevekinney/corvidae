@@ -1,7 +1,7 @@
 {
   "issue": "COR-3002_COR-2991_COR-2999_COR-2996_COR-2997_COR-2998",
   "branch": "chef/cinder-grid-list-item",
-  "checkedAt": "0f6b7b13c8b8a40651fbdc3c4451ce4a9327f788",
+  "checkedAt": "80e904d6914d94d956e2e26e793aff388a0ea9e3",
   "briefVersion": "f10f4858234e",
   "status": "READY",
   "criteria": [
