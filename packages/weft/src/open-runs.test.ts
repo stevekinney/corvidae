@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 
-import { hasOpenRuns } from './open-runs.ts';
+import { hasOpenRuns } from './open-runs.test-support.ts';
 
 describe('hasOpenRuns', () => {
   test('counts a pending run as open', async () => {

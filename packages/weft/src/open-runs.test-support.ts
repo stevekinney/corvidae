@@ -1,7 +1,7 @@
 import type { WorkflowStatus } from './core/types/identity.ts';
 
 /** The statuses of a run that still needs the host's alarm to make progress. */
-export const OPEN_RUN_STATUSES: WorkflowStatus[] = ['pending', 'running'];
+const OPEN_RUN_STATUSES: WorkflowStatus[] = ['pending', 'running'];
 
 /** Whether any run is still open: a pending run has not started yet and needs the alarm too. */
 export async function hasOpenRuns(
