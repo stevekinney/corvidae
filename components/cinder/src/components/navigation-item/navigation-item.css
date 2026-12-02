@@ -32,6 +32,14 @@
       background-color var(--cinder-duration-fast) var(--cinder-ease-standard);
   }
 
+  /* A row divider separates stacked rows. Tabs set side by side, in a horizontal row or a bottom
+   * bar, draw none: there it reads as a short underline beneath every tab but the last. */
+  .cinder-navigation-item[data-variant='horizontal'][data-cinder-row-divider]::after,
+  .cinder-navigation-bar[data-cinder-placement='bottom']
+    .cinder-navigation-item[data-cinder-row-divider]::after {
+    content: none;
+  }
+
   /* ----------------------------------------
  * Hover — only when interactive (not disabled)
  * ---------------------------------------- */
