@@ -27,6 +27,12 @@
   <StatisticGroup.Statistic label="Builds" value={310} />
 </StatisticGroup>
 
+<StatisticGroup id="statistic-group-fixed-one" label="Fixed one" variant="default" columns={1}>
+  <StatisticGroup.Statistic label="Projects" value={42} />
+  <StatisticGroup.Statistic label="Members" value={18} />
+  <StatisticGroup.Statistic label="Storage" value="64 GB" />
+</StatisticGroup>
+
 <StatisticGroup id="statistic-group-auto-three" label="Automatic three" variant="default">
   <StatisticGroup.Statistic label="Projects" value={42} />
   <StatisticGroup.Statistic label="Members" value={18} />

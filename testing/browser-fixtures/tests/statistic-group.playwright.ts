@@ -206,10 +206,12 @@ test.describe('StatisticGroup plain variant (computed style)', () => {
 
 /**
  * COR-3000: three statistics never lay out as 2 + 1. A fixed `columns={3}` goes from three tracks
- * straight to one under 30rem; `columns="auto"` with exactly three statistics is one track until
- * three 16rem tracks and their two 1rem gaps fit (50rem), then three. Four statistics keep the
- * 2 + 2 step, and so does any other count (a fixed `columns={3}` with four, or six, statistics). Widths here are the group's outer inline size in rem; the `default` variant pads its
- * root by 1rem on each side, so a 24rem group shares 22rem between its cells.
+ * straight to one at or under 30rem of content width, and `columns="auto"` with exactly three
+ * statistics takes the same step. An automatic group of four steps 1, 2, 4 columns and is never
+ * 3 + 1. Four statistics keep the 2 + 2 step, and so does any other count (a fixed `columns={3}`
+ * with four, or six, statistics). `expectTracks` takes the group's outer inline size in rem; the
+ * `default` variant pads its root by 1rem on each side, so a 24rem group shares 22rem between its
+ * cells. `expectTracksAtContent` takes the content width itself.
  */
 test.describe('StatisticGroup three statistics (computed style)', () => {
   async function expectTracks(page: Page, id: string, outerRem: number, tracks: number) {
@@ -258,21 +260,125 @@ test.describe('StatisticGroup three statistics (computed style)', () => {
     await expectTracks(page, 'statistic-group-fixed-three-of-four', 24, 2);
   });
 
-  test('an automatic group of three is one column at 40rem and three at 60rem', async ({
+  /** Sets the group's CONTENT width (what the container queries measure) and reads its tracks. */
+  async function expectTracksAtContent(page: Page, id: string, contentRem: number, tracks: number) {
+    const root = page.locator(`#${id}`);
+    await setInlineSize(root, contentRem * 16);
+    await expectContentWidth(root, contentRem * 16);
+    await expect
+      .poll(() => trackCount(root), { message: `${id} tracks at ${contentRem}rem of content` })
+      .toBe(tracks);
+  }
+
+  test('an automatic group of three takes the same 30rem step as columns={3}', async ({
     componentPage,
   }) => {
     const page = await openFixture(componentPage, 'statistic-group-three');
-    await expectTracks(page, 'statistic-group-auto-three', 40, 1);
-    await expectTracks(page, 'statistic-group-auto-three', 60, 3);
+    // 30rem of content is the inclusive one-column edge; three columns start above it.
+    await expectTracksAtContent(page, 'statistic-group-auto-three', 30, 1);
+    await expectTracksAtContent(page, 'statistic-group-auto-three', 31, 3);
+    await expectTracksAtContent(page, 'statistic-group-auto-three', 40, 3);
+    await expectTracksAtContent(page, 'statistic-group-auto-three', 60, 3);
+    // The same width gives columns={3} the same count.
+    await expectTracksAtContent(page, 'statistic-group-fixed-three', 30, 1);
+    await expectTracksAtContent(page, 'statistic-group-fixed-three', 31, 3);
+
+    // Three columns draw vertical dividers; one column draws horizontal ones.
+    const root = page.locator('#statistic-group-auto-three');
+    await expect
+      .poll(() => cellBorders(root))
+      .toEqual([
+        { inlineEnd: '1px', blockEnd: '0px' },
+        { inlineEnd: '1px', blockEnd: '0px' },
+        { inlineEnd: '0px', blockEnd: '0px' },
+      ]);
+    await expectTracksAtContent(page, 'statistic-group-auto-three', 24, 1);
+    await expect
+      .poll(() => cellBorders(root))
+      .toEqual([
+        { inlineEnd: '0px', blockEnd: '1px' },
+        { inlineEnd: '0px', blockEnd: '1px' },
+        { inlineEnd: '0px', blockEnd: '0px' },
+      ]);
   });
 
-  test('an automatic group of four still fits as many 16rem tracks as it can', async ({
+  test('an automatic group of four steps 1, 2, 4 columns and is never 3 + 1', async ({
     componentPage,
   }) => {
     const page = await openFixture(componentPage, 'statistic-group-three');
-    // On main this is 2 tracks at 40rem (a 38rem content box fits two 16rem tracks and a gap) and
-    // 3 at 60rem (a 58rem one fits three), so the quantity query must not reach four.
-    await expectTracks(page, 'statistic-group-auto-four', 40, 2);
-    await expectTracks(page, 'statistic-group-auto-four', 60, 3);
+    // One column below 33rem of content, two from there, four from 67rem. The sweep takes the
+    // 50 to 67rem band where `auto-fit` alone would lay out three 16rem tracks and a lone fourth.
+    const steps: Array<[number, number]> = [
+      [20, 1],
+      [30, 1],
+      [32, 1],
+      [33, 2],
+      [38, 2],
+      [49, 2],
+      [50, 2],
+      [58, 2],
+      [66, 2],
+      [67, 4],
+      [80, 4],
+    ];
+    const seen: number[] = [];
+    for (const [contentRem, tracks] of steps) {
+      await expectTracksAtContent(page, 'statistic-group-auto-four', contentRem, tracks);
+      seen.push(await trackCount(page.locator('#statistic-group-auto-four')));
+    }
+    expect(seen).not.toContain(3);
+  });
+
+  /**
+   * A divider under a stacked cell sits midway between two statistics: the distance from the
+   * value's bottom to the rule equals the distance from the rule to the next label's top.
+   */
+  async function dividerOffsets(root: Locator): Promise<Array<{ above: number; below: number }>> {
+    return root.locator('> .cinder-statistic-group__grid').evaluate((grid) => {
+      const cells = Array.from(grid.querySelectorAll<HTMLElement>(':scope > .cinder-statistic'));
+      return cells.slice(0, -1).map((cell, index) => {
+        const rect = cell.getBoundingClientRect();
+        const rule = parseFloat(getComputedStyle(cell).borderBlockEndWidth);
+        const value = cell.querySelector('.cinder-statistic__value')!.getBoundingClientRect();
+        const nextLabel = cells[index + 1]!.querySelector(
+          '.cinder-statistic__label',
+        )!.getBoundingClientRect();
+        return { above: rect.bottom - rule - value.bottom, below: nextLabel.top - rect.bottom };
+      });
+    });
+  }
+
+  test('a stacked divider is centred between two statistics at 375px', async ({
+    componentPage,
+  }) => {
+    const page = await openFixture(componentPage, 'statistic-group-three');
+    await resizeAndSettle(page, { width: 375, height: 900 });
+    // Four layouts draw a horizontal rule under a cell: a fixed single column, a fixed three
+    // that collapsed, an automatic three that collapsed, and a fixed four under 18rem.
+    for (const id of [
+      'statistic-group-fixed-one',
+      'statistic-group-fixed-three',
+      'statistic-group-auto-three',
+    ]) {
+      const root = page.locator(`#${id}`);
+      await expect.poll(() => trackCount(root), { message: `${id} is stacked` }).toBe(1);
+      const offsets = await dividerOffsets(root);
+      expect(offsets).toHaveLength(2);
+      for (const { above, below } of offsets) {
+        expect(above, `${id}: space above the rule`).toBeGreaterThan(0);
+        expect(
+          Math.abs(above - below),
+          `${id}: ${above}px above, ${below}px below`,
+        ).toBeLessThanOrEqual(1);
+      }
+    }
+    const four = page.locator('#statistic-group-fixed-four');
+    await setInlineSize(four, 240);
+    await expectContentWidth(four, 240);
+    await expect.poll(() => trackCount(four)).toBe(1);
+    for (const { above, below } of await dividerOffsets(four)) {
+      expect(above).toBeGreaterThan(0);
+      expect(Math.abs(above - below)).toBeLessThanOrEqual(1);
+    }
   });
 });

@@ -174,7 +174,36 @@ describe('StatisticGroup', () => {
     expect(oneTrack).toContain('border-block-end: 1px solid var(--cinder-border-muted)');
   });
 
-  test("columns='auto' carries no per-cell divider rules at any width", async () => {
+  test('a divider under a cell sits midway: the gap is split above and below the rule', async () => {
+    const css = await Bun.file(new URL('./statistic-group.css', import.meta.url)).text();
+    const rules = normalizeCss(css.replace(/\/\*[\s\S]*?\*\//g, '')).split('}');
+
+    // Every default-variant rule that draws `border-block-end` also sets the half gap, so the
+    // rule is not left hugging the value with the whole gap below it.
+    const stacked = rules.filter(
+      (rule) =>
+        rule.includes("[data-cinder-variant='default']") && /border-block-end: 1px/.test(rule),
+    );
+    expect(stacked.length).toBeGreaterThanOrEqual(3);
+    for (const rule of stacked) {
+      expect(rule).toContain('--_cinder-statistic-divider-space: calc(');
+      expect(rule).toContain('var(--cinder-statistic-group-gap, var(--cinder-space-4)) / 2');
+    }
+
+    // The one cell rule takes that half as padding above the rule and margin below it, and
+    // the whole gap as margin when no divider sets it.
+    const cell = rules.find(
+      (rule) =>
+        rule.includes('.cinder-statistic-group__grid > .cinder-statistic {') &&
+        rule.includes('subgrid'),
+    );
+    expect(cell).toContain('padding-block-end: var(--_cinder-statistic-divider-space, 0)');
+    expect(cell).toContain(
+      'margin-block-end: var(--_cinder-statistic-divider-space, var(--cinder-statistic-group-gap, var(--cinder-space-4)))',
+    );
+  });
+
+  test("columns='auto' draws dividers only for exactly three statistics", async () => {
     const css = await Bun.file(new URL('./statistic-group.css', import.meta.url)).text();
 
     // `repeat(auto-fit, ...)` renders however many 16rem tracks fit, with no upper
@@ -193,12 +222,38 @@ describe('StatisticGroup', () => {
       .split('}')
       .filter((rule) => rule.includes("[data-cinder-columns='auto']"));
 
-    // The one `:nth-child` an `auto` rule may carry is the exactly-three quantity query, which
-    // sets the column template and draws no divider (COR-3000).
+    // The only `auto` rules that may draw a divider are the exactly-three quantity query's: its
+    // count is known (three columns, or one), so it draws the dividers `columns={3}` does
+    // (COR-3000). Every other `auto` rule carries no border, and a quantity query on four
+    // statistics sets only a column template.
+    const exactlyThree = ':has(> :nth-child(3):last-child)';
+    const exactlyFour = ':has(> :nth-child(4):last-child)';
     for (const rule of autoRules) {
-      expect(rule).not.toMatch(/border/);
-      if (rule.includes(':nth-child(')) expect(rule).toContain('grid-template-columns');
+      if (!rule.includes(exactlyThree)) expect(rule).not.toMatch(/border/);
+      if (rule.includes(':nth-child(')) {
+        const isQuantityQuery = rule.includes(exactlyThree) || rule.includes(exactlyFour);
+        expect(isQuantityQuery, `unexpected :nth-child in an auto rule: ${rule}`).toBe(true);
+      }
     }
+
+    // Four statistics step one, two, four columns and never three (3 + 1).
+    const fourRules = autoRules.filter((rule) => rule.includes(exactlyFour));
+    expect(fourRules).toHaveLength(3);
+    for (const rule of fourRules) {
+      expect(rule).toMatch(/grid-template-columns:\s*(1fr|repeat\((2|4), minmax\(0, 1fr\)\))\s*;/);
+    }
+    // Three statistics are three columns above 30rem and one at or below it, as `columns={3}`.
+    const threeRules = autoRules.filter((rule) => rule.includes(exactlyThree));
+    expect(
+      threeRules.some((rule) => rule.includes('grid-template-columns: repeat(3, minmax(0, 1fr))')),
+    ).toBe(true);
+    const thirtyRem = blockAfter(
+      normalizeCss(css),
+      '@container cinder-statistic-group (max-width: 30rem)',
+      exactlyThree,
+    );
+    expect(thirtyRem).toContain("[data-cinder-columns='auto']");
+    expect(thirtyRem).toContain('grid-template-columns: 1fr');
 
     // And no rule may select an `auto` group's cells directly -- that is the shape every
     // reintroduced band would take.
