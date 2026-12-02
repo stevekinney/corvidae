@@ -3,6 +3,7 @@ import type { ConditionalBatchCondition } from '@lostgradient/storage';
 import { randomBytes, randomInt, randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import type { VerifiedGrant } from '../http.ts';
+import { isHttpsOrLoopback, loopbackHosts } from '../loopback.ts';
 import { OAuthStore, type OAuthClient } from '../oauth-store.ts';
 import {
   fetchClientIdMetadataDocument,
@@ -47,7 +48,7 @@ type Options = {
   deviceAuthorization?: DeviceAuthorization;
 };
 type DeviceAuthorization = {
-  /** The application's `https:` page where a signed-in member enters the code. */
+  /** The application's `https:` or loopback page where a signed-in member enters the code. */
   verificationUri: string;
   /** The issuer scopes a device may ask for. */
   permittedScopes: string[];
@@ -67,7 +68,7 @@ const deviceAuthorizationSchema = z.object({
         !value.includes('?') &&
         !value.includes('#') &&
         URL.canParse(value) &&
-        new URL(value).protocol === 'https:',
+        isHttpsOrLoopback(new URL(value)),
     ),
   permittedScopes: z.array(z.string()).min(1),
   codeLifetimeSeconds: z.number().int().min(60).max(1800).default(600),
@@ -130,7 +131,6 @@ const escape = (value: string) =>
 const json = (payload: unknown, status = 200) =>
   Response.json(payload, { status, headers: { 'cache-control': 'no-store' } });
 const error = (name: string, status = 400) => json({ error: name }, status);
-const loopbackHosts = ['localhost', '127.0.0.1', '[::1]'];
 /**
  * RFC 8252 section 7.3: a loopback redirect matches its registration with the port ignored.
  * Every other redirect URI is an exact match.
@@ -331,13 +331,13 @@ function createHostedOAuth(configuration: Options) {
   const resource = new URL(options.resource);
   const prefix = issuer.pathname === '/' ? '' : issuer.pathname;
   if (
-    issuer.protocol !== 'https:' ||
+    !isHttpsOrLoopback(issuer) ||
     issuer.href.replace(/\/$/, '') !== options.issuer ||
     issuer.search ||
     issuer.hash ||
     issuer.username ||
     issuer.password ||
-    resource.protocol !== 'https:' ||
+    !isHttpsOrLoopback(resource) ||
     resource.username ||
     resource.password ||
     resource.hash ||
