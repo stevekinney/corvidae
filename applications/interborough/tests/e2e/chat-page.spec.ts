@@ -1323,7 +1323,9 @@ test.describe('an open chat whose approval was denied with a note (18h)', () => 
     await expect(deniedRail).toContainText('Asked to use Issue refund 4398');
     await expect(deniedRail).toContainText('Denied by you 10:40 AM');
     await expect(deniedRail).toContainText('nothing refunded');
-    await expect(deniedRail.locator('.chat-tool-call-duration')).toHaveText('0.1s');
+    const deniedDuration = deniedGroup.locator('.chat-tool-call-summary-duration');
+    await expect(deniedDuration).toBeVisible();
+    await expect(deniedDuration).toHaveText('0.1s');
     await expect(
       conversationArea(page).locator(
         '.chat-tool-call-item[data-cinder-tool-call-status="denied"] svg',
