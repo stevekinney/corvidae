@@ -381,4 +381,79 @@ test.describe('StatisticGroup three statistics (computed style)', () => {
       expect(Math.abs(above - below)).toBeLessThanOrEqual(1);
     }
   });
+
+  /** The space on each side of a vertical rule: the cell's own end padding and the gap to its neighbour. */
+  async function columnRuleSpace(
+    root: Locator,
+  ): Promise<Array<{ rule: number; padding: number; gap: number }>> {
+    return root.locator('> .cinder-statistic-group__grid').evaluate((grid) => {
+      const cells = Array.from(grid.querySelectorAll<HTMLElement>(':scope > .cinder-statistic'));
+      return cells.slice(0, -1).map((cell, index) => {
+        const style = getComputedStyle(cell);
+        return {
+          rule: parseFloat(style.borderInlineEndWidth),
+          padding: parseFloat(style.paddingInlineEnd),
+          gap: cells[index + 1]!.getBoundingClientRect().left - cell.getBoundingClientRect().right,
+        };
+      });
+    });
+  }
+
+  test('an automatic group of four draws the dividers columns={4} draws at each step', async ({
+    componentPage,
+  }) => {
+    const page = await openFixture(componentPage, 'statistic-group-three');
+    const auto = page.locator('#statistic-group-auto-four');
+    const fixed = page.locator('#statistic-group-fixed-four');
+
+    // Stacked (one track, below 33rem): a rule under each cell but the last, midway between
+    // two statistics.
+    await expectTracksAtContent(page, 'statistic-group-auto-four', 24, 1);
+    await expect
+      .poll(() => cellBorders(auto))
+      .toEqual([
+        { inlineEnd: '0px', blockEnd: '1px' },
+        { inlineEnd: '0px', blockEnd: '1px' },
+        { inlineEnd: '0px', blockEnd: '1px' },
+        { inlineEnd: '0px', blockEnd: '0px' },
+      ]);
+    const stacked = await dividerOffsets(auto);
+    expect(stacked).toHaveLength(3);
+    for (const { above, below } of stacked) {
+      expect(above, 'space above the rule').toBeGreaterThan(0);
+      expect(Math.abs(above - below), `${above}px above, ${below}px below`).toBeLessThanOrEqual(1);
+    }
+
+    // Two tracks (33rem up to 67rem): a vertical rule after the first column, none at a row end,
+    // with the same spacing columns={4} gives its own two-track step.
+    await expectTracksAtContent(page, 'statistic-group-auto-four', 38, 2);
+    await expect
+      .poll(() => cellBorders(auto))
+      .toEqual([
+        { inlineEnd: '1px', blockEnd: '0px' },
+        { inlineEnd: '0px', blockEnd: '0px' },
+        { inlineEnd: '1px', blockEnd: '0px' },
+        { inlineEnd: '0px', blockEnd: '0px' },
+      ]);
+    await expectTracksAtContent(page, 'statistic-group-fixed-four', 28, 2);
+    const fixedSpace = await columnRuleSpace(fixed);
+    const autoSpace = await columnRuleSpace(auto);
+    expect(fixedSpace[0]!.rule).toBe(1);
+    for (const index of [0, 2]) {
+      expect(autoSpace[index]!.rule).toBe(fixedSpace[0]!.rule);
+      expect(Math.abs(autoSpace[index]!.padding - fixedSpace[0]!.padding)).toBeLessThanOrEqual(1);
+      expect(Math.abs(autoSpace[index]!.gap - fixedSpace[0]!.gap)).toBeLessThanOrEqual(1);
+    }
+
+    // Four tracks (from 67rem): a vertical rule between every pair, none after the last.
+    await expectTracksAtContent(page, 'statistic-group-auto-four', 80, 4);
+    await expect
+      .poll(() => cellBorders(auto))
+      .toEqual([
+        { inlineEnd: '1px', blockEnd: '0px' },
+        { inlineEnd: '1px', blockEnd: '0px' },
+        { inlineEnd: '1px', blockEnd: '0px' },
+        { inlineEnd: '0px', blockEnd: '0px' },
+      ]);
+  });
 });

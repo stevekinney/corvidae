@@ -222,14 +222,16 @@ describe('StatisticGroup', () => {
       .split('}')
       .filter((rule) => rule.includes("[data-cinder-columns='auto']"));
 
-    // The only `auto` rules that may draw a divider are the exactly-three quantity query's: its
-    // count is known (three columns, or one), so it draws the dividers `columns={3}` does
-    // (COR-3000). Every other `auto` rule carries no border, and a quantity query on four
-    // statistics sets only a column template.
+    // The only `auto` rules that may draw a divider are the exactly-three and exactly-four
+    // quantity queries': their counts are known (three columns or one; one, two or four), so they
+    // draw the dividers `columns={3}` and `columns={4}` do (COR-3000). Every other `auto` rule
+    // carries no border.
     const exactlyThree = ':has(> :nth-child(3):last-child)';
     const exactlyFour = ':has(> :nth-child(4):last-child)';
     for (const rule of autoRules) {
-      if (!rule.includes(exactlyThree)) expect(rule).not.toMatch(/border/);
+      if (!rule.includes(exactlyThree) && !rule.includes(exactlyFour)) {
+        expect(rule).not.toMatch(/border/);
+      }
       if (rule.includes(':nth-child(')) {
         const isQuantityQuery = rule.includes(exactlyThree) || rule.includes(exactlyFour);
         expect(isQuantityQuery, `unexpected :nth-child in an auto rule: ${rule}`).toBe(true);
@@ -237,7 +239,9 @@ describe('StatisticGroup', () => {
     }
 
     // Four statistics step one, two, four columns and never three (3 + 1).
-    const fourRules = autoRules.filter((rule) => rule.includes(exactlyFour));
+    const fourRules = autoRules.filter(
+      (rule) => rule.includes(exactlyFour) && rule.includes('grid-template-columns'),
+    );
     expect(fourRules).toHaveLength(3);
     for (const rule of fourRules) {
       expect(rule).toMatch(/grid-template-columns:\s*(1fr|repeat\((2|4), minmax\(0, 1fr\)\))\s*;/);

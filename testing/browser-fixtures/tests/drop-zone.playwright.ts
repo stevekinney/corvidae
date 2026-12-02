@@ -23,14 +23,14 @@ type ComponentPage = {
   }): Promise<Page>;
 };
 
-async function openFixture(componentPage: ComponentPage): Promise<Page> {
+async function openFixture(componentPage: ComponentPage, theme: Theme = 'light'): Promise<Page> {
   const entry = allEntries.find((candidate) => candidate.slug === 'drop-zone');
   expect(entry, 'drop-zone must be present in the fixture manifest').toBeDefined();
   const fixture = entry?.fixtures?.find((candidate) => candidate.name === 'assertion');
   expect(fixture, 'drop-zone must expose its assertion fixture').toBeDefined();
   const page = await componentPage.open({
     entry: entry!,
-    theme: 'light',
+    theme,
     viewport: VIEWPORTS.find((viewport) => viewport.name === 'desktop')!,
     fixtureName: fixture!.name,
     fixtureContentHash: fixture!.fixtureContentHash,
@@ -99,4 +99,18 @@ test.describe('DropZone overlay (computed style)', () => {
     expect(label.background).not.toContain('/');
     expect(label.background).not.toBe(raised);
   });
+
+  for (const theme of ['light', 'dark'] as const) {
+    test(`the label background equals the drag-active FileUpload background in ${theme}`, async ({
+      componentPage,
+    }) => {
+      const page = await openFixture(componentPage, theme);
+      const background = (selector: string) =>
+        page.locator(selector).evaluate((element) => getComputedStyle(element).backgroundColor);
+      const label = await background('#drop-zone-overlay .cinder-drop-zone__label');
+      const reference = await background('[data-testid="file-upload-reference"]');
+
+      expect(label).toBe(reference);
+    });
+  }
 });

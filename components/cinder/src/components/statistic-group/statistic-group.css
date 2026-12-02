@@ -185,7 +185,8 @@
    * `default` read as deliberate rather than unstyled (CIN-113); the dividers are an
    * enhancement applied where they can be drawn correctly. The one exception is an `auto`
    * group of exactly three statistics (COR-3000): its count is known, three columns or one,
-   * so it draws the same dividers as `columns={3}`.
+   * so it draws the same dividers as `columns={3}`. So does an `auto` group of exactly four,
+   * whose steps are 1, 2 and 4 tracks: it draws what `columns={4}` draws at that layout.
    *
    * A divider drawn under a cell (`border-block-end`, where cells stack) sits in the middle of
    * the space between two statistics: the gap is split, half as `padding-block-end` inside
@@ -240,6 +241,45 @@
     > .cinder-statistic-group__grid:has(> :nth-child(3):last-child)
     > .cinder-statistic:not(:last-child) {
     border-inline-end: 1px solid var(--cinder-border-muted);
+  }
+
+  /* --- Automatic, exactly four: the steps 1, 2, 4 are known, so they draw what `columns={4}`
+     draws at the equivalent layout (the stacked rule, the two-track rule, the four-track
+     rule). The thresholds are the ones the layout rules use (33rem and 67rem). Every rule
+     carries the same `:has()` quantity query, so source order decides among them. --- */
+
+  @container cinder-statistic-group (width < 33rem) {
+    .cinder-statistic-group[data-cinder-variant='default'][data-cinder-columns='auto']
+      > .cinder-statistic-group__grid:has(> :nth-child(4):last-child)
+      > .cinder-statistic:not(:last-child) {
+      border-block-end: 1px solid var(--cinder-border-muted);
+      /* @runtime-state */
+      --_cinder-statistic-divider-space: calc(
+        var(--cinder-statistic-group-gap, var(--cinder-space-4)) / 2
+      );
+    }
+  }
+
+  @container cinder-statistic-group (min-width: 33rem) {
+    .cinder-statistic-group[data-cinder-variant='default'][data-cinder-columns='auto']
+      > .cinder-statistic-group__grid:has(> :nth-child(4):last-child)
+      > .cinder-statistic:not(:last-child) {
+      border-inline-end: 1px solid var(--cinder-border-muted);
+    }
+
+    .cinder-statistic-group[data-cinder-variant='default'][data-cinder-columns='auto']
+      > .cinder-statistic-group__grid:has(> :nth-child(4):last-child)
+      > .cinder-statistic:nth-child(2n) {
+      border-inline-end: none;
+    }
+  }
+
+  @container cinder-statistic-group (min-width: 67rem) {
+    .cinder-statistic-group[data-cinder-variant='default'][data-cinder-columns='auto']
+      > .cinder-statistic-group__grid:has(> :nth-child(4):last-child)
+      > .cinder-statistic:not(:last-child) {
+      border-inline-end: 1px solid var(--cinder-border-muted);
+    }
   }
 
   /* --- Single column (declared): horizontal dividers --- */

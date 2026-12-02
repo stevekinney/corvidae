@@ -48,7 +48,7 @@
     {
       "id": "COR-2992 C4 drag face",
       "status": "met-on-branch",
-      "evidence": "drop-zone.css .cinder-drop-zone__label: 2px solid accent edge on color-mix(accent 8%, surface-raised), FileUpload's drag-active face with the same weight; no shared token or rule exists, so it is written in place; spec drop-zone.playwright.ts 'the label wears the drag-active face of a FileUpload dropzone' written, NOT RUN"
+      "evidence": "drop-zone.css .cinder-drop-zone__label: 2px solid accent edge on color-mix(accent 8%, --cinder-file-upload-background), the very expression FileUpload's drag-active face mixes into (round 2: it matched in light and differed in dark when it mixed into surface-raised); spec 'the label background equals the drag-active FileUpload background' in light and dark added; drop-zone.playwright.ts 'the label wears the drag-active face of a FileUpload dropzone' written, NOT RUN"
     },
     {
       "id": "COR-2992 C5 onReject",
@@ -113,12 +113,12 @@
     {
       "id": "COR-3000 AC4",
       "status": "met-on-branch",
-      "evidence": "SUPERSEDED by owner decision and correction round 1: an auto group of exactly three is three columns above 30rem of content width and one at or below it (was 50rem), same as columns={3}; spec 'an automatic group of three takes the same 30rem step as columns={3}' asserts 1 track at 30rem, 3 at 31, 40 and 60; no script; NOT RUN"
+      "evidence": "PARTLY SUPERSEDED (the schema has no superseded status; the repository convention is met-on-branch with the replacement named, as in COR-2647) by the 2026-12-01 owner decision and the round 1 design decision. Replaced: the 30rem switch replaces 'one track at 40rem'. Still holds: the quantity query, no script, never 2 + 1, and 3 tracks at 60rem. Spec 'an automatic group of three takes the same 30rem step as columns={3}' asserts 1 track at 30rem, 3 at 31, 40 and 60; NOT RUN"
     },
     {
       "id": "COR-3000 AC5",
       "status": "met-on-branch",
-      "evidence": "SUPERSEDED in part by correction round 1: an automatic group of four steps 1, 2, 4 columns (33rem and 67rem content width) and is never 3 + 1; 2 tracks at 40rem outer as on main; spec 'an automatic group of four steps 1, 2, 4 columns and is never 3 + 1' sweeps 20 to 80rem and asserts 3 never appears; NOT RUN"
+      "evidence": "PARTLY SUPERSEDED (no superseded status in the schema; met-on-branch with the replacement named) by the 2026-12-01 owner decision and the round 1 design decision. Replaced: 'steps 1, 2, 4' replaces 'behaves as today'. An automatic group of four steps 1, 2, 4 columns (33rem and 67rem content width) and is never 3 + 1, and round 2 draws the columns={4} dividers at each step (statistic-group.css; spec 'an automatic group of four draws the dividers columns={4} draws at each step'); spec 'an automatic group of four steps 1, 2, 4 columns and is never 3 + 1' sweeps 20 to 80rem and asserts 3 never appears; NOT RUN"
     },
     {
       "id": "COR-3000 AC6",
