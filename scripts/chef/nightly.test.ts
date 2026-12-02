@@ -62,10 +62,35 @@ describe('latestNightly', () => {
     expect(verdict.run?.id).toBe('2');
   });
 
+  test('a newer red run the filtered listings omit still decides the verdict', () => {
+    const stale = answering(
+      list({ conclusion: 'success', event: 'schedule', displayTitle: 'Nightly' }),
+    );
+    const runner: Runner = (argv) =>
+      argv.includes('--event')
+        ? stale(argv)
+        : {
+            code: 0,
+            stderr: '',
+            stdout: JSON.stringify([
+              {
+                databaseId: 9,
+                conclusion: 'failure',
+                createdAt: '2026-11-29T09:00:00Z',
+                event: 'workflow_dispatch',
+                displayTitle: 'Nightly',
+                headBranch: 'main',
+                status: 'completed',
+              },
+            ]),
+          };
+    expect(latestNightly(runner, 'o/n', 'main').run?.id).toBe('9');
+  });
+
   test('lists each nightly event on its own and takes the newest across them', () => {
     const events: string[] = [];
     const runner: Runner = (argv) => {
-      events.push(argv[argv.indexOf('--event') + 1] ?? '');
+      if (argv.includes('--event')) events.push(argv[argv.indexOf('--event') + 1] ?? '');
       return answering(
         list(
           { conclusion: 'success', event: 'workflow_dispatch', displayTitle: 'Nightly' },
