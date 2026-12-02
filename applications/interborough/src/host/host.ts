@@ -1502,6 +1502,13 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
         : undefined,
     );
     const bureau = await createBureau({
+      // A local Bungalow holds the kernel home lock from before this host
+      // starts until after Bureau shuts down. A crashed holder loses it, so a
+      // successor may safely clear only transient saved-agent write admissions
+      // before it accepts any writer. Remote homes deliberately share writers.
+      ...(bungalow.capabilities.sharedBetweenInstances
+        ? {}
+        : { savedAgentRenameRecovery: { exclusiveSourceAndScheduleOwner: true as const } }),
       peerCallsReady: (journal) => {
         peerCalls = journal;
       },

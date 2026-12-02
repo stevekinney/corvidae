@@ -28,6 +28,7 @@ import {
 import { SAMPLE_NOW_MILLISECONDS, SAMPLE_TIME_ZONE } from '~/fixtures/sample-now.ts';
 import { SAMPLE_WORLD_THREADS } from '~/fixtures/sample-world-records.ts';
 import { designReviewCaptureDirectory } from '~/scripts/environment-configuration.ts';
+import { REFUND_DECISIONS, refundPrimary } from './approval-primary.ts';
 import { connectProvider, open, openStatesChat } from './chat-states-support.ts';
 import {
   captureForDesignReview,
@@ -81,6 +82,8 @@ const blockedRow = (page: Page) => page.locator('[data-chat-composer-status="blo
 const rail = (page: Page) => page.locator('.chat-tool-call-timeline');
 const railRow = (page: Page, tool: string): Locator =>
   rail(page).locator('.chat-tool-call-row').filter({ hasText: tool });
+const railGroup = (row: Locator): Locator =>
+  row.locator('xpath=ancestor::section[contains(@class, "chat-tool-call-timeline")]');
 
 /**
  * The status word beside a chat's title, and the tone of the Badge it is drawn as (COR-2438: a
@@ -214,7 +217,7 @@ if (CAPTURING) {
       // stays waiting and answerable (frame i draws it held back by a plugin instead).
       await page.goto(`/chats/${SAMPLE_WORLD_THREADS.refund}`);
       const approval = page.locator('[data-chat-approval-open]');
-      await expect(approval.getByRole('button', { name: 'Approve', exact: true })).toBeEnabled();
+      await expect(refundPrimary(approval)).toBeEnabled();
       await expect(header(page)).not.toContainText('Waiting on you');
       const waiting = transcript(page)
         .locator('.chat-tool-call-status')
@@ -294,7 +297,9 @@ if (CAPTURING) {
       await expect(lookup).toContainText('4471');
       // Lookup order says what it found in words, as the board draws it, and took 0.4s.
       await expect(lookup).toContainText('$42.00, delivered Monday, flagged damaged');
-      await expect(lookup).toContainText('0.4s');
+      await expect(railGroup(lookup).locator('.chat-tool-call-summary-duration')).toHaveText(
+        '0.4s',
+      );
       // The reply is stamped with when it was written and, after Copy and Quote (COR-2281), the
       // model that wrote it.
       await expect(
@@ -323,8 +328,8 @@ if (CAPTURING) {
       await open(page, `/chats/${SAMPLE_WORLD_THREADS.refund}`);
       const approval = page.locator('[data-chat-approval-open]');
       await expect(approval).toBeVisible();
-      for (const name of ['Approve', 'Deny']) {
-        const button = approval.getByRole('button', { name });
+      for (const name of REFUND_DECISIONS) {
+        const button = approval.getByRole('button', { name, exact: true });
         await expect(button).toBeEnabled();
         await expect(button).not.toHaveAttribute('aria-disabled', 'true');
       }
@@ -471,7 +476,9 @@ test.describe('Restarting after Enable and restart (frame i: 20f)', () => {
     await expect(card).toContainText('Version 2.4');
     await expect(card).toContainText('Changes 12');
     await expect(card).toContainText(HELD_BY_PLUGIN_REASON);
-    await expect(card.getByRole('button')).toHaveCount(0);
+    // Input remains an informational disclosure, but an unavailable approval has no decisions.
+    await expect(card.getByRole('group', { name: 'Approval actions' })).toHaveCount(0);
+    await expect(card.getByRole('button', { name: 'Input', exact: true })).toBeVisible();
     // Full contrast: neither the row nor the held approval is dimmed.
     expect(await opacityOf(row)).toBe(1);
     expect(await opacityOf(card)).toBe(1);
@@ -514,7 +521,9 @@ test.describe('Reply failed partway (frame f: 19p)', () => {
       await expect(user).toContainText('10:41 AM');
       const lookup = railRow(page, 'Lookup order');
       await expect(lookup).toContainText('4471');
-      await expect(lookup).toContainText('0.4s');
+      await expect(railGroup(lookup).locator('.chat-tool-call-summary-duration')).toHaveText(
+        '0.4s',
+      );
 
       // The part that arrived stays until the person acts; the failure is a status line below it,
       // not agent speech, with Retry.
@@ -718,7 +727,9 @@ if (CAPTURING) {
       const lookup = railRow(page, 'Lookup order');
       await expect(lookup).toContainText('4471');
       await expect(lookup).toContainText('→ $42.00, delivered Monday, flagged damaged');
-      await expect(lookup).toContainText('0.4s');
+      await expect(railGroup(lookup).locator('.chat-tool-call-summary-duration')).toHaveText(
+        '0.4s',
+      );
       // No agent reply. R6 supersedes row 20h's rail footnote (COR-2725): the turn says it wrote no
       // answer once, in a row after its steps, with its time and Try again.
       await expect(transcript(page).locator('[data-role="assistant"]')).toHaveCount(0);
