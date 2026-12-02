@@ -1,4 +1,5 @@
 import { MemoryStorage } from '@lostgradient/storage';
+import { throwingRejectionOf } from '@lostgradient/testing/promise-outcome';
 import { describe, expect, spyOn, test } from 'bun:test';
 import { createHash } from 'node:crypto';
 import { OAuthStore } from '../oauth-store.ts';
@@ -2030,8 +2031,10 @@ describe('device authorization grant', () => {
     test('refuses an identity without a principal, and deny leaves its code pending', async () => {
       const { h, userCode } = await pending();
       h.state.delegable = null;
-      await expect(h.issuer.lookupDeviceCode(userCode, owner)).rejects.toThrow('Forbidden');
-      await expect(h.issuer.lookupDeviceCode('unknown', owner)).rejects.toThrow('Forbidden');
+      for (const typed of [userCode, 'unknown'])
+        expect(await throwingRejectionOf(h.issuer.lookupDeviceCode(typed, owner))).toThrow(
+          'Forbidden',
+        );
       expect(await h.issuer.approveDeviceCode(userCode, owner)).toBe('forbidden');
       expect(await h.issuer.denyDeviceCode(userCode, owner)).toBe('unavailable');
       h.state.delegable = ['read'];
