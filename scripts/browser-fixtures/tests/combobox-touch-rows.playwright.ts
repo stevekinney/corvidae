@@ -115,6 +115,7 @@ for (const width of [320, 375]) {
           return { left, right };
         });
         expect(Math.abs(left)).toBeLessThanOrEqual(0.5);
+        // The docked sheet spans the viewport (COR-2922).
         expect(Math.abs(width - right)).toBeLessThanOrEqual(0.5);
         expect(await listbox.evaluate((list) => list.scrollWidth <= list.clientWidth)).toBe(true);
 

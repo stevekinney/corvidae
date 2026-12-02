@@ -200,6 +200,24 @@ export interface TooltipFact {
   readonly sample: string;
 }
 
+/** A rendered body row's height and content, compared with the other rows in its table. */
+export interface DetailRowFact {
+  readonly name: string;
+  readonly height: number;
+  readonly peerMedian: number;
+  readonly hasHeading: boolean;
+  readonly buttons: number;
+}
+
+/** A selected row's height and the other boxes painted with its background color. */
+export interface SelectedRowFact {
+  readonly name: string;
+  readonly height: number;
+  readonly siblingMedian: number | null;
+  readonly background: string;
+  readonly regions: readonly { readonly name: string; readonly height: number }[];
+}
+
 /** What the probe measured on one captured page. */
 export interface GeometryFacts {
   readonly viewport: { readonly width: number; readonly height: number };
@@ -218,6 +236,10 @@ export interface GeometryFacts {
   readonly identifiers: readonly IdentifierFact[];
   readonly captionGaps: readonly CaptionGapFact[];
   readonly chevrons: readonly ChevronFact[];
+  /** Absent in captures made before the table detail check. */
+  readonly detailRows?: readonly DetailRowFact[];
+  /** Absent in captures made before the selection region check. */
+  readonly selectedRows?: readonly SelectedRowFact[];
   /** `null` when nothing on the page scrolls. */
   readonly chrome: ChromeFact | null;
   /** The tooltips visible when the page was measured; empty when none was open. */
@@ -313,6 +335,12 @@ export const GEOMETRY_THRESHOLDS = {
   leadingSpaceImbalanceShare: 0.15,
   /** A disclosure chevron on a multi-line row sits within this many pixels of the row's centre. */
   chevronCentreWithin: 1,
+  /** A body row with detail content may be at most this many times the median of its peers. */
+  detailRowHeightRatio: 3,
+  /** This many buttons can signal detail content in a body row. */
+  detailRowButtons: 2,
+  /** The maximum height ratio for a selected row or a box sharing its tint. */
+  selectionRegionRatio: 2,
 } as const;
 
 /** Every rule, in the order the report lists them, with the heading and the principle it states. */
@@ -436,6 +464,14 @@ export const GEOMETRY_RULES = {
   'glyph-off-centre': {
     title: 'Disclosure chevrons off centre',
     principle: `A disclosure chevron (a \`__chevron\` element) on a row of two or more lines sits at the row's vertical centre, within ${GEOMETRY_THRESHOLDS.chevronCentreWithin} pixel, not on its first line.`,
+  },
+  'detail-in-table': {
+    title: 'Details expanded inside table rows',
+    principle: `A detail opens beside the list, in a drawer, or on its own page. A body row with a heading or at least ${GEOMETRY_THRESHOLDS.detailRowButtons} buttons is reported when it is taller than ${GEOMETRY_THRESHOLDS.detailRowHeightRatio} times the median height of at least 3 other body rows. Stacked cards are outside this check.`,
+  },
+  'selection-region': {
+    title: 'Selection tint covering a region',
+    principle: `Selection tint belongs on the selected row. A selected row taller than ${GEOMETRY_THRESHOLDS.selectionRegionRatio} times the median height of its sibling rows is reported, as is any other box with the same nontransparent background color taller than ${GEOMETRY_THRESHOLDS.selectionRegionRatio} times the selected row.`,
   },
 } as const;
 
@@ -1030,6 +1066,41 @@ function auditWeights(facts: GeometryFacts, capture: GeometryCapture): GeometryF
   return findings;
 }
 
+function auditRowRegions(facts: GeometryFacts, capture: GeometryCapture): GeometryFinding[] {
+  const { detailRowHeightRatio, detailRowButtons, selectionRegionRatio } = GEOMETRY_THRESHOLDS;
+  const findings: GeometryFinding[] = [];
+  for (const row of facts.detailRows ?? []) {
+    if (row.height <= row.peerMedian * detailRowHeightRatio) continue;
+    if (!row.hasHeading && row.buttons < detailRowButtons) continue;
+    findings.push({
+      rule: 'detail-in-table',
+      subject: row.name,
+      measured: `${round(row.height)}px tall, other body rows have a ${round(row.peerMedian)}px median, contains ${row.hasHeading ? 'a heading' : `${row.buttons} buttons`}`,
+      capture,
+    });
+  }
+  for (const row of facts.selectedRows ?? []) {
+    if (row.siblingMedian !== null && row.height > row.siblingMedian * selectionRegionRatio) {
+      findings.push({
+        rule: 'selection-region',
+        subject: row.name,
+        measured: `selected row is ${round(row.height)}px tall, sibling rows have a ${round(row.siblingMedian)}px median`,
+        capture,
+      });
+    }
+    for (const region of row.regions) {
+      if (region.height <= row.height * selectionRegionRatio) continue;
+      findings.push({
+        rule: 'selection-region',
+        subject: `${region.name} shares the tint of ${row.name}`,
+        measured: `${round(region.height)}px tall, selected row is ${round(row.height)}px tall, both backgrounds are ${row.background}`,
+        capture,
+      });
+    }
+  }
+  return findings;
+}
+
 /** Holds one capture's measured facts to every rule. */
 export function auditCapture(facts: GeometryFacts, capture: GeometryCapture): GeometryFinding[] {
   return [
@@ -1044,6 +1115,7 @@ export function auditCapture(facts: GeometryFacts, capture: GeometryCapture): Ge
     ...auditIdentifiers(facts, capture),
     ...auditCaptionGaps(facts, capture),
     ...auditChevrons(facts, capture),
+    ...auditRowRegions(facts, capture),
     ...auditChrome(facts, capture),
     ...auditTooltips(facts, capture),
     ...auditWeights(facts, capture),

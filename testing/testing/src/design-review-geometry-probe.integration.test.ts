@@ -2,8 +2,250 @@ import { chromium } from '@playwright/test';
 import { describe, expect, it } from 'bun:test';
 
 import { collectGeometryFacts } from './design-review-geometry-probe.ts';
+import {
+  auditCapture,
+  type GeometryCapture,
+  type GeometryFacts,
+} from './design-review-geometry.ts';
+
+const capture: GeometryCapture = {
+  route: '/reviews',
+  state: 'review',
+  source: 'design-review-geometry-probe.integration.test.ts',
+  width: 800,
+  colorScheme: 'light',
+  viewport: 'review.png',
+};
+
+const reviewForm =
+  '<form><h2>Review deletion</h2><button>Cancel</button><button>Delete</button></form>';
+const bodyRows = '<tr><td>First</td></tr><tr><td>Second</td></tr><tr><td>Third</td></tr>';
+const tableStyles = `
+  main { display: flex; align-items: start; gap: 24px; }
+  table { border-collapse: collapse; }
+  td { height: 24px; padding: 0; }
+  form { min-height: 120px; }
+  tr[aria-current="true"] { background: #e6f0ff; }
+`;
 
 describe('design-review geometry probe', () => {
+  it('reports an expanded selected body row and passes the same review beside the table', async () => {
+    const browser = await chromium.launch();
+    try {
+      const page = await browser.newPage({ viewport: { width: 800, height: 400 } });
+      const findings = async () =>
+        auditCapture(await page.evaluate(collectGeometryFacts), capture)
+          .filter(({ rule }) => rule === 'detail-in-table' || rule === 'selection-region')
+          .map(({ rule, subject }) => [rule, subject]);
+
+      await page.setContent(`
+        <style>${tableStyles}</style>
+        <main><table><tbody>${bodyRows}
+          <tr class="review" aria-current="true"><td>${reviewForm}</td></tr>
+        </tbody></table></main>
+      `);
+      expect(await findings()).toEqual([
+        ['detail-in-table', 'tr.review'],
+        ['selection-region', 'tr.review'],
+      ]);
+
+      await page.setContent(`
+        <style>${tableStyles}</style>
+        <main><table><tbody>${bodyRows}
+          <tr class="review" aria-current="true"><td>Selected</td></tr>
+        </tbody></table><aside>${reviewForm}</aside></main>
+      `);
+      expect(await findings()).toEqual([]);
+    } finally {
+      await browser.close();
+    }
+  });
+
+  it('excludes native column headings from the body peers and keeps a row heading', async () => {
+    const browser = await chromium.launch();
+    try {
+      const page = await browser.newPage({ viewport: { width: 800, height: 400 } });
+      await page.setContent(`
+        <style>
+          :root { --cinder-space-6: 1.5rem; --cinder-space-8: 2rem; }
+          table { border-collapse: collapse; }
+          th, td { block-size: var(--cinder-space-6); padding: 0; }
+          thead th, .columns th, .detail td { block-size: calc(4 * var(--cinder-space-8)); }
+        </style>
+        <table>
+          <thead><tr><th colspan="2">Schedules</th></tr></thead>
+          <tbody>
+            <tr class="columns"><th>Name</th><th>Status</th></tr>
+            <tr class="row-heading"><th scope="row">First</th><td>Active</td></tr>
+            <tr><th>Second</th><td>Active</td></tr>
+            <tr><td>Third</td><td>Paused</td></tr>
+            <tr class="detail"><td colspan="2">${reviewForm}</td></tr>
+          </tbody>
+        </table>
+      `);
+      const findings = async () =>
+        auditCapture(await page.evaluate(collectGeometryFacts), capture)
+          .filter(({ rule }) => rule === 'detail-in-table')
+          .map(({ subject }) => subject);
+
+      expect(await findings()).toEqual(['tr.detail']);
+      await page.locator('.row-heading').evaluate((row) => row.remove());
+      expect(await findings()).toEqual([]);
+    } finally {
+      await browser.close();
+    }
+  });
+
+  it('skips a tall stacked card with two actions at 375 pixels', async () => {
+    const browser = await chromium.launch();
+    try {
+      const page = await browser.newPage({ viewport: { width: 375, height: 640 } });
+      await page.setContent(`
+        <style>
+          ${tableStyles}
+          @media (max-width: 480px) {
+            table, tbody, tr, td { display: block; }
+            td { height: auto; width: 120px; line-height: 24px; }
+          }
+        </style>
+        <table><tbody>${bodyRows}
+          <tr class="card"><td>A description that wraps across several lines on the phone.
+            <button>Edit</button><button>Delete</button>
+          </td></tr>
+        </tbody></table>
+      `);
+      const facts = await page.evaluate(collectGeometryFacts);
+      expect(facts.detailRows).toEqual([]);
+      expect(
+        auditCapture(facts, { ...capture, width: 375 }).filter(
+          ({ rule }) => rule === 'detail-in-table',
+        ),
+      ).toEqual([]);
+    } finally {
+      await browser.close();
+    }
+  });
+
+  it('compares a pressed selectable row with its matching regions and ignores a toolbar toggle', async () => {
+    const browser = await chromium.launch();
+    try {
+      const page = await browser.newPage({ viewport: { width: 800, height: 400 } });
+      const findings = (facts: GeometryFacts) =>
+        auditCapture(facts, capture)
+          .filter(({ rule }) => rule === 'selection-region')
+          .map(({ subject }) => subject);
+      const styles = `
+        <style>
+          :root { --cinder-space-1: 0.25rem; --cinder-space-6: 1.5rem; --cinder-space-8: 2rem; }
+          .cinder-selectable-row, .tint { background: #e6f0ff; }
+          button, li, nav a {
+            box-sizing: border-box;
+            height: calc(var(--cinder-space-8) - var(--cinder-space-1) / 2);
+          }
+          nav a { display: block; }
+          aside { height: calc(3 * var(--cinder-space-8) + var(--cinder-space-1)); }
+          .short { height: var(--cinder-space-6); }
+          .hidden { visibility: hidden; }
+        </style>
+      `;
+
+      await page.setContent(`${styles}
+        <button class="cinder-selectable-row" aria-pressed="true">Review</button>
+        <aside class="short tint">Short matching box</aside>
+        <aside class="hidden tint">Hidden matching box</aside>
+        <aside class="tint">${reviewForm}</aside>
+        <aside class="second tint">Another review region</aside>
+      `);
+      expect(findings(await page.evaluate(collectGeometryFacts))).toEqual([
+        'aside.tint shares the tint of button.cinder-selectable-row',
+        'aside.second shares the tint of button.cinder-selectable-row',
+      ]);
+
+      await page.setContent(`${styles}
+        <nav><a class="tint" aria-current="true" href="#">Current</a><a href="#">Other</a></nav>
+        <ul><li>First</li><li class="tint item--selected" data-cinder-selected>Selected</li></ul>
+        <aside>${reviewForm}</aside>
+      `);
+      const selected = await page.evaluate(collectGeometryFacts);
+      expect(selected.selectedRows?.map(({ name }) => name)).toEqual(['a.tint', 'li.tint']);
+      expect(findings(selected)).toEqual([]);
+
+      await page.setContent(`${styles}
+        <button class="tint" aria-pressed="true">Toolbar toggle</button>
+        <aside class="tint">${reviewForm}</aside>
+      `);
+      const toolbar = await page.evaluate(collectGeometryFacts);
+      expect(toolbar.selectedRows).toEqual([]);
+      expect(findings(toolbar)).toEqual([]);
+    } finally {
+      await browser.close();
+    }
+  });
+
+  it('counts open rows without mistaking an expanded disclosure for selection', async () => {
+    const browser = await chromium.launch();
+    try {
+      const page = await browser.newPage({ viewport: { width: 800, height: 400 } });
+      await page.setContent(`
+        <style>
+          .approval-said span { display: block; height: 24px; }
+          .approval-said [data-cinder-open] { height: 96px; }
+          li { height: 30px; }
+          li[data-cinder-open] { height: 96px; }
+        </style>
+        <div class="approval-said"><span>Said</span><span data-cinder-open>Expanded quote</span></div>
+        <ul><li>First</li><li class="open-row" data-cinder-open>Open row</li><li>Last</li></ul>
+      `);
+      const facts = await page.evaluate(collectGeometryFacts);
+      expect(facts.selectedRows?.map(({ name }) => name)).toEqual(['li.open-row']);
+      expect(
+        auditCapture(facts, capture)
+          .filter(({ rule }) => rule === 'selection-region')
+          .map(({ subject }) => subject),
+      ).toEqual(['li.open-row']);
+    } finally {
+      await browser.close();
+    }
+  });
+
+  it('ignores transparent tint matches while still reporting an oversized selected row', async () => {
+    const browser = await chromium.launch();
+    try {
+      const page = await browser.newPage({ viewport: { width: 800, height: 400 } });
+      await page.setContent(`
+        <style>
+          li { height: 30px; background: transparent; }
+          aside { height: 100px; background: transparent; }
+        </style>
+        <ul>
+          <li>First</li><li class="chosen" data-cinder-selected>Selected</li><li>Last</li>
+        </ul>
+        <aside>Review panel</aside>
+      `);
+      const findings = async () =>
+        auditCapture(await page.evaluate(collectGeometryFacts), capture)
+          .filter(({ rule }) => rule === 'selection-region')
+          .map(({ subject, measured }) => ({ subject, measured }));
+      const facts = await page.evaluate(collectGeometryFacts);
+      expect(facts.selectedRows).toMatchObject([
+        { name: 'li.chosen', height: 30, siblingMedian: 30, regions: [] },
+      ]);
+      expect(await findings()).toEqual([]);
+
+      await page.locator('li.chosen').evaluate((row) => {
+        row.style.height = '100px';
+      });
+      expect(await findings()).toEqual([
+        {
+          subject: 'li.chosen',
+          measured: 'selected row is 100px tall, sibling rows have a 30px median',
+        },
+      ]);
+    } finally {
+      await browser.close();
+    }
+  });
+
   it('measures identifier typeface, caption gaps and disclosure chevron centring', async () => {
     const browser = await chromium.launch();
     try {

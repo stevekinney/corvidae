@@ -100,6 +100,7 @@ describe('mergeShards', () => {
   async function shard(name: string, entries: MergedEntry[], clean = true): Promise<void> {
     const directory = join(root, 'shards', name);
     await mkdir(join(directory, 'screens'), { recursive: true });
+    await mkdir(join(directory, 'geometry'), { recursive: true });
     for (const item of entries) await writeFile(join(directory, item.viewport), 'png');
     await writeFile(
       join(directory, 'manifest.jsonl'),
@@ -165,6 +166,21 @@ describe('mergeShards', () => {
     await shard('c-dark-1', [dark(), entry()]);
     const result = await merge();
     expect(result.problems.join('\n')).toContain('claimed by 2 captures');
+  });
+
+  // COR-2943 AC4: a genuine duplicate producer stays a failure, and the failure names the path.
+  test('names the screen and the geometry file two producers both wrote', async () => {
+    const geometry = 'geometry/chat-list--sample-world--chats--first-use--375--dark.json';
+    const first = dark();
+    await shard('c-light-1', [entry()]);
+    await shard('c-dark-1', [first]);
+    await shard('c-dark-2', [first]);
+    for (const name of ['c-dark-1', 'c-dark-2'])
+      await writeFile(join(root, 'shards', name, geometry), '{}');
+    const result = await merge();
+    const text = result.problems.join('\n');
+    expect(text).toContain(`${first.viewport} is claimed by 2 captures`);
+    expect(text).toContain(`c-dark-2: ${geometry} could not be merged`);
   });
 
   const mergeCommand = (shardCount = 1) =>

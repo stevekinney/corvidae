@@ -976,6 +976,7 @@
     {:else if loading}
       <div data-testid="hook-loading">
         <Skeleton
+          class="ib-spaced-loading-placeholder"
           delay={LOADING_DELAY_MILLISECONDS}
           stillLoadingAfter={STILL_LOADING_MILLISECONDS}
           stillLoadingLabel={copy.stillLoading}

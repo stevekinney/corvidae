@@ -16,13 +16,16 @@
  */
 import type { Page } from '@playwright/test';
 
-import type { GeometryFacts } from './design-review-geometry.ts';
+import type { DetailRowFact, GeometryFacts, SelectedRowFact } from './design-review-geometry.ts';
 
 /** Runs in the page: answers the facts the geometry audit reads. */
 export function collectGeometryFacts(): GeometryFacts {
   const CONTROL_SELECTOR =
     'button, [role="button"], a[href], input:not([type="hidden"]), select, textarea, summary, [role="tab"], [role="menuitem"], [role="switch"], [role="checkbox"], [role="radio"]';
   const FIELD_SELECTOR = 'input, textarea, select, [contenteditable="true"], [role="textbox"]';
+  const ROW_SELECTOR =
+    'tr, li, [role="row"], [role="listitem"], [role="option"], .cinder-selectable-row';
+  const TABLE_SELECTOR = 'table, [role="table"], [role="grid"]';
   const SKIPPED_TAGS = new Set(['SCRIPT', 'STYLE', 'NOSCRIPT', 'TEMPLATE']);
   const viewportWidth = window.innerWidth;
 
@@ -103,8 +106,7 @@ export function collectGeometryFacts(): GeometryFacts {
     return clipped;
   }
 
-  function isShown(element: Element): boolean {
-    const rect = element.getBoundingClientRect();
+  function isShown(element: Element, rect = element.getBoundingClientRect()): boolean {
     if (rect.width <= 1 || rect.height <= 1) return false;
     if (rect.right <= 0 || rect.left >= viewportWidth) return false;
     return element.checkVisibility({ opacityProperty: true, visibilityProperty: true });
@@ -1279,6 +1281,144 @@ export function collectGeometryFacts(): GeometryFacts {
     return found;
   }
 
+  /** Median of sorted heights, leaving the row being compared out of its own baseline. */
+  function median(heights: readonly number[], excludedIndex = heights.length): number | null {
+    const count = heights.length - Number(excludedIndex < heights.length);
+    const lower = Math.floor((count - 1) / 2);
+    const upper = Math.floor(count / 2);
+    const lowerHeight = heights[lower + Number(lower >= excludedIndex)];
+    const upperHeight = heights[upper + Number(upper >= excludedIndex)];
+    return lowerHeight === undefined || upperHeight === undefined
+      ? null
+      : (lowerHeight + upperHeight) / 2;
+  }
+
+  /** Measures body rows against the other rendered rows in the same table or grid. */
+  function detailRows(): DetailRowFact[] {
+    const tables = new Map<Element, { element: Element; height: number }[]>();
+    for (const row of document.body.querySelectorAll('tr, [role="row"]')) {
+      const table = row.parentElement?.closest(TABLE_SELECTOR);
+      if (table == null || !isShown(row)) continue;
+      if (row.matches('tr') && getComputedStyle(row).display !== 'table-row') continue;
+      if (table.matches('table')) {
+        if (row.closest('thead, tfoot, table') !== table) continue;
+        if (!row.matches('tr') && !table.matches('[role="table"], [role="grid"]')) continue;
+      } else if (!row.matches('[role="row"]')) {
+        continue;
+      }
+      if (
+        row.querySelector(
+          ':scope > :is([role="columnheader"], th[scope="col" i], th[scope="colgroup" i])',
+        )
+      ) {
+        continue;
+      }
+      if (row.matches('tr')) {
+        const cells = [...row.querySelectorAll(':scope > :is(th, td)')];
+        // A native row made entirely of unscoped headings can sit in an implicit tbody.
+        if (
+          cells.length > 0 &&
+          cells.every((cell) =>
+            cell.matches('th:not([scope="row" i], [scope="rowgroup" i], [role="rowheader"])'),
+          )
+        ) {
+          continue;
+        }
+      }
+      const measured = { element: row, height: row.getBoundingClientRect().height };
+      const rows = tables.get(table);
+      if (rows === undefined) tables.set(table, [measured]);
+      else rows.push(measured);
+    }
+    const found: DetailRowFact[] = [];
+    for (const rows of tables.values()) {
+      if (rows.length < 4) continue;
+      rows.sort((left, right) => left.height - right.height);
+      const heights = rows.map((row) => row.height);
+      for (const [index, { element, height }] of rows.entries()) {
+        const hasHeading = element.querySelector('h1, h2, h3, h4') !== null;
+        const buttons = element.querySelectorAll(
+          'button, [role="button"], input[type="button"], input[type="submit"], input[type="reset"], input[type="image"]',
+        ).length;
+        if (!hasHeading && buttons === 0) continue;
+        const peerMedian = median(heights, index);
+        if (peerMedian === null) continue;
+        found.push({ name: nameOf(element), height, peerMedian, hasHeading, buttons });
+      }
+    }
+    return found;
+  }
+
+  /** Measures selected rows and the other rendered boxes using their fill. */
+  function selectedRows(): SelectedRowFact[] {
+    const selector =
+      '[aria-current="true"], [aria-selected="true"], [data-cinder-selected], [data-cinder-current]';
+    const rowState = '[aria-pressed="true"], [data-cinder-open]';
+    const selected = new Map<Element, { background: string; height: number }>();
+    const regionsByBackground = new Map<
+      string,
+      { shortestRow: number; regions: { element: Element; name: string; height: number }[] }
+    >();
+    let shortestTintedRow = Infinity;
+    for (const row of document.querySelectorAll(
+      `${selector}, ${rowState}, [class*="--selected"]`,
+    )) {
+      if (
+        !row.matches(selector) &&
+        !(row.matches(rowState) && row.matches(ROW_SELECTOR)) &&
+        ![...row.classList].some((name) => name.endsWith('--selected'))
+      ) {
+        continue;
+      }
+      const rect = row.getBoundingClientRect();
+      if (!isShown(row, rect)) continue;
+      const background = getComputedStyle(row).backgroundColor;
+      selected.set(row, { background, height: rect.height });
+      // Even a transparent row participates in the sibling height comparison.
+      if (colorOf(background)[3] === 0) continue;
+      shortestTintedRow = Math.min(shortestTintedRow, rect.height);
+      const group = regionsByBackground.get(background);
+      if (group === undefined)
+        regionsByBackground.set(background, { shortestRow: rect.height, regions: [] });
+      else group.shortestRow = Math.min(group.shortestRow, rect.height);
+    }
+    if (regionsByBackground.size > 0) {
+      for (const element of document.querySelectorAll('*')) {
+        const rect = element.getBoundingClientRect();
+        // Only taller boxes can fail the audit's height ratio.
+        if (rect.height <= shortestTintedRow || !isShown(element, rect)) continue;
+        const background =
+          selected.get(element)?.background ?? getComputedStyle(element).backgroundColor;
+        const group = regionsByBackground.get(background);
+        if (group === undefined || rect.height <= group.shortestRow) continue;
+        group.regions.push({ element, name: nameOf(element), height: rect.height });
+      }
+    }
+    return [...selected].map(([row, { background, height }]) => {
+      const siblingHeights = [...(row.parentElement?.children ?? [])]
+        .filter(
+          (sibling) =>
+            sibling !== row &&
+            (row.matches(ROW_SELECTOR)
+              ? sibling.matches(ROW_SELECTOR)
+              : sibling.tagName === row.tagName) &&
+            isShown(sibling),
+        )
+        .map((sibling) => sibling.getBoundingClientRect().height)
+        .toSorted((left, right) => left - right);
+      const regions = (regionsByBackground.get(background)?.regions ?? [])
+        .filter((region) => region.element !== row && region.height > height)
+        .map(({ name, height: regionHeight }) => ({ name, height: regionHeight }));
+      return {
+        name: nameOf(row),
+        height,
+        siblingMedian: median(siblingHeights),
+        background,
+        regions,
+      };
+    });
+  }
+
   /** How much of the viewport sits above and below the region that scrolls the page's content. */
   function chrome(): GeometryFacts['chrome'] {
     const viewportHeight = window.innerHeight;
@@ -1323,6 +1463,8 @@ export function collectGeometryFacts(): GeometryFacts {
     identifiers: identifiers(),
     captionGaps: captionGaps(),
     chevrons: chevrons(),
+    detailRows: detailRows(),
+    selectedRows: selectedRows(),
     chrome: chrome(),
     tooltips: tooltips(),
   };

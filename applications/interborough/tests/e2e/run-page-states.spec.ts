@@ -447,6 +447,19 @@ for (const width of PHONE_FAILURE_DISCLOSURE_WIDTHS) {
       failureDataReads,
       'opening error details must not read the selected failed run again',
     ).toEqual(readsBeforeDisclosure);
+
+    // Captured before the keyboard scroll below: the block is shot at its own start, never at the
+    // offset a smooth keyboard scroll has reached when the reset to zero lands (COR-2952).
+    await captureForDesignReview(page, {
+      route: '/runs/:run',
+      state: 'phone failure disclosure keeps frame names and line numbers intact',
+      source: SOURCE,
+      ready: async () => {
+        await expect(details).toHaveAttribute('aria-expanded', 'true');
+        await reveal(stack);
+      },
+    });
+
     await stack.focus();
     await expect(stack).toBeFocused();
     const scrollBeforeKeyboard = await stack.evaluate((element) => element.scrollLeft);
@@ -459,16 +472,6 @@ for (const width of PHONE_FAILURE_DISCLOSURE_WIDTHS) {
     });
     await details.focus();
     await expect(details).toBeFocused();
-
-    await captureForDesignReview(page, {
-      route: '/runs/:run',
-      state: 'phone failure disclosure keeps frame names and line numbers intact',
-      source: SOURCE,
-      ready: async () => {
-        await expect(details).toHaveAttribute('aria-expanded', 'true');
-        await reveal(stack);
-      },
-    });
 
     await details.press('Enter');
     await expect(details).toBeFocused();
