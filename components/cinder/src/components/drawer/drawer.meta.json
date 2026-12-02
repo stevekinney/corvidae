@@ -8,7 +8,8 @@
     "Showing secondary navigation, filters or settings at the edge of a page.",
     "Use surface=\"default\" for a non-modal detail panel beside a list. Keep the inset surface for separate page regions.",
     "Use closeButtonVisible=false for a custom accessible close button. Use fitContent for a footer near short content.",
-    "Presenting a touch task in a bottom sheet using placement=\"bottom\"."
+    "Presenting a touch task in a bottom sheet using placement=\"bottom\".",
+    "Showing an identifier in a phrasing-content title snippet. Use titleText to name the dialog and its sheet peek bar."
   ],
   "avoidWhen": [
     {
