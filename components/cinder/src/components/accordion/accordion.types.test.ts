@@ -9,9 +9,9 @@ import type { ComponentProps, Snippet } from 'svelte';
 import Accordion from './accordion.svelte';
 import type { AccordionProps } from './accordion.types.ts';
 
-// Snapshot from src/components/accordion.svelte at the start of migration.
 type SnapshotAccordionProps = {
   multiple?: boolean;
+  headingLevel?: 2 | 3 | 4 | 5 | 6;
   expandedIds: string[];
   class?: string;
   children: Snippet;
@@ -26,7 +26,7 @@ const componentAcceptsSnapshot: Assignable<
   ComponentProps<typeof Accordion>
 > = true;
 
-test('Accordion public prop surface unchanged after migration', () => {
+test('Accordion public props match the snapshot', () => {
   expect(aliasForward).toBe(true);
   expect(aliasBackward).toBe(true);
   expect(componentAcceptsSnapshot).toBe(true);

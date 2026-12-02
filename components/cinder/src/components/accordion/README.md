@@ -21,6 +21,8 @@ A vertically stacked set of disclosure regions. The `Accordion` parent owns expa
 
 The leaf is also a named export of `@lostgradient/cinder`.
 
+Item headings default to `h3`. If the accordion sits under an `h3` group heading, set `headingLevel={4}` on `Accordion` so its items render `h4` headings. Set `headingLevel` on an individual item to override the group level for that item.
+
 ## Props
 
 <!-- generated:props:start -->
@@ -28,6 +30,7 @@ The leaf is also a named export of `@lostgradient/cinder`.
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
 | `class` | `string` | no | — | Additional CSS class merged with `.cinder-accordion`. |
+| `headingLevel` | `2` \| `3` \| `4` \| `5` \| `6` | no | `3` | Heading level inherited by items without an explicit level. |
 | `multiple` | `boolean` | no | `false` | When true, multiple items may be expanded simultaneously. |
 | `children` | `(opaque)` | yes | — | AccordionItem children. Not expressible in JSON Schema; see the component types for the signature. |
 

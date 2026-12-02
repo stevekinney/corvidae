@@ -8,6 +8,7 @@ type SnapshotAccordionItemProps = {
   id: string;
   title: string;
   meta?: Snippet;
+  headingLevel?: 2 | 3 | 4 | 5 | 6;
   disabled?: boolean;
   class?: string;
   style?: string;
@@ -23,7 +24,7 @@ const componentAcceptsSnapshot: Assignable<
   ComponentProps<typeof AccordionItem>
 > = true;
 
-test('AccordionItem accepts the documented public props', () => {
+test('AccordionItem public props match the snapshot', () => {
   expect(aliasForward).toBe(true);
   expect(aliasBackward).toBe(true);
   expect(componentAcceptsSnapshot).toBe(true);
