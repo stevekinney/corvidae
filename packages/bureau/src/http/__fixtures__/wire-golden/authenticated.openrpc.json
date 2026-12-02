@@ -14180,6 +14180,9 @@
           "$ref": "#/components/errors/Conflict"
         },
         {
+          "$ref": "#/components/errors/Unprocessable"
+        },
+        {
           "$ref": "#/components/errors/UnsupportedCapability"
         }
       ],

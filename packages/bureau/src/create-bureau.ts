@@ -3382,10 +3382,13 @@ async function constructBureau<const D extends AgentDefinitions>(
               return member?.capabilities.includes('workspace:manage') ?? false;
             },
             source: workflowInputs[0],
-            admitAgentReferencesWrite: (definition) =>
-              admitSavedAgentWorkflowWrites(agentIdRenames, definition, () =>
-                runtimeServices.identifiers.next('workflow-agent-write'),
-              ),
+            admitAgentReferencesWrite: (definition, context) =>
+              (context as { readonly agentRenameRecord?: AgentIdRenameRecord } | undefined)
+                ?.agentRenameRecord === undefined
+                ? admitSavedAgentWorkflowWrites(agentIdRenames, definition, () =>
+                    runtimeServices.identifiers.next('workflow-agent-write'),
+                  )
+                : Promise.resolve(async () => undefined),
             // The composition's engine type hides `register`; it is the one Weft `Engine`, and
             // registering documents (`registerSource`) is exactly what it is lent out for here.
             engine: workflowInputs[1].engine as Engine,
@@ -5083,7 +5086,10 @@ async function constructBureau<const D extends AgentDefinitions>(
             ) as import('./workflow-file').WorkflowFileDefinition;
             const renamed = renameWorkflowAgent(definition, record.from, record.to);
             if (JSON.stringify(renamed) !== JSON.stringify(definition))
-              await workflows.update(listed.id, renamed, { expectedHash: listed.hash });
+              await workflows.update(listed.id, renamed, {
+                expectedHash: listed.hash,
+                ...({ agentRenameRecord: record } as object),
+              });
           }
         }
         const hooks = hooksInstance?.hooks;
@@ -5095,6 +5101,7 @@ async function constructBureau<const D extends AgentDefinitions>(
               await hooks.update(hook.id, {
                 scope: { kind: 'agent', id: scope.id },
                 expectedRevision: hook.revision,
+                ...({ agentRenameRecord: record } as object),
               });
             }
           }
@@ -5617,10 +5624,12 @@ async function constructBureau<const D extends AgentDefinitions>(
     publish: (event) => emitter.dispatch(event),
     // COR-2226: the kinds running plugins declare, which a hook may list pinned to their version.
     declaredEvents: () => pluginRegistry.plugins.events(),
-    admitAgentScopeWrite: (scope) =>
-      admitSavedAgentHookWrite(agentIdRenames, scope, () =>
-        runtimeServices.identifiers.next('hook-agent-write'),
-      ),
+    admitAgentScopeWrite: (scope, input) =>
+      (input as { readonly agentRenameRecord?: AgentIdRenameRecord }).agentRenameRecord === undefined
+        ? admitSavedAgentHookWrite(agentIdRenames, scope, () =>
+            runtimeServices.identifiers.next('hook-agent-write'),
+          )
+        : Promise.resolve(async () => undefined),
     subjects: {
       run: subjectsOfRun,
       agentOfSchedule: (scheduleId) => schedules.agentName(scheduleId),
