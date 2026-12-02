@@ -420,3 +420,38 @@ test('the probe measures a hovered tooltip and the weight of a primary beside a 
     found.filter((finding) => finding.rule === 'primary-lighter').map((finding) => finding.subject),
   ).toEqual(['button.cinder-button[variant=soft-danger]']);
 });
+
+test('the probe uses body peers in an ARIA grid and finds a panel sharing its selection tint', async ({
+  page,
+}) => {
+  await resizeAndSettle(page, { width: 800, height: 400 });
+  await page.setContent(`
+    <style>
+      [role="row"] { display: flex; height: 24px; }
+      .header { height: 100px; }
+      .detail, .review { height: 100px; }
+      [aria-selected="true"], .review { background: #e6f0ff; }
+    </style>
+    <div role="grid">
+      <div role="row" class="header"><div role="columnheader">Name</div></div>
+      <div role="rowgroup">
+        <div role="row" aria-selected="true"><div role="gridcell">First</div></div>
+        <div role="row"><div role="gridcell">Second</div></div>
+        <div role="row"><div role="gridcell">Third</div></div>
+        <div role="row" class="detail"><div role="gridcell"><h2>Review</h2></div></div>
+      </div>
+    </div>
+    <aside class="review">Details</aside>
+  `);
+  const found = auditCapture(await measureGeometry(page), { ...capture, width: 800 });
+  expect(
+    found.filter(({ rule }) => rule === 'detail-in-table').map(({ subject }) => subject),
+  ).toEqual(['div.detail']);
+  expect(
+    found.filter(({ rule }) => rule === 'selection-region').map(({ subject }) => subject),
+  ).toEqual(['aside.review shares the tint of div']);
+
+  await page.getByRole('row', { name: 'Third' }).evaluate((row) => row.remove());
+  const fewerPeers = auditCapture(await measureGeometry(page), { ...capture, width: 800 });
+  expect(fewerPeers.filter(({ rule }) => rule === 'detail-in-table')).toEqual([]);
+});
