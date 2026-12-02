@@ -75,7 +75,7 @@ test.describe('an open chat on the sample world', () => {
       'Order 4471 is $42.00, delivered Monday, and the carrier flagged it as damaged. It is inside the 30-day window, so I can refund the full amount to the original card.';
     const reply = conversationArea(page).getByText(explanation, { exact: true });
     await expect(reply).toBeVisible();
-    const replyRow = reply.locator('xpath=ancestor::article[1]');
+    const replyRow = reply.locator('xpath=ancestor::article[1]/..');
     const details = replyRow.getByRole('group', { name: 'Message details' });
     await expect(details.getByRole('button', { name: 'Copy' })).toBeVisible();
     await expect(details.getByRole('button', { name: 'Quote message' })).toBeVisible();
@@ -691,7 +691,7 @@ test.describe('an open chat whose message send fails while it remains online (17
     await expect(conversation.getByRole('status').filter({ hasText: 'Not sent' })).toBeVisible();
     await expect(page.getByRole('region', { name: 'Connection problem' })).toHaveCount(0);
     const detailsButton = conversation.getByRole('button', { name: 'Not sent: details' });
-    const failedRow = message.locator('xpath=ancestor::article[1]');
+    const failedRow = message.locator('xpath=ancestor::article[1]/..');
     await expect(failedRow).toContainText('10:45 AM');
     await expect(failedRow.getByRole('button', { name: 'Copy' })).toBeVisible();
     await expect(detailsButton).toBeVisible();
