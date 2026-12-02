@@ -2167,12 +2167,9 @@
 
           {#if runElapsed !== undefined}
             <!-- The run toolbar: the word and the clock are their own elements, never joined by a
-                 separator glyph. -->
-            <span
-              class={showStopButton || showSideStopButton ? 'cinder-sr-only' : 'chat-input-running'}
-              data-chat-running=""
-              aria-live="polite"
-            >
+                 separator glyph. It stays on screen while Stop shows (row C4): the clock is how
+                 long the run has worked, which the icon-only Stop does not say. -->
+            <span class="chat-input-running" data-chat-running="" aria-live="polite">
               <span class="chat-input-running-label">{COMPOSER_RUNNING_LABEL}</span>
               <span class="chat-input-running-time">{runElapsed}</span>
             </span>

@@ -102,7 +102,7 @@ describe('empty and ready (C1, C2)', () => {
 });
 
 describe('the run toolbar (C4)', () => {
-  test('a working run keeps visible progress compact and exposes duration accessibly', () => {
+  test('a working run shows Running and its clock while Stop shows (C4)', () => {
     const { container } = render(ChatInput, {
       id: 'state-running',
       placeholder: 'Message the agent',
@@ -112,7 +112,8 @@ describe('the run toolbar (C4)', () => {
     });
 
     const running = container.querySelector('[data-chat-running]')!;
-    expect(running.classList.contains('cinder-sr-only')).toBe(true);
+    expect(running.classList.contains('chat-input-running')).toBe(true);
+    expect(running.classList.contains('cinder-sr-only')).toBe(false);
     expect(running.textContent?.replace(/\s+/gu, ' ').trim()).toBe('Running 0:00');
 
     const stop = container.querySelector<HTMLButtonElement>(
