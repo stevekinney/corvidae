@@ -477,8 +477,15 @@ const scenarios: Record<StressScenarioName, Scenario> = {
   },
 
   run: (stressCase) => {
-    let conversation = appendUserMessage(start('stress-run'), 'Reconcile the October ledger.');
-    conversation = appendAssistantMessage(conversation, 'Reading the ledger entries now');
+    const asked = appendUserMessage(start('stress-run'), 'Reconcile the October ledger.');
+    // The answer is under way: a message the run is still writing, as a host streams one, so the
+    // page draws its caret at the end of the text (R2) and no dots under it.
+    const started = appendStreamingMessage(asked, 'assistant');
+    const conversation = updateStreamingMessage(
+      started.conversation,
+      started.messageId,
+      'Reading the ledger entries now',
+    );
     const setup = baseSetup(conversation);
     setup.streaming = true;
     setup.runInput = true;

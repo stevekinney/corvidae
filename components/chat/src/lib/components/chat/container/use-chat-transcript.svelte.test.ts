@@ -104,8 +104,8 @@ describe('useChatTranscript live inputs', () => {
     await tick();
 
     expect(transcript.messages).toHaveLength(2);
-    // Partial text has streamed and nothing else reports progress: the dots follow it (H6).
-    expect(transcript.showTypingIndicator).toBe(true);
+    // The streamed answer has text, so its caret says the run works and the dots go (R2).
+    expect(transcript.showTypingIndicator).toBe(false);
   });
 
   test('keeps the separate typing row when streaming starts before an assistant row exists', async () => {
@@ -148,9 +148,9 @@ describe('useChatTranscript live inputs', () => {
     fixture.setStreamingContent('first token');
     await tick();
 
-    // Partial text has streamed and nothing else reports progress: the dots follow it.
-    expect(transcript.showTypingIndicator).toBe(true);
-    expect(transcript.renderRows.map((item) => item.type)).toContain('typing');
+    // Partial text has streamed: its caret shows the work, so the dots and their row go (R2).
+    expect(transcript.showTypingIndicator).toBe(false);
+    expect(transcript.renderRows.map((item) => item.type)).not.toContain('typing');
   });
 
   test('recognizes the canonical Conversationalist streaming marker for content-driven streams', async () => {
@@ -174,8 +174,8 @@ describe('useChatTranscript live inputs', () => {
     );
     await tick();
 
-    // Partial text has streamed and nothing else reports progress: the dots follow it.
-    expect(transcript.showTypingIndicator).toBe(true);
-    expect(transcript.renderRows.map((item) => item.type)).toContain('typing');
+    // Partial text has streamed: its caret shows the work, so the dots and their row go (R2).
+    expect(transcript.showTypingIndicator).toBe(false);
+    expect(transcript.renderRows.map((item) => item.type)).not.toContain('typing');
   });
 });
