@@ -1,0 +1,81 @@
+name: COR-2795 exact fixture comparison with planned paths
+on:
+  push:
+    branches: [yes-chef/evidence/cor-2795-fixture-replay-106fb4feb777]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 26082f107e838c9c99460f482578828017fa2642
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version-file: package.json
+      - run: bun install --frozen-lockfile
+      - name: Verify and restore the four exact rendered archives
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          verified() {
+            id="$1"
+            digest="$2"
+            name="$3"
+            archive="$RUNNER_TEMP/$name.zip"
+            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "$archive"
+            printf '%s  %s\n' "$digest" "$archive" | sha256sum -c -
+            mkdir "$RUNNER_TEMP/$name"
+            unzip -q "$archive" -d "$RUNNER_TEMP/$name"
+          }
+          verified 15643773599 90579b0b816095a9adaa4f84dd82349dd9f30ec905865b7412a43b555c8cfc57 visual-before
+          verified 15644292359 58cb6dde5fb2709b08fcb1b1e92f7f62cf28056e33e7e4916077db8c5b1dec58 visual-after
+          verified 15645051448 f4f21cf59500f61114b97170bbffa26c598e66082988a6d6a3bf60a9de7d9f0e visual-before-repeat
+          verified 15645101490 f3a0d797a283fe90fc3b0fa47537c9f2e6bb29abd0e6d4f06acdb52a469397d5 visual-after-repeat
+      - name: Compare fixture images
+        id: compare
+        env:
+          BASE_SHA: 20027bcd6a8ea10f7b6edf4e5d112b359373c819
+          HEAD_SHA: 26082f107e838c9c99460f482578828017fa2642
+          REQUIRE_IDENTICAL: 'true'
+        run: |
+          test "$(git rev-parse HEAD)" = "$HEAD_SHA"
+          test "$(git rev-parse 'HEAD^{tree}')" = 34930ea1018667fa76c868704bd244f2c8a49502
+          test "$(git merge-base "$BASE_SHA" "$HEAD_SHA")" = "$BASE_SHA"
+          bun scripts/chef/evidence-plan.ts --base "$BASE_SHA" --json > "$RUNNER_TEMP/evidence-plan.json"
+          bun testing/browser-fixtures/scripts/visual-diff-selection.ts "$BASE_SHA" "$HEAD_SHA" breadcrumbs "$RUNNER_TEMP/evidence-plan.json" "$RUNNER_TEMP/selection.txt"
+          sed -n 's/^selection=//p' "$RUNNER_TEMP/selection.txt" > "$RUNNER_TEMP/visual-selection.json"
+          jq -e '.fixtureComponentSlugs == ["breadcrumbs"] and (.changedInterfacePaths | length)==6' "$RUNNER_TEMP/visual-selection.json"
+          strict=()
+          if [[ "$REQUIRE_IDENTICAL" == true ]]; then
+            strict+=(--require-identical)
+          fi
+          output="$RUNNER_TEMP/visual-diff"
+          result=0
+          bun testing/browser-fixtures/scripts/visual-diff.ts \
+            --before "$RUNNER_TEMP/visual-before" --after "$RUNNER_TEMP/visual-after" \
+            --before-repeat "$RUNNER_TEMP/visual-before-repeat" --after-repeat "$RUNNER_TEMP/visual-after-repeat" \
+            --before-sha "$BASE_SHA" --after-sha "$HEAD_SHA" --out "$output" \
+            --selection "$RUNNER_TEMP/visual-selection.json" "${strict[@]}" || result=$?
+          report="$output/diff-report.json"
+          if [[ ! -f "$report" ]]; then
+            echo "Fixture comparison did not produce a report." >&2
+            exit 1
+          fi
+          jq '{beforeSha, afterSha, counts, scope, repeatStatus: .repeatEvidence.status, affected: .repeatEvidence.affected}' "$report" >> "$GITHUB_STEP_SUMMARY"
+          digest="$(sha256sum "$report")"
+          printf '\nReport SHA-256 %s\n' "${digest%% *}" >> "$GITHUB_STEP_SUMMARY"
+          printf 'report=true\n' >> "$GITHUB_OUTPUT"
+          exit "$result"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() && steps.compare.outputs.report == 'true' }}
+        with:
+          name: visual-diff-${{ github.run_id }}
+          overwrite: true
+          path: ${{ runner.temp }}/visual-diff/
+          if-no-files-found: error
