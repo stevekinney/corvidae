@@ -369,6 +369,8 @@ test.describe('Settings › Plugins', () => {
     const undo = page
       .locator('.cinder-toast', { hasText: 'Reverted 1 change. Nothing needs a restart.' })
       .getByRole('button', { name: 'Undo' });
+    await summary.locator('summary').click();
+    await expect(revertButton).toBeVisible();
     await revertButton.click();
     try {
       await expect(undo).toBeVisible();
