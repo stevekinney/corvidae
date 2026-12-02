@@ -1,0 +1,58 @@
+name: Test the nearest-direction cascade in hosted Chromium
+on:
+  push:
+    branches: [yes-chef/cor-2841-nearest-direction-probe]
+permissions:
+  contents: read
+jobs:
+  witness:
+    runs-on: ubuntu-24.04-arm
+    container: mcr.microsoft.com/playwright:v1.63.0-jammy
+    steps:
+      - run: apt-get update && apt-get install -y --no-install-recommends git unzip make g++ python3
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ab503842e96b606f643f88effcf4ef2849e3e81a
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version-file: package.json
+      - run: bun install --frozen-lockfile
+      - run: bunx turbo run metadata
+      - name: Record the compared rules without changing product CSS
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config --global --add safe.directory "$PWD"
+          test "$(git rev-parse HEAD)" = ab503842e96b606f643f88effcf4ef2849e3e81a
+          python3 - <<'PROBE'
+          from pathlib import Path
+          file=Path('testing/browser-fixtures/tests/rtl-logical-insets.playwright.ts')
+          source=file.read_text()
+          before="""return {
+            left: Number.parseFloat(style.left) + Number.parseFloat(style.marginLeft),
+            right: Number.parseFloat(style.right) + Number.parseFloat(style.marginRight),
+          };"""
+          before=before.replace("\n  ","\n            ").replace("\n};","\n          };")
+          after="""const read = () => {
+            const pseudo = getComputedStyle(trigger, '::before');
+            return {direction: pseudo.direction, left: Number.parseFloat(pseudo.left) + Number.parseFloat(pseudo.marginLeft), right: Number.parseFloat(pseudo.right) + Number.parseFloat(pseudo.marginRight), leftMargin: pseudo.marginLeft, rightMargin: pseudo.marginRight};
+          };
+          const unchanged = read();
+          const nodeDirection = getComputedStyle(trigger).direction;
+          const matchesRtl = trigger.matches(':dir(rtl)');
+          const override = document.createElement('style');
+          trigger.setAttribute('data-cascade-probe', '');
+          override.textContent = '.cinder-disclosure-trigger[data-cascade-probe]::before {right:0; left:min(0px,calc(100% - var(--_cinder-disclosure-hit-target))); margin-left:0; margin-right:0} .cinder-disclosure-trigger[data-cascade-probe]:dir(rtl)::before {left:0; right:min(0px,calc(100% - var(--_cinder-disclosure-hit-target)))}';
+          document.head.append(override);
+          const nearest = read();
+          override.remove();
+          trigger.removeAttribute('data-cascade-probe');
+          console.log('Nearest direction witness', JSON.stringify({nodeDirection,matchesRtl,unchanged,nearest}));
+          return {left: nearest.left, right: nearest.right};"""
+          assert source.count(before)==1
+          file.write_text(source.replace(before,after))
+          PROBE
+          test "$(git diff --name-only)" = testing/browser-fixtures/tests/rtl-logical-insets.playwright.ts
+          bun testing/browser-fixtures/scripts/prepare-manifest.ts
+          bun --bun playwright test --config testing/browser-fixtures/playwright.config.ts --project=chromium --workers=1 --reporter=line testing/browser-fixtures/tests/rtl-logical-insets.playwright.ts
