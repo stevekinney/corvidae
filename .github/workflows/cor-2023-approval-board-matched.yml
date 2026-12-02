@@ -1,7 +1,7 @@
 name: COR-2023 unavailable approval matched test
 on:
   push:
-    branches: [yes-chef/cor-2023-unavailable-approval-matched]
+    branches: [yes-chef/cor-2023-unavailable-approval-matched-pinned]
 permissions:
   contents: read
 jobs:
@@ -19,7 +19,7 @@ jobs:
         with:
           ref: ${{ matrix.revision }}
           persist-credentials: false
-      - uses: oven-sh/setup-bun@0c5077e51419868618aa5fe8019c62421857d6
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
         with:
           bun-version-file: package.json
       - name: Check exact subject and prepare UI test inputs
