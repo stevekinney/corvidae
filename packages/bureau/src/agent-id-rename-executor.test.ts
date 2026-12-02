@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import { MemoryStorage, textValueStore } from '@lostgradient/storage';
-import { rejectionOf } from '@lostgradient/testing/promise-outcome';
+import { throwingRejectionOf } from '@lostgradient/testing/promise-outcome';
 
 import { createAgentIdRenameExecutor } from './agent-id-rename-executor.ts';
 import { createAgentIdRenameStore } from './agent-id-rename-store.ts';
@@ -63,7 +63,7 @@ describe('saved-agent identifier executor', () => {
 
     await executor.rename('old-id', 'new-id', HASH, TARGET);
     expect(
-      await rejectionOf(
+      await throwingRejectionOf(
         executor.rename('old-id', 'new-id', HASH, { ...TARGET, text: 'other target bytes' }),
       ),
     ).toThrow('another source hash');
