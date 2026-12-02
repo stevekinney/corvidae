@@ -16,8 +16,8 @@
 
   .cinder-breadcrumbs__list {
     list-style: none;
-    /* Room inside the list's clip for a crumb link's hit area (below), given back by a matching
-       negative margin, so the trail's layout does not move. */
+    /* Room inside the list's clip for crumb links and the overflow button, given back by a
+       matching negative margin so the trail's layout does not move. */
     padding: var(--_cinder-breadcrumbs-link-overhang) 0;
     margin: calc(var(--_cinder-breadcrumbs-link-overhang) * -1) 0;
     display: flex;
@@ -85,6 +85,14 @@
     position: absolute;
     inset-block: calc(var(--_cinder-breadcrumbs-link-overhang) * -1);
     inset-inline: 0;
+  }
+
+  .cinder-breadcrumbs__overflow::before {
+    content: '';
+    position: absolute;
+    inset-block: calc(var(--_cinder-breadcrumbs-link-overhang) * -1);
+    inset-inline: 0;
+    clip-path: inset(0);
   }
 
   .cinder-breadcrumbs__link:hover {
@@ -227,6 +235,22 @@
       padding-block: var(--_cinder-breadcrumbs-hit-overhang);
       margin-block: calc(var(--_cinder-breadcrumbs-hit-overhang) * -1);
     }
+
+    .cinder-breadcrumbs__overflow::before {
+      inset-block: min(0px, calc((100% - var(--cinder-touch-target-min)) / 2));
+      clip-path: none;
+    }
+
+    /* The 20px overflow button needs more room than the trigger, including when both are present. */
+    .cinder-breadcrumbs__list:has(> .cinder-breadcrumbs__item > .cinder-breadcrumbs__overflow) {
+      --_cinder-breadcrumbs-hit-overhang: max(
+        0px,
+        calc((var(--cinder-touch-target-min) - 1.25rem) / 2)
+      );
+
+      padding-block: var(--_cinder-breadcrumbs-hit-overhang);
+      margin-block: calc(var(--_cinder-breadcrumbs-hit-overhang) * -1);
+    }
   }
 
   .cinder-breadcrumbs__popover-text {
@@ -344,6 +368,7 @@
 
   .cinder-breadcrumbs__overflow {
     appearance: none;
+    position: relative;
     min-inline-size: 1.5rem;
     padding-block: 0;
     padding-inline: var(--cinder-space-1);
