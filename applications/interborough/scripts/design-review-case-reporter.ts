@@ -110,6 +110,12 @@ export default class DesignReviewCaseReporter {
       this.write({ event: 'end', case: identity, outcome: 'passed' });
       return;
     }
+    // A case skipped without declaring it never ran: an earlier failure of a serial file, or a
+    // lost host, took it. Only a declared skip is a finished case.
+    if (result.status === 'skipped' && test.expectedStatus !== 'skipped') {
+      this.write({ event: 'end', case: identity, outcome: 'unstarted' });
+      return;
+    }
     this.pending.push(this.settle(identity, result));
   }
 

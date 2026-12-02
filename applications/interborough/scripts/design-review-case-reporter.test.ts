@@ -87,6 +87,18 @@ describe('the design capture case reporter (COR-3015)', () => {
     expect(lines.map((line) => line['outcome'])).toEqual(['passed']);
   });
 
+  // As Playwright 1.63 reports them: the cases a serial failure leaves behind are `skipped` with
+  // `passed` expected; a declared or runtime `test.skip` expects `skipped`.
+  test.each([
+    ['passed', 'unstarted'],
+    ['skipped', 'skipped'],
+  ] as const)('a skipped case that expected %s is %s', async (expectedStatus, outcome) => {
+    const { lines } = await journalOf(true, (reporter) =>
+      reporter.onTestEnd({ ...reported('two'), expectedStatus }, { status: 'skipped' }),
+    );
+    expect(lines.map((line) => line['outcome'])).toEqual([outcome]);
+  });
+
   test('a lost browser stops the run without asking the host', async () => {
     const { lines, stops, probed } = await journalOf(true, fails('browserType.launch: crashed'));
     expect(probed).toEqual([]);
