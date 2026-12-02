@@ -164,20 +164,6 @@ export async function engineRuns(host: Host): Promise<readonly EngineRun[]> {
   return listed.items;
 }
 
-/**
- * Waits for a recovered workflow file's native schedule to be active before the story moves its
- * clock to an occurrence. A host can answer its HTTP readiness probe while it is still rebuilding
- * file schedules after a restart; jumping to the occurrence during that window loses it forever.
- */
-export async function waitForActiveWorkflowSchedule(host: Host, workflow: string): Promise<void> {
-  await waitUntil(
-    async () =>
-      (await host.engine.listSchedules({ workflowType: workflow, status: 'active', limit: 1 }))
-        .items.length === 1,
-    { message: `the active schedule for ${workflow}` },
-  );
-}
-
 /** The statuses a run of the engine ends in. */
 const SETTLED = new Set(['completed', 'failed', 'cancelled']);
 
@@ -213,12 +199,20 @@ export async function waitForSettledRuns(
  */
 export async function fireScheduleAt(
   runtime: OffsetRuntime,
+  host: Host,
   at: number,
   started: () => Promise<boolean>,
   what: string,
 ): Promise<void> {
   runtime.hold(at);
   try {
+    // The host has finished its durable recovery before it becomes a fixture session, but its
+    // interval poll can be delayed by the other prestarted hosts. Drive the same scheduler scan
+    // the interval owns at this exact occurrence instead of depending on that unrelated process
+    // timing. `Scheduler.tick` follows its ordinary timer delivery path, including the engine's
+    // schedule claim and overlap controls. A stopped scheduler no-ops here and the observed start
+    // below remains the guard.
+    await host.engine.scheduler.tick(at);
     await waitUntil(started, { message: what });
   } finally {
     runtime.resume();

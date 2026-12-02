@@ -41,6 +41,8 @@ async function hostWithEightOClockSchedule(): Promise<{
   readonly host: Host;
   readonly runtime: OffsetRuntime;
   readonly scheduleId: string;
+  /** Restarts the host over the same durable home and offset clock. */
+  readonly restart: () => Promise<Host>;
   /** Moves the offset clock's real clock on, as real time passing without the test waiting. */
   readonly stall: () => void;
 }> {
@@ -48,14 +50,15 @@ async function hostWithEightOClockSchedule(): Promise<{
   cleanups.push(() => rm(home, { recursive: true, force: true }));
   let skew = 0;
   const runtime = createOffsetRuntime(SEVEN_FIFTY_NINE, { realNow: () => Date.now() + skew });
-  const host = await startHost({
+  const options = {
     environment: { INTERBOROUGH_HOME: home },
     port: 0,
     runtime,
     extraAgents: showcaseBuiltInAgents(),
-  });
-  cleanups.push(() => host.close());
-  const schedule = await host.bureau.schedules.create({
+  };
+  let current = await startHost(options);
+  cleanups.push(() => current.close());
+  const schedule = await current.bureau.schedules.create({
     agentName: 'assistant',
     input: 'Summarize yesterday.',
     spec: '0 8 * * *',
@@ -64,9 +67,14 @@ async function hostWithEightOClockSchedule(): Promise<{
   if (schedule === undefined) throw new Error('The host composed no durable engine.');
   expect(schedule.nextFireAt).toBe(EIGHT);
   return {
-    host,
+    host: current,
     runtime,
     scheduleId: schedule.id,
+    async restart() {
+      await current.close();
+      current = await startHost(options);
+      return current;
+    },
     stall: () => {
       skew += STALL_MILLISECONDS;
     },
@@ -99,6 +107,7 @@ test('a clock held at the fire starts it however late the scheduler polls', asyn
   let stalled = false;
   await fireScheduleAt(
     runtime,
+    host,
     EIGHT,
     async () => {
       // The same stall, once the clock is held and before any poll can land.
@@ -110,5 +119,20 @@ test('a clock held at the fire starts it however late the scheduler polls', asyn
     },
     'the 8:00 AM fire to start its run',
   );
+  expect(await host.bureau.schedules.missed(scheduleId)).toEqual([]);
+});
+
+test('a recovered schedule fires when the fixture drives its first due scan after restart', async () => {
+  const { runtime, scheduleId, restart } = await hostWithEightOClockSchedule();
+  const host = await restart();
+
+  await fireScheduleAt(
+    runtime,
+    host,
+    EIGHT,
+    async () => (await firesOf(host)) > 0,
+    'the recovered 8:00 AM fire to start its run',
+  );
+
   expect(await host.bureau.schedules.missed(scheduleId)).toEqual([]);
 });

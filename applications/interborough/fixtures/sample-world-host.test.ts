@@ -1,21 +1,34 @@
 import { describe, expect, test } from 'bun:test';
 
-import { waitForActiveWorkflowSchedule } from './sample-world-host.ts';
+import { fireScheduleAt } from './sample-world-host.ts';
 
-describe('waitForActiveWorkflowSchedule', () => {
-  test('reads the recovered durable schedule by workflow and active status before a story fire', async () => {
-    const filters: unknown[] = [];
+describe('fireScheduleAt', () => {
+  test('drives the recovered scheduler at its held occurrence before observing the run', async () => {
+    const held: number[] = [];
+    const ticks: number[] = [];
+    let started = false;
+    const runtime = {
+      hold(at: number) {
+        held.push(at);
+      },
+      resume() {
+        held.push(-1);
+      },
+    };
     const host = {
       engine: {
-        async listSchedules(filter: unknown) {
-          filters.push(filter);
-          return { items: [{ id: 'bureau-workflow-schedule:triage-inbox:1' }], nextOffset: null };
+        scheduler: {
+          async tick(at: number) {
+            ticks.push(at);
+            started = true;
+          },
         },
       },
     };
 
-    await waitForActiveWorkflowSchedule(host as never, 'triage-inbox');
+    await fireScheduleAt(runtime as never, host as never, 42, async () => started, 'Triage inbox');
 
-    expect(filters).toEqual([{ workflowType: 'triage-inbox', status: 'active', limit: 1 }]);
+    expect(ticks).toEqual([42]);
+    expect(held).toEqual([42, -1]);
   });
 });
