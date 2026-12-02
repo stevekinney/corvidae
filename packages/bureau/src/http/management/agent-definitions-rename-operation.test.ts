@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { generateEncryptionKey } from '@lostgradient/cryptography';
+import { waitUntil } from '@lostgradient/testing/wait-until';
 import { afterEach, describe, expect, it } from 'bun:test';
 
 import { createSqliteStorageFixture } from '../../test/storage-fixtures.ts';
@@ -171,6 +172,15 @@ describe('bureau.agents.definitions.rename', () => {
       expect(await second.bureau.contexts.get(historical.contextId)).toMatchObject({
         agentName: 'researcher',
         incarnation: historicalSession?.incarnation,
+      });
+      // The cutover's durable authorization is required after boot as well: the retained chat
+      // still names the historical agent, while this fire resolves the renamed saved agent.
+      const fired = await second.bureau.schedules.runNow(schedule!.id);
+      const workflowId = fired !== undefined && 'workflowId' in fired ? fired.workflowId : '';
+      expect(workflowId).not.toBe('');
+      await waitUntil(async () => {
+        const state = await second.bureau.durableEngine()!.get(workflowId);
+        return state?.status === 'completed';
       });
       expect(await second.bureau.workflows?.get('research-digest')).toMatchObject({
         agent: 'investigator',
