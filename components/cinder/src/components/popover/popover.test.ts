@@ -746,6 +746,8 @@ describe('Popover — focus management', () => {
         matches: query === '(width < 640px)',
         media: query,
         onchange: null,
+        addListener: () => {},
+        removeListener: () => {},
         addEventListener: () => {},
         removeEventListener: () => {},
         dispatchEvent: () => false,
