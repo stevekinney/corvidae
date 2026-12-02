@@ -212,7 +212,7 @@
 
 /* The tooltip wrapper is the revision cell's flex item. Keep its already-shortened hash whole and
  * let the optional comparison badge take the next line instead of shrinking the hash to an ellipsis. */
-.weft-workflows-table__revision-cell > .cinder-tooltip-wrapper {
+.weft-workflows-table__revision-tooltip {
   flex: none;
   max-inline-size: 100%;
 }
