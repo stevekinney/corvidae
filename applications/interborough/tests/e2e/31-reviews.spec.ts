@@ -689,7 +689,7 @@ test.describe('a tool approval', () => {
     page,
     request,
   }) => {
-    const approved = await waitingRefund(page, request, 'reviews-key-approve');
+    const approved = await waitingRefund(page, request, 'reviews-key-approve', REFUND_APPROVAL);
     // Typing an "a" or a "d" into the note is typing, not a decision.
     const note = paneOf(page).getByRole('textbox', { name: 'Note (optional)', exact: true });
     await note.fill('');
