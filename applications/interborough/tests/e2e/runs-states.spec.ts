@@ -1185,6 +1185,9 @@ test.describe('COR-2886 phone Runs', () => {
         };
       };
       const outlet = document.querySelector('.weft-shell-outlet')!;
+      const records = document.querySelector('.ib-runs')!;
+      const header = records.querySelector('.cinder-page-header')!;
+      const filters = records.querySelector('.cinder-filter-bar')!;
       const outletTop = outlet.getBoundingClientRect().top;
       const bar = rectangle(document.querySelector('nav[aria-label="Main tabs"]')!);
       const notice = rectangle(document.querySelector('[aria-label="Connection problem"]')!);
@@ -1202,6 +1205,17 @@ test.describe('COR-2886 phone Runs', () => {
           row.right <= window.innerWidth,
       ).length;
       return {
+        layout: [records, header, filters].map((element) => {
+          const style = getComputedStyle(element);
+          return {
+            className: element.getAttribute('class'),
+            box: rectangle(element),
+            display: style.display,
+            gap: style.gap,
+            marginBlockStart: style.marginBlockStart,
+            marginBlockEnd: style.marginBlockEnd,
+          };
+        }),
         bar,
         notice,
         rows: rows.slice(0, 5),
