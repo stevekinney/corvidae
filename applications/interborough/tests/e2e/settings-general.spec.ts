@@ -944,7 +944,7 @@ test.describe('Settings › General', () => {
       }),
     ).toHaveAttribute('aria-current', 'page');
     await expect(frame.getByRole('heading', { level: 2 })).toHaveText('Couldn’t load settings');
-    await expect(frame.getByRole('alert')).toContainText('The server broke.');
+    await expect(frame.getByRole('alert')).toContainText('The server answered with no result.');
     await expect(frame.getByRole('link', { name: 'Open Health' })).toHaveAttribute(
       'href',
       '/health',
