@@ -2,7 +2,7 @@ import { mkdir } from 'node:fs/promises';
 import { dirname, isAbsolute, join, relative, resolve as resolvePath, sep } from 'node:path';
 
 /** One function of a script, as the Chrome DevTools Protocol's `Profiler` domain reports it. */
-export type FunctionCoverage = {
+type FunctionCoverage = {
   functionName: string;
   ranges: readonly { startOffset: number; endOffset: number; count: number }[];
 };
