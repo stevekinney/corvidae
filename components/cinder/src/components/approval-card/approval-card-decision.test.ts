@@ -91,12 +91,14 @@ describe('ApprovalCard decision layout', () => {
       squash(fact.querySelector('dt')?.textContent),
       squash(fact.querySelector('dd')?.textContent),
     ]);
-    expect(facts.slice(0, 2)).toEqual([
+    // A wide card lists the tool, the host's facts and the command (M6, COR-2728).
+    expect(facts.slice(0, 3)).toEqual([
+      ['Tool', 'Issue refund'],
       ['Target', 'order 4471'],
       ['Amount', '$42.00'],
     ]);
-    expect(facts[2]?.[0]).toBe('Command');
-    expect(facts[2]?.[1]).toContain('refund --order 4471 --amount 42.00');
+    expect(facts[3]?.[0]).toBe('Command');
+    expect(facts[3]?.[1]).toContain('refund --order 4471 --amount 42.00');
     expect(container.querySelector('.cinder-approval-card__fact dt')?.className).toBe('');
     expect(container.querySelector('.cinder-approval-card__fact--command dt')?.className).toBe(
       'cinder-sr-only',
@@ -116,16 +118,51 @@ describe('ApprovalCard decision layout', () => {
     expect(container.querySelector('.cinder-approval-card__irreversible')).toBeNull();
   });
 
-  test('does not repeat Tool or Command as visible metadata labels', () => {
+  test('lists the Tool row first and states the command once, in the open (M6, COR-2728)', () => {
     const { container } = render(ApprovalCard, { props: decisionCard() });
 
     expect(
       [...container.querySelectorAll('.cinder-approval-card__fact dt')].map((term) =>
         squash(term.textContent),
       ),
-    ).toEqual(['Target', 'Amount', 'Command']);
+    ).toEqual(['Tool', 'Target', 'Amount', 'Command']);
     expect(container.querySelector('.cinder-approval-card__fact--command dt')?.className).toBe(
       'cinder-sr-only',
+    );
+    expect(
+      container.querySelector('.cinder-approval-card__fact[data-cinder-fact="tool"]'),
+    ).not.toBeNull();
+  });
+
+  test("keeps a host's own Tool fact and adds no second one, and adds none to a card with nothing to list", () => {
+    const hosted = render(ApprovalCard, {
+      props: decisionCard({
+        facts: [
+          { label: 'Tool', value: 'Refund (hosted)' },
+          { label: 'Amount', value: '$42.00' },
+        ],
+      }),
+    });
+    expect(
+      [...hosted.container.querySelectorAll('.cinder-approval-card__fact dt')].map((term) =>
+        squash(term.textContent),
+      ),
+    ).toEqual(['Tool', 'Amount', 'Command']);
+    hosted.unmount();
+
+    const bare = render(ApprovalCard, {
+      props: decisionCard({ facts: [], operation: { kind: 'other', argsPreview: {} } }),
+    });
+    expect(bare.container.querySelector('.cinder-approval-card__facts')).toBeNull();
+  });
+
+  test('a narrow card drops the Tool row and no other (COR-2327)', () => {
+    const css = readFileSync(new URL('./approval-card.css', import.meta.url), 'utf8').replace(
+      /\s+/g,
+      ' ',
+    );
+    expect(css).toMatch(
+      /@container \(inline-size < 24rem\) \{ \.cinder-approval-card \.cinder-approval-card__fact\[data-cinder-fact='tool'\]\[data-cinder-fact='tool'\] \{ display: none; \} \}/,
     );
   });
 
@@ -993,14 +1030,27 @@ describe('ApprovalCard decision layout stylesheet', () => {
     const line = container.querySelector('.cinder-approval-card__facts-line');
     expect(line).not.toBeNull();
     expect(container.querySelectorAll('.cinder-approval-card__facts-line')).toHaveLength(1);
-    expect(container.querySelector('.cinder-badge')).toBeNull();
+    // "Can't be undone" is a status word, so it is the one soft danger Badge (COR-2728, M6).
+    expect(container.querySelectorAll('.cinder-badge')).toHaveLength(1);
+    expect(container.querySelector('.cinder-badge')?.getAttribute('data-cinder-variant')).toBe(
+      'danger',
+    );
+    expect(
+      squash(
+        container.querySelector('.cinder-badge .cinder-approval-card__irreversible')?.textContent,
+      ),
+    ).toBe("Can't be undone");
     expect(container.querySelector('.cinder-approval-card__countdown')).toBeNull();
     const facts = [...(line?.querySelectorAll('.cinder-approval-card__facts-line-fact') ?? [])];
     // The last child is the visible words; the glyph's tooltip panel sits beside the glyph.
-    expect(facts.map((fact) => squash(fact.lastElementChild?.textContent))).toEqual([
-      expect.stringMatching(/^Expires in \d+s$/),
-      "Can't be undone",
-    ]);
+    expect(
+      facts.map((fact) =>
+        squash(
+          (fact.querySelector('.cinder-approval-card__irreversible') ?? fact.lastElementChild)
+            ?.textContent,
+        ),
+      ),
+    ).toEqual([expect.stringMatching(/^Expires in \d+s$/), "Can't be undone"]);
     expect(facts.map((fact) => fact.querySelectorAll('svg').length)).toEqual([1, 1]);
     expect(line?.previousElementSibling?.className).toContain(
       'cinder-approval-card__decision-title',

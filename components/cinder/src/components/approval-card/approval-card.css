@@ -1446,7 +1446,8 @@
     align-items: center;
   }
 
-  /* The irreversible fact is muted danger text: the danger text colour, never a filled badge. */
+  /* The irreversible fact is a status word, so it is a soft danger Badge (the owner's rule: a
+   * status word is a badge); its line takes the danger text colour for the glyph's sake. */
   .cinder-approval-card__facts-line-fact[data-cinder-tone='danger'] {
     color: var(--cinder-status-danger-text);
   }
@@ -1949,6 +1950,16 @@
       position: absolute;
       inset-block: min(0px, calc((100% - var(--cinder-touch-target-min)) / 2));
       inset-inline: min(0px, calc((100% - var(--cinder-touch-target-min)) / 2));
+    }
+  }
+
+  /* A narrow card drops the Tool row (COR-2327): the title already names the action, and the target,
+   * the amount and the command keep the room. A wide card lists it. The doubled attribute outranks
+   * the right-to-left fact rows above, which set their own display. */
+  @container (inline-size < 24rem) {
+    .cinder-approval-card
+      .cinder-approval-card__fact[data-cinder-fact='tool'][data-cinder-fact='tool'] {
+      display: none;
     }
   }
 

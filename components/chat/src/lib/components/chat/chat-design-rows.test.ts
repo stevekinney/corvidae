@@ -255,7 +255,7 @@ describe('Main.dc.html M6: the approval states its action', () => {
     expect(factsLine?.querySelector('[data-cinder-countdown]')).not.toBeNull();
     expect(factsLine?.querySelector('.cinder-approval-card__irreversible')).not.toBeNull();
     const labels = [...card.querySelectorAll('.cinder-approval-card__fact dt')].map(textOf);
-    expect(labels).toEqual(['Target', 'Amount', 'Command']);
+    expect(labels).toEqual(['Tool', 'Target', 'Amount', 'Command']);
     // The command is always in view, in monospace.
     const command = [...card.querySelectorAll('.cinder-approval-card__fact')].find(
       (fact) => textOf(fact.querySelector('dt')) === 'Command',
