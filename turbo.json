@@ -187,9 +187,10 @@
         "@lostgradient/browser-fixtures#transit",
         "@lostgradient/browser-fixtures#metadata"
       ],
-      "env": ["CODEX_CI", "CORVIDAE_TEST_SELECTION"],
+      "env": ["CODEX_CI", "CORVIDAE_TEST_SELECTION", "PLAYWRIGHT_BASE_IMAGE"],
       "passThroughEnv": ["TMPDIR"],
       "inputs": [
+        "$TURBO_ROOT$/.github/workflows/{browser-suites,design-review-capture,main,targeted-checks}.yml",
         "testing/browser-fixtures/**",
         "!testing/browser-fixtures/**/{node_modules,.playwright,.turbo,.svelte-kit,coverage,playwright-report,test-output,test-results,tmp}/**",
         "!testing/browser-fixtures/**/{.DS_Store,*.log,*.lcov,*.pem,.env,.env.*,local.env}",
