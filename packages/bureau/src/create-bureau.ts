@@ -520,19 +520,50 @@ function workflowRuntimeInputs<Source, Durable>(
   return source === undefined || durable === undefined ? undefined : [source, durable];
 }
 
-async function constructBureau<const D extends AgentDefinitions>(
-  given: BureauOptions<D>,
-  construction: BureauConstruction<D>,
+/** Refuse an identifier change that cannot rewrite one of the source's invalid workflows. */
+async function assertNoUnrewritableWorkflowReferences(
+  workflowRuntime: WorkflowRuntime | undefined,
+  agentName: string,
 ): Promise<void> {
-  // COR-1873: several definition sources are read as one layered source from here on.
-  let options = snapshotWorkspaceOptions(withLayeredSources(given));
-  const workspace = options.workspace;
-  // COR-1920: the answer keys are the caller's, so they are read once, before the first await.
-  const answerEncryption = snapshotAnswerEncryption(options.answerEncryption);
-  // AB-194: validated here (BAD_REQUEST at construction time). Admission
-  // enforces these same validated values (defaulting to
-  // `DEFAULT_SESSION_INPUT_BACKLOG_LIMIT`/`DEFAULT_PRINCIPAL_SESSION_INPUT_BACKLOG_LIMIT`)
-  // against the session mailbox.
+  const workflows = workflowRuntime?.workflows;
+  if (workflows === undefined) return;
+  const listings = workflows.list();
+  const invalid = new Set(
+    listings.filter((listing) => listing.state === 'invalid').map((listing) => listing.id),
+  );
+  if (invalid.size === 0) return;
+  const references = await findAgentReferences(agentName, {
+    schedules: async () => [],
+    workflows: () => listings,
+    workflowText: async (id) => {
+      const workflow = await workflows.get(id);
+      return workflow?.text;
+    },
+  });
+  const blocked = references.workflows.find((workflow) => invalid.has(workflow.id));
+  if (blocked !== undefined) {
+    throw new BureauError(
+      `Workflow "${blocked.id}" names saved agent "${agentName}" but is invalid and cannot be updated until it is repaired.`,
+      'CONFLICT',
+    );
+  }
+}
+
+/** Hash the optional saved-agent edits so a resumed rename can reject changed input. */
+function renameTargetInputHash(
+  definition: AgentFileDefinitionInput | undefined,
+  referenceDocuments: readonly AgentReferenceDocument[] | undefined,
+): string | undefined {
+  if (definition === undefined) return undefined;
+  return createHash('sha256')
+    .update(JSON.stringify({ definition, referenceDocuments: referenceDocuments ?? [] }))
+    .digest('hex');
+}
+
+/** Validate construction-only choices before any runtime service is created. */
+function validateBureauConstructionOptions<const D extends AgentDefinitions>(
+  options: BureauOptions<D>,
+): void {
   validateSessionInputBacklogLimit(
     options.sessionInput?.sessionBacklogLimit,
     'sessionBacklogLimit',
@@ -543,7 +574,6 @@ async function constructBureau<const D extends AgentDefinitions>(
     'principalBacklogLimit',
     toBadRequest,
   );
-  // COR-1674: an unacceptable answer schema is a startup error, not a failure on the first park.
   rejectOptInToolOption('humanInput', options.humanInput);
   rejectOptInToolOption('wakeup', options.wakeup);
   rejectOptInToolOption('decide', options.decide);
@@ -554,9 +584,8 @@ async function constructBureau<const D extends AgentDefinitions>(
   validateLogsMaximumLinesPerRun(options.logs?.maximumLinesPerRun, toBadRequest);
   validateChildrenOption(options.children, toBadRequest);
   assertMemoryTenantIsStable(options);
-  // COR-1577: `bureau` names the Bureau-wide default agent on the session path, which is told
-  // apart from a catalog agent by name alone, so a catalog entry called `bureau` would be
-  // shadowed there and run under another name on `bureau.run()`. Refused before anything is built.
+  // `bureau` is the Bureau-wide default agent on the session path, so a catalog entry with that
+  // name would be shadowed there and run under another name through `bureau.run()`.
   if (options.agents !== undefined && Object.hasOwn(options.agents, BUREAU_AGENT_NAME)) {
     throw new BureauError(
       `Agent name "${BUREAU_AGENT_NAME}" is reserved for the Bureau-wide default agent, so a ` +
@@ -565,23 +594,31 @@ async function constructBureau<const D extends AgentDefinitions>(
     );
   }
   validateModelsOptions(options.models, toBadRequest);
-  // COR-1524: a model written in an agent file has to become a `generate` somehow, and only the
-  // host holds the credentials to do it. Refused here rather than leaving every file unusable.
-  if (options.agentSource !== undefined) {
-    if (options.models?.generate === undefined) {
-      toBadRequest(
-        '"options.models.generate" is required with "options.agentSource": it turns a model in the model catalog into the generate an agent file runs with',
-      );
-    }
+  // An agent file's model needs the host-held generate implementation at construction time.
+  if (options.agentSource !== undefined && options.models?.generate === undefined) {
+    toBadRequest(
+      '"options.models.generate" is required with "options.agentSource": it turns a model in the model catalog into the generate an agent file runs with',
+    );
   }
-  // COR-1913: an empty secret would sign nothing, so a host that read it from an unset variable
-  // would raise approvals no one can approve, without knowing why.
+  // An empty approval secret signs nothing, leaving approvals no one can verify.
   if (options.agentApprovalSecret !== undefined && options.agentApprovalSecret.trim() === '') {
     toBadRequest(
       '"options.agentApprovalSecret" must not be empty: it signs the tool approvals file agents raise, so leave it out to raise unsigned ones',
     );
   }
-  // COR-1890: the `bureau` namespace and the `built-in` source are the built-in plugin's.
+}
+
+async function constructBureau<const D extends AgentDefinitions>(
+  given: BureauOptions<D>,
+  construction: BureauConstruction<D>,
+): Promise<void> {
+  // COR-1873: several definition sources are read as one layered source from here on.
+  let options = snapshotWorkspaceOptions(withLayeredSources(given));
+  const workspace = options.workspace;
+  // COR-1920: the answer keys are the caller's, so they are read once, before the first await.
+  const answerEncryption = snapshotAnswerEncryption(options.answerEncryption);
+  // These read only construction input and must fail before any durable service is created.
+  validateBureauConstructionOptions(options);
   validateBuiltInPluginOptions(options, toBadRequest);
   const assetServiceHolder: { current: AssetService | undefined } = { current: undefined };
   // COR-1890: the built-in `bureau` plugin contributes Bureau's own tools through the plugin API.
@@ -5015,31 +5052,6 @@ async function constructBureau<const D extends AgentDefinitions>(
     subscribeEventHistory: subscribeToEventHistory,
   });
 
-  // A file source and the durable stores have different commit boundaries.  The executor's journal
-  // makes every retry resume these idempotent, revision-fenced steps instead of exposing a half
-  // rename as success.
-  const assertNoUnrewritableWorkflowReferences = async (agentName: string): Promise<void> => {
-    const workflows = workflowRuntime?.workflows;
-    if (workflows === undefined) return;
-    const listings = workflows.list();
-    const invalid = new Set(
-      listings.filter((listing) => listing.state === 'invalid').map((listing) => listing.id),
-    );
-    if (invalid.size === 0) return;
-    const references = await findAgentReferences(agentName, {
-      schedules: async () => [],
-      workflows: () => listings,
-      workflowText: async (id) => (await workflows.get(id))?.text,
-    });
-    const blocked = references.workflows.find((workflow) => invalid.has(workflow.id));
-    if (blocked !== undefined) {
-      throw new BureauError(
-        `Workflow "${blocked.id}" names saved agent "${agentName}" but is invalid and cannot be updated until it is repaired.`,
-        'CONFLICT',
-      );
-    }
-  };
-
   renameSavedAgent = async (from, to, expectedHash, targetDefinition, referenceDocuments) => {
     if (!savedAgentRenameAdmissionEnabled) {
       throw new BureauError(
@@ -5047,17 +5059,7 @@ async function constructBureau<const D extends AgentDefinitions>(
         'UNSUPPORTED_CAPABILITY',
       );
     }
-    const inputHash =
-      targetDefinition === undefined
-        ? undefined
-        : createHash('sha256')
-            .update(
-              JSON.stringify({
-                definition: targetDefinition,
-                referenceDocuments: referenceDocuments ?? [],
-              }),
-            )
-            .digest('hex');
+    const inputHash = renameTargetInputHash(targetDefinition, referenceDocuments);
     const completed = await agentIdRenames.completed(from, to);
     if (completed !== undefined) {
       if (completed.sourceHash !== expectedHash || completed.target?.inputHash !== inputHash) {
@@ -5105,15 +5107,13 @@ async function constructBureau<const D extends AgentDefinitions>(
         // Refuse retained revision history before publication begins, while both names are reserved.
         const files = fileAgents?.files;
         if (files === undefined) return;
-        if (
-          (await files.versions.list(record.to)).length !== 0 ||
-          (await files.read(record.to)) !== undefined
-        )
+        const retainedVersions = await files.versions.list(record.to);
+        if (retainedVersions.length !== 0 || (await files.read(record.to)) !== undefined)
           throw new BureauError(
             `Saved agent identifier "${record.to}" was used before and cannot be reused by an identifier change.`,
             'CONFLICT',
           );
-        await assertNoUnrewritableWorkflowReferences(record.from);
+        await assertNoUnrewritableWorkflowReferences(workflowRuntime, record.from);
       },
       publishTarget: async (record) => {
         await fileAgents?.files.publishRenameTarget(record.from, record.to, {
@@ -5125,7 +5125,7 @@ async function constructBureau<const D extends AgentDefinitions>(
         // The workflow admission fence keeps managed writes from introducing a source reference
         // after this check; re-check under that fence so an invalid dependent never survives a
         // cutover because it was skipped by the executable rewrite below.
-        await assertNoUnrewritableWorkflowReferences(record.from);
+        await assertNoUnrewritableWorkflowReferences(workflowRuntime, record.from);
         await rewriteSavedAgentScheduleReferences(
           {
             list: listSchedules,

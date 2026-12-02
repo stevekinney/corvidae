@@ -698,7 +698,9 @@
 
 <style>
   @media (width < 640px) {
-    .ib-runs {
+    /* A populated list needs its tighter row rhythm. First use stays on the shared list-page
+       rhythm, so its EmptyState begins 16px below the header like every other list. */
+    .ib-runs:has(.ib-runs__list) {
       gap: var(--cinder-space-2);
     }
   }

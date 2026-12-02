@@ -1,12 +1,5 @@
-import { withWorker } from '@lostgradient/workerd-testing';
-import { expect, test } from 'bun:test';
+import { runSuiteInWorkerd } from '@lostgradient/workerd-testing';
 
-const entry = new URL('./workerd-fixture.test-support.ts', import.meta.url).pathname;
-
-test('memory runs under workerd', async () => {
-  await withWorker({ entry }, async ({ dispatchFetch }) => {
-    const response = await dispatchFetch('https://smoke.test/');
-    expect(response.status).toBe(200);
-    expect(await response.text()).toBe('ok');
-  });
+await runSuiteInWorkerd({
+  suite: new URL('./workerd.workerd-suite.ts', import.meta.url).pathname,
 });
