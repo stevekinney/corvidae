@@ -1223,6 +1223,19 @@ describe('FilterBar menu label (COR-2819)', () => {
       text: 'Filter',
       badge: '1',
     },
+    ...(['', '   '] as const).flatMap((menuLabel) =>
+      ([0, 1] as const).flatMap((count) => [
+        { layout: 'medium' as const, menuLabel, count, name: 'Filter', text: '', badge: '' },
+        {
+          layout: 'narrow' as const,
+          menuLabel,
+          count,
+          name: count ? 'Filter, 1 applied' : 'Filter',
+          text: 'Filter',
+          badge: count ? '1' : '',
+        },
+      ]),
+    ),
     ...(['medium', 'narrow'] as const).flatMap((layout) => [
       {
         layout,

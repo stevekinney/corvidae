@@ -628,8 +628,9 @@
 {#snippet filterMenu(menuFacets: readonly FacetDefinition[], whole: boolean)}
   <Popover bind:open={() => menuOpen, setMenuOpen} label="Filter" placement="bottom-start">
     {#snippet trigger()}
-      {#if whole || menuLabel !== undefined}
-        {@const label = menuLabel ?? 'Filter'}
+      {@const visibleMenuLabel = menuLabel?.trim() ? menuLabel : undefined}
+      {#if whole || visibleMenuLabel !== undefined}
+        {@const label = visibleMenuLabel ?? 'Filter'}
         <Button
           type="button"
           variant="secondary"
