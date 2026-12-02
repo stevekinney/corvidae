@@ -71,6 +71,11 @@ describe('the request to OpenRouter', () => {
       );
 
       expect(response.content).toBe('Hello from OpenRouter!');
+      expect(response.metadata?.['providerResponse']).toEqual({
+        id: 'gen-plain',
+        model: 'anthropic/claude-sonnet-4.5',
+        provider: 'Anthropic',
+      });
       expect(requests).toHaveLength(1);
       expect(requests[0]!.url).toBe('https://openrouter.ai/api/v1/chat/completions');
       expect(requests[0]!.method).toBe('POST');
@@ -78,6 +83,24 @@ describe('the request to OpenRouter', () => {
       expect(bodies[0]!['model']).toBe(model);
       expect(Object.hasOwn(bodies[0]!, 'stream_options')).toBe(false);
     }
+  });
+
+  it('pins an explicit upstream route and requires parameter support without fallback', async () => {
+    const recorder = recordingFetch(() => Response.json(openRouterPlainResponse));
+
+    await createOpenRouterProvider({
+      model: 'anthropic/claude-sonnet-4.5',
+      apiKey: 'sk-or-test',
+      fetch: recorder.fetch,
+      providerRoute: { name: 'Anthropic', requireParameters: true },
+    })(context());
+
+    expect(recorder.bodies[0]!['provider']).toEqual({
+      data_collection: 'deny',
+      order: ['Anthropic'],
+      allow_fallbacks: false,
+      require_parameters: true,
+    });
   });
 
   it('sends no stream_options on a streamed request, and reads the stream the SDK parses', async () => {
@@ -93,6 +116,11 @@ describe('the request to OpenRouter', () => {
     expect(bodies[0]!['stream']).toBe(true);
     expect(Object.hasOwn(bodies[0]!, 'stream_options')).toBe(false);
     expect(response.content).toBe('Hello from OpenRouter!');
+    expect(response.metadata?.['providerResponse']).toEqual({
+      id: 'gen-stream',
+      model: 'anthropic/claude-sonnet-4.5',
+      provider: 'Anthropic',
+    });
     expect(response.usage).toEqual({ prompt: 10, completion: 5, total: 15 });
   });
 
