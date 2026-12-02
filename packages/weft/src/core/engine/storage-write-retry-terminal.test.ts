@@ -543,7 +543,7 @@ describe('a race checkpoint refused through the retry budget, then retried in th
 
     const outcomes = await Promise.all([engine.retryFailed(RACED), engine.retryFailed(RACED)]);
 
-    expect(outcomes.map((outcome) => outcome.status).sort()).toEqual(['not-failed', 'retried']);
+    expect(outcomes.map((outcome) => outcome.status).toSorted()).toEqual(['not-failed', 'retried']);
     await engine.signal(RACED, 'refresh', 'two');
     await expectCompletedOnce(run, engine, 'a:two:b');
   });
