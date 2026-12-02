@@ -51,6 +51,8 @@ gh run download <run id> -n design-review-compare-<run id> -D <comparison direct
 bun scripts/chef/design-rounds.ts dispatch --branch <branch> --diff <comparison directory> --head <sha>
 ```
 
+One job follows the captures. It merges both revisions, publishes them as `design-review-capture-<run id>-base` and `-head`, and compares them as `design-review-compare-<run id>`; the called capture workflow merges nothing for a pair.
+
 A comparison with no changed interface path is a control: any pixel difference fails it, unless a change is declared as below. When an intended change to the showcase data (a fixture and its assertions) should change the screens, add `-f intent=expected-fixture-change` with `data=showcase`. The changed screens are then published for independent review, and a run with no changed screen, or with an added, removed or resized one, still fails. The declaration is enforced the same way when the candidate also changed an interface path. A same-revision control cannot declare a change. `scope.json`, `diff-report.json` and `review-input.json` each record the `comparisonIntent`.
 
 Wait for a passing run before downloading. Give the reviewer `review-input.json` and only the images printed by the dispatcher. For `changed`, open the three crops. For `added` or `removed`, open the available after or before image. For `resized`, open both whole images. When `autoPass: true` produces `AUTO_PASS: no screen changed; dispatch no reviewer`, skip the dispatch and spend no round. Separate design-row, viewport-witness and independent release checks use their own evidence.
