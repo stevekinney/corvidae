@@ -492,15 +492,15 @@ describe('an event as a clause of a row’s sentence', () => {
 });
 
 describe('a hook as a row of the list', () => {
-  test('says a webhook goes to its host, and keeps the whole address for the tooltip', () => {
+  test('shows a webhook destination while redacting its query values, and keeps the whole address for the tooltip', () => {
     const webhook = listed({
-      action: { type: 'webhook', url: 'https://events.pagerduty.com/v2/q' },
+      action: { type: 'webhook', url: 'https://events.pagerduty.com/v2/q?token=secret&attempt=3' },
     });
     expect(hookRowSentence(webhook)).toBe(
-      'When a review is waiting, send a webhook to events.pagerduty.com',
+      'When a review is waiting, send a webhook to https://events.pagerduty.com/v2/q?token=…&attempt=…',
     );
     expect(hookRowSentence(webhook, true)).toBe(
-      'When a review is waiting, send a webhook to https://events.pagerduty.com/v2/q',
+      'When a review is waiting, send a webhook to https://events.pagerduty.com/v2/q?token=secret&attempt=3',
     );
     expect(hookRowSentence(listed({ action: { type: 'webhook', url: 'not an address' } }))).toBe(
       'When a review is waiting, send a webhook to not an address',
@@ -548,7 +548,7 @@ describe('a hook as a row of the list', () => {
     );
     expect(text).toEqual({
       title: 'Refund audit',
-      line: 'When a review is waiting, send a webhook to audit.example.com, only for Tool runner',
+      line: 'When a review is waiting, send a webhook to https://audit.example.com/refunds, only for Tool runner',
     });
   });
 
@@ -577,7 +577,7 @@ describe('a hook as a row of the list', () => {
     });
     const { line } = hookRowText(off, 5);
     expect(line).toBe(
-      `When a review is waiting, send a webhook to example.com, only for Tool runner, last delivery ${activityTime(5, 5)}`,
+      `When a review is waiting, send a webhook to https://example.com/a, only for Tool runner, last delivery ${activityTime(5, 5)}`,
     );
     expect(line).not.toContain(String.fromCodePoint(0xb7));
     // A hook that is on says it at the end of line one instead.

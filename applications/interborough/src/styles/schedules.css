@@ -348,16 +348,14 @@
   margin-inline-start: auto;
 }
 
-/* On a phone the summary takes its own line and the actions stack, Create schedule above Cancel. */
+/* On a phone the summary takes its own line while the two touch-sized actions keep their natural widths. */
 @media (max-width: 639.98px) {
   .ib-schedule-new__summary {
     flex-basis: 100%;
   }
 
   .ib-schedule-new__actions {
-    flex-direction: column-reverse;
-    align-items: stretch;
-    inline-size: 100%;
+    align-items: center;
     margin-inline-start: 0;
   }
 }

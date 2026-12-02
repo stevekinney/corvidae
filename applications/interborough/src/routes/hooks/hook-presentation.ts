@@ -558,6 +558,23 @@ export function webhookHost(url: string): string {
   }
 }
 
+/**
+ * The address a webhook row can show safely: its destination and query keys identify where it goes,
+ * while query values stay in the editor and the row tooltip. A malformed address stays visible so
+ * the person can correct it.
+ */
+export function webhookRowAddress(url: string): string {
+  try {
+    const parsed = new URL(url);
+    if (parsed.host === '') return url;
+    const query = [...parsed.searchParams.keys()];
+    const suffix = query.length === 0 ? '' : `?${query.map((key) => `${key}=…`).join('&')}`;
+    return `${parsed.protocol}//${parsed.host}${parsed.pathname}${suffix}`;
+  } catch {
+    return url;
+  }
+}
+
 /** The part of a hook a list row's sentence reads. */
 type RowHook = {
   readonly events: readonly string[];
@@ -575,7 +592,7 @@ function rowActionPhrase(action: Hook['action'], fullAddress: boolean): string {
   const row = HOOKS_COPY.row;
   switch (action.type) {
     case 'webhook':
-      return row.webhook(fullAddress ? action.url : webhookHost(action.url));
+      return row.webhook(fullAddress ? action.url : webhookRowAddress(action.url));
     case 'start-workflow':
       return row.startWorkflow(subjectName(action.workflowId));
     case 'notify':
@@ -587,8 +604,8 @@ function rowActionPhrase(action: Hook['action'], fullAddress: boolean): string {
 
 /**
  * A hook as the sentence on line two of its list row: `When a run fails, send a webhook to
- * events.pagerduty.com`. A hook limited to a workflow reads it inside the sentence (`When a run
- * finishes in Triage inbox, notify me`). The row says the host of a webhook; `fullAddress` says all of it.
+ * https://events.pagerduty.com/v2/enqueue?token=…`. A hook limited to a workflow reads it inside the sentence (`When a run
+ * finishes in Triage inbox, notify me`). The row redacts query values; `fullAddress` says all of it.
  */
 export function hookRowSentence(
   hook: RowHook,
@@ -613,7 +630,7 @@ export type HookRowText = {
  * What a hook's list row says. The title is the hook's name, or its sentence when it has none. Line
  * two is the sentence (unless the title is it), then what else the hook is limited to, then, for a
  * hook that is off, when it last delivered, which line one does not say. The parts are joined by
- * commas. The row says the host of a webhook; `fullAddress` says all of it, for the tooltips.
+ * commas. The row redacts webhook query values; `fullAddress` says all of it, for the tooltips.
  */
 export function hookRowText(
   hook: Pick<ListedHook, 'name' | 'events' | 'action' | 'scope' | 'enabled' | 'lastDelivery'> & {
