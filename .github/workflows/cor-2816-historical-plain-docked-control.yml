@@ -1,0 +1,83 @@
+name: COR-2816 historical plain docked Combobox
+on:
+  push:
+    branches: [yes-chef/cor-2816-historical-plain-docked-control]
+permissions:
+  contents: read
+jobs:
+  capture:
+    runs-on: ubuntu-24.04-arm
+    container: mcr.microsoft.com/playwright:v1.63.0-jammy
+    timeout-minutes: 20
+    steps:
+      - run: apt-get update && apt-get install -y --no-install-recommends git unzip make g++ python3
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: efa40afc174169002cb7e2176f156f824182b688
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version-file: package.json
+      - run: bun install --frozen-lockfile
+      - run: bunx turbo run metadata && bun scripts/browser-fixtures/scripts/prepare-manifest.ts
+      - name: Measure the plain docked Combobox
+        shell: bash
+        env:
+          EXPECTED_COMMIT: efa40afc174169002cb7e2176f156f824182b688
+        run: |
+          set -euo pipefail
+          git config --global --add safe.directory "$PWD"
+          test "$(git rev-parse HEAD)" = "$EXPECTED_COMMIT"
+          test -z "$(git status --porcelain)"
+          export BROWSER_FIXTURE_MANIFEST="$PWD/scripts/browser-fixtures/.playwright/manifest.json"
+          export CAPTURE_OUTPUT="$RUNNER_TEMP/cor-2816-geometry"
+          mkdir -p "$CAPTURE_OUTPUT"
+          cd scripts/browser-fixtures
+          bun scripts/serve.ts --port 4189 > "$CAPTURE_OUTPUT/server.log" 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 45); do
+            if curl -fsS http://127.0.0.1:4189/ready >/dev/null 2>&1; then break; fi
+            kill -0 "$server"
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:4189/ready >/dev/null
+          cat > .yes-chef-capture.ts <<'TYPESCRIPT'
+          import { chromium } from '@playwright/test';
+          import { fixtureRoute } from './tests/layout-fixture.ts';
+
+          const browser = await chromium.launch();
+          try {
+            for (const [width,height] of [[320,568],[375,667]]) {
+              const context = await browser.newContext({ viewport:{width,height}, hasTouch:true, isMobile:true, reducedMotion:'reduce' });
+              try {
+                const page = await context.newPage();
+                await page.goto('http://127.0.0.1:4189' + fixtureRoute('combobox'));
+                await page.evaluate(() => document.fonts.ready);
+                await page.locator('#overview-mount-basic').getByRole('combobox',{name:'Favorite fruit'}).tap();
+                const panel = page.locator('.cinder-combobox__panel[data-cinder-sheet="docked"][data-cinder-position-ready="true"]');
+                await panel.waitFor();
+                const rectangle = await panel.boundingBox();
+                if (!rectangle) throw Error('The docked panel must have a rectangle');
+                const rightShortfall = width - rectangle.x - rectangle.width;
+                const bottomDelta = height - rectangle.y - rectangle.height;
+                const evidence = {commit:Bun.env.EXPECTED_COMMIT,width,height,rectangle,rightShortfall,bottomDelta,sheet:await panel.getAttribute('data-cinder-sheet')};
+                console.log(JSON.stringify(evidence));
+                await Bun.write(Bun.env.CAPTURE_OUTPUT + '/' + width + '.json',JSON.stringify(evidence,null,2));
+                await page.screenshot({path:Bun.env.CAPTURE_OUTPUT + '/' + width + '.png'});
+                if (Math.abs(rightShortfall-16)>1 || Math.abs(rectangle.x)>1 || Math.abs(bottomDelta)>1) throw Error('Historical control did not produce the required 16px right-edge shortfall');
+              } finally {
+                await context.close();
+              }
+            }
+          } finally {
+            await browser.close();
+          }
+          TYPESCRIPT
+          bun .yes-chef-capture.ts
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: COR-2816-historical-plain-docked
+          path: ${{ runner.temp }}/cor-2816-geometry
+          if-no-files-found: error
