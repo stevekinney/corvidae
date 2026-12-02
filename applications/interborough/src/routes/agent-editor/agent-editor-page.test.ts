@@ -247,19 +247,24 @@ describe('a new agent', () => {
     }
   });
 
-  test('shows where to add a provider, with this installation’s paths and no form, when the catalog holds no model', async () => {
+  test('shows where to add a provider without exposing this installation’s paths, when the catalog holds no model', async () => {
     bureau({ catalog: catalogFixture({ models: unkeyedModelFixtures() }) });
-    const { findByRole, getByTestId, getByRole, queryAllByRole, queryByRole, container } =
-      mountEditor();
+    const {
+      findByRole,
+      getByTestId,
+      getByRole,
+      queryAllByRole,
+      queryByRole,
+      queryByTestId,
+      container,
+    } = mountEditor();
 
     expect(
       await findByRole('heading', { level: 2, name: AGENT_EDITOR_COPY.noProvider.title }),
     ).not.toBeNull();
     expect(container.textContent).toContain(AGENT_EDITOR_COPY.noProvider.description);
-    // The configuration file is the host's, from `/host/paths`, and shown only in a copy control.
-    const file = getByTestId('provider-configuration-file');
-    expect(file.classList.contains('cinder-copyable-value')).toBe(true);
-    expect(file.textContent).toContain(STUB_CONFIGURATION_FILE);
+    expect(queryByTestId('provider-configuration-file')).toBeNull();
+    expect(container.textContent).not.toContain(STUB_CONFIGURATION_FILE);
     // Where or how a key is stored never renders (owner, 2026-11-19).
     for (const provider of STUB_PROVIDERS) {
       expect(container.textContent).not.toContain(provider.secretFile);
@@ -1091,15 +1096,15 @@ describe('a file the Bureau cannot use', () => {
     },
   });
 
-  test('opens in an error state with the problem and the file’s path, and no form', async () => {
+  test('opens in an error state without exposing the backend problem details, and no form', async () => {
     bureau({ agent: invalid });
     const { findByTestId, container, queryByRole, getByRole, getByTestId } =
       mountEditor('researcher');
 
     const problem = await findByTestId('agent-problem');
     expect(problem.textContent).toContain('unknown-model');
-    expect(container.textContent).toContain('The model "gpt-9" is not in the catalog.');
-    expect(container.textContent).toContain('not offered');
+    expect(container.textContent).not.toContain('The model "gpt-9" is not in the catalog.');
+    expect(container.textContent).not.toContain('not offered');
     expect(container.querySelector('[data-editor]')?.getAttribute('data-editor')).toBe('invalid');
     expect(getByTestId('agent-file-path').textContent).toBe('agents/researcher.md');
     expect(queryByRole('textbox', { name: /^Instructions/ })).toBeNull();
@@ -1200,7 +1205,7 @@ describe.each(['local', 'remote'] as const)('the agent editor on a %s host', (mo
 
   test('says where to configure a provider, and where its key goes, in the words of its mode', async () => {
     bureau({ catalog: catalogFixture({ models: unkeyedModelFixtures() }), hostMode: mode });
-    const { findByRole, getByTestId, container } = mountEditor();
+    const { findByRole, container } = mountEditor();
     await findByRole('heading', { level: 2, name: AGENT_EDITOR_COPY.noProvider.title });
 
     const text = container.textContent ?? '';
@@ -1208,7 +1213,7 @@ describe.each(['local', 'remote'] as const)('the agent editor on a %s host', (mo
     expect(text).toContain(words[mode].secretStep);
     expect(text).not.toContain(words[other].configurationStep);
     expect(text).not.toContain(words[other].secretStep);
-    expect(getByTestId('provider-configuration-file').textContent).toContain(
+    expect(text).not.toContain(
       mode === 'remote' ? STUB_REMOTE_CONFIGURATION_FILE : STUB_CONFIGURATION_FILE,
     );
     // No secret reference renders, in either mode (owner, 2026-11-19).
