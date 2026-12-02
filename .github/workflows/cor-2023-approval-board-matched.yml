@@ -1,0 +1,37 @@
+name: COR-2023 unavailable approval matched test
+on:
+  push:
+    branches: [yes-chef/cor-2023-unavailable-approval-matched]
+permissions:
+  contents: read
+jobs:
+  match:
+    name: Unavailable approval on ${{ matrix.subject }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {subject: triggering-main, revision: 5282de39dd8b2cfc230f6453293a2008431b18ac}
+          - {subject: candidate, revision: c4869045aff5e1449e85fd4fd3ac980db4dd6ba7}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ matrix.revision }}
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aa5fe8019c62421857d6
+        with:
+          bun-version-file: package.json
+      - name: Check exact subject and prepare UI test inputs
+        run: |
+          test "$(git rev-parse HEAD)" = "$EXPECTED"
+          test -z "$(git status --porcelain)"
+          bun install --frozen-lockfile
+          bunx turbo run metadata
+          git rev-parse HEAD 'HEAD^{tree}'
+          bun --version
+        env:
+          EXPECTED: ${{ matrix.revision }}
+      - name: Run the same approval board file
+        working-directory: applications/interborough
+        run: bun test --config ./bunfig.ui.toml --conditions browser --conditions svelte src/routes/chat/chat-states-board.test.ts
