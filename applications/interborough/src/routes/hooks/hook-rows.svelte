@@ -151,6 +151,7 @@
         tooltip={whole.title}
         {...hook.declaredBy === null ? {} : { badge: pluginBadge }}
         {...delivered === undefined ? {} : { time: delivered }}
+        compactTimeBeforeTitle
         metaTooltip={whole.line}
         wrapMeta
         data-hook={hook.id}
