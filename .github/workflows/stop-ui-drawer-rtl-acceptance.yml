@@ -1,0 +1,116 @@
+name: Drawer and RTL repair hosted acceptance
+on:
+  push:
+    branches: [yes-chef/stop-ui-drawer-rtl-repair-acceptance]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  pinned:
+    name: Pinned acceptance ${{ matrix.ticket }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include: [{"ticket": 2820, "commit": "58c9ed8d5b4144006d08f57d52223172fecd8c43", "tree": "c5c26ab64f589f3d0956a7aa1aa10dc9261c510e", "command": "bun scripts/chef/focused-checks.ts"}, {"ticket": 2841, "commit": "774407464bcafa9911626956072792888fd0da4f", "tree": "976f3230c67369c152fc3671f612c950150ac1fe", "command": "bun scripts/chef/focused-checks.ts"}]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ matrix.commit }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v6.0.1
+        with:
+          node-version: 24
+      - run: bash scripts/chef/prepare-postgres-path.sh
+      - run: bun install --frozen-lockfile
+      - name: Run pinned command on the exact source
+        id: acceptance
+        shell: bash
+        env:
+          EXPECTED_COMMIT: ${{ matrix.commit }}
+          EXPECTED_TREE: ${{ matrix.tree }}
+          TRUSTED_CHECK: ${{ matrix.command }}
+          TURBO_TOKEN: ${{ secrets.TURBO_TOKEN }}
+          TURBO_TEAM: ${{ vars.TURBO_TEAM }}
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/yes-chef-acceptance"
+          mkdir -p "$out/bin"
+          test "$(git rev-parse HEAD)" = "$EXPECTED_COMMIT"
+          test "$(git rev-parse 'HEAD^{tree}')" = "$EXPECTED_TREE"
+          . /etc/os-release
+          test "$VERSION_ID" = 26.04
+          test "$(uname -m)" = x86_64
+          test "$(bun --version)" = 1.4.4
+          case "$(node --version)" in v24.*) ;; *) exit 1 ;; esac
+          case "$(postgres --version)" in "postgres (PostgreSQL) 18."*) ;; *) exit 1 ;; esac
+          test "$(awk '$1=="CapEff:" {print $2}' /proc/self/status)" = 0000000000000000
+          test "$CI" = true
+          {
+            printf 'ubuntu=%s\n' "$VERSION_ID"
+            uname -m
+            bun --version
+            node --version
+            postgres --version
+            git rev-parse HEAD 'HEAD^{tree}'
+          } > "$out/parity.txt"
+          cat > "$out/bin/with-turborepo-cache" <<'SHELL'
+          #!/bin/bash
+          set -euo pipefail
+          : "$TURBO_TOKEN" "$TURBO_TEAM"
+          exec "$@"
+          SHELL
+          chmod 700 "$out/bin/with-turborepo-cache"
+          export PATH="$out/bin:$PATH"
+          printf '%s\n' "$TRUSTED_CHECK" > "$out/command"
+          code=0
+          bash -o pipefail -c "$TRUSTED_CHECK" > "$out/stdout" 2> "$out/stderr" || code=$?
+          printf '%s\n' "$code" > "$out/exit"
+          exit "$code"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() && (steps.acceptance.outcome == 'success' || steps.acceptance.outcome == 'failure') }}
+        with:
+          name: pinned-COR-${{ matrix.ticket }}
+          path: |
+            ${{ runner.temp }}/yes-chef-acceptance/command
+            ${{ runner.temp }}/yes-chef-acceptance/exit
+            ${{ runner.temp }}/yes-chef-acceptance/parity.txt
+            ${{ runner.temp }}/yes-chef-acceptance/stdout
+            ${{ runner.temp }}/yes-chef-acceptance/stderr
+          if-no-files-found: error
+
+  cinder:
+    name: COR-${{ matrix.candidate.issue }} Cinder suite
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        candidate:
+          - {issue: 2820, revision: 58c9ed8d5b4144006d08f57d52223172fecd8c43}
+          - {issue: 2841, revision: 774407464bcafa9911626956072792888fd0da4f}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ matrix.candidate.revision }}
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version-file: package.json
+      - name: Verify and install the exact candidate
+        env:
+          EXPECTED: ${{ matrix.candidate.revision }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$EXPECTED"
+          test -z "$(git status --porcelain)"
+          git rev-parse HEAD 'HEAD^{tree}'
+          bun install --frozen-lockfile
+          bunx turbo run metadata
+      - name: Run the existing Cinder package suite
+        working-directory: components/cinder
+        run: bun run test
