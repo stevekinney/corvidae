@@ -6,7 +6,8 @@
   "tags": ["overlay", "floating"],
   "useWhen": [
     "Showing rich, interactive contextual content anchored to a trigger such as a help panel, color picker, or listbox surface.",
-    "Presenting non-blocking supplementary controls that should dismiss on outside click or Escape."
+    "Presenting non-blocking supplementary controls that should dismiss on outside click or Escape.",
+    "Keeping contextual content anchored to its trigger inside an open modal dialog, including a bottom sheet."
   ],
   "avoidWhen": [
     { "reason": "Showing a short descriptive hint on hover or focus — use tooltip instead." },

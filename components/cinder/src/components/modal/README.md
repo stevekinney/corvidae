@@ -28,6 +28,8 @@ Cinder provides three dialog-level components with distinct interaction contract
 
 **`Modal`** is the generic shell. It handles focus capture/restore, body scroll lock, Escape dismissal, backdrop dismissal, and an optional close button. All three dismissal affordances are on by default (`dismissOnBackdropClick`, `dismissOnEscape`, `closeButtonVisible`). Use Modal when the content is richer than a simple prompt.
 
+A backdrop click dismisses the modal only when the press starts and the click ends on the backdrop. In chromeless mode, the panel, body, and elements marked with `data-cinder-modal-backdrop` also qualify when the press and click target the same element.
+
 **`ConfirmDialog`** is a preset for user-initiated binary decisions. It composes Modal + two Buttons, defaults focus to the cancel button (the industry-standard guard against accidental destructive confirms), and wires `aria-describedby` automatically. Escape, backdrop click, and the close-X all fire `onCancel`. Use it for "Delete account?", "Discard changes?", and similar two-action prompts.
 
 **`AlertDialog`** is a preset for urgent, blocking acknowledgements. It renders Modal with `role="alertdialog"`, `dismissOnBackdropClick={false}`, `dismissOnEscape={false}`, and no close button. The user must click an explicit action button to proceed. Use it for session expiry and system-level errors — cases where the _system_ surfaces a condition that must be acknowledged before continuing. For user-initiated actions (even high-impact ones), use `ConfirmDialog` instead.

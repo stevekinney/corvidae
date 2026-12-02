@@ -66,6 +66,7 @@
         "src/web-components/browser-renderer.svelte.ts!",
         "src/web-components/element-lifecycle.ts!",
         "**/*.test.ts",
+        "src/components/drawer/drawer.type-test.ts",
         "src/components/filter-bar/filter-bar.type-test.ts",
         "**/*.integration.test.ts",
         "**/*.slow.test.ts",
@@ -79,6 +80,7 @@
         "src/**/*.{ts,svelte}!",
         "scripts/**/*.ts",
         "!src/**/*.test.ts!",
+        "!src/components/drawer/drawer.type-test.ts!",
         "!src/components/filter-bar/filter-bar.type-test.ts!",
         "!src/**/*.spec.ts!",
         "!src/**/*.fixture.svelte!",
@@ -169,16 +171,11 @@
         "src/core/realm/__fixtures__/node-runtime-activity-handler.fixture.ts",
         "src/core/realm/__fixtures__/node-runtime-activity-worker.fixture.ts",
         "src/core/realm/__fixtures__/node-runtime-activity-child.fixture.ts",
-        "src/__fixtures__/node-worker-factory-gated.fixture.ts",
-        "src/**/*.workerd-suite.ts",
-        "src/**/*.workerd-fixture.ts"
+        "src/__fixtures__/node-worker-factory-gated.fixture.ts"
       ],
       "project": [
         "src/**/*.ts!",
         "scripts/**/*.ts",
-        "!src/**/*.workerd-suite.ts!",
-        "!src/**/*.workerd-fixture.ts!",
-        "!src/open-runs.ts!",
         "!src/**/*.test.ts!",
         "!src/**/*.test-support.ts!",
         "!src/**/*.spec.ts!",
@@ -518,6 +515,14 @@
       "entry": ["**/*.test.ts", "**/*.integration.test.ts", "**/*.slow.test.ts"],
       "project": ["src/**/*.ts!", "!src/**/*.test.ts!", "scripts/**/*.ts"]
     },
+    "testing/weft-cloudflare": {
+      "entry": [
+        "src/**/*.test.ts",
+        "src/weft-durable-object.workerd-suite.ts",
+        "src/weft-durable-object.workerd-fixture.ts"
+      ],
+      "project": ["src/**/*.ts"]
+    },
     "testing/workerd": {
       "entry": [
         "**/*.test.ts",
@@ -557,12 +562,14 @@
         "src/fixtures/backchannel-svelte.svelte",
         "src/fixtures/grouped-list-more.svelte",
         "src/fixtures/grouped-list-header-edge.svelte",
+        "src/fixtures/input-touch.svelte",
         "src/fixtures/shared-surfaces.svelte",
         "src/fixtures/stack-rhythm.svelte",
         "src/fixtures/stacked-rows-leading-edge.svelte",
         "src/fixtures/table-column-visibility.svelte",
         "src/fixtures/table-first-paint.svelte",
         "src/fixtures/filter-bar-first-paint.svelte",
+        "src/fixtures/rtl-logical-insets.svelte",
         "src/fixtures/skeleton-table.svelte",
         "fixtures/workspace-web-components.ts"
       ],

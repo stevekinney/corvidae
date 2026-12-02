@@ -55,11 +55,19 @@
     position: absolute;
     inset-block-start: var(--cinder-feed-event-rail-size);
     inset-block-end: calc(-1 * var(--cinder-space-4));
-    inset-inline-start: calc(var(--cinder-feed-event-rail-size) / 2);
+    left: calc(var(--cinder-feed-event-rail-size) / 2);
     inline-size: 1px;
     background: var(--cinder-border-muted);
     transform: translateX(-50%);
     pointer-events: none;
+  }
+
+  .cinder-feed-event:is([dir='rtl'], [dir='rtl'] *):where(
+      :not([dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *)
+    )::after {
+    right: calc(var(--cinder-feed-event-rail-size) / 2);
+    left: auto;
+    transform: translateX(50%);
   }
 
   .cinder-feed-event:last-child::after {

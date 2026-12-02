@@ -175,11 +175,13 @@ describe('Feed', () => {
     expect(railBlock).toContain('inline-size: var(--cinder-feed-event-rail-size)');
     expect(railBlock).toContain('block-size: var(--cinder-feed-event-rail-size)');
     expect(connectorBlock).toContain('inset-block-start: var(--cinder-feed-event-rail-size)');
-    expect(connectorBlock).toContain(
-      'inset-inline-start: calc(var(--cinder-feed-event-rail-size) / 2)',
-    );
+    expect(connectorBlock).toContain('left: calc(var(--cinder-feed-event-rail-size) / 2)');
+    expect(connectorBlock).toContain('transform: translateX(-50%)');
     expect(connectorBlock).not.toContain('inset-block-start: var(--cinder-space-6)');
-    expect(connectorBlock).not.toContain('inset-inline-start: calc(var(--cinder-space-6) / 2)');
+    const mirroredConnector = css.match(/\)::after\s*\{[^}]*\}/)?.[0] ?? '';
+    expect(mirroredConnector).toContain('right: calc(var(--cinder-feed-event-rail-size) / 2)');
+    expect(mirroredConnector).toContain('left: auto');
+    expect(mirroredConnector).toContain('transform: translateX(50%)');
   });
 });
 

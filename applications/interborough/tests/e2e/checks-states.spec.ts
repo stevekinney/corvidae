@@ -489,6 +489,10 @@ test.describe('the list (/checks) on a phone, a tablet, with scorers, a menu ope
     await expect(
       page.locator('main').getByRole('link', { name: 'New goal', exact: true }),
     ).toHaveCount(0);
+    // This ready frame owns the paired light and dark desktop captures. The dedicated dark case
+    // below still verifies the dark rendering, but must not publish this same screenshot from both
+    // capture passes.
+    await captureForDesignReview(page, { route: '/checks', state: 'ready', source: SOURCE });
     await checkA11y('checks at full width');
   });
 
@@ -540,7 +544,6 @@ test.describe('the list (/checks) on a phone, a tablet, with scorers, a menu ope
     await expect(page.locator('main .cinder-data-list-group__header').nth(0)).toContainText(
       'Central time',
     );
-    await captureForDesignReview(page, { route: '/checks', state: 'ready (dark)', source: SOURCE });
     await checkA11y('checks in the dark');
   });
 

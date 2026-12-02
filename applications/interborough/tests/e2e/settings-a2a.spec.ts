@@ -47,9 +47,9 @@ const AGENTS = [
   ['Assistant', true],
   ['Tool runner', true],
   ['Request human input', false],
+  ['Model switcher', false],
   ['Workflow author', false],
   ['Echo', false],
-  ['Model switcher', false],
   ['Release helper', false],
   ['Changelog writer', false],
 ] as const;

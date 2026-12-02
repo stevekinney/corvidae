@@ -17,7 +17,7 @@
  *
  * `--_cinder-edge-fade-size` is private: a host may set it. The default is one and a half text
  * lines of the scroller itself. The gradient direction is physical (no engine has a logical one),
- * and `:dir(rtl)` flips the inline pair.
+ * and an explicit RTL direction flips the inline pair.
  */
 @layer cinder.components {
   [data-cinder-edge-fade] {
@@ -56,7 +56,9 @@
     );
   }
 
-  [data-cinder-edge-fade='inline']:dir(rtl) {
+  [data-cinder-edge-fade='inline']:is([dir='rtl'], [dir='rtl'] *):where(
+      :not([dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *)
+    ) {
     mask-image: linear-gradient(
       to left,
       transparent 0,

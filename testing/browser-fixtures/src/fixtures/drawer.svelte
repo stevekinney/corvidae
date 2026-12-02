@@ -2,12 +2,17 @@
   import {
     Button,
     Checkbox,
+    Combobox,
     Drawer,
     GroupedList,
     GroupedListItem,
     Select,
   } from '@lostgradient/cinder';
   import type { DrawerPlacement, DrawerSize } from '@lostgradient/cinder';
+
+  const showTitleSnippet = new URLSearchParams(globalThis.location.search).has('titleSnippet');
+  let eventDrawerOpen = $state(false);
+  let eventSheetOpen = $state(false);
 
   let open = $state(false);
   let triggerRef: HTMLElement | null = $state(null);
@@ -25,6 +30,16 @@
     { label: 'Open default drawer with groups', surface: 'default', grouped: true },
   ] as const;
   const steps = Array.from({ length: 50 }, (_, index) => `Review step ${index + 1}`);
+  const showCombobox = new URLSearchParams(globalThis.location.search).has('comboboxInside');
+  let comboboxDrawerOpen = $state(false);
+  const attributes = [
+    { value: 'duration', label: 'Duration' },
+    { value: 'namespace', label: 'Namespace' },
+    { value: 'status', label: 'Status' },
+    { value: 'task-queue', label: 'Task queue' },
+    { value: 'workflow-id', label: 'Workflow ID' },
+    { value: 'workflow-type', label: 'Workflow type' },
+  ];
 
   const placementOptions: { value: DrawerPlacement; label: string }[] = [
     { value: 'right', label: 'right' },
@@ -135,6 +150,42 @@
       {/snippet}
     </Drawer>
   {/if}
+{/if}
+
+{#if showCombobox}
+  <Button label="Open filter drawer" onclick={() => (comboboxDrawerOpen = true)} />
+  <Drawer
+    id="combobox-drawer"
+    bind:open={comboboxDrawerOpen}
+    placement="bottom"
+    title="Filter executions"
+  >
+    <Combobox id="drawer-attribute" label="Attribute" options={attributes} sheetBelow={false} />
+  </Drawer>
+{/if}
+
+{#if showTitleSnippet}
+  <div class="example-layout gap-4 margin-block-start-4">
+    <Button label="Open event drawer" onclick={() => (eventDrawerOpen = true)} />
+    <Button label="Open event sheet" onclick={() => (eventSheetOpen = true)} />
+  </div>
+
+  {#snippet eventTitle()}Event <code>12</code>{/snippet}
+
+  <Drawer bind:open={eventDrawerOpen} title={eventTitle} titleText="Event 12">
+    <p>The activity task completed.</p>
+  </Drawer>
+
+  <Drawer
+    bind:open={eventSheetOpen}
+    placement="bottom"
+    detents={['peek', 'medium', 'large']}
+    detent="medium"
+    title={eventTitle}
+    titleText="Event 12"
+  >
+    <p>The activity task completed.</p>
+  </Drawer>
 {/if}
 
 <style>

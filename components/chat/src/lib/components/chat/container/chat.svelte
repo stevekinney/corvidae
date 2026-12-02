@@ -3625,7 +3625,7 @@
     content: attr(data-label);
     position: absolute;
     inset-block-start: 0;
-    inset-inline-start: 0;
+    inset-inline: 0;
     display: inline-flex;
     align-items: center;
     box-sizing: border-box;

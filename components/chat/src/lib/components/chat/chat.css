@@ -184,11 +184,12 @@
     content: attr(data-label);
     position: absolute;
     inset-block-start: 0;
-    inset-inline-start: 0;
+    inset-inline: 0;
     display: inline-flex;
     align-items: center;
     box-sizing: border-box;
     min-block-size: 24px;
+    inline-size: max-content;
     max-inline-size: min(100%, 7rem);
     padding: var(--cinder-space-1) var(--cinder-space-2);
     overflow: hidden;
