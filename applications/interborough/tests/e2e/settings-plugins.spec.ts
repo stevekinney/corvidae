@@ -226,19 +226,25 @@ test.describe('Settings › Plugins', () => {
         await summary.locator('summary').press('Enter');
         await expect(revertButton).toBeVisible();
         await expect(restartButton).toBeVisible();
+        await expect(revertButton, `Revert stays secondary at ${width}px`).toContainClass(
+          'button-variant-secondary',
+        );
+        await expect
+          .soft(restartButton, `Restart now is primary at ${width}px`)
+          .toContainClass('button-variant-primary');
         await summary.locator('summary').press('Enter');
         await expect(revertButton).toBeHidden();
         await expect(restartButton).toBeHidden();
       } else {
         await expect(revertButton).toBeVisible();
         await expect(restartButton).toBeVisible();
+        await expect(revertButton, `Revert stays secondary at ${width}px`).toContainClass(
+          'button-variant-secondary',
+        );
+        await expect
+          .soft(restartButton, `Restart now is primary at ${width}px`)
+          .toContainClass('button-variant-primary');
       }
-      await expect(revertButton, `Revert stays secondary at ${width}px`).toContainClass(
-        'button-variant-secondary',
-      );
-      await expect
-        .soft(restartButton, `Restart now is primary at ${width}px`)
-        .toContainClass('button-variant-primary');
     }
 
     // On a phone the restart banner's two buttons are compact and side by side, not bars across
