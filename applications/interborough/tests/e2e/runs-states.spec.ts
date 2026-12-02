@@ -295,6 +295,21 @@ test.describe('/runs: the list on a phone, a tablet and in the dark', () => {
       () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
     );
     expect(scrolls, 'the page never scrolls sideways').toBe(false);
+    const geometry = await readBoxes(page, {
+      outlet: page.locator('.weft-shell-outlet'),
+      start: headerCreate(page),
+      filter: filterBar(page).getByRole('button', { name: 'Filter' }),
+    });
+    process.stdout.write(`COR-2880 /runs at 375px ${JSON.stringify(geometry)}\n`);
+    for (const action of [geometry.start, geometry.filter]) {
+      expect(action.x).toBeGreaterThanOrEqual(geometry.outlet.x - 1);
+      expect(action.x + action.width).toBeLessThanOrEqual(
+        geometry.outlet.x + geometry.outlet.width + 1,
+      );
+    }
+    expect(
+      await main.evaluate((element) => element.scrollWidth - element.clientWidth),
+    ).toBeLessThanOrEqual(0);
     await expectCompactMissedRuns(page, 375, testInfo);
     await expectGroupRowOnOneLine(page);
     await captureForDesignReview(page, { route: '/runs', state: 'ready', source: SOURCE });

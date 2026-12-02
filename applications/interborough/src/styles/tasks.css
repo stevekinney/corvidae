@@ -19,13 +19,6 @@
   min-width: 0;
 }
 
-@media (min-width: 90rem) {
-  .ib-run[data-failed-run] > .ib-run__layout,
-  .ib-run[data-failed-run] > [data-run-header] {
-    max-inline-size: var(--cinder-content-width);
-  }
-}
-
 @media (min-width: 1024px) {
   .ib-run__layout {
     grid-template-columns: minmax(0, 1fr) 320px;
