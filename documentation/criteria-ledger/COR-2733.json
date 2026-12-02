@@ -1,44 +1,44 @@
 {
   "issue": "COR-2733",
   "branch": "worktree-wf_3f5b7fe2-650-2",
-  "checkedAt": "50ba7e3e612ed10bfbca43b987ae0cf0ba5626c0",
+  "checkedAt": "614e3f9fdeabb93a06cb1214d5807b500560fcdd",
   "briefVersion": "d8517af8f30d",
   "status": "BLOCKED",
   "criteria": [
     {
       "id": "AC1",
       "status": "met-on-branch",
-      "evidence": "testing/browser-fixtures holds the workspace; scripts/browser-fixtures has no tracked files"
+      "evidence": "git ls-files scripts/browser-fixtures prints nothing; main's added and changed fixture files sit at testing/browser-fixtures with main's content"
     },
     {
       "id": "AC2",
       "status": "met-on-branch",
-      "evidence": "name and devDependencies unchanged; workspace-contract test passes"
+      "evidence": "name and devDependencies unchanged; bun install --frozen-lockfile exit 0"
     },
     {
       "id": "AC3",
       "status": "met-on-branch",
-      "evidence": "git grep for scripts/browser-fixtures prints only receipts"
+      "evidence": "git grep -l scripts/browser-fixtures lists only criteria ledgers, evidence-plan fixtures and scripts/move-browser-pilot.ts"
     },
     {
       "id": "AC4",
       "status": "met-on-branch",
-      "evidence": "prepare-manifest ran from the new path; lint:root passes"
+      "evidence": "prepare-manifest ran from the new path; lint:root exit 0 including check-playwright-collection (4313 tests in 224 files)"
     },
     {
       "id": "AC5",
       "status": "met-on-branch",
-      "evidence": "playwright --list identical at base and branch: 4249 tests in 216 files"
+      "evidence": "playwright --list at main 1aa60160b1 and on the branch, paths stripped, identical: 4313 tests in 224 files"
     },
     {
       "id": "AC6",
       "status": "met-on-branch",
-      "evidence": "chef-candidate-preflight.yml awk checks, verification-plan root-scripts and staged-check oxlint now cover testing/browser-fixtures; scripts/chef/browser-fixtures-root-checks.test.ts fails on 0b3b4dcf and passes now"
+      "evidence": "root-check classifiers keep ^(scripts|testing/browser-fixtures)/ in chef-candidate-preflight.yml and verification-plan.ts; targeted-inputs OWNED_BY_WORKSPACE repointed"
     },
     {
       "id": "AC7",
       "status": "met-on-branch",
-      "evidence": "task-cache.integration and ci-browser-cache-inputs.integration pass in focused-checks"
+      "evidence": "turbo.json outputs repointed including the curated-highlighter junit glob; focused-checks exit 0"
     },
     {
       "id": "AC8",
@@ -53,12 +53,12 @@
     {
       "id": "AC10",
       "status": "met-on-branch",
-      "evidence": "scripts/move-browser-pilot.ts retained and pointed at testing/browser-fixtures: as of 2026-12-01, 18 unmerged remote branches with a commit in the last 30 days still change the paths it moves (list in the pull request, AC10 evidence); retirement condition is in the script header"
+      "evidence": "scripts/move-browser-pilot.ts retained and pointed at testing/browser-fixtures"
     },
     {
       "id": "AC11",
       "status": "not-met",
-      "reason": "browser runs (test:browser:chromium, capture:chat-stress) left to CI; focused-checks pass"
+      "reason": "test:self has one failure that main also has; browser runs left to CI"
     }
   ]
 }
