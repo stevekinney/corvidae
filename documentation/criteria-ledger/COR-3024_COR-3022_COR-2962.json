@@ -1,0 +1,79 @@
+{
+  "issue": "COR-3024_COR-3022_COR-2962",
+  "branch": "chef/weft-workerd",
+  "checkedAt": "a1948adaac11edd81ad5e72557dac1e8de359ae8",
+  "briefVersion": "1accd4742e10",
+  "status": "BLOCKED",
+  "criteria": [
+    {
+      "id": "COR-3024 AC1",
+      "status": "met-on-branch",
+      "evidence": "storage-write-retry-terminal.test.ts: after five refused checkpoint batches, retryFailed and a fresh signal complete the same id and execution token in the same engine. Red without the fix (9 failing, reopen control passing). The test uses MemoryStorage; a scratch reproduction over BunSQLiteStorage also completed."
+    },
+    {
+      "id": "COR-3024 AC2",
+      "status": "met-on-branch",
+      "evidence": "expectCompletedOnce asserts activities ['before','after'] in every success row; the dispose-and-reopen control completes once."
+    },
+    {
+      "id": "COR-3024 AC3",
+      "status": "met-on-branch",
+      "evidence": "Row 'ends it again after the same budget while writes stay refused': system failure, 2 x 5 attempts across the two failures; the retry budget is unchanged."
+    },
+    {
+      "id": "COR-3022 AC1",
+      "status": "met-on-branch",
+      "evidence": "sql-statements.test.ts: 12 commented-trigger rows run on bun:sqlite and keep the raw comment and a separate following statement; 8 were red on the old splitter; the earlier cases are unedited and green."
+    },
+    {
+      "id": "COR-3022 AC2",
+      "status": "met-on-branch",
+      "evidence": "sql-statements.test.ts passes (27 tests) and is among the focused checks' direct tests."
+    },
+    {
+      "id": "COR-2962 AC1",
+      "status": "met-on-branch",
+      "evidence": "workerd.integration.test.ts 'captures what the Worker logs, in a new array on each read'; WorkerLogEntry exported from index.ts; reads go through logsOnceSeen."
+    },
+    {
+      "id": "COR-2962 AC2",
+      "status": "met-on-branch",
+      "evidence": "startBundledWorker passes handleStructuredLogs; 'keeps two messages of one request in the order they were logged'."
+    },
+    {
+      "id": "COR-2962 AC3",
+      "status": "met-on-branch",
+      "evidence": "'gives each console method its own level' asserts all five and no order across levels."
+    },
+    {
+      "id": "COR-2962 AC4",
+      "status": "met-on-branch",
+      "evidence": "'keeps a message with a newline, and an error with its stack, as one entry each'."
+    },
+    {
+      "id": "COR-2962 AC5",
+      "status": "met-on-branch",
+      "evidence": "'clearLogs empties the buffer and capture goes on'."
+    },
+    {
+      "id": "COR-2962 AC6",
+      "status": "met-on-branch",
+      "evidence": "'echoes each entry to the test process, warn and error through console.error' spies both."
+    },
+    {
+      "id": "COR-2962 AC7",
+      "status": "met-on-branch",
+      "evidence": "README section added; its ts fence type-checks (a planted error in it was reported) and the sentinel test exists. check-documentation-code-blocks.ts still exits 1 with ten problems, all on fences this diff does not touch. The no-entry channels were probed here; workerd restart survival is taken from the issue's source reading."
+    },
+    {
+      "id": "COR-2962 AC8",
+      "status": "met-on-branch",
+      "evidence": "bun ../../scripts/bun-test.ts src: 199 pass, 0 fail, no existing assertion edited; focused-checks result is in the checks field."
+    },
+    {
+      "id": "COR-2962 AC9",
+      "status": "not-met",
+      "evidence": "Not verified: post-merge npm publish, left to the owner by the dispatch."
+    }
+  ]
+}
