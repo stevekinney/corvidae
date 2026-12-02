@@ -759,10 +759,15 @@ describe('ApprovalCard decision layout: the retained receipt', () => {
       props: decisionCard(),
     });
     const inputToggle = getByRole('button', { name: 'Input' });
-    const input = getByRole('group', { name: 'Input', hidden: true });
+    const inputId = inputToggle.getAttribute('aria-controls');
+    expect(inputId).not.toBeNull();
+    const input =
+      inputId === null ? null : container.querySelector<HTMLElement>(`[id="${inputId}"]`);
+    if (input === null) throw new Error('Input disclosure must control its input group.');
 
-    expect(inputToggle).toHaveAttribute('aria-expanded', 'false');
-    expect(input.hidden).toBe(true);
+    expect(inputToggle.getAttribute('aria-expanded')).toBe('false');
+    expect(input.id).toBe(inputId);
+    expect(input.hasAttribute('hidden')).toBe(true);
     expect(container.querySelector('.cinder-approval-card__row-input')).toBeNull();
     expect(input.querySelectorAll('.cinder-description-list__row').length).toBeGreaterThan(0);
     // The group sits in its disclosure after the facts, not inside the trigger or another box.
@@ -770,8 +775,9 @@ describe('ApprovalCard decision layout: the retained receipt', () => {
       input.parentElement?.parentElement?.classList.contains('cinder-approval-card--decision'),
     ).toBe(true);
     await fireEvent.click(inputToggle);
-    expect(inputToggle).toHaveAttribute('aria-expanded', 'true');
+    expect(inputToggle.getAttribute('aria-expanded')).toBe('true');
     expect(input.hidden).toBe(false);
+    expect(getByRole('group', { name: 'Input' })).toBe(input);
   });
 
   test('draws no empty facts list, which would stand a second stack gap under the title', () => {
