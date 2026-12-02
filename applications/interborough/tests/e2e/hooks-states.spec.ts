@@ -83,6 +83,19 @@ test.describe('/hooks: the hooks list states', () => {
     });
   }
 
+  /** Answers the editor's read of the hook a list-row witness links to. */
+  async function answerHook(page: Page, hook: Record<string, unknown>) {
+    await page.route(BUREAU_CALLS, async (route) => {
+      const body = route.request().postData() ?? '';
+      if (!body.includes('"bureau.hooks.get"')) {
+        await route.fallback();
+        return;
+      }
+      const { id } = JSON.parse(body) as { id: unknown };
+      await route.fulfill({ json: { jsonrpc: '2.0', id, result: hook } });
+    });
+  }
+
   test('lists the sample world as status-first rows, in the order drawn, with Refund audit off', async ({
     page,
     checkA11y,
@@ -494,29 +507,45 @@ test.describe('/hooks: the hooks list states', () => {
     }
   }
 
-  test('a very long webhook address ends line two at two lines and keeps the whole of it in the tooltip', async ({
-    page,
-  }) => {
-    await resizeAndSettle(page, { width: 375, height: 900 });
-    const url = `https://events.example.com/v2/enqueue?token=${'t'.repeat(300)}`;
-    await answerList(page, [
-      listedHook({
+  test(
+    'a very long webhook address is redacted on line two, reveals its tooltip, and stays whole in the editor',
+    async ({ page }) => {
+      const token = 't'.repeat(300);
+      const url = `https://events.example.com/v2/enqueue?token=${token}`;
+      const redactedUrl = 'https://events.example.com/v2/enqueue?token=…';
+      const hook = listedHook({
         id: 'hook-long',
         name: 'Send a webhook to a very long address',
         action: { type: 'webhook', url },
         events: ['schedule.failed'],
-      }),
-    ]);
-    await page.goto('/hooks');
-    const row = page.locator('main li[data-hook="hook-long"]');
+      });
+      await answerList(page, [hook]);
+      await answerHook(page, hook);
 
-    await expect(row).toBeVisible();
-    // A linked row's tooltip is the row's own, the title then line two (COR-2227).
-    expect(await row.getAttribute('title')).toContain(url);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
-      375,
-    );
+      for (const width of [320, 375] as const) {
+        await resizeAndSettle(page, { width, height: 900 });
+        await page.goto('/hooks');
+        const row = page.locator('main li[data-hook="hook-long"]');
+        const lineTwo = row.locator('.ib-hooks__line');
 
-    await captureForDesignReview(page, { route: '/hooks', state: 'long address', source: SOURCE });
-  });
+        await expect(row).toBeVisible();
+        await expect(lineTwo).toContainText(redactedUrl);
+        await expect(lineTwo).not.toContainText(token);
+        // A linked row owns the native tooltip: its full title and its redacted line two (COR-2227).
+        await row.hover();
+        expect(await row.getAttribute('title')).toContain(url);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+          width,
+        );
+      }
+
+      await captureForDesignReview(page, { route: '/hooks', state: 'long address', source: SOURCE });
+
+      const row = page.locator('main li[data-hook="hook-long"]');
+      await row.getByRole('link', { name: 'Send a webhook to a very long address' }).click();
+      const then = page.getByTestId('hook-step-summary-then');
+      await then.getByRole('button', { name: 'Edit', exact: true }).click();
+      await expect(page.getByLabel('URL')).toHaveValue(url);
+    },
+  );
 });
