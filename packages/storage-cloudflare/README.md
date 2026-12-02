@@ -46,9 +46,13 @@ const storage = new CloudflareDurableObjectSQLiteStorage({
 void storage;
 ```
 
-## Hand it to Weft or Bureau
+## Hand it to Weft
 
-Weft and Bureau take a `Storage` you construct. Pass this one to `Engine.create({ storage })` from `@lostgradient/weft`, or to Bureau's `storage` option. A Durable Object has no host process to own background intervals, so run the engine with `backgroundTasks: 'manual'` and `startScheduler: false`, and call `engine.runMaintenance()` from the Durable Object alarm or a Worker Cron Trigger.
+Weft takes a `Storage` you construct. Pass this one to `Engine.create({ storage })` from `@lostgradient/weft`. A Durable Object has no host process to own background intervals, so run the engine with `backgroundTasks: 'manual'` and `startScheduler: false`, and make the object's alarm its only clock: call `await engine.runMaintenance()` from `alarm()`, and re-arm the alarm every 500 milliseconds while any run is open. That cadence is well under Weft's 5-second default claim-renewal interval. Weft reports no next due time, so the host polls rather than arming the alarm for the next timer exactly. Create the engine in the constructor under `ctx.blockConcurrencyWhile`: a fresh instance after an eviction then recovers each open run from SQLite, and the surviving alarm resumes it.
+
+[`durable-object.workerd-suite.ts`](../weft/src/durable-object.workerd-suite.ts) proves this inside workerd, with the fixture object in [`durable-object.workerd-fixture.ts`](../weft/src/durable-object.workerd-fixture.ts). Its workflows complete with a durable timer, with an activity followed by a timer, across an eviction before the timer fires, and with two timers of different lengths on one object, all on alarms the runtime delivers itself.
+
+Bureau stays off Workers.
 
 ## Test it
 

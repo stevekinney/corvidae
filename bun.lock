@@ -1197,6 +1197,7 @@
       },
       "devDependencies": {
         "@a2a-js/sdk": "catalog:",
+        "@lostgradient/storage-cloudflare": "workspace:*",
         "@lostgradient/testing": "workspace:*",
         "@lostgradient/typescript": "workspace:*",
         "@lostgradient/workerd-testing": "workspace:*",
