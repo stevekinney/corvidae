@@ -116,11 +116,17 @@ function blockedRefundApprovalIsReady(): boolean {
     approval?.querySelector<HTMLElement>(
       '.cinder-approval-card__row-question, .cinder-approval-card__decision-title',
     ) ?? null;
-  const actions = [...(approval?.querySelectorAll<HTMLButtonElement>('button') ?? [])].filter(
-    (button) => ['Deny', 'Approve'].includes(button.textContent?.trim() ?? ''),
+  const actionGroup =
+    approval?.querySelector<HTMLElement>('[role="group"][aria-label="Approval actions"]') ?? null;
+  const actions = [...(actionGroup?.querySelectorAll<HTMLButtonElement>('button') ?? [])].filter(
+    (button) => ['Deny', 'Refund $42.00'].includes(button.textContent?.trim() ?? ''),
   );
   if (transcript === null || approval === null || tool === null || question === null) return false;
-  if (actions.length !== 2 || document.querySelector('[data-chat-approval-drawer]') !== null) {
+  if (
+    actionGroup === null ||
+    actions.length !== 2 ||
+    document.querySelector('[data-chat-approval-drawer]') !== null
+  ) {
     return false;
   }
   const reaches = (element: HTMLElement, x: number, y: number) => {
