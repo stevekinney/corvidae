@@ -449,3 +449,96 @@ test('refuses additional scopes alongside a prebuilt authority at the call', () 
     TypeError,
   );
 });
+
+type Authorization = Parameters<typeof mountCatalog>[0]['mcp']['authorization'];
+const devicePath = '/oauth/device_authorization';
+const prebuilt = (extra: Record<string, unknown> = {}) => ({
+  issuer: 'https://equipment.example/tenant',
+  verifyAccessToken: async () => null,
+  resolvePrincipal: async () => null,
+  handle: async () => new Response(),
+  ...extra,
+});
+
+test.each<[string, Authorization, string | null]>([
+  [
+    'a flagged profile',
+    { deviceAuthorization: true, configure: () => rootAuthority() },
+    devicePath,
+  ],
+  [
+    'a flagged authority that serves its issuer',
+    prebuilt({ deviceAuthorization: true }),
+    `/tenant${devicePath}`,
+  ],
+  [
+    'a profile flagged false',
+    { deviceAuthorization: false, configure: () => rootAuthority() },
+    null,
+  ],
+  [
+    'a profile that only its configured authority flags',
+    { configure: () => ({ ...rootAuthority(), deviceAuthorization: true }) },
+    null,
+  ],
+  ['an authority without the flag', prebuilt(), null],
+  [
+    'a flagged authority that serves no issuer routes',
+    {
+      issuer: 'https://login.example',
+      verifyAccessToken: async () => null,
+      resolvePrincipal: async () => null,
+      deviceAuthorization: true,
+    },
+    null,
+  ],
+])('claims the device endpoint for %s', (_label, authorization, expected) => {
+  const group = catalogWith({ authorization });
+  for (const paths of [group.rootPaths('/app'), group.machineFormPaths()])
+    expect(paths.filter((path) => path.endsWith(devicePath))).toEqual(expected ? [expected] : []);
+});
+
+test('keeps the flag a profile held when the catalog was mounted', () => {
+  const profile = { deviceAuthorization: true, configure: () => rootAuthority() };
+  const group = catalogWith({ authorization: profile });
+  profile.deviceAuthorization = false;
+  expect(group.machineFormPaths()).toContain(devicePath);
+});
+
+const deviceFunctions = {
+  lookupDeviceCode: async () => null,
+  approveDeviceCode: async () => 'approved' as const,
+  denyDeviceCode: async () => 'denied' as const,
+};
+
+test.each<[string, (authority: ReturnType<typeof prebuilt>) => Authorization]>([
+  ['a prebuilt authority', (authority) => authority],
+  ['a profile', (authority) => ({ configure: () => authority })],
+])('returns the device functions of %s, also after close', async (_label, authorizationOf) => {
+  const calls: unknown[][] = [];
+  const authority = prebuilt({
+    ...deviceFunctions,
+    async approveDeviceCode(...input: unknown[]) {
+      calls.push(input);
+      return 'approved' as const;
+    },
+  });
+  const service = catalogWith({ authorization: authorizationOf(authority) }).start('/app');
+  service.close();
+  const member = { subject: 'subject', tenant: 'tenant' };
+  expect(await service.lookupDeviceCode?.('BCDF-GHJK', member)).toBeNull();
+  expect(await service.approveDeviceCode?.('BCDF-GHJK', member)).toBe('approved');
+  expect(await service.denyDeviceCode?.('BCDF-GHJK', member)).toBe('denied');
+  expect(calls).toEqual([['BCDF-GHJK', member]]);
+});
+
+test('omits the device functions an authority does not provide', () => {
+  const service = catalogWith().start('/app');
+  expect(Object.keys(service).toSorted()).toEqual(['close', 'fetch', 'verifyAccessToken']);
+  const partial = catalogWith({
+    authorization: prebuilt({ lookupDeviceCode: deviceFunctions.lookupDeviceCode }),
+  }).start('/app');
+  expect('lookupDeviceCode' in partial).toBe(true);
+  expect('approveDeviceCode' in partial).toBe(false);
+  expect('denyDeviceCode' in partial).toBe(false);
+});
