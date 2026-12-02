@@ -638,13 +638,15 @@ test.describe('on a phone', () => {
   test('below a section root the bar shows a back button labelled with the parent (04f)', async ({
     page,
   }) => {
-    await open(page, '/agents/demo:assistant/memory', 375, 812, false);
-    await expect(page).toHaveURL(/\/agents\/demo:assistant\/memory$/);
+    await open(page, '/agents/tool-runner/memory', 375, 812, false);
+    await expect(page).toHaveURL(/\/agents\/tool-runner\/memory$/);
     const trail = page.getByRole('banner').getByRole('navigation', { name: 'Breadcrumb' });
     const back = trail.getByRole('link', { name: /Back to/ });
     const heading = page.getByRole('main').getByRole('heading', { level: 1 });
     await expect(back).toBeVisible();
+    await expect(back).toHaveAccessibleName('Back to Tool runner');
     await expect(heading).toBeVisible();
+    await expect(heading).toHaveText('Tool runner');
     // The leaf truncates first (04f): the parent's label is cut only when the current page is cut
     // too, never while the current page still shows whole.
     const cut = (locator: Locator) =>
@@ -697,9 +699,7 @@ test.describe('on a phone', () => {
     // one may leave a run on the showcase host whose chat it has since deleted, and that run's page
     // reads 404s.
     const href = await page
-      .locator('main a[href^="/runs/run-"]')
-      .filter({ hasText: 'Refund order 4471' })
-      .first()
+      .getByRole('link', { name: 'Refund order 4471', exact: true })
       .getAttribute('href');
     await page.goto(href ?? '/runs');
     const trail = page.getByRole('banner').getByRole('navigation', { name: 'Breadcrumb' });
