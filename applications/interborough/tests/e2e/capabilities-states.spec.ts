@@ -239,7 +239,9 @@ for (const width of WIDTHS) {
       'aria-disabled',
       'true',
     );
-    await expect(form.getByRole('button', { name: connect.actions.connect })).toHaveAttribute(
+    const connectButton = form.getByRole('button', { name: connect.actions.connect, exact: true });
+    await expect(connectButton).toContainClass('button-variant-primary');
+    await expect(connectButton).toHaveAttribute(
       'aria-disabled',
       'true',
     );
