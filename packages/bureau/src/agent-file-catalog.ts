@@ -1822,14 +1822,12 @@ export function createAgentFileCatalog(options: AgentFileCatalogOptions): AgentF
         if (intent !== undefined) intents.set(intent.from, intent);
       }
       for (const intent of intents.values()) {
-        // `prepared` already reserves the target's visible identity. The
-        // executor normally advances before the source write, but this also
-        // fences a crash after an older executor's write and before its phase
-        // receipt: a subsequent scan must not briefly list both identifiers.
-        if (intent.phase === 'prepared' || intent.phase === 'target-published') {
+        // Only cutover moves the visible identity. Earlier phases preserve the
+        // source while a target file may already exist.
+        if (intent.phase !== 'cutover') {
           aliases.set(intent.to, intent.from);
           hidden.add(intent.to);
-        } else if (intent.phase === 'cutover') {
+        } else {
           aliases.set(intent.from, intent.to);
           hidden.add(intent.from);
         }

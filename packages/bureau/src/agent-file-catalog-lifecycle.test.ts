@@ -102,36 +102,43 @@ describe('close()', () => {
 });
 
 describe('a saved identifier change in progress', () => {
-  it('keeps one catalog identity while the source temporarily holds both files', async () => {
-    const intents = createAgentIdRenameStore(textValueStore(new MemoryStorage()));
-    const fixture = await start({ renameStore: intents });
-    const old = await fixture.catalog.create('old-id', {
-      model: KNOWN_MODEL,
-      instructions: 'Original identity.\n',
-    });
-    // Witness the crash window: a legacy executor wrote the target after
-    // reserving it but before it persisted its next phase. `prepared` is
-    // already authoritative for discovery, so no scan may publish two IDs.
-    await intents.reserve({ from: 'old-id', to: 'new-id', sourceHash: old.hash });
-    expect(
-      await rejectionOf(
-        fixture.catalog.create('new-id', {
-          model: KNOWN_MODEL,
-          instructions: 'Original identity.\n',
-        }),
-      ),
-    ).toMatchObject({ code: 'agent-file-renaming' });
-    await fixture.catalog.publishRenameTarget('old-id', 'new-id', { expectedHash: old.hash });
+  it.each(['prepared', 'target-validated', 'target-published'] as const)(
+    'keeps one catalog identity while the source holds both files in %s',
+    async (phase) => {
+      const intents = createAgentIdRenameStore(textValueStore(new MemoryStorage()));
+      const fixture = await start({ renameStore: intents });
+      const old = await fixture.catalog.create('old-id', {
+        model: KNOWN_MODEL,
+        instructions: 'Original identity.\n',
+      });
+      // A restarted catalog must see just one identity even when target bytes
+      // survived an interrupted publication before the cutover record.
+      const prepared = await intents.reserve({
+        from: 'old-id',
+        to: 'new-id',
+        sourceHash: old.hash,
+      });
+      await intents.advance(prepared, phase);
+      expect(
+        await rejectionOf(
+          fixture.catalog.create('new-id', {
+            model: KNOWN_MODEL,
+            instructions: 'Original identity.\n',
+          }),
+        ),
+      ).toMatchObject({ code: 'agent-file-renaming' });
+      await fixture.catalog.publishRenameTarget('old-id', 'new-id', { expectedHash: old.hash });
 
-    expect(fixture.catalog.list().map((agent) => agent.id)).toContain('old-id');
-    expect(fixture.catalog.list().map((agent) => agent.id)).not.toContain('new-id');
-    expect(fixture.catalog.find('new-id')).toBe(fixture.catalog.find('old-id'));
-    // Replay after the target write and its revision scan is the same intent,
-    // not an attempt to claim a historically used identifier.
-    expect(
-      await fixture.catalog.publishRenameTarget('old-id', 'new-id', { expectedHash: old.hash }),
-    ).toEqual({ id: 'new-id', hash: old.hash });
-  });
+      expect(fixture.catalog.list().map((agent) => agent.id)).toContain('old-id');
+      expect(fixture.catalog.list().map((agent) => agent.id)).not.toContain('new-id');
+      expect(fixture.catalog.find('new-id')).toBe(fixture.catalog.find('old-id'));
+      // Replay after the target write and its revision scan is the same intent,
+      // not an attempt to claim a historically used identifier.
+      expect(
+        await fixture.catalog.publishRenameTarget('old-id', 'new-id', { expectedHash: old.hash }),
+      ).toEqual({ id: 'new-id', hash: old.hash });
+    },
+  );
 
   it('refuses a target whose deleted file still owns a revision history', async () => {
     const fixture = await start();
