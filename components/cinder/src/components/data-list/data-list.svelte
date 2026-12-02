@@ -111,9 +111,8 @@
   `children(entry)` must be an `<li>` (StackedListItem is the recommended row);
   the empty state is itself wrapped in an `<li>` so the list stays valid HTML.
   With `groupBy`, each group is an `<li>` holding a header and a nested list named
-  by that header. The live region, when there is one, is an `<li role="presentation">`
-  that takes no space until it announces and is then the status strip, so the list still holds
-  only list items.
+  by that header. The live region, when there is one, is a native `<li>` that takes no space
+  until it announces and is then the status strip, so the list retains valid list semantics.
 -->
 <ul
   {...rest}
