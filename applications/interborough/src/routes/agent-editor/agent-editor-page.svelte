@@ -342,7 +342,10 @@
         return;
       }
       if (editor !== undefined || catalogData === undefined) return;
-      if (!hasAvailableModel(catalogData)) return;
+      // A saved agent remains editable enough to try its current definition when every provider
+      // is disconnected. `AgentTryDrawer` replaces its composer with the shared connection row;
+      // only a fresh form needs a selectable model to be constructed.
+      if (!hasAvailableModel(catalogData) && agentId === undefined) return;
       if (agentId === undefined && copiedFrom !== null) {
         const seed = sourceData === undefined ? null : copySeedOf(sourceData);
         if (seed !== null) {
@@ -645,10 +648,11 @@
     const catalogData = catalogResult.data;
     const detailData = detailResult.data;
     if (catalogData === undefined || detailData === undefined) return;
-    // A catalog that has lost its last model offers nothing to fill the form from.
+    // A catalog that has lost its last model still lets a saved agent expose its Try panel; the
+    // panel's shared blocked composer explains how to connect a provider.
     const context = modelContext(providersResult.data, policyResult.data);
     editor =
-      hasAvailableModel(catalogData) &&
+      (hasAvailableModel(catalogData) || agentId !== undefined) &&
       detailData.state === 'ready' &&
       detailData.definition !== null
         ? AgentEditorState.edit(detailData, catalogData, context)

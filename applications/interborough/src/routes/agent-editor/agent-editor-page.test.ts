@@ -1076,10 +1076,18 @@ describe('the delete in the page header', () => {
     expect(queryAllByRole('button', deleteButton).length).toBe(0);
   });
 
-  test('is shown for an existing agent when no provider means the form cannot be', async () => {
+  test('keeps Try it reachable for an existing agent without a provider', async () => {
     bureau({ catalog: catalogFixture({ models: unkeyedModelFixtures() }) });
-    const { findByRole, queryAllByRole } = mountEditor('researcher');
-    await findByRole('heading', { level: 2, name: AGENT_EDITOR_COPY.noProvider.title });
+    const { findByRole, findByText, getByRole, queryAllByRole, queryByRole } =
+      mountEditor('researcher');
+    await findByRole('heading', { level: 2, name: AGENT_EDITOR_COPY.try.title });
+    await findByText('Connect a model provider to chat');
+    expect(getByRole('link', { name: 'Connect a provider' }).getAttribute('href')).toBe(
+      '/settings/models',
+    );
+    expect(
+      queryByRole('heading', { level: 2, name: AGENT_EDITOR_COPY.noProvider.title }),
+    ).toBeNull();
     expect(queryAllByRole('button', deleteButton).length).toBe(1);
   });
 });

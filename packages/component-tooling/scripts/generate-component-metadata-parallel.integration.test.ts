@@ -123,7 +123,8 @@ const interruption = await interruptedGeneration();
 
 test('a failed worker reports its error and leaves previous metadata untouched', () => {
   expect(failure.exit).not.toBe(0);
-  expect(failure.stderr).toContain('does not export');
+  expect(failure.stderr).toContain('broken.types.ts');
+  expect(failure.stderr).toContain('BrokenProps');
   expect(failure.previous).toBe('previous metadata');
 });
 test('two real workers return the complete component set in order', () => {

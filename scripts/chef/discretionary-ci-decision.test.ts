@@ -148,8 +148,9 @@ for (const workflow of ['main', 'targeted-checks']) {
     expect(Object.keys(verification).length).toBeGreaterThan(0);
     for (const [name, job] of Object.entries(verification)) {
       if (workflow === 'main' && name === 'visual-fixture-nightly') {
+        // Nightly forms only: a dispatch that names a candidate never renders.
         expect(job.if).toBe(
-          "${{ github.event_name == 'schedule' && github.ref == 'refs/heads/main' }}",
+          "${{ github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.chef_candidate == '')) }}",
         );
       } else {
         expect(job.if, name).toContain(accepts);
