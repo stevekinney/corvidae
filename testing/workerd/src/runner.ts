@@ -1,5 +1,7 @@
 import { afterAll, test } from 'bun:test';
 
+import { coverageDirectory } from './coverage.ts';
+import { coverageVariable } from './environment-configuration.ts';
 import { loadSuite, type RunSuiteOptions } from './load-suite.ts';
 
 export type { RunSuiteOptions } from './load-suite.ts';
@@ -28,7 +30,11 @@ export async function runSuiteInWorkerd(options: RunSuiteOptions): Promise<void>
     );
   }
   callers.add(caller);
-  const loaded = await loadSuite(options);
+  const directory = coverageDirectory(coverageVariable(), process.cwd());
+  const loaded = await loadSuite(
+    options,
+    directory === undefined ? undefined : { directory, hostFile: caller },
+  );
   let inFlight = 0;
   afterAll(async () => {
     // A case that never settled leaves the runner busy: dispose without waiting on it.

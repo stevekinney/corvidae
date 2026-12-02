@@ -16,6 +16,12 @@
       "code": "<script lang=\"ts\">\n  import { Breadcrumbs } from '@lostgradient/cinder';\n</script>\n\n<Breadcrumbs\n  separator=\"›\"\n  items={[\n    { label: 'Home', href: '/' },\n    { label: 'Library', href: '/library' },\n    { label: 'Music', href: '/library/music' },\n    { label: 'Albums' },\n  ]}\n/>\n"
     },
     {
+      "id": "stacked-identifiers",
+      "title": "Identifiers in a stacked phone trail",
+      "description": "Set monospace on identifier items and use phoneLayout to place the back link above the current page below the phone breakpoint.",
+      "code": "<script lang=\"ts\">\n  import { Breadcrumbs } from '@lostgradient/cinder';\n</script>\n\n<Breadcrumbs\n  phoneLayout=\"stacked\"\n  items={[\n    { label: 'Runs', href: '/runs' },\n    { label: 'workflow-4472', href: '/runs/workflow-4472', monospace: true },\n    { label: 'run-9c10b3e2', monospace: true, popover: true },\n  ]}\n/>\n"
+    },
+    {
       "id": "phone-and-popover",
       "title": "Phone form and a long current page",
       "description": "Below collapseBelow (640px by default) the trail is a back link labelled with the parent (\"Back to Chat\") and the current page, which truncates first. Both forms are in the server HTML and CSS shows one, so the phone form is on the first paint and only one form is exposed at a time. A popover on the current page draws it as a button that truncates at 300px and keeps the full title in the popover. This example sets collapseBelow wide enough to show the phone form at any width.",

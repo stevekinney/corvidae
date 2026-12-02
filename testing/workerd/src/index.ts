@@ -12,5 +12,6 @@ export type {
   RunningWorker,
   ServiceBinding,
   WorkerBindings,
+  WorkerLogEntry,
   WorkerOptions,
 } from './workerd.ts';

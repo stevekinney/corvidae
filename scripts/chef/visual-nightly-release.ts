@@ -19,8 +19,8 @@ type NightlyAttempt = {
 const commit = /^[0-9a-f]{40}$/;
 
 /**
- * Reads the default branch's newest conclusive nightly, scheduled or dispatched, as `nightly.ts`
- * defines it, and ties its visual receipt to the release source. A red scheduled run is repaired by
+ * Reads the default branch's newest nightly in any state, scheduled or dispatched, and ties its
+ * visual receipt to the release source; it must have succeeded. A red scheduled run is repaired by
  * fixing forward and dispatching the nightly, not by waiting for the next schedule (owner decision,
  * 2026-12-02).
  */
@@ -41,7 +41,7 @@ export function verifyVisualNightly(
   const { default_branch: branch } = api('') as { default_branch?: unknown };
   if (typeof branch !== 'string' || !branch) throw new Error('Missing default branch');
   const nightly = () => {
-    const verdict = latestNightly(runner, repository, branch);
+    const verdict = latestNightly(runner, repository, branch, { includeUnsettled: true });
     const id = Number(verdict.run?.id);
     if (!Number.isSafeInteger(id) || id < 1)
       throw new Error(`Missing nightly main.yml run: ${verdict.problem ?? 'no run id'}`);

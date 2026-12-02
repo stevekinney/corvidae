@@ -41,6 +41,44 @@ await withWorker(
 );
 ```
 
+## Reading what the Worker logs
+
+The Worker's `console` calls run inside workerd, so a spy on `console` in the test sees none of them. The bindings of `withWorker` and the worker that `startWorker` returns have `logs()` and `clearLogs()` instead. `logs()` returns a new array of `WorkerLogEntry`, `{ level: string; message: string }`, in arrival order, and `clearLogs()` empties it. Later output is captured as before. Each entry is also printed by the test process, `warn` and `error` through `console.error` and every other level through `console.log`.
+
+`console.log`, `console.info`, `console.warn`, `console.error` and `console.debug` give the levels `log`, `info`, `warn`, `error` and `debug`. A message with a newline is one entry, and so is an `Error` with its stack. Order across levels is not promised.
+
+**A line may arrive after its response.** Wait for the line you expect. A test that asserts a value was never logged first waits for a sentinel line that the Worker logs last, or it can pass before the value arrives.
+
+```ts file=worker-logs.integration.test.ts
+import { expect, test } from 'bun:test';
+
+import { withWorker, type WorkerLogEntry } from '@lostgradient/workerd-testing';
+
+test('never logs the device code', async () => {
+  await withWorker(
+    { entry: new URL('./worker.ts', import.meta.url).pathname },
+    async ({ dispatchFetch, logs }) => {
+      // The Worker logs "approval finished" after everything else it logs for this request.
+      await dispatchFetch('https://example.test/approve?code=ABCD-1234');
+      const arrived = (entries: readonly WorkerLogEntry[]) =>
+        entries.some(({ message }) => message === 'approval finished');
+      while (!arrived(logs())) await Bun.sleep(10);
+
+      expect(logs().some(({ message }) => message.includes('ABCD-1234'))).toBe(false);
+    },
+  );
+});
+```
+
+Some output produces no entry, so its absence proves nothing:
+
+- `console.trace`, `console.table`, `console.dir` and `console.assert`.
+- A thrown error and an unhandled rejection.
+- A message containing `took recursive isolate lock`, `Not symbolizing stack traces` or a hexadecimal `stack:` run, and an `info` or `error` message containing `CODE_MOVED for unknown code block`. Miniflare drops these, together with anything else in the same message.
+- A line from workerd that is valid JSON but not a log record. A line that is not valid JSON arrives with the level `log`.
+
+The entries are held in memory, with no size cap. They survive a restart of workerd and live as long as the worker: `dispose()` drops them, so read them first. The worker that `runSuiteInWorkerd` starts captures and prints output too, but exposes no accessor.
+
 ## Running a suite inside workerd
 
 `withWorker` drives a Worker from outside, through `dispatchFetch`. `runSuiteInWorkerd` goes the other way: the test code itself runs inside workerd, so it can use `cloudflare:workers`, hold Durable Object stubs and call bindings directly. It does the job of Cloudflare's Vitest plugin and stays on `bun test`.
@@ -368,3 +406,24 @@ test('puts and scans inside the object', async () => {
   expect(keys).toEqual(['a:one']);
 });
 ```
+
+## Coverage for code that runs in workerd
+
+Bun's `--coverage` sees only the host process, so source that an in-workerd suite exercises counts as uncovered there. Set `WORKERD_TESTING_COVERAGE` to a directory (absolute, or relative to `process.cwd()`) and `runSuiteInWorkerd` collects coverage from workerd and writes it as LCOV. With the variable unset it opens no inspector port and writes nothing.
+
+```bash
+WORKERD_TESTING_COVERAGE="$PWD/coverage/workerd" bun test
+```
+
+Each host file that calls `runSuiteInWorkerd` writes one file into the directory when its last case ends. The file name is the host file's path relative to `process.cwd()` with `/` replaced by `__`, plus `.lcov.info` (`src/queue.integration.test.ts` becomes `src__queue.integration.test.ts.lcov.info`), so two host files never collide. It holds one `SF:` record for each repository source file the suite executed, with the original path (relative to `process.cwd()`, the form Bun's own LCOV reporter writes) and a `DA:` line for each line with code. Dependencies under `node_modules`, the runner's own modules (the `bun:test` stand-in, `runtime.ts` and the generated entry) and modules that are not files, such as `node:assert`, are left out. A suite that is cancelled or hangs, so that the host disposes workerd without waiting on it, writes no file.
+
+The data is function-level. workerd intercepts V8's `Profiler` domain, so the precise coverage that Bun and Node report (`Profiler.takePreciseCoverage`) is unavailable. The collector reads `Profiler.getBestEffortCoverage` through Miniflare's inspector, once, as the instance is disposed. V8 answers with each function it has compiled and the number of times it ran, and the bundle's inline source map turns those ranges into source lines. Every line of a function that ran counts as hit, and every line of a function that did not run counts as zero, so a branch inside a function that ran is not told apart. A function that never ran and that nothing in the bundle references is not listed by V8 at all, and a function the bundler dropped is not in the bundle: neither gets a line. `coverage.integration.test.ts` asserts that `Profiler.startPreciseCoverage` is still refused, so a workerd release that allows it turns that test red and prompts a move to line-level data.
+
+To merge the report with a workspace's own `coverage/lcov.info`, concatenate the records. LCOV readers add up the hits of a repeated `SF:` record, and both files name sources relative to the workspace:
+
+```bash
+bun test --coverage --coverage-reporter=lcov
+cat coverage/workerd/*.lcov.info >> coverage/lcov.info
+```
+
+`lcov --add-tracefile coverage/lcov.info --add-tracefile coverage/workerd/<file> --output-file coverage/merged.info` does the same where `lcov` is installed. The report adds no threshold: coverage never fails a run.
