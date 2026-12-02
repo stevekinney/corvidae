@@ -33,9 +33,9 @@
   } from '@lucide/svelte';
   import type { Component } from 'svelte';
 
-  import QuietLine from '../../lib/quiet-line.svelte';
-  import { router } from '../../lib/router.svelte.ts';
-  import { listIsClear } from '../../lib/worth-showing.ts';
+  import QuietLine from '~/src/lib/quiet-line.svelte';
+  import { router } from '~/src/lib/router.svelte.ts';
+  import { listIsClear } from '~/src/lib/worth-showing.ts';
   import type { AttentionGlyph, AttentionRow } from './attention-rows.ts';
   import { HEALTH_ATTENTION_COPY as copy } from './health-copy.ts';
 

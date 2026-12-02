@@ -2,18 +2,18 @@ import { cleanup, fireEvent, render, waitFor, within } from '@testing-library/sv
 import { afterEach, describe, expect, test } from 'bun:test';
 import { flushSync } from 'svelte';
 
-import { AGENT_PAGE_COPY } from '../../app/copy/agents.ts';
-import { MEMORY_COPY } from '../../app/copy/memory.ts';
+import { AGENT_PAGE_COPY } from '~/src/application/copy/agents.ts';
+import { MEMORY_COPY } from '~/src/application/copy/memory.ts';
 import {
   catalogFixture,
   faults,
   readyAgent,
   StubFault,
-} from '../../lib/bureau-stub.test-support.ts';
-import { createQueryClient, queryKeys } from '../../lib/query.ts';
-import { router } from '../../lib/router.svelte.ts';
-import { AGENT, bureau, CONTEXT, landAt } from '../chat/pages.test-support.ts';
-import QueryPage from '../chat/query-page.test-harness.svelte';
+} from '~/src/lib/bureau-stub.test-support.ts';
+import QueryPage from '~/src/lib/query-page.test-harness.svelte';
+import { createQueryClient, queryKeys } from '~/src/lib/query.ts';
+import { AGENT, bureau, CONTEXT, landAt } from '~/src/lib/route-component.test-support.ts';
+import { router } from '~/src/lib/router.svelte.ts';
 import AgentDetail from './agent-detail.svelte';
 import { settingsOf } from './agent-settings.ts';
 

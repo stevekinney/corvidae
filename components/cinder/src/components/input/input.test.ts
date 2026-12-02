@@ -2,7 +2,11 @@
 import { afterEach, describe, expect, spyOn, test } from 'bun:test';
 import { createRawSnippet } from 'svelte';
 
-import { injectStrippedStyles } from '@lostgradient/component-tooling/test/css.ts';
+import {
+  atRuleDeclarationsFor,
+  declarationsFor,
+  injectStrippedStyles,
+} from '@lostgradient/component-tooling/test/css.ts';
 import { requiredInstance, setupHappyDom } from '@lostgradient/testing';
 
 // setupHappyDom() MUST run before any `@testing-library/svelte` import. testing-library
@@ -38,6 +42,17 @@ function textSnippet(text: string) {
 function idsIn(container: Element): string[] {
   return Array.from(container.querySelectorAll('[id]'), (element) => element.id);
 }
+
+test('only a coarse pointer extends the grouped input over the frame borders', async () => {
+  const css = await Bun.file(new URL('./input.css', import.meta.url)).text();
+  const selector = '.cinder-input-group > .cinder-input';
+  const grouped = declarationsFor(css, selector);
+  const coarse = atRuleDeclarationsFor(css, 'media', '(pointer: coarse)', selector);
+  expect(grouped.get('min-height')).toBe('calc(var(--_cinder-input-height) - 2px)');
+  expect(grouped.has('margin-block')).toBe(false);
+  expect(coarse.get('min-height')).toBe('var(--_cinder-input-height)');
+  expect(coarse.get('margin-block')).toBe('-1px');
+});
 
 describe('Input description action', () => {
   test('is drawn after the helper text inside the described paragraph', () => {

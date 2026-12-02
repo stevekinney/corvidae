@@ -480,13 +480,13 @@ describe('findLockfileViolations', () => {
     const text = lockViolations(
       lockfile(xterm, {
         '': { name: 'corvidae' },
-        'scripts/browser-fixtures': { dependencies: { 'ghostty-web': '1.0.0' } },
+        'testing/browser-fixtures': { dependencies: { 'ghostty-web': '1.0.0' } },
         'packages/other': { optionalDependencies: { '@wterm/dom': '1.0.0' } },
         'packages/peer': { peerDependencies: { 'ghostty-web': '1' }, devDependencies: { ok: '1' } },
       }),
     );
     expect(text).toContain(
-      'bun.lock:1: scripts/browser-fixtures declares ghostty-web, a comparison engine',
+      'bun.lock:1: testing/browser-fixtures declares ghostty-web, a comparison engine',
     );
     expect(text).toContain('packages/other declares @wterm/dom');
     expect(text).toContain('packages/peer declares ghostty-web');

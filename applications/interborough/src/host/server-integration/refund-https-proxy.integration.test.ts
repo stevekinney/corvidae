@@ -5,7 +5,7 @@ import {
 } from '@lostgradient/testing/temporary-path';
 import { expect, it } from 'bun:test';
 import { format } from 'node:util';
-import { startRefundProxy } from '../../../tests/e2e/refund-https-proxy.test-support.ts';
+import { startRefundProxy } from '~/tests/e2e/refund-https-proxy.test-support.ts';
 import { refundScenario } from './refund-scenario.test-support.ts';
 
 const scenario1 = await refundScenario(async (onHang) => {

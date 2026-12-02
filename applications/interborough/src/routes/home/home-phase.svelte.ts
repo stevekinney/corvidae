@@ -18,10 +18,10 @@
  */
 import { useQueryClient } from '@tanstack/svelte-query';
 
-import { getConnection } from '../../app/connection.svelte.ts';
-import { isNetworkFailure } from '../../lib/faults.ts';
-import { queryKeys } from '../../lib/query.ts';
-import { waitingReviewsQuery } from '../reviews/reviews-data.ts';
+import { getConnection } from '~/src/application/connection.svelte.ts';
+import { isNetworkFailure } from '~/src/lib/faults.ts';
+import { queryKeys } from '~/src/lib/query.ts';
+import { waitingReviewsQuery } from '~/src/routes/reviews/reviews-data.ts';
 import type { HomeFirstRun } from './home-first-run.svelte.ts';
 import {
   useAgentList,

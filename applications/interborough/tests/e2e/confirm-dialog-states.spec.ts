@@ -26,7 +26,7 @@
 import type { Locator, Page, Route } from '@playwright/test';
 
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
-import { designReviewCaptureDirectory } from '../../scripts/environment-configuration.ts';
+import { designReviewCaptureDirectory } from '~/scripts/environment-configuration.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import {
   E2E_CURRENT_BUILD_ID,

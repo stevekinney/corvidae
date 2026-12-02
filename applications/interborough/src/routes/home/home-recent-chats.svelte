@@ -16,13 +16,17 @@
   import { GroupedList, GroupedListItem, Skeleton, StatusDot } from '@lostgradient/cinder';
   import { createQuery } from '@tanstack/svelte-query';
 
-  import { HOME_COPY } from '../../app/copy/home.ts';
-  import { chatSessionPath } from '../../lib/identifier-paths.ts';
-  import { chatsWithFailedRun, recentTasksQuery } from '../../lib/recent-tasks.ts';
-  import { router } from '../../lib/router.svelte.ts';
-  import { listIsClear } from '../../lib/worth-showing.ts';
-  import { chatsWithStoppedRun, pendingQuestions, waitingChatIds } from '../chat/session-groups.ts';
-  import { bureauReviewsQuery } from '../reviews/reviews-data.ts';
+  import { HOME_COPY } from '~/src/application/copy/home.ts';
+  import { chatSessionPath } from '~/src/lib/identifier-paths.ts';
+  import { chatsWithFailedRun, recentTasksQuery } from '~/src/lib/recent-tasks.ts';
+  import { router } from '~/src/lib/router.svelte.ts';
+  import { listIsClear } from '~/src/lib/worth-showing.ts';
+  import {
+    chatsWithStoppedRun,
+    pendingQuestions,
+    waitingChatIds,
+  } from '~/src/routes/chat/session-groups.ts';
+  import { bureauReviewsQuery } from '~/src/routes/reviews/reviews-data.ts';
   import { useMinuteClock } from './home-clock.svelte.ts';
   import HomeCard from './home-card.svelte';
   import HomeCardError from './home-card-error.svelte';

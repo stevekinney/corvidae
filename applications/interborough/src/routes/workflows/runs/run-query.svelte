@@ -6,8 +6,8 @@
    */
   import { Button, Input, Tooltip } from '@lostgradient/cinder';
 
-  import { RUN_PAGE_COPY } from '../../../app/copy/runs.ts';
-  import type { ScopeGate } from '../../../lib/scopes.svelte.ts';
+  import { RUN_PAGE_COPY } from '~/src/application/copy/runs.ts';
+  import type { ScopeGate } from '~/src/lib/scopes.svelte.ts';
 
   interface RunQueryProps {
     /** Runs the query and resolves with its answer, or throws. */

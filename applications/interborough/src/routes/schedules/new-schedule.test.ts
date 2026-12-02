@@ -15,10 +15,10 @@ import { cleanup, fireEvent, render, waitFor, within } from '@testing-library/sv
 import { afterEach, beforeEach, describe, expect, jest, test } from 'bun:test';
 import { Window } from 'happy-dom';
 
-import { SCHEDULE_COPY } from '../../app/copy/schedules.ts';
-import { contextFixture } from '../../lib/bureau-fixtures.test-support.ts';
-import { router } from '../../lib/router.svelte.ts';
-import { AUTHORIZATION_SCOPES, type AuthorizationScope } from '../../lib/scopes.svelte.ts';
+import { SCHEDULE_COPY } from '~/src/application/copy/schedules.ts';
+import { contextFixture } from '~/src/lib/bureau-fixtures.test-support.ts';
+import { router } from '~/src/lib/router.svelte.ts';
+import { AUTHORIZATION_SCOPES, type AuthorizationScope } from '~/src/lib/scopes.svelte.ts';
 import {
   codeDefinition,
   emptyWorld,
@@ -29,7 +29,7 @@ import {
   workflowFaults,
   type WorkflowStub,
   type World,
-} from '../../lib/workflow-world.test-support.ts';
+} from '~/src/lib/workflow-world.test-support.ts';
 import IndexHarness from './index-test-harness.test-harness.svelte';
 
 const COPY = SCHEDULE_COPY.create;

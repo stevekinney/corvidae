@@ -11,20 +11,20 @@ import { cleanup, fireEvent, render, waitFor, within } from '@testing-library/sv
 import { afterEach, describe, expect, test } from 'bun:test';
 import { Window } from 'happy-dom';
 
-import { ALLOWED_MODELS_COPY } from '../../app/copy/models.ts';
-import { SETTINGS_COPY } from '../../app/copy/settings.ts';
-import RouteOutletHarness from '../../app/shell/route-outlet.test-harness.svelte';
-import type { BureauStub } from '../../lib/bureau-stub.test-support.ts';
-import { AUTHORIZATION_SCOPES } from '../../lib/scopes.svelte.ts';
-import { shortcuts } from '../../lib/shortcuts.ts';
-import { landAt } from '../chat/pages.test-support.ts';
-import { LOCAL_PROFILE } from './model-policy-edit.ts';
-import { installFakeHost, model, type FakeHost } from './models/models-host.test-support.ts';
+import { ALLOWED_MODELS_COPY } from '~/src/application/copy/models.ts';
+import { SETTINGS_COPY } from '~/src/application/copy/settings.ts';
+import RouteOutletHarness from '~/src/application/shell/route-outlet.test-harness.svelte';
+import type { BureauStub } from '~/src/lib/bureau-stub.test-support.ts';
 import {
   installFakePluginHost,
   type FakePluginHost,
   type PluginFixture,
-} from './plugins/plugins-host.test-support.ts';
+} from '~/src/lib/plugins-host.test-support.ts';
+import { landAt } from '~/src/lib/route-component.test-support.ts';
+import { AUTHORIZATION_SCOPES } from '~/src/lib/scopes.svelte.ts';
+import { shortcuts } from '~/src/lib/shortcuts.ts';
+import { LOCAL_PROFILE } from './model-policy-edit.ts';
+import { installFakeHost, model, type FakeHost } from './models/models-host.test-support.ts';
 import {
   installSettingsBureau,
   servedSettings,

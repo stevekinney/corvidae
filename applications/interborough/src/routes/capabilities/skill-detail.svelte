@@ -9,9 +9,9 @@
    */
   import { Alert, Badge, CopyableValue, SectionHeading, Table } from '@lostgradient/cinder';
 
-  import { CAPABILITIES_COPY } from '../../app/copy/capabilities.ts';
-  import type { Skill } from '../../lib/bureau-skills.ts';
-  import { router } from '../../lib/router.svelte.ts';
+  import { CAPABILITIES_COPY } from '~/src/application/copy/capabilities.ts';
+  import type { Skill } from '~/src/lib/bureau-skills.ts';
+  import { router } from '~/src/lib/router.svelte.ts';
   import AgentUsers from './agent-users.svelte';
   import SkillInstructions from './skill-instructions.svelte';
   import {

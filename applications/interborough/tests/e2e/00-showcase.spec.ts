@@ -18,11 +18,16 @@
 import type { Page } from '@playwright/test';
 
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
-import { readSampleWorldRecords } from '../../fixtures/sample-world-records.ts';
-import { designReviewCaptureDirectory } from '../../scripts/environment-configuration.ts';
-import { routes } from '../../src/app/routes.ts';
+import { SAMPLE_NOW_MILLISECONDS, SAMPLE_TIME_ZONE } from '~/fixtures/sample-now.ts';
+import { readSampleWorldRecords } from '~/fixtures/sample-world-records.ts';
+import { designReviewCaptureDirectory } from '~/scripts/environment-configuration.ts';
+import { routes } from '~/src/application/routes.ts';
 import { connectProviderWithModels } from './chat-states-support.ts';
-import { captureForDesignReview } from './design-review-capture.ts';
+import {
+  captureForDesignReview,
+  DESIGN_REVIEW_PHONE,
+  type DesignReviewCapture,
+} from './design-review-capture.ts';
 import { E2E_BASE_URL, E2E_SHOWCASE_URL } from './e2e-constants.ts';
 import { expandToolCalls } from './expand-tool-calls.ts';
 import { expect, goOffline, test } from './fixtures.ts';
@@ -106,24 +111,50 @@ async function isCompactPhoneViewport(page: Page): Promise<boolean> {
 function blockedRefundApprovalIsReady(): boolean {
   const transcript = document.querySelector<HTMLElement>('.chat-timeline');
   const approval = document.querySelector<HTMLElement>('[data-chat-approval-open]');
-  const tool = document.querySelector<HTMLElement>('.chat-tool-call-row');
+  // The group also retains folded, completed calls. The waiting refund is the row which labels
+  // this pending decision; a first-row lookup can therefore be hidden and have no geometry.
+  const tool =
+    approval
+      ?.closest<HTMLElement>('.chat-tool-call-group')
+      ?.querySelector<HTMLElement>(
+        '.chat-tool-call-item[data-cinder-tool-call-status="waiting"] .chat-tool-call-row',
+      ) ?? null;
   const question =
     approval?.querySelector<HTMLElement>(
       '.cinder-approval-card__row-question, .cinder-approval-card__decision-title',
     ) ?? null;
-  const actions = [...(approval?.querySelectorAll<HTMLButtonElement>('button') ?? [])].filter(
-    (button) => ['Deny', 'Approve'].includes(button.textContent?.trim() ?? ''),
+  const actionGroup =
+    approval?.querySelector<HTMLElement>('[role="group"][aria-label="Approval actions"]') ?? null;
+  const actions = [...(actionGroup?.querySelectorAll<HTMLButtonElement>('button') ?? [])].filter(
+    (button) => ['Deny', 'Refund $42.00'].includes(button.textContent?.trim() ?? ''),
   );
   if (transcript === null || approval === null || tool === null || question === null) return false;
-  if (actions.length !== 2 || document.querySelector('[data-chat-approval-drawer]') !== null) {
+  if (
+    actionGroup === null ||
+    actions.length !== 2 ||
+    document.querySelector('[data-chat-approval-drawer]') !== null
+  ) {
     return false;
   }
   const reaches = (element: HTMLElement, x: number, y: number) => {
     const hit = document.elementFromPoint(x, y);
     return hit !== null && element.contains(hit);
   };
-  const withinTranscript = (box: DOMRect) => {
+  const arrivalBox = () => {
     const bounds = transcript.getBoundingClientRect();
+    const style = getComputedStyle(transcript);
+    const covered = Number.parseFloat(style.getPropertyValue('--cinder-chat-overlay-inset-start'));
+    const padding = Number.parseFloat(style.paddingTop);
+    const hasOverlay = Number.isFinite(covered) && covered > 0;
+    return {
+      top:
+        bounds.top + (hasOverlay ? Math.max(Number.isFinite(padding) ? padding : 0, covered) : 0),
+      bottom: bounds.bottom,
+      fullUnitClearance: hasOverlay ? 32 : 12,
+    };
+  };
+  const withinArrivalBox = (box: DOMRect) => {
+    const bounds = arrivalBox();
     return box.top >= bounds.top && box.bottom <= bounds.bottom;
   };
   const toolBox = tool.getBoundingClientRect();
@@ -138,14 +169,22 @@ function blockedRefundApprovalIsReady(): boolean {
   const actionsReachable = actions.every((action) => {
     const actionBox = action.getBoundingClientRect();
     return (
-      withinTranscript(actionBox) &&
+      withinArrivalBox(actionBox) &&
       reaches(action, actionBox.x + actionBox.width / 2, actionBox.y + actionBox.height / 2)
     );
   });
+  const bounds = arrivalBox();
+  // This mirrors Chat's arrival rule: when the label and decision fit as one protected unit, both
+  // must be hit-testable. At 320px the real refund's unit is taller than that box, so the product
+  // deliberately prioritizes its visible, operable decision row and permits the label under the
+  // header instead.
+  const fullUnitFits =
+    approval.getBoundingClientRect().bottom + bounds.fullUnitClearance - toolBox.top <=
+    bounds.bottom - bounds.top + 0.5;
   return (
-    withinTranscript(questionBox) &&
+    withinArrivalBox(questionBox) &&
     actionsReachable &&
-    toolCorners.every(([x, y]) => reaches(tool, x, y))
+    (!fullUnitFits || toolCorners.every(([x, y]) => reaches(tool, x, y)))
   );
 }
 
@@ -395,6 +434,146 @@ for (const name of OFFLINE_ROUTES) {
     }
   });
 }
+
+test.describe('/agents retained offline list (COR-2023 15a)', () => {
+  test.use({ timezoneId: SAMPLE_TIME_ZONE });
+
+  test('[agents-offline-15a] keeps the sample list and reaches its eight-second offline retry', async ({
+    page,
+    context,
+    pageErrors,
+  }) => {
+    // The list arrives two minutes before the sample clock, so the banner's zoned age is the
+    // captioned 10:44 AM CST rather than the older generic capture's incidental timestamp.
+    await page.clock.install({ time: SAMPLE_NOW_MILLISECONDS - 2 * 60_000 });
+    await resizeAndSettle(page, { width: 1280, height: HEIGHT });
+    const originalViewport = page.viewportSize();
+    await page.goto(`${E2E_SHOWCASE_URL}/agents`);
+
+    const frame = page.locator('[data-view="agents"]');
+    const banner = page.getByRole('region', { name: 'Connection problem' });
+    const agentIds = async (shown: Page, selector: string): Promise<string[]> =>
+      shown.locator(selector).evaluateAll((rows) =>
+        rows.flatMap((row) => {
+          const id = row.getAttribute('data-agent');
+          return id === null ? [] : [id];
+        }),
+      );
+    const normalizedStatus = (text: string): string =>
+      text
+        .replaceAll(/\s+/g, ' ')
+        .trim()
+        .replace(/^Status:\s*/, '')
+        .replaceAll(/,\s*/g, ' ');
+    const activeStatus = async (shown: Page): Promise<string> => {
+      const segments = shown.locator('.cinder-filter-bar__segments [role="radio"]');
+      if ((await segments.count()) > 0) {
+        return segments
+          .evaluateAll((items) => {
+            const active = items.find((item) => item.getAttribute('aria-checked') === 'true');
+            return (active ?? items[0])?.textContent ?? '';
+          })
+          .then(normalizedStatus);
+      }
+      return shown
+        .getByRole('combobox', { name: 'Status', exact: true })
+        .innerText()
+        .then(normalizedStatus);
+    };
+
+    await expect(frame).toHaveAttribute('data-state', 'ready');
+    const retained = {
+      all: await agentIds(page, '[data-page="agents"] [data-agent]'),
+      available: await agentIds(page, '[data-testid="agents-available"] [data-agent]'),
+      status: await activeStatus(page),
+    };
+    // This keeps the evidence honest: the current real showcase reports All 14, not the board's
+    // regular-sample 8/6. That fixture discrepancy remains open; this case must never manufacture
+    // it by rewriting a Bureau response.
+    if (retained.all.length === 0 || retained.available.length === 0 || retained.status === '') {
+      throw new Error(
+        'The Agents offline witness needs real retained rows and status counts before disconnecting.',
+      );
+    }
+    test.info().annotations.push({
+      type: 'real showcase fixture',
+      description: `Agents before offline: ${retained.status}; rows: ${retained.all.join(', ')}`,
+    });
+
+    const expectRetainedList = async (shown: Page) => {
+      await expect(shown.locator('[data-page="agents"] [data-agent]')).toHaveCount(
+        retained.all.length,
+      );
+      await expect(shown.getByTestId('agents-available').locator('[data-agent]')).toHaveCount(
+        retained.available.length,
+      );
+      expect(await agentIds(shown, '[data-page="agents"] [data-agent]')).toEqual(retained.all);
+      expect(await agentIds(shown, '[data-testid="agents-available"] [data-agent]')).toEqual(
+        retained.available,
+      );
+      expect(await activeStatus(shown)).toBe(retained.status);
+    };
+
+    await expectRetainedList(page);
+
+    // From here the monitor advances only when this case advances its virtual clock. The real
+    // browser-offline event keeps the banner's offline wording while its probes wait 1, 2, 4, 8.
+    await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 500);
+    await goOffline(context, pageErrors);
+    try {
+      await page.evaluate(() => {
+        window.dispatchEvent(new Event('offline'));
+        window.dispatchEvent(new Event('visibilitychange'));
+      });
+      await expect(banner).toContainText('You’re offline.');
+      await expect(banner).toContainText('Showing what loaded as of 10:44 AM CST.');
+      await expect(banner).toContainText('Changes are off until you’re back.');
+      await expect(banner).toContainText('Retrying in 1 s.');
+      await expect(banner.getByRole('button', { name: 'Try again' })).toBeVisible();
+
+      await page.clock.runFor(1_000);
+      await expect(banner).toContainText('Retrying in 2 s.');
+      await page.clock.runFor(2_000);
+      await expect(banner).toContainText('Retrying in 4 s.');
+      await page.clock.runFor(4_000);
+      await expect(banner).toContainText('Retrying in 8 s.');
+      await expectRetainedList(page);
+
+      // A paused fake clock owns animation frames. Let it make one ordinary frame for the capture
+      // without allowing the eight-second probe to elapse. Capture desktop and phone separately:
+      // the combined helper's final desktop-ready callback runs after its phone touch session
+      // detaches, which gives the real offline browser time to become merely unreachable.
+      await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 500);
+      const offlineCapture: DesignReviewCapture = {
+        route: '/agents',
+        state: 'offline retained list, retrying in 8 seconds',
+        source: '00-showcase.spec.ts',
+        ready: async (capturePage) => {
+          const captureBanner = capturePage.getByRole('region', { name: 'Connection problem' });
+          await expect(captureBanner).toContainText('Retrying in 8 s.');
+          await expectRetainedList(capturePage);
+        },
+      };
+      await captureForDesignReview(page, offlineCapture);
+      await resizeAndSettle(page, DESIGN_REVIEW_PHONE);
+      await captureForDesignReview(page, offlineCapture);
+
+      await page.clock.resume();
+      await context.setOffline(false);
+      await page.evaluate(() => {
+        window.dispatchEvent(new Event('online'));
+        window.dispatchEvent(new Event('visibilitychange'));
+      });
+      await expect(banner).toHaveCount(0);
+      await expect(frame).toHaveAttribute('data-state', 'ready');
+      await expectRetainedList(page);
+      if (originalViewport !== null) await resizeAndSettle(page, originalViewport);
+    } finally {
+      await context.setOffline(false).catch(() => undefined);
+      await page.clock.resume().catch(() => undefined);
+    }
+  });
+});
 
 /** The offline banner, over a page that stays as it was, on the sample world. */
 async function expectOfflineBanner(page: Page, label: string) {

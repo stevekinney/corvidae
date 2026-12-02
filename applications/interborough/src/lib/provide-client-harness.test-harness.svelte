@@ -1,6 +1,6 @@
 <script lang="ts">
   /**
-   * Test-only harness for `client.test.ts`. Mirrors how `src/app/shell/
+   * Test-only harness for `client.test.ts`. Mirrors how `src/application/shell/
    * shell.svelte` actually uses these two functions: a parent calls
    * `provideClient()` during its own setup, and a child renders below it and
    * calls `getClient()`. Reuses `get-client-harness.test-harness.svelte` as
@@ -22,7 +22,7 @@
   let { client, onClient }: Props = $props();
 
   // `client` is read exactly once, here, at this harness's own
-  // initialization — same `untrack()` convention `src/app/shell/shell.svelte`
+  // initialization — same `untrack()` convention `src/application/shell/shell.svelte`
   // uses for the same reason (no reactive dependency on the prop past this
   // point).
   provideClient(untrack(() => client));

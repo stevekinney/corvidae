@@ -9,29 +9,29 @@ import { HttpClient } from '@lostgradient/weft';
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/svelte';
 import { afterEach, describe, expect, test } from 'bun:test';
 
-import { RUN_DETAIL_COPY } from '../../../app/copy/runs.ts';
-import { TASK_COPY } from '../../../app/copy/tasks.ts';
-import { RETRY_LABEL } from '../../../app/copy/views.ts';
-import RouteOutletHarness from '../../../app/shell/route-outlet.test-harness.svelte';
-import type { ChatContext } from '../../../lib/bureau-client.ts';
+import { RUN_DETAIL_COPY } from '~/src/application/copy/runs.ts';
+import { TASK_COPY } from '~/src/application/copy/tasks.ts';
+import { RETRY_LABEL } from '~/src/application/copy/views.ts';
+import RouteOutletHarness from '~/src/application/shell/route-outlet.test-harness.svelte';
+import type { ChatContext } from '~/src/lib/bureau-client.ts';
 import {
   contextFixture,
   goalAttemptFixture,
   goalFixture,
   taskFixture,
   toolApprovalFixture,
-} from '../../../lib/bureau-fixtures.test-support.ts';
-import type { Goal } from '../../../lib/bureau-goals.ts';
-import { StubFault } from '../../../lib/bureau-stub.test-support.ts';
+} from '~/src/lib/bureau-fixtures.test-support.ts';
+import type { Goal } from '~/src/lib/bureau-goals.ts';
+import { StubFault } from '~/src/lib/bureau-stub.test-support.ts';
 import {
   emptyBureauWorld,
   installBureauWorld,
   statusElement,
   type BureauWorld,
   type BureauWorldStub,
-} from '../../../lib/bureau-world.test-support.ts';
-import { AUTHORIZATION_SCOPES, type AuthorizationScope } from '../../../lib/scopes.svelte.ts';
-import { landAt } from '../../chat/pages.test-support.ts';
+} from '~/src/lib/bureau-world.test-support.ts';
+import { landAt } from '~/src/lib/route-component.test-support.ts';
+import { AUTHORIZATION_SCOPES, type AuthorizationScope } from '~/src/lib/scopes.svelte.ts';
 
 let stub: BureauWorldStub | undefined;
 afterEach(() => {

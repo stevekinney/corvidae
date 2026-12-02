@@ -1,7 +1,7 @@
 import { rethrow } from '@lostgradient/testing/module-scope-scenario';
 import { rejectionOf } from '@lostgradient/testing/promise-outcome';
 import { expect, it } from 'bun:test';
-import { startRefundRace } from '../../../tests/e2e/refund-race.test-support.ts';
+import { startRefundRace } from '~/tests/e2e/refund-race.test-support.ts';
 import { refundScenario, releaseRefundOnHang } from './refund-scenario.test-support.ts';
 
 type ObservationResult = {

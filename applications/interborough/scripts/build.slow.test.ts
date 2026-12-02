@@ -5,12 +5,12 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { publishedBrowserBuildDirectory } from '../src/host/build-info.ts';
-import { DEV_RELOAD_ROUTE } from '../src/host/dev-reload.ts';
+import { publishedBrowserBuildDirectory } from '~/src/host/build-info.ts';
+import { DEV_RELOAD_ROUTE } from '~/src/host/dev-reload.ts';
 import {
   NATIVE_DOCUMENT_DIRECTORY,
   openPublishedNativeDocuments,
-} from '../src/host/native-document-path.ts';
+} from '~/src/host/native-document-path.ts';
 import { type ApplicationBuild, buildApplication, REPOSITORY_ROOT } from './build.ts';
 
 const scratch = mkdtempSync(join(tmpdir(), 'interborough-build-slow-'));

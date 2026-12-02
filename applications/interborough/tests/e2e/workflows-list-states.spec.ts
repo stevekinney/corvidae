@@ -2,9 +2,9 @@
 import type { Page } from '@playwright/test';
 
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
-import { SAMPLE_NOW, SAMPLE_TIME_ZONE } from '../../fixtures/sample-now.ts';
-import { designReviewCaptureDirectory } from '../../scripts/environment-configuration.ts';
-import type { WorkflowFileListing, WorkflowRunCounts } from '../../src/lib/workflow-files.ts';
+import { SAMPLE_NOW, SAMPLE_TIME_ZONE } from '~/fixtures/sample-now.ts';
+import { designReviewCaptureDirectory } from '~/scripts/environment-configuration.ts';
+import type { WorkflowFileListing, WorkflowRunCounts } from '~/src/lib/workflow-files.ts';
 import { assertedWidths } from './asserted-widths.ts';
 import { isBureauCall, rewriteBureauAnswer } from './bureau-answer-support.ts';
 import { connectProviderWithModels } from './chat-states-support.ts';

@@ -1,7 +1,7 @@
 /** Tests for the scope catalog: one entry for every authorization scope, found by scope. */
 import { describe, expect, test } from 'bun:test';
 
-import { AUTHORIZATION_SCOPES } from '../../lib/scopes.svelte.ts';
+import { AUTHORIZATION_SCOPES } from '~/src/lib/scopes.svelte.ts';
 import { SCOPE_CATALOG, scopeCatalogEntry } from './scope-catalog.ts';
 
 describe('the scope catalog', () => {

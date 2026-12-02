@@ -16,9 +16,9 @@
   } from '@lostgradient/cinder';
   import type { Snippet } from 'svelte';
 
-  import { formatDuration } from '../../lib/format/index.ts';
-  import type { ScopeGate } from '../../lib/scopes.svelte.ts';
-  import type { RegistrySnapshotSource } from '../system/registry-view.ts';
+  import { formatDuration } from '~/src/lib/format/index.ts';
+  import type { ScopeGate } from '~/src/lib/scopes.svelte.ts';
+  import type { RegistrySnapshotSource } from '~/src/routes/system/registry-view.ts';
   import type { WorkerSummary } from './worker-catalog-types.ts';
   import WorkerContractVerificationPanel from './worker-contract-verification-panel.svelte';
   import WorkerManifestPanel from './worker-manifest-panel.svelte';

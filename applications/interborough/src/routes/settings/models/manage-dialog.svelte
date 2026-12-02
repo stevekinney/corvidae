@@ -8,7 +8,7 @@
   import { Button, ConfirmDialog, Modal, StatusDot } from '@lostgradient/cinder';
   import { useQueryClient } from '@tanstack/svelte-query';
 
-  import { MODELS_COPY } from '../../../app/copy/models.ts';
+  import { MODELS_COPY } from '~/src/application/copy/models.ts';
   import { refreshAfterConfigurationSave } from './provider-cache.ts';
   import { providerTitle, type ProviderConfigurationSource } from './provider-configuration.ts';
   import ProviderConfiguration from './provider-configuration.svelte';

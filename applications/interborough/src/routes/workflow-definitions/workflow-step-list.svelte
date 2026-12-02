@@ -19,7 +19,7 @@
   import { Plus, Trash2 } from '@lucide/svelte';
   import type { Snippet } from 'svelte';
 
-  import { WORKFLOW_COPY } from '../../app/copy/workflows.ts';
+  import { WORKFLOW_COPY } from '~/src/application/copy/workflows.ts';
   import {
     bodyListAddress,
     bodyWhere,

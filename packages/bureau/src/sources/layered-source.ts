@@ -105,9 +105,11 @@ function layeredDefinitionSource<TSource extends DefinitionSource>(
     async write(id, bytes, options) {
       const first = writable(id);
       const target =
-        options.expectedHash === null || layers.owners.length === 1
+        layers.owners.length === 1
           ? first
-          : ((await ownerHolding(layers.owners, id)) ?? first);
+          : options.expectedHash === null && options.renameFrom !== undefined
+            ? ((await ownerHolding(layers.owners, options.renameFrom)) ?? first)
+            : ((await ownerHolding(layers.owners, id)) ?? first);
       return target.write(id, bytes, options);
     },
 

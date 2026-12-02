@@ -1,15 +1,16 @@
-import { withWorker } from '@lostgradient/workerd-testing';
-import { expect, test } from 'bun:test';
+import { runSuiteInWorkerd, withWorker } from '@lostgradient/workerd-testing';
+import { test } from 'bun:test';
 
 import { runRuntimeSmoke } from './runtime-smoke.ts';
 
 const entry = new URL('./workerd-fixture.test-support.ts', import.meta.url).pathname;
 
+await runSuiteInWorkerd({
+  suite: new URL('./workerd.workerd-suite.ts', import.meta.url).pathname,
+});
+
 test('serves JSON-RPC over HTTP and a Worker WebSocketPair', async () => {
   await withWorker({ entry }, async ({ dispatchFetch }) => {
-    const workerSmoke = await dispatchFetch('https://smoke.test/smoke');
-    expect(workerSmoke.status).toBe(200);
-    expect(await workerSmoke.text()).toBe('ok');
     await runRuntimeSmoke(
       new URL('https://smoke.test'),
       async (url, request) => {

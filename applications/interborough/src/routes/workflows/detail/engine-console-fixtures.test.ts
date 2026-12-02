@@ -16,12 +16,9 @@ import {
   CHUNK_STREAMER_RUN_ID,
   UPDATE_DESK_REPLAY_RUN_ID,
   UPDATE_DESK_RUN_ID,
-} from '../../../../fixtures/engine-console-ids.ts';
-import {
-  ATTRIBUTE_SHOWCASE_ATTRIBUTES,
-  seedEngineConsole,
-} from '../../../../fixtures/engine-console.ts';
-import { workflows } from '../../../../fixtures/workflows.ts';
+} from '~/fixtures/engine-console-ids.ts';
+import { ATTRIBUTE_SHOWCASE_ATTRIBUTES, seedEngineConsole } from '~/fixtures/engine-console.ts';
+import { workflows } from '~/fixtures/workflows.ts';
 
 let engines: AsyncDisposable[] = [];
 

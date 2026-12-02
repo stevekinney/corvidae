@@ -12,8 +12,8 @@
   import { Button, Popover } from '@lostgradient/cinder';
   import { ChevronDown, ChevronUp } from '@lucide/svelte';
 
-  import type { HostPaths } from '../../lib/host-paths.ts';
-  import { HEALTH_FRAME_COPY } from '../health/health-copy.ts';
+  import type { HostPaths } from '~/src/lib/host-paths.ts';
+  import { HEALTH_FRAME_COPY } from '~/src/routes/health/health-copy.ts';
   import StorageDetails from './storage-details.svelte';
   import { runningOnLine } from './storage-location.ts';
 

@@ -2,7 +2,7 @@ import { SETTING_APPLY, SETTING_KEYS, settingsSchema } from '@lostgradient/burea
 import { describe, expect, test } from 'bun:test';
 import { z } from 'zod';
 
-import type { SchemaNode } from '../../lib/bureau-settings.ts';
+import type { SchemaNode } from '~/src/lib/bureau-settings.ts';
 import {
   controlFor,
   groupOf,

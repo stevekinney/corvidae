@@ -16,10 +16,10 @@
  * The audit trail does not record that an alert fired, so the one that is firing now comes from
  * what needs attention, at the time it started.
  */
-import { runTitle } from '../../app/shell/command-palette-search.ts';
-import type { AttentionItem } from '../../lib/bureau-attention.ts';
-import type { AuditRecord } from '../../lib/bureau-audit.ts';
-import { providerDisplayName } from '../settings/models/format-model.ts';
+import { runTitle } from '~/src/application/shell/command-palette-search.ts';
+import type { AttentionItem } from '~/src/lib/bureau-attention.ts';
+import type { AuditRecord } from '~/src/lib/bureau-audit.ts';
+import { providerDisplayName } from '~/src/routes/settings/models/format-model.ts';
 import { HEALTH_ACTIVITY_COPY as copy } from './health-copy.ts';
 import type { WaitKind } from './health-overview-data.ts';
 import { activityTime, clockTime } from './health-times.ts';

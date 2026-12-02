@@ -1,0 +1,87 @@
+<script lang="ts">
+  import { Badge, SelectableRow } from '@lostgradient/cinder';
+
+  const showEmptySlot = new URLSearchParams(globalThis.location.search).has('emptySlot');
+  const showCondensed = new URLSearchParams(globalThis.location.search).has('condensed');
+  const densities = ['condensed', 'comfortable'] as const;
+  const showConditionalBadge = false;
+  let showMeta = $state(false);
+
+  let opened = $state(0);
+  let renamed = $state(0);
+</script>
+
+{#if showEmptySlot}
+  {#snippet title()}Nightly backup{/snippet}
+  {#snippet description()}Inspect the latest run.{/snippet}
+  {#snippet emptyMeta()}{/snippet}
+  {#snippet conditionalMeta()}{#if showConditionalBadge}<Badge>x</Badge>{/if}{/snippet}
+  {#snippet filledMeta()}<Badge>Scheduled</Badge>{/snippet}
+
+  {#each ['button', 'link'] as form (form)}
+    <div role="group" aria-label={form === 'link' ? 'With description' : 'Without description'}>
+      {#each [{ name: 'empty', meta: emptyMeta }, { name: 'conditional', meta: conditionalMeta }] as { name, meta } (name)}
+        {#each [{ name: 'empty', slot: meta }, { name: 'absent', slot: undefined }, { name: 'filled', slot: filledMeta }] as variant (variant.name)}
+          <div data-testid={`meta-${form}-${name}-${variant.name}`}>
+            <SelectableRow
+              {title}
+              {...form === 'link' ? { href: '/runs/1', description } : {}}
+              {...variant.slot ? { meta: variant.slot } : {}}
+            />
+          </div>
+        {/each}
+      {/each}
+    </div>
+  {/each}
+
+  <button type="button" data-testid="toggle-meta" onclick={() => (showMeta = !showMeta)}>
+    Toggle metadata
+  </button>
+  <div data-testid="toggle-meta-row">
+    <SelectableRow {title} {description} href="/runs/1" meta={showMeta ? filledMeta : emptyMeta} />
+  </div>
+{:else if showCondensed}
+  <ul class="height-fixture" data-testid="row-list" aria-label="Sessions">
+    {#each densities as density (density)}
+      <li>
+        <SelectableRow {density} selected={density === 'condensed'}>
+          {#snippet title()}Nightly backup{/snippet}
+        </SelectableRow>
+      </li>
+      <li>
+        <SelectableRow {density}>
+          {#snippet title()}Weekly backup{/snippet}
+          {#snippet description()}Review the latest run.{/snippet}
+        </SelectableRow>
+      </li>
+    {/each}
+  </ul>
+{:else}
+  <SelectableRow
+    selected
+    onclick={() => {
+      opened += 1;
+    }}
+  >
+    {#snippet leading()}<span aria-hidden="true">●</span>{/snippet}
+    {#snippet title()}Customer onboarding workflow{/snippet}
+    {#snippet description()}Inspect the active workflow execution and event history.{/snippet}
+    {#snippet meta()}<strong>Running</strong> Updated 2 minutes ago{/snippet}
+    {#snippet trailingActions()}
+      <button type="button" onclick={() => (renamed += 1)}>Rename</button>
+      <a href="https://example.com/temporal/session">Temporal Web</a>
+    {/snippet}
+  </SelectableRow>
+
+  <output data-testid="selectable-row-activation-counts">
+    Opened {opened} times; renamed {renamed} times.
+  </output>
+{/if}
+
+<style>
+  .height-fixture {
+    inline-size: min(calc(var(--cinder-space-4) * 21.4375), 100%);
+    padding: 0;
+    list-style: none;
+  }
+</style>

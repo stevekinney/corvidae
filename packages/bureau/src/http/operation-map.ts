@@ -345,6 +345,14 @@ export const OPERATION_MAP = {
     workspaceClass: 'administrator-shared',
     member: 'agents.update',
   },
+  'bureau.agents.definitions.rename': {
+    workspaceClass: 'administrator-shared',
+    member: 'agents.rename',
+  },
+  'bureau.agents.definitions.renameimpact': {
+    workspaceClass: 'administrator-shared',
+    member: 'agents.rename',
+  },
   'bureau.agents.definitions.addreference': {
     workspaceClass: 'administrator-shared',
     member: 'agents.addReference',

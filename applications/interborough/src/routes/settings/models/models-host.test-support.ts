@@ -5,8 +5,8 @@
  * other request on to the fetch underneath. The real routes are exercised against a real host in
  * `src/host/host-provider-changes.test.ts` and the Playwright suite.
  */
-import type { CatalogEdit, ProviderModel } from '../../../lib/host-providers.ts';
-import { installFetchImplementation } from '../../../lib/live-source/fetch.test-support.ts';
+import type { CatalogEdit, ProviderModel } from '~/src/lib/host-providers.ts';
+import { installFetchImplementation } from '~/src/lib/live-source/fetch.test-support.ts';
 
 /** One request the stand-in answered. */
 export type HostRequest = { method: string; path: string; body: unknown };

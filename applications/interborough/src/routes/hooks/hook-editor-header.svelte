@@ -28,9 +28,9 @@
   } from '@lostgradient/cinder';
   import { Copy, Ellipsis, Trash2 } from '@lucide/svelte';
 
-  import type { Hook } from '../../lib/bureau-hooks.ts';
-  import { routerSelectionLocationFor } from '../../lib/router-selection-location.ts';
-  import { router } from '../../lib/router.svelte.ts';
+  import type { Hook } from '~/src/lib/bureau-hooks.ts';
+  import { routerSelectionLocationFor } from '~/src/lib/router-selection-location.ts';
+  import { router } from '~/src/lib/router.svelte.ts';
   import { HOOKS_COPY } from './hook-copy.ts';
   import type { LatestDelivery } from './hook-editor-presentation.ts';
   import type { HookStanding } from './hook-standing.ts';

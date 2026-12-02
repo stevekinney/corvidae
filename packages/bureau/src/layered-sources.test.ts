@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { waitUntil } from '@lostgradient/testing/wait-until';
+import { throwingRejectionOf } from '@lostgradient/testing/promise-outcome';
 import { createTool, type Tool } from 'armorer';
 import { afterEach, describe, expect, it } from 'bun:test';
 import { z } from 'zod';
@@ -172,6 +173,43 @@ describe('a plugin layer beneath the owner directory', () => {
         (caught: unknown) => (caught as AgentFileError).code,
       ),
     ).toBe('agent-file-exists');
+  });
+});
+
+describe('several owner layers', () => {
+  it('keeps a renamed agent and its references in the source owner layer', async () => {
+    const first = await temporaryDirectory();
+    const second = await temporaryDirectory();
+    await writeFile(join(first, 'style.md'), 'first owner instructions');
+    await writeFile(join(second, 'style.md'), 'second owner instructions');
+    await writeFile(
+      join(second, 'legacy.md'),
+      agentFileText(
+        { name: 'Legacy', model: KNOWN_MODEL, tools: '[lookup-order]', references: '[style.md]' },
+        'Follow the reference document.\n',
+      ),
+    );
+    const harness = await startFileBureau({
+      overrides: {
+        agentSource: [agentFileDirectory(first, { tools }), agentFileDirectory(second, { tools })],
+        savedAgentRenameRecovery: { exclusiveSourceAndScheduleOwner: true },
+      },
+    });
+    harnesses.push(harness);
+    await harness.bureau.agents.refresh();
+    const hash = harness.bureau.agents
+      .list()
+      .find((agent) => agent.id === 'legacy')?.definitionHash;
+    expect(hash).toBeDefined();
+
+    await harness.bureau.agents.rename('legacy', 'renamed', { expectedHash: hash ?? '' });
+
+    expect(await throwingRejectionOf(readFile(join(first, 'renamed.md')))).toThrow();
+    expect(await readFile(join(second, 'renamed.md'), 'utf8')).toContain('name: Legacy');
+    const run = await harness.bureau.tasks.start('renamed', 'Use the references.');
+    await run.result();
+    expect(harness.observed.at(-1)?.systemPrompt).toContain('second owner instructions');
+    expect(harness.observed.at(-1)?.systemPrompt).not.toContain('first owner instructions');
   });
 });
 

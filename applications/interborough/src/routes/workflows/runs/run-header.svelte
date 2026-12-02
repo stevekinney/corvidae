@@ -23,14 +23,14 @@
   import type { WorkflowState } from '@lostgradient/weft';
   import { Copy, Ellipsis, MessageSquare, Play, RefreshCw, RotateCcw } from '@lucide/svelte';
 
-  import { RUN_DETAIL_COPY, RUN_PAGE_COPY } from '../../../app/copy/runs.ts';
-  import { TASK_COPY } from '../../../app/copy/tasks.ts';
-  import { showFault, showToast } from '../../../app/toast-host.svelte';
-  import type { TaskCancelAnswer, TaskCancelReceipt, TaskView } from '../../../lib/bureau-tasks.ts';
-  import { dayStamp, utcStamp } from '../../../lib/format/clock.ts';
-  import { router } from '../../../lib/router.svelte.ts';
-  import type { ScopeGate } from '../../../lib/scopes.svelte.ts';
-  import StatusLabel from '../../../lib/status-label.svelte';
+  import { RUN_DETAIL_COPY, RUN_PAGE_COPY } from '~/src/application/copy/runs.ts';
+  import { TASK_COPY } from '~/src/application/copy/tasks.ts';
+  import { showFault, showToast } from '~/src/application/toast-host.svelte';
+  import type { TaskCancelAnswer, TaskCancelReceipt, TaskView } from '~/src/lib/bureau-tasks.ts';
+  import { dayStamp, utcStamp } from '~/src/lib/format/clock.ts';
+  import { router } from '~/src/lib/router.svelte.ts';
+  import type { ScopeGate } from '~/src/lib/scopes.svelte.ts';
+  import StatusLabel from '~/src/lib/status-label.svelte';
   import {
     actionConfirmTier,
     actionLabel,
@@ -42,7 +42,7 @@
   import RunCancelNote from './run-cancel-note.svelte';
   import { durationWords } from './run-rows.ts';
   // A clause joined to the status line by a comma starts in lower case ("Running, started 40 s ago").
-  import { reasonClause } from '../../../lib/reason-clause.ts';
+  import { reasonClause } from '~/src/lib/reason-clause.ts';
 
   interface RunHeaderProps {
     runId: string;

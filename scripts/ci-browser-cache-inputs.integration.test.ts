@@ -65,10 +65,10 @@ describe.each([
     const command = manifest.scripts[script];
     if (command === undefined) throw new Error(`missing root script ${script}`);
     const directory =
-      job === 'fixtures' ? 'scripts/browser-fixtures/' : 'applications/interborough/';
+      job === 'fixtures' ? 'testing/browser-fixtures/' : 'applications/interborough/';
     const entrypoint =
       job === 'fixtures'
-        ? 'scripts/browser-fixtures/scripts/prepare-manifest.ts'
+        ? 'testing/browser-fixtures/scripts/prepare-manifest.ts'
         : 'applications/interborough/scripts/run-gated-browser-suite.ts';
     // Workspace source follows its `transit` dependency; the root has no workspace dependency on
     // its runner helpers, so those are the files this task must declare itself. `hang-guard.ts`
@@ -90,12 +90,12 @@ describe.each([
       if (!isCodeFile(path)) return false;
       if (job === 'fixtures')
         return (
-          path === 'scripts/browser-fixtures/playwright.config.ts' ||
-          path === 'scripts/browser-fixtures/scripts/prepare-manifest.ts' ||
-          path === 'scripts/browser-fixtures/scripts/build.ts' ||
-          path === 'scripts/browser-fixtures/scripts/serve.ts' ||
-          path.startsWith('scripts/browser-fixtures/src/') ||
-          (path.endsWith('.playwright.ts') && path.startsWith('scripts/browser-fixtures/tests/'))
+          path === 'testing/browser-fixtures/playwright.config.ts' ||
+          path === 'testing/browser-fixtures/scripts/prepare-manifest.ts' ||
+          path === 'testing/browser-fixtures/scripts/build.ts' ||
+          path === 'testing/browser-fixtures/scripts/serve.ts' ||
+          path.startsWith('testing/browser-fixtures/src/') ||
+          (path.endsWith('.playwright.ts') && path.startsWith('testing/browser-fixtures/tests/'))
         );
       return (
         path === 'applications/interborough/playwright.config.ts' ||

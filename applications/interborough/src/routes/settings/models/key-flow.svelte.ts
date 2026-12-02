@@ -12,12 +12,8 @@
  * the dialog is dismissed, and it is never put in a message: a refusal is worded in terms of the
  * field and the provider's status (`lib/host-providers.ts` replaces any message that held it).
  */
-import { MODELS_COPY } from '../../../app/copy/models.ts';
-import {
-  connectProvider,
-  HostProviderError,
-  testProviderKey,
-} from '../../../lib/host-providers.ts';
+import { MODELS_COPY } from '~/src/application/copy/models.ts';
+import { connectProvider, HostProviderError, testProviderKey } from '~/src/lib/host-providers.ts';
 import { providerDisplayName } from './format-model.ts';
 
 /** Where the key is in its test-then-save sequence. */

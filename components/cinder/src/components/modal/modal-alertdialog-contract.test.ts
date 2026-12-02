@@ -96,6 +96,7 @@ describe('Modal', () => {
     expect(cancelEvent.defaultPrevented).toBe(true);
     expect(openValue).toBe(true);
 
+    await fireEvent.pointerDown(dialog);
     await fireEvent.click(dialog);
     expect(openValue).toBe(true);
 

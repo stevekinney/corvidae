@@ -37,4 +37,152 @@ export default {
 
 The Worker needs Cloudflare's `nodejs_compat` compatibility flag because request context uses `AsyncLocalStorage`. Route compilation and the production build remain build-time work; the Worker only imports their generated modules and serves requests. Wrangler bundles that entry and generated output, while its assets binding owns response cache headers.
 
+### Package a Worker for Wrangler
+
+This recipe turns an installed `@lostgradient/velveteen` application into one relocatable directory: the bundled Worker, the public files, and a Wrangler configuration with relative paths. It needs no workspace link and no Cloudflare account. It was run from a fresh install of `@lostgradient/velveteen` 0.2.1 with Wrangler 4.170.0 and Bun 1.4.4.
+
+```sh
+bun add @lostgradient/velveteen svelte
+bun add --dev wrangler
+```
+
+Put the routes in `routes/` and public files in `static/`. This page counts its visits in a Durable Object:
+
+```svelte
+<!-- routes/+page.svelte -->
+<script lang="ts">
+  let { data }: { data: { durableCount: string } } = $props();
+</script>
+
+<h1>Velveteen on Workers</h1>
+<p>durable count: {data.durableCount}</p>
+
+<style>
+  h1 {
+    color: rebeccapurple;
+  }
+</style>
+```
+
+```ts
+// routes/+page.server.ts
+export const load = async ({ platform }) => {
+  const counter = platform.COUNTER.get(platform.COUNTER.idFromName("visits"));
+  const response = await counter.fetch(new Request("https://counter.invalid/"));
+  return { durableCount: await response.text() };
+};
+```
+
+The Worker entry exports the application's own SQLite-backed Durable Object class. Wrangler finds the class by this export name, so keep the export in the bundled entry. Save it as `worker.ts` at the project root:
+
+```ts
+// worker.ts
+import {
+  createApplication,
+  fetchAssetSource,
+} from "@lostgradient/velveteen/server";
+import { manifest } from "./velveteen-manifest.js";
+import { registry } from "./velveteen-registry.js";
+
+export class Counter {
+  constructor(private readonly state: DurableObjectState) {
+    state.storage.sql.exec(
+      "CREATE TABLE IF NOT EXISTS visits (id INTEGER PRIMARY KEY CHECK (id = 1), count INTEGER NOT NULL)",
+    );
+  }
+
+  async fetch(): Promise<Response> {
+    const row = this.state.storage.sql
+      .exec<{ count: number }>(
+        "INSERT INTO visits (id, count) VALUES (1, 1) ON CONFLICT (id) DO UPDATE SET count = count + 1 RETURNING count",
+      )
+      .one();
+    return new Response(String(row.count));
+  }
+}
+
+let application: ReturnType<typeof createApplication> | undefined;
+
+export default {
+  async fetch(request: Request, env: Record<string, any>): Promise<Response> {
+    application ??= createApplication({
+      generation: { directory: "", manifest },
+      registry,
+      assets: fetchAssetSource(env.ASSETS),
+      platform: env,
+    });
+    return (await application).fetch(request);
+  },
+};
+```
+
+`package.ts` builds, bundles the Worker from inside the generation (the generated registry imports server files by relative path), stages only the manifest-listed public files at the paths the manifest serves them from, and writes the configuration. Run it with `bun package.ts`:
+
+```ts
+// package.ts
+import { cp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { dirname, join } from "node:path";
+import { buildProduction } from "@lostgradient/velveteen/build";
+
+const project = import.meta.dir;
+const artifact = join(project, "artifact");
+
+const generation = await buildProduction({
+  projectDirectory: project,
+  routesDirectory: join(project, "routes"),
+  staticDirectory: join(project, "static"),
+  outputDirectory: join(project, "output"),
+});
+
+const entry = join(generation.directory, "worker.ts");
+await cp(join(project, "worker.ts"), entry);
+await rm(artifact, { recursive: true, force: true });
+const bundle = await Bun.build({
+  entrypoints: [entry],
+  outdir: join(artifact, "worker"),
+  target: "node",
+  format: "esm",
+  external: ["node:*", "cloudflare:*"],
+});
+if (!bundle.success) throw new Error(bundle.logs.join("\n"));
+
+const { assets } = JSON.parse(
+  await readFile(join(generation.directory, "manifest.json"), "utf8"),
+) as { assets: { file: string; url: string }[] };
+for (const asset of assets) {
+  const destination = join(artifact, "public", asset.url);
+  await mkdir(dirname(destination), { recursive: true });
+  await cp(join(generation.directory, asset.file), destination);
+}
+
+await writeFile(
+  join(artifact, "wrangler.json"),
+  JSON.stringify(
+    {
+      name: "velveteen-application",
+      main: "worker/worker.js",
+      compatibility_date: "2026-01-01",
+      compatibility_flags: ["nodejs_compat"],
+      assets: { directory: "public", binding: "ASSETS" },
+      durable_objects: {
+        bindings: [{ name: "COUNTER", class_name: "Counter" }],
+      },
+      migrations: [{ tag: "v1", new_sqlite_classes: ["Counter"] }],
+    },
+    null,
+    2,
+  ),
+);
+```
+
+`artifact/` is self-contained: copy it anywhere, with the project source removed. Keep the Worker bundle and `public/` as siblings, because `--no-bundle` makes Wrangler attach every module-like file beside the Worker entry. Browser files are served from `/_assets/...` and static files from their own paths; the manifest lists every public URL, so nothing else is staged. Launch it from the copy with an explicit state directory:
+
+```sh
+STATE_DIRECTORY="$HOME/.velveteen-state"
+cd artifact
+CLOUDFLARE_CF_FETCH_ENABLED=false wrangler dev --local --no-bundle --config ./wrangler.json --ip 127.0.0.1 --persist-to "$STATE_DIRECTORY"
+```
+
+`CLOUDFLARE_CF_FETCH_ENABLED=false` keeps Wrangler from fetching Cloudflare request metadata, so the launch needs neither credentials nor outbound network access. The page and each `/_assets/` file match the manifest's `bytes` and `sha256`. Stop Wrangler and start it again with the same `--persist-to` directory: the Durable Object count continues from where it stopped, because the SQLite record lives in that directory. A different or omitted `--persist-to` starts with an empty record. Do not put the log or state directory inside `artifact/`: Wrangler reloads when files beside the Worker change.
+
 The original prototype plan and evidence summaries are in [FEASIBILITY.md](./FEASIBILITY.md) and [EXECUTION.md](./EXECUTION.md).

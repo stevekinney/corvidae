@@ -7,17 +7,17 @@ import { cleanup, fireEvent, render, waitFor } from '@testing-library/svelte';
 import { afterEach, describe, expect, jest, test } from 'bun:test';
 import { flushSync, tick } from 'svelte';
 
-import { breadcrumbTrail } from '../../app/breadcrumbs.svelte.ts';
-import { CAPABILITIES_COPY } from '../../app/copy/capabilities.ts';
-import { installFetchImplementation } from '../../lib/live-source/fetch.test-support.ts';
-import { router } from '../../lib/router.svelte.ts';
+import { breadcrumbTrail } from '~/src/application/breadcrumbs.svelte.ts';
+import { CAPABILITIES_COPY } from '~/src/application/copy/capabilities.ts';
+import { installFetchImplementation } from '~/src/lib/live-source/fetch.test-support.ts';
+import QueryPage from '~/src/lib/query-page.test-harness.svelte';
+import { AGENT, bureau, landAt } from '~/src/lib/route-component.test-support.ts';
+import { router } from '~/src/lib/router.svelte.ts';
 import {
   forbiddenVisibleText,
   PATH_ALLOWED_SELECTOR,
   visibleTextOutsideCopyControls,
-} from '../../lib/visible-text-rules.ts';
-import { AGENT, bureau, landAt } from '../chat/pages.test-support.ts';
-import QueryPage from '../chat/query-page.test-harness.svelte';
+} from '~/src/lib/visible-text-rules.ts';
 import CapabilitiesPage from './index.svelte';
 
 let restore: (() => void) | undefined;

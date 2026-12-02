@@ -3,7 +3,7 @@
    * Test-only harness mounting the real Reviews route (`./index.svelte`)
    * under the Svelte context it needs at runtime (`HttpClient` via
    * `provideClient()`, a `PrincipalStore`, and a `QueryClientProvider`) —
-   * the same shape `src/app/shell/shell.svelte` provides, without booting
+   * the same shape `src/application/shell/shell.svelte` provides, without booting
    * the whole app. Mirrors the hard-coded-child pattern established by
    * `src/lib/provide-client-harness.test-harness.svelte` (a harness renders
    * ONE fixed subject, not an arbitrary snippet — snippets aren't
@@ -16,10 +16,10 @@
 
   import { QueryClient, QueryClientProvider } from '@tanstack/svelte-query';
 
-  import { provideFleetEventSource } from '../../app/engine-status.svelte.ts';
-  import { provideClient } from '../../lib/client.ts';
-  import { FleetEventSource } from '../../lib/live-source/index.ts';
-  import { providePrincipalStore, type AuthorizationScope } from '../../lib/scopes.svelte.ts';
+  import { provideFleetEventSource } from '~/src/application/engine-status.svelte.ts';
+  import { provideClient } from '~/src/lib/client.ts';
+  import { FleetEventSource } from '~/src/lib/live-source/index.ts';
+  import { providePrincipalStore, type AuthorizationScope } from '~/src/lib/scopes.svelte.ts';
   import ReviewsRoute from './index.svelte';
 
   interface ReviewsTestHarnessProps {

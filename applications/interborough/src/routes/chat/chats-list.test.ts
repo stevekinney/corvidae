@@ -7,11 +7,11 @@
 import { cleanup, fireEvent, render, waitFor, within } from '@testing-library/svelte';
 import { afterEach, describe, expect, test } from 'bun:test';
 
-import { dateLine, viewerTimeZone, zoneLabel } from '../../lib/format/clock.ts';
-import { installFetchImplementation } from '../../lib/live-source/fetch.test-support.ts';
+import { dateLine, viewerTimeZone, zoneLabel } from '~/src/lib/format/clock.ts';
+import { installFetchImplementation } from '~/src/lib/live-source/fetch.test-support.ts';
+import QueryPage from '~/src/lib/query-page.test-harness.svelte';
+import { AGENT, bureau, CONTEXT, landAt } from '~/src/lib/route-component.test-support.ts';
 import Chats from './chats.svelte';
-import { AGENT, bureau, CONTEXT, landAt } from './pages.test-support.ts';
-import QueryPage from './query-page.test-harness.svelte';
 
 let restore: (() => void) | undefined;
 afterEach(() => {
@@ -33,7 +33,8 @@ const CHATS = [
     id: 'refund',
     title: 'Please refund order 4471, it arrived damaged.',
     agentName: 'tool-runner',
-    lastMessagePreview: 'I found order 4471 ($42.00). I need your approval to refund it.',
+    lastMessagePreview:
+      'Order 4471 is $42.00, delivered Monday, and the carrier flagged it as damaged. It is inside the 30-day window, so I can refund the full amount to the original card.',
     activity: 'awaiting-input',
     updatedAt: at(0),
   },
@@ -156,7 +157,7 @@ describe('the rows (16f, 16g, 11h)', () => {
     const row = (id: string) => region.querySelector(`[data-chat="${id}"]`)?.textContent ?? '';
     expect(row('refund')).toContain('Waiting on you');
     expect(row('refund')).toContain(
-      'I found order 4471 ($42.00). I need your approval to refund it.',
+      'Order 4471 is $42.00, delivered Monday, and the carrier flagged it as damaged. It is inside the 30-day window, so I can refund the full amount to the original card.',
     );
     expect(row('release')).toContain('Waiting on you');
     expect(row('hello')).toContain('Done');

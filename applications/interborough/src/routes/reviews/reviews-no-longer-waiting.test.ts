@@ -10,18 +10,18 @@ import { cleanup, fireEvent, render } from '@testing-library/svelte';
 import { afterEach, beforeAll, beforeEach, describe, expect, jest, test } from 'bun:test';
 import { Window } from 'happy-dom';
 
-import { REVIEWS_COPY } from '../../app/copy/reviews.ts';
-import { humanWaitFixture, toolApprovalFixture } from '../../lib/bureau-fixtures.test-support.ts';
-import { StubFault } from '../../lib/bureau-stub.test-support.ts';
+import { REVIEWS_COPY } from '~/src/application/copy/reviews.ts';
+import { humanWaitFixture, toolApprovalFixture } from '~/src/lib/bureau-fixtures.test-support.ts';
+import { StubFault } from '~/src/lib/bureau-stub.test-support.ts';
 import {
   emptyBureauWorld,
   installBureauWorld,
   type BureauWorld,
   type BureauWorldStub,
-} from '../../lib/bureau-world.test-support.ts';
-import { until } from '../../lib/fake-timers.test-support.ts';
-import { router } from '../../lib/router.svelte.ts';
-import { AUTHORIZATION_SCOPES } from '../../lib/scopes.svelte.ts';
+} from '~/src/lib/bureau-world.test-support.ts';
+import { until } from '~/src/lib/fake-timers.test-support.ts';
+import { router } from '~/src/lib/router.svelte.ts';
+import { AUTHORIZATION_SCOPES } from '~/src/lib/scopes.svelte.ts';
 import { NO_LONGER_WAITING_LINGER_MILLISECONDS } from './review-items.ts';
 import Harness from './reviews-shell.test-harness.svelte';
 

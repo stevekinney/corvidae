@@ -31,16 +31,16 @@
   import { ErrorState, VisuallyHidden } from '@lostgradient/cinder';
   import { Ban } from '@lucide/svelte';
 
-  import { CONNECTION_COPY, RETRY_LABEL } from '../../app/copy/views.ts';
-  import { HOME_COPY } from '../../app/copy/home.ts';
-  import { getConnection } from '../../app/connection.svelte.ts';
-  import { dateLine, timesShowIn } from '../../lib/format/clock.ts';
+  import { CONNECTION_COPY, RETRY_LABEL } from '~/src/application/copy/views.ts';
+  import { HOME_COPY } from '~/src/application/copy/home.ts';
+  import { getConnection } from '~/src/application/connection.svelte.ts';
+  import { dateLine, timesShowIn } from '~/src/lib/format/clock.ts';
   import { useMinuteClock } from './home-clock.svelte.ts';
   import HomeCounts from './home-counts.svelte';
   import HomeFirstRun from './home-first-run.svelte';
   import HomeFocus from './home-focus.svelte';
   import { useHomeFirstRun } from './home-first-run.svelte.ts';
-  import { useChatReadiness } from '../../app/chat-readiness.svelte.ts';
+  import { useChatReadiness } from '~/src/application/chat-readiness.svelte.ts';
   import HomeLayout from './home-layout.svelte';
   import HomeLoading from './home-loading.svelte';
   import HomeNeedsAttention from './home-needs-attention.svelte';

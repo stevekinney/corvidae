@@ -1,8 +1,8 @@
 import { describe, expect, test } from 'bun:test';
 
-import type { ChatContext } from '../../lib/bureau-client.ts';
-import { contextFixture } from '../../lib/bureau-fixtures.test-support.ts';
-import type { BureauReview } from '../../lib/bureau-reviews.ts';
+import type { ChatContext } from '~/src/lib/bureau-client.ts';
+import { contextFixture } from '~/src/lib/bureau-fixtures.test-support.ts';
+import type { BureauReview } from '~/src/lib/bureau-reviews.ts';
 import { lapsedChats } from './lapsed-chats.svelte.ts';
 import {
   agentAvatarName,

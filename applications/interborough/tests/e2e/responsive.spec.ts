@@ -29,11 +29,11 @@ import { rm } from 'node:fs/promises';
 
 import { SEEDED_GOAL_RUN_IDENTIFIER } from '@lostgradient/plugin-demo';
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
-import { RUN_STEPS_RUN_ID } from '../../fixtures/run-steps-ids.ts';
-import { SCHEDULE_COPY } from '../../src/app/copy/schedules.ts';
-import { STORAGE_COPY } from '../../src/app/copy/settings.ts';
-import { WORKFLOW_COPY } from '../../src/app/copy/workflows.ts';
-import { routes } from '../../src/app/routes.ts';
+import { RUN_STEPS_RUN_ID } from '~/fixtures/run-steps-ids.ts';
+import { SCHEDULE_COPY } from '~/src/application/copy/schedules.ts';
+import { STORAGE_COPY } from '~/src/application/copy/settings.ts';
+import { WORKFLOW_COPY } from '~/src/application/copy/workflows.ts';
+import { routes } from '~/src/application/routes.ts';
 import { createAgentFile, removeAgent } from './agent-support.ts';
 import { deleteChats, newThreadId, runToEnd } from './chat-support.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
@@ -1058,16 +1058,40 @@ for (const pattern of ['/health/runs', '/workflows/:workflow/runs']) {
     await expect(revision).toBeVisible();
     const measured = await revision.evaluate((element) => {
       const style = getComputedStyle(element);
+      const wrapper = element.closest('.cinder-tooltip-wrapper') as HTMLElement | null;
+      const cell = element.closest('td') as HTMLElement | null;
       return {
+        text: element.textContent?.trim(),
         whiteSpace: style.whiteSpace,
         height: element.getBoundingClientRect().height,
         fontSize: Number.parseFloat(style.fontSize),
         clipped: element.scrollWidth > element.clientWidth,
+        revision: {
+          clientWidth: element.clientWidth,
+          scrollWidth: element.scrollWidth,
+          width: element.getBoundingClientRect().width,
+        },
+        wrapper:
+          wrapper === null
+            ? null
+            : {
+                clientWidth: wrapper.clientWidth,
+                scrollWidth: wrapper.scrollWidth,
+                width: wrapper.getBoundingClientRect().width,
+              },
+        cell:
+          cell === null
+            ? null
+            : {
+                clientWidth: cell.clientWidth,
+                scrollWidth: cell.scrollWidth,
+                width: cell.getBoundingClientRect().width,
+              },
       };
     });
     expect(measured.whiteSpace).toBe('nowrap');
     expect(measured.height).toBeLessThan(measured.fontSize * 2);
-    expect(measured.clipped).toBe(false);
+    expect(measured.clipped, `revision fit ${JSON.stringify(measured)}`).toBe(false);
   });
 }
 

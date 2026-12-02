@@ -14,10 +14,10 @@
    */
   import { Checkbox, Select, Spinner, Table } from '@lostgradient/cinder';
 
-  import { AGENT_PAGE_COPY } from '../../app/copy/agents.ts';
-  import { TOOL_APPROVALS, type ToolApproval } from '../../lib/agent-definitions.ts';
-  import { toolLine } from '../../lib/tool-line.ts';
-  import { riskLabel, tierOf } from '../capabilities/capability-presentation.ts';
+  import { AGENT_PAGE_COPY } from '~/src/application/copy/agents.ts';
+  import { TOOL_APPROVALS, type ToolApproval } from '~/src/lib/agent-definitions.ts';
+  import { toolLine } from '~/src/lib/tool-line.ts';
+  import { riskLabel, tierOf } from '~/src/routes/capabilities/capability-presentation.ts';
   import {
     accessRowHeading,
     type AccessTool,

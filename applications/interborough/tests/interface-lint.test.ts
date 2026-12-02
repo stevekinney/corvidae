@@ -13,7 +13,7 @@ import {
   collectViolations,
   PENDING_PATH,
   readEntries,
-} from '../scripts/check-interface-rules.ts';
+} from '~/scripts/check-interface-rules.ts';
 
 const PACKAGE_ROOT = join(import.meta.dir, '..');
 const ISSUE = /^COR-\d+$/;

@@ -6,23 +6,23 @@
  */
 import { HttpClient } from '@lostgradient/weft';
 
-import type { AttentionItem } from '../../lib/bureau-attention.ts';
-import type { ChatContext } from '../../lib/bureau-client.ts';
+import type { AttentionItem } from '~/src/lib/bureau-attention.ts';
+import type { ChatContext } from '~/src/lib/bureau-client.ts';
 import {
   contextFixture,
   humanWaitFixture,
   toolApprovalFixture,
-} from '../../lib/bureau-fixtures.test-support.ts';
-import type { BureauReview } from '../../lib/bureau-reviews.ts';
-import type { BureauSchedule } from '../../lib/bureau-schedules.ts';
-import { isBureauCall, StubFault, urlOf } from '../../lib/bureau-stub.test-support.ts';
+} from '~/src/lib/bureau-fixtures.test-support.ts';
+import type { BureauReview } from '~/src/lib/bureau-reviews.ts';
+import type { BureauSchedule } from '~/src/lib/bureau-schedules.ts';
+import { isBureauCall, StubFault, urlOf } from '~/src/lib/bureau-stub.test-support.ts';
 import {
   emptyBureauWorld,
   installBureauWorld,
   type BureauWorld,
   type BureauWorldStub,
-} from '../../lib/bureau-world.test-support.ts';
-import { installFetchImplementation } from '../../lib/live-source/fetch.test-support.ts';
+} from '~/src/lib/bureau-world.test-support.ts';
+import { installFetchImplementation } from '~/src/lib/live-source/fetch.test-support.ts';
 
 /** The sample world's "now": Monday, Nov 2, 10:46 AM Central time. */
 export const HOME_NOW = Date.parse('2026-11-02T10:46:00-06:00');
@@ -108,7 +108,8 @@ export const SAMPLE_CHATS: readonly ChatContext[] = [
   contextFixture('chat-refund', {
     agentName: 'tool-runner',
     title: 'Please refund order 4471, it arrived damaged.',
-    lastMessagePreview: 'I found order 4471 ($42.00). I need your approval to refund it.',
+    lastMessagePreview:
+      'Order 4471 is $42.00, delivered Monday, and the carrier flagged it as damaged. It is inside the 30-day window, so I can refund the full amount to the original card.',
     updatedAt: '2026-11-02T10:42:20-06:00',
     activity: 'awaiting-input',
   }),

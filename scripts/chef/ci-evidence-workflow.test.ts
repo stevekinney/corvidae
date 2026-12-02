@@ -146,6 +146,64 @@ describe('createCiEvidenceWorkflowReceipt', () => {
     expect(receipt.testFiles).toBeUndefined();
   });
 
+  describe('the curated fixture reports that verify-curated-build.ts writes (COR-2969)', () => {
+    // The report names the file relative to the workspace it was written in.
+    const reported = 'fixtures/curated-highlighter/artifacts.test.ts';
+    const curated = `testing/browser-fixtures/${reported}`;
+    const receiptFor = (reports: string) =>
+      createCiEvidenceWorkflowReceipt({
+        environment: environment({
+          GITHUB_EVENT_NAME: 'pull_request',
+          GITHUB_WORKFLOW_REF:
+            'stevekinney/corvidae/.github/workflows/pull-request.yml@refs/pull/17/merge',
+          VERIFICATION_REQUEST: undefined,
+          VERIFICATION_PLAN: undefined,
+          VERIFICATION_BASE: undefined,
+          CI_EVIDENCE_TEST_REPORT_DIRECTORY: reports,
+        }),
+        eventPayload: { pull_request: { base: { sha: sha('b') }, head: { sha: sha('d') } } },
+        git,
+      });
+    const writeReports = (reports: string, body: (mode: string) => string) => {
+      const directory = join(reports, 'testing', 'browser-fixtures', 'test-output', 'junit');
+      mkdirSync(directory, { recursive: true });
+      for (const mode of ['development', 'production'])
+        writeFileSync(
+          join(directory, `curated-highlighter-${mode}.xml`),
+          `<testsuites><testsuite name="${reported}" file="${reported}">${body(mode)}</testsuite></testsuites>`,
+        );
+    };
+
+    test('lists the test on its repository path once both builds passed', () => {
+      const reports = artifactFixture();
+      writeReports(
+        reports,
+        () => `<testcase name="the browser instantiates Oniguruma" file="${reported}" />`,
+      );
+      expect(receiptFor(reports).testFiles).toEqual([curated]);
+    });
+
+    test('does not list a test whose builds were skipped', () => {
+      const reports = artifactFixture();
+      writeReports(
+        reports,
+        () =>
+          `<testcase name="the browser instantiates Oniguruma" file="${reported}"><skipped /></testcase>`,
+      );
+      expect(receiptFor(reports).testFiles).toBeUndefined();
+    });
+
+    test('refuses the receipt when a build failed', () => {
+      const reports = artifactFixture();
+      writeReports(
+        reports,
+        (mode) =>
+          `<testcase name="the browser instantiates Oniguruma" file="${reported}">${mode === 'production' ? '<failure />' : ''}</testcase>`,
+      );
+      expect(() => receiptFor(reports)).toThrow(CiEvidenceWorkflowError);
+    });
+  });
+
   test('uses the push payload instead of manual dispatch values', () => {
     const receipt = createCiEvidenceWorkflowReceipt({
       environment: environment({

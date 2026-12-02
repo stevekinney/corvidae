@@ -7,6 +7,20 @@
 import { describe, expect, test } from 'bun:test';
 
 import {
+  getAgentCatalog,
+  getAgentDefinition,
+  listAgentDefinitions,
+} from '~/src/lib/agent-definitions.ts';
+import { agentSummaryOf, type AgentSummary } from '~/src/lib/bureau-client.ts';
+import { getSkillInstructions, listSkillCatalog } from '~/src/lib/bureau-skills.ts';
+import { getPlugins } from '~/src/lib/host-plugins.ts';
+import {
+  getToolSourceEditing,
+  getToolSources,
+  probeToolSource,
+  startToolSourceSignIn,
+} from '~/src/lib/host-tool-sources.ts';
+import {
   BLOCKED_AGENT_LIST,
   DELETE_BRANCH_TOOL,
   DEMO_PLUGIN,
@@ -22,21 +36,7 @@ import {
   SKILL_AGENTS,
   USED_BY_DEFINITIONS,
   USED_BY_TOOL_FIELDS,
-} from '../../../tests/e2e/capabilities-states-stubs.ts';
-import {
-  getAgentCatalog,
-  getAgentDefinition,
-  listAgentDefinitions,
-} from '../../lib/agent-definitions.ts';
-import { agentSummaryOf, type AgentSummary } from '../../lib/bureau-client.ts';
-import { getSkillInstructions, listSkillCatalog } from '../../lib/bureau-skills.ts';
-import { getPlugins } from '../../lib/host-plugins.ts';
-import {
-  getToolSourceEditing,
-  getToolSources,
-  probeToolSource,
-  startToolSourceSignIn,
-} from '../../lib/host-tool-sources.ts';
+} from '~/tests/e2e/capabilities-states-stubs.ts';
 
 /** A fetch that answers every request with `body`. */
 const answering = (body: unknown) => async () => Response.json(body);

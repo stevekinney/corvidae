@@ -1,4 +1,4 @@
-import { requireElement } from '../../../tests/dom.test-support.ts';
+import { requireElement } from '~/tests/dom.test-support.ts';
 
 /**
  * Component tests for `<ScheduleDetail>` against a REAL in-process weft
@@ -10,8 +10,8 @@ import { describe, expect, test } from 'bun:test';
 import { HttpClient } from '@lostgradient/weft';
 
 import { waitUntil } from '@lostgradient/testing/wait-until';
-import { startLiveSourceTestServer } from '../../lib/live-source/live-source-test-server.test-support.ts';
-import { router } from '../../lib/router.svelte.ts';
+import { startLiveSourceTestServer } from '~/src/lib/live-source/live-source-test-server.test-support.ts';
+import { router } from '~/src/lib/router.svelte.ts';
 import ScheduleDetailHarness from './schedule-detail-test-harness.test-harness.svelte';
 
 /**

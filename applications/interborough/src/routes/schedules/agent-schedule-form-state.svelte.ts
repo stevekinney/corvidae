@@ -14,8 +14,8 @@ import {
   scheduleUpdateFields,
 } from '@lostgradient/interborough-plugin/schedule-form';
 
-import { SCHEDULE_COPY } from '../../app/copy/schedules.ts';
-import { bureauSpecOf, type AgentScheduleUpdate } from '../../lib/bureau-schedules.ts';
+import { SCHEDULE_COPY } from '~/src/application/copy/schedules.ts';
+import { bureauSpecOf, type AgentScheduleUpdate } from '~/src/lib/bureau-schedules.ts';
 import {
   browserTimeZone,
   cadenceTimeZone,

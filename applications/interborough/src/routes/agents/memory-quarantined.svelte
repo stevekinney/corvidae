@@ -18,8 +18,8 @@
   import { Alert, Button, Callout, DescriptionList, Skeleton } from '@lostgradient/cinder';
   import { Trash2 } from '@lucide/svelte';
 
-  import { MEMORY_COPY } from '../../app/copy/memory.ts';
-  import type { Memory, MemoryFault } from '../../lib/memory-client.ts';
+  import { MEMORY_COPY } from '~/src/application/copy/memory.ts';
+  import type { Memory, MemoryFault } from '~/src/lib/memory-client.ts';
   import {
     contextLine,
     memoryTimes,

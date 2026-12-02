@@ -11,9 +11,9 @@ import type {
   HookDeliverySummary,
   HookEventKind,
   ListedHook,
-} from '../../lib/bureau-hooks.ts';
-import { ServerUnreachableError } from '../../lib/faults.ts';
-import { activityTime } from '../health/health-times.ts';
+} from '~/src/lib/bureau-hooks.ts';
+import { ServerUnreachableError } from '~/src/lib/faults.ts';
+import { activityTime } from '~/src/routes/health/health-times.ts';
 import { HOOKS_COPY } from './hook-copy.ts';
 import { editorSentence, whenSummary } from './hook-editor-presentation.ts';
 import {
@@ -125,6 +125,17 @@ const attempt = (overrides: Partial<HookDelivery['attempts'][number]>) => ({
 });
 
 describe('an event in plain words', () => {
+  test('gives the picker compact catalog-derived scope metadata', () => {
+    const meta = Object.fromEntries(
+      eventChoices(KINDS, 'webhook').map((choice) => [choice.value, choice.meta]),
+    );
+    expect(meta).toMatchObject({
+      'session.created': 'Any agent',
+      'review.requested': 'Any agent / workflow / schedule',
+      'notification.created': 'System-wide',
+    });
+  });
+
   test('reads a kind as a sentence, and names a chat a chat', () => {
     expect(eventWords('goal.attempt.started')).toBe('Goal attempt started');
     expect(eventWords('run.abort-settled')).toBe('Run abort settled');
@@ -155,6 +166,7 @@ describe('an event in plain words', () => {
     expect(choices.find((choice) => choice.value === 'review.requested')).toEqual({
       value: 'review.requested',
       label: 'A review is waiting',
+      meta: 'Any agent / workflow / schedule',
       description: '',
       group: 'Reviews',
       disabled: false,
@@ -210,6 +222,7 @@ describe('the run outcome events (COR-2095, canvas row 84p)', () => {
     expect(choice).toEqual({
       value: 'run.error',
       label: 'A run fails',
+      meta: 'Any agent / workflow / schedule',
       description: '',
       group: 'Runs',
       disabled: false,
@@ -708,6 +721,7 @@ describe('a plugin’s event kinds (COR-2226)', () => {
       value: 'reports:digest-ready',
       label: 'Digest ready',
       code: 'reports:digest-ready',
+      meta: 'System-wide',
       description: '',
       group: 'Weekly reports',
       disabled: false,

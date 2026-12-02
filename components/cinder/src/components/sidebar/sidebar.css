@@ -353,6 +353,21 @@
     .cinder-side-navigation-item[data-cinder-has-icon]
     :is(.cinder-side-navigation-item__count, .cinder-side-navigation-item__dot) {
     inset-block-start: var(--cinder-space-1-5);
-    inset-inline-end: calc(50% - 1.25rem);
+  }
+  .cinder-sidebar[data-cinder-collapsed][data-cinder-rail-labels]
+    .cinder-side-navigation-item[data-cinder-has-icon]
+    :is(.cinder-side-navigation-item__count, .cinder-side-navigation-item__dot):where(
+      :not([dir='rtl'], [dir='rtl'] *),
+      [dir='rtl'] [dir='ltr'],
+      [dir='rtl'] [dir='ltr'] *
+    ) {
+    right: calc(50% - 1.25rem);
+  }
+  .cinder-sidebar[data-cinder-collapsed][data-cinder-rail-labels]
+    .cinder-side-navigation-item[data-cinder-has-icon]
+    :is(.cinder-side-navigation-item__count, .cinder-side-navigation-item__dot):where(
+      :is([dir='rtl'], [dir='rtl'] *):not([dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *)
+    ) {
+    left: calc(50% - 1.25rem);
   }
 }

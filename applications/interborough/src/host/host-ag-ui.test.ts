@@ -10,7 +10,7 @@ import { join } from 'node:path';
 import {
   createRegenerationProofAgent,
   REMEMBER_APPROVAL_AGENT,
-} from '../../tests/e2e/regeneration-proof-agent.ts';
+} from '~/tests/e2e/regeneration-proof-agent.ts';
 import { enableDemoPlugin } from './demo-plugin-home.ts';
 import { startHost, type Host } from './host.ts';
 

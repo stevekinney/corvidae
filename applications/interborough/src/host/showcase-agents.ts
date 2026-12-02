@@ -43,17 +43,17 @@ import {
 
 /**
  * The identifiers of the six built-in agents, in the order the sample world lists them, which is
- * the order a new chat offers them in. Workflow author is built from the Bureau's own tools, which
- * exist only once the Bureau does, so the Bureau lists it after the agents built up front; Echo and
- * Model switcher are registered the same way, after it, to keep this order.
+ * the order a new chat offers them in. The three Bureau-tool agents have no sample activity, so
+ * their registration order makes their stable last-activity tie readable as Model switcher,
+ * Workflow author and Echo.
  */
 export const SHOWCASE_AGENT_IDENTIFIERS = [
   'assistant',
   'tool-runner',
   'request-human-input',
+  'model-switcher',
   'workflow-author',
   'echo',
-  'model-switcher',
 ] as const;
 
 /** The identifier of one of the six built-in agents of {@link SHOWCASE_AGENT_IDENTIFIERS}. */
@@ -139,12 +139,19 @@ export const SHOWCASE_ORDERS: Readonly<
       readonly shipped?: string;
       /** What the order is flagged for, when something is (the refund chat's order 4471). */
       readonly flagged?: string;
+      /** The full-refund window that makes the sample's damaged order eligible. */
+      readonly refundWindowDays?: number;
     }
   >
 > = {
   '4398': { totalCents: 2725, delivered: 'Oct 28' },
   '4468': { totalCents: 1800, shipped: 'Oct 27', delivered: 'Oct 29' },
-  '4471': { totalCents: 4200, delivered: 'Monday', flagged: 'damaged' },
+  '4471': {
+    totalCents: 4200,
+    delivered: 'Monday',
+    flagged: 'damaged',
+    refundWindowDays: 30,
+  },
   '4472': { totalCents: 1850, delivered: 'Oct 30' },
 };
 
@@ -405,7 +412,7 @@ export function showcaseToolRunnerGenerate(pacing: ShowcasePacing = {}): Generat
           { orderId, cents: order?.totalCents ?? 0, reason: SHOWCASE_REFUND_REASON },
           refundId,
         ),
-        content: order === undefined ? '' : toolRunnerRefundAsk(orderId, order.totalCents),
+        content: order === undefined ? '' : toolRunnerRefundAsk(orderId, order),
       };
     }
     await pace('lookup');
@@ -701,15 +708,6 @@ export function showcaseBuiltInAgents(
     },
     // Listed after the agents above, in this order (`SHOWCASE_AGENT_IDENTIFIERS`).
     withBureauTools: {
-      'workflow-author': (tools) => showcaseWorkflowAuthor(tools, scripts['workflow-author']),
-      echo: () =>
-        createAgent({
-          name: 'echo',
-          description: 'Repeats the last message it was sent.',
-          examples: ['Hello echo, say this back'],
-          generate: scripts.echo,
-          stopWhen: stopWhen.noToolCalls(),
-        }),
       'model-switcher': () =>
         createAgent({
           name: 'model-switcher',
@@ -717,6 +715,15 @@ export function showcaseBuiltInAgents(
           examples: ['Which model are you?'],
           generate: scripts['model-switcher'],
           allowedCandidates: SHOWCASE_MODEL_SWITCHER_MODELS,
+          stopWhen: stopWhen.noToolCalls(),
+        }),
+      'workflow-author': (tools) => showcaseWorkflowAuthor(tools, scripts['workflow-author']),
+      echo: () =>
+        createAgent({
+          name: 'echo',
+          description: 'Repeats the last message it was sent.',
+          examples: ['Hello echo, say this back'],
+          generate: scripts.echo,
           stopWhen: stopWhen.noToolCalls(),
         }),
     },

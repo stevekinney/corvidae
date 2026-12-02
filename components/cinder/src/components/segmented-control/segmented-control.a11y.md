@@ -97,6 +97,10 @@ The distinction matters for assistive technology:
 
 If you find yourself wanting selection state on a `button-group`, you want `segmented-control`. If you find yourself wanting independent actions in a `segmented-control`, you want `button-group`.
 
+## Touch Target
+
+Under a coarse pointer, each horizontal option's 44px hit area stays inside the scroll box without changing its painted height. Padding makes room for the hit area and a matching negative margin preserves the layout. The selected tab in a tablist draws its indicator in place of the extended hit area.
+
 ## Spacing
 
 `spacing="compact"` changes only the inline padding of an attached horizontal option, from 12px to 8px. It adds no role, state or name, and it leaves the 44px touch target of each option under a coarse pointer as it was. Check that a compact label still reads clearly beside the separator at 200% text zoom, where the options scroll sideways rather than wrap.

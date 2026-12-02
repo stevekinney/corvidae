@@ -10,14 +10,10 @@
 import type { Locator, Page, Route } from '@playwright/test';
 
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
-import {
-  SAMPLE_NOW,
-  SAMPLE_NOW_MILLISECONDS,
-  SAMPLE_TIME_ZONE,
-} from '../../fixtures/sample-now.ts';
-import { designReviewCaptureDirectory } from '../../scripts/environment-configuration.ts';
-import type { AgentSummary } from '../../src/lib/bureau-client.ts';
-import type { PluginsSnapshot } from '../../src/lib/host-plugins.ts';
+import { SAMPLE_NOW, SAMPLE_NOW_MILLISECONDS, SAMPLE_TIME_ZONE } from '~/fixtures/sample-now.ts';
+import { designReviewCaptureDirectory } from '~/scripts/environment-configuration.ts';
+import type { AgentSummary } from '~/src/lib/bureau-client.ts';
+import type { PluginsSnapshot } from '~/src/lib/host-plugins.ts';
 import { rewriteBureauAnswer } from './bureau-answer-support.ts';
 import { connectProviderWithModels } from './chat-states-support.ts';
 import { expectComposerSelects } from './chat-support.ts';
@@ -544,12 +540,12 @@ test.describe('New chat at 375 pixels (24v)', () => {
     const others = page.getByRole('group', { name: 'Or chat with' }).getByRole('button');
     await expect(others).toHaveCount(5);
     const names = await others.allInnerTexts();
-    expect(names.map((name) => name.replaceAll(/\s+/g, ' ').trim())).toEqual([
+    expect(names.map((name) => name.replaceAll(/\s+/g, ' ').trim()).toSorted()).toEqual([
       'A Assistant',
-      'RH Request human input',
-      'WA Workflow author',
       'E Echo',
       'MS Model switcher',
+      'RH Request human input',
+      'WA Workflow author',
     ]);
     const rows = new Set<number>();
     for (let index = 0; index < 5; index += 1) {

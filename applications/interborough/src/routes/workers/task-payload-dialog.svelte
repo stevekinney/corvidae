@@ -8,10 +8,10 @@
    */
   import { Alert, EmptyState, Modal, PayloadInspector, Skeleton } from '@lostgradient/cinder';
 
-  import { getClient } from '../../lib/client.ts';
-  import { faultTreatment } from '../../lib/faults.ts';
-  import { formatBytes } from '../../lib/format/index.ts';
-  import { getPrincipalStore, isForbidden, scopeReason } from '../../lib/scopes.svelte.ts';
+  import { getClient } from '~/src/lib/client.ts';
+  import { faultTreatment } from '~/src/lib/faults.ts';
+  import { formatBytes } from '~/src/lib/format/index.ts';
+  import { getPrincipalStore, isForbidden, scopeReason } from '~/src/lib/scopes.svelte.ts';
   import PanelFault from './panel-fault.svelte';
   import { WORKER_COPY } from './worker-copy.ts';
   import { deadLetterQuery } from './workers-data.ts';

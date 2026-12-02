@@ -30,7 +30,8 @@ function relativeImportsOf(file: string): string[] {
   const source = readFileSync(file, 'utf8').replace(/^#!.*/, '');
   const resolved: string[] = [];
   for (const { path } of transpiler.scanImports(source)) {
-    if (!path.startsWith('.')) continue;
+    // A relative or `~/`-aliased specifier names a file of this workspace.
+    if (!path.startsWith('.') && !path.startsWith('~/')) continue;
     try {
       resolved.push(Bun.resolveSync(path, dirname(file)));
     } catch {

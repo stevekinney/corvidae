@@ -10,11 +10,11 @@
   import { createQuery } from '@tanstack/svelte-query';
   import { MediaQuery } from 'svelte/reactivity';
 
-  import { API_REFERENCE_COPY } from '../../../app/copy/api-reference.ts';
-  import { getClient } from '../../../lib/client.ts';
-  import { getHostPaths } from '../../../lib/host-paths.ts';
-  import { queryKeys } from '../../../lib/query.ts';
-  import { discoveryDocumentUrl, discoveryOrigin } from '../../system/discovery-client.ts';
+  import { API_REFERENCE_COPY } from '~/src/application/copy/api-reference.ts';
+  import { getClient } from '~/src/lib/client.ts';
+  import { getHostPaths } from '~/src/lib/host-paths.ts';
+  import { queryKeys } from '~/src/lib/query.ts';
+  import { discoveryDocumentUrl, discoveryOrigin } from '~/src/routes/system/discovery-client.ts';
 
   const client = getClient();
   const copy = API_REFERENCE_COPY.discovery;

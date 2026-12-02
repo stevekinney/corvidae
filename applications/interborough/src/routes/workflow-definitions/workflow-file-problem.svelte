@@ -7,9 +7,9 @@
    */
   import { Alert, Button } from '@lostgradient/cinder';
 
-  import { WORKFLOW_COPY } from '../../app/copy/workflows.ts';
-  import { keyedByOccurrence } from '../../lib/list-keys.ts';
-  import type { WorkflowProblem } from '../../lib/workflow-files.ts';
+  import { WORKFLOW_COPY } from '~/src/application/copy/workflows.ts';
+  import { keyedByOccurrence } from '~/src/lib/list-keys.ts';
+  import type { WorkflowProblem } from '~/src/lib/workflow-files.ts';
   import type { JsonProblem } from '@lostgradient/bureau/workflow-json';
   import { problemSentence } from './workflow-source.ts';
 

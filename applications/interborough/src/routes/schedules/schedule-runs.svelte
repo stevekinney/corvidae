@@ -26,12 +26,12 @@
   import type { ScheduleSummary } from '@lostgradient/weft';
   import { createQueries, createQuery } from '@tanstack/svelte-query';
 
-  import { getConnection } from '../../app/connection.svelte.ts';
-  import { SCHEDULE_COPY } from '../../app/copy/schedules.ts';
-  import { getClient } from '../../lib/client.ts';
-  import { getPrincipalStore, principalQueryScope } from '../../lib/scopes.svelte.ts';
-  import { faultTreatment } from '../../lib/faults.ts';
-  import { router } from '../../lib/router.svelte.ts';
+  import { getConnection } from '~/src/application/connection.svelte.ts';
+  import { SCHEDULE_COPY } from '~/src/application/copy/schedules.ts';
+  import { getClient } from '~/src/lib/client.ts';
+  import { getPrincipalStore, principalQueryScope } from '~/src/lib/scopes.svelte.ts';
+  import { faultTreatment } from '~/src/lib/faults.ts';
+  import { router } from '~/src/lib/router.svelte.ts';
   import { browserTimeZone } from './cadence.ts';
   import FaultBanner from './fault-banner.svelte';
   import { SCHEDULE_MISSED_FIRE_LIMIT } from './past-runs-model.ts';

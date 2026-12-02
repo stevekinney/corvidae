@@ -4,7 +4,7 @@
  * switched from Haiku to Sonnet keeps its earlier replies under Haiku. A reply the Bureau recorded
  * no model for (a scripted agent's, or one written before the Bureau kept it) names none.
  */
-import type { AgentModelChoice } from '../../lib/bureau-client.ts';
+import type { AgentModelChoice } from '~/src/lib/bureau-client.ts';
 import { modelDisplayName } from './agent-model.ts';
 
 /**

@@ -6,13 +6,13 @@
 import { cleanup, render } from '@testing-library/svelte';
 import { afterEach, describe, expect, test } from 'bun:test';
 
-import { COST_COPY } from '../../../app/copy/cost.ts';
+import { COST_COPY } from '~/src/application/copy/cost.ts';
 import {
   goalAttemptFixture,
   goalFixture,
   taskFixture,
-} from '../../../lib/bureau-fixtures.test-support.ts';
-import type { TaskView } from '../../../lib/bureau-tasks.ts';
+} from '~/src/lib/bureau-fixtures.test-support.ts';
+import type { TaskView } from '~/src/lib/bureau-tasks.ts';
 import RunListRow from './run-list-row.svelte';
 import { buildRunRows, runListRows, type RunRow } from './run-rows.ts';
 

@@ -795,7 +795,10 @@ export class Engine<
     getInternals(this).workflowTypesByHandler = new WeakMap();
     const storage = resolveEngineStorage(options);
     const getNow = options?.getNow ?? Date.now;
-    const resolvedOptions = resolveEngineOptions(storage, options, getNow);
+    const resolvedOptions = {
+      ...resolveEngineOptions(storage, options, getNow),
+      generateWorkflowId: options?.generateWorkflowId,
+    };
     const strategyBundle = createExecutionStrategyBundle({
       options,
       getNow,

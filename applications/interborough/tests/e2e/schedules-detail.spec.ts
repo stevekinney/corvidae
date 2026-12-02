@@ -18,8 +18,8 @@
 import type { Page, Route } from '@playwright/test';
 
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
-import { SAMPLE_NOW, SAMPLE_TIME_ZONE } from '../../fixtures/sample-now.ts';
-import { readSampleWorldRecords } from '../../fixtures/sample-world-records.ts';
+import { SAMPLE_NOW, SAMPLE_TIME_ZONE } from '~/fixtures/sample-now.ts';
+import { readSampleWorldRecords } from '~/fixtures/sample-world-records.ts';
 import { assertedWidths } from './asserted-widths.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { E2E_SHOWCASE_URL } from './e2e-constants.ts';
@@ -566,10 +566,12 @@ for (const width of WIDTHS) {
     await expect(list.getByRole('button', { name: /^Skip / })).toHaveCount(3);
     for (let index = 0; index < 3; index += 1) {
       await expect(upcoming.nth(index).getByRole('button', { name: /^Skip / })).toBeVisible();
+      await expect(upcoming.nth(index).locator('.cinder-timeline-item__marker')).toBeVisible();
     }
 
     // The Now marker splits upcoming from past, with the time the page reads.
     const now = list.locator('li[data-cinder-kind="now"]');
+    await expect(now).toBeVisible();
     await expect(now).toContainText('Now');
     await expect(now).toContainText('Mon Nov 2, 10:46 AM');
 
@@ -583,19 +585,67 @@ for (const width of WIDTHS) {
       'Daylight saving time ended Nov 1',
     );
 
-    // The one past run is a status-first row that links to the run, with how long it took.
+    // The one past row links to the run and shows its status and how long it took.
     const done = list.locator('li[data-cinder-kind="run"]');
     await expect(done).toHaveCount(1);
     await expect(done).toContainText('Done');
-    await expect(done).toContainText('Thu Oct 29, 4:00 AM');
-    await expect(done).toContainText('14 s');
-    await expect(done.getByRole('link')).toHaveAttribute('href', /\/runs\/.+/);
+    await expect(done.getByRole('img', { name: 'Done' })).toBeVisible();
+    const pastTime = done.locator('time');
+    await expect(pastTime).toBeVisible();
+    await expect(pastTime).toHaveText('Thu Oct 29, 4:00 AM');
+    const duration = done.getByText('14 s', { exact: true });
+    await expect(duration).toBeVisible();
+    const runLink = done.getByRole('link');
+    await expect(runLink).toBeVisible();
+    await expect(runLink).toHaveAttribute('href', /\/runs\/.+/);
 
     await captureForDesignReview(page, {
       route: '/schedules/:schedule',
       state: 'daily summary runs',
       source: SOURCE,
     });
+
+    // Read the text Ranges together. Cell edges can agree while their text is inset or offset.
+    const { upcomingDates, pastDate, durationText, pageWidth, scrollWidth } = await list.evaluate(
+      (element) => {
+        function textBox(text: Element) {
+          const range = document.createRange();
+          range.selectNodeContents(text);
+          const { x, y, width, height } = range.getBoundingClientRect();
+          return { x, y, width, height };
+        }
+
+        const past = element.querySelector(':scope > li[data-cinder-kind="run"]');
+        const date = past?.querySelector('time');
+        const duration = past?.querySelector('.cinder-timeline-item__duration');
+        if (!date || !duration) throw new Error('Expected a past run date and duration');
+        return {
+          upcomingDates: Array.from(
+            element.querySelectorAll(':scope > li[data-cinder-tone="pending"] time'),
+            textBox,
+          ),
+          pastDate: textBox(date),
+          durationText: textBox(duration),
+          pageWidth: document.documentElement.clientWidth,
+          scrollWidth: document.documentElement.scrollWidth,
+        };
+      },
+    );
+    expect(upcomingDates).toHaveLength(3);
+    for (const box of [...upcomingDates, pastDate, durationText]) {
+      expect(box.width).toBeGreaterThan(0);
+      expect(box.height).toBeGreaterThan(0);
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(pageWidth);
+    }
+    expect(scrollWidth).toBeLessThanOrEqual(pageWidth);
+    if (width === 1280) {
+      const dateEdges = [...upcomingDates, pastDate].map(({ x }) => x);
+      expect(Math.max(...dateEdges) - Math.min(...dateEdges)).toBeLessThanOrEqual(0.5);
+      const dateCenter = pastDate.y + pastDate.height / 2;
+      const durationCenter = durationText.y + durationText.height / 2;
+      expect(Math.abs(dateCenter - durationCenter)).toBeLessThanOrEqual(1);
+    }
 
     // Open, the band lists each miss in the viewer's zone and offers one run, not four; the break
     // moves inside it, between the misses either side of the change, and the Done run follows.

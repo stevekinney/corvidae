@@ -8,8 +8,8 @@
    */
   import { Callout } from '@lostgradient/cinder';
 
-  import { keyedByOccurrence } from '../../lib/list-keys.ts';
-  import { compatibilityReasonLabel } from '../system/compatibility-verdict.ts';
+  import { keyedByOccurrence } from '~/src/lib/list-keys.ts';
+  import { compatibilityReasonLabel } from '~/src/routes/system/compatibility-verdict.ts';
   import type { ContractFailure } from './contract-verification.ts';
 
   interface ContractFailureNoticeProps {

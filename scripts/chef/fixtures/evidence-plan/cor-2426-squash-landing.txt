@@ -1,11 +1,11 @@
 applications/interborough/scripts/design-review-capture.test.ts
 applications/interborough/scripts/design-review-capture.ts
-applications/interborough/src/app/copy/agents.ts
-applications/interborough/src/app/copy/chat.ts
-applications/interborough/src/app/copy/memory.ts
-applications/interborough/src/app/copy/reviews.ts
-applications/interborough/src/app/view-frame.test.ts
-applications/interborough/src/app/views.ts
+applications/interborough/src/application/copy/agents.ts
+applications/interborough/src/application/copy/chat.ts
+applications/interborough/src/application/copy/memory.ts
+applications/interborough/src/application/copy/reviews.ts
+applications/interborough/src/application/view-frame.test.ts
+applications/interborough/src/application/views.ts
 applications/interborough/src/host/host-route-policy.test.ts
 applications/interborough/src/host/host.test.ts
 applications/interborough/src/host/scope-gate.ts

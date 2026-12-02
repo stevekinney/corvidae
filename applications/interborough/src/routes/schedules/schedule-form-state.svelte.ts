@@ -3,7 +3,7 @@
  * binding, see `overlap-policy.ts`'s doc for why its consequence COPY isn't). A schedule is made on
  * `new-schedule.svelte`, which holds its own draft; this is what the edit page changes. A plain
  * rune-backed class (`.svelte.ts`, no component coupling) so validation and payload-building are
- * unit-testable without a DOM, matching `src/app/notifications.svelte.ts`'s /
+ * unit-testable without a DOM, matching `src/application/notifications.svelte.ts`'s /
  * `src/lib/scopes.svelte.ts`'s class store pattern.
  */
 import type { ScheduleValue } from '@lostgradient/cinder';

@@ -6,7 +6,7 @@
  */
 import type { FailureCategory, WorkflowStatus } from '@lostgradient/weft';
 
-import type { WorkflowAggregateGroupBy } from '../../../lib/query.ts';
+import type { WorkflowAggregateGroupBy } from '~/src/lib/query.ts';
 
 /** `weft.workflows.aggregate`'s wire `groupBy` shape (Appendix A) — the fixed literals pass through; an attribute dimension is `{ attribute: name }`, not a template string. */
 export type AggregateGroupByWire = 'status' | 'type' | 'failureCategory' | { attribute: string };

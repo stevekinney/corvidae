@@ -6,8 +6,8 @@
    */
   import { untrack } from 'svelte';
 
-  import { router } from '../../lib/router.svelte.ts';
-  import WorkflowList from '../workflows/list/workflow-list.svelte';
+  import { router } from '~/src/lib/router.svelte.ts';
+  import WorkflowList from '~/src/routes/workflows/list/workflow-list.svelte';
 
   // One page belongs to one type: the outlet mounts a new page when the path changes.
   const type = untrack(() => router.current.params['workflow'] ?? '');

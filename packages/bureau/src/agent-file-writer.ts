@@ -15,6 +15,8 @@
  * @module agent-file-writer
  */
 
+import { createHash } from 'node:crypto';
+
 import {
   AGENT_FILE_SIZE_LIMIT,
   AGENT_REFERENCE_SIZE_LIMIT,
@@ -50,11 +52,25 @@ export interface AgentFileWriterDependencies {
     id: string,
     definition: AgentFileDefinition,
     before?: AgentFileDefinition,
+    referenceDefinitionId?: string,
   ): AgentFileProblem | undefined | Promise<AgentFileProblem | undefined>;
   /** The definition as the source holds it now, read from the source and not from the last scan. */
   read(id: string): Promise<DefinitionEntry | undefined>;
   /** Reload the source after a write; resolves once the catalog reflects it, rejects if it cannot. */
   refresh(): Promise<void>;
+  /** Refuses a managed source write while a durable saved-ID cutover owns this identifier. */
+  assertWriteAllowed?(id: string): Promise<void>;
+  /**
+   * Takes the durable admission that fences a managed source CAS from a saved-ID reservation.
+   * External source edits do not use this path and remain ordinary source conflicts.
+   */
+  admitSourceWrite?(id: string): Promise<() => Promise<void>>;
+  /**
+   * Returns the hash of a completed rename's exact source marker when this
+   * create may atomically replace it. Any other existing file remains owned
+   * by its writer and is treated as an ordinary create conflict.
+   */
+  reclaimRetirementMarker?(id: string): Promise<string | undefined>;
   /**
    * Called before a write reaches the source, with the hash the bytes will have and who is saving
    * them (COR-1815), so the version the catalog records for that hash names the saver and not the
@@ -80,6 +96,12 @@ export interface AgentFileWriteResult {
   readonly hash: string;
 }
 
+/** A UTF-8 reference document staged with a saved agent definition. */
+export interface AgentReferenceDocument {
+  readonly path: string;
+  readonly text: string;
+}
+
 export interface AgentFileWriter {
   /** The file's text and hash, or `undefined` when there is no such file. */
   read(id: string): Promise<{ readonly hash: string; readonly text: string } | undefined>;
@@ -101,6 +123,39 @@ export interface AgentFileWriter {
   delete(
     id: string,
     options: { readonly expectedHash: string; readonly dryRun?: boolean | undefined },
+  ): Promise<AgentFileWriteResult>;
+  /**
+   * Publish the unchanged bytes of `from` at a previously absent `to`, fenced
+   * on `from` and on absence of `to`.  A saved-ID executor calls this only
+   * after its durable intent has hidden `to` from discovery; this primitive
+   * never uses the filesystem rename operation, which overwrites a target.
+   */
+  publishRenameTarget(
+    from: string,
+    to: string,
+    options: {
+      readonly expectedHash: string;
+      readonly savedBy?: string | undefined;
+      readonly target?: NonNullable<
+        import('./agent-id-rename-store').AgentIdRenameRecord['target']
+      >;
+    },
+  ): Promise<AgentFileWriteResult>;
+  /** Preflight and freeze an edited target before a durable ID-change reservation. */
+  prepareRenameTarget(
+    from: string,
+    to: string,
+    options: {
+      readonly expectedHash: string;
+      readonly inputHash: string;
+      readonly definition: AgentFileDefinitionInput;
+      readonly referenceDocuments?: readonly AgentReferenceDocument[] | undefined;
+    },
+  ): Promise<NonNullable<import('./agent-id-rename-store').AgentIdRenameRecord['target']>>;
+  /** Retire the old source after every dependent reference has cut over. */
+  retireRenameSource(
+    id: string,
+    options: { readonly expectedHash: string },
   ): Promise<AgentFileWriteResult>;
   /**
    * COR-1873 — copy the plugin agent `id` (`plugin:name`) into the owner's source as `name.md`,
@@ -196,17 +251,27 @@ export function createAgentFileWriter(dependencies: AgentFileWriterDependencies)
     expectedHash: string | null,
     savedBy: string | undefined,
     confirmed?: () => void,
+    cutoverWrite = false,
+    renameFrom?: string,
   ): Promise<AgentFileWriteResult> {
+    if (!cutoverWrite) await dependencies.assertWriteAllowed?.(id);
+    const releaseAdmission = cutoverWrite ? undefined : await dependencies.admitSourceWrite?.(id);
     // Declared before the source sees the bytes: a watcher that scans the new file in the gap
     // between the write and this call would otherwise record it as an edit made outside the writer.
     const endSave = dependencies.expectSave?.(id, hashAgentFileBytes(bytes), savedBy);
     try {
-      const written = await throughSource(() => source.write(id, bytes, { expectedHash }));
+      const written = await throughSource(() =>
+        source.write(id, bytes, {
+          expectedHash,
+          ...(renameFrom === undefined ? {} : { renameFrom }),
+        }),
+      );
       confirmed?.();
       await dependencies.refresh();
       return { id, hash: written.hash };
     } finally {
       endSave?.();
+      await releaseAdmission?.();
     }
   }
 
@@ -289,6 +354,7 @@ export function createAgentFileWriter(dependencies: AgentFileWriterDependencies)
     id: string,
     bytes: Uint8Array,
     before?: AgentFileDefinition,
+    options: { readonly skipReferences?: boolean; readonly referenceDefinitionId?: string } = {},
   ): Promise<void> {
     if (bytes.length > AGENT_FILE_SIZE_LIMIT) {
       refuse({
@@ -305,8 +371,75 @@ export function createAgentFileWriter(dependencies: AgentFileWriterDependencies)
           : { code: 'not-utf8', message: 'The agent file is not valid UTF-8.' },
       );
     }
-    const problem = await dependencies.validate(id, parsed.file.definition, before);
+    const definition = options.skipReferences
+      ? resolveAgentFileDefinition(id, {
+          ...agentFileInputOf(parsed.file.definition),
+          references: null,
+        })
+      : parsed.file.definition;
+    const problem = await dependencies.validate(
+      id,
+      definition,
+      before,
+      options.referenceDefinitionId,
+    );
     if (problem !== undefined) refuse(problem);
+  }
+
+  async function writeRenameReferences(
+    id: string,
+    definition: AgentFileDefinition,
+    documents: readonly AgentReferenceDocument[],
+    referenceDefinitionId?: string,
+  ): Promise<void> {
+    if (documents.length === 0) return;
+    if (source.writeSibling === undefined) {
+      throw new AgentFileError(
+        'agent-file-read-only',
+        `The agent file for "${id}" cannot add reference documents.`,
+      );
+    }
+    const references = new Set(definition.references ?? []);
+    const paths = new Set<string>();
+    for (const document of documents) {
+      const bytes = new TextEncoder().encode(document.text);
+      const digest = createHash('sha256').update(bytes).digest('hex');
+      const prefix = `references/${id}/${digest}/`;
+      if (!document.path.startsWith(prefix) || document.path.slice(prefix.length) === '') {
+        throw new AgentFileError(
+          'invalid-frontmatter',
+          `A staged reference document must be under ${JSON.stringify(`references/${id}/`)} with its content digest and one filename.`,
+        );
+      }
+      if (!references.has(document.path) || paths.has(document.path)) {
+        throw new AgentFileError(
+          'invalid-frontmatter',
+          `The staged reference document ${JSON.stringify(document.path)} must be listed once in references.`,
+        );
+      }
+      paths.add(document.path);
+    }
+    for (const document of documents) {
+      const bytes = new TextEncoder().encode(document.text);
+      try {
+        await source.writeSibling(document.path, bytes, {
+          definitionId: referenceDefinitionId ?? id,
+        });
+      } catch (error) {
+        if (!(error instanceof SourceConflictError) || error.expectedHash !== null) throw error;
+        const existing = await source.readSibling(document.path, {
+          limit: bytes.byteLength,
+          definitionId: referenceDefinitionId ?? id,
+        });
+        if (
+          existing.kind !== 'found' ||
+          existing.bytes.byteLength !== bytes.byteLength ||
+          !existing.bytes.every((byte, index) => byte === bytes[index])
+        ) {
+          throw error;
+        }
+      }
+    }
   }
 
   return {
@@ -476,6 +609,73 @@ export function createAgentFileWriter(dependencies: AgentFileWriterDependencies)
           }
           return { id, hash: expectedHash };
         }
+        await dependencies.assertWriteAllowed?.(id);
+        const releaseAdmission = await dependencies.admitSourceWrite?.(id);
+        try {
+          await throughSource(() => source.delete(id, { expectedHash }));
+          await dependencies.refresh();
+          return { id, hash: expectedHash };
+        } finally {
+          await releaseAdmission?.();
+        }
+      });
+    },
+
+    publishRenameTarget(from, to, { expectedHash, savedBy, target }) {
+      return exclusive(async () => {
+        checkIdentifier(from);
+        checkIdentifier(to);
+        const bytes =
+          target === undefined
+            ? await readExisting(from, expectedHash)
+            : new TextEncoder().encode(target.text);
+        if (target !== undefined && hashAgentFileBytes(bytes) !== target.hash) {
+          throw new AgentFileError(
+            'agent-file-unreadable',
+            `The saved target for "${to}" no longer has its journaled hash.`,
+          );
+        }
+        const parsed = parseAgentFile(to, decodeAgentFile(bytes) ?? '');
+        if (parsed.ok && target !== undefined) {
+          await checkWritable(to, bytes, undefined, {
+            skipReferences: true,
+            referenceDefinitionId: from,
+          });
+          await writeRenameReferences(to, parsed.file.definition, target.referenceDocuments, from);
+        }
+        await checkWritable(to, bytes, undefined, { referenceDefinitionId: from });
+        return replace(to, bytes, null, savedBy, undefined, true, from);
+      });
+    },
+
+    prepareRenameTarget(from, to, { expectedHash, inputHash, definition, referenceDocuments }) {
+      return exclusive(async () => {
+        checkIdentifier(from);
+        checkIdentifier(to);
+        const current = await readExisting(from, expectedHash);
+        const text = decodeAgentFile(current);
+        const parsed = text === undefined ? undefined : parseAgentFile(from, text);
+        if (parsed === undefined || !parsed.ok) {
+          throw new AgentFileError(
+            'agent-file-unreadable',
+            `The file for "${from}" cannot be read as an agent file, so its identifier cannot be changed.`,
+            parsed?.ok === false ? parsed.problem : undefined,
+          );
+        }
+        const bytes = serializeUpdatedAgentFile(to, parsed.file, definition) ?? current;
+        await checkWritable(to, bytes, parsed.file.definition, { skipReferences: true });
+        return {
+          hash: hashAgentFileBytes(bytes),
+          inputHash,
+          text: decodeAgentFile(bytes) ?? '',
+          referenceDocuments: [...(referenceDocuments ?? [])],
+        };
+      });
+    },
+
+    retireRenameSource(id, { expectedHash }) {
+      return exclusive(async () => {
+        checkIdentifier(id);
         await throughSource(() => source.delete(id, { expectedHash }));
         await dependencies.refresh();
         return { id, hash: expectedHash };

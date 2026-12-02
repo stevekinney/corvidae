@@ -4,9 +4,9 @@
  * own zone in parentheses. Said by the same words Home uses for a schedule's cadence. A run's row
  * in Runs says the viewer's clock only ("every day at 3:00 AM", row 53l).
  */
-import type { BureauSchedule } from '../../../lib/bureau-schedules.ts';
-import { viewerTimeZone } from '../../../lib/format/clock.ts';
-import { viewerCadence } from '../../home/home-rows.ts';
+import type { BureauSchedule } from '~/src/lib/bureau-schedules.ts';
+import { viewerTimeZone } from '~/src/lib/format/clock.ts';
+import { viewerCadence } from '~/src/routes/home/home-rows.ts';
 
 /** The schedule's cadence as a clause that follows its name: the first letter in lower case. */
 export function cadenceClauseOf(

@@ -1,20 +1,17 @@
-/**
- * Type-equality test proving the per-directory migration did not drift the
- * public AccordionItem prop surface.
- */
-
 import { expect, test } from 'bun:test';
 import type { ComponentProps, Snippet } from 'svelte';
 
 import AccordionItem from './accordion-item.svelte';
 import type { AccordionItemProps } from './accordion-item.types.ts';
 
-// Snapshot from src/components/accordion-item.svelte at the start of migration.
 type SnapshotAccordionItemProps = {
   id: string;
   title: string;
+  meta?: Snippet;
+  headingLevel?: 2 | 3 | 4 | 5 | 6;
   disabled?: boolean;
   class?: string;
+  style?: string;
   children: Snippet;
 };
 
@@ -27,7 +24,7 @@ const componentAcceptsSnapshot: Assignable<
   ComponentProps<typeof AccordionItem>
 > = true;
 
-test('AccordionItem public prop surface unchanged after migration', () => {
+test('AccordionItem public props match the snapshot', () => {
   expect(aliasForward).toBe(true);
   expect(aliasBackward).toBe(true);
   expect(componentAcceptsSnapshot).toBe(true);

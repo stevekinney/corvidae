@@ -52,14 +52,14 @@
   import { Badge, CopyButton, Table, Tooltip } from '@lostgradient/cinder';
   import type { WorkflowSummary } from '@lostgradient/weft';
 
-  import { formatRelativeTime, truncateId, truncateRevision } from '../../../lib/format/index.ts';
-  import { router, workflowDetailPath, workflowRunPath } from '../../../lib/router.svelte.ts';
-  import type { RevisionActiveComparison } from '../../../lib/workflow-revision.ts';
-  import type { WorkflowFileRun } from '../../../lib/workflow-files.ts';
+  import { formatRelativeTime, truncateId, truncateRevision } from '~/src/lib/format/index.ts';
+  import { router, workflowDetailPath, workflowRunPath } from '~/src/lib/router.svelte.ts';
+  import type { RevisionActiveComparison } from '~/src/lib/workflow-revision.ts';
+  import type { WorkflowFileRun } from '~/src/lib/workflow-files.ts';
   import RevisionComparisonBadge from '../revision-comparison-badge.svelte';
   import { STARTED_BY_LABELS } from '../runs/started-by.ts';
-  import { workflowRunStatusWord } from '../../../lib/status.ts';
-  import StatusLabel from '../../../lib/status-label.svelte';
+  import { workflowRunStatusWord } from '~/src/lib/status.ts';
+  import StatusLabel from '~/src/lib/status-label.svelte';
 
   interface WorkflowTableProps {
     rows: readonly WorkflowSummary[];
@@ -130,7 +130,7 @@
     <col style="width: 7rem" />
     <col style="width: 10.25rem" />
     <col />
-    <col style="width: 6.5rem" />
+    <col style="width: 6.625rem" />
     <col style="width: 4.75rem" />
   </colgroup>
   <Table.Header {allSelected} {someSelected} onSelectAll={toggleAll}>
@@ -200,7 +200,10 @@
         <Table.Cell>
           {#if row.revision !== undefined}
             <span class="weft-workflows-table__revision-cell">
-              <Tooltip text={`Revision (exact executable artifact): ${row.revision}`}>
+              <Tooltip
+                class="weft-workflows-table__revision-tooltip"
+                text={`Revision (exact executable artifact): ${row.revision}`}
+              >
                 <code class="weft-workflows-table__revision">{truncateRevision(row.revision)}</code>
               </Tooltip>
               {#if revisionComparison}

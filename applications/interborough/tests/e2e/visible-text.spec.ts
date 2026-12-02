@@ -13,12 +13,12 @@
 import type { Page } from '@playwright/test';
 
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
-import { routes } from '../../src/app/routes.ts';
+import { routes } from '~/src/application/routes.ts';
 import {
   forbiddenVisibleText,
   PATH_ALLOWED_SELECTOR,
   visibleTextOutsideCopyControls,
-} from '../../src/lib/visible-text-rules.ts';
+} from '~/src/lib/visible-text-rules.ts';
 import { E2E_FIRST_RUN_URL } from './e2e-constants.ts';
 import { expect, test } from './fixtures.ts';
 

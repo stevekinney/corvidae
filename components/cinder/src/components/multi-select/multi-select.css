@@ -161,8 +161,8 @@
       content: '';
       position: absolute;
       inset-block: min(0px, calc((100% - var(--cinder-touch-target-min)) / 2));
-      inset-inline-start: min(0px, calc(100% - var(--cinder-touch-target-min)));
-      inset-inline-end: 0;
+      margin-inline-start: min(0px, calc(100% - var(--cinder-touch-target-min)));
+      inset-inline: 0;
     }
   }
 
@@ -245,7 +245,7 @@
     --_cinder-checkbox-check-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M12.7 4.3L6.5 10.6 3.3 7.4 2 8.7l4.5 4.5 7.6-7.6z'/%3E%3C/svg%3E");
     position: absolute;
     inset-block-start: 50%;
-    inset-inline-start: 50%;
+    left: 50%;
     inline-size: 0.875rem;
     block-size: 0.875rem;
     transform: translate(-50%, -50%);

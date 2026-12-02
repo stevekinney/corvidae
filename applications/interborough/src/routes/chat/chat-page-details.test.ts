@@ -6,11 +6,11 @@
 import { cleanup, fireEvent, render, waitFor, within } from '@testing-library/svelte';
 import { afterEach, describe, expect, setSystemTime, test } from 'bun:test';
 
-import { readyAgent } from '../../lib/bureau-stub.test-support.ts';
-import { clockTime, dayAndTime } from '../../lib/format/clock.ts';
-import { router } from '../../lib/router.svelte.ts';
+import { readyAgent } from '~/src/lib/bureau-stub.test-support.ts';
+import { clockTime, dayAndTime } from '~/src/lib/format/clock.ts';
+import { AGENT, bureau, CONTEXT, landAt } from '~/src/lib/route-component.test-support.ts';
+import { router } from '~/src/lib/router.svelte.ts';
 import Harness from './chat-page.test-harness.svelte';
-import { AGENT, bureau, CONTEXT, landAt } from './pages.test-support.ts';
 
 let restore: (() => void) | undefined;
 afterEach(() => {

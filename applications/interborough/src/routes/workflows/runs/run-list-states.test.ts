@@ -3,7 +3,7 @@
  * 14m, 14n, 14p, 14s, 15d, 52v to 52z, 53b and 06w): nothing run yet, filters that match nothing, a
  * read in progress, a read the person canceled, a read that failed with nothing to show, and a
  * server that stopped answering over a list on screen. The page keeps its header in every one of
- * them (`ownsStatesOnPatterns` in `app/views.ts`). Through the route outlet, over a Bureau that
+ * them (`ownsStatesOnPatterns` in `application/views.ts`). Through the route outlet, over a Bureau that
  * answers from a table; the timings the placeholders keep run under fake timers moved by hand.
  */
 import { HttpClient } from '@lostgradient/weft';
@@ -11,23 +11,23 @@ import { cleanup, fireEvent, render, waitFor, within } from '@testing-library/sv
 import { afterEach, describe, expect, jest, test } from 'bun:test';
 import { flushSync } from 'svelte';
 
-import { ConnectionMonitor } from '../../../app/connection.svelte.ts';
-import { TASK_COPY } from '../../../app/copy/tasks.ts';
-import { CONNECTION_COPY, RETRY_LABEL } from '../../../app/copy/views.ts';
-import RouteOutletHarness from '../../../app/shell/route-outlet.test-harness.svelte';
-import { taskFixture } from '../../../lib/bureau-fixtures.test-support.ts';
-import { StubFault } from '../../../lib/bureau-stub.test-support.ts';
-import type { TaskView } from '../../../lib/bureau-tasks.ts';
+import { ConnectionMonitor } from '~/src/application/connection.svelte.ts';
+import { TASK_COPY } from '~/src/application/copy/tasks.ts';
+import { CONNECTION_COPY, RETRY_LABEL } from '~/src/application/copy/views.ts';
+import RouteOutletHarness from '~/src/application/shell/route-outlet.test-harness.svelte';
+import { taskFixture } from '~/src/lib/bureau-fixtures.test-support.ts';
+import { StubFault } from '~/src/lib/bureau-stub.test-support.ts';
+import type { TaskView } from '~/src/lib/bureau-tasks.ts';
 import {
   emptyBureauWorld,
   installBureauWorld,
   type BureauWorldStub,
-} from '../../../lib/bureau-world.test-support.ts';
-import { settle, until } from '../../../lib/fake-timers.test-support.ts';
-import { viewerTimeZone } from '../../../lib/format/clock.ts';
-import { router } from '../../../lib/router.svelte.ts';
-import { AUTHORIZATION_SCOPES } from '../../../lib/scopes.svelte.ts';
-import { landAt } from '../../chat/pages.test-support.ts';
+} from '~/src/lib/bureau-world.test-support.ts';
+import { settle, until } from '~/src/lib/fake-timers.test-support.ts';
+import { viewerTimeZone } from '~/src/lib/format/clock.ts';
+import { landAt } from '~/src/lib/route-component.test-support.ts';
+import { router } from '~/src/lib/router.svelte.ts';
+import { AUTHORIZATION_SCOPES } from '~/src/lib/scopes.svelte.ts';
 import RunListOfflineHarness from './run-list-offline.test-harness.svelte';
 import {
   RUN_LIST_LOADING_DELAY_MILLISECONDS,

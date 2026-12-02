@@ -5,9 +5,9 @@
  */
 import type { WorkflowStatus } from '@lostgradient/weft';
 
-import { WORKFLOW_COPY } from '../../app/copy/workflows.ts';
-import { calendarDay, clockTime, viewerTimeZone } from '../../lib/format/clock.ts';
-import { workflowRunStatusWord, type StatusWord } from '../../lib/status.ts';
+import { WORKFLOW_COPY } from '~/src/application/copy/workflows.ts';
+import { calendarDay, clockTime, viewerTimeZone } from '~/src/lib/format/clock.ts';
+import { workflowRunStatusWord, type StatusWord } from '~/src/lib/status.ts';
 import {
   listDate,
   type PluginTriggerSummary,

@@ -9,8 +9,8 @@
   import { Button, Callout, InlineLoading, Input, Link, Modal } from '@lostgradient/cinder';
   import { useQueryClient } from '@tanstack/svelte-query';
 
-  import { MODELS_COPY } from '../../../app/copy/models.ts';
-  import { showToast } from '../../../app/toast-host.svelte';
+  import { MODELS_COPY } from '~/src/application/copy/models.ts';
+  import { showToast } from '~/src/application/toast-host.svelte';
   import { providerCreditsPage, providerDisplayName } from './format-model.ts';
   import { KeyFlow } from './key-flow.svelte.ts';
   import { markConnected, refreshAfterKeyChange } from './provider-cache.ts';

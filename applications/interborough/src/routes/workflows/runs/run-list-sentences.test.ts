@@ -3,11 +3,13 @@
  * a list the filters leave empty, in each combination of filters, and what a list that could not be
  * read says and holds behind its error details.
  */
+import { readFileSync } from 'node:fs';
+
 import { HttpClientError } from '@lostgradient/weft';
 import { describe, expect, test } from 'bun:test';
 
-import { TASK_COPY } from '../../../app/copy/tasks.ts';
-import { ServerUnreachableError } from '../../../lib/faults.ts';
+import { TASK_COPY } from '~/src/application/copy/tasks.ts';
+import { ServerUnreachableError } from '~/src/lib/faults.ts';
 import { runListFailure, runNoMatchDescription, startedByPhrase } from './run-list-states.ts';
 import { STARTED_BY_KINDS } from './started-by.ts';
 
@@ -145,5 +147,14 @@ describe('runListFailure', () => {
       { operation: 'bureau.goals.list', error: null },
     ]);
     expect(failure.description).toBe(TASK_COPY.list.loadFailed.unreachable);
+  });
+});
+
+describe('run list phone layout', () => {
+  test('limits compact spacing to a populated list so first use keeps the shared empty-state gap', () => {
+    const source = readFileSync(new URL('./run-list.svelte', import.meta.url), 'utf8');
+
+    expect(source).toContain('.ib-runs:has(.ib-runs__list) {');
+    expect(source).toContain('gap: var(--cinder-space-2);');
   });
 });

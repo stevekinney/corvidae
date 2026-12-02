@@ -802,7 +802,7 @@ describe('the comparison intent: a control and an expected fixture change (COR-2
       ...scope,
       afterSha,
       changedInterfacePaths: options.interfaceChanged
-        ? ['applications/interborough/src/app/a.ts']
+        ? ['applications/interborough/src/application/a.ts']
         : [],
       ...(options.intent === undefined ? {} : { comparisonIntent: options.intent }),
     };

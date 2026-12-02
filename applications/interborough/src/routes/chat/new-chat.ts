@@ -1,4 +1,4 @@
-import type { AgentSummary } from '../../lib/bureau-client.ts';
+import type { AgentSummary } from '~/src/lib/bureau-client.ts';
 
 /** The most prompts an agent's card offers. */
 export const MAXIMUM_EXAMPLE_PROMPTS = 3;

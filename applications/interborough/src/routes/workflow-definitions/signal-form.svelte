@@ -12,13 +12,13 @@
   import { createMutation, useQueryClient } from '@tanstack/svelte-query';
   import { untrack } from 'svelte';
 
-  import { WORKFLOW_COPY } from '../../app/copy/workflows.ts';
+  import { WORKFLOW_COPY } from '~/src/application/copy/workflows.ts';
   import {
     signalWorkflows,
     type SignalResult,
     type WorkflowDocument,
-  } from '../../lib/workflow-files.ts';
-  import { defaultSignalName } from '../../lib/workflow-catalog.ts';
+  } from '~/src/lib/workflow-files.ts';
+  import { defaultSignalName } from '~/src/lib/workflow-catalog.ts';
 
   interface Props {
     /** The workflow's document, which says what its trigger and its steps name. */
