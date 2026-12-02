@@ -46,7 +46,13 @@ const cases = [
 for (const [operation, administrative] of cases) {
   test(`${operation} executes all six actor cases on real shared agent files`, async () => {
     const workspace = workspacePrivacyDirectory();
-    const served = await serve({ overrides: { workspace } });
+    // A saved agent's ID changes only on a host that owns its sources and schedules (COR-2428).
+    const served = await serve({
+      overrides: {
+        workspace,
+        savedAgentRenameRecovery: { exclusiveSourceAndScheduleOwner: true },
+      },
+    });
     const fixture = {
       handler: createBureauHandler(served.bureau, {
         workspace,
