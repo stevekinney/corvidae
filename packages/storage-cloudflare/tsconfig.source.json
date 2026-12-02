@@ -13,6 +13,7 @@
     "node_modules",
     "coverage",
     "src/fixtures",
+    "src/**/*.workerd-suite.ts",
     "**/*.test.ts",
     "**/*.test-d.ts",
     "**/*.bench.ts"
