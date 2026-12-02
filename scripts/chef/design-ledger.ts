@@ -499,7 +499,10 @@ export async function run(
   if (revision !== undefined && !/^[\w.-]+$/.test(revision)) throw new UsageError(usage);
   if (
     record === undefined
-      ? fromIssues || approved !== undefined
+      ? fromIssues ||
+        approved !== undefined ||
+        // A revision names a recorded source; a saved index file has none.
+        (revision !== undefined && sourceIssue === undefined)
       : sourceIssue !== undefined ||
         revision === undefined ||
         approved === undefined ||
