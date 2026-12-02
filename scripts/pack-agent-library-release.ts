@@ -42,6 +42,7 @@ const library = z
     'connected-apps',
     'conversationalist',
     'credentials',
+    'cryptography',
     'hoard',
     'mcp',
     'operative',
@@ -510,12 +511,17 @@ if (library === 'velveteen') {
             directory: workspaceDirectory,
           },
           // The helper bundles with Bun.build, so only Bun runs a Worker through it.
+          // Cryptography's synchronous helpers read `node:crypto` through
+          // `process.getBuiltinModule`, which the Node 22 line has from 22.3.
           engines:
             library === 'bungalow'
               ? { node: '>=22', bun: '>=1.4.4' }
               : library === 'workerd-testing'
                 ? { bun: '>=1.4.0' }
-                : { node: library === 'operative' ? '>=22.3' : '>=22', bun: '>=1.4.0' },
+                : {
+                    node: library === 'cryptography' || library === 'operative' ? '>=22.3' : '>=22',
+                    bun: '>=1.4.0',
+                  },
           ...(library === 'bungalow' ? { os: ['darwin', 'linux'] } : {}),
           exports,
           dependencies,

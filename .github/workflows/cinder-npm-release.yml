@@ -22,6 +22,7 @@ on:
           - storage-d1
           - storage-cloudflare
           - credentials
+          - cryptography
           - workerd-testing
           - backchannel
           - backchannel-svelte
@@ -115,7 +116,7 @@ jobs:
           PUBLISH: ${{ inputs.publish }}
         run: |
           case "$PACKAGE" in
-            markdown|cinder|editor|chat|cinder-mcp|hoard|bungalow|operative|storage|storage-postgres|storage-d1|storage-cloudflare|credentials|workerd-testing|backchannel|backchannel-svelte|mcp|backchannel-mcp|velveteen|api-key-settings|connected-apps)
+            markdown|cinder|editor|chat|cinder-mcp|hoard|bungalow|operative|storage|storage-postgres|storage-d1|storage-cloudflare|credentials|cryptography|workerd-testing|backchannel|backchannel-svelte|mcp|backchannel-mcp|velveteen|api-key-settings|connected-apps)
               npm_name="@lostgradient/$PACKAGE"
               tarball="lostgradient-$PACKAGE-$VERSION.tgz"
               ;;
@@ -223,7 +224,7 @@ jobs:
             cinder-mcp)
               bun packages/cinder-mcp/scripts/pack-release.ts --version "$VERSION" --cinder-version "$CINDER_VERSION" --outdir "$output" > "$output/receipt.json"
               ;;
-            armorer|conversationalist|hoard|bungalow|operative|storage|storage-postgres|storage-d1|storage-cloudflare|credentials|workerd-testing|backchannel|backchannel-svelte|mcp|backchannel-mcp|velveteen|api-key-settings|connected-apps)
+            armorer|conversationalist|hoard|bungalow|operative|storage|storage-postgres|storage-d1|storage-cloudflare|credentials|cryptography|workerd-testing|backchannel|backchannel-svelte|mcp|backchannel-mcp|velveteen|api-key-settings|connected-apps)
               bun scripts/pack-agent-library-release.ts --package "$PACKAGE" --version "$VERSION" --armorer-version "$ARMORER_VERSION" --conversationalist-version "$CONVERSATIONALIST_VERSION" --weft-version "$WEFT_VERSION" --storage-version "$STORAGE_VERSION" --storage-postgres-version "$STORAGE_POSTGRES_VERSION" --credentials-version "$CREDENTIALS_VERSION" --backchannel-version "$BACKCHANNEL_VERSION" --backchannel-svelte-version "$BACKCHANNEL_SVELTE_VERSION" --cinder-version "$CINDER_VERSION" --mcp-version "$MCP_VERSION" --hoard-version "$HOARD_VERSION" --outdir "$output" > "$output/receipt.json"
               ;;
           esac
@@ -274,7 +275,7 @@ jobs:
         run: |
           tarball="$RUNNER_TEMP/cinder-npm-package/$TARBALL"
           case "$PACKAGE" in
-            armorer|conversationalist|hoard|bungalow|operative|storage|storage-postgres|storage-d1|storage-cloudflare|credentials|workerd-testing|backchannel|backchannel-svelte|mcp|backchannel-mcp|velveteen|api-key-settings|connected-apps)
+            armorer|conversationalist|hoard|bungalow|operative|storage|storage-postgres|storage-d1|storage-cloudflare|credentials|cryptography|workerd-testing|backchannel|backchannel-svelte|mcp|backchannel-mcp|velveteen|api-key-settings|connected-apps)
               dependencies=()
               if [[ "$PACKAGE" == storage-postgres || "$PACKAGE" == storage-d1 || "$PACKAGE" == storage-cloudflare || "$PACKAGE" == credentials || "$PACKAGE" == mcp || "$PACKAGE" == backchannel-mcp ]] && [[ "$PUBLISH" != true ]]; then
                 staging="$RUNNER_TEMP/storage-dependency"

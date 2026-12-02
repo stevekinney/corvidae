@@ -7,6 +7,7 @@ import bungalow from '../packages/bungalow/package.json';
 import connectedApps from '../packages/connected-apps/package.json';
 import conversationalist from '../packages/conversationalist/package.json';
 import credentials from '../packages/credentials/package.json';
+import cryptography from '../packages/cryptography/package.json';
 import hoard from '../packages/hoard/package.json';
 import mcp from '../packages/mcp/package.json';
 import operative from '../packages/operative/package.json';
@@ -27,6 +28,7 @@ export const libraryManifests = {
   'connected-apps': connectedApps,
   conversationalist,
   credentials,
+  cryptography,
   hoard,
   mcp,
   operative,
@@ -46,6 +48,7 @@ export const releaseEntries = {
   operative: operative.exports,
   'workerd-testing': workerdTesting.exports,
   credentials: credentials.exports,
+  cryptography: cryptography.exports,
   // `./testing` stays in the workspace: it imports bun:test and the private testing workspace.
   backchannel: {
     '.': backchannel.exports['.'],
