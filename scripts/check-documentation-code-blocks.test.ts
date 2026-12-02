@@ -293,6 +293,7 @@ describe('publishedModuleMap', () => {
       '@lostgradient/cinder': 'components/cinder',
       '@lostgradient/connected-apps': 'packages/connected-apps',
       '@lostgradient/credentials': 'packages/credentials',
+      '@lostgradient/cryptography': 'packages/cryptography',
       '@lostgradient/editor': 'components/editor',
       '@lostgradient/hoard': 'packages/hoard',
       '@lostgradient/markdown': 'packages/markdown',
