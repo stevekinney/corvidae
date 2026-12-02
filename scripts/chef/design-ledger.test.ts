@@ -4,12 +4,13 @@ import {
   buildLedger,
   parseBoardMap,
   parseCanvasRows,
+  readRecordedSource,
   renderLedger,
   renderRowsFile,
   run,
   searchIssues,
 } from './design-ledger.ts';
-import type { FetchLike } from './linear.ts';
+import { createClient, type FetchLike } from './linear.ts';
 
 const canvasIndex = `class Component extends DCLogic {
 renderVals() {
@@ -141,6 +142,220 @@ describe('renderLedger', () => {
   });
 });
 
+/** An in-memory Linear holding the programme's issues and the comments posted on them. */
+function programme(issues: ReturnType<typeof issue>[]) {
+  const comments: { id: string; issue: string; body: string; createdAt: string }[] = [];
+  const reply = (data: unknown) => new Response(JSON.stringify({ data }), { status: 200 });
+  const fetch: FetchLike = async (_url, init) => {
+    const { query, variables } = JSON.parse(String(init.body)) as {
+      query: string;
+      variables: Record<string, string>;
+    };
+    const of = (identifier: string | undefined) =>
+      comments.filter((comment) => comment.issue === identifier);
+    if (query.includes('query DesignLedger'))
+      return reply({
+        issues: {
+          nodes: issues.filter((entry) => entry.description.includes(variables['term'] ?? '')),
+          pageInfo: { hasNextPage: false, endCursor: null },
+        },
+      });
+    if (query.includes('query IssueRead'))
+      return reply({ issue: { id: variables['id'], identifier: variables['id'] } });
+    if (query.includes('query IssueComments'))
+      return reply({
+        issue: {
+          comments: {
+            nodes: of(variables['id']),
+            pageInfo: { hasNextPage: false, endCursor: null },
+          },
+        },
+      });
+    if (query.includes('mutation CommentPost')) {
+      const id = `comment-${comments.length + 1}`;
+      comments.push({
+        id,
+        issue: variables['issueId'] ?? '',
+        body: variables['body'] ?? '',
+        createdAt: `2026-12-02T00:00:${String(comments.length).padStart(2, '0')}Z`,
+      });
+      return reply({ commentCreate: { success: true, comment: { id } } });
+    }
+    const found = comments.find((comment) => comment.id === variables['id']);
+    return reply({
+      comment:
+        found === undefined
+          ? null
+          : { id: found.id, body: found.body, issue: { identifier: found.issue } },
+    });
+  };
+  return {
+    comments,
+    issues,
+    dependencies: { fetch, environment: { LINEAR_API_KEY: 'key' } },
+  };
+}
+
+// COR-2912: the closeout reads the approved index from the programme's issue, not from a file
+// someone kept. Every retrieval below starts from Linear alone, as a clean checkout does.
+describe('recorded design sources', () => {
+  const canvas = 'GDeC387KnFkpSQoLz86jLw';
+  const link = `https://claude.ai/artifact/${canvas}`;
+  const issues = () => [
+    issue(
+      'COR-2',
+      `${link}\n\n## Acceptance criteria\n\n- [ ] 12a: the composer bar shows the model.\n\nDeferred: 19b, because list pages are redone later.`,
+      'Todo',
+    ),
+    issue(
+      'COR-1',
+      `${link}\n\n## Acceptance criteria\n\n- [ ] 11a: New chat is built around the composer.\n\n## Design source\n\n* **24c** (Status): a dot and a word`,
+    ),
+  ];
+  const record = ['--canvas', canvas, '--record', 'COR-9', '--approved', 'owner, 2026-11-30'];
+
+  async function withIndex(body: (path: string) => Promise<void>): Promise<void> {
+    const path = `${import.meta.dir}/.design-ledger-test-record.txt`;
+    await Bun.write(path, canvasIndex);
+    try {
+      await body(path);
+    } finally {
+      await Bun.file(path).delete();
+    }
+  }
+
+  test('an archived index round-trips with its revision, checksum and issue', async () => {
+    const linear = programme(issues());
+    let recorded = '';
+    await withIndex(async (path) => {
+      const result = await run(
+        [...record, '--index', path, '--revision', '11'],
+        linear.dependencies,
+      );
+      expect(result.code).toBe(0);
+      recorded = result.output;
+    });
+    const checksum = /sha256 ([0-9a-f]{64})/.exec(recorded)?.[1] ?? 'none';
+    expect(recorded).toContain('on COR-9');
+    expect(recorded).toContain('revision 11');
+    const source = await readRecordedSource(createClient(linear.dependencies), 'COR-9', canvas);
+    expect(source).toMatchObject({ mode: 'archive', revision: '11', sha256: checksum });
+    expect(source.rows).toEqual(parseCanvasRows(canvasIndex));
+
+    const ledger = await run(['--canvas', canvas, '--source', 'COR-9'], linear.dependencies);
+    expect(ledger.code).toBe(1);
+    expect(ledger.output).toBe(
+      [
+        `source: archived index recorded on COR-9, revision 11, sha256 ${checksum}, approved owner, 2026-11-30`,
+        '00a | rule | ',
+        '11a | criterion | COR-1',
+        '12a | criterion | COR-2',
+        '19b | deferred | COR-2',
+        '24c | context-only | COR-1',
+        '',
+        '5 rows across 2 issues: 1 rule, 2 criterion, 1 deferred, 1 context-only. 1 gaps: 24c.',
+      ].join('\n'),
+    );
+  });
+
+  test('without an export the issues are the index, and the audit says so and what it cannot show', async () => {
+    const linear = programme(issues());
+    const result = await run([...record, '--from-issues', '--revision', '11'], linear.dependencies);
+    expect(result.code).toBe(0);
+    const source = await readRecordedSource(createClient(linear.dependencies), 'COR-9', canvas);
+    expect(source.mode).toBe('issues');
+    expect(source.owners).toEqual({
+      '11a': [
+        {
+          issue: 'COR-1',
+          coverage: 'criterion',
+          text: ['- [ ] 11a: New chat is built around the composer.'],
+        },
+      ],
+      '12a': [
+        {
+          issue: 'COR-2',
+          coverage: 'criterion',
+          text: ['- [ ] 12a: the composer bar shows the model.'],
+        },
+      ],
+      '19b': [
+        {
+          issue: 'COR-2',
+          coverage: 'deferred',
+          text: ['Deferred: 19b, because list pages are redone later.'],
+        },
+      ],
+      '24c': [{ issue: 'COR-1', coverage: 'context', text: [] }],
+    });
+    const ledger = await run(['--canvas', canvas, '--source', 'COR-9'], linear.dependencies);
+    expect(ledger.output).toBe(
+      [
+        `source: issue-derived index (the canvas export was unavailable) recorded on COR-9, revision 11, sha256 ${source.sha256}, approved owner, 2026-11-30`,
+        'limit: only rows an issue names are listed, so a row no issue carries cannot show as unassigned',
+        'limit: no board text, area or status is recorded; each row keeps the issues’ own criteria and deferral lines',
+        '11a | criterion | COR-1',
+        '12a | criterion | COR-2',
+        '19b | deferred | COR-2',
+        '24c | context-only | COR-1',
+        '',
+        '4 rows across 2 issues: 2 criterion, 1 deferred, 1 context-only. 1 gaps: 24c.',
+      ].join('\n'),
+    );
+  });
+
+  test('a revision is written once: the same content is kept, other content is refused', async () => {
+    const linear = programme(issues());
+    const arguments_ = [...record, '--from-issues', '--revision', '11'];
+    await run(arguments_, linear.dependencies);
+    expect((await run(arguments_, linear.dependencies)).code).toBe(0);
+    expect(linear.comments).toHaveLength(1);
+    linear.issues.push(issue('COR-3', `${link}\n\n## Acceptance criteria\n\n- [ ] 31a: new.`));
+    const changed = await run(arguments_, linear.dependencies);
+    expect(changed.code).toBe(1);
+    expect(changed.output).toContain('revision 11 is already recorded with other content');
+    expect(linear.comments).toHaveLength(1);
+  });
+
+  test('a long index is split across comments and a missing or altered part refuses', async () => {
+    const rows = Array.from(
+      { length: 900 },
+      (_value, index) =>
+        `- ${String(10 + Math.floor(index / 26))}${String.fromCodePoint(97 + (index % 26))} | Area | ${'a long requirement '.repeat(6)}|`,
+    ).join('\n');
+    const linear = programme(issues());
+    const path = `${import.meta.dir}/.design-ledger-test-long.md`;
+    await Bun.write(path, rows);
+    try {
+      await run([...record, '--index', path, '--revision', '2'], linear.dependencies);
+    } finally {
+      await Bun.file(path).delete();
+    }
+    expect(linear.comments.length).toBeGreaterThan(1);
+    const read = () => readRecordedSource(createClient(linear.dependencies), 'COR-9', canvas);
+    expect((await read()).rows).toHaveLength(900);
+    const [first, ...rest] = linear.comments.splice(0);
+    linear.comments.push(...rest);
+    expect(await throwingRejectionOf(read())).toThrow('is missing part');
+    linear.comments.unshift({ ...first!, body: first!.body.replace('requirement', 'altered') });
+    expect(await throwingRejectionOf(read())).toThrow('does not match its checksum');
+  });
+
+  test('a named revision that was never recorded, and an unrecorded canvas, refuse', async () => {
+    const linear = programme(issues());
+    await run([...record, '--from-issues', '--revision', '11'], linear.dependencies);
+    for (const arguments_ of [
+      ['--canvas', canvas, '--source', 'COR-9', '--revision', '12'],
+      ['--canvas', 'another', '--source', 'COR-9'],
+      ['--canvas', canvas, '--source', 'COR-8'],
+    ]) {
+      const result = await run(arguments_, linear.dependencies);
+      expect(result.code).toBe(1);
+      expect(result.output).toContain('no design source');
+    }
+  });
+});
+
 describe('searchIssues and run', () => {
   const pages = [
     {
@@ -178,7 +393,6 @@ describe('searchIssues and run', () => {
 
   test('pages through every issue whose description names the canvas', async () => {
     const { fetch, bodies } = fetchPages();
-    const { createClient } = await import('./linear.ts');
     const found = await searchIssues(createClient(dependencies(fetch)), 'GDeC387KnFkpSQoLz86jLw');
     expect(found.map((entry) => entry.identifier)).toEqual(['COR-1', 'COR-2']);
     expect(JSON.stringify(bodies[0])).toContain('GDeC387KnFkpSQoLz86jLw');
