@@ -893,6 +893,10 @@
     direction: ltr;
   }
 
+  .cinder-approval-card--row .cinder-approval-card__row-actions {
+    direction: inherit;
+  }
+
   /* InlineConfirm owns the two-press state, but its action and status hint participate directly in
    * this row so Deny and the primary share one baseline and painted height. */
   .cinder-approval-card__row-actions .cinder-inline-confirm__two-press {
@@ -1360,6 +1364,12 @@
 
   .cinder-approval-card[dir='rtl'] .cinder-approval-card__row-actions {
     direction: rtl;
+  }
+
+  .cinder-approval-card[data-cinder-auto-rtl]
+    .cinder-approval-card__input-toggle[aria-expanded='false']
+    .cinder-disclosure-trigger__chevron {
+    transform: scaleX(-1);
   }
 
   .cinder-approval-card__fact--command:is([dir='rtl'], [dir='rtl'] *):where(

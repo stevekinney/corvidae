@@ -617,6 +617,14 @@
     data-cinder-state={effectiveState}
     data-cinder-risk={tool.risk}
     data-cinder-layout="row"
+    {@attach rowQuestion &&
+      ((article) => {
+        // Use the browser's resolved text direction. The bundler rewrites CSS direction selectors.
+        article.toggleAttribute(
+          'data-cinder-auto-rtl',
+          getComputedStyle(article).direction === 'rtl',
+        );
+      })}
   >
     <span class="cinder-sr-only" aria-hidden="true">{question}</span>
     <ApprovalCardRow

@@ -1,5 +1,6 @@
 <script lang="ts">
   import {
+    ApprovalCard,
     Button,
     ButtonGroup,
     Carousel,
@@ -30,6 +31,23 @@
   ];
   const items = ['First', 'Second'];
 </script>
+
+<div dir="ltr">
+  {#each ['Arabic', 'Latin'] as language (language)}
+    <div data-approval-direction={language}>
+      <ApprovalCard
+        layout="row"
+        question={language === 'Arabic' ? 'هل توافق على الطلب؟' : 'Approve this request?'}
+        tool={{ name: 'run', label: 'Run', risk: 'medium' }}
+        operation={{ kind: 'command', command: 'echo hello', argsPreview: { target: 'example' } }}
+        policyVersion="policy-2026-06"
+        idempotencyKey="direction-{language}"
+        state="pending"
+        onResolve={() => undefined}
+      />
+    </div>
+  {/each}
+</div>
 
 {#each directions as direction (direction)}
   <div data-part="select" data-direction={direction} dir={direction}>

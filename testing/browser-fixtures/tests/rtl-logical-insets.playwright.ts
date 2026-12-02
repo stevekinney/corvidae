@@ -147,6 +147,54 @@ function gradientAngle(gradient: string): number {
   return ((Number.parseFloat(direction) % 360) + 360) % 360;
 }
 
+for (const [language, direction] of [
+  ['Arabic', 'rtl'],
+  ['Latin', 'ltr'],
+] as const) {
+  test(`approval row follows its auto-resolved direction in ${language}`, async ({
+    page,
+  }, testInfo) => {
+    await openFixture(page, 'rtl-logical-insets');
+    const card = page.locator(`[data-approval-direction="${language}"] .cinder-approval-card`);
+    const result = await card.evaluate((element) => {
+      const actions = element.querySelector('.cinder-approval-card__row-actions');
+      const chevron = element.querySelector('.cinder-disclosure-trigger__chevron');
+      const command = element.querySelector('.cinder-approval-card__command');
+      if (!actions || !chevron || !command) throw new Error('Missing approval row controls');
+      const buttons = [...actions.querySelectorAll('button')].map((button) => {
+        const box = button.getBoundingClientRect();
+        return { text: button.textContent?.trim(), left: box.left, right: box.right };
+      });
+      const transform = getComputedStyle(chevron).transform;
+      return {
+        direction: getComputedStyle(element).direction,
+        actionsDirection: getComputedStyle(actions).direction,
+        commandDirection: getComputedStyle(command).direction,
+        scale: transform === 'none' ? 1 : new DOMMatrixReadOnly(transform).a,
+        buttons,
+      };
+    });
+    await testInfo.attach('approval-row-direction', {
+      body: JSON.stringify(result),
+      contentType: 'application/json',
+    });
+    expect(result.direction).toBe(direction);
+    expect(result.actionsDirection).toBe(direction);
+    expect(result.commandDirection).toBe('ltr');
+    expect(result.scale).toBe(direction === 'rtl' ? -1 : 1);
+    expect(result.buttons).toHaveLength(3);
+    const [note, deny, approve] = result.buttons;
+    if (!note || !deny || !approve) throw new Error('Approval row lost an action');
+    if (direction === 'rtl') {
+      expect(note.left).toBeGreaterThan(deny.left);
+      expect(deny.left).toBeGreaterThan(approve.left);
+    } else {
+      expect(note.left).toBeLessThan(deny.left);
+      expect(deny.left).toBeLessThan(approve.left);
+    }
+  });
+}
+
 for (const width of [1280, 375]) {
   test.describe(`RTL logical insets at ${width}px`, () => {
     test.use({
