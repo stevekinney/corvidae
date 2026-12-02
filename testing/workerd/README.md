@@ -41,6 +41,44 @@ await withWorker(
 );
 ```
 
+## Reading what the Worker logs
+
+The Worker's `console` calls run inside workerd, so a spy on `console` in the test sees none of them. The bindings of `withWorker` and the worker that `startWorker` returns have `logs()` and `clearLogs()` instead. `logs()` returns a new array of `WorkerLogEntry`, `{ level: string; message: string }`, in arrival order, and `clearLogs()` empties it. Later output is captured as before. Each entry is also printed by the test process, `warn` and `error` through `console.error` and every other level through `console.log`.
+
+`console.log`, `console.info`, `console.warn`, `console.error` and `console.debug` give the levels `log`, `info`, `warn`, `error` and `debug`. A message with a newline is one entry, and so is an `Error` with its stack. Order across levels is not promised.
+
+**A line may arrive after its response.** Wait for the line you expect. A test that asserts a value was never logged first waits for a sentinel line that the Worker logs last, or it can pass before the value arrives.
+
+```ts file=worker-logs.integration.test.ts
+import { expect, test } from 'bun:test';
+
+import { withWorker, type WorkerLogEntry } from '@lostgradient/workerd-testing';
+
+test('never logs the device code', async () => {
+  await withWorker(
+    { entry: new URL('./worker.ts', import.meta.url).pathname },
+    async ({ dispatchFetch, logs }) => {
+      // The Worker logs "approval finished" after everything else it logs for this request.
+      await dispatchFetch('https://example.test/approve?code=ABCD-1234');
+      const arrived = (entries: readonly WorkerLogEntry[]) =>
+        entries.some(({ message }) => message === 'approval finished');
+      while (!arrived(logs())) await Bun.sleep(10);
+
+      expect(logs().some(({ message }) => message.includes('ABCD-1234'))).toBe(false);
+    },
+  );
+});
+```
+
+Some output produces no entry, so its absence proves nothing:
+
+- `console.trace`, `console.table`, `console.dir` and `console.assert`.
+- A thrown error and an unhandled rejection.
+- A message containing `took recursive isolate lock`, `Not symbolizing stack traces` or a hexadecimal `stack:` run, and an `info` or `error` message containing `CODE_MOVED for unknown code block`. Miniflare drops these, together with anything else in the same message.
+- A line from workerd that is valid JSON but not a log record. A line that is not valid JSON arrives with the level `log`.
+
+The entries are held in memory, with no size cap. They survive a restart of workerd and live as long as the worker: `dispose()` drops them, so read them first. The worker that `runSuiteInWorkerd` starts captures and prints output too, but exposes no accessor.
+
 ## Running a suite inside workerd
 
 `withWorker` drives a Worker from outside, through `dispatchFetch`. `runSuiteInWorkerd` goes the other way: the test code itself runs inside workerd, so it can use `cloudflare:workers`, hold Durable Object stubs and call bindings directly. It does the job of Cloudflare's Vitest plugin and stays on `bun test`.

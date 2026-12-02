@@ -86,7 +86,14 @@ export type ResolvedWorkerOptions = Omit<WorkerOptions, 'entry' | 'wrangler'> & 
   workflows?: WorkflowBindings;
 };
 
+/** One thing the Worker wrote to its console: `console.warn` gives the level `warn`, and so on. */
+export type WorkerLogEntry = { level: string; message: string };
+
 export type WorkerBindings = {
+  /** What the Worker has logged so far, in arrival order, as a new array on each call. */
+  logs(): readonly WorkerLogEntry[];
+  /** Empty what `logs()` returns. Later output is captured as before. */
+  clearLogs(): void;
   dispatchFetch: Miniflare['dispatchFetch'];
   getD1Database(binding: string): ReturnType<Miniflare['getD1Database']>;
   getR2Bucket(binding: string): ReturnType<Miniflare['getR2Bucket']>;
@@ -266,19 +273,35 @@ export function startBundledWorker(
     if (bundle === undefined) throw new Error(`The auxiliary Worker ${name} has no bundle`);
     return auxiliaryWorkerOptions(options, name, worker, bundle);
   });
+  const entries: WorkerLogEntry[] = [];
   // With auxiliary Workers Miniflare needs the Workers array, and its first Worker is the one
   // that `dispatchFetch` and the binding accessors address.
-  const miniflare = new Miniflare(
-    auxiliaries.length === 0 ? main : { workers: [main, ...auxiliaries] },
-  );
+  const miniflare = new Miniflare({
+    ...(auxiliaries.length === 0 ? main : { workers: [main, ...auxiliaries] }),
+    // With a handler Miniflare writes nothing itself, so this echoes each entry. It must return
+    // nothing, or Miniflare refuses it.
+    handleStructuredLogs: ({ level, message }: WorkerLogEntry): void => {
+      entries.push({ level, message });
+      // eslint-disable-next-line no-console -- the echo that keeps the Worker's output visible.
+      const print = level === 'warn' || level === 'error' ? console.error : console.log;
+      print(message);
+    },
+  });
   return {
+    logs: () => [...entries],
+    clearLogs: () => {
+      entries.length = 0;
+    },
     dispatchFetch: miniflare.dispatchFetch.bind(miniflare),
     getD1Database: miniflare.getD1Database.bind(miniflare),
     getR2Bucket: miniflare.getR2Bucket.bind(miniflare),
     getKVNamespace: miniflare.getKVNamespace.bind(miniflare),
     getDurableObjectNamespace: miniflare.getDurableObjectNamespace.bind(miniflare),
     outboundService: options.outboundService,
-    dispose: () => miniflare.dispose(),
+    dispose: async () => {
+      await miniflare.dispose();
+      entries.length = 0;
+    },
   };
 }
 
