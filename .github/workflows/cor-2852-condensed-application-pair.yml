@@ -1,0 +1,86 @@
+name: COR-2852 exact workflow step rows
+on:
+  push:
+    branches: [yes-chef/cor-2852-condensed-application-pair-d3b062632bfb]
+permissions:
+  contents: read
+jobs:
+  measurements:
+    name: Geometry at ${{ matrix.subject }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - subject: base
+            revision: 1fae3626ebb0843b02e3f8b21fa30104d6707c05
+          - subject: candidate
+            revision: d3b062632bfb8c83a8687025fcd2bf010c35a05a
+    runs-on: ubuntu-latest
+    container: mcr.microsoft.com/playwright:v1.63.0-jammy
+    timeout-minutes: 20
+    steps:
+      - run: apt-get update && apt-get install -y --no-install-recommends git unzip make g++ python3
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ matrix.revision }}
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version-file: package.json
+      - run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          test "$(git rev-parse HEAD)" = "$EXPECTED"
+          bun install --frozen-lockfile
+          bunx turbo run metadata
+        env:
+          EXPECTED: ${{ matrix.revision }}
+      - name: Measure the same populated workflow steps
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat >> applications/interborough/tests/e2e/01-debug-failed-workflow.spec.ts <<'TYPESCRIPT'
+
+          test.describe('COR-2852 matched condensed Steps rows', () => {
+            test.use({ viewport: { width: 375, height: 900 }, hasTouch: true, isMobile: true });
+
+            test('measures real workflow step controls under touch', async ({ page }) => {
+              await page.goto('/workflows/payment-failing/runs');
+              await expect(page.getByRole('table', { name: 'Workflows' })).toBeVisible();
+              await page
+                .getByRole('group', { name: 'Filter by status' })
+                .getByRole('button', { name: 'Failed' })
+                .click();
+              await page.getByRole('row', { name: /payment-failing/ }).getByRole('link').click();
+              await expect(page.getByRole('heading', { level: 1, name: 'Payment failing' })).toBeVisible();
+              const how = await openHowItRan(page);
+              const { openTab } = await import('./workflow-support.ts');
+              await openTab(how, 'Steps');
+              const rows = page.locator('[data-step-row]');
+              await expect(rows.first()).toBeVisible();
+              await page.evaluate(() => document.fonts.ready.then(() => undefined));
+              const measurement = await rows.evaluateAll((elements) => ({
+                touch: matchMedia('(pointer: coarse)').matches,
+                width: innerWidth,
+                rows: elements.map((element) => {
+                  const row = element.closest('.cinder-selectable-row[data-cinder-density="condensed"]');
+                  if (!element.matches('button.cinder-selectable-row__primary') || !row) {
+                    throw new Error('Expected the real condensed workflow step action and shell');
+                  }
+                  return {
+                    step: element.getAttribute('data-step-row'),
+                    name: element.textContent?.trim(),
+                    height: row.getBoundingClientRect().height,
+                    primaryHeight: element.getBoundingClientRect().height,
+                  };
+                }),
+              }));
+              expect(measurement.touch).toBe(true);
+              expect(measurement.width).toBe(375);
+              expect(measurement.rows.length).toBeGreaterThan(0);
+              console.log('COR-2852_ACTUAL_ROWS ' + JSON.stringify(measurement));
+            });
+          });
+
+          TYPESCRIPT
+          test "$(git diff --name-only)" = applications/interborough/tests/e2e/01-debug-failed-workflow.spec.ts
+          bun applications/interborough/scripts/run-gated-browser-suite.ts tests/e2e/01-debug-failed-workflow.spec.ts --grep 'measures real workflow step controls under touch' --reporter=line
