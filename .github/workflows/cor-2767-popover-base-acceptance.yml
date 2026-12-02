@@ -1,7 +1,7 @@
-name: COR-2767 exact current geometry acceptance
+name: COR-2841 exact repaired automatic direction
 on:
   push:
-    branches: [yes-chef/cor-2767-popover-base-acceptance-7e963db2]
+    branches: [yes-chef/cor-2841-approval-auto-acceptance-7c19ba16cd]
 permissions:
   contents: read
   actions: read
@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include: [{"ticket": 2767, "commit": "ad1a7dc8171be132ca96f9c0d6c51d974c1536c7", "tree": "1e0fe612e598a5accfe65a9f87d1022d000afc93", "command": "bun scripts/chef/focused-checks.ts"}]
+        include: [{"ticket": 2841, "commit": "257cd0cb8b736788a4a44821615bb848a38fe724", "tree": "bde5e824daf3bd541dfd904f1debbbff63a03548", "command": "bun scripts/chef/focused-checks.ts"}]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -84,13 +84,13 @@ jobs:
             ${{ runner.temp }}/yes-chef-acceptance/stderr
           if-no-files-found: error
   capture:
-    name: Row text Chromium integration (${{ matrix.arm }})
+    name: COR-2841 RTL geometry (${{ matrix.arm }})
     strategy:
       fail-fast: false
       matrix:
         include:
           - arm: candidate
-            revision: ad1a7dc8171be132ca96f9c0d6c51d974c1536c7
+            revision: 257cd0cb8b736788a4a44821615bb848a38fe724
     runs-on: ubuntu-24.04-arm
     container: mcr.microsoft.com/playwright:v1.63.0-jammy
     timeout-minutes: 20
@@ -106,75 +106,23 @@ jobs:
           bun-version-file: package.json
       - run: bun install --frozen-lockfile
 
-      - name: Run the same named Chromium integration
+      - name: Run the exact named RTL browser fixture
         shell: bash
         env:
           SUBJECT: ${{ matrix.revision }}
+          PLAYWRIGHT_JSON_OUTPUT_FILE: ${{ runner.temp }}/rtl-browser-results.json
         run: |
           set -euo pipefail
           git config --global --add safe.directory "$PWD"
           test "$(git rev-parse HEAD)" = "$SUBJECT"
           test -z "$(git status --porcelain)"
-          spec=testing/testing/src/design-review-geometry-probe.integration.test.ts
           git rev-parse HEAD "HEAD^{tree}"
-          bun scripts/bun-test.ts "$spec"
-  interborough:
-    name: COR-2767 Interborough geometry ${{ matrix.candidate.arm }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
-    container:
-      image: mcr.microsoft.com/playwright:v1.63.0-jammy
-    services:
-      postgres:
-        image: postgres:17
-        env:
-          POSTGRES_USER: corvidae
-          POSTGRES_PASSWORD: corvidae
-          POSTGRES_DB: corvidae
-        options: >-
-          --health-cmd "pg_isready -U corvidae -d corvidae"
-          --health-interval 10s --health-timeout 5s --health-retries 5
-    strategy:
-      fail-fast: false
-      matrix:
-        candidate:
-          - {arm: candidate, revision: ad1a7dc8171be132ca96f9c0d6c51d974c1536c7}
-    env:
-      PLAYWRIGHT_BASE_IMAGE: mcr.microsoft.com/playwright:v1.63.0-jammy
-      WEFT_TEST_POSTGRES_URL: postgresql://corvidae:corvidae@postgres:5432/corvidae
-    steps:
-      - run: apt-get update && apt-get install -y --no-install-recommends git unzip make g++ python3
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          ref: ${{ matrix.candidate.revision }}
-          fetch-depth: 0
-          persist-credentials: false
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
-        with:
-          bun-version-file: package.json
-      - name: Verify and install the exact candidate
-        env:
-          EXPECTED: ${{ matrix.candidate.revision }}
-        run: |
-          git config --global --add safe.directory "$GITHUB_WORKSPACE"
-          test "$(git rev-parse HEAD)" = "$EXPECTED"
-          test -z "$(git status --porcelain)"
-          git rev-parse HEAD 'HEAD^{tree}'
-          bun --version
-          bun install --frozen-lockfile
-      - uses: ./.github/actions/turbo-cache/restore
-        with:
-          name: browser-interborough-2
-      - run: bunx turbo run metadata
-      - name: Run the exact Interborough geometry specification
-        run: |
-          mkdir -p "$RUNNER_TEMP/row-text"
-          export PLAYWRIGHT_JSON_OUTPUT_FILE="$RUNNER_TEMP/row-text/results.json"
-          export PLAYWRIGHT_HTML_OUTPUT_DIR="$RUNNER_TEMP/row-text/report"
-          bun applications/interborough/scripts/run-gated-browser-suite.ts tests/e2e/design-review-geometry-probe.spec.ts --trace=retain-on-failure --reporter=line,html,json
+          bunx turbo run metadata
+          bun testing/browser-fixtures/scripts/prepare-manifest.ts
+          bun --bun playwright test --config testing/browser-fixtures/playwright.config.ts --project=chromium testing/browser-fixtures/tests/rtl-logical-insets.playwright.ts --reporter=line,json
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: ${{ !cancelled() }}
         with:
-          name: row-text-${{ matrix.candidate.arm }}-receipt
-          path: ${{ runner.temp }}/row-text
+          name: exact-approval-card-directions
+          path: ${{ runner.temp }}/rtl-browser-results.json
           if-no-files-found: error
