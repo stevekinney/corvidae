@@ -53,7 +53,7 @@ Inside a bordered container (a composer, an inline toolbar) use `variant="ghost"
 
 ## Width
 
-A `default` select stretches to fill its container. Set `width="auto"` to size it to its content instead, no wider than the container, keeping the bordered look and the height `size` names, so a bordered select can sit in a toolbar without a width of its own. The `ghost` and `inline` variants already size to their content and draw the same with either value. The root carries `data-cinder-width` with either value. With `presentation="listbox"` the list is no longer held to the trigger's width, as for `ghost` and `inline`.
+A `default` select stretches to fill its container. Set `width="auto"` to size it to its content instead, no wider than the container, keeping the bordered look and the height `size` names, so a bordered select can sit in a toolbar without a width of its own. The `ghost` and `inline` variants already size to their content and draw the same with either value. The root carries `data-cinder-width` with either value. With `presentation="listbox"` the list is no longer held to the trigger's width, as for `ghost` and `inline`: it is as wide as its content, and never narrower than 16rem.
 
 ```svelte
 <script lang="ts">
