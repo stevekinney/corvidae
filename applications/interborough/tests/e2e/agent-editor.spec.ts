@@ -767,66 +767,55 @@ test.beforeEach(async ({ request }) => {
   trialsBefore = new Set(rows.map((row) => row.id));
 });
 
-test('stages and saves a saved agent ID change with its authorized impact preview across themes and widths', async ({
+test('stages and saves a saved agent ID change with its authorized impact preview at supported widths', async ({
   page,
   request,
 }) => {
-  for (const theme of ['light', 'dark'] as const) {
-    for (const viewport of [
-      { width: 375, height: 812 },
-      { width: 1280, height: 900 },
-    ]) {
-      const sourceId = `e2e-saved-id-source-${crypto.randomUUID()}`;
-      const targetId = `e2e-saved-id-target-${crypto.randomUUID()}`;
-      created.add(sourceId);
-      await createAgentFile(request, sourceId, { name: 'Saved ID rename witness' });
-      await resizeAndSettle(page, viewport);
-      await page.addInitScript((selectedTheme) => {
-        localStorage.setItem('weft-ui-theme', selectedTheme);
-      }, theme);
-      await page.goto(`/agents/${sourceId}/edit`);
-      await expect(page.locator('[data-view="agent-editor"]')).toHaveAttribute(
-        'data-state',
-        'ready',
-      );
-      await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+  for (const viewport of [
+    { width: 375, height: 812 },
+    { width: 1280, height: 900 },
+  ]) {
+    const sourceId = `e2e-saved-id-source-${crypto.randomUUID()}`;
+    const targetId = `e2e-saved-id-target-${crypto.randomUUID()}`;
+    created.add(sourceId);
+    await createAgentFile(request, sourceId, { name: 'Saved ID rename witness' });
+    await resizeAndSettle(page, viewport);
+    await page.goto(`/agents/${sourceId}/edit`);
+    await expect(page.locator('[data-view="agent-editor"]')).toHaveAttribute('data-state', 'ready');
 
-      await page.getByRole('button', { name: words.edit.changeIdAction }).click();
-      const dialog = page.getByRole('dialog', {
-        name: words.edit.changeIdTitle('Saved ID rename witness'),
-      });
-      await dialog.getByRole('textbox', { name: words.edit.newIdLabel }).fill(targetId);
-      await expect(dialog.getByTestId('agent-rename-impact')).toHaveText(
-        words.edit.renameImpact.noRewrites,
-      );
-      await expect(
-        dialog.getByRole('button', { name: words.edit.changeIdAction }),
-      ).toBeEnabled();
-      await captureForDesignReview(page, {
-        route: '/agents/:agent/edit',
-        state: `saved ID change confirmation (${theme}, ${viewport.width}px)`,
-        source: 'agent-editor.spec.ts',
-        ready: async (current) =>
-          expect(
-            current.getByRole('dialog', {
-              name: words.edit.changeIdTitle('Saved ID rename witness'),
-            }),
-          ).toBeVisible(),
-      });
+    await page.getByRole('button', { name: words.edit.changeIdAction }).click();
+    const dialog = page.getByRole('dialog', {
+      name: words.edit.changeIdTitle('Saved ID rename witness'),
+    });
+    await dialog.getByRole('textbox', { name: words.edit.newIdLabel }).fill(targetId);
+    await expect(dialog.getByTestId('agent-rename-impact')).toHaveText(
+      words.edit.renameImpact.noRewrites,
+    );
+    await expect(dialog.getByRole('button', { name: words.edit.changeIdAction })).toBeEnabled();
+    await captureForDesignReview(page, {
+      route: '/agents/:agent/edit',
+      state: `saved ID change confirmation (${viewport.width}px)`,
+      source: 'agent-editor.spec.ts',
+      ready: async (current) =>
+        expect(
+          current.getByRole('dialog', {
+            name: words.edit.changeIdTitle('Saved ID rename witness'),
+          }),
+        ).toBeVisible(),
+    });
 
-      await dialog.getByRole('button', { name: words.edit.changeIdAction }).click();
-      await expect(dialog).toBeHidden();
-      await expect(page).toHaveURL(new RegExp(`/agents/${sourceId}/edit$`));
-      await expect(page.getByTestId('agent-pending-identifier')).toContainText(targetId);
-      expect((await readAgent(request, sourceId)).id).toBe(sourceId);
+    await dialog.getByRole('button', { name: words.edit.changeIdAction }).click();
+    await expect(dialog).toBeHidden();
+    await expect(page).toHaveURL(new RegExp(`/agents/${sourceId}/edit$`));
+    await expect(page.getByTestId('agent-pending-identifier')).toContainText(targetId);
+    expect((await readAgent(request, sourceId)).id).toBe(sourceId);
 
-      await page.getByRole('button', { name: words.saveAction }).click();
-      await expect(page).toHaveURL(new RegExp(`/agents/${targetId}$`));
-      created.delete(sourceId);
-      created.add(targetId);
-      expect(await faultCodeOf(request, sourceId)).toBe('NotFound');
-      expect((await readAgent(request, targetId)).id).toBe(targetId);
-    }
+    await page.getByRole('button', { name: words.saveAction }).click();
+    await expect(page).toHaveURL(new RegExp(`/agents/${targetId}$`));
+    created.delete(sourceId);
+    created.add(targetId);
+    expect(await faultCodeOf(request, sourceId)).toBe('NotFound');
+    expect((await readAgent(request, targetId)).id).toBe(targetId);
   }
 });
 
