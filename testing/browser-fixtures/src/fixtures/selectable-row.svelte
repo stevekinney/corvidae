@@ -2,6 +2,8 @@
   import { Badge, SelectableRow } from '@lostgradient/cinder';
 
   const showEmptySlot = new URLSearchParams(globalThis.location.search).has('emptySlot');
+  const showCondensed = new URLSearchParams(globalThis.location.search).has('condensed');
+  const densities = ['condensed', 'comfortable'] as const;
   const showConditionalBadge = false;
   let showMeta = $state(false);
 
@@ -38,6 +40,22 @@
   <div data-testid="toggle-meta-row">
     <SelectableRow {title} {description} href="/runs/1" meta={showMeta ? filledMeta : emptyMeta} />
   </div>
+{:else if showCondensed}
+  <ul class="height-fixture" data-testid="row-list" aria-label="Sessions">
+    {#each densities as density (density)}
+      <li>
+        <SelectableRow {density} selected={density === 'condensed'}>
+          {#snippet title()}Nightly backup{/snippet}
+        </SelectableRow>
+      </li>
+      <li>
+        <SelectableRow {density}>
+          {#snippet title()}Weekly backup{/snippet}
+          {#snippet description()}Review the latest run.{/snippet}
+        </SelectableRow>
+      </li>
+    {/each}
+  </ul>
 {:else}
   <SelectableRow
     selected
@@ -59,3 +77,11 @@
     Opened {opened} times; renamed {renamed} times.
   </output>
 {/if}
+
+<style>
+  .height-fixture {
+    inline-size: min(calc(var(--cinder-space-4) * 21.4375), 100%);
+    padding: 0;
+    list-style: none;
+  }
+</style>

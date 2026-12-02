@@ -569,7 +569,8 @@ describe('the sidebar as a drawer (04a, 04c, 05r, 07h, 07k)', () => {
     const { findByRole, queryByRole } = mount({ navigation });
     navigation.drawerOpen = true;
     const dialog = await findByRole('dialog');
-    // A click on the dialog itself is a click on its backdrop, which dismisses the drawer.
+    // A press and click on the dialog's backdrop dismisses the drawer.
+    await fireEvent.pointerDown(dialog);
     await fireEvent.click(dialog);
     await waitFor(() => expect(queryByRole('dialog')?.outerHTML ?? null).toBeNull());
     expect(navigation.drawerOpen).toBe(false);

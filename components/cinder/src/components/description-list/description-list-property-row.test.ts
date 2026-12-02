@@ -91,11 +91,11 @@ describe('DescriptionList fields: the PropertyRow trailing chevron', () => {
   test('the tint and the ring sit behind the text on the link ::after, past the row start', () => {
     // Flat: 12px past the row's start, rounded like a control.
     expect(css).toMatch(
-      /\.cinder-description-list__link::after\s*\{[^}]*inset-inline: calc\(var\(--cinder-space-3\) \* -1\) 0;[^}]*z-index: -1;[^}]*border-radius: var\(--cinder-radius-control\)/s,
+      /\.cinder-description-list__link::after\s*\{[^}]*margin-inline-start: calc\(var\(--cinder-space-3\) \* -1\);[^}]*z-index: -1;[^}]*border-radius: var\(--cinder-radius-control\)/s,
     );
     // Framed: to the group's start edge, past its 16px start padding.
     expect(css).toMatch(
-      /\[data-cinder-framed\] \.cinder-description-list__link::after\s*\{[^}]*inset-inline-start: calc\(var\(--cinder-space-4\) \* -1\)/s,
+      /\[data-cinder-framed\] \.cinder-description-list__link::after\s*\{[^}]*margin-inline-start: calc\(var\(--cinder-space-4\) \* -1\)/s,
     );
     expect(css).toMatch(
       /\.cinder-description-list__row\[data-cinder-linked\]\s*\{[^}]*isolation: isolate/s,

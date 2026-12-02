@@ -147,6 +147,7 @@ const expectedWorkspaceNames = new Set([
   '@lostgradient/storage-turso',
   '@lostgradient/storage-web-extension',
   '@lostgradient/testing',
+  '@lostgradient/weft-cloudflare-testing',
   '@lostgradient/workerd-testing',
   '@lostgradient/typescript',
   '@lostgradient/component-tooling',

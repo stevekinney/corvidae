@@ -259,7 +259,9 @@ describe('the Add tools picker', () => {
 
     await openPicker(view);
     await fireEvent.click(view.getByRole('checkbox', { name: 'lookup-order' }));
-    await fireEvent.click(view.getByRole('dialog', { name: AGENT_EDITOR_TOOL_PICKER_COPY.title }));
+    const reopenedPicker = view.getByRole('dialog', { name: AGENT_EDITOR_TOOL_PICKER_COPY.title });
+    await fireEvent.pointerDown(reopenedPicker);
+    await fireEvent.click(reopenedPicker);
     expect(chosenNames()).toEqual([]);
 
     await openPicker(view);

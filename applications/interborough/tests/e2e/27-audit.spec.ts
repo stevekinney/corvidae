@@ -143,7 +143,11 @@ test.describe('/health/audit compact controls on touch', () => {
             const left = Math.max(box.left, clip.left, 0);
             const right = Math.min(box.right, clip.right, innerWidth);
             if (right <= left) return false;
-            const hit = document.elementFromPoint((left + right) / 2, box.top + box.height / 2);
+            // At 320px the tab bar may cover the rest of this row. Target the visible 44px band.
+            const hit = document.elementFromPoint(
+              (left + right) / 2,
+              box.top + Math.min(box.height, 44) / 2,
+            );
             return hit !== null && row.contains(hit);
           }),
       ).toBe(true);
