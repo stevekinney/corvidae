@@ -404,7 +404,7 @@
       },
       {
         "action": "expect-text",
-        "text": "You're offline"
+        "text": "Your draft is saved here, and Send comes back when you reconnect."
       }
     ],
     "variants": [],
@@ -2767,7 +2767,7 @@
       },
       {
         "action": "expect-text",
-        "text": "You're offline"
+        "text": "Your draft is saved here, and Send comes back when you reconnect."
       },
       {
         "action": "expect-text",
