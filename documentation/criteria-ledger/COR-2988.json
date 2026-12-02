@@ -1,0 +1,24 @@
+{
+  "issue": "COR-2988",
+  "branch": "codex/cor-2988-disclosure-hit-area",
+  "checkedAt": "308d7ee06360fffdb6b6217d79a9dd3ea3af4eca",
+  "briefVersion": "786f198f5fb4",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "DisclosureTrigger overlay uses 24px fine and --cinder-touch-target-min coarse targets; shared edge geometry is covered by disclosure-trigger-hit-area.playwright.ts."
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "The shared fixture proves edge activation and the adjacent Edit action; ErrorState keeps its preceding retry clear; Workflow source scenario presses the actual target edge."
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "The Cinder hit-area fixture covers mouse and touch geometry; workflow-detail-states.spec.ts scrolls before testing Input and Output disclosure edges."
+    }
+  ]
+}

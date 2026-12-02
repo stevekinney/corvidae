@@ -22,9 +22,9 @@
   import { Button, StackedListItem, StatusDot, Tooltip } from '@lostgradient/cinder';
   import { Brain, MessageSquarePlus, Pencil } from '@lucide/svelte';
 
-  import { AGENTS_COPY } from '../../app/copy/agents.ts';
-  import { agentEditPath, agentMemoryPath, agentPath } from '../../lib/agent-paths.ts';
-  import { router } from '../../lib/router.svelte.ts';
+  import { AGENTS_COPY } from '~/src/application/copy/agents.ts';
+  import { agentEditPath, agentMemoryPath, agentPath } from '~/src/lib/agent-paths.ts';
+  import { router } from '~/src/lib/router.svelte.ts';
   import { rowStatus, type AgentRow } from './agent-list-model.ts';
   import { chatCountText, newChatPath } from './agent-presentation.ts';
 
@@ -115,6 +115,7 @@
           size="sm"
           iconOnly
           aria-label={AGENTS_COPY.row.memoryOf(row.title)}
+          mutating
           data-testid="agent-memory"
         >
           <Brain size={16} aria-hidden="true" />
@@ -130,6 +131,7 @@
             aria-label={AGENTS_COPY.row.newChatWith(row.title)}
             aria-disabled="true"
             aria-describedby={reasonId}
+            mutating
             data-testid="agent-new-chat"
             onclick={(event) => event.preventDefault()}
           >
@@ -144,6 +146,7 @@
             size="sm"
             iconOnly
             aria-label={AGENTS_COPY.row.newChatWith(row.title)}
+            mutating
             data-testid="agent-new-chat"
           >
             <MessageSquarePlus size={16} aria-hidden="true" />
@@ -177,6 +180,7 @@
       variant="ghost-accent"
       size="sm"
       onclick={onEnable}
+      mutating
       data-changes
       data-testid="agent-enable-row"
       label={AGENTS_COPY.enable.action}
@@ -189,6 +193,7 @@
 {#if row.state === 'unavailable'}
   <StackedListItem
     tooltip={row.title}
+    wrapMeta={phone}
     data-agent={row.id}
     data-state={row.state}
     {...status === undefined ? {} : { status: statusWord }}
@@ -202,6 +207,7 @@
   <StackedListItem
     href={router.href(agentPath(row.id))}
     tooltip={row.title}
+    wrapMeta={phone}
     data-agent={row.id}
     data-state={row.state}
     {...status === undefined ? {} : { status: statusWord }}

@@ -9,7 +9,8 @@ import { expect } from '@playwright/test';
 import { rename, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 
-import { AGENT_EDITOR_COPY } from '../../src/app/copy/agents.ts';
+import { AGENT_EDITOR_COPY } from '~/src/application/copy/agents.ts';
+import { AGENT_EDITOR_TOOL_PICKER_COPY } from '~/src/routes/agent-editor/agent-editor-tool-picker-copy.ts';
 
 /** What a spec writes through the management plane to create an agent, unless it says otherwise. */
 export const BASE_DEFINITION = {
@@ -97,14 +98,16 @@ export type CatalogTool = {
 export async function openToolPicker(page: Page): Promise<void> {
   await page.getByRole('button', { name: AGENT_EDITOR_COPY.addToolsAction }).click();
   await expect(
-    page.getByRole('dialog', { name: AGENT_EDITOR_COPY.toolPicker.title }),
+    page.getByRole('dialog', { name: AGENT_EDITOR_TOOL_PICKER_COPY.title }),
   ).toBeVisible();
 }
 
 /** Closes the picker with Done. */
 export async function closeToolPicker(page: Page): Promise<void> {
   await page.getByRole('button', { name: AGENT_EDITOR_COPY.toolPicker.done }).click();
-  await expect(page.getByRole('dialog', { name: AGENT_EDITOR_COPY.toolPicker.title })).toBeHidden();
+  await expect(
+    page.getByRole('dialog', { name: AGENT_EDITOR_TOOL_PICKER_COPY.title }),
+  ).toBeHidden();
 }
 
 /** Gives the agent in the editor the named tools, through the picker, and closes it. */

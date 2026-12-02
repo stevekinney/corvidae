@@ -8,12 +8,12 @@
    */
   import { createQuery } from '@tanstack/svelte-query';
 
-  import { CHAT_COPY } from '../../app/copy/chat.ts';
-  import { getContext } from '../../lib/bureau-client.ts';
-  import { classifyFault } from '../../lib/faults.ts';
-  import { chatSessionPath } from '../../lib/identifier-paths.ts';
-  import { queryKeys } from '../../lib/query.ts';
-  import { router } from '../../lib/router.svelte.ts';
+  import { CHAT_COPY } from '~/src/application/copy/chat.ts';
+  import { getContext } from '~/src/lib/bureau-client.ts';
+  import { classifyFault } from '~/src/lib/faults.ts';
+  import { chatSessionPath } from '~/src/lib/identifier-paths.ts';
+  import { queryKeys } from '~/src/lib/query.ts';
+  import { router } from '~/src/lib/router.svelte.ts';
 
   interface BranchOriginProps {
     /** The session this one was branched from. */

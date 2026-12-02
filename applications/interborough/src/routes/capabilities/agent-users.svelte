@@ -8,10 +8,10 @@
 
   import { createQuery } from '@tanstack/svelte-query';
 
-  import { agentLabel } from '../../lib/agent-label.ts';
-  import { agentPath } from '../../lib/agent-paths.ts';
-  import { agentsListQuery } from '../../lib/agent-queries.ts';
-  import { router } from '../../lib/router.svelte.ts';
+  import { agentLabel } from '~/src/lib/agent-label.ts';
+  import { agentPath } from '~/src/lib/agent-paths.ts';
+  import { agentsListQuery } from '~/src/lib/agent-queries.ts';
+  import { router } from '~/src/lib/router.svelte.ts';
 
   /** The action that fills an empty list: a label and where it goes. */
   type EmptyAction = { readonly label: string; readonly href: string };

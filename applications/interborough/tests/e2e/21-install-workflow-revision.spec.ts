@@ -13,7 +13,7 @@
 import {
   buildConsoleInstallableManifest,
   ORDER_PROCESSING_CONSOLE_INSTALLED_REVISION,
-} from '../../fixtures/workflow-revisions.ts';
+} from '~/fixtures/workflow-revisions.ts';
 import { expect, test } from './fixtures.ts';
 
 test('operator installs a revision manifest and reads the installed revision', async ({

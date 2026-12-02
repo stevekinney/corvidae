@@ -12,7 +12,7 @@
    * and a link to its editor, so a broken file is never silently missing.
    *
    * The page keeps its header in every state, so it draws its own (`ownsStatesOnPatterns` in
-   * `app/views.ts`): a read in progress shows placeholders after 300 ms and, once it is slow, a
+   * `application/views.ts`): a read in progress shows placeholders after 300 ms and, once it is slow, a
    * Cancel that stops it and shows the failed state; nothing at all is the first-use state; only
    * held-back agents is a state whose first action is Enable and restart; a search or segment that
    * matches nothing is a Clear filters state. A server that does not answer is the shell's banner,
@@ -34,31 +34,32 @@
     PageHeader,
     RelativeTime,
     StackedListItem,
+    StaleRegion,
     type FilterSegment,
   } from '@lostgradient/cinder';
   import { Bot, Plug, Plus } from '@lucide/svelte';
   import { createQuery, useQueryClient } from '@tanstack/svelte-query';
 
-  import { getConnection } from '../../app/connection.svelte.ts';
-  import FileLocationDetail from '../../app/file-location-detail.svelte';
-  import ListPageEmpty from '../../app/list-page-empty.svelte';
-  import { AGENT_EDITOR_COPY, AGENTS_COPY } from '../../app/copy/agents.ts';
-  import { CHAT_COPY } from '../../app/copy/chat.ts';
-  import { RETRY_LABEL, STALE_DATA_LABEL } from '../../app/copy/views.ts';
-  import { VIEW_COPY } from '../../app/copy/view-pages.ts';
-  import { agentLabel } from '../../lib/agent-label.ts';
-  import { faultErrorStateAdvice } from '../../lib/faults.ts';
-  import { listAgentDefinitions } from '../../lib/agent-definitions.ts';
-  import { agentEditPath } from '../../lib/agent-paths.ts';
-  import { agentsListQuery } from '../../lib/agent-queries.ts';
-  import { listAllContexts } from '../../lib/bureau-client.ts';
-  import { agentRelativePath, getHostPaths } from '../../lib/host-paths.ts';
-  import { getPlugins } from '../../lib/host-plugins.ts';
-  import { keyedByOccurrence } from '../../lib/list-keys.ts';
-  import { phoneViewport } from '../../lib/phone-viewport.svelte.ts';
-  import { queryKeys } from '../../lib/query.ts';
-  import { router } from '../../lib/router.svelte.ts';
-  import { useHostProviders } from '../home/home-queries.svelte.ts';
+  import { getConnection } from '~/src/application/connection.svelte.ts';
+  import FileLocationDetail from '~/src/application/file-location-detail.svelte';
+  import ListPageEmpty from '~/src/application/list-page-empty.svelte';
+  import { AGENT_EDITOR_COPY, AGENTS_COPY } from '~/src/application/copy/agents.ts';
+  import { CHAT_COPY } from '~/src/application/copy/chat.ts';
+  import { CONNECTION_COPY, RETRY_LABEL, STALE_DATA_LABEL } from '~/src/application/copy/views.ts';
+  import { VIEW_COPY } from '~/src/application/copy/view-pages.ts';
+  import { agentLabel } from '~/src/lib/agent-label.ts';
+  import { faultErrorStateAdvice } from '~/src/lib/faults.ts';
+  import { listAgentDefinitions } from '~/src/lib/agent-definitions.ts';
+  import { agentEditPath } from '~/src/lib/agent-paths.ts';
+  import { agentsListQuery } from '~/src/lib/agent-queries.ts';
+  import { listAllContexts } from '~/src/lib/bureau-client.ts';
+  import { agentRelativePath, getHostPaths } from '~/src/lib/host-paths.ts';
+  import { getPlugins } from '~/src/lib/host-plugins.ts';
+  import { keyedByOccurrence } from '~/src/lib/list-keys.ts';
+  import { phoneViewport } from '~/src/lib/phone-viewport.svelte.ts';
+  import { queryKeys } from '~/src/lib/query.ts';
+  import { router } from '~/src/lib/router.svelte.ts';
+  import { useHostProviders } from '~/src/routes/home/home-queries.svelte.ts';
   import AgentListEnable from './agent-list-enable.svelte';
   import AgentListLoading from './agent-list-loading.svelte';
   import {
@@ -250,222 +251,163 @@
 {/snippet}
 
 {#snippet newAgentAction(variant: 'primary' | 'secondary')}
-  <Button href={router.href('/agents/new')} {variant}>
+  <Button href={router.href('/agents/new')} {variant} mutating>
     {#snippet leadingIcon()}<Plus size={14} aria-hidden="true" />{/snippet}
     {AGENT_EDITOR_COPY.newAction}
   </Button>
 {/snippet}
 
 {#snippet enableAction(variant: 'primary' | 'secondary')}
-  <Button {variant} onclick={() => (enabling = true)} data-changes data-testid="agents-enable">
+  <Button
+    {variant}
+    onclick={() => (enabling = true)}
+    mutating
+    data-changes
+    data-testid="agents-enable"
+  >
     {#snippet leadingIcon()}<Plug size={14} aria-hidden="true" />{/snippet}
     {enableLabel}
   </Button>
 {/snippet}
 
 <section class="ib-agents ib-records" aria-label={CHAT_COPY.agentsTitle} data-page="agents">
-  <PageHeader
-    title={CHAT_COPY.agentsTitle}
-    description={AGENTS_COPY.subtitle}
-    headingLevel={1}
-    createAction={{
-      label: AGENT_EDITOR_COPY.newAction,
-      href: router.href('/agents/new'),
-    }}
-  />
-
-  <div class="ib-agents__body">
-    <!-- Always mounted: the banners that follow a restart outlive the held-back agents they were for. -->
-    <AgentListEnable
-      bind:open={enabling}
-      plugins={heldPlugins}
-      agents={heldRows.map((row) => row.title)}
+  <!-- The list remains readable while offline; only its operations join the shell's change hold. -->
+  <StaleRegion stale={connection.unreachable} reason={CONNECTION_COPY.changesOff}>
+    <PageHeader
+      title={CHAT_COPY.agentsTitle}
+      description={AGENTS_COPY.subtitle}
+      headingLevel={1}
+      createAction={{
+        label: AGENT_EDITOR_COPY.newAction,
+        href: router.href('/agents/new'),
+      }}
     />
 
-    {#if refreshFailed}
-      <div data-testid="agents-refresh-failed">
-        <ErrorState
-          variant="flat"
-          title={VIEW_COPY.agents.error.title}
-          description={VIEW_COPY.agents.error.description}
-          headingLevel={2}
-          retryLabel={RETRY_LABEL}
-          {...faultErrorStateAdvice(agents.error, tryAgain)}
-        />
-        <p>{STALE_DATA_LABEL} <RelativeTime date={agents.dataUpdatedAt} /></p>
-      </div>
-    {/if}
-
-    {#if failed}
-      <div role="alert">
-        <EmptyState
-          kind="blocked"
-          title={VIEW_COPY.agents.error.title}
-          description={VIEW_COPY.agents.error.description}
-          headingLevel={2}
-          actions={[{ label: RETRY_LABEL, variant: 'primary', onclick: tryAgain }]}
-        />
-      </div>
-    {:else if loading}
-      <AgentListLoading
-        {segments}
-        segmentValue={segment}
-        onSegmentChange={(value) => (segment = value === 'available' ? 'available' : 'all')}
-        onCancel={cancelLoading}
+    <div class="ib-agents__body">
+      <!-- Always mounted: the banners that follow a restart outlive the held-back agents they were for. -->
+      <AgentListEnable
+        bind:open={enabling}
+        plugins={heldPlugins}
+        agents={heldRows.map((row) => row.title)}
       />
-    {:else if nothing}
-      <!-- The one list-page first use (owner report, 2026-11-19): the Agents icon, New agent and Add
+
+      {#if refreshFailed}
+        <div data-testid="agents-refresh-failed">
+          <ErrorState
+            variant="flat"
+            title={VIEW_COPY.agents.error.title}
+            description={VIEW_COPY.agents.error.description}
+            headingLevel={2}
+            retryLabel={RETRY_LABEL}
+            {...faultErrorStateAdvice(agents.error, tryAgain)}
+          />
+          <p>{STALE_DATA_LABEL} <RelativeTime date={agents.dataUpdatedAt} /></p>
+        </div>
+      {/if}
+
+      {#if failed}
+        <div role="alert">
+          <EmptyState
+            kind="blocked"
+            title={VIEW_COPY.agents.error.title}
+            description={VIEW_COPY.agents.error.description}
+            headingLevel={2}
+            actions={[{ label: RETRY_LABEL, variant: 'primary', onclick: tryAgain }]}
+          />
+        </div>
+      {:else if loading}
+        <AgentListLoading
+          {segments}
+          segmentValue={segment}
+          onSegmentChange={(value) => (segment = value === 'available' ? 'available' : 'all')}
+          onCancel={cancelLoading}
+        />
+      {:else if nothing}
+        <!-- The one list-page first use (owner report, 2026-11-19): the Agents icon, New agent and Add
            a plugin as buttons, and the folder behind a closed row, never in the sentence. -->
-      <ListPageEmpty
-        view="agents"
-        title={AGENTS_COPY.empty.title}
-        description={AGENTS_COPY.empty.description}
-        create={{
-          label: AGENT_EDITOR_COPY.newAction,
-          href: router.href('/agents/new'),
-        }}
-        secondary={[
-          {
-            label: AGENTS_COPY.empty.addPlugin,
-            href: router.href(PLUGINS_PATH),
-          },
-        ]}
-      >
-        <FileLocationDetail
-          label={AGENTS_COPY.empty.files.label}
-          lead={AGENTS_COPY.empty.files.lead}
-          {directory}
-          copyLabel={AGENTS_COPY.empty.files.copyLabel}
-          copiedLabel={AGENTS_COPY.empty.files.copiedLabel}
-          data-testid="agents-file-location"
-        />
-      </ListPageEmpty>
-    {:else if onlyHeld}
-      <!-- Nothing can run: the list page's empty state too, in its one layout with the Agents icon. -->
-      <EmptyState
-        kind="disabled"
-        title={AGENTS_COPY.onlyUnavailable.title}
-        description={AGENTS_COPY.onlyUnavailable.description(
-          heldRows.map((row) => row.title),
-          heldPlugins.map((plugin) => plugin.title),
-        )}
-        headingLevel={2}
-        data-list-empty="agents"
-      >
-        {#snippet icon()}<Bot aria-hidden="true" />{/snippet}
-        {#snippet action()}
-          {@render enableAction('primary')}
-          {@render newAgentAction('secondary')}
-        {/snippet}
-      </EmptyState>
-    {:else}
-      <FilterBar
-        aria-label={AGENTS_COPY.filtersLabel}
-        {segments}
-        segmentsLabel={AGENTS_COPY.statusLabel}
-        segmentValue={segment}
-        onSegmentChange={(value) => (segment = value === 'available' ? 'available' : 'all')}
-        searchQuery={search}
-        searchPlaceholder={AGENTS_COPY.searchPlaceholder}
-        searchAriaLabel={AGENTS_COPY.searchLabel}
-        onSearchChange={(query) => (search = query)}
-      />
-
-      {#if nothingShown}
-        <EmptyState
-          kind="filtered"
-          title={AGENTS_COPY.noMatch.title}
-          description={AGENTS_COPY.noMatch.description}
-          headingLevel={2}
-          clearFiltersLabel={AGENTS_COPY.clearAction}
-          onClearFilters={clearFilters}
-        />
-      {/if}
-
-      {#if matchedAvailable.length > 0}
-        <Card
-          title={AGENTS_COPY.groups.availableCount(matchedAvailable.length)}
-          headingLevel={2}
-          variant="card"
-          edge="border"
-          padding="none"
-          data-testid="agents-available"
+        <ListPageEmpty
+          view="agents"
+          title={AGENTS_COPY.empty.title}
+          description={AGENTS_COPY.empty.description}
+          create={{
+            label: AGENT_EDITOR_COPY.newAction,
+            href: router.href('/agents/new'),
+          }}
+          secondary={[
+            {
+              label: AGENTS_COPY.empty.addPlugin,
+              href: router.href(PLUGINS_PATH),
+            },
+          ]}
         >
-          {#snippet actions()}
-            <span class="ib-agents__sorted">{AGENTS_COPY.groups.sortedBy}</span>
-          {/snippet}
-          <DataList
-            items={matchedAvailable}
-            key={(row) => row.id}
-            statusColumn
-            aria-label={AGENTS_COPY.groups.availableLabel}
-          >
-            {#snippet children(row)}
-              {@render agentRow(row)}
-            {/snippet}
-          </DataList>
-        </Card>
-      {/if}
-
-      {#if noneOfYours}
+          <FileLocationDetail
+            label={AGENTS_COPY.empty.files.label}
+            lead={AGENTS_COPY.empty.files.lead}
+            {directory}
+            copyLabel={AGENTS_COPY.empty.files.copyLabel}
+            copiedLabel={AGENTS_COPY.empty.files.copiedLabel}
+            data-testid="agents-file-location"
+          />
+        </ListPageEmpty>
+      {:else if onlyHeld}
+        <!-- Nothing can run: the list page's empty state too, in its one layout with the Agents icon. -->
         <EmptyState
-          kind="first-use"
-          title={AGENTS_COPY.noneOfYours.title}
-          description={AGENTS_COPY.noneOfYours.description}
+          kind="disabled"
+          title={AGENTS_COPY.onlyUnavailable.title}
+          description={AGENTS_COPY.onlyUnavailable.description(
+            heldRows.map((row) => row.title),
+            heldPlugins.map((plugin) => plugin.title),
+          )}
           headingLevel={2}
-          data-testid="agents-none-of-yours"
+          data-list-empty="agents"
         >
           {#snippet icon()}<Bot aria-hidden="true" />{/snippet}
           {#snippet action()}
-            {@render newAgentAction('primary')}
+            {@render enableAction('primary')}
+            {@render newAgentAction('secondary')}
           {/snippet}
         </EmptyState>
-      {/if}
+      {:else}
+        <FilterBar
+          aria-label={AGENTS_COPY.filtersLabel}
+          {segments}
+          segmentsLabel={AGENTS_COPY.statusLabel}
+          segmentValue={segment}
+          onSegmentChange={(value) => (segment = value === 'available' ? 'available' : 'all')}
+          searchQuery={search}
+          searchPlaceholder={AGENTS_COPY.searchPlaceholder}
+          searchAriaLabel={AGENTS_COPY.searchLabel}
+          onSearchChange={(query) => (search = query)}
+        />
 
-      {#if shownHeld.length > 0}
-        <!-- A phone has no group header: each held-back row says why and carries its own Enable and restart. -->
-        {#if phone}
-          <div class="ib-agents__plain" data-testid="agents-unavailable">
-            <DataList
-              items={shownHeld}
-              key={(row) => row.id}
-              statusColumn
-              aria-label={AGENTS_COPY.groups.unavailableLabel}
-            >
-              {#snippet children(row)}
-                {@render agentRow(row)}
-              {/snippet}
-            </DataList>
-          </div>
-        {:else}
-          <Card
-            title={AGENTS_COPY.groups.unavailableCount(shownHeld.length)}
+        {#if nothingShown}
+          <EmptyState
+            kind="filtered"
+            title={AGENTS_COPY.noMatch.title}
+            description={AGENTS_COPY.noMatch.description}
             headingLevel={2}
-            description={AGENTS_COPY.groups.held(
-              heldPlugins.map((plugin) => plugin.title),
-              heldRows.length,
-            )}
+            clearFiltersLabel={AGENTS_COPY.clearAction}
+            onClearFilters={clearFilters}
+          />
+        {/if}
+
+        {#if matchedAvailable.length > 0}
+          <Card
+            title={AGENTS_COPY.groups.availableCount(matchedAvailable.length)}
+            headingLevel={2}
             variant="card"
             edge="border"
             padding="none"
-            data-testid="agents-unavailable"
+            data-testid="agents-available"
           >
             {#snippet actions()}
-              <Button
-                variant="secondary"
-                size="sm"
-                onclick={() => (enabling = true)}
-                data-changes
-                data-testid="agents-enable"
-              >
-                {enableLabel}
-              </Button>
+              <span class="ib-agents__sorted">{AGENTS_COPY.groups.sortedBy}</span>
             {/snippet}
             <DataList
-              items={shownHeld}
+              items={matchedAvailable}
               key={(row) => row.id}
               statusColumn
-              aria-label={AGENTS_COPY.groups.unavailableLabel}
+              aria-label={AGENTS_COPY.groups.availableLabel}
             >
               {#snippet children(row)}
                 {@render agentRow(row)}
@@ -473,52 +415,121 @@
             </DataList>
           </Card>
         {/if}
-      {/if}
 
-      {#if shownInvalid.length > 0}
-        <Card
-          title={AGENTS_COPY.invalidListLabel}
-          headingLevel={2}
-          variant="card"
-          edge="border"
-          padding="none"
-        >
-          <DataList
-            items={[...keyedByOccurrence(shownInvalid, (entry) => entry.id)]}
-            key={(entry) => entry.key}
-            aria-label={AGENTS_COPY.invalidListLabel}
+        {#if noneOfYours}
+          <EmptyState
+            kind="first-use"
+            title={AGENTS_COPY.noneOfYours.title}
+            description={AGENTS_COPY.noneOfYours.description}
+            headingLevel={2}
+            data-testid="agents-none-of-yours"
           >
-            {#snippet children({ item: entry })}
-              <StackedListItem data-agent={entry.id} data-state="invalid">
-                {#snippet title()}
-                  <span class="ib-agent-row__title">
-                    <a
-                      class="ib-agent-name"
-                      data-identifier
-                      href={router.href(agentEditPath(entry.id))}>{entry.id}</a
-                    >
-                    <Badge variant="danger" size="sm">{AGENT_EDITOR_COPY.invalidBadge}</Badge>
-                  </span>
-                {/snippet}
-                {#snippet description()}
-                  {#if entry.problem}
-                    <span class="ib-agent-row__description" data-testid="agent-problem">
-                      <code>{entry.problem.code}</code>: {entry.problem.message}
-                    </span>
-                  {/if}
-                {/snippet}
-                {#snippet meta()}
-                  <CodeLocation
-                    class="weft-code-location"
-                    file={agentRelativePath(entry.id)}
-                    data-testid="agent-file-path"
-                  />
-                {/snippet}
-              </StackedListItem>
+            {#snippet icon()}<Bot aria-hidden="true" />{/snippet}
+            {#snippet action()}
+              {@render newAgentAction('primary')}
             {/snippet}
-          </DataList>
-        </Card>
+          </EmptyState>
+        {/if}
+
+        {#if shownHeld.length > 0}
+          <!-- A phone has no group header: each held-back row says why and carries its own Enable and restart. -->
+          {#if phone}
+            <div class="ib-agents__plain" data-testid="agents-unavailable">
+              <DataList
+                items={shownHeld}
+                key={(row) => row.id}
+                statusColumn
+                aria-label={AGENTS_COPY.groups.unavailableLabel}
+              >
+                {#snippet children(row)}
+                  {@render agentRow(row)}
+                {/snippet}
+              </DataList>
+            </div>
+          {:else}
+            <Card
+              title={AGENTS_COPY.groups.unavailableCount(shownHeld.length)}
+              headingLevel={2}
+              description={AGENTS_COPY.groups.held(
+                heldPlugins.map((plugin) => plugin.title),
+                heldRows.length,
+              )}
+              variant="card"
+              edge="border"
+              padding="none"
+              data-testid="agents-unavailable"
+            >
+              {#snippet actions()}
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onclick={() => (enabling = true)}
+                  mutating
+                  data-changes
+                  data-testid="agents-enable"
+                >
+                  {enableLabel}
+                </Button>
+              {/snippet}
+              <DataList
+                items={shownHeld}
+                key={(row) => row.id}
+                statusColumn
+                aria-label={AGENTS_COPY.groups.unavailableLabel}
+              >
+                {#snippet children(row)}
+                  {@render agentRow(row)}
+                {/snippet}
+              </DataList>
+            </Card>
+          {/if}
+        {/if}
+
+        {#if shownInvalid.length > 0}
+          <Card
+            title={AGENTS_COPY.invalidListLabel}
+            headingLevel={2}
+            variant="card"
+            edge="border"
+            padding="none"
+          >
+            <DataList
+              items={[...keyedByOccurrence(shownInvalid, (entry) => entry.id)]}
+              key={(entry) => entry.key}
+              aria-label={AGENTS_COPY.invalidListLabel}
+            >
+              {#snippet children({ item: entry })}
+                <StackedListItem data-agent={entry.id} data-state="invalid">
+                  {#snippet title()}
+                    <span class="ib-agent-row__title">
+                      <a
+                        class="ib-agent-name"
+                        data-identifier
+                        href={router.href(agentEditPath(entry.id))}>{entry.id}</a
+                      >
+                      <Badge variant="danger" size="sm">{AGENT_EDITOR_COPY.invalidBadge}</Badge>
+                    </span>
+                  {/snippet}
+                  {#snippet description()}
+                    {#if entry.problem}
+                      <span class="ib-agent-row__description" data-testid="agent-problem">
+                        <code>{entry.problem.code}</code>: {entry.problem.message}
+                      </span>
+                    {/if}
+                  {/snippet}
+                  {#snippet meta()}
+                    <CodeLocation
+                      class="weft-code-location"
+                      file={agentRelativePath(entry.id)}
+                      data-testid="agent-file-path"
+                    />
+                  {/snippet}
+                </StackedListItem>
+              {/snippet}
+            </DataList>
+          </Card>
+        {/if}
       {/if}
-    {/if}
-  </div>
+    </div>
+  </StaleRegion>
 </section>

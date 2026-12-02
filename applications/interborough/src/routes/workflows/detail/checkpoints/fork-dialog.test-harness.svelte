@@ -9,7 +9,7 @@
   import { HttpClient, HttpClientError } from '@lostgradient/weft';
   import type { QueryClient } from '@tanstack/svelte-query';
 
-  import type { Principal } from '../../../../lib/scopes.svelte.ts';
+  import type { Principal } from '~/src/lib/scopes.svelte.ts';
   import WorkflowRouteHarness from '../../list/workflow-route-harness.test-harness.svelte';
   import ForkDialog from './fork-dialog.svelte';
   import type { ForkPreviewClient } from './fork-comparison-data.ts';

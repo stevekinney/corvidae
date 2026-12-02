@@ -19,9 +19,9 @@
    */
   import { Button, Steps, type StepItemState } from '@lostgradient/cinder';
 
-  import type { ChatReadiness } from '../../app/first-run.ts';
-  import { HOME_COPY } from '../../app/copy/home.ts';
-  import { router } from '../../lib/router.svelte.ts';
+  import type { ChatReadiness } from '~/src/application/first-run.ts';
+  import { HOME_COPY } from '~/src/application/copy/home.ts';
+  import { router } from '~/src/lib/router.svelte.ts';
   import type { ChecklistStep } from './home-rows.ts';
   import { newChatAddress } from './home-start-chat.ts';
 

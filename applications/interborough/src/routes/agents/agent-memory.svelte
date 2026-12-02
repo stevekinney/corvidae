@@ -46,13 +46,13 @@
   import { Brain, ChevronLeft, ChevronRight, Download, Plus, ShieldAlert } from '@lucide/svelte';
   import { createInfiniteQuery, createQuery, useQueryClient } from '@tanstack/svelte-query';
 
-  import { AGENT_PAGE_COPY } from '../../app/copy/agents.ts';
-  import { MEMORY_COPY } from '../../app/copy/memory.ts';
-  import { RETRY_LABEL } from '../../app/copy/views.ts';
-  import { agentMemoryPath } from '../../lib/agent-paths.ts';
-  import { agentLabel } from '../../lib/agent-label.ts';
-  import { agentsListQuery } from '../../lib/agent-queries.ts';
-  import { combinePages } from '../../lib/combine-pages.ts';
+  import { AGENT_PAGE_COPY } from '~/src/application/copy/agents.ts';
+  import { MEMORY_COPY } from '~/src/application/copy/memory.ts';
+  import { RETRY_LABEL } from '~/src/application/copy/views.ts';
+  import { agentMemoryPath } from '~/src/lib/agent-paths.ts';
+  import { agentLabel } from '~/src/lib/agent-label.ts';
+  import { agentsListQuery } from '~/src/lib/agent-queries.ts';
+  import { combinePages } from '~/src/lib/combine-pages.ts';
   import {
     listMemories,
     memoryFaultOf,
@@ -60,10 +60,10 @@
     searchMemories,
     type Memory,
     type MemoryFault,
-  } from '../../lib/memory-client.ts';
-  import { queryKeys } from '../../lib/query.ts';
-  import { router } from '../../lib/router.svelte.ts';
-  import { getPrincipalStore, hasPrincipalStore } from '../../lib/scopes.svelte.ts';
+  } from '~/src/lib/memory-client.ts';
+  import { queryKeys } from '~/src/lib/query.ts';
+  import { router } from '~/src/lib/router.svelte.ts';
+  import { getPrincipalStore, hasPrincipalStore } from '~/src/lib/scopes.svelte.ts';
   import MemoryAdd from './memory-add.svelte';
   import MemoryChanges, { type ForgetOutcome } from './memory-changes.svelte';
   import MemoryDetail from './memory-detail.svelte';

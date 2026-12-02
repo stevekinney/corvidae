@@ -18,16 +18,9 @@
 import type { Locator, Page, Route } from '@playwright/test';
 
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
-import {
-  SAMPLE_NOW,
-  SAMPLE_NOW_MILLISECONDS,
-  SAMPLE_TIME_ZONE,
-} from '../../fixtures/sample-now.ts';
-import { SAMPLE_WORLD_THREADS } from '../../fixtures/sample-world-records.ts';
-import {
-  humanInputAnsweredReply,
-  toolRunnerRefundedReply,
-} from '../../src/host/showcase-sentences.ts';
+import { SAMPLE_NOW, SAMPLE_NOW_MILLISECONDS, SAMPLE_TIME_ZONE } from '~/fixtures/sample-now.ts';
+import { SAMPLE_WORLD_THREADS } from '~/fixtures/sample-world-records.ts';
+import { humanInputAnsweredReply, toolRunnerRefundedReply } from '~/src/host/showcase-sentences.ts';
 import {
   captureForDesignReview,
   captureForDesignReviewWithPhone,
@@ -41,6 +34,10 @@ import { readBoxes } from './read-boxes.ts';
 test.use({ baseURL: E2E_SHOWCASE_URL, timezoneId: SAMPLE_TIME_ZONE });
 
 const SOURCE = 'home.spec.ts';
+
+/** The capped preview Recent chats renders for Tool runner's longer refund explanation. */
+const REFUND_LIST_PREVIEW =
+  'Order 4471 is $42.00, delivered Monday, and the carrier flagged it as damaged. It is inside the 30-day window, so I can';
 
 /** Opens Home at `width` and waits until the cards that read the Bureau hold their rows. */
 async function openHome(page: Page, width = 1280): Promise<void> {
@@ -440,9 +437,7 @@ test.describe('Home on the sample world, with something waiting on you', () => {
     await expect(waiting).toHaveText('Waiting on you');
     // A chat that waits on an approval says what the agent said, and one that waits on a question
     // says the question.
-    await expect(rows.nth(0)).toContainText(
-      'I found order 4471 ($42.00). I need your approval to refund it.',
-    );
+    await expect(rows.nth(0)).toContainText(REFUND_LIST_PREVIEW);
     await expect(rows.nth(0)).toContainText('10:42 AM');
     // The 4472 refund is a chat of its own, done once it was approved at 10:33 AM, so it is the
     // second chat last in, ahead of the release question (9:46 AM) and Say hello (yesterday).
@@ -1106,7 +1101,7 @@ const REFUSED = /net::ERR_CONNECTION_REFUSED/;
 const HOME_READS = /\/(jsonrpc|host\/providers|v1\/health)$/;
 
 test.describe('Home when the server does not answer (02g, 02h, 02i, 02j)', () => {
-  test('with data on screen, a banner over the old data names its age and counts down; only the controls that change something are held (02g, 02h, 02i)', async ({
+  test('with data on screen, a banner over the old data stops retrying after eight failures, then Try again restores changing controls (02g, 02h, 02i)', async ({
     page,
     pageErrors,
   }) => {
@@ -1203,6 +1198,37 @@ test.describe('Home when the server does not answer (02g, 02h, 02i, 02j)', () =>
       state: 'couldn’t reach Interborough',
       source: SOURCE,
     });
+
+    // Complete the third probe, then the five eight-second probes. The monitor owns this
+    // backoff; advancing the browser's virtual clock proves the actual shell stops after eight
+    // failures without making this browser test wait for a wall-clock deadline.
+    await page.clock.runFor(4_000);
+    for (const delay of [8_000, 8_000, 8_000, 8_000, 8_000]) await page.clock.runFor(delay);
+    await expect(banner).toContainText('Stopped retrying.');
+    await expect(banner).toContainText('10:44 AM CST');
+    await expect(banner).not.toContainText('Retrying in');
+    await expect(banner.getByRole('button', { name: 'Try again' })).toBeVisible();
+    // The retry stopping does not turn a transient connection problem into a read-only page:
+    // retained data and reading links remain useful, while Send remains the held mutation.
+    await expect(page.getByRole('link', { name: 'Open Reviews' })).not.toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
+    await expect(send).toHaveAttribute('aria-disabled', 'true');
+    await captureForDesignReview(page, {
+      route: '/',
+      state: 'couldn’t reach Interborough, stopped retrying',
+      source: SOURCE,
+    });
+
+    // A person can bring the known-healthy server back without reloading Home. The health probe
+    // clears the banner and the shell's changing-action hold, while keeping their draft intact.
+    await page.unroute(HOST_REQUESTS);
+    await banner.getByRole('button', { name: 'Try again' }).click();
+    await expect(banner).toHaveCount(0);
+    await expect(message).toHaveValue('What did I approve yesterday?');
+    await expect(send).not.toHaveAttribute('aria-disabled', 'true');
+    await expect(send).not.toHaveAttribute('title', 'Off until it’s back');
   });
 
   test('with nothing loaded the full error state shows instead of the banner, never both, and says Try again (02j)', async ({

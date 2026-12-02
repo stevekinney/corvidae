@@ -1,6 +1,6 @@
 <script lang="ts">
   import { Alert, Button, Input, Modal } from '@lostgradient/cinder';
-  import { revokeContextShare, shareContext } from '../../lib/bureau-client.ts';
+  import { revokeContextShare, shareContext } from '~/src/lib/bureau-client.ts';
   interface Props {
     readonly sessionId: string;
     readonly onClose: () => void;

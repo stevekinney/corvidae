@@ -2,18 +2,19 @@ import { quietFor } from '@lostgradient/testing/wait-until';
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 
-import { breadcrumbTrail } from '../../app/breadcrumbs.svelte.ts';
-import { AGENT_EDITOR_COPY } from '../../app/copy/agents.ts';
+import { breadcrumbTrail } from '~/src/application/breadcrumbs.svelte.ts';
+import { ConnectionMonitor } from '~/src/application/connection.svelte.ts';
+import { AGENT_EDITOR_COPY } from '~/src/application/copy/agents.ts';
 import {
   STUB_REMOTE_AGENT_DIRECTORY,
   StubFault,
   stubHostPaths,
   stubRemoteHostPaths,
-} from '../../lib/bureau-stub.test-support.ts';
-import { createQueryClient, queryKeys } from '../../lib/query.ts';
-import { router } from '../../lib/router.svelte.ts';
-import { AGENT, bureau, CONTEXT, landAt } from '../chat/pages.test-support.ts';
-import QueryPage from '../chat/query-page.test-harness.svelte';
+} from '~/src/lib/bureau-stub.test-support.ts';
+import QueryPage from '~/src/lib/query-page.test-harness.svelte';
+import { createQueryClient, queryKeys } from '~/src/lib/query.ts';
+import { AGENT, bureau, CONTEXT, landAt } from '~/src/lib/route-component.test-support.ts';
+import { router } from '~/src/lib/router.svelte.ts';
 import AgentDetail from './agent-detail.svelte';
 import AgentList from './agent-list.svelte';
 
@@ -24,7 +25,8 @@ afterEach(() => {
   restore = undefined;
 });
 
-const mount = (page: unknown) => render(QueryPage, { props: { page } } as never);
+const mount = (page: unknown, connection?: ConnectionMonitor) =>
+  render(QueryPage, { props: { page, connection } } as never);
 
 const FILE_AGENT = {
   ...AGENT,
@@ -140,6 +142,61 @@ describe('the list of agents', () => {
         'Memory of Researcher',
       ),
     );
+  });
+
+  test('holds New agent, Memory, New chat, and Enable and restart while offline without blocking reads', async () => {
+    const connection = new ConnectionMonitor({
+      probe: async () => 1,
+      probeDelayMs: () => 60_000,
+    });
+    const served = bureau({
+      'bureau.agents.list': () => ({ agents: [FILE_AGENT] }),
+      'bureau.contexts.list': () => ({ contexts: [], nextOffset: null }),
+      'bureau.agents.definitions.list': () => ({
+        agents: [
+          {
+            id: 'held-agent',
+            source: 'code',
+            name: 'held-agent',
+            description: null,
+            state: 'unavailable',
+            unavailable: { code: 'plugin-disabled', message: 'Plugin Sample is disabled' },
+            a2a: false,
+            hash: null,
+            problem: null,
+          },
+        ],
+        nextOffset: null,
+      }),
+    });
+    restore = served.restore;
+    landAt('/agents');
+    const { findByRole, findByTestId } = mount(AgentList, connection);
+
+    const newAgent = await findByRole('link', { name: AGENT_EDITOR_COPY.newAction });
+    const memory = await findByTestId('agent-memory');
+    const newChat = await findByTestId('agent-new-chat');
+    const edit = await findByTestId('agent-edit');
+    const enable = await findByTestId('agents-enable');
+    expect(edit.getAttribute('href')).toBe('/agents/researcher/edit');
+    expect(newAgent.getAttribute('aria-disabled')).toBeNull();
+
+    connection.setBrowserOffline(true);
+
+    for (const action of [newAgent, memory, newChat, enable]) {
+      await waitFor(() => expect(action.getAttribute('aria-disabled')).toBe('true'));
+      expect(action.getAttribute('aria-describedby')).toBeTruthy();
+    }
+    expect(edit.getAttribute('aria-disabled')).toBeNull();
+    expect(edit.getAttribute('href')).toBe('/agents/researcher/edit');
+
+    connection.reportReachable();
+
+    await waitFor(() => expect(newAgent.getAttribute('aria-disabled')).toBeNull());
+    for (const action of [memory, newChat, enable]) {
+      expect(action.getAttribute('aria-disabled')).toBeNull();
+    }
+    connection.dispose();
   });
 
   test('shows each agent as a status-first row: its name, identifier and last use, its chats, what waits on the person, and a fixed slot of icon buttons', async () => {

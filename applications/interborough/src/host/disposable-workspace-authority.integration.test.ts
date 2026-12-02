@@ -5,7 +5,7 @@ import { mkdtemp, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { createDisposableWorkspaceService } from '../../fixtures/disposable-workspace-service.ts';
+import { createDisposableWorkspaceService } from '~/fixtures/disposable-workspace-service.ts';
 
 test('verified service identities operate only their disposable namespace', async () => {
   const root = await mkdtemp(join(tmpdir(), 'disposable-authority-'));

@@ -1,4 +1,4 @@
-import { designReviewCaptureDirectory } from '../../scripts/environment-configuration.ts';
+import { designReviewCaptureDirectory } from '~/scripts/environment-configuration.ts';
 
 /**
  * The widths a spec asserts at.

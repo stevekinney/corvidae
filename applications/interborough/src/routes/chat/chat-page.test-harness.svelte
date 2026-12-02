@@ -8,15 +8,15 @@
 
   import { QueryClientProvider } from '@tanstack/svelte-query';
 
-  import { LayoutPreferences } from '../../app/layout-preferences.svelte.ts';
-  import { memoryStore } from '../../app/notification-store.test-support.ts';
+  import { LayoutPreferences } from '~/src/application/layout-preferences.svelte.ts';
+  import { memoryStore } from '~/src/application/notification-store.test-support.ts';
   import {
     provideShellNavigation,
     ShellNavigation,
-  } from '../../app/shell/shell-navigation.svelte.ts';
-  import Topbar from '../../app/shell/topbar.svelte';
-  import { ThemeStore } from '../../app/theme.svelte.ts';
-  import { createQueryClient } from '../../lib/query.ts';
+  } from '~/src/application/shell/shell-navigation.svelte.ts';
+  import Topbar from '~/src/application/shell/topbar.svelte';
+  import { ThemeStore } from '~/src/application/theme.svelte.ts';
+  import { createQueryClient } from '~/src/lib/query.ts';
   import ChatConversation from './chat-conversation.svelte';
 
   interface ChatPageHarnessProps {

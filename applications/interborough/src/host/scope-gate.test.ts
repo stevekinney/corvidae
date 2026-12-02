@@ -7,7 +7,7 @@
 import { faultToJsonRpcError } from '@lostgradient/backchannel/internals';
 import { describe, expect, test } from 'bun:test';
 
-import { API_SCOPES, type ApiScope } from '../lib/api-scopes.ts';
+import { API_SCOPES, type ApiScope } from '~/src/lib/api-scopes.ts';
 import { API_OPERATIONS } from './api-description.ts';
 import { localApiPrincipal, type ApiPrincipal } from './api-routes.ts';
 import {
@@ -60,6 +60,19 @@ describe('bureauScopeRefusal', () => {
           },
         },
       });
+    },
+  );
+
+  test.each(['bureau.agents.definitions.rename', 'bureau.agents.definitions.renameimpact'])(
+    'requires agents:write for %s',
+    async (method) => {
+      const refusal = await bureauScopeRefusal(jsonRpc(call(method)), lacking('agents:write'));
+      expect(await refusal?.json()).toMatchObject({
+        error: { data: { scope: 'agents:write', weftCode: 'Forbidden' } },
+      });
+      expect(
+        await bureauScopeRefusal(jsonRpc(call(method)), lacking('agents:read')),
+      ).toBeUndefined();
     },
   );
 

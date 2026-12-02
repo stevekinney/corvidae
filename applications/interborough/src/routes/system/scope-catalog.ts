@@ -12,7 +12,7 @@
  * catalog operation documents scope semantics in prose). Kept in one place
  * so the two consuming surfaces never drift from each other.
  */
-import { AUTHORIZATION_SCOPES, type AuthorizationScope } from '../../lib/scopes.svelte.ts';
+import { AUTHORIZATION_SCOPES, type AuthorizationScope } from '~/src/lib/scopes.svelte.ts';
 
 export interface ScopeCatalogEntry {
   readonly scope: AuthorizationScope;

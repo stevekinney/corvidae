@@ -18,16 +18,16 @@
   import { Ban } from '@lucide/svelte';
   import { untrack } from 'svelte';
 
-  import { usePageLabel } from '../../app/breadcrumbs.svelte.ts';
-  import { WORKFLOW_COPY } from '../../app/copy/workflows.ts';
-  import { readScheduleAttention } from '../../lib/bureau-attention.ts';
-  import { getClient } from '../../lib/client.ts';
-  import { queryKeys, workflowViewInstance } from '../../lib/query.ts';
-  import { router } from '../../lib/router.svelte.ts';
-  import { getDefinition, resolveWorkflow, type CatalogRow } from '../../lib/workflow-catalog.ts';
-  import { resumeWorkflowFile } from '../../lib/workflow-files.ts';
-  import { workflowRunSetupPath, workflowTypePath } from '../../lib/workflow-type-paths.ts';
-  import { loadModelAgents } from '../schedules/schedule-row-context.ts';
+  import { usePageLabel } from '~/src/application/breadcrumbs.svelte.ts';
+  import { WORKFLOW_COPY } from '~/src/application/copy/workflows.ts';
+  import { readScheduleAttention } from '~/src/lib/bureau-attention.ts';
+  import { getClient } from '~/src/lib/client.ts';
+  import { queryKeys, workflowViewInstance } from '~/src/lib/query.ts';
+  import { router } from '~/src/lib/router.svelte.ts';
+  import { getDefinition, resolveWorkflow, type CatalogRow } from '~/src/lib/workflow-catalog.ts';
+  import { resumeWorkflowFile } from '~/src/lib/workflow-files.ts';
+  import { workflowRunSetupPath, workflowTypePath } from '~/src/lib/workflow-type-paths.ts';
+  import { loadModelAgents } from '~/src/routes/schedules/schedule-row-context.ts';
   import {
     agentNames,
     jsonFallbackTarget,

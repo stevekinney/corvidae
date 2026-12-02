@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 
-import type { FleetEventFrame } from '../../../../lib/live-source/fleet-event-source.svelte.ts';
+import type { FleetEventFrame } from '~/src/lib/live-source/fleet-event-source.svelte.ts';
 import {
   type FleetSubscribable,
   WorkflowLiveObservations,

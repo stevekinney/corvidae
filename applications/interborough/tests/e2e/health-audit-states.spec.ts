@@ -15,7 +15,7 @@
 import type { Page, Route } from '@playwright/test';
 
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
-import { SAMPLE_NOW, SAMPLE_TIME_ZONE } from '../../fixtures/sample-now.ts';
+import { SAMPLE_NOW, SAMPLE_TIME_ZONE } from '~/fixtures/sample-now.ts';
 import { assertedWidths } from './asserted-widths.ts';
 import { chooseAuditFilter } from './audit-support.ts';
 import { captureForDesignReview } from './design-review-capture.ts';

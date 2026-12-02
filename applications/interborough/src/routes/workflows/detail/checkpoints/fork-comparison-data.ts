@@ -15,7 +15,7 @@
 import type { HttpClient } from '@lostgradient/weft';
 import type { QueryKey } from '@tanstack/svelte-query';
 
-import { queryKeys } from '../../../../lib/query.ts';
+import { queryKeys } from '~/src/lib/query.ts';
 
 /** The one read the comparison needs off `client.operations`. */
 export interface ForkComparisonClient {

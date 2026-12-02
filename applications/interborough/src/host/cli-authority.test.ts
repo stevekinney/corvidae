@@ -16,7 +16,7 @@ import {
   BARRIER_FIRST_REPLY,
   createBarrier,
   createBarrierAgents,
-} from '../../tests/e2e/barrier-agent.ts';
+} from '~/tests/e2e/barrier-agent.ts';
 import { request, requestBytes, stream } from './cli-client-transport.ts';
 import { parseCliArguments } from './cli-client.ts';
 import { enableDemoPlugin } from './demo-plugin-home.ts';

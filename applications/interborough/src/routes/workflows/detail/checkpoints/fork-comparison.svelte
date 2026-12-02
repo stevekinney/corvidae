@@ -32,9 +32,9 @@
   } from '@lostgradient/interborough-plugin/run-comparison';
   import { createQuery } from '@tanstack/svelte-query';
 
-  import { RETRY_LABEL } from '../../../../app/copy/views.ts';
-  import { RUN_COMPARISON_COPY } from '../../../../app/copy/runs.ts';
-  import { faultTitle, faultTreatment, treatmentErrorStateAdvice } from '../../../../lib/faults.ts';
+  import { RETRY_LABEL } from '~/src/application/copy/views.ts';
+  import { RUN_COMPARISON_COPY } from '~/src/application/copy/runs.ts';
+  import { faultTitle, faultTreatment, treatmentErrorStateAdvice } from '~/src/lib/faults.ts';
   import {
     fetchForkComparison,
     forkComparisonQueryKey,

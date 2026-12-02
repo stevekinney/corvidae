@@ -4,7 +4,9 @@
 
 ## Workspace usage
 
-Declare `"@lostgradient/editor": "workspace:*"` in the consuming workspace's dependencies. Install dependencies from the Corvidae root with `bun install --frozen-lockfile`. The private package exports TypeScript source from `@lostgradient/editor`; the consumer compiles it. Shared external versions come from the root Bun catalog.
+Declare `"@lostgradient/editor": "workspace:*"` in the consuming workspace's dependencies. Install dependencies from the Corvidae root with `bun install --frozen-lockfile`. Within the workspace the package exports its TypeScript source from `@lostgradient/editor`; the consumer compiles it. Shared external versions come from the root Bun catalog.
+
+The npm package resolves the `svelte` and `browser` conditions to its `lib` directory: the same modules with their TypeScript stripped to JavaScript, and the Svelte components as authored. A Svelte-aware bundler such as Vite with `@sveltejs/vite-plugin-svelte` compiles it with no `optimizeDeps` or `ssr.noExternal` configuration. Node resolves the `default` condition to a server build in `dist`.
 
 Import components by name. The root entry loads the required Cinder and editor styles, and the consuming application compiles Svelte source:
 

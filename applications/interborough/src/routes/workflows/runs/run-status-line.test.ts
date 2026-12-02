@@ -5,8 +5,8 @@
  */
 import { describe, expect, test } from 'bun:test';
 
-import { SIGNAL_WAIT_WORD } from '../../../app/copy/tasks.ts';
-import { taskFixture } from '../../../lib/bureau-fixtures.test-support.ts';
+import { SIGNAL_WAIT_WORD } from '~/src/application/copy/tasks.ts';
+import { taskFixture } from '~/src/lib/bureau-fixtures.test-support.ts';
 import {
   howItRanOpensFirst,
   phrasesWithStep,

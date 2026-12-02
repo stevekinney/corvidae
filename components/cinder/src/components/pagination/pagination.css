@@ -87,6 +87,27 @@
   }
 
   /* ----------------------------------------
+ * Touch target: the step buttons keep their painted face and answer a press over at least
+ * 44 by 44 px through a positioned pseudo-element that takes no layout space (COR-2921).
+ * ---------------------------------------- */
+
+  @media (pointer: coarse) {
+    .cinder-pagination__step {
+      position: relative;
+    }
+
+    .cinder-pagination__step::after {
+      content: '';
+      position: absolute;
+      inset-block-start: 50%;
+      left: 50%;
+      inline-size: max(100%, var(--cinder-touch-target-min));
+      block-size: max(100%, var(--cinder-touch-target-min));
+      translate: -50% -50%;
+    }
+  }
+
+  /* ----------------------------------------
  * Hover — non-current, non-disabled
  * ---------------------------------------- */
 
@@ -180,9 +201,19 @@
  * to avoid overflow; prev/next remain accessible
  * ---------------------------------------- */
 
+  /* The compact position label replaces the page list in the narrow range below, and is drawn
+     only there. */
+  .cinder-pagination__position--compact {
+    display: none;
+  }
+
   @container cinder-pagination (max-width: 30rem) {
     .cinder-pagination__pages {
       display: none;
+    }
+
+    .cinder-pagination__position--compact {
+      display: block;
     }
 
     .cinder-pagination {

@@ -915,7 +915,7 @@ describe('ChatMessage — tool-call rendering', () => {
       expect(summaryOf(container)).toContain('1 expired');
     });
 
-    test('shows denied approvals as a summary without duplicating their receipt details', async () => {
+    test('opens denied approvals for review without duplicating their receipt details', async () => {
       const { container } = render(ToolCallTimeline, {
         props: {
           pairs: [waitingPair('refund-1', 60_000)],
@@ -924,11 +924,14 @@ describe('ChatMessage — tool-call rendering', () => {
       });
       await tick();
       const toggle = container.querySelector<HTMLButtonElement>('.chat-tool-call-toggle')!;
-      expect(toggle.getAttribute('aria-expanded')).toBe('false');
-      toggle.click();
-      await tick();
+      expect(toggle.getAttribute('aria-expanded')).toBe('true');
       expect(container.textContent).toContain('Denied');
       expect(container.querySelector('.chat-tool-call-details')).toBeNull();
+
+      toggle.click();
+      await tick();
+      expect(toggle.getAttribute('aria-expanded')).toBe('false');
+      expect(summaryOf(container)).toContain('1 denied');
     });
 
     test('lets a state the host settled win over the deadline', async () => {

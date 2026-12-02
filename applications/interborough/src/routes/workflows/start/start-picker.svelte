@@ -11,13 +11,13 @@
   import { createQuery } from '@tanstack/svelte-query';
   import { GitBranch } from '@lucide/svelte';
 
-  import { RETRY_LABEL } from '../../../app/copy/views.ts';
-  import { WORKFLOW_COPY } from '../../../app/copy/workflows.ts';
-  import { getClient } from '../../../lib/client.ts';
-  import { queryKeys } from '../../../lib/query.ts';
-  import { router } from '../../../lib/router.svelte.ts';
-  import { CATALOG_STALE_TIME_MS, loadCatalog } from '../../../lib/workflow-catalog.ts';
-  import { workflowNewPath, workflowRunSetupPath } from '../../../lib/workflow-type-paths.ts';
+  import { RETRY_LABEL } from '~/src/application/copy/views.ts';
+  import { WORKFLOW_COPY } from '~/src/application/copy/workflows.ts';
+  import { getClient } from '~/src/lib/client.ts';
+  import { queryKeys } from '~/src/lib/query.ts';
+  import { router } from '~/src/lib/router.svelte.ts';
+  import { CATALOG_STALE_TIME_MS, loadCatalog } from '~/src/lib/workflow-catalog.ts';
+  import { workflowNewPath, workflowRunSetupPath } from '~/src/lib/workflow-type-paths.ts';
   import { startChoices } from './runnable-workflows.ts';
 
   const FIELD_ID = 'run-picker-workflow';

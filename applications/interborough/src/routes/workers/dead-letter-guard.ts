@@ -10,7 +10,7 @@
  */
 import { HttpClientError } from '@lostgradient/weft/client';
 
-import { faultTreatment } from '../../lib/faults.ts';
+import { faultTreatment } from '~/src/lib/faults.ts';
 import type { TaskDiagnosticItem, TaskLedgerDetail } from './worker-catalog-types.ts';
 
 /** The dead letter a clear or retry names, as the diagnostics or the task ledger listed it. */

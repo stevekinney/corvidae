@@ -1,11 +1,11 @@
 import type { DataListGroup } from '@lostgradient/cinder';
 
-import { CHAT_COPY } from '../../app/copy/chat.ts';
-import type { ChatContext } from '../../lib/bureau-client.ts';
-import type { BureauReview } from '../../lib/bureau-reviews.ts';
-import type { TaskView } from '../../lib/bureau-tasks.ts';
-import { calendarDay, dateLine, zoneLabel } from '../../lib/format/clock.ts';
-import { latestRunByChat } from '../../lib/recent-tasks.ts';
+import { CHAT_COPY } from '~/src/application/copy/chat.ts';
+import type { ChatContext } from '~/src/lib/bureau-client.ts';
+import type { BureauReview } from '~/src/lib/bureau-reviews.ts';
+import type { TaskView } from '~/src/lib/bureau-tasks.ts';
+import { calendarDay, dateLine, zoneLabel } from '~/src/lib/format/clock.ts';
+import { latestRunByChat } from '~/src/lib/recent-tasks.ts';
 import { stopReasonOf } from './event-notes.ts';
 import { lapsedChats } from './lapsed-chats.svelte.ts';
 

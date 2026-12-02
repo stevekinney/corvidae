@@ -7,7 +7,7 @@
 import type { Page } from '@playwright/test';
 
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
-import { AUDIT_COPY } from '../../src/app/copy/audit.ts';
+import { AUDIT_COPY } from '~/src/application/copy/audit.ts';
 import { assertedWidths } from './asserted-widths.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { expect, test } from './fixtures.ts';
@@ -141,7 +141,11 @@ test.describe('/health/audit compact controls on touch', () => {
             const left = Math.max(box.left, clip.left, 0);
             const right = Math.min(box.right, clip.right, innerWidth);
             if (right <= left) return false;
-            const hit = document.elementFromPoint((left + right) / 2, box.top + box.height / 2);
+            // At 320px the tab bar may cover the rest of this row. Target the visible 44px band.
+            const hit = document.elementFromPoint(
+              (left + right) / 2,
+              box.top + Math.min(box.height, 44) / 2,
+            );
             return hit !== null && row.contains(hit);
           }),
       ).toBe(true);

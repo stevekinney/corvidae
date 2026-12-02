@@ -6,7 +6,7 @@
    */
   import { QueryClientProvider, type QueryClient } from '@tanstack/svelte-query';
 
-  import type { TaskView } from '../../../lib/bureau-tasks.ts';
+  import type { TaskView } from '~/src/lib/bureau-tasks.ts';
   import RunWaiting from './run-waiting.svelte';
 
   interface Props {

@@ -12,15 +12,14 @@
    */
   import {
     Alert,
-    Button,
     FormSection,
     GroupedList,
     GroupedListItem,
     StatusDot,
   } from '@lostgradient/cinder';
 
-  import { MODELS_COPY } from '../../../app/copy/models.ts';
-  import type { ProvidersSnapshot } from '../../../lib/host-providers.ts';
+  import { MODELS_COPY } from '~/src/application/copy/models.ts';
+  import type { ProvidersSnapshot } from '~/src/lib/host-providers.ts';
   import ConnectDialog from './connect-dialog.svelte';
   import ManageDialog from './manage-dialog.svelte';
   import RemoveKeyDialog from './remove-key-dialog.svelte';
@@ -86,35 +85,36 @@
           {/if}
           {tagline}
         {/snippet}
+        <!-- The text action goes in `actions`, not the fixed icon column of `action`, which clipped
+             "Connect" and "Manage" to their first letter (COR-2917). A keyless provider has no key
+             to manage: Manage is there only for its settings. -->
+        {@const rowActions = provider.connected
+          ? provider.hasKey || hasSettingsToShow(configurations.get(provider.name))
+            ? [
+                {
+                  label: copy.manage,
+                  accessibleName: copy.manageLabel(name),
+                  onclick: () => (managing = provider.name),
+                },
+              ]
+            : []
+          : [
+              {
+                label: copy.connect,
+                accessibleName: copy.connectLabel(name),
+                onclick: () => (connecting = provider.name),
+              },
+            ]}
         <GroupedListItem
           data-provider={provider.name}
           {...provider.connected || tagline !== undefined ? { subtitle } : {}}
+          actions={rowActions.map((item) => ({
+            ...item,
+            disabled: locked,
+            ...(locked ? { disabledReason: MODELS_COPY.locked } : {}),
+          }))}
         >
           {#snippet title()}{name}{/snippet}
-          {#snippet action()}
-            {#if provider.connected}
-              <!-- A keyless provider has no key to manage: Manage is there only for its settings. -->
-              {#if provider.hasKey || hasSettingsToShow(configurations.get(provider.name))}
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  disabled={locked}
-                  aria-label={copy.manageLabel(name)}
-                  onclick={() => (managing = provider.name)}
-                  label={copy.manage}
-                />
-              {/if}
-            {:else}
-              <Button
-                variant="secondary"
-                size="sm"
-                disabled={locked}
-                aria-label={copy.connectLabel(name)}
-                onclick={() => (connecting = provider.name)}
-                label={copy.connect}
-              />
-            {/if}
-          {/snippet}
         </GroupedListItem>
       {/each}
     </GroupedList>

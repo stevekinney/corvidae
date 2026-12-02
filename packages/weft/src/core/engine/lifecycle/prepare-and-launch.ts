@@ -160,7 +160,7 @@ export async function prepareWorkflow(
   const preparation = prepareStartWorkflow(internals, options, callbacks, false);
   const {
     workflowId,
-    callerProvidedId,
+    mayCollideWithExistingRun,
     parentHeaders,
     executionStateOwnerId,
     parentWorkflowId,
@@ -217,7 +217,7 @@ export async function prepareWorkflow(
       duplicateIdCondition,
       duplicateIdGenerationCondition,
       observedGenerationBytes,
-    } = callerProvidedId
+    } = mayCollideWithExistingRun
       ? await resolveTerminalConflictForRestart(internals, workflowId, options)
       : GENERATED_ID_START_DECISION;
     enforceReplayOnlyIdFence(false, workflowId, terminalRunToPurge);

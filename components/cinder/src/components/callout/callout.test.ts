@@ -67,6 +67,41 @@ describe('Callout rendering', () => {
     expect(note.hasAttribute('aria-busy')).toBe(false);
   });
 
+  test('uses the string title as the paragraph text and the accessible name', () => {
+    const { getByRole } = render(Callout, {
+      props: { title: 'Update pending', children: emptySnippet },
+    });
+    const callout = getByRole('complementary', { name: 'Update pending' });
+    expect(callout.getAttribute('aria-label')).toBe('Update pending');
+    expect(callout.querySelector('p.cinder-callout__title')?.innerHTML).toBe('Update pending');
+  });
+
+  test('renders a snippet title and uses the highest-priority accessible name', async () => {
+    const title = createRawSnippet(() => ({
+      render: () => '<span>Update <code>12</code></span>',
+    }));
+    const props = { title, titleText: 'Update 12', children: emptySnippet };
+    const { getByRole, rerender, container } = render(Callout, { props });
+    const callout = getByRole('complementary', { name: 'Update 12' });
+    expect(callout.querySelector('p.cinder-callout__title code')?.textContent).toBe('12');
+    expect(callout.getAttribute('aria-label')).toBe('Update 12');
+
+    await rerender({ ...props, 'aria-label': 'Pending update' });
+    expect(getByRole('complementary', { name: 'Pending update' })).toBe(callout);
+
+    const label = document.createElement('p');
+    label.id = 'update-heading';
+    label.textContent = 'Current update';
+    container.append(label);
+    await rerender({
+      ...props,
+      'aria-label': 'Pending update',
+      'aria-labelledby': label.id,
+    });
+    expect(getByRole('complementary', { name: 'Current update' })).toBe(callout);
+    expect(callout.hasAttribute('aria-label')).toBe(false);
+  });
+
   test('applies custom class prop while preserving cinder-callout', () => {
     const { container } = render(Callout, {
       props: { class: 'my-custom-class', children: emptySnippet },

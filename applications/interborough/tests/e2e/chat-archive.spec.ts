@@ -16,7 +16,7 @@
 import type { Page } from '@playwright/test';
 
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
-import { CHAT_COPY } from '../../src/app/copy/chat.ts';
+import { CHAT_COPY } from '~/src/application/copy/chat.ts';
 import { deleteChats, newThreadId, runToEnd } from './chat-support.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { expect, test } from './fixtures.ts';
@@ -44,7 +44,7 @@ const moreButton = (page: Page) => page.getByRole('button', { name: MORE.label }
 const archivedBar = (page: Page) => page.locator('[data-chat-composer-status="archived"]');
 const composer = (page: Page) => page.getByRole('textbox', { name: /message/i });
 /** The Archived chats row at the end of the chat list. */
-const archivedEntry = (page: Page) => page.locator('[data-chats-archived-entry] a[href]');
+const archivedEntry = (page: Page) => page.locator('[data-cinder-conversation-entry] a[href]');
 const chatRow = (page: Page, threadId: string) => page.locator(`[data-chat="${threadId}"]`);
 
 /** Starts a chat with one finished turn and opens its page. */

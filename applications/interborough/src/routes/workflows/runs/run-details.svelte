@@ -14,29 +14,29 @@
     StatusDot,
     type DescriptionListItem,
   } from '@lostgradient/cinder';
-  import type { WorkflowReadState as WorkflowState } from '../../../lib/client.ts';
+  import type { WorkflowReadState as WorkflowState } from '~/src/lib/client.ts';
   import { tick } from 'svelte';
 
-  import { COST_COPY } from '../../../app/copy/cost.ts';
-  import { RUN_DETAIL_COPY, RUN_PAGE_COPY } from '../../../app/copy/runs.ts';
-  import { TASK_COPY } from '../../../app/copy/tasks.ts';
-  import type { ChatContext } from '../../../lib/bureau-client.ts';
-  import type { WorkflowFileRun } from '../../../lib/workflow-files.ts';
-  import type { Goal } from '../../../lib/bureau-goals.ts';
-  import type { TaskView } from '../../../lib/bureau-tasks.ts';
-  import { goalPath } from '../../../lib/identifier-paths.ts';
-  import { oneLine } from '../../../lib/one-line.ts';
-  import { agentLabel } from '../../../lib/agent-label.ts';
-  import { formatCost } from '../../../lib/format/cost.ts';
-  import { formatTokens } from '../../chat/context-window.ts';
-  import { router, scheduleDetailPath, workflowDetailPath } from '../../../lib/router.svelte.ts';
-  import { getPrincipalStore, scopeGate } from '../../../lib/scopes.svelte.ts';
-  import { classifyRevisionAgainstActive } from '../../../lib/workflow-revision.ts';
-  import { isBuiltInWorkflow, workflowTypeName } from '../../../lib/workflow-type-name.ts';
-  import { workflowTypePath } from '../../../lib/workflow-type-paths.ts';
+  import { COST_COPY } from '~/src/application/copy/cost.ts';
+  import { RUN_DETAIL_COPY, RUN_PAGE_COPY } from '~/src/application/copy/runs.ts';
+  import { TASK_COPY } from '~/src/application/copy/tasks.ts';
+  import type { ChatContext } from '~/src/lib/bureau-client.ts';
+  import type { WorkflowFileRun } from '~/src/lib/workflow-files.ts';
+  import type { Goal } from '~/src/lib/bureau-goals.ts';
+  import type { TaskView } from '~/src/lib/bureau-tasks.ts';
+  import { goalPath } from '~/src/lib/identifier-paths.ts';
+  import { oneLine } from '~/src/lib/one-line.ts';
+  import { agentLabel } from '~/src/lib/agent-label.ts';
+  import { formatCost } from '~/src/lib/format/cost.ts';
+  import { formatTokens } from '@lostgradient/chat';
+  import { router, scheduleDetailPath, workflowDetailPath } from '~/src/lib/router.svelte.ts';
+  import { getPrincipalStore, scopeGate } from '~/src/lib/scopes.svelte.ts';
+  import { classifyRevisionAgainstActive } from '~/src/lib/workflow-revision.ts';
+  import { isBuiltInWorkflow, workflowTypeName } from '~/src/lib/workflow-type-name.ts';
+  import { workflowTypePath } from '~/src/lib/workflow-type-paths.ts';
   import { finalizerStatusPresentation } from '../detail/workflow-status.ts';
   import RunChatRelated from './run-chat-related.svelte';
-  import type { BureauSchedule } from '../../../lib/bureau-schedules.ts';
+  import type { BureauSchedule } from '~/src/lib/bureau-schedules.ts';
   import type { VersionStanding } from './run-instance.ts';
   import RunRelatedRuns from './run-related-runs.svelte';
   import { scheduleRailRules, scheduleRelatedSentence } from './run-related-lines.ts';

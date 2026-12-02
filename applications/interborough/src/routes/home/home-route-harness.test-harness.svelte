@@ -3,7 +3,7 @@
    * Component-test harness for Home. Wires the four contexts every route component needs —
    * `QueryClientProvider` (`@tanstack/svelte-query`), `provideClient()`,
    * `providePrincipalStore()`, `provideFleetEventSource()` — around a `children` snippet,
-   * mirroring `src/app/app.svelte`/`shell.svelte`'s real provisioning, as
+   * mirroring `src/application/app.svelte`/`shell.svelte`'s real provisioning, as
    * `src/routes/schedules/schedules-test-harness.test-harness.svelte` does.
    */
   import type { HttpClient } from '@lostgradient/weft';
@@ -12,11 +12,11 @@
   import type { Snippet } from 'svelte';
   import { onDestroy, untrack } from 'svelte';
 
-  import { provideFleetEventSource } from '../../app/engine-status.svelte.ts';
-  import { provideClient } from '../../lib/client.ts';
-  import { FleetEventSource } from '../../lib/live-source/fleet-event-source.svelte.ts';
-  import type { AuthorizationScope, Principal } from '../../lib/scopes.svelte.ts';
-  import { AUTHORIZATION_SCOPES, providePrincipalStore } from '../../lib/scopes.svelte.ts';
+  import { provideFleetEventSource } from '~/src/application/engine-status.svelte.ts';
+  import { provideClient } from '~/src/lib/client.ts';
+  import { FleetEventSource } from '~/src/lib/live-source/fleet-event-source.svelte.ts';
+  import type { AuthorizationScope, Principal } from '~/src/lib/scopes.svelte.ts';
+  import { AUTHORIZATION_SCOPES, providePrincipalStore } from '~/src/lib/scopes.svelte.ts';
 
   interface Props {
     client: HttpClient;

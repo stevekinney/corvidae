@@ -15,7 +15,7 @@
 //      evidence identity binds it, or a `targeted-checks.yml` run whose run name carries the plan
 //      digest this check computes (`landing-plan.ts`); a plan that needs the full run (a one-way
 //      door or a whole-suite change) is covered only by a bound `main.yml` run;
-//   4. an interface path (`applications/interborough/src/{app,routes,views,styles}`,
+//   4. an interface path (`applications/interborough/src/{application,routes,styles}`,
 //      `components/*/src`) has a design verdict with no failing row and no comparison veto
 //      (`design-verdict.ts`);
 //   5. a one-way door goes through a pull request.
@@ -35,7 +35,11 @@ import { ciEvidenceRequestKey, type CiEvidenceProvider } from './ci-evidence.ts'
 import { batchVerificationPlanDigest } from './delivery-completion.ts';
 import type { LoadedDeliveryVerification } from './delivery-verification.ts';
 import { designStagingPath, designVerdictPath, failingVerdictRows } from './design-verdict.ts';
-import { landingComparisonProblem } from './landing-comparison.ts';
+import {
+  carriedComparisonProblem,
+  carryReceiptSuffix,
+  landingComparisonProblem,
+} from './landing-comparison.ts';
 import {
   changedPaths,
   interfacePaths,
@@ -66,14 +70,13 @@ export interface LandingRoute {
 const FULL_WORKFLOW = '.github/workflows/main.yml';
 const PULL_REQUEST_WORKFLOW = '.github/workflows/pull-request.yml';
 const TARGETED_WORKFLOW = '.github/workflows/targeted-checks.yml';
-const FULL_RECEIPT_JOBS = [
-  'root',
-  'workspaces',
-  'tests',
-  'tests-slow',
-  'browser',
-  'test-durations',
-] as const;
+const FULL_RECEIPT_JOBS = ['root', 'workspaces', 'tests', 'test-durations'] as const;
+/**
+ * The nightly-only suites (owner decision, 2026-12-01): a delivery dispatch skips them unless it sets
+ * `heavy_suites`, and `main.yml` then records them as not applicable. Either answer completes a
+ * receipt; a failure never reaches one, because the evidence job refuses to write it.
+ */
+const NIGHTLY_ONLY_RECEIPT_JOBS = ['tests-slow', 'browser'] as const;
 
 /** The workflows whose runs on a head are judged. */
 export const landingWorkflows: ReadonlySet<string> = new Set([
@@ -187,7 +190,10 @@ interface BoundRuns {
 function hasCompleteFullReceipt(
   receiptJobs: Record<string, 'success' | 'not-applicable'>,
 ): boolean {
-  return FULL_RECEIPT_JOBS.every((name) => receiptJobs[name] === 'success');
+  return (
+    FULL_RECEIPT_JOBS.every((name) => receiptJobs[name] === 'success') &&
+    NIGHTLY_ONLY_RECEIPT_JOBS.every((name) => receiptJobs[name] !== undefined)
+  );
 }
 
 function allowsPullRequestDuplicateReuse(changed: readonly string[]): boolean {
@@ -402,39 +408,84 @@ export async function validateLandingEvidence(
   const interfaces = interfacePaths(plan.changed);
   if (interfaces.length > 0) {
     const { stateDirectory } = verification.state;
-    const path = designVerdictPath(stateDirectory, request.revision);
-    const staging = designStagingPath(stateDirectory, request.revision);
-    const comparisonPath = path.replace(/\.verdicts$/, '.comparison.json');
     const read = dependencies.readVerdicts ?? ((file: string) => readFileSync(file, 'utf8'));
-    const comparison = readComparison(comparisonPath, staging, read);
+    const readBytes: (file: string) => Buffer | undefined =
+      dependencies.readVerdicts === undefined
+        ? (file) => {
+            try {
+              return readFileSync(file);
+            } catch (error) {
+              if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+              return undefined;
+            }
+          }
+        : (file) => {
+            const contents = read(file);
+            return contents === undefined ? undefined : Buffer.from(contents);
+          };
+    // The evidence a head carries is its own, unless a carry receipt names an approved predecessor
+    // with the same capture inputs; that head's archived evidence is then verified, unmodified.
+    let evidenceHead = request.revision;
+    let evidenceInterfaces = interfaces;
+    const evidenceFiles = (head: string) => {
+      const verdictsPath = designVerdictPath(stateDirectory, head);
+      return {
+        path: verdictsPath,
+        staging: designStagingPath(stateDirectory, head),
+        comparisonPath: verdictsPath.replace(/\.verdicts$/, '.comparison.json'),
+      };
+    };
+    let { path, staging, comparisonPath } = evidenceFiles(evidenceHead);
+    let comparison = readComparison(comparisonPath, staging, read);
     if (comparison.problem !== undefined) return comparison.problem;
-    if (comparison.text === undefined)
-      return `${interfaces[0]} is an interface path and requires ${comparisonPath}`;
+    if (comparison.text === undefined) {
+      const carry = readBytes(`${path.replace(/\.verdicts$/, '')}.${carryReceiptSuffix}`)?.toString(
+        'utf8',
+      );
+      if (carry === undefined)
+        return `${interfaces[0]} is an interface path and requires ${comparisonPath}`;
+      const carried = carriedComparisonProblem(carry, {
+        successor: request.revision,
+        worktree: request.worktree,
+        runner,
+        pathPrefix: (head) => evidenceFiles(head).path.replace(/\.verdicts$/, ''),
+        read: readBytes,
+      });
+      if ('problem' in carried) return carried.problem;
+      // The carry replaces the comparison only; verdicts the head itself recorded still count.
+      let ownText: string | undefined;
+      try {
+        ownText = read(path);
+      } catch {
+        ownText = undefined;
+      }
+      if (ownText !== undefined) {
+        const ownFailing = failingVerdictRows(ownText);
+        if (ownFailing.length > 0)
+          return `the design verdict has failing rows: ${ownFailing.join('; ')}`;
+      }
+      evidenceHead = carried.approvedHead;
+      ({ path, staging, comparisonPath } = evidenceFiles(evidenceHead));
+      const approvedChanges = changedPaths(runner, request.worktree, request.base, evidenceHead);
+      if (typeof approvedChanges === 'string') return approvedChanges;
+      evidenceInterfaces = interfacePaths(landingPlan(approvedChanges).changed);
+      comparison = readComparison(comparisonPath, staging, read);
+      if (comparison.problem !== undefined) return comparison.problem;
+      if (comparison.text === undefined)
+        return `the approved head ${evidenceHead} requires ${comparisonPath}`;
+    }
     const integrationBase = route.incomingBase ?? request.base;
     if (!/^[0-9a-f]{40}$/.test(integrationBase))
       return 'the design comparison requires the integration base SHA';
     const problem = landingComparisonProblem(comparison.text, {
-      head: request.revision,
+      head: evidenceHead,
       base: integrationBase,
       worktree: request.worktree,
       pathPrefix: path.replace(/\.verdicts$/, ''),
-      interfacePaths: interfaces,
+      interfacePaths: evidenceInterfaces,
       isInterfacePath,
       runner,
-      read:
-        dependencies.readVerdicts === undefined
-          ? (file) => {
-              try {
-                return readFileSync(file);
-              } catch (error) {
-                if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
-                return undefined;
-              }
-            }
-          : (file) => {
-              const contents = read(file);
-              return contents === undefined ? undefined : Buffer.from(contents);
-            },
+      read: readBytes,
     });
     if (problem !== undefined) return problem;
     let text: string | undefined;

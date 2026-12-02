@@ -2,7 +2,7 @@
  * Workflow list Live toggle (plan §9.2 T2.1, §5's UI treatment: "'+N
  * events' pause-to-read counter on fast streams … lists default Live
  * off"). Subscribes to the shell's ONE shared `FleetEventSource`
- * (`getFleetEventSource()`, `src/app/engine-status.svelte.ts` — added by
+ * (`getFleetEventSource()`, `src/application/engine-status.svelte.ts` — added by
  * another track as the fix for the exact gap this surface would otherwise
  * hit: no route component could reach the shared connection before that
  * addition landed) rather than opening a second fleet SSE connection, per
@@ -20,9 +20,9 @@
  */
 import type { QueryClient } from '@tanstack/svelte-query';
 
-import { WORKFLOWS_LIST_KEY_PREFIX } from '../../../lib/live-source/cache-integration.ts';
-import type { FleetEventFrame } from '../../../lib/live-source/fleet-event-source.svelte.ts';
-import type { LiveSourceStatus } from '../../../lib/live-source/types.ts';
+import { WORKFLOWS_LIST_KEY_PREFIX } from '~/src/lib/live-source/cache-integration.ts';
+import type { FleetEventFrame } from '~/src/lib/live-source/fleet-event-source.svelte.ts';
+import type { LiveSourceStatus } from '~/src/lib/live-source/types.ts';
 
 /** The slice of `FleetEventSource` this controller needs — narrowed for testability (a fake source in tests doesn't need the whole SSE implementation). */
 export interface WorkflowListLiveSource {

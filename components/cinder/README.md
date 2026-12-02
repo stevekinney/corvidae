@@ -8,6 +8,8 @@ Declare `"@lostgradient/cinder": "workspace:*"` in the consuming workspace's dep
 
 The package exports its TypeScript source through `@lostgradient/cinder`. Your application compiles the Svelte components and includes their styles. The root entry imports the base stylesheet, which establishes the cascade-layer order, tokens, foundation rules, and shared component styles.
 
+The npm package resolves the `svelte` and `browser` conditions to its `lib` directory: the same modules with their TypeScript stripped to JavaScript, and the Svelte components as authored. A Svelte-aware bundler such as Vite with `@sveltejs/vite-plugin-svelte` compiles it with no `optimizeDeps` or `ssr.noExternal` configuration. Node resolves the `default` condition to a server build in `dist`.
+
 The [interface patterns guide](./documentation/interface-guide.md) collects the ownership, composition, accessibility, and failure-state rules that span multiple components. Use the leaf README beside a component for its generated API table.
 
 ```svelte
@@ -248,7 +250,7 @@ bun run tokens:check
 
 After editing component source under `src/components/<component-id>/`, run `bun ../../packages/component-tooling/scripts/generate-component-artifacts.ts --fix` to refresh the README's generated regions and the root registries; the `metadata` task regenerates schemas, variables, examples and the manifest in `.metadata/`. Token corpus changes use `bun run tokens:generate`.
 
-From the Corvidae root, `bunx turbo run lint typecheck test --filter=@lostgradient/cinder` checks this workspace and `bun run validate` checks the complete repository. Browser fixtures and interaction tests live in `scripts/browser-fixtures`. Cinder has no library build or publishing step.
+From the Corvidae root, `bunx turbo run lint typecheck test --filter=@lostgradient/cinder` checks this workspace and `bun run validate` checks the complete repository. Browser fixtures and interaction tests live in `testing/browser-fixtures`. Cinder has no library build or publishing step.
 
 ### Component authoring checklist
 

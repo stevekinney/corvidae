@@ -43,16 +43,16 @@ import {
   type AgentDetail,
   type AgentLimitsInput,
   type ToolApproval,
-} from '../../lib/agent-definitions.ts';
-import type { Skill } from '../../lib/bureau-skills.ts';
-import { LIMIT_BOUNDS, parseLimit } from '../agent-editor/agent-editor-state.svelte.ts';
+} from '~/src/lib/agent-definitions.ts';
+import type { Skill } from '~/src/lib/bureau-skills.ts';
+import { LIMIT_BOUNDS, parseLimit } from '~/src/routes/agent-editor/agent-editor-state.svelte.ts';
 import {
   defaultAsks,
   matchesFilter,
   matchesToolFilter,
   toolGroup,
   toolHeading,
-} from '../capabilities/capability-presentation.ts';
+} from '~/src/routes/capabilities/capability-presentation.ts';
 
 /** One row of the tools table: a tool the host offers, or one the file lists that the host no longer does. */
 export type AccessTool = {

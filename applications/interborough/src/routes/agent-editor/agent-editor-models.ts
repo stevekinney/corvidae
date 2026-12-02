@@ -23,9 +23,9 @@
  * not offered, so the person sees what the file holds. A save that keeps a model the policy forbids
  * is refused by the Bureau, and the page shows its reason.
  */
-import type { AgentCatalog, CatalogModel } from '../../lib/agent-definitions.ts';
-import { policyOf } from '../settings/model-policy-edit.ts';
-import { formatContext } from '../settings/models/format-model.ts';
+import type { AgentCatalog, CatalogModel } from '~/src/lib/agent-definitions.ts';
+import { policyOf } from '~/src/routes/settings/model-policy-edit.ts';
+import { formatContext } from '~/src/routes/settings/models/format-model.ts';
 
 /** Why a model cannot be chosen. */
 export type ModelUnavailableReason =

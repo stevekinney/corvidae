@@ -5,8 +5,8 @@
  * module only labels it. Every state, and every terminal disposition, has its
  * own explicit label, and none reads as the activity having run locally.
  */
-import { formatDuration, formatRelativeTime } from '../../../lib/format/index.ts';
-import type { TaskLedgerDetail } from '../../workers/worker-catalog-types.ts';
+import { formatDuration, formatRelativeTime } from '~/src/lib/format/index.ts';
+import type { TaskLedgerDetail } from '~/src/routes/workers/worker-catalog-types.ts';
 
 /** The label for each ledger state, each terminal disposition, and a terminal record that reports none. */
 export const REMOTE_TASK_STATE_LABELS = {

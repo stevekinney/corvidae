@@ -1,6 +1,7 @@
 {
   "name": "@lostgradient/backchannel-svelte",
   "private": true,
+  "registrySmokeRuntime": "bun",
   "type": "module",
   "description": "Scoped Svelte bindings for Backchannel catalogs.",
   "exports": {

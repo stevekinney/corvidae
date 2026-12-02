@@ -12,10 +12,10 @@ import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-set
 import {
   designReviewCaptureDirectory,
   designReviewColorScheme,
-} from '../../scripts/environment-configuration.ts';
-import { buildPanelPage } from '../../src/host/panel-build.ts';
-import { MCP_APP_UI_META } from '../../src/host/panel-mounts.ts';
-import { startSignedInRefundFixture } from '../../src/host/server-integration/signed-in-refund.test-support.ts';
+} from '~/scripts/environment-configuration.ts';
+import { buildPanelPage } from '~/src/host/panel-build.ts';
+import { MCP_APP_UI_META } from '~/src/host/panel-mounts.ts';
+import { startSignedInRefundFixture } from '~/src/host/server-integration/signed-in-refund.test-support.ts';
 import { deleteChats, newThreadId, runToEnd } from '../e2e/chat-support.ts';
 import { captureForDesignReview, nextFrame } from '../e2e/design-review-capture.ts';
 import { E2E_BASE_URL } from '../e2e/e2e-constants.ts';

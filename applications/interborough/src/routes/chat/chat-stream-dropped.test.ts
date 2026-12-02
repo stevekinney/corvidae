@@ -7,11 +7,11 @@
 import { cleanup, render, waitFor } from '@testing-library/svelte';
 import { afterEach, describe, expect, test } from 'bun:test';
 
-import { ConnectionMonitor } from '../../app/connection.svelte.ts';
-import { CHAT_COPY } from '../../app/copy/chat.ts';
+import { ConnectionMonitor } from '~/src/application/connection.svelte.ts';
+import { CHAT_COPY } from '~/src/application/copy/chat.ts';
+import QueryPage from '~/src/lib/query-page.test-harness.svelte';
+import { bureau, CONTEXT, landAt } from '~/src/lib/route-component.test-support.ts';
 import ChatConversation from './chat-conversation.svelte';
-import { bureau, CONTEXT, landAt } from './pages.test-support.ts';
-import QueryPage from './query-page.test-harness.svelte';
 
 let restore: (() => void) | undefined;
 const monitors: ConnectionMonitor[] = [];

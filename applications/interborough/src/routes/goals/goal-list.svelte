@@ -14,7 +14,7 @@
    * `bureau.events` reports a goal event, so a goal ends on screen as the Bureau ends it; while that
    * feed is not live and a goal has not ended, it reads itself again on a timer instead.
    *
-   * The page keeps its header in every state, so it draws its own (`ownsStatesOnPatterns` in `app/views.ts`):
+   * The page keeps its header in every state, so it draws its own (`ownsStatesOnPatterns` in `application/views.ts`):
    * nothing yet is an empty state that is the page, with no filter bar and the one primary "New
    * goal"; filters that match nothing keep the filter bar over a "Clear filters" state; a read in
    * progress shows placeholders after 300 ms, and "Cancel" in its slow-load line stops it; a read
@@ -46,20 +46,20 @@
     CONNECTION_RETRY_LABEL,
     connectionBannerPreset,
     getConnection,
-  } from '../../app/connection.svelte.ts';
-  import { CONNECTION_COPY, RETRY_LABEL } from '../../app/copy/views.ts';
-  import { GOALS_COPY } from '../../app/copy/goals.ts';
-  import ListPageEmpty from '../../app/list-page-empty.svelte';
-  import { VIEW_COPY } from '../../app/copy/view-pages.ts';
-  import { useBureauEventsLive } from '../../app/live-polling.svelte.ts';
-  import { restartActivity } from '../../app/restart/host-restart-flow.svelte.ts';
-  import { useAgentDisplayName } from '../../lib/agent-display-name.svelte.ts';
-  import { goalHasEnded, listAllGoals, type Goal } from '../../lib/bureau-goals.ts';
-  import { faultErrorStateAdvice } from '../../lib/faults.ts';
-  import { viewerTimeZone } from '../../lib/format/clock.ts';
-  import { phoneViewport } from '../../lib/phone-viewport.svelte.ts';
-  import { queryKeys } from '../../lib/query.ts';
-  import { router } from '../../lib/router.svelte.ts';
+  } from '~/src/application/connection.svelte.ts';
+  import { CONNECTION_COPY, RETRY_LABEL } from '~/src/application/copy/views.ts';
+  import { GOALS_COPY } from '~/src/application/copy/goals.ts';
+  import ListPageEmpty from '~/src/application/list-page-empty.svelte';
+  import { VIEW_COPY } from '~/src/application/copy/view-pages.ts';
+  import { useBureauEventsLive } from '~/src/application/live-polling.svelte.ts';
+  import { restartActivity } from '~/src/application/restart/host-restart-flow.svelte.ts';
+  import { useAgentDisplayName } from '~/src/lib/agent-display-name.svelte.ts';
+  import { goalHasEnded, listAllGoals, type Goal } from '~/src/lib/bureau-goals.ts';
+  import { faultErrorStateAdvice } from '~/src/lib/faults.ts';
+  import { viewerTimeZone } from '~/src/lib/format/clock.ts';
+  import { phoneViewport } from '~/src/lib/phone-viewport.svelte.ts';
+  import { queryKeys } from '~/src/lib/query.ts';
+  import { router } from '~/src/lib/router.svelte.ts';
   import GoalListLoading from './goal-list-loading.svelte';
   import GoalListRow from './goal-list-row.svelte';
   import { goalsLoadFailure } from './goal-list-states.ts';

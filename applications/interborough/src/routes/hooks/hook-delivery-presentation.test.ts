@@ -6,10 +6,10 @@
 import { HttpClientError } from '@lostgradient/weft';
 import { describe, expect, test } from 'bun:test';
 
-import { RETRY_LABEL } from '../../app/copy/views.ts';
-import type { HookDelivery } from '../../lib/bureau-hooks.ts';
-import { ServerUnreachableError } from '../../lib/faults.ts';
-import { clockTime, dayLabel } from '../health/health-times.ts';
+import { RETRY_LABEL } from '~/src/application/copy/views.ts';
+import type { HookDelivery } from '~/src/lib/bureau-hooks.ts';
+import { ServerUnreachableError } from '~/src/lib/faults.ts';
+import { clockTime, dayLabel } from '~/src/routes/health/health-times.ts';
 import { HOOKS_COPY } from './hook-copy.ts';
 import {
   ATTEMPTS_SHOWN,

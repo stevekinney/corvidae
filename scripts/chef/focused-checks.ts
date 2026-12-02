@@ -6,6 +6,12 @@
 // Usage:
 //   bun scripts/chef/focused-checks.ts [--base <rev>] [--json] [--dry-run] [--no-tests] [--pull-request]
 //   bun scripts/chef/focused-checks.ts --check-receipt <saved --json result> --head <full SHA>
+//   bun scripts/chef/focused-checks.ts --saved-result [--head <full SHA>] [--json]
+//
+// A completed run also saves its result at `tmp/chef/focused-checks/<commit>.json` (COR-2972,
+// `saved-focused-result.ts`), so a lost command output is read back with `--saved-result`, which
+// exits 0 only for a clean pass at that exact commit and never reports an interrupted or running
+// attempt as one.
 //
 // `--no-tests` drops both test tiers and keeps the format, lint and type-check steps: the local
 // half of the `fast-track` skill, matching what the `fast-track` label leaves running in CI.
@@ -38,7 +44,7 @@
 // document's path or its directory prefix (the word budgets, moved rules, references, command
 // spellings, charter), because no sibling test sits beside a Markdown file. An integration test
 // that names it joins the isolated set.
-// Tests under `scripts/browser-fixtures` are left to CI: their lane builds a curated site.
+// Tests under `testing/browser-fixtures` are left to CI: their lane builds a curated site.
 // Steps run one after another and a failure does not stop the rest. A diff of more than 3,000 added
 // and deleted lines outside test files, or of more than 60 files, prints a warning suggesting a
 // split; it never fails the run.
@@ -61,7 +67,7 @@
 // a signal to this command also names the step it interrupted.
 //
 // A change to a Cinder, Chat or Editor component also prints a warning naming the Chromium fixture
-// specs (`scripts/browser-fixtures/tests`) that cover it and the command that runs them, for
+// specs (`testing/browser-fixtures/tests`) that cover it and the command that runs them, for
 // whoever runs the design-review capture to run before dispatching the reviewer. A change to
 // Cinder's styles, tokens or shared code, or one more than `FIXTURE_SPEC_LIMIT` specs name, gets
 // the whole suite's command instead. No step runs them.
@@ -97,6 +103,12 @@ import {
   UsageError,
   type Runner,
 } from './process-runner.ts';
+import {
+  beginAttempt,
+  describeSavedResult,
+  lookupSavedResult,
+  saveCompleted,
+} from './saved-focused-result.ts';
 import { fileNames, sourceNames } from './verification-plan.ts';
 
 export { UsageError };
@@ -154,7 +166,7 @@ export interface DirectSelection {
 }
 
 const testSuffix = /\.test\.[cm]?[jt]sx?$/;
-const browserFixtures = 'scripts/browser-fixtures/';
+const browserFixtures = 'testing/browser-fixtures/';
 
 /** Whether `path` is a test file `bun test` would pick up. */
 export function isTestFile(path: string): boolean {
@@ -244,7 +256,7 @@ export function directTests(
 /**
  * The manifest that narrows the lanes to `tests`, with the lanes it reaches. A test inside a
  * package workspace is listed relative to it; every other test is a root test, relative to the
- * repository root. Tests under `scripts/browser-fixtures` are left to CI.
+ * repository root. Tests under `testing/browser-fixtures` are left to CI.
  */
 export function directManifest(
   tests: readonly string[],
@@ -275,7 +287,7 @@ export function directManifest(
 /**
  * The isolated tests among `tests`, each with the stage that runs it: a test inside a package
  * workspace runs in `tests:isolated`, any other in `tests:root:isolated`, as `directManifest` and
- * `planSteps` route them. A test under `scripts/browser-fixtures` has no stage here.
+ * `planSteps` route them. A test under `testing/browser-fixtures` has no stage here.
  */
 function isolatedTestReceipts(
   tests: readonly string[],
@@ -367,9 +379,12 @@ export function workspaceOf(
   return owner;
 }
 
-/** Whether `path` is a root file or lives under `scripts/`, which the root type-check covers. */
+/**
+ * Whether `path` is a root file, lives under `scripts/`, or lives in the browser fixture workspace,
+ * which the root type-check covers.
+ */
 export function touchesRootTypecheck(path: string): boolean {
-  return !path.includes('/') || path.startsWith('scripts/');
+  return !path.includes('/') || path.startsWith('scripts/') || path.startsWith(browserFixtures);
 }
 
 /** The task concurrency of the turbo lint and type-check step. */
@@ -547,14 +562,14 @@ export function fixtureSpecAdvice(
     );
   const argumentsForSpecs = [...selected]
     .toSorted()
-    .map((spec) => `--fixture-spec scripts/browser-fixtures/tests/${spec}`)
+    .map((spec) => `--fixture-spec testing/browser-fixtures/tests/${spec}`)
     .join(' ');
   return `${subject}. Check the Chromium fixtures in CI before the design-review capture with \`${command} ${argumentsForSpecs}\`.`;
 }
 
 /** Each Chromium fixture spec's file name and source; empty where the directory is missing. */
 export function readFixtureSpecs(root: string): Map<string, string> {
-  const directory = join(root, 'scripts/browser-fixtures/tests');
+  const directory = join(root, 'testing/browser-fixtures/tests');
   const specs = new Map<string, string>();
   if (!existsSync(directory)) return specs;
   for (const name of new Bun.Glob('*.playwright.ts').scanSync({ cwd: directory }))
@@ -620,13 +635,23 @@ export interface FocusedDependencies {
   testPaths?: (root: string) => string[];
   /** Progress lines; standard error by default. */
   log?: (line: string) => void;
+  /** Saves the attempt marker and the completed result under `tmp/` (COR-2972). */
+  saved?: {
+    begin: (root: string, commit: string) => string | void;
+    complete: (
+      root: string,
+      commit: string,
+      result: { ok: boolean; clean: boolean; code: number } & Record<string, unknown>,
+      attempt?: string,
+    ) => void;
+  };
 }
 
 /** Every workspace below `root`, named by its `package.json`. The root package is not one. */
 export function discoverWorkspaceReferences(root: string): WorkspaceReference[] {
   const patterns = [
     `${directoryGlob(workspaceParentDirectories)}/*/package.json`,
-    'scripts/browser-fixtures/package.json',
+    'testing/browser-fixtures/package.json',
     'scripts/groom/package.json',
   ];
   const found: WorkspaceReference[] = [];
@@ -908,6 +933,22 @@ export async function runChecks(
     broader.unshift('lint:root on the pull request must pass before merging.');
   const results: StepResult[] = [];
   const started = readCheckout(runner, root);
+  const saved = dependencies.saved ?? { begin: beginAttempt, complete: saveCompleted };
+  // A run that cannot save still runs; the saved result is a convenience, never a gate.
+  const attempt = (action: () => void): void => {
+    try {
+      action();
+    } catch (error) {
+      log(`focused-checks: could not save the result (${describeError(error)})`);
+    }
+  };
+  const saving = !options.dryRun && started.commit !== '';
+  let attemptId: string | undefined;
+  if (saving)
+    attempt(() => {
+      const begun = saved.begin(root, started.commit);
+      if (typeof begun === 'string') attemptId = begun;
+    });
   for (const step of steps) {
     const command = step.command.join(' ');
     if (options.dryRun) {
@@ -937,18 +978,23 @@ export async function runChecks(
   const ok = failed.length + killed.length + hung.length === 0;
   // A signal or a hang means a step gave no verdict, so it outranks a failure that did.
   const code = killed.length > 0 ? 3 : hung.length > 0 ? 4 : failed.length > 0 ? 1 : 0;
-  if (options.json)
-    return {
-      code,
-      output: JSON.stringify({
-        ok,
-        steps: results,
-        warnings,
-        receipt,
-        directTests: directPaths,
-        broaderObligations: broader,
-      }),
-    };
+  const payload = {
+    ok,
+    steps: results,
+    warnings,
+    receipt,
+    directTests: directPaths,
+    broaderObligations: broader,
+  };
+  // Saved under the commit the run started at, with whether the tree held, so the result survives
+  // a command whose output was lost. A checkout that moved or turned dirty has `clean: false`
+  // (and an empty receipt commit), which a lookup reads as vouching for nothing; it is still saved
+  // so the running marker never outlives the run.
+  if (saving)
+    attempt(() =>
+      saved.complete(root, started.commit, { ...payload, code, clean: receipt.clean }, attemptId),
+    );
+  if (options.json) return { code, output: JSON.stringify(payload) };
   const named = (group: StepResult[]) => group.map((step) => step.name).join(', ');
   const summary = options.dryRun
     ? `focused-checks: dry run, ${results.length} steps planned`
@@ -1021,12 +1067,29 @@ export async function run(
 ): Promise<FocusedResult> {
   const parsed = parseOptions(argv, {
     values: ['base', 'check-receipt', 'head'],
-    flags: ['json', 'dry-run', 'no-tests', 'pull-request'],
+    flags: ['json', 'dry-run', 'no-tests', 'pull-request', 'saved-result'],
   });
   if (parsed.positionals.length > 0)
     throw new UsageError(
-      'Usage: focused-checks.ts [--base <rev>] [--json] [--dry-run] [--no-tests] [--pull-request]\n       focused-checks.ts --check-receipt <result.json> --head <full SHA>',
+      'Usage: focused-checks.ts [--base <rev>] [--json] [--dry-run] [--no-tests] [--pull-request]\n       focused-checks.ts --check-receipt <result.json> --head <full SHA>\n       focused-checks.ts --saved-result [--head <full SHA>]',
     );
+  if (parsed.flags.has('saved-result')) {
+    const checkout = root ?? worktreeRoot(dependencies.runner ?? defaultRunner);
+    const head =
+      parsed.values['head'] ??
+      (dependencies.runner ?? defaultRunner)(['git', 'rev-parse', 'HEAD'], {
+        cwd: checkout,
+      }).stdout.trim();
+    if (!/^[0-9a-f]{40}([0-9a-f]{24})?$/.test(head))
+      throw new UsageError('--saved-result needs a full commit SHA (--head, or a readable HEAD).');
+    const found = lookupSavedResult(checkout, head);
+    return {
+      code: found.status === 'passed' ? 0 : 1,
+      output: parsed.flags.has('json')
+        ? JSON.stringify({ commit: head, ...found })
+        : describeSavedResult(head, found),
+    };
+  }
   const receiptFile = parsed.values['check-receipt'];
   if (receiptFile !== undefined) {
     const head = parsed.values['head'];

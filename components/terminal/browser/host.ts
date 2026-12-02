@@ -3,7 +3,7 @@ import type { FixtureHostOptions } from '@lostgradient/testing/browser/host';
 import type { Component } from 'svelte';
 
 /**
- * The Cinder exports the root suite's host (`scripts/browser-fixtures/src/main.ts`) mounts by slug.
+ * The Cinder exports the root suite's host (`testing/browser-fixtures/src/main.ts`) mounts by slug.
  *
  * They are looked up by name on the whole Cinder namespace on purpose. The root host's page carries
  * the stylesheet of every Cinder component some root fixture reaches, which is nearly all of them,

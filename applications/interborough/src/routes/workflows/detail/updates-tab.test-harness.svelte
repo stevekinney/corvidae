@@ -6,9 +6,9 @@
   import { QueryClient, QueryClientProvider } from '@tanstack/svelte-query';
   import { untrack, type ComponentProps } from 'svelte';
 
-  import { provideFleetEventSource } from '../../../app/engine-status.svelte.ts';
-  import { connectFleetInvalidation } from '../../../app/fleet-invalidation.svelte.ts';
-  import type { FleetEventSource } from '../../../lib/live-source/fleet-event-source.svelte.ts';
+  import { provideFleetEventSource } from '~/src/application/engine-status.svelte.ts';
+  import { connectFleetInvalidation } from '~/src/application/fleet-invalidation.svelte.ts';
+  import type { FleetEventSource } from '~/src/lib/live-source/fleet-event-source.svelte.ts';
   import UpdatesTab from './updates-tab.svelte';
 
   interface Props extends ComponentProps<typeof UpdatesTab> {

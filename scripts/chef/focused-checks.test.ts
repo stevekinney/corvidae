@@ -56,7 +56,7 @@ const workspaces: WorkspaceReference[] = [
   { name: '@lostgradient/weft', directory: 'packages/weft' },
   { name: '@lostgradient/operative', directory: 'packages/operative' },
   { name: '@lostgradient/testing', directory: 'testing/testing' },
-  { name: '@lostgradient/browser-fixtures', directory: 'scripts/browser-fixtures' },
+  { name: '@lostgradient/browser-fixtures', directory: 'testing/browser-fixtures' },
 ];
 
 const planInput = (changed: string[]) => ({
@@ -71,7 +71,7 @@ const names = (changed: string[]) => planSteps(planInput(changed)).map((step) =>
 describe('workspaceOf', () => {
   test('picks the owning workspace and nothing for root or unrelated files', () => {
     expect(workspaceOf('packages/weft/src/a.ts', workspaces)?.name).toBe('@lostgradient/weft');
-    expect(workspaceOf('scripts/browser-fixtures/x.ts', workspaces)?.name).toBe(
+    expect(workspaceOf('testing/browser-fixtures/x.ts', workspaces)?.name).toBe(
       '@lostgradient/browser-fixtures',
     );
     expect(workspaceOf('scripts/chef/a.ts', workspaces)).toBeUndefined();
@@ -108,7 +108,7 @@ describe('planSteps', () => {
         'packages/weft/a.ts',
         'packages/weft/b.ts',
         'packages/operative/a.ts',
-        'scripts/browser-fixtures/a.ts',
+        'testing/browser-fixtures/a.ts',
       ]),
     ).find((step) => step.name === 'turbo');
     expect(turbo?.command).toEqual([
@@ -477,7 +477,7 @@ describe('direct test selection', () => {
   test('root tests stay root-relative, isolated ones are noted, browser fixtures are left to CI', () => {
     const manifest = directManifest(
       [
-        'scripts/browser-fixtures/scripts/z.test.ts',
+        'testing/browser-fixtures/scripts/z.test.ts',
         'scripts/chef/a.integration.test.ts',
         'scripts/chef/a.test.ts',
       ],
@@ -491,7 +491,7 @@ describe('direct test selection', () => {
       },
     });
     expect(
-      directManifest(['scripts/browser-fixtures/scripts/z.test.ts'], workspaces),
+      directManifest(['testing/browser-fixtures/scripts/z.test.ts'], workspaces),
     ).toBeUndefined();
   });
 });
@@ -521,7 +521,7 @@ describe('fixture spec advice', () => {
   test('names the specs whose file or source names a changed Cinder component, without the sweep', () => {
     const advice = fixtureSpecAdvice([cinder('citation')], specs);
     expect(advice).toContain(
-      'bun scripts/chef/targeted-run.ts --fixture-spec scripts/browser-fixtures/tests/chat-harness.playwright.ts --fixture-spec scripts/browser-fixtures/tests/citation.playwright.ts',
+      'bun scripts/chef/targeted-run.ts --fixture-spec testing/browser-fixtures/tests/chat-harness.playwright.ts --fixture-spec testing/browser-fixtures/tests/citation.playwright.ts',
     );
     expect(advice).not.toContain('playwright test');
   });
@@ -536,14 +536,14 @@ describe('fixture spec advice', () => {
   test('names a Chat change by the specs with chat in their file name', () => {
     const advice = fixtureSpecAdvice(['components/chat/src/lib/components/chat/chat.css'], specs);
     expect(advice).toContain(
-      '--fixture-spec scripts/browser-fixtures/tests/chat-claim-sources.playwright.ts --fixture-spec scripts/browser-fixtures/tests/chat-harness.playwright.ts',
+      '--fixture-spec testing/browser-fixtures/tests/chat-claim-sources.playwright.ts --fixture-spec testing/browser-fixtures/tests/chat-harness.playwright.ts',
     );
   });
 
   test('names an Editor change by its component directory', () => {
     const changed = ['components/editor/src/lib/components/markdown-editor/toolbar.svelte'];
     expect(fixtureSpecAdvice(changed, specs)).toContain(
-      '--fixture-spec scripts/browser-fixtures/tests/markdown-editor-toolbar.playwright.ts',
+      '--fixture-spec testing/browser-fixtures/tests/markdown-editor-toolbar.playwright.ts',
     );
   });
 
@@ -576,7 +576,7 @@ describe('fixture spec advice', () => {
     expect(advice).not.toContain('playwright test');
     const atLimit = new Map([...many].slice(0, FIXTURE_SPEC_LIMIT));
     expect(fixtureSpecAdvice([cinder('card')], atLimit)).toContain(
-      '--fixture-spec scripts/browser-fixtures/tests/card-0.playwright.ts',
+      '--fixture-spec testing/browser-fixtures/tests/card-0.playwright.ts',
     );
   });
 
@@ -657,6 +657,8 @@ function dependencies(
     scriptTests: () => new Map(),
     testPaths: () => [],
     log: () => {},
+    // The fake root `/repo` has no `tmp/`; the saved-result tests below use the real writer.
+    saved: { begin: () => {}, complete: () => {} },
   };
 }
 
@@ -1165,7 +1167,7 @@ describe('runChecks', () => {
     const parsed = JSON.parse(result.output);
     expect(parsed.warnings).toEqual([
       expect.stringContaining(
-        'bun scripts/chef/targeted-run.ts --fixture-spec scripts/browser-fixtures/tests/citation.playwright.ts',
+        'bun scripts/chef/targeted-run.ts --fixture-spec testing/browser-fixtures/tests/citation.playwright.ts',
       ),
     ]);
     expect(result.output).not.toContain('playwright test');
@@ -1256,5 +1258,133 @@ describe('prettierReadable', () => {
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
+  });
+});
+
+describe('the saved result (COR-2972)', () => {
+  const head = 'c'.repeat(40);
+  const withRoot = async (action: (root: string) => Promise<void>) => {
+    const root = mkdtempSync(join(tmpdir(), 'focused-saved-'));
+    try {
+      await action(root);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  };
+  const realSaving = (runner: Runner, exitCodes: Record<string, number> = {}) => {
+    const { saved: _fake, ...rest } = dependencies(runner, exitCodes);
+    return rest;
+  };
+
+  test('a passing run is saved for its commit and looked up as passed, with stdout discarded', async () => {
+    await withRoot(async (root) => {
+      const { runner } = fakeRunner({ changed: ['packages/weft/src/a.ts'] });
+      const result = await runChecks(
+        root,
+        { base: 'origin/main', json: false, dryRun: false },
+        realSaving(runner),
+      );
+      expect(result.code).toBe(0);
+      const looked = await run(['--saved-result', '--head', head], {}, root);
+      expect(looked.code).toBe(0);
+      expect(looked.output).toContain('passed');
+      const saved = JSON.parse(
+        readFileSync(join(root, 'tmp/chef/focused-checks', `${head}.json`), 'utf8'),
+      );
+      expect(saved).toMatchObject({ ok: true, code: 0, clean: true, commit: head, checkout: root });
+      expect(existsSync(join(root, 'tmp/chef/focused-checks', `${head}.running.json`))).toBe(false);
+    });
+  });
+
+  test('a run that fails after passing an earlier stage is saved as failed, naming the stage', async () => {
+    await withRoot(async (root) => {
+      const { runner } = fakeRunner({ changed: ['packages/weft/src/a.ts'] });
+      const result = await runChecks(
+        root,
+        { base: 'origin/main', json: false, dryRun: false },
+        realSaving(runner, { 'turbo run lint typecheck': 1 }),
+      );
+      expect(result.code).toBe(1);
+      const saved = JSON.parse(
+        readFileSync(join(root, 'tmp/chef/focused-checks', `${head}.json`), 'utf8'),
+      );
+      expect(saved.ok).toBe(false);
+      expect(saved.steps[0]).toMatchObject({ name: 'prettier', exitCode: 0 });
+      const looked = await run(['--saved-result', '--head', head], {}, root);
+      expect(looked.code).toBe(1);
+      expect(looked.output).toContain('failed');
+      expect(looked.output).toContain('turbo');
+    });
+  });
+
+  test('a dry run saves nothing, and a passing run on a dirty tree vouches for nothing', async () => {
+    await withRoot(async (root) => {
+      const clean = fakeRunner({ changed: ['packages/weft/src/a.ts'] }).runner;
+      await runChecks(root, { base: 'origin/main', json: false, dryRun: true }, realSaving(clean));
+      expect(existsSync(join(root, 'tmp'))).toBe(false);
+      const dirty = fakeRunner({ changed: ['packages/weft/src/a.ts'], dirty: true }).runner;
+      await runChecks(root, { base: 'origin/main', json: false, dryRun: false }, realSaving(dirty));
+      const looked = await run(['--saved-result', '--head', head], {}, root);
+      expect(looked.code).toBe(1);
+      expect(looked.output).toContain('not clean');
+    });
+  });
+
+  test('a checkout that moves during the run still ends the attempt, saved as vouching for nothing', async () => {
+    await withRoot(async (root) => {
+      const inner = fakeRunner({ changed: ['packages/weft/src/a.ts'] }).runner;
+      let reads = 0;
+      const moving: Runner = (command, options) =>
+        command.join(' ') === 'git rev-parse HEAD' && reads++ > 0
+          ? { code: 0, stdout: `${'d'.repeat(40)}\n`, stderr: '' }
+          : inner(command, options);
+      await runChecks(
+        root,
+        { base: 'origin/main', json: false, dryRun: false },
+        realSaving(moving),
+      );
+      expect(existsSync(join(root, 'tmp/chef/focused-checks', `${head}.running.json`))).toBe(false);
+      const looked = await run(['--saved-result', '--head', head], {}, root);
+      expect(looked.code).toBe(1);
+      expect(looked.output).toContain('not clean');
+    });
+  });
+
+  test('--json output keeps its shape when a result is saved', async () => {
+    await withRoot(async (root) => {
+      const { runner } = fakeRunner({ changed: ['packages/weft/src/a.ts'] });
+      const result = await runChecks(
+        root,
+        { base: 'origin/main', json: true, dryRun: false },
+        realSaving(runner),
+      );
+      expect(Object.keys(JSON.parse(result.output)).toSorted()).toEqual([
+        'broaderObligations',
+        'directTests',
+        'ok',
+        'receipt',
+        'steps',
+        'warnings',
+      ]);
+    });
+  });
+
+  test('a run that cannot save still returns its result and says so', async () => {
+    const { runner } = fakeRunner({ changed: ['packages/weft/src/a.ts'] });
+    const lines: string[] = [];
+    const failing = () => {
+      throw new Error('read-only');
+    };
+    const result = await runChecks(
+      '/repo',
+      { base: 'origin/main', json: false, dryRun: false },
+      {
+        ...dependencies(runner),
+        log: (line) => lines.push(line),
+        saved: { begin: failing, complete: failing },
+      },
+    );
+    expect(result.code).toBe(0);
+    expect(lines.filter((line) => line.includes('could not save the result'))).toHaveLength(2);
   });
 });

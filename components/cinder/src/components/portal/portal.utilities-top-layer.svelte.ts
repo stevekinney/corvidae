@@ -3,12 +3,13 @@ import { closestAcrossShadow } from './portal.utilities-events.svelte.ts';
 export function findNearestOpenTopLayer(
   source: HTMLElement,
   isModalDialog: (element: HTMLElement) => boolean = (element) => element.matches(':modal'),
+  boundary: 'any' | 'modal' = 'any',
 ): HTMLElement | null {
   const selfTrigger = closestAcrossShadow(source, '.cinder-popover__trigger');
   let candidate: HTMLElement | null = source;
   while (candidate) {
-    if (isNativeTopLayer(candidate, isModalDialog)) return candidate;
-    if (candidate !== selfTrigger) {
+    if (isNativeTopLayer(candidate, isModalDialog, boundary)) return candidate;
+    if (boundary === 'any' && candidate !== selfTrigger) {
       const owner = findPortalOwner(candidate);
       if (owner) return owner;
     }
@@ -17,14 +18,23 @@ export function findNearestOpenTopLayer(
   return null;
 }
 
+/** Checks for an open modal dialog in the anchor's composed ancestry. */
+export function anchorIsInModalDialog(
+  source: HTMLElement | null,
+  isModalDialog: (element: HTMLElement) => boolean = (element) => element.matches(':modal'),
+): boolean {
+  return source !== null && findNearestOpenTopLayer(source, isModalDialog, 'modal') !== null;
+}
+
 function isNativeTopLayer(
   candidate: HTMLElement,
   isModalDialog: (element: HTMLElement) => boolean,
+  boundary: 'any' | 'modal',
 ): boolean {
   try {
     return (
       (candidate.matches('dialog') && isModalDialog(candidate)) ||
-      (candidate.matches('[popover]') && candidate.matches(':popover-open'))
+      (boundary === 'any' && candidate.matches('[popover]') && candidate.matches(':popover-open'))
     );
   } catch {
     return false;

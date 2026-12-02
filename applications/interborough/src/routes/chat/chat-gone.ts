@@ -1,4 +1,4 @@
-import { getContext, wireCodeOf } from '../../lib/bureau-client.ts';
+import { getContext, wireCodeOf } from '~/src/lib/bureau-client.ts';
 
 /**
  * Whether a refused change means the chat is gone. The Bureau answers `NotFound` both for a chat

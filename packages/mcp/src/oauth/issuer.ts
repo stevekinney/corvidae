@@ -128,9 +128,12 @@ type HostedProfileOptions<T extends { delegableScopes: string[] }> = {
 };
 
 type HostedProfile<T> = {
-  configure(options: { origin: string; resourcePath: string; scopes: string[] }): ReturnType<
-    typeof createHostedOAuth
-  > & {
+  configure(options: {
+    origin: string;
+    resourcePath: string;
+    scopes: string[];
+    additionalScopes?: Record<string, string>;
+  }): ReturnType<typeof createHostedOAuth> & {
     issuer: string;
     handle(request: Request): Promise<Response>;
     verifyAccessToken(token: string): Promise<VerifiedGrant | null>;
@@ -174,22 +177,33 @@ export function hostedOAuth<T extends { delegableScopes: string[] }>(
       origin,
       resourcePath,
       scopes,
+      additionalScopes,
     }: {
       origin: string;
       resourcePath: string;
       scopes: string[];
+      additionalScopes?: Record<string, string>;
     }) {
       if (
         Object.keys(profile.scopeDescriptions).some((scope) => !scopes.includes(scope)) ||
         scopes.some((scope) => !Object.hasOwn(profile.scopeDescriptions, scope))
       )
         throw new TypeError('Scope descriptions must match the catalog');
+      const additional = additionalScopes === undefined ? {} : { ...additionalScopes };
+      for (const [name, description] of Object.entries(additional))
+        if (
+          scopes.includes(name) ||
+          !/^[\x21\x23-\x5B\x5D-\x7E]+$/.test(name) ||
+          typeof description !== 'string' ||
+          description.trim() === ''
+        )
+          throw new TypeError('Invalid OAuth configuration');
       const issuer = createHostedOAuth({
         issuer: origin,
         resource: new URL(resourcePath, origin).href,
-        scopes,
+        scopes: [...scopes, ...Object.keys(additional)],
         startingScopes: profile.defaultScopes,
-        scopeDescriptions: profile.scopeDescriptions,
+        scopeDescriptions: { ...profile.scopeDescriptions, ...additional },
         store: profile.stores,
         identity: profile.identity,
         ...(profile.clientMetadataDocumentFetch === undefined

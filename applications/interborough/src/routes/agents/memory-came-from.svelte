@@ -10,12 +10,12 @@
   import { Skeleton } from '@lostgradient/cinder';
   import { createQuery } from '@tanstack/svelte-query';
 
-  import { MEMORY_COPY } from '../../app/copy/memory.ts';
-  import { getContext } from '../../lib/bureau-client.ts';
-  import { chatSessionPath } from '../../lib/identifier-paths.ts';
-  import { memoryFaultOf } from '../../lib/memory-client.ts';
-  import { queryKeys } from '../../lib/query.ts';
-  import { router } from '../../lib/router.svelte.ts';
+  import { MEMORY_COPY } from '~/src/application/copy/memory.ts';
+  import { getContext } from '~/src/lib/bureau-client.ts';
+  import { chatSessionPath } from '~/src/lib/identifier-paths.ts';
+  import { memoryFaultOf } from '~/src/lib/memory-client.ts';
+  import { queryKeys } from '~/src/lib/query.ts';
+  import { router } from '~/src/lib/router.svelte.ts';
 
   type Props = {
     /** The chat that produced the memory, or `null` for a memory no chat is on record for. */

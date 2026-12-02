@@ -18,15 +18,15 @@
  */
 import { getContext, hasContext, setContext, untrack } from 'svelte';
 
-import { formatBureauEvents, type FormattedBureauEvent } from '../../lib/bureau-event-format.ts';
+import { formatBureauEvents, type FormattedBureauEvent } from '~/src/lib/bureau-event-format.ts';
 import {
   BUREAU_RESYNC_KIND,
   isRecoveryKind,
   type BureauEventFrame,
-} from '../../lib/live-source/bureau-event-frame.ts';
-import type { BureauEventSource } from '../../lib/live-source/bureau-event-source.svelte.ts';
-import type { FleetEventSource } from '../../lib/live-source/fleet-event-source.svelte.ts';
-import { createSerialQueue } from '../../lib/serial-queue.ts';
+} from '~/src/lib/live-source/bureau-event-frame.ts';
+import type { BureauEventSource } from '~/src/lib/live-source/bureau-event-source.svelte.ts';
+import type { FleetEventSource } from '~/src/lib/live-source/fleet-event-source.svelte.ts';
+import { createSerialQueue } from '~/src/lib/serial-queue.ts';
 import {
   ACTIVITY_ROW_LIMIT,
   ACTIVITY_WINDOW_LIMIT,

@@ -257,17 +257,18 @@
           />
         {/if}
       </div>
-      {#if !collapsed && (tool.label !== undefined || !tool.irreversible || hasSourceLine)}
+      {#if !collapsed}
         <p class="cinder-approval-card__line">
           <span class="cinder-approval-card__line-tool">
             <span class="cinder-approval-card__line-facts"
               >{#if tool.label !== undefined}<span
                   class="cinder-approval-card__keep cinder-approval-card__line-tool-name"
                   ><span class="cinder-approval-card__tool-label">{tool.label}</span></span
-                >{#if !tool.irreversible}{' '}{/if}{/if}{#if !tool.irreversible}<span
-                  class="cinder-approval-card__keep"
-                  ><span class="cinder-approval-card__risk-word">{riskWord}</span></span
-                >{/if}</span
+                >{' '}{/if}<span class="cinder-approval-card__keep"
+                ><code class="cinder-approval-card__tool-identifier">{tool.name}</code></span
+              >{' '}<span class="cinder-approval-card__keep"
+                ><span class="cinder-approval-card__risk-word">{riskWord}</span></span
+              ></span
             >
           </span>
           {#if hasSourceLine}
@@ -299,7 +300,7 @@
 {:else if isDecided}
   {#if inputRows.length > 0 && !collapsed}
     <!-- What was decided on, in the waiting card's own grid at the content edge (COR-2327). -->
-    <ApprovalCardInputRows id={inputId} label={inputLabel} rows={inputRows} />
+    <ApprovalCardInputRows id={inputId} label={inputLabel} rows={inputRows} {requestKey} />
   {/if}
   {#if outcomeText !== undefined}
     <ApprovalCardOutcome
@@ -326,7 +327,7 @@
   <div class="cinder-approval-card__row-body">
     {#if isUnavailable}
       {#if inputRows.length > 0}
-        <ApprovalCardInputRows id={inputId} label={inputLabel} rows={inputRows} />
+        <ApprovalCardInputRows id={inputId} label={inputLabel} rows={inputRows} {requestKey} />
       {/if}
       {#if unavailableReason !== undefined}
         <p class="cinder-approval-card__reason" dir="auto">{unavailableReason}</p>
@@ -356,7 +357,7 @@
       {@render operationBody?.()}
 
       {#if inputRows.length > 0}
-        <ApprovalCardInputRows id={inputId} label={inputLabel} rows={inputRows} />
+        <ApprovalCardInputRows id={inputId} label={inputLabel} rows={inputRows} {requestKey} />
       {/if}
 
       {#if canAnswer && failure !== undefined}

@@ -1,0 +1,55 @@
+// A wrangler.jsonc that uses every key @lostgradient/workerd-testing honors or ignores.
+{
+  // Ignored: the suite is the entry, and nothing here is deployed or routed.
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "fixture-worker",
+  "main": "src/fixture-worker.ts",
+  "account_id": "00000000000000000000000000000000",
+  "workers_dev": true,
+  "routes": [{ "pattern": "fixture.example.com/*", "zone_name": "example.com" }],
+  "observability": { "enabled": true },
+
+  // Honored.
+  "compatibility_date": "2026-08-06",
+  "compatibility_flags": ["nodejs_compat"],
+  "vars": { "PUBLIC_ORIGIN": "https://wrangler.test" },
+  "durable_objects": {
+    "bindings": [
+      { "name": "COUNTER", "class_name": "Counter" },
+      { "name": "NOTEBOOK", "class_name": "Notebook" },
+    ],
+  },
+  "migrations": [
+    { "tag": "v1", "new_classes": ["Counter"] },
+    { "tag": "v2", "new_sqlite_classes": ["Notebook"] },
+  ],
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "fixture",
+      "database_id": "00000000-0000-0000-0000-000000000000",
+    },
+  ],
+  "r2_buckets": [{ "binding": "BUCKET", "bucket_name": "fixture-bucket" }],
+  "kv_namespaces": [{ "binding": "KV", "id": "00000000000000000000000000000000" }],
+  "hyperdrive": [
+    {
+      "binding": "HYPERDRIVE",
+      "id": "00000000000000000000000000000000",
+      "localConnectionString": "postgresql://user:password@localhost:5432/database",
+    },
+  ],
+  "queues": {
+    "producers": [{ "binding": "QUEUE", "queue": "jobs" }],
+    "consumers": [
+      {
+        "queue": "jobs",
+        "max_batch_size": 1,
+        "max_batch_timeout": 0,
+        "max_retries": 1,
+        "dead_letter_queue": "dead-jobs",
+      },
+    ],
+  },
+  "services": [{ "binding": "AUX", "service": "auxiliary" }],
+}

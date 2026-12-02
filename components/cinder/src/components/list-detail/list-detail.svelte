@@ -83,6 +83,7 @@
     defaultListWidth = 280,
     maximumListWidth = 560,
     flushDetail = false,
+    flushList = false,
     listCollapsible = false,
     listCollapsed = $bindable(false),
     collapseListLabel = 'Hide list',
@@ -535,6 +536,7 @@
   class={classNames('cinder-list-detail', className)}
   data-cinder-layout={narrow ? 'stacked' : below ? 'below' : 'split'}
   data-cinder-flush-detail={flushDetail ? '' : undefined}
+  data-cinder-flush-list={flushList ? '' : undefined}
   data-cinder-showing={narrow ? (showsDetail ? 'detail' : 'list') : undefined}
   data-cinder-list-collapsed={collapsed ? '' : undefined}
   data-cinder-handle-inset={handleInset ? '' : undefined}

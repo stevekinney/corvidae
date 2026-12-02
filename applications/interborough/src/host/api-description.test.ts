@@ -6,7 +6,7 @@
  */
 import { describe, expect, test } from 'bun:test';
 
-import { API_SCOPES, type ApiScope } from '../lib/api-scopes.ts';
+import { API_SCOPES, type ApiScope } from '~/src/lib/api-scopes.ts';
 import { API_OPERATIONS, API_SCOPE_EXTENSION, apiDescription } from './api-description.ts';
 import { apiRoutes, type ApiBureau } from './api-routes.ts';
 

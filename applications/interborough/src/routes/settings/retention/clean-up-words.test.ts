@@ -1,7 +1,7 @@
 /** How the Clean-up row words the host's schedule, its last clean-up and a skipped night (rows 50h and 50j). */
 import { describe, expect, test } from 'bun:test';
 
-import type { HostCleanUpRun, HostCleanUpStanding } from '../../../lib/host-clean-up.ts';
+import type { HostCleanUpRun, HostCleanUpStanding } from '~/src/lib/host-clean-up.ts';
 import { descriptionWords, nightlyTime, resultWords, scheduleWords } from './clean-up-words.ts';
 
 const ZONE = 'America/Chicago';

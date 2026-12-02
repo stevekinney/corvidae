@@ -1,5 +1,5 @@
 <script lang="ts" module>
-  import type { ForgetResult } from '../../lib/memory-client.ts';
+  import type { ForgetResult } from '~/src/lib/memory-client.ts';
 
   /** What forgetting one memory answered: which memory, and the Bureau's deletion receipt. */
   export type ForgetOutcome = { readonly id: string; readonly result: ForgetResult };
@@ -27,15 +27,15 @@
   import { onDestroy } from 'svelte';
   import type { SvelteMap, SvelteSet } from 'svelte/reactivity';
 
-  import { MEMORY_COPY } from '../../app/copy/memory.ts';
-  import { dismissToast, hasToastHost, showToast } from '../../app/toast-host.svelte';
+  import { MEMORY_COPY } from '~/src/application/copy/memory.ts';
+  import { dismissToast, hasToastHost, showToast } from '~/src/application/toast-host.svelte';
   import {
     forgetMemory,
     memoryFaultOf,
     type Memory,
     type MemoryFault,
-  } from '../../lib/memory-client.ts';
-  import { memoryListingsFilter, queryKeys } from '../../lib/query.ts';
+  } from '~/src/lib/memory-client.ts';
+  import { memoryListingsFilter, queryKeys } from '~/src/lib/query.ts';
   import { excerpt, labelFor, refusalWords } from './memory-presentation.ts';
 
   type Props = {

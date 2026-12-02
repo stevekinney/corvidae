@@ -11,11 +11,11 @@
   import { SendHorizontal } from '@lucide/svelte';
   import { createMutation } from '@tanstack/svelte-query';
 
-  import { RUN_DETAIL_COPY } from '../../../app/copy/runs.ts';
-  import { showFault, showToast } from '../../../app/toast-host.svelte';
-  import { sendContextInput } from '../../../lib/bureau-client.ts';
-  import type { TaskView } from '../../../lib/bureau-tasks.ts';
-  import { faultTreatment } from '../../../lib/faults.ts';
+  import { RUN_DETAIL_COPY } from '~/src/application/copy/runs.ts';
+  import { showFault, showToast } from '~/src/application/toast-host.svelte';
+  import { sendContextInput } from '~/src/lib/bureau-client.ts';
+  import type { TaskView } from '~/src/lib/bureau-tasks.ts';
+  import { faultTreatment } from '~/src/lib/faults.ts';
   import RunCancel from './run-cancel.svelte';
   import { newMessageIdentifier } from './run-send-message.ts';
 

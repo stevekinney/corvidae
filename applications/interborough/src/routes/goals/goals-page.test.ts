@@ -13,27 +13,27 @@ import { cleanup, fireEvent, render, waitFor, within } from '@testing-library/sv
 import { afterEach, describe, expect, test } from 'bun:test';
 import { flushSync } from 'svelte';
 
-import { ConnectionMonitor } from '../../app/connection.svelte.ts';
-import { AGENT_EDITOR_COPY } from '../../app/copy/agents.ts';
-import { GOALS_COPY } from '../../app/copy/goals.ts';
-import { RETRY_LABEL } from '../../app/copy/views.ts';
-import RouteOutletHarness from '../../app/shell/route-outlet.test-harness.svelte';
-import { taskFixture, toolApprovalFixture } from '../../lib/bureau-fixtures.test-support.ts';
+import { ConnectionMonitor } from '~/src/application/connection.svelte.ts';
+import { AGENT_EDITOR_COPY } from '~/src/application/copy/agents.ts';
+import { GOALS_COPY } from '~/src/application/copy/goals.ts';
+import { RETRY_LABEL } from '~/src/application/copy/views.ts';
+import RouteOutletHarness from '~/src/application/shell/route-outlet.test-harness.svelte';
+import { taskFixture, toolApprovalFixture } from '~/src/lib/bureau-fixtures.test-support.ts';
 import {
   installBureauStub,
   StubFault,
   type BureauHandler,
   type BureauStub,
-} from '../../lib/bureau-stub.test-support.ts';
-import { router } from '../../lib/router.svelte.ts';
-import { AUTHORIZATION_SCOPES } from '../../lib/scopes.svelte.ts';
+} from '~/src/lib/bureau-stub.test-support.ts';
 import {
   chooseOption,
   listboxTrigger,
   optionLabels,
   shownChoice,
-} from '../chat/listbox.test-support.ts';
-import { landAt } from '../chat/pages.test-support.ts';
+} from '~/src/lib/listbox.test-support.ts';
+import { landAt } from '~/src/lib/route-component.test-support.ts';
+import { router } from '~/src/lib/router.svelte.ts';
+import { AUTHORIZATION_SCOPES } from '~/src/lib/scopes.svelte.ts';
 import { GOAL_FIELD_IDS } from './goal-form-state.svelte.ts';
 
 let stub: BureauStub | undefined;

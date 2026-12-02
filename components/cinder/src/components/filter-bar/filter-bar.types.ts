@@ -191,6 +191,8 @@ export type FilterBarProps = Omit<HTMLAttributes<HTMLDivElement>, 'class' | 'chi
   FilterBarSegmentProps & {
     /** Accessible label for the filter toolbar region. Required for screen readers. */
     'aria-label'?: string;
+    /** Visible label for the Filter menu button, such as "Add filter". Blank or whitespace-only values use the default: "Filter" in the narrow form and an icon-only button named "Filter" in the medium form. */
+    menuLabel?: string;
     /** The chosen segment's value. Defaults to the first segment. */
     segmentValue?: string;
     /** Current text search query. When provided, the search field is controlled. */

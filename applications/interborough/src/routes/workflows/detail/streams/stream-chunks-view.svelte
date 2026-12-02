@@ -18,13 +18,13 @@
   import type { WorkflowStatus } from '@lostgradient/weft';
   import { onDestroy, untrack } from 'svelte';
 
-  import { RUN_DETAIL_COPY } from '../../../../app/copy/runs.ts';
+  import { RUN_DETAIL_COPY } from '~/src/application/copy/runs.ts';
   import {
     getFleetEventSource,
     hasFleetEventSource,
-  } from '../../../../app/engine-status.svelte.ts';
-  import { useFleetEventsLive } from '../../../../app/live-polling.svelte.ts';
-  import { faultTreatment, type FaultTreatment } from '../../../../lib/faults.ts';
+  } from '~/src/application/engine-status.svelte.ts';
+  import { useFleetEventsLive } from '~/src/application/live-polling.svelte.ts';
+  import { faultTreatment, type FaultTreatment } from '~/src/lib/faults.ts';
   import RunFaultBanner from '../run-fault-banner.svelte';
   import { isTerminalStatus } from '../workflow-status.ts';
   import {

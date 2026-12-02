@@ -11,8 +11,8 @@ import { createQuery } from '@tanstack/svelte-query';
 
 import type { HttpClient } from '@lostgradient/weft';
 
-import type { ConnectionMonitor } from '../../app/connection.svelte.ts';
-import type { ScheduleOverlay } from '../../lib/schedule-kinds.ts';
+import type { ConnectionMonitor } from '~/src/application/connection.svelte.ts';
+import type { ScheduleOverlay } from '~/src/lib/schedule-kinds.ts';
 import { scheduleOverlayOptions } from './overlay-query.ts';
 
 /** What a page reads of the overlay. */

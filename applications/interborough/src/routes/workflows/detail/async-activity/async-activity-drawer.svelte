@@ -24,7 +24,7 @@
   import type { HttpClient } from '@lostgradient/weft';
   import { Clock } from '@lucide/svelte';
 
-  import { faultTreatment } from '../../../../lib/faults.ts';
+  import { faultTreatment } from '~/src/lib/faults.ts';
   import ActivityWorkerProvenance from './activity-worker-provenance.svelte';
   import type { AttachedPendingActivity } from './async-activity-matching.ts';
 

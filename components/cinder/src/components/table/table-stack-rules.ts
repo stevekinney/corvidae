@@ -33,6 +33,9 @@ const FILL_CONTROL = ".cinder-table__cell[data-cinder-controls='']";
 /** A body cell that holds any control. */
 const ANY_CONTROL = '.cinder-table__cell[data-cinder-controls]';
 
+/** One line of the card title's optional label. */
+const TITLE_LABEL_LINE = 'calc(var(--cinder-text-sm) * var(--cinder-leading-normal))';
+
 function bodyHas(cell: string): string {
   return `:has(> .cinder-table__body > .cinder-table__row > ${cell})`;
 }
@@ -174,6 +177,45 @@ const CARD_RULES: readonly StackRule[] = [
     declarations:
       'border: 0; border-radius: 0; background: transparent; --_cinder-scroll-fade-color: var(--cinder-surface-canvas); inline-size: auto; max-inline-size: none; padding-inline-start: var(--cinder-space-3); margin-inline-start: calc(var(--cinder-space-3) * -1);',
   },
+  {
+    selectors: ['@scroll', '&'],
+    declarations: `/* @runtime-state */ --_cinder-table-title-label-line: ${TITLE_LABEL_LINE};`,
+  },
+  // Move the first row into the preceding gap. Extend the top of the scroll box with it so the
+  // first row's tint and stretched link still occupy its full padding.
+  {
+    selectors: ['@scroll'],
+    declarations:
+      'padding-block-start: var(--cinder-space-3); margin-block-start: calc(-1 * var(--cinder-space-3));',
+  },
+  {
+    selectors: ['@scroll:has(> .cinder-table[data-cinder-label-title])'],
+    declarations:
+      'padding-block-start: calc(var(--cinder-space-3) + var(--_cinder-table-title-label-line)); margin-block-start: calc(-1 * (var(--cinder-space-3) + var(--_cinder-table-title-label-line)));',
+  },
+  {
+    selectors: ['& > .cinder-table__body:first-of-type > .cinder-table__row:first-child'],
+    declarations:
+      'margin-block-start: calc(-1 * (var(--cinder-space-3) + var(--_cinder-table-title-label-offset, 0px)));',
+  },
+  // A row header wins over any provisional title the server marked before it existed.
+  {
+    selectors: [
+      '&[data-cinder-label-title] .cinder-table__body .cinder-table__row:has(> [data-cinder-stack-title][data-cinder-stack-label]):not(:has(> th[data-cinder-stack-title]:not([data-cinder-stack-label])))',
+    ],
+    declarations:
+      '/* @runtime-state */ --_cinder-table-title-label-offset: var(--_cinder-table-title-label-line);',
+  },
+  // Column headings stay available to assistive technology, but the hidden selection control
+  // should never intercept a press or receive focus on a card.
+  {
+    selectors: ['& > .cinder-table__header'],
+    declarations: 'pointer-events: none;',
+  },
+  {
+    selectors: ['& .cinder-table__header-cell--selection'],
+    declarations: 'visibility: hidden;',
+  },
   // The card form draws no frame, so it draws no page edge either (COR-2697).
   { selectors: ['@scroll::before', '&::after'], declarations: 'content: none;' },
   // DataTable's scroll box holds the sort control above the rows, so it stacks them.
@@ -188,6 +230,42 @@ const CARD_RULES: readonly StackRule[] = [
     selectors: ['& .cinder-table__body .cinder-table__row'],
     declarations:
       'position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto auto; column-gap: 0; row-gap: var(--cinder-space-1); align-items: baseline; padding-block: var(--cinder-space-3); padding-inline: 0 var(--cinder-space-2); border-radius: 0; box-shadow: none; isolation: isolate;',
+  },
+  // Selection reserves a trailing grid column. Its block size is zero so a short title sets the
+  // track height, and the hit area can extend through the row's padding.
+  {
+    selectors: ['& .cinder-table__body .cinder-table__row:has(> .cinder-table__cell--selection)'],
+    declarations:
+      'grid-template-columns: minmax(0, 1fr) auto auto auto; padding-inline-end: var(--cinder-space-4);',
+  },
+  {
+    selectors: ['& .cinder-table__body .cinder-table__row > .cinder-table__cell--selection'],
+    declarations:
+      'grid-column: 4; grid-row: 1; align-self: start; align-items: center; inline-size: max-content; block-size: 0; margin-inline-start: var(--cinder-space-4); margin-block-start: calc(0.5lh + var(--_cinder-table-title-label-offset, 0px)); font-size: var(--cinder-text-base); position: relative; z-index: 1;',
+  },
+  {
+    selectors: [
+      '& .cinder-table__cell--selection .cinder-checkbox-field',
+      '& .cinder-table__cell--selection .cinder-checkbox-row',
+    ],
+    declarations: 'display: flex;',
+  },
+  // DataTable uses Checkbox, whose row already pads its press area out to the hit size and forwards
+  // a press to the input. An input draws no pseudo-element, so nothing extends the input itself.
+  // Table uses a native checkbox, so its label extends the hit area without changing the face.
+  {
+    selectors: ['& .cinder-table__cell--selection .cinder-table__selection-hit'],
+    declarations: 'display: flex; position: relative;',
+  },
+  {
+    selectors: ['& .cinder-table__selection-hit > .cinder-table__selection-checkbox'],
+    declarations: 'margin: 0;',
+  },
+  {
+    selectors: ['& .cinder-table__cell--selection .cinder-table__selection-hit::before'],
+    declarations:
+      "content: ''; position: absolute; inset: min(0px, calc((100% - var(--cinder-touch-target-min)) / 2));",
+    media: '(any-pointer: coarse)',
   },
   // No break line: there is no control line to separate.
   {
@@ -228,6 +306,13 @@ const CARD_RULES: readonly StackRule[] = [
     declarations:
       'content: attr(data-cinder-stack-label); flex: 0 0 var(--_cinder-table-stack-label-size); color: var(--cinder-text-muted); font-weight: var(--cinder-font-normal);',
   },
+  {
+    selectors: [
+      "& .cinder-table__body .cinder-table__cell[data-cinder-stack-label]:not([data-cinder-stack-title], [data-cinder-controls], [data-cinder-stack='end'], [data-cinder-stack='status'], [data-cinder-stack='plain'])",
+    ],
+    declarations: 'min-block-size: var(--cinder-touch-target-min); align-items: center;',
+    media: '(pointer: coarse)',
+  },
   // A field's value shares the line with its label and wraps inside its own column, even when its
   // desktop presentation keeps one line.
   {
@@ -242,13 +327,13 @@ const CARD_RULES: readonly StackRule[] = [
     ],
     declarations: 'flex: 1 1 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;',
   },
-  // A cell with nothing in it, and its label, are not drawn. The server marks a cell with no content
-  // at all; a cell whose content rendered nothing (an `{#if}` that is false) holds only comments, so
-  // `:empty` hides it from the first paint too, before script marks it.
+  // Hide an empty cell and its label on first paint. Conditional content can leave only comments,
+  // or an empty text wrapper if the controls column is sized to its content.
   {
     selectors: [
       '& .cinder-table__body .cinder-table__cell[data-cinder-stack-empty]',
       '& .cinder-table__body .cinder-table__cell:empty:not([data-cinder-stack-title])',
+      "& .cinder-table__body .cinder-table__cell[data-cinder-controls='fit']:has(> .cinder-table__cell-text:only-child:empty)",
     ],
     declarations: 'display: none;',
   },
@@ -261,6 +346,13 @@ const CARD_RULES: readonly StackRule[] = [
   {
     selectors: ['& .cinder-table__body .cinder-table__cell[data-cinder-stack-title]::before'],
     declarations: 'content: none;',
+  },
+  {
+    selectors: [
+      '&[data-cinder-label-title] .cinder-table__body .cinder-table__cell[data-cinder-stack-title][data-cinder-stack-label]::before',
+    ],
+    declarations:
+      'content: attr(data-cinder-stack-label); display: block; font-family: var(--cinder-font-sans); font-size: var(--cinder-text-sm); line-height: var(--_cinder-table-title-label-line); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: var(--cinder-font-normal); color: var(--cinder-text-muted);',
   },
   // The title's detail (an identifier) is one muted line under it; any other cell's stays hidden.
   {
@@ -282,7 +374,15 @@ const CARD_RULES: readonly StackRule[] = [
     selectors: [
       '& .cinder-table__body .cinder-table__row:has(> th[data-cinder-stack-title]) > td.cinder-table__cell[data-cinder-stack-title][data-cinder-stack-label]::before',
     ],
-    declarations: 'content: attr(data-cinder-stack-label);',
+    declarations:
+      'content: attr(data-cinder-stack-label); display: inline; line-height: inherit; white-space: normal; overflow: visible;',
+  },
+  {
+    selectors: [
+      '& .cinder-table__body .cinder-table__row:has(> th[data-cinder-stack-title]) > td.cinder-table__cell[data-cinder-stack-title][data-cinder-stack-label]',
+    ],
+    declarations: 'min-block-size: var(--cinder-touch-target-min); align-items: center;',
+    media: '(pointer: coarse)',
   },
   {
     selectors: [
@@ -355,7 +455,7 @@ const CARD_RULES: readonly StackRule[] = [
   {
     selectors: ['& .cinder-table__body .cinder-table__row::after'],
     declarations:
-      "content: ''; position: absolute; inset-block: 0; inset-inline: calc(var(--cinder-space-3) * -1) 0; z-index: -1; border-radius: var(--cinder-radius-control); transition: background var(--cinder-duration-fast) var(--cinder-ease-standard);",
+      "content: ''; position: absolute; inset-block: 0; inset-inline: 0; margin-inline-start: calc(var(--cinder-space-3) * -1); z-index: -1; border-radius: var(--cinder-radius-control); transition: background var(--cinder-duration-fast) var(--cinder-ease-standard);",
   },
   {
     selectors: ['& .cinder-table__body .cinder-table__row:hover::after'],
@@ -434,8 +534,9 @@ function cardScroll(scope: StackScope): string {
  * its scroll box or beside it (DataTable's own box), so it reads the table through a later
  * sibling; `:has` cannot nest, so eligibility is two of them, as for `cardScroll`.
  */
-function cardSortRow(scope: StackScope): string {
-  const fitTable = `.cinder-table[data-cinder-fit]${scopeAttribute(scope)}`;
+function cardSortRow(scope: StackScope, labelTitle = false): string {
+  const title = labelTitle ? '[data-cinder-label-title]' : '';
+  const fitTable = `.cinder-table[data-cinder-fit]${scopeAttribute(scope)}${title}`;
   const fill = `.cinder-table > .cinder-table__body > .cinder-table__row > ${FILL_CONTROL}`;
   return `.cinder-table__stack-sort:is(:has(~ .cinder-table-scroll > ${fitTable}), :has(~ ${fitTable})):not(:has(~ .cinder-table-scroll > ${fill}), :has(~ ${fill}))`;
 }
@@ -487,6 +588,10 @@ function scopeRules(scope: StackScope): string[] {
       ...expand(CARD_RULES, card, cardScroll(scope)),
       // The sort control, in every sortable `fit` table's HTML, is drawn only in the card form.
       `${cardSortRow(scope)} { display: flex; }`,
+      `${cardSortRow(scope)} > .cinder-table__stack-sort-hit { position: relative; z-index: 1; }`,
+      // The lifted row can meet the sort picker's padding. Leave room for the extra label line
+      // and keep that padding's hit area above the row link.
+      `${cardSortRow(scope, true)} { padding-block-end: calc(var(--cinder-space-2) + ${TITLE_LABEL_LINE}); }`,
     ]),
   ];
 }

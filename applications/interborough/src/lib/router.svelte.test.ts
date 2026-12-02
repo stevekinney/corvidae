@@ -12,7 +12,7 @@
 import { beforeEach, describe, expect, test } from 'bun:test';
 import { Window, type DetachedWindowAPI } from 'happy-dom';
 
-import { routes } from '../app/routes.ts';
+import { routes } from '~/src/application/routes.ts';
 import { chatSessionPath } from './identifier-paths.ts';
 import {
   FAILURE_EXPLANATION_ANCHOR,

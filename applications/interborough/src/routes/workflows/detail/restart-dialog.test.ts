@@ -4,8 +4,8 @@ import { describe, expect, test } from 'bun:test';
 import { HttpClientError, type ClientOperationTypes, type WorkflowState } from '@lostgradient/weft';
 import { QueryClient } from '@tanstack/svelte-query';
 
-import { queryKeys } from '../../../lib/query.ts';
-import { AUTHORIZATION_SCOPES, type Principal } from '../../../lib/scopes.svelte.ts';
+import { queryKeys } from '~/src/lib/query.ts';
+import { AUTHORIZATION_SCOPES, type Principal } from '~/src/lib/scopes.svelte.ts';
 import RestartDialogHarness from './restart-dialog.test-harness.svelte';
 
 function workflow(overrides: Partial<WorkflowState> = {}): WorkflowState {

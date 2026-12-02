@@ -9,10 +9,13 @@
    */
   import { Alert } from '@lostgradient/cinder';
 
-  import { AGENT_EDITOR_COPY } from '../../app/copy/agents.ts';
-  import { agentTabPath } from '../../lib/agent-paths.ts';
-  import { router } from '../../lib/router.svelte.ts';
-  import { modelDisplayName, providerDisplayName } from '../settings/models/format-model.ts';
+  import { AGENT_EDITOR_COPY } from '~/src/application/copy/agents.ts';
+  import { agentTabPath } from '~/src/lib/agent-paths.ts';
+  import { router } from '~/src/lib/router.svelte.ts';
+  import {
+    modelDisplayName,
+    providerDisplayName,
+  } from '~/src/routes/settings/models/format-model.ts';
   import type { ModelUnavailableReason } from './agent-editor-models.ts';
   import type { AgentEditorState } from './agent-editor-state.svelte.ts';
 

@@ -13,7 +13,7 @@ import type { AddressInfo } from 'node:net';
 import type { APIRequestContext, Page } from '@playwright/test';
 
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
-import { HOOKS_COPY } from '../../src/routes/hooks/hook-copy.ts';
+import { HOOKS_COPY } from '~/src/routes/hooks/hook-copy.ts';
 import { deleteChats, newThreadId, runToEnd } from './chat-support.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { expect, loggedFailedResponse, test } from './fixtures.ts';
@@ -31,6 +31,7 @@ const PREFIX = 'e2e-hooks';
 const copy = HOOKS_COPY.editor;
 
 type Received = { headers: Record<string, string | string[] | undefined>; body: string };
+type CatalogEvent = { kind: string; description: string; scopes: readonly string[] };
 
 /** A receiver on the host's loopback that answers `200` and keeps what it was sent. */
 let receiver: Server;
@@ -2127,7 +2128,122 @@ for (const width of WIDTHS) {
     });
     await page.keyboard.press('Escape');
   });
+
+  test(`[new-hook-event-scope-meta] /hooks/new: fail search keeps the catalog result count and scope metadata at ${width} pixels`, async ({
+    page,
+    request,
+  }) => {
+    await resizeAndSettle(page, { width, height: 900 });
+    // The page and the expected picker choices must read one catalog: the request context can
+    // otherwise be a different owner from the route's served Bureau response.
+    const catalog = (await bureauCall(request, 'bureau.events.catalog', {})) as {
+      events: CatalogEvent[];
+    };
+    const runError = catalog.events.find((event) => event.kind === 'run.error');
+    const goalFailure = catalog.events.find((event) => event.kind === 'goal.failed');
+    expect(runError?.scopes).toEqual(['agent', 'workflow', 'schedule']);
+    expect(goalFailure?.scopes).toEqual(['agent']);
+    if (runError === undefined || goalFailure === undefined) {
+      throw new Error('The event catalog did not include the core failure events.');
+    }
+    const failureCatalog = { events: [runError, goalFailure] };
+
+    await openHooks(page, '/hooks/new', [], { 'bureau.events.catalog': () => failureCatalog });
+    const picker = page.getByRole('combobox', { name: copy.event.label });
+    await picker.click();
+    await picker.fill('fail');
+
+    const listboxId = await picker.getAttribute('aria-controls');
+    if (listboxId === null) {
+      throw new Error('The event picker did not identify its active listbox.');
+    }
+    const listbox = page.locator(`[role="listbox"][id="${listboxId}"]`);
+    const options = listbox.getByRole('option');
+    await expect(options).toHaveCount(2);
+    const runFailure = listbox.getByRole('option', {
+      name: 'A run fails, Any agent / workflow / schedule',
+      exact: true,
+    });
+    const goalFailureOption = listbox.getByRole('option', {
+      name: 'A goal fails, Any agent',
+      exact: true,
+    });
+    await expect(runFailure).toBeVisible();
+    await expect(goalFailureOption).toBeVisible();
+    await expect(runFailure.locator('.cinder-combobox__option-label')).toHaveText('A run fails');
+    await expect(runFailure.locator('.cinder-combobox__option-code')).toHaveCount(0);
+    await expect(runFailure.locator('.cinder-combobox__option-meta')).toHaveText(
+      'Any agent / workflow / schedule',
+    );
+    await expect(runFailure).toHaveAccessibleName('A run fails, Any agent / workflow / schedule');
+    await expect(goalFailureOption.locator('.cinder-combobox__option-label')).toHaveText(
+      'A goal fails',
+    );
+    await expect(goalFailureOption.locator('.cinder-combobox__option-meta')).toHaveText(
+      'Any agent',
+    );
+    await expect(goalFailureOption).toHaveAccessibleName('A goal fails, Any agent');
+    await captureForDesignReview(page, {
+      route: '/hooks/new',
+      state: 'new-hook-event-scope-meta-fail',
+      source: SOURCE,
+    });
+
+    await picker.fill('run.error');
+    await expect(options).toHaveCount(1);
+    await picker.press('ArrowDown');
+    await picker.press('Enter');
+    await expect(page.locator('[data-event="run.error"]')).toContainText('A run fails');
+    await page.getByRole('button', { name: 'Remove A run fails' }).click();
+    await expect(page.locator('[data-event="run.error"]')).toHaveCount(0);
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+    ).toBe(true);
+  });
 }
+
+test('[new-hook-remote-webhook] /hooks/new: Webhook is visible and unavailable on a remote host', async ({
+  page,
+}, testInfo) => {
+  await resizeAndSettle(page, { width: 1280, height: 900 });
+  await page.route('**/host/paths', async (route) => {
+    const response = await route.fetch();
+    const paths = (await response.json()) as Record<string, unknown>;
+    await route.fulfill({ response, json: { ...paths, mode: 'remote' } });
+  });
+  await openHooks(page, '/hooks/new', []);
+
+  const action = copy.action;
+  const strip = page.locator('#ib-hook-action');
+  await expect(strip).toHaveAttribute('role', 'radiogroup');
+  await expect(strip).toBeVisible();
+  const webhook = strip.getByRole('radio', { name: action.webhook, exact: true });
+  const idle = strip.getByRole('radio', { name: action.startWorkflow, exact: true });
+  const selected = strip.getByRole('radio', { name: action.notify, exact: true });
+  await expect(webhook).toBeInViewport();
+  await expect(webhook).toBeDisabled();
+  await expect(idle).toBeEnabled();
+  await expect(idle).not.toBeChecked();
+  await expect(selected).toBeChecked();
+
+  await webhook.click({ force: true });
+  await expect(webhook).not.toBeChecked();
+  await expect(selected).toBeChecked();
+  await expect(page.getByLabel(copy.webhook.urlLabel)).toHaveCount(0);
+
+  const disabledBackground = await webhook.evaluate(
+    (element) => getComputedStyle(element).backgroundColor,
+  );
+  const idleBackground = await idle.evaluate(
+    (element) => getComputedStyle(element).backgroundColor,
+  );
+  await testInfo.attach('remote-webhook-backgrounds', {
+    body: JSON.stringify({ disabledBackground, idleBackground }),
+    contentType: 'application/json',
+  });
+  expect(idleBackground).toBe('rgba(0, 0, 0, 0)');
+  expect(disabledBackground).not.toBe(idleBackground);
+});
 
 // R10-20 holds at the narrowest phone too.
 for (const width of [320, ...WIDTHS] as const) {

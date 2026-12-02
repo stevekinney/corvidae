@@ -109,6 +109,8 @@ test('COR-2605 requires a coordinator decision for standalone CI on the reviewed
       '--ref',
       ref,
       '-f',
+      'heavy_suites=true',
+      '-f',
       `chef_candidate=${candidate}`,
     ]);
   } finally {

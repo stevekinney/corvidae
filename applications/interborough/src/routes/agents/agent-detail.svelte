@@ -53,11 +53,11 @@
     useQueryClient,
   } from '@tanstack/svelte-query';
 
-  import { usePageLabel } from '../../app/breadcrumbs.svelte.ts';
-  import { AGENT_EDITOR_COPY, AGENT_PAGE_COPY } from '../../app/copy/agents.ts';
-  import { CHAT_COPY } from '../../app/copy/chat.ts';
-  import { MEMORY_COPY } from '../../app/copy/memory.ts';
-  import { chatReadiness, CHAT_READINESS_PATHS } from '../../app/first-run.ts';
+  import { usePageLabel } from '~/src/application/breadcrumbs.svelte.ts';
+  import { AGENT_EDITOR_COPY, AGENT_PAGE_COPY } from '~/src/application/copy/agents.ts';
+  import { CHAT_COPY } from '~/src/application/copy/chat.ts';
+  import { MEMORY_COPY } from '~/src/application/copy/memory.ts';
+  import { chatReadiness, CHAT_READINESS_PATHS } from '~/src/application/first-run.ts';
   import {
     agentDuplicatePath,
     agentEditPath,
@@ -66,23 +66,23 @@
     isAgentTab,
     pluginOfAgent,
     type AgentTab,
-  } from '../../lib/agent-paths.ts';
+  } from '~/src/lib/agent-paths.ts';
   import {
     agentFaultOf,
     duplicateAgent,
     getAgentDefinition,
     getAgentOverrides,
-  } from '../../lib/agent-definitions.ts';
-  import { agentLabel } from '../../lib/agent-label.ts';
-  import { agentsListQuery } from '../../lib/agent-queries.ts';
-  import { listAllContexts } from '../../lib/bureau-client.ts';
-  import { listHooks } from '../../lib/bureau-hooks.ts';
-  import { combinePages } from '../../lib/combine-pages.ts';
-  import { getPlugins } from '../../lib/host-plugins.ts';
-  import { getProviders } from '../../lib/host-providers.ts';
-  import { listMemories, MEMORY_PAGE_SIZE } from '../../lib/memory-client.ts';
-  import { queryKeys } from '../../lib/query.ts';
-  import { router } from '../../lib/router.svelte.ts';
+  } from '~/src/lib/agent-definitions.ts';
+  import { agentLabel } from '~/src/lib/agent-label.ts';
+  import { agentsListQuery } from '~/src/lib/agent-queries.ts';
+  import { listAllContexts } from '~/src/lib/bureau-client.ts';
+  import { listHooks } from '~/src/lib/bureau-hooks.ts';
+  import { combinePages } from '~/src/lib/combine-pages.ts';
+  import { getPlugins } from '~/src/lib/host-plugins.ts';
+  import { getProviders } from '~/src/lib/host-providers.ts';
+  import { listMemories, MEMORY_PAGE_SIZE } from '~/src/lib/memory-client.ts';
+  import { queryKeys } from '~/src/lib/query.ts';
+  import { router } from '~/src/lib/router.svelte.ts';
   import AgentAccess from './agent-access.svelte';
   import type { ChatCounts } from './agent-chat-filters.ts';
   import { AgentOverridesBinding, isOverridable, overridableDetail } from './agent-overrides.ts';

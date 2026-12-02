@@ -9,21 +9,21 @@ import { HttpClient } from '@lostgradient/weft';
 import { cleanup, fireEvent, render, waitFor, within } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 
-import { PLUGINS_COPY } from '../../../app/copy/plugins.ts';
-import { RESTART_COPY } from '../../../app/copy/restart.ts';
-import { SETTINGS_COPY } from '../../../app/copy/settings.ts';
-import { restartProbing } from '../../../app/restart/host-restart-flow.svelte.ts';
-import RouteOutletHarness from '../../../app/shell/route-outlet.test-harness.svelte';
-import type { BureauStub } from '../../../lib/bureau-stub.test-support.ts';
-import { AUTHORIZATION_SCOPES } from '../../../lib/scopes.svelte.ts';
-import { landAt } from '../../chat/pages.test-support.ts';
-import { installSettingsBureau, servedSettings } from '../settings-fixtures.test-support.ts';
+import { PLUGINS_COPY } from '~/src/application/copy/plugins.ts';
+import { RESTART_COPY } from '~/src/application/copy/restart.ts';
+import { SETTINGS_COPY } from '~/src/application/copy/settings.ts';
+import { restartProbing } from '~/src/application/restart/host-restart-flow.svelte.ts';
+import RouteOutletHarness from '~/src/application/shell/route-outlet.test-harness.svelte';
+import type { BureauStub } from '~/src/lib/bureau-stub.test-support.ts';
 import {
   contribution,
   installFakePluginHost,
   type FakePluginHost,
   type PluginFixture,
-} from './plugins-host.test-support.ts';
+} from '~/src/lib/plugins-host.test-support.ts';
+import { landAt } from '~/src/lib/route-component.test-support.ts';
+import { AUTHORIZATION_SCOPES } from '~/src/lib/scopes.svelte.ts';
+import { installSettingsBureau, servedSettings } from '../settings-fixtures.test-support.ts';
 
 const SECRET = 'tsk-live-0123456789-never-print-this';
 const BANNER = SETTINGS_COPY.general.restartBanner;
@@ -257,10 +257,10 @@ describe('the list', () => {
     const linear = rowOf(container, 'linear')!;
     expect(linear.textContent).toContain('Linear');
     expect(linear.textContent).toContain('0.3.0');
-    expect(linear.textContent).toContain(PLUGINS_COPY.status.running);
+    expect(linear.textContent).toContain(PLUGINS_COPY.enabled);
     expect(linear.textContent).toContain(PLUGINS_COPY.source.folder);
     expect(rowOf(container, 'typesafe')?.textContent).toContain(PLUGINS_COPY.status.needsSetup);
-    expect(rowOf(container, 'demo')?.textContent).toContain(PLUGINS_COPY.status.disabled);
+    expect(rowOf(container, 'demo')?.textContent).toContain(PLUGINS_COPY.disabled);
     expect(rowOf(container, 'bureau')?.textContent).toContain(PLUGINS_COPY.source.builtIn);
     expect(container.querySelector('nav a[aria-current="page"]')?.textContent?.trim()).toBe(
       'Plugins',
@@ -347,20 +347,16 @@ describe('a plugin', () => {
     expect(getByRole('switch', { name: PLUGINS_COPY.enabled }).getAttribute('aria-checked')).toBe(
       'true',
     );
-    expect(detail.textContent).not.toContain('/home/.interborough/plugins/linear');
+    expect(detail.textContent).toContain('/home/.interborough/plugins/linear');
     expect(getByRole('button', { name: PLUGINS_COPY.copyLocation })).not.toBeNull();
     expect(detail.textContent).toContain(PLUGINS_COPY.sourceKind.folder);
     const adds = detail.querySelector('[data-testid="plugin-adds"]')!;
     expect(adds.textContent).toContain(PLUGINS_COPY.contributionKinds['tool']!);
     // The contribution uses its display title.
-    expect(adds.querySelector('[data-contribution="linear:create-issue"]')?.textContent).toContain(
-      'Create an issue',
-    );
+    expect(adds.textContent).toContain('Create an issue');
     expect(adds.textContent).not.toContain('linear:create-issue');
     // A name with no title is the identifier as words.
-    expect(adds.querySelector('[data-contribution="linear:sync-issue"]')?.textContent).toContain(
-      'Sync issue',
-    );
+    expect(adds.textContent).toContain('Sync issue');
     // Tools come before activities, then the other kinds.
     expect([...adds.querySelectorAll('dt')].map((term) => term.textContent)).toEqual([
       'Tools',
@@ -369,7 +365,7 @@ describe('a plugin', () => {
     ]);
   });
 
-  test('says what uses a running plugin, or that nothing does yet', async () => {
+  test('shows who uses Linear and leaves usage off a plugin that still needs setup', async () => {
     const { container } = open('linear');
     await loaded(container, 'linear');
     expect(
@@ -397,14 +393,10 @@ describe('a plugin', () => {
     });
     await loaded(container, 'linear');
 
-    const skill = await waitFor(() => {
-      const found = container.querySelector<HTMLElement>('[data-contribution="linear:tips"]');
-      expect(found).not.toBeNull();
-      return found!;
-    });
-    expect(skill.textContent).toContain('Tips');
-    expect(container.querySelector('[data-contribution="linear:other"]')).toBeNull();
-    const terms = [...detailOf(container).querySelectorAll('dt')].map((term) => term.textContent);
+    const adds = detailOf(container).querySelector('[data-testid="plugin-adds"]')!;
+    await waitFor(() => expect(adds.textContent).toContain('Tips'));
+    expect(adds.textContent).not.toContain('Other');
+    const terms = [...adds.querySelectorAll('dt')].map((term) => term.textContent);
     expect(terms).toContain(PLUGINS_COPY.contributionKinds['skill']!);
   });
 
@@ -1175,7 +1167,7 @@ describe('restarting', () => {
     expect(back.textContent).toContain(RESTART_COPY.back.title);
     expect(back.textContent).toContain(RESTART_COPY.back.applied(['Demo']));
     expect(bannerText(container)).toBeNull();
-    expect(rowOf(container, 'demo')?.textContent).toContain(PLUGINS_COPY.status.running);
+    expect(rowOf(container, 'demo')?.textContent).toContain(PLUGINS_COPY.enabled);
 
     await fireEvent.click(within(back).getByRole('button', { name: RESTART_COPY.back.dismiss }));
     await waitFor(() =>
@@ -1438,7 +1430,7 @@ describe('secrets', () => {
     );
 
     await waitFor(() =>
-      expect(rowOf(container, 'typesafe')?.textContent).toContain(PLUGINS_COPY.status.running),
+      expect(rowOf(container, 'typesafe')?.textContent).toContain(PLUGINS_COPY.enabled),
     );
     expect(writes()).toEqual([
       {

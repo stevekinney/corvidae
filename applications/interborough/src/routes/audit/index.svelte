@@ -15,7 +15,7 @@
    * Lines.
    *
    * The Bureau shows each caller the records about what it owns, so the page holds no scope of its
-   * own: owner scoping is the gate. The view owns its states (`app/views.ts`), so Health's heading
+   * own: owner scoping is the gate. The view owns its states (`application/views.ts`), so Health's heading
    * and tab bar stay in each of them and the page says them itself: a skeleton in the real layout
    * while the log is read (Cancel stops the read), a first-use empty state when the log holds no
    * event at all, an empty state for filters that match nothing, a full error state when the first
@@ -51,22 +51,22 @@
   } from '@tanstack/svelte-query';
   import { onDestroy, untrack } from 'svelte';
 
-  import { getConnection } from '../../app/connection.svelte.ts';
-  import { AUDIT_COPY } from '../../app/copy/audit.ts';
-  import { CONNECTION_COPY, RETRY_LABEL } from '../../app/copy/views.ts';
-  import { VIEW_COPY } from '../../app/copy/view-pages.ts';
-  import { showToast } from '../../app/toast-host.svelte';
-  import { AUDIT_ACTION_KINDS, AUDIT_EVENT_TYPES } from '../../lib/audit-event-types.ts';
-  import { queryAudit } from '../../lib/bureau-audit.ts';
-  import { combinePages } from '../../lib/combine-pages.ts';
-  import { faultErrorStateAdvice } from '../../lib/faults.ts';
-  import { COMPACT_BREAKPOINT, compactViewport } from '../../lib/phone-viewport.svelte.ts';
-  import { createBureauClient } from '../../lib/bureau-api.ts';
-  import { queryKeys } from '../../lib/query.ts';
-  import { router } from '../../lib/router.svelte.ts';
-  import { getPrincipalStore, principalQueryScope } from '../../lib/scopes.svelte.ts';
-  import { routerSelectionLocationFor } from '../../lib/router-selection-location.ts';
-  import HealthFrame from '../health/health-frame.svelte';
+  import { getConnection } from '~/src/application/connection.svelte.ts';
+  import { AUDIT_COPY } from '~/src/application/copy/audit.ts';
+  import { CONNECTION_COPY, RETRY_LABEL } from '~/src/application/copy/views.ts';
+  import { VIEW_COPY } from '~/src/application/copy/view-pages.ts';
+  import { showToast } from '~/src/application/toast-host.svelte';
+  import { AUDIT_ACTION_KINDS, AUDIT_EVENT_TYPES } from '~/src/lib/audit-event-types.ts';
+  import { queryAudit } from '~/src/lib/bureau-audit.ts';
+  import { combinePages } from '~/src/lib/combine-pages.ts';
+  import { faultErrorStateAdvice } from '~/src/lib/faults.ts';
+  import { COMPACT_BREAKPOINT, compactViewport } from '~/src/lib/phone-viewport.svelte.ts';
+  import { createBureauClient } from '~/src/lib/bureau-api.ts';
+  import { queryKeys } from '~/src/lib/query.ts';
+  import { router } from '~/src/lib/router.svelte.ts';
+  import { getPrincipalStore, principalQueryScope } from '~/src/lib/scopes.svelte.ts';
+  import { routerSelectionLocationFor } from '~/src/lib/router-selection-location.ts';
+  import HealthFrame from '~/src/routes/health/health-frame.svelte';
   import AuditDetail from './audit-detail.svelte';
   import {
     auditExportFilename,

@@ -47,7 +47,7 @@ describe('Modal close control touch target (COR-2403)', () => {
     expect(declared('.cinder-modal__close', 'width')).toBe('2.25rem');
     expect(declared('.cinder-modal__close', 'height')).toBe('2.25rem');
     expect(declared('.cinder-modal__close', 'inset-block-start')).toBe('var(--cinder-space-2)');
-    expect(declared('.cinder-modal__close', 'inset-inline-end')).toBe('var(--cinder-space-2)');
+    expect(declared('.cinder-modal__close', 'margin-inline')).toBe('auto var(--cinder-space-2)');
     expect(declared('.cinder-modal__panel', 'overflow')).toBe('hidden');
 
     const coarse = css.slice(css.indexOf('@media (any-pointer: coarse)'));

@@ -16,7 +16,7 @@
   } from '@lostgradient/cinder';
   import { untrack } from 'svelte';
 
-  import type { AttributeFilter, AttributeScalar } from '../../../lib/attribute-filters.ts';
+  import type { AttributeFilter, AttributeScalar } from '~/src/lib/attribute-filters.ts';
   import {
     attributeFiltersToInvocationConditions,
     createEmptyQueryConditionRow,

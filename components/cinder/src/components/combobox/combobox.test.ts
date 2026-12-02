@@ -99,6 +99,11 @@ function render(...args: Parameters<typeof renderIntoContainer>) {
 }
 
 describe('Combobox', () => {
+  test('clears the anchored inline-size cap when the panel docks', () => {
+    const selector = ".cinder-combobox__panel.cinder-popover[data-cinder-sheet='docked']";
+    expect(declarationsFor(readComboboxStyles(), selector).get('max-inline-size')).toBe('none');
+  });
+
   test('sets the touch height on Combobox options under a coarse pointer', () => {
     const css = readComboboxStyles();
     const selector = '.cinder-combobox__option';

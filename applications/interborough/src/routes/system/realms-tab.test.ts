@@ -5,8 +5,8 @@
 import { fireEvent, render, waitFor } from '@testing-library/svelte';
 import { afterEach, describe, expect, test } from 'bun:test';
 
-import { RETRY_LABEL } from '../../app/copy/views.ts';
-import { createQueryClient } from '../../lib/query.ts';
+import { RETRY_LABEL } from '~/src/application/copy/views.ts';
+import { createQueryClient } from '~/src/lib/query.ts';
 import RealmsTab from './realms-tab.svelte';
 import SystemRouteTestHarness from './system-route-test-harness.test-harness.svelte';
 import { realClient, ScriptedFetch } from './system-test-support.test-support.ts';

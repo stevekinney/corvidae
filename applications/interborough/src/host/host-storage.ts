@@ -10,7 +10,7 @@ import { BUREAU_RESERVED_KEY_PREFIXES, SHARED_KEY_FAMILIES_OF_A_CHAT } from '@lo
 
 import { storageCount, type Storage } from '@lostgradient/storage';
 
-import type { HostStorage, HostStorageSummary } from '../lib/host-storage.ts';
+import type { HostStorage, HostStorageSummary } from '~/src/lib/host-storage.ts';
 
 /**
  * Every key prefix the application manages beyond Weft's own: the Bureau's families, then the ones

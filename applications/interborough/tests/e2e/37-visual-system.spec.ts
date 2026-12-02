@@ -7,8 +7,8 @@
 import type { Page } from '@playwright/test';
 
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
-import { routes } from '../../src/app/routes.ts';
-import { pageWidth, VIEW_NAMES } from '../../src/app/views.ts';
+import { routes } from '~/src/application/routes.ts';
+import { pageWidth, VIEW_NAMES } from '~/src/application/views.ts';
 import { approveThroughMount, conversation, newThreadId, runToEnd } from './chat-support.ts';
 import { E2E_BUREAU_URL } from './e2e-constants.ts';
 import { expandToolCalls } from './expand-tool-calls.ts';
@@ -176,11 +176,14 @@ test.describe('each route says what kind of page it is, and every page has one d
     await expect(outlet).toHaveAttribute('data-width', 'list');
     const runsList = page.locator('[data-page="runs"]');
     await expect(runsList).toBeVisible();
-    for (const width of [1280, 1920]) {
+    // Runs uses the 60rem list measure below 90rem and shares the wider Checks cap above it.
+    for (const [width, expected] of [
+      [1280, 960],
+      [1920, 1152],
+    ] as const) {
       await resizeAndSettle(page, { ...DESKTOP, width });
       const listWidth = await runsList.evaluate((element) => element.getBoundingClientRect().width);
-      expect(listWidth).toBeGreaterThan(900);
-      expect(listWidth).toBeLessThanOrEqual(960);
+      expect(listWidth).toBe(expected);
     }
   });
 

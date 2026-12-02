@@ -10,7 +10,7 @@
  * The words that name a step to a person ("step 2 of the approved case of step 3") are built beside
  * the address, from the same walk, so a label and an id can never name different steps.
  */
-import { WORKFLOW_COPY } from '../../app/copy/workflows.ts';
+import { WORKFLOW_COPY } from '~/src/application/copy/workflows.ts';
 
 const where = WORKFLOW_COPY.builder.where;
 

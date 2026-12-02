@@ -6,7 +6,8 @@
   "tags": ["form", "selection"],
   "useWhen": [
     "Picking one value from a short list where the native control's mobile behavior is desirable.",
-    "Composing inside a form with built-in label and aria-describedby plumbing."
+    "Composing inside a form with built-in label and aria-describedby plumbing.",
+    "Keeping a drawn listbox anchored to the field inside an open modal dialog, including a bottom sheet."
   ],
   "avoidWhen": [
     { "reason": "Filtering a long list by typing — use combobox instead." },

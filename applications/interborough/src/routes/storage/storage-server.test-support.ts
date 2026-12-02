@@ -1,4 +1,4 @@
-import { stubHostPaths } from '../../lib/bureau-stub.test-support.ts';
+import { stubHostPaths } from '~/src/lib/bureau-stub.test-support.ts';
 import { stubStorageFetch, type StubbedFetchCall } from './storage-fetch-stub.test-support.ts';
 
 /** What a test serves: the keys in storage, and what the host says about itself. */

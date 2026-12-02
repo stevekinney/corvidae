@@ -18,7 +18,7 @@
 </script>
 
 <div data-testid="capabilities-loading">
-  <Skeleton delay={300} stillLoadingAfter={10_000} {label}>
+  <Skeleton class="ib-spaced-loading-placeholder" delay={300} stillLoadingAfter={10_000} {label}>
     <div class="ib-capabilities__loading" aria-hidden="true">
       <div class="ib-capabilities__loading-list">
         {#each ROWS as row (row)}

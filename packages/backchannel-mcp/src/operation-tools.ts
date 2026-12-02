@@ -181,6 +181,24 @@ const CONTEXT_KEY = 'weftOperationMount';
  * ```
  */
 export function createOperationMcpMount(options: OperationMcpMountOptions): OperationHandlerMount {
+  const serverFor = operationServerFactory(options);
+  const handler = createMcpHandler((request) => serverFor(contextOf(request)), {
+    legacy: 'stateless',
+    maxRequestBodySize: options.maxBodyBytes ?? DEFAULT_MCP_MAX_BODY_BYTES,
+  });
+  return {
+    pathPrefix: options.pathPrefix ?? '/mcp',
+    fetch: (request, context) => handler.fetch(request, { authInfo: authInfoFor(context) }),
+  };
+}
+
+/**
+ * Validate the options and return the function that builds one MCP server for a catalog context.
+ * The HTTP mount and the stdio server share it, so a tool lists and answers the same on both.
+ */
+export function operationServerFactory(
+  options: OperationMcpMountOptions,
+): (context: OperationHandlerMountContext) => McpServer {
   const limits = collectionLimits(options);
   const { name, title, version } = options.serverInfo;
   const serverInfo = { name, ...(title === undefined ? {} : { title }), version };
@@ -189,27 +207,17 @@ export function createOperationMcpMount(options: OperationMcpMountOptions): Oper
   const toolMeta = options.toolMeta ?? {};
   const metaOf = (operationName: string) =>
     toolMetaOf(toolMeta, options.defaultToolMeta, operationName);
-  const handler = createMcpHandler(
-    (request) =>
-      buildServer(
-        contextOf(request),
-        serverInfo,
-        limits,
-        resources,
-        metaOf,
-        options.oauth === true,
-        scopeChallenge,
-        operationFilter,
-      ),
-    {
-      legacy: 'stateless',
-      maxRequestBodySize: options.maxBodyBytes ?? DEFAULT_MCP_MAX_BODY_BYTES,
-    },
-  );
-  return {
-    pathPrefix: options.pathPrefix ?? '/mcp',
-    fetch: (request, context) => handler.fetch(request, { authInfo: authInfoFor(context) }),
-  };
+  return (context) =>
+    buildServer(
+      context,
+      serverInfo,
+      limits,
+      resources,
+      metaOf,
+      options.oauth === true,
+      scopeChallenge,
+      operationFilter,
+    );
 }
 
 function collectionLimits(options: OperationMcpMountOptions): CollectionLimits {

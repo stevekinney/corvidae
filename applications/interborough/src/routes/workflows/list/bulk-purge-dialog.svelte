@@ -30,8 +30,8 @@
    */
   import type { BulkOperationDryRunResult } from '@lostgradient/weft';
 
-  import { BULK_DIALOG_COPY } from '../../../app/copy/bulk-dialog.ts';
-  import { BULK_PURGE_COPY, PURGE_SAMPLE_SHOWN } from '../../../app/copy/bulk-purge.ts';
+  import { BULK_DIALOG_COPY } from '~/src/application/copy/bulk-dialog.ts';
+  import { BULK_PURGE_COPY, PURGE_SAMPLE_SHOWN } from '~/src/application/copy/bulk-purge.ts';
   import BulkActionDialog from './bulk-action-dialog.svelte';
   import type { BulkCommitSummary } from './bulk-result-summary.ts';
 

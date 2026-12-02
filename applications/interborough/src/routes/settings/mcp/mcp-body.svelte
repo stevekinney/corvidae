@@ -12,14 +12,14 @@
   import { useQueryClient } from '@tanstack/svelte-query';
   import { untrack } from 'svelte';
 
-  import { MCP_COPY } from '../../../app/copy/mcp.ts';
-  import { SETTINGS_SECTION_COPY } from '../../../app/copy/settings.ts';
-  import type { SettingsSchema, SettingsSnapshot } from '../../../lib/bureau-settings.ts';
-  import { getClient } from '../../../lib/client.ts';
-  import { codeHighlighter } from '../../../lib/code-highlighter.ts';
-  import { mcpConnection } from '../../../lib/mcp-connection.ts';
-  import { getPrincipalStore } from '../../../lib/scopes.svelte.ts';
-  import { discoveryOrigin } from '../../system/discovery-client.ts';
+  import { MCP_COPY } from '~/src/application/copy/mcp.ts';
+  import { SETTINGS_SECTION_COPY } from '~/src/application/copy/settings.ts';
+  import type { SettingsSchema, SettingsSnapshot } from '~/src/lib/bureau-settings.ts';
+  import { getClient } from '~/src/lib/client.ts';
+  import { codeHighlighter } from '~/src/lib/code-highlighter.ts';
+  import { mcpConnection } from '~/src/lib/mcp-connection.ts';
+  import { getPrincipalStore } from '~/src/lib/scopes.svelte.ts';
+  import { discoveryOrigin } from '~/src/routes/system/discovery-client.ts';
   import SettingsRestartNotice from '../settings-restart-notice.svelte';
   import { SettingsSession } from '../settings-session.svelte.ts';
 

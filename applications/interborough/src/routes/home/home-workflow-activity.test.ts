@@ -19,7 +19,7 @@ import {
 } from 'bun:test';
 import { Window } from 'happy-dom';
 
-import { router } from '../../lib/router.svelte.ts';
+import { router } from '~/src/lib/router.svelte.ts';
 import Harness from './home-activity.test-harness.svelte';
 import {
   ACTIVITY_NOW,

@@ -102,6 +102,36 @@ describe('Skeleton', () => {
     expect(element?.getAttribute('style')).toContain('height: 20px');
   });
 
+  test('a hold sizes the bar with hidden and inert content', () => {
+    const holds = createRawSnippet(() => ({
+      render: () => '<button type="button">Check the activity</button>',
+    }));
+    const { container } = render(Skeleton, { props: { holds } });
+    const bar = container.querySelector<HTMLElement>('.cinder-skeleton[data-cinder-holds]');
+    const content = bar?.querySelector('.cinder-skeleton-held-content');
+    expect(content?.textContent).toBe('Check the activity');
+    expect(content?.getAttribute('aria-hidden')).toBe('true');
+    expect(content?.hasAttribute('inert')).toBe(true);
+    expect(bar?.style.height).toBe('');
+    const sizing = declarationsFor(skeletonCss, '.cinder-skeleton[data-cinder-holds]');
+    expect(sizing.get('height')).toBe('auto');
+    expect(sizing.get('width')).toBe('fit-content');
+    expect(sizing.get('max-inline-size')).toBe('100%');
+    expect(declarationsFor(skeletonCss, '.cinder-skeleton-held-content').get('visibility')).toBe(
+      'hidden',
+    );
+  });
+
+  test('explicit dimensions still style the bar when it holds content', () => {
+    const holds = createRawSnippet(() => ({ render: () => '<span>Activity</span>' }));
+    const { container } = render(Skeleton, {
+      props: { holds, width: '200px', height: '20px' },
+    });
+    const bar = container.querySelector<HTMLElement>('.cinder-skeleton[data-cinder-holds]');
+    expect(bar?.style.width).toBe('200px');
+    expect(bar?.style.height).toBe('20px');
+  });
+
   test('applies border-radius style when radius prop is provided', () => {
     const { container } = render(Skeleton, { props: { radius: '8px' } });
     const element = container.querySelector('.cinder-skeleton');
@@ -150,6 +180,17 @@ afterEach(() => {
 });
 
 describe('Skeleton lines and variant', () => {
+  test('custom placeholders own their gap and built-in groups keep the spacing token', () => {
+    expect(
+      declarationsFor(skeletonCss, ".cinder-skeleton-group[data-cinder-variant='custom']").get(
+        'gap',
+      ),
+    ).toBe('0');
+    expect(declarationsFor(skeletonCss, '.cinder-skeleton-group').get('gap')).toBe(
+      'var(--cinder-space-3)',
+    );
+  });
+
   test('a single bar stays a bare block with no group wrapper', () => {
     const { container } = render(Skeleton, { props: { lines: 1 } });
     expect(container.querySelector('.cinder-skeleton-group')).toBeNull();
@@ -318,7 +359,9 @@ describe('Skeleton loading timing', () => {
         rule.each((node) => {
           if (node.type === 'decl') declarations.set(node.prop, node.value);
         });
-        found.push([rule.selector.replace(/\s+/g, ' '), declarations]);
+        for (const selector of rule.selectors) {
+          found.push([selector.replace(/\s+/g, ' '), declarations]);
+        }
       });
       return found;
     })();
@@ -368,6 +411,35 @@ describe('Skeleton loading timing', () => {
       });
     }
 
+    test('a timed single bar keeps its held caption when the status appears', () => {
+      const holds = createRawSnippet(() => ({ render: () => '<span>Pending activity</span>' }));
+      const { container, getByRole } = mountUnderFakeTimers({ holds, stillLoadingAfter: 10_000 });
+      const bar = container.querySelector<HTMLElement>('.cinder-skeleton[data-cinder-holds]');
+      expect(bar?.textContent).toBe('Pending activity');
+      expect(bar?.style.height).toBe('');
+
+      const status = getByRole('status');
+      advance(9_999);
+      expect(status.textContent?.trim()).toBe('');
+      advance(1);
+      expect(status.textContent).toContain('Still loading.');
+      expect(container.querySelector('.cinder-skeleton[data-cinder-holds]')).toBe(bar);
+      expect(bar?.textContent).toBe('Pending activity');
+      expect(bar?.parentElement).toBe(status.parentElement);
+
+      const heldBar = '> .cinder-skeleton[data-cinder-holds]';
+      expect(
+        forVariant('row', heldBar).some(
+          (rule) => rule.get('grid-area') === '1 / 1' && rule.get('align-self') === 'start',
+        ),
+      ).toBe(true);
+      expect(
+        forVariant('row', `:has(> .cinder-skeleton-status:not(:empty)) ${heldBar}`).some(
+          (rule) => rule.get('visibility') === 'hidden' && !rule.has('display'),
+        ),
+      ).toBe(true);
+    });
+
     test('a card keeps its surface, with the line inside its padding and border', () => {
       const line = declarationsFor(
         skeletonCss,
@@ -382,13 +454,6 @@ describe('Skeleton loading timing', () => {
       expect(surface.get('border')).toBe(
         'var(--cinder-border-width) solid var(--cinder-border-muted)',
       );
-    });
-
-    test('a page’s own placeholder still takes the line in the block it marks', () => {
-      expect(rules.some(([selector]) => selector.includes("[data-cinder-variant='custom']"))).toBe(
-        false,
-      );
-      expect(skeletonCss).toContain('.cinder-skeleton-status-place {');
     });
   });
 

@@ -2,14 +2,14 @@
  * A new chat without `?agent=` starts with the first listed agent that can run, and says nothing
  * of an agent until the Bureau has answered: the pane stays on its loading status until then,
  * rather than naming an agent that is not there. With no agent able to run the route probe shows
- * the view's empty state (`app/view-frame.test.ts`) and this pane is never mounted.
+ * the view's empty state (`application/view-frame.test.ts`) and this pane is never mounted.
  */
 import { cleanup, render, waitFor } from '@testing-library/svelte';
 import { afterEach, describe, expect, test } from 'bun:test';
 
+import QueryPage from '~/src/lib/query-page.test-harness.svelte';
+import { AGENT, bureau, landAt } from '~/src/lib/route-component.test-support.ts';
 import Chats from './chats.svelte';
-import { AGENT, bureau, landAt } from './pages.test-support.ts';
-import QueryPage from './query-page.test-harness.svelte';
 
 let restore: (() => void) | undefined;
 afterEach(() => {

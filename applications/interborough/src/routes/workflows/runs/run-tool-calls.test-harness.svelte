@@ -7,8 +7,8 @@
 
   import { QueryClientProvider } from '@tanstack/svelte-query';
 
-  import type { TaskView } from '../../../lib/bureau-tasks.ts';
-  import { createQueryClient } from '../../../lib/query.ts';
+  import type { TaskView } from '~/src/lib/bureau-tasks.ts';
+  import { createQueryClient } from '~/src/lib/query.ts';
   import RunToolCalls from './run-tool-calls.svelte';
 
   interface HarnessProps {
