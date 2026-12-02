@@ -182,6 +182,12 @@ describe('what the page says of a call beyond its messages', () => {
     });
   });
 
+  test('leaves the neutral denied label to Chat when there is no durable decision', () => {
+    const facts = toolCallFacts(entry({ state: 'denied' }), { decisions: {} });
+    expect(facts).toMatchObject({ status: 'denied', resultLine: '' });
+    expect(facts).not.toHaveProperty('statusLabel');
+  });
+
   test('pins a finished call whose plugin panel the page draws, so its group opens on it', () => {
     expect(toolCallFacts(entry(), { decisions, opensPanel: true }).pinned).toBe(true);
     expect(toolCallFacts(entry(), { decisions }).pinned).toBeUndefined();
