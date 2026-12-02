@@ -1,0 +1,138 @@
+name: COR-2795 paired crumb touch diagnosis
+on:
+  push:
+    branches: [yes-chef/evidence/cor-2795-touch-diagnosis-event-580993e20582]
+permissions:
+  contents: read
+jobs:
+  calibration:
+    name: Verify actual mouse and touch edges (${{ matrix.arm }})
+    runs-on: ubuntu-24.04-arm
+    container: mcr.microsoft.com/playwright:v1.63.0-jammy
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arm: base
+            revision: 20027bcd6a8ea10f7b6edf4e5d112b359373c819
+          - arm: candidate
+            revision: f1c2c34bd0b2e121769dbdd05ac3ce550eedce9c
+    steps:
+      - run: apt-get update && apt-get install -y --no-install-recommends git unzip make g++ python3
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ matrix.revision }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version-file: package.json
+      - run: bun install --frozen-lockfile
+      - name: Use identical identifier-trail fixture on both product revisions
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          fixture=testing/browser-fixtures/src/fixtures/breadcrumbs.svelte
+          git show "f1c2c34bd0b2e121769dbdd05ac3ce550eedce9c:$fixture" > "$fixture"
+          test "$(git hash-object "$fixture")" = "$(git rev-parse "f1c2c34bd0b2e121769dbdd05ac3ce550eedce9c:$fixture")"
+      - run: bunx turbo run metadata && bun testing/browser-fixtures/scripts/prepare-manifest.ts
+      - name: Read rendered bounds and real pointer ownership
+        shell: bash
+        env:
+          EXPECTED: ${{ matrix.revision }}
+          ARM: ${{ matrix.arm }}
+        run: |
+          set -euo pipefail
+          git config --global --add safe.directory "$PWD"
+          test "$(git rev-parse HEAD)" = "$EXPECTED"
+          test -z "$(git diff --name-only -- . ':(exclude)testing/browser-fixtures/src/fixtures/breadcrumbs.svelte')"
+          export BROWSER_FIXTURE_MANIFEST="$PWD/testing/browser-fixtures/.playwright/manifest.json"
+          export CAPTURE_OUTPUT="$RUNNER_TEMP/cor-2779-fine"
+          mkdir -p "$CAPTURE_OUTPUT"
+          git rev-parse HEAD 'HEAD^{tree}' > "$CAPTURE_OUTPUT/identity"
+          cd testing/browser-fixtures
+          bun scripts/serve.ts --port 4189 > "$CAPTURE_OUTPUT/server.log" 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for _attempt in $(seq 1 45); do
+            if curl -fsS http://127.0.0.1:4189/ready >/dev/null 2>&1; then break; fi
+            kill -0 "$server"
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:4189/ready >/dev/null
+          cat > .yes-chef-fine.ts <<'TYPESCRIPT'
+          import assert from 'node:assert/strict';
+          import { chromium } from '@playwright/test';
+          import { fixtureRoute } from '@lostgradient/testing/playwright/overlay-fixture';
+          const browser = await chromium.launch();
+          const routes = [
+            ['observed', ''],
+            ['literal-clip-margin', '.cinder-breadcrumbs__link { overflow-clip-margin: 12px !important; }'],
+            ['clip-pseudo', '.cinder-breadcrumbs__link::before { clip-path: inset(0) !important; }'],
+            ['remove-link-clip', '.cinder-breadcrumbs__link { overflow: visible !important; }'],
+            ['remove-list-clip', '.cinder-breadcrumbs__list { overflow: visible !important; }'],
+          ] as const;
+          const samples = [];
+          try {
+            for (const [variant, css] of routes) {
+              for (const delta of [-21, 21]) {
+                const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, hasTouch: true, isMobile: true });
+                try {
+                  await page.goto('http://127.0.0.1:4189' + fixtureRoute('breadcrumbs') + '&phoneLayout=inline');
+                  const trail = page.getByRole('navigation', { name: 'Run trail' });
+                  const link = trail.getByRole('link', { name: 'workflow-4472' });
+                  await link.waitFor();
+                  await page.evaluate(() => document.fonts.ready);
+                  if (css) await page.addStyleTag({ content: css });
+                  const witnessed = await link.evaluate((element, offset) => {
+                    const box = element.getBoundingClientRect();
+                    const x = box.left + box.width / 2;
+                    const y = box.top + box.height / 2 + offset;
+                    const target = document.elementFromPoint(x, y);
+                    const clip = (node: Element) => {
+                      const style = getComputedStyle(node);
+                      return [node.className, style.overflow, style.overflowClipMargin, node.getBoundingClientRect().toJSON()];
+                    };
+                    const ancestors = [element, element.parentElement!, element.closest('ol')!].map(clip);
+                    const pseudo = getComputedStyle(element, '::before');
+                    window.addEventListener('click', (event) => {
+                      const anchor = (event.target as Element).closest('a');
+                      Reflect.set(window, 'crumbClick', { owner: element.contains(event.target as Node), href: anchor?.getAttribute('href') });
+                      event.preventDefault();
+                    }, { capture: true, once: true });
+                    window.addEventListener('pointerdown', (event) => {
+                      Reflect.set(window, 'crumbPointer', {
+                        owner: element.contains(event.target as Node), x: event.clientX, y: event.clientY,
+                        other: (event.target as Element).className, type: event.pointerType,
+                      });
+                    }, { capture: true, once: true });
+                    return { box: box.toJSON(), x, y, ancestors, hitHeight: pseudo.height, clipPath: pseudo.clipPath,
+                      candidateProperty: getComputedStyle(element).getPropertyValue('--_cinder-breadcrumbs-link-overhang'),
+                      domOwner: element.contains(target), domTarget: target?.className };
+                  }, delta);
+                  await page.touchscreen.tap(witnessed.x, witnessed.y);
+                  const { pointer, click } = await page.evaluate(() => ({ pointer: Reflect.get(window, 'crumbPointer'), click: Reflect.get(window, 'crumbClick') }));
+                  samples.push({ variant, delta, ...witnessed, pointer, landed: click?.owner && click.href === '#workflow-4472', click });
+                } finally {
+                  await page.close();
+                }
+              }
+            }
+          } finally {
+            await browser.close();
+          }
+          const output = Bun.env.CAPTURE_OUTPUT!;
+          await Bun.write(output + '/crumb-diagnostic.json', JSON.stringify(samples, null, 2));
+          console.log(JSON.stringify(samples.map(({ variant, delta, hitHeight, domOwner, landed, pointer, ancestors }) => ({
+            variant, delta, hitHeight, domOwner, landed, pointer, clip: ancestors.map((item) => item.slice(0, 3)),
+          })), null, 2));
+          assert.equal(samples.length, routes.length * 2);
+          assert(!samples.find(({ variant, delta }) => variant === 'observed' && delta === -21)?.domOwner);
+          TYPESCRIPT
+          bun .yes-chef-fine.ts
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: crumb-touch-diagnostic-${{ matrix.arm }}
+          path: ${{ runner.temp }}/cor-2779-fine
+          if-no-files-found: error
