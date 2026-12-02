@@ -145,4 +145,49 @@ describe('a retry while a write of the failed attempt teardown is held', () => {
     expect(activities).toEqual(['before', 'after']);
     expect(getInternals(engine).signalWaiters.size).toBe(0);
   });
+
+  it('leaves the retried run of a body that threw alone', async () => {
+    let broken = true;
+    const definition = workflow({ name: 'threw' }).execute(async function* (ctx: WorkflowContext) {
+      const first = yield* ctx.run(() => 'a');
+      if (broken) throw new Error('body');
+      return first;
+    });
+    const refusing = createRefusingStorage(new MemoryStorage());
+    await using engine = await Engine.create({
+      storage: refusing.storage,
+      workflows: { threw: definition },
+      recover: false,
+    });
+    const held = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    refusing.arm();
+    refusing.refuse({
+      matches: deletesUnder(KEYS.attribute(ID)),
+      mode: 'pass',
+      times: 1,
+      before: async () => {
+        held.resolve();
+        await release.promise;
+      },
+    });
+    const original = (await engine.start(definition.name, null, { id: ID })).result();
+    void original.catch(() => {});
+    await held.promise;
+    broken = false;
+
+    const retry = engine.retryFailed(ID);
+    const fresh = retry.then(() => resultNow(engine));
+    void fresh.catch(() => {});
+    await quietFor(50);
+    release.resolve();
+
+    expect(await retry).toEqual({ workflowId: ID, status: 'retried' });
+    await waitUntil(async () => (await readState(refusing, ID)).status === 'completed', {
+      message: 'the retried run to complete',
+      hangGuardMilliseconds: 2_000,
+    });
+    expect(await fresh).toBe('a');
+    expect(await rejectionOf(original)).toHaveProperty('message', 'body');
+  });
 });
