@@ -754,6 +754,33 @@
     }
   }
 
+  /* A hook's title, plugin mark, timestamp, and switch cannot all share the first line at the
+     smallest supported phone width. Put the timestamp in the compact line before the title so
+     the action's name remains useful instead of becoming a few clipped letters. */
+  @container cinder-stacked-list-item (max-width: 375px) {
+    .cinder-stacked-list-item--lines.cinder-stacked-list-item--has-trailing:not(
+        .cinder-stacked-list-item--band,
+        .cinder-stacked-list-item--group,
+        [data-cinder-phone-width='viewport']
+      ).cinder-stacked-list-item--status-leading:has(.cinder-stacked-list-item__badge)
+      > .cinder-stacked-list-item__layout {
+      grid-template-areas:
+        'leading time time time trailing'
+        'leading title title title trailing'
+        'leading status line line trailing'
+        '. . details details .';
+    }
+
+    .cinder-stacked-list-item--lines.cinder-stacked-list-item--has-trailing:not(
+        .cinder-stacked-list-item--band,
+        .cinder-stacked-list-item--group,
+        [data-cinder-phone-width='viewport']
+      ).cinder-stacked-list-item--status-leading:has(.cinder-stacked-list-item__badge)
+      .cinder-stacked-list-item__time {
+      margin-inline-start: 0;
+    }
+  }
+
   /* The phone form by the window (`phoneWidth="viewport"`): the rules of the container queries
      above, for a row the script marks as a phone while the viewport is below 640px. A
      list that fills the page's content column follows the window, so a tablet whose navigation

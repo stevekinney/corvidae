@@ -31,6 +31,7 @@ if (typeof HTMLDialogElement !== 'undefined') {
 const { render, fireEvent, cleanup } = await import('@testing-library/svelte');
 const { createRawSnippet, tick } = await import('svelte');
 const { default: ConfirmDialog } = await import('./confirm-dialog.svelte');
+const modalStylesheet = readFileSync(new URL('../modal/modal.css', import.meta.url), 'utf8');
 
 afterEach(() => {
   cleanup();
@@ -115,6 +116,10 @@ describe('ConfirmDialog description and options', () => {
 });
 
 describe('ConfirmDialog confirm button', () => {
+  test('leaves docked default actions to the shared wrapping row instead of forcing full-width stacks', () => {
+    expect(modalStylesheet).not.toContain('data-cinder-stacked');
+  });
+
   test('confirmIcon is drawn before the label and hidden from assistive technology', () => {
     const { container } = render(ConfirmDialog, {
       props: {

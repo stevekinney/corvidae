@@ -243,6 +243,12 @@
       order: 2;
     }
 
+    /* Fields still take the available width, but a short command remains a command rather than
+       a second full-width field. It stays at the inline end under the setting's explanation. */
+    .cinder-setting-row__field > .cinder-button {
+      align-self: flex-end;
+    }
+
     .cinder-setting-row__field .cinder-form-field__description,
     .cinder-setting-row__field .cinder-form-field__note,
     .cinder-setting-row__field .cinder-form-field__warning {

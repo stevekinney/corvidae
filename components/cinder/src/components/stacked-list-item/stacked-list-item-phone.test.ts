@@ -85,6 +85,12 @@ const actions = [
 ];
 
 describe('StackedListItem on a phone', () => {
+  test('moves a badge row timestamp before its title at the smallest phone width', () => {
+    expect(stylesheet).toMatch(
+      /@container cinder-stacked-list-item \(max-width: 375px\)[\s\S]*?:has\(\.cinder-stacked-list-item__badge\)[\s\S]*?'leading time time time trailing'[\s\S]*?'leading title title title trailing'/,
+    );
+  });
+
   test('the status moves to line two beside the kind and agent, and the word and dot are unchanged', () => {
     setPhone(true);
     const { container } = render(StatusListFixture, { props: { rows } });
