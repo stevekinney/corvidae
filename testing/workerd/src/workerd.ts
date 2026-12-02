@@ -1,12 +1,43 @@
 import { Miniflare } from 'miniflare';
 import { builtinModules } from 'node:module';
 
+import { readWranglerOptions } from './wrangler.ts';
+
 /** The shared compatibility date for every Corvidae workerd integration suite. */
 export const WORKERD_COMPATIBILITY_DATE = '2026-08-06';
+
+/** The name of the Worker that runs the suite or entry; an auxiliary Worker may not take it. */
+export const MAIN_WORKER_NAME = 'test-worker';
 
 export type OutboundService = (request: Request) => Response | Promise<Response>;
 
 export type DurableObjectBinding = { className: string; useSQLite?: boolean };
+
+/** How a queue consumer batches and retries. Each field is Miniflare's own option of that name. */
+export type QueueConsumerOptions = {
+  maxBatchSize?: number;
+  maxBatchTimeout?: number;
+  maxRetries?: number;
+  deadLetterQueue?: string;
+  retryDelay?: number;
+};
+
+/** A queue producer: the queue's name, or the name with a delivery delay in seconds. */
+export type QueueProducer = string | { queueName: string; deliveryDelay?: number };
+
+/** A service binding: the name of a Worker, or the name with one of its named entrypoints. */
+export type ServiceBinding = string | { name: string; entrypoint?: string };
+
+/**
+ * A Worker that runs beside the main one, bundled the same way. The main Worker reaches it through
+ * a service binding that names it (`serviceBindings`).
+ */
+export type AuxiliaryWorker = {
+  /** Absolute path to the Worker's entry. Like the main entry, it must lie inside the working directory. */
+  entry: string;
+  /** Plain-text variables for the auxiliary Worker's `env`. */
+  bindings?: Readonly<Record<string, string>>;
+};
 
 export type WorkerOptions = {
   entry: string;
@@ -25,12 +56,39 @@ export type WorkerOptions = {
    * `wrangler.jsonc`. Values are strings only; secrets and JSON values are not supported.
    */
   bindings?: Readonly<Record<string, string>>;
+  /** Extra compatibility flags. `nodejs_compat` is always on. */
+  compatibilityFlags?: readonly string[];
+  /** KV namespace bindings, by binding name. */
+  kvNamespaces?: readonly string[];
+  /** Queue producer bindings, keyed by binding name. */
+  queueProducers?: Readonly<Record<string, QueueProducer>>;
+  /**
+   * Queues this Worker's `queue` handler consumes: a list of queue names, or a map from a queue
+   * name to its batching and retry options.
+   */
+  queueConsumers?: readonly string[] | Readonly<Record<string, QueueConsumerOptions>>;
+  /** Service bindings, keyed by binding name. A name that is a key of `auxiliaryWorkers` reaches it. */
+  serviceBindings?: Readonly<Record<string, ServiceBinding>>;
+  /** Auxiliary Workers, keyed by the Worker name that `serviceBindings` uses. */
+  auxiliaryWorkers?: Readonly<Record<string, AuxiliaryWorker>>;
+  /**
+   * Absolute path to a `wrangler.jsonc` or `wrangler.json` that supplies bindings. An option passed
+   * directly replaces the file's value for that option.
+   */
+  wrangler?: string;
+};
+
+/** What `startBundledWorker` accepts: the options with any `wrangler` file already applied. */
+export type ResolvedWorkerOptions = Omit<WorkerOptions, 'entry' | 'wrangler'> & {
+  /** Workflow bindings, keyed by binding name. The Worker's entry must export each class. */
+  workflows?: Readonly<Record<string, { name: string; className: string }>>;
 };
 
 export type WorkerBindings = {
   dispatchFetch: Miniflare['dispatchFetch'];
   getD1Database(binding: string): ReturnType<Miniflare['getD1Database']>;
   getR2Bucket(binding: string): ReturnType<Miniflare['getR2Bucket']>;
+  getKVNamespace(binding: string): ReturnType<Miniflare['getKVNamespace']>;
   getDurableObjectNamespace(binding: string): ReturnType<Miniflare['getDurableObjectNamespace']>;
   outboundService: OutboundService | undefined;
 };
@@ -75,38 +133,146 @@ export async function bundleWorker(
   return build.outputs[0]!.text();
 }
 
-/** Start an already bundled script under workerd through Miniflare. The caller owns disposal. */
-export function startBundledWorker(
-  options: Omit<WorkerOptions, 'entry'>,
-  moduleName: string,
-  script: string,
-): RunningWorker {
-  const miniflare = new Miniflare({
-    name: 'test-worker',
-    modules: [{ type: 'ESModule', path: moduleName, contents: script }],
+/** Bundle each auxiliary Worker's entry. The result is keyed by Worker name. */
+export async function bundleAuxiliaryWorkers(
+  auxiliaryWorkers: Readonly<Record<string, AuxiliaryWorker>> | undefined,
+  bundleOptions: BundleOptions = {},
+): Promise<Record<string, string>> {
+  const scripts: Record<string, string> = {};
+  for (const [name, worker] of Object.entries(auxiliaryWorkers ?? {})) {
+    scripts[name] = await bundleWorker(worker.entry, bundleOptions);
+  }
+  return scripts;
+}
+
+/**
+ * Apply the `wrangler` file, if there is one, to the options. Every option passed directly wins
+ * over the file's value for that option.
+ */
+export async function resolveWranglerOptions<Options extends { wrangler?: string }>(
+  options: Options,
+): Promise<Omit<Options, 'wrangler'>> {
+  const { wrangler, ...explicit } = options;
+  if (wrangler === undefined) return explicit;
+  const fromFile = await readWranglerOptions(wrangler, WORKERD_COMPATIBILITY_DATE);
+  const defined = Object.fromEntries(
+    Object.entries(explicit).filter(([, value]) => value !== undefined),
+  );
+  return { ...fromFile, ...defined } as Omit<Options, 'wrangler'>;
+}
+
+function producersOf(
+  producers: Readonly<Record<string, QueueProducer>>,
+): Record<string, { queueName: string; deliveryDelay?: number }> {
+  return Object.fromEntries(
+    Object.entries(producers).map(([binding, producer]) => [
+      binding,
+      typeof producer === 'string' ? { queueName: producer } : producer,
+    ]),
+  );
+}
+
+function consumersOf(
+  consumers: NonNullable<ResolvedWorkerOptions['queueConsumers']>,
+): Record<string, QueueConsumerOptions> {
+  if (!Array.isArray(consumers)) return { ...(consumers as Record<string, QueueConsumerOptions>) };
+  return Object.fromEntries((consumers as readonly string[]).map((queue) => [queue, {}]));
+}
+
+type WorkerScript = { moduleName: string; script: string };
+
+/** The Miniflare options every Worker takes from `options`, apart from its code and name. */
+function sharedWorkerOptions(options: ResolvedWorkerOptions) {
+  return {
     compatibilityDate: WORKERD_COMPATIBILITY_DATE,
-    compatibilityFlags: ['nodejs_compat'],
+    compatibilityFlags: [...new Set(['nodejs_compat', ...(options.compatibilityFlags ?? [])])],
+    ...(options.outboundService === undefined ? {} : { outboundService: options.outboundService }),
+  };
+}
+
+function mainWorkerOptions(options: ResolvedWorkerOptions, main: WorkerScript) {
+  return {
+    name: MAIN_WORKER_NAME,
+    modules: [{ type: 'ESModule' as const, path: main.moduleName, contents: main.script }],
+    ...sharedWorkerOptions(options),
     ...(options.assets === undefined
       ? {}
       : {
           assets: {
             directory: options.assets,
             binding: 'ASSETS',
-            workerName: 'test-worker',
+            workerName: MAIN_WORKER_NAME,
             routerConfig: { has_user_worker: true, invoke_user_worker_ahead_of_assets: true },
           },
         }),
     ...(options.durableObjects === undefined ? {} : { durableObjects: options.durableObjects }),
     ...(options.d1Databases === undefined ? {} : { d1Databases: [...options.d1Databases] }),
     ...(options.r2Buckets === undefined ? {} : { r2Buckets: [...options.r2Buckets] }),
+    ...(options.kvNamespaces === undefined ? {} : { kvNamespaces: [...options.kvNamespaces] }),
     ...(options.hyperdrives === undefined ? {} : { hyperdrives: options.hyperdrives }),
-    ...(options.outboundService === undefined ? {} : { outboundService: options.outboundService }),
+    ...(options.queueProducers === undefined
+      ? {}
+      : { queueProducers: producersOf(options.queueProducers) }),
+    ...(options.queueConsumers === undefined
+      ? {}
+      : { queueConsumers: consumersOf(options.queueConsumers) }),
+    ...(options.serviceBindings === undefined
+      ? {}
+      : { serviceBindings: { ...options.serviceBindings } }),
+    ...(options.workflows === undefined
+      ? {}
+      : {
+          workflows: Object.fromEntries(
+            Object.entries(options.workflows).map(([binding, { name, className }]) => [
+              binding,
+              { name, className },
+            ]),
+          ),
+        }),
     ...(options.bindings === undefined ? {} : { bindings: { ...options.bindings } }),
+  };
+}
+
+function auxiliaryWorkerOptions(
+  options: ResolvedWorkerOptions,
+  name: string,
+  worker: AuxiliaryWorker,
+  script: string,
+) {
+  return {
+    name,
+    modules: [{ type: 'ESModule' as const, path: worker.entry, contents: script }],
+    ...sharedWorkerOptions(options),
+    ...(worker.bindings === undefined ? {} : { bindings: { ...worker.bindings } }),
+  };
+}
+
+/**
+ * Start an already bundled script under workerd through Miniflare. `auxiliaryScripts` holds each
+ * auxiliary Worker's bundle, keyed by name. The caller owns disposal.
+ */
+export function startBundledWorker(
+  options: ResolvedWorkerOptions,
+  moduleName: string,
+  script: string,
+  auxiliaryScripts: Readonly<Record<string, string>> = {},
+): RunningWorker {
+  const main = mainWorkerOptions(options, { moduleName, script });
+  const auxiliaries = Object.entries(options.auxiliaryWorkers ?? {}).map(([name, worker]) => {
+    const bundle = auxiliaryScripts[name];
+    if (bundle === undefined) throw new Error(`The auxiliary Worker ${name} has no bundle`);
+    return auxiliaryWorkerOptions(options, name, worker, bundle);
   });
+  // With auxiliary Workers Miniflare needs the Workers array, and its first Worker is the one
+  // that `dispatchFetch` and the binding accessors address.
+  const miniflare = new Miniflare(
+    auxiliaries.length === 0 ? main : { workers: [main, ...auxiliaries] },
+  );
   return {
     dispatchFetch: miniflare.dispatchFetch.bind(miniflare),
     getD1Database: miniflare.getD1Database.bind(miniflare),
     getR2Bucket: miniflare.getR2Bucket.bind(miniflare),
+    getKVNamespace: miniflare.getKVNamespace.bind(miniflare),
     getDurableObjectNamespace: miniflare.getDurableObjectNamespace.bind(miniflare),
     outboundService: options.outboundService,
     dispose: () => miniflare.dispose(),
@@ -115,8 +281,11 @@ export function startBundledWorker(
 
 /** Bundle an entry point and start it under workerd through Miniflare. The caller owns disposal. */
 export async function startWorker(options: WorkerOptions): Promise<RunningWorker> {
-  const script = await bundleWorker(options.entry);
-  return startBundledWorker(options, options.entry, script);
+  const { entry, ...rest } = options;
+  const resolved = await resolveWranglerOptions(rest);
+  const script = await bundleWorker(entry);
+  const auxiliaryScripts = await bundleAuxiliaryWorkers(resolved.auxiliaryWorkers);
+  return startBundledWorker(resolved, entry, script, auxiliaryScripts);
 }
 
 /**

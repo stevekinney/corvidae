@@ -92,13 +92,13 @@ describe('counter', () => {
 
 ### Options
 
-`runSuiteInWorkerd(options)` takes every `WorkerOptions` field except `entry` (`assets`, `durableObjects`, `d1Databases`, `r2Buckets`, `hyperdrives`, `outboundService` and `bindings`), plus three more:
+`runSuiteInWorkerd(options)` takes every `WorkerOptions` field except `entry` (`assets`, `durableObjects`, `d1Databases`, `r2Buckets`, `hyperdrives`, `outboundService`, `bindings`, and the binding options in [Binding options](#binding-options)), plus three more:
 
 - `suite`: the absolute path to the in-isolate test module. It must lie inside the working directory, because Miniflare resolves module paths against `process.cwd()`; a suite outside it fails with an error that says so.
 - `modules`: a map from a module specifier to an absolute path. The bundler resolves an import written exactly as the specifier to that path instead, so a suite can run against a substitute for a module that does not load under workerd.
 - `durableObjectClasses`: a map from a class name to the absolute path of a module that exports a class of that name. The generated entry re-exports each class, which is how a Durable Object binding in `durableObjects` finds its class.
 
-A call allows one `runSuiteInWorkerd` per host file, and a second call in the same file throws. The call starts one Miniflare instance and disposes it after the file's last case. It also disposes it when listing fails. The binding name `__WORKERD_TESTING_RUNNER` is reserved for the runner Durable Object, and the name `x-workerd-testing-callback` is reserved for the callback header described below. A binding of any kind (`durableObjects`, `d1Databases`, `r2Buckets`, `hyperdrives` or `bindings`) that uses either name fails `runSuiteInWorkerd` with an error that names it.
+A call allows one `runSuiteInWorkerd` per host file, and a second call in the same file throws. The call starts one Miniflare instance and disposes it after the file's last case. It also disposes it when listing fails. The binding name `__WORKERD_TESTING_RUNNER` is reserved for the runner Durable Object, and the name `x-workerd-testing-callback` is reserved for the callback header described below. A binding of any kind (`durableObjects`, `d1Databases`, `r2Buckets`, `hyperdrives`, `bindings`, `kvNamespaces`, `queueProducers` or `serviceBindings`, whether it comes from an option or a `wrangler` file) that uses either name fails `runSuiteInWorkerd` with an error that names it.
 
 ### The runner Durable Object
 
@@ -117,6 +117,151 @@ Jest's `expect` has a larger surface than Bun's, and these matchers are supporte
 Anything else is refused rather than quietly ignored. Importing a `bun:test` member the stand-in lacks fails the bundle, and the error names the member. `describe.each`, `test.each`, `test.skip`, `test.only`, `test.todo` and the other modifiers throw when the suite loads, naming the modifier, so a suite never reports green with a case silently missing. A `describe` callback that returns a promise fails the suite as it loads, because cases registered after its first `await` would land in the parent scope. `expect.assertions` and `expect.hasAssertions` fail their case, because nothing checks the count they set.
 
 `jest` is among the refused members. While tracing which module asks the bundler for a `jest` export from `bun:test`, the importer turned out to be `testing/testing/src/fake-timers.ts`, the fake-timer helpers of `@lostgradient/testing`, which a suite reaches through the durability suites in the `@lostgradient/storage/testing` barrel. The stand-in leaves `jest` out on purpose: Bun's fake timers have no counterpart under workerd, and an empty `jest` export would let a suite bundle and then fail at its first `jest.useFakeTimers()` call with a worse error. A suite that reaches that module fails to bundle naming `jest`; import the specific modules it needs, such as `storage-contract.ts`, or replace the module through `modules`.
+
+## Binding options
+
+`withWorker` and `runSuiteInWorkerd` take these options beside the ones above. Each is Miniflare's own option, in a smaller shape.
+
+- `kvNamespaces`: a list of KV namespace binding names. The callback of `withWorker` receives `getKVNamespace(binding)`.
+- `queueProducers`: a map from a binding name to a queue name, or to `{ queueName, deliveryDelay }`.
+- `queueConsumers`: the queues the Worker's `queue` handler consumes, as a list of names or as a map from a queue name to `{ maxBatchSize, maxBatchTimeout, maxRetries, deadLetterQueue, retryDelay }`. A message sent through a producer reaches the handler. Set `maxBatchTimeout: 0` in a test, or the handler waits for the batch to fill or for Miniflare's default timeout. `runSuiteInWorkerd` generates its Worker's entry, which has no `queue` handler, so use a consumer with `withWorker`, and drive a handler in a suite with `createMessageBatch`.
+- `auxiliaryWorkers`: a map from a Worker name to `{ entry, bindings? }`. Each entry is bundled the same way as the suite, including the `modules` substitutions, and its bindings are plain-text variables. The name `test-worker` is the main Worker's.
+- `serviceBindings`: a map from a binding name to the name of a Worker (a key of `auxiliaryWorkers`), or to `{ name, entrypoint }`. This is how the main Worker reaches an auxiliary one.
+- `compatibilityFlags`: more flags than the always-on `nodejs_compat`.
+- `wrangler`: the absolute path to a `wrangler.jsonc` or `wrangler.json`. See [Using a wrangler file](#using-a-wrangler-file).
+
+```ts file=binding-options.integration.test.ts
+import { withWorker } from '@lostgradient/workerd-testing';
+
+await withWorker(
+  {
+    entry: new URL('./worker.ts', import.meta.url).pathname,
+    kvNamespaces: ['KV'],
+    queueProducers: { JOBS: 'jobs' },
+    queueConsumers: { jobs: { maxBatchSize: 1, maxBatchTimeout: 0 } },
+    serviceBindings: { MAILER: 'mailer' },
+    auxiliaryWorkers: {
+      mailer: {
+        entry: new URL('./mailer.ts', import.meta.url).pathname,
+        bindings: { FROM: 'test@example.com' },
+      },
+    },
+  },
+  async ({ dispatchFetch, getKVNamespace }) => {
+    await dispatchFetch('https://example.test/enqueue');
+    const namespace = await getKVNamespace('KV');
+  },
+);
+```
+
+## Driving handlers
+
+A Worker's `scheduled` and `queue` handlers take arguments the runtime builds. The helpers exported from `@lostgradient/workerd-testing/runtime` build them in a suite, so a handler is tested the same way as its `fetch`. Their names follow `cloudflare:test` in `@cloudflare/vitest-plugin`.
+
+- `createExecutionContext()` returns an `ExecutionContext` whose `waitUntil` records its promises. `waitOnExecutionContext(context)` waits for all of them, including ones that a waited-on promise registered, and rejects with the first rejection. It refuses a context that `createExecutionContext` did not build.
+- `createScheduledController({ scheduledTime, cron })` returns a `ScheduledController`. `scheduledTime` is a `Date` or a number of milliseconds and defaults to now, and `cron` defaults to `''`.
+- `createMessageBatch(queue, messages)` returns a `MessageBatch` of `{ id, timestamp, body, attempts? }` messages. `attempts` defaults to 1.
+- `getQueueResult(batch, context)` waits on the context, then resolves to workerd's queue result: `{ outcome, ackAll, retryBatch: { retry, delaySeconds? }, explicitAcks, retryMessages: { msgId, delaySeconds? }[] }`. `explicitAcks` lists the messages the handler called `ack()` on, `retryMessages` those it called `retry()` on, and a message in neither list is one the handler left alone, which workerd acks when the handler returns. `outcome` is always `'ok'`: a handler that throws rejects the call that ran it.
+
+```ts file=handlers.workerd-suite.ts
+import { expect, test } from 'bun:test';
+import { env } from 'cloudflare:workers';
+
+import {
+  createExecutionContext,
+  createMessageBatch,
+  getQueueResult,
+} from '@lostgradient/workerd-testing/runtime';
+
+// The Worker under test, imported from its module: its default export has a `queue` handler.
+declare const worker: {
+  queue(batch: unknown, environment: unknown, context: unknown): Promise<void>;
+};
+
+test('a queue handler acks one message and retries another', async () => {
+  const context = createExecutionContext();
+  const batch = createMessageBatch('jobs', [
+    { id: 'first', timestamp: new Date(), body: 'ack' },
+    { id: 'second', timestamp: new Date(), body: 'retry' },
+  ]);
+  await worker.queue(batch, env, context);
+  const result = await getQueueResult(batch, context);
+  expect(result.explicitAcks).toEqual(['first']);
+});
+```
+
+## D1 migrations
+
+`readD1Migrations(directory)` is exported from the package root, and runs on the host. It reads each `.sql` file of the directory in filename order and returns `{ name, queries }[]`, with the filename as the name. It throws when the directory is missing. Statements are split on semicolons, except those inside a `--` or `/* */` comment, a quoted string or identifier, or the `BEGIN ... END` body of a `CREATE TRIGGER` (a `CASE ... END` inside it does not end the body). Each query keeps its semicolon.
+
+`applyD1Migrations(database, migrations, table = 'd1_migrations')` is exported from `/runtime`. It creates Wrangler's table, `d1_migrations (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT UNIQUE, applied_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP)`, when it is missing and applies each migration the table does not list, in order, then resolves to the names it applied. A migration's statements and its row in the table run in one `batch`, which D1 commits together, so a failed migration leaves no row and runs again next time. Calling it again applies nothing. `table` must be a plain identifier. Because that table is the one `wrangler d1 migrations apply` keeps, a database a test seeded is in the state Wrangler expects.
+
+It needs only `prepare` and `batch`, so it runs on the host against the database that `getD1Database` returns, or inside a suite against `env.DB`. `bindings` takes strings, so hand a suite the migrations as JSON.
+
+```ts file=migrations.integration.test.ts
+import { readD1Migrations, runSuiteInWorkerd } from '@lostgradient/workerd-testing';
+
+const migrations = await readD1Migrations(new URL('./migrations', import.meta.url).pathname);
+
+await runSuiteInWorkerd({
+  suite: new URL('./schema.workerd-suite.ts', import.meta.url).pathname,
+  d1Databases: ['DB'],
+  bindings: { MIGRATIONS: JSON.stringify(migrations) },
+});
+```
+
+```ts file=schema.workerd-suite.ts
+import { expect, test } from 'bun:test';
+import { env } from 'cloudflare:workers';
+
+import {
+  applyD1Migrations,
+  type D1Database,
+  type D1Migration,
+} from '@lostgradient/workerd-testing/runtime';
+
+test('applies the migrations once', async () => {
+  const migrations = JSON.parse(env['MIGRATIONS'] as string) as D1Migration[];
+  const database = env['DB'] as D1Database;
+  const first = await applyD1Migrations(database, migrations);
+  expect(first).toEqual(migrations.map(({ name }) => name));
+  expect(await applyD1Migrations(database, migrations)).toEqual([]);
+});
+```
+
+## Using a wrangler file
+
+`wrangler` takes the absolute path to a `wrangler.jsonc` or `wrangler.json`, so a consumer's deployable configuration is its test configuration. The file is read with Bun's JSONC parser (comments and trailing commas are fine), and `wrangler` itself is not a dependency. TOML is not accepted.
+
+```ts file=wrangler.integration.test.ts
+import { withWorker } from '@lostgradient/workerd-testing';
+
+await withWorker(
+  {
+    entry: new URL('./worker.ts', import.meta.url).pathname,
+    wrangler: new URL('./wrangler.jsonc', import.meta.url).pathname,
+  },
+  async ({ dispatchFetch }) => {
+    await dispatchFetch('https://example.test/');
+  },
+);
+```
+
+Honored keys become Miniflare options:
+
+- `compatibility_date`, which must equal `WORKERD_COMPATIBILITY_DATE`, and `compatibility_flags`, added to `nodejs_compat`.
+- `vars`, as plain-text bindings. Every value must be a string.
+- `durable_objects.bindings` (`name`, `class_name`) with `migrations` (`tag`, `new_classes`, `new_sqlite_classes`). A class in `new_sqlite_classes` gets SQLite storage, and one in `new_classes` gets key-value storage. A class in no migration fails, because its storage would be undefined.
+- `d1_databases`, `r2_buckets` and `kv_namespaces`, by `binding`. The identity keys inside them (`database_name`, `database_id`, `preview_database_id`, `migrations_dir`, `bucket_name`, `preview_bucket_name`, `jurisdiction`, `id`, `preview_id`) are accepted and ignored, because the local databases, buckets and namespaces are not the remote ones.
+- `hyperdrive`, by `binding` and `localConnectionString`, which is required. Its `id` is accepted and ignored.
+- `queues.producers` (`binding`, `queue`, `delivery_delay`) and `queues.consumers` (`queue`, `max_batch_size`, `max_batch_timeout`, `max_retries`, `retry_delay`, `dead_letter_queue`).
+- `services` (`binding`, `service`, `entrypoint`). The service names an entry of `auxiliaryWorkers`.
+
+Accepted and ignored, with no effect: `$schema`, `name`, `main` (the suite is the entry), `account_id`, `workers_dev`, `routes` and `observability`.
+
+Any other key fails with an error that names it, such as `triggers` or `assets`, and so does an unknown key inside an honored section, such as `durable_objects.bindings[0].script_name`. A key is never ignored silently, so a deployable configuration cannot diverge from what the test ran. A missing `compatibility_date`, or one that differs from `WORKERD_COMPATIBILITY_DATE`, fails with an error that names both values.
+
+An option passed directly wins over the file: it replaces the file's value for that option as a whole, so `bindings: { A: '1' }` replaces every variable in `vars` instead of adding to them.
 
 ## Reaching inside a Durable Object
 

@@ -277,3 +277,223 @@ export function instrumentDurableObjectClass<Original extends DurableObjectConst
   Object.defineProperty(Instrumented, 'name', { value: original.name });
   return Instrumented as unknown as Original;
 }
+
+/** The part of an `ExecutionContext` a handler uses. */
+export type ExecutionContext = {
+  waitUntil(promise: Promise<unknown>): void;
+  passThroughOnException(): void;
+  props: Record<string, unknown>;
+};
+
+// The promises each context has been given, which `waitOnExecutionContext` waits on.
+const contextPromises = new WeakMap<object, Promise<unknown>[]>();
+
+/**
+ * Build an `ExecutionContext` to pass to a handler's `ctx` argument. Its `waitUntil` records the
+ * promises, and `waitOnExecutionContext` waits on them.
+ */
+export function createExecutionContext(): ExecutionContext {
+  const promises: Promise<unknown>[] = [];
+  const context: ExecutionContext = {
+    waitUntil(promise) {
+      // The rejection reaches `waitOnExecutionContext`; mark it handled until then.
+      promise.then(undefined, () => undefined);
+      promises.push(promise);
+    },
+    passThroughOnException() {},
+    props: {},
+  };
+  contextPromises.set(context, promises);
+  return context;
+}
+
+/**
+ * Wait for every promise given to the context's `waitUntil`, including those that a promise it
+ * waited on registered. Rejects with the first rejection.
+ */
+export async function waitOnExecutionContext(context: ExecutionContext): Promise<void> {
+  const promises = contextPromises.get(context);
+  if (promises === undefined) {
+    throw new Error('waitOnExecutionContext needs a context from createExecutionContext');
+  }
+  while (promises.length > 0) await Promise.all(promises.splice(0));
+}
+
+/** The part of a `ScheduledController` a `scheduled` handler uses. */
+export type ScheduledController = {
+  readonly scheduledTime: number;
+  readonly cron: string;
+  noRetry(): void;
+};
+
+/**
+ * Build a `ScheduledController` to pass to a `scheduled` handler. `scheduledTime` defaults to now,
+ * as a Date or a number of milliseconds, and `cron` to the empty string.
+ */
+export function createScheduledController(
+  options: { scheduledTime?: Date | number; cron?: string } = {},
+): ScheduledController {
+  const { scheduledTime = Date.now(), cron = '' } = options;
+  return {
+    scheduledTime: scheduledTime instanceof Date ? scheduledTime.getTime() : scheduledTime,
+    cron,
+    noRetry() {},
+  };
+}
+
+/** A message to put in a batch. `attempts` defaults to 1. */
+export type QueueMessageInit = {
+  id: string;
+  timestamp: Date | number;
+  body: unknown;
+  attempts?: number;
+};
+
+export type RetryOptions = { delaySeconds?: number };
+
+/** A queue message, as a `queue` handler receives it. */
+export type QueueMessage = {
+  readonly id: string;
+  readonly timestamp: Date;
+  readonly body: unknown;
+  readonly attempts: number;
+  ack(): void;
+  retry(options?: RetryOptions): void;
+};
+
+/** A batch of queue messages, as a `queue` handler receives it. */
+export type MessageBatch = {
+  readonly queue: string;
+  readonly messages: readonly QueueMessage[];
+  ackAll(): void;
+  retryAll(options?: RetryOptions): void;
+};
+
+/** What workerd records about how a `queue` handler settled a batch. */
+export type QueueResult = {
+  outcome: 'ok';
+  ackAll: boolean;
+  retryBatch: { retry: boolean; delaySeconds?: number };
+  explicitAcks: string[];
+  retryMessages: { msgId: string; delaySeconds?: number }[];
+};
+
+const batchResults = new WeakMap<object, QueueResult>();
+
+/**
+ * Build a `MessageBatch` for `queue` to pass to a `queue` handler. `getQueueResult` reads back
+ * which messages the handler acked or retried.
+ */
+export function createMessageBatch(
+  queue: string,
+  messages: readonly QueueMessageInit[],
+): MessageBatch {
+  const result: QueueResult = {
+    outcome: 'ok',
+    ackAll: false,
+    retryBatch: { retry: false },
+    explicitAcks: [],
+    retryMessages: [],
+  };
+  const batch: MessageBatch = {
+    queue,
+    messages: messages.map(({ id, timestamp, body, attempts = 1 }) => ({
+      id,
+      timestamp: timestamp instanceof Date ? timestamp : new Date(timestamp),
+      body,
+      attempts,
+      ack() {
+        result.explicitAcks.push(id);
+      },
+      retry(options) {
+        result.retryMessages.push({
+          msgId: id,
+          ...(options?.delaySeconds === undefined ? {} : { delaySeconds: options.delaySeconds }),
+        });
+      },
+    })),
+    ackAll() {
+      result.ackAll = true;
+    },
+    retryAll(options) {
+      result.retryBatch = {
+        retry: true,
+        ...(options?.delaySeconds === undefined ? {} : { delaySeconds: options.delaySeconds }),
+      };
+    },
+  };
+  batchResults.set(batch, result);
+  return batch;
+}
+
+/**
+ * Wait for the context's `waitUntil` promises, then read how the handler settled the batch. A
+ * message the handler neither acked nor retried appears in neither list: workerd acks it once the
+ * handler returns without throwing.
+ */
+export async function getQueueResult(
+  batch: MessageBatch,
+  context: ExecutionContext,
+): Promise<QueueResult> {
+  const result = batchResults.get(batch);
+  if (result === undefined) {
+    throw new Error('getQueueResult needs a batch from createMessageBatch');
+  }
+  await waitOnExecutionContext(context);
+  return {
+    outcome: result.outcome,
+    ackAll: result.ackAll,
+    retryBatch: { ...result.retryBatch },
+    explicitAcks: [...result.explicitAcks],
+    retryMessages: result.retryMessages.map((retry) => ({ ...retry })),
+  };
+}
+
+/** One migration: its name, and the statements that apply it. */
+export type D1Migration = { name: string; queries: string[] };
+
+/** The part of a D1 statement that `applyD1Migrations` uses. */
+export type D1Statement = {
+  bind(...values: unknown[]): D1Statement;
+  run(): Promise<unknown>;
+  all<Row>(): Promise<{ results: Row[] }>;
+};
+
+/** The part of a D1 database that `applyD1Migrations` uses. */
+export type D1Database = {
+  prepare(query: string): D1Statement;
+  batch(statements: D1Statement[]): Promise<unknown[]>;
+};
+
+/**
+ * Apply each migration that `table` does not list yet, in order, and resolve to the names it
+ * applied. The table is Wrangler's own, `d1_migrations`, created when missing. A migration's
+ * statements and its row in the table commit together, so one that fails is applied in full on
+ * the next run or not at all.
+ */
+export async function applyD1Migrations(
+  database: D1Database,
+  migrations: readonly D1Migration[],
+  table = 'd1_migrations',
+): Promise<string[]> {
+  if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(table)) {
+    throw new Error(`The migrations table name is not a plain identifier: ${table}`);
+  }
+  await database
+    .prepare(
+      `CREATE TABLE IF NOT EXISTS ${table} (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT UNIQUE, applied_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP)`,
+    )
+    .run();
+  const listed = await database.prepare(`SELECT name FROM ${table}`).all<{ name: string }>();
+  const applied = new Set(listed.results.map((row) => row.name));
+  const newlyApplied: string[] = [];
+  for (const migration of migrations) {
+    if (applied.has(migration.name)) continue;
+    await database.batch([
+      ...migration.queries.map((query) => database.prepare(query)),
+      database.prepare(`INSERT INTO ${table} (name) VALUES (?)`).bind(migration.name),
+    ]);
+    newlyApplied.push(migration.name);
+  }
+  return newlyApplied;
+}

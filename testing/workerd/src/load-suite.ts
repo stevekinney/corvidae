@@ -5,7 +5,10 @@ import { fileURLToPath } from 'node:url';
 import type { CaseListing, CaseOutcome } from './in-isolate/runner-durable-object.ts';
 import { CALLBACK_HEADER, RUNNER_BINDING_NAME } from './runtime.ts';
 import {
+  MAIN_WORKER_NAME,
+  bundleAuxiliaryWorkers,
   bundleWorker,
+  resolveWranglerOptions,
   startBundledWorker,
   type RunningWorker,
   type WorkerOptions,
@@ -35,6 +38,9 @@ export type RunSuiteOptions = Omit<WorkerOptions, 'entry'> & {
   durableObjectClasses?: Readonly<Record<string, string>>;
 };
 
+/** The options once any `wrangler` file has been applied. */
+type ResolvedSuiteOptions = Omit<RunSuiteOptions, 'wrangler'>;
+
 type LoadedSuite = {
   /** Every in-isolate case, in registration order, with its full name. */
   cases: readonly { id: number; name: string }[];
@@ -46,7 +52,7 @@ type LoadedSuite = {
   dispose(): Promise<void>;
 };
 
-function entrySource(options: RunSuiteOptions): string {
+function entrySource(options: ResolvedSuiteOptions): string {
   // Each class is exported under its own name as a generated subclass that lets the helpers in
   // `./runtime` reach into its objects. The original's source is untouched.
   const classes = Object.entries(options.durableObjectClasses ?? {});
@@ -71,8 +77,29 @@ function entrySource(options: RunSuiteOptions): string {
   ].join('\n');
 }
 
-function runnerPlugin(options: RunSuiteOptions): Bun.BunPlugin {
-  const modules = new Map(Object.entries(options.modules ?? {}));
+/** Resolve each specifier in `modules` to its replacement, for the suite and the auxiliary Workers. */
+function replaceModules(
+  build: Bun.PluginBuilder,
+  modules: Readonly<Record<string, string>> | undefined,
+): void {
+  const replacements = new Map(Object.entries(modules ?? {}));
+  if (replacements.size === 0) return;
+  build.onResolve({ filter: /.*/ }, ({ path }) => {
+    const replacement = replacements.get(path);
+    return replacement === undefined ? undefined : { path: replacement };
+  });
+}
+
+function modulesPlugin(modules: Readonly<Record<string, string>> | undefined): Bun.BunPlugin {
+  return {
+    name: 'workerd-testing-modules',
+    setup(build) {
+      replaceModules(build, modules);
+    },
+  };
+}
+
+function runnerPlugin(options: ResolvedSuiteOptions): Bun.BunPlugin {
   return {
     name: 'workerd-testing-runner',
     setup(build) {
@@ -85,17 +112,12 @@ function runnerPlugin(options: RunSuiteOptions): Bun.BunPlugin {
         contents: entrySource(options),
         loader: 'js',
       }));
-      if (modules.size > 0) {
-        build.onResolve({ filter: /.*/ }, ({ path }) => {
-          const replacement = modules.get(path);
-          return replacement === undefined ? undefined : { path: replacement };
-        });
-      }
+      replaceModules(build, options.modules);
     },
   };
 }
 
-function validate(options: RunSuiteOptions): void {
+function validate(options: ResolvedSuiteOptions): void {
   const workingDirectory = process.cwd();
   if (!isAbsolute(options.suite)) {
     throw new Error(`The suite path must be absolute: ${options.suite}`);
@@ -113,10 +135,21 @@ function validate(options: RunSuiteOptions): void {
     ...(options.r2Buckets ?? []),
     ...Object.keys(options.hyperdrives ?? {}),
     ...Object.keys(options.bindings ?? {}),
+    ...(options.kvNamespaces ?? []),
+    ...Object.keys(options.queueProducers ?? {}),
+    ...Object.keys(options.serviceBindings ?? {}),
   ];
   for (const reserved of [RUNNER_BINDING_NAME, CALLBACK_HEADER]) {
     if (callerBindingNames.includes(reserved)) {
       throw new Error(`The binding name ${reserved} is reserved by @lostgradient/workerd-testing`);
+    }
+  }
+  for (const [name, worker] of Object.entries(options.auxiliaryWorkers ?? {})) {
+    if (name === MAIN_WORKER_NAME) {
+      throw new Error(`auxiliaryWorkers.${name} is the name of the main Worker`);
+    }
+    if (!isAbsolute(worker.entry)) {
+      throw new Error(`auxiliaryWorkers.${name}.entry must be an absolute path: ${worker.entry}`);
     }
   }
   for (const [className, modulePath] of Object.entries(options.durableObjectClasses ?? {})) {
@@ -182,7 +215,8 @@ async function listCases(
  * Bundle a suite, start it under workerd and list its cases. Disposes workerd and rethrows when
  * any step after the start fails.
  */
-export async function loadSuite(options: RunSuiteOptions): Promise<LoadedSuite> {
+export async function loadSuite(given: RunSuiteOptions): Promise<LoadedSuite> {
+  const options = await resolveWranglerOptions(given);
   validate(options);
   const script = await bundleWorker(ENTRY_SPECIFIER, {
     plugins: [runnerPlugin(options)],
@@ -196,6 +230,9 @@ export async function loadSuite(options: RunSuiteOptions): Promise<LoadedSuite> 
       }`,
     );
   });
+  const auxiliaryScripts = await bundleAuxiliaryWorkers(options.auxiliaryWorkers, {
+    plugins: [modulesPlugin(options.modules)],
+  });
   const map = sourceMapOf(script);
   const { suite, modules: _modules, durableObjectClasses: _classes, ...workerOptions } = options;
   const worker: RunningWorker = startBundledWorker(
@@ -208,6 +245,7 @@ export async function loadSuite(options: RunSuiteOptions): Promise<LoadedSuite> 
     },
     suite,
     script,
+    auxiliaryScripts,
   );
   const request = (path: string): Promise<WorkerResponse> =>
     worker.dispatchFetch(`https://workerd-testing.invalid${path}`);

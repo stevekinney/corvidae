@@ -517,6 +517,7 @@
         "src/fixtures/*.workerd-suite.ts",
         "src/fixtures/*.workerd-host.ts",
         "src/fixtures/counter-durable-object.ts",
+        "src/fixtures/auxiliary-worker.ts",
         "src/fixtures/runtime-messages.ts",
         "src/fixtures/durable-object-fixtures.ts",
         "src/fixtures/uninstrumented-worker.ts",
