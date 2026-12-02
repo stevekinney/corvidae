@@ -1,0 +1,78 @@
+name: Stop UI defects secondary matched application failures
+on:
+  push:
+    branches: [yes-chef/stop-ui-secondary-app-matched-controls-2d76e94a]
+permissions:
+  contents: read
+env:
+  TURBO_TELEMETRY_DISABLED: '1'
+  DO_NOT_TRACK: '1'
+  TURBO_TOKEN: ${{ secrets.TURBO_TOKEN }}
+  TURBO_TEAM: ${{ vars.TURBO_TEAM }}
+jobs:
+  interborough:
+    name: Exact app control ${{ matrix.candidate.issue }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    container:
+      image: mcr.microsoft.com/playwright:v1.63.0-jammy
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: corvidae
+          POSTGRES_PASSWORD: corvidae
+          POSTGRES_DB: corvidae
+        options: >-
+          --health-cmd "pg_isready -U corvidae -d corvidae"
+          --health-interval 10s --health-timeout 5s --health-retries 5
+    strategy:
+      fail-fast: false
+      matrix:
+        candidate:
+          - {issue: main-control, revision: 2d76e94a33ccbb255473976c08b90c07626eb0a8}
+          - {issue: COR-2816, revision: 011e15e3bbb6d2d596b0516b71e1dad354949b69}
+          - {issue: COR-2819, revision: 0259242ec0515ff8031659924fcd757c3b53ae32}
+    env:
+      PLAYWRIGHT_BASE_IMAGE: mcr.microsoft.com/playwright:v1.63.0-jammy
+      WEFT_TEST_POSTGRES_URL: postgresql://corvidae:corvidae@postgres:5432/corvidae
+    steps:
+      - run: apt-get update && apt-get install -y --no-install-recommends git unzip make g++ python3
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ matrix.candidate.revision }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version-file: package.json
+      - name: Verify and install the exact candidate
+        env:
+          EXPECTED: ${{ matrix.candidate.revision }}
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          test "$(git rev-parse HEAD)" = "$EXPECTED"
+          test -z "$(git status --porcelain)"
+          git rev-parse HEAD 'HEAD^{tree}'
+          bun --version
+          bun install --frozen-lockfile
+
+      - name: Reproduce the named storage, Settings, shell and chat cases
+        shell: bash
+        run: |
+          set -eu
+          directory="$RUNNER_TEMP/controls"
+          mkdir -p "$directory"
+          git rev-parse HEAD 'HEAD^{tree}' > "$directory/identity"
+          export PLAYWRIGHT_JSON_OUTPUT_FILE="$directory/results.json"
+          result=0
+          bun applications/interborough/scripts/run-gated-browser-suite.ts tests/e2e/health-storage.spec.ts tests/e2e/settings-general.spec.ts tests/e2e/shell-chrome.spec.ts tests/e2e/chat-header.spec.ts --grep 'shortens a UUID in the table|keeps Human input above Main tabs with its whole touch target|on a tablet the current page gives way before the ancestor does|reads the context window and opens to its breakdown, at 1280 pixels' --trace=retain-on-failure --reporter=line,json > "$directory/output.log" 2>&1 || result=$?
+          cat "$directory/output.log"
+          printf '%s\n' "$result" > "$directory/exit"
+          exit "$result"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: ${{ !cancelled() }}
+        with:
+          name: exact-app-controls-${{ matrix.candidate.issue }}
+          path: ${{ runner.temp }}/controls
+          if-no-files-found: error
