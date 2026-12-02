@@ -116,6 +116,10 @@ export function formatPlan(plan: EvidencePlan): string {
   lines.push(
     `visual comparisons: ${plan.visual_comparisons.map(({ specification, reason }) => `${specification} (${reason})`).join(' ') || 'none'}`,
   );
+  for (const { route, data, unregistered } of plan.missing_visual_captures)
+    lines.push(
+      `missing registered capture: ${route} (data ${data}); outside the registry: ${unregistered.join(' ') || 'none'}`,
+    );
   lines.push(`requires_full_run: ${plan.requires_full_run}`);
   for (const { rule, path } of plan.full_run_rules) lines.push(`  ${path}: ${rule}`);
   return lines.join('\n');

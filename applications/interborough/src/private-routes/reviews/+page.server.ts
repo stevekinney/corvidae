@@ -1,7 +1,7 @@
 import { validatedReviewsTransport } from '@lostgradient/bureau-sdk/reviews';
 import type { ServerLoadEvent } from '@lostgradient/velveteen/server';
-import { bureauTransport } from '../../lib/bureau-transport.ts';
-import { principalQueryScope, resolveHostPrincipal } from '../../lib/scopes.svelte.ts';
+import { bureauTransport } from '~/src/lib/bureau-transport.ts';
+import { principalQueryScope, resolveHostPrincipal } from '~/src/lib/scopes.svelte.ts';
 
 const inputs = [
   { status: 'pending', limit: 100 },

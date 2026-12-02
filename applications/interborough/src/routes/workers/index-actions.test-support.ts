@@ -1,3 +1,4 @@
+import { ScriptedFetch } from '~/src/lib/workers-route.test-support.ts';
 import type {
   StandardTaskDiagnosticItem,
   TaskDiagnosticItem,
@@ -6,7 +7,6 @@ import type {
   WorkerDeploymentSummary,
   WorkerSummary,
 } from './worker-catalog-types.ts';
-import { ScriptedFetch } from './workers-route-test-support.test-support.ts';
 
 export function worker(overrides: Partial<WorkerSummary> = {}): WorkerSummary {
   return {

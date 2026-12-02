@@ -494,7 +494,7 @@ describe('a brief is lossless for the issue sections', () => {
       [
         '`testing/testing/src/design-review-geometry-probe.ts`',
         '`package.json`',
-        '`applications/interborough/src/app/copy/`',
+        '`applications/interborough/src/application/copy/`',
       ],
     ],
     [

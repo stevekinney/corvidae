@@ -12,14 +12,14 @@
   import { Plus } from '@lucide/svelte';
   import { createQuery } from '@tanstack/svelte-query';
 
-  import { AGENT_PAGE_COPY } from '../../app/copy/agents.ts';
-  import { listHooks } from '../../lib/bureau-hooks.ts';
-  import { classifyFault } from '../../lib/faults.ts';
-  import { queryKeys } from '../../lib/query.ts';
-  import { router } from '../../lib/router.svelte.ts';
-  import { HOOKS_COPY } from '../hooks/hook-copy.ts';
-  import HookRows from '../hooks/hook-rows.svelte';
-  import HooksUnavailable from '../hooks/hooks-unavailable.svelte';
+  import { AGENT_PAGE_COPY } from '~/src/application/copy/agents.ts';
+  import { listHooks } from '~/src/lib/bureau-hooks.ts';
+  import { classifyFault } from '~/src/lib/faults.ts';
+  import { queryKeys } from '~/src/lib/query.ts';
+  import { router } from '~/src/lib/router.svelte.ts';
+  import { HOOKS_COPY } from '~/src/routes/hooks/hook-copy.ts';
+  import HookRows from '~/src/routes/hooks/hook-rows.svelte';
+  import HooksUnavailable from '~/src/routes/hooks/hooks-unavailable.svelte';
   import AgentTabState from './agent-tab-state.svelte';
 
   interface Props {

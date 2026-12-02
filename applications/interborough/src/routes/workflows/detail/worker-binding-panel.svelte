@@ -21,16 +21,16 @@
     Section,
     Tooltip,
   } from '@lostgradient/cinder';
-  import type { WorkflowReadState as WorkflowState } from '../../../lib/client.ts';
+  import type { WorkflowReadState as WorkflowState } from '~/src/lib/client.ts';
   import { CircleAlert, Info } from '@lucide/svelte';
 
-  import { formatRelativeTime, truncateId } from '../../../lib/format/index.ts';
-  import WorkerInheritanceNote from '../../../lib/worker-inheritance-note.svelte';
+  import { formatRelativeTime, truncateId } from '~/src/lib/format/index.ts';
+  import WorkerInheritanceNote from '~/src/lib/worker-inheritance-note.svelte';
   import {
     explainWorkerBinding,
     overrideEligibility,
     readWorkflowWorkerState,
-  } from '../../../lib/workflow-worker-binding.ts';
+  } from '~/src/lib/workflow-worker-binding.ts';
 
   interface WorkerBindingPanelProps {
     readonly workflow: WorkflowState;

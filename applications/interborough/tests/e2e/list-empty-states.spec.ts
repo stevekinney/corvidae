@@ -5,7 +5,7 @@
  * box, with the page's own sidebar icon, buttons rather than text links, plain words held to about
  * 60 characters, and no count, search, filter or segments over nothing. Each page is read at 1920,
  * 1280, 768 and 375 pixels in both themes and captured for the design review; one more case per
- * width and theme measures the offset under the header across the pages. `src/app/list-page-empty.test.ts`
+ * width and theme measures the offset under the header across the pages. `src/application/list-page-empty.test.ts`
  * walks the same pages in-process and holds the list to the sidebar's.
  *
  * Every list is emptied by rewriting what the host answers: each Bureau `*.list` result (and the
@@ -16,12 +16,12 @@
 import type { Locator, Page, Route } from '@playwright/test';
 
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
-import { SAMPLE_TIME_ZONE } from '../../fixtures/sample-now.ts';
+import { SAMPLE_TIME_ZONE } from '~/fixtures/sample-now.ts';
 import {
   designReviewCaptureDirectory,
   designReviewColorScheme,
-} from '../../scripts/environment-configuration.ts';
-import { CHAT_COPY } from '../../src/app/copy/chat.ts';
+} from '~/scripts/environment-configuration.ts';
+import { CHAT_COPY } from '~/src/application/copy/chat.ts';
 import { isBureauCall } from './bureau-answer-support.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { E2E_BUREAU_URL, E2E_SHOWCASE_URL } from './e2e-constants.ts';

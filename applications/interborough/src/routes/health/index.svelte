@@ -11,16 +11,16 @@
   import { ErrorState } from '@lostgradient/cinder';
   import { createQuery, useQueryClient } from '@tanstack/svelte-query';
 
-  import { getConnection } from '../../app/connection.svelte.ts';
-  import { RETRY_LABEL } from '../../app/copy/views.ts';
-  import { getClient } from '../../lib/client.ts';
-  import { useFleetEventsLive } from '../../app/live-polling.svelte.ts';
-  import { HEALTH_RUNNING_RUNS_KEY } from '../../lib/live-source/cache-integration.ts';
-  import { readAttention } from '../../lib/bureau-attention.ts';
-  import { createBureauClient } from '../../lib/bureau-api.ts';
-  import { queryKeys } from '../../lib/query.ts';
-  import { getPrincipalStore, isForbidden, principalQueryScope } from '../../lib/scopes.svelte.ts';
-  import { waitingReviewsQuery } from '../reviews/reviews-data.ts';
+  import { getConnection } from '~/src/application/connection.svelte.ts';
+  import { RETRY_LABEL } from '~/src/application/copy/views.ts';
+  import { getClient } from '~/src/lib/client.ts';
+  import { useFleetEventsLive } from '~/src/application/live-polling.svelte.ts';
+  import { HEALTH_RUNNING_RUNS_KEY } from '~/src/lib/live-source/cache-integration.ts';
+  import { readAttention } from '~/src/lib/bureau-attention.ts';
+  import { createBureauClient } from '~/src/lib/bureau-api.ts';
+  import { queryKeys } from '~/src/lib/query.ts';
+  import { getPrincipalStore, isForbidden, principalQueryScope } from '~/src/lib/scopes.svelte.ts';
+  import { waitingReviewsQuery } from '~/src/routes/reviews/reviews-data.ts';
   import { aggregateInputFor, failedRecentlyFilter } from './health-counts.ts';
   import { parseWorkflowAggregateResult } from './aggregate-output.ts';
   import AdvancedDiagnostics from './advanced-diagnostics.svelte';
@@ -44,7 +44,7 @@
   import NeedsAttention from './needs-attention.svelte';
   import RecentActivity from './recent-activity.svelte';
   import { loadRecentActivity } from './recent-activity-data.ts';
-  import { latestStorageBytes } from '../storage/storage-size.ts';
+  import { latestStorageBytes } from '~/src/routes/storage/storage-size.ts';
   import { useStorageSizes } from './storage-sizes.svelte.ts';
 
   /** How long a first read is let to finish before anything is drawn for it (the loading rule). */

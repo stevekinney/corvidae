@@ -35,9 +35,9 @@
   import { createQuery } from '@tanstack/svelte-query';
   import { onDestroy } from 'svelte';
 
-  import { getClient } from '../../lib/client.ts';
-  import { PollingSource } from '../../lib/live-source/polling-source.svelte.ts';
-  import type { LiveSourceStatus } from '../../lib/live-source/types.ts';
+  import { getClient } from '~/src/lib/client.ts';
+  import { PollingSource } from '~/src/lib/live-source/polling-source.svelte.ts';
+  import type { LiveSourceStatus } from '~/src/lib/live-source/types.ts';
   import { fetchRawMetricsText } from './discovery-client.ts';
   import { metricPointValue, MetricsHistory, type MetricsSnapshotLike } from './metrics-history.ts';
   import QueryFaultBanner from './query-fault-banner.svelte';

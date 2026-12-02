@@ -7,7 +7,7 @@
    *   - `/schedules/<id>`             → one schedule
    *   - `/schedules/<id>/edit`        → the page that edits it
    */
-  import { router } from '../../lib/router.svelte.ts';
+  import { router } from '~/src/lib/router.svelte.ts';
   import NewSchedule from './new-schedule.svelte';
   import ScheduleDetail from './schedule-detail.svelte';
   import ScheduleEdit from './schedule-edit.svelte';

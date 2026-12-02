@@ -10,13 +10,9 @@
   import Trash2 from '@lucide/svelte/icons/trash-2';
   import { createMutation, createQuery, useQueryClient } from '@tanstack/svelte-query';
 
-  import { DATA_RETENTION_COPY } from '../../../app/copy/settings.ts';
-  import {
-    cleanUpNow,
-    getCleanUpStanding,
-    type HostCleanUpRun,
-  } from '../../../lib/host-clean-up.ts';
-  import { queryKeys } from '../../../lib/query.ts';
+  import { DATA_RETENTION_COPY } from '~/src/application/copy/settings.ts';
+  import { cleanUpNow, getCleanUpStanding, type HostCleanUpRun } from '~/src/lib/host-clean-up.ts';
+  import { queryKeys } from '~/src/lib/query.ts';
   import { descriptionWords, resultWords, scheduleWords } from './clean-up-words.ts';
 
   const copy = DATA_RETENTION_COPY.cleanUp;

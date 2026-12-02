@@ -11,11 +11,11 @@
   import { Alert, Select } from '@lostgradient/cinder';
   import { createQuery } from '@tanstack/svelte-query';
 
-  import { listAgents } from '../../lib/bureau-client.ts';
-  import type { HookEventKind, HookScopeKind } from '../../lib/bureau-hooks.ts';
-  import { listBureauSchedules } from '../../lib/bureau-schedules.ts';
-  import { queryKeys } from '../../lib/query.ts';
-  import { listWorkflowFiles } from '../../lib/workflow-files.ts';
+  import { listAgents } from '~/src/lib/bureau-client.ts';
+  import type { HookEventKind, HookScopeKind } from '~/src/lib/bureau-hooks.ts';
+  import { listBureauSchedules } from '~/src/lib/bureau-schedules.ts';
+  import { queryKeys } from '~/src/lib/query.ts';
+  import { listWorkflowFiles } from '~/src/lib/workflow-files.ts';
   import { HOOKS_COPY } from './hook-copy.ts';
   import type { HookFormState } from './hook-form-state.svelte.ts';
   import { isScopeKind, scopeKindsFor } from './hook-presentation.ts';

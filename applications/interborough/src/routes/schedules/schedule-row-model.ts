@@ -24,16 +24,16 @@ import {
 
 import type { ScheduleSummary } from '@lostgradient/weft';
 
-import { agentLabel } from '../../lib/agent-label.ts';
-import type { ScheduleAttention } from '../../lib/bureau-attention.ts';
-import type { AgentSummary } from '../../lib/bureau-client.ts';
+import { agentLabel } from '~/src/lib/agent-label.ts';
+import type { ScheduleAttention } from '~/src/lib/bureau-attention.ts';
+import type { AgentSummary } from '~/src/lib/bureau-client.ts';
 import {
   AGENT_RUN_TYPE,
   kindOf,
   type ScheduleKind,
   type ScheduleOverlay,
-} from '../../lib/schedule-kinds.ts';
-import type { WorkflowFileListing } from '../../lib/workflow-files.ts';
+} from '~/src/lib/schedule-kinds.ts';
+import type { WorkflowFileListing } from '~/src/lib/workflow-files.ts';
 import { cadenceText } from './schedule-cadence-text.ts';
 import { scheduleName } from './schedule-presentation.ts';
 

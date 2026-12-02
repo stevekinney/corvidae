@@ -16,14 +16,14 @@
 import type { Page, Route } from '@playwright/test';
 
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
-import { SAMPLE_NOW, SAMPLE_TIME_ZONE } from '../../fixtures/sample-now.ts';
+import { SAMPLE_NOW, SAMPLE_TIME_ZONE } from '~/fixtures/sample-now.ts';
 import {
   readSampleWorldRecords,
   type SampleWorldRecords,
-} from '../../fixtures/sample-world-records.ts';
-import { RUN_ATTENTION_COPY } from '../../src/app/copy/run-attention.ts';
-import type { TaskAttention } from '../../src/lib/bureau-tasks.ts';
-import { HEALTH_ATTENTION_COPY } from '../../src/routes/health/health-copy.ts';
+} from '~/fixtures/sample-world-records.ts';
+import { RUN_ATTENTION_COPY } from '~/src/application/copy/run-attention.ts';
+import type { TaskAttention } from '~/src/lib/bureau-tasks.ts';
+import { HEALTH_ATTENTION_COPY } from '~/src/routes/health/health-copy.ts';
 import { assertedWidths } from './asserted-widths.ts';
 import { isBureauCall } from './bureau-answer-support.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
@@ -410,11 +410,10 @@ test.describe('/runs: badges and the Needs attention chip (COR-2528)', () => {
           bar.getByRole('button', { name: new RegExp(`^${RUN_ATTENTION_COPY.filter}`) }),
         ).toHaveCount(0);
         await bar.getByRole('button', { name: 'Filter', exact: true }).click();
+        // The menu row is the checkbox itself: it toggles the filter directly.
         await page
-          .locator('.cinder-filter-bar__menu-row')
-          .filter({ hasText: RUN_ATTENTION_COPY.filter })
-          .click();
-        await page.locator('.cinder-filter-bar__menu input[type="checkbox"]').click();
+          .getByRole('checkbox', { name: new RegExp(`^${RUN_ATTENTION_COPY.filter}`) })
+          .check();
         await expect(page).toHaveURL(/[?&]attention=1(&|$)/);
         // While it is on, the row shows it as a removable chip.
         await expect(

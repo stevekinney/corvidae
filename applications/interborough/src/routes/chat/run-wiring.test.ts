@@ -24,7 +24,7 @@ import { describe, expect, test } from 'bun:test';
 
 import { RESUME_ROUND_CHANGED_MESSAGE } from '@lostgradient/bureau';
 import { quietFor, waitUntil, yieldEventLoopTurn } from '@lostgradient/testing/wait-until';
-import type { Fetcher } from '../../lib/bureau-client.ts';
+import type { Fetcher } from '~/src/lib/bureau-client.ts';
 import { assetsOf, messageAssetsOf } from './chat-assets.ts';
 import { AG_UI_PATH, createChatRunWiring, openingTurn } from './run-wiring.ts';
 

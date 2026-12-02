@@ -6,7 +6,7 @@
  */
 import type { WorkflowSummary } from '@lostgradient/weft';
 
-import type { MissedFire } from '../../lib/bureau-schedules.ts';
+import type { MissedFire } from '~/src/lib/bureau-schedules.ts';
 
 /** How many missed fires one read returns at most: the engine's own page (`SCHEDULE_MISSED_FIRE_LIMIT`). */
 export const SCHEDULE_MISSED_FIRE_LIMIT = 100;

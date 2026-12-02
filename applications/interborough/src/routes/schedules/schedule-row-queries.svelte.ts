@@ -11,9 +11,9 @@ import type { ScheduleSummary } from '@lostgradient/weft';
 
 import { createQuery, keepPreviousData } from '@tanstack/svelte-query';
 
-import { getClient } from '../../lib/client.ts';
-import { queryKeys } from '../../lib/query.ts';
-import type { ScheduleOverlay } from '../../lib/schedule-kinds.ts';
+import { getClient } from '~/src/lib/client.ts';
+import { queryKeys } from '~/src/lib/query.ts';
+import type { ScheduleOverlay } from '~/src/lib/schedule-kinds.ts';
 import {
   loadModelAgents,
   loadScheduleRowSources,

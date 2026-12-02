@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { routes, velveteenRouteId } from '../src/app/routes.ts';
+import { routes, velveteenRouteId } from '../src/application/routes.ts';
 import { UNOWNED_DOCUMENT_ROUTE } from '../src/host/native-document-path.ts';
 import { EXPLICIT_CODE_HIGHLIGHTER_CONDITION, wasmPlugin } from './browser-build.ts';
 
@@ -18,7 +18,7 @@ export async function buildNativeDocuments(
   await mkdir(scratch, { recursive: true });
   const routesDirectory = await mkdtemp(join(scratch, 'native-documents-'));
   try {
-    const nativeDocument = join(projectDirectory, 'src/app/native-document.svelte');
+    const nativeDocument = join(projectDirectory, 'src/application/native-document.svelte');
     await Bun.write(
       join(routesDirectory, '+layout.svelte'),
       `<script lang="ts">import NativeDocument from ${JSON.stringify(nativeDocument)};</script>\n<NativeDocument />\n`,

@@ -3,8 +3,8 @@ import { writeFileSync } from 'node:fs';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
-import { buildTestDocuments } from '../../src/host/build-info.test-support.ts';
-import { readSourceInfo } from '../../src/host/build-info.ts';
+import { buildTestDocuments } from '~/src/host/build-info.test-support.ts';
+import { readSourceInfo } from '~/src/host/build-info.ts';
 import { startConnectHost } from './connect-host.ts';
 
 const [directory, mode] = process.argv.slice(2);

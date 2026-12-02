@@ -10,7 +10,7 @@
 import type { Page } from '@playwright/test';
 
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
-import { A2A_COPY } from '../../src/app/copy/a2a.ts';
+import { A2A_COPY } from '~/src/application/copy/a2a.ts';
 import { captureClock } from './capture-clock.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { E2E_SHOWCASE_PORT, E2E_SHOWCASE_URL } from './e2e-constants.ts';
@@ -121,10 +121,10 @@ test.describe('Settings › A2A', () => {
     await checkA11y('settings a2a at 1280px');
     await captureAtEveryWidth(page, 'ready');
 
-    // Below 640px the navigation is a select under the heading Settings.
+    // Below 640px the select displays the current section.
     await resizeAndSettle(page, { width: 375, height: 900 });
-    await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible();
-    await expect(page.getByRole('combobox', { name: 'Section' })).toHaveValue('/settings/a2a');
+    await expect(page.getByRole('heading', { level: 1, name: 'A2A' })).toBeAttached();
+    await expect(page.getByRole('combobox', { name: 'Section' })).toHaveText('A2A');
     await resizeAndSettle(page, { width: 1280, height: 900 });
   });
 

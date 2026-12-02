@@ -13,7 +13,7 @@ import type {
 import type { ApprovalFact } from '@lostgradient/cinder';
 import { parkedHumanWait } from '@lostgradient/operative/human-wait-parks';
 
-import { CHAT_COPY } from '../../app/copy/chat.ts';
+import { CHAT_COPY } from '~/src/application/copy/chat.ts';
 import { continuesAfterDecision, type DecisionContext } from './approval-decision-words.ts';
 import {
   interruptedWords,

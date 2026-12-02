@@ -6,8 +6,8 @@
 import { fireEvent, render } from '@testing-library/svelte';
 import { afterEach, describe, expect, test } from 'bun:test';
 
-import ToastHost from '../../app/toast-host.svelte';
-import { createQueryClient, queryKeys } from '../../lib/query.ts';
+import ToastHost from '~/src/application/toast-host.svelte';
+import { createQueryClient, queryKeys } from '~/src/lib/query.ts';
 import HealthTab from './health-tab.svelte';
 import SystemRouteTestHarness from './system-route-test-harness.test-harness.svelte';
 import { realClient, ScriptedFetch } from './system-test-support.test-support.ts';
@@ -223,7 +223,7 @@ describe('HealthTab', () => {
     routeBaseline(scripted);
     scripted.routeJsonRpcMethod('weft.recover.all', { recovered: ['wf_1'] });
 
-    // `showToast` (`src/app/toast-host.svelte`, Foundation-frozen) no-ops
+    // `showToast` (`src/application/toast-host.svelte`, Foundation-frozen) no-ops
     // with a `console.error` when called with no `<ToastHost>` mounted —
     // correct in production (exactly one host is always mounted by the real
     // app shell) but this test's own mutation calls it in `onSuccess`, so a

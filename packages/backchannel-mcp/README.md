@@ -45,6 +45,79 @@ export const handler = createOperationHandler({
 
 The mount serves catalog tools and injected resources, including when its host runs on Cloudflare Workers. [`@lostgradient/bureau`](../bureau/README.md#mcp-adapter-cor-839-cor-910) is the consumer in this repository.
 
+## Serving over stdio
+
+A local agent such as Claude Code can launch an application as a child process and speak MCP over its stdin and stdout. `serveOperationMcpStdio(options)` from `@lostgradient/backchannel-mcp/stdio` serves the same `mcpExposable` operations as tools there, on the same protocol lanes as the HTTP mount, as newline-delimited JSON-RPC. It takes the `operations` and `host` that `createOperationHandler` takes, plus `serverInfo`. Each `tools/call` runs through the same catalog pipeline as on HTTP, with transport `mcp`, as `principal`; a refused or invalid call is a tool error result. A local child process has no request to authenticate, so `principal` defaults to `principalFromStdioLocal()`, which holds no scopes: an operation that requires a scope is refused unless you pass `principalFromStdioLocal(vocabulary)` with a vocabulary that grants it, or a principal of your own.
+
+The streams default to `process.stdin` and `process.stdout`; pass `input` and `output` to serve other Node streams. Only protocol frames are written to `output`, and the server's diagnostics go to stderr, so code the catalog runs must log to stderr, not stdout. The returned handle's `closed` promise settles when the input ends, and `close()` stops the server. This entry uses Node streams and runs under Node 22 or later and Bun; the package root stays free of them.
+
+```ts
+import {
+  createScopeVocabulary,
+  defineOperation,
+  principalFromStdioLocal,
+} from '@lostgradient/backchannel';
+import { serveOperationMcpStdio } from '@lostgradient/backchannel-mcp/stdio';
+import { z } from 'zod';
+
+const note = defineOperation({
+  name: 'notes.add',
+  mcpExposable: true,
+  summary: 'Add a note',
+  destructive: false,
+  inputSchema: z.object({ text: z.string() }),
+  outputSchema: z.object({ saved: z.boolean() }),
+  access: { kind: 'scoped', scopes: { kind: 'anyOf', scopes: ['notes:write'] } },
+  transports: { http: false, jsonRpcHttp: false, jsonRpcWebSocket: false, jsonRpcStdio: false },
+  unknownKeyPolicy: { http: 'reject', jsonRpc: 'reject' },
+  invoke: async () => ({ saved: true }),
+});
+
+export async function main(): Promise<void> {
+  const server = serveOperationMcpStdio({
+    operations: [note],
+    host: {},
+    serverInfo: { name: 'notes', version: '1.0.0' },
+    principal: principalFromStdioLocal(createScopeVocabulary(['notes:write'])),
+  });
+  await server.closed;
+}
+```
+
+## Velveteen
+
 For a Velveteen application, `mountCatalog` from `@lostgradient/backchannel-mcp/velveteen` registers the catalog, MCP endpoint and discovery routes together. Supply `basePath`, `publicOrigin`, the catalog operations and host, the application's `authenticateApi` function, and `mcp.serverInfo` with an authorization profile. `externalOAuth` from `@lostgradient/mcp/oauth` accepts an issuer, token verifier and current-principal resolver; the resolver returns the Backchannel `principal` and its `delegableScopes`. `hostedOAuth` accepts the application's session callbacks, OAuth store, default scopes and descriptions, and configures its issuer when the catalog starts. The resource URL includes the application's base path; its protected-resource metadata is served at the public root. A missing grantable scope receives an OAuth challenge, while a permanent policy denial remains a catalog fault.
+
+An application often protects a route that is not a catalog operation, such as a WebSocket that needs `events:receive`. Declare that scope with `mcp.additionalScopes`, a name-to-description map. It requires a hosted profile (`hostedOAuth`): a prebuilt authority with `additionalScopes` makes `mountCatalog` throw a `TypeError` at the call, as does a name equal to a catalog operation's scope, a name that is empty or outside the OAuth scope pattern, or an empty or whitespace description. `mountCatalog` passes the map to the profile's `configure` and lists the catalog's scopes then the additional names in the protected-resource metadata's `scopes_supported`. Because that list is also the allow-list `requireScopes` checks, `mcp.requiredScopes` may name an additional scope. A client holds an additional scope only when the principal's `delegableScopes` lists it, and it joins a client's starting scopes only when the profile's `defaultScopes` lists it. A grant's audience stays the MCP resource URL, so the application's own route checks scopes and audience itself. If you call the profile's `configure` again (for example to list connected apps), pass the same `additionalScopes`, or the grant is described by its bare scope name.
+
+`start()` returns `{ fetch, close, verifyAccessToken }`. Capture `verifyAccessToken` by wrapping the mount's `start`, and use it on the application's own route; it resolves the verified grant or `null`, and keeps working after `close()`, which only stops `fetch`.
+
+```ts
+import { mountCatalog } from '@lostgradient/backchannel-mcp/velveteen';
+
+declare const options: Parameters<typeof mountCatalog>[0];
+/** The MCP resource URL tokens are issued for, such as `https://example.com/mcp`. */
+declare const mcpResource: string;
+
+const mounts = mountCatalog({
+  ...options,
+  mcp: { ...options.mcp, additionalScopes: { 'events:receive': 'Receive events' } },
+});
+const mount = mounts[options.basePath]!;
+let verifyAccessToken: ReturnType<typeof mount.start>['verifyAccessToken'] | undefined;
+export const wrapped = {
+  ...mount,
+  start(base: string) {
+    const service = mount.start(base);
+    verifyAccessToken = service.verifyAccessToken;
+    return service;
+  },
+};
+export async function mayReceiveEvents(token: string) {
+  const grant = await verifyAccessToken?.(token);
+  // The verifier checks the issuer and the grant, not the audience: check it here too.
+  return grant?.audience === mcpResource && grant.scopes.includes('events:receive');
+}
+```
 
 By default the MCP resource is `<base><basePath>/mcp`. Set `mcp.path` (for example `mcp: { serverInfo, authorization, path: '/mcp' }`) to serve it at a root-level path instead, such as `/mcp`, while the catalog stays mounted under its own `basePath`. The value is the full public path: it is not prefixed with the application base path, and it must have at least one segment, with no trailing slash, query, fragment, backslash, or `.` or `..` segment. Otherwise `mountCatalog` throws `TypeError('Invalid MCP resource path')`. The protected-resource metadata, the challenge and the audience a grant must carry follow it, so a grant for `/mcp` is accepted at `/mcp` and one for the old `<base><basePath>/mcp` is refused. In this mode MCP is served only at `path`, and the old `<base><basePath>/mcp` form answers 404. Velveteen refuses a path that overlaps another mount, the hosted issuer's `/oauth` routes or its reserved `/_remote` and `/_assets` paths when the application starts. The REST and JSON-RPC routes stay under `basePath`.

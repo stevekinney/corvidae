@@ -30,7 +30,7 @@
     type FilterSegment,
   } from '@lostgradient/cinder';
 
-  import { GOALS_COPY } from '../../app/copy/goals.ts';
+  import { GOALS_COPY } from '~/src/application/copy/goals.ts';
 
   interface Props {
     /** The segments, without counts: each is drawn with a placeholder where its count will be. */
@@ -92,6 +92,7 @@
   />
 {/if}
 <Skeleton
+  class="ib-spaced-loading-placeholder"
   label={GOALS_COPY.loading}
   delay={GOAL_LOADING_DELAY_MILLISECONDS}
   stillLoadingAfter={GOAL_STILL_LOADING_MILLISECONDS}

@@ -9,16 +9,16 @@ import { HttpClient } from '@lostgradient/weft';
 import { cleanup, fireEvent, render, waitFor, within } from '@testing-library/svelte';
 import { afterEach, describe, expect, test } from 'bun:test';
 
-import { chooseFilterOption } from '../../../tests/dom.test-support.ts';
-import RouteOutletHarness from '../../app/shell/route-outlet.test-harness.svelte';
-import { installBureauStub, type BureauStub } from '../../lib/bureau-stub.test-support.ts';
-import { AUTHORIZATION_SCOPES } from '../../lib/scopes.svelte.ts';
-import { landAt } from '../chat/pages.test-support.ts';
+import RouteOutletHarness from '~/src/application/shell/route-outlet.test-harness.svelte';
+import { installBureauStub, type BureauStub } from '~/src/lib/bureau-stub.test-support.ts';
 import {
   installFakePluginHost,
   type FakePluginHost,
   type PluginFixture,
-} from '../settings/plugins/plugins-host.test-support.ts';
+} from '~/src/lib/plugins-host.test-support.ts';
+import { landAt } from '~/src/lib/route-component.test-support.ts';
+import { AUTHORIZATION_SCOPES } from '~/src/lib/scopes.svelte.ts';
+import { chooseFilterOption } from '~/tests/dom.test-support.ts';
 import { HOOKS_COPY } from './hook-copy.ts';
 
 let stub: BureauStub | undefined;

@@ -157,13 +157,15 @@
       </td>
     {:else}
       <td class="cinder-table__cell cinder-table__cell--selection">
-        <input
-          type="checkbox"
-          class="cinder-table__selection-checkbox"
-          checked={selected}
-          aria-label={selectionLabel}
-          onchange={handleRowChange}
-        />
+        <label class="cinder-table__selection-hit">
+          <input
+            type="checkbox"
+            class="cinder-table__selection-checkbox"
+            checked={selected}
+            aria-label={selectionLabel}
+            onchange={handleRowChange}
+          />
+        </label>
       </td>
     {/if}
   {/if}

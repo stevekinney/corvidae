@@ -5,8 +5,8 @@
  */
 import { formatDateTime, formatTimeZoneLabel } from '@lostgradient/cinder';
 
-import { DATA_RETENTION_COPY } from '../../../app/copy/settings.ts';
-import type { HostCleanUpRun, HostCleanUpStanding } from '../../../lib/host-clean-up.ts';
+import { DATA_RETENTION_COPY } from '~/src/application/copy/settings.ts';
+import type { HostCleanUpRun, HostCleanUpStanding } from '~/src/lib/host-clean-up.ts';
 
 const copy = DATA_RETENTION_COPY.cleanUp;
 

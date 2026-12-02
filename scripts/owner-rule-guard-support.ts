@@ -90,12 +90,43 @@ export function allowlistRaises(
     );
 }
 
-/** The allowlist at `path` on `origin/main`, or `null` when the file is new or there is no `origin/main`. */
+/**
+ * The files `git` sees renamed between `origin/main` and the working tree, from the old path to the
+ * new one. An allowlist keyed by path must follow its file across a rename, or the move reads as a
+ * new entry above the baseline's zero.
+ */
+export function renamesSinceBase(): ReadonlyMap<string, string> {
+  const renames = new Map<string, string>();
+  const shown = Bun.spawnSync(['git', 'diff', '--name-status', '--find-renames', 'origin/main'], {
+    cwd: repositoryRoot,
+  });
+  if (shown.exitCode !== 0) return renames;
+  for (const line of shown.stdout.toString().split('\n')) {
+    const [status, from, to] = line.split('\t');
+    if (status?.startsWith('R') && from !== undefined && to !== undefined) renames.set(from, to);
+  }
+  return renames;
+}
+
+/** A baseline allowlist with each renamed file's entry moved to the file's new path. */
+export function followRenames(
+  baseline: CountAllowlist,
+  renames: ReadonlyMap<string, string>,
+): CountAllowlist {
+  const followed: Record<string, number> = {};
+  for (const [file, count] of Object.entries(baseline)) followed[renames.get(file) ?? file] = count;
+  return followed;
+}
+
+/**
+ * The allowlist at `path` on `origin/main`, following renames since, or `null` when the file is new
+ * or there is no `origin/main`.
+ */
 export function baselineAllowlist(path: string): CountAllowlist | null {
   const shown = Bun.spawnSync(['git', 'show', `origin/main:${path}`], { cwd: repositoryRoot });
   if (shown.exitCode !== 0) return null;
   try {
-    return JSON.parse(shown.stdout.toString()) as CountAllowlist;
+    return followRenames(JSON.parse(shown.stdout.toString()) as CountAllowlist, renamesSinceBase());
   } catch {
     return null;
   }

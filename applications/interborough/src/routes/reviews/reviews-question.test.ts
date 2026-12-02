@@ -9,16 +9,16 @@ import { cleanup, fireEvent, render, waitFor } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, jest, test } from 'bun:test';
 import { Window } from 'happy-dom';
 
-import { REVIEWS_COPY } from '../../app/copy/reviews.ts';
-import { setAnswerUndoMilliseconds } from '../../lib/answer-undo.ts';
-import { humanWaitFixture } from '../../lib/bureau-fixtures.test-support.ts';
+import { REVIEWS_COPY } from '~/src/application/copy/reviews.ts';
+import { setAnswerUndoMilliseconds } from '~/src/lib/answer-undo.ts';
+import { humanWaitFixture } from '~/src/lib/bureau-fixtures.test-support.ts';
 import {
   emptyBureauWorld,
   installBureauWorld,
   type BureauWorldStub,
-} from '../../lib/bureau-world.test-support.ts';
-import { router } from '../../lib/router.svelte.ts';
-import { AUTHORIZATION_SCOPES } from '../../lib/scopes.svelte.ts';
+} from '~/src/lib/bureau-world.test-support.ts';
+import { router } from '~/src/lib/router.svelte.ts';
+import { AUTHORIZATION_SCOPES } from '~/src/lib/scopes.svelte.ts';
 import Harness from './reviews-shell.test-harness.svelte';
 
 let stub: BureauWorldStub | undefined;

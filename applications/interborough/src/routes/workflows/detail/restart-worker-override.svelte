@@ -24,17 +24,17 @@
   import { Button, Checkbox, DescriptionList, Tooltip } from '@lostgradient/cinder';
   import { createMutation } from '@tanstack/svelte-query';
   import type { WorkerStartOverridePreview } from '@lostgradient/weft';
-  import type { WorkflowReadState as WorkflowState } from '../../../lib/client.ts';
+  import type { WorkflowReadState as WorkflowState } from '~/src/lib/client.ts';
   import { onDestroy } from 'svelte';
 
-  import { formatRelativeTime } from '../../../lib/format/index.ts';
-  import { getPrincipalStore, scopeGate } from '../../../lib/scopes.svelte.ts';
-  import WorkerInheritanceNote from '../../../lib/worker-inheritance-note.svelte';
+  import { formatRelativeTime } from '~/src/lib/format/index.ts';
+  import { getPrincipalStore, scopeGate } from '~/src/lib/scopes.svelte.ts';
+  import WorkerInheritanceNote from '~/src/lib/worker-inheritance-note.svelte';
   import {
     explainWorkerBinding,
     overrideEligibility,
     readWorkflowWorkerState,
-  } from '../../../lib/workflow-worker-binding.ts';
+  } from '~/src/lib/workflow-worker-binding.ts';
   import { TickingClock } from './ticking-clock.svelte.ts';
   import { describeOverrideFault, type WorkerOverrideClient } from './worker-override.ts';
 

@@ -6,7 +6,7 @@
    */
   import { Badge, EmptyState, Skeleton } from '@lostgradient/cinder';
 
-  import type { RegistrySnapshotSource } from '../system/registry-view.ts';
+  import type { RegistrySnapshotSource } from '~/src/routes/system/registry-view.ts';
   import { verifyWorkerContracts } from './contract-verification.ts';
   import { trackRegistryActivityHashes } from './registry-activity-hashes.svelte.ts';
   import VerificationCommandsPanel from './verification-commands-panel.svelte';

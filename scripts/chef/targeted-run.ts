@@ -83,6 +83,7 @@ import {
 } from './targeted-inputs.ts';
 import {
   computeEvidencePlan,
+  type MissingCapture,
   oneWayDoorMatches,
   type VisualComparison,
   wholeSuiteMatches,
@@ -134,10 +135,13 @@ function bindingProblem(binding: VerificationBinding): string | undefined {
 
 /**
  * The full sharded run. A plan that requires one dispatches this, never `targeted-checks.yml`. With
- * a binding it carries the three inputs a delivery request pins (`main.yml` `on.workflow_dispatch`).
+ * a binding it carries the three inputs a delivery request pins (`main.yml` `on.workflow_dispatch`)
+ * and leaves the nightly-only suites to the nightly (owner decision, 2026-12-01). Without one it is
+ * the run a one-way door or whole-suite plan asked for, so it sets `heavy_suites` and runs them.
  */
 export function buildFullRunCommand(ref: string, binding?: VerificationBinding): string[] {
   const command = ['gh', 'workflow', 'run', 'main.yml', '--ref', ref];
+  if (binding === undefined) command.push('-f', 'heavy_suites=true');
   if (binding !== undefined)
     command.push(
       '-f',
@@ -368,11 +372,19 @@ function runTargeted(
   const notes: string[] = [];
   let inputs = explicit;
   let visualComparisons: VisualComparison[] = [];
+  let missingCaptures: MissingCapture[] = [];
   let requiresFullRun = [...oneWayDoorMatches(allChanged), ...wholeSuiteMatches(allChanged)];
   let fullDispatch = false;
   if (!given) {
     const plan = computeEvidencePlan(changed, dependencies.context(dependencies.knownSlugs()));
     visualComparisons = plan.visual_comparisons;
+    // A comparison needs a specification the hosted capture registry lists. Say so now, before any
+    // hosted comparison is requested, rather than after the workflow rejects the name.
+    missingCaptures = plan.missing_visual_captures;
+    for (const { route, data, unregistered } of missingCaptures)
+      notes.push(
+        `no registered capture renders ${route} (data ${data}): a hosted comparison cannot be planned for it; outside the registry: ${unregistered.join(' ') || 'none'}`,
+      );
     requiresFullRun = [...requiresFullRun, ...plan.full_run_rules];
     const mapped = inputsFromPlan(plan);
     // A plan that needs a one-way-door check, the whole Interborough suite or every fixture slug
@@ -478,6 +490,7 @@ function runTargeted(
           command,
           requiresFullRun: requiresFullRun.length > 0,
           visualComparisons,
+          missingCaptures,
         })
       : text,
     notes,

@@ -11,9 +11,9 @@ import {
   type AgentDefinitionInput,
   type AgentDetail,
   type AgentOverridesState,
-} from '../../lib/agent-definitions.ts';
-import { readyAgent } from '../../lib/bureau-stub.test-support.ts';
-import { installFetchImplementation } from '../../lib/live-source/fetch.test-support.ts';
+} from '~/src/lib/agent-definitions.ts';
+import { readyAgent } from '~/src/lib/bureau-stub.test-support.ts';
+import { installFetchImplementation } from '~/src/lib/live-source/fetch.test-support.ts';
 import {
   AgentOverridesBinding,
   isOverridable,

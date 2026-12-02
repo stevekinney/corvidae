@@ -13,10 +13,10 @@ import {
   type ChatReplyDetailsLabels,
 } from '@lostgradient/chat';
 
-import { CHAT_COPY } from '../../app/copy/chat.ts';
-import { COST_COPY } from '../../app/copy/cost.ts';
-import type { TaskStep } from '../../lib/bureau-tasks.ts';
-import { formatCost } from '../../lib/format/cost.ts';
+import { CHAT_COPY } from '~/src/application/copy/chat.ts';
+import { COST_COPY } from '~/src/application/copy/cost.ts';
+import type { TaskStep } from '~/src/lib/bureau-tasks.ts';
+import { formatCost } from '~/src/lib/format/cost.ts';
 import type { RunUsage } from './run-wiring.ts';
 
 const COPY = CHAT_COPY.replyDetails;

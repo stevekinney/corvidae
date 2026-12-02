@@ -104,6 +104,7 @@
         "scripts/**/*.ts",
         "!src/**/*.test.ts!",
         "!src/node-runtime.test-support.ts!",
+        "!src/rendering/remote-images.test-support.ts!",
         "!src/**/*.spec.ts!",
         "!src/**/*.fixture.svelte!",
         "!src/**/*.bench.ts!"
@@ -330,7 +331,8 @@
         "**/*.fixture.svelte",
         "**/*.playwright.ts",
         "**/*.spec.ts",
-        "src/workerd-fixture.ts"
+        "src/workerd-fixture.ts",
+        "src/stdio-fixture.ts"
       ],
       "project": [
         "src/**/*.ts!",
@@ -338,7 +340,9 @@
         "!src/**/*.test.ts!",
         "!src/**/*.spec.ts!",
         "!src/**/*.fixture.svelte!",
-        "!src/**/*.bench.ts!"
+        "!src/**/*.bench.ts!",
+        "!src/stdio-fixture.ts!",
+        "!src/**/*.test-support.ts!"
       ]
     },
     "packages/backchannel-svelte": {
@@ -513,6 +517,9 @@
         "src/fixtures/*.workerd-suite.ts",
         "src/fixtures/*.workerd-host.ts",
         "src/fixtures/counter-durable-object.ts",
+        "src/fixtures/runtime-messages.ts",
+        "src/fixtures/durable-object-fixtures.ts",
+        "src/fixtures/uninstrumented-worker.ts",
         "src/fixtures/fixture-dependency-substitute.ts",
         "src/fixtures/environment-configuration.ts",
         "src/in-isolate/bun-test-standin.ts!",
@@ -520,6 +527,9 @@
         "scripts/test-consumer.ts!"
       ],
       "project": ["src/**/*.ts!", "!src/**/*.test.ts!", "scripts/**/*.ts"]
+    },
+    "packages/storage-cloudflare": {
+      "entry": ["src/fixtures/*.workerd-suite.ts", "src/fixtures/sql-object.ts"]
     },
     "testing/browser-fixtures": {
       "entry": [
@@ -560,7 +570,7 @@
         "scripts/build-native-documents.ts!",
         "scripts/build.ts!",
         "scripts/startup-process-control.ts",
-        "src/app/native-document.svelte!",
+        "src/application/native-document.svelte!",
         "src/private-routes/**/+layout.server.ts!",
         "src/private-routes/**/+layout.svelte!",
         "src/private-routes/**/+page.svelte!",

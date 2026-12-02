@@ -1,7 +1,7 @@
 /**
  * A fault's remediation and Retry (COR-2560), on the two ways a screen draws a classified fault on
  * Cinder's `ErrorState`: the Hooks list's failed first load (an `ErrorState` of the page whose
- * description says what failed) and the Reviews page's fault row (`src/app/fault-error-state.svelte`,
+ * description says what failed) and the Reviews page's fault row (`src/application/fault-error-state.svelte`,
  * the row the fault boundary and every query fault banner share). Either way the fault's
  * `remediation` is its own line under the description, never the heading, and Retry is offered
  * unless the fault says `retryable: false`.
@@ -21,8 +21,8 @@
 import type { Locator, Page } from '@playwright/test';
 
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
-import { SAMPLE_NOW, SAMPLE_TIME_ZONE } from '../../fixtures/sample-now.ts';
-import { readSampleWorldRecords } from '../../fixtures/sample-world-records.ts';
+import { SAMPLE_NOW, SAMPLE_TIME_ZONE } from '~/fixtures/sample-now.ts';
+import { readSampleWorldRecords } from '~/fixtures/sample-world-records.ts';
 import { assertedWidths } from './asserted-widths.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { E2E_SHOWCASE_URL } from './e2e-constants.ts';

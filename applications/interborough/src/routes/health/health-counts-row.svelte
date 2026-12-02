@@ -10,7 +10,7 @@
    */
   import { Statistic } from '@lostgradient/cinder';
 
-  import { countsWorthShowing } from '../../lib/worth-showing.ts';
+  import { countsWorthShowing } from '~/src/lib/worth-showing.ts';
   import { HEALTH_COUNTS_COPY as copy } from './health-copy.ts';
   import type { HealthCount } from './health-overview-data.ts';
 

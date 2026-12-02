@@ -235,7 +235,7 @@ export function captureScope(
 
 /** Git observations for an interface diff and a candidate with a concrete schedule witness. */
 export function comparisonAnswers(base: string, head: string, paths: string[]) {
-  const routes = 'applications/interborough/src/app/routes.ts';
+  const routes = 'applications/interborough/src/application/routes.ts';
   const names = (paths: string[]) => reply(paths.map((path) => `${path}\0`).join(''));
   const specs = [COMPARISON_SPEC, COMPARISON_OTHER_SPEC, COMPARISON_PANEL_SPEC];
   return {
@@ -246,7 +246,14 @@ export function comparisonAnswers(base: string, head: string, paths: string[]) {
     [`merge-base --is-ancestor ${base} ${base}`]: reply(),
     [`diff --name-only -z --no-renames ${base} ${head}`]: names(paths),
     [`ls-tree -r --name-only -z ${head}`]: names([
-      ...new Set([...paths, routes, COMPARISON_SPEC, COMPARISON_OTHER_SPEC, COMPARISON_PANEL_SPEC]),
+      ...new Set([
+        ...paths,
+        routes,
+        CAPTURE_PRODUCER,
+        COMPARISON_SPEC,
+        COMPARISON_OTHER_SPEC,
+        COMPARISON_PANEL_SPEC,
+      ]),
     ]),
     [`show ${head}:${routes}`]: reply(
       "pattern: '/schedules', load: () => import('../routes/schedules/page.svelte'),",
@@ -254,8 +261,12 @@ export function comparisonAnswers(base: string, head: string, paths: string[]) {
     [`show ${head}:${COMPARISON_SPEC}`]: reply(
       "captureForDesignReview(page, { route: '/schedules' })",
     ),
-    [`show ${head}:${COMPARISON_OTHER_SPEC}`]: reply("page.goto('/health')"),
-    [`show ${head}:${COMPARISON_PANEL_SPEC}`]: reply("page.goto('/reviews')"),
+    [`show ${head}:${COMPARISON_OTHER_SPEC}`]: reply(
+      "captureForDesignReview(page, { route: '/health' })",
+    ),
+    [`show ${head}:${COMPARISON_PANEL_SPEC}`]: reply(
+      "captureForDesignReview(page, { route: '/reviews' })",
+    ),
     ...Object.fromEntries(
       paths.filter((path) => path !== routes).map((path) => [`show ${head}:${path}`, reply()]),
     ),
@@ -319,7 +330,7 @@ export function focusedFixtureEvidence(base: string, head: string, path: string)
       renders: { before: fixtureRender(base), after: fixtureRender(head) },
     },
   };
-  const routes = 'applications/interborough/src/app/routes.ts';
+  const routes = 'applications/interborough/src/application/routes.ts';
   const specs = [COMPARISON_SPEC, COMPARISON_OTHER_SPEC, COMPARISON_PANEL_SPEC];
   const names = (paths: string[]) => reply(paths.map((entry) => `${entry}\0`).join(''));
   const answers = {

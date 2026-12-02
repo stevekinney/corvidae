@@ -5,8 +5,8 @@
  */
 import { describe, expect, test } from 'bun:test';
 
-import type { AttentionItem } from '../../lib/bureau-attention.ts';
-import type { AuditRecord } from '../../lib/bureau-audit.ts';
+import type { AttentionItem } from '~/src/lib/bureau-attention.ts';
+import type { AuditRecord } from '~/src/lib/bureau-audit.ts';
 import { activityTime, joinWords } from './health-times.ts';
 import { loadRecentActivity } from './recent-activity-data.ts';
 import { activityLines, lookupsFor, type ActivitySources } from './recent-activity.ts';

@@ -1016,6 +1016,55 @@ describe('primary-lighter', () => {
   });
 });
 
+describe('table details and selection tint', () => {
+  const detail = { name: 'tr.review', height: 100, peerMedian: 30, hasHeading: false, buttons: 2 };
+  const selected = {
+    name: 'li.selected',
+    height: 40,
+    siblingMedian: 20,
+    background: 'rgb(230, 240, 255)',
+    regions: [{ name: 'aside.review', height: 80 }],
+  };
+
+  test('passes exact threshold heights and a tall row with only one button', () => {
+    expect(
+      audit(
+        facts({
+          detailRows: [
+            { ...detail, height: 90 },
+            { ...detail, buttons: 1 },
+          ],
+          selectedRows: [selected],
+        }),
+        capture(),
+      ),
+    ).toEqual([]);
+  });
+
+  test('reports a tall detail row and a panel sharing a selection tint', () => {
+    const found = audit(
+      facts({
+        detailRows: [detail],
+        selectedRows: [{ ...selected, regions: [{ name: 'aside.review', height: 120 }] }],
+      }),
+      capture(),
+    );
+    expect(rules(found)).toEqual(['detail-in-table', 'selection-region']);
+    const report = renderGeometryReport(consolidateFindings(found), {
+      captures: 1,
+      measured: 1,
+      coarse: 0,
+      unscaled: 0,
+    });
+    expect(report).toContain('## Details expanded inside table rows');
+    expect(report).toContain('100px tall, other body rows have a 30px median, contains 2 buttons');
+    expect(report).toContain('## Selection tint covering a region');
+    expect(report).toContain(
+      '120px tall, selected row is 40px tall, both backgrounds are rgb(230, 240, 255)',
+    );
+  });
+});
+
 // Last in the file on purpose: it reads what every test above fired.
 describe('every rule', () => {
   test('is broken by some set of facts in this file, so none passes only because it cannot fail', () => {

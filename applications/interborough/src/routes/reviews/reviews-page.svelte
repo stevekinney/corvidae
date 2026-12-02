@@ -21,23 +21,26 @@
   import { activateResource } from '@lostgradient/backchannel-svelte';
   import { HttpClientError } from '@lostgradient/weft/client';
   import { onMount } from 'svelte';
-  import { useBureauEventsLive, useFleetEventsLive } from '../../app/live-polling.svelte.ts';
-  import { invalidateReviewQueries } from '../../lib/review-queries.ts';
+  import {
+    useBureauEventsLive,
+    useFleetEventsLive,
+  } from '~/src/application/live-polling.svelte.ts';
+  import { invalidateReviewQueries } from '~/src/lib/review-queries.ts';
 
-  import { REVIEWS_COPY } from '../../app/copy/reviews.ts';
+  import { REVIEWS_COPY } from '~/src/application/copy/reviews.ts';
   import {
     isReviewNoLongerWaiting,
     listChatAccessRequests,
     resolveChatAccessRequest,
     type BureauHumanWait,
-  } from '../../lib/bureau-reviews.ts';
-  import { answerRefusalIssues, taskAnswerText } from '../../lib/bureau-tasks.ts';
-  import { getClient } from '../../lib/client.ts';
-  import { combinePages } from '../../lib/combine-pages.ts';
-  import { faultTreatment } from '../../lib/faults.ts';
-  import { createPendingCommandKey } from '../../lib/pending-command-key.ts';
-  import { reviewsNavigation } from '../../lib/reviews-navigation.ts';
-  import { getPrincipalStore, principalQueryScope, scopeGate } from '../../lib/scopes.svelte.ts';
+  } from '~/src/lib/bureau-reviews.ts';
+  import { answerRefusalIssues, taskAnswerText } from '~/src/lib/bureau-tasks.ts';
+  import { getClient } from '~/src/lib/client.ts';
+  import { combinePages } from '~/src/lib/combine-pages.ts';
+  import { faultTreatment } from '~/src/lib/faults.ts';
+  import { createPendingCommandKey } from '~/src/lib/pending-command-key.ts';
+  import { reviewsNavigation } from '~/src/lib/reviews-navigation.ts';
+  import { getPrincipalStore, principalQueryScope, scopeGate } from '~/src/lib/scopes.svelte.ts';
   import QueryFaultBanner from './query-fault-banner.svelte';
   import type { ReviewDecisionSubmission } from './review-decision-form.svelte';
   import { doneItems, inboxKey, waitingItems } from './review-items.ts';
@@ -211,7 +214,7 @@
   // The opaque durable id identifies the exact pending request shown in this row.
   const chatRequestKey = (requestId: string) => requestId;
   async function resolveChatRequest(
-    request: import('../../lib/bureau-reviews.ts').ChatAccessRequest,
+    request: import('~/src/lib/bureau-reviews.ts').ChatAccessRequest,
     decision: 'grant' | 'deny',
   ): Promise<void> {
     if (resolvingChatRequest !== undefined) return;

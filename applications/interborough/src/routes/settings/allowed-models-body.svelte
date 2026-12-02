@@ -25,11 +25,11 @@
   import { createMutation, createQuery, useQueryClient } from '@tanstack/svelte-query';
   import { onDestroy, onMount, untrack } from 'svelte';
 
-  import { ALLOWED_MODELS_COPY as copy } from '../../app/copy/models.ts';
-  import { EFFORT_LABELS } from '../../app/copy/agents.ts';
-  import { SETTINGS_COPY } from '../../app/copy/settings.ts';
-  import { HostRestartFlow } from '../../app/restart/host-restart-flow.svelte.ts';
-  import { dismissToast, showToast } from '../../app/toast-host.svelte';
+  import { ALLOWED_MODELS_COPY as copy } from '~/src/application/copy/models.ts';
+  import { EFFORT_LABELS } from '~/src/application/copy/agents.ts';
+  import { SETTINGS_COPY } from '~/src/application/copy/settings.ts';
+  import { HostRestartFlow } from '~/src/application/restart/host-restart-flow.svelte.ts';
+  import { dismissToast, showToast } from '~/src/application/toast-host.svelte';
   import {
     getSettings,
     settingsFaultOf,
@@ -37,12 +37,12 @@
     type SettingKeyState,
     type SettingsSchema,
     type SettingsSnapshot,
-  } from '../../lib/bureau-settings.ts';
-  import { getProviders, type ProviderModel } from '../../lib/host-providers.ts';
-  import { phoneViewport } from '../../lib/phone-viewport.svelte.ts';
-  import { queryKeys } from '../../lib/query.ts';
-  import { router } from '../../lib/router.svelte.ts';
-  import { shortcuts } from '../../lib/shortcuts.ts';
+  } from '~/src/lib/bureau-settings.ts';
+  import { getProviders, type ProviderModel } from '~/src/lib/host-providers.ts';
+  import { phoneViewport } from '~/src/lib/phone-viewport.svelte.ts';
+  import { queryKeys } from '~/src/lib/query.ts';
+  import { router } from '~/src/lib/router.svelte.ts';
+  import { shortcuts } from '~/src/lib/shortcuts.ts';
   import {
     changedChoices,
     committedPolicy,

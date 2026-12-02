@@ -1,7 +1,7 @@
 <script lang="ts">
   /**
    * `/workflows/:workflow`: one workflow type, in four tabs. The header says whether it is healthy
-   * at a glance: its title with its identifier, a status only when it is paused or cannot load,
+   * at a glance: its display title, a status only when it is paused or cannot load,
    * what it is for, what starts it, when it last ran and how that ended, and its file and schedule.
    * Overview leads with its steps (for a file) and its input and output. Code is the file's source,
    * or, for a type code defined, the description and contract it registered. Runs is its newest
@@ -43,18 +43,18 @@
     CONNECTION_RETRY_LABEL,
     connectionBannerPreset,
     getConnection,
-  } from '../../app/connection.svelte.ts';
-  import { usePageLabel } from '../../app/breadcrumbs.svelte.ts';
-  import { RETRY_LABEL } from '../../app/copy/views.ts';
-  import { WORKFLOW_COPY } from '../../app/copy/workflows.ts';
-  import { restartActivity } from '../../app/restart/host-restart-flow.svelte.ts';
-  import { showToast } from '../../app/toast-host.svelte';
-  import { agentFaultOf, type AgentFault } from '../../lib/agent-definitions.ts';
-  import { agentLabel } from '../../lib/agent-label.ts';
-  import { getClient } from '../../lib/client.ts';
-  import { getHostPaths, workflowRelativePath } from '../../lib/host-paths.ts';
-  import { queryKeys, workflowViewInstance } from '../../lib/query.ts';
-  import { router, scheduleDetailPath, workflowRunPath } from '../../lib/router.svelte.ts';
+  } from '~/src/application/connection.svelte.ts';
+  import { usePageLabel } from '~/src/application/breadcrumbs.svelte.ts';
+  import { RETRY_LABEL } from '~/src/application/copy/views.ts';
+  import { WORKFLOW_COPY } from '~/src/application/copy/workflows.ts';
+  import { restartActivity } from '~/src/application/restart/host-restart-flow.svelte.ts';
+  import { showToast } from '~/src/application/toast-host.svelte';
+  import { agentFaultOf, type AgentFault } from '~/src/lib/agent-definitions.ts';
+  import { agentLabel } from '~/src/lib/agent-label.ts';
+  import { getClient } from '~/src/lib/client.ts';
+  import { getHostPaths, workflowRelativePath } from '~/src/lib/host-paths.ts';
+  import { queryKeys, workflowViewInstance } from '~/src/lib/query.ts';
+  import { router, scheduleDetailPath, workflowRunPath } from '~/src/lib/router.svelte.ts';
   import {
     availableActions,
     awaitedSignals,
@@ -63,14 +63,14 @@
     resolveWorkflow,
     startingSchedules,
     type WorkflowResolution,
-  } from '../../lib/workflow-catalog.ts';
+  } from '~/src/lib/workflow-catalog.ts';
   import {
     internalWorkflowsPath,
     workflowEditJsonPath,
     workflowEditPath,
     workflowRunSetupPath,
     workflowTypePath,
-  } from '../../lib/workflow-type-paths.ts';
+  } from '~/src/lib/workflow-type-paths.ts';
   import {
     deleteWorkflowFile,
     getWorkflowRevisionSummary,
@@ -81,13 +81,13 @@
     pauseWorkflowFile,
     resumeWorkflowFile,
     type WorkflowListener,
-  } from '../../lib/workflow-files.ts';
-  import { listContributedKinds } from '../../lib/bureau-plugin-kinds.ts';
-  import { kindPlugin } from '../../lib/plugin-title.ts';
-  import { usePluginTitle } from '../../lib/plugin-title.svelte.ts';
-  import { cancelSchedule } from '../schedules/schedule-queries.ts';
-  import { agentsOfSteps } from '../schedules/schedule-row-model.ts';
-  import WorkflowRevisionsPanel from '../system/workflow-revisions-panel.svelte';
+  } from '~/src/lib/workflow-files.ts';
+  import { listContributedKinds } from '~/src/lib/bureau-plugin-kinds.ts';
+  import { kindPlugin } from '~/src/lib/plugin-title.ts';
+  import { usePluginTitle } from '~/src/lib/plugin-title.svelte.ts';
+  import { cancelSchedule } from '~/src/routes/schedules/schedule-queries.ts';
+  import { agentsOfSteps } from '~/src/routes/schedules/schedule-row-model.ts';
+  import WorkflowRevisionsPanel from '~/src/routes/system/workflow-revisions-panel.svelte';
   import DeleteWorkflowDialog, { type DeleteDialogSchedule } from './delete-workflow-dialog.svelte';
   import RecentRuns from './recent-runs.svelte';
   import RevisionHistory from './revision-history.svelte';
@@ -821,15 +821,10 @@
 {/snippet}
 
 {#snippet headingText()}
-  {#if titled}
-    {heading}
-    {#if internal === null}
-      <code class="ib-identifier" data-testid="workflow-identifier">{type}</code>
-    {/if}
-  {:else if file !== undefined}
-    <code class="ib-workflow-row__id">{type}</code>
+  {#if !titled && file !== undefined}
+    <code class="ib-workflow-row__id">{heading}</code>
   {:else}
-    {type}
+    {heading}
   {/if}
 {/snippet}
 

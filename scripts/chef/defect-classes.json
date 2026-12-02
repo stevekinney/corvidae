@@ -111,6 +111,17 @@
         "\\b(?:illegal|invalid|unexpected|impossible|missing) (?:state )?transition\\b",
         "\\b(?:stuck|hangs?|never settles?|never resolves?|never completes?)\\b.{0,60}\\b(?:state|status|terminal|running|pending)\\b"
       ]
+    },
+    {
+      "name": "vacuous-gate",
+      "description": "A check, verifier, or receipt can pass for the wrong reason: a stale artifact, the wrong head, a cached replay, a foreign run, or a partial failure.",
+      "patterns": [
+        "\\b(?:vacuous\\w*|false (?:green|pass|positive|witness)|passes? (?:for the wrong reason|vacuously|trivially))\\b",
+        "\\b(?:stale|wrong|different|foreign|unrelated)\\b.{0,40}\\b(?:artifact|head|sha|commit|run|receipt|evidence|cache)\\b.{0,80}\\b(?:pass\\w*|accept\\w*|satisf\\w*|green|trusted|counts?)\\b",
+        "\\b(?:cached|replayed|reused)\\b.{0,40}\\b(?:result|run|receipt|green|pass)\\b.{0,80}\\b(?:accepted|counts?|passes|treated|instead of)\\b",
+        "\\b(?:receipt|evidence|verifier|gate)\\b.{0,80}\\b(?:not bound to|unbound|does not (?:check|verify|bind)|never (?:checks?|verif\\w*))\\b.{0,60}\\b(?:head|revision|sha|commit|run|attempt)\\b",
+        "\\b(?:cleanup|clean-up|sweep\\w*|prun\\w*|reap\\w*)\\b.{0,60}\\b(?:by age|age-based|older than)\\b"
+      ]
     }
   ]
 }

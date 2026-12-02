@@ -5,8 +5,8 @@ import { flushSync } from 'svelte';
 
 import type { WorkflowEvent, WorkflowState, WorkflowTimelineEntry } from '@lostgradient/weft';
 
-import { workflowEventsKey } from '../../../lib/live-source/cache-integration.ts';
-import { installFetchImplementation } from '../../../lib/live-source/fetch.test-support.ts';
+import { workflowEventsKey } from '~/src/lib/live-source/cache-integration.ts';
+import { installFetchImplementation } from '~/src/lib/live-source/fetch.test-support.ts';
 import EventsTabHarness from './events-tab.test-harness.svelte';
 import {
   selectTimelineStep,

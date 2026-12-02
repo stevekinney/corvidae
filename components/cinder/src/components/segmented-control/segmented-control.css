@@ -348,19 +348,6 @@
     --_cinder-segmented-control-height: var(--_cinder-painted-height-lg);
   }
 
-  /* On a phone the control is drawn at the touch target, so it shares one height with the native
-     Select and the NumberInput beside it, which read the 44px control-height step. Fine pointers
-     and wider screens keep the painted heights. */
-  @media (pointer: coarse) and (max-width: 480px) {
-    .cinder-segmented-control .cinder-segmented-control-option {
-      min-block-size: calc(var(--cinder-touch-target-min) - 2px);
-    }
-
-    .cinder-segmented-control[data-cinder-detached] .cinder-segmented-control-option {
-      min-block-size: var(--cinder-touch-target-min);
-    }
-  }
-
   /* A stacked or vertical control is a column of rows, whose hit areas cannot reach past each other,
      so each row keeps a list row's minimum: the touch target on a coarse pointer, as tall as its
      content otherwise. */
@@ -385,6 +372,20 @@
      selected tab of a tablist draws its indicator in this pseudo-element, and needs no larger
      target: it is already chosen. */
   @media (any-pointer: coarse) {
+    /* The scroll box clips the hit area on the block axis even when the strip fits. Reserve
+       enough room for the smallest option (the sm painted height minus the 2px track frame).
+       The negative margin cancels the extra padding in layout. */
+    .cinder-segmented-control-container:not([data-cinder-overflowing]):has(
+        > .cinder-segmented-control[data-cinder-orientation='horizontal']
+      ) {
+      --_cinder-segmented-control-hit-room: max(
+        var(--_cinder-segmented-control-ring-room),
+        calc((var(--cinder-touch-target-min) - (var(--_cinder-painted-height-sm) - 2px)) / 2)
+      );
+      padding-block: var(--_cinder-segmented-control-hit-room);
+      margin-block: calc(-1 * var(--_cinder-segmented-control-hit-room));
+    }
+
     .cinder-segmented-control[data-cinder-orientation='horizontal']:not(
         [data-cinder-variant='tablist']
       )

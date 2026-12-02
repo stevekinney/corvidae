@@ -14,8 +14,8 @@ import type { APIRequestContext, Locator, Page } from '@playwright/test';
 import { RUN_ENGINE_WORKFLOW_TYPES } from '@lostgradient/operative/run-engine-workflow-types';
 
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
-import { SAMPLE_TIME_ZONE } from '../../fixtures/sample-now.ts';
-import { SCHEDULE_COPY } from '../../src/app/copy/schedules.ts';
+import { SAMPLE_TIME_ZONE } from '~/fixtures/sample-now.ts';
+import { SCHEDULE_COPY } from '~/src/application/copy/schedules.ts';
 import { assertedWidths } from './asserted-widths.ts';
 import { E2E_BASE_URL, E2E_BUREAU_URL } from './e2e-constants.ts';
 import { expect, test } from './fixtures.ts';

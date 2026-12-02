@@ -15,9 +15,9 @@
   import { Badge, Button, Textarea } from '@lostgradient/cinder';
   import { createMutation, useQueryClient } from '@tanstack/svelte-query';
 
-  import { getClient } from '../../lib/client.ts';
-  import { queryKeys } from '../../lib/query.ts';
-  import { getPrincipalStore } from '../../lib/scopes.svelte.ts';
+  import { getClient } from '~/src/lib/client.ts';
+  import { queryKeys } from '~/src/lib/query.ts';
+  import { getPrincipalStore } from '~/src/lib/scopes.svelte.ts';
   import QueryFaultBanner from './query-fault-banner.svelte';
   import { installedRevisionSummary } from './revision-detail-view.ts';
 

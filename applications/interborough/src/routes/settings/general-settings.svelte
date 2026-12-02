@@ -28,27 +28,27 @@
   import { onDestroy, untrack } from 'svelte';
   import { MediaQuery } from 'svelte/reactivity';
 
-  import { SETTINGS_COPY } from '../../app/copy/settings.ts';
-  import { getKeyboardPreferences } from '../../app/keyboard-preferences.svelte.ts';
-  import { getLayoutPreferences } from '../../app/layout-preferences.svelte.ts';
-  import { HostRestartFlow } from '../../app/restart/host-restart-flow.svelte.ts';
-  import { getTheme } from '../../app/theme-context.ts';
-  import type { ThemeMode } from '../../app/theme.svelte.ts';
-  import { dismissToast, showToast } from '../../app/toast-host.svelte';
+  import { SETTINGS_COPY } from '~/src/application/copy/settings.ts';
+  import { getKeyboardPreferences } from '~/src/application/keyboard-preferences.svelte.ts';
+  import { getLayoutPreferences } from '~/src/application/layout-preferences.svelte.ts';
+  import { HostRestartFlow } from '~/src/application/restart/host-restart-flow.svelte.ts';
+  import { getTheme } from '~/src/application/theme-context.ts';
+  import type { ThemeMode } from '~/src/application/theme.svelte.ts';
+  import { dismissToast, showToast } from '~/src/application/toast-host.svelte';
   import {
     getSettings,
     updateSettings,
     type SettingKeyState,
     type SettingsSchema,
     type SettingsSnapshot,
-  } from '../../lib/bureau-settings.ts';
-  import { agentLabel } from '../../lib/agent-label.ts';
-  import { defaultAgentQuery, listAgentsWithReadiness } from '../../lib/default-agent.ts';
-  import { getHostPaths } from '../../lib/host-paths.ts';
-  import { phoneViewport } from '../../lib/phone-viewport.svelte.ts';
-  import { readPreferredAgent, writePreferredAgent } from '../../lib/preferred-agent.ts';
-  import { queryKeys } from '../../lib/query.ts';
-  import { storageFacts } from '../storage/storage-location.ts';
+  } from '~/src/lib/bureau-settings.ts';
+  import { agentLabel } from '~/src/lib/agent-label.ts';
+  import { defaultAgentQuery, listAgentsWithReadiness } from '~/src/lib/default-agent.ts';
+  import { getHostPaths } from '~/src/lib/host-paths.ts';
+  import { phoneViewport } from '~/src/lib/phone-viewport.svelte.ts';
+  import { readPreferredAgent, writePreferredAgent } from '~/src/lib/preferred-agent.ts';
+  import { queryKeys } from '~/src/lib/query.ts';
+  import { storageFacts } from '~/src/routes/storage/storage-location.ts';
   import EmbedderRow from './embedder-row.svelte';
   import { generalSections } from './general-sections.ts';
   import SettingField from './setting-field.svelte';

@@ -64,14 +64,14 @@ describe('selectCoverageTestFiles', () => {
   });
 
   it('uses the recorded order for each platform independently', () => {
-    const files = ['src/app/fault-boundary.test.ts', 'src/lib/attribute-filters.test.ts'];
+    const files = ['src/application/fault-boundary.test.ts', 'src/lib/attribute-filters.test.ts'];
 
     expect(selectCoverageTestFiles(files, 'linux')).toEqual([
       'src/lib/attribute-filters.test.ts',
-      'src/app/fault-boundary.test.ts',
+      'src/application/fault-boundary.test.ts',
     ]);
     expect(selectCoverageTestFiles(files, 'darwin')).toEqual([
-      'src/app/fault-boundary.test.ts',
+      'src/application/fault-boundary.test.ts',
       'src/lib/attribute-filters.test.ts',
     ]);
   });

@@ -1,4 +1,4 @@
-import { requireElement } from '../../../../tests/dom.test-support.ts';
+import { requireElement } from '~/tests/dom.test-support.ts';
 
 import { fireEvent, render, waitFor } from '@testing-library/svelte';
 import { describe, expect, test } from 'bun:test';
@@ -7,8 +7,8 @@ import { createRawSnippet } from 'svelte';
 import type { BulkOperationDryRunResult } from '@lostgradient/weft';
 import { HttpClientError } from '@lostgradient/weft';
 
-import { BULK_DIALOG_COPY } from '../../../app/copy/bulk-dialog.ts';
-import { BULK_PURGE_COPY } from '../../../app/copy/bulk-purge.ts';
+import { BULK_DIALOG_COPY } from '~/src/application/copy/bulk-dialog.ts';
+import { BULK_PURGE_COPY } from '~/src/application/copy/bulk-purge.ts';
 import BulkActionDialog from './bulk-action-dialog.svelte';
 import BulkPurgeDialog from './bulk-purge-dialog.svelte';
 import type { BulkCommitSummary } from './bulk-result-summary.ts';

@@ -49,7 +49,7 @@
 import { Engine, serve } from '@lostgradient/weft';
 import { bunServerHost } from '@lostgradient/weft/bun';
 
-import { workflows } from '../../../fixtures/workflows.ts';
+import { workflows } from '~/fixtures/workflows.ts';
 import { AUTHORIZATION_SCOPES } from '../scopes.svelte.ts';
 
 async function createTestEngine(getNow?: () => number, schedulerPollIntervalMs?: number) {

@@ -8,7 +8,7 @@
   import { HttpClient, type WorkflowState } from '@lostgradient/weft';
   import type { QueryClient } from '@tanstack/svelte-query';
 
-  import type { Principal } from '../../../lib/scopes.svelte.ts';
+  import type { Principal } from '~/src/lib/scopes.svelte.ts';
   import WorkflowRouteHarness from '../list/workflow-route-harness.test-harness.svelte';
   import type { ComponentProps } from 'svelte';
 

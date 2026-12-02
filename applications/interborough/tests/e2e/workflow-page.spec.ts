@@ -13,8 +13,8 @@ import type { Page } from '@playwright/test';
 import { rm, writeFile } from 'node:fs/promises';
 
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
-import { TASK_COPY } from '../../src/app/copy/tasks.ts';
-import { WORKFLOW_COPY } from '../../src/app/copy/workflows.ts';
+import { TASK_COPY } from '~/src/application/copy/tasks.ts';
+import { WORKFLOW_COPY } from '~/src/application/copy/workflows.ts';
 import { bureau } from './agent-support.ts';
 import { E2E_BUREAU_URL } from './e2e-constants.ts';
 import { expect, test } from './fixtures.ts';

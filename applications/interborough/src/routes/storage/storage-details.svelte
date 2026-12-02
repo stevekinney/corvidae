@@ -12,14 +12,14 @@
   import { CopyableValue, DescriptionList, Link, Skeleton } from '@lostgradient/cinder';
   import { createQuery } from '@tanstack/svelte-query';
 
-  import { readAttention } from '../../lib/bureau-attention.ts';
-  import { formatBytes } from '../../lib/format/index.ts';
-  import { getHostStorageSummary } from '../../lib/host-storage.ts';
-  import type { HostPaths } from '../../lib/host-paths.ts';
-  import { queryKeys } from '../../lib/query.ts';
-  import { router } from '../../lib/router.svelte.ts';
-  import { HEALTH_FRAME_COPY } from '../health/health-copy.ts';
-  import { useStorageSizes } from '../health/storage-sizes.svelte.ts';
+  import { readAttention } from '~/src/lib/bureau-attention.ts';
+  import { formatBytes } from '~/src/lib/format/index.ts';
+  import { getHostStorageSummary } from '~/src/lib/host-storage.ts';
+  import type { HostPaths } from '~/src/lib/host-paths.ts';
+  import { queryKeys } from '~/src/lib/query.ts';
+  import { router } from '~/src/lib/router.svelte.ts';
+  import { HEALTH_FRAME_COPY } from '~/src/routes/health/health-copy.ts';
+  import { useStorageSizes } from '~/src/routes/health/storage-sizes.svelte.ts';
   import { latestStorageBytes } from './storage-size.ts';
   import { storageFacts } from './storage-location.ts';
 

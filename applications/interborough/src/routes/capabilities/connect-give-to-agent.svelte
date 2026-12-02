@@ -12,9 +12,9 @@
   import { Alert, Button, Modal, Skeleton } from '@lostgradient/cinder';
   import { createQuery } from '@tanstack/svelte-query';
 
-  import { CAPABILITIES_COPY } from '../../app/copy/capabilities.ts';
-  import { pluginOfAgent } from '../../lib/agent-paths.ts';
-  import { agentsListQuery } from '../../lib/agent-queries.ts';
+  import { CAPABILITIES_COPY } from '~/src/application/copy/capabilities.ts';
+  import { pluginOfAgent } from '~/src/lib/agent-paths.ts';
+  import { agentsListQuery } from '~/src/lib/agent-queries.ts';
 
   interface Props {
     /** What a person calls the source whose tools are given. */

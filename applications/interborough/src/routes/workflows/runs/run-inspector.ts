@@ -5,9 +5,9 @@
  * card needs no read of its own and no scope beyond the page's. Pure, so each state is a row in a
  * table test.
  */
-import { RUN_DETAIL_COPY } from '../../../app/copy/runs.ts';
-import type { TaskView } from '../../../lib/bureau-tasks.ts';
-import { dayStamp } from '../../../lib/format/clock.ts';
+import { RUN_DETAIL_COPY } from '~/src/application/copy/runs.ts';
+import type { TaskView } from '~/src/lib/bureau-tasks.ts';
+import { dayStamp } from '~/src/lib/format/clock.ts';
 
 /** What the card is made from. */
 export type RunInspectorInput = {

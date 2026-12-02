@@ -14,16 +14,16 @@
   import { Collapsible, Link } from '@lostgradient/cinder';
   import { createQuery } from '@tanstack/svelte-query';
 
-  import { useFleetEventsLive } from '../../app/live-polling.svelte.ts';
-  import { type Attention } from '../../lib/bureau-attention.ts';
-  import { getClient } from '../../lib/client.ts';
-  import { queryKeys } from '../../lib/query.ts';
-  import { router } from '../../lib/router.svelte.ts';
-  import AlertsTab from '../system/alerts-tab.svelte';
+  import { useFleetEventsLive } from '~/src/application/live-polling.svelte.ts';
+  import { type Attention } from '~/src/lib/bureau-attention.ts';
+  import { getClient } from '~/src/lib/client.ts';
+  import { queryKeys } from '~/src/lib/query.ts';
+  import { router } from '~/src/lib/router.svelte.ts';
+  import AlertsTab from '~/src/routes/system/alerts-tab.svelte';
   import ChecksPanel from './checks-panel.svelte';
-  import MetricsTab from '../system/metrics-tab.svelte';
-  import RealmsTab from '../system/realms-tab.svelte';
-  import { fetchRealmDiagnostics, runsRealms } from '../system/realms-view.ts';
+  import MetricsTab from '~/src/routes/system/metrics-tab.svelte';
+  import RealmsTab from '~/src/routes/system/realms-tab.svelte';
+  import { fetchRealmDiagnostics, runsRealms } from '~/src/routes/system/realms-view.ts';
   import { HEALTH_ADVANCED_COPY as copy } from './health-copy.ts';
   import { clockTime } from './health-times.ts';
 

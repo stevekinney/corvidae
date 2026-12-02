@@ -8,7 +8,7 @@
 
 import { z } from 'zod';
 
-import { formatBytes } from '../../lib/format/index.ts';
+import { formatBytes } from '~/src/lib/format/index.ts';
 import { HEALTH_COUNTS_COPY, HEALTH_METRICS_COPY } from './health-copy.ts';
 import { joinWords } from './health-times.ts';
 

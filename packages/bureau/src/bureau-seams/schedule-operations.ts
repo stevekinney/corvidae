@@ -217,7 +217,9 @@ export function createScheduleOperations<D extends AgentDefinitions>(
     let handle;
     try {
       handle = await scheduler.schedule(definition.agentName, {
-        ...(originId === undefined ? {} : { id: originId }),
+        // The Bureau's own identifiers name a schedule with no origin to record (COR-2952); the
+        // scheduler would otherwise mint one on a default runtime of its own.
+        id: originId ?? runtimeServices.identifiers.next('schedule'),
         spec: toScheduleSpec(definition.spec),
         input: definition.input,
         ...(definition.description !== undefined ? { description: definition.description } : {}),

@@ -3,8 +3,8 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { digestOf } from '../src/host/panel-build.ts';
-import { prebuiltPanelSchema } from '../src/host/panel-mounts.ts';
+import { digestOf } from '~/src/host/panel-build.ts';
+import { prebuiltPanelSchema } from '~/src/host/panel-mounts.ts';
 import { buildRelease, workspacePanels } from './build-release.ts';
 
 describe('the signed release archive', () => {

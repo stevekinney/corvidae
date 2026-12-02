@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 
-import type { AgentSummary, ChatContext } from '../../lib/bureau-client.ts';
+import type { AgentSummary, ChatContext } from '~/src/lib/bureau-client.ts';
 import { agentsByName, sessionSummary } from './session-summary.ts';
 
 const context: ChatContext = {

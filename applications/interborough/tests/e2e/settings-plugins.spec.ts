@@ -12,8 +12,9 @@
 import type { Page } from '@playwright/test';
 
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
-import { PLUGINS_COPY } from '../../src/app/copy/plugins.ts';
-import { SETTINGS_COPY } from '../../src/app/copy/settings.ts';
+import { PLUGINS_COPY } from '~/src/application/copy/plugins.ts';
+import { SETTINGS_COPY } from '~/src/application/copy/settings.ts';
+import type { PluginsSnapshot } from '~/src/lib/host-plugins.ts';
 import { assertedWidths } from './asserted-widths.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { E2E_BASE_URL, E2E_SHOWCASE_URL } from './e2e-constants.ts';
@@ -56,6 +57,78 @@ const row = (page: Page, name: string) => page.locator(`[data-plugin-row="${name
 const detail = (page: Page, name: string) => page.locator(`[data-plugin-detail="${name}"]`);
 
 test.describe('Settings › Plugins', () => {
+  test.describe('on a touch phone', () => {
+    test.use({ hasTouch: true, isMobile: true });
+
+    test('matches the Checks select and names the section once (COR-2885)', async ({ page }) => {
+      await resizeAndSettle(page, { width: 375, height: 900 });
+      await page.goto(`${E2E_SHOWCASE_URL}/checks`);
+      const kind = page
+        .getByRole('search', { name: 'Filter checks' })
+        .getByRole('combobox', { name: 'Kind', exact: true });
+      await expect(kind).toContainText('All');
+      await expect(kind).toHaveCSS('box-sizing', 'border-box');
+      const checksFaceHeight = await kind.evaluate((control) =>
+        Number.parseFloat(getComputedStyle(control).height),
+      );
+
+      await page.goto(`${E2E_SHOWCASE_URL}${ROUTE}`);
+      const section = page.getByRole('combobox', { name: 'Section', exact: true });
+      await expect(section).toBeVisible();
+      await expect(page.getByTestId('plugins-count')).toBeVisible();
+      const target = await section.evaluate((control) => {
+        const { x, y, width, height } = control.getBoundingClientRect();
+        const centerX = x + width / 2;
+        const centerY = y + height / 2;
+        // Probe the actual hit area along the centerline, including outside the painted border.
+        const offsets = Array.from({ length: 44 }, (_, index) => index - 21.5);
+        return {
+          height,
+          coarse: matchMedia('(any-pointer: coarse)').matches,
+          hitSamples: offsets.filter((offset) =>
+            control.contains(document.elementFromPoint(centerX, centerY + offset)),
+          ).length,
+        };
+      });
+      await test.info().attach('phone select geometry', {
+        contentType: 'application/json',
+        body: JSON.stringify({
+          checksFaceHeight,
+          settingsFaceHeight: target.height,
+          coarse: target.coarse,
+          hitSamples: target.hitSamples,
+        }),
+      });
+      expect(target.coarse).toBe(true);
+      expect(Math.abs(target.height - checksFaceHeight)).toBeLessThanOrEqual(0.5);
+      expect(target.hitSamples).toBe(44);
+
+      await expect(section).toHaveText('Plugins');
+      await expect(section).toHaveAttribute('aria-expanded', 'false');
+      await expect(
+        page.getByRole('heading', { level: 1, name: 'Plugins', exact: true }),
+      ).toBeAttached();
+      await expect(
+        page
+          .getByRole('navigation', { name: 'Breadcrumb' })
+          .getByText('Settings', { exact: true })
+          .filter({ visible: true }),
+      ).toHaveCount(1);
+      const visibleSectionLabels = page
+        .locator('.weft-shell-topbar__trail, .weft-settings__nav, .weft-settings__title-area')
+        .getByText('Plugins', { exact: true })
+        .filter({ visible: true })
+        .and(page.locator(':not(.cinder-sr-only)'));
+      await expect(visibleSectionLabels).toHaveCount(1);
+      await expect(section.getByText('Plugins', { exact: true })).toBeVisible();
+
+      await section.tap();
+      await page.getByRole('option', { name: 'General', exact: true }).tap();
+      await expect(page).toHaveURL(/\/settings$/);
+      await expect(section).toHaveText('General');
+    });
+  });
+
   test('list and detail: the plugins by name with version, status and kind, and the open one with what it adds, its configuration form, and what uses it', async ({
     page,
     checkA11y,
@@ -96,8 +169,8 @@ test.describe('Settings › Plugins', () => {
       'ollama',
     ]);
     for (const entry of await page.locator('[data-plugin-row]').all()) {
-      await expect(entry).toContainText('1.0.0');
-      await expect(entry).not.toContainText('Built in');
+      await expect(entry).not.toContainText('1.0.0');
+      await expect(entry).not.toContainText('Package');
     }
     // A plugin that needs a key has a neutral Needs setup badge.
     await expect(row(page, 'anthropic')).toContainText('Needs setup');
@@ -105,18 +178,23 @@ test.describe('Settings › Plugins', () => {
       'data-cinder-variant',
       'neutral',
     );
-    await expect(row(page, 'guardrails')).toContainText('Running');
-    await expect(row(page, 'guardrails')).toContainText('Package');
+    await expect(row(page, 'guardrails')).toContainText('Enabled');
     await expect(row(page, 'demo')).toContainText('Disabled');
 
     const opened = detail(page, 'guardrails');
     await expect(opened.getByRole('heading', { level: 3, name: 'Guardrails' })).toBeVisible();
     await expect(opened.getByRole('switch', { name: 'Enabled' })).toBeChecked();
-    await expect(opened).not.toContainText('@lostgradient/plugin-guardrails');
-    await expect(opened.getByRole('button', { name: PLUGINS_COPY.copyLocation })).toBeVisible();
+    await expect(opened.getByText('1.0.0', { exact: true })).toBeVisible();
+    await expect(opened).toContainText('@lostgradient/plugin-guardrails');
+    const source = opened.locator('.cinder-description-list[data-cinder-variant="fields"]').filter({
+      has: page.getByText(PLUGINS_COPY.sections.source, { exact: true }),
+    });
+    await expect(source.getByRole('button', { name: PLUGINS_COPY.copyLocation })).toBeVisible();
     await expect(opened).toContainText('Package plugin, loaded at startup');
     const adds = opened.getByTestId('plugin-adds');
-    await expect(adds.locator('[data-contribution="guardrails:code-safety"]')).toBeVisible();
+    await expect(
+      adds.locator('.cinder-description-list[data-cinder-variant="fields"] dd'),
+    ).toContainText([/Code safety/i]);
     await expect(adds).not.toContainText('guardrails:code-safety');
 
     // The configuration is a form built from the plugin's own schema, with one explicit Save.
@@ -140,23 +218,19 @@ test.describe('Settings › Plugins', () => {
     const summary = page.getByTestId('settings-restart-summary');
     const revertButton = summary.getByRole('button', { name: 'Revert 1 change' });
     const restartButton = summary.getByRole('button', { name: 'Restart now' });
-    for (const width of [1280, 375] as const) {
-      await resizeAndSettle(page, { width, height: 900 });
-      await expect(revertButton).toBeVisible();
-      await expect(restartButton).toBeVisible();
-      await expect(revertButton, `Revert stays secondary at ${width}px`).toContainClass(
-        'button-variant-secondary',
-      );
-      await expect
-        .soft(restartButton, `Restart now is primary at ${width}px`)
-        .toContainClass('button-variant-primary');
-    }
+    await expect(revertButton).toBeVisible();
+    await expect(restartButton).toBeVisible();
+    await expect(revertButton).toContainClass('button-variant-secondary');
+    await expect(restartButton).toContainClass('button-variant-primary');
 
     // On a phone the restart banner's two buttons are compact and side by side, not bars across
     // the banner (COR-2511).
     for (const width of [375, 320] as const) {
       await resizeAndSettle(page, { width, height: 900 });
       await expect(summary).toBeVisible();
+      await summary.locator('summary').press('Enter');
+      await expect(revertButton).toContainClass('button-variant-secondary');
+      await expect(restartButton).toContainClass('button-variant-primary');
       await expect(page.getByTestId('settings-revert')).toBeVisible();
       await expect(summary.getByRole('button', { name: 'Restart now' })).toBeVisible();
       // One evaluation reads every box, so they all come from one layout.
@@ -178,6 +252,7 @@ test.describe('Settings › Plugins', () => {
           'the two buttons share a line at 375px',
         ).toBe(true);
       }
+      await summary.locator('summary').press('Enter');
     }
 
     // On a phone the plugin is flat on the page: no border, radius or background of its own, and
@@ -206,15 +281,12 @@ test.describe('Settings › Plugins', () => {
       expect(overflow, `nothing overflows horizontally at ${width}px`).toBe(0);
       if (width === 320) {
         const boxes = await readBoxes(page, {
-          pageHeading: page.getByRole('heading', {
-            level: 1,
-            name: SETTINGS_COPY.general.narrowTitle,
-          }),
+          sectionSelect: page.getByRole('combobox', { name: SETTINGS_COPY.sectionSelect }),
           pluginName: opened.getByRole('heading', { level: 3, name: 'Guardrails' }),
         });
         expect(
-          Math.abs(boxes.pluginName.x - boxes.pageHeading.x),
-          'the plugin text starts at the page heading’s edge at 320px',
+          Math.abs(boxes.pluginName.x - boxes.sectionSelect.x),
+          'the plugin text starts at the section select’s edge at 320px',
         ).toBeLessThanOrEqual(2);
       }
     }
@@ -250,6 +322,44 @@ test.describe('Settings › Plugins', () => {
     ]);
   });
 
+  for (const property of ['version', 'source kind'] as const) {
+    test(`list and detail: a differing ${property} appears in its row`, async ({ page }) => {
+      const version = property === 'version' ? '2.0.0' : '1.0.0';
+      const folder = property === 'source kind';
+      const folderLocation = '/home/.interborough/plugins/guardrails';
+      await page.route('**/host/plugins', async (route) => {
+        if (route.request().method() !== 'GET') return route.fallback();
+        const response = await route.fetch();
+        const snapshot = (await response.json()) as PluginsSnapshot;
+        const plugin = snapshot.plugins.find((entry) => entry.descriptor.name === 'guardrails');
+        if (plugin === undefined) throw new Error('The showcase host did not return Guardrails.');
+        plugin.descriptor.version = version;
+        if (folder) {
+          plugin.source = 'folder';
+          plugin.location = folderLocation;
+        }
+        return route.fulfill({ response, json: snapshot });
+      });
+      await open(page, 'guardrails');
+
+      const entry = row(page, 'guardrails');
+      if (folder) {
+        await expect(entry).toContainText('Folder');
+        await expect(entry).not.toContainText(version);
+      } else {
+        await expect(entry).toContainText(version);
+        await expect(entry).not.toContainText('Package');
+      }
+
+      const opened = detail(page, 'guardrails');
+      await expect(opened.getByText(version, { exact: true })).toBeVisible();
+      await expect(
+        opened.getByText(PLUGINS_COPY.sourceKind[folder ? 'folder' : 'package']),
+      ).toBeVisible();
+      if (folder) await expect(opened).toContainText(folderLocation);
+    });
+  }
+
   test('with nothing named in the address the first plugin is open beside the list, and below the push breakpoint the list comes first', async ({
     page,
   }) => {
@@ -259,12 +369,39 @@ test.describe('Settings › Plugins', () => {
     const opened = detail(page, 'inspectors');
     await expect(opened.getByRole('heading', { level: 3, name: 'Inspectors' })).toBeVisible();
     await expect(opened.getByRole('switch', { name: 'Enabled' })).toBeChecked();
-    await expect(opened).not.toContainText('@lostgradient/plugin-inspectors');
-    await expect(opened.getByRole('button', { name: PLUGINS_COPY.copyLocation })).toBeVisible();
+    const location = '@lostgradient/plugin-inspectors';
+    const source = opened.locator('.cinder-copyable-value').filter({ hasText: location });
+    const copyTarget = source.getByRole('button', { name: PLUGINS_COPY.copyLocation });
+    await expect(copyTarget).toBeVisible();
     await expect(opened).toContainText('Package plugin, loaded at startup');
     await expect(opened.getByTestId('plugin-adds')).toBeVisible();
+    const usage = opened.getByTestId('plugin-in-use');
+    await expect(usage).toContainClass('cinder-empty-state');
+    await expect(
+      usage.getByRole('heading', { name: PLUGINS_COPY.inUse.nothing('Inspectors') }),
+    ).toBeVisible();
     await expect(page.getByText(PLUGINS_COPY.emptyDetail.title)).toHaveCount(0);
     await captureAtEveryWidth(page, 'first-open');
+
+    // Measure the final character's text range and the button in the same layout.
+    const copyGap = await source.evaluate((value) => {
+      const textEnd = value.querySelector('.cinder-copyable-value__end');
+      const control = textEnd?.querySelector('.cinder-copyable-value__control');
+      const button = control?.querySelector('button');
+      if (!textEnd || !control || !button) throw new Error('The copyable source is incomplete.');
+      const range = document.createRange();
+      range.selectNodeContents(textEnd);
+      range.setEndBefore(control);
+      return button.getBoundingClientRect().left - range.getBoundingClientRect().right;
+    });
+    expect(
+      Math.abs(copyGap),
+      'gap from the source text to its copy target at 1280px',
+    ).toBeLessThanOrEqual(16);
+    await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+    await page.evaluate(() => navigator.clipboard.writeText(''));
+    await copyTarget.click();
+    await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(location);
 
     // Stacked, one pane shows at a time and the list is where it starts.
     await resizeAndSettle(page, { width: 375, height: 900 });
@@ -515,6 +652,7 @@ test.describe('Settings › Plugins', () => {
     page,
   }) => {
     await open(page, 'demo');
+    await expect(row(page, 'demo')).toContainText('Disabled');
 
     const demo = detail(page, 'demo');
     await expect(demo.getByRole('switch', { name: 'Disabled' })).not.toBeChecked();
@@ -995,5 +1133,103 @@ test.describe('Settings › Plugins', () => {
     await expect(card.getByRole('button', { name: 'Fix the setting' })).toBeVisible();
     await checkA11y('settings plugins problems');
     await captureAtEveryWidth(page, 'problems');
+  });
+});
+
+test.describe('COR-2886 phone Plugins', () => {
+  test.use({ viewport: { width: 320, height: 640 }, hasTouch: true });
+  test('shows four first-open rows and discloses the pending restart', async ({ page }) => {
+    await page.goto(`${E2E_SHOWCASE_URL}${ROUTE}`);
+    await expect(row(page, 'inspectors')).toBeVisible();
+    const notice = page.getByTestId('settings-restart-summary');
+    const summary = notice.locator('summary');
+    const revert = notice.getByRole('button', { name: 'Revert 1 change' });
+    const restart = notice.getByRole('button', { name: 'Restart now' });
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Plugins', exact: true }),
+    ).toBeVisible();
+    await expect(summary).toHaveText('1 change waits for a restart');
+    await expect(summary).toBeInViewport({ ratio: 1 });
+    await expect(notice).not.toHaveAttribute('open');
+    await expect(revert).toBeHidden();
+    await expect(restart).toBeHidden();
+    await expect(page.getByRole('navigation', { name: 'Main tabs', exact: true })).toBeVisible();
+    const measurement = await page.evaluate(() => {
+      const rectangle = (element: Element) => {
+        const box = element.getBoundingClientRect();
+        return {
+          top: box.top,
+          bottom: box.bottom,
+          left: box.left,
+          right: box.right,
+          height: box.height,
+        };
+      };
+      const outlet = document.querySelector('.weft-shell-outlet')!;
+      const outletTop = outlet.getBoundingClientRect().top;
+      const bar = rectangle(document.querySelector('nav[aria-label="Main tabs"]')!);
+      const notice = rectangle(document.querySelector('[data-testid="settings-restart-summary"]')!);
+      const rows = Array.from(document.querySelectorAll('[data-plugin-row]'), (row) => ({
+        ...rectangle(row),
+        text: (row as HTMLElement).innerText.trim(),
+      }));
+      const fullyVisible = rows.filter(
+        (row) =>
+          row.text &&
+          row.height > 0 &&
+          row.top >= Math.max(0, outletTop) &&
+          row.bottom <= bar.top &&
+          row.left >= 0 &&
+          row.right <= window.innerWidth,
+      ).length;
+      return {
+        bar,
+        notice,
+        rows: rows.slice(0, 5),
+        fullyVisible,
+        horizontalOverflow: [document.documentElement, outlet].some(
+          (element) => element.scrollWidth > element.clientWidth,
+        ),
+        scrollY: window.scrollY,
+        outletScrollTop: outlet.scrollTop,
+        viewport: { width: window.innerWidth, height: window.innerHeight },
+        coarsePointer: matchMedia('(pointer: coarse)').matches,
+      };
+    });
+    console.log('COR-2886 ready Plugins', JSON.stringify(measurement));
+    expect(measurement.viewport).toEqual({ width: 320, height: 640 });
+    expect(measurement.coarsePointer).toBe(true);
+    expect(measurement.scrollY).toBe(0);
+    expect(measurement.outletScrollTop).toBe(0);
+    expect(measurement.horizontalOverflow).toBe(false);
+    expect(measurement.fullyVisible).toBeGreaterThanOrEqual(4);
+    for (const row of measurement.rows.slice(0, 4)) {
+      expect(row.height).toBeGreaterThanOrEqual(62.89);
+    }
+    await captureForDesignReview(page, {
+      route: ROUTE,
+      state: 'first-open at 320px',
+      source: SOURCE,
+    });
+
+    await summary.tap();
+    await expect(notice).toHaveAttribute('open');
+    await expect(notice.getByText(/Running work picks up where it stopped/)).toBeVisible();
+    await expect(revert).toBeVisible();
+    await expect(revert).toBeEnabled();
+    await expect(restart).toBeVisible();
+    await expect(restart).toBeEnabled();
+    await restart.tap();
+    const confirmation = page.getByRole('dialog', { name: 'Restart Interborough now?' });
+    await expect(confirmation).toBeVisible();
+    await confirmation.getByRole('button', { name: 'Cancel' }).tap();
+    await expect(confirmation).toBeHidden();
+    await summary.press('Enter');
+    await expect(notice).not.toHaveAttribute('open');
+    await expect(page).toHaveURL((url) => !url.searchParams.has('plugin'));
+
+    await row(page, 'inspectors').tap();
+    await expect(page).toHaveURL(/plugin=inspectors/);
+    await expect(detail(page, 'inspectors').getByRole('switch', { name: 'Enabled' })).toBeChecked();
   });
 });

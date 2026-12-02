@@ -9,8 +9,8 @@
   import { Link, StackedListItem, StatusDot } from '@lostgradient/cinder';
   import { MediaQuery } from 'svelte/reactivity';
 
-  import { TASK_COPY } from '../../../app/copy/tasks.ts';
-  import { router } from '../../../lib/router.svelte.ts';
+  import { TASK_COPY } from '~/src/application/copy/tasks.ts';
+  import { router } from '~/src/lib/router.svelte.ts';
   import { missedDay, missedLineTwo, occurrenceWords, type MissedRuns } from './missed-runs.ts';
 
   /** From this width the row has room for the schedule's cadence (row 09q); below it, a tablet's. */

@@ -14,14 +14,14 @@
    */
   import { TagInput } from '@lostgradient/cinder';
   import type { HttpClient } from '@lostgradient/weft';
-  import type { WorkflowReadState as WorkflowState } from '../../../lib/client.ts';
+  import type { WorkflowReadState as WorkflowState } from '~/src/lib/client.ts';
   import { createMutation, useQueryClient } from '@tanstack/svelte-query';
   import { untrack } from 'svelte';
 
-  import { RUN_PAGE_COPY } from '../../../app/copy/runs.ts';
-  import { queryKeys } from '../../../lib/query.ts';
-  import { createSerialQueue } from '../../../lib/serial-queue.ts';
-  import type { ScopeGate } from '../../../lib/scopes.svelte.ts';
+  import { RUN_PAGE_COPY } from '~/src/application/copy/runs.ts';
+  import { queryKeys } from '~/src/lib/query.ts';
+  import { createSerialQueue } from '~/src/lib/serial-queue.ts';
+  import type { ScopeGate } from '~/src/lib/scopes.svelte.ts';
   import { editableRunTags } from './run-tags.ts';
 
   interface RunTagsProps {

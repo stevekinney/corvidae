@@ -195,6 +195,7 @@ describe('design-capture-diff CLI', () => {
     expect(await reviewInput()).toEqual({
       beforeSha,
       afterSha,
+      comparisonIntent: 'review',
       autoPass: false,
       screens: [
         {
@@ -221,6 +222,7 @@ describe('design-capture-diff CLI', () => {
     expect(await reviewInput()).toEqual({
       beforeSha,
       afterSha,
+      comparisonIntent: 'review',
       autoPass: false,
       screens: [
         {
@@ -290,7 +292,13 @@ describe('design-capture-diff CLI', () => {
   test('auto-passes an unchanged report without writing any images', async () => {
     expect(await run()).toEqual({ code: 0, stderr: '' });
     expect(await crop()).toEqual({ code: 0, stderr: '' });
-    expect(await reviewInput()).toEqual({ beforeSha, afterSha, screens: [], autoPass: true });
+    expect(await reviewInput()).toEqual({
+      beforeSha,
+      afterSha,
+      comparisonIntent: 'review',
+      screens: [],
+      autoPass: true,
+    });
     const outputFiles = await readdir(dirname(reportPath));
     expect(outputFiles.toSorted()).toEqual(['diff-report.json', 'review-input.json']);
   });
@@ -354,6 +362,7 @@ describe('design-capture-diff CLI', () => {
     expect(await report()).toEqual({
       beforeSha,
       afterSha,
+      comparisonIntent: 'review',
       counts: { unchanged: 0, changed: 1, added: 0, removed: 0, resized: 0 },
       screens: [
         {
@@ -375,6 +384,7 @@ describe('design-capture-diff CLI', () => {
       expect(await report()).toEqual({
         beforeSha,
         afterSha,
+        comparisonIntent: identical ? 'identical' : 'review',
         counts: { unchanged: 1, changed: 0, added: 0, removed: 0, resized: 0 },
         screens: [{ viewport, status: 'unchanged' }],
       });
@@ -394,6 +404,7 @@ describe('design-capture-diff CLI', () => {
     expect(await report()).toEqual({
       beforeSha,
       afterSha,
+      comparisonIntent: 'review',
       counts: { unchanged: 0, changed: 0, added: 1, removed: 1, resized: 1 },
       screens: [
         { viewport: added, status: 'added' },
@@ -401,6 +412,77 @@ describe('design-capture-diff CLI', () => {
         { viewport, status: 'resized' },
       ],
     });
+  });
+
+  test('expect-change accepts only changed screens, reports its intent, and never combines with a strict control', async () => {
+    const baseArguments = [
+      '--before',
+      before,
+      '--after',
+      after,
+      '--before-sha',
+      beforeSha,
+      '--after-sha',
+      afterSha,
+      '--out',
+      dirname(reportPath),
+    ];
+    const attempt = async (...flags: string[]) => {
+      let stderr = '';
+      const code = await runDesignCaptureDiff([...baseArguments, ...flags], (message) => {
+        stderr += message;
+      });
+      return { code, stderr };
+    };
+    // The fixture's screens are identical, so a declared change is not shown.
+    const notShown = await attempt('--expect-change');
+    expect(notShown.code).toBe(1);
+    expect(notShown.stderr).toContain('every screen is identical');
+    expect(await report()).toMatchObject({ comparisonIntent: 'expected-fixture-change' });
+
+    await writeImage(after, viewport, image(100, 100, [244, 246, 249, 255]));
+    expect(await attempt('--expect-change')).toEqual({ code: 0, stderr: '' });
+    expect(await report()).toMatchObject({
+      comparisonIntent: 'expected-fixture-change',
+      counts: { changed: 1 },
+    });
+
+    // A missing screen is not the expected change, and the strict control keeps failing on any pixel.
+    await writeManifest(after, [entry(), entry('screens/extra.png')]);
+    await writeImage(after, 'screens/extra.png', image());
+    const withExtra = await attempt('--expect-change');
+    expect(withExtra.code).toBe(1);
+    expect(withExtra.stderr).toContain('screens/extra.png (added)');
+    const strict = await attempt('--require-identical');
+    expect(strict.code).toBe(1);
+
+    const both = await attempt('--expect-change', '--require-identical');
+    expect(both).toMatchObject({ code: 1 });
+    expect(both.stderr).toContain('cannot be combined');
+    let cropStderr = '';
+    const cropCode = await runDesignCaptureDiff(
+      [
+        'crop',
+        '--report',
+        reportPath,
+        '--before',
+        before,
+        '--after',
+        after,
+        '--before-sha',
+        beforeSha,
+        '--after-sha',
+        afterSha,
+        '--out',
+        dirname(reportPath),
+        '--expect-change',
+      ],
+      (message) => {
+        cropStderr += message;
+      },
+    );
+    expect(cropCode).toBe(1);
+    expect(cropStderr).toContain('--expect-change applies to comparison');
   });
 
   test('require-identical fails and names every non-unchanged viewport', async () => {

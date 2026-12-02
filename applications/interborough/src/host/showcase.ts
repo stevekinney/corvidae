@@ -35,7 +35,7 @@ import voyage from '@lostgradient/plugin-voyage';
 import type { AlertingOptions } from '@lostgradient/weft';
 import { join } from 'node:path';
 
-import { SAMPLE_TIME_ZONE } from '../../fixtures/sample-now.ts';
+import { SAMPLE_TIME_ZONE } from '~/fixtures/sample-now.ts';
 import type { HostOptions, RunAgentLookup } from './host.ts';
 import { workspacePlugins } from './plugins.ts';
 import {

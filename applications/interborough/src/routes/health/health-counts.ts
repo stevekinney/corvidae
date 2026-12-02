@@ -7,7 +7,7 @@
  */
 import type { WorkflowStatus } from '@lostgradient/weft';
 
-import type { WorkflowListQuery } from '../../lib/filters.ts';
+import type { WorkflowListQuery } from '~/src/lib/filters.ts';
 
 /** The window "Failed in 24h" counts over, which is also the window of its link. */
 export const FAILED_WINDOW_MS = 24 * 60 * 60 * 1000;

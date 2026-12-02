@@ -23,7 +23,7 @@ describe('areaForFile', () => {
 
   it('buckets a direct src/<segment> file by that segment', () => {
     expect(areaForFile('src/lib/faults.ts')).toBe('src/lib');
-    expect(areaForFile('src/app/shell/topbar.svelte')).toBe('src/app');
+    expect(areaForFile('src/application/shell/topbar.svelte')).toBe('src/application');
   });
 
   it('buckets a top-level src/ file as "src"', () => {
@@ -144,13 +144,13 @@ describe('renderAreaTable', () => {
   it('renders a header row plus one row per area, sorted', () => {
     const current = new Map<string, AreaCoverage>([
       ['src/lib', { linesFound: 10, linesHit: 10, functionsFound: 2, functionsHit: 2 }],
-      ['src/app', { linesFound: 4, linesHit: 2, functionsFound: 1, functionsHit: 1 }],
+      ['src/application', { linesFound: 4, linesHit: 2, functionsFound: 1, functionsHit: 1 }],
     ]);
 
     const lines = renderAreaTable(current);
     expect(lines).toEqual([
       'area | lines | functions',
-      'src/app | 50.00% | 100.00%',
+      'src/application | 50.00% | 100.00%',
       'src/lib | 100.00% | 100.00%',
     ]);
   });
@@ -166,10 +166,10 @@ describe('combineEnvironmentCoverage', () => {
   it('uses native host counts once, keeps browser counts and adds every newly measured host file', () => {
     const combined = parseLcov(
       combineEnvironmentCoverage(
-        record('src/host/host.ts', 1) + record('src/app/page.svelte', 2),
+        record('src/host/host.ts', 1) + record('src/application/page.svelte', 2),
         record('src/host/host.ts', 2) +
           record('src/host/extra.ts', 1) +
-          record('src/app/page.svelte', 0) +
+          record('src/application/page.svelte', 0) +
           record('../other/source.ts', 0),
       ),
     );
@@ -178,7 +178,7 @@ describe('combineEnvironmentCoverage', () => {
       linesHit: 2,
       functionsHit: 2,
     });
-    expect(combined.find((entry) => entry.file === 'src/app/page.svelte')).toMatchObject({
+    expect(combined.find((entry) => entry.file === 'src/application/page.svelte')).toMatchObject({
       linesHit: 2,
       functionsHit: 2,
     });

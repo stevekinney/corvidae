@@ -16,14 +16,14 @@
   import { createQuery } from '@tanstack/svelte-query';
   import { untrack } from 'svelte';
 
-  import { CAPABILITIES_COPY } from '../../app/copy/capabilities.ts';
-  import { getAgentCatalog } from '../../lib/agent-definitions.ts';
-  import { listSkillCatalog } from '../../lib/bureau-skills.ts';
-  import { getPlugins } from '../../lib/host-plugins.ts';
-  import { getToolSources } from '../../lib/host-tool-sources.ts';
-  import { queryKeys } from '../../lib/query.ts';
-  import { router } from '../../lib/router.svelte.ts';
-  import { CONNECT_TOOLS_PATH } from '../../lib/tool-source-form.ts';
+  import { CAPABILITIES_COPY } from '~/src/application/copy/capabilities.ts';
+  import { getAgentCatalog } from '~/src/lib/agent-definitions.ts';
+  import { listSkillCatalog } from '~/src/lib/bureau-skills.ts';
+  import { getPlugins } from '~/src/lib/host-plugins.ts';
+  import { getToolSources } from '~/src/lib/host-tool-sources.ts';
+  import { queryKeys } from '~/src/lib/query.ts';
+  import { router } from '~/src/lib/router.svelte.ts';
+  import { CONNECT_TOOLS_PATH } from '~/src/lib/tool-source-form.ts';
   import { lostTools } from './capability-presentation.ts';
   import SkillsPanel from './skills-panel.svelte';
   import SourcesPanel from './sources-panel.svelte';

@@ -20,12 +20,12 @@
  * with it in the field. A goal read without one (another caller's view) opens Edit with an empty
  * prompt that means "keep the current one", and Start again with the goal's name as the first line.
  */
-import { GOALS_COPY } from '../../app/copy/goals.ts';
-import type { AgentSummary } from '../../lib/bureau-client.ts';
-import type { Goal, GoalChange, GoalInput, GoalValidatorChoice } from '../../lib/bureau-goals.ts';
-import type { GoalValidator } from '../../lib/bureau-validators.ts';
-import { checkText } from '../../lib/check-text.ts';
-import { isSameJson } from '../../lib/contributed-configuration.ts';
+import { GOALS_COPY } from '~/src/application/copy/goals.ts';
+import type { AgentSummary } from '~/src/lib/bureau-client.ts';
+import type { Goal, GoalChange, GoalInput, GoalValidatorChoice } from '~/src/lib/bureau-goals.ts';
+import type { GoalValidator } from '~/src/lib/bureau-validators.ts';
+import { checkText } from '~/src/lib/check-text.ts';
+import { isSameJson } from '~/src/lib/contributed-configuration.ts';
 
 const copy = GOALS_COPY.form;
 

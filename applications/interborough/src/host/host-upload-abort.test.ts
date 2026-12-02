@@ -12,9 +12,9 @@ import { join } from 'node:path';
 import { rejectionOf } from '@lostgradient/testing';
 import { HttpClientError } from '@lostgradient/weft';
 
-import { bureauClient } from '../lib/bureau-api.ts';
-import { UPLOAD_CHUNK_BYTES, uploadAsset } from '../lib/bureau-assets.ts';
-import { type Fetcher } from '../lib/bureau-client.ts';
+import { bureauClient } from '~/src/lib/bureau-api.ts';
+import { UPLOAD_CHUNK_BYTES, uploadAsset } from '~/src/lib/bureau-assets.ts';
+import { type Fetcher } from '~/src/lib/bureau-client.ts';
 import { startHost, type Host } from './host.ts';
 
 const directories: string[] = [];

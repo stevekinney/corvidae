@@ -16,9 +16,9 @@
 import type { Page } from '@playwright/test';
 
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
-import { SETTINGS_COPY } from '../../src/app/copy/settings.ts';
-import { VIEW_COPY } from '../../src/app/copy/view-pages.ts';
-import { API_SCOPES } from '../../src/lib/api-scopes.ts';
+import { SETTINGS_COPY } from '~/src/application/copy/settings.ts';
+import { VIEW_COPY } from '~/src/application/copy/view-pages.ts';
+import { API_SCOPES } from '~/src/lib/api-scopes.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { E2E_SHOWCASE_URL } from './e2e-constants.ts';
 import { expect, loggedFailedResponse, test } from './fixtures.ts';
@@ -189,10 +189,10 @@ test.describe('Settings › General', () => {
     await checkA11y('settings general at 1280px');
     await captureAtBothWidths(page, 'ready');
 
-    // Below 640px the navigation is a select under the heading Settings.
+    // Below 640px the select displays the current section.
     await resizeAndSettle(page, { width: 375, height: 900 });
-    await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible();
-    await expect(page.getByRole('combobox', { name: 'Section' })).toHaveValue('/settings');
+    await expect(page.getByRole('heading', { level: 1, name: 'General' })).toBeAttached();
+    await expect(page.getByRole('combobox', { name: 'Section' })).toHaveText('General');
     // The banner stacks: its Revert and Restart now sit below its words.
     const words = await banner.getByText('Running work picks up where it stopped').boundingBox();
     const revert = await banner.getByRole('button', { name: 'Revert 1 change' }).boundingBox();

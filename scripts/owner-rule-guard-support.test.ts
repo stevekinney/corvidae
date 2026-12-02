@@ -2,9 +2,25 @@ import { describe, expect, test } from 'bun:test';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { allowlistRaises, collectFiles, judgeCounts, lineOf } from './owner-rule-guard-support';
+import {
+  allowlistRaises,
+  collectFiles,
+  followRenames,
+  judgeCounts,
+  lineOf,
+} from './owner-rule-guard-support';
 
 describe('owner rule guard support', () => {
+  test('a baseline entry follows its file across a rename, so a move raises nothing', () => {
+    const baseline = followRenames(
+      { 'src/before/copy.ts': 2, 'kept.ts': 1 },
+      new Map([['src/before/copy.ts', 'src/application/copy.ts']]),
+    );
+    expect(baseline).toEqual({ 'src/application/copy.ts': 2, 'kept.ts': 1 });
+    expect(allowlistRaises({ 'src/application/copy.ts': 2 }, baseline)).toEqual([]);
+    expect(allowlistRaises({ 'src/application/copy.ts': 3 }, baseline)).toHaveLength(1);
+  });
+
   test('a file with more sites than its allowlist entry fails, and a file with none listed fails', () => {
     const found = new Map([
       ['a.svelte', ['1 - x', '2 - y']],

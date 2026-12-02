@@ -1,8 +1,8 @@
 import type { TaskOrigin, TaskOriginKind } from '@lostgradient/bureau';
 import { describe, expect, test } from 'bun:test';
 
-import { taskFixture } from '../../../lib/bureau-fixtures.test-support.ts';
-import { SCHEDULER_ACTOR } from '../../../lib/bureau-tasks.ts';
+import { taskFixture } from '~/src/lib/bureau-fixtures.test-support.ts';
+import { SCHEDULER_ACTOR } from '~/src/lib/bureau-tasks.ts';
 import {
   buildRunRows,
   failedStepName,

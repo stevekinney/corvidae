@@ -5,7 +5,7 @@
  */
 import { describe, expect, test } from 'bun:test';
 
-import { WORKFLOW_COPY } from '../../app/copy/workflows.ts';
+import { WORKFLOW_COPY } from '~/src/application/copy/workflows.ts';
 import { stepFieldId } from './workflow-builder-addresses.ts';
 import {
   FIRST_ADD_BUTTON,

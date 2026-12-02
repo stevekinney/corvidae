@@ -6,8 +6,8 @@
    */
   import type { HttpClient } from '@lostgradient/weft';
 
-  import ToastHost, { provideToastHost } from '../../app/toast-host.svelte';
-  import type { AuthorizationScope } from '../../lib/scopes.svelte.ts';
+  import ToastHost, { provideToastHost } from '~/src/application/toast-host.svelte';
+  import type { AuthorizationScope } from '~/src/lib/scopes.svelte.ts';
   import AreaHarness from './area-harness.test-harness.svelte';
 
   interface ToastAreaHarnessProps {

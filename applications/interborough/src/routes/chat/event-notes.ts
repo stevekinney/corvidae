@@ -22,10 +22,10 @@ import {
   type MessageNoteInfo,
 } from '@lostgradient/chat';
 
-import { CHAT_COPY } from '../../app/copy/chat.ts';
-import { agentMemoryPath } from '../../lib/agent-paths.ts';
-import type { TaskView } from '../../lib/bureau-tasks.ts';
-import { identifierPath } from '../../lib/identifier-paths.ts';
+import { CHAT_COPY } from '~/src/application/copy/chat.ts';
+import { agentMemoryPath } from '~/src/lib/agent-paths.ts';
+import type { TaskView } from '~/src/lib/bureau-tasks.ts';
+import { identifierPath } from '~/src/lib/identifier-paths.ts';
 
 /**
  * The `name`s of the live announcements, restated because the page cannot import them from the

@@ -9,11 +9,11 @@ import { cleanup, fireEvent, render, waitFor, within } from '@testing-library/sv
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { Window } from 'happy-dom';
 
-import { VIEW_COPY } from '../../app/copy/view-pages.ts';
-import { WORKFLOW_COPY } from '../../app/copy/workflows.ts';
-import { STUB_REMOTE_WORKFLOW_DIRECTORY, StubFault } from '../../lib/bureau-stub.test-support.ts';
-import { router } from '../../lib/router.svelte.ts';
-import { AUTHORIZATION_SCOPES } from '../../lib/scopes.svelte.ts';
+import { VIEW_COPY } from '~/src/application/copy/view-pages.ts';
+import { WORKFLOW_COPY } from '~/src/application/copy/workflows.ts';
+import { STUB_REMOTE_WORKFLOW_DIRECTORY, StubFault } from '~/src/lib/bureau-stub.test-support.ts';
+import { router } from '~/src/lib/router.svelte.ts';
+import { AUTHORIZATION_SCOPES } from '~/src/lib/scopes.svelte.ts';
 import {
   codeDefinition,
   emptyWorld,
@@ -29,7 +29,7 @@ import {
   type RevisionFixture,
   type WorkflowStub,
   type World,
-} from '../../lib/workflow-world.test-support.ts';
+} from '~/src/lib/workflow-world.test-support.ts';
 import RouteOutletHarness from './area-harness.test-harness.svelte';
 
 let stub: WorkflowStub | undefined;
@@ -450,7 +450,7 @@ describe('a type the Bureau registers for itself', () => {
 });
 
 describe('an agent-authored type', () => {
-  test('leads with its title and identifier, what it is for, what starts it, and the agent it runs as, and shows Active by absence', async () => {
+  test('leads with its display title, what it is for, what starts it, and the agent it runs as, and shows Active by absence', async () => {
     const { container } = open('/workflows/digest', {
       files: [
         readyFile('digest', {
@@ -462,9 +462,7 @@ describe('an agent-authored type', () => {
     });
     const root = await ready(container);
 
-    // The heading is the title with its identifier beside it once; no badge or word says it is active.
-    expect(root.querySelector('h1')?.textContent).toContain('Daily digest');
-    expect(testId(root, 'workflow-identifier')?.textContent).toBe('digest');
+    expect(root.querySelector('h1')?.textContent?.trim()).toBe('Daily digest');
     expect(root.textContent).not.toContain(WORKFLOW_COPY.agentAuthoredBadge);
     expect(testId(root, 'workflow-state')).toBeNull();
     expect(testId(root, 'workflow-description')?.textContent).toBe('Writes the daily digest.');

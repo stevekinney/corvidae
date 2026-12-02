@@ -22,8 +22,8 @@
   import { Alert, Button, Modal, RadioGroup, Textarea } from '@lostgradient/cinder';
   import { createMutation, useQueryClient } from '@tanstack/svelte-query';
 
-  import { MEMORY_COPY } from '../../app/copy/memory.ts';
-  import { dismissToast, hasToastHost, showToast } from '../../app/toast-host.svelte';
+  import { MEMORY_COPY } from '~/src/application/copy/memory.ts';
+  import { dismissToast, hasToastHost, showToast } from '~/src/application/toast-host.svelte';
   import {
     forgetMemory,
     memoryFaultOf,
@@ -31,8 +31,8 @@
     type Memory,
     type MemoryFault,
     type MemoryKind,
-  } from '../../lib/memory-client.ts';
-  import { memoryListingsFilter } from '../../lib/query.ts';
+  } from '~/src/lib/memory-client.ts';
+  import { memoryListingsFilter } from '~/src/lib/query.ts';
   import { addRefusalWords } from './memory-presentation.ts';
 
   type Props = {

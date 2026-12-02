@@ -10,16 +10,16 @@
   import { Badge, Button, Input, JsonEditor, Skeleton, Tooltip } from '@lostgradient/cinder';
   import { createMutation, createQuery, useQueryClient } from '@tanstack/svelte-query';
   import type { HttpClient } from '@lostgradient/weft';
-  import type { WorkflowReadState as WorkflowState } from '../../../lib/client.ts';
+  import type { WorkflowReadState as WorkflowState } from '~/src/lib/client.ts';
   import { Radio } from '@lucide/svelte';
 
-  import { formatRelativeTime } from '../../../lib/format/index.ts';
+  import { formatRelativeTime } from '~/src/lib/format/index.ts';
   import {
     getPrincipalStore,
     hasPrincipalStore,
     principalQueryScope,
     type ScopeGate,
-  } from '../../../lib/scopes.svelte.ts';
+  } from '~/src/lib/scopes.svelte.ts';
   import {
     fetchWorkflowTimeline,
     signalHistoryFromTimeline,

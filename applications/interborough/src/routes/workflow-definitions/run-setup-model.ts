@@ -12,14 +12,14 @@ import {
 } from '@lostgradient/cinder';
 import { HttpClientError } from '@lostgradient/weft/client';
 
-import { WORKFLOW_COPY } from '../../app/copy/workflows.ts';
+import { WORKFLOW_COPY } from '~/src/application/copy/workflows.ts';
 import {
   isEngineType,
   type CatalogRow,
   type DefinitionDetail,
   type WorkflowResolution,
-} from '../../lib/workflow-catalog.ts';
-import { cadenceText } from '../schedules/schedule-cadence-text.ts';
+} from '~/src/lib/workflow-catalog.ts';
+import { cadenceText } from '~/src/routes/schedules/schedule-cadence-text.ts';
 import {
   schemaOf,
   specCadence,

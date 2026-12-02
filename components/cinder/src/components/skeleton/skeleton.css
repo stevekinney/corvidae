@@ -26,6 +26,18 @@
     animation: cinder-skeleton-shimmer 1.5s ease-in-out infinite;
   }
 
+  .cinder-skeleton[data-cinder-holds] {
+    height: auto;
+    width: fit-content;
+    max-inline-size: 100%;
+  }
+
+  .cinder-skeleton-held-content {
+    display: flow-root;
+    visibility: hidden;
+    opacity: 0;
+  }
+
   /* A group stacks several bars and, when asked, a "Still loading" status line. Only the bars
    * are decorative: the status sits outside the aria-hidden wrapper so it can be announced. */
   .cinder-skeleton-group {
@@ -33,6 +45,10 @@
     flex-direction: column;
     gap: var(--cinder-space-3);
     inline-size: 100%;
+  }
+
+  .cinder-skeleton-group[data-cinder-variant='custom'] {
+    gap: 0;
   }
 
   /* A stack of bars stands for lines of text, so each bar is one line box of the surrounding text:
@@ -431,6 +447,11 @@
     grid-area: 1 / 1;
   }
 
+  .cinder-skeleton-group[data-cinder-variant='row'] > .cinder-skeleton[data-cinder-holds] {
+    grid-area: 1 / 1;
+    align-self: start;
+  }
+
   .cinder-skeleton-group:is(
       [data-cinder-variant='row'],
       [data-cinder-variant='card'],
@@ -446,6 +467,8 @@
     padding: calc(var(--cinder-density-pad-card) + 1px);
   }
 
+  .cinder-skeleton-group[data-cinder-variant='row']:has(> .cinder-skeleton-status:not(:empty))
+    > .cinder-skeleton[data-cinder-holds],
   .cinder-skeleton-group:is(
       [data-cinder-variant='row'],
       [data-cinder-variant='card'],

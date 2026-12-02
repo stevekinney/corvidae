@@ -12,6 +12,11 @@ const E2E_SPEC = /^tests\/e2e\/[\w.-]+\.spec\.ts$/;
 export const WORKSPACE =
   /^(?:(?:applications|components|packages|plugins|testing|configuration)\/[\w.-]+|scripts\/groom)$/;
 const SAFE_PATH = /^[\w@./-]+$/;
+/** The workspace a path inside a workspace folder belongs to, from the root. */
+const OWNED_BY_WORKSPACE =
+  /^((?:(?:applications|components|packages|plugins|testing|configuration)\/[\w.-]+|scripts\/groom))\//;
+/** The one workspace whose tests the root lane also runs (the root `test:self` lists them). */
+const ROOT_RUN_WORKSPACE = 'scripts/groom';
 /**
  * The most characters the `unit_lanes` input takes in one dispatch. GitHub caps all of a dispatch's
  * inputs at 65,535 characters together, and the e2e and fixture inputs of a Cinder change take about
@@ -187,9 +192,17 @@ export function validateInputs(
       continue;
     }
     if (lane.paths.length === 0) problems.push('A unit workspace needs at least one --unit-path.');
-    for (const path of lane.paths)
+    for (const path of lane.paths) {
       if (!SAFE_PATH.test(path) || !dependencies.exists(at(path)))
         problems.push(`Unit path '${path}' does not exist in ${lane.workspace}.`);
+      // The root lane runs `bun scripts/bun-test.ts` from the repository root, without the
+      // workspace's conditions or bunfig, so a test of another workspace fails there.
+      const owner = root ? OWNED_BY_WORKSPACE.exec(path.replace(/^\.\//, ''))?.[1] : undefined;
+      if (owner !== undefined && owner !== ROOT_RUN_WORKSPACE)
+        problems.push(
+          `Unit path '${path}' belongs to the workspace '${owner}': dispatch it as a '${owner}' lane, not the root lane '.'.`,
+        );
+    }
     if (
       lane.config !== '' &&
       (root || !SAFE_PATH.test(lane.config) || !dependencies.exists(at(lane.config)))

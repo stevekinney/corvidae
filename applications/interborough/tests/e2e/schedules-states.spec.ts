@@ -2,7 +2,7 @@
  * The Schedules list in the states that are not a list of rows (COR-2018, rows 70p–70w): nothing
  * scheduled yet, filters that match nothing, a read in progress, a read that failed with nothing to
  * show, and one that failed over rows already on screen. The page keeps its header in every one of
- * them (`ownsStates` in `src/app/views.ts`), so each is read at the header as well as the body. The
+ * them (`ownsStates` in `src/application/views.ts`), so each is read at the header as well as the body. The
  * showcase host holds the sample world's four schedules, so a state that is not that world is drawn
  * by answering the engine's `weft.schedules.list` differently, which is also the probe the view
  * frame makes. The timings the placeholders keep (nothing for 300 ms, a status line at 10 s) are
@@ -11,11 +11,7 @@
 import type { Page, Route } from '@playwright/test';
 
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
-import {
-  SAMPLE_NOW,
-  SAMPLE_NOW_MILLISECONDS,
-  SAMPLE_TIME_ZONE,
-} from '../../fixtures/sample-now.ts';
+import { SAMPLE_NOW, SAMPLE_NOW_MILLISECONDS, SAMPLE_TIME_ZONE } from '~/fixtures/sample-now.ts';
 import { assertedWidths } from './asserted-widths.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { E2E_SHOWCASE_URL } from './e2e-constants.ts';

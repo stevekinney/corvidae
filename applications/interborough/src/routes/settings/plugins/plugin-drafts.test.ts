@@ -1,9 +1,9 @@
 /** The drafts Settings › Plugins holds: what counts as a change, what clears one, and what is written. */
 import { describe, expect, test } from 'bun:test';
 
-import type { PluginStanding, PluginsSnapshot } from '../../../lib/host-plugins.ts';
+import type { PluginStanding, PluginsSnapshot } from '~/src/lib/host-plugins.ts';
+import { installFakePluginHost, snapshotOf } from '~/src/lib/plugins-host.test-support.ts';
 import { PluginDrafts } from './plugin-drafts.svelte.ts';
-import { installFakePluginHost, snapshotOf } from './plugins-host.test-support.ts';
 
 function snapshot(): PluginsSnapshot {
   const host = installFakePluginHost([

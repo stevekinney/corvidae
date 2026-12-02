@@ -374,3 +374,39 @@ describe('Pagination', () => {
     expect(pageButtons).toEqual(['1', '2', '3', '4', '5']);
   });
 });
+
+// COR-2921: happy-dom performs no layout, so the narrow layout and the 44px step target are
+// measured by `testing/browser-fixtures/tests/pagination-phone.playwright.ts`; these pin the
+// label each mode renders.
+describe('Pagination on a phone (COR-2921)', () => {
+  test('numbered paging with no total still renders a position, without a page count', () => {
+    const { container } = render(Pagination, {
+      props: { currentPage: 3, hasNextPage: true },
+    });
+    const label = container.querySelector('.cinder-pagination__position');
+    expect(label?.textContent?.trim()).toBe('Page 3');
+    expect(label?.classList.contains('cinder-pagination__position--compact')).toBe(true);
+  });
+
+  test('a single page renders its position', () => {
+    const { container } = render(Pagination, { props: { currentPage: 1, totalPages: 1 } });
+    expect(container.querySelector('.cinder-pagination__position')?.textContent?.trim()).toBe(
+      'Page 1 of 1',
+    );
+  });
+
+  test('every mode renders the position label that replaces the page list in a narrow container', () => {
+    const numbered = render(Pagination, { props: { currentPage: 3, totalPages: 12 } });
+    const label = numbered.container.querySelector('.cinder-pagination__position');
+    expect(label?.textContent?.trim()).toBe('Page 3 of 12');
+    expect(label?.classList.contains('cinder-pagination__position--compact')).toBe(true);
+    numbered.unmount();
+
+    const callbacks = render(Pagination, {
+      props: { currentPage: 2, totalPages: 4, hasNextPage: true, onNext: () => {} },
+    });
+    expect(
+      callbacks.container.querySelector('.cinder-pagination__position')?.textContent?.trim(),
+    ).toBe('Page 2 of 4');
+  });
+});

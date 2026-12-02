@@ -10,10 +10,10 @@
   import { Workflow } from '@lucide/svelte';
   import { createQuery, useQueryClient } from '@tanstack/svelte-query';
 
-  import { API_REFERENCE_COPY } from '../../../app/copy/api-reference.ts';
-  import { listWorkflowFiles } from '../../../lib/workflow-files.ts';
-  import { getHostPaths, workflowFilePath } from '../../../lib/host-paths.ts';
-  import { queryKeys } from '../../../lib/query.ts';
+  import { API_REFERENCE_COPY } from '~/src/application/copy/api-reference.ts';
+  import { listWorkflowFiles } from '~/src/lib/workflow-files.ts';
+  import { getHostPaths, workflowFilePath } from '~/src/lib/host-paths.ts';
+  import { queryKeys } from '~/src/lib/query.ts';
   import { failureStatusOf } from './failure-status.ts';
   import LoadState from './load-state.svelte';
 
