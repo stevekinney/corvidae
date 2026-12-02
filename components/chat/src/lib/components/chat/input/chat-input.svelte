@@ -591,6 +591,8 @@
 
   // Internal state
   let attachments = $state<ChatAttachment[]>([]);
+  /** The visible confirmation after a text message omitted failed attachment files. */
+  let omittedAttachmentStatus = $state<string | undefined>(undefined);
   let isDragOver = $state(false);
   let dragEnterDepth = 0;
   let isComposing = $state(false);
@@ -1423,6 +1425,9 @@
       role: 'user',
       content: submittedContent,
     };
+    const omittedAttachmentNames = attachments
+      .filter(needsAttention)
+      .map((attachment) => attachment.file.name);
 
     // A failed file is omitted, so every attachment here is ready.
     onsubmit?.(
@@ -1448,7 +1453,13 @@
 
       // Restore focus to editor
       editorElement?.focus();
-      announcer.announce('Message sent');
+      omittedAttachmentStatus =
+        omittedAttachmentNames.length === 0
+          ? undefined
+          : labels.attachmentOmittedAfterSend(omittedAttachmentNames.join(', '));
+      announcer.announce(
+        omittedAttachmentStatus === undefined ? 'Message sent' : `Message sent. ${omittedAttachmentStatus}`,
+      );
     } else {
       // In form action mode, sync the bound value with trimmed content
       // so the hidden input sends the same content as the callback.
@@ -1573,6 +1584,7 @@
   });
 
   function handleInput(event: Event): void {
+    omittedAttachmentStatus = undefined;
     if (value !== previousComposerValue) {
       translatePromotedPasteRanges(previousComposerValue, value, pendingInputRange);
       previousComposerValue = value;
@@ -1620,6 +1632,7 @@
     abortUploads();
     attachments.forEach((a) => URL.revokeObjectURL(a.previewUrl));
     attachments = [];
+    omittedAttachmentStatus = undefined;
   }
 
   export function getAttachments(): ChatAttachment[] {
@@ -2299,7 +2312,9 @@
     </form>
   {/if}
   {#if blocked === undefined && notice === undefined}
-    {#if statusText && drawerStatus === undefined}
+    {#if omittedAttachmentStatus !== undefined}
+      <p class="chat-input-status" data-chat-attachment-omitted>{omittedAttachmentStatus}</p>
+    {:else if statusText && drawerStatus === undefined}
       <p class="chat-input-status" data-chat-composer-status={status?.kind}>{statusText}</p>
     {:else if hintText !== undefined && status?.kind !== 'reconnecting'}
       <p class="chat-input-hint" aria-hidden="true" data-chat-keyboard-hint={keyboardHint}>

@@ -138,6 +138,8 @@ export type ChatLabels = {
   attachmentFailureUnsupported: (name: string, accepted: string) => string;
   /** Host-overridable text, built from its argument. */
   attachmentFailureUnknown: (name: string) => string;
+  /** The confirmation after text sends while failed attachments were deliberately omitted. */
+  attachmentOmittedAfterSend: (names: string) => string;
   /**
    * The same four reasons for `count` files that failed for it, each one short sentence. Several
    * files with one shared reason read as that one sentence; files that failed for different
@@ -311,6 +313,7 @@ export const DEFAULT_CHAT_LABELS: ChatLabels = {
       ? `${name} can't be attached.`
       : `${name} can't be attached. Attach ${accepted}.`,
   attachmentFailureUnknown: (name) => `${name} didn't upload.`,
+  attachmentOmittedAfterSend: (names) => `Sent without ${names}.`,
   attachmentFailureNetworkMany: (count) =>
     `${count} ${count === 1 ? 'file' : 'files'} didn't upload. Check your connection.`,
   attachmentFailureTooLargeMany: (count, limit) =>

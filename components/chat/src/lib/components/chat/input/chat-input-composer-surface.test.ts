@@ -458,10 +458,37 @@ describe('attachments', () => {
     await fireEvent.keyDown(editor, { key: 'Enter' });
     await tick();
     expect(submissions).toEqual(['Please refund order 4471.']);
+    expect(target.querySelector('[data-chat-attachment-omitted]')?.textContent).toBe(
+      'Sent without photo.png.',
+    );
 
     // The submitted text clears its omitted attachment and the recovery notice.
     expect(target.querySelector('.chat-input-attachment-reason')).toBeNull();
     expect(target.querySelector('[aria-label="Attached files"]')).toBeNull();
+    unmount(instance);
+  });
+
+  test('sends ready attachments while naming failed attachments it leaves out', async () => {
+    const sent: Array<{ content: unknown; attachments: unknown[] }> = [];
+    const { target, instance } = mountInput({
+      maxFileSize: 100,
+      onsubmit: (message: { content: unknown }, attachments: unknown[]) =>
+        sent.push({ content: message.content, attachments }),
+    });
+    const small = new File([new Uint8Array(4)], 'small.png', { type: 'image/png' });
+    instance.addFiles([small, png('failed.png')]);
+    await tick();
+    const editor = target.querySelector<HTMLTextAreaElement>('textarea')!;
+    await fireEvent.input(editor, { target: { value: 'Keep the valid image.' } });
+    await fireEvent.keyDown(editor, { key: 'Enter' });
+    await tick();
+
+    expect(sent).toHaveLength(1);
+    expect(sent[0]?.content).toBe('Keep the valid image.');
+    expect(sent[0]?.attachments).toHaveLength(1);
+    expect(target.querySelector('[data-chat-attachment-omitted]')?.textContent).toBe(
+      'Sent without failed.png.',
+    );
     unmount(instance);
   });
 
