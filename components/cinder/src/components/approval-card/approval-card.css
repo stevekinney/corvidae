@@ -1169,6 +1169,14 @@
     flex: 0 1 auto;
   }
 
+  /* A pending decision has no risk glyph gutter. Keep the shared risk word visible as its own
+   * quiet line, then omit it with the pending state so settled receipts remain compact. */
+  .cinder-approval-card__decision-risk {
+    margin: calc(-1 * var(--cinder-space-1)) 0 0;
+    font-size: var(--cinder-text-sm);
+    line-height: var(--cinder-leading-normal);
+  }
+
   .cinder-approval-card__receipt .cinder-approval-card__input-toggle {
     align-self: flex-start;
     /* The receipt's last line sits at the card's padding, as its first does: the trigger's own

@@ -2176,6 +2176,32 @@ describe('ApprovalCard row layout', () => {
   });
 });
 
+describe('ApprovalCard decision risk', () => {
+  test('shows a reversible pending action’s muted risk once, without adding it to the settled receipt', () => {
+    const pending = render(ApprovalCard, {
+      props: refundRow({
+        layout: 'decision',
+        tool: { name: 'issue-refund', label: 'Issue refund', risk: 'medium', irreversible: false },
+      }),
+    });
+
+    expect(
+      squash(pending.container.querySelector('.cinder-approval-card__decision-risk')?.textContent),
+    ).toBe('Changes things');
+    expect(pending.container.querySelectorAll('.cinder-approval-card__risk-word')).toHaveLength(1);
+
+    const settled = render(ApprovalCard, {
+      props: refundRow({
+        layout: 'decision',
+        state: 'approved',
+        tool: { name: 'issue-refund', label: 'Issue refund', risk: 'medium', irreversible: false },
+      }),
+    });
+
+    expect(settled.container.querySelector('.cinder-approval-card__decision-risk')).toBeNull();
+  });
+});
+
 describe('ApprovalCard detail consequence and Done record', () => {
   test("sets Can't be undone. in semibold in the consequence line", () => {
     const css = readFileSync(new URL('./approval-card.css', import.meta.url), 'utf8');
