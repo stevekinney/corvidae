@@ -1243,6 +1243,7 @@ if (CAPTURING) {
       const approval = page.locator('[data-chat-approval-open]');
       await expect(approval).toBeVisible();
       await expect(approval).not.toContainText("Can't be undone");
+      await expect(approval.getByText('Changes things', { exact: true })).toBeVisible();
       const why = approval.getByRole('button', { name: /Why the agent wants to do this/ });
       await expect(why).toHaveAttribute('aria-expanded', 'false');
       await why.click();
