@@ -6,7 +6,7 @@
 import type { ConversationHistory } from '@lostgradient/chat';
 import { describe, expect, test } from 'bun:test';
 
-import { decidedLine } from './approval-decision-words.ts';
+import { decidedLine, deniedApprovalOutcome } from './approval-decision-words.ts';
 import {
   APPROVAL_DECISION_METADATA_KEY,
   railCall,
@@ -197,6 +197,28 @@ describe('a call whose approval a person decided', () => {
     const call = railCall(entry, false, { owner: 'anonymous:local', zone: 'America/Chicago' });
     expect(call.status).toBe('denied');
     expect(call.decision).toBe('Denied by you 10:46 AM');
+  });
+
+  test('states no refund only for the recorded refund action that approval stopped', () => {
+    const deniedRefund = entryDecided(
+      { ...APPROVED, decision: 'deny', asked: 'Refund order 4471 for $42.00' },
+      'error',
+      'Tool call denied.',
+    );
+    expect(deniedApprovalOutcome(deniedRefund)).toBe(
+      'No refund issued because approval stopped this call before execution.',
+    );
+    expect(deniedApprovalOutcome({ ...deniedRefund, name: 'lookup-order' })).toBeUndefined();
+    expect(deniedApprovalOutcome({ ...deniedRefund, title: 'Process refund' })).toBe(
+      'No refund issued because approval stopped this call before execution.',
+    );
+    expect(
+      deniedApprovalOutcome({
+        ...deniedRefund,
+        decision: { ...deniedRefund.decision!, asked: undefined },
+      }),
+    ).toBeUndefined();
+    expect(deniedApprovalOutcome(entryDecided(APPROVED))).toBeUndefined();
   });
 
   test('names a decider that is not the chat’s person', () => {

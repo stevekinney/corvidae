@@ -57,4 +57,17 @@ describe('the disabled-agent gate', () => {
     expect(gate.isDisabled('alpha')).toBe(false);
     expect(await gate.enable('alpha')).toBe(false);
   });
+
+  it('moves a disabled gate with an identifier change and resumes the exact move', async () => {
+    const { store, gate } = storeOver();
+    const first = await gate.disable('alpha', { disabledBy: 'alice' });
+
+    await gate.moveForRename('alpha', 'beta');
+    await gate.moveForRename('alpha', 'beta');
+
+    expect(await store.get(agentDisabledKey('alpha'))).toBeNull();
+    expect(gate.record('beta')).toEqual({ ...first.record, id: 'beta' });
+    expect(gate.isDisabled('alpha')).toBe(false);
+    expect(gate.isDisabled('beta')).toBe(true);
+  });
 });

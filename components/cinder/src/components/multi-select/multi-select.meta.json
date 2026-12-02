@@ -6,7 +6,8 @@
   "tags": ["form", "selection", "multiselect"],
   "useWhen": [
     "Selecting multiple values from a fixed option list while preserving compact form layout.",
-    "Showing many options in an anchored picker instead of a permanently-expanded checkbox group."
+    "Showing many options in an anchored picker instead of a permanently-expanded checkbox group.",
+    "Keeping options anchored to the field inside an open modal dialog, including a bottom sheet."
   ],
   "avoidWhen": [
     { "reason": "Selecting a single value from a short fixed list — use select instead." },

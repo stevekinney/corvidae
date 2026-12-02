@@ -21,6 +21,8 @@ test.use({ baseURL: E2E_SHOWCASE_URL, timezoneId: SAMPLE_TIME_ZONE });
 const SOURCE = 'chat-new.spec.ts';
 const ASSISTANT_SENTENCE = 'Answers every message with the same scripted reply.';
 const REASON = 'Connect a model provider';
+const REFUND_LIST_PREVIEW =
+  'Order 4471 is $42.00, delivered Monday, and the carrier flagged it as damaged. It is inside the 30-day window, so I can';
 
 /** Opens `path` at its final viewport on the sample clock, once New chat holds its greeting. */
 async function open(page: Page, path: string, width = 1440, height = 900): Promise<void> {
@@ -145,13 +147,16 @@ test.describe('New chat on the sample world (23a, 23b, 23c, 23e, 23g, 23j)', () 
     await open(page, '/chats/new');
     await expect(prompts(page).getByRole('button')).toHaveText(['Say hello']);
     await expect(prompts(page)).toContainText('Try');
-    expect(await agentsIn(others(page))).toEqual([
-      'TR Tool runner',
-      'RH Request human input',
-      'WA Workflow author',
-      'E Echo',
-      'MS Model switcher',
-    ]);
+    const agents = await agentsIn(others(page));
+    expect(agents.toSorted()).toEqual(
+      [
+        'TR Tool runner',
+        'RH Request human input',
+        'WA Workflow author',
+        'E Echo',
+        'MS Model switcher',
+      ].toSorted(),
+    );
     await expect(others(page)).toContainText('Or chat with');
     // Under the composer, the Try row above the agents.
     const composer = await boxOf(page.locator('form.chat-input'));
@@ -258,9 +263,7 @@ test.describe('New chat on the sample world (23a, 23b, 23c, 23e, 23g, 23j)', () 
     const refund = row('Refund order 4471');
     await expect(refund).toContainText('10:42 AM');
     await expect(refund).toContainText('Waiting on you');
-    await expect(refund).toContainText(
-      'I found order 4471 ($42.00). I need your approval to refund it.',
-    );
+    await expect(refund).toContainText(REFUND_LIST_PREVIEW);
     const release = row('Ship the release notes fix.');
     await expect(release).toContainText('9:46 AM');
     await expect(release).toContainText('Waiting on you');

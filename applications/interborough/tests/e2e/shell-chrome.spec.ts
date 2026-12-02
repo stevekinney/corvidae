@@ -112,6 +112,95 @@ for (const scheme of ['light', 'dark'] as const) {
       });
     }
   });
+
+  test.describe(`quick settings contextual tooltip in ${scheme}`, () => {
+    test.use({ colorScheme: scheme, hasTouch: false });
+
+    test(`keeps the inverse contextual tooltip distinct in ${scheme} while Quick settings stays usable at 1280px (07r)`, async ({
+      page,
+    }) => {
+      await open(page, '/', 1280);
+      expect(await page.evaluate(() => matchMedia('(any-pointer: fine)').matches)).toBe(true);
+
+      const button = page.getByRole('banner').getByRole('button', { name: 'Quick settings' });
+      await button.click();
+      const panel = page.getByRole('dialog', { name: 'Quick settings' });
+      await expect(panel).toBeVisible();
+
+      const tooltip = page.getByRole('tooltip', { name: 'Theme and sidebar' });
+
+      const proveTooltipFrame = async () => {
+        await expect(panel).toBeVisible();
+        await panel.getByRole('heading', { name: 'Quick settings' }).hover();
+        await button.hover();
+        await expect(tooltip).toBeVisible();
+
+        const colorFromToken = async (element: Locator, token: string) =>
+          element.evaluate((element, token) => {
+            const probe = element.ownerDocument.createElement('span');
+            probe.style.backgroundColor = `var(${token})`;
+            probe.style.position = 'absolute';
+            probe.style.visibility = 'hidden';
+            element.append(probe);
+            const color = getComputedStyle(probe).backgroundColor;
+            probe.remove();
+            return color;
+          }, token);
+        const tooltipSurface = await tooltip.evaluate(
+          (element) => getComputedStyle(element).backgroundColor,
+        );
+        const panelSurface = await panel.evaluate(
+          (element) => getComputedStyle(element).backgroundColor,
+        );
+        expect(tooltipSurface).toBe(await colorFromToken(tooltip, '--cinder-surface-inverse'));
+        expect(panelSurface).toBe(await colorFromToken(panel, '--cinder-surface-raised'));
+        expect(tooltipSurface).not.toBe(panelSurface);
+
+        const panelElement = await panel.elementHandle();
+        if (panelElement === null) throw new Error('Quick settings panel did not mount');
+        const paint = await tooltip.evaluate((tooltip, panel) => {
+          const tooltipBounds = tooltip.getBoundingClientRect();
+          const panelBounds = panel.getBoundingClientRect();
+          const left = Math.max(tooltipBounds.left, panelBounds.left);
+          const right = Math.min(tooltipBounds.right, panelBounds.right);
+          const top = Math.max(tooltipBounds.top, panelBounds.top);
+          const bottom = Math.min(tooltipBounds.bottom, panelBounds.bottom);
+          if (left >= right || top >= bottom) return { overlaps: false, tooltipOnTop: false };
+
+          const previousPointerEvents = tooltip.style.pointerEvents;
+          tooltip.style.pointerEvents = 'auto';
+          try {
+            const topmost = tooltip.ownerDocument.elementFromPoint(
+              left + (right - left) / 2,
+              top + (bottom - top) / 2,
+            );
+            return {
+              overlaps: true,
+              tooltipOnTop: topmost === tooltip || tooltip.contains(topmost),
+            };
+          } finally {
+            tooltip.style.pointerEvents = previousPointerEvents;
+          }
+        }, panelElement);
+        expect(paint.overlaps).toBe(true);
+        expect(paint.tooltipOnTop).toBe(true);
+      };
+
+      await proveTooltipFrame();
+
+      if (scheme === (designReviewColorScheme() ?? 'light')) {
+        await captureForDesignReview(page, {
+          route: '/',
+          state: 'quick settings tooltip open',
+          source: SOURCE,
+          ready: proveTooltipFrame,
+        });
+      }
+
+      await panel.getByRole('radio', { name: 'Dark' }).click();
+      await expect(panel.getByRole('radio', { name: 'Dark' })).toBeChecked();
+    });
+  });
 }
 
 const sidebar = (page: Page) => page.locator('aside.weft-shell-sidebar');
@@ -549,10 +638,15 @@ test.describe('on a phone', () => {
   test('below a section root the bar shows a back button labelled with the parent (04f)', async ({
     page,
   }) => {
-    await open(page, '/agents/demo:assistant/memory', 375, 812, false);
+    await open(page, '/agents/tool-runner/memory', 375, 812, false);
+    await expect(page).toHaveURL(/\/agents\/tool-runner\/memory$/);
     const trail = page.getByRole('banner').getByRole('navigation', { name: 'Breadcrumb' });
     const back = trail.getByRole('link', { name: /Back to/ });
+    const heading = page.getByRole('main').getByRole('heading', { level: 1 });
     await expect(back).toBeVisible();
+    await expect(back).toHaveAccessibleName('Back to Tool runner');
+    await expect(heading).toBeVisible();
+    await expect(heading).toHaveText('Tool runner');
     // The leaf truncates first (04f): the parent's label is cut only when the current page is cut
     // too, never while the current page still shows whole.
     const cut = (locator: Locator) =>
@@ -562,14 +656,13 @@ test.describe('on a phone', () => {
     }
     // The back chevron's ink starts on the page title's edge, and the link's box (its hit area)
     // inside the trail, which clips sideways (2026-11-28 design review).
-    const edges = await page.evaluate(() => {
+    const edges = await heading.evaluate((title) => {
       const path = document.querySelector<SVGGraphicsElement>(
         'header .cinder-breadcrumbs__back-icon path',
       )!;
       const svg = path.ownerSVGElement!;
       const scale = svg.getBoundingClientRect().width / svg.viewBox.baseVal.width;
       const half = Number.parseFloat(getComputedStyle(path).strokeWidth) / 2;
-      const title = document.querySelector('main h1')!;
       const range = document.createRange();
       range.selectNodeContents(title);
       return {
@@ -606,9 +699,7 @@ test.describe('on a phone', () => {
     // one may leave a run on the showcase host whose chat it has since deleted, and that run's page
     // reads 404s.
     const href = await page
-      .locator('main a[href^="/runs/run-"]')
-      .filter({ hasText: 'Refund order 4471' })
-      .first()
+      .getByRole('link', { name: 'Refund order 4471', exact: true })
       .getAttribute('href');
     await page.goto(href ?? '/runs');
     const trail = page.getByRole('banner').getByRole('navigation', { name: 'Breadcrumb' });

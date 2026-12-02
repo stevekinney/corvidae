@@ -626,7 +626,9 @@ test.describe('Settings › General', () => {
         name: 'Human input',
       });
       const tabs = page.getByRole('navigation', { name: 'Main tabs' });
-      await humanInput.scrollIntoViewIfNeeded();
+      await humanInput.evaluate((element) =>
+        element.scrollIntoView({ block: 'center', behavior: 'instant' }),
+      );
       const { target, bar } = await readBoxes(page, { target: humanInput, bar: tabs });
       expect((target?.y ?? Number.POSITIVE_INFINITY) + (target?.height ?? 0)).toBeLessThanOrEqual(
         bar?.y ?? Number.NEGATIVE_INFINITY,

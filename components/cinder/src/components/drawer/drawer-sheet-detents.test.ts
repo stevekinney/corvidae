@@ -19,7 +19,9 @@ afterEach(() => {
   resetEscapeStack();
 });
 
-function sheetProps(overrides: Partial<DrawerProps> = {}): DrawerProps {
+type StringTitleDrawerProps = Extract<DrawerProps, { title: string }>;
+
+function sheetProps(overrides: Partial<StringTitleDrawerProps> = {}): DrawerProps {
   return {
     open: true,
     placement: 'bottom',
@@ -32,7 +34,7 @@ function sheetProps(overrides: Partial<DrawerProps> = {}): DrawerProps {
 }
 
 /** A bottom sheet with no detents, so its height is its content's. */
-function plainSheetProps(overrides: Partial<DrawerProps> = {}): DrawerProps {
+function plainSheetProps(overrides: Partial<StringTitleDrawerProps> = {}): DrawerProps {
   return { open: true, placement: 'bottom', title: 'Runs', children: emptySnippet, ...overrides };
 }
 

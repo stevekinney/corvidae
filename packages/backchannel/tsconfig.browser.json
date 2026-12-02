@@ -9,6 +9,7 @@
     "${configDir}/src/**/*.test.*",
     "${configDir}/src/**/*.test-d.ts",
     "${configDir}/src/**/*.test-support.ts",
+    "${configDir}/src/**/*.workerd-suite.ts",
     "${configDir}/src/__fixtures__/**"
   ]
 }

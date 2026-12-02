@@ -1,0 +1,23 @@
+{
+  "name": "@lostgradient/weft-cloudflare-testing",
+  "private": true,
+  "description": "Integration tests for running the Weft engine in a Cloudflare Durable Object.",
+  "type": "module",
+  "scripts": {
+    "lint": "oxlint --deny-warnings --type-aware --tsconfig ./tsconfig.json src",
+    "lint:fix": "oxlint --deny-warnings --fix --type-aware --tsconfig ./tsconfig.json src",
+    "test": "bun ../../scripts/bun-test-junit.ts --path-ignore-patterns='**/*.integration.test.ts' src",
+    "test:slow": "bun ../../scripts/bun-test-selected.ts .integration.test.ts",
+    "typecheck": "tsc -b tsconfig.json"
+  },
+  "devDependencies": {
+    "@lostgradient/storage-cloudflare": "workspace:*",
+    "@lostgradient/testing": "workspace:*",
+    "@lostgradient/typescript": "workspace:*",
+    "@lostgradient/weft": "workspace:*",
+    "@lostgradient/workerd-testing": "workspace:*",
+    "@types/bun": "catalog:",
+    "oxlint": "catalog:",
+    "typescript": "catalog:"
+  }
+}

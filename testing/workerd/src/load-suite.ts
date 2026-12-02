@@ -5,10 +5,14 @@ import { fileURLToPath } from 'node:url';
 import type { CaseListing, CaseOutcome } from './in-isolate/runner-durable-object.ts';
 import { CALLBACK_HEADER, RUNNER_BINDING_NAME } from './runtime.ts';
 import {
+  MAIN_WORKER_NAME,
+  bundleAuxiliaryWorkers,
   bundleWorker,
+  resolveWranglerOptions,
   startBundledWorker,
   type RunningWorker,
   type WorkerOptions,
+  type WorkflowBindings,
 } from './workerd.ts';
 
 type WorkerResponse = Awaited<ReturnType<RunningWorker['dispatchFetch']>>;
@@ -18,6 +22,8 @@ const RUNNER_CLASS_NAME = 'WorkerdTestingRunner';
 const ENTRY_SPECIFIER = 'workerd-testing:runner-entry';
 const ENTRY_NAMESPACE = 'workerd-testing';
 const NAME_SEPARATOR = ' > ';
+/** The path on which the generated entry reports which handlers the suite defines. */
+const HANDLERS_PATH = '/__handlers';
 
 const standInPath = fileURLToPath(new URL('./in-isolate/bun-test-standin.ts', import.meta.url));
 const runnerPath = fileURLToPath(new URL('./in-isolate/runner-durable-object.ts', import.meta.url));
@@ -33,7 +39,17 @@ export type RunSuiteOptions = Omit<WorkerOptions, 'entry'> & {
    * path of a module that exports a class of that name. The generated entry re-exports each one.
    */
   durableObjectClasses?: Readonly<Record<string, string>>;
+  /**
+   * Workflow bindings, keyed by binding name, as `{ name, className }`. The suite module must
+   * export each class, which can be a re-export of the class under test. The generated entry
+   * exports an instrumented subclass of it, so `introspectWorkflow` and
+   * `introspectWorkflowInstance` in `./runtime` can reach its instances.
+   */
+  workflows?: WorkflowBindings;
 };
+
+/** The options once any `wrangler` file has been applied. */
+type ResolvedSuiteOptions = Omit<RunSuiteOptions, 'wrangler'>;
 
 type LoadedSuite = {
   /** Every in-isolate case, in registration order, with its full name. */
@@ -46,7 +62,12 @@ type LoadedSuite = {
   dispose(): Promise<void>;
 };
 
-function entrySource(options: RunSuiteOptions): string {
+/** The name the generated entry exports `binding`'s own Workflow subclass under. */
+function workflowExportName(options: ResolvedSuiteOptions, binding: string): string {
+  return `__WorkflowBinding${Object.keys(options.workflows ?? {}).indexOf(binding)}`;
+}
+
+function entrySource(options: ResolvedSuiteOptions): string {
   // Each class is exported under its own name as a generated subclass that lets the helpers in
   // `./runtime` reach into its objects. The original's source is untouched.
   const classes = Object.entries(options.durableObjectClasses ?? {});
@@ -54,6 +75,25 @@ function entrySource(options: RunSuiteOptions): string {
     `import { ${className} as __original_${className} } from ${JSON.stringify(modulePath)};`,
     `export const ${className} = __instrument(__original_${className});`,
   ]);
+  // Each Workflow binding gets the suite's class exported again as its own subclass, so an
+  // instance's class says which binding started it, even when two bindings run one class.
+  const workflowBindings = Object.entries(options.workflows ?? {});
+  const workflowExports =
+    workflowBindings.length === 0
+      ? []
+      : [
+          "import { env as __env } from 'cloudflare:workers';",
+          `import { instrumentWorkflowClass as __instrumentWorkflow, registerWorkflowBindings as __registerWorkflows } from ${JSON.stringify(runtimePath)};`,
+          `__registerWorkflows(__env, ${JSON.stringify(
+            Object.fromEntries(
+              workflowBindings.map(([binding, { className }]) => [binding, className]),
+            ),
+          )});`,
+          ...workflowBindings.map(
+            ([binding, { className }]) =>
+              `export const ${workflowExportName(options, binding)} = __instrumentWorkflow(__suite[${JSON.stringify(className)}], ${JSON.stringify(className)}, ${JSON.stringify(binding)});`,
+          ),
+        ];
   return [
     // A bare import is dropped when the suite's package declares "sideEffects": false, which
     // registers no cases. Using the namespace keeps the module and its evaluation.
@@ -62,17 +102,57 @@ function entrySource(options: RunSuiteOptions): string {
     `import { instrumentDurableObjectClass as __instrument } from ${JSON.stringify(runtimePath)};`,
     `export { ${RUNNER_CLASS_NAME} } from ${JSON.stringify(runnerPath)};`,
     ...classExports,
+    ...workflowExports,
+    // The suite's `queue` handler is a named export, or a member of its default export, as a
+    // Worker module defines it. The Worker's `queue` event goes to it the way `fetch` goes to the
+    // runner, and `${HANDLERS_PATH}` tells the host whether there is one.
+    'function __suiteQueueHandler() {',
+    '  const suite = globalThis.__workerdTestingSuite;',
+    "  if (typeof suite.queue === 'function') return suite.queue.bind(suite);",
+    '  const worker = suite.default;',
+    "  if (worker && typeof worker.queue === 'function') return worker.queue.bind(worker);",
+    '  return undefined;',
+    '}',
     'export default {',
     '  fetch(request, env) {',
+    `    if (new URL(request.url).pathname === ${JSON.stringify(HANDLERS_PATH)}) {`,
+    '      return Response.json({ queue: __suiteQueueHandler() !== undefined });',
+    '    }',
     `    const runner = env.${RUNNER_BINDING_NAME};`,
     "    return runner.get(runner.idFromName('runner')).fetch(request);",
+    '  },',
+    '  queue(batch, env, context) {',
+    '    const handler = __suiteQueueHandler();',
+    "    if (handler === undefined) throw new Error('The suite has no queue handler');",
+    '    return handler(batch, env, context);',
     '  },',
     '};',
   ].join('\n');
 }
 
-function runnerPlugin(options: RunSuiteOptions): Bun.BunPlugin {
-  const modules = new Map(Object.entries(options.modules ?? {}));
+/** Resolve each specifier in `modules` to its replacement, for the suite and the auxiliary Workers. */
+function replaceModules(
+  build: Bun.PluginBuilder,
+  modules: Readonly<Record<string, string>> | undefined,
+): void {
+  const replacements = new Map(Object.entries(modules ?? {}));
+  if (replacements.size === 0) return;
+  build.onResolve({ filter: /.*/ }, ({ path }) => {
+    const replacement = replacements.get(path);
+    return replacement === undefined ? undefined : { path: replacement };
+  });
+}
+
+function modulesPlugin(modules: Readonly<Record<string, string>> | undefined): Bun.BunPlugin {
+  return {
+    name: 'workerd-testing-modules',
+    setup(build) {
+      replaceModules(build, modules);
+    },
+  };
+}
+
+function runnerPlugin(options: ResolvedSuiteOptions): Bun.BunPlugin {
   return {
     name: 'workerd-testing-runner',
     setup(build) {
@@ -85,17 +165,12 @@ function runnerPlugin(options: RunSuiteOptions): Bun.BunPlugin {
         contents: entrySource(options),
         loader: 'js',
       }));
-      if (modules.size > 0) {
-        build.onResolve({ filter: /.*/ }, ({ path }) => {
-          const replacement = modules.get(path);
-          return replacement === undefined ? undefined : { path: replacement };
-        });
-      }
+      replaceModules(build, options.modules);
     },
   };
 }
 
-function validate(options: RunSuiteOptions): void {
+function validate(options: ResolvedSuiteOptions): void {
   const workingDirectory = process.cwd();
   if (!isAbsolute(options.suite)) {
     throw new Error(`The suite path must be absolute: ${options.suite}`);
@@ -113,11 +188,33 @@ function validate(options: RunSuiteOptions): void {
     ...(options.r2Buckets ?? []),
     ...Object.keys(options.hyperdrives ?? {}),
     ...Object.keys(options.bindings ?? {}),
+    ...(options.kvNamespaces ?? []),
+    ...Object.keys(options.queueProducers ?? {}),
+    ...Object.keys(options.serviceBindings ?? {}),
+    ...Object.keys(options.workflows ?? {}),
   ];
   for (const reserved of [RUNNER_BINDING_NAME, CALLBACK_HEADER]) {
     if (callerBindingNames.includes(reserved)) {
       throw new Error(`The binding name ${reserved} is reserved by @lostgradient/workerd-testing`);
     }
+  }
+  for (const [name, worker] of Object.entries(options.auxiliaryWorkers ?? {})) {
+    if (name === MAIN_WORKER_NAME) {
+      throw new Error(`auxiliaryWorkers.${name} is the name of the main Worker`);
+    }
+    if (!isAbsolute(worker.entry)) {
+      throw new Error(`auxiliaryWorkers.${name}.entry must be an absolute path: ${worker.entry}`);
+    }
+  }
+  for (const [binding, { name, className }] of Object.entries(options.workflows ?? {})) {
+    if (
+      !/^[A-Za-z_$][\w$]*$/.test(className) ||
+      className === RUNNER_CLASS_NAME ||
+      Object.hasOwn(options.durableObjectClasses ?? {}, className)
+    ) {
+      throw new Error(`workflows.${binding} has an unusable class name: ${className}`);
+    }
+    if (name === '') throw new Error(`workflows.${binding}.name must not be empty`);
   }
   for (const [className, modulePath] of Object.entries(options.durableObjectClasses ?? {})) {
     if (!/^[A-Za-z_$][\w$]*$/.test(className) || className === RUNNER_CLASS_NAME) {
@@ -161,6 +258,15 @@ async function readOutcome(response: WorkerResponse): Promise<CaseOutcome> {
   return JSON.parse(text) as CaseOutcome;
 }
 
+async function suiteDefinesQueueHandler(
+  request: (path: string) => Promise<WorkerResponse>,
+): Promise<boolean> {
+  const response = await request(HANDLERS_PATH);
+  const text = await response.text();
+  if (!response.ok) throw new Error(`The runner answered ${response.status}: ${text}`);
+  return (JSON.parse(text) as { queue: boolean }).queue;
+}
+
 async function listCases(
   request: (path: string) => Promise<WorkerResponse>,
   suite: string,
@@ -182,7 +288,8 @@ async function listCases(
  * Bundle a suite, start it under workerd and list its cases. Disposes workerd and rethrows when
  * any step after the start fails.
  */
-export async function loadSuite(options: RunSuiteOptions): Promise<LoadedSuite> {
+export async function loadSuite(given: RunSuiteOptions): Promise<LoadedSuite> {
+  const options = await resolveWranglerOptions(given);
   validate(options);
   const script = await bundleWorker(ENTRY_SPECIFIER, {
     plugins: [runnerPlugin(options)],
@@ -196,11 +303,24 @@ export async function loadSuite(options: RunSuiteOptions): Promise<LoadedSuite> 
       }`,
     );
   });
+  const auxiliaryScripts = await bundleAuxiliaryWorkers(options.auxiliaryWorkers, {
+    plugins: [modulesPlugin(options.modules)],
+  });
   const map = sourceMapOf(script);
   const { suite, modules: _modules, durableObjectClasses: _classes, ...workerOptions } = options;
   const worker: RunningWorker = startBundledWorker(
     {
       ...workerOptions,
+      ...(options.workflows === undefined
+        ? {}
+        : {
+            workflows: Object.fromEntries(
+              Object.entries(options.workflows).map(([binding, { name }]) => [
+                binding,
+                { name, className: workflowExportName(options, binding) },
+              ]),
+            ),
+          }),
       durableObjects: {
         ...workerOptions.durableObjects,
         [RUNNER_BINDING_NAME]: { className: RUNNER_CLASS_NAME, useSQLite: true },
@@ -208,10 +328,17 @@ export async function loadSuite(options: RunSuiteOptions): Promise<LoadedSuite> 
     },
     suite,
     script,
+    auxiliaryScripts,
   );
   const request = (path: string): Promise<WorkerResponse> =>
     worker.dispatchFetch(`https://workerd-testing.invalid${path}`);
   try {
+    const consumed = Object.keys(options.queueConsumers ?? {}).length > 0;
+    if (consumed && !(await suiteDefinesQueueHandler(request))) {
+      throw new Error(
+        `queueConsumers is set, but the suite ${suite} defines no queue handler. Export a queue function from the suite, or a default export with a queue method, for the generated entry to deliver batches to.`,
+      );
+    }
     const listing = await listCases(request, suite);
     if (listing.length === 0) throw new Error(`The suite ${suite} registered no cases`);
     const names = listing.map(({ id, path }) => ({ id, name: path.join(NAME_SEPARATOR) }));

@@ -103,7 +103,6 @@
     /* Close to the top edge, so the corner ends before the first line does and never covers the
        second. */
     inset-block-start: var(--cinder-space-0-5);
-    inset-inline-end: calc(var(--cinder-scrollbar-size) + var(--cinder-space-1));
     display: flex;
     align-items: center;
     gap: var(--cinder-space-1);
@@ -117,8 +116,22 @@
     );
     pointer-events: none;
   }
+  .cinder-json-editor__actions:where(
+    :not([dir='rtl'], [dir='rtl'] *),
+    [dir='rtl'] [dir='ltr'],
+    [dir='rtl'] [dir='ltr'] *
+  ) {
+    right: calc(var(--cinder-scrollbar-size) + var(--cinder-space-1));
+  }
+  .cinder-json-editor__actions:where(
+    :is([dir='rtl'], [dir='rtl'] *):not([dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *)
+  ) {
+    left: calc(var(--cinder-scrollbar-size) + var(--cinder-space-1));
+  }
 
-  .cinder-json-editor__actions:dir(rtl) {
+  .cinder-json-editor__actions:is([dir='rtl'], [dir='rtl'] *):where(
+      :not([dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *)
+    ) {
     background: linear-gradient(
       to left,
       transparent,

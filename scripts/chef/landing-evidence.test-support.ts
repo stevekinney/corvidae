@@ -296,7 +296,7 @@ export const BUTTON_FIXTURE = 'components/cinder/src/components/button/button-fi
 export const ACCORDION_FIXTURE = 'components/cinder/src/components/accordion/accordion-fixtures.ts';
 export const VALID_FIXTURE = "export default [{ name: 'primary', props: { label: 'Café' } }];";
 
-/** One fixture render of the `button` component at `sha`, as `scripts/browser-fixtures` records it. */
+/** One fixture render of the `button` component at `sha`, as `testing/browser-fixtures` records it. */
 function fixtureRender(sha: string, slug = 'button') {
   return {
     sha,

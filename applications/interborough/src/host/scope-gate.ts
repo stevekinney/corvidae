@@ -81,6 +81,9 @@ export const BUREAU_METHOD_SCOPES: ReadonlyMap<string, ApiScope> = new Map<strin
   ['bureau.agents.definitions.update', 'agents:write'],
   ['bureau.agents.definitions.addreference', 'agents:write'],
   ['bureau.agents.definitions.duplicate', 'agents:write'],
+  ['bureau.agents.definitions.rename', 'agents:write'],
+  // The impact preview uses the same authorization as the rename it describes.
+  ['bureau.agents.definitions.renameimpact', 'agents:write'],
   ['bureau.agents.definitions.delete', 'agents:write'],
   ['bureau.agents.versions.restore', 'agents:write'],
   ['bureau.agents.overrides.update', 'agents:write'],

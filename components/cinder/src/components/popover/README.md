@@ -40,6 +40,8 @@ Use Popover for rich, interactive contextual content anchored to a trigger — h
 - **`"panel"` (default):** Focus moves to the first focusable element inside the panel when it opens. Use this when the panel contains a form field or search input that needs immediate keyboard access (date pickers, filter panels, inline editors).
 - **`"preserve"`:** Focus stays on the trigger after the panel opens. Use this for content-first panels (account settings, help text, status details) where the user is reading, not immediately interacting.
 
+A Popover whose trigger is inside an open modal dialog, including a bottom sheet, stays anchored to that trigger at every viewport width.
+
 ## Props
 
 <!-- generated:props:start -->

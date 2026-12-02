@@ -1,8 +1,9 @@
 /**
  * Guard shared utility rune modules against type-only import/export syntax.
  *
- * Cinder publishes source-backed `browser`/`svelte` conditions for component
- * graphs. Vite's dependency optimizer can hand reachable `.svelte.ts` utility
+ * Cinder's workspace exports source-backed `browser`/`svelte` conditions for
+ * component graphs (the published package ships TypeScript-stripped JavaScript
+ * instead). Vite's dependency optimizer can hand reachable `.svelte.ts` utility
  * modules to a JavaScript parser before TypeScript stripping, so exported type
  * declarations in those runtime modules can crash optimizeDeps. Keep runtime
  * values in `.svelte.ts` and public type contracts in sibling `.types.ts`

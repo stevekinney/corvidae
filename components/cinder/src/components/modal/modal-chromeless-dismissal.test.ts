@@ -37,6 +37,7 @@ describe('Modal', () => {
       },
     });
     const content = requiredInstance(container.querySelector('#real-content'), HTMLElement);
+    await fireEvent.pointerDown(content);
     await fireEvent.click(content);
     expect(openValue).toBe(true);
   });
@@ -64,6 +65,7 @@ describe('Modal', () => {
       container.querySelector('[data-cinder-modal-backdrop]'),
       HTMLElement,
     );
+    await fireEvent.pointerDown(scrim);
     await fireEvent.click(scrim);
     expect(openValue).toBe(true);
   });
@@ -92,6 +94,7 @@ describe('Modal', () => {
       container.querySelector('[data-cinder-modal-backdrop]'),
       HTMLElement,
     );
+    await fireEvent.pointerDown(scrim);
     await fireEvent.click(scrim);
     expect(openValue).toBe(true);
   });
@@ -155,6 +158,7 @@ describe('Modal', () => {
       },
     });
     const panel = requiredInstance(container.querySelector('.cinder-modal__panel'), HTMLElement);
+    await fireEvent.pointerDown(panel);
     await fireEvent.click(panel);
     expect(openValue).toBe(false);
   });
@@ -174,6 +178,7 @@ describe('Modal', () => {
       },
     });
     const body = requiredInstance(container.querySelector('.cinder-modal__body'), HTMLElement);
+    await fireEvent.pointerDown(body);
     await fireEvent.click(body);
     expect(openValue).toBe(false);
   });
@@ -194,6 +199,7 @@ describe('Modal', () => {
       },
     });
     const panel = requiredInstance(container.querySelector('.cinder-modal__panel'), HTMLElement);
+    await fireEvent.pointerDown(panel);
     await fireEvent.click(panel);
     expect(openValue).toBe(true);
   });
@@ -217,6 +223,7 @@ describe('Modal', () => {
       },
     });
     const content = requiredInstance(container.querySelector('#real-content'), HTMLElement);
+    await fireEvent.pointerDown(content);
     await fireEvent.click(content);
     expect(openValue).toBe(true);
   });
@@ -240,8 +247,10 @@ describe('Modal', () => {
     });
     const panel = requiredInstance(container.querySelector('.cinder-modal__panel'), HTMLElement);
     const body = requiredInstance(container.querySelector('.cinder-modal__body'), HTMLElement);
+    await fireEvent.pointerDown(panel);
     await fireEvent.click(panel);
     expect(openValue).toBe(true);
+    await fireEvent.pointerDown(body);
     await fireEvent.click(body);
     expect(openValue).toBe(true);
   });
@@ -276,6 +285,7 @@ describe('Modal', () => {
       container.querySelector('[data-cinder-modal-backdrop]'),
       HTMLElement,
     );
+    await fireEvent.pointerDown(scrim);
     await fireEvent.click(scrim);
     expect(openValue).toBe(false);
   });

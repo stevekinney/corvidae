@@ -18,7 +18,7 @@ import { REFUND_DECISIONS, refundPrimary } from './approval-primary.ts';
 import { hideModelPicker, revealSettings } from './chat-support.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { E2E_SHOWCASE_URL } from './e2e-constants.ts';
-import { expect, loggedFailedResponse, test } from './fixtures.ts';
+import { expect, holdBureauFeed, loggedFailedResponse, test } from './fixtures.ts';
 import { readBoxes } from './read-boxes.ts';
 
 test.use({ baseURL: E2E_SHOWCASE_URL, timezoneId: SAMPLE_TIME_ZONE });
@@ -63,6 +63,25 @@ async function openRefundChat(page: Page, viewport = { width: 1280, height: 900 
 const trail = (page: Page) => page.getByRole('navigation', { name: 'Breadcrumb' });
 
 test.describe('an open chat on the sample world', () => {
+  test('explains why the full refund is available and keeps reply actions available (16k)', async ({
+    page,
+  }) => {
+    await openRefundChat(page);
+    const explanation =
+      'Order 4471 is $42.00, delivered Monday, and the carrier flagged it as damaged. It is inside the 30-day window, so I can refund the full amount to the original card.';
+    const reply = conversationArea(page).getByText(explanation, { exact: true });
+    await expect(reply).toBeVisible();
+    const replyRow = reply.locator('xpath=ancestor::article[1]/..');
+    const details = replyRow.getByRole('group', { name: 'Message details' });
+    await expect(details.getByRole('button', { name: 'Copy' })).toBeVisible();
+    await expect(details.getByRole('button', { name: 'Quote message' })).toBeVisible();
+    await captureForDesignReview(page, {
+      route: '/chats/:chat',
+      state: 'refund eligibility reply',
+      source: SOURCE,
+    });
+  });
+
   test('reads Chat, then a button naming the chat with a chevron (16a)', async ({ page }) => {
     await openRefundChat(page);
     await expect(trail(page).getByRole('link', { name: 'Chat' })).toBeVisible();
@@ -632,9 +651,6 @@ test.describe('an open chat whose message send fails while it remains online (17
       reason: 'the test answers only the message send with a retryable server failure',
     });
     await connectProvider(page);
-    const sentAt = SAMPLE_NOW_MILLISECONDS - 60_000;
-    await page.clock.pauseAt(SAMPLE_NOW);
-    await page.clock.setSystemTime(sentAt);
     await resizeAndSettle(page, { width: 1280, height: 900 });
     const inputBodies: unknown[] = [];
     await page.route('**/jsonrpc', async (route) => {
@@ -668,8 +684,24 @@ test.describe('an open chat whose message send fails while it remains online (17
     await expect(conversation.getByRole('status').filter({ hasText: 'Not sent' })).toBeVisible();
     await expect(page.getByRole('region', { name: 'Connection problem' })).toHaveCount(0);
     const detailsButton = conversation.getByRole('button', { name: 'Not sent: details' });
+    const failedRow = message.locator('xpath=ancestor::article[1]/..');
+    // The optimistic write is stamped by BureauClock, which has observed the real server's AG-UI
+    // timestamp. It is therefore not the page's fixed sample time; verify the rendered time and
+    // its actual ISO boundary rather than claiming the screenshot says 10:45 AM.
+    const timestamp = failedRow.locator('time[datetime]');
+    await expect(timestamp).toBeVisible();
+    await expect(timestamp).toHaveText(/\S/u);
+    const timestampValue = await timestamp.getAttribute('datetime');
+    expect(Number.isNaN(Date.parse(timestampValue ?? ''))).toBe(false);
+    await expect(failedRow.getByRole('button', { name: 'Copy' })).toBeVisible();
+    await expect(detailsButton).toBeVisible();
     await detailsButton.focus();
     await expect(detailsButton).toBeFocused();
+    await captureForDesignReview(page, {
+      route: '/chats/:chat',
+      state: 'online failed message',
+      source: SOURCE,
+    });
     await detailsButton.click();
     const details = page
       .getByRole('dialog')
@@ -698,8 +730,41 @@ test.describe('an open chat whose message send fails while it remains online (17
 /**
  * The stream of a run that is going, held open as a live run's is: the page reads it through
  * `fetch`, so a run the sample world does not hold can be joined. Installed before the page loads,
- * it answers the thread's attach once `window.__continuationFrames` holds the frames to send.
+ * it answers the thread's attach once `window.__continuationFrames` holds the frames to send. Its
+ * small witness makes a stalled continuation distinguish a task that was never published, one that
+ * was never attached, and one that attached before its frames were ready.
  */
+type ContinuationWitness = {
+  attaches: number;
+  attachesBeforeFrames: number;
+  phase: string;
+};
+
+type ContinuationWindow = Window & {
+  __continuationFrames?: unknown[];
+  __continuationWitness?: ContinuationWitness;
+};
+
+async function continuationWitness(page: Page): Promise<ContinuationWitness> {
+  return page.evaluate(() => {
+    const witness = (window as ContinuationWindow).__continuationWitness;
+    return witness === undefined
+      ? { attaches: 0, attachesBeforeFrames: 0, phase: 'unavailable' }
+      : witness;
+  });
+}
+
+function continuationDelta(
+  before: ContinuationWitness,
+  after: ContinuationWitness,
+): ContinuationWitness {
+  return {
+    attaches: after.attaches - before.attaches,
+    attachesBeforeFrames: after.attachesBeforeFrames - before.attachesBeforeFrames,
+    phase: after.phase,
+  };
+}
+
 async function holdContinuationStream(page: Page, thread: string): Promise<void> {
   await page.addInitScript((threadId: string) => {
     const original = window.fetch.bind(window);
@@ -708,9 +773,16 @@ async function holdContinuationStream(page: Page, thread: string): Promise<void>
       init?: Parameters<typeof fetch>[1],
     ): Promise<Response> => {
       const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
-      const frames = (window as unknown as { __continuationFrames?: unknown[] })
-        .__continuationFrames;
-      if (frames === undefined || !url.includes(`/ag-ui/threads/${threadId}/run`)) {
+      const continuation = window as unknown as ContinuationWindow;
+      const isAttach = url.includes(`/ag-ui/threads/${threadId}/run`);
+      if (!isAttach) {
+        return original(input, init);
+      }
+      const witness = continuation.__continuationWitness;
+      if (witness !== undefined) witness.attaches += 1;
+      const frames = continuation.__continuationFrames;
+      if (frames === undefined) {
+        if (witness !== undefined) witness.attachesBeforeFrames += 1;
         return original(input, init);
       }
       const encoder = new TextEncoder();
@@ -725,6 +797,11 @@ async function holdContinuationStream(page: Page, thread: string): Promise<void>
         { headers: { 'content-type': 'text/event-stream' } },
       );
     };
+    (window as unknown as ContinuationWindow).__continuationWitness = {
+      attaches: 0,
+      attachesBeforeFrames: 0,
+      phase: 'waiting-for-continuation',
+    };
     window.fetch = Object.assign(holding, { preconnect: window.fetch.preconnect });
   }, thread);
 }
@@ -736,6 +813,10 @@ test.describe('an open chat whose approval is answered in Reviews (18i, 18j)', (
   }) => {
     await connectProvider(page);
     await holdContinuationStream(page, SAMPLE_WORLD_THREADS.refund);
+    // This fixture exercises the chat's supported fallback when its Bureau event feed is not live.
+    // Hold it before navigation so the continuation query keeps its polling interval instead of
+    // waiting for an event this local fixture does not publish.
+    await holdBureauFeed(page);
     await page.clock.setFixedTime(SAMPLE_NOW);
     await resizeAndSettle(page, { width: 1280, height: 900 });
     await page.goto(`/chats/${SAMPLE_WORLD_THREADS.refund}`);
@@ -762,6 +843,7 @@ test.describe('an open chat whose approval is answered in Reviews (18i, 18j)', (
     // The chat's runs: none going until the Bureau starts the run that continues the chat. Once it
     // has, the chat is running wherever the Bureau says what it is doing (`activity`).
     let continuing = false;
+    let workingTasksServed = 0;
     await page.route('**/jsonrpc', async (route) => {
       const body = JSON.parse(route.request().postData() ?? '{}') as {
         method?: string;
@@ -811,6 +893,7 @@ test.describe('an open chat whose approval is answered in Reviews (18i, 18j)', (
         return;
       }
       const at = new Date(SAMPLE_NOW_MILLISECONDS).toISOString();
+      workingTasksServed += 1;
       await route.fulfill({
         json: {
           jsonrpc: '2.0',
@@ -948,22 +1031,48 @@ test.describe('an open chat whose approval is answered in Reviews (18i, 18j)', (
       source: SOURCE,
     });
 
+    // The mounted page may have attached a settled run while it loaded. Keep the diagnostic local
+    // to the continuation we advertise below, rather than treating that earlier traffic as its own.
+    const witnessBeforeContinuation = await continuationWitness(page);
+
     // The decision was the last the run waited on, so the Bureau continues the chat with a run of
     // its own (`bureau.reviews.resolve`), which starts just after the decision is told. Once the
     // chat's runs show it, the page joins it: Running, Stop in Send's place, and a message steers.
-    continuing = true;
+    // The held stream must be available before this fixture publishes its working task. The Bureau
+    // feed was held before navigation, so the chat's supported fallback asks its latest-runs query
+    // again; wait for that observed request rather than relying on a synthetic visibility event.
     await page.evaluate(
       ({ thread, messages }) => {
-        (window as unknown as { __continuationFrames?: unknown[] }).__continuationFrames = [
+        const continuation = window as unknown as ContinuationWindow;
+        continuation.__continuationFrames = [
           { type: 'RUN_STARTED', threadId: thread, runId: 'run-refund-continued' },
           { type: 'MESSAGES_SNAPSHOT', messages },
         ];
-        window.dispatchEvent(new Event('visibilitychange'));
+        if (continuation.__continuationWitness !== undefined) {
+          continuation.__continuationWitness.phase = 'frames-installed';
+        }
       },
       { thread: SAMPLE_WORLD_THREADS.refund, messages: decidedMessages },
     );
+    continuing = true;
+    await expect.poll(() => workingTasksServed).toBeGreaterThan(0);
     const composer = page.getByRole('form', { name: 'Chat message composer' });
-    await expect(composer.getByRole('button', { name: 'Stop generating' })).toBeVisible();
+    try {
+      await expect(composer.getByRole('button', { name: 'Stop generating' })).toBeVisible();
+    } catch (error) {
+      const witness = continuationDelta(witnessBeforeContinuation, await continuationWitness(page));
+      throw new Error(
+        `Continuation Stop was not visible: ${JSON.stringify({
+          workingTasksServed,
+          ...witness,
+        })}\n${error instanceof Error ? error.message : String(error)}`,
+        { cause: error },
+      );
+    }
+    const witness = continuationDelta(witnessBeforeContinuation, await continuationWitness(page));
+    expect(workingTasksServed).toBeGreaterThan(0);
+    expect(witness.attaches).toBeGreaterThan(0);
+    expect(witness.attachesBeforeFrames).toBe(0);
     await expect(composer.getByRole('button', { name: 'Send message' })).toHaveCount(0);
     await expect(conversationArea(page).locator('.chat-input-status')).toHaveText(
       'A message sent now waits until this run finishes.',
@@ -1003,7 +1112,14 @@ test.describe('an open chat whose approval is answered in Reviews (18i, 18j)', (
         }
       });
     await expect(
-      conversationArea(page).getByText('I found order 4471 ($42.00).', { exact: false }).first(),
+      conversationArea(page)
+        .getByText(
+          'Order 4471 is $42.00, delivered Monday, and the carrier flagged it as damaged.',
+          {
+            exact: false,
+          },
+        )
+        .first(),
     ).toBeInViewport();
     for (const state of ['approved in Reviews', 'running after Reviews']) {
       await captureForDesignReview(page, { route: '/chats/:chat', state, source: SOURCE });
@@ -1034,7 +1150,7 @@ test.describe('an open chat whose approval was denied with a note (18h)', () => 
   const NOTE = 'Check the carrier’s claim first.';
   const THREAD = 'sample-chat-denied-refund';
   const TITLE = 'Please refund order 4398, it arrived damaged.';
-  const at = (time: string) => `2026-11-02T${time}.000Z`;
+  const at = (time: string) => `2026-11-02T${time}${time.includes('.') ? 'Z' : '.000Z'}`;
   const stamped = (time: string) => ({ 'conversationalist:createdAt': at(time) });
 
   /**
@@ -1091,7 +1207,7 @@ test.describe('an open chat whose approval was denied with a note (18h)', () => 
               id: 'a1',
               role: 'assistant',
               content: '',
-              metadata: stamped('16:38:01'),
+              metadata: stamped('16:39:59.900'),
               toolCalls: [
                 {
                   id: 'call-lookup',
@@ -1117,7 +1233,7 @@ test.describe('an open chat whose approval was denied with a note (18h)', () => 
                 delivered: 'Friday',
                 flagged: 'damaged',
               }),
-              metadata: stamped('16:38:02'),
+              metadata: stamped('16:39:59.950'),
             },
             {
               id: 'r2',
@@ -1126,6 +1242,7 @@ test.describe('an open chat whose approval was denied with a note (18h)', () => 
               content: `Tool call denied: ${NOTE}`,
               error: `Tool call denied: ${NOTE}`,
               metadata: {
+                toolTiming: { startedAt: at('16:39:59.900'), endedAt: at('16:40:00') },
                 ...stamped('16:40:00'),
                 approvalDecision: {
                   decision: 'deny',
@@ -1181,9 +1298,39 @@ test.describe('an open chat whose approval was denied with a note (18h)', () => 
     ).toHaveCount(0);
     // The reason is quoted once, in the receipt's body, with no Details to open first.
     await expect(denied.locator('.cinder-approval-card__decision-quote')).toContainText(NOTE);
+    await expect(denied.locator('.cinder-approval-card__decision-quote')).toContainText(
+      'Your note: Check the carrier’s claim first. Sent to the agent as the reason.',
+    );
+    const refusalOutcome = denied.locator('.cinder-approval-card__result');
+    await expect(refusalOutcome).toBeVisible();
+    await expect(refusalOutcome).toContainText(
+      'No refund issued because approval stopped this call before execution.',
+    );
+    const deniedRail = conversationArea(page).locator(
+      '.chat-tool-call-item[data-cinder-tool-call-status="denied"]',
+    );
+    const deniedGroup = deniedRail.locator('xpath=ancestor::ol[1]');
+    const deniedToggle = deniedGroup.locator('xpath=preceding-sibling::h3[1]').getByRole('button');
+    // The receipt is visible above the rail; prove the row survives the rail's own collapsed state
+    // and then expand that group before reading its durable decision facts or capturing it.
+    if ((await deniedToggle.getAttribute('aria-expanded')) === 'true') {
+      await deniedToggle.click();
+      await expect(deniedToggle).toHaveAttribute('aria-expanded', 'false');
+    }
+    await deniedToggle.click();
+    await expect(deniedToggle).toHaveAttribute('aria-expanded', 'true');
+    await expect(deniedRail).toBeVisible();
+    await expect(deniedRail).toContainText('Asked to use Issue refund 4398');
+    await expect(deniedRail).toContainText('Denied by you 10:40 AM');
+    await expect(deniedRail).toContainText('nothing refunded');
+    const deniedDuration = deniedToggle.locator('.chat-tool-call-summary-duration');
+    await expect(deniedDuration).toBeVisible();
+    await expect(deniedDuration).toHaveText('0.1s');
     await expect(
-      conversationArea(page).locator('.chat-tool-call-item[data-cinder-tool-call-status="denied"]'),
-    ).toContainText('Denied');
+      conversationArea(page).locator(
+        '.chat-tool-call-item[data-cinder-tool-call-status="denied"] svg',
+      ),
+    ).toHaveClass(/lucide-ban/);
     await expect(
       conversationArea(page).getByText(
         `You denied this refund and said: “${NOTE}” I haven’t issued it, and I’ll wait for the claim before trying again.`,

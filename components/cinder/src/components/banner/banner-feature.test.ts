@@ -166,9 +166,10 @@ describe('Banner feature styles', () => {
     expect(background).not.toContain('--cinder-status-');
     expect(root.get('--_cinder-banner-glow-at')).toBe('100% 50%');
     expect(
-      declarationsFor(css, ".cinder-banner[data-cinder-variant='feature']:dir(rtl)").get(
-        '--_cinder-banner-glow-at',
-      ),
+      declarationsFor(
+        css,
+        ".cinder-banner[data-cinder-variant='feature']:is([dir='rtl'], [dir='rtl'] *):where( :not([dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *) )",
+      ).get('--_cinder-banner-glow-at'),
     ).toBe('0% 50%');
   });
 

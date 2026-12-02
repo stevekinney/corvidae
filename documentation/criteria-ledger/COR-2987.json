@@ -1,0 +1,24 @@
+{
+  "issue": "COR-2987",
+  "branch": "codex/cor-2987-picker-copy",
+  "checkedAt": "00249ec9a415f3d4a31ba8b2f02b8d2fdafe59a0",
+  "briefVersion": "6756ea8f1727",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "The existing direct picker test passed, and the registered editor spec lists the named search control at all required picker widths."
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "The direct picker test passed with both read-only Skills rows and the named editor spec preserves their descriptor, identifier, description, and follows treatment."
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "The focused gate passed; explicit checks cover 320x640, 375x900, 1280x900, and 1920x1080, while each picker state captures once per derived review width."
+    }
+  ]
+}
