@@ -1388,6 +1388,16 @@
     text-align: start;
   }
 
+  /* A receipt's details name the command ("Command", as they name the note and the result), and
+   * the name stands on the card's text edge like those labels; only the code well hangs past it. */
+  .cinder-approval-card__receipt-details .cinder-approval-card__command {
+    margin-inline: 0;
+  }
+
+  .cinder-approval-card__receipt-details .cinder-approval-card__command > dd {
+    margin-inline: calc(-1 * var(--_cinder-approval-card-command-padding));
+  }
+
   /* The hang (`margin-inline`) is the padding, so the row's command text lands on the title column
    * and the panel keeps one space-1 from the card's border. */
   .cinder-approval-card--row .cinder-approval-card__command {

@@ -1144,6 +1144,19 @@ describe('ApprovalCard decision layout stylesheet', () => {
     expect(css).not.toMatch(/__row-question \{[^}]*flex: 1 1 12rem;/);
   });
 
+  test("a receipt's Command label stands on the text edge and only the code well hangs past it (A4, A6, COR-2728)", () => {
+    const css = readFileSync(new URL('./approval-card.css', import.meta.url), 'utf8').replace(
+      /\s+/g,
+      ' ',
+    );
+    expect(css).toMatch(
+      /__receipt-details \.cinder-approval-card__command \{ margin-inline: 0; \}/,
+    );
+    expect(css).toMatch(
+      /__receipt-details \.cinder-approval-card__command > dd \{ margin-inline: calc\(-1 \* var\(--_cinder-approval-card-command-padding\)\); \}/,
+    );
+  });
+
   test('the armed hint sits under the primary, at the trailing edge (A1, COR-2728)', () => {
     const css = readFileSync(new URL('./approval-card.css', import.meta.url), 'utf8').replace(
       /\s+/g,
