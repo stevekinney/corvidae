@@ -24,9 +24,11 @@ export type StatisticGroupProps = Omit<HTMLAttributes<HTMLDivElement>, 'class'> 
    * Visual variant; surfaced as `data-cinder-variant` for CSS styling.
    * - `'default'` — the GroupedList's surface (the raised fill, no border, the surface
    *   radius), with dividers between stats when
-   *   `columns` is a fixed count, or `'auto'` with exactly three statistics. Any other
-   *   `columns='auto'` has no dividers: an auto-fit grid's column count is unbounded, so CSS
-   *   cannot tell which cells end a row.
+   *   `columns` is a fixed count, or `'auto'` with exactly three or exactly four statistics.
+   *   An auto group of three draws the dividers `columns={3}` does, and an auto group of four
+   *   draws the dividers `columns={4}` does at the same layout. Any other `columns='auto'` has
+   *   no dividers: an auto-fit grid's column count is unbounded, so CSS cannot tell which cells
+   *   end a row.
    * - `'cards'` — each stat gets a card of its own, with the one edge `edge` names.
    * - `'shared-borders'` — single outer border with 1px gap dividers between stats.
    * - `'plain'` — no surface, border, padding or divider, and values a step smaller, for a
@@ -63,9 +65,11 @@ export interface StatisticGroupSchemaProps {
    * Visual variant; surfaced as `data-cinder-variant` for CSS styling.
    * - `'default'` — the GroupedList's surface (the raised fill, no border, the surface
    *   radius), with dividers between stats when
-   *   `columns` is a fixed count, or `'auto'` with exactly three statistics. Any other
-   *   `columns='auto'` has no dividers: an auto-fit grid's column count is unbounded, so CSS
-   *   cannot tell which cells end a row.
+   *   `columns` is a fixed count, or `'auto'` with exactly three or exactly four statistics.
+   *   An auto group of three draws the dividers `columns={3}` does, and an auto group of four
+   *   draws the dividers `columns={4}` does at the same layout. Any other `columns='auto'` has
+   *   no dividers: an auto-fit grid's column count is unbounded, so CSS cannot tell which cells
+   *   end a row.
    * - `'cards'` — each stat gets a card of its own, with the one edge `edge` names.
    * - `'shared-borders'` — single outer border with 1px gap dividers between stats.
    * - `'plain'` — no surface, border, padding or divider, and values a step smaller, for a
