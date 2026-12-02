@@ -98,7 +98,10 @@
     display: flex;
     flex-direction: column;
     background: var(--cinder-surface-raised);
-    border: var(--cinder-border-width) solid var(--cinder-border);
+    /* A structural hairline, at most 1.5:1 against the surface outside it (COR-2985). In dark the
+       raised fill already parts the panel from the page, so the edge takes the muted tier. */
+    border: var(--cinder-border-width) solid
+      light-dark(var(--cinder-border), var(--cinder-border-muted));
     border-radius: var(--cinder-radius-lg);
     box-shadow: var(--cinder-shadow-lg);
     max-height: inherit;
@@ -115,6 +118,13 @@
     transition:
       opacity var(--cinder-duration-normal) var(--cinder-ease-standard),
       translate var(--cinder-duration-normal) var(--cinder-ease-spring);
+  }
+
+  /* Someone who asks for more contrast keeps the full structural tier in both themes. */
+  @media (prefers-contrast: more) {
+    .cinder-modal__panel {
+      border-color: var(--cinder-border);
+    }
   }
 
   /* Exit transition: the component keeps the panel mounted for the duration

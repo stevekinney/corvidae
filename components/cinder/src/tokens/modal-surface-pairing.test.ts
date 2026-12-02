@@ -8,9 +8,20 @@
  */
 
 import { describe, expect, test } from 'bun:test';
-import { parse } from 'postcss';
+import { parse, type AtRule } from 'postcss';
 
-import { readJsonRecord } from '../styles/token-contrast-test-readers.ts';
+import {
+  readJsonRecord,
+  readOklchToken,
+  readTranslucentToken,
+} from '../styles/token-contrast-test-readers.ts';
+import {
+  clampRgb,
+  compositeOver,
+  contrastRatio,
+  oklchToLinearSrgb,
+  relativeLuminance,
+} from './runtime/contrast/index.ts';
 
 const modalCss = await Bun.file(new URL('../components/modal/modal.css', import.meta.url)).text();
 const drawerCss = await Bun.file(
@@ -89,5 +100,59 @@ describe('Modal surface pairing (COR-2448 AC6)', () => {
       });
     });
     expect(panel.get('border') ?? panel.get('border-color')).toMatch(/--cinder-border/);
+  });
+});
+
+/** The border tier the panel's own rule draws in each theme: a token, or a `light-dark()` pair. */
+function panelEdgeTiers(): Record<'light' | 'dark', string> {
+  let border: string | undefined;
+  parse(modalCss).walkRules('.cinder-modal__panel', (rule) => {
+    // The base rule, not the `@starting-style` or preference rules under the same selector.
+    const parent = rule.parent;
+    if (parent?.type !== 'atrule' || (parent as AtRule).name !== 'layer') return;
+    rule.walkDecls('border', (declaration) => {
+      border = declaration.value.replaceAll(/\s+/g, ' ');
+    });
+  });
+  const color = /^var\(--cinder-border-width\) solid (.+)$/.exec(border ?? '')?.[1] ?? '';
+  const pair = /^light-dark\(\s*var\((--[\w-]+)\),\s*var\((--[\w-]+)\)\s*\)$/.exec(color);
+  const single = /^var\((--[\w-]+)\)$/.exec(color);
+  const light = pair?.[1] ?? single?.[1];
+  const dark = pair?.[2] ?? single?.[1];
+  if (light === undefined || dark === undefined) {
+    throw new Error(`The Modal panel border is not a one-pixel token edge: ${String(border)}`);
+  }
+  return { light, dark };
+}
+
+/**
+ * COR-2985: the panel's edge is a structural hairline, measured as the design-review probe
+ * measures it: the border over the panel's fill, against the surface the dialog stands in, to two
+ * decimals. The rubric's limit for a structural border is 1.5:1.
+ */
+describe('Modal structural edge (COR-2985)', () => {
+  const raised = readOklchToken('--cinder-surface-raised');
+  const outside = ['--cinder-surface-canvas', '--cinder-surface', '--cinder-surface-inset'];
+
+  function edgeContrast(theme: 'light' | 'dark', surface: string): number {
+    const ink = readTranslucentToken(panelEdgeTiers()[theme])[theme];
+    const toRgb = (color: { l: number; c: number; h: number }) =>
+      clampRgb(oklchToLinearSrgb(color.l, color.c, color.h));
+    const edge = compositeOver(toRgb(ink), toRgb(raised[theme]), ink.alpha);
+    const ground = toRgb(readOklchToken(surface)[theme]);
+    const ratio = contrastRatio(relativeLuminance(edge), relativeLuminance(ground));
+    return Math.round(ratio * 100) / 100;
+  }
+
+  for (const surface of outside) {
+    test(`dark: the edge is at most 1.5:1 against ${surface}`, () => {
+      expect(edgeContrast('dark', surface)).toBeLessThanOrEqual(1.5);
+    });
+  }
+
+  test('light: the thin edge still parts the white panel from the white page', () => {
+    expect(panelEdgeTiers().light).toBe('--cinder-border');
+    expect(edgeContrast('light', '--cinder-surface-canvas')).toBeGreaterThanOrEqual(1.14);
+    expect(edgeContrast('light', '--cinder-surface-canvas')).toBeLessThanOrEqual(1.5);
   });
 });
