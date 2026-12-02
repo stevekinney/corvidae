@@ -779,6 +779,10 @@
     .ib-runs[data-offline]:has(.ib-runs__list) {
       gap: 0;
     }
+
+    .ib-runs[data-offline] :global(.cinder-filter-bar) {
+      margin-block-start: calc(var(--cinder-space-2) * -1);
+    }
   }
 
   .ib-runs__desktop-status {
