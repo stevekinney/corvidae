@@ -22,6 +22,10 @@ test.use({ baseURL: E2E_SHOWCASE_URL, timezoneId: SAMPLE_TIME_ZONE });
 
 const SOURCE = 'chat-list.spec.ts';
 
+/** The capped preview the list renders for Tool runner's longer refund explanation. */
+const REFUND_LIST_PREVIEW =
+  'Order 4471 is $42.00, delivered Monday, and the carrier flagged it as damaged. It is inside the 30-day window, so I can';
+
 /**
  * The chats the sample world holds: the 4471 refund, the 4472 refund (a chat of its own), the
  * release question, Say hello, Look up order 4468 (the chat behind Runs' Friday row) and Rename
@@ -99,9 +103,7 @@ test.describe('the chat list on the sample world', () => {
     await expect(refund).toContainText('Waiting on you');
     // Line two is the agent's own last words, which is what it needs from you (16f); a chat that
     // waits on a question says the question instead.
-    await expect(refund).toContainText(
-      'I found order 4471 ($42.00). I need your approval to refund it.',
-    );
+    await expect(refund).toContainText(REFUND_LIST_PREVIEW);
     const release = row(page, 'Ship the release notes fix.');
     await expect(release).toContainText('9:46 AM');
     await expect(release).toContainText('Waiting on you');
@@ -468,7 +470,9 @@ test.describe('the chat list at other widths', () => {
     await expect(list(page).locator('.cinder-data-list-group__header').first()).toHaveText(
       /^Today, Monday, Nov 2\s*Central time$/,
     );
-    await expect(row(page, 'Refund order 4471')).toContainText(/Tool runner\W+I found order 4471/);
+    await expect(row(page, 'Refund order 4471')).toContainText(
+      /Tool runner\W+Order 4471 is \$42\.00, delivered Monday/,
+    );
     await expect(row(page, 'Ship the release notes fix.')).toContainText(
       /Request human input\W+Which environment should the release go to\?/,
     );

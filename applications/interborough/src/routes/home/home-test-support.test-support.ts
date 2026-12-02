@@ -108,7 +108,8 @@ export const SAMPLE_CHATS: readonly ChatContext[] = [
   contextFixture('chat-refund', {
     agentName: 'tool-runner',
     title: 'Please refund order 4471, it arrived damaged.',
-    lastMessagePreview: 'I found order 4471 ($42.00). I need your approval to refund it.',
+    lastMessagePreview:
+      'Order 4471 is $42.00, delivered Monday, and the carrier flagged it as damaged. It is inside the 30-day window, so I can refund the full amount to the original card.',
     updatedAt: '2026-11-02T10:42:20-06:00',
     activity: 'awaiting-input',
   }),

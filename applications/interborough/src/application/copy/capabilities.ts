@@ -671,9 +671,15 @@ export const CAPABILITIES_COPY = {
       /** Asked before a filled form is left (rows 35b, 35f). */
       leave: {
         title: 'Leave without connecting?',
-        description: 'Nothing you filled in is saved. Leaving discards it.',
+        description:
+          'You filled in this form, but nothing is saved until you connect. Leaving discards it.',
         keep: 'Keep editing',
         discard: 'Discard and leave',
+      },
+      unreachable: {
+        warning:
+          'Can’t reach Interborough. What you typed is kept. Test connection and Connect are off until it answers.',
+        retry: 'Retry now',
       },
       failed: 'The source could not be connected',
       exists: (id: string): string =>
