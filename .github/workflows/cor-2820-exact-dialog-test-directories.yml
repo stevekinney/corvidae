@@ -39,4 +39,5 @@ jobs:
           test -z "$(git status --porcelain)"
           git rev-parse HEAD "HEAD^{tree}"
           bunx turbo run metadata
-          bun scripts/bun-test.ts components/cinder/src/components/_internal components/cinder/src/components/drawer components/cinder/src/components/modal components/cinder/src/components/command-palette
+          cd components/cinder
+          TZ=UTC LANG=en_US.UTF-8 bun ../../scripts/bun-test.ts --conditions browser --conditions svelte src/components/_internal src/components/drawer src/components/modal src/components/command-palette
