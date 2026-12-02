@@ -1,19 +1,19 @@
 {
   "issue": "COR-3024_COR-3022_COR-2962",
   "branch": "chef/weft-workerd",
-  "checkedAt": "a1948adaac11edd81ad5e72557dac1e8de359ae8",
+  "checkedAt": "f420c69253001a9754de0b2e8f4f0986a910f197",
   "briefVersion": "1accd4742e10",
   "status": "BLOCKED",
   "criteria": [
     {
       "id": "COR-3024 AC1",
       "status": "met-on-branch",
-      "evidence": "storage-write-retry-terminal.test.ts: after five refused checkpoint batches, retryFailed and a fresh signal complete the same id and execution token in the same engine. Red without the fix (9 failing, reopen control passing). The test uses MemoryStorage; a scratch reproduction over BunSQLiteStorage also completed."
+      "evidence": "storage-write-retry-terminal.test.ts: after five refused checkpoint batches, retryFailed and a fresh signal complete the same id and execution token in the same engine. Correction round 1: termination/failed-run-teardown.test.ts retries while each teardown write is held (7 rows plus a thrown body), all 8 red at d01033d2e5 and green now. Limit: a teardown write that is itself refused still stalls a same-engine retry, as on the starting base."
     },
     {
       "id": "COR-3024 AC2",
       "status": "met-on-branch",
-      "evidence": "expectCompletedOnce asserts activities ['before','after'] in every success row; the dispose-and-reopen control completes once."
+      "evidence": "expectCompletedOnce and every held-write signal row assert activities ['before','after']; the dispose-and-reopen control completes once. The thrown-body row asserts no activity count: that body replays its uncheckpointed activity, as before."
     },
     {
       "id": "COR-3024 AC3",
@@ -28,7 +28,7 @@
     {
       "id": "COR-3022 AC2",
       "status": "met-on-branch",
-      "evidence": "sql-statements.test.ts passes (27 tests) and is among the focused checks' direct tests."
+      "evidence": "sql-statements.test.ts passes and is among the focused checks' direct tests."
     },
     {
       "id": "COR-2962 AC1",
@@ -68,7 +68,7 @@
     {
       "id": "COR-2962 AC8",
       "status": "met-on-branch",
-      "evidence": "bun ../../scripts/bun-test.ts src: 199 pass, 0 fail, no existing assertion edited; focused-checks result is in the checks field."
+      "evidence": "bun ../../scripts/bun-test.ts src: 199 pass, 0 fail in the first round, no existing assertion edited; this round's focused checks pass the workerd direct and isolated tests."
     },
     {
       "id": "COR-2962 AC9",
