@@ -1029,12 +1029,21 @@ export function createScheduleOperations<D extends AgentDefinitions>(
     // update that would leave the schedule's agent and its chat apart is refused now, not as an
     // `unavailable` at every fire after it.
     const nextAgent = update.agentName ?? storedInput?.agentName;
+    const retainedSessionAgentName: unknown =
+      storedInput !== undefined && Object.hasOwn(storedInput, 'renamedSessionAgentName')
+        ? Reflect.get(storedInput, 'renamedSessionAgentName')
+        : undefined;
+    const keepsRetainedSessionAuthorization =
+      !allowRetainedSessionAgentMismatch &&
+      nextAgent === storedInput?.agentName &&
+      nextSession === storedInput?.sessionId;
     if (allocatedChat === undefined && nextSession !== undefined && nextAgent !== undefined) {
       const held = await runtime.sessionStore?.load(nextSession);
       if (
         held !== undefined &&
         held.agentName !== nextAgent &&
-        !allowRetainedSessionAgentMismatch
+        !allowRetainedSessionAgentMismatch &&
+        (!keepsRetainedSessionAuthorization || retainedSessionAgentName !== held.agentName)
       ) {
         throw new BureauError(
           `Schedule "${scheduleId}" would run agent "${nextAgent}" in a chat that belongs to agent "${held.agentName}". Start a new chat with the change, or keep the agent.`,
@@ -1058,8 +1067,23 @@ export function createScheduleOperations<D extends AgentDefinitions>(
     }
     let nextInput: ScheduledAgentRunInput | undefined;
     if (changesRun && storedInput !== undefined) {
-      const { sessionId: _kept, renamedSessionAgentName: _renamed, ...rest } =
-        storedInput as ScheduledAgentRunInput & { readonly renamedSessionAgentName?: unknown };
+      const {
+        sessionId: _kept,
+        renamedSessionAgentName: _renamed,
+        ...rest
+      } = storedInput as ScheduledAgentRunInput & { readonly renamedSessionAgentName?: unknown };
+      const retainedSessionAgentName =
+        storedInput.sessionId === undefined
+          ? undefined
+          : allowRetainedSessionAgentMismatch && update.agentName !== undefined
+            ? typeof _renamed === 'string'
+              ? _renamed
+              : storedInput.agentName
+            : nextAgent === storedInput.agentName && nextSession === storedInput.sessionId
+              ? typeof _renamed === 'string'
+                ? _renamed
+                : undefined
+              : undefined;
       nextInput = {
         ...rest,
         ...(update.agentName === undefined ? {} : { agentName: update.agentName }),
@@ -1067,11 +1091,12 @@ export function createScheduleOperations<D extends AgentDefinitions>(
           ? {}
           : { input: replaceInputText(storedInput.input, update.input) }),
         ...(nextSession === undefined ? {} : { sessionId: nextSession }),
-        // Only the identifier-cutover capability preserves a chat whose original agent was
-        // renamed. Public updates always remove this durable authorization.
-        ...(allowRetainedSessionAgentMismatch && update.agentName !== undefined
-          ? { renamedSessionAgentName: storedInput.agentName }
-          : {}),
+        // Cutover retains the session's original agent across every later identifier change.
+        // A public input/cadence edit may keep that exact authorization, but any actual agent or
+        // session change drops it and remains subject to the normal ownership checks.
+        ...(retainedSessionAgentName === undefined
+          ? {}
+          : { renamedSessionAgentName: retainedSessionAgentName }),
       };
     }
     // Whatever was read decided what this update may do (the input it rebuilds, and whether

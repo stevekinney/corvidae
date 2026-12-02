@@ -5123,6 +5123,10 @@ async function constructBureau<const D extends AgentDefinitions>(
         await agentDisabled.moveForRename(record.from, record.to);
       },
       retireSource: async (record) => {
+        // A delete can commit before its refresh reports an interruption. The active exact
+        // cutover journal authorizes treating an absent source as that delete's replay; any
+        // present source still goes through the writer's hash fence.
+        if ((await fileAgents?.files.read(record.from)) === undefined) return;
         await fileAgents?.files.retireRenameSource(record.from, {
           expectedHash: record.sourceHash,
         });

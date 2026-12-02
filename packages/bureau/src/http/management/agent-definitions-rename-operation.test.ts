@@ -83,7 +83,8 @@ describe('bureau.agents.definitions.rename', () => {
       async remove(path) {
         if (failRetirement && path.endsWith('/researcher.md')) {
           failRetirement = false;
-          throw new Error('simulated source retirement interruption');
+          await nodeAgentFileOperations.remove(path);
+          throw new Error('simulated interruption after source retirement');
         }
         await nodeAgentFileOperations.remove(path);
       },
@@ -182,16 +183,51 @@ describe('bureau.agents.definitions.rename', () => {
         const state = await second.bureau.durableEngine()!.get(workflowId);
         return state?.status === 'completed';
       });
+      // An ordinary input-only edit keeps the exact retained-chat authorization; it cannot add
+      // one, nor can it turn a session or agent change into an authorized mismatch.
+      expect(
+        await second.bureau.schedules.update(schedule!.id, {
+          spec: '1h',
+          input: 'Continue after a normal schedule edit.',
+        }),
+      ).toBe(true);
+      const afterEdit = await second.bureau.schedules.runNow(schedule!.id);
+      const editedWorkflowId =
+        afterEdit !== undefined && 'workflowId' in afterEdit ? afterEdit.workflowId : '';
+      expect(editedWorkflowId).not.toBe('');
+      await waitUntil(async () => {
+        const state = await second.bureau.durableEngine()!.get(editedWorkflowId);
+        return state?.status === 'completed';
+      });
+      // The original session agent, not the immediate predecessor, is the authorization that a
+      // second saved-ID change carries forward.
+      const renamedAgain = await callAs(second.local, 'bureau.agents.definitions.rename', {
+        id: 'investigator',
+        to: 'analyst',
+        expectedHash: second.hashOf('investigator'),
+      });
+      expect(renamedAgain.error).toBeUndefined();
+      expect(await second.bureau.schedules.agentName(schedule!.id)).toBe('analyst');
+      const afterSecondRename = await second.bureau.schedules.runNow(schedule!.id);
+      const secondWorkflowId =
+        afterSecondRename !== undefined && 'workflowId' in afterSecondRename
+          ? afterSecondRename.workflowId
+          : '';
+      expect(secondWorkflowId).not.toBe('');
+      await waitUntil(async () => {
+        const state = await second.bureau.durableEngine()!.get(secondWorkflowId);
+        return state?.status === 'completed';
+      });
       expect(await second.bureau.workflows?.get('research-digest')).toMatchObject({
-        agent: 'investigator',
+        agent: 'analyst',
         document: expect.objectContaining({
           steps: [
-            expect.objectContaining({ input: expect.objectContaining({ agent: 'investigator' }) }),
+            expect.objectContaining({ input: expect.objectContaining({ agent: 'analyst' }) }),
           ],
         }),
       });
       expect(await second.bureau.hooks?.get(hook!.id)).toMatchObject({
-        scope: { kind: 'agent', id: 'investigator' },
+        scope: { kind: 'agent', id: 'analyst' },
       });
       await second.dispose();
     } finally {
