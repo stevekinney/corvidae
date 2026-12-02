@@ -1,0 +1,59 @@
+name: Exact Cinder workspace acceptance for COR-2848 and COR-2819
+on:
+  push:
+    branches: [yes-chef/evidence/cinder-exact-workspace-checks]
+permissions:
+  contents: read
+env:
+  TURBO_TELEMETRY_DISABLED: '1'
+  DO_NOT_TRACK: '1'
+  TURBO_TOKEN: ${{ secrets.TURBO_TOKEN }}
+  TURBO_TEAM: ${{ vars.TURBO_TEAM }}
+jobs:
+  cinder:
+    name: COR-${{ matrix.candidate.ticket }} exact Cinder suite
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        candidate:
+          - {ticket: 2848, revision: 18f990eb7873d07e7eeb61a3210b98a6459d0413, paths: 'src/components/callout src/components/drawer'}
+          - {ticket: 2819, revision: d1ef00777068b8d8861590841b0c44bd8c386402, paths: 'src/components/filter-bar'}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ matrix.candidate.revision }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version-file: package.json
+      - name: Verify and install the exact candidate
+        env:
+          EXPECTED: ${{ matrix.candidate.revision }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$EXPECTED"
+          test -z "$(git status --porcelain)"
+          git rev-parse HEAD 'HEAD^{tree}'
+          bun install --frozen-lockfile
+          bunx turbo run metadata
+      - name: Run the named component directories in the Cinder browser test configuration
+        working-directory: components/cinder
+        env:
+          TARGETS: ${{ matrix.candidate.paths }}
+          TZ: UTC
+          LANG: en_US.UTF-8
+        shell: bash
+        run: |
+          read -r -a targets <<< "$TARGETS"
+          bun ../../scripts/bun-test.ts --conditions browser --conditions svelte "${targets[@]}"
+      - name: Run the existing Cinder package suite
+        working-directory: components/cinder
+        run: bun run test
+      - name: Run the existing repository lint
+        env:
+          CORVIDAE_PLUGIN_IDENTITY_BASE: 179685ef84d5eeadd842e7845df48be8ea1b1311
+        run: |
+          test "$(git rev-parse "$CORVIDAE_PLUGIN_IDENTITY_BASE^{commit}")" = "$CORVIDAE_PLUGIN_IDENTITY_BASE"
+          bun run lint
