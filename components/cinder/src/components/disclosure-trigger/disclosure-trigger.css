@@ -34,8 +34,16 @@
     position: absolute;
     inset-block-end: var(--_cinder-disclosure-hit-block-end);
     inset-block-start: var(--_cinder-disclosure-hit-block-start);
-    inset-inline-end: 0;
-    inset-inline-start: min(0px, calc(100% - var(--_cinder-disclosure-hit-target)));
+    right: 0;
+    left: min(0px, calc(100% - var(--_cinder-disclosure-hit-target)));
+  }
+  .cinder-disclosure-trigger:where([dir='rtl'], [dir='rtl'] *)::before {
+    right: min(0px, calc(100% - var(--_cinder-disclosure-hit-target)));
+    left: 0;
+  }
+  .cinder-disclosure-trigger:where([dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *)::before {
+    right: 0;
+    left: min(0px, calc(100% - var(--_cinder-disclosure-hit-target)));
   }
   .cinder-disclosure-trigger__chevron {
     flex: none;

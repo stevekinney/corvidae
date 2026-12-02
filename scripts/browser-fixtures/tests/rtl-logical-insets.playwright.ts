@@ -138,6 +138,21 @@ for (const width of [1280, 375]) {
         }
       }
 
+      const disclosure = page.locator('[data-part="disclosure"][data-direction="rtl"]');
+      for (const direction of ['rtl', 'ltr'] as const) {
+        const offsets = await disclosure.evaluate((container, direction) => {
+          const trigger = container.querySelector<HTMLElement>('.cinder-disclosure-trigger');
+          if (!trigger) throw new Error('Missing disclosure trigger');
+          trigger.setAttribute('dir', direction);
+          trigger.style.inlineSize = '1px';
+          const style = getComputedStyle(trigger, '::before');
+          return { left: Number.parseFloat(style.left), right: Number.parseFloat(style.right) };
+        }, direction);
+        console.log('Disclosure hit area', direction, offsets);
+        expect.soft(offsets[direction === 'rtl' ? 'left' : 'right']).toBe(0);
+        expect.soft(offsets[direction === 'rtl' ? 'right' : 'left']).toBeLessThan(0);
+      }
+
       const [ltrStart, ltrEnd] = await readFades(page, 'ltr');
       const [rtlStart, rtlEnd] = await readFades(page, 'rtl');
       if (!ltrStart || !ltrEnd || !rtlStart || !rtlEnd) throw new Error('Missing inline fades');
