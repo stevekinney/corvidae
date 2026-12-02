@@ -53,7 +53,7 @@ If the content fits `AlertDialog`'s plain-text `description` constraint, prefer 
 The `onDismiss` callback fires on **user-initiated dismissal** only. The three included paths are:
 
 1. **Escape key** — via the native `cancel` event on `<dialog>` (default prevented; routed through `dismiss()`).
-2. **Backdrop click** — a click whose `event.target` is the `<dialog>` element itself.
+2. **Backdrop click** — a press and click that both target the backdrop.
 3. **Close-X button** — the `×` button in the panel corner.
 
 The following paths do **not** fire `onDismiss`:
@@ -65,8 +65,8 @@ State flips to `open = false` **before** the callback is invoked. A thrown callb
 
 ## Backdrop
 
-- Clicking the backdrop (`event.target === dialogElement`) calls `dismiss()`, which closes the dialog and fires `onDismiss`. The dimming color itself is painted on `::backdrop` (`.cinder-modal::backdrop`), while `.cinder-modal` stays `background: transparent` — but clicks outside the panel are still dispatched to the `<dialog>` element itself (browsers do not deliver click events to `::backdrop`), so `event.target === dialogElement` is the reliable check regardless of which element paints the dimming color.
-- **Chromeless (`chrome="none"`)**: the panel and body fill the dialog's entire content box, so `event.target === dialogElement` is never true there. A click landing directly on the panel or body element itself (not on real content the consumer rendered inside them) is treated as backdrop-equivalent and dismisses the same way. When the consumer's own root child fills the body (the canonical chromeless composition — see `chromeless.example.svelte`), neither of those checks fires either, since every empty-surface click's target is that child. Mark your own full-bleed scrim wrapper with the `data-cinder-modal-backdrop` attribute (the same idiom as `data-cinder-initial-focus` in `OVERLAY-POLICY.md`) so a click landing directly on it also dismisses — this works regardless of nesting depth, and a click on a deeper descendant (real content) still does not dismiss.
+- The browser dispatches pointer events outside the panel to the `<dialog>` element even though `::backdrop` paints the dimming color. When both the press and click target the dialog, `dismiss()` closes it and fires `onDismiss`.
+- **Chromeless (`chrome="none"`)**: the panel and body fill the dialog's entire content box. A press and click that both target the panel or both target the body dismiss the dialog. If your own content fills the body, mark its scrim wrapper with `data-cinder-modal-backdrop`. A gesture that starts and ends directly on that wrapper dismisses the dialog at any nesting depth.
 
 ## Screen Reader Announcements
 

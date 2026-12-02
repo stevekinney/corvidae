@@ -2,6 +2,7 @@
   import {
     Button,
     Checkbox,
+    Combobox,
     Drawer,
     GroupedList,
     GroupedListItem,
@@ -25,6 +26,16 @@
     { label: 'Open default drawer with groups', surface: 'default', grouped: true },
   ] as const;
   const steps = Array.from({ length: 50 }, (_, index) => `Review step ${index + 1}`);
+  const showCombobox = new URLSearchParams(globalThis.location.search).has('comboboxInside');
+  let comboboxDrawerOpen = $state(false);
+  const attributes = [
+    { value: 'duration', label: 'Duration' },
+    { value: 'namespace', label: 'Namespace' },
+    { value: 'status', label: 'Status' },
+    { value: 'task-queue', label: 'Task queue' },
+    { value: 'workflow-id', label: 'Workflow ID' },
+    { value: 'workflow-type', label: 'Workflow type' },
+  ];
 
   const placementOptions: { value: DrawerPlacement; label: string }[] = [
     { value: 'right', label: 'right' },
@@ -135,6 +146,18 @@
       {/snippet}
     </Drawer>
   {/if}
+{/if}
+
+{#if showCombobox}
+  <Button label="Open filter drawer" onclick={() => (comboboxDrawerOpen = true)} />
+  <Drawer
+    id="combobox-drawer"
+    bind:open={comboboxDrawerOpen}
+    placement="bottom"
+    title="Filter executions"
+  >
+    <Combobox id="drawer-attribute" label="Attribute" options={attributes} sheetBelow={false} />
+  </Drawer>
 {/if}
 
 <style>
