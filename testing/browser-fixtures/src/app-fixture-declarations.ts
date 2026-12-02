@@ -26,6 +26,7 @@ export const appFixtureDeclarations = {
   'guidance-region': ['assertion'],
   'image-compare': ['assertion'],
   'inline-confirm': ['assertion'],
+  'input-touch': ['assertion'],
   'key-value-editor': ['assertion'],
   'modal-region': ['assertion'],
   'parameter-field': ['assertion'],
