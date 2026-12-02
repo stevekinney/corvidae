@@ -1471,6 +1471,30 @@ describe('SegmentedControl — spacing', () => {
   });
 });
 
+describe('SegmentedControl — disabled option face', () => {
+  const css = readFileSync(new URL('./segmented-control.css', import.meta.url), 'utf8');
+
+  test('only idle disabled options in horizontal radio and toggle controls use the disabled fill', () => {
+    const selector =
+      ".cinder-segmented-control:not([aria-disabled='true']):not([data-cinder-variant='tablist']):not( [data-cinder-variant='navigation'] )[data-cinder-orientation='horizontal'] .cinder-segmented-control-option:is(:disabled, [aria-disabled='true']):not( [data-cinder-selected] ):not([data-cinder-current]):not([data-cinder-pressed])";
+
+    expect(declarationsFor(css, selector).get('background')).toBe('var(--cinder-fill-disabled)');
+    expect(declarationsFor(css, '.cinder-segmented-control-option').get('background')).toBe(
+      'transparent',
+    );
+  });
+
+  test('individual and group-disabled options still use the disabled text token', () => {
+    for (const selector of [
+      '.cinder-segmented-control .cinder-segmented-control-option:disabled',
+      ".cinder-segmented-control .cinder-segmented-control-option[aria-disabled='true']",
+      ".cinder-segmented-control[aria-disabled='true'] .cinder-segmented-control-option",
+    ]) {
+      expect(declarationsFor(css, selector).get('color')).toBe('var(--cinder-text-disabled)');
+    }
+  });
+});
+
 // ── Messages under the control ──────────────────────────────────────────────
 
 describe('SegmentedControl — description, note and error', () => {
