@@ -31,7 +31,7 @@
  * in-page evaluation.
  *
  * Scope: only `applications/interborough/tests/e2e/`. The browser-fixture suites under
- * `scripts/browser-fixtures/tests/` render pages where nothing moves and are not scanned.
+ * `testing/browser-fixtures/tests/` render pages where nothing moves and are not scanned.
  *
  * Existing instances are listed in `ALLOWED_INSTANCES` with a reason. The allowlist only
  * shrinks: a file's entry must equal the count found, so a fixed instance fails the guard until

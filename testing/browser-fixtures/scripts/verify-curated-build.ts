@@ -2,8 +2,8 @@ import { buildBrowser } from '@lostgradient/testing';
 import { mkdirSync, rmSync } from 'node:fs';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { join, relative, resolve } from 'node:path';
-import { rootScriptEnvironment } from '../../environment-configuration.ts';
-import { runBunTest, type RunBunTestOptions } from '../../run-bun-test.ts';
+import { rootScriptEnvironment } from '../../../scripts/environment-configuration.ts';
+import { runBunTest, type RunBunTestOptions } from '../../../scripts/run-bun-test.ts';
 import { environmentConfiguration } from '../environment-configuration.ts';
 
 /** The fixtures workspace: the directory the curated test runs from and reports under. */
@@ -14,7 +14,7 @@ const fixtureDirectory = join(workspaceDirectory, 'fixtures', 'curated-highlight
  * The `bun test` arguments for one build of the curated fixture, and the JUnit report they write.
  * The report lands in `test-output/junit/` of the fixtures workspace, where the pull request's
  * evidence collection reads it, and the test file is named relative to that workspace, so the
- * receipt lists it on its repository path, `scripts/browser-fixtures/fixtures/...`. The root
+ * receipt lists it on its repository path, `testing/browser-fixtures/fixtures/...`. The root
  * workspace's duration check never reads this directory: the test launches Chromium and is no
  * fast-lane test. Each build has a report of its own (COR-2969).
  */

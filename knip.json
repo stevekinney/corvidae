@@ -538,7 +538,7 @@
     "packages/storage-cloudflare": {
       "entry": ["src/**/*.workerd-suite.ts", "src/fixtures/**"]
     },
-    "scripts/browser-fixtures": {
+    "testing/browser-fixtures": {
       "entry": [
         "tests/**/*.playwright.ts",
         "scripts/**/*.slow.test.ts",

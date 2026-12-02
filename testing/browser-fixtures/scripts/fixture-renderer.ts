@@ -85,7 +85,7 @@ export async function startRendererRun(
     bunVersion: readPinnedBunVersion(readSource('package.json')),
   };
   const screenshotHelper = readSource(SCREENSHOT_HELPER_PATH);
-  readSource('scripts/browser-fixtures/scripts/docker-authenticity.ts');
+  readSource('testing/browser-fixtures/scripts/docker-authenticity.ts');
   const historicalHelper = historicalCaptureHelper(screenshotHelper, sha);
   const imageTag = dockerImageTagForPlaywrightVersion(pins.playwrightVersion);
   const docker = createDockerRunner();

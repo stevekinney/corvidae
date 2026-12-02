@@ -37,7 +37,7 @@ export const environmentBoundaries = [
       'applications/playground/scripts/environment-configuration.ts',
       'applications/terminal-example/tests/environment-configuration.ts',
       'packages/component-tooling/scripts/environment-configuration.ts',
-      'scripts/browser-fixtures/environment-configuration.ts',
+      'testing/browser-fixtures/environment-configuration.ts',
       'scripts/environment-configuration.ts',
       'packages/armorer/test/fixtures/environment-configuration.ts',
       'packages/bureau/src/test/signal-shutdown/environment-configuration.ts',

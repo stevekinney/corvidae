@@ -126,7 +126,7 @@ export function formatFailures(failures: readonly AuthenticityFailure[]): string
   lines.push(
     '',
     'Run the focused fixture comparison in hosted CI. See',
-    'scripts/browser-fixtures/visual-baselines.md.',
+    'testing/browser-fixtures/visual-baselines.md.',
   );
   return lines.join('\n');
 }

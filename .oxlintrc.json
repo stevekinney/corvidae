@@ -279,7 +279,7 @@
       }
     },
     {
-      "files": ["scripts/**", "**/scripts/**"],
+      "files": ["scripts/**", "**/scripts/**", "testing/browser-fixtures/**"],
       "rules": {
         "complexity": [
           "error",
@@ -291,7 +291,7 @@
       }
     },
     {
-      "files": ["scripts/**/*.ts", "**/scripts/**/*.ts"],
+      "files": ["scripts/**/*.ts", "**/scripts/**/*.ts", "testing/browser-fixtures/**/*.ts"],
       "rules": {
         "no-console": "off"
       }

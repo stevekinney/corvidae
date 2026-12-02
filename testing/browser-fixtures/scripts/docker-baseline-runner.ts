@@ -5,7 +5,7 @@
  * enters the container as a `git archive` on stdin, the host checkout and its
  * `node_modules` are never mounted, and the only mount is an empty output
  * directory the container copies its results into. See
- * `scripts/browser-fixtures/visual-baselines.md`.
+ * `testing/browser-fixtures/visual-baselines.md`.
  */
 import { parseComponentScopeValue } from '@lostgradient/testing';
 import { writeFileSync } from 'node:fs';
@@ -150,7 +150,7 @@ function shellQuote(value: string): string {
   return `'${value.replaceAll("'", "'\\''")}'`;
 }
 
-const HISTORICAL_BASELINE_DIRECTORY = 'scripts/browser-fixtures/snapshots/chromium/linux';
+const HISTORICAL_BASELINE_DIRECTORY = 'testing/browser-fixtures/snapshots/chromium/linux';
 
 export const CAPTURE_DIRECTORY_NAME = 'capture';
 export const EXPECTED_CAPTURE_IMAGES = 'expected-images.txt';
@@ -182,7 +182,7 @@ function intersectTestLists(extraArguments: readonly string[], screenshotList: s
     option === '--test-list' ? extraArguments[index + 1] : option.slice('--test-list='.length);
   if (!requested || requested.startsWith('--')) throw new Error('--test-list needs a file.');
   const list =
-    'bun --bun playwright test --config scripts/browser-fixtures/playwright.config.ts --list --reporter=list --pass-with-no-tests --test-list';
+    'bun --bun playwright test --config testing/browser-fixtures/playwright.config.ts --list --reporter=list --pass-with-no-tests --test-list';
   // Let Playwright interpret suite prefixes, project names and source locations in both lists.
   // The list reporter emits one reusable description per test, separated by ›.
   return [
@@ -221,18 +221,18 @@ export function containerCommand(
   const captureConfiguration = [`--config=${CAPTURE_PLAYWRIGHT_CONFIG}`];
   const forwarded = ` -- ${[PLAYWRIGHT_REPORTERS, ...extraArguments, ...selectionArguments, ...emptySelection, ...captureConfiguration].map(shellQuote).join(' ')}`;
   const prepareFixtures =
-    'bun run --filter @lostgradient/cinder metadata && bun scripts/browser-fixtures/scripts/prepare-manifest.ts';
+    'bun run --filter @lostgradient/cinder metadata && bun testing/browser-fixtures/scripts/prepare-manifest.ts';
   const checkNativeBuildTools = 'command -v make && command -v c++ && command -v python3 && ';
   const captureDirectory = `/out/${CAPTURE_DIRECTORY_NAME}`;
   const checkAuthenticity = shellQuote(
-    "import { checkDockerAuthenticity, collectAuthenticityEvidence, formatFailures } from './scripts/browser-fixtures/scripts/docker-authenticity.ts'; const result = checkDockerAuthenticity(collectAuthenticityEvidence()); if (!result.ok) { console.error(formatFailures(result.failures)); process.exitCode = 1; }",
+    "import { checkDockerAuthenticity, collectAuthenticityEvidence, formatFailures } from './testing/browser-fixtures/scripts/docker-authenticity.ts'; const result = checkDockerAuthenticity(collectAuthenticityEvidence()); if (!result.ok) { console.error(formatFailures(result.failures)); process.exitCode = 1; }",
   );
   const installCaptureHelper = selection?.historicalCapture
     ? ` && cp /out/${HISTORICAL_CAPTURE_HELPER} ${SCREENSHOT_HELPER_PATH} && rm /out/${HISTORICAL_CAPTURE_HELPER}`
     : '';
-  const captureInventory = 'scripts/browser-fixtures/src/capture-inventory.ts';
+  const captureInventory = 'testing/browser-fixtures/src/capture-inventory.ts';
   const inventoryOutput = `/out/${EXPECTED_CAPTURE_IMAGES}`;
-  const inventoryCommand = `BROWSER_FIXTURE_MANIFEST=/work/scripts/browser-fixtures/.playwright/manifest.json bun ${captureInventory}`;
+  const inventoryCommand = `BROWSER_FIXTURE_MANIFEST=/work/testing/browser-fixtures/.playwright/manifest.json bun ${captureInventory}`;
   const archivedSelection = screenshotList
     ? ` && ${inventoryCommand} --test-list > ${shellQuote(screenshotList)}`
     : '';
@@ -244,8 +244,8 @@ export function containerCommand(
   return [
     `mkdir -p /work && cd /work && tar -x && ${checkNativeBuildTools}bun install --frozen-lockfile && ${prepareFixtures} && ${runSuite}`,
     'status=$?',
-    'if [ -d scripts/browser-fixtures/test-results ]; then cp -R scripts/browser-fixtures/test-results /out/test-results; fi',
-    'cp scripts/browser-fixtures/.playwright/manifest.json /out/manifest.json 2>/dev/null',
+    'if [ -d testing/browser-fixtures/test-results ]; then cp -R testing/browser-fixtures/test-results /out/test-results; fi',
+    'cp testing/browser-fixtures/.playwright/manifest.json /out/manifest.json 2>/dev/null',
     'chown -R "$BASELINE_HOST_UID:$BASELINE_HOST_GID" /out 2>/dev/null',
     'exit $status',
   ].join('; ');

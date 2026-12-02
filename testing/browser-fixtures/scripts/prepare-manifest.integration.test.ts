@@ -12,7 +12,7 @@ import {
 } from '@lostgradient/testing/browser/prepare-manifest';
 import { runWithHangGuard } from '@lostgradient/testing/hang-guard';
 import { rejectionOf } from '@lostgradient/testing/promise-outcome';
-import { outcomeOf, rethrow } from '../../module-scope-scenario.test-support.ts';
+import { outcomeOf, rethrow } from '../../../scripts/module-scope-scenario.test-support.ts';
 import { defaultManifestLayout } from './prepare-manifest.ts';
 
 const fixtureFile = (name: string) =>
@@ -202,7 +202,7 @@ test('the hash depends on paths as well as contents', async () => {
 });
 
 test('every module the manifest code imports is among the inputs that are hashed', async () => {
-  // Without this, a new import in `scripts/browser-fixtures/src/` or the extractor would change
+  // Without this, a new import in `testing/browser-fixtures/src/` or the extractor would change
   // the manifest while the hash, and so the skip, stayed blind to it.
   const inputs = new Set(manifestInputFiles(defaultManifestLayout));
   const transpiler = new Bun.Transpiler({ loader: 'ts' });

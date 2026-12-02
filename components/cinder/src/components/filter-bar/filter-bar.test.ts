@@ -1598,7 +1598,7 @@ describe('FilterBar styles', () => {
   });
 
   // COR-2714: one painted height for every control, on any pointer and in any density. The browser
-  // proof is scripts/browser-fixtures/tests/filter-bar-fit.playwright.ts.
+  // proof is testing/browser-fixtures/tests/filter-bar-fit.playwright.ts.
   test('every control in the row reads the one painted height, never a raised control-height step', () => {
     const painted = 'var(--_cinder-filter-bar-control-height)';
     expect(
@@ -1637,7 +1637,7 @@ describe('FilterBar styles', () => {
 
   // WCAG 1.4.4: at 200% text the folded select keeps its value. It is never narrower than its
   // content, and its prefix wraps away (and is clipped) before the value is truncated. The layout
-  // itself is proven in scripts/browser-fixtures/tests/filter-bar-fit.playwright.ts.
+  // itself is proven in testing/browser-fixtures/tests/filter-bar-fit.playwright.ts.
   test('the folded select keeps its value: a content floor, and a prefix that drops first', () => {
     expect(filterBarCss).toMatch(
       /data-cinder-layout='narrow'\]\s+\.cinder-filter-bar__row\s+> \.cinder-form-field\.cinder-filter-bar__segments-select \{[^}]*min-inline-size: min-content;/,
