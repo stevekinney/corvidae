@@ -334,6 +334,62 @@ for (const { width, touch, reach } of [
   });
 }
 
+test('/runs: every desktop facet has a working direct control (COR-2887)', async ({ page }) => {
+  await openRuns(page, 1920);
+  const bar = filterBar(page);
+  const status = page.getByRole('radiogroup', { name: 'Status', exact: true });
+  await expectSegmentCounts(status);
+  await expect(bar.getByRole('radiogroup', { name: 'Status', exact: true })).toHaveCount(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(1920);
+  await expect(bar.getByRole('button', { name: /^Filter(?:,|$)/ })).toHaveCount(0);
+  await captureForDesignReview(page, { route: '/runs', state: 'desktop facets', source: SOURCE });
+
+  await status.getByRole('radio', { name: /^Failed\s*,/ }).click();
+  await expect(page).toHaveURL(/status=failed/);
+  await status.getByRole('radio', { name: /^All\s*,/ }).click();
+  await expect(page).toHaveURL(/\/runs$/);
+
+  for (const [facet, option, query] of [
+    ['Started by', 'Chats', 'startedBy=chat'],
+    ['Workflow', 'Chat with an agent', 'workflow=agentRun'],
+    ['Agent', 'Assistant', 'agent=assistant'],
+  ] as const) {
+    await bar.getByRole('button', { name: facet, exact: true }).click();
+    const choices = page.getByRole('dialog', { name: facet });
+    await choices.getByRole('radio', { name: option, exact: true }).click();
+    await expect(page).toHaveURL(new RegExp(query));
+    await page.keyboard.press('Escape');
+    await expect(choices).toBeHidden();
+    await bar.getByRole('button', { name: `Remove filter: ${facet}: ${option}` }).click();
+    await expect(page).toHaveURL(/\/runs$/);
+  }
+
+  const search = bar.getByRole('searchbox', { name: 'Search runs' });
+  await search.fill('refund');
+  await expect(page).toHaveURL(/q=refund/);
+  await search.fill('');
+  await expect(page).toHaveURL(/\/runs$/);
+
+  for (const [name, query] of [
+    [/^Needs attention/, /attention=1/],
+    [/^Retrying$/, /retrying=true/],
+  ] as const) {
+    const toggle = bar.getByRole('button', { name });
+    await toggle.click();
+    await expect(page).toHaveURL(query);
+    await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+    await toggle.click();
+    await expect(page).toHaveURL(/\/runs$/);
+  }
+
+  const step = bar.getByRole('combobox', { name: 'Failed at step' });
+  await step.fill('Collect merged changes');
+  await step.press('Enter');
+  await expect(page).toHaveURL(/failedStep=Collect\+merged\+changes/);
+  await expect(step).toHaveValue('Collect merged changes');
+  await expect(bar.getByRole('button', { name: /^Filter(?:,|$)/ })).toHaveCount(0);
+});
+
 // Every title names `/runs`, so a design review's route filter (`--grep '/runs'`) runs it.
 test.describe('/runs: the list on a phone, a tablet and in the dark', () => {
   test('on a phone is two-line rows under day bands with a Status select, Filter and a labelled Start run (05t, 05v)', async ({
@@ -379,6 +435,16 @@ test.describe('/runs: the list on a phone, a tablet and in the dark', () => {
     await expectGroupRowOnOneLine(page);
     await captureForDesignReview(page, { route: '/runs', state: 'ready', source: SOURCE });
     await checkA11y('runs on a phone');
+
+    const bar = filterBar(page);
+    const step = page.getByRole('combobox', { name: 'Failed at step' });
+    await expect(step).toHaveCount(0);
+    await bar.getByRole('button', { name: 'Filter', exact: true }).click();
+    const menu = page.getByRole('dialog', { name: 'Filter', exact: true });
+    await menu.getByRole('button', { name: 'Failed at step' }).click();
+    await step.fill('Collect merged changes');
+    await step.press('Enter');
+    await expect(page).toHaveURL(/failedStep=Collect\+merged\+changes/);
   });
 
   test('at 320 pixels the missed-runs row keeps compact meta and Show', async ({
@@ -983,8 +1049,8 @@ test('/runs: a server that stops answering over the list keeps it at full contra
   page.on('console', (message) => {
     if (message.type() === 'error' && message.text().includes(refused)) consoles += 1;
   });
-  // The clock is the browser's own here: the shell's countdown to the next try follows it.
-  await resizeAndSettle(page, { width: 1280, height: 900 });
+  await page.clock.install();
+  await resizeAndSettle(page, { width: 1920, height: 900 });
   await page.goto('/runs');
   const main = page.locator('main');
   const rows = main.locator('li[data-run]:visible');
@@ -1001,8 +1067,9 @@ test('/runs: a server that stops answering over the list keeps it at full contra
   await page.route(HOST_REQUESTS, (route) => route.abort('connectionrefused'));
   await page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')));
 
-  // The shell says it once, with the unreachable preset's words; the list stays on screen.
+  // The notice says it once, with the unreachable preset’s words; the list stays on screen.
   const banner = page.getByRole('region', { name: 'Connection problem' });
+  await expect(banner).toHaveCount(1);
   await expect(banner).toBeVisible();
   await expect(banner).toContainText('Can’t reach the Interborough server.');
   await expect(headerCreate(page)).toHaveAttribute('aria-disabled', 'true');
@@ -1011,7 +1078,6 @@ test('/runs: a server that stops answering over the list keeps it at full contra
   await expect.poll(visibleRunIds).toEqual(savedRunIds);
   await expect(rows.first()).toHaveCSS('opacity', '1');
   await expectSegmentCounts(main);
-  await captureForDesignReview(page, { route: '/runs', state: 'stale', source: SOURCE });
   // The filter can still open while the saved list stays on the same page.
   const originFilter = filterBar(page).getByRole('button', { name: 'Started by', exact: true });
   const originChoices = page.getByRole('dialog', { name: 'Started by' });
@@ -1019,9 +1085,43 @@ test('/runs: a server that stops answering over the list keeps it at full contra
   await expect(originChoices).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(originChoices).toBeHidden();
+  // Reading controls stay live: a segment narrows the list.
+  await main.getByRole('radio', { name: /^Failed\s*,\s*1$/ }).click();
+  await expect(page).toHaveURL(/status=failed/);
 
+  const retry = banner.getByRole('button', { name: 'Try again' });
+  for (const width of [1920, 375] as const) {
+    await resizeAndSettle(page, { width, height: 900 });
+    await expect(banner).toHaveCount(1);
+    await expect(banner).toBeInViewport({ ratio: 1 });
+    await expect(retry).toBeInViewport({ ratio: 1 });
+    await captureForDesignReview(page, { route: '/runs', state: 'stale', source: SOURCE });
+    const { notice, content } = await readBoxes(page, {
+      notice: banner,
+      content: main.locator('.ib-records[data-page="runs"]'),
+    });
+    console.log('COR-2887 offline Runs notice ' + JSON.stringify({ width, notice, content }));
+    expect(notice.x).toBeGreaterThanOrEqual(0);
+    expect(notice.x + notice.width).toBeLessThanOrEqual(width);
+    if (width === 1920) {
+      expect(Math.abs(notice.x - content.x)).toBeLessThanOrEqual(1);
+      expect(Math.abs(notice.x + notice.width - (content.x + content.width))).toBeLessThanOrEqual(
+        1,
+      );
+      // Reading controls stay live during the outage.
+      await main.getByRole('radio', { name: /^Failed\s*,\s*1$/ }).click();
+      await expect(page).toHaveURL(/status=failed/);
+      await main.getByRole('radio', { name: /^All\s*,/ }).click();
+      await expect(page).toHaveURL(/\/runs$/);
+    }
+  }
+
+  // The paused clock keeps the automatic probe from racing the phone's Try again button.
+  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 500);
   await page.unroute(HOST_REQUESTS);
+  await retry.click();
   await expect(banner).toHaveCount(0);
+  await page.clock.resume();
   await expect(headerCreate(page)).not.toHaveAttribute('aria-disabled', 'true');
   await expect(loadMore).toBeEnabled();
   await expect.poll(visibleRunIds).toEqual(savedRunIds);
