@@ -570,6 +570,7 @@
   {#if wideDesktop.current}
     <div class="ib-runs__desktop-status">
       <SegmentedControl
+        id="runs-status"
         label={TASK_COPY.statusLabel}
         value={filter.status ?? 'all'}
         onValueChange={(value) => change({ status: value === 'all' ? '' : value })}
