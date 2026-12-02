@@ -114,9 +114,21 @@
 {/each}
 
 <div dir="rtl">
-  <div data-edge-case="rtl-descendant" data-cinder-edge-fade="inline" data-cinder-overflows-inline-start>Fade</div>
+  <div
+    data-edge-case="rtl-descendant"
+    data-cinder-edge-fade="inline"
+    data-cinder-overflows-inline-start
+  >
+    Fade
+  </div>
   <div dir="ltr">
-    <div data-edge-case="ltr-island" data-cinder-edge-fade="inline" data-cinder-overflows-inline-end>Fade</div>
+    <div
+      data-edge-case="ltr-island"
+      data-cinder-edge-fade="inline"
+      data-cinder-overflows-inline-end
+    >
+      Fade
+    </div>
   </div>
 </div>
 <div dir="ltr">
