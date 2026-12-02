@@ -10,7 +10,7 @@ const scanPatterns = [
   'AGENTS.md',
   'scripts/chef/**/*',
   'documentation/repository/**/*',
-  'scripts/browser-fixtures/visual-baselines.md',
+  'testing/browser-fixtures/visual-baselines.md',
   'testing/testing/README.md',
 ];
 

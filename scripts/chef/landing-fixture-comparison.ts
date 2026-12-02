@@ -1,13 +1,13 @@
 import { z } from 'zod';
 
-import { fixtureSlugsAtRevision } from '../browser-fixtures/scripts/visual-diff-selection.ts';
+import { fixtureSlugsAtRevision } from '../../testing/browser-fixtures/scripts/visual-diff-selection.ts';
 import {
   componentSlug,
   fixtureDriftImage,
   fixtureRepeatEvidence,
   focusedFixtureScope,
   matchesFixtureRender,
-} from '../browser-fixtures/scripts/visual-diff.ts';
+} from '../../testing/browser-fixtures/scripts/visual-diff.ts';
 import { sameList } from './comparison-capture-scope.ts';
 import { comparisonDigest, diffReport } from './design-verdict.ts';
 import type { Runner } from './process-runner.ts';

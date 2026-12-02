@@ -22,8 +22,8 @@ const componentsDirectory = resolve(repositoryRoot, 'components');
  * fails when a module they reach is missing from this list.
  */
 export const manifestCodeInputs: string[] = [
-  'scripts/browser-fixtures/scripts/prepare-manifest.ts',
-  'scripts/browser-fixtures/src/app-fixture-declarations.ts',
+  'testing/browser-fixtures/scripts/prepare-manifest.ts',
+  'testing/browser-fixtures/src/app-fixture-declarations.ts',
   'components/{chat,editor,terminal}/browser/fixture-declarations.ts',
   'components/terminal/browser/fixtures/terminal/*.ts',
   'testing/testing/src/browser/prepare-manifest.ts',

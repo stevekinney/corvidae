@@ -1,11 +1,11 @@
 import { afterAll, expect, test } from 'bun:test';
 import { join } from 'node:path';
 
+import { outcomeOf, rethrow } from '../../../scripts/module-scope-scenario.test-support.ts';
+import { readProcessTable } from '../../../scripts/process-table.ts';
+import { processTreeOf } from '../../../scripts/test-watchdog.ts';
 import { spawnWithHangGuard } from '../../../testing/testing/src/hang-guard.ts';
 import { waitUntil } from '../../../testing/testing/src/wait-until.ts';
-import { outcomeOf, rethrow } from '../../module-scope-scenario.test-support.ts';
-import { readProcessTable } from '../../process-table.ts';
-import { processTreeOf } from '../../test-watchdog.ts';
 
 /**
  * The fixture host must not outlive the process that started it. Playwright starts it through

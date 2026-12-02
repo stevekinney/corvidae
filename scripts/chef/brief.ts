@@ -638,7 +638,7 @@ function pathsOfIssue(issue: IssueSummary, options: BriefOptions): string[] {
 }
 
 const uiPath =
-  /^(?:components\/(?:cinder|chat)\/src|applications\/interborough\/src\/(?:application|routes|styles)|applications\/playground\/src|scripts\/browser-fixtures\/src)\//;
+  /^(?:components\/(?:cinder|chat)\/src|applications\/interborough\/src\/(?:application|routes|styles)|applications\/playground\/src|testing\/browser-fixtures\/src)\//;
 
 function touchesUi(issue: IssueSummary, options: BriefOptions): boolean {
   const files = sectionOf(issue.description ?? '', filesHeading);

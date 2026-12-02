@@ -4,7 +4,7 @@ import { join, resolve } from 'node:path';
 
 import { rejectionOf } from '@lostgradient/testing';
 
-import type { RunBunTestOptions } from '../../run-bun-test.ts';
+import type { RunBunTestOptions } from '../../../scripts/run-bun-test.ts';
 import { curatedVerificationArguments, verifyCuratedBuild } from './verify-curated-build.ts';
 
 // COR-2969: the pull request's evidence collection reads `test-output/junit/*.xml` under a

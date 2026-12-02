@@ -8,7 +8,7 @@ import { parseArgs } from 'node:util';
 import { PNG } from 'pngjs';
 import { z } from 'zod';
 
-import { cropImages, diffCaptures } from '../../chef/design-capture-diff.ts';
+import { cropImages, diffCaptures } from '../../../scripts/chef/design-capture-diff.ts';
 import { EXPECTED_CAPTURE_IMAGES } from './docker-baseline-runner.ts';
 import { FIXTURE_RASTERIZATION_FLAG } from './historical-capture.ts';
 

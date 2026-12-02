@@ -2,7 +2,7 @@ export const SCREENSHOT_HELPER_PATH = 'testing/testing/src/helpers/screenshot.ts
 export const HISTORICAL_CAPTURE_HELPER = 'historical-capture-helper.ts';
 export const FIXTURE_RASTERIZATION_FLAG = '--disable-skia-runtime-opts';
 export const FIXTURE_RASTERIZATION_RECEIPT = 'fixture-rasterization.txt';
-export const CAPTURE_PLAYWRIGHT_CONFIG = 'scripts/browser-fixtures/.capture-playwright.config.ts';
+export const CAPTURE_PLAYWRIGHT_CONFIG = 'testing/browser-fixtures/.capture-playwright.config.ts';
 
 /** Preserve the archived Playwright configuration and standardize only Chromium's capture rasterizer. */
 export const CAPTURE_PLAYWRIGHT_CONFIGURATION = `

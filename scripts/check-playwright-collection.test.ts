@@ -37,7 +37,7 @@ describe('collectionResult', () => {
 describe('collectionSteps', () => {
   test('lists the root fixture configuration and each component package configuration', () => {
     const configurations = collectionSteps().map((step) => step.configuration);
-    expect(configurations[0]).toBe('scripts/browser-fixtures/playwright.config.ts');
+    expect(configurations[0]).toBe('testing/browser-fixtures/playwright.config.ts');
     expect(configurations).toContain('components/chat/browser/playwright.config.ts');
     expect(configurations).toContain('components/editor/browser/playwright.config.ts');
     expect(configurations).toContain('components/terminal/browser/playwright.config.ts');
@@ -47,9 +47,9 @@ describe('collectionSteps', () => {
   // `--list` starts no web server to write them, so every configuration prepares its own first.
   test('prepares each suite with the step that writes its manifest', () => {
     const prepareBy = new Map(collectionSteps().map((step) => [step.configuration, step.prepare]));
-    expect(prepareBy.get('scripts/browser-fixtures/playwright.config.ts')).toEqual([
+    expect(prepareBy.get('testing/browser-fixtures/playwright.config.ts')).toEqual([
       'bun',
-      'scripts/browser-fixtures/scripts/prepare-manifest.ts',
+      'testing/browser-fixtures/scripts/prepare-manifest.ts',
     ]);
     for (const name of ['chat', 'editor', 'terminal']) {
       const prepare = prepareBy.get(`components/${name}/browser/playwright.config.ts`);

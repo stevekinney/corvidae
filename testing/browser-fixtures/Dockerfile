@@ -1,5 +1,5 @@
 # The authoritative linux/arm64 fixture renderer for local and hosted visual
-# evidence (scripts/browser-fixtures/visual-baselines.md).
+# evidence (testing/browser-fixtures/visual-baselines.md).
 #
 # Both versions arrive as build arguments that the Docker wrapper derives from
 # the repository (bun.lock and the root packageManager). Never type them here.

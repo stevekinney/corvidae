@@ -90,7 +90,7 @@ All closing commands passed:
 ```bash
 bun run test:self
 bun run validate
-bun scripts/browser-fixtures/scripts/verify-curated-build.ts
+bun testing/browser-fixtures/scripts/verify-curated-build.ts
 bun run --cwd applications/chat-room check:client-styles
 ```
 
