@@ -1242,6 +1242,7 @@ test.describe('an open chat whose approval was denied with a note (18h)', () => 
               content: `Tool call denied: ${NOTE}`,
               error: `Tool call denied: ${NOTE}`,
               metadata: {
+                toolTiming: { startedAt: at('16:39:59.900'), endedAt: at('16:40:00') },
                 ...stamped('16:40:00'),
                 approvalDecision: {
                   decision: 'deny',
