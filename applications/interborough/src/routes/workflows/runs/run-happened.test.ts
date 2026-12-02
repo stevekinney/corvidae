@@ -57,6 +57,69 @@ const APPROVAL_CALL: readonly unknown[] = [
 ];
 
 describe('happenedOfRun', () => {
+  test('draws recorded generator phases between start and completion', () => {
+    const entries = happenedOfRun({
+      runId: 'run-1',
+      messages: [
+        {
+          id: 'run-1:step:0',
+          role: 'assistant',
+          metadata: {
+            'interborough:runPhases': [
+              {
+                id: 'gathered',
+                title: 'Gathered yesterday’s chats',
+                detail: 'Read 0 chats',
+                offsetMilliseconds: 4_000,
+              },
+              {
+                id: 'wrote',
+                title: 'Wrote the summary',
+                detail: 'Summary saved',
+                offsetMilliseconds: 11_000,
+              },
+            ],
+          },
+        },
+      ],
+      startedAt: STARTED,
+      waiting: null,
+      over: true,
+      ended: { outcome: 'done', at: STARTED + 12_000 },
+      zone: ZONE,
+    });
+    expect(entries.map((entry) => entry.title)).toEqual([
+      'Started 10:42:11 AM',
+      'Gathered yesterday’s chats',
+      'Wrote the summary',
+      'Done 10:42 AM',
+    ]);
+    expect(entries[1]).toMatchObject({ offsetMilliseconds: 4_000, detail: 'Read 0 chats' });
+  });
+
+  test('does not draw malformed generator phases as completed work', () => {
+    const entries = happenedOfRun({
+      runId: 'run-1',
+      messages: [
+        {
+          id: 'run-1:step:0',
+          role: 'assistant',
+          metadata: {
+            'interborough:runPhases': [
+              { id: 'gathered', title: 'Gathered yesterday’s chats', offsetMilliseconds: 4_000 },
+            ],
+          },
+        },
+      ],
+      startedAt: STARTED,
+      waiting: null,
+      over: true,
+      ended: { outcome: 'done', at: STARTED + 12_000 },
+      zone: ZONE,
+    });
+    expect(entries.map((entry) => entry.title)).toEqual(['Started 10:42:11 AM', 'Done 10:42 AM']);
+  });
+
   test('a run waiting on an approval: the start, the lookup, the ask, and what comes next (55s)', () => {
     const entries = happenedOfRun({
       runId: 'run-1',
