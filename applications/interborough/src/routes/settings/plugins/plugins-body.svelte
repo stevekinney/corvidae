@@ -87,6 +87,7 @@
   const copy = PLUGINS_COPY;
   /** A phone: the open plugin's pane takes no inset of its own, so its text starts at the page's edge. */
   const phone = new MediaQuery('(max-width: 39.99rem)', false);
+  const compact = new MediaQuery('(max-width: 63.99rem)', false);
   const queryClient = useQueryClient();
   const selectionLocation = routerSelectionLocationFor('/settings/plugins');
 
@@ -431,6 +432,7 @@
         selectionParameter={loading ? null : 'plugin'}
         {selectionLocation}
         flushDetail={!loading && phone.current}
+        flushList={!loading && compact.current}
         storageKey="interborough-settings-plugins"
       >
         {#snippet header()}
@@ -586,7 +588,7 @@
     align-items: center;
     justify-content: space-between;
     gap: var(--cinder-space-2);
-    padding: var(--cinder-space-2) var(--cinder-space-3);
+    padding-block: var(--cinder-space-2);
   }
 
   .ib-plugins__heading {
