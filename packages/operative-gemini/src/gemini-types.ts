@@ -58,6 +58,10 @@ export interface GeminiGenerateContentResult {
   /** The response candidates; each carries the content parts the model produced. */
   candidates?:
     | Array<{
+        /** Why the candidate ended (`STOP`, `MAX_TOKENS`, `SAFETY`, ...); the `FinishReason` enum. */
+        finishReason?: string | undefined;
+        /** Gemini's explanation of a finish reason, for example of a malformed function call. */
+        finishMessage?: string | undefined;
         content?: {
           parts?: Array<{
             text?: string;
@@ -84,6 +88,9 @@ export interface GeminiGenerateContentResult {
         };
       }>
     | undefined;
+  /** Set when Gemini blocks the prompt, in which case there is no candidate. */
+  promptFeedback?:
+    { blockReason?: string | undefined; blockReasonMessage?: string | undefined } | undefined;
   /** Token accounting for the call, when the response reports it. */
   usageMetadata?: GeminiUsageMetadata | undefined;
 }

@@ -65,12 +65,19 @@ async function geminiResponse(
 ) {
   const usageMetadata = { promptTokenCount: 8, candidatesTokenCount: 3, totalTokenCount: 11 };
   if (mode === 'non-streaming') {
-    const client = createMockGeminiModel([{ candidates: [{ content: { parts } }], usageMetadata }]);
+    const client = createMockGeminiModel([
+      { candidates: [{ content: { parts }, finishReason: 'STOP' }], usageMetadata },
+    ]);
     return createGeminiProvider({ model: 'gemini-2.5-flash', client })(adapterContext());
   }
   // One part per chunk: the stream delivers what the single response would have.
   const chunks = parts.map((part, index) => ({
-    candidates: [{ content: { parts: [part] } }],
+    candidates: [
+      {
+        content: { parts: [part] },
+        ...(index === parts.length - 1 ? { finishReason: 'STOP' } : {}),
+      },
+    ],
     ...(index === parts.length - 1 ? { usageMetadata } : {}),
   }));
   const client = createMockGeminiStreamingModel([chunks]);

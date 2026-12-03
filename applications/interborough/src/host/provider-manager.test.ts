@@ -1192,6 +1192,62 @@ describe('testing a key', () => {
     });
   });
 
+  describe.each([
+    {
+      name: 'anthropic' as const,
+      client: (reply: object) => ({ messages: { create: async () => reply } }),
+      capped: {
+        content: [{ type: 'text', text: '' }],
+        stop_reason: 'max_tokens',
+        usage: { input_tokens: 3, output_tokens: 1 },
+      },
+      unrecognised: {
+        content: [{ type: 'text', text: 'ok' }],
+        stop_reason: 'future_reason',
+        usage: { input_tokens: 3, output_tokens: 1 },
+      },
+    },
+    {
+      name: 'gemini' as const,
+      client: (reply: object) => ({ models: { generateContent: async () => reply } }),
+      capped: {
+        candidates: [{ finishReason: 'MAX_TOKENS' }],
+        usageMetadata: { promptTokenCount: 3, candidatesTokenCount: 1, totalTokenCount: 4 },
+      },
+      unrecognised: {
+        candidates: [{ content: { parts: [{ text: 'ok' }] }, finishReason: 'FUTURE_REASON' }],
+        usageMetadata: { promptTokenCount: 3, candidatesTokenCount: 1, totalTokenCount: 4 },
+      },
+    },
+  ])('an $name key (COR-3029)', ({ name, client, capped, unrecognised }) => {
+    async function vendorManager(reply: object) {
+      const home = fakeHome('local');
+      const manager = createProviderManager({
+        bungalow: home,
+        warn: () => undefined,
+        resolveProviderGenerate: (definitions, provider, target, streaming, configuration) =>
+          resolveProviderGenerate(
+            definitions,
+            Object.assign({}, provider, { client: client(reply) }),
+            target,
+            streaming,
+            configuration,
+          ),
+      });
+      await manager.adopt(contributedFixtures([name]));
+      manager.attach((rows) => Promise.resolve(rows.length));
+      return manager;
+    }
+
+    test('reports success when the one-token probe stops at the limit or at an unrecognised stop', async () => {
+      for (const reply of [capped, unrecognised]) {
+        const manager = await vendorManager(reply);
+
+        expect(await manager.testKey({ provider: name, apiKey: KEY })).toMatchObject({ ok: true });
+      }
+    });
+  });
+
   test('tests the key of a decision-only provider with one decision, since it has no generate to probe with (COR-2157)', async () => {
     const [seed] = vendorRows();
     if (seed === undefined) throw new Error('Expected the seed catalog to hold rows.');

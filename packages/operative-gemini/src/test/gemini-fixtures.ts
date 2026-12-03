@@ -7,6 +7,7 @@ export const geminiTextResponse: GeminiGenerateContentResult = {
       content: {
         parts: [{ text: 'Hello from Gemini!' }],
       },
+      finishReason: 'STOP',
     },
   ],
   usageMetadata: {
@@ -30,6 +31,7 @@ export const geminiFunctionCallResponse: GeminiGenerateContentResult = {
           },
         ],
       },
+      finishReason: 'STOP',
     },
   ],
   usageMetadata: {
@@ -54,6 +56,7 @@ export const geminiMixedResponse: GeminiGenerateContentResult = {
           },
         ],
       },
+      finishReason: 'STOP',
     },
   ],
   usageMetadata: {
@@ -70,22 +73,23 @@ export const geminiNoUsageResponse: GeminiGenerateContentResult = {
       content: {
         parts: [{ text: 'No usage info.' }],
       },
+      finishReason: 'STOP',
     },
   ],
 };
 
-/** Two streamed chunks of text, with usage on the last. */
+/** Two streamed chunks of text, with the finish reason and usage on the last. */
 export const geminiStreamTextChunks: GeminiGenerateContentResult[] = [
   {
     candidates: [{ content: { parts: [{ text: 'Hello ' }] } }],
   },
   {
-    candidates: [{ content: { parts: [{ text: 'from Gemini!' }] } }],
+    candidates: [{ content: { parts: [{ text: 'from Gemini!' }] }, finishReason: 'STOP' }],
     usageMetadata: { promptTokenCount: 10, candidatesTokenCount: 5, totalTokenCount: 15 },
   },
 ];
 
-/** One streamed chunk carrying a `get_weather` function call and usage. */
+/** One streamed chunk carrying a `get_weather` function call, its finish reason and usage. */
 export const geminiStreamFunctionCallChunks: GeminiGenerateContentResult[] = [
   {
     candidates: [
@@ -93,6 +97,7 @@ export const geminiStreamFunctionCallChunks: GeminiGenerateContentResult[] = [
         content: {
           parts: [{ functionCall: { name: 'get_weather', args: { location: 'San Francisco' } } }],
         },
+        finishReason: 'STOP',
       },
     ],
     usageMetadata: { promptTokenCount: 15, candidatesTokenCount: 20, totalTokenCount: 35 },
@@ -110,16 +115,17 @@ export const geminiStreamMixedChunks: GeminiGenerateContentResult[] = [
             { functionCall: { name: 'get_weather', args: { location: 'Tokyo' } } },
           ],
         },
+        finishReason: 'STOP',
       },
     ],
     usageMetadata: { promptTokenCount: 12, candidatesTokenCount: 8, totalTokenCount: 20 },
   },
 ];
 
-/** One streamed chunk with no candidates and usage only. */
+/** One streamed chunk that ends with no content: a `STOP` candidate with no parts, and usage. */
 export const geminiStreamEmptyChunks: GeminiGenerateContentResult[] = [
   {
-    candidates: [],
+    candidates: [{ finishReason: 'STOP' }],
     usageMetadata: { promptTokenCount: 5, candidatesTokenCount: 0, totalTokenCount: 5 },
   },
 ];
@@ -135,6 +141,7 @@ export const geminiStreamMultiFunctionCallChunks: GeminiGenerateContentResult[] 
             { functionCall: { name: 'get_weather', args: { location: 'London' } } },
           ],
         },
+        finishReason: 'STOP',
       },
     ],
     usageMetadata: { promptTokenCount: 25, candidatesTokenCount: 30, totalTokenCount: 55 },

@@ -69,7 +69,14 @@ describe('createGeminiProvider — client injection (baseline)', () => {
 describe('createGeminiProvider — optional function-call fields', () => {
   it('defaults a named function call with no args to empty arguments', async () => {
     const client = createMockGeminiModel([
-      { candidates: [{ content: { parts: [{ functionCall: { name: 'get_weather' } }] } }] },
+      {
+        candidates: [
+          {
+            content: { parts: [{ functionCall: { name: 'get_weather' } }] },
+            finishReason: 'STOP',
+          },
+        ],
+      },
     ]);
     const generate = createGeminiProvider({ model: 'gemini-pro', client });
 
@@ -84,6 +91,7 @@ describe('createGeminiProvider — optional function-call fields', () => {
         candidates: [
           {
             content: { parts: [{ functionCall: { args: { location: 'Paris' } } }, { text: 'Hi' }] },
+            finishReason: 'STOP',
           },
         ],
       },
@@ -100,7 +108,16 @@ describe('createGeminiProvider — optional function-call fields', () => {
 describe('createGeminiProviderStream — optional function-call fields', () => {
   it('defaults a named function call with no args to empty arguments', async () => {
     const client = createMockGeminiStreamingModel([
-      [{ candidates: [{ content: { parts: [{ functionCall: { name: 'get_weather' } }] } }] }],
+      [
+        {
+          candidates: [
+            {
+              content: { parts: [{ functionCall: { name: 'get_weather' } }] },
+              finishReason: 'STOP',
+            },
+          ],
+        },
+      ],
     ]);
     const generate = createGeminiProviderStream({ model: 'gemini-pro', client });
 
@@ -116,7 +133,12 @@ describe('createGeminiProviderStream — optional function-call fields', () => {
     const client = createMockGeminiStreamingModel([
       [
         {
-          candidates: [{ content: { parts: [{ functionCall: { args: { location: 'Paris' } } }] } }],
+          candidates: [
+            {
+              content: { parts: [{ functionCall: { args: { location: 'Paris' } } }] },
+              finishReason: 'STOP',
+            },
+          ],
         },
       ],
     ]);
