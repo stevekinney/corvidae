@@ -34,6 +34,38 @@
   gap: var(--cinder-space-1-5, 6px);
 }
 
+/*
+ * On a phone the status chips share the width of their rows (each row fills the line, so there is
+ * no ragged edge), and the search, the type, the tags and the date controls are one column of one
+ * width with the same space between them as between groups elsewhere on the page.
+ */
+@media (width < 640px) {
+  .weft-workflow-filters {
+    gap: var(--cinder-space-3);
+  }
+
+  .weft-workflow-filters__status-row {
+    gap: var(--cinder-space-2);
+  }
+
+  .weft-workflow-filters__status-row > * {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+
+  .weft-workflow-filters .cinder-filter-bar__row {
+    gap: var(--cinder-space-3);
+  }
+
+  .weft-workflow-filters .cinder-filter-bar__facet,
+  .weft-workflow-filters .cinder-tag-input,
+  .weft-workflow-filters .cinder-filter-bar__facet .cinder-form-field,
+  .weft-workflow-filters .cinder-filter-bar__search {
+    inline-size: 100%;
+    max-inline-size: none;
+  }
+}
+
 .weft-workflow-filters__query-builder-toggle {
   display: inline-flex;
   align-items: center;

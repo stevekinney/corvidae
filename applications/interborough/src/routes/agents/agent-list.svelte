@@ -391,7 +391,29 @@
           />
         {/if}
 
-        {#if matchedAvailable.length > 0}
+        {#if matchedAvailable.length > 0 && phone}
+          <!-- A phone draws no card: the list runs edge to edge under a caption on the page's edge. -->
+          <section class="ib-agents__flat" data-testid="agents-available">
+            <div class="ib-agents__caption">
+              <h2 class="ib-agents__caption-title">
+                {AGENTS_COPY.groups.availableCount(matchedAvailable.length)}
+              </h2>
+              <span class="ib-agents__sorted">{AGENTS_COPY.groups.sortedBy}</span>
+            </div>
+            <div class="ib-records__phone-wide-list">
+              <DataList
+                items={matchedAvailable}
+                key={(row) => row.id}
+                statusColumn
+                aria-label={AGENTS_COPY.groups.availableLabel}
+              >
+                {#snippet children(row)}
+                  {@render agentRow(row)}
+                {/snippet}
+              </DataList>
+            </div>
+          </section>
+        {:else if matchedAvailable.length > 0}
           <Card
             title={AGENTS_COPY.groups.availableCount(matchedAvailable.length)}
             headingLevel={2}
@@ -434,7 +456,10 @@
         {#if shownHeld.length > 0}
           <!-- A phone has no group header: each held-back row says why and carries its own Enable and restart. -->
           {#if phone}
-            <div class="ib-agents__plain" data-testid="agents-unavailable">
+            <div
+              class="ib-agents__plain ib-records__phone-wide-list"
+              data-testid="agents-unavailable"
+            >
               <DataList
                 items={shownHeld}
                 key={(row) => row.id}

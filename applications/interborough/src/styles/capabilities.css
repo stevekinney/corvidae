@@ -25,6 +25,22 @@
   overflow: hidden;
 }
 
+/* On a phone the list is the page: it starts at the tabs' rule with the filter on the page's own
+ * left edge, with no second gutter or side hairline from the list pane. */
+@media (width < 640px) {
+  .ib-capabilities__panel {
+    padding-block-start: 0;
+  }
+
+  .ib-capabilities__frame .cinder-list-detail__header {
+    padding-block: var(--cinder-space-3);
+  }
+
+  .ib-capabilities__frame .cinder-list-detail__panels::after {
+    border-inline: 0;
+  }
+}
+
 .ib-capabilities__count {
   margin: 0;
   color: var(--cinder-text-muted);

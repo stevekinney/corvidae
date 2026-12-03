@@ -22,7 +22,12 @@
   color: var(--cinder-status-warning-text);
 }
 
-/* The next run at the right of a row's first line; amber when the schedule is due and won't start. */
+/* The next run at the right of a row's first line (a phone's third line); it is never broken, and
+   amber when the schedule is due and won't start. */
+.ib-schedule-next {
+  white-space: nowrap;
+}
+
 .ib-schedule-next[data-tone='warning'] {
   color: var(--cinder-status-warning-text);
 }
@@ -68,6 +73,29 @@
 .ib-schedule__file > svg {
   flex-shrink: 0;
   color: var(--cinder-text-muted);
+}
+
+/* The label reads whole beside its lock, and the path reads whole after it, on a line of its own
+   when it does not fit beside them; a path breaks only at its own separators. */
+.ib-schedule__file {
+  flex-wrap: wrap;
+}
+
+.ib-schedule__file > span {
+  flex: none;
+  white-space: nowrap;
+}
+
+.ib-schedule__file > code {
+  min-inline-size: 0;
+  overflow-wrap: normal;
+  word-break: normal;
+}
+
+@media (width < 640px) {
+  .ib-schedule__file > code {
+    flex-basis: 100%;
+  }
 }
 
 /* The header's actions in one column: the buttons. */
@@ -171,6 +199,47 @@
   font-size: var(--cinder-text-sm);
 }
 
+/* On a phone a run's date and what it says about itself stack, so the date is one line and "in 3
+   days" is one line, with Skip or Undo at the inline end. A past run's status drops under its date
+   so the date keeps the line, and its duration and chevron stay at the inline end. */
+@media (width < 640px) {
+  .ib-schedule-timeline .cinder-timeline-item__header {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0;
+  }
+
+  .ib-schedule-timeline .cinder-timeline-item__header .cinder-timeline-item__time {
+    white-space: nowrap;
+  }
+
+  /* "Skipped" over Undo, both at the inline end, so neither squeezes the date. */
+  .ib-schedule-timeline .cinder-timeline-item__actions:has(.ib-schedule__skipped) {
+    flex-direction: column;
+    align-items: flex-end;
+    gap: var(--cinder-space-1);
+  }
+
+  .ib-schedule-timeline[data-cinder-variant='list'][data-cinder-orientation='vertical']
+    > .cinder-timeline-item
+    > .cinder-timeline-item__run
+    > .cinder-stacked-list-item
+    > .cinder-stacked-list-item__layout {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'title trailing'
+      'status status'
+      'line line';
+  }
+
+  .ib-schedule-timeline[data-cinder-variant='list'][data-cinder-orientation='vertical']
+    > .cinder-timeline-item
+    > .cinder-timeline-item__run
+    .cinder-stacked-list-item__status:has(> .cinder-status-dot) {
+    margin-inline-start: 0;
+  }
+}
+
 /* Each fire the open band lists, under its "Run once now". */
 .ib-schedule__misses {
   display: flex;
@@ -183,29 +252,52 @@
   align-self: flex-start;
 }
 
-/* Why the schedule will not start: a bordered card of reasons, each with the link that fixes it. */
+/* Why the schedule will not start: flat rows of reasons, each with the link that fixes it, with a
+   hairline between them and no box around them. */
 .ib-schedule__blockers {
   display: flex;
   flex-direction: column;
   margin: 0;
   padding: 0;
   list-style: none;
-  border: 1px solid var(--cinder-border);
-  border-radius: var(--cinder-radius-lg);
-  background: var(--cinder-surface);
 }
 
 .ib-schedule__blocker {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas: 'glyph text link';
+  align-items: start;
   gap: var(--cinder-space-1) var(--cinder-space-3);
-  padding: var(--cinder-space-2) var(--cinder-space-3);
+  padding-block: var(--cinder-space-3);
   font-size: var(--cinder-text-md);
 }
 
 .ib-schedule__blocker + .ib-schedule__blocker {
   border-block-start: 1px solid var(--cinder-border-faint);
+}
+
+.ib-schedule__blocker > .ib-schedule__blocker-glyph {
+  grid-area: glyph;
+  padding-block-start: var(--cinder-space-0-5);
+}
+
+.ib-schedule__blocker > :last-child:not(.ib-schedule__blocker-text) {
+  grid-area: link;
+  align-self: center;
+}
+
+/* On a phone the fixing link takes its own line under the reason, at the reason's left edge. */
+@media (width < 640px) {
+  .ib-schedule__blocker {
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-areas:
+      'glyph text'
+      '. link';
+  }
+
+  .ib-schedule__blocker > :last-child:not(.ib-schedule__blocker-text) {
+    justify-self: start;
+  }
 }
 
 .ib-schedule__blocker-glyph {
@@ -222,9 +314,20 @@
 }
 
 .ib-schedule__blocker-text {
-  flex: 1 1 12rem;
+  grid-area: text;
+  display: flex;
+  flex-direction: column;
+  gap: var(--cinder-space-0-5);
   min-inline-size: 0;
-  overflow-wrap: anywhere;
+}
+
+/* Where the file went wrong ("order-refund.json, line 12") is its own line under the reason, whole,
+   and breaks only at the comma. */
+.ib-schedule__blocker-where {
+  color: var(--cinder-text-muted);
+  font-size: var(--cinder-text-sm);
+  overflow-wrap: normal;
+  word-break: normal;
 }
 
 .ib-schedule__blocker-title[data-tone='danger'] {
@@ -377,6 +480,12 @@
   .ib-schedule-new__actions {
     align-items: center;
     margin-inline-start: 0;
+  }
+
+  /* The switch's touch-sized box already holds twelve pixels of air after its track, so its label
+     sits straight after the box and not a further gap beyond it. */
+  .ib-schedule-new .cinder-toggle-field[data-cinder-description='below'] {
+    column-gap: 0;
   }
 }
 

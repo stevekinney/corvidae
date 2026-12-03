@@ -59,6 +59,12 @@
   font-size: var(--cinder-text-sm);
 }
 
+/* The phone's link to the types Interborough runs itself, under the list. */
+.ib-workflows__internal {
+  margin: 0;
+  padding-block: var(--cinder-space-2);
+}
+
 .ib-workflows__hint {
   margin: 0;
   color: var(--cinder-text-muted);

@@ -287,7 +287,7 @@ describe('a schedule that is a workflow file’s trigger', () => {
     expect(row.agentIds).toEqual(['assistant', 'tool-runner']);
   });
 
-  test('a paused one says Paused and no next run, an em dash on a phone', () => {
+  test('a paused one says Paused and no next run, and nothing of one on a phone', () => {
     const { summary, bureau } = release();
     const row = scheduleRowOf(
       { ...summary, status: 'paused' },
@@ -298,7 +298,7 @@ describe('a schedule that is a workflow file’s trigger', () => {
     );
     expect(row.statusWord).toBe('Paused');
     expect(row.next).toEqual({ text: 'No next run' });
-    expect(row.nextPhone).toEqual({ text: '—' });
+    expect(row.nextPhone).toBeUndefined();
   });
 
   test('whose file can’t load stays Active, says so in red straight after the kind, and won’t start', () => {
@@ -493,10 +493,10 @@ describe('the next run', () => {
   });
 
   test('on a phone tomorrow is named by its weekday alone and a later day keeps its date (row 10w)', () => {
-    expect(row(NOW + DAY).nextPhone.text).toMatch(/^Next Tue \d{1,2}:\d{2} (AM|PM)$/);
+    expect(row(NOW + DAY).nextPhone?.text).toMatch(/^Next Tue \d{1,2}:\d{2} (AM|PM)$/);
     // The same run on a wider row says its calendar day, as the board draws it.
     expect(row(NOW + DAY).next.text).toMatch(/^Next Tue Nov 3, \d{1,2}:\d{2} (AM|PM)$/);
-    expect(row(NOW + 4 * DAY).nextPhone.text).toMatch(/^Next Fri Nov 6, \d{1,2}:\d{2} (AM|PM)$/);
-    expect(row(NOW + 2 * 60_000).nextPhone.text).toMatch(/^Next today \d{1,2}:\d{2} (AM|PM)$/);
+    expect(row(NOW + 4 * DAY).nextPhone?.text).toMatch(/^Next Fri Nov 6, \d{1,2}:\d{2} (AM|PM)$/);
+    expect(row(NOW + 2 * 60_000).nextPhone?.text).toMatch(/^Next today \d{1,2}:\d{2} (AM|PM)$/);
   });
 });

@@ -1184,6 +1184,7 @@
                      is one line, so Enter adds none. -->
                 <Textarea
                   id="ib-hook-url"
+                  class="ib-hook-url"
                   variant="code"
                   rows={1}
                   inputmode="url"
@@ -1384,6 +1385,13 @@
 </ConfirmDialog>
 
 <style>
+  /* Cinder's textarea keeps a 6rem floor and a resize handle: an address is one line when empty and
+     grows only as it wraps. */
+  :global(.ib-hook-url) {
+    min-block-size: 0;
+    resize: none;
+  }
+
   .ib-hook-editor {
     display: flex;
     flex-direction: column;
@@ -1472,6 +1480,18 @@
 
   .ib-hook-step__summary-line {
     margin: 0;
+  }
+
+  /* The Then summary's text takes the row and Edit keeps its whole label at the inline end, level
+     with the When row's Edit. */
+  .ib-hook-step__summary > span {
+    flex: 1 1 0;
+    min-inline-size: 0;
+  }
+
+  .ib-hook-step__summary > :global(button) {
+    flex: none;
+    white-space: nowrap;
   }
 
   /* The hook as a sentence, in plain muted text with no box: Save hook and Send a test event sit directly under it. */

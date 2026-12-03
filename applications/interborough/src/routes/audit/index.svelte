@@ -726,15 +726,42 @@
     }
   }
 
-  /* Two controls share each row on a phone, leaving the first event in view. */
+  /* On a phone the four filters stack in one full-width column with even gaps, and the count sits
+   * beside Export on the row below them: the form's children join the controls' grid. */
   @container (max-width: 39.99rem) {
+    .ib-audit__controls {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: var(--cinder-space-3);
+      align-items: center;
+    }
+
     .ib-audit__filters {
-      flex-basis: 100%;
+      display: contents;
     }
 
     .ib-audit__filters > :global(.ib-audit__select),
     .ib-audit__filters > :global(.ib-audit__search) {
-      flex: 1 1 calc(50% - var(--cinder-space-1-5));
+      grid-column: 1 / -1;
+      min-width: 0;
+    }
+
+    .ib-audit__count {
+      grid-column: 1;
+    }
+
+    .ib-audit__export {
+      grid-column: 2;
+    }
+
+    /* The count is said once, beside Export. */
+    .ib-audit__footer {
+      display: none;
+    }
+
+    /* An event's heading and rows keep the card's own padding, like the day header above them. */
+    .ib-audit__frame :global(.cinder-table__body .cinder-table__row:not(.cinder-data-table__group-row)) {
+      padding-inline: var(--cinder-space-3);
     }
   }
 

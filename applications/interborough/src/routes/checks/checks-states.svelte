@@ -48,14 +48,16 @@
     {onRetry}
   />
 {:else}
-  <Skeleton
-    variant="list"
-    rows={5}
-    dayBand
-    delay={CHECKS_LOADING_DELAY_MILLISECONDS}
-    stillLoadingAfter={CHECKS_STILL_LOADING_MILLISECONDS}
-    stillLoadingLabel={CHECKS_COPY.stillLoading}
-    label={CHECKS_COPY.loading}
-    {onCancel}
-  />
+  <div class="ib-records__phone-wide-list">
+    <Skeleton
+      variant="list"
+      rows={5}
+      dayBand
+      delay={CHECKS_LOADING_DELAY_MILLISECONDS}
+      stillLoadingAfter={CHECKS_STILL_LOADING_MILLISECONDS}
+      stillLoadingLabel={CHECKS_COPY.stillLoading}
+      label={CHECKS_COPY.loading}
+      {onCancel}
+    />
+  </div>
 {/if}

@@ -82,6 +82,8 @@
       {onFilterRemove}
       {onSearchChange}
     />
-    <Skeleton variant="list" rows={3} statusMarker="bar" />
+    <div class="ib-records__phone-wide-list">
+      <Skeleton variant="list" rows={3} statusMarker="bar" />
+    </div>
   </Stack>
 </Skeleton>

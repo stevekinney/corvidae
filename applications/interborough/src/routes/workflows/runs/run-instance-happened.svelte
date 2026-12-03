@@ -93,6 +93,14 @@
   );
   const heading = $derived(progress === undefined ? undefined : failureHeading(progress));
   const stepNumber = $derived(progress?.at ?? undefined);
+  // The failing step is told once, in the failure block under the list, so its own row (the same
+  // words) is left out of the list while the block is drawn; its time after the start moves into
+  // the block's heading.
+  const blockDrawn = $derived(failed && heading !== undefined);
+  const failedEntry = $derived(blockDrawn ? entries.find((entry) => entry.state === 'failed') : undefined);
+  const shownEntries = $derived(
+    failedEntry === undefined ? entries : entries.filter((entry) => entry !== failedEntry),
+  );
   // A cancellation is a person's doing; any other failure of a step is not (row 14t).
   const notYourFault = $derived(category !== 'cancellation');
 </script>
@@ -115,7 +123,7 @@
         >{RUN_DETAIL_COPY.happened.started(clockTimeWithSeconds(startedAt))}</span
       >
     </li>
-    {#each entries as entry (entry.key)}
+    {#each shownEntries as entry (entry.key)}
       <li
         class="ib-run-happened__entry"
         data-state={entry.state === 'failed' ? 'done' : entry.state}
@@ -132,7 +140,10 @@
     <Alert variant="danger" class="weft-overview-tab__failure" data-testid="run-step-failure">
       <p class="ib-run-happened__failure-heading">
         <TriangleAlert aria-hidden="true" size={20} />
-        <span>{heading}</span>
+        <span class="ib-run-happened__failure-title">{heading}</span>
+        {#if failedEntry?.offsetMilliseconds !== undefined}
+          <span class="ib-run-happened__offset">+{durationWords(failedEntry.offsetMilliseconds)}</span>
+        {/if}
       </p>
       <!-- Why it failed, as the Bureau stored it (COR-2533): the one reason in the block, with the
            stack behind a disclosure (rows 14t, 55b). The page's own words about the failure show

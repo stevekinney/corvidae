@@ -462,8 +462,6 @@
         data-changes
         variant="secondary"
         size="sm"
-        iconOnly={!unavailable}
-        aria-label={copy.plugin.duplicate}
         loading={reading || (duplicate.isPending && !confirmOpen)}
         onclick={(event) => {
           duplicateButton = event.currentTarget;
@@ -471,7 +469,7 @@
         }}
       >
         <CopyPlus aria-hidden="true" size={14} />
-        {#if unavailable}{copy.plugin.duplicate}{/if}
+        {copy.plugin.duplicate}
       </Button>
     </Tooltip>
   {:else if listed?.kind === 'file'}
@@ -482,15 +480,10 @@
   {:else}
     <!-- An agent defined in code has no file to edit. Nothing is written here: the copy is named
          and created in the form. -->
-    <Tooltip text={copy.duplicate}>
-      <Button
-        href={router.href(duplicatePath)}
-        variant="secondary"
-        size="sm"
-        iconOnly
-        aria-label={copy.duplicate}><CopyPlus aria-hidden="true" size={14} /></Button
-      >
-    </Tooltip>
+    <Button href={router.href(duplicatePath)} variant="secondary" size="sm">
+      {#snippet leadingIcon()}<CopyPlus aria-hidden="true" size={14} />{/snippet}
+      {copy.duplicate}
+    </Button>
   {/if}
   {#if unavailable}
     <!-- Held, not removed: it keeps its place and its focus, and says why it is off. -->

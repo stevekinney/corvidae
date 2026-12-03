@@ -459,7 +459,9 @@ describe('on a phone', () => {
     const [daily, inbox, release, refund] = rows(container);
 
     expect(lineTwoOf(daily as HTMLElement)).toBe('Workflow, Chat with an agent, Assistant');
-    expect(nextOf(inbox as HTMLElement)).toBe('—');
+    // A paused schedule says nothing of a next run, not a dash.
+    expect(nextOf(inbox as HTMLElement)).toBe('');
+    expect((inbox as HTMLElement).textContent).not.toContain('—');
     // Tomorrow's run is named by its weekday alone, and a later one keeps its date (row 10w).
     expect(nextOf(daily as HTMLElement)).toMatch(/^Next [A-Z][a-z]{2} \d{1,2}:\d{2} (AM|PM)$/);
     expect(nextOf(release as HTMLElement)).toMatch(
@@ -469,16 +471,21 @@ describe('on a phone', () => {
       (row?.querySelector('[data-testid="schedule-line-three"]')?.textContent ?? '')
         .replaceAll(/\s+/g, ' ')
         .trim();
-    expect(third(daily)).toMatch(/^Missed 4 times since [A-Z][a-z]{2} \d{1,2}, every day at /);
+    // The next run leads the third line, so line one is all title.
+    expect(third(daily)).toMatch(
+      /^Next [A-Z][a-z]{2} \d{1,2}:\d{2} (AM|PM), Missed 4 times since [A-Z][a-z]{2} \d{1,2}, every day at /,
+    );
     expect(third(refund)).toMatch(
-      /^Order refund can’t load, won’t run until a provider is connected, Mondays at /,
+      /^Next .+, Order refund can’t load, won’t run until a provider is connected, Mondays at /,
     );
     expect(
       refund?.querySelector('[data-testid="schedule-line-three"] [data-tone="danger"]')
         ?.textContent,
     ).toBe('Order refund can’t load');
     // A workflow file words its own cadence, so its schedule says "every Friday" (row 10x).
-    expect(third(release)).toMatch(/^Last ran [A-Z][a-z]{2} \d{1,2}, every Friday at /);
+    expect(third(release)).toMatch(
+      /^Next [A-Z][a-z]{2} [A-Z][a-z]{2} \d{1,2}, \d{1,2}:\d{2} (AM|PM), Last ran [A-Z][a-z]{2} \d{1,2}, every Friday at /,
+    );
     expect(third(inbox)).toMatch(/^Last ran [A-Z][a-z]{2} \d{1,2}, every day at /);
   });
 });

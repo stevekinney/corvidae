@@ -157,7 +157,9 @@
         granularity="minute"
         bind:value={expiresAt}
       />
-      <Button type="submit" disabled={secretPending || secret !== undefined}>Issue key</Button>
+      <Button type="submit" variant="primary" disabled={secretPending || secret !== undefined}
+        >Issue key</Button
+      >
     </form>
     <ul class="key-list">
       {#each list.data.keys as key (key.id)}

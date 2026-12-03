@@ -34,9 +34,11 @@
     onReload: () => void;
     /** The catalog is being read again. */
     reloading: boolean;
+    /** Leaves the form: given on a phone, where Cancel sits beside the state's own action. */
+    onCancel?: (() => void) | undefined;
   }
 
-  let { paths, onReload, reloading }: Props = $props();
+  let { paths, onReload, reloading, onCancel }: Props = $props();
 
   /** The steps name where each thing lives, so a host that keeps its state in a bucket says so. */
   const copy = $derived(
@@ -66,7 +68,7 @@
   title={copy.title}
   headingLevel={2}
   description={copy.description}
-  {...canConnect ? { action: connectAction } : {}}
+  {...canConnect || onCancel !== undefined ? { action: connectAction } : {}}
   class="weft-no-provider"
   data-testid="agent-no-provider"
 >
@@ -83,12 +85,17 @@
 <!-- The action is the one button; the lines and the steps are the state's details under it. A host
      that keeps its keys in its deployment has no Connect a provider, so it has no action either. -->
 {#snippet connectAction()}
-  <Button
-    variant="primary"
-    href={router.href(connectPath)}
-    data-testid="agent-connect-provider"
-    label={copy.connectAction}
-  />
+  {#if canConnect}
+    <Button
+      variant="primary"
+      href={router.href(connectPath)}
+      data-testid="agent-connect-provider"
+      label={copy.connectAction}
+    />
+  {/if}
+  {#if onCancel !== undefined}
+    <Button variant="secondary" onclick={onCancel} label={AGENT_EDITOR_COPY.cancelAction} />
+  {/if}
 {/snippet}
 
 {#snippet steps()}

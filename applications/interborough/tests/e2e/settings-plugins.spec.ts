@@ -267,10 +267,7 @@ test.describe('Settings › Plugins', () => {
     for (const width of [1280, 375] as const) {
       await resizeAndSettle(page, { width, height: 900 });
       if (width === 375) {
-        // The compact notice starts collapsed on a phone; keyboard activation opens its actions.
-        await expect(revertButton).toBeHidden();
-        await expect(restartButton).toBeHidden();
-        await summary.locator('summary').press('Enter');
+        // The compact notice keeps both actions on one row on a phone; its summary opens the detail.
         await expect(revertButton).toBeVisible();
         await expect(restartButton).toBeVisible();
         await expect(revertButton, `Revert stays secondary at ${width}px`).toContainClass(
@@ -279,9 +276,6 @@ test.describe('Settings › Plugins', () => {
         await expect
           .soft(restartButton, `Restart now is primary at ${width}px`)
           .toContainClass('button-variant-primary');
-        await summary.locator('summary').press('Enter');
-        await expect(revertButton).toBeHidden();
-        await expect(restartButton).toBeHidden();
       } else {
         await expect(revertButton).toBeVisible();
         await expect(restartButton).toBeVisible();

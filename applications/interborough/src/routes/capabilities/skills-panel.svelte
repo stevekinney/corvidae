@@ -16,6 +16,7 @@
     SelectableRow,
   } from '@lostgradient/cinder';
   import { createQuery } from '@tanstack/svelte-query';
+  import { MediaQuery } from 'svelte/reactivity';
 
   import { CAPABILITIES_COPY } from '~/src/application/copy/capabilities.ts';
   import ListPageEmpty from '~/src/application/list-page-empty.svelte';
@@ -37,6 +38,8 @@
   import SkillDetail from './skill-detail.svelte';
 
   const copy = CAPABILITIES_COPY;
+  /** A phone's list runs on the page's own gutter: the list pane adds none of its own. */
+  const phone = new MediaQuery('(max-width: 39.99rem)', false);
   const selectionLocation = routerSelectionLocationFor('/capabilities');
 
   const skills = createQuery(
@@ -109,6 +112,7 @@
       <ListDetail
         items={shown}
         key={skillKey}
+        flushList={phone.current}
         label={copy.listLabel.skills}
         detailLabel={copy.detailLabel.skills}
         emptyTitle={copy.emptyDetailTitle}

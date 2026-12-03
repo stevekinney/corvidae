@@ -277,6 +277,27 @@
   }
 }
 
+/* One pane on a phone: the list runs edge to edge (the frame host carries `ib-records__phone-wide-list`),
+   its rows keep their text on the page gutter, and line two reads as one run across the row's width
+   under the status word, not squeezed into the column that is left beside it. The Back row's label
+   starts on the same gutter as the page heading and the open review. */
+@container reviews-frame (inline-size < 600px) {
+  .ib-reviews__frame
+    .cinder-selectable-row--status-layout
+    .cinder-selectable-row__primary {
+    grid-template-columns: max-content minmax(0, 1fr) auto;
+    grid-template-areas:
+      'title title time'
+      'status status status'
+      'description description description'
+      'meta meta meta';
+  }
+
+  .ib-reviews__frame .cinder-list-detail__back {
+    padding-inline-start: calc(var(--weft-outlet-gutter) - var(--cinder-button-padding-x-sm));
+  }
+}
+
 /* A person can narrow a split pane independently of the page width. This follows Cinder's compact
    status-row container and comes after the default ellipsis rule so the agent name can wrap. */
 @container cinder-selectable-row (inline-size < 21rem) {

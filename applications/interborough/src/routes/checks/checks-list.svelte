@@ -329,7 +329,7 @@
           onClearFilters={clearFilters}
         />
       {:else}
-        <div class="ib-checks__list">
+        <div class="ib-checks__list ib-records__phone-wide-list">
           <DataList
             items={rows}
             key={checkKey}

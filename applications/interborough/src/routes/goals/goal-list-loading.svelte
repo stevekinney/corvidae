@@ -99,7 +99,7 @@
   stillLoadingLabel={GOALS_COPY.stillLoading}
   {onCancel}
 >
-  <div class="ib-goal-loading" data-testid="goal-list-loading">
+  <div class="ib-goal-loading ib-records__phone-wide-list" data-testid="goal-list-loading">
     <div class="ib-goal-loading__band">
       <Skeleton width="9rem" height="0.625rem" />
       <Skeleton width="4.5rem" height="0.5rem" />
@@ -129,11 +129,10 @@
 </Skeleton>
 
 <style>
+  /* Flat like the loaded list: no frame, and on a phone the shared wide-list class gives it the
+     same edges and text inset as the rows that replace it. */
   .ib-goal-loading {
     overflow: hidden;
-    border: 1px solid var(--cinder-border-muted);
-    border-radius: var(--cinder-radius-lg);
-    background: var(--cinder-surface);
   }
 
   .ib-goal-loading__band {
@@ -141,8 +140,7 @@
     align-items: center;
     justify-content: space-between;
     padding-block: var(--cinder-space-2);
-    padding-inline: var(--cinder-space-3-5);
-    background: color-mix(in oklch, var(--cinder-surface), var(--cinder-surface-inset) 40%);
+    padding-inline: var(--cinder-data-list-inline-inset, var(--cinder-space-3-5));
     border-block-end: 1px solid var(--cinder-border-muted);
   }
 
@@ -152,7 +150,7 @@
     align-items: start;
     column-gap: var(--cinder-space-3);
     padding-block: var(--cinder-space-2-5);
-    padding-inline: var(--cinder-space-3-5);
+    padding-inline: var(--cinder-data-list-inline-inset, var(--cinder-space-3-5));
   }
 
   .ib-goal-loading__row + .ib-goal-loading__row {

@@ -205,6 +205,20 @@
     block-size: 1px;
     clip-path: inset(50%);
   }
+
+  /* With no visible title the status shares the one row with the More menu: Cinder's one-line
+   * title layout leaves the title's row (and its 44px menu button) to the menu alone and puts the
+   * status on a second row, which was a faded empty band over a lone badge. */
+  .weft-chat-heading.cinder-page-header[data-cinder-narrow-actions='beside-status'][data-cinder-title-lines='1']
+    .cinder-page-header__status {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .weft-chat-heading.cinder-page-header[data-cinder-narrow-actions='beside-status'][data-cinder-title-lines='1']
+    .cinder-page-header__description {
+    grid-row: 2;
+  }
 }
 
 .weft-chat-approval__title,
@@ -328,6 +342,13 @@
   block-size: max(28rem, 100%);
   min-inline-size: 0;
   overflow: hidden;
+}
+
+/* When the list is the page (no chat open beside it: a phone, or the list alone) its title is the
+ * page's heading, drawn as every other page's is. Beside an open chat it stays the pane's own h2. */
+.ib-chats h1.cinder-section-heading__title {
+  font-size: var(--cinder-text-page-title);
+  letter-spacing: var(--cinder-tracking-display);
 }
 
 /* A new chat that cannot work yet: why, and the missing step, centred where the composer would be. */
@@ -488,9 +509,11 @@
     inline-size: 100%;
   }
 
+  /* A suggestion is a chip the width of its words, centred under "Try", never a full-width outline
+     that reads as a text field. */
   .ib-new-chat-choices__row--prompts {
     flex-direction: column;
-    align-items: stretch;
+    align-items: center;
   }
 
   .ib-new-chat-choices__row--prompts .ib-new-chat-choices__lead {
@@ -498,7 +521,8 @@
   }
 
   .ib-new-chat-choices__row--prompts .ib-new-chat-choices__prompt {
-    justify-content: flex-start;
+    justify-content: center;
+    text-align: center;
   }
 }
 

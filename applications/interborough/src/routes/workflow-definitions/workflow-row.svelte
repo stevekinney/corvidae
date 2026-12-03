@@ -48,6 +48,7 @@
   data-kind={row.kind}
   data-state={rowState}
   data-status={model.statusWord ?? undefined}
+  {...diagnostic ? { metaLines: 2 as const } : {}}
 >
   {#snippet title()}
     {#if model.title === null}

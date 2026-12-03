@@ -465,7 +465,7 @@
           {#snippet icon()}<Search aria-hidden="true" />{/snippet}
         </EmptyState>
       {:else}
-        <div>
+        <div class="ib-records__phone-wide-list">
           <DataList
             items={visibleRows}
             key={rowKey}

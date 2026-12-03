@@ -479,9 +479,10 @@ for (const width of PHONE_FAILURE_DISCLOSURE_WIDTHS) {
     });
     expect(geometry.lineTops).toHaveLength(1);
     expect(geometry.pageOverflows).toBe(false);
-    expect(geometry.stackOverflows).toBe(true);
+    // Nothing is cut off at the block's edge: a run with no space in it wraps inside itself.
+    expect(geometry.stackOverflows).toBe(false);
     expect(geometry.locationIsInitiallyVisible).toBe(true);
-    expect(geometry.overflowWrap).toBe('normal');
+    expect(geometry.overflowWrap).toBe('anywhere');
     expect(
       failureDataReads,
       'opening error details must not read the selected failed run again',
@@ -501,14 +502,6 @@ for (const width of PHONE_FAILURE_DISCLOSURE_WIDTHS) {
 
     await stack.focus();
     await expect(stack).toBeFocused();
-    const scrollBeforeKeyboard = await stack.evaluate((element) => element.scrollLeft);
-    await stack.press('ArrowRight');
-    await expect
-      .poll(() => stack.evaluate((element) => element.scrollLeft))
-      .toBeGreaterThan(scrollBeforeKeyboard);
-    await stack.evaluate((element) => {
-      element.scrollLeft = 0;
-    });
     await details.focus();
     await expect(details).toBeFocused();
 

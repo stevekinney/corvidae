@@ -30,6 +30,7 @@
     WORKFLOWS_AGGREGATE_KEY_PREFIX,
     WORKFLOWS_LIST_KEY_PREFIX,
   } from '~/src/lib/live-source/cache-integration.ts';
+  import { humanizeName } from '~/src/lib/plugin-presentation.ts';
   import { queryKeys } from '~/src/lib/query.ts';
   import { router } from '~/src/lib/router.svelte.ts';
   import { getWorkflowFileRun, type WorkflowFileRunDetail } from '~/src/lib/workflow-files.ts';
@@ -272,12 +273,12 @@
     {#if scopedType === undefined}
       Workflow runs
     {:else}
-      Runs of
-      <a href={router.href(workflowTypePath(scopedType))}>{scopedType}</a>
+      Runs of {humanizeName(scopedType)}
     {/if}
   {/snippet}
   {#snippet snapshot()}
-    Snapshot at page load
+    Snapshot at page load{#if scopedType !== undefined}.
+      <a href={router.href(workflowTypePath(scopedType))}>Open the workflow</a>{/if}
   {/snippet}
   {#snippet headerActions()}
     {#if scopedType === undefined}

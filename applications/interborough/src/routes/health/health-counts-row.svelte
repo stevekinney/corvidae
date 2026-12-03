@@ -54,6 +54,23 @@
     gap: var(--cinder-space-4);
   }
 
+  /* Two counts a row: each takes the row's three lines (label, number, caption) from the grid, so
+   * labels, numbers and captions line up across a row however a label wraps. */
+  @media (width < 30rem) {
+    .ib-health-counts {
+      row-gap: var(--cinder-space-1);
+    }
+
+    .ib-health-counts > :global(.cinder-statistic) {
+      grid-row: span 3;
+      grid-template-rows: subgrid;
+    }
+
+    .ib-health-counts > :global(.cinder-statistic:nth-child(n + 3)) {
+      margin-block-start: var(--cinder-space-4);
+    }
+  }
+
   @media (min-width: 30rem) {
     .ib-health-counts {
       grid-template-columns: repeat(4, minmax(0, 1fr));

@@ -409,7 +409,7 @@ for (const width of assertedWidths([1280, 768, 375] as const)) {
   });
 }
 
-test('/workflows truncates the Order refund comma diagnostic on Cinder’s one meta line (61h)', async ({
+test('/workflows wraps the Order refund comma diagnostic onto a second line on a phone (61h)', async ({
   page,
 }) => {
   await openWorkflows(page, 320);
@@ -432,12 +432,12 @@ test('/workflows truncates the Order refund comma diagnostic on Cinder’s one m
       height: meta.getBoundingClientRect().height,
     };
   });
+  // On a phone the diagnostic takes up to two lines, so a short one reads whole instead of ending
+  // in a stub; past two lines it ends in an ellipsis.
   expect(metrics.clientWidth).toBeGreaterThan(0);
-  expect(metrics.scrollWidth).toBeGreaterThan(metrics.clientWidth);
+  expect(metrics.scrollWidth).toBeLessThanOrEqual(metrics.clientWidth);
   expect(metrics.overflow).toBe('hidden');
-  expect(metrics.textOverflow).toBe('ellipsis');
-  expect(metrics.whiteSpace).toBe('nowrap');
-  expect(metrics.height).toBeLessThanOrEqual(metrics.lineHeight + 1);
+  expect(metrics.height).toBeLessThanOrEqual(2 * metrics.lineHeight + 1);
   await captureForDesignReview(page, {
     route: '/workflows',
     state: 'long invalid workflow diagnostic',

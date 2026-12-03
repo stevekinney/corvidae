@@ -44,8 +44,6 @@
     saving?: boolean;
     /** The style of Restart now in the notice. */
     restartVariant?: Extract<ButtonVariant, 'primary' | 'secondary'>;
-    /** Whether the pending notice starts collapsed on phones. */
-    collapseOnPhone?: boolean;
     /** Changes that are not settings, such as the plugins waiting for a restart, in the words a person reads them by. */
     extra?:
       | {
@@ -69,7 +67,6 @@
     revert,
     saving = false,
     restartVariant = 'secondary',
-    collapseOnPhone = false,
     extra,
     onRestart,
     back,
@@ -91,11 +88,10 @@
       : RESTART_COPY.refusal[flow.refusal],
   );
   const copy = SETTINGS_COPY.general.restartBanner;
+  // On a phone every section draws the same compact notice: one line, its two actions on one row
+  // (Restart now the stronger), and the detail behind the line.
   const collapsedLayout = $derived(
-    collapseOnPhone &&
-      phoneViewport.current &&
-      flow.phase !== 'back' &&
-      flow.phase !== 'unconfirmed',
+    phoneViewport.current && flow.phase !== 'back' && flow.phase !== 'unconfirmed',
   );
 </script>
 
@@ -117,7 +113,7 @@
     {copy.revert(labels.length)}
   </Button>
   <Button
-    variant={restartVariant}
+    variant={collapsedLayout ? 'primary' : restartVariant}
     size="sm"
     disabled={flow.running || busy}
     onclick={() => (confirming = true)}
@@ -151,11 +147,13 @@
         {RESTART_COPY.unconfirmed.description}
       </Banner>
     {:else if collapsedLayout}
-      <details class="weft-settings-restart__disclosure" data-testid="settings-restart-summary">
-        <summary>{copy.title(labels.length)}</summary>
-        <p>{@render message()}</p>
+      <div class="weft-settings-restart__disclosure" data-testid="settings-restart-summary">
+        <details>
+          <summary>{copy.title(labels.length)}</summary>
+          <p>{@render message()}</p>
+        </details>
         <div class="weft-settings-restart__actions">{@render actions()}</div>
-      </details>
+      </div>
     {:else}
       <Banner
         variant="warning"
@@ -205,7 +203,7 @@
   }
 
   .weft-settings-restart__disclosure {
-    padding-inline: var(--cinder-space-3);
+    padding: var(--cinder-space-2) var(--cinder-space-3);
     border-radius: var(--cinder-radius-md);
     color: var(--cinder-status-warning-text);
     background: var(--cinder-status-warning-background);
@@ -216,7 +214,7 @@
   .weft-settings-restart__disclosure summary {
     position: relative;
     align-content: center;
-    min-block-size: var(--cinder-space-8);
+    min-block-size: var(--cinder-space-6);
     cursor: pointer;
     font-weight: var(--cinder-font-semibold);
   }
@@ -238,7 +236,7 @@
     display: flex;
     flex-wrap: wrap;
     gap: var(--cinder-space-2);
-    padding-block-end: var(--cinder-space-3);
+    padding-block-start: var(--cinder-space-2);
   }
 
   /* On a phone the two buttons are compact, sized to their labels and side by side under the words,

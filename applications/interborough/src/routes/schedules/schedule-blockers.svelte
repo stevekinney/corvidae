@@ -1,6 +1,6 @@
 <script lang="ts">
   /**
-   * Why a schedule will not start, as a card of reasons under the sentence that says what it runs
+   * Why a schedule will not start, as flat rows of reasons under the sentence that says what it runs
    * (COR-2018, `ScheduleDetail`, "Never run, and why it won't start"): the workflow comes first
    * because a schedule whose workflow can't load can't run whatever the provider, then the missing
    * provider. A reason that has somewhere to be fixed carries its link at the right. Run now's
@@ -17,7 +17,7 @@
   interface Props {
     /** Every reason, in the order they are said. */
     blockers: readonly RowBlocker[];
-    /** Where a workflow's problem is, by the workflow's type: "order-refund.json line 12". */
+    /** Where a workflow's problem is, by the workflow's type: "order-refund.json, line 12". */
     problems: ReadonlyMap<string, string>;
     /** The element id Run now names as its description. */
     id: string;
@@ -46,7 +46,7 @@
               : copy.deleted(blocker.workflowType)}</strong
           >
           {#if blocker.kind === 'cannot-load'}
-            <code class="ib-identifier"
+            <code class="ib-identifier ib-schedule__blocker-where"
               >{problems.get(blocker.workflowType) ?? blocker.workflowType}</code
             >
           {/if}

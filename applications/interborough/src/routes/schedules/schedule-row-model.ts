@@ -97,8 +97,8 @@ export type ScheduleRow = {
   readonly workflowLabel: string;
   /** The next run as the right of line one says it. */
   readonly next: { readonly text: string; readonly tone?: 'warning' };
-  /** The next run on a phone, where a schedule with none says only a dash. */
-  readonly nextPhone: { readonly text: string; readonly tone?: 'warning' };
+  /** The next run on a phone, where a schedule with none says nothing of one. */
+  readonly nextPhone: { readonly text: string; readonly tone?: 'warning' } | undefined;
   /**
    * Line two before its tail: the kind, the workflow (with the reason it will not start), the
    * agents or where the schedule is defined, and the cadence. The last run follows it.
@@ -368,7 +368,7 @@ export function scheduleRowOf(schedule: ScheduleSummary, context: ScheduleRowCon
     next,
     nextPhone:
       next.text === 'No next run'
-        ? { text: '—' }
+        ? undefined
         : nextText(schedule, status, false, context.now, true),
     lineTwo,
     phoneLineTwo,

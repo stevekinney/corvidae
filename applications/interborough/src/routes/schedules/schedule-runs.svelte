@@ -285,6 +285,7 @@
   <Timeline
     {entries}
     variant="list"
+    class="ib-schedule-timeline"
     label={copy.label}
     data-testid="schedule-runs"
     onExpandedChange={(entry, open) => {
@@ -308,7 +309,12 @@
               }}>{copy.runOnce}</Button
             >
           {/if}
-          <Timeline entries={missRows} variant="list" label={entry.title} />
+          <Timeline
+            entries={missRows}
+            variant="list"
+            class="ib-schedule-timeline"
+            label={entry.title}
+          />
         </div>
       {:else if skipTarget(entry)?.note !== undefined}
         <span class="ib-schedule__fire-note" data-tone="warning" data-testid="schedule-fire-note"

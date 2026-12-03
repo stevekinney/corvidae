@@ -2379,6 +2379,14 @@
     gap: var(--cinder-space-2);
   }
 
+  /* On a touch screen the glyphs are as far apart as a fingertip needs to tell them apart: 12px
+   * between the 24px boxes, so each action's hit region (below) stops short of its neighbour's. */
+  @media (any-pointer: coarse) {
+    .chat-message-line-actions {
+      gap: var(--cinder-space-3);
+    }
+  }
+
   /* Message actions stay visible beside the timestamp. */
   .chat-message-line :global(.chat-message-action-button) {
     position: relative;

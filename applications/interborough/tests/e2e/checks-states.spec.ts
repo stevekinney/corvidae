@@ -334,7 +334,10 @@ test.describe('the list (/checks) on a phone, a tablet, with scorers, a menu ope
           };
         }),
       );
-      const samples = observations.slice(0, 5).map(({ text, datetime }) => [text, datetime]);
+      // The minute is what the row shows; the seed's tie-break millisecond is not part of it.
+      const samples = observations
+        .slice(0, 5)
+        .map(({ text, datetime }) => [text, datetime.replace(/\.\d{3}Z$/, '.000Z')]);
       const maximumTrailingGap = Math.max(
         ...observations.map(({ trailingGap }) => Math.abs(trailingGap)),
       );
@@ -344,7 +347,7 @@ test.describe('the list (/checks) on a phone, a tablet, with scorers, a menu ope
       );
       expect(samples).toEqual([
         ['10:15 AM', '2026-10-30T15:15:00.000Z'],
-        ['10:07 AM', '2026-10-30T15:07:00.001Z'],
+        ['10:07 AM', '2026-10-30T15:07:00.000Z'],
         ['9:30 AM', '2026-10-30T14:30:00.000Z'],
         ['9:12 AM', '2026-10-30T14:12:00.000Z'],
         ['8:40 AM', '2026-10-30T13:40:00.000Z'],

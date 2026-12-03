@@ -96,6 +96,7 @@
   import { getProviders } from '~/src/lib/host-providers.ts';
   import { keyedByOccurrence } from '~/src/lib/list-keys.ts';
   import { queryKeys } from '~/src/lib/query.ts';
+  import { phoneViewport as phoneScreen } from '~/src/lib/phone-viewport.svelte.ts';
   import { LeaveGuard, router } from '~/src/lib/router.svelte.ts';
   import { restrictionsOf } from './agent-editor-models.ts';
   import { MODEL_POLICY_KEY } from '~/src/routes/settings/settings-controls.ts';
@@ -751,8 +752,9 @@
         {#if tryPlacement !== 'beside'}
           <Button variant="secondary" onclick={() => (trying = true)} label={copy.try.action} />
         {/if}
-      {:else if noProvider}
-        <!-- Nothing to save without a model, so Save is not here; Cancel stays (row 42a). -->
+      {:else if noProvider && !phoneScreen.current}
+        <!-- Nothing to save without a model, so Save is not here; Cancel stays (row 42a). On a phone
+             it sits beside the state's own action instead of alone under the description. -->
         <Button variant="secondary" onclick={cancel} label={copy.cancelAction} />
       {/if}
       <!-- With the form on screen, its footer holds the delete; a file the form cannot show keeps it here. -->
@@ -868,6 +870,7 @@
     <AgentEditorNoProvider
       paths={hostPaths.data}
       onReload={reloadProviders}
+      onCancel={phoneScreen.current ? cancel : undefined}
       reloading={catalog.isFetching || hostPaths.isFetching}
     />
   {:else if loading && agentId !== undefined}

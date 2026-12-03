@@ -36,6 +36,7 @@
 
   import { REVIEWS_COPY } from '~/src/application/copy/reviews.ts';
   import ListPageEmpty from '~/src/application/list-page-empty.svelte';
+  import { phoneViewport } from '~/src/lib/phone-viewport.svelte.ts';
   import type { BureauHumanWait, BureauReview, ListedReview } from '~/src/lib/bureau-reviews.ts';
   import {
     calendarDay,
@@ -557,6 +558,10 @@
   </div>
 {/snippet}
 
+{#snippet keysHint()}
+  <p class="ib-reviews__hint">{REVIEWS_COPY.keysHint}</p>
+{/snippet}
+
 {#if phase === 'ready' && visible.length === 0 && selectedKey === null && selection.read('review') === null && !(mode === 'waiting' && hasSupplementalWaiting)}
   <!-- The one list-page empty state (owner report, 2026-11-19), with the Reviews icon. Nothing is
        made here, so it has no create action. -->
@@ -585,7 +590,7 @@
 {:else if phase !== 'failed'}
   <!-- The host is measured, so the frame below can follow the page once ListDetail shows one pane
        at a time (below its `pushBelow`, 600px of its own width, the frame's width): reviews.css. -->
-  <div class="ib-reviews__frame-host">
+  <div class="ib-reviews__frame-host ib-records__phone-wide-list">
     <!-- svelte-ignore a11y_no_static_element_interactions -->
     <div
       class="ib-reviews__frame"
@@ -613,12 +618,10 @@
         selectionParameter="review"
         selectionLocation={selection}
         storageKey="interborough-reviews"
+        {...phoneViewport.current ? {} : { header: keysHint }}
         {...gone ? { notFound: goneDetail } : {}}
         {...mode === 'done' ? { groupBy: dayGroup } : {}}
       >
-        {#snippet header()}
-          <p class="ib-reviews__hint">{REVIEWS_COPY.keysHint}</p>
-        {/snippet}
         {#snippet list(item, row)}
           <SelectableRow
             layout="status"

@@ -46,6 +46,7 @@
   } from '@lostgradient/weft';
   import type { WorkflowReadState as WorkflowState } from '~/src/lib/client.ts';
   import { untrack } from 'svelte';
+  import { MediaQuery } from 'svelte/reactivity';
 
   import { RETRY_LABEL } from '~/src/application/copy/views.ts';
   import { RUN_STEPS_COPY, RUN_DETAIL_COPY } from '~/src/application/copy/runs.ts';
@@ -207,6 +208,8 @@
   /** Below this width the list and the open step take turns, so each keeps room to read. */
   const STEPS_PUSH_BELOW = 600;
   const STEPS_LIST_WIDTH = 240;
+  /** A phone: the steps and the open step start on the page's left edge and use its whole width. */
+  const phone = new MediaQuery('(max-width: 37.49rem)', false);
 
   // The run page has two addresses, and the outlet mounts this fresh for each, so the address it
   // was opened at is the one its selection belongs to.
@@ -389,6 +392,7 @@
     {/if}
     <div
       class="ib-steps-frame"
+      data-phone={phone.current ? '' : undefined}
       data-testid="run-steps"
       data-step-chosen={selectedKey === null ? undefined : ''}
     >
@@ -399,6 +403,8 @@
         detailLabel={RUN_STEPS_COPY.detailLabel}
         emptyTitle={RUN_STEPS_COPY.chooseTitle}
         emptyDescription={RUN_STEPS_COPY.chooseDescription}
+        flushList={phone.current}
+        flushDetail={phone.current}
         selectionParameter="step"
         {selectionLocation}
         bind:selectedKey
@@ -601,6 +607,26 @@
     block-size: auto;
     max-block-size: max(24rem, 60dvh);
     overflow-y: auto;
+  }
+
+  /* On a phone the frame is as tall as what it holds, so the page scrolls and the step does not scroll
+   * inside it, and the Back row, the list and the open step start on the page's left edge: the
+   * list's and the pane's own inset go, and the Back button's padding is pulled back so its arrow
+   * sits where the page's text does. */
+  .ib-steps-frame[data-phone] {
+    --ib-step-detail-padding: 0;
+
+    block-size: auto;
+    max-block-size: none;
+    overflow: visible;
+  }
+
+  .ib-steps-frame[data-phone] :global(.cinder-list-detail__back) {
+    padding-inline: 0;
+  }
+
+  .ib-steps-frame[data-phone] :global(.cinder-list-detail__back .cinder-button) {
+    margin-inline-start: calc(-1 * var(--cinder-button-padding-x-sm));
   }
 
   .ib-steps-summary {

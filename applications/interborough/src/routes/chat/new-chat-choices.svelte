@@ -104,7 +104,7 @@
       {#each prompts as { key, item: prompt } (key)}
         <Button
           type="button"
-          variant="secondary"
+          variant="soft"
           size="sm"
           class="ib-new-chat-choices__prompt"
           onclick={() => onExample(prompt)}>{prompt}</Button

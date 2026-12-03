@@ -129,13 +129,11 @@ export function jsonProblemLine(text: string): number | undefined {
 }
 
 /**
- * Where a workflow's file went wrong, as the blocker card says it: "order-refund,
- * order-refund.json line 12", or the type alone when no line is known.
+ * Where a workflow's file went wrong, as the blocker list says it: "order-refund.json, line 12",
+ * or the type alone when no line is known.
  */
 export function problemLocation(workflowType: string, line: number | undefined): string {
-  return line === undefined
-    ? workflowType
-    : `${workflowType}, ${workflowType}.json line ${String(line)}`;
+  return line === undefined ? workflowType : `${workflowType}.json, line ${String(line)}`;
 }
 
 /** The reason one blocker gives for Run now being off, in a sentence. */

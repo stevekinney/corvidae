@@ -22,11 +22,31 @@
   font-size: var(--cinder-text-sm);
 }
 
-/* A phone has no group header, so the held-back rows are one bordered list of their own. */
+/* A phone has no group header, so the held-back rows are a flat list of their own, edge to edge. */
 .ib-agents__plain {
-  border: 1px solid var(--cinder-border-muted);
-  border-radius: var(--cinder-radius-md);
   overflow: hidden;
+}
+
+/* A phone's Available list is flat: a caption on the page's edge over rows that run edge to edge. */
+.ib-agents__flat {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cinder-space-2);
+  min-width: 0;
+}
+
+.ib-agents__caption {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--cinder-space-1) var(--cinder-space-3);
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.ib-agents__caption-title {
+  margin: 0;
+  font-size: var(--cinder-text-sm);
+  font-weight: 600;
 }
 
 /* The fixed action slot: three icon buttons wide on every available row, so the times line up. */
@@ -222,6 +242,15 @@
   gap: var(--cinder-space-3);
   min-width: 0;
   padding-block-start: var(--cinder-space-3);
+}
+
+/* On a phone the Tab select already sits one tabs gap above the panel: the content adds none. */
+@media (width < 640px) {
+  .ib-agent-chats,
+  .ib-agent-instructions,
+  .ib-agent-settings {
+    padding-block-start: 0;
+  }
 }
 
 .ib-agent-section {
@@ -435,6 +464,12 @@
   min-inline-size: 0;
   /* The banner over the tabs and the line under it sit one step apart, as on every other tab. */
   padding-block-start: var(--cinder-space-3);
+}
+
+@media (width < 640px) {
+  .ib-agent-access {
+    padding-block-start: 0;
+  }
 }
 
 .ib-access-toolbar {

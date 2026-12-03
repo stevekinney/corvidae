@@ -24,6 +24,14 @@
     gap: var(--cinder-space-1);
   }
 
+  /* On a phone the state sits at the normal section spacing under its header, never floating
+   * mid-screen below a dead band. */
+  @media (width < 640px) {
+    .cinder-empty-state {
+      padding-block: var(--cinder-space-5) var(--cinder-space-6);
+    }
+  }
+
   /* The glyph sits in a 48px tinted disc. The disc is neutral by default (a filtered or
    * not-found state), accented for a first-use state that invites an action, success-tinted once
    * everything is done, and amber for a blocked state the person can recover from. A disabled state

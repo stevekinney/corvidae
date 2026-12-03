@@ -26,7 +26,7 @@
    * while there are more.
    */
   import { tick, untrack } from 'svelte';
-  import { SvelteMap, SvelteSet } from 'svelte/reactivity';
+  import { MediaQuery, SvelteMap, SvelteSet } from 'svelte/reactivity';
 
   import {
     Alert,
@@ -79,6 +79,9 @@
   } from './memory-presentation.ts';
   import AgentTabState from './agent-tab-state.svelte';
   import MemoryRow from './memory-row.svelte';
+
+  /** A phone's controls, list and open memory run on the page's own edges and are full-size buttons. */
+  const phone = new MediaQuery('(max-width: 39.99rem)', false);
 
   /** The most memories a search ranks: the server's own ceiling, so a match is rarely left out. */
   const SEARCH_LIMIT = 100;
@@ -678,7 +681,7 @@
             <Button
               data-changes
               variant="secondary"
-              size="sm"
+              size={phone.current ? 'md' : 'sm'}
               disabled={governancePending}
               onclick={() => governance?.exportAll()}
             >
@@ -687,13 +690,13 @@
             </Button>
           {/if}
           {#if !firstUse && !quarantinedView}
-            <Tooltip text={MEMORY_COPY.add.action}>
+            {#snippet addButton()}
               <Button
                 data-changes
                 mutating
                 variant="secondary"
-                size="sm"
-                iconOnly
+                size={phone.current ? 'md' : 'sm'}
+                iconOnly={!phone.current}
                 aria-label={MEMORY_COPY.add.action}
                 aria-disabled={readOnly ? 'true' : undefined}
                 aria-describedby={readOnly ? 'agent-memory-unavailable-reason' : undefined}
@@ -701,9 +704,15 @@
                   if (!readOnly) adding?.ask();
                 }}
               >
-                <Plus aria-hidden="true" size={16} />
+                <Plus aria-hidden="true" size={phone.current ? 14 : 16} />
+                {#if phone.current}{MEMORY_COPY.add.action}{/if}
               </Button>
-            </Tooltip>
+            {/snippet}
+            {#if phone.current}
+              {@render addButton()}
+            {:else}
+              <Tooltip text={MEMORY_COPY.add.action}>{@render addButton()}</Tooltip>
+            {/if}
           {/if}
         {/snippet}
       </SectionHeading>
@@ -813,6 +822,8 @@
           loading={framePending}
           loadingLabel={MEMORY_COPY.loading}
           onLoadingCancel={cancelFirstRead}
+          flushList={phone.current}
+          flushDetail={phone.current}
           {...showEntry ? { listFooter: quarantinedEntry } : {}}
           key={(row: ListRow) => row.id}
           label={MEMORY_COPY.listLabel}
@@ -1004,6 +1015,16 @@
 
   .ib-memory__search {
     min-inline-size: 0;
+  }
+
+  /* "Back to memories" shows only on a phone: its chevron sits on the page's edge, like the rest of
+     the tab, and not one gutter in. */
+  .ib-memory__frame :global(.cinder-list-detail__back) {
+    padding-inline-start: 0;
+  }
+
+  .ib-memory__frame :global(.cinder-list-detail__back button) {
+    margin-inline-start: calc(-1 * var(--cinder-button-padding-x-sm, var(--cinder-space-3)));
   }
 
   /* The two selects share the row where they fit, and stack where the list pane is narrow. */
