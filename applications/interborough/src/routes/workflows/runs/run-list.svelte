@@ -769,7 +769,7 @@
   @media (width < 640px) {
     /* A populated list needs its tighter row rhythm. First use stays on the shared list-page
        rhythm, so its EmptyState begins 16px below the header like every other list. */
-    .ib-runs:has(.ib-runs__list) {
+    .ib-runs:has(:global(.ib-runs__list)) {
       gap: var(--cinder-space-2);
     }
   }
