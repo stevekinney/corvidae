@@ -77,12 +77,13 @@ const apiKeys = createApiKeys({
 });
 
 const mounts = {
-  '/host/api-keys': () => createApiKeyManagementHandler({
-    apiKeys,
-    publicOrigin: managementOrigin,
-    authenticateSession: access.authenticateOperator,
-    listIssueTargets: access.listIssueTargets,
-  }),
+  '/host/api-keys': () =>
+    createApiKeyManagementHandler({
+      apiKeys,
+      publicOrigin: managementOrigin,
+      authenticateSession: access.authenticateOperator,
+      listIssueTargets: access.listIssueTargets,
+    }),
 };
 ```
 
@@ -98,8 +99,11 @@ In the Velveteen `settings/+layout.svelte`, retain the Settings navigation and o
 </script>
 
 {#if data.keyAccess.allowed}
-  <ApiKeySettings baseUrl="/host/api-keys" scope={data.keyAccess.scope}
-    aria-labelledby="settings-heading" />
+  <ApiKeySettings
+    baseUrl="/host/api-keys"
+    scope={data.keyAccess.scope}
+    aria-labelledby="settings-heading"
+  />
 {:else}
   <p>{data.keyAccess.reason}</p>
 {/if}
@@ -169,15 +173,17 @@ export function refundOperations(services: RefundServices) {
   });
 
   const toolbox = createToolbox([issueRefund], services.approvalSigning);
-  return reviewedToolOperations(toolbox, [{
-    tool: issueRefund.id,
-    request: 'demo.refunds.request',
-    get: 'demo.refunds.get',
-    intentId: 'refundId',
-    intents: services.refunds,
-    access: services.refundAccess,
-    mcpExposable: true,
-  }]);
+  return reviewedToolOperations(toolbox, [
+    {
+      tool: issueRefund.id,
+      request: 'demo.refunds.request',
+      get: 'demo.refunds.get',
+      intentId: 'refundId',
+      intents: services.refunds,
+      access: services.refundAccess,
+      mcpExposable: true,
+    },
+  ]);
 }
 ```
 
@@ -204,11 +210,12 @@ const application = await createApplication({
   generation,
   hooks,
   mounts: {
-    [apiPath]: () => createBureauHandler(services.bureau, {
-      authentication: { resolveRequestPrincipal: services.identity.resolveRequestPrincipal },
-      contributions: refundOperations(services),
-      mcp: { pathPrefix: '/mcp' },
-    }),
+    [apiPath]: () =>
+      createBureauHandler(services.bureau, {
+        authentication: { resolveRequestPrincipal: services.identity.resolveRequestPrincipal },
+        contributions: refundOperations(services),
+        mcp: { pathPrefix: '/mcp' },
+      }),
   },
 });
 
@@ -280,7 +287,9 @@ In `src/routes/reviews/[id]/+page.svelte`, `useReview` follows the route ID and 
 <script lang="ts">
   import type { PageProps } from './$types';
   import {
-    getReviewsHost, useReview, useApprovalDecision,
+    getReviewsHost,
+    useReview,
+    useApprovalDecision,
   } from '../../../lib/generated/reviews.svelte.ts';
 
   let { params, data }: PageProps = $props();
@@ -303,7 +312,8 @@ In `src/routes/reviews/[id]/+page.svelte`, `useReview` follows the route ID and 
     <button
       disabled={decision.isPending || detail.isFetching}
       onclick={() => decision.mutate({ seen, decision: 'approve', ...host.decisionProvenance })}
-    >Approve refund</button>
+      >Approve refund</button
+    >
   {/if}
   <p role="status">Review status: {review.status}</p>
   {#if decision.isError}
@@ -481,14 +491,18 @@ On Corvidae `975dd2d7857a`, the two surfaces already use Svelte and Cinder. The 
 
 Add one handwritten `ReviewApprovalButtons` component and its `useToolApprovalActions` companion at the optional `@lostgradient/bureau-client/reviews/ui` entry. This is a proposed location in the already-planned browser client. Its only UI dependency is Cinder. Keep the generated `/reviews/svelte` entry usable by a fresh app with its own markup. Use a direct browser-safe export, and allow the planned client dependency explicitly in the plugin rules. Verify the ordinary client can bundle without Cinder or Svelte and neither UI build pulls in server code. The full Cinder `ApprovalCard` requires policy version and idempotency fields that these public review rows do not provide. The action group uses the existing Cinder buttons and preserves each view’s evidence and receipts.
 
-
 ```svelte
 <script lang="ts">
   import { Button } from '@lostgradient/cinder';
   import type { Snippet } from 'svelte';
   import type { ToolApprovalActions } from './tool-approval-actions.svelte.ts';
 
-  let { actions, label, note = '', children }: {
+  let {
+    actions,
+    label,
+    note = '',
+    children,
+  }: {
     actions: ToolApprovalActions;
     label: string;
     note?: string;
@@ -497,10 +511,22 @@ Add one handwritten `ReviewApprovalButtons` component and its `useToolApprovalAc
 </script>
 
 <div role="group" aria-label={label}>
-  <Button mutating data-changes variant="primary" label="Approve"
-    disabled={actions.disabled} onclick={() => actions.approve(note)} />
-  <Button mutating data-changes variant="secondary" label="Deny"
-    disabled={actions.disabled} onclick={() => actions.deny(note)} />
+  <Button
+    mutating
+    data-changes
+    variant="primary"
+    label="Approve"
+    disabled={actions.disabled}
+    onclick={() => actions.approve(note)}
+  />
+  <Button
+    mutating
+    data-changes
+    variant="secondary"
+    label="Deny"
+    disabled={actions.disabled}
+    onclick={() => actions.deny(note)}
+  />
   {@render children?.()}
 </div>
 ```
@@ -518,14 +544,26 @@ function forReview(review: ToolApproval) {
 
   function sendApproval(note: string, remember = false) {
     const reason = note.trim();
-    send({ decision: 'approve', ...(reason ? { reason } : {}), ...(remember ? { remember: true } : {}) });
+    send({
+      decision: 'approve',
+      ...(reason ? { reason } : {}),
+      ...(remember ? { remember: true } : {}),
+    });
   }
 
   return {
-    get disabled() { return !isActionable(review); },
-    get canRemember() { return mayOfferRemember(review); },
-    approve(note = '') { sendApproval(note); },
-    remember(note = '') { sendApproval(note, true); },
+    get disabled() {
+      return !isActionable(review);
+    },
+    get canRemember() {
+      return mayOfferRemember(review);
+    },
+    approve(note = '') {
+      sendApproval(note);
+    },
+    remember(note = '') {
+      sendApproval(note, true);
+    },
     deny(note = '') {
       const reason = note.trim();
       send(reason ? { decision: 'reject', reason } : { decision: 'deny' });
@@ -549,9 +587,17 @@ In `approval-pane.svelte` replace the pending action group. This excerpt shows t
 ```svelte
 <script lang="ts">
   import { Button, Input } from '@lostgradient/cinder';
-  import { ReviewApprovalButtons, type ToolApprovalActions } from '@lostgradient/bureau-client/reviews/ui';
+  import {
+    ReviewApprovalButtons,
+    type ToolApprovalActions,
+  } from '@lostgradient/bureau-client/reviews/ui';
 
-  let { actions, question, noteId, note = $bindable('') }: {
+  let {
+    actions,
+    question,
+    noteId,
+    note = $bindable(''),
+  }: {
     actions: ToolApprovalActions;
     question: string;
     noteId: string;
@@ -562,8 +608,14 @@ In `approval-pane.svelte` replace the pending action group. This excerpt shows t
 <Input id={noteId} label="Note" optional bind:value={note} disabled={actions.disabled} />
 <ReviewApprovalButtons {actions} label={question} {note}>
   {#if actions.canRemember}
-    <Button mutating data-changes variant="ghost" label="Allow for the rest of this chat"
-      disabled={actions.disabled} onclick={() => actions.remember(note)} />
+    <Button
+      mutating
+      data-changes
+      variant="ghost"
+      label="Allow for the rest of this chat"
+      disabled={actions.disabled}
+      onclick={() => actions.remember(note)}
+    />
   {/if}
 </ReviewApprovalButtons>
 ```
@@ -573,9 +625,16 @@ In the inspectors plugin’s `pending-review/review-list.svelte` render that sam
 ```svelte
 <script lang="ts">
   import { Button } from '@lostgradient/cinder';
-  import { ReviewApprovalButtons, type ToolApprovalActions } from '@lostgradient/bureau-client/reviews/ui';
+  import {
+    ReviewApprovalButtons,
+    type ToolApprovalActions,
+  } from '@lostgradient/bureau-client/reviews/ui';
 
-  let { actions, title, openReject }: {
+  let {
+    actions,
+    title,
+    openReject,
+  }: {
     actions: ToolApprovalActions;
     title: string;
     openReject: () => void;
@@ -583,8 +642,12 @@ In the inspectors plugin’s `pending-review/review-list.svelte` render that sam
 </script>
 
 <ReviewApprovalButtons {actions} label={`Decide ${title}`}>
-  <Button variant="secondary" label="Reject with feedback"
-    disabled={actions.disabled} onclick={openReject} />
+  <Button
+    variant="secondary"
+    label="Reject with feedback"
+    disabled={actions.disabled}
+    onclick={openReject}
+  />
 </ReviewApprovalButtons>
 ```
 
@@ -648,11 +711,25 @@ for (const first of ['reviews', 'panel'] as const) {
       const arrivals = await gate.bothArrived();
       expect(new Set(arrivals.map((arrival) => arrival.processId)).size).toBe(2);
       expect(arrivals).toHaveLength(2);
-      expect(arrivals).toEqual(expect.arrayContaining([
-        expect.objectContaining({ transport: 'jsonrpc', actor: 'Alice', id: reviewId, round, decision: 'approve' }),
-        expect.objectContaining({ transport: 'mcp', actor: 'Bob', id: reviewId, round, decision: 'approve' }),
-      ]));
-      await gate.allowClaim(first);       // Hold the winner immediately after its durable claim.
+      expect(arrivals).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            transport: 'jsonrpc',
+            actor: 'Alice',
+            id: reviewId,
+            round,
+            decision: 'approve',
+          }),
+          expect.objectContaining({
+            transport: 'mcp',
+            actor: 'Bob',
+            id: reviewId,
+            round,
+            decision: 'approve',
+          }),
+        ]),
+      );
+      await gate.allowClaim(first); // Hold the winner immediately after its durable claim.
       await gate.waitForClaimCommit(first);
       await gate.allowClaim(other);
       await expect(views[other].notice).toContainText('Checking the decision');
@@ -672,16 +749,24 @@ for (const first of ['reviews', 'panel'] as const) {
     expect((await refundRace.requestAsAgent(request)).refundId).toBe(refundId);
     await refundRace.drainWork(refundId);
     expect(await refundRace.resolveCalls(reviewId, round)).toHaveLength(2);
-    expect(await refundRace.recordedDecisions(reviewId, round)).toEqual([{
-      decision: 'approve', actor: winner,
-      ...(first === 'reviews' ? { decisionSurface: 'reviews' } : {}),
-    }]);
+    expect(await refundRace.recordedDecisions(reviewId, round)).toEqual([
+      {
+        decision: 'approve',
+        actor: winner,
+        ...(first === 'reviews' ? { decisionSurface: 'reviews' } : {}),
+      },
+    ]);
     expect(await refundRace.admittedExecutions(refundId)).toBe(1);
     const receipt = await refundRace.paymentReceipt(refundId);
-    expect(await refundRace.provider.refundsForAccount(order.account)).toEqual([{
-      id: receipt.providerRefundId, chargeId: order.chargeId, cents: 4_200,
-      currency: 'USD', status: 'succeeded',
-    }]);
+    expect(await refundRace.provider.refundsForAccount(order.account)).toEqual([
+      {
+        id: receipt.providerRefundId,
+        chargeId: order.chargeId,
+        cents: 4_200,
+        currency: 'USD',
+        status: 'succeeded',
+      },
+    ]);
   });
 }
 ```
