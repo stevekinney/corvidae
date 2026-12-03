@@ -38,6 +38,7 @@ test('five bottom tabs in a 320px bar show every label whole', async ({ page }) 
 test('bottom tabs set side by side draw no stacked-row divider', async ({ page }) => {
   await page.goto(fixtureRoute('navigation-bar'), { waitUntil: 'load' });
   const tabs = page.locator('[data-testid="navigation-bar-five-tabs"] .cinder-navigation-item');
+  await expect(tabs).toHaveCount(5);
   // The shared row attachment still marks every tab but the last; the bar must not draw the mark.
   await expect(tabs.first()).toHaveAttribute('data-cinder-row-divider', '');
 
