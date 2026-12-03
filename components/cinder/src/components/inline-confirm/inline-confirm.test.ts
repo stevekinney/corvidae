@@ -140,6 +140,40 @@ describe('InlineConfirm', () => {
     expect(view.getByRole('button', { name: 'Press again to refund $42.00' })).not.toBeNull();
   });
 
+  test('a short resting word is never a long pill: "Approve" keeps "Press again", "Refund $42.00" keeps the verb face (A1, COR-2728)', async () => {
+    const approve = render(InlineConfirm, {
+      presentation: 'two-press',
+      confirmLabel: 'Approve',
+      armedFace: 'Press again to approve',
+      armedFaceNarrow: 'Press again',
+    });
+    const approveLabel = () => approve.container.querySelector('.cinder-button__label')!;
+    // The room held at rest is the short face's, whatever the width: 11 characters after 7, not
+    // the 22 of "Press again to approve".
+    expect(approveLabel().getAttribute('data-cinder-reserve')).toBe('Press again');
+    expect(approveLabel().hasAttribute('data-cinder-reserve-narrow')).toBe(false);
+    expect(approveLabel().getAttribute('data-cinder-reserve')!.length).toBeLessThanOrEqual(
+      'Approve'.length + 10,
+    );
+    await fireEvent.click(approve.getByRole('button', { name: 'Approve' }));
+    expect(approveLabel().textContent).toBe('Press again');
+    expect(approveLabel().querySelector('.cinder-inline-confirm__face-more')).toBeNull();
+    // The name keeps the whole sentence.
+    expect(approve.getByRole('button', { name: 'Press again to approve' })).not.toBeNull();
+    cleanup();
+
+    const refund = render(InlineConfirm, {
+      presentation: 'two-press',
+      confirmLabel: 'Refund $42.00',
+      armedFace: 'Press again to refund',
+      armedFaceNarrow: 'Press again',
+    });
+    const refundLabel = () => refund.container.querySelector('.cinder-button__label')!;
+    expect(refundLabel().getAttribute('data-cinder-reserve')).toBe('Press again to refund');
+    await fireEvent.click(refund.getByRole('button', { name: 'Refund $42.00' }));
+    expect(refundLabel().textContent).toBe('Press again to refund');
+  });
+
   test('a narrow face that is not the start of the face is ignored', async () => {
     const view = render(InlineConfirm, {
       presentation: 'two-press',

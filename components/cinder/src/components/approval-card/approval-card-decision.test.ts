@@ -338,6 +338,21 @@ describe('ApprovalCard decision layout: arming an irreversible action', () => {
     expect(onResolve).toHaveBeenCalledWith({ decision: 'approve', remember: false });
   });
 
+  test('a resting irreversible "Approve" holds room for "Press again" only, at every width (A1, COR-2728)', async () => {
+    const { container, getByRole } = render(ApprovalCard, {
+      props: decisionCard({ approveLabel: undefined }),
+    });
+    const rest = [...container.querySelectorAll('.cinder-button__label[data-cinder-reserve]')].find(
+      (element) => element.textContent === 'Approve',
+    )!;
+    expect(rest.getAttribute('data-cinder-reserve')).toBe('Press again');
+    expect(rest.hasAttribute('data-cinder-reserve-narrow')).toBe(false);
+    await fireEvent.click(getByRole('button', { name: 'Approve' }));
+    expect(getByRole('button', { name: 'Press again to approve' }).textContent?.trim()).toBe(
+      'Press again',
+    );
+  });
+
   test('a phone card reserves only "Press again" for the resting primary, and the wide card the verb face (A1, COR-2728)', async () => {
     const { container, getByRole } = render(ApprovalCard, { props: decisionCard() });
     // At rest the button holds room for the verb face, or for "Press again" where the card is

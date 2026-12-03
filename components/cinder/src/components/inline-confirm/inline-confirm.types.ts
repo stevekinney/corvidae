@@ -63,7 +63,10 @@ type InlineConfirmSharedProps = {
    * again" for "Press again to refund"). The rest of the face is drawn in its own box
    * (`.cinder-inline-confirm__face-more`) and the resting button holds room for the words in
    * `data-cinder-reserve-narrow`: a host's container query hides the box and reserves the short
-   * words, so the resting button pays only for what it will draw there.
+   * words, so the resting button pays only for what it will draw there. Where the full face is
+   * more than 10 characters wider than `confirmLabel` ("Press again to approve" after "Approve"),
+   * the short face is drawn and reserved at every width, so a short resting word is never a long
+   * pill.
    */
   armedFaceNarrow?: string;
   /** Status text shown while the two-press action is armed. */

@@ -11,6 +11,13 @@
   import { classNames } from '../../utilities/class-names.ts';
   import type { InlineConfirmProps } from './inline-confirm.types.ts';
 
+  /**
+   * How many characters wider than the resting words an armed face may be and still be drawn (and
+   * reserved) in full, when the host also gave a shorter one: "Press again to refund" is 8 more
+   * than "Refund $42.00" and keeps its words, and 15 more than "Approve", which gets "Press again".
+   */
+  const ARMED_FACE_GROWTH_LIMIT = 10;
+
   let {
     prompt,
     confirmLabel,
@@ -150,7 +157,22 @@
   // The words drawn on the armed button: `armedFace` when the host gave a shorter one, else the
   // whole armed label. The accessible name stays the whole label (a face that is the start of it
   // keeps the visible words inside the name).
-  const armedWords = $derived(armedFace ?? armedText);
+  const longWords = $derived(armedFace ?? armedText);
+  const narrowFits = $derived(
+    armedFaceNarrow !== undefined &&
+      armedFaceNarrow.length < longWords.length &&
+      longWords.startsWith(armedFaceNarrow),
+  );
+  // The long face is drawn, and reserved, only where it is not much wider than the resting words:
+  // "Press again to refund" after "Refund $42.00" is, but after "Approve" it would stand one word
+  // in a pill half as wide again. Then the short face is the face at every width. The text is
+  // measured in characters (the button's own width is not known before it is drawn).
+  const longFits = $derived(
+    !narrowFits || longWords.length - confirmLabel.length <= ARMED_FACE_GROWTH_LIMIT,
+  );
+  const armedWords = $derived(
+    longFits || armedFaceNarrow === undefined ? longWords : armedFaceNarrow,
+  );
   const twoPressLabel = $derived(
     loading ? (loadingLabel ?? confirmLabel) : armed ? armedWords : confirmLabel,
   );
@@ -164,13 +186,7 @@
   // the rest of it ("to refund" after "Press again") is its own box the host hides, and the host
   // reserves the short words instead of the long ones. Both faces are the same words, so the
   // button's text is the whole face and the name keeps it whole.
-  const narrowWords = $derived(
-    armedFaceNarrow !== undefined &&
-      armedFaceNarrow.length < armedWords.length &&
-      armedWords.startsWith(armedFaceNarrow)
-      ? armedFaceNarrow
-      : undefined,
-  );
+  const narrowWords = $derived(narrowFits && longFits ? armedFaceNarrow : undefined);
   const reservedNarrow = $derived(
     reservedLabel !== undefined && !armed && narrowWords !== undefined ? narrowWords : undefined,
   );
