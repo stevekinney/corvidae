@@ -17,7 +17,7 @@ export interface GeminiPromptFeedback {
  * nothing the adapter can act on, so they are unrecognized; a candidate with none is no terminal
  * signal.
  */
-export function classifyGeminiFinishReason(finishReason: string | undefined): ProviderStop {
+function classifyGeminiFinishReason(finishReason: string | undefined): ProviderStop {
   switch (finishReason) {
     case 'STOP':
       return 'stop';

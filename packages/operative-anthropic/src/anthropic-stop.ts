@@ -10,7 +10,7 @@ import { assertProviderStop } from '@lostgradient/operative/provider-kit';
  * a missing one is no terminal signal when a stream never sent it and unrecognized on a whole
  * response, which always carries the field.
  */
-export function classifyAnthropicStopReason(
+function classifyAnthropicStopReason(
   stopReason: string | null | undefined,
   missing: 'no-terminal-signal' | 'unrecognized',
 ): ProviderStop {
