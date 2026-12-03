@@ -12,7 +12,7 @@ import {
   readBackendDescriptors,
   withBackendDescriptors,
 } from '../providers/backend-descriptor-attachment';
-import type { GenerateContext, GenerateFunction } from '../types';
+import type { GenerateContext, GenerateFunction, GenerateResponse } from '../types';
 import { conversationHashKey, lastMessageKey } from './cache-keys';
 import type { CacheEntry, CacheKeyFunction, CacheOptions } from './types';
 
@@ -31,6 +31,27 @@ function resolveKeyStrategy(strategy: CacheOptions['keyStrategy']): {
     return { keyFn: lastMessageKey, label: 'last-message' };
   }
   return { keyFn: conversationHashKey, label: 'conversation-hash' };
+}
+
+/**
+ * The response a cache hit returns: the stored answer as a new request's response.
+ *
+ * - No `usage`: nothing was billed for a hit, and the run counts a response's usage as spend. The
+ *   saved usage rides the `onHit` event instead.
+ * - Fresh tool-call ids, and no provider call id: the loop rejects a tool call whose id an earlier
+ *   step used (COR-3029, H6), and a replayed id would repeat the stored response's. The call's
+ *   name and arguments are the stored ones.
+ * - No `messageAppended` or `messageId`: the stored response named a row a streaming wrapper wrote
+ *   in another run; the hit wrote none, so the loop appends the row itself.
+ */
+function replayOf(stored: GenerateResponse): GenerateResponse {
+  const { usage: _usage, messageAppended: _appended, messageId: _row, ...rest } = stored;
+  return {
+    ...rest,
+    toolCalls: stored.toolCalls.map(({ providerCallId: _provider, ...call }) =>
+      call.id === undefined ? call : { ...call, id: `cached-${crypto.randomUUID()}` },
+    ),
+  };
 }
 
 /**
@@ -125,8 +146,12 @@ export function withCache(generate: GenerateFunction, options: CacheOptions): Ge
           const updated: CacheEntry = { ...entry, hits: entry.hits + 1 };
           await store.set(key, JSON.stringify(updated));
 
-          onHit?.({ key, age: now() - entry.createdAt });
-          return entry.response;
+          onHit?.({
+            key,
+            age: now() - entry.createdAt,
+            ...(entry.response.usage === undefined ? {} : { usage: entry.response.usage }),
+          });
+          return replayOf(entry.response);
         }
 
         // Expired — delete the stale entry before falling through to miss

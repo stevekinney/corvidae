@@ -2,66 +2,68 @@
  * Cache key generation strategies for LLM response caching.
  *
  * Two built-in strategies are provided:
- * - `conversationHashKey`: hashes all messages and tool names — the most thorough deduplication.
- * - `lastMessageKey`: hashes only the last user message and system prompt — useful when earlier
- *   history doesn't meaningfully affect the response.
+ * - `conversationHashKey`: hashes every message and the whole request that goes with it, the most
+ *   thorough deduplication.
+ * - `lastMessageKey`: hashes only the last user message and system prompt, plus the request's
+ *   settings, useful when earlier history doesn't meaningfully affect the response.
+ *
+ * Either key covers what changes the answer: the tool definitions the model sees, the response
+ * format, the generation settings and the steering route. A request that differs in any of them is
+ * never served another request's answer. The key format changed with COR-3029, so an entry stored
+ * under an earlier key is simply never read again and ages out under its TTL and `maxEntries`.
  */
 
 import { sha256HexSync } from '@lostgradient/cryptography';
+import type { Message } from 'conversationalist';
 
 import type { GenerateContext } from '../types';
 
-/**
- * Generates a cache key by hashing the full conversation content
- * and sorted tool names.
- */
-export function conversationHashKey(context: GenerateContext): string {
-  const messages = context.conversation.getMessages();
-  const parts: string[] = [];
+/** The part of a message that reaches the model: its role, content and tool call or result. */
+function messageIdentity(message: Message): unknown {
+  return [message.role, message.content, message.toolCall ?? null, message.toolResult ?? null];
+}
 
-  for (const message of messages) {
-    const content =
-      typeof message.content === 'string' ? message.content : JSON.stringify(message.content);
-    parts.push(`${message.role}:${content}`);
-  }
+/** The tool definitions the model is offered, in a stable order. */
+function toolDefinitions(context: GenerateContext): unknown {
+  return context.toolbox
+    .toJSON({ format: 'json-schema' })
+    .toSorted((left, right) => (left.name < right.name ? -1 : left.name > right.name ? 1 : 0));
+}
 
-  const toolNames = context.toolbox
-    .tools()
-    .map((tool) => tool.name)
-    .toSorted();
-
-  parts.push(`tools:${toolNames.join(',')}`);
-
-  return sha256HexSync(parts.join('\n'));
+/** Everything about the request, other than its messages, that changes the answer. */
+function requestSettings(context: GenerateContext): unknown {
+  return [
+    toolDefinitions(context),
+    context.responseFormat ?? null,
+    context.maximumTokens ?? null,
+    context.toolChoice ?? null,
+    context.steering ?? null,
+  ];
 }
 
 /**
- * Generates a cache key by hashing only the last user message
- * and the system prompt. Ignores conversation history prefix,
- * making it suitable for stateless query-response caching.
+ * Generates a cache key by hashing the full conversation (every message part, including tool calls
+ * and tool results), the tool definitions and the request's settings.
+ */
+export function conversationHashKey(context: GenerateContext): string {
+  const messages = context.conversation.getMessages().map(messageIdentity);
+  return sha256HexSync(JSON.stringify([messages, requestSettings(context)]));
+}
+
+/**
+ * Generates a cache key by hashing only the last user message, the system prompt and the request's
+ * settings. Ignores the conversation history prefix, making it suitable for stateless
+ * query-response caching.
  */
 export function lastMessageKey(context: GenerateContext): string {
   const messages = context.conversation.getMessages();
-  const parts: string[] = [];
-
-  // Find the system prompt (first system message)
-  const systemMessage = messages.find((m) => m.role === 'system');
-  if (systemMessage) {
-    const content =
-      typeof systemMessage.content === 'string'
-        ? systemMessage.content
-        : JSON.stringify(systemMessage.content);
-    parts.push(`system:${content}`);
-  }
-
-  // Find the last user message
-  const userMessages = messages.filter((m) => m.role === 'user');
-  const lastUser = userMessages[userMessages.length - 1];
-  if (lastUser) {
-    const content =
-      typeof lastUser.content === 'string' ? lastUser.content : JSON.stringify(lastUser.content);
-    parts.push(`user:${content}`);
-  }
-
-  return sha256HexSync(parts.join('\n'));
+  const systemMessage = messages.find((message) => message.role === 'system');
+  const lastUser = messages.findLast((message) => message.role === 'user');
+  return sha256HexSync(
+    JSON.stringify([
+      systemMessage === undefined ? null : messageIdentity(systemMessage),
+      lastUser === undefined ? null : messageIdentity(lastUser),
+      requestSettings(context),
+    ]),
+  );
 }
