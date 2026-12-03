@@ -58,6 +58,14 @@ type InlineConfirmSharedProps = {
    * words of the name. Defaults to `armedLabel`.
    */
   armedFace?: string;
+  /**
+   * A shorter armed face for a narrow place, which must be the start of `armedFace` ("Press
+   * again" for "Press again to refund"). The rest of the face is drawn in its own box
+   * (`.cinder-inline-confirm__face-more`) and the resting button holds room for the words in
+   * `data-cinder-reserve-narrow`: a host's container query hides the box and reserves the short
+   * words, so the resting button pays only for what it will draw there.
+   */
+  armedFaceNarrow?: string;
   /** Status text shown while the two-press action is armed. */
   armedHint?: string;
   /** Optional keyboard instruction shown beside the armed status on fine pointers. */

@@ -108,6 +108,7 @@
   import ApprovalCardNoteToggle from './approval-card-note-toggle.svelte';
   import ApprovalCardFailure from './approval-card-failure.svelte';
   import {
+    armedFaceOf,
     describeDecidedAction,
     RISK_WORDS,
     STATE_LABELS,
@@ -527,7 +528,8 @@
           bind:armed
           confirmLabel={primaryLabel}
           {armedLabel}
-          armedFace="Press again"
+          armedFace={armedFaceOf(primaryLabel)}
+          armedFaceNarrow="Press again"
           armedHint="Reverts in 3 seconds."
           armedEscapeHint="Escape cancels."
           {requestKey}

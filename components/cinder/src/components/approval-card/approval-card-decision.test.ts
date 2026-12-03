@@ -338,6 +338,29 @@ describe('ApprovalCard decision layout: arming an irreversible action', () => {
     expect(onResolve).toHaveBeenCalledWith({ decision: 'approve', remember: false });
   });
 
+  test('a phone card reserves only "Press again" for the resting primary, and the wide card the verb face (A1, COR-2728)', async () => {
+    const { container, getByRole } = render(ApprovalCard, { props: decisionCard() });
+    // At rest the button holds room for the verb face, or for "Press again" where the card is
+    // narrow: never for the whole sentence ("Press again to refund $42.00").
+    const rest = [...container.querySelectorAll('.cinder-button__label[data-cinder-reserve]')].find(
+      (element) => element.textContent === 'Refund $42.00',
+    )!;
+    expect(rest.getAttribute('data-cinder-reserve')).toBe('Press again to refund');
+    expect(rest.getAttribute('data-cinder-reserve-narrow')).toBe('Press again');
+    const css = readFileSync(new URL('./approval-card.css', import.meta.url), 'utf8').replace(
+      /\s+/g,
+      ' ',
+    );
+    expect(css).toMatch(
+      /@container \(inline-size < 24rem\) \{ \.cinder-approval-card \.cinder-inline-confirm__face-more \{ display: none; \}/,
+    );
+    expect(css).toContain(
+      '.cinder-button__label[data-cinder-reserve-narrow]::after { content: attr(data-cinder-reserve-narrow); }',
+    );
+    await fireEvent.click(getByRole('button', { name: 'Refund $42.00' }));
+    expect(getByRole('button', { name: 'Press again to refund $42.00' })).not.toBeNull();
+  });
+
   test('arms in place: a short face on the same button, so a long sentence never widens it or moves Deny (A1, COR-2728)', async () => {
     const onResolve = mock((_resolution: unknown) => undefined);
     const { container, getByRole } = render(ApprovalCard, {
@@ -351,13 +374,17 @@ describe('ApprovalCard decision layout: arming an irreversible action', () => {
       getByRole('button', { name: 'Refund this order for $42.00 immediately' }),
     );
 
-    // The accessible name is the whole sentence; the button draws "Press again", which is the
-    // start of it, so the armed face is no wider than the resting one.
+    // The accessible name is the whole sentence; the button draws "Press again to refund", the
+    // verb of the action and no amount, and in a narrow card only "Press again" (a box the card's
+    // container query hides).
     const armed = getByRole('button', {
       name: 'Press again to refund this order for $42.00 immediately',
     });
     const deny = getByRole('button', { name: 'Deny' });
-    expect(armed.querySelector('.cinder-button__label')?.textContent).toBe('Press again');
+    expect(armed.querySelector('.cinder-button__label')?.textContent).toBe('Press again to refund');
+    expect(armed.querySelector('.cinder-inline-confirm__face-more')?.textContent).toBe(
+      ' to refund',
+    );
     // The words that would be wider, held unseen: the width is the resting face's, or wider only
     // when "Press again" itself is.
     expect(armed.querySelector('.cinder-button__label')?.getAttribute('data-cinder-reserve')).toBe(

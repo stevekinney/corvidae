@@ -32,6 +32,7 @@
     ariaDisabled,
     armedLabel,
     armedFace,
+    armedFaceNarrow,
     armedHint,
     armedEscapeHint,
     loading = false,
@@ -159,6 +160,20 @@
   const reservedLabel = $derived(
     loading || !requiresSecondPress ? undefined : armed ? confirmLabel : armedWords,
   );
+  // The shorter face a host can switch to in a narrow place, which must be the start of the face:
+  // the rest of it ("to refund" after "Press again") is its own box the host hides, and the host
+  // reserves the short words instead of the long ones. Both faces are the same words, so the
+  // button's text is the whole face and the name keeps it whole.
+  const narrowWords = $derived(
+    armedFaceNarrow !== undefined &&
+      armedFaceNarrow.length < armedWords.length &&
+      armedWords.startsWith(armedFaceNarrow)
+      ? armedFaceNarrow
+      : undefined,
+  );
+  const reservedNarrow = $derived(
+    reservedLabel !== undefined && !armed && narrowWords !== undefined ? narrowWords : undefined,
+  );
 
   function pressTwoPressAction(): void {
     if (disabled || blocked || loading) return;
@@ -188,7 +203,14 @@
       {...armed && !loading && armedFace !== undefined ? { 'aria-label': armedText } : {}}
       onclick={pressTwoPressAction}
     >
-      <span class="cinder-button__label" data-cinder-reserve={reservedLabel}>{twoPressLabel}</span>
+      <span
+        class="cinder-button__label"
+        data-cinder-reserve={reservedLabel}
+        data-cinder-reserve-narrow={reservedNarrow}
+        >{#if armed && !loading && narrowWords !== undefined}{narrowWords}<span
+            class="cinder-inline-confirm__face-more">{armedWords.slice(narrowWords.length)}</span
+          >{:else}{twoPressLabel}{/if}</span
+      >
     </Button>
     {#if armed && armedHint !== undefined}
       <span

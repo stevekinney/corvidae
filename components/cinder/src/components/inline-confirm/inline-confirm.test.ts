@@ -117,6 +117,42 @@ describe('InlineConfirm', () => {
     expect(view.getByRole('button', { name: 'Press again to refund $42.00' })).not.toBeNull();
   });
 
+  test('a narrow face is the start of the armed face, in its own box, with its own reserve (A1, COR-2728)', async () => {
+    const view = render(InlineConfirm, {
+      presentation: 'two-press',
+      confirmLabel: 'Refund $42.00',
+      armedLabel: 'Press again to refund $42.00',
+      armedFace: 'Press again to refund',
+      armedFaceNarrow: 'Press again',
+    });
+    const label = () => view.container.querySelector('.cinder-button__label')!;
+
+    expect(label().getAttribute('data-cinder-reserve')).toBe('Press again to refund');
+    expect(label().getAttribute('data-cinder-reserve-narrow')).toBe('Press again');
+    await fireEvent.click(view.getByRole('button', { name: 'Refund $42.00' }));
+    // The text is the whole face; the part a narrow place drops is a box of its own.
+    expect(label().textContent).toBe('Press again to refund');
+    expect(label().querySelector('.cinder-inline-confirm__face-more')?.textContent).toBe(
+      ' to refund',
+    );
+    // Armed it holds the resting width, so there is no narrow reserve to give.
+    expect(label().hasAttribute('data-cinder-reserve-narrow')).toBe(false);
+    expect(view.getByRole('button', { name: 'Press again to refund $42.00' })).not.toBeNull();
+  });
+
+  test('a narrow face that is not the start of the face is ignored', async () => {
+    const view = render(InlineConfirm, {
+      presentation: 'two-press',
+      confirmLabel: 'Refund',
+      armedFace: 'Press again to refund',
+      armedFaceNarrow: 'Tap again',
+    });
+    await fireEvent.click(view.getByRole('button', { name: 'Refund' }));
+    const label = view.container.querySelector('.cinder-button__label')!;
+    expect(label.textContent).toBe('Press again to refund');
+    expect(label.querySelector('.cinder-inline-confirm__face-more')).toBeNull();
+  });
+
   test('a two-press button that needs no second press reserves nothing', () => {
     const view = render(InlineConfirm, {
       presentation: 'two-press',

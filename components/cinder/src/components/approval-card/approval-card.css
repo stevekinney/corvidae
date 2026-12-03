@@ -1963,6 +1963,22 @@
     }
   }
 
+  /* An armed primary reads "Press again to refund" and, in a narrow card (a phone), "Press again":
+   * the rest of the face is hidden and the resting button holds room only for the short words, so
+   * it stays beside Deny and does not grow to the long ones. The accessible name is the whole
+   * sentence in both. */
+  @container (inline-size < 24rem) {
+    .cinder-approval-card .cinder-inline-confirm__face-more {
+      display: none;
+    }
+
+    .cinder-approval-card
+      .cinder-inline-confirm__two-press
+      .cinder-button__label[data-cinder-reserve-narrow]::after {
+      content: attr(data-cinder-reserve-narrow);
+    }
+  }
+
   /* ----------------------------------------
    * Forced colors
    * ---------------------------------------- */

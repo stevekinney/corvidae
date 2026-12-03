@@ -109,7 +109,7 @@
   import ApprovalCardNoteToggle from './approval-card-note-toggle.svelte';
   import ApprovalCardFailure from './approval-card-failure.svelte';
   import ApprovalCardOutcome from './approval-card-outcome.svelte';
-  import { RISK_LABELS, RISK_WORDS, STATE_LABELS } from './approval-card-state.ts';
+  import { armedFaceOf, RISK_LABELS, RISK_WORDS, STATE_LABELS } from './approval-card-state.ts';
   import ApprovalCardInputRows from './approval-card-input-rows.svelte';
   import type { InputRow } from './approval-card-state.ts';
 
@@ -433,7 +433,8 @@
             bind:armed
             confirmLabel={primaryLabel}
             armedLabel={`Press again to ${primaryLabel.charAt(0).toLowerCase()}${primaryLabel.slice(1)}`}
-            armedFace="Press again"
+            armedFace={armedFaceOf(primaryLabel)}
+            armedFaceNarrow="Press again"
             armedHint="Reverts in 3 seconds."
             armedEscapeHint="Escape cancels."
             {requestKey}
