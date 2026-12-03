@@ -10,7 +10,8 @@
  * Either key covers what changes the answer: the tool definitions the model sees, the response
  * format, the generation settings and the steering route. A request that differs in any of them is
  * never served another request's answer. The key format changed with COR-3029, so an entry stored
- * under an earlier key is simply never read again and ages out under its TTL and `maxEntries`.
+ * under an earlier key is never read again. TTL is checked only on read, so such an entry stays in
+ * the store until `maxEntries` eviction removes it as one of the oldest.
  */
 
 import { sha256HexSync } from '@lostgradient/cryptography';
