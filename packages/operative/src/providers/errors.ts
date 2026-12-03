@@ -2,7 +2,8 @@ import type { TokenUsage } from 'conversationalist';
 
 import type { ProviderName } from './types.ts';
 
-const RETRYABLE_STATUS_CODES = new Set([429, 500, 502, 503, 504]);
+// 529 is Anthropic's "overloaded" status.
+const RETRYABLE_STATUS_CODES = new Set([429, 500, 502, 503, 504, 529]);
 
 /**
  * Wraps SDK errors from any provider with consistent metadata.

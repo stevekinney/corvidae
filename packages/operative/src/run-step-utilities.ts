@@ -10,7 +10,7 @@ import {
   ResponsePartsMismatchError,
 } from './errors';
 import { GenerateRetryEvent, RunGuardrailEvent } from './events';
-import { isProviderContractError } from './providers/errors';
+import { isProviderContractError, isToolCallParseError } from './providers/errors';
 import { addJitter } from './retry/jitter';
 import type { EventDispatcher } from './run-step';
 import type {
@@ -233,6 +233,14 @@ export async function callGenerateWithRetry(
       onFailedAttempt?.(error);
 
       if (attempt >= retry.attempts) break;
+
+      // LOOP-7: a cancelled run or step is not a fault to retry, whatever `shouldRetry` says; the
+      // next attempt would be issued on a signal that is already aborted.
+      if (currentContext.signal?.aborted) break;
+
+      // LOOP-7: a model that emitted truncated tool arguments emits them again for the same
+      // request, and each attempt is billed. A caller that supplies `shouldRetry` decides itself.
+      if (retry.shouldRetry === undefined && isToolCallParseError(error)) break;
 
       // COR-713: the same request produces the same unmapped block, the same refused media and the
       // same stale parts, so these are never retried, whether or not `shouldRetry` is set.
