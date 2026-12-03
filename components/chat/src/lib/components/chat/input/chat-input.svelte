@@ -2455,6 +2455,22 @@
     font-variant-numeric: tabular-nums;
   }
 
+  /* In the narrowest column the word gives way to the clock: "Running 0:12" beside Stop left the
+   * placeholder a column that broke "follow-up…" onto a second line. The word is only hidden
+   * from the eye (it stays in the live region's text), and the clock stays. */
+  @container (max-inline-size: 21.99rem) {
+    .chat-input-running-label {
+      position: absolute;
+      inline-size: 1px;
+      block-size: 1px;
+      margin: -1px;
+      padding: 0;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+  }
+
   .chat-input-dragover {
     border-style: dashed;
     border-color: var(--cinder-accent-solid);

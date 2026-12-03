@@ -182,6 +182,32 @@ describe('the run toolbar (C4)', () => {
     }
   });
 
+  test('in the narrowest composer the word Running goes from the eye and the clock stays, the word kept for assistive technology (C4, COR-2728)', async () => {
+    const { container } = render(ChatInput, {
+      id: 'state-running-narrow',
+      placeholder: 'Message the agent',
+      sending: true,
+      allowFollowUp: true,
+      onstop: () => undefined,
+    });
+    const running = container.querySelector('[data-chat-running]')!;
+    // The word and the clock are both in the live region's text, whatever the width draws.
+    expect(running.textContent?.replace(/\s+/gu, ' ').trim()).toBe('Running 0:00');
+    expect(running.getAttribute('aria-live')).toBe('polite');
+
+    const source = await Bun.file(new URL('./chat-input.svelte', import.meta.url)).text();
+    const styles = source.replace(/\/\*[\s\S]*?\*\//gu, '');
+    const narrow = /@container \(max-inline-size: 21\.99rem\) \{([\s\S]*?)\n {2}\}\n/u.exec(
+      styles,
+    )?.[1];
+    expect(narrow, 'a container rule for the narrowest composer').toBeDefined();
+    // Only the word is taken out of sight (visually hidden, not removed from the tree); the clock
+    // is untouched, so m:ss is drawn.
+    expect(narrow).toMatch(/\.chat-input-running-label \{[^}]*clip-path: inset\(50%\);/u);
+    expect(narrow).not.toContain('display: none');
+    expect(narrow).not.toContain('.chat-input-running-time');
+  });
+
   test('a loading send keeps its accessible label while showing only the spinner', () => {
     const { container } = render(ChatInput, {
       id: 'state-starting',
