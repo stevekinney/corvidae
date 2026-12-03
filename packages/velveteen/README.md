@@ -71,6 +71,71 @@ export default {
 
 The Worker needs Cloudflare's `nodejs_compat` compatibility flag because request context uses `AsyncLocalStorage`. Route compilation and the production build remain build-time work; the Worker only imports their generated modules and serves requests. Wrangler bundles that entry and generated output, while its assets binding owns response cache headers.
 
+### Develop with Workers bindings
+
+`velveteen dev` serves an application with its Cloudflare Workers bindings and updates it while you edit. It needs Bun, Node (Wrangler runs on it) and Wrangler as a development dependency of the application:
+
+```sh
+bun add --dev wrangler
+bunx velveteen dev
+```
+
+The Worker is the one your Wrangler configuration names. `main` points at your own entry, written as in [Package a Worker for Wrangler](#package-a-worker-for-wrangler): it imports `./velveteen-manifest.js` and `./velveteen-registry.js`, which the command supplies, and exports any Durable Object classes. Bindings, `vars`, `.dev.vars` and migrations are Wrangler's, and its state stays in `.wrangler/state`, so Durable Objects keep their data across rebuilds and restarts. The configuration needs an assets binding, with no directory:
+
+```jsonc
+// wrangler.jsonc
+{
+  "name": "velveteen-application",
+  "main": "worker.ts",
+  "compatibility_date": "2026-01-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": { "binding": "ASSETS" },
+  "durable_objects": {
+    "bindings": [{ "name": "COUNTER", "class_name": "Counter" }],
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Counter"] }],
+}
+```
+
+Open the address the command prints (`http://127.0.0.1:8787/` unless `--port` says otherwise). What an edit does:
+
+- **Styles** change in place. The component keeps its state and the Worker is not rebuilt.
+- **A component's script or markup** is replaced in place. The edited component and the components inside it start over; those around it keep their state.
+- **Server code**, such as `+page.server.ts` or the Worker entry, rebuilds the Worker, which Wrangler picks up without restarting. The open page then reruns its loads and keeps its state. A request made while a rebuild is pending waits for it.
+- **A module a component imports** replaces the components that import it, which start over.
+- **`+page.ts` and `+layout.ts`**, and **new or removed routes**, load a new document.
+- **A build that fails** is reported in the terminal and the browser console. Documents answer 500 with the failure until it builds again.
+
+Bun's development server bundles the browser code and the production build's server half renders it, so the application is close to what you deploy but is not that artifact. Build and check that before deploying. Differences to expect:
+
+- Files your own packaging step adds, such as a service worker, are not produced.
+- An asset a component imports has one address in the server's markup and another in the browser bundle.
+- Global stylesheets of every route are loaded on every page.
+- WebSocket upgrades are not forwarded to the Worker.
+- Compiler warnings fail the Worker build, as in production, and are not reported again by the browser bundle.
+- Installing a package while the command runs may need a restart.
+
+```
+velveteen dev [--port 8787] [--ip 127.0.0.1] [--config wrangler.jsonc]
+  [--routes src/routes] [--static static] [--base-path /path]
+  [--define NAME=value] [--plugin ./plugin.ts] [--loader .sql=text]
+  [-- wrangler dev arguments]
+```
+
+`--define` replaces an expression in browser and Worker code, so quote strings: `--define 'BUILD="local"'`. `--plugin` names a module whose default export is a Bun plugin for browser code. Use `developApplication` from `@lostgradient/velveteen/development` to set the same options, and the export conditions, from a script:
+
+```ts
+// develop.ts
+import { developApplication } from "@lostgradient/velveteen/development";
+
+const server = await developApplication({
+  define: { BUILD: '"local"' },
+  loader: { ".sql": "text" },
+});
+console.log(server.url);
+process.exitCode = await server.closed;
+```
+
 ### Package a Worker for Wrangler
 
 This recipe turns an installed `@lostgradient/velveteen` application into one relocatable directory: the bundled Worker, the public files, and a Wrangler configuration with relative paths. It needs no workspace link and no Cloudflare account. It was run from a fresh install of `@lostgradient/velveteen` 0.2.1 with Wrangler 4.170.0 and Bun 1.4.4.

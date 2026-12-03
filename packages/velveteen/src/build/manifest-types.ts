@@ -1,3 +1,4 @@
+import type { CompileCache } from "../compiler/index.ts";
 import type {
   ClientRouteManifest,
   RouteManifest,
@@ -53,6 +54,7 @@ export type ProductionGraphOptions = {
   browserPlugins?: readonly Bun.BunPlugin[] | undefined;
   browserConditions?: readonly string[] | undefined;
   serverConditions?: readonly string[] | undefined;
+  hotUpdates?: { compileCache: CompileCache } | undefined;
 };
 export type ProductionGraphResult = {
   manifest: ProductionManifest;

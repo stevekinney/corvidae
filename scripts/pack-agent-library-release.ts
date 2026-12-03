@@ -366,7 +366,9 @@ async function packSourceLibrary(): Promise<void> {
       const source = join(sourceDirectory, path);
       if (path.endsWith('.ts')) {
         // Every bare import of a shipped module names a declared dependency or a builtin.
-        for (const { path: specifier } of transpiler.scanImports(await Bun.file(source).text())) {
+        // The transpiler reads a module, and a command-line entry's `#!` line is not part of one.
+        const text = await Bun.file(source).text();
+        for (const { path: specifier } of transpiler.scanImports(text.replace(/^#!.*/, ''))) {
           if (specifier.startsWith('.') || isBuiltin(specifier)) continue;
           const name = specifier
             .split('/')
@@ -394,9 +396,14 @@ async function packSourceLibrary(): Promise<void> {
           },
           // The build and development server use Bun's bundler and file APIs.
           engines: { bun: '>=1.4.4' },
+          // `velveteen dev` is a shipped source file too.
+          ...('bin' in workspaceManifest ? { bin: workspaceManifest.bin } : {}),
           exports: workspaceManifest.exports,
           dependencies,
           peerDependencies,
+          peerDependenciesMeta: Object.fromEntries(
+            [...manifestOptionalPeers].map((name) => [name, { optional: true }]),
+          ),
         },
         undefined,
         2,
