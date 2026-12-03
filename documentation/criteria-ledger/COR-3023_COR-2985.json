@@ -1,7 +1,7 @@
 {
   "issue": "COR-3023_COR-2985",
   "branch": "chef/cinder-polish",
-  "checkedAt": "a62e328a73e8120c7812b3c82c77117fb751ffcc",
+  "checkedAt": "f3e66e2bf093b90f03924b4980c65ebe4501def9",
   "briefVersion": "6082807b8036",
   "status": "READY",
   "criteria": [
@@ -29,6 +29,31 @@
       "id": "COR-2985 AC3",
       "status": "met-on-branch",
       "evidence": "The existing Modal focus, dismissal and reduced-motion tests pass. The independent design review of default dark and light witnesses on desktop and phone is still the coordinator's to obtain."
+    },
+    {
+      "id": "COR-2978 open group says waiting once",
+      "status": "met-on-branch",
+      "evidence": "chat-tool-call-host.test.ts: an open restrained group has no header count and a folded one says it; both tests were red on b6c26f5aeb."
+    },
+    {
+      "id": "COR-2978 one step has no position",
+      "status": "met-on-branch",
+      "evidence": "tool-call-timeline-run-states.test.ts and chat-message-tool-rendering.test.ts, red on b6c26f5aeb. chat-states.spec.ts now expects no position for its one-step chat; not run in a browser."
+    },
+    {
+      "id": "COR-2978 duration muted and set apart",
+      "status": "met-on-branch",
+      "evidence": "CSS only. chat-tool-rows.playwright.ts asserts the wider gap and the different colour; it was not shown red and has not run."
+    },
+    {
+      "id": "COR-3015 AC2",
+      "status": "met-on-branch",
+      "evidence": "design-review-resume.integration.test.ts selects with real Playwright --list: titles with the separator, outer spaces, a line break and a describe-named test resume exactly. Red on merged main (exit 2). The real capture receipt is the coordinator's rerun."
+    },
+    {
+      "id": "COR-3015 AC3",
+      "status": "met-on-branch",
+      "evidence": "The reuse rules in planResume are unchanged, and the same file's revision, tree, selection and duplicate refusals pass."
     }
   ]
 }
