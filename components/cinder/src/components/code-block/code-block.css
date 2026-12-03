@@ -666,6 +666,17 @@
     );
   }
 
+  /* The viewport is the focusable element and its ring is drawn inside its own box (an inset
+   * shadow, an outline in forced colours): a mask would fade the ring's end edge with the code. A
+   * focused block shows its whole ring, so the cue gives way while it has focus. */
+  .cinder-code-block__viewport[data-cinder-overflows-inline-end]:focus-visible,
+  .cinder-code-block__viewport[data-cinder-overflows-inline-end]:is(
+      [dir='rtl'],
+      [dir='rtl'] *
+    ):where(:not([dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *)):focus-visible {
+    mask-image: none;
+  }
+
   /* The control is centred on the first code line: the line's centre is the block's padding plus
    * half a line box, and the translation puts the control's own middle there. */
   .cinder-code-block--floating-meta .cinder-code-block__meta {
