@@ -255,15 +255,35 @@ export type ListedHook = Omit<BureauOutput<'bureau.hooks.list'>['hooks'][number]
 /** Why a plugin hook cannot do what it says: its reaction is not registered, or its configuration is refused now. */
 export type HookProblem = ListedHook['problems'][number];
 
+/** One hook as the Bureau answers a list. */
+type ListedHookAnswer = BureauOutput<'bureau.hooks.list'>['hooks'][number];
+
+/** A newest delivery as a Bureau that predates `nextAttemptAt` on the list has it: with no try due. */
+type ListedDeliveryAnswer = Omit<NonNullable<ListedHookAnswer['lastDelivery']>, 'nextAttemptAt'> & {
+  readonly nextAttemptAt?: number | null | undefined;
+};
+
 /**
- * A listed hook as a Bureau that predates default hooks and hook problems has it: one the owner
- * made, with nothing wrong. The server's schema always sends both fields, so these defaults belong
- * to the browser, applied to the typed result.
+ * A listed hook as a Bureau that predates default hooks, hook problems and the list's
+ * `nextAttemptAt` has it: one the owner made, with nothing wrong and no try due. The server's
+ * schema always sends these fields, so these defaults belong to the browser, applied to the typed
+ * result.
  */
 export function listedHookOf(
-  hook: WithoutNewer<BureauOutput<'bureau.hooks.list'>['hooks'][number], 'declaredBy' | 'problems'>,
+  hook: WithoutNewer<
+    Omit<ListedHookAnswer, 'lastDelivery'> & { readonly lastDelivery: ListedDeliveryAnswer | null },
+    'declaredBy' | 'problems'
+  >,
 ): ListedHook {
-  return { ...hookOf(hook), problems: hook.problems ?? [] };
+  const { lastDelivery, ...rest } = hook;
+  return {
+    ...hookOf(rest),
+    lastDelivery:
+      lastDelivery === null
+        ? null
+        : { ...lastDelivery, nextAttemptAt: lastDelivery.nextAttemptAt ?? null },
+    problems: hook.problems ?? [],
+  };
 }
 
 /** The caller's hooks, oldest first; `scope` narrows them to the hooks of exactly that subject. */

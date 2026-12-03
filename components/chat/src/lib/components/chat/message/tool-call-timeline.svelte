@@ -28,9 +28,11 @@
     DisclosureTrigger,
     formatDuration,
     Spinner,
+    Timeline,
     Tooltip,
     type ApprovalState,
     type MarkdownNodeOverride,
+    type TimelineEntry,
   } from '@lostgradient/cinder';
   import { stringify } from '../../../utilities/stringify.ts';
   import { toolResultText } from '../../../utilities/tool-result-text.ts';
@@ -235,6 +237,44 @@
     addSteps(rows.length);
     return entries;
   });
+  // The list as Timeline entries. Nothing here is dated, so an entry carries its identity and a name;
+  // every entry is plain, since a step draws its own status mark inside its row. The class and the
+  // data attributes land on the entry's list item, where the page and its tests find a step.
+  const timelineEntries = $derived(
+    listEntries.map((entry): TimelineEntry => {
+      const id = entryKey(entry);
+      const base = { id, datetime: '', timestamp: '', plain: true } as const;
+      if (entry.kind === 'narration') {
+        return { ...base, title: 'Narration', class: 'chat-tool-call-narration' };
+      }
+      if (entry.step.kind === 'single') {
+        const { row } = entry.step;
+        return {
+          ...base,
+          title: row.pair.call.name,
+          class: 'chat-tool-call-item',
+          attributes: {
+            'data-cinder-tool-call-status': row.status,
+            'data-cinder-tool-call-id': row.pair.call.id,
+          },
+        };
+      }
+      return {
+        ...base,
+        title: entry.step.rows[0].pair.call.name,
+        class: 'chat-tool-call-item',
+        attributes: {
+          'data-cinder-tool-call-status': 'succeeded',
+          'data-cinder-tool-call-repeat': String(entry.step.rows.length),
+        },
+      };
+    }),
+  );
+  const entriesById = $derived(new Map(listEntries.map((entry) => [entryKey(entry), entry])));
+  function entryFor(id: string): (typeof listEntries)[number][] {
+    const entry = entriesById.get(id);
+    return entry === undefined ? [] : [entry];
+  }
   const steps = $derived(
     listEntries.flatMap((entry) => (entry.kind === 'step' ? [entry.step] : [])),
   );
@@ -679,168 +719,164 @@
       </span>
     </DisclosureTrigger>
   </h3>
-  <ol id={listId} class="chat-tool-call-list" aria-label={callsLabel} hidden={!groupOpen}>
-    {#each listEntries as entry (entryKey(entry))}
-      {#if entry.kind === 'narration'}
-        <!-- What the agent said before the next step: muted, one step smaller than the answer, and
-             on the steps' text edge. It is a list item so a screen reader meets it in order. -->
-        <li class="chat-tool-call-narration">
-          <MessageContent content={entry.line.content} {markdownNode} />
-        </li>
-      {:else}
-        {@const step = entry.step}
-        {#if step.kind === 'single'}
-          {@const row = step.row}
-          <!-- A failure opens in its row unless the host opens it in a panel; a denial's receipt
+  <!-- Cinder's Timeline draws the list and its items; each row draws its own status mark inside its
+       button, so every entry is plain (no marker column, no connector). -->
+  <Timeline
+    id={listId}
+    class="chat-tool-call-list"
+    variant="rows"
+    entries={timelineEntries}
+    aria-label={callsLabel}
+    hidden={!groupOpen}
+    children={entryContent}
+  />
+</section>
+
+{#snippet entryContent(timelineEntry: TimelineEntry)}
+  <!-- Looked up as a list of none or one, which an each block reads in step with the entries. -->
+  {#each entryFor(timelineEntry.id) as entry (timelineEntry.id)}
+    {#if entry.kind === 'narration'}
+      <!-- What the agent said before the next step: muted, one step smaller than the answer, and on
+           the steps' text edge. Its entry is a list item so a screen reader meets it in order. -->
+      <MessageContent content={entry.line.content} {markdownNode} />
+    {:else}
+      {@const step = entry.step}
+      {#if step.kind === 'single'}
+        {@const row = step.row}
+        <!-- A failure opens in its row unless the host opens it in a panel; a denial's receipt
                remains inline, while its compact durable outcome stays on the rail. -->
-          {@const startsOpen =
-            row.status === 'failed' || (row.status === 'denied' && !row.hostSaid)}
-          {@const open = isStepOpen(row.key, startsOpen)}
-          <li
-            class="chat-tool-call-item"
-            data-cinder-tool-call-status={row.status}
-            data-cinder-tool-call-id={row.pair.call.id}
-          >
-            {#if row.deniedApproval}
-              <div class="chat-tool-call-row chat-tool-call-row-summary">
-                {@render statusIcon(row.status, false)}
-                {#if row.presentation}
-                  <span class="chat-tool-call-label">{row.prose}</span>
-                  <code
-                    class="chat-tool-call-name"
-                    class:cinder-sr-only={restrained}
-                    aria-hidden={restrained ? 'true' : undefined}>{row.pair.call.name}</code
-                  >
-                {:else}
-                  <code class="chat-tool-call-name">{row.pair.call.name}</code>
-                {/if}
-                <span class="chat-tool-call-status"
-                  >{#if restrained}<Badge variant={statusTone(row.status)} size="sm"
-                      >{row.statusLabel ?? words.toolStatus(row.status)}</Badge
-                    >{:else}{row.statusLabel ?? words.toolStatus(row.status)}{/if}</span
-                >
-                {#if row.resultLine}
-                  <span class="chat-tool-call-result">→ {row.resultLine}</span>
-                {/if}
-                {#if row.duration !== undefined}
-                  <span class="chat-tool-call-duration">{writeDuration(row.duration)}</span>
-                {/if}
-              </div>
-            {:else}
-              <button
-                type="button"
-                class="chat-tool-call-row"
-                aria-expanded={row.inspects ? undefined : open}
-                aria-controls={row.inspects ? undefined : row.detailsId}
-                aria-pressed={row.inspects
-                  ? toolCallHost?.inspectedId === row.pair.call.id
-                  : undefined}
-                data-cinder-tool-call-row={row.pair.call.id}
-                onclick={() =>
-                  row.inspects
-                    ? toolCallHost?.onInspect?.(row.pair.call.id)
-                    : toggleStep(row.key, startsOpen)}
+        {@const startsOpen = row.status === 'failed' || (row.status === 'denied' && !row.hostSaid)}
+        {@const open = isStepOpen(row.key, startsOpen)}
+        {#if row.deniedApproval}
+          <div class="chat-tool-call-row chat-tool-call-row-summary">
+            {@render statusIcon(row.status, false)}
+            {#if row.presentation}
+              <span class="chat-tool-call-label">{row.prose}</span>
+              <code
+                class="chat-tool-call-name"
+                class:cinder-sr-only={restrained}
+                aria-hidden={restrained ? 'true' : undefined}>{row.pair.call.name}</code
               >
-                {@render statusIcon(row.status, row.active)}
-                {#if row.presentation}
-                  <!-- The sentence names the tool for a person: its connector slug is run
+            {:else}
+              <code class="chat-tool-call-name">{row.pair.call.name}</code>
+            {/if}
+            <span class="chat-tool-call-status"
+              >{#if restrained}<Badge variant={statusTone(row.status)} size="sm"
+                  >{row.statusLabel ?? words.toolStatus(row.status)}</Badge
+                >{:else}{row.statusLabel ?? words.toolStatus(row.status)}{/if}</span
+            >
+            {#if row.resultLine}
+              <span class="chat-tool-call-result">→ {row.resultLine}</span>
+            {/if}
+            {#if row.duration !== undefined}
+              <span class="chat-tool-call-duration">{writeDuration(row.duration)}</span>
+            {/if}
+          </div>
+        {:else}
+          <button
+            type="button"
+            class="chat-tool-call-row"
+            aria-expanded={row.inspects ? undefined : open}
+            aria-controls={row.inspects ? undefined : row.detailsId}
+            aria-pressed={row.inspects ? toolCallHost?.inspectedId === row.pair.call.id : undefined}
+            data-cinder-tool-call-row={row.pair.call.id}
+            onclick={() =>
+              row.inspects
+                ? toolCallHost?.onInspect?.(row.pair.call.id)
+                : toggleStep(row.key, startsOpen)}
+          >
+            {@render statusIcon(row.status, row.active)}
+            {#if row.presentation}
+              <!-- The sentence names the tool for a person: its connector slug is run
                        machinery, kept for the title and the accessible name only. -->
-                  <span class="chat-tool-call-label">{row.prose}</span>
-                  <!-- A restrained timeline names the tool once, in the sentence: the connector's
+              <span class="chat-tool-call-label">{row.prose}</span>
+              <!-- A restrained timeline names the tool once, in the sentence: the connector's
                        own name stays in the row's text for a search, never drawn and never read,
                        so the row's accessible name is the human sentence alone. -->
-                  <code
-                    class="chat-tool-call-name"
-                    class:cinder-sr-only={restrained}
-                    aria-hidden={restrained ? 'true' : undefined}>{row.pair.call.name}</code
-                  >
-                {:else}
-                  <code class="chat-tool-call-name">{row.pair.call.name}</code>
-                  {#if row.keyArgument}<span>{row.keyArgument}</span>{/if}
-                {/if}
-                <span class="chat-tool-call-result">
-                  {#if row.status !== 'failed' && row.resultLine && row.resultHref === undefined}→ {row.resultLine}{/if}
-                </span>
-                <!-- A step under way turns; a "Pending" badge beside that would say the opposite. -->
-                {#if row.status !== 'succeeded' && row.status !== 'failed' && !(restrained && row.active && row.status === 'pending')}
-                  <span class="chat-tool-call-status"
-                    >{#if restrained}<Badge variant={statusTone(row.status)} size="sm"
-                        >{row.statusLabel ?? words.toolStatus(row.status)}</Badge
-                      >{:else}{words.toolStatus(row.status)}{/if}</span
-                  >
-                {/if}
-                <!-- One step in an open group: the header says its time, the row does not. -->
-                {#if row.duration !== undefined && !(restrained && rows.length === 1 && summaryDuration)}
-                  <span class="chat-tool-call-duration">{writeDuration(row.duration)}</span>
-                {/if}
-              </button>
-              <div id={row.detailsId} class="chat-tool-call-details" hidden={!open}>
-                {#if open}
-                  <!-- A call the host opens in a panel shows its input there: the row keeps only
-                       what went wrong, so the input is not drawn twice. -->
-                  {#if !row.inspects}
-                    {@render payload(words.input, row.pair.call.arguments)}
-                  {/if}
-                  {@render output(row.pair, row.status)}
-                {/if}
-              </div>
-              {#if row.resultHref !== undefined}
-                <!-- A call whose answer is a page: the row's own line leads there. It sits beside the
-                     row's button, since a link cannot be inside one. -->
-                <a class="chat-tool-call-result-link" href={row.resultHref} dir="auto"
-                  >{row.resultLine ?? row.resultHref}</a
-                >
-              {/if}
-              {#if toolCallHost?.panel !== undefined && row.status === 'succeeded'}
-                {@render toolCallHost.panel(row.pair)}
-              {/if}
+              <code
+                class="chat-tool-call-name"
+                class:cinder-sr-only={restrained}
+                aria-hidden={restrained ? 'true' : undefined}>{row.pair.call.name}</code
+              >
+            {:else}
+              <code class="chat-tool-call-name">{row.pair.call.name}</code>
+              {#if row.keyArgument}<span>{row.keyArgument}</span>{/if}
             {/if}
-          </li>
-        {:else}
-          {@const first = step.rows[0]}
-          {@const key = stepKey(step)}
-          {@const open = isStepOpen(key, false)}
-          {@const total = totalToolCallDuration(step.rows.map((row) => row.duration))}
-          <li
-            class="chat-tool-call-item"
-            data-cinder-tool-call-status="succeeded"
-            data-cinder-tool-call-repeat={step.rows.length}
-          >
-            <button
-              type="button"
-              class="chat-tool-call-row"
-              aria-expanded={open}
-              aria-controls={`${first.detailsId}-repeated`}
-              onclick={() => toggleStep(key, false)}
+            <span class="chat-tool-call-result">
+              {#if row.status !== 'failed' && row.resultLine && row.resultHref === undefined}→ {row.resultLine}{/if}
+            </span>
+            <!-- A step under way turns; a "Pending" badge beside that would say the opposite. -->
+            {#if row.status !== 'succeeded' && row.status !== 'failed' && !(restrained && row.active && row.status === 'pending')}
+              <span class="chat-tool-call-status"
+                >{#if restrained}<Badge variant={statusTone(row.status)} size="sm"
+                    >{row.statusLabel ?? words.toolStatus(row.status)}</Badge
+                  >{:else}{words.toolStatus(row.status)}{/if}</span
+              >
+            {/if}
+            <!-- One step in an open group: the header says its time, the row does not. -->
+            {#if row.duration !== undefined && !(restrained && rows.length === 1 && summaryDuration)}
+              <span class="chat-tool-call-duration">{writeDuration(row.duration)}</span>
+            {/if}
+          </button>
+          <div id={row.detailsId} class="chat-tool-call-details" hidden={!open}>
+            {#if open}
+              <!-- A call the host opens in a panel shows its input there: the row keeps only
+                       what went wrong, so the input is not drawn twice. -->
+              {#if !row.inspects}
+                {@render payload(words.input, row.pair.call.arguments)}
+              {/if}
+              {@render output(row.pair, row.status)}
+            {/if}
+          </div>
+          {#if row.resultHref !== undefined}
+            <!-- A call whose answer is a page: the row's own line leads there. It sits beside the
+                     row's button, since a link cannot be inside one. -->
+            <a class="chat-tool-call-result-link" href={row.resultHref} dir="auto"
+              >{row.resultLine ?? row.resultHref}</a
             >
-              {@render statusIcon('succeeded', false)}
-              {#if first.prose}<span class="chat-tool-call-label">{first.prose}</span>{/if}
-              <code class="chat-tool-call-name">{first.pair.call.name} ×{step.rows.length}</code>
-              <span class="chat-tool-call-result"></span>
-              {#if total !== undefined}
-                <span class="chat-tool-call-duration">{formatRepeatedToolCallDuration(total)}</span>
-              {/if}
-            </button>
-            <div id={`${first.detailsId}-repeated`} class="chat-tool-call-details" hidden={!open}>
-              {#if open}
-                {#each step.rows as member, memberIndex (member.key)}
-                  <div class="chat-tool-call-repeated-call">
-                    <span class="chat-tool-call-repeated-heading">
-                      {memberIndex + 1} of {step.rows.length}{#if member.keyArgument}
-                        {' '}{member.keyArgument}{/if}
-                    </span>
-                    {@render payload(words.input, member.pair.call.arguments)}
-                    {@render output(member.pair, member.status)}
-                  </div>
-                {/each}
-              {/if}
-            </div>
-          </li>
+          {/if}
+          {#if toolCallHost?.panel !== undefined && row.status === 'succeeded'}
+            {@render toolCallHost.panel(row.pair)}
+          {/if}
         {/if}
+      {:else}
+        {@const first = step.rows[0]}
+        {@const key = stepKey(step)}
+        {@const open = isStepOpen(key, false)}
+        {@const total = totalToolCallDuration(step.rows.map((row) => row.duration))}
+        <button
+          type="button"
+          class="chat-tool-call-row"
+          aria-expanded={open}
+          aria-controls={`${first.detailsId}-repeated`}
+          onclick={() => toggleStep(key, false)}
+        >
+          {@render statusIcon('succeeded', false)}
+          {#if first.prose}<span class="chat-tool-call-label">{first.prose}</span>{/if}
+          <code class="chat-tool-call-name">{first.pair.call.name} ×{step.rows.length}</code>
+          <span class="chat-tool-call-result"></span>
+          {#if total !== undefined}
+            <span class="chat-tool-call-duration">{formatRepeatedToolCallDuration(total)}</span>
+          {/if}
+        </button>
+        <div id={`${first.detailsId}-repeated`} class="chat-tool-call-details" hidden={!open}>
+          {#if open}
+            {#each step.rows as member, memberIndex (member.key)}
+              <div class="chat-tool-call-repeated-call">
+                <span class="chat-tool-call-repeated-heading">
+                  {memberIndex + 1} of {step.rows.length}{#if member.keyArgument}
+                    {' '}{member.keyArgument}{/if}
+                </span>
+                {@render payload(words.input, member.pair.call.arguments)}
+                {@render output(member.pair, member.status)}
+              </div>
+            {/each}
+          {/if}
+        </div>
       {/if}
-    {/each}
-  </ol>
-</section>
+    {/if}
+  {/each}
+{/snippet}
 
 <style>
   /* Contiguous steps are one group on the page with no frame and no fill: a header line with the
@@ -1137,7 +1173,11 @@
 
   /* A step is the group's child: it starts one step in from the header, so the two never read as the
    * same line twice. */
-  .chat-tool-call-list {
+  /* The list and its items are Cinder Timeline's own elements, so they carry no scope class here:
+   * their rules are global, and only the classes this component hands the Timeline are named. The
+   * rows sit flush, with no gap between them. */
+  :global(.chat-tool-call-list) {
+    --cinder-timeline-row-gap: 0px;
     display: flex;
     flex-direction: column;
     margin: 0;
@@ -1150,7 +1190,7 @@
     /* A wrapped summary can otherwise overlap the first expanded row before either row's touch
      * target is considered. Keep a small dedicated lane between them: both painted lines stay
      * compact, while their 44px targets have separate ownership. */
-    .chat-tool-call-list {
+    :global(.chat-tool-call-list) {
       margin-block-start: var(--cinder-space-4);
     }
   }
@@ -1159,7 +1199,7 @@
    * gap in), is muted and at the notice size, one step under the answer's body size, and keeps the
    * message gap above and below. The rendered Markdown sets its own size and leading, so the size
    * is set on it too; the lines are a whole 21px at 13px. */
-  .chat-tool-call-narration {
+  :global(.chat-tool-call-narration) {
     margin-block: var(--cinder-space-1);
     padding-inline-start: calc(12px + var(--cinder-space-2));
     color: var(--cinder-text-muted);
@@ -1167,13 +1207,13 @@
     font-weight: var(--cinder-font-normal, 400);
   }
 
-  .chat-tool-call-narration :global(.cinder-markdown-content) {
+  :global(.chat-tool-call-narration .cinder-markdown-content) {
     color: inherit;
     font-size: var(--_cinder-chat-text-sm, var(--cinder-text-sm));
     line-height: calc(21 / 13);
   }
 
-  .chat-tool-call-list[hidden],
+  :global(.chat-tool-call-list[hidden]),
   .chat-tool-call-details[hidden] {
     display: none;
   }
@@ -1238,7 +1278,7 @@
     color: var(--cinder-accent-text);
   }
 
-  .chat-tool-call-item[data-cinder-tool-call-status='failed'] .chat-tool-call-status {
+  :global(.chat-tool-call-item[data-cinder-tool-call-status='failed']) .chat-tool-call-status {
     color: var(--cinder-status-danger-text);
   }
 
@@ -1335,7 +1375,7 @@
   }
 
   /* A failed step's row wraps between its parts rather than cutting its Failed status off (R7). */
-  .chat-tool-call-item[data-cinder-tool-call-status='failed'] .chat-tool-call-row {
+  :global(.chat-tool-call-item[data-cinder-tool-call-status='failed']) .chat-tool-call-row {
     flex-wrap: wrap;
     row-gap: var(--cinder-space-1);
   }

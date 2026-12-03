@@ -525,8 +525,9 @@ describe('happenedOfRun', () => {
       offsetMilliseconds: 109_000,
       detail: 'Denied by you at 10:44 AM. Your note: The customer already got a replacement.',
     });
+    // The run ended before the decision was recorded, and Done never comes before it.
     expect(entries.at(-1)).toMatchObject({
-      offsetMilliseconds: 62_000,
+      offsetMilliseconds: 109_000,
       detail: 'The run finished without issuing the refund',
     });
   });
@@ -544,11 +545,101 @@ describe('happenedOfRun', () => {
 
     expect(entries.map((entry) => entry.title)).toEqual([
       'Started 10:42:11 AM',
+      'Asked for approval',
       'Issue refund',
       'Approved',
       'Done 10:44 AM',
     ]);
-    expect(entries[2]?.detail).toBe('Approved by you in Reviews at 10:44 AM');
+    expect(entries[3]?.detail).toBe('Approved by you in Reviews at 10:44 AM');
+  });
+
+  // Approving a call starts a continuation run, which records the call's outcome under its own
+  // identifier (row 56l). The run that asked shows Asked, Approved and the call before Done, in
+  // time order; the continuation's own page does not show the call again.
+  const CONTINUED_THREAD: unknown[] = [
+    { id: 'u', role: 'user', createdAt: '2026-11-02T10:30:00-06:00' },
+    {
+      id: 'run-1:step:0',
+      role: 'assistant',
+      createdAt: '2026-11-02T10:30:03-06:00',
+      toolCalls: [{ id: 'call-1', function: { name: 'lookup-order', arguments: '{}' } }],
+    },
+    {
+      id: 'run-1:step:0:result:call-1',
+      role: 'tool',
+      toolCallId: 'call-1',
+      metadata: { 'conversationalist:toolResult': { outcome: 'success', content: 'Found it' } },
+    },
+    {
+      id: 'run-1:step:1',
+      role: 'assistant',
+      createdAt: '2026-11-02T10:30:09-06:00',
+      toolCalls: [{ id: 'call-2', function: { name: 'issue-refund', arguments: '{}' } }],
+    },
+    {
+      id: 'run-2:step:0:result:call-2',
+      role: 'tool',
+      toolCallId: 'call-2',
+      metadata: {
+        'conversationalist:toolResult': { outcome: 'success', content: 'Refunded $18.50' },
+        toolTiming: {
+          startedAt: '2026-11-02T10:33:03-06:00',
+          endedAt: '2026-11-02T10:33:04-06:00',
+        },
+        approvalDecision: {
+          decision: 'approve',
+          decidedBy: 'anonymous:local',
+          decidedAt: '2026-11-02T10:33:00-06:00',
+          asked: 'Issue refund for $18.50 asked first',
+        },
+      },
+    },
+  ];
+
+  test('a continuation run’s Approved and called tool join the asking run before Done (56l)', () => {
+    const entries = happenedOfRun({
+      runId: 'run-1',
+      messages: CONTINUED_THREAD,
+      startedAt: Date.parse('2026-11-02T10:30:00-06:00'),
+      waiting: null,
+      over: true,
+      zone: ZONE,
+      // The run's own last update came before the approval was recorded.
+      ended: { outcome: 'done', at: Date.parse('2026-11-02T10:30:12-06:00') },
+    });
+
+    expect(entries.map((entry) => entry.title)).toEqual([
+      'Started 10:30:00 AM',
+      'Lookup order',
+      'Asked for approval',
+      'Approved',
+      'Issue refund',
+      'Done 10:33 AM',
+    ]);
+    expect(entries.map((entry) => entry.offsetMilliseconds)).toEqual([
+      undefined,
+      3_000,
+      9_000,
+      180_000,
+      183_000,
+      183_000,
+    ]);
+    expect(entries[2]?.detail).toBe('Issue refund for $18.50 asked first');
+    expect(entries[3]?.detail).toBe('Approved by you at 10:33 AM');
+    expect(entries[4]?.detail).toContain('Refunded $18.50');
+  });
+
+  test('the continuation run’s own page does not show the call again (56l)', () => {
+    const entries = happenedOfRun({
+      runId: 'run-2',
+      messages: CONTINUED_THREAD,
+      startedAt: Date.parse('2026-11-02T10:33:00-06:00'),
+      waiting: null,
+      over: false,
+      zone: ZONE,
+    });
+
+    expect(entries.map((entry) => entry.title)).toEqual(['Started 10:33:00 AM', 'Replied']);
   });
 
   test('an attempt whose result is being checked ends on the check, not on Done (56j)', () => {

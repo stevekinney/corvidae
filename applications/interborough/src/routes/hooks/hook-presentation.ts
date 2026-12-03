@@ -20,6 +20,7 @@ import {
   type ListedHook,
 } from '~/src/lib/bureau-hooks.ts';
 import { isNetworkFailure } from '~/src/lib/faults.ts';
+import { nextTryWords } from '~/src/lib/format/next-try.ts';
 import { humanizeName } from '~/src/lib/plugin-presentation.ts';
 import { scheduleDetailPath, workflowDetailPath } from '~/src/lib/router.svelte.ts';
 import type { StatusWord } from '~/src/lib/status.ts';
@@ -627,6 +628,23 @@ export type HookRowText = {
 };
 
 /**
+ * What line two says of an enabled hook's newest delivery: when the next try is while it is being
+ * retried, or that it gave up (with no next time). Nothing otherwise; line one's word says the rest.
+ */
+function deliveryStanding(
+  hook: Pick<ListedHook, 'enabled' | 'lastDelivery'>,
+  now: number,
+): string[] {
+  const last = hook.lastDelivery;
+  if (!hook.enabled || last === null) return [];
+  if (last.status === 'exhausted') return [HOOKS_COPY.row.gaveUp(last.lastAttempt?.number)];
+  if (hookStatusWord(hook) === 'Retrying' && last.nextAttemptAt !== null) {
+    return [HOOKS_COPY.row.retrying(nextTryWords(last.nextAttemptAt, now))];
+  }
+  return [];
+}
+
+/**
  * What a hook's list row says. The title is the hook's name, or its sentence when it has none. Line
  * two is the sentence (unless the title is it), then what else the hook is limited to, then, for a
  * hook that is off, when it last delivered, which line one does not say. The parts are joined by
@@ -644,9 +662,11 @@ export function hookRowText(
   // A plugin kind that is missing is said on line two, and nowhere on line one (row R6). It leads
   // the line, so a line the row cuts at two lines never cuts it on a phone.
   const causes = [...new Set(missingEventsOf(hook.problems).map(missingEventCause))];
-  const lead =
-    causes.length === 0 ? sentence : `${sentence.charAt(0).toLowerCase()}${sentence.slice(1)}`;
-  const parts = [...causes, ...(hook.name === null ? [] : [lead])];
+  // Then how the newest delivery stands, when a person has something to wait for or act on.
+  const delivery = deliveryStanding(hook, now);
+  const leading = causes.length + delivery.length > 0;
+  const lead = leading ? `${sentence.charAt(0).toLowerCase()}${sentence.slice(1)}` : sentence;
+  const parts = [...causes, ...delivery, ...(hook.name === null ? [] : [lead])];
   if (hook.scope !== null && hook.scope.kind !== 'workflow') {
     parts.push(HOOKS_COPY.row.onlyFor(subjectName(hook.scope.id)));
   }
