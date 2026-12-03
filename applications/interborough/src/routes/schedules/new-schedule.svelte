@@ -950,26 +950,32 @@
       />
     </div>
 
-    <FormField
-      id="ib-schedule-new-name"
-      label={copy.nameLabel}
-      description={copy.nameDescription}
-      required
-      error={nameTaken !== undefined ? copy.nameTaken : (shown.name ?? '')}
-      errorGlyph="error"
-      errorAction={nameTaken !== undefined ? openTaken : undefined}
-    >
-      <Input
+    <!-- The third step the page's first line promises: what runs, when, then its name. The section
+         heading is the field's visible label, so the field is named for assistive technology and
+         draws no second "Name" under it (owner, 2026-12-02). -->
+    <div class="ib-schedule-new__section">
+      <SectionHeading level={2} title={copy.nameLabel} />
+      <FormField
         id="ib-schedule-new-name"
-        placeholder={copy.namePlaceholder}
+        description={copy.nameDescription}
         required
-        bind:value={draft.name}
-        oninput={() => {
-          nameEdited = true;
-          nameTaken = undefined;
-        }}
-      />
-    </FormField>
+        error={nameTaken !== undefined ? copy.nameTaken : (shown.name ?? '')}
+        errorGlyph="error"
+        errorAction={nameTaken !== undefined ? openTaken : undefined}
+      >
+        <Input
+          id="ib-schedule-new-name"
+          aria-label={copy.nameLabel}
+          placeholder={copy.namePlaceholder}
+          required
+          bind:value={draft.name}
+          oninput={() => {
+            nameEdited = true;
+            nameTaken = undefined;
+          }}
+        />
+      </FormField>
+    </div>
   </fieldset>
 
   {#if exactCadence !== undefined && !cadenceEdited}

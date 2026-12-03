@@ -247,7 +247,7 @@ describe('the page', () => {
     const headings = [...document.querySelectorAll('[data-page="schedule-new"] h2')].map(
       (heading) => heading.textContent?.trim(),
     );
-    expect(headings).toEqual([COPY.whatRunsHeading, COPY.whenHeading]);
+    expect(headings).toEqual([COPY.whatRunsHeading, COPY.whenHeading, COPY.nameLabel]);
     const workflow = await trigger();
     await waitFor(() => expect(workflow.textContent).toContain(COPY.workflowPlaceholder));
     expect(document.querySelector('label[for="ib-schedule-new-workflow"]')?.textContent).toContain(

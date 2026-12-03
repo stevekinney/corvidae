@@ -106,7 +106,7 @@ for (const width of WIDTHS) {
     await expect(main).toContainText(
       'Pick what runs, then when, then name it. Next runs show in Central time before you save.',
     );
-    await expect(main.getByRole('heading', { level: 2 })).toHaveText(['What runs', 'When']);
+    await expect(main.getByRole('heading', { level: 2 })).toHaveText(['What runs', 'When', 'Name']);
     // Section headings are sentence case and not uppercase labels.
     await expect(main.getByRole('heading', { level: 2, name: 'What runs' })).toHaveCSS(
       'text-transform',
