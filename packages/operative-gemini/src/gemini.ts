@@ -745,8 +745,11 @@ function buildGeminiConfig(input: {
   topP: number | undefined;
   stopSequences: readonly string[] | undefined;
   thinkingBudget: number | undefined;
+  /** The run's signal; the SDK cancels the request when it aborts. */
+  abortSignal: AbortSignal | undefined;
 }): Record<string, unknown> {
   const config: Record<string, unknown> = {};
+  if (input.abortSignal !== undefined) config['abortSignal'] = input.abortSignal;
   const hasTools = input.tools.length > 0;
 
   if (input.cachedContent !== undefined) config['cachedContent'] = input.cachedContent;
@@ -898,6 +901,7 @@ export function createGeminiProvider(options: GeminiProviderOptions): GenerateFu
           topP: common.topP,
           stopSequences: common.stopSequences,
           thinkingBudget: stepEffort?.thinkingBudget,
+          abortSignal: context.signal,
         });
 
         const request: GeminiGenerateContentRequest = {
@@ -1033,6 +1037,7 @@ export function createGeminiProviderStream(
           topP: common.topP,
           stopSequences: common.stopSequences,
           thinkingBudget: stepEffort?.thinkingBudget,
+          abortSignal: context.signal,
         });
 
         const request: GeminiGenerateContentRequest = {
