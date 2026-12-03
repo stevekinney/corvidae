@@ -111,7 +111,11 @@ export interface GeminiUsageMetadata {
   promptTokenCount?: number | undefined;
   /** Tokens in the generated candidates. */
   candidatesTokenCount?: number | undefined;
-  /** Prompt plus candidate tokens. */
+  /** Tokens of the model's thinking, billed as output but not part of `candidatesTokenCount`. */
+  thoughtsTokenCount?: number | undefined;
+  /** Tokens of tool results given back to the model, billed as input but not in `promptTokenCount`. */
+  toolUsePromptTokenCount?: number | undefined;
+  /** Prompt, candidate, tool-use prompt and thinking tokens, summed. */
   totalTokenCount?: number | undefined;
   /** Tokens of the prompt served from a context cache, per the SDK's own docs. */
   cachedContentTokenCount?: number | undefined;

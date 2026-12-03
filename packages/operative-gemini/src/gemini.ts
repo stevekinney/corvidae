@@ -122,12 +122,19 @@ function toGeminiParts(parts: ReadonlyArray<GeminiSdkPart>): GeminiPart[] {
  */
 function buildGeminiUsage(usageMetadata: GeminiUsageMetadata): GenerateResponse['usage'] {
   const promptTokens = usageMetadata.promptTokenCount ?? 0;
-  const completionTokens = usageMetadata.candidatesTokenCount ?? 0;
+  // Thinking tokens are billed as output but counted apart from `candidatesTokenCount`, and the
+  // tokens of tool results fed back to the model are billed as input but counted apart from
+  // `promptTokenCount`. The vendor's total is the sum of all four, so both fold in here.
+  const completionTokens =
+    (usageMetadata.candidatesTokenCount ?? 0) + (usageMetadata.thoughtsTokenCount ?? 0);
   const cachedTokens = usageMetadata.cachedContentTokenCount;
+  const freshPromptTokens =
+    cachedTokens !== undefined ? Math.max(promptTokens - cachedTokens, 0) : promptTokens;
+  const toolUseTokens = usageMetadata.toolUsePromptTokenCount ?? 0;
   return {
-    prompt: cachedTokens !== undefined ? Math.max(promptTokens - cachedTokens, 0) : promptTokens,
+    prompt: freshPromptTokens + toolUseTokens,
     completion: completionTokens,
-    total: usageMetadata.totalTokenCount ?? promptTokens + completionTokens,
+    total: usageMetadata.totalTokenCount ?? promptTokens + toolUseTokens + completionTokens,
     ...(cachedTokens !== undefined ? { cacheReadTokens: cachedTokens } : {}),
   };
 }
