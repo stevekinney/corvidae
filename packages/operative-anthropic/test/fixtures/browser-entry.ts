@@ -7,7 +7,7 @@ export async function runInjectedClient(): Promise<string> {
   const client: AnthropicClient = {
     messages: {
       async create() {
-        return { content: [{ type: 'text', text: 'browser-ok' }] };
+        return { content: [{ type: 'text', text: 'browser-ok' }], stop_reason: 'end_turn' };
       },
     },
   };

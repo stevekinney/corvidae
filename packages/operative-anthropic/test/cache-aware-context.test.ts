@@ -33,6 +33,7 @@ function textResponse(text = 'ok') {
   return {
     content: [{ type: 'text' as const, text }],
     usage: { input_tokens: 1, output_tokens: 1 },
+    stop_reason: 'end_turn',
   };
 }
 
@@ -228,7 +229,7 @@ describe('Anthropic provider cache-aware context assembly', () => {
         { type: 'content_block_start', index: 0, content_block: { type: 'text' } },
         { type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: 'hi' } },
         { type: 'content_block_stop', index: 0 },
-        { type: 'message_delta', usage: { output_tokens: 1 } },
+        { type: 'message_delta', delta: { stop_reason: 'end_turn' }, usage: { output_tokens: 1 } },
         { type: 'message_stop' },
       ],
     ]);

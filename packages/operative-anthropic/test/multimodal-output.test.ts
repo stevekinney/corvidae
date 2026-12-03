@@ -76,7 +76,7 @@ async function runAnthropic(mode: AnthropicMode, firstBlocks: readonly RecordedA
   let requests: Array<{ messages: unknown }>;
   if (mode === 'non-streaming') {
     const client = createMockAnthropicClient(
-      replies.map((content) => ({ content, usage: usageOf })) as never,
+      replies.map((content) => ({ content, usage: usageOf, stop_reason: 'end_turn' })) as never,
     );
     generate = createAnthropicProvider({ model: 'claude-sonnet-4-6', client });
     requests = client._calls;
@@ -171,7 +171,11 @@ describe('an unmapped provider block fails the run, is accounted, and is not ret
           ? createAnthropicProvider({
               model: 'claude-sonnet-4-6',
               client: createMockAnthropicClient([
-                { content: [{ type: 'text', text: 'Hi' }, unlisted], usage: usageOf },
+                {
+                  content: [{ type: 'text', text: 'Hi' }, unlisted],
+                  usage: usageOf,
+                  stop_reason: 'end_turn',
+                },
               ] as never),
             })(adapterContext())
           : createAnthropicProviderStream({
@@ -213,8 +217,12 @@ describe('an unmapped provider block fails the run, is accounted, and is not ret
 
   it('is accounted in the run usage and never retried, with no shouldRetry set', async () => {
     const client = createMockAnthropicClient([
-      { content: [unlisted], usage: usageOf },
-      { content: [{ type: 'text', text: 'recovered' }], usage: usageOf },
+      { content: [unlisted], usage: usageOf, stop_reason: 'end_turn' },
+      {
+        content: [{ type: 'text', text: 'recovered' }],
+        usage: usageOf,
+        stop_reason: 'end_turn',
+      },
     ] as never);
 
     const result = await run(
@@ -232,7 +240,9 @@ describe('an unmapped provider block fails the run, is accounted, and is not ret
 
   it('still retries an ordinary transient failure under the same options', async () => {
     const client = createMockAnthropicClient(
-      [{ content: [{ type: 'text', text: 'ok' }], usage: usageOf }] as never,
+      [
+        { content: [{ type: 'text', text: 'ok' }], usage: usageOf, stop_reason: 'end_turn' },
+      ] as never,
       [Object.assign(new Error('overloaded'), { status: 529 })],
     );
     const result = await run(
@@ -438,8 +448,13 @@ describe('an onError retry never reissues a provider contract failure (correctio
       {
         content: [{ type: 'tool_search_tool_result', tool_use_id: 'x', content: [] }],
         usage: usageOf,
+        stop_reason: 'end_turn',
       },
-      { content: [{ type: 'text', text: 'recovered' }], usage: usageOf },
+      {
+        content: [{ type: 'text', text: 'recovered' }],
+        usage: usageOf,
+        stop_reason: 'end_turn',
+      },
     ] as never);
     const hooks = new HookRegistry<OperativeHookMap>();
     let errorHookCalls = 0;
@@ -459,7 +474,9 @@ describe('an onError retry never reissues a provider contract failure (correctio
 
   it('still honors retry for an ordinary failure', async () => {
     const client = createMockAnthropicClient(
-      [{ content: [{ type: 'text', text: 'ok' }], usage: usageOf }] as never,
+      [
+        { content: [{ type: 'text', text: 'ok' }], usage: usageOf, stop_reason: 'end_turn' },
+      ] as never,
       [Object.assign(new Error('overloaded'), { status: 529 })],
     );
     const hooks = new HookRegistry<OperativeHookMap>();

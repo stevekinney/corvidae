@@ -154,6 +154,8 @@ export interface AnthropicMessageResponse {
     | undefined;
   /** Why generation stopped (`end_turn`, `tool_use`, `max_tokens`, ...), or `null` when absent. */
   stop_reason?: (string | null) | undefined;
+  /** What the API says about a refusal; carried in the error a refusal fails with. */
+  stop_details?: { category?: string | null; explanation?: string | null } | null | undefined;
 }
 
 /**

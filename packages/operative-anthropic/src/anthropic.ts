@@ -32,6 +32,7 @@ import {
   buildAnthropicUsage,
   resolveAnthropicStepEffort,
 } from './anthropic-shared.ts';
+import { assertAnthropicStop } from './anthropic-stop.ts';
 import type {
   AnthropicClient,
   AnthropicMessageResponse,
@@ -203,6 +204,15 @@ function createAnthropicResponse(
   effort: string | undefined,
 ): GenerateResponse {
   const usage = response.usage ? buildAnthropicUsage(response.usage) : undefined;
+  // A response that did not end normally is discarded whole: its text may be cut short and its
+  // tool calls incomplete, so none of it is returned or executed.
+  assertAnthropicStop({
+    stopReason: response.stop_reason,
+    missing: 'unrecognized',
+    usage,
+    toolCallCount: response.content.filter((block) => block.type === 'tool_use').length,
+    stopDetails: response.stop_details,
+  });
   // Every block is a part, a tool call or an error: nothing the model returned vanishes.
   const parts = anthropicPartsFromBlocks(response.content, usage);
   return {

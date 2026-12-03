@@ -38,6 +38,7 @@ import {
   buildAnthropicMessageRequest,
   resolveAnthropicStepEffort,
 } from './anthropic-shared.ts';
+import { assertAnthropicStop } from './anthropic-stop.ts';
 import type { AnthropicProviderOptions, AnthropicStreamingClient } from './anthropic-types.ts';
 
 /**
@@ -168,6 +169,7 @@ async function consumeAnthropicStream(
     sequences: new Map(),
     violation: undefined,
     openBlocks: new Map(),
+    stopReason: undefined,
   };
   for await (const event of stream) {
     if (signal?.aborted) break;
@@ -188,7 +190,18 @@ async function consumeAnthropicStream(
   // A stream that ends before a block it opened has stopped was cut off. The half block is never
   // finalized into a part and the response never completes empty: it fails typed, and is never
   // retried (a contract error). An abort ends the loop early on purpose and is not truncation.
-  const truncated = signal?.aborted ? undefined : [...state.openBlocks.entries()][0];
+  const aborted = signal?.aborted === true;
+  const assertStop = () =>
+    assertAnthropicStop({
+      stopReason: state.stopReason,
+      missing: 'no-terminal-signal',
+      usage,
+      toolCallCount: state.pendingToolCalls.size,
+    });
+  // A stop reason the stream did send is the verdict even when a block is still open: a response
+  // capped inside a tool call's JSON is the output limit, not malformed arguments.
+  if (!aborted && state.stopReason !== undefined) assertStop();
+  const truncated = aborted ? undefined : [...state.openBlocks.entries()][0];
   if (truncated !== undefined) {
     throw new ProviderContractError({
       provider: 'anthropic',
@@ -198,6 +211,8 @@ async function consumeAnthropicStream(
       usage,
     });
   }
+  // A stream that never sent a stop reason was cut off, and ends the same way.
+  if (!aborted && state.stopReason === undefined) assertStop();
   const toolCalls = completeAnthropicToolCalls(state.pendingToolCalls, signal?.aborted);
   const parts = [...state.parts.values()]
     .filter((entry) => entry.partIndex !== undefined)
@@ -238,6 +253,8 @@ type StreamState = {
   violation: { blockType: string; position: number } | undefined;
   /** Provider block index to type, for every block that has started and not yet stopped. */
   openBlocks: Map<number, string>;
+  /** The `stop_reason` a `message_delta` carried; `undefined` until one does. */
+  stopReason: string | undefined;
 };
 
 function handleAnthropicStreamEvent(
@@ -253,6 +270,8 @@ function handleAnthropicStreamEvent(
   if (event.type === 'content_block_stop') return handleAnthropicBlockStop(event, state, streaming);
   if (event.type === 'message_delta') {
     state.outputTokens = event.usage?.output_tokens;
+    const stopReason = event.delta?.stop_reason;
+    if (stopReason !== undefined && stopReason !== null) state.stopReason = stopReason;
     return;
   }
   // `message_stop` and `ping` carry no output; any other event type is outside the table.
@@ -266,6 +285,9 @@ function handleAnthropicMessageStart(
   state: StreamState,
 ): void {
   state.inputTokens = event.message?.usage?.input_tokens;
+  // The tokens generated so far; a `message_delta` replaces them with the running total, and a
+  // stream that never sends one still reports what `message_start` said.
+  state.outputTokens = event.message?.usage?.output_tokens;
   state.cacheCreationTokens = event.message?.usage?.cache_creation_input_tokens;
   state.cacheReadTokens = event.message?.usage?.cache_read_input_tokens;
 }
