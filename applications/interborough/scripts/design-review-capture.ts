@@ -84,9 +84,9 @@ import {
   CASES_FILE,
   copyReused,
   journalFile,
+  lastRunSelection,
   planResume,
   recordScheme,
-  testList,
   type CaptureCases,
   type CaptureInputs,
   type CaseRecord,
@@ -656,7 +656,7 @@ export const hostEnvironment: CaptureEnvironment = {
 const unstarted = (record: CaseRecord): CaseRecord => ({
   case: record.case,
   file: record.file,
-  titles: record.titles,
+  id: record.id,
   outcome: 'unstarted',
   screens: [],
   artifacts: [],
@@ -704,7 +704,6 @@ export async function captureDesignReview(
   };
   // Everything a resume could refuse is settled before anything is written or run.
   let resume: ResumePlan | undefined;
-  const testLists = new Map<Scheme, string>();
   if (options.resume !== undefined) {
     const planned = await planResume(options.resume, inputs);
     const problem =
@@ -718,18 +717,6 @@ export async function captureDesignReview(
       return 2;
     }
     resume = planned;
-    for (const scheme of options.schemes) {
-      const outstanding = resume.outstanding[scheme];
-      if (outstanding === undefined || outstanding.length === 0) continue;
-      const listed = testList(outstanding);
-      if ('unlisted' in listed) {
-        environment.standardError(
-          `design review: cannot resume: Playwright's test list cannot name "${listed.unlisted}"\n`,
-        );
-        return 2;
-      }
-      testLists.set(scheme, listed.list);
-    }
   }
   await mkdir(options.out, { recursive: true });
   // A shard the filter does not reach has nothing to capture, which is not a failure: the merge
@@ -829,9 +816,9 @@ export async function captureDesignReview(
     const report = join(options.out, `playwright-${scheme}.json`);
     await rm(report, { force: true });
     await rm(join(options.out, journalFile(scheme)), { force: true });
-    const list = testLists.get(scheme);
-    const listFile = join(options.out, `outstanding-${scheme}.txt`);
-    if (list !== undefined) await writeFile(listFile, list);
+    // Without a readable file Playwright runs every case, so it is written before the run starts.
+    const selectionFile = join(options.out, `outstanding-${scheme}.json`);
+    if (outstanding !== undefined) await writeFile(selectionFile, lastRunSelection(outstanding));
     const command = [
       'bun',
       'scripts/run-gated-browser-suite.ts',
@@ -839,7 +826,9 @@ export async function captureDesignReview(
       '--reporter=list,json,./scripts/design-review-case-reporter.ts',
       ...options.specifications,
       ...(options.grep === undefined ? [] : ['--grep', options.grep]),
-      ...(list === undefined ? [] : ['--test-list', listFile]),
+      ...(outstanding === undefined
+        ? []
+        : ['--last-failed', '--last-failed-file', selectionFile]),
     ];
     environment.standardOutput(`design review: capturing in ${scheme}: ${command.join(' ')}\n`);
     const exitCode = await environment.run(command, {

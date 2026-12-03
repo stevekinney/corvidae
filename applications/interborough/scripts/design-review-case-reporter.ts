@@ -19,6 +19,7 @@ import {
 
 /** The parts of Playwright's reporter API this reporter reads. */
 interface ReportedTest {
+  readonly id: string;
   titlePath(): string[];
   readonly location: { readonly file: string };
   /** `failed` for a `test.fail` case, whose failure is what passes. */
@@ -99,7 +100,7 @@ export default class DesignReviewCaseReporter {
       cases: suite.allTests().map((test) => ({
         case: this.identify(test),
         file: relative(this.rootDirectory, test.location.file),
-        titles: test.titlePath().slice(3),
+        id: test.id,
       })),
     });
   }
