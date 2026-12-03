@@ -7,6 +7,8 @@ Name it in `devDependencies` as `@lostgradient/workerd-testing`.
 `withWorker` bundles a Worker entry with Bun using the `workerd`, `worker`, and `browser` conditions, then runs it in Miniflare's workerd runtime. The helper uses the shared `WORKERD_COMPATIBILITY_DATE` and enables `nodejs_compat` for every Worker.
 
 ```ts
+import { withWorker } from '@lostgradient/workerd-testing';
+
 await withWorker(
   { entry: new URL('./worker.ts', import.meta.url).pathname, d1Databases: ['DB'] },
   async ({ dispatchFetch }) => {
@@ -22,7 +24,12 @@ Pass `durableObjects` to name Durable Object classes, `assets` to bind a static-
 A `durableObjects` value is either a class name or `{ className, useSQLite: true }`. Use the object form for a SQLite-backed class: `ctx.storage.sql` fails with "SQL is not enabled for this Durable Object class" otherwise.
 
 ```ts
-durableObjects: { CLAIMS: { className: 'Claims', useSQLite: true }, COUNTER: 'Counter' },
+import type { WorkerOptions } from '@lostgradient/workerd-testing';
+
+const durableObjects: WorkerOptions['durableObjects'] = {
+  CLAIMS: { className: 'Claims', useSQLite: true },
+  COUNTER: 'Counter',
+};
 ```
 
 The bundler leaves `cloudflare:*` imports external, so workerd resolves them at runtime. A Worker can import `DurableObject` or `WorkerEntrypoint` from `cloudflare:workers` and expose RPC methods on its Durable Object classes.
@@ -30,6 +37,8 @@ The bundler leaves `cloudflare:*` imports external, so workerd resolves them at 
 Pass `bindings` to give the Worker plain-text variables, the equivalent of `vars` in a `wrangler.jsonc`. Each key becomes a string on the Worker's `env`, so the code under test reads `env.PUBLIC_ORIGIN` exactly as it does in production. Values are strings only; secrets and JSON values are not supported.
 
 ```ts
+import { withWorker } from '@lostgradient/workerd-testing';
+
 await withWorker(
   {
     entry: new URL('./worker.ts', import.meta.url).pathname,
@@ -78,6 +87,53 @@ Some output produces no entry, so its absence proves nothing:
 - A line from workerd that is valid JSON but not a log record. A line that is not valid JSON arrives with the level `log`.
 
 The entries are held in memory, with no size cap. They survive a restart of workerd and live as long as the worker: `dispose()` drops them, so read them first. The worker that `runSuiteInWorkerd` starts captures and prints output too, but exposes no accessor.
+
+## Evicting a Durable Object from the host
+
+The bindings of `withWorker` and the worker that `startWorker` returns have `evictDurableObject(binding, object, options?)`. `binding` is a key of `durableObjects` (from the option or a `wrangler` file), and `object` is `{ name }`, as given to `idFromName`, or `{ id }`, an id string. The object's instance is dropped: its memory is lost, `ctx.storage` survives, and the next event builds a new instance. The class needs no instrumentation.
+
+`options.webSockets` says what happens to the object's hibernatable sockets, the ones it took with `ctx.acceptWebSocket`:
+
+- `'hibernate'`, the default, keeps them open. A message sent afterwards reaches `webSocketMessage` on the new instance.
+- `'close'` closes them, and the client sees code 1006.
+
+```ts file=eviction.integration.test.ts
+import { expect, test } from 'bun:test';
+
+import { withWorker } from '@lostgradient/workerd-testing';
+
+test('a listener survives eviction', async () => {
+  await withWorker(
+    { entry: new URL('./room.ts', import.meta.url).pathname, durableObjects: { ROOM: 'Room' } },
+    async ({ dispatchFetch, evictDurableObject }) => {
+      const response = await dispatchFetch('https://example.test/lobby', {
+        headers: { upgrade: 'websocket' },
+      });
+      const socket = response.webSocket!;
+      const reply = () =>
+        new Promise((resolve) =>
+          socket.addEventListener('message', ({ data }) => resolve(data), { once: true }),
+        );
+      socket.accept();
+
+      await evictDurableObject('ROOM', { name: 'lobby' });
+
+      const answered = reply();
+      socket.send('still there?');
+      expect(await answered).toBe('yes');
+    },
+  );
+});
+```
+
+The call rejects in these cases:
+
+- `binding` is not a Durable Object binding: a `TypeError`.
+- `object` has no string `id` or `name`: a `TypeError`. An `id` that is `undefined` counts as absent, so `{ name, id: undefined }` evicts the object named `name`. When both are strings, `id` wins.
+- The object is not running, because it was never started, was already evicted, or hibernated on its own. workerd does that to an idle object after some seconds, so evict right after the last exchange with it.
+- The instance stays busy. The call waits for it to become idle, so a short in-flight request only delays it. A request, timer or non-hibernatable socket (one taken with `accept()`) that outlasts the wait, about 30 seconds for a single call, makes it reject, and `webSockets: 'close'` does not help.
+
+This is not the `evictDurableObject(stub)` of `@lostgradient/workerd-testing/runtime`, which runs inside a suite and [aborts the object](#the-helpers). An abort closes hibernatable sockets (1006) and breaks existing stubs, but it does not wait for the object to become idle.
 
 ## Running a suite inside workerd
 
@@ -380,7 +436,7 @@ workerd ties a Durable Object's storage to the object. SQL used from anywhere el
 - `runInDurableObject(stub, callback)` runs `callback(instance, state)` inside the object. It resolves to the callback's return value, or rejects with the error it threw.
 - `runDurableObjectAlarm(stub)` resolves to `false` when the object has no alarm set. Otherwise it clears the alarm, awaits `alarm()` and resolves to `true`.
 - `listDurableObjectIds(namespace)` returns the id string of every object of that namespace constructed in this host file's Miniflare instance, in construction order. This differs from the Vitest plugin, which lists the objects that have persisted storage: an object whose storage persisted but that nothing constructed in this run is absent, and an object constructed without storing anything is present.
-- `evictDurableObject(stub)` aborts the object with `ctx.abort()`. The next request to the object builds a new instance from storage: instance fields reset and `ctx.storage` survives. workerd breaks every stub it handed out for the object, so after eviction take a new stub from the namespace; the stub you passed rejects every later request with the abort reason.
+- `evictDurableObject(stub)` aborts the object with `ctx.abort()`. The next request to the object builds a new instance from storage: instance fields reset and `ctx.storage` survives. workerd breaks every stub it handed out for the object, so after eviction take a new stub from the namespace; the stub you passed rejects every later request with the abort reason. The abort also closes the object's hibernatable sockets (1006). To keep them open, [evict from the host](#evicting-a-durable-object-from-the-host) instead.
 - `proxyIntoDurableObject(stub, create)` runs `create(instance, state)` inside the object and returns a proxy of what it built. Each method call on the proxy runs inside the object. A method that returns an async iterable (`scan`, `keys`, `scanWithMetadata`) is collected inside, and the proxy yields the items outside: iterate the result with `for await`, or await it for the array. Properties that are not functions are read directly. The proxy keeps the object it built, so call `proxyIntoDurableObject` again after an eviction.
 
 ```ts file=storage-in-object.workerd-suite.ts
@@ -388,7 +444,13 @@ import { expect, test } from 'bun:test';
 import { env } from 'cloudflare:workers';
 
 import { proxyIntoDurableObject } from '@lostgradient/workerd-testing/runtime';
-import { CloudflareDurableObjectSQLiteStorage, type Sql } from '@lostgradient/storage-cloudflare';
+
+// The adapter under test, imported from its module: it reads and writes `state.storage.sql`.
+declare class SqlStore {
+  constructor(sql: unknown);
+  put(key: string, value: Uint8Array): Promise<void>;
+  scan(prefix: string): AsyncIterable<[key: string, value: Uint8Array]>;
+}
 
 test('puts and scans inside the object', async () => {
   const namespace = env['SQL_OBJECT'] as {
@@ -397,8 +459,7 @@ test('puts and scans inside the object', async () => {
   };
   const storage = await proxyIntoDurableObject(
     namespace.get(namespace.idFromName('proxied')),
-    (_instance, state) =>
-      new CloudflareDurableObjectSQLiteStorage({ sql: state.storage.sql as Sql }),
+    (_instance, state) => new SqlStore(state.storage.sql),
   );
   await storage.put('a:one', new Uint8Array([1]));
   const keys: string[] = [];
