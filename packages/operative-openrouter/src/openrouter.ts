@@ -58,14 +58,16 @@ function responseMetadata(
 
 type FunctionToolCall = Extract<
   NonNullable<
-    NonNullable<OpenAIChatCompletion['choices'][number]>['message']['tool_calls']
+    NonNullable<NonNullable<OpenAIChatCompletion['choices']>[number]>['message']['tool_calls']
   >[number],
   { type: 'function' }
 >;
 
 /** Narrows a response's tool calls to function entries; a `custom` call has nothing armorer can read. */
 function requireFunctionToolCalls(
-  toolCalls: NonNullable<OpenAIChatCompletion['choices'][number]>['message']['tool_calls'],
+  toolCalls: NonNullable<
+    NonNullable<OpenAIChatCompletion['choices']>[number]
+  >['message']['tool_calls'],
 ): FunctionToolCall[] | undefined {
   if (!toolCalls) return undefined;
   const functionCalls: FunctionToolCall[] = [];

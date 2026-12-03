@@ -127,7 +127,7 @@ export interface OpenAIClient {
  */
 export interface OpenAIChatCompletion {
   /** An error the endpoint returned in a 200 body, in place of a completion. */
-  error?: { message?: string | undefined; code?: number | string | null | undefined } | undefined;
+  error?: { message?: string | undefined; code?: number | string | undefined } | undefined;
   /** The generated choices; Operative reads the first. A 200 body that carries an `error` has none. */
   choices?: Array<{
     message: {
