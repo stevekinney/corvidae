@@ -143,7 +143,7 @@
 }
 
 .weft-shell-sidebar--collapsed .weft-shell-sidebar__name,
-.weft-shell-sidebar--collapsed .weft-shell-sidebar__brand .cinder-tooltip-wrapper {
+.weft-shell-sidebar--collapsed .weft-shell-sidebar__name-tip {
   display: none;
 }
 

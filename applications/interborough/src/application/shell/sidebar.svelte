@@ -162,7 +162,12 @@
         {#if commitText === ''}
           <span class="weft-shell-sidebar__name">{NAVIGATION_COPY.productName}</span>
         {:else}
-          <Tooltip text={commitText} placement="bottom" describe={false}>
+          <Tooltip
+            text={commitText}
+            placement="bottom"
+            describe={false}
+            class="weft-shell-sidebar__name-tip"
+          >
             <span class="weft-shell-sidebar__name">{NAVIGATION_COPY.productName}</span>
           </Tooltip>
           <span id={commitDescriptionId} class="weft-shell-sidebar__commit cinder-sr-only"

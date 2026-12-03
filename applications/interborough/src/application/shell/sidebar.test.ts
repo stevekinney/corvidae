@@ -257,7 +257,8 @@ describe('the sidebar', () => {
       // The name's tooltip says it too; no visible text beside the name carries the hash.
       const name = container.querySelector('.weft-shell-sidebar__name');
       expect(
-        name?.closest('.cinder-tooltip-wrapper')?.querySelector('[role="tooltip"]')?.textContent,
+        name?.closest('.weft-shell-sidebar__name-tip')?.querySelector('[role="tooltip"]')
+          ?.textContent,
       ).toBe(said);
       expect(name?.textContent).toBe(NAVIGATION_COPY.productName);
     } finally {
