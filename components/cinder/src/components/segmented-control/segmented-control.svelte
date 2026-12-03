@@ -120,7 +120,11 @@
   // What the parent's width exceeded the control's own by when it overflowed.
   let stackedSlack = 0;
   let measureRequest = $state(0);
-  const effectiveOrientation = $derived(stacked ? 'vertical' : orientation);
+  // `overflow="grid"` wraps the same segments into a grid where the default stacks them into a
+  // radio list. `stacked` stays the measurement both forms share: the options do not fit.
+  const gridded = $derived(stacked && overflow === 'grid');
+  const listed = $derived(stacked && overflow !== 'grid');
+  const effectiveOrientation = $derived(listed ? 'vertical' : orientation);
 
   $effect(() => {
     void measureRequest;
@@ -208,7 +212,7 @@
       return disabled;
     },
     get stacked() {
-      return stacked;
+      return listed;
     },
     register: (registration) => controller.register(registration),
     isSelected: (segmentValue) => controller.isSelected(segmentValue),
@@ -303,7 +307,8 @@
   <div
     class="cinder-segmented-control-container"
     data-cinder-overflowing={overflowing ? '' : undefined}
-    data-cinder-stacked={stacked ? '' : undefined}
+    data-cinder-stacked={listed ? '' : undefined}
+    data-cinder-grid={gridded ? '' : undefined}
     {@attach measureRoom}
   >
     {#if overflowing}

@@ -81,10 +81,12 @@ type CommonProps<T extends string> = Omit<HTMLAttributes<HTMLElement>, Component
    * same options as a Select with the same accessible name, so every option stays on screen on a
    * phone; the segments stay in the document, hidden, so the control knows how much room they need
    * and returns to the strip when the room is there. It applies to a single-choice `radiogroup`
-   * only.
+   * only. `grid` keeps the segments and wraps them: the track takes the full width and lays the
+   * options out in equal columns of at least 104px, for a choice of many short options that a
+   * phone would otherwise clip or turn into a tall list.
    * @default "scroll"
    */
-  overflow?: 'scroll' | 'select' | undefined;
+  overflow?: 'scroll' | 'select' | 'grid' | undefined;
   /** Additional class names merged with `.cinder-segmented-control`. */
   class?: string | undefined;
   /** Called when the selected value changes (single mode only). */

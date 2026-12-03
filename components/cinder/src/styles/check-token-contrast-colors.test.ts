@@ -246,10 +246,10 @@ describe('status color contrast', () => {
     // exact spelling would assert the formatter rather than the value.
     const declaration = (property: string) => readTokenValue(css, property).replace(/\s+/g, ' ');
 
-    // The dark arm is the status backgrounds' recipe (2026-11-28 review): 12% of the accent over
-    // the dark surface left no visible pill on a raised surface.
+    // The dark arm is 20% of the accent over the surface itself (owner, 2026-12-03: a brighter
+    // dark); 12% left no visible pill on a raised surface (2026-11-28 review).
     expect(declaration('--cinder-accent-background')).toBe(
-      'light-dark( color-mix(in oklch, var(--cinder-accent-solid), var(--cinder-surface) 88%), color-mix(in oklab, var(--cinder-accent-solid) 20%, oklch(from var(--cinder-surface) l 0 h)) )',
+      'light-dark( color-mix(in oklch, var(--cinder-accent-solid), var(--cinder-surface) 88%), color-mix(in oklch, var(--cinder-accent-solid) 20%, var(--cinder-surface)) )',
     );
     expect(declaration('--cinder-accent-border')).toBe(
       'color-mix(in oklch, var(--cinder-accent-solid), transparent 60%)',
@@ -257,7 +257,7 @@ describe('status color contrast', () => {
     for (const arm of ['light', 'dark'] as const) {
       // The dark arm's resolved value, as `retuned-theme-values.test.ts` pins it.
       const background =
-        arm === 'light' ? mixOklch(accent[arm], surface[arm], 88) : { l: 0.292, c: 0.028, h: 270 };
+        arm === 'light' ? mixOklch(accent[arm], surface[arm], 88) : { l: 0.304, c: 0.075, h: 283.6 };
       const backgroundRgb = oklchToLinearSrgb(background.l, background.c, background.h);
       const borderRgb = compositeOver(
         oklchToLinearSrgb(accent[arm].l, accent[arm].c, accent[arm].h),

@@ -631,4 +631,14 @@
   ) {
     left: var(--cinder-space-3);
   }
+
+  /* A field on a touch screen is set at 16px: a phone browser zooms the page when a focused field's
+     text is smaller, and never zooms back. The query is the pointer, not a width, so a narrow
+     desktop pane keeps the compact size and a tablet gets the larger one. */
+  @media (pointer: coarse) {
+    .cinder-input,
+    .cinder-input[data-cinder-variant='code'] {
+      font-size: var(--cinder-text-lg);
+    }
+  }
 }

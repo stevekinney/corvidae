@@ -271,6 +271,11 @@
       "$value": {
         "colorSpace": "oklch",
         "components": [1, 0, 0]
+      },
+      "$extensions": {
+        "com.lostgradient.cinder": {
+          "cssRecipe": "oklch(100% 0 0)"
+        }
       }
     },
     "active": {},
@@ -673,10 +678,6 @@
     }
   },
   "button": {
-    "background": {
-      "$type": "color",
-      "$value": "{surface.raised}"
-    },
     "foreground": {
       "$type": "color",
       "$value": "{text.default}"
@@ -684,6 +685,9 @@
     "border": {
       "$type": "color",
       "$value": "{border.control}"
+    },
+    "background": {
+      "$value": "{surface.raised}"
     }
   },
   "toggle": {

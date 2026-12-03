@@ -65,8 +65,9 @@ describe('scoped theme tokens', () => {
 
     expectDeclarations(darkBlock, {
       'color-scheme': 'dark',
-      '--cinder-surface-canvas': 'oklch(14.5% 0.022 265)',
-      '--cinder-accent-solid-hover': 'oklch(from var(--cinder-accent-solid) calc(l - 0.08) c h)',
+      '--cinder-surface-canvas': 'oklch(15.5% 0.05 282)',
+      '--cinder-accent-solid-hover':
+        'oklch(\n    from var(--cinder-accent-solid) calc(l + 0.05) calc(c - 0.03) h\n  )',
       '--cinder-accent-solid-active': 'oklch(from var(--cinder-accent-solid) calc(l - 0.15) c h)',
       '--cinder-accent-solid-active-on-fill':
         'oklch(from var(--cinder-accent-solid) calc(l - 0.11) c h)',

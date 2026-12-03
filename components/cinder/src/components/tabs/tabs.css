@@ -70,6 +70,9 @@
      * to, so the scrollport keeps the fade's width clear: a focused tab is never under the fade. */
     --_cinder-scroll-fade-color: var(--cinder-surface);
     scroll-padding-inline-end: var(--cinder-space-6);
+    /* A strip that scrolls settles with a tab at its leading edge, never half a label. Proximity,
+       not mandatory, so a short drag near the end still reaches the last tab. */
+    scroll-snap-type: inline proximity;
   }
 
   .cinder-tab-list[data-cinder-orientation='horizontal'] {
@@ -104,6 +107,7 @@
     align-items: center;
     gap: var(--cinder-space-2);
     white-space: nowrap;
+    scroll-snap-align: start;
     border-radius: var(--cinder-radius-sm) var(--cinder-radius-sm) 0 0;
     transition:
       color var(--cinder-duration-fast) var(--cinder-ease-standard),
@@ -138,6 +142,13 @@
       color: var(--cinder-text-default);
       background: var(--cinder-surface-hover);
     }
+  }
+
+  /* Pressed: the tab takes the pressed surface and moves down one pixel. Outside the hover query,
+     so a tap shows it too. */
+  .cinder-tab:active:not([data-cinder-disabled]) {
+    background: var(--cinder-surface-pressed);
+    translate: 0 1px;
   }
 
   /* Vertical tab radius — override the horizontal top-rounded/bottom-square

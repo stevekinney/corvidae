@@ -211,7 +211,7 @@
     padding-block: calc(var(--cinder-space-2) + 1px) calc(var(--cinder-space-2) - 1px);
     padding-inline: var(--cinder-space-2);
     color: var(--cinder-text-muted);
-    font-size: 0.71875rem;
+    font-size: var(--cinder-text-xs);
     font-weight: var(--cinder-font-semibold);
     line-height: 1rem;
   }

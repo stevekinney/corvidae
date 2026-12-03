@@ -166,7 +166,7 @@ describe('light code-block contrast (inset well, owner 2026-11-16)', () => {
   });
 });
 
-describe('dark code-block contrast (COR-2308 inset at 21%)', () => {
+describe('dark code-block contrast (inset at 22.5%)', () => {
   // The code-block ground is `--cinder-surface-inset` in the dark arm (code-block.css), which the
   // design moved from 11% to 18% lightness (COR-2010) and COR-2308's neutral ladder lifts to 21%
   // (hue 265, chroma 0.012). Shiki's `github-dark` token colors were chosen against a near-black
@@ -175,8 +175,9 @@ describe('dark code-block contrast (COR-2308 inset at 21%)', () => {
   const inset = surfaceInset.dark;
   const insetLuminance = wcagLuminance(inset);
 
-  it('the dark inset is the 21% band the neutral ladder draws', () => {
-    expect(inset.l).toBeCloseTo(0.21, 5);
+  // Owner, 2026-12-03: the brighter dark ladder puts the inset at 22.5%.
+  it('the dark inset is the 22.5% band the dark ladder draws', () => {
+    expect(inset.l).toBeCloseTo(0.225, 5);
   });
 
   it('every github-dark token color clears AA text on the dark inset', () => {

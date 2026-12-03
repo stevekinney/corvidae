@@ -54,6 +54,8 @@ In attached and detached horizontal controls, an idle disabled option pairs disa
 
 `overflow="select"` keeps every option on screen when the segments are wider than the room the control has, such as four long choices on a phone. The control then draws the same options as a `Select` with the same accessible name, the same value and the same change callback, and returns to the strip when the room is there again. The strip stays in the document, out of sight and out of reach (`aria-hidden`, `inert`), so the control knows how wide the segments are by themselves and the choice never flips back and forth on its own: it measures the strip against the room its parent gives it, and showing the Select changes neither. It applies to a single-choice `radiogroup`; a tab list, a navigation and a multiple selection ignore it, because each is something a Select does not hold. Without the prop (`scroll`, the default) a control that does not fit scrolls sideways, as before.
 
+`overflow="grid"` is for a choice of many short options, such as seven weekdays or five review states. When the segments do not fit, the control stays a segmented control and wraps: the track takes the full width and lays the options out in equal columns of at least 104px, as many as fit, so a phone shows two or three rows instead of a tall radio list. It is one row again when the room fits the options.
+
 ```svelte
 <script lang="ts">
   import { Segment, SegmentedControl } from '@lostgradient/cinder';

@@ -242,4 +242,12 @@
     color: var(--cinder-text-muted);
     text-align: end;
   }
+
+  /* 16px on a touch screen, so a phone browser does not zoom the page on focus (see Input). */
+  @media (pointer: coarse) {
+    .cinder-textarea,
+    .cinder-textarea[data-cinder-variant='code'] {
+      font-size: var(--cinder-text-lg);
+    }
+  }
 }

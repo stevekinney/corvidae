@@ -298,14 +298,23 @@
     gap: var(--cinder-space-2);
   }
 
+  /* A row is flat (owner, 2026-12-03): no drawn border and no raised face, so a group of choices
+     inside a card is never a stack of boxes in a box. The radio mark and a soft accent tint on the
+     chosen row mark the choice. The border stays in the box, transparent, so the invalid edge and
+     the forced-colors edges below appear without moving the row. */
   .cinder-radio-group[data-variant='card'] .cinder-radio-row {
-    border: 1px solid var(--cinder-control-border);
+    border: 1px solid transparent;
     border-radius: var(--cinder-radius-md);
     padding: var(--cinder-space-3);
-    background: var(--cinder-surface-raised);
+    background: transparent;
     transition:
       border-color var(--cinder-duration-fast) var(--cinder-ease-standard),
       background var(--cinder-duration-fast) var(--cinder-ease-standard);
+  }
+
+  .cinder-radio-group[data-variant='card']
+    .cinder-radio-row:active:not(.cinder-radio-row--disabled) {
+    translate: 0 1px;
   }
 
   /* Sticky-hover suppression on touch: wrap hover-only chrome so it doesn't
@@ -313,15 +322,14 @@
  * exclusion replaces a separate reset rule for disabled cards. */
   @media (hover: hover) {
     .cinder-radio-group[data-variant='card']
-      .cinder-radio-row:hover:not(.cinder-radio-row--disabled) {
-      border-color: var(--cinder-control-border-hover);
+      .cinder-radio-row:hover:not(.cinder-radio-row--disabled):not(.cinder-radio-row--checked) {
+      background: var(--cinder-surface-hover);
     }
   }
 
-  /* Selection reinforcement — NOT the sole indicator. */
+  /* Selection reinforcement — NOT the sole indicator: the filled radio mark is. */
   .cinder-radio-group[data-variant='card'] .cinder-radio-row--checked {
-    border-color: var(--cinder-accent-solid);
-    background: var(--cinder-surface-raised);
+    background: color-mix(in oklch, var(--cinder-accent-solid) 10%, transparent);
   }
 
   /* Invalid state on the card surface. Driven by the row's modifier class. */
@@ -331,8 +339,7 @@
 
   /* Disabled card — driven by the row's modifier class. */
   .cinder-radio-group[data-variant='card'] .cinder-radio-row--disabled {
-    background: var(--cinder-control-background-disabled);
-    border-color: var(--cinder-control-border-disabled);
+    background: transparent;
     cursor: not-allowed;
   }
 

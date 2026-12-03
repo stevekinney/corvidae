@@ -135,17 +135,17 @@ Chat exposes `--cinder-chat-font-size` on its root as a scoped, inheritable base
 | --- | --- | --- |
 | `--cinder-font-sans` | `system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif` | Default UI font stack. |
 | `--cinder-font-mono` | `ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace` | Monospace font stack for code surfaces. |
-| `--cinder-text-2xs` | `0.6875rem` | Smallest font size (11px). |
+| `--cinder-text-2xs` | `0.75rem` | Smallest font size. The scale has six sizes (12, 13, 14, 16, 24, 30; owner, 2026-12-03), so this is xs's 12px, where it was 11px. |
 | `--cinder-text-xs` | `0.75rem` | Extra-small font size (12px). |
 | `--cinder-text-sm` | `0.8125rem` | Small font size (13px). |
 | `--cinder-text-base` | `0.875rem` | Base body font size (14px). |
-| `--cinder-text-md` | `0.9375rem` | Medium font size; the button ladder step between base and lg (15px). |
+| `--cinder-text-md` | `1rem` | Medium font size; the button ladder's large step. One of the six-size scale's aliases: lg's 16px, where it was 15px. |
 | `--cinder-text-lg` | `1rem` | Large font size (16px). |
-| `--cinder-text-xl` | `1.125rem` | Extra-large font size (18px). |
-| `--cinder-text-2xl` | `1.25rem` | 2xl font size (20px). |
+| `--cinder-text-xl` | `1rem` | Extra-large font size. One of the six-size scale's aliases: lg's 16px, where it was 18px. |
+| `--cinder-text-2xl` | `1.5rem` | 2xl font size. One of the six-size scale's aliases: 3xl's 24px, where it was 20px. |
 | `--cinder-text-3xl` | `1.5rem` | 3xl font size (24px). |
 | `--cinder-text-4xl` | `1.875rem` | 4xl font size (30px). |
-| `--cinder-text-5xl` | `2.25rem` | 5xl font size (36px). |
+| `--cinder-text-5xl` | `1.875rem` | 5xl font size. One of the six-size scale's aliases: 4xl's 30px, the display size, where it was 36px. |
 | `--cinder-leading-none` | `1` | No extra line height. |
 | `--cinder-leading-tight` | `1.15` | Tight line height for headings. |
 | `--cinder-leading-heading` | `1.2` | Heading line height (1.2), for headings set at the heading type role. |
@@ -159,8 +159,8 @@ Chat exposes `--cinder-chat-font-size` on its root as a scoped, inheritable base
 | `--cinder-font-normal` | `400` | Normal font weight. |
 | `--cinder-font-medium` | `500` | Medium font weight. |
 | `--cinder-font-semibold` | `600` | Semibold font weight. |
-| `--cinder-font-heading` | `650` | Heading font weight (650), between semibold and bold, for headings set at the heading type role. |
-| `--cinder-font-bold` | `700` | Bold font weight. |
+| `--cinder-font-heading` | `600` | Heading font weight. The scale has three weights (400, 500, 600; owner, 2026-12-03), so this is semibold's 600 under the heading role's name, where it was 650. |
+| `--cinder-font-bold` | `600` | Bold font weight. The scale has three weights (400, 500, 600; owner, 2026-12-03), so this is semibold's 600, where it was 700. |
 | `--cinder-type-tab-size` | `2` | Tab width for monospace/code surfaces (`variant="code"` on Input/Textarea, CodeBlock). Tab characters render as this many spaces' worth. |
 | `--cinder-touch-target-min` | `44px` | Minimum touch target size. |
 | `--cinder-list-row-min-height` | `0px` | Minimum block size of a list row (StackedListItem, DataList rows). Zero by default so a row is as tall as its content; a coarse pointer (`@media (pointer: coarse)`) raises it to `touch.target.min` (44px) so a row is never smaller than a touch target. Emitted as `0px` so it stays a length in `min-height`. |
@@ -230,13 +230,13 @@ Background and surface tokens for the three core elevations — page background,
 
 | Token | Default | Description |
 | --- | --- | --- |
-| `--cinder-surface-canvas` | `light-dark(oklch(100% 0 255), oklch(14.5% 0.022 265))` | Page canvas background, distinct from `surface.base` (a card body). Light mode is a white page (owner decision, 2026-11-25, COR-2697: "I am tired of the drab Cinder background"), the same white as the surface and raised (1.000), above the inset well (0.955); it supersedes the 2026-11-15 and 2026-11-19 grey-page decisions. White panels part from the white page by the quiet structural hairline (`border`, owner: "Quiet hairline, ~1.4:1"), drawn in light only through the private `--_cinder-page-edge`. Dark mode builds up from the canvas (0.145) through the surface (0.185) and the inset (0.210) to raised (0.235), so it parts by fill and draws no page edge. |
+| `--cinder-surface-canvas` | `light-dark(oklch(100% 0 255), oklch(15.5% 0.05 282))` | Page canvas background, distinct from `surface.base` (a card body). Light mode is a white page (owner decision, 2026-11-25, COR-2697: "I am tired of the drab Cinder background"), the same white as the surface and raised (1.000), above the inset well (0.955); it supersedes the 2026-11-15 and 2026-11-19 grey-page decisions. White panels part from the white page by the quiet structural hairline (`border`, owner: "Quiet hairline, ~1.4:1"), drawn in light only through the private `--_cinder-page-edge`. Dark mode builds up from the canvas (0.145) through the surface (0.185) and the inset (0.210) to raised (0.235), so it parts by fill and draws no page edge. |
 | `--cinder-surface-translucent` | `color-mix(in oklch, var(--cinder-surface-canvas) 90%, transparent)` | The canvas at 90%, for a header or bar that content scrolls under, drawn with a backdrop blur (`.cinder-translucent-surface`; AppBar keeps its own 82% mix), and opaque canvas where the platform cannot blur or `prefers-reduced-transparency` is set. The 90% is the least the canvas can keep so that the body and status text on it hold 4.5:1 over the worst backdrop, pure black or pure white, in both themes (`translucent-surface-contrast.test.ts`). |
-| `--cinder-surface` | `light-dark(oklch(100% 0 255), oklch(18.5% 0.024 265))` | Default semantic surface. Theme modifiers provide its dark value. |
-| `--cinder-surface-raised` | `light-dark(oklch(100% 0 255), oklch(23.5% 0.028 265))` | Elevated semantic surface. Theme modifiers provide its dark value. |
-| `--cinder-surface-inset` | `light-dark(oklch(95.5% 0.002 265), oklch(21% 0.026 265))` | Sunken region inside a card body (code blocks, wells, recessed sub-regions, header bands, day bands, tracks). The light arm is a neutral grey (chroma 0.002), so a well never reads blue. The dark arm sits at 21% lightness, between the surface (18.5%) and raised (23.5%), so a band or a code header steps up from the surface it sits on instead of reading as a hole. |
-| `--cinder-surface-hover` | `light-dark( color-mix(in oklch, var(--cinder-surface), var(--cinder-accent-solid) 7%), color-mix(in oklch, var(--cinder-surface), oklch(100% 0 none) 8%) )` | Hover state of the default surface. Light mode washes toward the accent rather than darkening toward black: once the light ramp is anchored at white, its four resting tiers occupy only 0.040 lightness points, so a proportional lightness-only mix would be wider than the whole ramp it has to stay clear of. A light-mode hover that washes toward the brand accent separates by chroma and hue as well, staying legible at a lightness step small enough to fit the ramp. |
-| `--cinder-surface-pressed` | `light-dark( color-mix(in oklch, var(--cinder-surface), var(--cinder-accent-solid) 12%), color-mix(in oklch, var(--cinder-surface), oklch(100% 0 none) 12%) )` | Pressed state of the default surface. Same accent-wash rationale as `surface.hover`, at a stronger mix percentage. |
+| `--cinder-surface` | `light-dark(oklch(100% 0 255), oklch(20% 0.055 282))` | Default semantic surface. Theme modifiers provide its dark value. |
+| `--cinder-surface-raised` | `light-dark(oklch(100% 0 255), oklch(25% 0.065 282))` | Elevated semantic surface. Theme modifiers provide its dark value. |
+| `--cinder-surface-inset` | `light-dark(oklch(95.5% 0.002 265), oklch(22.5% 0.06 282))` | Sunken region inside a card body (code blocks, wells, recessed sub-regions, header bands, day bands, tracks). The light arm is a neutral grey (chroma 0.002), so a well never reads blue. The dark arm sits at 21% lightness, between the surface (18.5%) and raised (23.5%), so a band or a code header steps up from the surface it sits on instead of reading as a hole. |
+| `--cinder-surface-hover` | `light-dark( color-mix(in oklch, var(--cinder-surface), var(--cinder-accent-solid) 7%), oklch(from var(--cinder-surface) calc(l + 0.075) calc(c + 0.015) h) )` | Hover state of the default surface. Light mode washes toward the accent rather than darkening toward black: once the light ramp is anchored at white, its four resting tiers occupy only 0.040 lightness points, so a proportional lightness-only mix would be wider than the whole ramp it has to stay clear of. A light-mode hover that washes toward the brand accent separates by chroma and hue as well, staying legible at a lightness step small enough to fit the ramp. |
+| `--cinder-surface-pressed` | `light-dark( color-mix(in oklch, var(--cinder-surface), var(--cinder-accent-solid) 12%), oklch(from var(--cinder-surface) calc(l + 0.11) calc(c + 0.02) h) )` | Pressed state of the default surface. Same accent-wash rationale as `surface.hover`, at a stronger mix percentage. |
 | `--cinder-surface-raised-hover` | `light-dark( color-mix(in oklch, var(--cinder-surface-raised), var(--cinder-accent-solid) 7%), color-mix(in oklch, var(--cinder-surface-raised), oklch(100% 0 none) 2.5%) )` | Hover state of the raised surface. Light mode washes toward the accent; dark mode mixes toward white. |
 | `--cinder-surface-raised-pressed` | `light-dark( color-mix(in oklch, var(--cinder-surface-raised), var(--cinder-accent-solid) 12%), color-mix(in oklch, var(--cinder-surface-raised), oklch(100% 0 none) 6%) )` | Pressed state of the raised surface. Light mode washes toward the accent; dark mode mixes toward white. |
 | `--cinder-surface-upcoming-marker` | `light-dark(var(--cinder-surface-inset), var(--cinder-surface))` | Upcoming step marker background. Keeps the inset treatment in light mode (surface-inset is visibly recessed vs surface), and uses the surface in dark mode, which steps up from the 14.5% canvas a marker is drawn on (18.5%) and stays below the inset bands and raised cards around it. |
@@ -262,11 +262,11 @@ Foreground colors keyed to readability against the surface tokens. `--cinder-tex
 
 | Token | Default | Description |
 | --- | --- | --- |
-| `--cinder-text-default` | `light-dark(oklch(17% 0.018 245), oklch(95% 0.01 265))` | Default body text color: near-black in light mode (owner, 2026-11-19). |
-| `--cinder-text-muted` | `light-dark(oklch(44% 0.01 265), oklch(78% 0.01 265))` | Muted (secondary) text color. |
-| `--cinder-text-subtle` | `light-dark(oklch(47% 0.01 265), oklch(68% 0.01 265))` | Subtle (tertiary) text color. It holds 4.5:1 on every surface it is drawn on, the selected row's fill included, in both themes (`text-on-surface-contrast.test.ts`). |
-| `--cinder-text-disabled` | `light-dark(oklch(52% 0.01 245), oklch(64% 0.02 265))` | Disabled text color. Clears the 3:1 UI floor in both themes even though disabled controls are exempt from WCAG text contrast; a disabled control still has to be visible as a control. |
-| `--cinder-fill-disabled` | `light-dark(oklch(86% 0.006 255), oklch(30% 0.015 265))` | Neutral fill for disabled solid controls (disabled-checked checkbox/radio) so they stop misusing `text.disabled` (a text-lightness token) as an assertive fill. The glyph on top must use `text.disabled`, not `accent.contrast`: accent-contrast is dark ink in both arms and would be near-invisible on the dark-arm fill. |
+| `--cinder-text-default` | `light-dark(oklch(17% 0.018 245), oklch(97% 0.015 282))` | Default body text color: near-black in light mode (owner, 2026-11-19). |
+| `--cinder-text-muted` | `light-dark(oklch(44% 0.01 265), oklch(84% 0.045 282))` | Muted (secondary) text color. |
+| `--cinder-text-subtle` | `light-dark(oklch(47% 0.01 265), oklch(74% 0.055 282))` | Subtle (tertiary) text color. It holds 4.5:1 on every surface it is drawn on, the selected row's fill included, in both themes (`text-on-surface-contrast.test.ts`). |
+| `--cinder-text-disabled` | `light-dark(oklch(52% 0.01 245), oklch(66% 0.04 282))` | Disabled text color. Clears the 3:1 UI floor in both themes even though disabled controls are exempt from WCAG text contrast; a disabled control still has to be visible as a control. |
+| `--cinder-fill-disabled` | `light-dark(oklch(86% 0.006 255), oklch(30% 0.04 282))` | Neutral fill for disabled solid controls (disabled-checked checkbox/radio) so they stop misusing `text.disabled` (a text-lightness token) as an assertive fill. The glyph on top must use `text.disabled`, not `accent.contrast`: accent-contrast is dark ink in both arms and would be near-invisible on the dark-arm fill. |
 | `--cinder-terminal-ansi-black` | `light-dark(oklch(25% 0 0), oklch(82% 0 0))` |  |
 | `--cinder-terminal-ansi-red` | `light-dark(oklch(42% 0.16 25), oklch(72% 0.14 25))` |  |
 | `--cinder-terminal-ansi-green` | `light-dark(oklch(38% 0.13 145), oklch(72% 0.13 145))` |  |
@@ -300,11 +300,11 @@ Foreground colors keyed to readability against the surface tokens. `--cinder-tex
 | `--cinder-border-control` | `light-dark(color-mix(in oklch, var(--cinder-border-ink), transparent 50%), color-mix(in oklch, var(--cinder-border-ink), transparent 62%))` | Control boundary: the resting edge of every text-entry control and bordered button. A 50% alpha step over `border.ink` in light (owner decision, 2026-11-19, light mode read faded; it was 32%): heavier than every structural tier so a control reads as the interactive thing, and at or above WCAG 1.4.11's 3:1 on the canvas and every panel (`text-on-surface-contrast.test.ts`). In dark it is a 38% step (owner decision, 2026-11-17: controls only), which reads 3.4:1 or better on the raised surface a control paints, resting and hovered, so a dark input, composer or secondary button has an edge that clears 3:1 while structural borders stay quiet. Under `prefers-contrast: more` it becomes `border.contrast`, which clears 3:1. Never fill an indicator with it, and never draw a control that is only its edge with it: an unchecked checkbox, an unselected radio, and an indicator with no other boundary use `border.contrast`. |
 | `--cinder-border-control-quiet` | `light-dark(color-mix(in oklch, var(--cinder-border-ink), transparent 52%), color-mix(in oklch, var(--cinder-border-ink), transparent 64%))` | Opt-in resting control boundary for an outlined control in a dense settings surface. A 48% alpha step over `border.ink` in light and a 36% step in dark: quieter than `border.control`, but measured at 3:1 or higher against both adjacent General settings surfaces (COR-2823). It is not a default tier. Hover, keyboard focus, invalid, disabled, and `prefers-contrast: more` keep their established treatments. |
 | `--cinder-border-control-hover` | `light-dark(color-mix(in oklch, var(--cinder-border-ink), transparent 40%), color-mix(in oklch, var(--cinder-border-ink), transparent 56%))` | Hovered control boundary, one step heavier than `border.control`. A 60% alpha step over `border.ink` in light, 44% in dark; becomes `border.contrast.hover` under `prefers-contrast: more`. |
-| `--cinder-border-contrast` | `light-dark(color-mix(in oklch, var(--cinder-border-ink), transparent 34%), oklch(64% 0.03 265))` | The neutral edge that clears WCAG 1.4.11's 3:1 against every surface a control sits on. It does two jobs: it is what `border.control` becomes under `prefers-contrast: more`, it is the edge of a control that is nothing but its edge (an unchecked checkbox, an unselected radio), and it fills neutral indicators that have no other boundary (a toggle's off track, a slider's rail, a drag handle, an empty rating star), which must stay visible on their own. Light arm: a 66% alpha step over `border.ink` (the ink at 34% transparency), above the 50% light control edge so `prefers-contrast: more` still means a heavier edge. Dark arm: the opaque oklch(64% .03 265), which reads about 5.5:1 on the surfaces; it sits above the 38% dark control edge so `prefers-contrast: more` still means a heavier edge, and the contrast pairs hold it above the 3:1 floor on `surface.raised`. |
+| `--cinder-border-contrast` | `light-dark(color-mix(in oklch, var(--cinder-border-ink), transparent 34%), oklch(66% 0.05 282))` | The neutral edge that clears WCAG 1.4.11's 3:1 against every surface a control sits on. It does two jobs: it is what `border.control` becomes under `prefers-contrast: more`, it is the edge of a control that is nothing but its edge (an unchecked checkbox, an unselected radio), and it fills neutral indicators that have no other boundary (a toggle's off track, a slider's rail, a drag handle, an empty rating star), which must stay visible on their own. Light arm: a 66% alpha step over `border.ink` (the ink at 34% transparency), above the 50% light control edge so `prefers-contrast: more` still means a heavier edge. Dark arm: the opaque oklch(64% .03 265), which reads about 5.5:1 on the surfaces; it sits above the 38% dark control edge so `prefers-contrast: more` still means a heavier edge, and the contrast pairs hold it above the 3:1 floor on `surface.raised`. |
 | `--cinder-border-contrast-hover` | `light-dark(color-mix(in oklch, var(--cinder-border-ink), transparent 24%), color-mix(in oklch, var(--cinder-border-ink), transparent 42%))` | Hovered form of `border.contrast`, one step heavier. A 76% alpha step over `border.ink` in light, 58% in dark; clears 3:1 against every supported surface. |
-| `--cinder-border-faint` | `light-dark(oklch(88.5% 0.004 255), oklch(33% 0.03 265))` | Decorative-only hairline. Never use as a control boundary: it is intentionally below the WCAG 1.4.11 3:1 non-text threshold. |
-| `--cinder-toggle-track-off-resting` | `light-dark(var(--cinder-border-contrast), oklch(58% 0.02 265))` | Toggle track color in the off, resting state. The track is the switch's only visible shape, so the light arm is the 3:1 tier (`border.contrast`); the dark arm raises lightness for >=3:1 shape contrast against the surface. |
-| `--cinder-toggle-track-off-hover-resting` | `light-dark(var(--cinder-border-contrast-hover), oklch(64% 0.02 265))` | Toggle track color in the off state on hover: `border.contrast.hover` in the light arm, one step heavier than `off-resting`. |
+| `--cinder-border-faint` | `light-dark(oklch(88.5% 0.004 255), oklch(35% 0.06 282))` | Decorative-only hairline. Never use as a control boundary: it is intentionally below the WCAG 1.4.11 3:1 non-text threshold. |
+| `--cinder-toggle-track-off-resting` | `light-dark(var(--cinder-border-contrast), oklch(60% 0.04 282))` | Toggle track color in the off, resting state. The track is the switch's only visible shape, so the light arm is the 3:1 tier (`border.contrast`); the dark arm raises lightness for >=3:1 shape contrast against the surface. |
+| `--cinder-toggle-track-off-hover-resting` | `light-dark(var(--cinder-border-contrast-hover), oklch(66% 0.04 282))` | Toggle track color in the off state on hover: `border.contrast.hover` in the light arm, one step heavier than `off-resting`. |
 
 <!-- END GENERATED TOKEN TABLE -->
 
@@ -365,11 +365,11 @@ The brand color and its derivatives. `hover` and `active` are computed from `--c
 
 | Token | Default | Description |
 | --- | --- | --- |
-| `--cinder-accent-solid` | `light-dark(oklch(52% 0.24 272), oklch(72% 0.14 270))` | Brand accent fill color. |
-| `--cinder-accent-contrast` | `light-dark(oklch(100% 0 0), oklch(15% 0.035 270))` | Label color for solid accent fills. Light arm flips to white (the indigo fill is dark enough); dark arm keeps dark ink against the bright dark-mode fill. |
-| `--cinder-accent-text` | `light-dark(oklch(45% 0.22 270), oklch(72% 0.14 270))` | Accent used as text/icon on light surfaces. The light-mode fill accent (L=0.52) reads as a foreground at 5.4:1 on the inset surface, which clears AA with little to spare, so this dedicated, slightly darker foreground token stays necessary for comfortable link/icon legibility. The dark arm matches the dark-mode accent fill. |
+| `--cinder-accent-solid` | `light-dark(oklch(52% 0.24 272), oklch(72% 0.155 290))` | Brand accent fill color. |
+| `--cinder-accent-contrast` | `light-dark(oklch(100% 0 0), var(--cinder-surface-canvas))` | Label color for solid accent fills. Light arm flips to white (the indigo fill is dark enough); dark arm keeps dark ink against the bright dark-mode fill. |
+| `--cinder-accent-text` | `light-dark(oklch(45% 0.22 270), oklch(82% 0.095 290))` | Accent used as text/icon on light surfaces. The light-mode fill accent (L=0.52) reads as a foreground at 5.4:1 on the inset surface, which clears AA with little to spare, so this dedicated, slightly darker foreground token stays necessary for comfortable link/icon legibility. The dark arm matches the dark-mode accent fill. |
 | `--cinder-accent-text-hover` | `oklch(from var(--cinder-accent-text) calc(l - 0.08) c h)` | Hover step for text/icon links, derived as a darker step of `accent.text` (not the bright fill-derived `accent.solid.hover`, which is lighter than the resting text color and drops below WCAG AA on near-white). |
-| `--cinder-accent-solid-hover` | `oklch(from var(--cinder-accent-solid) calc(l - 0.08) c h)` | Hover step for solid accent fills, derived as a darker step of `accent.solid` (l - 0.08, c and h held constant). |
+| `--cinder-accent-solid-hover` | `light-dark(oklch(from var(--cinder-accent-solid) calc(l - 0.08) c h), oklch(from var(--cinder-accent-solid) calc(l + 0.05) calc(c - 0.03) h))` | Hover step for solid accent fills, derived as a darker step of `accent.solid` (l - 0.08, c and h held constant). |
 | `--cinder-accent-solid-active` | `oklch(from var(--cinder-accent-solid) calc(l - 0.15) c h)` | Active/pressed step for solid accent fills, derived as a darker step of `accent.solid` (l - 0.15, c and h held constant). |
 | `--cinder-accent-solid-active-on-fill` | `oklch(from var(--cinder-accent-solid) calc(l - 0.11) c h)` | Pressed fill for solid accent surfaces that carry the `accent.contrast` label (primary Button, FloatingAction). Kept distinct from `accent.solid.active` so label-bearing and non-label consumers can diverge if ever needed. |
 
@@ -406,19 +406,19 @@ Single-value status tokens for solid fills like badges and dot indicators. For s
 
 | Token | Default | Description |
 | --- | --- | --- |
-| `--cinder-status-info-solid` | `light-dark(oklch(55% 0.122 238), oklch(78% 0.13 230))` | Info status fill color. |
-| `--cinder-status-success-solid` | `light-dark(oklch(60% 0.174 148), oklch(78% 0.14 145))` | Success status fill color. |
-| `--cinder-status-warning-solid` | `light-dark(oklch(79% 0.167 75), oklch(82% 0.156 75))` | Warning status fill color. |
-| `--cinder-status-danger-solid` | `light-dark(oklch(57% 0.23 27), oklch(67% 0.19 27))` | Danger status fill color. |
+| `--cinder-status-info-solid` | `light-dark(oklch(55% 0.122 238), oklch(74% 0.15 235))` | Info status fill color. |
+| `--cinder-status-success-solid` | `light-dark(oklch(60% 0.174 148), oklch(76% 0.17 150))` | Success status fill color. |
+| `--cinder-status-warning-solid` | `light-dark(oklch(79% 0.167 75), oklch(82% 0.16 80))` | Warning status fill color. |
+| `--cinder-status-danger-solid` | `light-dark(oklch(57% 0.23 27), oklch(70% 0.19 25))` | Danger status fill color. |
 | `--cinder-status-danger-contrast` | `light-dark(oklch(100% 0 0), oklch(12% 0.02 25))` | Label color for solid danger fills. Dark-mode danger is ~72% lightness; pure white fails WCAG AA on it, so the dark arm uses a near-black ink instead. |
-| `--cinder-status-danger-solid-hover` | `light-dark(oklch(49% 0.201 27), oklch(61% 0.19 27))` | Hover step for solid danger fills, explicitly authored and fitted to the in-gamut chroma maximum at this lightness. |
-| `--cinder-status-danger-solid-active` | `light-dark(oklch(42% 0.173 27), oklch(59% 0.18 27))` | Active/pressed step for solid danger fills. The dark arm sits at L 59%, the darkest step at which `status.danger.contrast` still clears 4.5:1 (4.53:1); 56% would read 3.99:1. |
-| `--cinder-status-info-solid-hover` | `light-dark(oklch(47% 0.105 238), oklch(70% 0.13 230))` | Hover step for solid info fills. |
-| `--cinder-status-info-solid-active` | `light-dark(oklch(40% 0.09 238), oklch(62% 0.12 230))` | Active/pressed step for solid info fills. |
-| `--cinder-status-success-solid-hover` | `light-dark(oklch(64% 0.174 148), oklch(70% 0.14 145))` | Hover step for solid success fills. |
-| `--cinder-status-success-solid-active` | `light-dark(oklch(68% 0.174 148), oklch(62% 0.14 145))` | Active/pressed step for solid success fills. |
-| `--cinder-status-warning-solid-hover` | `light-dark(oklch(71% 0.15 75), oklch(74% 0.156 75))` | Hover step for solid warning fills. |
-| `--cinder-status-warning-solid-active` | `light-dark(oklch(64% 0.135 75), oklch(66% 0.13 75))` | Active/pressed step for solid warning fills. |
+| `--cinder-status-danger-solid-hover` | `light-dark(oklch(49% 0.201 27), oklch(64% 0.2 25))` | Hover step for solid danger fills, explicitly authored and fitted to the in-gamut chroma maximum at this lightness. |
+| `--cinder-status-danger-solid-active` | `light-dark(oklch(42% 0.173 27), oklch(62% 0.2 25))` | Active/pressed step for solid danger fills. The dark arm sits at L 59%, the darkest step at which `status.danger.contrast` still clears 4.5:1 (4.53:1); 56% would read 3.99:1. |
+| `--cinder-status-info-solid-hover` | `light-dark(oklch(47% 0.105 238), oklch(66% 0.14 235))` | Hover step for solid info fills. |
+| `--cinder-status-info-solid-active` | `light-dark(oklch(40% 0.09 238), oklch(58% 0.12 235))` | Active/pressed step for solid info fills. |
+| `--cinder-status-success-solid-hover` | `light-dark(oklch(64% 0.174 148), oklch(68% 0.17 150))` | Hover step for solid success fills. |
+| `--cinder-status-success-solid-active` | `light-dark(oklch(68% 0.174 148), oklch(60% 0.16 150))` | Active/pressed step for solid success fills. |
+| `--cinder-status-warning-solid-hover` | `light-dark(oklch(71% 0.15 75), oklch(74% 0.15 80))` | Hover step for solid warning fills. |
+| `--cinder-status-warning-solid-active` | `light-dark(oklch(64% 0.135 75), oklch(66% 0.135 80))` | Active/pressed step for solid warning fills. |
 | `--cinder-status-warning-indicator` | `light-dark(var(--cinder-status-warning-solid-active), var(--cinder-status-warning-solid))` | Fill of a lone warning indicator: a status dot, a rail count dot, an attention dot, anything that is the only sign of the warning and carries no text. WCAG 1.4.11 holds it to 3:1 against every surface it sits on. `status.warning.solid` is a bright amber at about 1.9:1 on the light surfaces, which is right for a filled button or band but not for a dot, so the light arm is the darker `solid.active` step (3.0:1 or better on the canvas, the surface, raised and the inset). The dark arm is `status.warning.solid` itself, about 10:1 on the dark surfaces. |
 | `--cinder-status-success-contrast` | `light-dark(oklch(15% 0.03 148), oklch(15% 0.03 145))` | Label color for solid success fills. |
 | `--cinder-status-warning-contrast` | `light-dark(oklch(22% 0.05 70), oklch(20% 0.04 75))` | Label color for solid warning fills. |
@@ -450,11 +450,11 @@ Foreground / background / border triples for soft tinted surfaces. Use these in 
 | `--cinder-status-danger-background` | `light-dark(oklch(95% 0.025 25), color-mix(in oklab, var(--cinder-status-danger-solid) 20%, oklch(from var(--cinder-surface) l 0 h)))` | Soft danger-tinted surface background. |
 | `--cinder-status-danger-text` | `light-dark(oklch(49% 0.201 27), oklch(76% 0.14 25))` | Foreground color on the soft danger surface. |
 | `--cinder-status-danger-border` | `light-dark(oklch(80% 0.06 25), oklch(62% 0.17 25))` | Border color on the soft danger surface. |
-| `--cinder-status-neutral-background` | `light-dark(oklch(94.5% 0.004 255), oklch(26.8% 0.012 265))` | Soft neutral-tinted surface background. Neutral retains the status-triple shape so components never need ad hoc surface mixing for the default variant. |
+| `--cinder-status-neutral-background` | `light-dark(oklch(94.5% 0.004 255), oklch(28.5% 0.065 282))` | Soft neutral-tinted surface background. Neutral retains the status-triple shape so components never need ad hoc surface mixing for the default variant. |
 | `--cinder-status-neutral-text` | `var(--cinder-text-default)` | Foreground color on the soft neutral surface. |
 | `--cinder-status-neutral-border` | `var(--cinder-border)` | Border color on the soft neutral surface. |
-| `--cinder-accent-background` | `light-dark(color-mix(in oklch, var(--cinder-accent-solid), var(--cinder-surface) 88%), color-mix(in oklab, var(--cinder-accent-solid) 20%, oklch(from var(--cinder-surface) l 0 h)))` | Soft accent-tinted background: mixed 88% toward the current surface in light, and in dark 20% of the accent over the surface's grey, as the status backgrounds are, so the fill still reads as a pill on a raised surface. |
-| `--cinder-selected-background` | `light-dark(color-mix(in oklch, var(--cinder-accent-solid), var(--cinder-surface) 78%), var(--cinder-accent-background))` | Fill of the one selected row in a list or a navigation column: the current page in a vertical NavigationItem (the sidebar and the settings sub-navigation) and the selected StackedListItem (the row open in the detail beside it). Its label stays the default text colour, because accent text is for actions and links. In light mode it is the accent mixed 22% into the surface, a real filled state a clear step from the white panel (owner, 2026-11-19: the soft 12% tint read as a thin outline on a faded page); in dark mode it is the soft accent background. |
+| `--cinder-accent-background` | `light-dark(color-mix(in oklch, var(--cinder-accent-solid), var(--cinder-surface) 88%), color-mix(in oklch, var(--cinder-accent-solid) 20%, var(--cinder-surface)))` | Soft accent-tinted background: mixed 88% toward the current surface in light, and in dark 20% of the accent over the surface itself (owner, 2026-12-03: a brighter dark), so the fill still reads as a pill on a raised surface. |
+| `--cinder-selected-background` | `light-dark(color-mix(in oklch, var(--cinder-accent-solid), var(--cinder-surface) 78%), color-mix(in oklch, var(--cinder-accent-solid) 22%, var(--cinder-surface)))` | Fill of the one selected row in a list or a navigation column: the current page in a vertical NavigationItem (the sidebar and the settings sub-navigation) and the selected StackedListItem (the row open in the detail beside it). Its label stays the default text colour, because accent text is for actions and links. In light mode it is the accent mixed 22% into the surface, a real filled state a clear step from the white panel (owner, 2026-11-19: the soft 12% tint read as a thin outline on a faded page); in dark mode it is the accent mixed 22% into the surface too (owner, 2026-12-03). |
 | `--cinder-accent-border` | `color-mix(in oklch, var(--cinder-accent-solid), transparent 60%)` | Soft accent-tinted border, the accent color mixed 60% toward transparent. |
 | `--cinder-status-info-muted` | `oklch( from color-mix(in oklab, var(--cinder-status-info-solid), var(--cinder-surface) 36%) l min(c, 0.05) h )` | Info color moved toward the current surface. Derived in one polarity-aware recipe shared by all four status colors. |
 | `--cinder-status-info-subtle` | `oklch( from color-mix(in oklab, var(--cinder-status-info-solid), var(--cinder-text-default) 36%) l min(c, 0.05) h )` | Info color moved toward the current text color. Derived in one polarity-aware recipe shared by all four status colors. |
@@ -475,8 +475,8 @@ Shared checkerboard colors for color-domain components that need to show alpha o
 
 | Token | Default | Description |
 | --- | --- | --- |
-| `--cinder-checker-base` | `light-dark(#fff, oklch(28% 0.02 265))` | Transparency checkerboard base tile, shared by color-domain components. Light mode preserves the historical white/gray grid; dark mode keeps the pattern visible without flashing a white backing inside dark chrome. |
-| `--cinder-checker-tile` | `light-dark(#ccc, oklch(38% 0.02 265))` | Transparency checkerboard alternate tile. |
+| `--cinder-checker-base` | `light-dark(#fff, oklch(28% 0.04 282))` | Transparency checkerboard base tile, shared by color-domain components. Light mode preserves the historical white/gray grid; dark mode keeps the pattern visible without flashing a white backing inside dark chrome. |
+| `--cinder-checker-tile` | `light-dark(#ccc, oklch(38% 0.04 282))` | Transparency checkerboard alternate tile. |
 
 <!-- END GENERATED TOKEN TABLE -->
 
@@ -490,7 +490,7 @@ Each `--cinder-chart-series-*` is a theme-aware design token: it wraps per-theme
 
 | Token | Default | Description |
 | --- | --- | --- |
-| `--cinder-chart-series-1` | `light-dark(oklch(63% 0.19 265), oklch(70.5% 0.138 265))` | Chart series 1. |
+| `--cinder-chart-series-1` | `light-dark(oklch(63% 0.19 265), oklch(62% 0.18 280))` | Chart series 1. |
 | `--cinder-chart-series-2` | `light-dark(oklch(67.5% 0.247 350), oklch(73.5% 0.175 350))` | Chart series 2. |
 | `--cinder-chart-series-3` | `light-dark(oklch(65.5% 0.156 55), oklch(74% 0.164 55))` | Chart series 3. |
 | `--cinder-chart-series-4` | `light-dark(oklch(62.5% 0.136 160), oklch(67.5% 0.137 160))` | Chart series 4. |
@@ -566,7 +566,7 @@ The ring tokens drive the focus-visible outline used across interactive primitiv
 | `--cinder-ring-width` | `2px` | Focus ring stroke width. A floor, not a preference: WCAG 2.4.13 wants an indicator at least as large as a 2px-thick perimeter of the control. |
 | `--cinder-ring-offset` | `0px` | Focus ring offset from the control edge. Zero: the ring sits directly on the control edge with no offset band, so focus reads as one tight 2px line rather than a 4px double band (COR-1498). Filled controls add a private 2px gap instead; see `ring.offset-color`. Emitted as `0px`, not a bare `0`, because the ring recipes add it to `--cinder-ring-width` inside `calc()`, where a unitless zero is a number and invalidates the sum. |
 | `--cinder-ring-offset-color` | `var(--cinder-surface-raised)` | Color of the gap band between a focus ring and the control. Filled controls (a solid accent, danger or status fill on the focused element) paint a 2px gap in this color before the ring, so the accent-hued ring sits on the page instead of on a same-hue fill. Unfilled controls use `ring.offset`, which is zero, so they paint no gap. box-shadow cannot paint a transparent gap, so the band needs a real color; it is pinned to `surface.raised`, where controls overwhelmingly live. |
-| `--cinder-ring-color` | `light-dark(oklch(from var(--cinder-accent-solid) 0.612 0.16 h), oklch(from var(--cinder-accent-solid) 0.62 0.16 h))` | Focus ring color: the accent hue at 61.2% lightness in light mode and 62% in dark mode, one quiet ring for every control, relative to `accent.solid` so a consumer override re-derives the ring hue. The 2px width and zero offset are `ring.width` and `ring.offset`; `h` tracks the accent hue. |
+| `--cinder-ring-color` | `light-dark(oklch(from var(--cinder-accent-solid) 0.612 0.16 h), oklch(from var(--cinder-accent-solid) 0.77 0.125 h))` | Focus ring color: the accent hue at 61.2% lightness in light mode and 62% in dark mode, one quiet ring for every control, relative to `accent.solid` so a consumer override re-derives the ring hue. The 2px width and zero offset are `ring.width` and `ring.offset`; `h` tracks the accent hue. |
 | `--cinder-ring-on-accent` | `light-dark(oklch(15% 0.035 245), oklch(100% 0 0))` | Ring color used by the FloatingAction primary variant, whose ring sits directly on its accent fill. Light arm is a near-black and dark arm a near-white, both strongly contrasting the page background. Against the fill itself it measures about 3:1 in light mode and about 2.5:1 in dark mode, so other filled controls use a `ring.offset-color` gap and the standard ring instead (focus-ring-policy.md). |
 
 <!-- END GENERATED TOKEN TABLE -->
@@ -602,7 +602,7 @@ Shared backdrop, blur, padding, and radius for Modal, Drawer, and Popover. Adjus
 
 | Token | Default | Description |
 | --- | --- | --- |
-| `--cinder-overlay-backdrop` | `light-dark(oklch(20% 0.03 245 / 0.25), oklch(8% 0.02 265 / 0.65))` | Overlay backdrop scrim color. The light arm dims the page by a quarter, so the page behind a modal stays readable and the scene stays bright. |
+| `--cinder-overlay-backdrop` | `light-dark(oklch(20% 0.03 245 / 0.25), oklch(8% 0.03 282 / 0.65))` | Overlay backdrop scrim color. The light arm dims the page by a quarter, so the page behind a modal stays readable and the scene stays bright. |
 | `--cinder-overlay-blur` | `4px` | Overlay backdrop blur radius. |
 | `--cinder-overlay-padding` | `var(--cinder-space-6)` | Overlay panel padding. |
 | `--cinder-overlay-radius` | `var(--cinder-radius-lg)` | Overlay panel corner radius. |
@@ -635,7 +635,7 @@ Component-specific tokens for [`Button`](../src/components/button/button.svelte)
 
 | Token | Default | Description |
 | --- | --- | --- |
-| `--cinder-button-background` | `var(--cinder-surface-raised)` | Secondary (default) button fill: the raised surface keeps a visible face without competing with the one primary action in the same group. |
+| `--cinder-button-background` | `light-dark(var(--cinder-surface-raised), color-mix(in oklch, var(--cinder-accent-solid) 16%, var(--cinder-surface-raised)))` | Secondary (default) button fill: the raised surface keeps a visible face without competing with the one primary action in the same group. In dark mode the raised surface carries 16% of the accent (owner, 2026-12-03), so a secondary button reads as a coloured control on the indigo page. |
 | `--cinder-button-foreground` | `var(--cinder-text-default)` | Secondary (default) button label color: default text stays legible on the raised fill in both themes and does not rely on the border for its meaning. |
 | `--cinder-button-border` | `var(--cinder-border-control)` | Secondary (default) button border: `border.control` separates its raised fill from the surrounding surface in both themes, reads heavier than a container edge, and becomes the 3:1 `border.contrast` tier under `prefers-contrast: more`. |
 | `--cinder-button-radius` | `var(--cinder-radius-full)` | Default button corner radius. |

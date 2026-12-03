@@ -302,12 +302,12 @@
     padding-block: var(--cinder-space-1-5);
     padding-inline: 0;
     text-align: center;
-    font-size: 0.6875rem;
+    font-size: var(--cinder-text-xs);
     line-height: 0.875rem;
   }
 
   /* The labelled rail's items span the 76px rail less one step each side (68px), so the nav gives
-   * up its own inline padding here: an 11px label such as "Capabilities" needs about 62px. */
+   * up its own inline padding here: a 12px label such as "Capabilities" needs about 68px. */
   .cinder-sidebar[data-cinder-collapsed][data-cinder-rail-labels]:not(.cinder-sidebar--mobile)
     .cinder-sidebar__nav {
     padding-inline: var(--cinder-space-1);
@@ -326,7 +326,7 @@
     overflow: hidden;
     clip: auto;
     clip-path: none;
-    font-size: 0.6875rem;
+    font-size: var(--cinder-text-xs);
     line-height: 0.875rem;
     /* A navigation label never ends in an ellipsis: a name that still cannot fit in 68px wraps to
      * a second line, centred, and the row grows to hold it. */

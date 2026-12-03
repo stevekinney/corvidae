@@ -4,15 +4,18 @@
     "$description": "Button component tokens. Most values alias shared foundation/semantic tokens (kept here, per component, for discoverability and ownership reporting); each height aliases the shared `control.height.*` scale, so a Button and a field of one size are the same height.",
     "background": {
       "$type": "color",
-      "$value": "{surface.raised}",
-      "$description": "Secondary (default) button fill: the raised surface keeps a visible face without competing with the one primary action in the same group.",
+      "$value": {
+        "colorSpace": "oklch",
+        "components": [1, 0, 255]
+      },
+      "$description": "Secondary (default) button fill: the raised surface keeps a visible face without competing with the one primary action in the same group. In dark mode the raised surface carries 16% of the accent (owner, 2026-12-03), so a secondary button reads as a coloured control on the indigo page.",
       "$extensions": {
         "com.lostgradient.cinder": {
           "cssProperty": "--cinder-button-background",
           "public": true,
           "category": "color",
           "component": "button",
-          "cssRecipe": null
+          "cssRecipe": "light-dark(var(--cinder-surface-raised), color-mix(in oklch, var(--cinder-accent-solid) 16%, var(--cinder-surface-raised)))"
         }
       }
     },
@@ -358,7 +361,7 @@
             "public": true,
             "category": "color",
             "component": "toggle",
-            "cssRecipe": "light-dark(var(--cinder-border-contrast), oklch(58% 0.02 265))"
+            "cssRecipe": "light-dark(var(--cinder-border-contrast), oklch(60% 0.04 282))"
           }
         }
       },
@@ -375,7 +378,7 @@
             "public": true,
             "category": "color",
             "component": "toggle",
-            "cssRecipe": "light-dark(var(--cinder-border-contrast-hover), oklch(64% 0.02 265))"
+            "cssRecipe": "light-dark(var(--cinder-border-contrast-hover), oklch(66% 0.04 282))"
           }
         }
       }

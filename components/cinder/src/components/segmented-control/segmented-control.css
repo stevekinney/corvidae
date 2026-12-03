@@ -228,6 +228,40 @@
     }
   }
 
+  /* ── Grid (`overflow="grid"`, the options do not fit the room) ──────────── */
+
+  /* The control stays a segmented control and wraps: the track takes the full width and lays the
+     options out in as many equal columns of at least 104px as fit, so a choice of many short
+     options is two or three rows on a phone instead of a strip that scrolls or a tall radio list.
+     The control knows the options do not fit by measuring them, as the stacked form does, so no
+     query on a width is involved. */
+  .cinder-segmented-control-container[data-cinder-grid] {
+    display: flex;
+    inline-size: calc(100% + 2 * var(--_cinder-segmented-control-ring-room));
+    overflow: visible;
+  }
+
+  .cinder-segmented-control-container[data-cinder-grid] .cinder-segmented-control {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(6.5rem, 1fr));
+    inline-size: 100%;
+    align-self: stretch;
+  }
+
+  .cinder-segmented-control-container[data-cinder-grid] .cinder-segmented-control-option {
+    justify-content: center;
+    text-align: center;
+    white-space: normal;
+  }
+
+  /* No separator in a grid: the rule between attached options is drawn at an option's leading
+     edge, which is the track's own edge for the first option of every row after the first. */
+  .cinder-segmented-control-container[data-cinder-grid]
+    .cinder-segmented-control
+    .cinder-segmented-control-option:not(:first-child)::before {
+    content: none;
+  }
+
   /* ── Vertical orientation ───────────────────────────────────────────────── */
 
   .cinder-segmented-control[data-cinder-orientation='vertical'] {
@@ -524,6 +558,13 @@
       ) {
       background: var(--cinder-surface-raised-hover);
     }
+  }
+
+  /* ── Pressed ────────────────────────────────────────────────────────────── */
+
+  /* An option moves down one pixel while pressed. Outside the hover query, so a tap shows it. */
+  .cinder-segmented-control-option:active:not(:disabled):not([aria-disabled='true']) {
+    translate: 0 1px;
   }
 
   /* ── Focus ──────────────────────────────────────────────────────────────── */

@@ -17,7 +17,7 @@
 
   .cinder-spotlight__value {
     margin: 0;
-    font-size: 2rem;
+    font-size: var(--cinder-text-4xl);
     font-weight: var(--cinder-font-bold);
     line-height: 1.1;
     font-variant-numeric: tabular-nums;

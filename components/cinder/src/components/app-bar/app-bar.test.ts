@@ -194,13 +194,14 @@ describe('AppBar (COR-2321)', () => {
     expect(tokens).toContain('--cinder-touch-target-min: 44px;');
   });
 
-  test('the title is 20px bold on one line', () => {
+  // Owner, 2026-12-03: six sizes and three weights, so the 2xl step is 24px and bold is 600.
+  test('the title is the 2xl step, bold, on one line', () => {
     const title = declarationsFor(stylesheet, '.cinder-app-bar__title-text');
     expect(title.get('font-size')).toBe('var(--cinder-text-2xl)');
     expect(title.get('font-weight')).toBe('var(--cinder-font-bold)');
     expect(title.get('white-space')).toBe('nowrap');
-    expect(tokens).toContain('--cinder-text-2xl: 1.25rem;');
-    expect(tokens).toContain('--cinder-font-bold: 700;');
+    expect(tokens).toContain('--cinder-text-2xl: 1.5rem;');
+    expect(tokens).toContain('--cinder-font-bold: 600;');
   });
 
   test('the title is plain text unless headingLevel makes it the page heading', () => {

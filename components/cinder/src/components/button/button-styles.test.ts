@@ -93,8 +93,9 @@ describe('Button sizes', () => {
     expect(source).toContain('--cinder-button-font-size-lg: var(--cinder-text-md);');
   });
 
-  test('text scale defines the md step at 15px', () => {
-    expect(readTokenSource()).toContain('--cinder-text-md: 0.9375rem;');
+  // Owner, 2026-12-03: six sizes, so the md step is lg's 16px, where it was 15px.
+  test('text scale defines the md step at 16px', () => {
+    expect(readTokenSource()).toContain('--cinder-text-md: 1rem;');
   });
 });
 
@@ -298,10 +299,10 @@ describe('Button secondary surface states', () => {
   test('derives hover and pressed feedback from the raised resting fill', () => {
     const source = readButtonSource();
     expect(source).toMatch(
-      /\.button-variant-secondary:hover[\s\S]*?background:\s*var\(--cinder-surface-raised-hover\)/,
+      /\.button-variant-secondary:hover[\s\S]*?background:\s*light-dark\(\s*var\(--cinder-surface-raised-hover\),/,
     );
     expect(source).toMatch(
-      /\.button-variant-secondary:active[\s\S]*?background:\s*var\(--cinder-surface-raised-pressed\)/,
+      /\.button-variant-secondary:active[\s\S]*?background:\s*light-dark\(\s*var\(--cinder-surface-raised-pressed\),/,
     );
   });
 });

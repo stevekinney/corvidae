@@ -231,6 +231,19 @@ function deltaE(first: Oklch, second: Oklch): number {
 }
 
 function resolveState(tokenName: string, arm: 'light' | 'dark'): Oklch {
+  // The plain surface's dark states are a relative colour, a lightness and chroma step up from the
+  // surface (owner, 2026-12-03), where every other state is a mix.
+  const relative = new RegExp(
+    `${tokenName}:\\s*light-dark\\([^;]*oklch\\(\\s*from var\\((--[\\w-]+)\\)\\s+calc\\(l \\+ ([\\d.]+)\\)\\s+calc\\(c \\+ ([\\d.]+)\\)\\s+h\\s*\\)`,
+  ).exec(tokensCss);
+  if (arm === 'dark' && relative?.[1] && relative[2] && relative[3]) {
+    const base = bothArms(relative[1]).dark;
+    return {
+      L: base.L + Number.parseFloat(relative[2]),
+      C: base.C + Number.parseFloat(relative[3]),
+      H: base.H,
+    };
+  }
   const spec = mixSpec(tokenName, arm);
   return mixOklch(bothArms(spec.base)[arm], resolveTarget(spec.target, arm), spec.percent);
 }
@@ -301,17 +314,18 @@ describe('light mode anchors at white', () => {
   });
 });
 
-describe('the dark arm is the neutral COR-2308 ladder', () => {
+describe('the dark arm is the indigo ladder (owner, 2026-12-03)', () => {
   // The dark arm builds UP from near-black, where a fill-carried ramp is the right model.
   // COR-2308 took the navy out of it (hue 245, chroma about 0.04), and COR-2489 (owner decision
   // 2026-11-16, more colour) gave half of it back as an indigo tint: every resting tier is hue 265
   // at chroma 0.02 to 0.03. The inset sits between the surface and raised, so a code header or a
-  // table band steps up from the surface it sits on.
+  // table band steps up from the surface it sits on. The owner then asked for a brighter dark
+  // (2026-12-03): every resting tier is hue 282 at chroma 0.05 to 0.065, half a step lighter.
   const expected = {
-    '--cinder-surface-canvas': 0.145,
-    '--cinder-surface': 0.185,
-    '--cinder-surface-inset': 0.21,
-    '--cinder-surface-raised': 0.235,
+    '--cinder-surface-canvas': 0.155,
+    '--cinder-surface': 0.2,
+    '--cinder-surface-inset': 0.225,
+    '--cinder-surface-raised': 0.25,
   } as const;
 
   for (const [token, lightness] of Object.entries(expected)) {
@@ -319,10 +333,10 @@ describe('the dark arm is the neutral COR-2308 ladder', () => {
       expect(bothArms(token).dark.L).toBeCloseTo(lightness, 5);
     });
 
-    test(`${token} dark arm is indigo-tinted (hue 265, chroma 0.02 to 0.03)`, () => {
-      expect(bothArms(token).dark.H).toBe(265);
-      expect(bothArms(token).dark.C).toBeGreaterThanOrEqual(0.02);
-      expect(bothArms(token).dark.C).toBeLessThanOrEqual(0.03);
+    test(`${token} dark arm is indigo (hue 282, chroma 0.05 to 0.065)`, () => {
+      expect(bothArms(token).dark.H).toBe(282);
+      expect(bothArms(token).dark.C).toBeGreaterThanOrEqual(0.05);
+      expect(bothArms(token).dark.C).toBeLessThanOrEqual(0.065);
     });
   }
 
@@ -345,8 +359,18 @@ describe('light interaction states wash toward the accent', () => {
       expect(mixSpec(token, 'light').target).toBe('var(--cinder-accent-solid)');
     });
 
-    test(`${token} mixes toward white in dark mode`, () => {
-      expect(mixSpec(token, 'dark').target).toMatch(/^oklch\(100%/);
+    // The plain surface's dark states step lightness and chroma up from the surface (27.5% and
+    // 31%, owner 2026-12-03), so a hovered row gains colour; the raised pair still mixes to white.
+    test(`${token} is lighter than its resting surface in dark mode`, () => {
+      if (token.startsWith('--cinder-surface-raised')) {
+        expect(mixSpec(token, 'dark').target).toMatch(/^oklch\(100%/);
+        return;
+      }
+      expect(tokensCss).toMatch(
+        new RegExp(
+          `${token}:\\s*light-dark\\([^;]*oklch\\(\\s*from var\\(--cinder-surface\\)\\s+calc\\(l \\+ 0\\.\\d+\\)\\s+calc\\(c \\+ 0\\.\\d+\\)\\s+h\\s*\\)`,
+        ),
+      );
     });
   }
 

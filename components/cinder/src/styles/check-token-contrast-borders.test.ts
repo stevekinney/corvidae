@@ -288,8 +288,9 @@ describe('border-on-surface contrast', () => {
     // raised to 23.5%, where 52% would clear by only 3.04:1, so the edge keeps 56% as margin:
     // 4.28:1 on the canvas, 4.03:1 on the surface, 3.83:1 on the inset and 3.60:1 on raised.
     // COR-2440: the dark control edge rose to 38%, so the contrast tier rose to 64% to stay the
-    // heavier edge under `prefers-contrast: more`.
-    expect(borderContrast.dark.l).toBeCloseTo(0.64, 5);
+    // heavier edge under `prefers-contrast: more`. Owner, 2026-12-03: the brighter dark ladder lifts
+    // raised to 25%, so the tier rose again, to 66%.
+    expect(borderContrast.dark.l).toBeCloseTo(0.66, 5);
     for (const [groundName, ground] of Object.entries({
       canvas: bg.dark,
       surface: surface.dark,
@@ -311,7 +312,7 @@ describe('border-on-surface contrast', () => {
       '--cinder-border-contrast',
     );
     const lightRecipe = `color-mix(in oklch, var(--cinder-border-ink), transparent ${Math.round((1 - borderContrast.light.alpha) * 100)}%)`;
-    const darkLiteral = 'oklch(64% 0.03 265)';
+    const darkLiteral = 'oklch(66% 0.05 282)';
     expect(rootDeclaration?.replace(/\s+/g, ' ')).toBe(
       `light-dark( ${lightRecipe}, ${darkLiteral} )`,
     );

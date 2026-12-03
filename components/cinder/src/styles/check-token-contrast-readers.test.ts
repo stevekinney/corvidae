@@ -186,7 +186,7 @@ describe('resolved-value reader', () => {
     const accentArms = readOklchToken('--cinder-accent-solid');
     // Sourced from the published resolved contexts, not re-derived from CSS.
     expect(accentArms.light).toEqual({ l: 0.52, c: 0.24, h: 272 });
-    expect(accentArms.dark).toEqual({ l: 0.72, c: 0.14, h: 270 });
+    expect(accentArms.dark).toEqual({ l: 0.72, c: 0.155, h: 290 });
   });
 
   // `accent.text` is authored as a relative-color derivation of `accent`. The

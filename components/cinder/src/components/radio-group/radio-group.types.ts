@@ -38,7 +38,7 @@ export type RadioGroupProps = {
   disabled?: boolean;
   /** When true, marks the group's radios as required for form submission. */
   required?: boolean;
-  /** Visual layout. 'card' wraps each radio row in a bordered surface. */
+  /** Visual layout. 'card' gives each radio row padding, a hover fill and a tinted fill when chosen; the row stays flat, with no border. */
   variant?: 'default' | 'card';
   /** Additional class names merged with `.cinder-radio-group`. */
   class?: string;

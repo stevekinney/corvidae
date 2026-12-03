@@ -544,8 +544,13 @@
       border-color: transparent;
     }
 
+    /* Dark: the secondary face carries 16% of the accent at rest (`--cinder-button-background`),
+       so hover steps the same mix to 26% instead of falling back to the untinted raised hover. */
     .cinder-button.button-variant-secondary:hover:not(:disabled):not([aria-disabled='true']) {
-      background: var(--cinder-surface-raised-hover);
+      background: light-dark(
+        var(--cinder-surface-raised-hover),
+        color-mix(in oklch, var(--cinder-accent-solid) 26%, var(--cinder-surface-raised))
+      );
     }
 
     .cinder-button.button-variant-danger:hover:not(:disabled):not([aria-disabled='true']) {
@@ -607,7 +612,17 @@
   }
 
   .cinder-button.button-variant-secondary:active:not(:disabled):not([aria-disabled='true']) {
-    background: var(--cinder-surface-raised-pressed);
+    background: light-dark(
+      var(--cinder-surface-raised-pressed),
+      color-mix(in oklch, var(--cinder-accent-solid) 32%, var(--cinder-surface-raised))
+    );
+  }
+
+  /* Every button moves down one pixel while pressed, so a press is felt on a face whose pressed
+     colour is close to its hover colour. `translate` moves the paint only: no layout shifts, and the
+     hit area moves with the face. A disabled or loading button stays put. */
+  .cinder-button:active:not(:disabled):not([aria-disabled='true']):not([data-cinder-loading]) {
+    translate: 0 1px;
   }
 
   .cinder-button.button-variant-danger:active:not(:disabled):not([aria-disabled='true']) {

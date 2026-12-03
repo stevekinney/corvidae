@@ -25,6 +25,10 @@
  * COR-2450 made the light well neutral: chroma 0.005 read as a blue-grey band inside a white
  * panel, so it drops to 0.002 at the same 95.5% (the faint hairline needs the well at 95.2% or
  * lighter). The light overlay backdrop drops to alpha 0.25.
+ *
+ * Owner, 2026-12-03 (the Narrowleaf prototype's Loupe round): the dark arm is brighter. Its ladder
+ * moves from hue 265 to an indigo at hue 282 with two to three times the chroma, the accent to a
+ * violet at hue 290, and the status solids up in chroma. `DARK_VALUES` below is that arm.
  */
 
 import { describe, expect, test } from 'bun:test';
@@ -126,78 +130,93 @@ const INK_TIERS = [
 /** The one tier whose dark arm is the opaque literal below, not a step over the ink. */
 const OPAQUE_IN_DARK = new Set<string>(['--cinder-border-contrast']);
 
-/** The dark arm as COR-2308 ships it: neutral surfaces, a white border ink, mixed status grounds. */
+/**
+ * The dark arm as the owner approved it on 2026-12-03 (the Narrowleaf prototype's Loupe round): an
+ * indigo ladder at hue 282, a violet accent at hue 290, brighter status solids, and a white border
+ * ink. It replaces the COR-2308 and COR-2489 ladder at hue 265.
+ *
+ * Three of the approved colours sit outside sRGB at their stated chroma (the accent solid at 0.2,
+ * the accent text at 0.15 and the danger solid at 0.2), and the gamut gate in
+ * `check-token-contrast-gamut.test.ts` forbids a value a screen would clamp. Each keeps its
+ * lightness and hue and takes the largest chroma sRGB holds there: 0.155, 0.095 and 0.19.
+ */
 const DARK_VALUES: readonly ExpectedColor[] = [
-  // COR-2489 (owner decision 2026-11-16, more colour): the ladder keeps its lightness steps and
-  // carries an indigo tint, chroma 0.022 to 0.028 where it was 0.012 to 0.014.
-  ['--cinder-surface', [0.185, 0.024, 265]],
-  ['--cinder-surface-raised', [0.235, 0.028, 265]],
-  ['--cinder-surface-raised-hover', [0.25413, 0.0273, 265]],
-  ['--cinder-surface-raised-pressed', [0.2809, 0.02632, 265]],
-  ['--cinder-surface-hover', [0.2502, 0.02208, 265]],
-  ['--cinder-surface-pressed', [0.2828, 0.02112, 265]],
-  ['--cinder-surface-upcoming-marker', [0.185, 0.024, 265]],
-  ['--cinder-surface-canvas', [0.145, 0.022, 265]],
+  ['--cinder-surface', [0.2, 0.055, 282]],
+  ['--cinder-surface-raised', [0.25, 0.065, 282]],
+  ['--cinder-surface-raised-hover', [0.26875, 0.06338, 282]],
+  ['--cinder-surface-raised-pressed', [0.295, 0.0611, 282]],
+  ['--cinder-surface-hover', [0.275, 0.07, 282]],
+  ['--cinder-surface-pressed', [0.31, 0.075, 282]],
+  ['--cinder-surface-upcoming-marker', [0.2, 0.055, 282]],
+  ['--cinder-surface-canvas', [0.155, 0.05, 282]],
   ['--cinder-border-ink', [1, 0, 0]],
   ['--cinder-border-control', [1, 0, 0], 0.38],
   ['--cinder-border-control-quiet', [1, 0, 0], 0.36],
   ['--cinder-border-control-hover', [1, 0, 0], 0.44],
   ['--cinder-border-contrast-hover', [1, 0, 0], 0.58],
-  ['--cinder-border-faint', [0.33, 0.03, 265]],
-  ['--cinder-text-default', [0.95, 0.01, 265]],
-  ['--cinder-text-muted', [0.78, 0.01, 265]],
-  ['--cinder-text-subtle', [0.68, 0.01, 265]],
-  ['--cinder-accent-contrast', [0.15, 0.035, 270]],
-  ['--cinder-accent-text', [0.72, 0.14, 270]],
-  ['--cinder-accent-text-hover', [0.64, 0.14, 270]],
-  ['--cinder-accent-solid', [0.72, 0.14, 270]],
-  ['--cinder-accent-solid-active', [0.57, 0.14, 270]],
-  ['--cinder-accent-solid-active-on-fill', [0.61, 0.14, 270]],
-  ['--cinder-accent-solid-hover', [0.64, 0.14, 270]],
-  ['--cinder-accent-background', [0.292, 0.028, 270]],
-  ['--cinder-accent-border', [0.72, 0.14, 270], 0.4],
+  ['--cinder-border-faint', [0.35, 0.06, 282]],
+  ['--cinder-text-default', [0.97, 0.015, 282]],
+  ['--cinder-text-muted', [0.84, 0.045, 282]],
+  ['--cinder-text-subtle', [0.74, 0.055, 282]],
+  // The label on an accent fill is the canvas itself.
+  ['--cinder-accent-contrast', [0.155, 0.05, 282]],
+  ['--cinder-accent-text', [0.82, 0.095, 290]],
+  ['--cinder-accent-text-hover', [0.74, 0.095, 290]],
+  ['--cinder-accent-solid', [0.72, 0.155, 290]],
+  ['--cinder-accent-solid-active', [0.57, 0.155, 290]],
+  ['--cinder-accent-solid-active-on-fill', [0.61, 0.155, 290]],
+  // Hover is lighter in dark (77%), where the light arm steps darker; its chroma drops to the
+  // 0.125 sRGB holds at that lightness.
+  ['--cinder-accent-solid-hover', [0.77, 0.125, 290]],
+  // 20% of the accent over the surface itself, where it was mixed over the surface's grey.
+  ['--cinder-accent-background', [0.304, 0.075, 283.6]],
+  ['--cinder-accent-border', [0.72, 0.155, 290], 0.4],
+  // The selected row and the secondary button carry 22% and 16% of the accent.
+  ['--cinder-selected-background', [0.3144, 0.077, 283.76]],
+  ['--cinder-button-background', [0.3252, 0.0794, 283.28]],
   ['--cinder-status-success-contrast', [0.15, 0.03, 145]],
-  ['--cinder-status-success-solid', [0.78, 0.14, 145]],
-  ['--cinder-status-success-solid-active', [0.62, 0.14, 145]],
-  ['--cinder-status-success-solid-hover', [0.7, 0.14, 145]],
-  // COR-2489: the dark status grounds mix 20% of their solid, where they mixed 14%.
-  ['--cinder-status-success-background', [0.304, 0.028, 145]],
+  ['--cinder-status-success-solid', [0.76, 0.17, 150]],
+  ['--cinder-status-success-solid-active', [0.6, 0.16, 150]],
+  ['--cinder-status-success-solid-hover', [0.68, 0.17, 150]],
+  // COR-2489: the dark status grounds mix 20% of their solid into a neutral of the surface's
+  // lightness, so each keeps its status hue on the indigo page.
+  ['--cinder-status-success-background', [0.312, 0.034, 150]],
   ['--cinder-status-success-text', [0.88, 0.11, 145]],
   ['--cinder-status-success-border', [0.45, 0.09, 145]],
-  ['--cinder-status-success-subtle', [0.8412, 0.05, 147.034]],
-  ['--cinder-status-success-muted', [0.5658, 0.05, 150.014]],
+  ['--cinder-status-success-subtle', [0.8356, 0.05, 152.185]],
+  ['--cinder-status-success-muted', [0.5584, 0.05, 158.754]],
   ['--cinder-status-warning-contrast', [0.2, 0.04, 75]],
-  ['--cinder-status-warning-solid', [0.82, 0.156, 75]],
-  ['--cinder-status-warning-solid-active', [0.66, 0.13, 75]],
-  ['--cinder-status-warning-solid-hover', [0.74, 0.156, 75]],
-  ['--cinder-status-warning-background', [0.312, 0.0312, 75]],
+  ['--cinder-status-warning-solid', [0.82, 0.16, 80]],
+  ['--cinder-status-warning-solid-active', [0.66, 0.135, 80]],
+  ['--cinder-status-warning-solid-hover', [0.74, 0.15, 80]],
+  ['--cinder-status-warning-background', [0.324, 0.032, 80]],
   ['--cinder-status-warning-text', [0.9, 0.08, 75]],
   ['--cinder-status-warning-border', [0.5, 0.1, 75]],
-  ['--cinder-status-warning-subtle', [0.8668, 0.05, 74.628]],
-  ['--cinder-status-warning-muted', [0.5914, 0.05, 74.059]],
+  ['--cinder-status-warning-subtle', [0.874, 0.05, 78.81]],
+  ['--cinder-status-warning-muted', [0.5968, 0.05, 74.956]],
   ['--cinder-status-danger-contrast', [0.12, 0.02, 25]],
-  ['--cinder-status-danger-solid', [0.67, 0.19, 27]],
-  ['--cinder-status-danger-solid-active', [0.59, 0.18, 27]],
-  ['--cinder-status-danger-solid-hover', [0.61, 0.19, 27]],
-  ['--cinder-status-danger-background', [0.282, 0.038, 27]],
+  ['--cinder-status-danger-solid', [0.7, 0.19, 25]],
+  ['--cinder-status-danger-solid-active', [0.62, 0.2, 25]],
+  ['--cinder-status-danger-solid-hover', [0.64, 0.2, 25]],
+  ['--cinder-status-danger-background', [0.3, 0.038, 25]],
   // COR-2287: the dark danger ink is a red at 76% (chroma 0.14, the in-gamut step below the
   // board's 0.15) and its border a red at 62%, so a danger row reads red instead of pink-white.
   ['--cinder-status-danger-text', [0.76, 0.14, 25]],
   ['--cinder-status-danger-border', [0.62, 0.17, 25]],
-  ['--cinder-status-danger-subtle', [0.7708, 0.05, 25.539]],
-  ['--cinder-status-danger-muted', [0.4954, 0.05, 23.417]],
+  ['--cinder-status-danger-subtle', [0.7972, 0.05, 22.497]],
+  ['--cinder-status-danger-muted', [0.52, 0.05, 15.648]],
   ['--cinder-status-info-contrast', [0.15, 0.03, 230]],
-  ['--cinder-status-info-solid', [0.78, 0.13, 230]],
-  ['--cinder-status-info-solid-active', [0.62, 0.12, 230]],
-  ['--cinder-status-info-solid-hover', [0.7, 0.13, 230]],
-  ['--cinder-status-info-background', [0.304, 0.026, 230]],
+  ['--cinder-status-info-solid', [0.74, 0.15, 235]],
+  ['--cinder-status-info-solid-active', [0.58, 0.12, 235]],
+  ['--cinder-status-info-solid-hover', [0.66, 0.14, 235]],
+  ['--cinder-status-info-background', [0.308, 0.03, 235]],
   ['--cinder-status-info-text', [0.88, 0.071, 230]],
   ['--cinder-status-info-border', [0.45, 0.08, 230]],
-  ['--cinder-status-info-subtle', [0.8412, 0.05, 231.373]],
-  ['--cinder-status-info-muted', [0.5658, 0.05, 233.142]],
-  ['--cinder-status-neutral-background', [0.268, 0.012, 265]],
-  ['--cinder-status-neutral-text', [0.95, 0.01, 265]],
-  ['--cinder-status-dot-color', [0.78, 0.01, 265]],
+  ['--cinder-status-info-subtle', [0.8228, 0.05, 237.269]],
+  ['--cinder-status-info-muted', [0.5456, 0.05, 242.533]],
+  ['--cinder-status-neutral-background', [0.285, 0.065, 282]],
+  ['--cinder-status-neutral-text', [0.97, 0.015, 282]],
+  ['--cinder-status-dot-color', [0.84, 0.045, 282]],
 ];
 
 describe('COR-1552 and COR-2308: the light arm ships the retuned values', () => {
@@ -222,8 +241,8 @@ describe('COR-2450: the light overlay backdrop dims the page by a quarter', () =
     expectColor('light', ['--cinder-overlay-backdrop', [0.2, 0.03, 245], 0.25]);
   });
 
-  test('the dark scrim keeps alpha 0.65 and is a neutral at hue 265 (COR-2441)', () => {
-    expectColor('dark', ['--cinder-overlay-backdrop', [0.08, 0.02, 265], 0.65]);
+  test('the dark scrim keeps alpha 0.65 and is a near-black at the surface hue, 282', () => {
+    expectColor('dark', ['--cinder-overlay-backdrop', [0.08, 0.03, 282], 0.65]);
   });
 });
 
@@ -250,20 +269,21 @@ describe('COR-1552 and COR-2308: the structural and control border tiers', () =>
 });
 
 describe('COR-2010: the dark arm moves the inset, inverse chip, control edge and skeleton', () => {
-  test('the inset band sits between the surface and raised (COR-2308: 21%)', () => {
-    expectColor('dark', ['--cinder-surface-inset', [0.21, 0.026, 265]]);
+  test('the inset band sits between the surface and raised (22.5%)', () => {
+    expectColor('dark', ['--cinder-surface-inset', [0.225, 0.06, 282]]);
   });
 
   test('the inverse chip is the light text ink, so a tooltip separates from raised popovers', () => {
-    expectColor('dark', ['--cinder-surface-inverse', [0.95, 0.01, 265]]);
+    expectColor('dark', ['--cinder-surface-inverse', [0.97, 0.015, 282]]);
     // The light text ink is near-black (owner, 2026-11-19).
     expectColor('light', ['--cinder-surface-inverse', [0.17, 0.018, 245]]);
-    expectColor('dark', ['--cinder-text-inverse', [0.185, 0.024, 265]]);
+    expectColor('dark', ['--cinder-text-inverse', [0.2, 0.055, 282]]);
   });
 
-  test('the contrast tier is the opaque oklch(64% .03 265), which clears 3:1 on raised', () => {
+  // 66%, where it was 64%: raised is 25% now, and the tier still has to clear 3:1 on it.
+  test('the contrast tier is the opaque oklch(66% .05 282), which clears 3:1 on raised', () => {
     for (const property of OPAQUE_IN_DARK) {
-      expectColor('dark', [property, [0.64, 0.03, 265]]);
+      expectColor('dark', [property, [0.66, 0.05, 282]]);
     }
   });
 
@@ -271,7 +291,7 @@ describe('COR-2010: the dark arm moves the inset, inverse chip, control edge and
   // the white enabled control beside it. It is now the inset, the fill a disabled Button uses.
   test('the disabled control fill is the inset in light and fill.disabled in dark', () => {
     expectColor('light', ['--cinder-control-background-disabled', [0.955, 0.002, 265]]);
-    expectColor('dark', ['--cinder-control-background-disabled', [0.3, 0.015, 265]]);
+    expectColor('dark', ['--cinder-control-background-disabled', [0.3, 0.04, 282]]);
   });
 
   test('the skeleton fill is a 12% step of the border ink in both arms, never an opaque surface', () => {
@@ -279,33 +299,35 @@ describe('COR-2010: the dark arm moves the inset, inverse chip, control edge and
     expectColor('dark', ['--cinder-skeleton-background', [1, 0, 0], 0.12]);
   });
 
-  test('the focus ring is the accent hue at 62% lightness in both arms', () => {
+  // The dark ring is the accent's hover step (owner, 2026-12-03): lighter than the accent it rings.
+  test('the focus ring is the accent hue, at 61% lightness in light and 77% in dark', () => {
     expectColor('light', ['--cinder-ring-color', [0.612, 0.16, 272]]);
-    expectColor('dark', ['--cinder-ring-color', [0.62, 0.16, 270]]);
+    expectColor('dark', ['--cinder-ring-color', [0.77, 0.125, 290]]);
   });
 });
 
-describe('COR-2308: the dark arm ships the neutral ladder', () => {
+describe('owner, 2026-12-03: the dark arm ships the indigo ladder', () => {
   for (const expected of DARK_VALUES) {
     test(`${expected[0]} resolves to ${JSON.stringify(expected[1])} in the dark arm`, () => {
       expectColor('dark', expected);
     });
   }
 
-  // COR-2489 (owner decision 2026-11-16): the dark page carries colour. Every resting surface is
-  // hue 265 with an indigo tint, at least 0.02 and no more than 0.03 chroma, so it never reads grey
-  // and never reads as a coloured panel.
-  test('every dark resting surface is hue 265 at chroma 0.02 to 0.03', () => {
-    for (const property of [
+  // Owner, 2026-12-03 (brighter dark, superseding COR-2489's 0.02 to 0.03): every resting surface
+  // is one hue, 282, and its chroma rises with its lightness, from 0.05 on the canvas to 0.065 on
+  // raised, so a higher surface reads as more colour and never as a greyer one.
+  test('every dark resting surface is hue 282, and chroma rises with lightness', () => {
+    const ladder = [
       '--cinder-surface-canvas',
       '--cinder-surface',
       '--cinder-surface-inset',
       '--cinder-surface-raised',
-    ]) {
-      const [, chroma, hue] = contexts.dark.get(property)?.components ?? [];
-      expect(hue, property).toBe(265);
-      expect(chroma, property).toBeGreaterThanOrEqual(0.02);
-      expect(chroma, property).toBeLessThanOrEqual(0.03);
+    ].map((property) => contexts.dark.get(property)?.components ?? []);
+    for (const [, , hue] of ladder) expect(hue).toBe(282);
+    for (const [index, [lightness = 0, chroma = 0]] of ladder.entries()) {
+      const [previousLightness = 0, previousChroma = 0] = ladder[index - 1] ?? [];
+      expect(lightness).toBeGreaterThan(previousLightness);
+      expect(chroma).toBeGreaterThan(previousChroma);
     }
   });
 

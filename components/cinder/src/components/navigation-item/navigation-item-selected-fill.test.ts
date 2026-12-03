@@ -58,7 +58,10 @@ describe('selected vertical NavigationItem fill', () => {
     const tokensCss = await Bun.file(
       new URL('../../styles/tokens-base.css', import.meta.url),
     ).text();
-    expect(tokensCss).toContain('--cinder-selected-background: var(--cinder-accent-background);');
+    // Dark: 22% of the accent over the surface (owner, 2026-12-03), one declaration both rows read.
+    expect(tokensCss.replace(/\s+/g, ' ')).toContain(
+      'color-mix(in oklch, var(--cinder-accent-solid) 22%, var(--cinder-surface))',
+    );
   });
 
   test('the hover rule for unselected rows is the 4% ink this test composites', () => {

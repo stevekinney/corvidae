@@ -765,8 +765,8 @@
     },
     "heading": {
       "$type": "fontWeight",
-      "$value": 650,
-      "$description": "Heading font weight (650), between semibold and bold, for headings set at the heading type role.",
+      "$value": 600,
+      "$description": "Heading font weight. The scale has three weights (400, 500, 600; owner, 2026-12-03), so this is semibold's 600 under the heading role's name, where it was 650.",
       "$extensions": {
         "com.lostgradient.cinder": {
           "cssProperty": "--cinder-font-heading",
@@ -778,8 +778,8 @@
     },
     "bold": {
       "$type": "fontWeight",
-      "$value": 700,
-      "$description": "Bold font weight.",
+      "$value": 600,
+      "$description": "Bold font weight. The scale has three weights (400, 500, 600; owner, 2026-12-03), so this is semibold's 600, where it was 700.",
       "$extensions": {
         "com.lostgradient.cinder": {
           "cssProperty": "--cinder-font-bold",
@@ -794,10 +794,10 @@
       "$description": "Font-size scale. Named `font.size.*` in the DTCG corpus rather than `text.*` because the CSS property prefix `--cinder-text-*` would otherwise collide with the `text.default` semantic color role (`--cinder-text-default`, `--cinder-text-muted`, ...); `cssProperty` still preserves the real `--cinder-text-*` name.",
       "2xs": {
         "$value": {
-          "value": 0.6875,
+          "value": 0.75,
           "unit": "rem"
         },
-        "$description": "Smallest font size (11px).",
+        "$description": "Smallest font size. The scale has six sizes (12, 13, 14, 16, 24, 30; owner, 2026-12-03), so this is xs's 12px, where it was 11px.",
         "$extensions": {
           "com.lostgradient.cinder": {
             "cssProperty": "--cinder-text-2xs",
@@ -854,10 +854,10 @@
       },
       "md": {
         "$value": {
-          "value": 0.9375,
+          "value": 1,
           "unit": "rem"
         },
-        "$description": "Medium font size; the button ladder step between base and lg (15px).",
+        "$description": "Medium font size; the button ladder's large step. One of the six-size scale's aliases: lg's 16px, where it was 15px.",
         "$extensions": {
           "com.lostgradient.cinder": {
             "cssProperty": "--cinder-text-md",
@@ -884,10 +884,10 @@
       },
       "xl": {
         "$value": {
-          "value": 1.125,
+          "value": 1,
           "unit": "rem"
         },
-        "$description": "Extra-large font size (18px).",
+        "$description": "Extra-large font size. One of the six-size scale's aliases: lg's 16px, where it was 18px.",
         "$extensions": {
           "com.lostgradient.cinder": {
             "cssProperty": "--cinder-text-xl",
@@ -899,10 +899,10 @@
       },
       "2xl": {
         "$value": {
-          "value": 1.25,
+          "value": 1.5,
           "unit": "rem"
         },
-        "$description": "2xl font size (20px).",
+        "$description": "2xl font size. One of the six-size scale's aliases: 3xl's 24px, where it was 20px.",
         "$extensions": {
           "com.lostgradient.cinder": {
             "cssProperty": "--cinder-text-2xl",
@@ -944,10 +944,10 @@
       },
       "5xl": {
         "$value": {
-          "value": 2.25,
+          "value": 1.875,
           "unit": "rem"
         },
-        "$description": "5xl font size (36px).",
+        "$description": "5xl font size. One of the six-size scale's aliases: 4xl's 30px, the display size, where it was 36px.",
         "$extensions": {
           "com.lostgradient.cinder": {
             "cssProperty": "--cinder-text-5xl",

@@ -298,6 +298,36 @@ describe('SegmentedControl falls back when its options do not fit (COR-2448 AC3)
     expect(rowRule).toContain('padding-inline: 0 var(--cinder-space-1);');
   });
 
+  // Owner, 2026-12-03: a choice of many short options wraps into a grid on a phone, and stays a
+  // segmented control, when the consumer asks for it with `overflow="grid"`.
+  test('overflow="grid" wraps the segments into a grid, never the radio list, and returns to one row', () => {
+    geometry.room = 375;
+    geometry.need = 460;
+    const { container } = render(Fixture, {
+      props: {
+        id: 'starts',
+        value: 'manual',
+        label: 'Starts',
+        options: startsOptions,
+        rest: { overflow: 'grid' },
+      },
+    });
+    flushSync();
+
+    const frame = container.querySelector(`.${CONTAINER}`);
+    expect(frame?.hasAttribute('data-cinder-grid')).toBe(true);
+    expect(stacked(container)).toBe(false);
+    // Still a horizontal row of segments: no radio marks, and the arrow keys keep their axis.
+    expect(container.querySelector('.cinder-radio-row__control')).toBeNull();
+    expect(
+      container.querySelector('[role="radiogroup"]')?.getAttribute('data-cinder-orientation'),
+    ).toBe('horizontal');
+
+    resizeTo(480);
+    expect(frame?.hasAttribute('data-cinder-grid')).toBe(false);
+    expect(stacked(container)).toBe(false);
+  });
+
   test('the stylesheet gives the stacked list the full width, one option per row', () => {
     expect(css).toMatch(
       /\.cinder-segmented-control-container\[data-cinder-stacked\]\s*\{[^}]*display:\s*flex/,

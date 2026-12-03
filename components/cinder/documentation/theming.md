@@ -35,12 +35,12 @@ To override the OS preference, cinder supports two related paths. They both infl
   }
   [data-theme='dark'] {
     color-scheme: dark;
-    --cinder-surface: oklch(18.5% 0.024 265);
-    --cinder-surface-raised: oklch(23.5% 0.028 265);
-    --cinder-text-default: oklch(95% 0.01 265);
+    --cinder-surface: oklch(20% 0.055 282);
+    --cinder-surface-raised: oklch(25% 0.065 282);
+    --cinder-text-default: oklch(97% 0.015 282);
     --cinder-border-ink: oklch(100% 0 0);
-    --cinder-accent-solid: oklch(72% 0.14 270);
-    --cinder-ring-color: oklch(from var(--cinder-accent-solid) 0.62 0.16 h);
+    --cinder-accent-solid: oklch(72% 0.155 290);
+    --cinder-ring-color: oklch(from var(--cinder-accent-solid) 0.77 0.125 h);
   }
   [data-theme='light'] {
     color-scheme: light;
