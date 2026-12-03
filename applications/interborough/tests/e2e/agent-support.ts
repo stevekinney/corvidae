@@ -4,7 +4,7 @@
  * host's temporary home, so a spec that creates one removes it, and a later spec's list or count
  * never sees it.
  */
-import type { APIRequestContext, Page } from '@playwright/test';
+import type { APIRequestContext, Locator, Page } from '@playwright/test';
 import { expect } from '@playwright/test';
 import { rename, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
@@ -93,6 +93,18 @@ export type CatalogTool = {
   source: 'host' | 'bureau';
   defaultApproval: 'allow' | 'ask';
 };
+
+/**
+ * The new-agent form's model field. While the catalog is read, `/agents/new` draws a loading
+ * control with the same name outside the form (row 42u). It takes a press and ignores it, so a
+ * locator by name alone can press that one and then wait for a list that never opens. Scoped to the
+ * form, an action waits for the real field.
+ */
+export function newAgentModelField(page: Page): Locator {
+  return page
+    .getByRole('form', { name: AGENT_EDITOR_COPY.formLabel })
+    .getByRole('combobox', { name: AGENT_EDITOR_COPY.modelLabel, exact: true });
+}
 
 /** Opens the editor's Add tools picker, which every tool the catalog lists is chosen from. */
 export async function openToolPicker(page: Page): Promise<void> {
