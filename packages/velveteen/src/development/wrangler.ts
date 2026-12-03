@@ -1,7 +1,10 @@
 /** Read the application's Wrangler configuration and run the Wrangler it installed. */
 import { existsSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
-import { wranglerEnvironment } from "./environment-configuration.ts";
+import { delimiter, dirname, join, resolve } from "node:path";
+import {
+  searchPath,
+  wranglerEnvironment,
+} from "./environment-configuration.ts";
 import { buildPath } from "./worker-build.ts";
 
 const configurationNames = ["wrangler.jsonc", "wrangler.json", "wrangler.toml"];
@@ -50,6 +53,23 @@ export function findWrangler(from: string): string {
   return findWrangler(parent);
 }
 
+/**
+ * The first `node` on the search path that is Node. `bun --bun` and `[run] bun = true` put one
+ * that is Bun in front of it, and Wrangler on Bun answers every request with 503.
+ */
+async function findNode(): Promise<string> {
+  for (const directory of searchPath().split(delimiter)) {
+    const node = directory && Bun.which("node", { PATH: directory });
+    if (!node) continue;
+    const probe = Bun.spawn(
+      [node, "--eval", "process.stdout.write(String(!process.versions.bun))"],
+      { stdout: "pipe", stderr: "ignore" },
+    );
+    if ((await new Response(probe.stdout).text()) === "true") return node;
+  }
+  throw new Error("velveteen dev needs Node, which Wrangler runs on");
+}
+
 function freePort(): number {
   const listener = Bun.listen({
     hostname: "127.0.0.1",
@@ -61,16 +81,14 @@ function freePort(): number {
   return port;
 }
 
-export function startWrangler(options: {
+export async function startWrangler(options: {
   projectDirectory: string;
   configPath: string;
   script: string;
   publicDirectory: string;
   extraArguments: readonly string[];
 }) {
-  const node = Bun.which("node");
-  if (!node)
-    throw new Error("velveteen dev needs Node, which Wrangler runs on");
+  const node = await findNode();
   const port = freePort();
   const child = Bun.spawn(
     [
