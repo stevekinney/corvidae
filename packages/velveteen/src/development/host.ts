@@ -99,17 +99,17 @@ async function run(options: HostOptions): Promise<void> {
         await result.write();
         await wrangler.serves(identifier);
         signature = result.signature;
-        const dataMayDiffer = [...unapplied].some(
-          (path) => !stylesOrComponent.test(path),
-        );
-        revision = {
-          build: revision.build + 1,
-          data: dataMayDiffer ? revision.build + 1 : revision.data,
-        };
         console.info(
           `velveteen: Worker rebuilt in ${Math.round(performance.now() - started)} ms`,
         );
-      } else revision = { build: revision.build, data: revision.data };
+      }
+      // Counted even when the Worker is kept: a document without client code shows a style edit
+      // only by reloading.
+      const count = revision.build + 1;
+      const dataMayDiffer =
+        replaced &&
+        [...unapplied].some((path) => !stylesOrComponent.test(path));
+      revision = { build: count, data: dataMayDiffer ? count : revision.data };
       unapplied.clear();
     } catch (error) {
       revision = { ...revision, error: describe(error) };

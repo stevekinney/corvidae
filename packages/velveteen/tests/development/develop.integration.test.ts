@@ -248,6 +248,11 @@ test("reloads a document that has no client code", async () => {
   await color("#title", "rgb(4, 5, 6)");
   await edit("routes/plain/+page.svelte", "Plain first", "Plain second");
   await text("#title", "Plain second");
+  // Styles alone keep the Worker, and this document has nothing that could replace them in place.
+  await edit("routes/plain/+page.svelte", "rgb(4, 5, 6)", "rgb(14, 15, 16)");
+  await color("#title", "rgb(14, 15, 16)");
+  await edit("routes/app.css", "rgb(11, 11, 11)", "rgb(17, 18, 19)");
+  await color("#outer", "rgb(17, 18, 19)");
 });
 
 test("navigates between pages in the client and reports no problems", async () => {

@@ -104,6 +104,7 @@ Open the address the command prints (`http://127.0.0.1:8787/` unless `--port` sa
 - **Server code**, such as `+page.server.ts` or the Worker entry, rebuilds the Worker, which Wrangler picks up without restarting. The open page then reruns its loads and keeps its state. A request made while a rebuild is pending waits for it.
 - **A module a component imports** replaces the components that import it, which start over.
 - **`+page.ts` and `+layout.ts`**, and **new or removed routes**, load a new document.
+- **A page with `csr = false`** has no client code to change anything in place, so it reloads after every edit.
 - **A build that fails** is reported in the terminal and the browser console. Documents answer 500 with the failure until it builds again.
 
 Bun's development server bundles the browser code and the production build's server half renders it, so the application is close to what you deploy but is not that artifact. Build and check that before deploying. Differences to expect:

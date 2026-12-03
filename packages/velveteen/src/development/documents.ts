@@ -7,7 +7,7 @@ import { eventsPath, revisionName } from "./client-files.ts";
 /** The tags Bun's development server puts in the shell document. */
 export type ShellTags = { links: string; scripts: string };
 
-/** How far a session has come: every applied build, and the last one that could change data. */
+/** How far a session has come: every applied source change, and the last that could change data. */
 export type Revision = { build: number; data: number; error?: string };
 
 export function readShellTags(html: string): ShellTags | undefined {
