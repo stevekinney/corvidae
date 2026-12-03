@@ -2,7 +2,7 @@
  * The static export materializes a shell route for every navigable family child. It runs a real
  * export, which bundles the shell and renders every route it writes, so it is slow by nature and
  * lives in the `test:slow` lane (COR-1576). The rest of the export's tests are in
- * `static-export.test.ts`.
+ * `static-export.integration.test.ts`.
  */
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';

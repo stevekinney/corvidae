@@ -14,7 +14,7 @@
  * the link rewriter in `component-documentation.ts` produce, so both ends agree.
  */
 
-export const README_ANCHOR_PREFIX = 'readme-';
+const README_ANCHOR_PREFIX = 'readme-';
 
 /** The id of the README heading a README fragment names. */
 export function readmeAnchorId(fragment: string): string {

@@ -65,7 +65,7 @@ export function familyMembers(family: PaletteFamily): FamilyMember[] {
   });
 }
 
-export type SkipReason = 'locked' | 'alias' | 'not-a-color';
+type SkipReason = 'locked' | 'alias' | 'not-a-color';
 
 export type RoleProposal = {
   /** `<mode>:<path>`, the key selections and locks use for one role in one mode. */
@@ -103,8 +103,7 @@ export type ProposalResult =
 
 const contextOf = (colorMode: PaletteColorMode) => ({ colorMode, motion: 'default' as const });
 
-export const roleKey = (colorMode: PaletteColorMode, path: string): string =>
-  `${colorMode}:${path}`;
+const roleKey = (colorMode: PaletteColorMode, path: string): string => `${colorMode}:${path}`;
 
 function baselinesFor(
   base: ThemeEnvelope,

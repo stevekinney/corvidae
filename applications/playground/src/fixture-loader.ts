@@ -2,13 +2,9 @@ import { existsSync } from 'node:fs';
 
 import {
   loadFixtureFile as loadStaticFixtureFile,
-  resolveFixtureFilePath,
-  resolveFixtureHostPath,
   type FixtureFileEntry,
   type VisualFixture,
 } from '@lostgradient/testing';
-
-export { resolveFixtureFilePath, resolveFixtureHostPath };
 
 export type LoadedFixtureFile = FixtureFileEntry;
 

@@ -369,7 +369,6 @@ describe('no network', () => {
         'theme-draft-record.ts',
         'theme-draft-sync.ts',
         'theme-envelope.ts',
-        'legacy-color-override-notice.ts',
       ].map((file) => Bun.file(new URL(file, import.meta.url)).text()),
     );
     for (const source of sources) {

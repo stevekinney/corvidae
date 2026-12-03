@@ -5,6 +5,10 @@
 
 <script lang="ts">
   import { ParameterField } from '@lostgradient/cinder';
+
+  let { mountIdPrefix }: { mountIdPrefix?: string } = $props();
+  const uid = $props.id();
+  let timeoutId = $derived(`${mountIdPrefix ?? uid}-timeout`);
 </script>
 
-<ParameterField id="timeout" label="Timeout" base={30} unit="seconds" />
+<ParameterField id={timeoutId} label="Timeout" base={30} unit="seconds" />

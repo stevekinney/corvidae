@@ -28,7 +28,7 @@ export function previewContextOf(context: ThemeContextId): ThemePreviewContext {
   return { colorMode, motion };
 }
 
-export const authoredLabel = (value: JsonValue | undefined): string => {
+const authoredLabel = (value: JsonValue | undefined): string => {
   if (value === undefined) return 'not set';
   if (isAliasValue(value)) return value;
   const color = readDtcgColor(value);

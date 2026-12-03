@@ -33,7 +33,7 @@ function someObject(value: unknown, test: (node: JsonObject) => boolean): boolea
 }
 
 /** A DTCG 2025.10 resolver document: `resolutionOrder`, with sets and modifiers. */
-export function recognizeResolver(value: unknown): Recognition | null {
+function recognizeResolver(value: unknown): Recognition | null {
   if (!isObject(value) || !Array.isArray(value['resolutionOrder'])) return null;
   const modifiers = isObject(value['modifiers']) ? Object.keys(value['modifiers']) : [];
   const sets = isObject(value['sets']) ? Object.keys(value['sets']) : [];
@@ -59,7 +59,7 @@ export function recognizeResolver(value: unknown): Recognition | null {
 }
 
 /** Acronis-style records: a token with `values` and `platforms`. */
-export function recognizeAcronis(value: unknown): Recognition | null {
+function recognizeAcronis(value: unknown): Recognition | null {
   if (!someObject(value, (node) => 'values' in node && 'platforms' in node)) return null;
   return {
     profile: 'acronis',
@@ -74,7 +74,7 @@ export function recognizeAcronis(value: unknown): Recognition | null {
 const SPECTRUM_SCHEMA = /spectrum-tokens|token-types\/(?:alias|color-set|scale-set|system-set)/i;
 
 /** Spectrum-style cascade records: a token whose `sets` map holds per-set values. */
-export function recognizeSpectrum(value: unknown): Recognition | null {
+function recognizeSpectrum(value: unknown): Recognition | null {
   const found = someObject(value, (node) => {
     const sets = node['sets'];
     if (
@@ -121,7 +121,7 @@ export function recognizeJson5(text: string): Recognition | null {
 const FORMAT_SCHEMA = /^https:\/\/www\.designtokens\.org\/schemas\/2025\.10\/format\.json$/;
 
 /** A `$schema` that names a different DTCG draft than the one the builder validates against. */
-export function recognizeSchemaDialect(value: unknown): Recognition | null {
+function recognizeSchemaDialect(value: unknown): Recognition | null {
   if (!isObject(value)) return null;
   const schema = value['$schema'];
   if (typeof schema !== 'string' || FORMAT_SCHEMA.test(schema)) return null;

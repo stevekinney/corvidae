@@ -47,7 +47,7 @@ import {
 import { sourcePathOf } from './theme-token-edit.ts';
 
 /** The state with the named tokens' overrides removed in one color mode, or `null`. */
-export function withoutOverrides(
+function withoutOverrides(
   draft: ThemeDraft,
   paths: readonly string[],
   colorMode: 'light' | 'dark',

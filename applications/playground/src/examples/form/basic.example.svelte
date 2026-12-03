@@ -5,11 +5,15 @@
 
 <script lang="ts">
   import { Button, Form, Input } from '@lostgradient/cinder';
+
+  let { mountIdPrefix }: { mountIdPrefix?: string } = $props();
+  const uid = $props.id();
+  let nameId = $derived(`${mountIdPrefix ?? uid}-form-name`);
 </script>
 
 <Form onSubmit={() => undefined}>
   {#snippet children({ submitting })}
-    <Input id="form-name" label="Name" value="" disabled={submitting}>
+    <Input id={nameId} label="Name" value="" disabled={submitting}>
       {#snippet leading()}{/snippet}
       {#snippet trailing()}{/snippet}
     </Input>

@@ -20,8 +20,7 @@ import { getRebuildGeneration } from './rebuild-generation.ts';
 
 /**
  * Page-bundle entries: keyed by component name → entry artifact path
- * (e.g. "page-chat.js"). Per-family disjoint key-space prevents collisions
- * with `bundleEntryByKey` since entries get prefix `page-` vs `bundle-`.
+ * (e.g. "page-chat.js").
  */
 export const pageEntryByName = new Map<string, string>();
 

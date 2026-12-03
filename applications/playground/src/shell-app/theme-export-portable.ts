@@ -21,10 +21,10 @@ const dispositionByPath = new Map(
   AUTHORING_CATALOGUE.records.map((record) => [record.path, record.disposition] as const),
 );
 
-export type OmittedToken = { path: string; reason: string };
-export type RecipeNote = { path: string; reason: string };
+type OmittedToken = { path: string; reason: string };
+type RecipeNote = { path: string; reason: string };
 
-export type PortableDocument = {
+type PortableDocument = {
   context: ThemeContextId;
   filename: string;
   document: JsonObject;

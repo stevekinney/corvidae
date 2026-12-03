@@ -7,8 +7,11 @@
  */
 
 import { describe, expect, it } from 'bun:test';
+import { join } from 'node:path';
 
 import { extractExampleMetadataFromSource, unescapeStringLiteral } from './example-metadata.ts';
+
+const EXAMPLES_ROOT = join(import.meta.dirname, 'examples');
 
 describe('extractExampleMetadataFromSource — title', () => {
   it('extracts a single-quoted title', () => {
@@ -78,6 +81,28 @@ describe('extractExampleMetadataFromSource — missing title', () => {
     // The export keyword is required; a local const must not be picked up.
     const source = `const title = 'Local only';`;
     expect(extractExampleMetadataFromSource(source).title).toBe('Untitled');
+  });
+});
+
+describe('the examples on disk', () => {
+  // The runtime only warns when a title is missing and shows "Untitled" in its
+  // place, so this is the gate: an example with no exported title, or with the
+  // placeholder written out, must not reach a page.
+  it('every example exports a title that is not the "Untitled" placeholder', async () => {
+    const untitled: string[] = [];
+    let scanned = 0;
+    for await (const relativePath of new Bun.Glob('**/*.example.svelte').scan({
+      cwd: EXAMPLES_ROOT,
+    })) {
+      scanned += 1;
+      const source = await Bun.file(join(EXAMPLES_ROOT, relativePath)).text();
+      if (extractExampleMetadataFromSource(source).title === 'Untitled') {
+        untitled.push(relativePath);
+      }
+    }
+
+    expect(scanned).toBeGreaterThan(0);
+    expect(untitled.toSorted()).toEqual([]);
   });
 });
 

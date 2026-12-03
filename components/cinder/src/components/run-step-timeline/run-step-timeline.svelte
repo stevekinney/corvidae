@@ -540,6 +540,7 @@
               class="cinder-run-step-timeline__flag"
               variant="warning"
               size="xs"
+              truncate
               aria-label={`Compensates ${row.compensatesLabel} — reverses the forward step`}
             >
               Compensates {row.compensatesLabel}
