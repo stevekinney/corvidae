@@ -78,6 +78,11 @@
     phrases?: readonly string[] | undefined;
     /** The signals a run waits for, said after the phrases as "waiting for signal" and each name in code. */
     waitingForSignals?: readonly string[] | undefined;
+    /**
+     * What the engine's Cancel asks, in place of the generic words, when the run is in a step:
+     * which step, what is kept and what will not run (row 54q).
+     */
+    cancelDescription?: string | undefined;
     /** Where a failed run failed ("at step 2 of 4"), said right after the status word. */
     stepNote?: string | undefined;
     /** A short phrase after the status, such as "answer sent, undo for 5 s" while an answer can be undone. */
@@ -143,6 +148,7 @@
     phrases = [],
     waitingForSignals = [],
     stepNote,
+    cancelDescription = undefined,
     note,
     cancelRun = false,
     chat,
@@ -365,7 +371,9 @@
   <ConfirmDialog
     open={confirming !== null}
     title={`${actionLabel(confirming)} this run?`}
-    description={RUN_PAGE_COPY.confirm[confirming]}
+    description={confirming === 'cancel' && cancelDescription !== undefined
+      ? cancelDescription
+      : RUN_PAGE_COPY.confirm[confirming]}
     confirmLabel={actionLabel(confirming)}
     cancelLabel={RUN_PAGE_COPY.keep}
     destructive

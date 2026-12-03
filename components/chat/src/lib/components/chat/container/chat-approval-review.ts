@@ -195,9 +195,8 @@ export function approvalArrivalRestShift(
  */
 export function approvalPlacementShift(transcript: HTMLElement, card: HTMLElement): number | null {
   const unit = approvalUnitBox(card);
-  // A trailing host affordance (such as Review in deck) may sit after the decision row. It remains
-  // reachable in the room below that row, but must not make the label and decisions look too tall
-  // for the arrival box and leave the label under the overlaid header after a phone resize.
+  // A trailing host affordance (such as Review in deck) may sit after the decision row. When the
+  // card is taller than the arrival box the placement is judged by the decision row alone.
   const actionRow = approvalActionRow(card);
   const box = approvalArrivalBox(transcript);
   // Keep the full labeled unit at its established resting place whenever it fits. Under an overlay
@@ -207,8 +206,16 @@ export function approvalPlacementShift(transcript: HTMLElement, card: HTMLElemen
       ? APPROVAL_END_FADE_CLEARANCE
       : APPROVAL_BOTTOM_CLEARANCE;
   const fullUnitFits = unit.bottom + fullUnitClearance - unit.top <= box.bottom - box.top + 0.5;
+  // The card itself, with the clearance, fits the box when only the label row above it is what
+  // makes the unit too tall. Then the card is placed whole, its bottom edge and any trailing
+  // affordance clear of the end fade and the docked bar, and the label row passes under the
+  // header by the deficit (rank 3 below), rather than leaving the card's bottom cut off. Only a
+  // card taller than the box is judged by its decision row.
+  const cardBox = card.getBoundingClientRect();
+  const cardFits =
+    cardBox.bottom + fullUnitClearance - cardBox.top <= box.bottom - box.top + 0.5;
   const placementUnit =
-    actionRow === null || fullUnitFits
+    actionRow === null || fullUnitFits || cardFits
       ? unit
       : { ...unit, bottom: Math.max(unit.top, actionRow.getBoundingClientRect().bottom) };
   if (placementUnit.bottom - placementUnit.top <= 0 || box.bottom - box.top <= 0) return null;

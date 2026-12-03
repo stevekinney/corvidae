@@ -36,6 +36,8 @@
     events?: number;
     /** A recorded run-level explanation for this activity sequence, when one applies. */
     description?: string | undefined;
+    /** The goal and attempt, while the attempt's agent has finished and its result is being checked. */
+    checking?: HappenedInput['checking'];
   }
 
   /** How long a burst of stream elements waits before the thread is read once for all of them. */
@@ -48,6 +50,7 @@
     startedDetail = undefined,
     events = 0,
     description = undefined,
+    checking = undefined,
   }: RunHappenedProps = $props();
   // A child of another run has a handle for its `contextId`, not a thread: it has none to read.
   const taskThreadId = $derived(threadIdForTask(task, threadId));
@@ -111,6 +114,7 @@
       waiting,
       over: isTerminalState(task.status),
       ended: endedOf(task),
+      checking,
     }),
   );
 </script>

@@ -615,9 +615,9 @@ describe('a goal’s page', () => {
     ).not.toBeNull();
     const details = view.getByRole('complementary', { name: GOALS_COPY.detail.detailsHeading });
     const facts = within(details);
-    const rows = [
-      ...details.querySelectorAll('.cinder-inspector .cinder-inspector-row[data-cinder-readonly]'),
-    ];
+    // Flat label and value rows, with no inspector surface around them (the owner’s no-box rule).
+    const rows = [...details.querySelectorAll('dl.ib-goal__facts > .ib-goal__fact')];
+    expect(details.querySelector('.cinder-inspector')).toBeNull();
     expect(rows.map((row) => row.querySelector('dt')?.textContent?.trim())).toEqual([
       'Check',
       'Agent',
@@ -735,7 +735,9 @@ describe('a goal’s page', () => {
     expect(again.getAttribute('href')).toBe('/goals/new?from=goal-1');
     expect(again.getAttribute('aria-disabled')).toBeNull();
     const note = view.getByTestId('goal-note');
-    expect(note.getAttribute('data-cinder-variant')).toBe('neutral');
+    expect(note.getAttribute('data-tone')).toBe('neutral');
+    // A sentence on the page, not a Callout card.
+    expect(note.classList.contains('cinder-callout')).toBe(false);
     expect(note.textContent).toContain(
       'Gave up after 2 attempts. The check was never met. Open the last attempt to see what the agent produced, or start again with the same prompt and check.',
     );

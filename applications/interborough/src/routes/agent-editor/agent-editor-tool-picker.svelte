@@ -3,6 +3,7 @@
   import {
     Button,
     Checkbox,
+    Collapsible,
     Drawer,
     EmptyState,
     SearchField,
@@ -16,9 +17,13 @@
   import { queryKeys } from '~/src/lib/query.ts';
   import { groupByOrigin, matchesSearch, type ToolGroup } from '~/src/lib/tool-sources.ts';
   import {
+    asksWord,
     matchesSkillFilter,
+    riskLabel,
     skillHeading,
     skillKey,
+    tierOf,
+    toolHeading,
   } from '~/src/routes/capabilities/capability-presentation.ts';
   import type { AgentEditorState } from './agent-editor-state.svelte.ts';
   import { AGENT_EDITOR_TOOL_PICKER_COPY } from './agent-editor-tool-picker-copy.ts';
@@ -58,6 +63,7 @@
     if (open && !wasOpen) {
       selected = [...editor.tools];
       search = '';
+      toggled = {};
       void skills.refetch();
     }
     wasOpen = open;
@@ -101,13 +107,35 @@
     return group.tools.filter((tool) => selectedTool(tool.name)).length;
   }
 
+  /** A long catalog opens one group, the first; a short one opens them all. A search opens every match. */
+  const MANY_TOOLS = 40;
+  let toggled = $state<Readonly<Record<string, boolean>>>({});
+  function groupOpen(key: string, index: number): boolean {
+    return (
+      toggled[key] ?? (search.trim() !== '' || editor.toolChoices.length < MANY_TOOLS || index === 0)
+    );
+  }
+
   function done(): void {
     editor.setTools(selected);
     open = false;
   }
 </script>
 
-<Drawer bind:open {title} size="md" onExitComplete={() => (search = '')}>
+{#snippet drawerTitle()}
+  {title}
+  <span class="weft-tool-picker__title-count" data-testid="agent-tool-total"
+    >{copy.resultCount(editor.toolChoices.length)}</span
+  >
+{/snippet}
+
+<Drawer
+  bind:open
+  title={drawerTitle}
+  titleText={title}
+  size="md"
+  onExitComplete={() => (search = '')}
+>
   <div class="weft-tool-picker">
     <SearchField
       id="agent-tool-search"
@@ -123,32 +151,59 @@
       <EmptyState
         kind="filtered"
         headingLevel={3}
-        title={copy.noMatchesTitle}
-        description={copy.noMatchesDescription(search.trim())}
+        title={copy.noMatchesTitle(search.trim())}
+        description={copy.noMatchesDescription}
+        onClearFilters={() => (search = '')}
+        clearFiltersLabel={copy.clearSearch}
       />
     {:else if groups.length > 0}
-      {#each groups as group (group.key)}
-        <fieldset class="weft-tool-picker__group" data-group={group.key}>
-          <legend class="weft-tool-picker__legend">
+      {#each groups as group, index (group.key)}
+        {#snippet groupHeading()}
+          <span class="weft-tool-picker__legend">
             <span>{group.label}</span>
             <span class="weft-tool-picker__group-count"
               >{copy.groupCount(chosenIn(group), group.tools.length)}</span
             >
-          </legend>
+          </span>
+        {/snippet}
+        <fieldset
+          class="weft-tool-picker__group"
+          data-group={group.key}
+          aria-label={group.label}
+        >
+          <Collapsible
+            variant="flat"
+            trigger={groupHeading}
+            triggerClass="weft-tool-picker__group-trigger"
+            open={groupOpen(group.key, index)}
+            onToggle={(next) => (toggled = { ...toggled, [group.key]: next })}
+          >
           <ul class="weft-tool-picker__list">
             {#each group.tools as tool (tool.name)}
               <AgentEditorToolRow {tool} standing={editor.standingOf(tool)}>
                 {#snippet lead()}
-                  <Checkbox
-                    id={`agent-tool-${tool.name}`}
-                    label={tool.name}
-                    checked={selectedTool(tool.name)}
-                    onValueChange={(next) => chooseTool(tool.name, next)}
-                  />
+                  <span class="weft-tool-picker__lead">
+                    <Checkbox
+                      id={`agent-tool-${tool.name}`}
+                      label={toolHeading(tool)}
+                      checked={selectedTool(tool.name)}
+                      onValueChange={(next) => chooseTool(tool.name, next)}
+                    />
+                    <!-- The identifier once, in monospace, then what the tool does and the level it
+                         starts at: muted words with no select, which Access owns (rows 42h to 42j). -->
+                    <span class="weft-tool-picker__facts">
+                      <code class="weft-tool-picker__identifier" data-testid="agent-picker-name"
+                        >{tool.name}</code
+                      >
+                      <span data-testid="agent-picker-risk">{riskLabel(tierOf(tool))}</span>
+                      <span data-testid="agent-picker-asks">{copy.asks(asksWord(tool))}</span>
+                    </span>
+                  </span>
                 {/snippet}
               </AgentEditorToolRow>
             {/each}
           </ul>
+          </Collapsible>
         </fieldset>
       {/each}
     {/if}
@@ -228,6 +283,21 @@
     font-weight: var(--cinder-font-medium);
   }
 
+  /* A group's heading stays at the top of the drawer's scroll area while its tools pass under it. */
+  .weft-tool-picker__group :global(.weft-tool-picker__group-trigger) {
+    position: sticky;
+    inset-block-start: 0;
+    z-index: 1;
+    background: var(--cinder-surface-raised);
+  }
+
+  .weft-tool-picker__title-count {
+    margin-inline-start: var(--cinder-space-2);
+    font-size: var(--cinder-text-sm);
+    font-weight: var(--cinder-font-normal);
+    color: var(--cinder-text-muted);
+  }
+
   .weft-tool-picker__group-count {
     font-size: var(--cinder-text-sm);
     font-weight: var(--cinder-font-normal);
@@ -241,6 +311,28 @@
     margin: 0;
     padding: 0;
     list-style: none;
+  }
+
+  /* The checkbox with its heading, and under it the identifier, the risk word and the starting level. */
+  .weft-tool-picker__lead {
+    display: flex;
+    flex-direction: column;
+    gap: var(--cinder-space-1);
+    min-width: 0;
+    font-family: var(--cinder-font-sans);
+  }
+
+  .weft-tool-picker__facts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 var(--cinder-space-3);
+    font-size: var(--cinder-text-sm);
+    color: var(--cinder-text-muted);
+  }
+
+  .weft-tool-picker__identifier {
+    font-family: var(--cinder-font-mono);
+    overflow-wrap: anywhere;
   }
 
   .weft-tool-picker__skill {

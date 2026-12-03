@@ -44,6 +44,8 @@
     retryInSeconds?: number | undefined;
     /** A scope-specific label for the retained-data retry, leaving generic tabs unchanged. */
     staleRetryLabel?: string | undefined;
+    /** The error state's title when a tab names what it could not load; the generic one otherwise. */
+    failedTitle?: string | undefined;
     /** A scope-specific explanation for a forbidden initial read. */
     forbiddenDescription?: string | undefined;
     /** Whether a non-HTTP client error represents a forbidden response. */
@@ -64,6 +66,7 @@
     staleConsequence,
     retryInSeconds,
     staleRetryLabel,
+    failedTitle,
     forbiddenDescription,
     forbidden,
     children,
@@ -88,7 +91,7 @@
     <ErrorState
       variant="flat"
       measure
-      title={copy.failedTitle}
+      title={failedTitle ?? copy.failedTitle}
       description={(status === 403 || forbidden === true) && forbiddenDescription !== undefined
         ? forbiddenDescription
         : copy.failedDescription(status)}

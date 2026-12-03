@@ -517,8 +517,25 @@
     },
   }));
 
+  /** The document on its way in, shown as an arriving row until it lands or is cancelled (row 43b). */
+  let arrivingReference = $state<File | null>(null);
+  let uploadAbort: AbortController | null = null;
+
+  function addReference(file: File): void {
+    uploadAbort?.abort();
+    uploadAbort = new AbortController();
+    arrivingReference = file;
+    referenceUpload.mutate({ file, signal: uploadAbort.signal });
+  }
+
+  /** Stops the upload: the request is aborted and no document is added. */
+  function cancelReferenceUpload(): void {
+    uploadAbort?.abort();
+    arrivingReference = null;
+  }
+
   const referenceUpload = createMutation(() => ({
-    mutationFn: async (file: File) => {
+    mutationFn: async ({ file, signal }: { file: File; signal: AbortSignal }) => {
       const subject = editor;
       const savedAgentId = subject?.identifier;
       const expectedHash = subject?.hash;
@@ -536,14 +553,27 @@
       } catch {
         throw new Error('A reference document must be valid UTF-8 text.');
       }
-      const result = await addAgentReference(savedAgentId, expectedHash, file.name, content);
+      const result = await addAgentReference(savedAgentId, expectedHash, file.name, content, {
+        signal,
+      });
       return { subject, result };
     },
-    onSuccess: ({ subject, result }) => {
+    onSuccess: ({ subject, result }, variables) => {
+      // A document whose upload was cancelled is not added, even if the write had already landed.
+      if (variables.signal.aborted) return;
       if (editor === subject) subject.addReference(result.path, result.hash);
       wasWritten();
     },
-    onError: (error) => {
+    onSettled: (_data, _error, variables) => {
+      // A newer upload replaced this one's controller; only the settling upload clears the row.
+      if (uploadAbort?.signal === variables.signal) {
+        arrivingReference = null;
+        uploadAbort = null;
+      }
+    },
+    onError: (error, variables) => {
+      // A cancel is the person's own choice, not a failure.
+      if (variables.signal.aborted) return;
       failure = {
         title: copy.saveFailed,
         message: error instanceof Error ? error.message : String(error),
@@ -952,7 +982,9 @@
             {savedName}
             referenceSizes={detail.data?.referenceSizes ?? null}
             uploadingReference={referenceUpload.isPending}
-            onAddReference={(file) => referenceUpload.mutate(file)}
+            {arrivingReference}
+            onCancelReferenceUpload={cancelReferenceUpload}
+            onAddReference={addReference}
           />
         {/key}
       </div>

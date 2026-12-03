@@ -184,6 +184,9 @@ export const AGENT_EDITOR_COPY = {
       note: 'Read with every chat',
       none: 'No reference documents',
       add: 'Add a document',
+      /** The arriving row of a document on its way in (row 43b). */
+      uploading: (name: string): string => `Adding ${name}`,
+      cancelUpload: 'Cancel upload',
       removeLabel: (path: string): string => `Remove ${path}`,
     },
     /** The demoted block at the foot of the form that holds the delete (row 41x). */
@@ -347,7 +350,16 @@ export const AGENT_EDITOR_COPY = {
     notConnected: (provider: string): string => `${provider} is not connected`,
     /** The placeholder of the search field in the open model list. */
     searchPlaceholder: 'Search models',
-    notConnectedDescription: 'Connect it in Settings › Models to use its models.',
+    /** What the unconnected option says, in the provider's own noun (row 42e): a GPT model, a Gemini model. */
+    notConnectedDescription: (provider: string): string => {
+      const nouns: Readonly<Record<string, string>> = {
+        anthropic: 'Claude model',
+        openai: 'GPT model',
+        gemini: 'Gemini model',
+      };
+      const noun = Object.hasOwn(nouns, provider) ? (nouns[provider] ?? 'model') : 'model';
+      return `Connect in Settings › Models to choose a ${noun}.`;
+    },
     /** What precedes the link to Settings › Models when a provider is not connected. */
     unconnectedLead: (providers: readonly string[]): string => {
       const names = new Intl.ListFormat('en', { style: 'long', type: 'conjunction' }).format(
@@ -439,9 +451,11 @@ export const AGENT_EDITOR_COPY = {
     searchPlaceholder: 'Search by name, description or source',
     /** Announced as the search narrows. */
     resultCount: (count: number): string => (count === 1 ? '1 tool' : `${String(count)} tools`),
-    noMatchesTitle: 'No tools match',
-    noMatchesDescription: (search: string): string =>
-      `Nothing is named or described like “${search}”.`,
+    /** The level a tool starts at once picked: "Asks: On changes" (rows 42h to 42j). */
+    asks: (level: string): string => `Asks: ${level}`,
+    noMatchesTitle: (search: string): string => `No tools match “${search}”`,
+    noMatchesDescription: 'Try a shorter word.',
+    clearSearch: 'Clear search',
     /** The count in a group's heading, such as `2 of 5`. */
     groupCount: (chosen: number, total: number): string => `${String(chosen)} of ${String(total)}`,
     /** The heading of a saved tool source's group; the source is the identifier its tool names start with. */
@@ -1128,6 +1142,8 @@ export const AGENT_PAGE_COPY = {
         return `Restoring Version ${String(revision)} removes ${removed}${what}. This makes Version ${String(current + 1)}, and Version ${String(current)} stays in the list. Running chats keep the version they started with.`;
       },
       confirm: (revision: number): string => `Restore Version ${String(revision)}`,
+      /** What the confirm button says while the restore is saving (row 39v). */
+      busy: 'Restoring…',
     },
     /** One version opened read-only (rows 39t, 39u). */
     view: {

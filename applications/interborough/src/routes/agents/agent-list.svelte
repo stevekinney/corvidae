@@ -8,7 +8,7 @@
    * (`agent-list-enable.svelte`). The segments (All, Available) and a search narrow both cards.
    *
    * An agent file the Bureau cannot use is not an agent that can run, so `bureau.agents.list`
-   * leaves it out. The definitions list also shows each invalid file with its error and its path,
+   * leaves it out. The definitions list also shows each invalid file by its name and what to do about it,
    * and a link to its editor, so a broken file is never silently missing.
    *
    * The page keeps its header in every state, so it draws its own (`ownsStatesOnPatterns` in
@@ -26,7 +26,6 @@
     Badge,
     Button,
     Card,
-    CodeLocation,
     DataList,
     EmptyState,
     ErrorState,
@@ -53,7 +52,7 @@
   import { agentEditPath } from '~/src/lib/agent-paths.ts';
   import { agentsListQuery } from '~/src/lib/agent-queries.ts';
   import { listAllContexts } from '~/src/lib/bureau-client.ts';
-  import { agentRelativePath, getHostPaths } from '~/src/lib/host-paths.ts';
+  import { getHostPaths } from '~/src/lib/host-paths.ts';
   import { getPlugins } from '~/src/lib/host-plugins.ts';
   import { keyedByOccurrence } from '~/src/lib/list-keys.ts';
   import { phoneViewport } from '~/src/lib/phone-viewport.svelte.ts';
@@ -446,7 +445,7 @@
             headingLevel={2}
             data-testid="agents-none-of-yours"
           >
-            {#snippet icon()}<Bot aria-hidden="true" />{/snippet}
+            {#snippet icon()}<Plus aria-hidden="true" />{/snippet}
             {#snippet action()}
               {@render newAgentAction('primary')}
             {/snippet}
@@ -541,13 +540,6 @@
                         <code>{entry.problem.code}</code>: {AGENT_EDITOR_COPY.invalid.description}
                       </span>
                     {/if}
-                  {/snippet}
-                  {#snippet meta()}
-                    <CodeLocation
-                      class="weft-code-location"
-                      file={agentRelativePath(entry.id)}
-                      data-testid="agent-file-path"
-                    />
                   {/snippet}
                 </StackedListItem>
               {/snippet}

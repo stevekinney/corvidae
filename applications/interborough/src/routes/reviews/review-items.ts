@@ -140,6 +140,8 @@ export function resolutionLabel(review: ListedReview): string {
       return REVIEWS_COPY.decided.denied;
     case 'rejected':
       return REVIEWS_COPY.decided.rejected;
+    case 'expired':
+      return REVIEWS_COPY.decided.expired;
     default:
       return REVIEWS_COPY.decided.closed;
   }
@@ -168,7 +170,9 @@ export function decidedByName(decidedBy: string, viewer: string | undefined): st
 export function resolutionWord(review: ListedReview, viewer: string | undefined): string {
   const word = resolutionLabel(review);
   const decidedBy = review.resolution?.decidedBy;
-  if (viewer === undefined || decidedBy !== viewer || word === REVIEWS_COPY.decided.closed) {
+  const closedByBureau =
+    word === REVIEWS_COPY.decided.closed || word === REVIEWS_COPY.decided.expired;
+  if (viewer === undefined || decidedBy !== viewer || closedByBureau) {
     return word;
   }
   return REVIEWS_COPY.decidedByYou(word);

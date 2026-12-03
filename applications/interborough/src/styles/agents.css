@@ -175,8 +175,9 @@
   min-width: 0;
 }
 
-/* The Memory-only unavailable note is a separate block above its own heading and actions. */
-.ib-agent__memory-unavailable {
+/* The unavailable notice of a disabled plugin's agent, the same on every tab, with the section
+ * spacing under it so a tab's filters, heading or actions never touch it. */
+.ib-agent-unavailable {
   margin-block-end: var(--cinder-space-4);
 }
 

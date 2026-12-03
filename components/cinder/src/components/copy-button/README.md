@@ -37,6 +37,7 @@ By default the button is a borderless Copy icon, matched to the surrounding text
 | `children` | `(opaque)` | no | — | The words of the text face at rest, after the Copy icon. Passing them shows the text face. Not expressible in JSON Schema; see the component types for the signature. |
 | `confirmation` | `(opaque)` | no | — | The words of the text face once copied, after the Check icon. Defaults to "Copied". Not expressible in JSON Schema; see the component types for the signature. |
 | `image` | `(opaque)` | no | — | Optional image blob or URL written alongside text and HTML when supported. Not expressible in JSON Schema; see the component types for the signature. |
+| `onCopiedChange` | `(opaque)` | no | — | Called with `true` when a copy succeeds and with `false` when the confirmation ends after `confirmDuration`, so a page can show its own visible confirmation beside the button. Not expressible in JSON Schema; see the component types for the signature. |
 | `onError` | `(opaque)` | no | — | Called when the clipboard write fails (permission denied, insecure context, or the legacy execCommand fallback also failing). Not expressible in JSON Schema; see the component types for the signature. |
 
 <!-- generated:props:end -->

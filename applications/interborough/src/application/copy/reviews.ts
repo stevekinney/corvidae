@@ -124,12 +124,17 @@ export const REVIEWS_COPY = {
     rejected: 'Rejected',
     needsChanges: 'Changes requested',
     answered: 'Answered',
+    expired: 'Expired',
     closed: 'Closed',
   },
   approvalClosed: {
     revoked: 'This approval was revoked.',
     superseded: 'A newer request replaced this approval.',
+    /** An expired approval whose effect was a refund says plainly that no money moved (row 25s). */
+    expiredRefund: 'Nothing was refunded.',
   },
+  /** The placeholder of a question's answer field (row 25g). */
+  ownAnswerPlaceholder: 'Choose an answer above, or type your own…',
   /** Between what became of a review and who did it. */
   by: 'by',
   /** After a review's kind in its list row: "Tool approval from Tool runner". */

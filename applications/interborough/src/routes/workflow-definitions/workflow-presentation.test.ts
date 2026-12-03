@@ -21,6 +21,7 @@ import {
   rowSegment,
   scheduleLabel,
   schedulesSummary,
+  noMatchDescription,
   schemaOf,
   segmentCounts,
   sortInternalRows,
@@ -139,6 +140,18 @@ describe('the segments of the list', () => {
     ).toBe(true);
     expect(startsOnSchedule(code, { runs: null, schedules: [] }, noSchedules)).toBe(false);
     expect(startsOnSchedule(signal, undefined, new Set(['signal']))).toBe(true);
+  });
+
+  test('words the empty filter for a schedule alone, and generically once anything else narrows it (row 60y)', () => {
+    const sentence = 'None of your workflows start on a schedule. Try another filter.';
+    expect(noMatchDescription({ starts: 'schedule', segment: 'all', search: '' })).toBe(sentence);
+    expect(noMatchDescription({ starts: 'schedule', segment: 'paused', search: '' })).not.toBe(
+      sentence,
+    );
+    expect(noMatchDescription({ starts: 'schedule', segment: 'all', search: 'daily' })).not.toBe(
+      sentence,
+    );
+    expect(noMatchDescription({ starts: '', segment: 'paused', search: '' })).not.toBe(sentence);
   });
 });
 

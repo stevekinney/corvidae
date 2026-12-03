@@ -1410,6 +1410,7 @@ describe('the Done tab', () => {
     ['canceled', 'cancelled', undefined],
     ['revoked', 'unavailable', REVIEWS_COPY.approvalClosed.revoked],
     ['superseded', 'unavailable', REVIEWS_COPY.approvalClosed.superseded],
+    ['expired', 'expired', REVIEWS_COPY.approvalClosed.expiredRefund],
   ] as const) {
     test(`opens a ${status} approval as a truthful read-only record`, async () => {
       const approval = toolApprovalFixture({ status });

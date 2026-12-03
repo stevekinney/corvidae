@@ -130,6 +130,7 @@
     data-failed={entry.failure === undefined ? undefined : ''}
     tooltip={hookPointString(entry.hookPoint)}
     metaTooltip={lineOf(entry)}
+    wrapMeta
   >
     {#snippet status()}
       {#if word !== undefined}<StatusDot {word} />{/if}
@@ -192,16 +193,18 @@
 {:else if view.kind === 'rows'}
   <Section title={copy.heading} description={view.description} data-section="run-hooks">
     {#if rows.length > 0}
-      <DataList
-        items={rows}
-        key={(entry: RunHookRow) => entry.key}
-        aria-label={copy.listLabel}
-        statusColumn
-      >
-        {#snippet children(entry: RunHookRow)}
-          {@render row(entry)}
-        {/snippet}
-      </DataList>
+      <div class="ib-records__phone-wide-list">
+        <DataList
+          items={rows}
+          key={(entry: RunHookRow) => entry.key}
+          aria-label={copy.listLabel}
+          statusColumn
+        >
+          {#snippet children(entry: RunHookRow)}
+            {@render row(entry)}
+          {/snippet}
+        </DataList>
+      </div>
     {/if}
   </Section>
 {/if}

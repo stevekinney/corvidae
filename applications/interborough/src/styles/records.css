@@ -43,14 +43,6 @@
     --cinder-data-list-inline-inset: var(--weft-outlet-gutter);
     margin-inline: calc(-1 * var(--weft-outlet-gutter));
   }
-
-  /* A loading placeholder in such a list keeps its day band and its status line on the same gutter. */
-  .ib-records__phone-wide-list .cinder-skeleton-day-band,
-  .ib-records__phone-wide-list
-    .cinder-skeleton-group[data-cinder-variant='list']
-    > .cinder-skeleton-status {
-    padding-inline: var(--cinder-data-list-inline-inset);
-  }
 }
 
 /* Count, filters, primary action: one row that wraps instead of widening the page. */

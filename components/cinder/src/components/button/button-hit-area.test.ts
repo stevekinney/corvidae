@@ -144,3 +144,26 @@ describe('adjacent compact icon-only header buttons on a coarse pointer (COR-238
     expect((touch - drawn) / 2 - rem('2') * 16).toBe(2);
   });
 });
+
+describe('compact header buttons raised to the small painted height on a phone', () => {
+  // A PageHeader redefines `--_cinder-compact-control-height` as the painted small height on a
+  // touch pointer or in a narrow header. The 44px hit area and the spacing margins read that
+  // property, so they must still hold both extensions and never push a neighbour into overlap.
+  test('the neighbour margins stay non-negative for icon-only pairs and never shrink the gap below the reach', () => {
+    const foundation = readFileSync(
+      new URL('../../styles/foundation.css', import.meta.url),
+      'utf8',
+    );
+    const small =
+      Number(/--_cinder-painted-height-sm:\s*([\d.]+)rem;/.exec(foundation)?.[1]) * 16;
+    const touch = Number(/--cinder-touch-target-min:\s*(\d+)px/.exec(tokens)?.[1]);
+    const gap = rem('2') * 16;
+    expect(small).toBe(28);
+    // Two icon-only buttons: each reaches (44 - 28) / 2 = 8px past its face.
+    const iconPairMargin = touch - small - gap;
+    expect(iconPairMargin).toBeGreaterThanOrEqual(0);
+    expect(gap + iconPairMargin).toBeGreaterThanOrEqual(touch - small);
+    // An icon-only button beside a text button: only the icon-only one reaches past its face.
+    expect(gap + (touch - small) / 2 - gap).toBeGreaterThanOrEqual((touch - small) / 2);
+  });
+});

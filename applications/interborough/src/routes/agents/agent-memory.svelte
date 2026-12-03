@@ -581,6 +581,7 @@
   staleConsequence={MEMORY_COPY.refreshFailed.consequence}
   retryInSeconds={retainedListRetryInSeconds}
   staleRetryLabel={MEMORY_COPY.refreshFailed.retry}
+  failedTitle={MEMORY_COPY.listFailedTitle}
   forbiddenDescription={!quarantinedView &&
   applied === '' &&
   listing.data === undefined &&

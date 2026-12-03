@@ -184,7 +184,7 @@ describe('a new agent', () => {
       'agent-tool-lookup-order',
       'agent-tool-issue-refund',
     ]);
-    expect(getByRole('checkbox', { name: /lookup-order/ })).not.toBeNull();
+    expect(getByRole('checkbox', { name: /Lookup order/ })).not.toBeNull();
     expect(
       getByRole('heading', { level: 1, name: AGENT_EDITOR_COPY.createHeading }),
     ).not.toBeNull();
@@ -471,7 +471,7 @@ describe('a new agent', () => {
     const { findByRole, getAllByTestId, getByText, queryAllByTestId } = view;
     await findByRole('button', { name: AGENT_EDITOR_COPY.addToolsAction });
     await openPicker(view);
-    await findByRole('checkbox', { name: /bureau:workflows-create/ });
+    await findByRole('checkbox', { name: /Workflows create/ });
 
     const lines = getAllByTestId('agent-tool-line').map((line) => line.textContent ?? '');
     expect(lines[0]).toBe('Look an order up by its identifier.');
@@ -518,7 +518,7 @@ describe('a new agent', () => {
     await type(getByRole('textbox', { name: /^Instructions/ }), 'Be careful.');
     await chooseModel(await findByRole('combobox', { name: 'Model' }), 'Claude Sonnet 5');
     await openPicker(view);
-    await fireEvent.click(getByRole('checkbox', { name: /lookup-order/ }));
+    await fireEvent.click(getByRole('checkbox', { name: /Lookup order/ }));
     await closePicker(view);
     await fireEvent.click(getByRole('button', { name: AGENT_EDITOR_COPY.createAction }));
 
@@ -1077,7 +1077,12 @@ describe('the delete in the page header', () => {
   });
 
   test('keeps Try it reachable for an existing agent without a provider', async () => {
-    bureau({ catalog: catalogFixture({ models: unkeyedModelFixtures() }) });
+    // The Try panel blocks its composer from what `/host/providers` reports, not from the catalog:
+    // the host must say that no provider is connected.
+    bureau({
+      catalog: catalogFixture({ models: unkeyedModelFixtures() }),
+      hostProviders: [{ name: 'anthropic', hasKey: false, connected: false }],
+    });
     const { findByRole, findByText, getByRole, queryAllByRole, queryByRole } =
       mountEditor('researcher');
     await findByRole('heading', { level: 2, name: AGENT_EDITOR_COPY.try.title });

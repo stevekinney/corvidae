@@ -40,6 +40,7 @@
     FormActions,
     FormSection,
     Input,
+    Progress,
     Toggle,
     type FileUploadEntry,
   } from '@lostgradient/cinder';
@@ -91,6 +92,10 @@
     /** Uploads one document into the saved agent's reserved reference directory. */
     onAddReference?: ((file: File) => void) | undefined;
     uploadingReference?: boolean;
+    /** The document being uploaded, shown as an arriving row after the saved ones (row 43b). */
+    arrivingReference?: File | null;
+    /** Stops the upload that is arriving. */
+    onCancelReferenceUpload?: (() => void) | undefined;
   }
 
   let {
@@ -109,6 +114,8 @@
     referenceSizes = null,
     onAddReference,
     uploadingReference = false,
+    arrivingReference = null,
+    onCancelReferenceUpload,
   }: Props = $props();
 
   const copy = AGENT_EDITOR_COPY;
@@ -318,7 +325,7 @@
         meta={copy.edit.references.note}
         columns={1}
       >
-        {#if editor.referencesKept.length === 0}
+        {#if editor.referencesKept.length === 0 && arrivingReference === null}
           <p class="weft-agent-form__note" data-testid="agent-no-references">
             {copy.edit.references.none}
           </p>
@@ -342,6 +349,23 @@
                 </Button>
               </li>
             {/each}
+            {#if arrivingReference !== null}
+              <!-- One request with no byte progress, so the bar is indeterminate, never a made-up percentage. -->
+              <li
+                class="weft-agent-form__reference weft-agent-form__reference--arriving"
+                data-testid="agent-reference-arriving"
+              >
+                <code>{arrivingReference.name}</code>
+                <Progress size="xs" ariaLabel={copy.edit.references.uploading(arrivingReference.name)} />
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  label={copy.edit.references.cancelUpload}
+                  onclick={() => onCancelReferenceUpload?.()}
+                />
+              </li>
+            {/if}
           </ul>
         {/if}
         <FileUpload
@@ -506,6 +530,12 @@
     gap: var(--cinder-space-1) var(--cinder-space-3);
     align-items: center;
     font-size: var(--cinder-text-sm);
+  }
+
+  /* The arriving row's bar takes the room between the name and Cancel upload, and its own line on a phone. */
+  .weft-agent-form__reference--arriving > :global(.cinder-progress) {
+    flex: 1 1 8rem;
+    min-inline-size: 0;
   }
 
   /* The size and the remove button sit at the end of the row. */

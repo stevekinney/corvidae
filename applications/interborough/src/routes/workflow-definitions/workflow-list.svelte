@@ -57,6 +57,7 @@
   import { internalWorkflowsPath, workflowNewPath } from '~/src/lib/workflow-type-paths.ts';
   import {
     inSegment,
+    noMatchDescription,
     segmentCounts,
     sortListRows,
     startsOnSchedule,
@@ -412,7 +413,7 @@
         <EmptyState
           kind="filtered"
           title={copy.noMatch.title}
-          description={copy.noMatch.description}
+          description={noMatchDescription({ starts, segment, search })}
           headingLevel={2}
           clearFiltersLabel={copy.clearAction}
           onClearFilters={clearFilters}

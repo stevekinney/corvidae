@@ -458,7 +458,6 @@
       {status}
       statusPlacement="inline"
       actions={headerActions}
-      compactActions={!phoneViewport.current}
     />
 
     <p class="ib-schedule__sentence" data-testid="schedule-status-line">

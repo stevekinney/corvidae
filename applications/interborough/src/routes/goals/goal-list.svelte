@@ -180,6 +180,15 @@
   }
 
   /** The server gives no answer, or this read failed after it had shown goals. */
+  /** The line under a failed first read while the connection counts its tries (row 68m). */
+  const retryStatus = $derived(
+    connection.unreachable &&
+      !connection.browserOffline &&
+      connection.attempt > 0 &&
+      connection.retryInSeconds !== undefined
+      ? `Retrying in ${connection.retryInSeconds} s (attempt ${connection.attempt} of ${CONNECTION_MAX_ATTEMPTS}).`
+      : undefined,
+  );
   const stale = $derived(!failedFirstLoad && (connection.unreachable || refetchFailed));
   /** What counts the banner: the connection's own tries, or the refresh's. */
   const tries = $derived(connection.unreachable ? connection : refreshTries);
@@ -281,6 +290,7 @@
           description={failure.description}
           {...failure.detail === undefined ? {} : { detail: failure.detail }}
           retryLabel={RETRY_LABEL}
+          {...retryStatus === undefined ? {} : { retryStatus }}
           {...faultErrorStateAdvice(goals.error, retry)}
         >
           {#snippet secondaryAction()}

@@ -160,6 +160,17 @@ describe('line two of a row (C3-07)', () => {
     ).toBe('Interborough, onRunStart#1, priority 1000, no side effects');
   });
 
+  test('says an extreme priority as an order, never as its sixteen digits', () => {
+    const line = (priority: number) =>
+      hookLineString(
+        hookLineParts({ id: 'guard', source: 'bureau', priority, replay: 'safe' }, {}),
+      );
+
+    expect(line(-9_007_199_254_740_991)).toBe('Interborough, guard, runs last, no side effects');
+    expect(line(9_007_199_254_740_991)).toBe('Interborough, guard, runs first, no side effects');
+    expect(line(3000)).toBe('Interborough, guard, priority 3000, no side effects');
+  });
+
   test('leaves out the priority and the replay of a hook known only from its failure, and a source it has none of', () => {
     expect(
       hookLineString(

@@ -107,6 +107,7 @@
     whenSummary,
     type TestOutcome,
   } from './hook-editor-presentation.ts';
+  import { humanizeName } from '~/src/lib/plugin-presentation.ts';
   import HookDeliveries from './hook-deliveries.svelte';
   import HookEventPicker from './hook-event-picker.svelte';
   import {
@@ -482,7 +483,9 @@
       ...ids.map((id) => ({
         value: id,
         label:
-          held && id === form.workflowId && workflowDeleted ? copy.workflow.deletedName(id) : id,
+          held && id === form.workflowId && workflowDeleted
+            ? copy.workflow.deletedName(humanizeName(id))
+            : id,
       })),
     ];
   });

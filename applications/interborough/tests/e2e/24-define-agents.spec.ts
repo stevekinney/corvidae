@@ -13,6 +13,7 @@ import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-set
 import { AGENT_EDITOR_COPY, AGENT_PAGE_COPY } from '~/src/application/copy/agents.ts';
 import { VIEW_COPY } from '~/src/application/copy/view-pages.ts';
 import { AGENT_EDITOR_TOOL_PICKER_COPY } from '~/src/routes/agent-editor/agent-editor-tool-picker-copy.ts';
+import { toolHeading } from '~/src/routes/capabilities/capability-presentation.ts';
 import {
   modelDisplayName,
   providerDisplayName,
@@ -26,7 +27,9 @@ import {
   createAgentFile,
   faultCodeOf,
   listedStateOf,
+  openEveryPickerGroup,
   openToolPicker,
+  pickerToolCheckbox,
   readAgent,
   readCatalog,
   readProviderPaths,
@@ -170,9 +173,14 @@ test.describe('a new agent', () => {
       );
       await expect(picker.getByRole('button', { name: copy.cancelAction })).toBeVisible();
       await expect(picker.getByRole('button', { name: copy.toolPicker.done })).toBeVisible();
+      // A long catalog opens only its first group, so a person opens the rest to see every tool.
+      await openEveryPickerGroup(picker);
       await expect(page.getByRole('checkbox')).toHaveCount(catalog.tools.length);
       await expect(
-        page.getByRole('checkbox', { name: 'demo:lookup-order', exact: true }),
+        picker.locator('[data-tool="demo:lookup-order"]').getByRole('checkbox', {
+          name: toolHeading({ name: 'demo:lookup-order', title: null }),
+          exact: true,
+        }),
       ).toBeVisible();
       await closeToolPicker(page);
 
@@ -304,6 +312,7 @@ test.describe('a new agent', () => {
 
     await openToolPicker(page);
     const picker = page.getByRole('dialog', { name: AGENT_EDITOR_TOOL_PICKER_COPY.title });
+    await openEveryPickerGroup(picker);
     // Bureau's and the host's own tools form the Built in group. A named server stays separate.
     await expect(picker.locator('fieldset[data-group="built-in"] [data-tool]')).toHaveCount(
       builtInTools.length,
@@ -326,9 +335,13 @@ test.describe('a new agent', () => {
     );
     await search.fill('no tool is called this');
     await expect(
-      picker.getByRole('heading', { level: 3, name: copy.toolPicker.noMatchesTitle }),
+      picker.getByRole('heading', {
+        level: 3,
+        name: copy.toolPicker.noMatchesTitle('no tool is called this'),
+      }),
     ).toBeVisible();
     await search.fill('');
+    await openEveryPickerGroup(picker);
     await expect(picker.locator('fieldset [data-tool]')).toHaveCount(catalog.tools.length);
 
     // Choosing from the picker puts the tools in the form's table, each with its risk and an Asks
@@ -347,7 +360,7 @@ test.describe('a new agent', () => {
 
     // Clearing one in the picker leaves the other, and the save writes only that one.
     await openToolPicker(page);
-    await page.getByRole('checkbox', { name: reading?.name ?? '', exact: true }).uncheck();
+    await (await pickerToolCheckbox(page, reading?.name ?? '')).uncheck();
     await closeToolPicker(page);
     await expect(toolsSection).toContainText(copy.newAgent.toolCount(1, catalog.tools.length));
     await page.getByRole('textbox', { name: /^Name/ }).fill('E2E Tool Picker');
@@ -840,7 +853,7 @@ test.describe('a file the Bureau cannot use', () => {
 
 test.describe('the list of agents', () => {
   for (const width of WIDTHS) {
-    test(`offers New agent, and shows an invalid file with its error and its path, at ${width} pixels`, async ({
+    test(`offers New agent, and shows an invalid file with its error and no path, at ${width} pixels`, async ({
       page,
       request,
       checkA11y,
@@ -862,10 +875,11 @@ test.describe('the list of agents', () => {
       await expect(broken).toHaveAttribute('data-state', 'invalid');
       await expect(broken).toContainText('unknown-model');
       await expect(broken).toContainText(copy.invalidBadge);
-      // Named relative to the home: a host path never shows in a row (owner, 2026-11-19).
-      await expect(broken.getByTestId('agent-file-path')).toHaveText(
-        'agents/e2e-invalid-listed.md',
-      );
+      // The row says what to do, never a path: the name links to the editor, which names the file
+      // (owner, 2026-11-19, 2026-12-02).
+      await expect(broken.getByTestId('agent-problem')).toContainText(copy.invalid.description);
+      await expect(broken.getByTestId('agent-file-path')).toHaveCount(0);
+      await expect(broken).not.toContainText('agents/e2e-invalid-listed.md');
       // A file that loads is listed once, as an agent, and not as an invalid file.
       await expect(page.locator('[data-agent="e2e-listed"]')).toHaveCount(1);
       await expect(page.locator('[data-agent="e2e-listed"]')).not.toHaveAttribute(

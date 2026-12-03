@@ -387,6 +387,14 @@
     font-size: var(--cinder-text-sm);
   }
 
+  /* A phone sets the address one step smaller so it takes the fewest lines: it still breaks only at
+     its separators, with the copy button at the end of the last line (as the MCP endpoint does). */
+  @media (width < 640px) {
+    .ib-a2a__card {
+      font-size: var(--cinder-text-xs);
+    }
+  }
+
   .ib-a2a__agents {
     display: flex;
     flex-direction: column;

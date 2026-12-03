@@ -270,7 +270,7 @@
         onClearFilters={() => (filter = {})}
       />
     {:else}
-      <div class="ib-workflow-runs__list">
+      <div class="ib-workflow-runs__list ib-records__phone-wide-list">
         <DataList
           items={rows}
           key={(row: RunRow) => row.id}

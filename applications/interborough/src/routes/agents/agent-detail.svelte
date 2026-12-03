@@ -37,8 +37,6 @@
   import {
     Alert,
     Button,
-    Callout,
-    Container,
     PageHeader,
     StaleRegion,
     StatusDot,
@@ -667,24 +665,18 @@
         </Tabs.Panel>
         <Tabs.Panel value="memory">
           {#if unavailable && plugin !== null}
-            <Container
-              maxWidth="prose"
-              centered={false}
-              padded={false}
-              class="ib-agent__memory-unavailable"
-            >
-              <Callout
-                variant="neutral"
-                semantic="note"
-                title={MEMORY_COPY.unavailable.title(name ?? id)}
-                id="agent-memory-unavailable"
-                data-testid="agent-memory-unavailable"
-              >
-                <span id="agent-memory-unavailable-reason"
-                  >{MEMORY_COPY.unavailable.description(pluginTitle)}</span
-                >
-              </Callout>
-            </Container>
+            <!-- The same amber notice, with its Enable and restart, as every other tab, saying what
+                 Memory keeps readable and what waits. -->
+            <AgentUnavailableBanner
+              {id}
+              name={name ?? id}
+              {plugin}
+              {pluginTitle}
+              title={MEMORY_COPY.unavailable.title(name ?? id)}
+              description={MEMORY_COPY.unavailable.description(pluginTitle)}
+              reasonId="agent-memory-unavailable-reason"
+              testId="agent-memory-unavailable"
+            />
           {/if}
           <AgentMemory {...unavailable ? { agentName: name } : {}} readOnly={unavailable} />
         </Tabs.Panel>

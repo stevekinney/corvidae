@@ -987,10 +987,13 @@
     {/if}
     {#if !isPending && !streaming && !bareNarration}
       <span class="chat-message-line-actions">
-        {@render messageIconActions()}
+        <!-- Copy, then the host's model and Reply details, then Quote and Regenerate; a host's
+             Branch is ordered last in the line by its class (see the style rule). -->
+        {@render copyAction()}
         {#if actions}
           {@render actions()}
         {/if}
+        {@render replyActions()}
         {#if metadata}
           {@render metadata()}
         {/if}
@@ -1012,6 +1015,11 @@
 {/snippet}
 
 {#snippet messageIconActions()}
+  {@render copyAction()}
+  {@render replyActions()}
+{/snippet}
+
+{#snippet copyAction()}
   {#if showDefaultActions && copyValue}
     <Tooltip text={messageLabels.copy} placement="bottom" describe={false}>
       <CopyButton
@@ -1025,6 +1033,9 @@
       />
     </Tooltip>
   {/if}
+{/snippet}
+
+{#snippet replyActions()}
   {#if showQuoteAction}
     <Tooltip text={messageLabels.quoteMessage} placement="bottom" describe={false}>
       <button
@@ -2377,6 +2388,11 @@
     direction: ltr;
     /* 24px boxes 8px apart: the 10px glyphs pitch at 32px, with 22px of air between them. */
     gap: var(--cinder-space-2);
+  }
+
+  /* A host's Branch follows Quote and Regenerate, whatever order the host renders it in. */
+  .chat-message-line-actions > :global(.cinder-chat-branch-action) {
+    order: 1;
   }
 
   /* On a touch screen the glyphs are as far apart as a fingertip needs to tell them apart: 12px

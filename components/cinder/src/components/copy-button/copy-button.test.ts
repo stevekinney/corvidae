@@ -357,6 +357,28 @@ describe('CopyButton', () => {
     }
   });
 
+  test('onCopiedChange reports true after a successful copy and false when the confirmation ends', async () => {
+    mockClipboard([]);
+    const onCopiedChange = mock((_copied: boolean) => {});
+    const { container } = render(CopyButton, { value: 'hi', onCopiedChange, confirmDuration: 20 });
+    await fireEvent.click(requiredInstance(container.querySelector('button'), HTMLButtonElement));
+
+    await waitFor(() => expect(onCopiedChange.mock.calls.map(([copied]) => copied)).toEqual([true]));
+    await waitFor(() =>
+      expect(onCopiedChange.mock.calls.map(([copied]) => copied)).toEqual([true, false]),
+    );
+  });
+
+  test('onCopiedChange is not called when the clipboard write fails', async () => {
+    mockRejectingClipboard();
+    const onCopiedChange = mock((_copied: boolean) => {});
+    const onError = mock(() => {});
+    const { container } = render(CopyButton, { value: 'hi', onCopiedChange, onError });
+    await fireEvent.click(requiredInstance(container.querySelector('button'), HTMLButtonElement));
+    await waitFor(() => expect(onError).toHaveBeenCalledTimes(1));
+    expect(onCopiedChange).not.toHaveBeenCalled();
+  });
+
   test('a failed clipboard write calls onError and never enters the copied state', async () => {
     mockRejectingClipboard();
     const onError = mock(() => {});

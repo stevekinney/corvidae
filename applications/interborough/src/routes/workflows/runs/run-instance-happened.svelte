@@ -47,6 +47,8 @@
     retryVersion?: string | undefined;
     /** Open the failed step in How it ran. Execution actions belong to the header. */
     onOpenStep?: (() => void) | undefined;
+    /** The signals the run is parked on, which the current step says it waits for (row 56h). */
+    waitingForSignals?: readonly string[] | undefined;
   }
 
   let {
@@ -61,9 +63,17 @@
     triesTook = undefined,
     retryVersion = undefined,
     onOpenStep = undefined,
+    waitingForSignals = [],
   }: RunInstanceHappenedProps = $props();
 
   const copy = RUN_DETAIL_COPY.instance;
+
+  // The step a run parked on a signal is on says what it waits for and what sends it on (row 56h).
+  const signalDetail = $derived(
+    waitingForSignals.length === 0
+      ? undefined
+      : RUN_DETAIL_COPY.happened.waitingForSignalDetail(waitingForSignals.join(', ')),
+  );
 
   // How long a step that was tried again took in all (row 55b): the explanation's Tries row says
   // it, and the page's own sentence below says it while the Bureau has no answer.
@@ -134,6 +144,9 @@
         <span class="ib-run-happened__title">{entry.title}</span>
         {#if entry.offsetMilliseconds !== undefined}
           <span class="ib-run-happened__offset">+{durationWords(entry.offsetMilliseconds)}</span>
+        {/if}
+        {#if entry.state === 'current' && signalDetail !== undefined}
+          <span class="ib-run-happened__detail">{signalDetail}</span>
         {/if}
       </li>
     {/each}

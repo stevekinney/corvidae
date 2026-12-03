@@ -71,6 +71,8 @@
   }: PayloadInspectorProps = $props();
 
   const switchId = $props.id();
+  // True for a moment after Copy, so the word "Copied" shows beside the count, not only the icon.
+  let copied = $state(false);
   // The card's name: the label, with the name drawn in code after it ("Output, notes").
   const accessibleLabel = $derived(
     label === undefined
@@ -296,6 +298,13 @@
   </SegmentedControl>
 {/snippet}
 
+{#snippet copiedWord()}
+  <!-- Drawn only: the CopyButton's own polite live region says "Copied" once. -->
+  {#if copied}
+    <span class="cinder-payload-inspector__copied" aria-hidden="true">Copied</span>
+  {/if}
+{/snippet}
+
 <div
   {...rest}
   role="group"
@@ -323,6 +332,7 @@
           {#if !bare && countText !== undefined}
             <span class="cinder-payload-inspector__size">{countText}</span>
           {/if}
+          {@render copiedWord()}
         </div>
       {/if}
       <!-- A labelled card keeps the switch with Copy at the inline end, one group on the title's
@@ -339,6 +349,9 @@
           {#if label === undefined && countText !== undefined}
             <span class="cinder-payload-inspector__size">{countText}</span>
           {/if}
+          {#if label === undefined}
+            {@render copiedWord()}
+          {/if}
           {#if truncated}
             <Badge variant="warning" size="xs">Truncated</Badge>
           {/if}
@@ -349,6 +362,7 @@
               copiedLabel="Copied"
               title={copyLabel}
               confirmDuration={2000}
+              onCopiedChange={(next) => (copied = next)}
               disabled={copyDisabled}
             />
           {/if}

@@ -101,8 +101,9 @@
   // run the Bureau priced no request of never shows "$0.00" or a dash. An instance of a workflow
   // file says the sum of its steps that have a cost, as "At least" when a step has none.
   const cost = $derived(formatAttemptsCost(row.cost ?? null));
-  // A phone's row has no room for a column beside its time at large text, so the cost takes the
-  // line under line two, as a goal's check does, and the row never grows wider than the screen.
+  // A phone's row has no room for a column beside its time at large text, so the cost ends line
+  // two, which wraps back to the row's leading edge as one run of text (`wrapMeta`), and the row
+  // never grows wider than the screen.
   const phone = $derived(phoneViewport.current);
   // Each state the run asks for attention in is a badge after the title (COR-2528): a stalled or a
   // looping run is a warning, a run over the spend threshold a danger. The title gives way to them.
@@ -139,8 +140,8 @@
   tooltip={row.title}
   metaTooltip={lineTwo}
   {...attention.length === 0 ? {} : { badge: attentionBadges }}
-  metaLines={2}
-  {...cost === undefined ? {} : phone ? { detail: costCell } : { trailing: costCell }}
+  wrapMeta
+  {...cost === undefined || phone ? {} : { trailing: costCell }}
 >
   {#snippet status()}<StatusDot
       {word}
@@ -150,7 +151,7 @@
   {#snippet time()}
     <time datetime={new Date(row.startedAt).toISOString()}>{clockTime(row.startedAt, zone)}</time>
   {/snippet}
-  {#snippet meta()}{lineTwo}{/snippet}
+  {#snippet meta()}{lineTwo}{#if phone && cost !== undefined}, {@render costCell()}{/if}{/snippet}
 </StackedListItem>
 
 <style>

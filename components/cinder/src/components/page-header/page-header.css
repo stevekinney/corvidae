@@ -441,6 +441,23 @@
     padding-block: 0;
   }
 
+  /* On a touch pointer, or in a header narrower than 640px, the compact actions are drawn at the
+     standard small control height rather than 24px: a 24px Edit or Run now under a page title is
+     too small to read or aim at on a phone. The 44px hit area is unchanged (its margins read this
+     height), and a fine pointer in a wide header keeps 24px. The actions box centres its controls,
+     so a taller control overflows the title's line evenly instead of growing the header. */
+  @media (pointer: coarse) {
+    .cinder-page-header__actions {
+      --_cinder-compact-control-height: var(--_cinder-painted-height-sm);
+    }
+  }
+
+  @container cinder-page-header (max-width: 40rem) {
+    .cinder-page-header__actions {
+      --_cinder-compact-control-height: var(--_cinder-painted-height-sm);
+    }
+  }
+
   /* A Dropdown is an inline block, whose trigger would sit on a baseline in a line box of the
      title's size and so a little above the centre; as a flex box its trigger is centred like every
      other control. */

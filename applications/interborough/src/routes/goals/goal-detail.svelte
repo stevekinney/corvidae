@@ -32,11 +32,8 @@
   import {
     Banner,
     Button,
-    Callout,
     ConfirmDialog,
     ErrorState,
-    Inspector,
-    InspectorRow,
     Link,
     PageHeader,
     Skeleton,
@@ -411,22 +408,20 @@
       {/if}
 
       {#if note !== undefined}
-        <Callout
-          variant={note.tone}
-          semantic="note"
-          class="ib-goal__note"
-          data-testid="goal-note"
-          data-tone={note.tone}
-          icon={note.tone === 'warning' ? amberDot : infoGlyph}
-        >
-          {note.text}
-          {#snippet action()}
-            {#if note.link !== undefined}
-              {@const path = notePath(note.link.target)}
+        <!-- What became of the goal, as a flat lead sentence with its link, not a card: the page's
+             other sections are flat, so a grey box here read as a second surface. -->
+        <div class="ib-goal__note" role="note" data-testid="goal-note" data-tone={note.tone}>
+          <span class="ib-goal__note-mark">
+            {#if note.tone === 'warning'}{@render amberDot()}{:else}{@render infoGlyph()}{/if}
+          </span>
+          <p class="ib-goal__note-text">{note.text}</p>
+          {#if note.link !== undefined}
+            {@const path = notePath(note.link.target)}
+            <span class="ib-goal__note-link">
               <Link variant="more" href={router.href(path)}>{note.link.label}</Link>
-            {/if}
-          {/snippet}
-        </Callout>
+            </span>
+          {/if}
+        </div>
       {/if}
 
       <div class="ib-goal__layout">
@@ -439,10 +434,12 @@
         />
         <aside class="ib-goal__details" aria-labelledby={`${uid}-details`}>
           <h2 class="ib-goal__details-heading" id={`${uid}-details`}>{copy.detailsHeading}</h2>
-          <Inspector data-testid="goal-facts">
+          <!-- Flat label and value rows with a hairline between them, no box around the group. -->
+          <dl class="ib-goal__facts" data-testid="goal-facts">
             {#each facts as fact (fact.term)}
-              <InspectorRow label={fact.term}>
-                {#snippet value()}
+              <div class="ib-goal__fact">
+                <dt>{fact.term}</dt>
+                <dd>
                   {fact.definition}
                   {#if fact.validator !== undefined}
                     <span class="ib-goal__validator"
@@ -451,10 +448,10 @@
                       )}</span
                     >
                   {/if}
-                {/snippet}
-              </InspectorRow>
+                </dd>
+              </div>
             {/each}
-          </Inspector>
+          </dl>
         </aside>
       </div>
     </StaleRegion>
@@ -567,8 +564,63 @@
     font-size: var(--cinder-text-sm);
   }
 
-  .ib-goal :global(.ib-goal__note) {
+  /* The outcome: a mark, a sentence and its link, on the page itself. */
+  .ib-goal__note {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    column-gap: var(--cinder-space-2);
+    row-gap: var(--cinder-space-1);
+    align-items: start;
     margin-block-end: var(--cinder-space-4);
+  }
+
+  .ib-goal__note-mark {
+    display: inline-flex;
+    align-items: center;
+    /* The height of the sentence's first line, so the mark sits on its centre line. */
+    block-size: calc(1em * var(--cinder-leading-normal));
+    color: var(--cinder-text-muted);
+  }
+
+  .ib-goal__note-text {
+    margin: 0;
+  }
+
+  .ib-goal__note-link {
+    grid-column: 2;
+  }
+
+  /* Details: label above value, a hairline between rows, nothing around them. */
+  .ib-goal__facts {
+    margin: 0;
+    padding: 0;
+  }
+
+  .ib-goal__fact {
+    display: flex;
+    flex-direction: column;
+    gap: var(--cinder-space-1);
+    padding-block: var(--cinder-space-3);
+    border-block-end: 1px solid var(--cinder-border-muted);
+  }
+
+  .ib-goal__fact:first-child {
+    padding-block-start: 0;
+  }
+
+  .ib-goal__fact:last-child {
+    border-block-end: none;
+  }
+
+  .ib-goal__fact dt {
+    color: var(--cinder-text-muted);
+    font-size: var(--cinder-text-sm);
+  }
+
+  .ib-goal__fact dd {
+    margin: 0;
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
   }
 
   /* The attempts take the room; the Details panel sits beside them, and under them on a phone. */

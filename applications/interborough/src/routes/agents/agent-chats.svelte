@@ -275,7 +275,7 @@
         </EmptyState>
       {/if}
     {:else if rows.length > 0}
-      <div>
+      <div class="ib-records__phone-wide-list" data-testid="agent-chats-list">
         <DataList
           items={rows}
           key={(row: SessionRow) => row.id}

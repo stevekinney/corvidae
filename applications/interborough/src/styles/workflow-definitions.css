@@ -454,6 +454,23 @@
   min-width: 0;
 }
 
+/* On a phone the tab select stands above the panel, and the gap, the panel's own padding and the
+   Runs section's top padding each added a band to the select's one gap: close them to one normal
+   section space, in every tab. */
+@media (width < 640px) {
+  .ib-workflow > .cinder-tabs {
+    gap: var(--cinder-space-3);
+  }
+
+  .ib-workflow > .cinder-tabs > .cinder-tab-panel {
+    padding-block-start: 0;
+  }
+
+  .ib-workflow-runs {
+    padding-block-start: 0;
+  }
+}
+
 /* The empty state's plain hint, which names the header's action rather than repeating it. */
 .ib-workflow-runs__hint {
   margin: 0;

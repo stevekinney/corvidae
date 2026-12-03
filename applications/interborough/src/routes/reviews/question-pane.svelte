@@ -94,6 +94,7 @@
           {...{ 'data-changes': true }}
           id={`review-${review.id}`}
           {schema}
+          labels={{ chooseAnswerPlaceholder: REVIEWS_COPY.ownAnswerPlaceholder }}
           answerInComposer={false}
           busy={answering}
           issues={outcome?.issues ?? []}

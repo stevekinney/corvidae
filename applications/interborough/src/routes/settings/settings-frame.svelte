@@ -249,8 +249,9 @@
       {:else if phase === 'loading'}
         <!-- The navigation and heading are real; the rows are placeholders after 300 ms, then say it is slow (row 14l). -->
         <Skeleton
-          variant="card"
-          lines={4}
+          variant="list"
+          rows={4}
+          statusMarker="dot"
           delay={300}
           stillLoadingAfter={10_000}
           stillLoadingLabel={SETTINGS_COPY.general.loading.stillLoading}

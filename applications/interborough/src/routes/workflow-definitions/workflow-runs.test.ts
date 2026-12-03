@@ -70,8 +70,11 @@ describe('the runs of a type', () => {
   test('say whose runs they are, and link back to the type', async () => {
     const { container } = open('/workflows/order-processing/runs');
     await waitFor(() => expect(container.querySelectorAll('tbody tr').length).toBe(2));
+    // The heading names the workflow in words; the way back to it is a link beside the heading,
+    // never the heading itself (owner review, 2026-12-02).
     const heading = container.querySelector('h1');
-    expect(heading?.textContent).toContain('order-processing');
+    expect(heading?.textContent).toContain('Order processing');
+    expect(heading?.querySelector('a')).toBeNull();
     expect(container.querySelector('a[href="/workflows/order-processing"]')).not.toBeNull();
   });
 
@@ -108,8 +111,8 @@ describe('the heading of the runs of a type', () => {
   test('links to the type, and leaves a modified click to the browser', async () => {
     const { container } = open('/workflows/order-processing/runs');
     await waitFor(() => expect(container.querySelectorAll('tbody tr').length).toBe(2));
-    const link = container.querySelector<HTMLAnchorElement>('h1 a');
-    expect(link?.getAttribute('href')).toBe('/workflows/order-processing');
+    const link = container.querySelector<HTMLAnchorElement>('a[href="/workflows/order-processing"]');
+    expect(link).not.toBeNull();
 
     link?.dispatchEvent(
       new MouseEvent('click', { bubbles: true, cancelable: true, metaKey: true }),

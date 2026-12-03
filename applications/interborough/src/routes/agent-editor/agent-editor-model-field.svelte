@@ -111,7 +111,7 @@
             {
               value: `${UNCONNECTED}${group.provider}`,
               label: copy.notConnected(name),
-              description: copy.notConnectedDescription,
+              description: copy.notConnectedDescription(group.provider),
               group: name,
               disabled: true,
             },

@@ -8,7 +8,12 @@
 import { z } from 'zod';
 
 import { resultSummary } from '~/src/lib/tool-text.ts';
-import type { ToolCallEntry, ToolCallState } from '~/src/routes/chat/tool-activity.ts';
+import { deniedApprovalOutcome } from '~/src/routes/chat/approval-decision-words.ts';
+import {
+  recordedDecision,
+  type ToolCallEntry,
+  type ToolCallState,
+} from '~/src/routes/chat/tool-activity.ts';
 
 const toolCallSchema = z.object({
   id: z.string(),
@@ -23,8 +28,9 @@ const toolSchema = z.object({
   id: z.string(),
   role: z.literal('tool'),
   toolCallId: z.string(),
+  // Loose, so the decision a result row records beside its outcome survives for `recordedDecision`.
   metadata: z
-    .object({
+    .looseObject({
       'conversationalist:toolResult': z
         .object({
           outcome: z.enum(['success', 'error', 'action_required']),
@@ -45,6 +51,14 @@ function parseArguments(text: string | undefined): unknown {
   }
 }
 
+/**
+ * Whether a person denied a refund among `calls`, which stopped it before it ran: the run finished
+ * but its task, a refund, was not achieved (rows 54k, 56p, 56q).
+ */
+export function refundNotIssued(calls: readonly ToolCallEntry[]): boolean {
+  return calls.some((call) => deniedApprovalOutcome(call) !== undefined);
+}
+
 /** The calls the run `runId` made, in order, each with where it stands. */
 export function toolCallsOfRun(runId: string, messages: readonly unknown[]): ToolCallEntry[] {
   const results = new Map<string, z.infer<typeof toolSchema>>();
@@ -59,7 +73,9 @@ export function toolCallsOfRun(runId: string, messages: readonly unknown[]): Too
     const parsed = assistantSchema.safeParse(message);
     if (!parsed.success || !parsed.data.id.startsWith(`${runId}:`)) continue;
     for (const call of parsed.data.toolCalls ?? []) {
-      const result = results.get(call.id)?.metadata?.['conversationalist:toolResult'];
+      const row = results.get(call.id);
+      const result = row?.metadata?.['conversationalist:toolResult'];
+      const decision = recordedDecision(row?.metadata);
       const state: ToolCallState =
         result === undefined
           ? 'running'
@@ -80,6 +96,7 @@ export function toolCallsOfRun(runId: string, messages: readonly unknown[]): Too
               ? resultSummary(result?.content, call.function.name)
               : '',
         result: result?.content,
+        ...(decision === undefined ? {} : { decision }),
       });
     }
   }

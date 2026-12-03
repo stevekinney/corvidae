@@ -4,13 +4,14 @@
  * host's temporary home, so a spec that creates one removes it, and a later spec's list or count
  * never sees it.
  */
-import type { APIRequestContext, Page } from '@playwright/test';
+import type { APIRequestContext, Locator, Page } from '@playwright/test';
 import { expect } from '@playwright/test';
 import { rename, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 
 import { AGENT_EDITOR_COPY } from '~/src/application/copy/agents.ts';
 import { AGENT_EDITOR_TOOL_PICKER_COPY } from '~/src/routes/agent-editor/agent-editor-tool-picker-copy.ts';
+import { toolHeading } from '~/src/routes/capabilities/capability-presentation.ts';
 
 /** What a spec writes through the management plane to create an agent, unless it says otherwise. */
 export const BASE_DEFINITION = {
@@ -110,11 +111,33 @@ export async function closeToolPicker(page: Page): Promise<void> {
   ).toBeHidden();
 }
 
+/**
+ * The checkbox of the named tool in the open picker. A person searches for the tool, which opens
+ * every group that matches, and the checkbox is named by the tool's heading, not its identifier.
+ */
+export async function pickerToolCheckbox(page: Page, name: string): Promise<Locator> {
+  const picker = page.getByRole('dialog', { name: AGENT_EDITOR_TOOL_PICKER_COPY.title });
+  await picker
+    .getByRole('searchbox', { name: AGENT_EDITOR_TOOL_PICKER_COPY.searchLabel })
+    .fill(name);
+  return picker
+    .locator(`[data-tool="${name}"]`)
+    .getByRole('checkbox', { name: toolHeading({ name, title: null }), exact: true });
+}
+
+/** Opens every collapsed group in the picker, as a person does to see all the tools at once. */
+export async function openEveryPickerGroup(picker: Locator): Promise<void> {
+  const closed = picker.locator('.weft-tool-picker__group-trigger[aria-expanded="false"]');
+  await expect(async () => {
+    while ((await closed.count()) > 0) await closed.first().click();
+  }).toPass();
+}
+
 /** Gives the agent in the editor the named tools, through the picker, and closes it. */
 export async function addTools(page: Page, names: readonly string[]): Promise<void> {
   await openToolPicker(page);
   for (const name of names) {
-    await page.getByRole('checkbox', { name, exact: true }).check();
+    await (await pickerToolCheckbox(page, name)).check();
   }
   await closeToolPicker(page);
 }

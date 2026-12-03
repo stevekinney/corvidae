@@ -6,6 +6,7 @@
 import { cleanup, fireEvent, render, within } from '@testing-library/svelte';
 import { afterEach, describe, expect, test } from 'bun:test';
 
+import { RUN_DETAIL_COPY } from '~/src/application/copy/runs.ts';
 import ToastHost from '~/src/application/toast-host.svelte';
 import { taskFixture } from '~/src/lib/bureau-fixtures.test-support.ts';
 import { dayStamp } from '~/src/lib/format/clock.ts';
@@ -353,6 +354,27 @@ describe('the run page header', () => {
 
     await fireEvent.click(within(view.getByRole('dialog')).getByRole('button', { name: 'Cancel' }));
     expect(actions).toEqual(['cancel']);
+  });
+
+  test('a run in a step asks Cancel with the step, what is kept and what will not run (54q)', async () => {
+    const view = renderHeader({
+      engineStatus: 'running',
+      cancelRun: true,
+      cancelDescription: RUN_DETAIL_COPY.instance.cancelOnStep('Release notes', 2, 4),
+      onAction: () => {},
+    });
+
+    await fireEvent.click(view.getByRole('button', { name: 'Cancel run' }));
+    expect(within(view.getByRole('dialog')).getByText(/Release notes is on step 2 of 4/).textContent)
+      .toBe(
+        'Release notes is on step 2 of 4. Canceling stops it now. Step 1’s result is kept; steps 3 and 4 won’t run.',
+      );
+    expect(RUN_DETAIL_COPY.instance.cancelOnStep('Notes', 1, 2)).toBe(
+      'Notes is on step 1 of 2. Canceling stops it now. No step has a result to keep yet; step 2 won’t run.',
+    );
+    expect(RUN_DETAIL_COPY.instance.cancelOnStep('Notes', 4, 4)).toBe(
+      'Notes is on step 4 of 4. Canceling stops it now. The results of steps 1 to 3 are kept.',
+    );
   });
 
   test('keeping the run leaves the confirmation without sending anything', async () => {

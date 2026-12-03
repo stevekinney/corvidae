@@ -55,6 +55,20 @@ export function segmentCounts(rows: readonly CatalogRow[]): Record<ListSegment, 
 }
 
 /**
+ * The sentence under "No workflows match these filters" (row 60y): when Starts, on a schedule, is
+ * the only thing narrowing the list it says why, and otherwise it points at the segment.
+ */
+export function noMatchDescription(filters: {
+  readonly starts: string;
+  readonly segment: string;
+  readonly search: string;
+}): string {
+  const onlyStarts =
+    filters.starts === 'schedule' && filters.segment === 'all' && filters.search.trim() === '';
+  return onlyStarts ? WORKFLOW_COPY.list.noMatch.scheduleOnly : WORKFLOW_COPY.list.noMatch.description;
+}
+
+/**
  * Whether a workflow starts itself on a schedule. Files carry their saved trigger; code workflows
  * carry schedules only in the engine activity read, so both sources are required for the list's
  * Starts facet.

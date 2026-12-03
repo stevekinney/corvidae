@@ -60,7 +60,7 @@ export const CAPABILITIES_COPY = {
      * overrides Blocked. It names the one agent it is about, and shows for no other.
      */
     blockedNote: (agent: string): string =>
-      `${agent} can’t run this tool, even in a chat that allows all. Change it on ${agent}’s Access tab.`,
+      `${agent} can’t run this tool, even in a chat that allows all. Change it on that agent’s Access tab.`,
     /**
      * Used by when no agent has the tool: one muted line, never a centred empty state (rows 30e, 30h,
      * 32j). Add to an agent is the header's own button, so the line holds no link (owner report,

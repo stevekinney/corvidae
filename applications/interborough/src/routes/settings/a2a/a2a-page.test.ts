@@ -456,3 +456,11 @@ describe('the agents a disabled plugin holds back', () => {
     });
   });
 });
+
+describe('the Agent card URL on a phone', () => {
+  test('is set one step smaller below 640px, so the address takes the fewest lines', async () => {
+    const source = await Bun.file(new URL('./a2a-body.svelte', import.meta.url)).text();
+    const phone = source.slice(source.indexOf('@media (width < 640px)'));
+    expect(phone).toMatch(/\.ib-a2a__card\s*{[^}]*font-size:\s*var\(--cinder-text-xs\)/);
+  });
+});

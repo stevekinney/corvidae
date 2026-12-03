@@ -1599,8 +1599,9 @@ describe('the steps of a saved hook', () => {
       HOOKS_COPY.editor.workflow.label,
     )) as HTMLSelectElement;
     await waitFor(() =>
+      // The deleted workflow's title is unrecoverable, so its identifier is spelled as words (row 86d).
       expect(select.options[1]?.textContent?.trim()).toBe(
-        HOOKS_COPY.editor.workflow.deletedName('weekly-cleanup'),
+        HOOKS_COPY.editor.workflow.deletedName('Weekly cleanup'),
       ),
     );
     await view.findByText(HOOKS_COPY.editor.workflow.deleted);

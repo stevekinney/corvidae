@@ -114,10 +114,19 @@
     },
   );
   const state = $derived(states[review.status]);
+  // An expired approval that would have refunded money says so: the deadline passing is the one way
+  // a refund never happens (row 25s).
+  const refundEffect = $derived(
+    /refund/i.test(
+      `${review.approval.toolName} ${action?.message ?? ''} ${action?.consequence ?? ''}`,
+    ),
+  );
   const closedNotice = $derived(
     review.status === 'revoked' || review.status === 'superseded'
       ? REVIEWS_COPY.approvalClosed[review.status]
-      : undefined,
+      : review.status === 'expired' && refundEffect
+        ? REVIEWS_COPY.approvalClosed.expiredRefund
+        : undefined,
   );
   const resolution = $derived(review.resolution);
   const appearance = $derived({
