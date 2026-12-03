@@ -29,6 +29,7 @@ const keyMetadata = z.object({
   expiresAt: z.number().optional(),
   revokedAt: z.number().optional(),
   retiresAt: z.number().optional(),
+  lastUsedAt: z.number().optional(),
 });
 const empty = z.object({});
 const idInput = z.object({ id: z.string().min(1) });

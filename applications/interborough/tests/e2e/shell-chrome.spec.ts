@@ -14,6 +14,7 @@
 import type { Locator, Page } from '@playwright/test';
 
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
+import { settleTransitions } from '@lostgradient/testing/playwright/settle-transitions';
 import { SAMPLE_NOW, SAMPLE_TIME_ZONE } from '~/fixtures/sample-now.ts';
 import { designReviewColorScheme } from '~/scripts/environment-configuration.ts';
 import { createAgentFile, removeAgent } from './agent-support.ts';
@@ -807,6 +808,7 @@ test.describe('at the limits', () => {
   }) => {
     await open(page, '/runs', 375, 812, false);
     await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+    await settleTransitions(page);
     const bar = page.getByRole('banner');
     const boxes = [];
     for (const name of [/^Search everything/, /^Notifications/, 'Quick settings']) {

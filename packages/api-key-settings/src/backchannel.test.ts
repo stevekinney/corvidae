@@ -131,6 +131,7 @@ it('enforces workspace, delegation, write guards and the credential lifecycle', 
     subject: 'service',
     scopes: ['read'],
     expiresAt: 100,
+    lastUsedAt: 10,
     actions: ['rotate', 'revoke'],
   });
   expect(list).toMatchObject({ targets: [{ subject: 'service', scopes: ['read'] }] });

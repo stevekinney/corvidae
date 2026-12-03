@@ -163,6 +163,11 @@
       {#each list.data.keys as key (key.id)}
         <li>
           {key.label} ({key.subject}) <code>{key.id}</code>
+          <div>
+            Last used: {key.lastUsedAt === undefined
+              ? 'Never used'
+              : new Date(key.lastUsedAt).toLocaleString()}
+          </div>
           {#if key.actions.includes('rotate')}<Button
               disabled={secretPending || secret !== undefined}
               onclick={() => void rotateKey(key.id)}>Rotate</Button
