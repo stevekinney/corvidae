@@ -658,16 +658,25 @@
     content: '';
     position: absolute;
     inset-block: 0;
-    inset-inline-end: var(--_cinder-code-block-fade-end);
     z-index: 1;
     inline-size: var(--cinder-scroll-fade-size, var(--cinder-space-6));
     background: linear-gradient(to right, transparent, var(--cinder-code-block-background));
     pointer-events: none;
   }
 
+  /* The side and the gradient follow the explicit inline direction, as the shared fade's do. */
+  .cinder-code-block:where(
+      :not([dir='rtl'], [dir='rtl'] *),
+      [dir='rtl'] [dir='ltr'],
+      [dir='rtl'] [dir='ltr'] *
+    ):has(> .cinder-code-block__viewport[data-cinder-overflows-inline-end])::before {
+    right: var(--_cinder-code-block-fade-end);
+  }
+
   .cinder-code-block:is([dir='rtl'], [dir='rtl'] *):where(
       :not([dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *)
     ):has(> .cinder-code-block__viewport[data-cinder-overflows-inline-end])::before {
+    left: var(--_cinder-code-block-fade-end);
     background: linear-gradient(to left, transparent, var(--cinder-code-block-background));
   }
 

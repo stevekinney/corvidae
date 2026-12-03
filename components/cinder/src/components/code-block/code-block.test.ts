@@ -427,7 +427,11 @@ describe('CodeBlock — static structure', () => {
       /\.cinder-code-block--floating-meta:not\(\.cinder-code-block--wrap\):has\(> \.cinder-code-block__meta\) \{\s*--_cinder-code-block-fade-end: var\(--_cinder-code-block-float-reserve\);/,
     );
     expect(css).toMatch(
-      /\.cinder-code-block:has\(> \.cinder-code-block__viewport\[data-cinder-overflows-inline-end\]\)::before \{[^}]*position: absolute;[^}]*inset-inline-end: var\(--_cinder-code-block-fade-end\);[^}]*linear-gradient\(to right, transparent, var\(--cinder-code-block-background\)\)/,
+      /\.cinder-code-block:has\(> \.cinder-code-block__viewport\[data-cinder-overflows-inline-end\]\)::before \{[^}]*position: absolute;[^}]*linear-gradient\(to right, transparent, var\(--cinder-code-block-background\)\)/,
+    );
+    expect(css).toMatch(/::before \{ right: var\(--_cinder-code-block-fade-end\); \}/);
+    expect(css).toMatch(
+      /::before \{ left: var\(--_cinder-code-block-fade-end\); background: linear-gradient\(to left,/,
     );
   });
 
