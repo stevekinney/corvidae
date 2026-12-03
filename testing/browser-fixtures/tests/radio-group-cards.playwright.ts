@@ -5,6 +5,7 @@
  */
 import { loadManifest } from '@lostgradient/testing';
 import { expect, test } from '@lostgradient/testing/playwright/component-page-fixture';
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 
 const manifest = loadManifest();
 function cardsRoute(): string {
@@ -18,7 +19,7 @@ for (const theme of ['light', 'dark']) {
   test(`card radio rows are flat, tinted when selected, and move on press in ${theme}`, async ({
     page,
   }) => {
-    await page.setViewportSize({ width: 375, height: 640 });
+    await resizeAndSettle(page, { width: 375, height: 640 });
     await page.goto(cardsRoute());
     await page.evaluate((value) => {
       document.documentElement.dataset['theme'] = value;
