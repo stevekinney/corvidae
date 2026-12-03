@@ -78,6 +78,8 @@ Pass `aria-pressed="true"` or `"false"` to make a button a toggle. A pressed but
 <!-- generated:variables:start -->
 
 - `--cinder-button-background`
+- `--cinder-button-background-hover`
+- `--cinder-button-background-pressed`
 - `--cinder-button-border`
 - `--cinder-button-font-size-lg`
 - `--cinder-button-font-size-md`

@@ -34,7 +34,7 @@ Each option's circle sits beside the first line of its label, never the middle o
 | `name` | `string` | yes | — | Shared `name` for all radios in the group; required for native form submission. |
 | `required` | `boolean` | no | — | When true, marks the group's radios as required for form submission. |
 | `value` | `string` | no | — | Bound selected value. |
-| `variant` | `"default"` \| `"card"` | no | — | Visual layout. 'card' wraps each radio row in a bordered surface. |
+| `variant` | `"default"` \| `"card"` | no | — | Visual layout. 'card' gives each radio row padding, a hover fill and a tinted fill when chosen; the row stays flat, with no border. |
 | `children` | `(opaque)` | yes | — | Radio children. Not expressible in JSON Schema; see the component types for the signature. |
 
 <!-- generated:props:end -->
