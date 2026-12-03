@@ -299,10 +299,10 @@ describe('Button secondary surface states', () => {
   test('derives hover and pressed feedback from the raised resting fill', () => {
     const source = readButtonSource();
     expect(source).toMatch(
-      /\.button-variant-secondary:hover[\s\S]*?background:\s*light-dark\(\s*var\(--cinder-surface-raised-hover\),/,
+      /\.button-variant-secondary:hover[\s\S]*?background:\s*var\(--cinder-button-background-hover\)/,
     );
     expect(source).toMatch(
-      /\.button-variant-secondary:active[\s\S]*?background:\s*light-dark\(\s*var\(--cinder-surface-raised-pressed\),/,
+      /\.button-variant-secondary:active[\s\S]*?background:\s*var\(--cinder-button-background-pressed\)/,
     );
   });
 });

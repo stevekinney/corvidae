@@ -19,6 +19,40 @@
         }
       }
     },
+    "background-hover": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "oklch",
+        "components": [0.9664, 0.0168, 256.19]
+      },
+      "$description": "Secondary button fill while hovered: the raised surface's hover step in light, and in dark the resting fill's accent mix stepped from 16% to 26%.",
+      "$extensions": {
+        "com.lostgradient.cinder": {
+          "cssProperty": "--cinder-button-background-hover",
+          "public": true,
+          "category": "color",
+          "component": "button",
+          "cssRecipe": "light-dark(var(--cinder-surface-raised-hover), color-mix(in oklch, var(--cinder-accent-solid) 26%, var(--cinder-surface-raised)))"
+        }
+      }
+    },
+    "background-pressed": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "oklch",
+        "components": [0.9424, 0.0288, 257.04]
+      },
+      "$description": "Secondary button fill while pressed: the raised surface's pressed step in light, and in dark the resting fill's accent mix stepped to 32%.",
+      "$extensions": {
+        "com.lostgradient.cinder": {
+          "cssProperty": "--cinder-button-background-pressed",
+          "public": true,
+          "category": "color",
+          "component": "button",
+          "cssRecipe": "light-dark(var(--cinder-surface-raised-pressed), color-mix(in oklch, var(--cinder-accent-solid) 32%, var(--cinder-surface-raised)))"
+        }
+      }
+    },
     "foreground": {
       "$type": "color",
       "$value": "{text.default}",

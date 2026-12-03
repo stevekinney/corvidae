@@ -257,7 +257,9 @@ describe('status color contrast', () => {
     for (const arm of ['light', 'dark'] as const) {
       // The dark arm's resolved value, as `retuned-theme-values.test.ts` pins it.
       const background =
-        arm === 'light' ? mixOklch(accent[arm], surface[arm], 88) : { l: 0.304, c: 0.075, h: 283.6 };
+        arm === 'light'
+          ? mixOklch(accent[arm], surface[arm], 88)
+          : { l: 0.304, c: 0.075, h: 283.6 };
       const backgroundRgb = oklchToLinearSrgb(background.l, background.c, background.h);
       const borderRgb = compositeOver(
         oklchToLinearSrgb(accent[arm].l, accent[arm].c, accent[arm].h),

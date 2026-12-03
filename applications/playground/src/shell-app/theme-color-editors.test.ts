@@ -162,7 +162,7 @@ describe('the color editor', () => {
     expect(text('color-authored-text')).toBe('oklch(0.52 0.24 272)');
     expect(text('color-background')).toContain('surface.base');
     expect(text('compare-light')).toContain('oklch(0.52 0.24 272)');
-    expect(text('compare-dark')).toContain('oklch(0.72 0.14 270)');
+    expect(text('compare-dark')).toContain('oklch(0.72 0.155 290)');
     const labels = [...target.querySelectorAll('dt')].map((node) => node.textContent);
     expect(labels).toContain('Shipped');
     expect(labels).toContain('Draft');
@@ -209,11 +209,11 @@ describe('the color editor', () => {
     expect(controller.draft!.envelope.overrides.dark).toEqual({});
     expect(controller.draft!.envelope.overrides.shared).toEqual({});
     expect(text('compare-light')).toContain('oklch(0.6 0.1 250)');
-    expect(text('compare-dark')).toContain('oklch(0.72 0.14 270)');
+    expect(text('compare-dark')).toContain('oklch(0.72 0.155 290)');
 
     workbench.setContext({ colorMode: 'dark', motion: 'default' });
     await until(() => workbench.context.colorMode === 'dark');
-    expect(text('color-authored-text')).toBe('oklch(0.72 0.14 270)');
+    expect(text('color-authored-text')).toBe('oklch(0.72 0.155 290)');
     await type('theme-builder-color-accent-solid-text', 'oklch(0.8 0.1 200)');
     await press('Apply');
     expect(overrideValue(controller.draft!.envelope, 'dark', 'accent.solid')).toEqual({
@@ -516,7 +516,7 @@ describe('the color model keeps the source', () => {
     const envelope = controller.draft!.envelope;
     const modes = colorsByMode(envelope, 'text.default');
     expect(modes.light?.components[0]).toBe(0.17);
-    expect(modes.dark?.components[0]).toBe(0.95);
+    expect(modes.dark?.components[0]).toBe(0.97);
     const row = catalogueRowByPath('text.default')!;
     const background = effectiveBackground(row, envelope, workbench.context);
     expect(background?.path).toBe('surface.base');

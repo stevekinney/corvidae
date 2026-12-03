@@ -688,6 +688,12 @@
     },
     "background": {
       "$value": "{surface.raised}"
+    },
+    "background-hover": {
+      "$value": "{surface.raised.hover}"
+    },
+    "background-pressed": {
+      "$value": "{surface.raised.pressed}"
     }
   },
   "toggle": {

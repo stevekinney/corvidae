@@ -6,6 +6,8 @@ export const COMPONENT_DOC_SECTIONS: readonly DocSection[] = ([] = [
     headings: ['## Button', '### Base'],
     cssProperties: [
       '--cinder-button-background',
+      '--cinder-button-background-hover',
+      '--cinder-button-background-pressed',
       '--cinder-button-foreground',
       '--cinder-button-border',
       '--cinder-button-radius',
