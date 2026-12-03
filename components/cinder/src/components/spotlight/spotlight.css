@@ -57,8 +57,8 @@
     align-items: center;
     gap: var(--cinder-space-2);
     margin-inline-start: auto;
-    /* One line of the value: 32px type at its 1.1 leading. */
-    min-block-size: calc(2rem * 1.1);
+    /* One line of the value: the 30px display step at its 1.1 leading. */
+    min-block-size: calc(var(--cinder-text-4xl) * 1.1);
   }
 
   /* The liveness word sits at label size (16px). */

@@ -103,6 +103,6 @@ describe('Spotlight action', () => {
     const slot = /\.cinder-spotlight__action \{([^}]*)\}/.exec(css)?.[1] ?? '';
     expect(slot).toContain('align-items: center;');
     expect(slot).toContain('margin-inline-start: auto;');
-    expect(slot).toContain('min-block-size: calc(2rem * 1.1);');
+    expect(slot).toContain('min-block-size: calc(var(--cinder-text-4xl) * 1.1);');
   });
 });

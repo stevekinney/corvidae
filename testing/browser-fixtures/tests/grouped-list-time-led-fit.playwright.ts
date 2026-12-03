@@ -223,7 +223,8 @@ test.describe('Time-led row fit', () => {
       expect(fit.textWidth, `${testId} width`).toBeLessThanOrEqual(fit.leadWidth);
       expect(fit.windowSize, `${testId} window size`).toBeGreaterThan(fit.nameSize + 1);
     }
-    // The wide row's lead is the wider of the two, and its window the larger.
+    // The wide row's lead is the wider of the two. Its window is no smaller: the six-size type scale
+    // has no step between 16px and 24px, so both rows draw the window at 16px.
     const sizes = await page.evaluate(() => {
       const read = (testId: string) => {
         const row = document.querySelector(`[data-testid="${testId}"]`);
@@ -238,7 +239,7 @@ test.describe('Time-led row fit', () => {
       return { wide: read('timed-wide-stale'), narrow: read('timed-widest') };
     });
     expect(sizes.wide.lead).toBeGreaterThan(sizes.narrow.lead);
-    expect(sizes.wide.window).toBeGreaterThan(sizes.narrow.window);
+    expect(sizes.wide.window).toBeGreaterThanOrEqual(sizes.narrow.window);
   });
 
   // Board 11: a photo sits at the end of the row and nothing else moves.

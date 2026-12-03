@@ -115,6 +115,14 @@
     min-height: var(--_cinder-filter-bar-control-height);
   }
 
+  /* These listbox selects are toolbar pills beside buttons, not form fields, and a button never
+     zooms the page, so they keep the compact text on a touch screen and the row's one height. */
+  @media (pointer: coarse) {
+    .cinder-filter-bar .cinder-form-field .cinder-select[data-cinder-presentation='listbox'] {
+      font-size: var(--cinder-text-sm);
+    }
+  }
+
   /* In the narrow form the select shares the row with the Filter button and takes the rest. It is
    * never narrower than its value (or its prefix, when that is wider): when the two do not fit
    * side by side, as at 200% text on a phone, the Filter button moves under the select instead of

@@ -56,6 +56,13 @@
     text-transform: none;
   }
 
+  /* On a touch screen the input types at 16px (see Input), so the sizer measures at 16px too. */
+  @media (pointer: coarse) {
+    .cinder-duration-field:not([data-cinder-fixed-unit]) > .cinder-number-input-field::after {
+      font-size: var(--cinder-text-lg);
+    }
+  }
+
   /* The unit is as wide as its longest option and never stretches: an `auto` width would take the
    * row's slack, and the select with it. */
   .cinder-duration-field:not([data-cinder-fixed-unit]) > :last-child:not(:first-child) {
