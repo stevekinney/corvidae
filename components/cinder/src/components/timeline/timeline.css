@@ -325,6 +325,11 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
+  /* With no marker there is nothing for the connector to join. */
+  .cinder-timeline-item[data-cinder-plain] .cinder-timeline-item__event::before {
+    display: none;
+  }
+
   .cinder-timeline-item[data-cinder-plain] .cinder-timeline-item__event[data-cinder-has-actions] {
     grid-template-columns: minmax(0, 1fr) auto;
   }

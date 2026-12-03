@@ -373,7 +373,7 @@ describe('R7: a failed step', () => {
   test('the status is never clipped: a failed row wraps and its status never shrinks', async () => {
     const source = await Bun.file(new URL('./tool-call-timeline.svelte', import.meta.url)).text();
     expect(source).toMatch(
-      /\.chat-tool-call-item\[data-cinder-tool-call-status='failed'\] \.chat-tool-call-row\s*\{\s*flex-wrap:\s*wrap;/u,
+      /\.chat-tool-call-item\[data-cinder-tool-call-status='failed'\]\) \.chat-tool-call-row\s*\{\s*flex-wrap:\s*wrap;/u,
     );
     expect(source).toMatch(
       /\.chat-tool-call-status,\s*\.chat-tool-call-duration\s*\{\s*flex:\s*none;/u,
