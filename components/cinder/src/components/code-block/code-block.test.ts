@@ -432,10 +432,8 @@ describe('CodeBlock — static structure', () => {
   });
 
   test('the scroll viewport takes the shell corners it paints over (X1, COR-2728)', async () => {
-    const css = (await Bun.file(new URL('./code-block.css', import.meta.url)).text()).replace(
-      /\s+/g,
-      ' ',
-    );
+    const source = await Bun.file(new URL('./code-block.css', import.meta.url)).text();
+    const css = source.replace(/\s+/g, ' ');
     expect(css).toMatch(/\.cinder-code-block__viewport \{[^}]*border-radius: inherit;/);
   });
 
