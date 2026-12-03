@@ -527,6 +527,7 @@
           bind:armed
           confirmLabel={primaryLabel}
           {armedLabel}
+          armedFace="Press again"
           armedHint="Reverts in 3 seconds."
           armedEscapeHint="Escape cancels."
           {requestKey}

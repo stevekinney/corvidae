@@ -38,6 +38,7 @@ Use `presentation="two-press"` for an irreversible action. It renders one named 
 | `ariaDisabled` | `boolean` | no | — | Explicit aria-disabled value for a blocked action. |
 | `armed` | `boolean` | no | — | Bindable armed state for two-press presentation. |
 | `armedEscapeHint` | `string` | no | — | Optional keyboard instruction shown beside the armed status on fine pointers. |
+| `armedFace` | `string` | no | — | The words drawn on the button once armed, when fewer than `armedLabel` ("Press again" for "Press again to refund $42.00"). The button stays as wide as it was at rest, so a neighbour in a row never moves, while `armedLabel` remains its accessible name; start the face with the words of the name. Defaults to `armedLabel`. |
 | `armedHint` | `string` | no | — | Status text shown while the two-press action is armed. |
 | `armedLabel` | `string` | no | — | Full accessible label shown after the first press. |
 | `blocked` | `boolean` | no | — | Blocks interaction while keeping the action focusable for an explanatory reason. |

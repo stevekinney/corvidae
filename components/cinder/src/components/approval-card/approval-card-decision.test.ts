@@ -338,7 +338,7 @@ describe('ApprovalCard decision layout: arming an irreversible action', () => {
     expect(onResolve).toHaveBeenCalledWith({ decision: 'approve', remember: false });
   });
 
-  test('keeps a long armed label in its own button while preserving the Deny target', async () => {
+  test('arms in place: a short face on the same button, so a long sentence never widens it or moves Deny (A1, COR-2728)', async () => {
     const onResolve = mock((_resolution: unknown) => undefined);
     const { container, getByRole } = render(ApprovalCard, {
       props: decisionCard({
@@ -351,12 +351,17 @@ describe('ApprovalCard decision layout: arming an irreversible action', () => {
       getByRole('button', { name: 'Refund this order for $42.00 immediately' }),
     );
 
+    // The accessible name is the whole sentence; the button draws "Press again", which is the
+    // start of it, so the armed face is no wider than the resting one.
     const armed = getByRole('button', {
       name: 'Press again to refund this order for $42.00 immediately',
     });
     const deny = getByRole('button', { name: 'Deny' });
-    expect(armed.querySelector('.cinder-button__label')?.textContent).toBe(
-      'Press again to refund this order for $42.00 immediately',
+    expect(armed.querySelector('.cinder-button__label')?.textContent).toBe('Press again');
+    // The words that would be wider, held unseen: the width is the resting face's, or wider only
+    // when "Press again" itself is.
+    expect(armed.querySelector('.cinder-button__label')?.getAttribute('data-cinder-reserve')).toBe(
+      'Refund this order for $42.00 immediately',
     );
     // Compare labels, not elements: a failed element comparison prints the whole DOM tree.
     expect(

@@ -1153,10 +1153,23 @@ function wheelTarget(): { x: number; y: number; scrollTop: number; remaining: nu
 async function assertIrreversibleApprovalViewport(page: Page): Promise<void> {
   const valid = await page.evaluate(() => {
     const timeline = document.querySelector<HTMLElement>('.chat-timeline');
-    const button = [...document.querySelectorAll('button')].find((candidate) =>
-      candidate.textContent?.includes('Press again to refund $42.00'),
+    // The armed button draws "Press again" and is named by the whole sentence.
+    const button = [...document.querySelectorAll('button')].find(
+      (candidate) =>
+        (candidate.getAttribute('aria-label') ?? candidate.textContent)?.includes(
+          'Press again to refund $42.00',
+        ) === true,
     );
     const label = button?.querySelector<HTMLElement>('.cinder-button__label');
+    // Arming moves nothing: Deny stands on the primary's row, wholly before it, as it did at rest.
+    const deny = [
+      ...(button?.closest('.cinder-approval-card')?.querySelectorAll('button') ?? []),
+    ].find((candidate) => candidate.textContent?.trim() === 'Deny');
+    if (deny === undefined) return false;
+    const denyBox = deny.getBoundingClientRect();
+    const armedBox = button?.getBoundingClientRect();
+    if (armedBox === undefined) return false;
+    if (Math.abs(denyBox.top - armedBox.top) > 1 || denyBox.right > armedBox.left + 1) return false;
     const hint = document.querySelector<HTMLElement>('.cinder-approval-card__arm-hint');
     const card = button?.closest<HTMLElement>('.cinder-approval-card');
     if (timeline === null || button === undefined || label == null || hint === null || card == null)

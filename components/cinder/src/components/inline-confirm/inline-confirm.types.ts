@@ -51,6 +51,13 @@ type InlineConfirmSharedProps = {
   ariaDisabled?: boolean;
   /** Full accessible label shown after the first press. */
   armedLabel?: string;
+  /**
+   * The words drawn on the button once armed, when fewer than `armedLabel` ("Press again" for
+   * "Press again to refund $42.00"). The button stays as wide as it was at rest, so a neighbour in
+   * a row never moves, while `armedLabel` remains its accessible name; start the face with the
+   * words of the name. Defaults to `armedLabel`.
+   */
+  armedFace?: string;
   /** Status text shown while the two-press action is armed. */
   armedHint?: string;
   /** Optional keyboard instruction shown beside the armed status on fine pointers. */

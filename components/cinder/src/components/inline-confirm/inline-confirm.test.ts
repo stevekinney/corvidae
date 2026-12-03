@@ -97,6 +97,26 @@ describe('InlineConfirm', () => {
     expect(view.getByRole('button', { name: 'Press again to refund $42.00' })).not.toBeNull();
   });
 
+  test('a short armed face keeps the button as wide as its resting face, and the name stays whole (A1, COR-2728)', async () => {
+    const view = render(InlineConfirm, {
+      presentation: 'two-press',
+      confirmLabel: 'Refund $42.00',
+      armedLabel: 'Press again to refund $42.00',
+      armedFace: 'Press again',
+    });
+    const label = () => view.container.querySelector('.cinder-button__label')!;
+
+    // At rest the button holds room only for words no wider than its own: it does not pay for the
+    // sentence, so on a phone it keeps its place beside Deny.
+    expect(label().textContent).toBe('Refund $42.00');
+    expect(label().getAttribute('data-cinder-reserve')).toBe('Press again');
+    await fireEvent.click(view.getByRole('button', { name: 'Refund $42.00' }));
+    // Armed it draws the short face, is named by the whole sentence, and holds its resting width.
+    expect(label().textContent).toBe('Press again');
+    expect(label().getAttribute('data-cinder-reserve')).toBe('Refund $42.00');
+    expect(view.getByRole('button', { name: 'Press again to refund $42.00' })).not.toBeNull();
+  });
+
   test('a two-press button that needs no second press reserves nothing', () => {
     const view = render(InlineConfirm, {
       presentation: 'two-press',

@@ -224,6 +224,7 @@
             presentation="two-press"
             bind:armed={approvalArmed}
             confirmLabel="Approve"
+            armedFace="Press again"
             armedHint="Reverts in 3 seconds."
             armedEscapeHint="Escape cancels."
             {requestKey}

@@ -31,6 +31,7 @@
     requiresSecondPress = true,
     ariaDisabled,
     armedLabel,
+    armedFace,
     armedHint,
     armedEscapeHint,
     loading = false,
@@ -145,14 +146,18 @@
   }
 
   const armedText = $derived(armedLabel ?? `Press again to ${confirmLabel.toLowerCase()}`);
+  // The words drawn on the armed button: `armedFace` when the host gave a shorter one, else the
+  // whole armed label. The accessible name stays the whole label (a face that is the start of it
+  // keeps the visible words inside the name).
+  const armedWords = $derived(armedFace ?? armedText);
   const twoPressLabel = $derived(
-    loading ? (loadingLabel ?? confirmLabel) : armed ? armedText : confirmLabel,
+    loading ? (loadingLabel ?? confirmLabel) : armed ? armedWords : confirmLabel,
   );
   // The button is as wide as the longer of its two faces at rest and armed, so arming changes the
   // words and nothing around them: the armed face stands where the resting one did and a
   // neighbour in the row never moves. The other face is reserved by the label's generated content.
   const reservedLabel = $derived(
-    loading || !requiresSecondPress ? undefined : armed ? confirmLabel : armedText,
+    loading || !requiresSecondPress ? undefined : armed ? confirmLabel : armedWords,
   );
 
   function pressTwoPressAction(): void {
@@ -180,6 +185,7 @@
       {...ariaDisabled || blocked ? { 'aria-disabled': 'true' } : {}}
       {...loadingLabel !== undefined ? { loadingStatus: loadingLabel } : {}}
       {...ariaDescribedBy !== undefined ? { 'aria-describedby': ariaDescribedBy } : {}}
+      {...armed && !loading && armedFace !== undefined ? { 'aria-label': armedText } : {}}
       onclick={pressTwoPressAction}
     >
       <span class="cinder-button__label" data-cinder-reserve={reservedLabel}>{twoPressLabel}</span>

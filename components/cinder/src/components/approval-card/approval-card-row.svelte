@@ -433,6 +433,7 @@
             bind:armed
             confirmLabel={primaryLabel}
             armedLabel={`Press again to ${primaryLabel.charAt(0).toLowerCase()}${primaryLabel.slice(1)}`}
+            armedFace="Press again"
             armedHint="Reverts in 3 seconds."
             armedEscapeHint="Escape cancels."
             {requestKey}
