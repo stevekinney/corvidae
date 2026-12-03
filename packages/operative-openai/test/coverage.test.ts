@@ -203,7 +203,7 @@ describe('OpenAI provider coverage', () => {
     expect(await rejectionOf(failingGenerate(makeContext()))).toMatchObject({ provider: 'openai' });
   });
 
-  it('rejects a custom tool call with a defined ProviderError', async () => {
+  it('rejects a custom tool call as an unmapped block', async () => {
     const client = createMockOpenAIClient([
       {
         choices: [
@@ -225,14 +225,13 @@ describe('OpenAI provider coverage', () => {
 
     expect(error).toBeInstanceOf(ProviderError);
     expect(error).toMatchObject({
+      name: 'ProviderContractError',
       provider: 'openai',
-      message:
-        '[provider:openai] OpenAI returned a custom tool call (id "call_custom_01"); only function tool calls are supported',
+      reason: 'unlisted-block',
+      blockType: 'custom_tool_call',
+      partIndex: 0,
       retryable: false,
     });
-    const cause = (error as ProviderError).cause;
-    expect(cause).toBeInstanceOf(Error);
-    expect(cause).not.toBeInstanceOf(TypeError);
   });
 
   it("falls back to the run's context.responseFormat when no construction-time responseFormat is set", async () => {

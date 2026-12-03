@@ -58,7 +58,7 @@ function recordingHandle(): {
 }
 
 type OpenAIMessage = NonNullable<
-  Parameters<typeof createMockOpenAIClient>[0][number]['choices'][number]
+  NonNullable<Parameters<typeof createMockOpenAIClient>[0][number]['choices']>[number]
 >['message'];
 
 function completion(

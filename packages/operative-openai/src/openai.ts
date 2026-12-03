@@ -11,6 +11,7 @@ import type {
 import {
   concatenateTextParts,
   isProviderContractError,
+  ProviderContractError,
   ProviderError,
   resolveCommonParameters,
   ToolCallParseError,
@@ -32,24 +33,33 @@ import type {
 } from './openai-types.ts';
 
 type OpenAIToolCallEntries = NonNullable<
-  NonNullable<OpenAIChatCompletion['choices'][number]>['message']['tool_calls']
+  NonNullable<NonNullable<OpenAIChatCompletion['choices']>[number]>['message']['tool_calls']
 >;
 
+/** The error for a `custom` tool call: no mapping exists, so the response fails typed, with its usage. */
+function customToolCallError(index: number, usage: GenerateResponse['usage']) {
+  return new ProviderContractError({
+    provider: 'openai',
+    reason: 'unlisted-block',
+    blockType: 'custom_tool_call',
+    partIndex: index,
+    usage,
+  });
+}
+
 /**
- * Narrow a non-streaming response's tool calls to function entries. A
- * `type: 'custom'` entry has no `function`, which armorer's parser cannot
- * read, so it is rejected with a clear message rather than an accidental
- * `TypeError`. Runs inside the caller's `try`, so the `catch` wraps it.
+ * Narrow a non-streaming response's tool calls to function entries. A `type: 'custom'` entry has
+ * no `function` and no mapping, so the response fails typed with its usage, as the streamed path
+ * does, and no nameless call is returned.
  */
-function requireFunctionToolCalls(toolCalls: OpenAIToolCallEntries | undefined) {
+function requireFunctionToolCalls(
+  toolCalls: OpenAIToolCallEntries | undefined,
+  usage: GenerateResponse['usage'],
+) {
   if (!toolCalls) return undefined;
   const functionCalls: Array<Extract<OpenAIToolCallEntries[number], { type: 'function' }>> = [];
-  for (const call of toolCalls) {
-    if (call.type !== 'function') {
-      throw new Error(
-        `OpenAI returned a custom tool call (id "${call.id}"); only function tool calls are supported`,
-      );
-    }
+  for (const [index, call] of toolCalls.entries()) {
+    if (call.type !== 'function') throw customToolCallError(index, usage);
     functionCalls.push(call);
   }
   return functionCalls;
@@ -183,8 +193,20 @@ export function createOpenAIProvider(options: OpenAIProviderOptions): GenerateFu
     try {
       const response = await client.chat.completions.create(params, requestOptions);
 
-      const choice = response.choices[0];
       const usage = response.usage ? buildOpenAIUsage(response.usage) : undefined;
+      // A 200 body can carry an error in place of a completion (compatible endpoints and gateways
+      // do); it fails as the vendor's own error, with the message it gave.
+      if (response.error) {
+        const code = Number(response.error.code ?? Number.NaN);
+        throw new ProviderError({
+          provider: 'openai',
+          cause: response.error,
+          message: `[provider:openai] ${response.error.message ?? 'The endpoint returned an error'}`,
+          statusCode: Number.isInteger(code) ? code : undefined,
+          usage,
+        });
+      }
+      const choice = response.choices?.[0];
       // A response that did not end normally is discarded whole: its text may be cut short and its
       // tool calls may carry cut-off arguments, so none of it is returned or executed.
       assertChatCompletionsStop({
@@ -199,7 +221,7 @@ export function createOpenAIProvider(options: OpenAIProviderOptions): GenerateFu
       const mapped = mapOpenAIMessage(choice?.message ?? {}, usage);
       const content = concatenateTextParts(mapped.parts);
       const toolCalls = parseFunctionToolCalls(
-        requireFunctionToolCalls(choice?.message.tool_calls),
+        requireFunctionToolCalls(choice?.message.tool_calls, usage),
         {
           provider: 'openai',
           usage,
@@ -328,6 +350,7 @@ export function createOpenAIProviderStream(
       let textSequence = 0;
       // The last non-null `finish_reason` a chunk carried.
       let finishReason: string | undefined;
+      const customToolCallIndexes = new Set<number>();
 
       // Track in-progress tool calls by index. `blockId` is the stable identity
       // carried on the live `stream:tool-call-*` events, so a host can
@@ -371,6 +394,16 @@ export function createOpenAIProviderStream(
           // Accumulate tool calls
           if (choice.delta.tool_calls) {
             for (const toolCallDelta of choice.delta.tool_calls) {
+              // A custom tool call has no mapping: remember it, and fail the response once it has
+              // drained and its usage is known. It is never returned as a nameless function call.
+              if (
+                toolCallDelta.type === 'custom' ||
+                toolCallDelta.custom !== undefined ||
+                customToolCallIndexes.has(toolCallDelta.index)
+              ) {
+                customToolCallIndexes.add(toolCallDelta.index);
+                continue;
+              }
               let pending = pendingToolCalls.get(toolCallDelta.index);
 
               if (!pending) {
@@ -461,8 +494,10 @@ export function createOpenAIProviderStream(
           refusal: assembled['refusal'],
           content: accumulatedText,
           usage,
-          toolCallCount: pendingToolCalls.size,
+          toolCallCount: pendingToolCalls.size + customToolCallIndexes.size,
         });
+        const [firstCustom] = customToolCallIndexes;
+        if (firstCustom !== undefined) throw customToolCallError(firstCustom, usage);
       }
 
       // Build completed tool calls. Skipped entirely when the caller aborted mid-stream:
