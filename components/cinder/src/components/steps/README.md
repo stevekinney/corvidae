@@ -129,7 +129,7 @@ At 32rem and narrower a horizontal stepper restacks into a vertical list, which 
 - A step with an `href` or `onclick` is still a link or button: a round target centred on its marker, 32px across where the column allows. On a coarse pointer its hit area grows to 44px, or the width of its column if that is narrower.
 - Once every step is complete there is no current step, so the row has no label under it.
 - Up to about eight steps keep comfortable targets on a 320px screen. Beyond that the targets get small, so group the flow or use the stacked layout.
-- Once every step is complete there is no current step, so no line is drawn.
+- On a coarse pointer the hit area reaches a few pixels above the row. Don't place the stepper flush against the top of a box that clips its overflow.
 - The line under the row renders the current step's `label` a second time, so a label snippet must not set an `id`.
 - Vertical steppers and the checklist and status variants ignore `narrowLayout`.
 
