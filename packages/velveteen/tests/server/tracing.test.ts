@@ -1,5 +1,5 @@
 import { rejectionOf } from "@lostgradient/testing/promise-outcome";
-import { expect, test } from "bun:test";
+import { afterAll, beforeAll, expect, spyOn, test } from "bun:test";
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { buildProduction } from "../../src/build/index.ts";
@@ -11,6 +11,13 @@ import { readDataResponse } from "../../src/data/transport.ts";
 import { dataMediaType } from "../../src/data/contract.ts";
 
 const origin = "http://tracing.test";
+
+// These cases throw on purpose, which an application without handleError logs.
+let logged: { mockRestore(): void };
+beforeAll(() => {
+  logged = spyOn(console, "error").mockImplementation(() => {});
+});
+afterAll(() => logged.mockRestore());
 
 async function fixture(onTrace: (span: RequestTraceSpan) => void) {
   const parent = resolve(".velveteen/tracing");

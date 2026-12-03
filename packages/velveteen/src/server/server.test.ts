@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { afterAll, beforeAll, describe, expect, spyOn, test } from "bun:test";
 import { serve } from "bun";
 import { throwingRejectionOf } from "@lostgradient/testing/promise-outcome";
 import { createHash } from "node:crypto";
@@ -86,7 +86,50 @@ const textOf = async (promise: Promise<Response>) => {
   return response.text();
 };
 
+// Several cases throw on purpose, which an application without handleError logs.
+let logged: ReturnType<typeof spyOn<Console, "error">>;
+beforeAll(() => {
+  logged = spyOn(console, "error").mockImplementation(() => {});
+});
+afterAll(() => logged.mockRestore());
+
 describe("server application", () => {
+  test("logs an unexpected failure only when no handleError hook takes it", async () => {
+    const failure = new Error("render exploded");
+    const broken = {
+      ...registry([]),
+      render: () => {
+        throw failure;
+      },
+    };
+    const handled: unknown[] = [];
+    for (const hooks of [
+      undefined,
+      {
+        handleError: ({ error }: { error: unknown }) => {
+          handled.push(error);
+        },
+      },
+    ]) {
+      logged.mockClear();
+      const app = await createApplication({
+        generation: generation(),
+        registry: broken as never,
+        hooks,
+      });
+      try {
+        // The error page cannot render either, so the request itself rejects.
+        await app.fetch(new Request("https://example.test/")).catch(() => {});
+      } finally {
+        await app.dispose();
+      }
+      if (hooks) expect(logged).not.toHaveBeenCalled();
+      else
+        expect(logged).toHaveBeenCalledWith("Unhandled server error", failure);
+    }
+    expect(handled).toContain(failure);
+  });
+
   test("uses host assets and a supplied registry without a generation directory", async () => {
     const supplied = generation();
     supplied.directory = join(tmpdir(), "velveteen-missing-generation");

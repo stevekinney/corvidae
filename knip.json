@@ -530,6 +530,7 @@
         "**/*.slow.test.ts",
         "src/fixture-worker.ts",
         "src/fixtures/runtime-modules-worker.ts",
+        "src/fixtures/hibernating-room-worker.ts",
         "src/fixtures/*.workerd-suite.ts",
         "src/fixtures/*/*.workerd-suite.ts",
         "src/fixtures/*.workerd-host.ts",

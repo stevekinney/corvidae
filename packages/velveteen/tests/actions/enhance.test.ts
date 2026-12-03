@@ -7,6 +7,9 @@ type Control = {
   settle: (index: number, success: boolean) => void;
   dispose: () => void;
   errors: string[];
+  results: unknown[];
+  failures: string[];
+  reject: boolean;
 };
 test("G03: enhanced forms respect submitters and clobbered DOM names; stale/disposed completions cannot reset fields", async () => {
   const parent = resolve(".velveteen/actions");
@@ -18,7 +21,7 @@ test("G03: enhanced forms respect submitters and clobbered DOM names; stale/disp
     const entry = join(root, "browser.ts");
     await Bun.write(
       entry,
-      `import {enhance} from ${JSON.stringify(resolve("src/actions/enhance.ts"))};const calls=[],resolvers=[],errors=[];const dispose=enhance(document.querySelector('form'),{submit:(url,init)=>{calls.push({url:url.href,method:init.method,body:String(init.body),signal:init.signal});return new Promise(resolve=>resolvers.push(resolve));},onError:error=>errors.push(String(error))});window.control={calls,errors,dispose,settle:(index,success)=>resolvers[index]({type:success?'success':'failure',status:success?200:422,data:{}})};`,
+      `import {enhance} from ${JSON.stringify(resolve("src/actions/enhance.ts"))};const calls=[],resolvers=[],errors=[],results=[],failures=[];const asked=location.search?{reset:false,onResult:result=>results.push(result),onError:error=>failures.push(String(error))}:{};const control={calls,errors,results,failures,reject:false,settle:(index,success)=>resolvers[index]({type:success?'success':'failure',status:success?200:422,data:{}})};control.dispose=enhance(document.querySelector('form'),{...asked,submit:(url,init)=>{calls.push({url:url.href,method:init.method,body:String(init.body),signal:init.signal});if(control.reject)return Promise.reject(new Error('offline'));return new Promise(resolve=>resolvers.push(resolve));},report:error=>errors.push(String(error))});window.control=control;`,
     );
     const built = await Bun.build({ entrypoints: [entry], target: "browser" });
     if (!built.success || built.logs.length)
@@ -91,6 +94,31 @@ test("G03: enhanced forms respect submitters and clobbered DOM names; stale/disp
         () => (Reflect.get(window, "control") as Control).errors,
       ),
     ).toEqual([]);
+
+    await page.goto(server.url.href + "?keep");
+    await page.waitForFunction(() => !!Reflect.get(window, "control"));
+    await page.getByLabel("Name").fill("kept");
+    await page.getByRole("button").click();
+    expect(
+      await page.evaluate(async () => {
+        const control = Reflect.get(window, "control") as Control;
+        control.settle(0, true);
+        await new Promise<void>((done) => queueMicrotask(done));
+        control.reject = true;
+        document.querySelector("form")!.requestSubmit();
+        await new Promise<void>((done) => queueMicrotask(done));
+        return {
+          results: control.results,
+          failures: control.failures,
+          reported: control.errors,
+        };
+      }),
+    ).toEqual({
+      results: [{ type: "success", status: 200, data: {} }],
+      failures: ["Error: offline"],
+      reported: [],
+    });
+    await browserExpect(page.getByLabel("Name")).toHaveValue("kept");
   } finally {
     await browser.close();
     await server?.stop(true);

@@ -101,6 +101,20 @@ export type WorkerBindings = {
   getR2Bucket(binding: string): ReturnType<Miniflare['getR2Bucket']>;
   getKVNamespace(binding: string): ReturnType<Miniflare['getKVNamespace']>;
   getDurableObjectNamespace(binding: string): ReturnType<Miniflare['getDurableObjectNamespace']>;
+  /**
+   * Evict one object of a `durableObjects` binding from the host: instance memory is lost and
+   * storage survives. Hibernatable WebSockets stay open unless `webSockets` is `'close'`. This is
+   * not the in-isolate `evictDurableObject` of `/runtime`, which aborts the object and so closes
+   * them. It waits for the object to become idle and rejects after a timeout if it does not, and
+   * rejects at once for an object that is not running, one workerd hibernated on its own included.
+   * It rejects with a `TypeError` for an unknown binding, or an object with no string `id` or
+   * `name`; an `undefined` `id` counts as absent.
+   */
+  evictDurableObject(
+    binding: string,
+    object: { name: string } | { id: string },
+    options?: { webSockets?: 'hibernate' | 'close' },
+  ): Promise<void>;
   outboundService: OutboundService | undefined;
 };
 
@@ -278,6 +292,14 @@ export function startBundledWorker(
     return auxiliaryWorkerOptions(options, name, worker, bundle);
   });
   const entries: WorkerLogEntry[] = [];
+  // Class names, not the caller's objects: eviction names the classes the Worker started with,
+  // whatever the caller does to its options later.
+  const classNames = new Map(
+    Object.entries(options.durableObjects ?? {}).map(([binding, declared]) => [
+      binding,
+      typeof declared === 'string' ? declared : declared.className,
+    ]),
+  );
   // With auxiliary Workers Miniflare needs the Workers array, and its first Worker is the one
   // that `dispatchFetch` and the binding accessors address.
   // Port 0 lets workerd take a free port, so parallel test files never collide.
@@ -304,6 +326,25 @@ export function startBundledWorker(
     getR2Bucket: miniflare.getR2Bucket.bind(miniflare),
     getKVNamespace: miniflare.getKVNamespace.bind(miniflare),
     getDurableObjectNamespace: miniflare.getDurableObjectNamespace.bind(miniflare),
+    evictDurableObject: async (binding, object, { webSockets } = {}) => {
+      const className = classNames.get(binding);
+      if (className === undefined) {
+        throw new TypeError(`No Durable Object binding named ${JSON.stringify(binding)}`);
+      }
+      // Miniflare reads its argument after an await, so it gets a copy made now. The value decides,
+      // not the key: `{ name, id: undefined }` typechecks, and Miniflare turns an undefined id
+      // and name into `idFromName(undefined)`, the object named "undefined".
+      const { id, name } = object as { id?: unknown; name?: unknown };
+      const value = id === undefined ? name : id;
+      if (typeof value !== 'string') {
+        throw new TypeError('A Durable Object needs a string id or name');
+      }
+      const target = {
+        ...(id === undefined ? { name: value } : { id: value }),
+        ...(webSockets === undefined ? {} : { webSockets }),
+      };
+      await miniflare.unsafeEvictDurableObject(MAIN_WORKER_NAME, className, target);
+    },
     outboundService: options.outboundService,
     dispose: async () => {
       await miniflare.dispose();

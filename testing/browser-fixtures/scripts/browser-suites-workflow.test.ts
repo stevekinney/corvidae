@@ -35,6 +35,46 @@ describe('the browser suites workflow', () => {
     expect(jobText('interborough')).toContain(`image: ${playwrightBaseImage(playwrightVersion)}\n`);
   });
 
+  // COR-2983: Chromium and its system libraries come from the image, so no step of the root gate
+  // waits on an Ubuntu mirror, and a failed fixture still reaches the bound evidence.
+  test("runs Main's root browser fixtures in the same image, installing no OS package", () => {
+    const { playwrightVersion } = readRepositoryPins();
+    const image = playwrightBaseImage(playwrightVersion);
+    const main = Bun.YAML.parse(
+      readFileSync(resolve(REPOSITORY_ROOT, '.github/workflows/main.yml'), 'utf8'),
+    ) as {
+      jobs: Record<
+        string,
+        {
+          if?: string;
+          needs?: string[];
+          container?: { image?: string };
+          env?: Record<string, string>;
+          steps?: { run?: string; uses?: string; with?: { name?: string; path?: string } }[];
+        }
+      >;
+    };
+    const running = Object.entries(main.jobs).filter(([, job]) =>
+      job.steps?.some((step) => step.run?.includes('//#test:browser-fixtures')),
+    );
+    expect(running).toHaveLength(1);
+    const [id, job] = running[0]!;
+    expect(job.container?.image).toBe(image);
+    expect(job.env?.['PLAYWRIGHT_BASE_IMAGE']).toBe(image);
+    expect(job.steps?.map((step) => step.run ?? '').join('\n')).not.toMatch(
+      /apt-get|playwright install/,
+    );
+    expect(job.if).toBe(main.jobs['root']?.if);
+    for (const consumer of ['evidence', 'test-durations'])
+      expect(main.jobs[consumer]?.needs).toContain(id);
+    const report = job.steps?.find((step) => step.with?.name === `junit-${id}`)?.with?.path;
+    expect(report).toContain('test-output/junit/*.xml');
+    expect(report).toContain('testing/*/test-output/junit/*.xml');
+    const turbo = JSON.parse(readFileSync(resolve(REPOSITORY_ROOT, 'turbo.json'), 'utf8'));
+    // A result recorded outside the image never replays inside it.
+    expect(turbo.tasks['//#test:browser-fixtures'].env).toContain('PLAYWRIGHT_BASE_IMAGE');
+  });
+
   test('verifies checkout identity from the container shell before launching Interborough browsers', () => {
     const capture = readFileSync(
       resolve(REPOSITORY_ROOT, '.github/workflows/design-review-capture.yml'),
@@ -234,6 +274,11 @@ describe('Playwright native build prerequisites', () => {
     (_name, text, boundary) => {
       const install = text.indexOf(boundary);
       expect(install).toBeGreaterThan(-1);
+      // An install that runs no lifecycle script compiles nothing, so it needs no tools and no
+      // apt mirror (COR-2983). Every `bun install` of the job has to be one.
+      const installs = text.match(/bun install[^\n]*/gu) ?? [];
+      if (installs.length > 0 && installs.every((line) => line.includes(' --ignore-scripts')))
+        return;
       // Every package an `apt-get install` names before that point, however the steps split it.
       const installed = new Set(
         [
