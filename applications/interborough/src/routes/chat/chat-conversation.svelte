@@ -142,7 +142,7 @@
   import { chatSessionPath } from '~/src/lib/identifier-paths.ts';
   import { NEW_CHAT_FROM_WORKFLOWS } from '~/src/lib/new-chat-address.ts';
   import { createPendingCommandKey } from '~/src/lib/pending-command-key.ts';
-  import { isRunning, listTasks, type TaskView } from '~/src/lib/bureau-tasks.ts';
+  import { isRunning, listAllTasks, listTasks, type TaskView } from '~/src/lib/bureau-tasks.ts';
   import { queryKeys } from '~/src/lib/query.ts';
   import { readMcpHostContext } from '~/src/lib/mcp-host-context.ts';
   import {
@@ -178,7 +178,7 @@
   import { examplePrompts } from './new-chat.ts';
   import { takeFirstMessage } from './new-chat-handoff.ts';
   import AgentSelect from './agent-select.svelte';
-  import { CONTEXT_METER_LABELS, contextReportOf } from './context-report.ts';
+  import { CONTEXT_METER_LABELS, contextReportOf, contextTotalOf } from './context-report.ts';
   import SettingSelect from './setting-select.svelte';
   import RestartDialog from '~/src/application/restart/restart-dialog.svelte';
   import { RestartFlow } from '~/src/application/restart/restart-flow.svelte.ts';
@@ -465,12 +465,24 @@
     }),
     undefined,
   );
+  // What the chat's runs used and cost in all, for the context meter's footer (design row 16w): each
+  // run's own `usage`, summed. It is read again when a run ends, with the window.
+  const contextRuns = createQuery(
+    () => ({
+      queryKey: ['bureau-tasks', 'context-usage', sessionId] as const,
+      queryFn: ({ signal }) => listAllTasks({ contextId: sessionId }, { signal }),
+      enabled: !choosing && !readOnly,
+      retry: false,
+    }),
+    undefined,
+  );
   $effect(() => {
     // Only the end of a run asks again. Reading the queries here would make each answer ask again.
     if (!choosing && !readOnly && !session.streaming) {
       untrack(() => {
         void context.refetch();
         void contextWindow.refetch();
+        void contextRuns.refetch();
       });
     }
   });
@@ -3054,7 +3066,12 @@
               <ChatContextMeter
                 report={contextWindow.data === undefined
                   ? undefined
-                  : contextReportOf(contextWindow.data)}
+                  : contextReportOf(
+                      contextWindow.data,
+                      contextRuns.data === undefined
+                        ? undefined
+                        : contextTotalOf(contextRuns.data),
+                    )}
                 failed={contextWindow.isError}
                 labels={CONTEXT_METER_LABELS}
               />

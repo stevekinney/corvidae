@@ -47,6 +47,54 @@ export function windowUse(usedTokens: number, maxTokens: number | null): ChatWin
   };
 }
 
+/** One part of the segmented bar: a category, or the capacity still free. */
+export type ChatWindowPart = {
+  /** The category's id; `free` for the capacity still free. */
+  readonly id: string;
+  readonly label: string;
+  readonly tokens: number;
+  /** The share of the window (of the estimate when the window is not known), in whole percent. */
+  readonly percent: number;
+  /** Which of Cinder's chart series colours the part takes, from 1; `null` for free capacity. */
+  readonly series: number | null;
+};
+
+/** How many chart series colours Cinder has; a ninth category starts over from the first. */
+const SERIES_COUNT = 8;
+
+/**
+ * The parts of the bar, in the order given and then free capacity (the window less the estimate,
+ * never below zero). A window not known has no free part, and the shares are of the estimate.
+ */
+export function windowParts(
+  categories: readonly { readonly id: string; readonly label: string; readonly tokens: number }[],
+  usedTokens: number,
+  maxTokens: number | null,
+  freeLabel: string,
+): readonly ChatWindowPart[] {
+  const known = maxTokens !== null && maxTokens > 0;
+  const whole = known ? Math.max(maxTokens, usedTokens) : Math.max(usedTokens, 1);
+  const percentOf = (tokens: number): number => Math.round((tokens / whole) * 100);
+  const parts: ChatWindowPart[] = categories.map((category, index) => ({
+    id: category.id,
+    label: category.label,
+    tokens: category.tokens,
+    percent: percentOf(category.tokens),
+    series: (index % SERIES_COUNT) + 1,
+  }));
+  if (known) {
+    const free = Math.max(0, maxTokens - usedTokens);
+    parts.push({
+      id: 'free',
+      label: freeLabel,
+      tokens: free,
+      percent: percentOf(free),
+      series: null,
+    });
+  }
+  return parts;
+}
+
 const NUMBER = new Intl.NumberFormat('en-US');
 
 /** A token count with thousands separators. */

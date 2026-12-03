@@ -90,7 +90,7 @@ describe('ChatContextMeter', () => {
     expect(container.querySelector('[role="meter"]')?.getAttribute('aria-valuenow')).toBe('42');
   });
 
-  test('reads "<1%" for some tokens in a huge window, and scales the parts to the estimate in use', async () => {
+  test('reads "<1%" for some tokens in a huge window, and gives a part too small to round that share', async () => {
     const { container, findByTestId } = render(ChatContextMeter, {
       props: {
         report: {
@@ -108,8 +108,8 @@ describe('ChatContextMeter', () => {
     expect(container.querySelector('.cinder-chat-context-meter__reading')?.textContent).toBe('<1%');
     await fireEvent.click(meterButton(container));
     const panel = await findByTestId('context-window');
-    const first = panel.querySelector('[data-category="system"] [role="meter"]');
-    expect(first?.getAttribute('aria-valuemax')).toBe('1877');
+    expect(panel.querySelector('[data-category="system"]')?.textContent).toContain('<1%');
+    expect(panel.querySelector('[data-category="free"]')?.textContent).toContain('100%');
   });
 
   test('reads 0% only for an empty window', () => {
@@ -141,7 +141,7 @@ describe('ChatContextMeter', () => {
     expect(container.querySelector('[role="meter"]')?.getAttribute('aria-valuenow')).toBe('0');
   });
 
-  test('opens to what fills the window, one meter for each, in the order given', async () => {
+  test('opens to one segmented bar and a legend, each part with its tokens and share, free last', async () => {
     const { container, findByTestId } = render(ChatContextMeter, { props: { report: REPORT } });
 
     await fireEvent.click(meterButton(container));
@@ -152,19 +152,76 @@ describe('ChatContextMeter', () => {
       [...panel.querySelectorAll('[data-category]')].map((row) =>
         row.getAttribute('data-category'),
       ),
-    ).toEqual(['system', 'tools', 'messages', 'memory', 'attachments']);
+    ).toEqual(['system', 'tools', 'messages', 'memory', 'attachments', 'free']);
+    // Name, tokens and share are text in each legend row, so the colour is never the only cue.
     expect(
-      [...panel.querySelectorAll('[role="meter"]')].map((meter) =>
-        meter.getAttribute('aria-label'),
+      [...panel.querySelectorAll('[data-category]')].map((row) =>
+        [...row.querySelectorAll('span:not([aria-hidden])')].map((cell) => cell.textContent),
       ),
     ).toEqual([
-      'Instructions: 4,000 tokens',
-      'Tools: 10,000 tokens',
-      'Messages: 60,000 tokens',
-      'Memory: 6,000 tokens',
-      'Attachments: 4,000 tokens',
+      ['Instructions', '4,000', '2%'],
+      ['Tools', '10,000', '5%'],
+      ['Messages', '60,000', '30%'],
+      ['Memory', '6,000', '3%'],
+      ['Attachments', '4,000', '2%'],
+      ['Free', '116,000', '58%'],
     ]);
+    // One bar: a segment for each part, and no per-category meter.
+    expect(panel.querySelectorAll('[role="meter"]')).toHaveLength(0);
+    const bar = panel.querySelector('.cinder-chat-context-window__bar');
+    expect(bar?.getAttribute('role')).toBe('img');
+    expect(
+      [...(bar?.querySelectorAll('.cinder-chat-context-window__segment') ?? [])].map((segment) =>
+        segment.getAttribute('data-series'),
+      ),
+    ).toEqual(['1', '2', '3', '4', '5', 'free']);
+    expect(bar?.getAttribute('aria-label')).toBe(
+      'What fills the window: Instructions, 4,000 tokens, 2%; Tools, 10,000 tokens, 5%; Messages, 60,000 tokens, 30%; Memory, 6,000 tokens, 3%; Attachments, 4,000 tokens, 2%; Free, 116,000 tokens, 58%',
+    );
     expect(panel.textContent).toContain('The provider counted 80,500 input tokens');
+    expect(panel.querySelector('[data-testid="context-window-total"]')).toBeNull();
+  });
+
+  test('leaves out free capacity when the window is not known, and none when the chat overflows it', async () => {
+    const unknown = render(ChatContextMeter, {
+      props: { report: { ...REPORT, maxTokens: null } },
+    });
+    await fireEvent.click(meterButton(unknown.container));
+    const unknownPanel = await unknown.findByTestId('context-window');
+    expect(unknownPanel.querySelector('[data-category="free"]')).toBeNull();
+    cleanup();
+
+    const over = render(ChatContextMeter, {
+      props: { report: { ...REPORT, usedTokens: 84_000, maxTokens: 50_000 } },
+    });
+    await fireEvent.click(meterButton(over.container));
+    const overPanel = await over.findByTestId('context-window');
+    expect(overPanel.querySelector('[data-category="free"]')?.textContent).toContain('0');
+    expect(
+      overPanel.querySelector('.cinder-chat-context-window__segment[data-series="free"]'),
+    ).toBeNull();
+  });
+
+  test('prints the total footer with the host’s cost, or says why there is none', async () => {
+    const priced = render(ChatContextMeter, {
+      props: { report: { ...REPORT, total: { tokens: 118_400, cost: '$0.31' } } },
+    });
+    await fireEvent.click(meterButton(priced.container));
+    const pricedPanel = await priced.findByTestId('context-window');
+    expect(
+      pricedPanel.querySelector('[data-testid="context-window-total"]')?.textContent?.trim(),
+    ).toBe('Used in total: 118,400 tokens, $0.31');
+    cleanup();
+
+    const unpriced = render(ChatContextMeter, {
+      props: { report: { ...REPORT, total: { tokens: 900, cost: null } } },
+    });
+    await fireEvent.click(meterButton(unpriced.container));
+    const text = (await unpriced.findByTestId('context-window-total')).textContent ?? '';
+    expect(text).toContain('Used in total: 900 tokens');
+    expect(text).toContain('cost unknown');
+    expect(text).not.toContain('$0.00');
+    expect(text).not.toContain('·');
   });
 
   test('says the provider has not counted yet when no count was reported', async () => {

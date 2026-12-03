@@ -16,6 +16,7 @@ export {
   type ChatContextMeterLabels,
   type ChatContextMeterProps,
   type ChatContextReport,
+  type ChatContextTotal,
 } from './context-meter.types.ts';
 export {
   WINDOW_DANGER_FRACTION,
