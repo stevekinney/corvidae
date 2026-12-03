@@ -60,6 +60,17 @@ const describeToolCall = (pair: ToolCallPair): ToolCallPresentation =>
     ? { verb: 'Searching', tense: 'present', detail: 'sources', kind: 'search' }
     : { verb: 'Searched', tense: 'past', detail: 'sources', kind: 'search' };
 
+/** The words a person sees: what is not visually hidden or hidden from assistive technology. */
+function visibleText(root: Element): string {
+  if (root.matches('.cinder-sr-only, [aria-hidden="true"], [hidden]')) return '';
+  const parts: string[] = [];
+  for (const node of root.childNodes) {
+    if (node.nodeType === 3) parts.push(node.textContent ?? '');
+    else if (node.nodeType === 1) parts.push(visibleText(node as Element));
+  }
+  return parts.join('').replace(/\s+/gu, ' ').trim();
+}
+
 function heading(container: HTMLElement): HTMLElement {
   const element = container.querySelector<HTMLElement>('.chat-tool-call-heading');
   expect(element).not.toBeNull();
@@ -386,10 +397,50 @@ describe('R7: a failed step', () => {
       (label) => label.textContent,
     );
     expect(titles).toEqual(['Denied issue refund', 'Using read ledger']);
-    // The tool stays in code beside its sentence, never its only mark.
-    expect(
-      [...container.querySelectorAll('code.chat-tool-call-name')].map((code) => code.textContent),
-    ).toEqual(['issue_refund', 'read_ledger']);
+    // What a person sees: the sentence names the tool, so the tool is not drawn a second time.
+    const rows = [...container.querySelectorAll('.chat-tool-call-item')].map(visibleText);
+    expect(rows[0]).toContain('Denied issue refund');
+    expect(rows[0]).not.toContain('issue_refund');
+    expect(rows[1]).toContain('Using read ledger');
+    expect(rows[1]).not.toContain('read_ledger');
+    // It stays in the row's text for a search, and out of what a screen reader reads.
+    for (const code of container.querySelectorAll('code.chat-tool-call-name')) {
+      expect(code.getAttribute('aria-hidden')).toBe('true');
+    }
+  });
+
+  test('a camelCase tool reads as words in its sentence, as a snake_case one does', async () => {
+    const { container } = render(ToolCallTimeline, {
+      props: { pairs: [running('q1', 'requestHumanInput'), running('q2', 'parseHTMLBody')] },
+    });
+    await tick();
+    const titles = [...container.querySelectorAll('.chat-tool-call-label')].map(
+      (label) => label.textContent,
+    );
+    expect(titles).toEqual(['Using request human input', 'Using parse html body']);
+    expect(visibleText(container)).not.toContain('requestHumanInput');
+  });
+
+  test('the stacked layout takes 375 and 390 wide columns, and the sentence never breaks inside a word', async () => {
+    const source = await Bun.file(new URL('./tool-call-timeline.svelte', import.meta.url)).text();
+    // A phone column (up to 31.99rem) gets the stacked rows the 320 layout has.
+    expect(source).toContain('@container (max-width: 31.99rem) {');
+    expect(source).not.toContain('@container (max-width: 21.99rem)');
+    const label =
+      [...source.matchAll(/\.chat-tool-call-label \{([^}]*)\}/gu)]
+        .map((match) => match[1] ?? '')
+        .find((rule) => rule.includes('overflow-wrap')) ?? '';
+    expect(label).toContain('overflow-wrap: normal;');
+    expect(label).toContain('flex: 0 0 auto;');
+    expect(label).not.toContain('anywhere');
+    // The argument is the row's first give: one line that ends in an ellipsis.
+    const argument =
+      [...source.matchAll(/\.chat-tool-call-argument \{([^}]*)\}/gu)]
+        .map((match) => match[1] ?? '')
+        .find((rule) => rule.includes('text-overflow')) ?? '';
+    expect(argument).toContain('flex: 1 1 0;');
+    expect(argument).toContain('white-space: nowrap;');
+    expect(argument).toContain('text-overflow: ellipsis;');
   });
 
   test('a call argument breaks only at its spaces: each word is its own unit', async () => {

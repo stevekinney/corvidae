@@ -1178,7 +1178,7 @@ describe('ChatMessage — tool-call rendering', () => {
       expect(source).toMatch(/\.chat-tool-call-running\s*\{[^}]*overflow-wrap:\s*anywhere/s);
       // A row wraps between its parts in a narrow chat, so a tool's name is never clipped there.
       expect(source).toMatch(
-        /@container \(max-width: 21\.99rem\)\s*\{[^@]*\.chat-tool-call-row\s*\{\s*display:\s*grid;/s,
+        /@container \(max-width: 31\.99rem\)\s*\{[^@]*\.chat-tool-call-row\s*\{\s*display:\s*grid;/s,
       );
       // A long result line takes only what is left, so it never squeezes the title.
       expect(source).toMatch(/\.chat-tool-call-result\s*\{\s*flex:\s*1 1 0;/);

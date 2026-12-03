@@ -145,8 +145,14 @@
   const readToolCallHost = useToolCallHost();
   const toolCallHost = $derived(readToolCallHost());
   const restrained = $derived(toolCallHost?.restrained === true);
-  /** The tool's name as a person says it: `issue_refund` is `issue refund`. */
-  const toolLabelOf = (name: string): string => name.replace(/[_-]+/gu, ' ').trim() || name;
+  /** The tool's name as a person says it: `issue_refund` is `issue refund`, `requestHumanInput` is `request human input`. */
+  const toolLabelOf = (name: string): string =>
+    name
+      .replace(/([\p{Ll}\p{N}])(\p{Lu})/gu, '$1 $2')
+      .replace(/(\p{Lu})(\p{Lu}\p{Ll})/gu, '$1 $2')
+      .replace(/[_-]+/gu, ' ')
+      .trim()
+      .toLowerCase() || name;
   function fallbackTitle(status: ToolCallRowStatus, name: string): string | undefined {
     if (status === 'denied') return words.deniedTool(toolLabelOf(name));
     if (
@@ -745,7 +751,12 @@
                 {:else}
                   <!-- No sentence from the host: the page words one, so the glyph shares its line. -->
                   {#if row.title}<span class="chat-tool-call-label">{row.title}</span>{/if}
-                  <code class="chat-tool-call-name">{row.pair.call.name}</code>
+                  <code
+                    class="chat-tool-call-name"
+                    class:cinder-sr-only={row.title !== undefined}
+                    aria-hidden={row.title !== undefined ? 'true' : undefined}
+                    >{row.pair.call.name}</code
+                  >
                 {/if}
                 <span class="chat-tool-call-status"
                   >{#if restrained}<Badge variant={statusTone(row.status)} size="sm"
@@ -791,7 +802,14 @@
                   <!-- No sentence from the host: the page words one for a step still to run, waiting
                        or denied, so the glyph shares its line; the tool stays in code. -->
                   {#if row.title}<span class="chat-tool-call-label">{row.title}</span>{/if}
-                  <code class="chat-tool-call-name">{row.pair.call.name}</code>
+                  <!-- A title that names the tool says it once: the id stays in the row's text for a
+                       search, never drawn and never read, as a restrained timeline's does. -->
+                  <code
+                    class="chat-tool-call-name"
+                    class:cinder-sr-only={row.title !== undefined}
+                    aria-hidden={row.title !== undefined ? 'true' : undefined}
+                    >{row.pair.call.name}</code
+                  >
                   {#if row.keyArgument}
                     <!-- A command breaks only at its spaces; a token longer than the room is cut
                          with an ellipsis and never runs under the status beside it. -->
@@ -1131,7 +1149,7 @@
   /* In a narrow chat pending human-action headers leave raw tool names out; repeated completed
    * work keeps its tool/count identity in the collapsed header. The semantic title yields space
    * first, so the work identity and duration remain readable on a phone. */
-  @container (max-width: 21.99rem) {
+  @container (max-width: 31.99rem) {
     /* Give the marker only the title line. Supporting text can use the whole row. */
     .chat-tool-call-row {
       display: grid;
@@ -1143,6 +1161,7 @@
     .chat-tool-call-label {
       grid-column: 2;
       grid-row: 1;
+      max-inline-size: none;
       font-weight: var(--cinder-font-semibold);
     }
 
@@ -1160,6 +1179,18 @@
      * in the title's cell beside the glyph. */
     .chat-tool-call-argument {
       grid-column: 2 / -1;
+      white-space: normal;
+    }
+
+    /* Stacked, the argument wraps and breaks only at its spaces: each word is a unit, and one
+     * longer than the column is cut with an ellipsis instead of running past it. */
+    .chat-tool-call-argument-token {
+      display: inline-block;
+      max-inline-size: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      vertical-align: top;
     }
 
     .chat-tool-call-status,
@@ -1253,28 +1284,33 @@
     color: var(--cinder-text-muted);
   }
 
-  /* A call's own argument (a command, an order) breaks only at its spaces: each word is a unit,
-   * and one longer than the room is cut with an ellipsis instead of running under the status. */
+  /* A call's own argument (a command, an order) is the first thing a row gives up: one line that
+   * takes what the sentence, the tool and the status leave and ends in an ellipsis, so it never
+   * runs under the status and never takes a word of the sentence's room. (Its words are plain
+   * inline text here; the stacked grid below lets it wrap, at spaces only.) */
   .chat-tool-call-argument {
-    flex: 0 1 auto;
+    flex: 1 1 0;
     min-inline-size: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
     overflow-wrap: normal;
     word-break: normal;
   }
 
-  .chat-tool-call-argument-token {
-    display: inline-block;
-    max-inline-size: 100%;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    vertical-align: top;
+  /* The sentence keeps its width and breaks only between words: it never shrinks to a column that
+   * cuts "Using" in two. A long sentence wraps at spaces inside half the row. */
+  .chat-tool-call-label {
+    flex: 0 0 auto;
+    min-inline-size: 0;
+    max-inline-size: 50%;
+    overflow-wrap: normal;
+    color: var(--cinder-text-default);
   }
 
-  .chat-tool-call-label {
-    min-inline-size: 0;
-    overflow-wrap: anywhere;
-    color: var(--cinder-text-default);
+  /* A row with no result draws no empty box to share the free room with the argument. */
+  .chat-tool-call-result:empty {
+    display: none;
   }
 
   /* A zero basis: the result takes only the room the title, the tool and the time leave, so a long
