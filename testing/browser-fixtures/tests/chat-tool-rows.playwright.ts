@@ -26,6 +26,9 @@ for (const width of [390, 1280]) {
         label: box('.chat-tool-call-label'),
         result: box('.chat-tool-call-result'),
         duration: box('.chat-tool-call-duration'),
+        rowGap: Number.parseFloat(getComputedStyle(element).columnGap),
+        resultColor: getComputedStyle(element.querySelector('.chat-tool-call-result')!).color,
+        durationColor: getComputedStyle(element.querySelector('.chat-tool-call-duration')!).color,
       };
     });
 
@@ -34,7 +37,12 @@ for (const width of [390, 1280]) {
       2,
     );
     expect(read.result.left - read.label.right, 'the answer follows').toBeLessThanOrEqual(12);
-    expect(read.duration.left - read.result.right, 'the time follows').toBeLessThanOrEqual(12);
+    // The time stays beside the answer, set clearly apart from it and in a quieter colour, so an
+    // answer that ends in a number never reads as one run with the time.
+    const timeGap = read.duration.left - read.result.right;
+    expect(timeGap, 'the time is set apart').toBeGreaterThanOrEqual(read.rowGap * 2);
+    expect(timeGap, 'the time follows').toBeLessThanOrEqual(24);
+    expect(read.durationColor, 'the time is quieter than the answer').not.toBe(read.resultColor);
 
     await testInfo.attach(`chat-tool-rows-${width}`, {
       body: await page.screenshot(),

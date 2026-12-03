@@ -504,7 +504,8 @@ describe('ChatMessage — tool-call rendering', () => {
       ?.textContent?.replace(/\s+/g, ' ')
       .trim();
     expect(runningHeading).toContain('Using Lookup order…');
-    expect(runningHeading).toContain('Step 1 of 1');
+    // One step is not given a position among one.
+    expect(runningHeading).not.toContain('Step 1 of 1');
     cleanup();
 
     const answered = render(ToolCallTimeline, {

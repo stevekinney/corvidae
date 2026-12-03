@@ -1293,7 +1293,7 @@ if (CAPTURING) {
       });
     });
 
-    test('a step still running shows its spinner, its place among the steps and how long it has run (R1)', async ({
+    test('a lone step still running shows its spinner and how long it has run, with no place among the steps (R1)', async ({
       page,
       request,
     }) => {
@@ -1303,7 +1303,7 @@ if (CAPTURING) {
       const timeline = page.locator('.chat-tool-call-timeline').first();
       await expect(timeline.locator('.chat-tool-call-spinner')).toBeVisible();
       await expect(timeline.locator('.chat-tool-call-row-spinner')).toBeVisible();
-      await expect(timeline.locator('[data-step-position]')).toBeVisible();
+      await expect(timeline.locator('[data-step-position]')).toHaveCount(0);
       await expect(timeline.locator('[data-elapsed]')).toBeVisible();
       // Nothing beside "Using …" says it has not started.
       await expect(timeline.locator('.chat-tool-call-row .chat-tool-call-status')).toHaveCount(0);

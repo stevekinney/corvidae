@@ -594,7 +594,7 @@ describe('Chat — a restrained host draws the timeline for a reader (COR-2723)'
     ).toBeNull();
   });
 
-  test('a lone waiting step is counted as waiting, in muted words, and claims no time (COR-2978)', async () => {
+  test('a lone waiting step is said by its row while open and by its header once folded, and claims no time (COR-2978)', async () => {
     const { container } = render(Chat, {
       id: 'restrained-waiting-header',
       conversation: waiting('restrained-waiting-header'),
@@ -605,13 +605,17 @@ describe('Chat — a restrained host draws the timeline for a reader (COR-2723)'
     const header = container.querySelector('.chat-tool-call-summary');
 
     expect(textOf(header?.querySelector('.chat-tool-call-summary-count'))).toBe('1 step');
-    const outcome = header?.querySelector('[data-problem]');
-    expect(textOf(outcome)).toBe('1 waiting for approval');
-    expect(outcome?.getAttribute('data-tone')).toBe('muted');
+    expect(header?.querySelector('[data-problem]')).toBeNull();
     expect(header?.querySelector('.chat-tool-call-summary-duration')).toBeNull();
     // The row's badge says the status; the row states no time for a step that has run for none.
     expect(textOf(container.querySelector('.chat-tool-call-status'))).toBe('Waiting for approval');
     expect(container.querySelector('.chat-tool-call-row .chat-tool-call-duration')).toBeNull();
+
+    // Folded, the row is out of view, so the header says it, in muted words.
+    await fireEvent.click(container.querySelector('.chat-tool-call-toggle')!);
+    const outcome = header?.querySelector('[data-problem]');
+    expect(textOf(outcome)).toBe('1 waiting for approval');
+    expect(outcome?.getAttribute('data-tone')).toBe('muted');
   });
 
   test('a finished step beside a waiting one: the header has the count, the outcome and the finished time (COR-2978)', async () => {
@@ -648,7 +652,10 @@ describe('Chat — a restrained host draws the timeline for a reader (COR-2723)'
     const header = container.querySelector('.chat-tool-call-summary');
 
     expect(textOf(header?.querySelector('.chat-tool-call-summary-count'))).toBe('2 steps');
-    // The approval card in the turn says it waits too; the header still counts it.
+    expect(header?.querySelector('[data-problem]')).toBeNull();
+    expect(textOf(header?.querySelector('.chat-tool-call-summary-duration'))).toBe('800ms');
+    // The approval card in the turn says it waits too; the folded header still counts it.
+    await fireEvent.click(container.querySelector('.chat-tool-call-toggle')!);
     expect(textOf(header?.querySelector('[data-problem]'))).toBe('1 waiting for approval');
     expect(textOf(header?.querySelector('.chat-tool-call-summary-duration'))).toBe('800ms');
   });

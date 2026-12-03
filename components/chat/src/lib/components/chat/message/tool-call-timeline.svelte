@@ -577,19 +577,23 @@
 
 {#snippet outcomes()}
   {#each summary.problems as problem, problemIndex (problem)}
-    <!-- In a restrained timeline a step that waits says its status as the badge on its row, so
-         the header's count of it is muted words, never amber. -->
-    <span
-      class="chat-tool-call-summary-segment"
-      data-problem
-      data-tone={restrained && waitingStatuses.has(summary.problemStatuses[problemIndex]!)
-        ? 'muted'
-        : pendingStatuses.has(summary.problemStatuses[problemIndex]!)
-          ? 'warning'
-          : summary.problemStatuses[problemIndex] === 'failed'
-            ? undefined
-            : 'muted'}>{problem}</span
-    >
+    <!-- In a restrained timeline a step that waits says its status as the badge on its row. Open,
+         the row says it and the header leaves the count out; folded, the header says it in muted
+         words, never amber. -->
+    {@const rowBadged = restrained && waitingStatuses.has(summary.problemStatuses[problemIndex]!)}
+    {#if !(rowBadged && groupOpen)}
+      <span
+        class="chat-tool-call-summary-segment"
+        data-problem
+        data-tone={rowBadged
+          ? 'muted'
+          : pendingStatuses.has(summary.problemStatuses[problemIndex]!)
+            ? 'warning'
+            : summary.problemStatuses[problemIndex] === 'failed'
+              ? undefined
+              : 'muted'}>{problem}</span
+      >
+    {/if}
   {/each}
 {/snippet}
 
@@ -657,7 +661,8 @@
               >{runningLive ? runningStepTitle(runningRow.prose ?? '') : runningRow.prose}</span
             >
           {/if}
-          {#if runningLive}
+          <!-- One step has no position to give: the count would only be said again. -->
+          {#if runningLive && pairs.length > 1}
             <span class="chat-tool-call-summary-segment" data-step-position
               >{words.stepPosition(runningPosition, pairs.length)}</span
             >
@@ -1234,6 +1239,13 @@
     flex: none;
     white-space: nowrap;
     font-variant-numeric: tabular-nums;
+  }
+
+  /* The time is a fact about the step, not part of its answer: muted, and set well apart from it,
+   * so an answer that ends in a number never runs into the time. */
+  .chat-tool-call-duration {
+    margin-inline-start: var(--cinder-space-3);
+    color: var(--cinder-text-muted);
   }
 
   /* A restrained row keeps its words, its answer, its badge and its time together, not at the far
