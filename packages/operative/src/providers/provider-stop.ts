@@ -71,6 +71,8 @@ export class ProviderStopError extends ProviderContractError {
   readonly rawStop: string | undefined;
   /** How many tool calls the discarded response carried. */
   readonly toolCallCount: number;
+  /** What the vendor said about the stop, such as a refusal's text; `undefined` when nothing. */
+  readonly detail: string | undefined;
 
   constructor(options: {
     provider: ProviderName;
@@ -78,6 +80,7 @@ export class ProviderStopError extends ProviderContractError {
     rawStop: string | undefined;
     usage: TokenUsage | undefined;
     toolCallCount: number;
+    detail?: string | undefined;
   }) {
     super({
       provider: options.provider,
@@ -91,7 +94,8 @@ export class ProviderStopError extends ProviderContractError {
       options.toolCallCount > 0
         ? `its text and ${options.toolCallCount} tool call(s) were discarded unexecuted`
         : 'its text was discarded';
-    this.message = `[provider:${options.provider}] the response ${DESCRIPTION_BY_STOP[options.stop]}${raw}; ${discarded}.`;
+    this.message = `[provider:${options.provider}] the response ${DESCRIPTION_BY_STOP[options.stop]}${raw}; ${discarded}.${options.detail === undefined || options.detail === '' ? '' : ` ${options.detail}`}`;
+    this.detail = options.detail;
     this.stop = options.stop;
     this.rawStop = options.rawStop;
     this.toolCallCount = options.toolCallCount;
@@ -113,6 +117,8 @@ export function assertProviderStop(options: {
   rawStop: string | undefined;
   usage: TokenUsage | undefined;
   toolCallCount: number;
+  /** What the vendor said about the stop (a refusal's text, say); it joins the error's message. */
+  detail?: string | undefined;
 }): void {
   const { stop } = options;
   if (stop === 'stop' || stop === 'tool-calls') return;

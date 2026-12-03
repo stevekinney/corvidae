@@ -1138,6 +1138,60 @@ describe('testing a key', () => {
     });
   });
 
+  describe('an OpenAI key (COR-3029)', () => {
+    async function openAIManager(reply: object) {
+      const client = { chat: { completions: { create: async () => reply } } };
+      const home = fakeHome('local');
+      const manager = createProviderManager({
+        bungalow: home,
+        warn: () => undefined,
+        resolveProviderGenerate: (definitions, provider, target, streaming, configuration) =>
+          resolveProviderGenerate(
+            definitions,
+            Object.assign({}, provider, { client }),
+            target,
+            streaming,
+            configuration,
+          ),
+      });
+      await manager.adopt(contributedFixtures(['openai']));
+      manager.attach((rows) => Promise.resolve(rows.length));
+      return manager;
+    }
+    const seedCount = contributedFixtures(['openai'])[0]!.rows.length;
+
+    test('reports success when the one-token probe stops at the limit', async () => {
+      const manager = await openAIManager({
+        choices: [
+          { index: 0, message: { role: 'assistant', content: null }, finish_reason: 'length' },
+        ],
+        usage: { prompt_tokens: 3, completion_tokens: 1, total_tokens: 4 },
+      });
+
+      expect(await manager.testKey({ provider: 'openai', apiKey: KEY })).toEqual({
+        ok: true,
+        models: seedCount,
+      });
+    });
+
+    test('reports success when the probe response is a refusal or an unrecognised stop', async () => {
+      for (const choice of [
+        { message: { role: 'assistant', content: null, refusal: 'No.' }, finish_reason: 'stop' },
+        { message: { role: 'assistant', content: 'ok' }, finish_reason: 'future_reason' },
+      ]) {
+        const manager = await openAIManager({
+          choices: [{ index: 0, ...choice }],
+          usage: { prompt_tokens: 3, completion_tokens: 1, total_tokens: 4 },
+        });
+
+        expect(await manager.testKey({ provider: 'openai', apiKey: KEY })).toEqual({
+          ok: true,
+          models: seedCount,
+        });
+      }
+    });
+  });
+
   test('tests the key of a decision-only provider with one decision, since it has no generate to probe with (COR-2157)', async () => {
     const [seed] = vendorRows();
     if (seed === undefined) throw new Error('Expected the seed catalog to hold rows.');

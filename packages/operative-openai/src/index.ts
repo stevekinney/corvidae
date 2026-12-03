@@ -31,6 +31,7 @@ export type { OpenAIProviderConfiguration } from './openai-definition.ts';
 export { mapOpenAIMessage, mergeAssembledField } from './openai-parts.ts';
 export type { OpenAIMessageMapping } from './openai-parts.ts';
 export { toOpenAIResponseFormat } from './openai-response-format.ts';
+export { assertChatCompletionsStop, classifyChatCompletionsFinishReason } from './openai-stop.ts';
 export { toOpenAIToolChoice } from './openai-tool-choice.ts';
 export type {
   OpenAIBatch,

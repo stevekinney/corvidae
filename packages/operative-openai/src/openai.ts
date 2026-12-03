@@ -21,6 +21,7 @@ import {
 import { openAIRows, resolveOpenAIEffort, resolveOpenAIModel } from './openai-catalog.ts';
 import { mapOpenAIMessage, mergeAssembledField } from './openai-parts.ts';
 import { toOpenAIResponseFormat } from './openai-response-format.ts';
+import { assertChatCompletionsStop } from './openai-stop.ts';
 import { toOpenAIToolChoice } from './openai-tool-choice.ts';
 import type {
   OpenAIChatCompletion,
@@ -184,6 +185,16 @@ export function createOpenAIProvider(options: OpenAIProviderOptions): GenerateFu
 
       const choice = response.choices[0];
       const usage = response.usage ? buildOpenAIUsage(response.usage) : undefined;
+      // A response that did not end normally is discarded whole: its text may be cut short and its
+      // tool calls may carry cut-off arguments, so none of it is returned or executed.
+      assertChatCompletionsStop({
+        provider: 'openai',
+        finishReason: choice?.finish_reason,
+        refusal: choice?.message.refusal,
+        content: choice?.message.content,
+        usage,
+        toolCallCount: choice?.message.tool_calls?.length ?? 0,
+      });
       // Every message field is a part, metadata or a typed error: nothing the model returned vanishes.
       const mapped = mapOpenAIMessage(choice?.message ?? {}, usage);
       const content = concatenateTextParts(mapped.parts);
@@ -308,6 +319,8 @@ export function createOpenAIProviderStream(
       // completion once the stream has drained, so the two modes cannot disagree.
       const assembled: Record<string, unknown> = {};
       let textSequence = 0;
+      // The last non-null `finish_reason` a chunk carried.
+      let finishReason: string | undefined;
 
       // Track in-progress tool calls by index. `blockId` is the stable identity
       // carried on the live `stream:tool-call-*` events, so a host can
@@ -322,6 +335,7 @@ export function createOpenAIProviderStream(
         const choice = chunk.choices[0];
 
         if (choice) {
+          if (choice.finish_reason) finishReason = choice.finish_reason;
           // Accumulate text content
           if (choice.delta.content != null && choice.delta.content !== '') {
             if (streaming.reportPart !== undefined) {
@@ -427,6 +441,20 @@ export function createOpenAIProviderStream(
         if (chunk.usage) {
           usage = buildOpenAIUsage(chunk.usage);
         }
+      }
+
+      // A stream that ended abnormally is discarded whole, before its tool-call arguments are
+      // parsed: a capped stream's arguments are cut short, not malformed. An aborted stream is the
+      // caller's cancellation, not the provider's verdict.
+      if (!context.signal?.aborted && finishReason !== undefined) {
+        assertChatCompletionsStop({
+          provider: 'openai',
+          finishReason,
+          refusal: assembled['refusal'],
+          content: accumulatedText,
+          usage,
+          toolCallCount: pendingToolCalls.size,
+        });
       }
 
       // Build completed tool calls. Skipped entirely when the caller aborted mid-stream:
