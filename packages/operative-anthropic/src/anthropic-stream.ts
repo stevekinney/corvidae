@@ -171,9 +171,20 @@ async function consumeAnthropicStream(
     openBlocks: new Map(),
     stopReason: undefined,
   };
-  for await (const event of stream) {
-    if (signal?.aborted) break;
-    handleAnthropicStreamEvent(event, state, streaming);
+  try {
+    for await (const event of stream) {
+      if (signal?.aborted) break;
+      handleAnthropicStreamEvent(event, state, streaming);
+    }
+  } catch (error) {
+    // An SSE `error` event or a dropped connection after `message_start` still bills what the
+    // stream had reported, so the failure carries it.
+    if (error instanceof ProviderError) throw error;
+    throw new ProviderError({
+      provider: 'anthropic',
+      cause: error,
+      usage: buildStreamUsage(state),
+    });
   }
   const usage = buildStreamUsage(state);
   // An unlisted block or delta is the model's output the adapter cannot map. It fails the response
@@ -213,7 +224,7 @@ async function consumeAnthropicStream(
   }
   // A stream that never sent a stop reason was cut off, and ends the same way.
   if (!aborted && state.stopReason === undefined) assertStop();
-  const toolCalls = completeAnthropicToolCalls(state.pendingToolCalls, signal?.aborted);
+  const toolCalls = completeAnthropicToolCalls(state.pendingToolCalls, signal?.aborted, usage);
   const parts = [...state.parts.values()]
     .filter((entry) => entry.partIndex !== undefined)
     .toSorted((left, right) => left.partIndex! - right.partIndex!)
@@ -464,12 +475,13 @@ function handleAnthropicJsonDelta(
 function completeAnthropicToolCalls(
   pendingCalls: Map<number, PendingToolCall>,
   aborted: boolean | undefined,
+  usage: GenerateResponse['usage'],
 ): ToolCallInput[] {
   if (aborted) return [];
   return [...pendingCalls.values()].map((pending) => ({
     id: pending.id,
     name: pending.name,
-    arguments: parseAnthropicToolArguments(pending),
+    arguments: parseAnthropicToolArguments(pending, usage),
   }));
 }
 
@@ -486,7 +498,10 @@ function buildStreamUsage(state: StreamState): GenerateResponse['usage'] {
   };
 }
 
-function parseAnthropicToolArguments(pending: PendingToolCall): unknown {
+function parseAnthropicToolArguments(
+  pending: PendingToolCall,
+  usage: GenerateResponse['usage'],
+): unknown {
   if (!pending.partialJson) return undefined;
   try {
     return JSON.parse(pending.partialJson) as unknown;
@@ -497,6 +512,7 @@ function parseAnthropicToolArguments(pending: PendingToolCall): unknown {
       toolCallId: pending.id,
       rawArguments: pending.partialJson,
       cause,
+      usage,
     });
   }
 }

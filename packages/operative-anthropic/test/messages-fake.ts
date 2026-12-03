@@ -27,6 +27,8 @@ export interface MessageScript {
   /** Streamed only: the stream ends after the blocks, with no `message_delta` or `message_stop`. */
   readonly noTerminal?: boolean | undefined;
   readonly extra?: Record<string, unknown> | undefined;
+  /** Streamed only: events to serve as-is, instead of building them from the fields above. */
+  readonly rawEvents?: readonly unknown[] | undefined;
 }
 
 export function toolUse(id: string, input: Record<string, unknown>) {
@@ -102,6 +104,7 @@ function blockEvents(block: Record<string, unknown>, index: number, cut: boolean
 }
 
 function streamEvents(script: MessageScript): unknown[] {
+  if (script.rawEvents !== undefined) return [...script.rawEvents];
   const events: unknown[] = [
     {
       type: 'message_start',
