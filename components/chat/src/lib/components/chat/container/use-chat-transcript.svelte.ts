@@ -188,7 +188,12 @@ export function useChatTranscript(options: UseChatTranscriptOptions): UseChatTra
     if (activeMessage === undefined || activeMessage.role !== 'assistant') return false;
     // Only the message being streamed draws a caret; a reply that is not under way has none, and
     // the dots stay as the only sign the run is working.
-    if (streamingId !== activeMessage.id && !isStreamingMessage(activeMessage)) return false;
+    // A turn the host says is streaming (picked up again by Continue or Retry now) counts too.
+    const hostStreaming =
+      resolveMessageTurnState(activeMessage, options.getMessageTurnState?.())?.kind === 'streaming';
+    if (streamingId !== activeMessage.id && !isStreamingMessage(activeMessage) && !hostStreaming) {
+      return false;
+    }
     const written = streamingId === activeMessage.id ? options.getStreamingContent() : '';
     return written.trim() !== '' || getMessageText(activeMessage).trim() !== '';
   });

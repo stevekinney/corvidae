@@ -2835,7 +2835,10 @@
         streamingState.messageId === null &&
         message.id === lastMessageId &&
         message.role === 'assistant' &&
-        isStreamingMessage(message) &&
+        // A message marked as streaming, or one the host says is streaming: a turn picked up
+        // again (Continue, Retry now) keeps its text and is written on without a streaming marker.
+        (isStreamingMessage(message) ||
+          resolveMessageTurnState(message, messageTurnState)?.kind === 'streaming') &&
         getMessageText(message).trim().length > 0}
       {@const isPresentingStreamingMessage =
         (isImperativeStreamingMessage && streamingState.content.trim().length > 0) ||

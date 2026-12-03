@@ -153,6 +153,31 @@ describe('useChatTranscript live inputs', () => {
     expect(transcript.renderRows.map((item) => item.type)).not.toContain('typing');
   });
 
+  test('a turn picked up again (Continue, Retry now) shows its caret and no dots once the host says it streams (R2)', async () => {
+    // The reply kept its text and carries no streaming marker: the host's turn state says it is
+    // being written on.
+    const fixture = createTranscriptFixture(
+      conversation([message('user-first', 'user'), message('partial')]),
+    );
+    const { transcript } = fixture;
+    fixture.setStreaming(true);
+    await tick();
+    // With no word from the host a reply that is not under way keeps the dots, its only sign.
+    expect(transcript.showTypingIndicator).toBe(true);
+
+    for (const kind of ['streaming'] as const) {
+      fixture.setTurnState(() => ({ kind }));
+      await tick();
+      expect(transcript.showTypingIndicator, kind).toBe(false);
+      expect(transcript.renderRows.map((item) => item.type)).not.toContain('typing');
+    }
+
+    // A turn the host calls complete is not being written on: the active run keeps its dots.
+    fixture.setTurnState(() => ({ kind: 'complete' }));
+    await tick();
+    expect(transcript.showTypingIndicator).toBe(true);
+  });
+
   test('recognizes the canonical Conversationalist streaming marker for content-driven streams', async () => {
     const started = appendStreamingMessage(conversation([]), 'assistant', undefined, {
       now: () => '2026-06-01T12:00:00.000Z',
