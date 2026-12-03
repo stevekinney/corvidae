@@ -24,7 +24,6 @@
 
   import { AGENT_EDITOR_COPY } from '~/src/application/copy/agents.ts';
   import type { HostPaths } from '~/src/lib/host-paths.ts';
-  import { AGENT_NO_PROVIDER_ID } from './agent-editor-form-id.ts';
   import { connectProviderPath } from '~/src/lib/provider-return.ts';
   import { router } from '~/src/lib/router.svelte.ts';
 
@@ -35,9 +34,34 @@
     onReload: () => void;
     /** The catalog is being read again. */
     reloading: boolean;
+    /** The loading Model field this state replaced held focus (row 42u). */
+    takesFocus: boolean;
   }
 
-  let { paths, onReload, reloading }: Props = $props();
+  let { paths, onReload, reloading, takesFocus }: Props = $props();
+
+  const stateId = $props.id();
+  const connectId = `${stateId}-connect`;
+  /** Focus is handed on for good once the host's paths say whether Connect a provider stays. */
+  let handedOn = false;
+
+  /**
+   * Gives the replaced field's focus to Connect a provider, or to the state where there is none.
+   * Until the host answers, the button may yet go, so the state holds focus. Focus the person has
+   * since moved elsewhere is left alone.
+   */
+  $effect(() => {
+    const settled = paths !== undefined;
+    if (!takesFocus || handedOn) return;
+    const state = document.getElementById(stateId);
+    const active = document.activeElement;
+    handedOn = settled || (active !== document.body && active !== state);
+    if (active !== document.body && active !== state) return;
+    const connect = settled ? document.getElementById(connectId) : null;
+    // The state is taller than a screen, so focusing it must not scroll the heading away.
+    if (connect === null) state?.focus({ preventScroll: true });
+    else connect.focus();
+  });
 
   /** The steps name where each thing lives, so a host that keeps its state in a bucket says so. */
   const copy = $derived(
@@ -62,9 +86,9 @@
   });
 </script>
 
-<!-- Focusable by script, so focus the loading Model field held can move here (row 42u). -->
+<!-- Focusable by script, for the focus the loading Model field held where there is no Connect. -->
 <EmptyState
-  id={AGENT_NO_PROVIDER_ID}
+  id={stateId}
   tabindex={-1}
   kind="first-use"
   title={copy.title}
@@ -88,6 +112,7 @@
      that keeps its keys in its deployment has no Connect a provider, so it has no action either. -->
 {#snippet connectAction()}
   <Button
+    id={connectId}
     variant="primary"
     href={router.href(connectPath)}
     data-testid="agent-connect-provider"
@@ -126,11 +151,6 @@
 
 <style>
   /* The state itself is Cinder's one layout (owner report, 2026-11-19); only its steps are styled here. */
-
-  /* A script focus target nobody tabs to, as large as the page: no ring round the whole of it. */
-  :global(.weft-no-provider:focus-visible) {
-    outline: none;
-  }
 
   .weft-no-provider__steps {
     display: flex;

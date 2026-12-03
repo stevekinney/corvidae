@@ -108,7 +108,6 @@
   } from './agent-editor-state.svelte.ts';
   import { copyIdentifierOf, copySeedOf } from './agent-copy.ts';
   import AgentEditorForm from './agent-editor-form.svelte';
-  import { AGENT_NO_PROVIDER_ID } from './agent-editor-form-id.ts';
   import AgentEditorLoading from './agent-editor-loading.svelte';
   import AgentEditorNoProvider from './agent-editor-no-provider.svelte';
   import AgentTryDrawer from './agent-try-drawer.svelte';
@@ -587,9 +586,9 @@
   );
 
   /** Moves focus to the field with `fieldId`, once the messages a submit shows are on the page. */
-  async function focusField(fieldId: string, options?: FocusOptions): Promise<void> {
+  async function focusField(fieldId: string): Promise<void> {
     await tick();
-    document.getElementById(fieldId)?.focus(options);
+    document.getElementById(fieldId)?.focus();
   }
 
   /** Whether focus is in a new agent's loading Model field, which is about to be replaced. */
@@ -744,12 +743,9 @@
 
   // The no-provider state replaces a new agent's loading Model field too, straight from the
   // catalog's answer, so focus is read here, before the DOM changes, while the field is still there.
+  let noProviderTakesFocus = $state(false);
   $effect.pre(() => {
-    if (!noProvider) return;
-    untrack(() => {
-      // The state is taller than a screen, so focusing it must not scroll the heading away.
-      if (placeholderHasFocus()) void focusField(AGENT_NO_PROVIDER_ID, { preventScroll: true });
-    });
+    if (noProvider) noProviderTakesFocus = untrack(placeholderHasFocus);
   });
 
   /**
@@ -903,6 +899,7 @@
       paths={hostPaths.data}
       onReload={reloadProviders}
       reloading={catalog.isFetching || hostPaths.isFetching}
+      takesFocus={noProviderTakesFocus}
     />
   {:else if loading && agentId !== undefined}
     <AgentEditorLoading onCancel={cancel} />

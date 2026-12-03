@@ -27,6 +27,8 @@ import {
   unkeyedModelFixtures,
   type BureauStub,
 } from '~/src/lib/bureau-stub.test-support.ts';
+import { HOST_PATHS_ROUTE } from '~/src/lib/host-paths.ts';
+import { installFetchImplementation } from '~/src/lib/live-source/fetch.test-support.ts';
 import { queryKeys } from '~/src/lib/query.ts';
 import { router } from '~/src/lib/router.svelte.ts';
 import { shortcuts } from '~/src/lib/shortcuts.ts';
@@ -264,21 +266,41 @@ describe('a new agent', () => {
     }
   });
 
-  test('moves focus from the loading Model field to the no-provider state', async () => {
-    const heldCatalog = Promise.withResolvers<AgentCatalog>();
-    const catalog = catalogFixture({ models: unkeyedModelFixtures() });
-    bureau({ catalog: () => heldCatalog.promise });
-    const view = mountEditor();
+  for (const hostMode of ['local', 'remote'] as const) {
+    // A remote host keeps its keys in its deployment, so it offers no Connect a provider.
+    test(`keeps focus when the no-provider state replaces the loading Model field (${hostMode})`, async () => {
+      const heldCatalog = Promise.withResolvers<AgentCatalog>();
+      const heldPaths = Promise.withResolvers<void>();
+      const catalog = catalogFixture({ models: unkeyedModelFixtures() });
+      bureau({ catalog: () => heldCatalog.promise, hostMode });
+      const answer = globalThis.fetch;
+      const restore = installFetchImplementation(async (input, init) => {
+        if (input === HOST_PATHS_ROUTE) await heldPaths.promise;
+        return answer(input, init);
+      });
+      const view = mountEditor();
 
-    try {
-      view.getByRole('combobox', { name: AGENT_EDITOR_COPY.modelLabel }).focus();
-      heldCatalog.resolve(catalog);
-      const state = await view.findByRole('group', { name: AGENT_EDITOR_COPY.noProvider.title });
-      await waitFor(() => expect(document.activeElement === state).toBe(true));
-    } finally {
-      heldCatalog.resolve(catalog);
-    }
-  });
+      try {
+        view.getByRole('combobox', { name: AGENT_EDITOR_COPY.modelLabel }).focus();
+        heldCatalog.resolve(catalog);
+        const state = await view.findByRole('group', { name: AGENT_EDITOR_COPY.noProvider.title });
+        // Until the host answers, Connect a provider may yet go, so the state holds focus.
+        await waitFor(() => expect(document.activeElement === state).toBe(true));
+
+        heldPaths.resolve();
+        await view.findByTestId('provider-configuration-file');
+        const connect = view.queryByRole('link', {
+          name: AGENT_EDITOR_COPY.noProvider.connectAction,
+        });
+        expect(connect === null).toBe(hostMode === 'remote');
+        await waitFor(() => expect(document.activeElement === (connect ?? state)).toBe(true));
+      } finally {
+        heldCatalog.resolve(catalog);
+        heldPaths.resolve();
+        restore();
+      }
+    });
+  }
 
   test('offers Cancel after a held catalog read and returns to Agents without an async error', async () => {
     jest.useFakeTimers();
