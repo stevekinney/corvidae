@@ -678,13 +678,13 @@
           "colorSpace": "oklch",
           "components": [0.37, 0.22, 270]
         },
-        "$description": "Hover step for text/icon links, derived as a darker step of `accent.text` (not the bright fill-derived `accent.solid.hover`, which is lighter than the resting text color and drops below WCAG AA on near-white).",
+        "$description": "Hover step for text/icon links, derived from `accent.text`: darker in light, lighter in dark, so contrast only rises (not the bright fill-derived `accent.solid.hover`, which is lighter than the resting text color and drops below WCAG AA on near-white).",
         "$extensions": {
           "com.lostgradient.cinder": {
             "cssProperty": "--cinder-accent-text-hover",
             "public": true,
             "category": "color",
-            "cssRecipe": "oklch(from var(--cinder-accent-text) calc(l - 0.08) c h)"
+            "cssRecipe": "light-dark(oklch(from var(--cinder-accent-text) calc(l - 0.08) c h), oklch(from var(--cinder-accent-text) calc(l + 0.06) calc(c - 0.035) h))"
           }
         }
       }

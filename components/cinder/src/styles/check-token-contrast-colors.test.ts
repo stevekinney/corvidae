@@ -177,14 +177,18 @@ describe('accent + accent-text contrast (both arms)', () => {
     });
   }
 
-  it('accent-text clears AA on surface, bg, and inset (light arm)', () => {
-    const textLuminance = wcagLuminance(accentText.light);
-    for (const surfaceArms of [surface, bg, surfaceInset]) {
-      expect(contrastRatio(textLuminance, wcagLuminance(surfaceArms.light))).toBeGreaterThanOrEqual(
-        AA_TEXT,
-      );
-    }
-  });
+  for (const arm of ['light', 'dark'] as const) {
+    it(`accent-text and its hover clear AA on surface, bg, and inset (${arm} arm)`, () => {
+      const hover = readOklchToken('--cinder-accent-text-hover')[arm];
+      for (const text of [accentText[arm], hover]) {
+        for (const surfaceArms of [surface, bg, surfaceInset]) {
+          expect(
+            contrastRatio(wcagLuminance(text), wcagLuminance(surfaceArms[arm])),
+          ).toBeGreaterThanOrEqual(AA_TEXT);
+        }
+      }
+    });
+  }
 
   // The active command-palette item paints accent-contrast text AND (since #461)
   // an accent-contrast keyboard-cursor ring on the accent fill. The text needs

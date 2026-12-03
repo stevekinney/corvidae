@@ -649,9 +649,10 @@
 
   /* 16px on a touch screen, so a phone browser does not zoom the page on focus (see Input). The
      listbox button never triggers the zoom, but it takes the same size so a form's fields never
-     mix two text sizes (Combobox and DatePicker follow the same rule). */
+     mix two text sizes (Combobox and DatePicker follow the same rule). A ghost select is a
+     toolbar control beside buttons, not a form field, and keeps the compact size. */
   @media (pointer: coarse) {
-    .cinder-select {
+    .cinder-select:not(.select-variant-ghost) {
       font-size: var(--cinder-text-lg);
     }
   }

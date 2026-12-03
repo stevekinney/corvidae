@@ -113,7 +113,7 @@ describe('Combobox', () => {
         '../textarea/textarea.css',
         ".cinder-textarea, .cinder-textarea[data-cinder-variant='code']",
       ],
-      ['../select/select.css', '.cinder-select'],
+      ['../select/select.css', '.cinder-select:not(.select-variant-ghost)'],
       ['./combobox.css', '.cinder-combobox__input'],
       ['../date-picker/date-picker.css', '.cinder-date-picker__input'],
     ];

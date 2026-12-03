@@ -280,11 +280,11 @@
       "hover": {
         "$value": {
           "colorSpace": "oklch",
-          "components": [0.66, 0.14, 290]
+          "components": [0.8, 0.105, 290]
         },
         "$extensions": {
           "com.lostgradient.cinder": {
-            "cssRecipe": "oklch(from var(--cinder-accent-text) calc(l - 0.08) c h)"
+            "cssRecipe": "oklch(from var(--cinder-accent-text) calc(l + 0.06) calc(c - 0.035) h)"
           }
         }
       }

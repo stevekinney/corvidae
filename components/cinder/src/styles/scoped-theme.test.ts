@@ -71,7 +71,8 @@ describe('scoped theme tokens', () => {
       '--cinder-accent-solid-active': 'oklch(from var(--cinder-accent-solid) calc(l - 0.15) c h)',
       '--cinder-accent-solid-active-on-fill':
         'oklch(from var(--cinder-accent-solid) calc(l - 0.11) c h)',
-      '--cinder-accent-text-hover': 'oklch(from var(--cinder-accent-text) calc(l - 0.08) c h)',
+      '--cinder-accent-text-hover':
+        'oklch(\n    from var(--cinder-accent-text) calc(l + 0.06) calc(c - 0.035) h\n  )',
       '--cinder-ring-offset-color': 'var(--cinder-surface-raised)',
     });
 
