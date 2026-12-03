@@ -82,8 +82,28 @@
         { root: scrollBoxOf(container), threshold: [0, 0.25, 0.5, 0.75, 1] },
       );
       observer.observe(last);
+      // An agent the box's end cuts in half is not drawn at rest (`data-clipped`, hidden but still
+      // taking its room), so the list ends on a whole chip under the fade; it appears whole as it
+      // scrolls in.
+      const clipObserver = new IntersectionObserver(
+        (entries) => {
+          for (const entry of entries) {
+            const { target, rootBounds } = entry;
+            if (!(target instanceof HTMLElement) || rootBounds === null) continue;
+            target.toggleAttribute(
+              'data-clipped',
+              entry.intersectionRatio < 0.99 && entry.boundingClientRect.bottom > rootBounds.bottom,
+            );
+          }
+        },
+        { root: scrollBoxOf(container), threshold: [0, 0.25, 0.5, 0.75, 1] },
+      );
+      for (const agent of container.querySelectorAll<HTMLElement>('[data-agent]')) {
+        clipObserver.observe(agent);
+      }
       return () => {
         observer.disconnect();
+        clipObserver.disconnect();
         setMore(false);
       };
     });

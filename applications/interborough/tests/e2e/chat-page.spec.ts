@@ -273,6 +273,59 @@ test.describe('an open chat’s shared usage surfaces (COR-2726)', () => {
       source: SOURCE,
     });
   });
+
+  for (const width of [320, 1280] as const) {
+    test(`the context window is one segmented bar over a legend that ends with Free and a total footer, at ${String(width)} pixels (16w)`, async ({
+      page,
+    }) => {
+      // The chat's runs report what they used, so the footer has a total to say.
+      await page.route('**/jsonrpc', async (route) => {
+        const body = JSON.parse(route.request().postData() ?? '{}') as { method?: string };
+        if (body.method !== 'bureau.tasks.list') {
+          await route.fallback();
+          return;
+        }
+        const response = await route.fetch();
+        const answer = (await response.json()) as {
+          result?: { tasks?: Record<string, unknown>[] };
+        };
+        const tasks = (answer.result?.tasks ?? []).map((task) => ({
+          ...task,
+          usage: {
+            promptTokens: 9_000,
+            completionTokens: 3_000,
+            totalTokens: 12_000,
+            costUsd: 0.12,
+          },
+        }));
+        await route.fulfill({
+          response,
+          json: { ...answer, result: { ...answer.result, tasks } },
+        });
+      });
+      await openRefundChat(page, { width, height: 900 });
+      await page.locator('.chat-input-footer-right .cinder-chat-context-meter').click();
+
+      const panel = page.getByTestId('context-window');
+      await expect(panel).toBeVisible();
+      // One bar, drawn as a segment for each part that holds tokens.
+      await expect(panel.locator('.cinder-chat-context-window__bar')).toHaveCount(1);
+      expect(
+        await panel.locator('.cinder-chat-context-window__segment').count(),
+      ).toBeGreaterThanOrEqual(2);
+      // The legend names every part, and the capacity still free is its last row.
+      const rows = panel.locator('.cinder-chat-context-window__legend [data-category]');
+      await expect(rows.last()).toHaveAttribute('data-category', 'free');
+      await expect(rows.last()).toContainText('Free');
+      await expect(panel.getByTestId('context-window-total')).toBeVisible();
+
+      await captureForDesignReview(page, {
+        route: '/chats/:chat',
+        state: 'context window open',
+        source: SOURCE,
+      });
+    });
+  }
 });
 
 /** The product of the opacities from `locator` up to the page: 1 when nothing dims it. */

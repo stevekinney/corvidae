@@ -75,6 +75,27 @@ describe('a list of agents that continues past the scroll box', () => {
     // The cue is never drawn among the choices, where it covered them.
     expect(queryByRole('button', { name: 'More agents' })).toBeNull();
   });
+
+  test('marks an agent the end of the box cuts in half, and clears it once it is whole', () => {
+    const { getByTestId } = render(NewChatChoices, {
+      props: { ...props, selected: undefined },
+    } as never);
+    const last = getByTestId('other-agents').querySelector<HTMLElement>(
+      '[data-agent]:last-of-type',
+    )!;
+    const watcher = observers.find((record) => record.observed.length > 1 && !record.disconnected)!;
+    const cut = {
+      target: last,
+      rootBounds: { bottom: 100 },
+      boundingClientRect: { bottom: 110 },
+      intersectionRatio: 0.5,
+    };
+
+    watcher.callback([cut]);
+    expect(last.hasAttribute('data-clipped')).toBe(true);
+    watcher.callback([{ ...cut, boundingClientRect: { bottom: 90 }, intersectionRatio: 1 }]);
+    expect(last.hasAttribute('data-clipped')).toBe(false);
+  });
 });
 
 describe('the other agents a new chat offers', () => {

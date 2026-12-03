@@ -458,7 +458,9 @@
    a band to the select's one gap (Cinder's Tabs already close the panel's own): close it too, so
    every tab sits one normal section space under the select. */
 @media (width < 640px) {
-  .ib-workflow-runs {
+  .ib-workflow-runs,
+  .ib-workflow__overview,
+  .ib-workflow__code {
     padding-block-start: 0;
   }
 }

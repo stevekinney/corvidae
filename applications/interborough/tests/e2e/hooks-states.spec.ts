@@ -428,8 +428,54 @@ test.describe('/hooks: the hooks list states', () => {
         'After 5 tries, when a run fails, send a webhook to https://events.pagerduty.com/v2/enqueue',
       );
 
+      // Gave up is said once, by the status word, and never again on line two.
+      const gaveUpText = await rows.first().innerText();
+      expect(gaveUpText.match(/Gave up/g)).toHaveLength(1);
+
       await captureForDesignReview(page, { route: '/hooks', state: 'gave up', source: SOURCE });
       await checkA11y(`hooks with a hook that gave up at ${width}px`);
+    });
+
+    test(`a delivery being retried reads Retrying and says when the next try is, at ${width} pixels (84j)`, async ({
+      page,
+      checkA11y,
+    }) => {
+      await page.clock.setFixedTime(SAMPLE_NOW);
+      await resizeAndSettle(page, { width, height: 900 });
+      const retrying = listedHook({
+        id: 'hook-retrying',
+        lastDelivery: {
+          id: 'delivery-retrying',
+          kind: 'schedule.failed',
+          test: false,
+          status: 'pending',
+          lastAttempt: {
+            number: 2,
+            startedAt: SAMPLE_NOW_MILLISECONDS - 60_000,
+            finishedAt: SAMPLE_NOW_MILLISECONDS - 59_000,
+            outcome: 'response',
+            status: 503,
+            error: null,
+          },
+          nextAttemptAt: SAMPLE_NOW_MILLISECONDS + 4 * 60_000,
+          createdAt: SAMPLE_NOW_MILLISECONDS - 120_000,
+          updatedAt: SAMPLE_NOW_MILLISECONDS - 59_000,
+        },
+      });
+      await answerList(page, [retrying]);
+      await page.goto('/hooks');
+      const row = page.locator('main li[data-hook="hook-retrying"]');
+
+      await expect(row.locator('[data-status-word="Retrying"]')).toBeVisible();
+      // Line two leads with when the next try is, then the sentence; Retrying is not repeated.
+      await expect(row).toContainText(
+        'Next try in 4 minutes, when a run fails, send a webhook to https://events.pagerduty.com/v2/enqueue',
+      );
+      const retryingText = await row.innerText();
+      expect(retryingText.match(/Retrying/g)).toHaveLength(1);
+
+      await captureForDesignReview(page, { route: '/hooks', state: 'retrying', source: SOURCE });
+      await checkA11y(`hooks with a delivery being retried at ${width}px`);
     });
 
     if (CAPTURING) {

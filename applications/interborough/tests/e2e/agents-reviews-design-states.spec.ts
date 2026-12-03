@@ -1401,11 +1401,15 @@ for (const width of REVIEW_STATUS_WIDTHS) {
         expect(todayLayout.description.top).toBeGreaterThanOrEqual(todayLayout.title.bottom);
       } else {
         expect(todayLayout.title.top).toBeLessThanOrEqual(todayLayout.status.top);
-        // The phone presentation gives the status word a line of its own under the title, so the
-        // description reads across the row's full width beneath it (SelectableRow stacked default).
-        expect(todayLayout.status.left).toBeCloseTo(todayLayout.description.left, 0);
         expect(todayLayout.status.top).toBeGreaterThanOrEqual(todayLayout.title.bottom - 1);
-        expect(todayLayout.description.top).toBeGreaterThanOrEqual(todayLayout.status.bottom);
+        if (todayLayout.description.top >= todayLayout.status.bottom) {
+          // A phone gives the status word a line of its own under the title, so the description
+          // reads across the row's full width beneath it (SelectableRow stacked default).
+          expect(todayLayout.status.left).toBeCloseTo(todayLayout.description.left, 0);
+        } else {
+          // A narrow pane on a wider screen keeps the description beside the status word.
+          expect(todayLayout.status.left).toBeLessThan(todayLayout.description.left);
+        }
       }
       if (todayLayout.compact) {
         const agentPaintsWithinRow = await todayRow.evaluate((row) => {

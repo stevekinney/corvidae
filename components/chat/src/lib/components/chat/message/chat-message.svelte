@@ -2395,6 +2395,30 @@
     order: 1;
   }
 
+  /* In a narrow chat the whole line cannot fit on one row, so it wraps on purpose instead of
+   * wherever the width runs out: the icons (Copy, Quote, Regenerate) share the first row and the
+   * words (the host's model, Reply details, Branch) the second, so no item is left alone at a
+   * ragged end. A line with no words keeps its one row. */
+  @container (max-width: 480px) {
+    .chat-message-line-actions
+      > :global(
+        :not(.chat-message-copy, .chat-message-quote-button, .chat-message-regenerate-button)
+      ) {
+      order: 1;
+    }
+
+    .chat-message-line-actions:has(
+        > :global(
+          :not(.chat-message-copy, .chat-message-quote-button, .chat-message-regenerate-button)
+        )
+      )::after {
+      content: '';
+      order: 0;
+      flex: 0 0 100%;
+      block-size: 0;
+    }
+  }
+
   /* On a touch screen the glyphs are as far apart as a fingertip needs to tell them apart: 12px
    * between the 24px boxes, so each action's hit region (below) stops short of its neighbour's. */
   @media (any-pointer: coarse) {

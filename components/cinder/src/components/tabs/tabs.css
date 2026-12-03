@@ -260,6 +260,12 @@
   }
 
   @container cinder-tabs (max-width: 30rem) {
+    /* A narrow tab bar stands one tabs gap above its panel, which is the section space the content
+       needs: the panel adds no top padding of its own on top of the gap. */
+    .cinder-tabs > .cinder-tab-panel {
+      padding-block-start: 0;
+    }
+
     .cinder-tabs[data-cinder-orientation='vertical'] {
       flex-direction: column;
     }

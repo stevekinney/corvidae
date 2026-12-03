@@ -118,6 +118,15 @@
     overflow-wrap: anywhere;
   }
 
+  /* Text that wraps never leaves a lone word ("6 s") on its last line; one-line text is unchanged.
+     The property inherits, so line two's inline status and meta take it from the line. */
+  .cinder-stacked-list-item__line-two,
+  .cinder-stacked-list-item__description,
+  .cinder-stacked-list-item__meta,
+  .cinder-stacked-list-item__detail {
+    text-wrap: pretty;
+  }
+
   .cinder-stacked-list-item__title {
     display: -webkit-box;
     -webkit-box-orient: vertical;

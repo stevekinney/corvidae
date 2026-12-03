@@ -652,7 +652,7 @@
               <!-- The agent's name takes the ellipsis; the irreversible consequence stays separate. -->
               <span class="ib-review-row__kind">
                 <span class="ib-review-row__from"
-                  >{line.kind}{agentName === undefined ? '' : ` ${agentName}`}</span
+                  >{line.kind}{agentName === undefined ? '' : `, ${agentName}`}</span
                 >
               </span>
             {/snippet}

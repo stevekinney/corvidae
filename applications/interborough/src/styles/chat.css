@@ -488,6 +488,12 @@
     text-align: center;
   }
 
+  /* An agent the end of the scroll box cuts in half stays out of sight (it keeps its room) until it
+     is whole, so the fade at the box's end never sits over half a chip. */
+  .ib-new-chat-choices__row .ib-new-chat-choices__agent[data-clipped] {
+    visibility: hidden;
+  }
+
   .ib-new-chat-choices__row--prompts .ib-new-chat-choices__prompt {
     justify-content: center;
     text-align: center;

@@ -276,6 +276,85 @@ for (const width of WIDTHS) {
     }
 
     if (CAPTURING) {
+      test('a live run whose active step streams shows its output so far under that step, with a still cursor and no live region (54m)', async ({
+        page,
+      }) => {
+        const world = await readSampleWorldRecords(E2E_SHOWCASE_URL);
+        const streamKey = 'release-notes-draft';
+        await answerAsRunningInstance(page, world.runs.failed, 40_000, [], await personStarted());
+        // The engine's timeline names the stream the active step (step 2) writes to.
+        await page.route(isBureauCall, async (route: Route) => {
+          const body = route.request().postDataJSON() as { method?: string; params?: JsonRecord };
+          if (
+            body.method !== 'weft.workflows.timeline.get' ||
+            body.params?.['workflowId'] !== world.runs.failed
+          ) {
+            await route.fallback();
+            return;
+          }
+          const response = await route.fetch();
+          const answer = (await response.json()) as { result: JsonRecord[] };
+          let renamed = false;
+          const result = answer.result.map((entry) => {
+            if (renamed || entry['documentStep'] !== 1) return entry;
+            renamed = true;
+            return { ...entry, operationType: 'stream', operationLabel: streamKey };
+          });
+          if (!renamed) throw new Error('The run’s timeline holds no entry for step 2.');
+          await route.fulfill({ response, json: { ...answer, result } });
+        });
+        // What the step has written so far, as the Bureau answers the stream's chunks.
+        await page.route(isBureauCall, async (route: Route) => {
+          const body = route.request().postDataJSON() as { method?: string; id?: unknown };
+          if (body.method !== 'weft.workflows.streams.chunks') {
+            await route.fallback();
+            return;
+          }
+          await route.fulfill({
+            json: {
+              jsonrpc: '2.0',
+              id: body.id,
+              result: {
+                chunks: [
+                  { sequence: 0, value: { text: 'Merged changes since 1.2.0: ' } },
+                  { sequence: 1, value: { text: 'the checkout rewrite, ' } },
+                  { sequence: 2, value: { text: 'two bug fixes and a new export' } },
+                ],
+              },
+            },
+          });
+        });
+        await openRun(page, `/runs/${encodeURIComponent(world.runs.failed)}`, width);
+
+        const partial = page.locator('[data-section="what-happened"] [data-partial-output]');
+        await expect(partial).toBeVisible();
+        await expect(partial).toContainText(
+          'Merged changes since 1.2.0: the checkout rewrite, two bug fixes and a new export',
+        );
+        // It sits under the active step's own entry, never under a finished one.
+        await expect(
+          page.locator('li[data-state="current"]').locator('[data-partial-output]'),
+        ).toHaveCount(1);
+        const cursor = partial.locator('[data-partial-cursor]');
+        await expect(cursor).toHaveCount(1);
+        await expect(cursor).toHaveAttribute('aria-hidden', 'true');
+        // The text grows in place, so nothing around it announces every chunk.
+        await expect(partial.locator('[aria-live]')).toHaveCount(0);
+        await expect(partial).not.toHaveAttribute('aria-live', /.*/);
+        await expect(partial.locator('xpath=ancestor::*[@aria-live]')).toHaveCount(0);
+        await expect(
+          partial.locator('xpath=ancestor::*[@role="log" or @role="status"]'),
+        ).toHaveCount(0);
+
+        await captureForDesignReview(page, {
+          route: '/runs/:run',
+          state: 'live partial output',
+          source: SOURCE,
+        });
+      });
+    }
+
+    if (CAPTURING) {
       test('a run parked on a signal reads Waiting, and its header offers Cancel run (56g)', async ({
         page,
       }) => {
