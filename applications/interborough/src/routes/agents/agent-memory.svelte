@@ -695,8 +695,9 @@
                 data-changes
                 mutating
                 variant="secondary"
-                size={phone.current ? 'md' : 'sm'}
-                iconOnly={!phone.current}
+                {...phone.current
+                  ? { size: 'md' as const }
+                  : { size: 'sm' as const, iconOnly: true as const }}
                 aria-label={MEMORY_COPY.add.action}
                 aria-disabled={readOnly ? 'true' : undefined}
                 aria-describedby={readOnly ? 'agent-memory-unavailable-reason' : undefined}

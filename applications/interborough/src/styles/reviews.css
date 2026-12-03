@@ -282,9 +282,7 @@
    under the status word, not squeezed into the column that is left beside it. The Back row's label
    starts on the same gutter as the page heading and the open review. */
 @container reviews-frame (inline-size < 600px) {
-  .ib-reviews__frame
-    .cinder-selectable-row--status-layout
-    .cinder-selectable-row__primary {
+  .ib-reviews__frame .cinder-selectable-row--status-layout .cinder-selectable-row__primary {
     grid-template-columns: max-content minmax(0, 1fr) auto;
     grid-template-areas:
       'title title time'

@@ -97,7 +97,9 @@
   // words) is left out of the list while the block is drawn; its time after the start moves into
   // the block's heading.
   const blockDrawn = $derived(failed && heading !== undefined);
-  const failedEntry = $derived(blockDrawn ? entries.find((entry) => entry.state === 'failed') : undefined);
+  const failedEntry = $derived(
+    blockDrawn ? entries.find((entry) => entry.state === 'failed') : undefined,
+  );
   const shownEntries = $derived(
     failedEntry === undefined ? entries : entries.filter((entry) => entry !== failedEntry),
   );
@@ -142,7 +144,9 @@
         <TriangleAlert aria-hidden="true" size={20} />
         <span class="ib-run-happened__failure-title">{heading}</span>
         {#if failedEntry?.offsetMilliseconds !== undefined}
-          <span class="ib-run-happened__offset">+{durationWords(failedEntry.offsetMilliseconds)}</span>
+          <span class="ib-run-happened__offset"
+            >+{durationWords(failedEntry.offsetMilliseconds)}</span
+          >
         {/if}
       </p>
       <!-- Why it failed, as the Bureau stored it (COR-2533): the one reason in the block, with the

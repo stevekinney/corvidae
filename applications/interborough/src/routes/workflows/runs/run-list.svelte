@@ -718,12 +718,14 @@
             key={(entry: RunListEntry) => entry.key}
             aria-label={TASK_COPY.list.rowsLabel}
             groupBy={(entry: RunListEntry) => runDayGroup(entry.at, now, zone)}
-            insertionAnnouncement={connection.unreachable
-              ? undefined
-              : (count) =>
-                  suppressPageRevealAnnouncement
-                    ? ''
-                    : `${String(count)} new run${count === 1 ? '' : 's'}`}
+            {...connection.unreachable
+              ? {}
+              : {
+                  insertionAnnouncement: (count: number) =>
+                    suppressPageRevealAnnouncement
+                      ? ''
+                      : `${String(count)} new run${count === 1 ? '' : 's'}`,
+                }}
             {...costColumn}
           >
             {#snippet children(entry: RunListEntry)}

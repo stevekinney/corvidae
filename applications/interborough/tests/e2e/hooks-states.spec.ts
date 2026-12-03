@@ -507,79 +507,78 @@ test.describe('/hooks: the hooks list states', () => {
     }
   }
 
-  test(
-    '/hooks and /hooks/:hook show a redacted long webhook address, its tooltip, and the full value in the editor',
-    async ({ page }) => {
-      const token = 't'.repeat(300);
-      const url = `https://events.example.com/v2/enqueue?token=${token}`;
-      const redactedUrl = 'https://events.example.com/v2/enqueue?token=…';
-      const hook = listedHook({
-        id: 'hook-long',
-        name: 'Send a webhook to a very long address',
-        action: { type: 'webhook', url },
-        events: ['schedule.failed'],
-      });
-      await answerList(page, [hook]);
-      await answerHook(page, hook);
+  test('/hooks and /hooks/:hook show a redacted long webhook address, its tooltip, and the full value in the editor', async ({
+    page,
+  }) => {
+    const token = 't'.repeat(300);
+    const url = `https://events.example.com/v2/enqueue?token=${token}`;
+    const redactedUrl = 'https://events.example.com/v2/enqueue?token=…';
+    const hook = listedHook({
+      id: 'hook-long',
+      name: 'Send a webhook to a very long address',
+      action: { type: 'webhook', url },
+      events: ['schedule.failed'],
+    });
+    await answerList(page, [hook]);
+    await answerHook(page, hook);
 
-      for (const width of [320, 375] as const) {
-        await resizeAndSettle(page, { width, height: 900 });
-        await page.goto('/hooks');
-        const row = page.locator('main li[data-hook="hook-long"]');
-        const lineTwo = row.locator('.ib-hooks__line');
-
-        await expect(row).toBeVisible();
-        await expect(lineTwo).toContainText(redactedUrl);
-        await expect(lineTwo).not.toContainText(token);
-        // The whole redacted destination is on screen, on the page's own edge under the count.
-        const fit = await row.evaluate((element) => {
-          const line = element.querySelector('.ib-hooks__line')!;
-          const heading = document.querySelector('main h1')!.getBoundingClientRect();
-          const title = element
-            .querySelector('.cinder-stacked-list-item__title')!
-            .getBoundingClientRect();
-          const count = document
-            .querySelector('[data-testid="hooks-count"]')!
-            .getBoundingClientRect();
-          return {
-            cut: line.scrollHeight > line.clientHeight + 1,
-            titleInset: title.left - heading.left,
-            countInset: count.left - heading.left,
-          };
-        });
-        expect(fit.cut).toBe(false);
-        expect(Math.abs(fit.titleInset)).toBeLessThanOrEqual(1);
-        expect(Math.abs(fit.countInset)).toBeLessThanOrEqual(1);
-        // A linked row owns the native tooltip: its full title and its redacted line two (COR-2227).
-        await row.hover();
-        expect(await row.getAttribute('title')).toContain(url);
-        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
-          width,
-        );
-      }
-
-      await captureForDesignReview(page, { route: '/hooks', state: 'long address', source: SOURCE });
-
+    for (const width of [320, 375] as const) {
+      await resizeAndSettle(page, { width, height: 900 });
+      await page.goto('/hooks');
       const row = page.locator('main li[data-hook="hook-long"]');
-      await row.getByRole('link', { name: 'Send a webhook to a very long address' }).click();
-      const then = page.getByTestId('hook-step-summary-then');
-      await then.getByRole('button', { name: 'Edit', exact: true }).click();
-      const urlField = page.getByLabel('URL');
-      await expect(urlField).toHaveValue(url);
-      // The field wraps the address, so none of it is scrolled out of sight.
-      expect(
-        await urlField.evaluate(
-          (field) =>
-            field.scrollWidth <= field.clientWidth && field.scrollHeight <= field.clientHeight + 1,
-        ),
-      ).toBe(true);
-      // Browser-native title bubbles cannot be captured. Its title is asserted above; this witness
-      // instead records the editor's unredacted field at both supported phone widths.
-      await captureForDesignReview(page, {
-        route: '/hooks/:hook',
-        state: 'long address editor',
-        source: SOURCE,
+      const lineTwo = row.locator('.ib-hooks__line');
+
+      await expect(row).toBeVisible();
+      await expect(lineTwo).toContainText(redactedUrl);
+      await expect(lineTwo).not.toContainText(token);
+      // The whole redacted destination is on screen, on the page's own edge under the count.
+      const fit = await row.evaluate((element) => {
+        const line = element.querySelector('.ib-hooks__line')!;
+        const heading = document.querySelector('main h1')!.getBoundingClientRect();
+        const title = element
+          .querySelector('.cinder-stacked-list-item__title')!
+          .getBoundingClientRect();
+        const count = document
+          .querySelector('[data-testid="hooks-count"]')!
+          .getBoundingClientRect();
+        return {
+          cut: line.scrollHeight > line.clientHeight + 1,
+          titleInset: title.left - heading.left,
+          countInset: count.left - heading.left,
+        };
       });
-    },
-  );
+      expect(fit.cut).toBe(false);
+      expect(Math.abs(fit.titleInset)).toBeLessThanOrEqual(1);
+      expect(Math.abs(fit.countInset)).toBeLessThanOrEqual(1);
+      // A linked row owns the native tooltip: its full title and its redacted line two (COR-2227).
+      await row.hover();
+      expect(await row.getAttribute('title')).toContain(url);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+        width,
+      );
+    }
+
+    await captureForDesignReview(page, { route: '/hooks', state: 'long address', source: SOURCE });
+
+    const row = page.locator('main li[data-hook="hook-long"]');
+    await row.getByRole('link', { name: 'Send a webhook to a very long address' }).click();
+    const then = page.getByTestId('hook-step-summary-then');
+    await then.getByRole('button', { name: 'Edit', exact: true }).click();
+    const urlField = page.getByLabel('URL');
+    await expect(urlField).toHaveValue(url);
+    // The field wraps the address, so none of it is scrolled out of sight.
+    expect(
+      await urlField.evaluate(
+        (field) =>
+          field.scrollWidth <= field.clientWidth && field.scrollHeight <= field.clientHeight + 1,
+      ),
+    ).toBe(true);
+    // Browser-native title bubbles cannot be captured. Its title is asserted above; this witness
+    // instead records the editor's unredacted field at both supported phone widths.
+    await captureForDesignReview(page, {
+      route: '/hooks/:hook',
+      state: 'long address editor',
+      source: SOURCE,
+    });
+  });
 });

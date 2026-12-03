@@ -174,7 +174,8 @@
                   {#if index > 0},
                   {/if}<code class="ib-hooks__event">{event}</code>
                 {/each}{hook.events.length > 0 ? ': ' : ''}
-              {/if}<!-- An address breaks only after its separators, never inside a word. -->{#each text.line.split(/(?<=[/?&])(?!\/)/) as part, index (index)}{part}<wbr />{/each}
+              {/if}<!-- An address breaks only after its separators, never inside a word. -->{#each text.line.split(/(?<=[/?&])(?!\/)/) as part, index (index)}{part}<wbr
+                />{/each}
             </span>
           {/if}
         {/snippet}
