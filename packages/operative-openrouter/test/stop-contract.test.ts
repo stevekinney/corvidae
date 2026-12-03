@@ -96,7 +96,19 @@ runProviderStopContract({
       apiKey: 'sk-or-test',
       fetch: servingScripts(scriptsFor(scenario, { finish: undefined })),
     }),
-  invalidToolArguments: 'not-applicable',
+  invalidToolArguments: (scenario) =>
+    createOpenRouterProvider({
+      model: MODEL,
+      apiKey: 'sk-or-test',
+      fetch: servingScripts(
+        scriptsFor(scenario, {
+          finish: 'tool_calls',
+          calls: [
+            { id: scenario.stopped.id, name: scenario.toolName, arguments: '{"note": oops}' },
+          ],
+        }),
+      ),
+    }),
 });
 
 describe('an error OpenRouter puts on the choice, through an agent', () => {

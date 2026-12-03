@@ -1,4 +1,3 @@
-import { parseOpenAIToolCalls } from 'armorer';
 import type { ToolCallInput } from 'armorer/protocol';
 import { toOpenAIMessagesGrouped } from 'conversationalist';
 
@@ -22,6 +21,7 @@ import { openAIRows, resolveOpenAIEffort, resolveOpenAIModel } from './openai-ca
 import { mapOpenAIMessage, mergeAssembledField } from './openai-parts.ts';
 import { toOpenAIResponseFormat } from './openai-response-format.ts';
 import { assertChatCompletionsStop } from './openai-stop.ts';
+import { parseFunctionToolCalls } from './openai-tool-calls.ts';
 import { toOpenAIToolChoice } from './openai-tool-choice.ts';
 import type {
   OpenAIChatCompletion,
@@ -198,7 +198,13 @@ export function createOpenAIProvider(options: OpenAIProviderOptions): GenerateFu
       // Every message field is a part, metadata or a typed error: nothing the model returned vanishes.
       const mapped = mapOpenAIMessage(choice?.message ?? {}, usage);
       const content = concatenateTextParts(mapped.parts);
-      const toolCalls = parseOpenAIToolCalls(requireFunctionToolCalls(choice?.message.tool_calls));
+      const toolCalls = parseFunctionToolCalls(
+        requireFunctionToolCalls(choice?.message.tool_calls),
+        {
+          provider: 'openai',
+          usage,
+        },
+      );
 
       return withInputLineage(
         {
@@ -215,7 +221,7 @@ export function createOpenAIProvider(options: OpenAIProviderOptions): GenerateFu
         lineage,
       );
     } catch (error) {
-      if (isProviderContractError(error)) throw error;
+      if (error instanceof ProviderError || isProviderContractError(error)) throw error;
       throw new ProviderError({ provider: 'openai', cause: error });
     }
   };

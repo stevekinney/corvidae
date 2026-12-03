@@ -157,5 +157,18 @@ runProviderStopContract({
       model: 'gpt-4o',
       client: sdkOver(servingScripts(scriptsFor(scenario, { finish: undefined }))),
     }),
-  invalidToolArguments: 'not-applicable',
+  invalidToolArguments: (scenario) =>
+    createOpenAIProvider({
+      model: 'gpt-4o',
+      client: sdkOver(
+        servingScripts(
+          scriptsFor(scenario, {
+            finish: 'tool_calls',
+            calls: [
+              { id: scenario.stopped.id, name: scenario.toolName, arguments: '{"note": oops}' },
+            ],
+          }),
+        ),
+      ),
+    }),
 });

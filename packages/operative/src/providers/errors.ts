@@ -70,11 +70,14 @@ export class ToolCallParseError extends ProviderError {
     toolCallId: string | undefined;
     rawArguments: string;
     cause: unknown;
+    /** The billed usage of the response whose arguments could not be parsed. */
+    usage?: TokenUsage | undefined;
   }) {
     const idLabel = options.toolCallId ?? '(unknown id)';
     super({
       provider: options.provider,
       cause: options.cause,
+      usage: options.usage,
       message: `[provider:${options.provider}] unparseable tool-call arguments for "${options.toolName}" (${idLabel}): ${extractMessage(options.cause)}`,
     });
     this.name = 'ToolCallParseError';

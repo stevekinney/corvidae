@@ -1,10 +1,10 @@
-import { parseOpenAIToolCalls } from 'armorer';
 import type { ToolCallInput } from 'armorer/protocol';
 import { toOpenAIMessagesGrouped } from 'conversationalist';
 
 import {
   mapOpenAIMessage,
   mergeAssembledField,
+  parseFunctionToolCalls,
   toOpenAIResponseFormat,
   toOpenAIToolChoice,
   type OpenAIChatCompletion,
@@ -260,7 +260,13 @@ export function createOpenRouterProvider(options: OpenRouterProviderOptions): Ge
       assertMappable(message, usage);
       // Every message field is a part, metadata or a typed error: nothing the model returned vanishes.
       const mapped = mapOpenAIMessage(message, usage);
-      const toolCalls = parseOpenAIToolCalls(requireFunctionToolCalls(choice?.message.tool_calls));
+      const toolCalls = parseFunctionToolCalls(
+        requireFunctionToolCalls(choice?.message.tool_calls),
+        {
+          provider: PROVIDER,
+          usage,
+        },
+      );
       return withInputLineage(
         {
           content: concatenateTextParts(mapped.parts),
