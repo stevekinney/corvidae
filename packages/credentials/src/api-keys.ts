@@ -10,9 +10,14 @@ export type ApiKeyMetadata = {
   expiresAt?: number;
   revokedAt?: number;
   retiresAt?: number;
+  /**
+   * Epoch milliseconds of a recent successful `verify`, written at most once a minute and absent
+   * when never used. Stored under its own key: revoke and rotate fence on the key record's bytes.
+   */
+  lastUsedAt?: number;
 };
 
-type Record = ApiKeyMetadata & { verifier: string };
+type Record = Omit<ApiKeyMetadata, 'lastUsedAt'> & { verifier: string };
 export type ApiKeyAuthority = { workspaceId: string; subject: string; scopes: readonly string[] };
 export type ApiKeyManagementRequest = {
   action: 'issue' | 'list' | 'rotate' | 'revoke';
@@ -43,6 +48,18 @@ const recordKey = (id: string) => `api-keys:record:${id}`;
 const indexKey = (workspaceId: string, subject: string, id: string) =>
   `api-keys:index:${encodeURIComponent(workspaceId)}:${encodeURIComponent(subject)}:${id}`;
 const metadata = ({ verifier: _verifier, ...value }: Record): ApiKeyMetadata => value;
+const lastUseKey = (id: string) => `api-keys:last-use:${id}`;
+const lastUseWindow = 60_000;
+/** A missing or malformed last-use value reads as never used. */
+function parseLastUsedAt(bytes: Uint8Array | null): number | undefined {
+  if (!bytes) return undefined;
+  try {
+    const { lastUsedAt } = JSON.parse(decoder.decode(bytes)) as { lastUsedAt?: unknown };
+    return Number.isFinite(lastUsedAt) ? (lastUsedAt as number) : undefined;
+  } catch {
+    return undefined;
+  }
+}
 
 /** A durable key service. All policy decisions are made by the host. */
 export function createApiKeys<Actor>(options: ApiKeyOptions<Actor>) {
@@ -68,14 +85,59 @@ export function createApiKeys<Actor>(options: ApiKeyOptions<Actor>) {
     const raw = await storage.get(recordKey(id));
     return raw ? { raw, record: JSON.parse(decoder.decode(raw)) as Record } : null;
   }
-  async function mint(target: Omit<ApiKeyMetadata, 'id'>) {
+  async function readLastUsedAt(id: string) {
+    // Last use is telemetry: failing to read it must not fail the inventory.
+    try {
+      return parseLastUsedAt(await storage.get(lastUseKey(id)));
+    } catch {
+      return undefined;
+    }
+  }
+  // When each id's failed or still pending last-use write started. Such a write stores nothing to
+  // measure the window from, so without this every verify would wait on another one.
+  const unwrittenSince = new Map<string, number>();
+  const withinWindow = (time: number, since: number | undefined) =>
+    since !== undefined && time - since < lastUseWindow;
+  /**
+   * Records an accepted key unless its last use, or this service's last failed or pending write, is
+   * under a window old. The write is skipped when another verify wrote first, or when a revoke or
+   * rotation changed the record since `recordBytes` was read. It only reads the record, so it never
+   * makes revoke or rotate fail. A failure never rejects the key.
+   */
+  async function recordUse(id: string, recordBytes: Uint8Array) {
+    try {
+      const key = lastUseKey(id);
+      const previous = await storage.get(key);
+      const lastUsedAt = now();
+      if (
+        withinWindow(lastUsedAt, parseLastUsedAt(previous)) ||
+        withinWindow(lastUsedAt, unwrittenSince.get(id))
+      )
+        return;
+      unwrittenSince.set(id, lastUsedAt);
+      await storageConditionalBatch(
+        storage,
+        [
+          { key: recordKey(id), expectedValue: recordBytes },
+          { key, expectedValue: previous },
+        ],
+        [{ type: 'put', key, value: encode({ lastUsedAt }) }],
+      );
+      // A lost condition is not a failure: the next verify reads again. A write that settles late
+      // leaves a newer attempt's mark in place.
+      if (unwrittenSince.get(id) === lastUsedAt) unwrittenSince.delete(id);
+    } catch {
+      // Recording last use is best effort.
+    }
+  }
+  async function mint(target: Omit<Record, 'id' | 'verifier'>) {
     const id = random();
     const secret = `lgk_${id}_${random()}`;
     return { secret, record: { ...target, id, verifier: await digest(secret) } };
   }
   async function issue(
     actor: Actor,
-    target: Omit<ApiKeyMetadata, 'id' | 'revokedAt' | 'retiresAt'>,
+    target: Omit<ApiKeyMetadata, 'id' | 'revokedAt' | 'retiresAt' | 'lastUsedAt'>,
   ) {
     const input = {
       label: target.label,
@@ -131,7 +193,12 @@ export function createApiKeys<Actor>(options: ApiKeyOptions<Actor>) {
     const result: ApiKeyMetadata[] = [];
     for await (const [key] of storage.scan(prefix)) {
       const found = await read(key.slice(prefix.length));
-      if (found) result.push(metadata(found.record));
+      if (!found) continue;
+      const lastUsedAt = await readLastUsedAt(found.record.id);
+      result.push({
+        ...metadata(found.record),
+        ...(lastUsedAt === undefined ? {} : { lastUsedAt }),
+      });
     }
     return result;
   }
@@ -245,12 +312,14 @@ export function createApiKeys<Actor>(options: ApiKeyOptions<Actor>) {
       authority.subject !== found.record.subject
     )
       return null;
-    return {
+    const verified = {
       id: found.record.id,
       workspaceId: authority.workspaceId,
       subject: authority.subject,
       scopes: found.record.scopes.filter((scope) => authority.scopes.includes(scope)),
     };
+    await recordUse(verified.id, found.raw);
+    return verified;
   }
   function withSession<Session>(
     authenticateSession: (request: Request) => Promise<Session | Response>,

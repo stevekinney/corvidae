@@ -9,6 +9,7 @@
 import type { Page } from '@playwright/test';
 
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
+import { settleTransitions } from '@lostgradient/testing/playwright/settle-transitions';
 import { openStatesChat } from './chat-states-support.ts';
 import { expect, test } from './fixtures.ts';
 
@@ -176,6 +177,7 @@ for (const width of [1920, 1280, 1200]) {
         await page.evaluate(async () => {
           await document.fonts.ready;
         });
+        await settleTransitions(page);
 
         const read = await readTopbar(page);
         expect(read?.bar).toBeDefined();
