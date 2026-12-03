@@ -48,9 +48,7 @@ async function run(options: Partial<Parameters<typeof createActiveRun>[0]>) {
     ...options,
   } as Parameters<typeof createActiveRun>[0]);
   const events: UsageAccumulatedEvent[] = [];
-  activeRun.addEventListener('usage.accumulated', (event) =>
-    events.push(event as UsageAccumulatedEvent),
-  );
+  activeRun.addEventListener('usage.accumulated', (event) => events.push(event));
   const result = await activeRun.result;
   return { result, events };
 }
