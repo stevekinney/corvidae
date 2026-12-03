@@ -327,8 +327,8 @@ test.describe('an open chat while it loads (17j, 17y)', () => {
     await expect(crumbs).not.toContainText(SAMPLE_WORLD_THREADS.refund);
     // The slow notice is for a read that is slow.
     await expect(state).not.toHaveAttribute('data-slow');
-    // The list beside it is live: the sample world's six chats.
-    await expect(page.locator('[data-chat]')).toHaveCount(6);
+    // The list beside it is live: the sample world's seven chats.
+    await expect(page.locator('[data-chat]')).toHaveCount(7);
     await captureForDesignReview(page, {
       route: '/chats/:chat',
       state: 'loading',
@@ -500,7 +500,7 @@ test.describe('an open chat that cannot be loaded (17c, 17e)', () => {
     await expect(trail(page).getByRole('link', { name: 'Chat' })).toBeVisible();
     await expect(trail(page).getByText('This chat', { exact: true })).toBeVisible();
     await expect(trail(page)).not.toContainText(SAMPLE_WORLD_THREADS.refund);
-    await expect(page.locator('[data-chat]')).toHaveCount(6);
+    await expect(page.locator('[data-chat]')).toHaveCount(7);
     await expect(page.getByRole('searchbox', { name: 'Search chats' })).toBeEnabled();
     await captureForDesignReview(page, {
       route: '/chats/:chat',
@@ -1336,12 +1336,14 @@ test.describe('an open chat whose approval was denied with a note (18h)', () => 
         `You denied this refund and said: “${NOTE}” I haven’t issued it, and I’ll wait for the claim before trying again.`,
       ),
     ).toBeVisible();
-    // The reply's line reads the time, then the names of Copy, Quote message and Regenerate (the
-    // latest reply offers all three, each an icon-only button), then the model the host adds
-    // (COR-2281).
+    // The reply's line reads the time, Copy, the model and Reply details the host adds (COR-2281),
+    // then Quote message and Regenerate (the latest reply offers all three, each an icon-only
+    // button; 16k).
     const details = conversationArea(page)
       .getByRole('group', { name: 'Message details' })
-      .filter({ hasText: /^\s*10:40 AM\s*Copy\s*Quote message\s*Regenerate\s*Claude Sonnet 5\.5/ });
+      .filter({
+        hasText: /^\s*10:40 AM\s*Copy\s*Claude Sonnet 5\.5[\s\S]*Quote message\s*Regenerate/,
+      });
     await expect(details).toHaveCount(1);
     await expect(details.getByRole('button', { name: 'Copy' })).toBeVisible();
     await expect(details.getByRole('button', { name: 'Quote message' })).toBeVisible();

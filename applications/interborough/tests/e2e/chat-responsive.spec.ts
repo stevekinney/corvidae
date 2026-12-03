@@ -201,7 +201,7 @@ const scrollsSideways = (page: Page) =>
 /** Opens the refund chat from the list on a phone and waits until its approval is drawn. */
 async function openRefundFromList(page: Page): Promise<void> {
   await open(page, 375, '/chats');
-  await expect(page.locator('[data-chat]')).toHaveCount(6);
+  await expect(page.locator('[data-chat]')).toHaveCount(7);
   await page.locator('[data-chat]').filter({ hasText: REFUND }).getByRole('link').first().click();
   await expect(page.locator('[data-chat-approval-open]')).toBeVisible();
 }
@@ -430,7 +430,7 @@ test.describe('Chat on a phone (04y, 06l, 06m)', () => {
       ),
     }));
     await open(page, 375, '/chats');
-    await expect(page.locator('[data-chat]')).toHaveCount(6);
+    await expect(page.locator('[data-chat]')).toHaveCount(7);
     // The list is the screen: no conversation beside it, no sideways scroll.
     await expect(openChat(page)).toHaveCount(0);
     expect(await scrollsSideways(page)).toBe(false);
@@ -492,7 +492,7 @@ test.describe('Chat on a phone (04y, 06l, 06m)', () => {
     await back.click();
     await expect(page).toHaveURL(/\/chats$/);
     await expect(chatList(page)).toBeVisible();
-    await expect(page.locator('[data-chat]')).toHaveCount(6);
+    await expect(page.locator('[data-chat]')).toHaveCount(7);
   });
 
   test('at 390 the waiting approval says it can’t be undone and names its action, and a first press arms it (COR-2723 P1, A1)', async ({

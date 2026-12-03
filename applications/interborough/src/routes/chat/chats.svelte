@@ -638,7 +638,6 @@
       openFirst={onChats && !isNew}
       selectionParameter={null}
       storageKey="interborough-chats"
-      defaultListWidth={250}
       listCollapsible
       collapseListLabel={CHAT_COPY.list.hideList}
       expandListLabel={CHAT_COPY.list.showList}

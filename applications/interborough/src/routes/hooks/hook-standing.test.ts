@@ -57,6 +57,7 @@ const delivered = {
   test: false,
   status: 'delivered',
   lastAttempt: null,
+  nextAttemptAt: null,
   createdAt: 1,
   updatedAt: 1,
 } as const;

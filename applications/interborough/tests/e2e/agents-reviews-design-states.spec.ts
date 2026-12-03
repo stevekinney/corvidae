@@ -1401,9 +1401,11 @@ for (const width of REVIEW_STATUS_WIDTHS) {
         expect(todayLayout.description.top).toBeGreaterThanOrEqual(todayLayout.title.bottom);
       } else {
         expect(todayLayout.title.top).toBeLessThanOrEqual(todayLayout.status.top);
-        expect(todayLayout.status.left).toBeLessThan(todayLayout.description.left);
-        expect(todayLayout.status.top).toBeCloseTo(todayLayout.description.top, 0);
-        expect(todayLayout.description.left - todayLayout.status.right).toBeLessThanOrEqual(16);
+        // The phone presentation gives the status word a line of its own under the title, so the
+        // description reads across the row's full width beneath it (SelectableRow stacked default).
+        expect(todayLayout.status.left).toBeCloseTo(todayLayout.description.left, 0);
+        expect(todayLayout.status.top).toBeGreaterThanOrEqual(todayLayout.title.bottom - 1);
+        expect(todayLayout.description.top).toBeGreaterThanOrEqual(todayLayout.status.bottom);
       }
       if (todayLayout.compact) {
         const agentPaintsWithinRow = await todayRow.evaluate((row) => {

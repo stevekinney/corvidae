@@ -107,7 +107,8 @@ describe('the Bureau’s hooks', () => {
         ],
       }),
     });
-    expect((await listHooks())[0]?.lastDelivery?.nextAttemptAt).toBe(99);
+    const pending = await listHooks();
+    expect(pending[0]?.lastDelivery?.nextAttemptAt).toBe(99);
 
     stub.restore();
     stub = installBureauStub({ 'bureau.hooks.list': () => ({ hooks: [] }) });

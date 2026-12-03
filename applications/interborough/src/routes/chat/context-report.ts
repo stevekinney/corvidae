@@ -90,7 +90,7 @@ export function contextTotalOf(tasks: readonly ChatRunUsage[]): ChatContextTotal
  */
 export function contextReportOf(
   report: ContextWindow,
-  total?: ChatContextTotal | undefined,
+  total?: ChatContextTotal,
 ): ChatContextReport {
   return {
     usedTokens: report.usedEstimated,

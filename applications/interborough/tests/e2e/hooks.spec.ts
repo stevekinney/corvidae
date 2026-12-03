@@ -326,8 +326,9 @@ test('lists a failing hook first, reads each hook as a sentence, and turns one o
   expect(order.indexOf(broken.id)).toBeLessThan(order.indexOf(good.id));
   // The hook's name is its title and its link; line two reads the hook as a sentence.
   await expect(brokenRow.getByRole('link', { name: `${PREFIX} broken` })).toBeVisible();
+  // Line one's status word says Gave up; line two adds how many tries it made, then the sentence.
   await expect(brokenRow).toContainText(
-    'When a goal fails or a goal is canceled, send a webhook to http://127.0.0.1:9/receive',
+    'After 1 try, when a goal fails or a goal is canceled, send a webhook to http://127.0.0.1:9/receive',
   );
 
   const toggle = goodRow.getByRole('switch');
@@ -977,18 +978,41 @@ for (const width of [320, 375] as const) {
         expect(lines, `${id}: a day or a clock is never broken`).toBe(1);
       }
       // The time gives way before the name: its column is no wider than its widest line, the day
-      // or the clock, so the name keeps the rest of line one.
+      // or the clock, so the name keeps the rest of line one. A hook row on a phone no wider than
+      // 375px (`compactTimeBeforeTitle`) puts the time on a line of its own above the name instead,
+      // where nothing shares its line: the day and the clock then sit on one line, and the time is
+      // no wider than the two of them together.
       const time = row.locator('.cinder-stacked-list-item__time-text');
       if ((await time.count()) > 0) {
-        const spare = await time.evaluate((text) => {
-          const widest = Math.max(
-            ...[...text.querySelectorAll('.cinder-stacked-list-item__time-part')].map(
-              (part) => part.getBoundingClientRect().width,
-            ),
+        const measured = await time.evaluate((text) => {
+          const parts = [...text.querySelectorAll('.cinder-stacked-list-item__time-part')].map(
+            (part) => part.getBoundingClientRect(),
           );
-          return text.getBoundingClientRect().width - widest;
+          const widest = Math.max(...parts.map((box) => box.width));
+          const box = text.getBoundingClientRect();
+          const title = text
+            .closest('.cinder-stacked-list-item')
+            ?.querySelector('.cinder-stacked-list-item__title')
+            ?.getBoundingClientRect();
+          return {
+            above: title !== undefined && box.bottom <= title.top + 0.5,
+            spare: box.width - widest,
+            overhang: box.width - parts.reduce((sum, part) => sum + part.width, 0),
+            oneLine: parts.every((part) => Math.abs(part.top - (parts[0]?.top ?? 0)) < 1),
+          };
         });
-        expect(spare, `${id}: the time is no wider than its widest line`).toBeLessThanOrEqual(1);
+        if (measured.above) {
+          expect(measured.oneLine, `${id}: a time above the name is one line`).toBe(true);
+          expect(
+            measured.overhang,
+            `${id}: the time is no wider than its day and clock`,
+          ).toBeLessThanOrEqual(8);
+        } else {
+          expect(
+            measured.spare,
+            `${id}: the time is no wider than its widest line`,
+          ).toBeLessThanOrEqual(1);
+        }
       }
       const badge = row.getByTestId('hook-plugin-badge');
       if ((await badge.count()) === 0) continue;

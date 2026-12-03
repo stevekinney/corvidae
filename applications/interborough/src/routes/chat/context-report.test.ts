@@ -165,7 +165,8 @@ describe('the context meter in the page’s words', () => {
 
     await fireEvent.click(trigger(container));
 
-    const total = (await findByTestId('context-window-total')).textContent?.trim();
+    const totalElement = await findByTestId('context-window-total');
+    const total = totalElement.textContent?.trim();
     expect(total).toBe('Used in total: 118,400 tokens, $0.31');
     expect(total).not.toContain('·');
   });

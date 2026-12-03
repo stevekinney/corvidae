@@ -397,9 +397,9 @@ describe('the hooks list', () => {
     // The name is the bold title and the link to the hook; line two is the sentence, in words.
     const broken = within(row(view.container, 'broken')!);
     expect(broken.getByRole('link', { name: 'Page the team' })).not.toBeNull();
-    // A delivery that gave up says so on line two, with no next try (row 84j).
+    // A delivery that gave up adds its tries on line two, with no next try; line one says Gave up (row 84j).
     expect(lineTwo(view.container, 'broken')).toBe(
-      'Gave up after 1 try, when a review is waiting or a schedule misses a run, send a webhook to https://example.com/broken',
+      'After 1 try, when a review is waiting or a schedule misses a run, send a webhook to https://example.com/broken',
     );
     expect(broken.queryByText('review.requested', { exact: true })).toBeNull();
     // A hook with no name is titled by its sentence.
@@ -428,9 +428,9 @@ describe('the hooks list', () => {
       { deliveries: { waiting: [waiting], done: [delivery('done', 'delivered')] } },
     );
 
-    await waitFor(() => expect(lineTwo(view.container, 'waiting')).toStartWith('Retrying'));
+    await waitFor(() => expect(lineTwo(view.container, 'waiting')).toStartWith('Next try'));
     expect(lineTwo(view.container, 'waiting')).toBe(
-      'Retrying, next try in 4 minutes, when a review is waiting, send a webhook to https://example.com/waiting',
+      'Next try in 4 minutes, when a review is waiting, send a webhook to https://example.com/waiting',
     );
     expect(lineTwo(view.container, 'done')).toBe(
       'When a review is waiting, send a webhook to https://example.com/done',

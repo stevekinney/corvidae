@@ -116,7 +116,9 @@ for (const width of WIDTHS) {
     await page.goto(`/agents/${encodeURIComponent(SOURCE)}/instructions`);
     const header = page.locator('main .cinder-page-header');
     const duplicate = header.getByRole('button', { name: words.duplicate });
-    await expect(duplicate).toHaveAttribute('data-cinder-icon-only', '');
+    // Duplicate is a labelled button now (row: header actions), not an icon alone.
+    await expect(duplicate).toHaveText(words.duplicate);
+    await expect(duplicate).not.toHaveAttribute('data-cinder-icon-only', '');
     await expect(duplicate).toContainClass('button-variant-secondary');
     const primary = header.locator('.button-variant-primary');
     await expect(primary).toHaveCount(1);

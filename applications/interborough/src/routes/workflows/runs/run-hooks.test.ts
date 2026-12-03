@@ -163,7 +163,7 @@ describe('line two of a row (C3-07)', () => {
   test('says an extreme priority as an order, never as its sixteen digits', () => {
     const line = (priority: number) =>
       hookLineString(
-        hookLineParts({ id: 'guard', source: 'bureau', priority, replay: 'safe' }, {}),
+        hookLineParts({ id: 'guard', source: 'bureau', priority, replay: 'safe' }, context),
       );
 
     expect(line(-9_007_199_254_740_991)).toBe('Interborough, guard, runs last, no side effects');

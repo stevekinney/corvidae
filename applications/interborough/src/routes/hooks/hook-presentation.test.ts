@@ -456,6 +456,7 @@ describe('what a hook is limited to', () => {
       test: false,
       status: 'exhausted' as const,
       lastAttempt: null,
+      nextAttemptAt: null,
       createdAt: 1,
       updatedAt: 1,
     };
@@ -470,6 +471,7 @@ function summary(overrides: Partial<HookDeliverySummary> = {}): HookDeliverySumm
     test: false,
     status: 'delivered',
     lastAttempt: null,
+    nextAttemptAt: null,
     createdAt: 1,
     updatedAt: 1,
     ...overrides,
@@ -605,9 +607,10 @@ describe('line two of a hook whose delivery is retrying or gave up (row 84j)', (
       ...named,
       lastDelivery: summary({ status: 'pending', lastAttempt: attempt, nextAttemptAt: 245_000 }),
     });
-    expect(hookRowText(retrying, 0).line).toBe(`Retrying, next try in 4 minutes, ${sentence}`);
-    expect(hookRowText(retrying, 244_500).line).toBe(`Retrying, next try in 1 second, ${sentence}`);
-    expect(hookRowText(retrying, 300_000).line).toBe(`Retrying, next try in a moment, ${sentence}`);
+    // Line one's status word says Retrying, so line two does not repeat it.
+    expect(hookRowText(retrying, 0).line).toBe(`Next try in 4 minutes, ${sentence}`);
+    expect(hookRowText(retrying, 244_500).line).toBe(`Next try in 1 second, ${sentence}`);
+    expect(hookRowText(retrying, 300_000).line).toBe(`Next try in a moment, ${sentence}`);
   });
 
   test('says nothing of a next try when none is due or the attempt is still being sent', () => {
@@ -625,18 +628,19 @@ describe('line two of a hook whose delivery is retrying or gave up (row 84j)', (
   test('says a delivery gave up, with the tries it made and no next time', () => {
     const gaveUp = summary({ status: 'exhausted', lastAttempt: { ...attempt, number: 8 } });
     const line = hookRowText(listed({ ...named, lastDelivery: gaveUp }), 0).line;
-    expect(line).toBe(`Gave up after 8 tries, ${sentence}`);
-    expect(line).not.toContain('next try');
+    // Line one's status word says Gave up, so line two does not repeat it.
+    expect(line).toBe(`After 8 tries, ${sentence}`);
+    expect(line).not.toContain('ext try');
     expect(
       hookRowText(listed({ ...named, lastDelivery: summary({ status: 'exhausted' }) }), 0).line,
-    ).toStartWith('Gave up, ');
+    ).toBe(hookRowText(listed(named), 0).line);
   });
 
   test('leaves a hook that is off to its own line, and lets a missing plugin kind lead', () => {
     const retrying = summary({ status: 'pending', lastAttempt: attempt, nextAttemptAt: 245_000 });
     expect(
       hookRowText(listed({ ...named, enabled: false, lastDelivery: retrying }), 0).line,
-    ).not.toContain('next try');
+    ).not.toContain('ext try');
     const missing = hookRowText(
       listed({
         ...named,
@@ -647,7 +651,7 @@ describe('line two of a hook whose delivery is retrying or gave up (row 84j)', (
       }),
       0,
     ).line;
-    const retryAt = missing.indexOf('Retrying, next try in 4 minutes');
+    const retryAt = missing.indexOf('Next try in 4 minutes');
     expect(retryAt).toBeGreaterThan(0);
     expect(missing.indexOf('reports') < retryAt || missing.indexOf('Digest') < retryAt).toBe(true);
   });

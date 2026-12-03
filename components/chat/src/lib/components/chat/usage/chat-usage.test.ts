@@ -217,7 +217,8 @@ describe('ChatContextMeter', () => {
       props: { report: { ...REPORT, total: { tokens: 900, cost: null } } },
     });
     await fireEvent.click(meterButton(unpriced.container));
-    const text = (await unpriced.findByTestId('context-window-total')).textContent ?? '';
+    const totalElement = await unpriced.findByTestId('context-window-total');
+    const text = totalElement.textContent ?? '';
     expect(text).toContain('Used in total: 900 tokens');
     expect(text).toContain('cost unknown');
     expect(text).not.toContain('$0.00');

@@ -423,8 +423,9 @@ test.describe('/hooks: the hooks list states', () => {
       await expect(rows).toHaveCount(2);
       await expect(rows.first()).toHaveAttribute('data-hook', 'hook-gave-up');
       await expect(rows.first().locator('[data-status-word="Gave up"]')).toBeVisible();
+      // Line one's status word says Gave up; line two adds only how many tries it made.
       await expect(rows.first()).toContainText(
-        'When a run fails, send a webhook to https://events.pagerduty.com/v2/enqueue',
+        'After 5 tries, when a run fails, send a webhook to https://events.pagerduty.com/v2/enqueue',
       );
 
       await captureForDesignReview(page, { route: '/hooks', state: 'gave up', source: SOURCE });

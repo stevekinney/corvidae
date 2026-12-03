@@ -1252,6 +1252,8 @@ test.describe('COR-2886 phone Plugins', () => {
     await page.goto(`${E2E_SHOWCASE_URL}${ROUTE}`);
     await expect(row(page, 'inspectors')).toBeVisible();
     const notice = page.getByTestId('settings-restart-summary');
+    // The disclosure is the `details` inside the notice; the notice also holds the two actions.
+    const disclosure = notice.locator('details');
     const summary = notice.locator('summary');
     const revert = notice.getByRole('button', { name: 'Revert 1 change' });
     const restart = notice.getByRole('button', { name: 'Restart now' });
@@ -1261,7 +1263,7 @@ test.describe('COR-2886 phone Plugins', () => {
     await expect(summary).toHaveText('1 change waits for a restart');
     await expect(summary).toBeInViewport({ ratio: 1 });
     // The notice keeps its two actions on one row under a one-line summary; the detail is closed.
-    await expect(notice).not.toHaveAttribute('open');
+    await expect(disclosure).not.toHaveAttribute('open');
     await expect(revert).toBeVisible();
     await expect(restart).toBeVisible();
     await expect(page.getByRole('navigation', { name: 'Main tabs', exact: true })).toBeVisible();
@@ -1325,7 +1327,7 @@ test.describe('COR-2886 phone Plugins', () => {
     });
 
     await summary.tap();
-    await expect(notice).toHaveAttribute('open');
+    await expect(disclosure).toHaveAttribute('open');
     await expect(notice.getByText(/Running work picks up where it stopped/)).toBeVisible();
     await expect(revert).toBeVisible();
     await expect(revert).toBeEnabled();
@@ -1337,7 +1339,7 @@ test.describe('COR-2886 phone Plugins', () => {
     await confirmation.getByRole('button', { name: 'Cancel' }).tap();
     await expect(confirmation).toBeHidden();
     await summary.press('Enter');
-    await expect(notice).not.toHaveAttribute('open');
+    await expect(disclosure).not.toHaveAttribute('open');
     await expect(page).toHaveURL((url) => !url.searchParams.has('plugin'));
 
     await row(page, 'inspectors').tap();

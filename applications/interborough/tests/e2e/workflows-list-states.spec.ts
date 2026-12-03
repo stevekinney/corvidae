@@ -500,7 +500,11 @@ test('/workflows: Starts stays visible and removable when no workflows match (60
   await main.locator('.cinder-filter-bar__menu-row').filter({ hasText: 'Starts' }).click();
   await page.getByRole('radio', { name: 'On a schedule' }).click();
   await expect(
-    main.getByRole('heading', { level: 2, name: 'No workflow matches this filter' }),
+    main.getByRole('heading', { level: 2, name: 'No workflows match these filters' }),
+  ).toBeVisible();
+  // Starts is the only filter, so the description names the schedule (row 60y).
+  await expect(
+    main.getByText('None of your workflows start on a schedule. Try another filter.'),
   ).toBeVisible();
   await expect(main.locator('.cinder-filter-bar__segments-select')).toContainText('Status: All 0');
   const applied = main.getByRole('button', { name: 'Starts: On a schedule', exact: true });

@@ -20,6 +20,7 @@ import {
   bureau,
   createAgentFile,
   faultCodeOf,
+  openEveryPickerGroup,
   openToolPicker,
   readAgent,
   readCatalog,
@@ -305,6 +306,8 @@ for (const viewport of PICKER_VIEWPORTS) {
       release.resolve();
       await expect(picker.locator('[data-skill="personal/release-notes"]')).toBeVisible();
       await search.fill('');
+      // With this many tools only the first group is open; a person opens the saved source's.
+      await openEveryPickerGroup(picker);
 
       const savedTools = picker.locator('fieldset[data-group="saved:e2e-petstore"]');
       await savedTools.scrollIntoViewIfNeeded();

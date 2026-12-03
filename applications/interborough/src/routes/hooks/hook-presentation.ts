@@ -629,7 +629,8 @@ export type HookRowText = {
 
 /**
  * What line two says of an enabled hook's newest delivery: when the next try is while it is being
- * retried, or that it gave up (with no next time). Nothing otherwise; line one's word says the rest.
+ * retried, or how many tries it made before it gave up (with no next time). Line one's status word
+ * says the state itself (Retrying, Gave up), so line two never repeats it. Nothing otherwise.
  */
 function deliveryStanding(
   hook: Pick<ListedHook, 'enabled' | 'lastDelivery'>,
@@ -637,7 +638,10 @@ function deliveryStanding(
 ): string[] {
   const last = hook.lastDelivery;
   if (!hook.enabled || last === null) return [];
-  if (last.status === 'exhausted') return [HOOKS_COPY.row.gaveUp(last.lastAttempt?.number)];
+  if (last.status === 'exhausted') {
+    const tries = last.lastAttempt?.number;
+    return tries === undefined ? [] : [HOOKS_COPY.row.gaveUp(tries)];
+  }
   if (hookStatusWord(hook) === 'Retrying' && last.nextAttemptAt !== null) {
     return [HOOKS_COPY.row.retrying(nextTryWords(last.nextAttemptAt, now))];
   }

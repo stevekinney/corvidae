@@ -245,7 +245,15 @@ test.describe('/runs: the Retrying and Failed at step filters (COR-2535)', () =>
       state: 'failed at step suggestions',
       source: SOURCE,
     });
-    await page.getByRole('option', { name: 'charge-card', exact: true }).click();
+    // A capture repeats the frame at 1920, where the bar takes its wide layout and remounts, which
+    // closes the open menu. Open the field again as a person would after resizing the window.
+    const chargeCard = page.getByRole('option', { name: 'charge-card', exact: true });
+    if (!(await chargeCard.isVisible())) {
+      await openFilterMenuOn(page, 'Failed at step');
+      await failedStepField(page).click();
+      await failedStepField(page).fill('ch');
+    }
+    await chargeCard.click();
 
     await expect(page).toHaveURL(/[?&]failedStep=charge-card/);
     await expect(listedRuns(page)).toHaveCount(1);
