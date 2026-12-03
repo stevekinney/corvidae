@@ -1,4 +1,5 @@
 import type { ConversationHistory, Message } from '../conversation-model.ts';
+import type { ChatTurnState } from '../message/turn-state.ts';
 import { useChatTranscript } from './use-chat-transcript.svelte.ts';
 
 export function createTranscriptFixture(conversation: ConversationHistory) {

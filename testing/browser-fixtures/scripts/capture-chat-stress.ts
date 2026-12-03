@@ -1154,11 +1154,10 @@ async function assertIrreversibleApprovalViewport(page: Page): Promise<void> {
   const valid = await page.evaluate(() => {
     const timeline = document.querySelector<HTMLElement>('.chat-timeline');
     // The armed button draws "Press again" and is named by the whole sentence.
-    const button = [...document.querySelectorAll('button')].find(
-      (candidate) =>
-        (candidate.getAttribute('aria-label') ?? candidate.textContent)?.includes(
-          'Press again to refund $42.00',
-        ) === true,
+    const button = [...document.querySelectorAll('button')].find((candidate) =>
+      (candidate.getAttribute('aria-label') ?? candidate.textContent ?? '').includes(
+        'Press again to refund $42.00',
+      ),
     );
     const label = button?.querySelector<HTMLElement>('.cinder-button__label');
     // Arming moves nothing: Deny stands on the primary's row, wholly before it, as it did at rest.
