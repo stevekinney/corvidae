@@ -99,11 +99,11 @@ export type CodeBlockProps = {
   /** The status shown while `streaming`. Defaults to `'Writing…'`. @default 'Writing…' */
   streamingLabel?: string;
   /**
-   * Show a scroll-driven fade on the horizontal (inline) edges of the code
-   * viewport as a long line overflows — signals "this line continues" rather
-   * than dimming a wrapped block. Opt-in and presentation-only. The gradient
-   * terminates at partial opacity (not fully opaque) so a half-covered glyph
-   * still reads as a glyph, not as a hard cutoff. Defaults to `false`.
+   * Adds the shared scroll-driven fade classes to the horizontal (inline) edges of the code
+   * viewport. Every block that overflows already ends in a cue at its end edge, whatever this is:
+   * the block reports (`data-cinder-overflows-inline-end`) that code runs past that edge, so no
+   * line is cut mid-glyph without a sign that it continues. Presentation-only. Defaults to
+   * `false`.
    */
   scrollFadeVisible?: boolean;
   /**

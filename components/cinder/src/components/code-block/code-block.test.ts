@@ -423,15 +423,13 @@ describe('CodeBlock — static structure', () => {
     expect(css).not.toMatch(
       /cinder-_scroll-fade-inline-end\[data-cinder-overflows-inline-end\]:where[^{}]*::after\s*\{[^}]*(?:right|left):\s*var\(--_cinder-code-block-float-reserve\)/,
     );
+    // So the viewport fades its own end edge (a mask, over the block's same surface) while code
+    // lies past it, in either direction, and stops at the scrollport edge the rail margin sets.
     expect(css).toMatch(
-      /\.cinder-code-block--floating-meta:not\(\.cinder-code-block--wrap\):has\(> \.cinder-code-block__meta\) \{\s*--_cinder-code-block-fade-end: var\(--_cinder-code-block-float-reserve\);/,
+      /\.cinder-code-block__viewport\[data-cinder-overflows-inline-end\] \{ mask-image: linear-gradient\( to right, black calc\(100% - var\(--cinder-space-6\)\), transparent 100% \); \}/,
     );
     expect(css).toMatch(
-      /\.cinder-code-block:has\(> \.cinder-code-block__viewport\[data-cinder-overflows-inline-end\]\)::before \{[^}]*position: absolute;[^}]*linear-gradient\(to right, transparent, var\(--cinder-code-block-background\)\)/,
-    );
-    expect(css).toMatch(/::before \{ right: var\(--_cinder-code-block-fade-end\); \}/);
-    expect(css).toMatch(
-      /::before \{ left: var\(--_cinder-code-block-fade-end\); background: linear-gradient\(to left,/,
+      /\.cinder-code-block__viewport\[data-cinder-overflows-inline-end\]:is\([^{}]*\)[^{}]*\{ mask-image: linear-gradient\( to left,/,
     );
   });
 

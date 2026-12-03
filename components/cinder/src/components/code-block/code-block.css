@@ -641,43 +641,29 @@
 
   /* The end cue. The shared fade is a sticky pseudo-element of the scroller with a width and no
    * height, which a flex scroller stretches and this block-flow viewport does not: it was always
-   * zero tall, so overflowing code was cut mid-glyph with nothing to say more follows. The block
-   * draws the cue itself, over the viewport's end edge, while the viewport reports (through the
-   * attribute the fade attachment keeps) that code lies past that edge. The viewport's own margin
-   * already stops it before the copy rail, so the cue stands at that edge and the rail is never
-   * reserved twice. */
-  .cinder-code-block {
-    --_cinder-code-block-fade-end: 0px;
+   * zero tall, so overflowing code was cut mid-glyph with nothing to say more follows. The viewport
+   * fades its own end edge to the block's surface (a mask: the block behind it is the same fill)
+   * while it reports, through the attribute its fade attachment keeps, that code lies past that
+   * edge. The viewport's margin already stops it before the copy rail, so the cue stands at that
+   * edge and the rail is never reserved twice. */
+  .cinder-code-block__viewport[data-cinder-overflows-inline-end] {
+    mask-image: linear-gradient(
+      to right,
+      black calc(100% - var(--cinder-space-6)),
+      transparent 100%
+    );
   }
 
-  .cinder-code-block--floating-meta:not(.cinder-code-block--wrap):has(> .cinder-code-block__meta) {
-    --_cinder-code-block-fade-end: var(--_cinder-code-block-float-reserve);
-  }
-
-  .cinder-code-block:has(> .cinder-code-block__viewport[data-cinder-overflows-inline-end])::before {
-    content: '';
-    position: absolute;
-    inset-block: 0;
-    z-index: 1;
-    inline-size: var(--cinder-space-6);
-    background: linear-gradient(to right, transparent, var(--cinder-code-block-background));
-    pointer-events: none;
-  }
-
-  /* The side and the gradient follow the explicit inline direction, as the shared fade's do. */
-  .cinder-code-block:where(
-      :not([dir='rtl'], [dir='rtl'] *),
-      [dir='rtl'] [dir='ltr'],
-      [dir='rtl'] [dir='ltr'] *
-    ):has(> .cinder-code-block__viewport[data-cinder-overflows-inline-end])::before {
-    right: var(--_cinder-code-block-fade-end);
-  }
-
-  .cinder-code-block:is([dir='rtl'], [dir='rtl'] *):where(
-      :not([dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *)
-    ):has(> .cinder-code-block__viewport[data-cinder-overflows-inline-end])::before {
-    left: var(--_cinder-code-block-fade-end);
-    background: linear-gradient(to left, transparent, var(--cinder-code-block-background));
+  /* The gradient follows the explicit inline direction, as the shared fade's does. */
+  .cinder-code-block__viewport[data-cinder-overflows-inline-end]:is(
+      [dir='rtl'],
+      [dir='rtl'] *
+    ):where(:not([dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *)) {
+    mask-image: linear-gradient(
+      to left,
+      black calc(100% - var(--cinder-space-6)),
+      transparent 100%
+    );
   }
 
   /* The control is centred on the first code line: the line's centre is the block's padding plus
