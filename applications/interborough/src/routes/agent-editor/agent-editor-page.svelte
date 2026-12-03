@@ -587,9 +587,9 @@
   );
 
   /** Moves focus to the field with `fieldId`, once the messages a submit shows are on the page. */
-  async function focusField(fieldId: string): Promise<void> {
+  async function focusField(fieldId: string, options?: FocusOptions): Promise<void> {
     await tick();
-    document.getElementById(fieldId)?.focus();
+    document.getElementById(fieldId)?.focus(options);
   }
 
   /** Whether focus is in a new agent's loading Model field, which is about to be replaced. */
@@ -604,7 +604,16 @@
   function buildNewForm(next: AgentEditorState): void {
     const held = placeholderHasFocus();
     editor = next;
-    if (held) void focusField(FIELD_IDS.model);
+    if (held) void focusModelField();
+  }
+
+  /**
+   * Focuses the form's Model field and brings it to the middle of the view: on a phone the sticky
+   * save bar covers the lower part, and focusing alone does not scroll a field out from under it.
+   */
+  async function focusModelField(): Promise<void> {
+    await focusField(FIELD_IDS.model);
+    document.getElementById(FIELD_IDS.model)?.scrollIntoView({ block: 'center' });
   }
 
   /**
@@ -738,7 +747,8 @@
   $effect.pre(() => {
     if (!noProvider) return;
     untrack(() => {
-      if (placeholderHasFocus()) void focusField(AGENT_NO_PROVIDER_ID);
+      // The state is taller than a screen, so focusing it must not scroll the heading away.
+      if (placeholderHasFocus()) void focusField(AGENT_NO_PROVIDER_ID, { preventScroll: true });
     });
   });
 

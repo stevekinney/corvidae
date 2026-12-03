@@ -126,6 +126,12 @@
 
 <style>
   /* The state itself is Cinder's one layout (owner report, 2026-11-19); only its steps are styled here. */
+
+  /* A script focus target nobody tabs to, as large as the page: no ring round the whole of it. */
+  :global(.weft-no-provider:focus-visible) {
+    outline: none;
+  }
+
   .weft-no-provider__steps {
     display: flex;
     flex-direction: column;
