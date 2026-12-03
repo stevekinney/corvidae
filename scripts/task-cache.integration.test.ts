@@ -527,27 +527,21 @@ const scenario9 = await outcomeOf(async () => {
       JSON.stringify({
         ...manifest,
         workspaces: [...manifest.workspaces, 'testing/browser-fixtures'],
-        scripts: { 'test:browser-fixtures': 'bun scripts/probe.ts' },
+        scripts: {
+          'test:browser-fixtures': `bun --eval "console.log('browsers=' + process.env.PLAYWRIGHT_BROWSERS_PATH)"`,
+        },
       }),
     );
     await Bun.write(
       join(directory, 'testing/browser-fixtures/package.json'),
       JSON.stringify({ name: '@lostgradient/browser-fixtures', private: true }),
     );
-    // The lane launches Chromium from a child of the script Turborepo starts, so the probe asks
-    // from one too.
-    await Bun.write(
-      join(directory, 'scripts/probe.ts'),
-      `const child = Bun.spawnSync([process.execPath, '--eval', "console.log('browsers=' + process.env.PLAYWRIGHT_BROWSERS_PATH)"], { env: { ...process.env }, stdout: 'inherit' });
-process.exitCode = child.exitCode;
-`,
-    );
     await run(directory, [process.execPath, 'install']);
     const command = [join(root, 'node_modules/.bin/turbo'), 'run', 'test:browser-fixtures'];
-    const image = { ...process.env, PLAYWRIGHT_BROWSERS_PATH: '/ms-playwright' };
-    expect(await run(directory, command, image)).toContain('browsers=/ms-playwright');
+    const imageEnvironment = { ...process.env, PLAYWRIGHT_BROWSERS_PATH: '/ms-playwright' };
+    expect(await run(directory, command, imageEnvironment)).toContain('browsers=/ms-playwright');
     // Where the browsers sit does not change what the lane produces; the image it names does.
-    const key = async (browsers: string) =>
+    const hashWithBrowsersAt = async (browsers: string) =>
       taskHash(
         await run(directory, [...command, '--dry=json'], {
           ...process.env,
@@ -555,7 +549,7 @@ process.exitCode = child.exitCode;
         }),
         '//#test:browser-fixtures',
       );
-    expect(await key('/ms-playwright')).toBe(await key('/elsewhere'));
+    expect(await hashWithBrowsersAt('/ms-playwright')).toBe(await hashWithBrowsersAt('/elsewhere'));
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
