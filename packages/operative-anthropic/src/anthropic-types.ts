@@ -336,8 +336,18 @@ export interface AnthropicStreamEvent {
         usage?: { output_tokens?: number };
       }
     | undefined;
-  /** On `message_delta`, the cumulative output token count. */
-  usage?: { output_tokens?: number } | undefined;
+  /**
+   * On `message_delta`, the cumulative counts: `output_tokens` always, and the input and cache
+   * counters when the API restates them. A present counter replaces the `message_start` one.
+   */
+  usage?:
+    | {
+        output_tokens?: number;
+        input_tokens?: number | null;
+        cache_creation_input_tokens?: number | null;
+        cache_read_input_tokens?: number | null;
+      }
+    | undefined;
 }
 
 /**

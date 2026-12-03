@@ -280,7 +280,14 @@ function handleAnthropicStreamEvent(
     return handleAnthropicBlockDelta(event, state, streaming);
   if (event.type === 'content_block_stop') return handleAnthropicBlockStop(event, state, streaming);
   if (event.type === 'message_delta') {
-    state.outputTokens = event.usage?.output_tokens;
+    const reported = event.usage;
+    // The counters here are cumulative: a present one replaces what `message_start` said.
+    if (reported?.output_tokens != null) state.outputTokens = reported.output_tokens;
+    if (reported?.input_tokens != null) state.inputTokens = reported.input_tokens;
+    if (reported?.cache_creation_input_tokens != null)
+      state.cacheCreationTokens = reported.cache_creation_input_tokens;
+    if (reported?.cache_read_input_tokens != null)
+      state.cacheReadTokens = reported.cache_read_input_tokens;
     const stopReason = event.delta?.stop_reason;
     if (stopReason !== undefined && stopReason !== null) state.stopReason = stopReason;
     return;
