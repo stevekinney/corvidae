@@ -42,28 +42,38 @@ async function layGround(page: Page, surface: string): Promise<void> {
 }
 
 /**
- * The painted edge and the surface outside it, read across the panel's inline-start edge at its
- * middle. In dark the edge is the lightest pixel there, and the darkest one outside it is the
- * hardest ground to stay quiet against.
+ * The painted edge and the surface outside it, read across one side of the panel: the top of a
+ * bottom sheet, which meets the screen on its other sides, or the inline-start of a centred panel.
+ * In dark the edge is the lightest pixel there, and the darkest one outside it is the hardest
+ * ground to stay quiet against.
  */
-async function paintedEdge(page: Page, panel: Locator): Promise<number> {
+async function paintedEdge(page: Page, panel: Locator, side: 'top' | 'left'): Promise<number> {
   const box = (await panel.boundingBox())!;
+  const [axis, across] = side === 'top' ? (['y', 'x'] as const) : (['x', 'y'] as const);
+  const start = box[axis];
+  // A screenshot clip is cut at the viewport, which would shift every pixel read from it.
+  expect(start, `room to sample outside the ${side} edge`).toBeGreaterThanOrEqual(4);
   const pixels = await readPixelRegion(
     page,
-    { x: box.x - 4, y: box.y + box.height / 2, width: 7, height: 1 },
+    side === 'top'
+      ? // A quarter of the way along, clear of the rounded corner and the sheet's grabber.
+        { x: box.x + box.width / 4, y: box.y - 4, width: 1, height: 7 }
+      : { x: box.x - 4, y: box.y + box.height / 2, width: 7, height: 1 },
     0,
   );
-  const row = pixels.filter((pixel) => pixel.y === pixels[0]!.y);
-  const edge = row.reduce((best, pixel) => (luminance(pixel) > luminance(best) ? pixel : best));
-  const outside = row.filter((pixel) => pixel.x < edge.x).map(luminance);
+  const line = pixels.filter((pixel) => pixel[across] === pixels[0]![across]);
+  const edge = line.reduce((best, pixel) => (luminance(pixel) > luminance(best) ? pixel : best));
+  expect(Math.abs(edge[axis] - start), 'the lightest pixel is the border').toBeLessThanOrEqual(1);
+  const outside = line.filter((pixel) => pixel[axis] < edge[axis]).map(luminance);
   expect(outside.length, 'pixels outside the edge').toBeGreaterThan(0);
   return contrast(luminance(edge), Math.min(...outside));
 }
 
-for (const { width, hasTouch } of [
-  { width: 375, hasTouch: true },
-  { width: 1280, hasTouch: false },
-]) {
+for (const { width, hasTouch, side } of [
+  // Below 760px a confirmation is a bottom sheet as wide as the screen, with a top border only.
+  { width: 375, hasTouch: true, side: 'top' },
+  { width: 1280, hasTouch: false, side: 'left' },
+] as const) {
   for (const colorScheme of ['light', 'dark'] as const) {
     test.describe(`Modal edge at ${width}px in ${colorScheme}`, () => {
       test.use({
@@ -88,6 +98,7 @@ for (const { width, hasTouch } of [
         await expect(panel).toBeVisible();
         await expect(panel).toHaveCSS('opacity', '1');
         await expect(panel).toHaveCSS('border-top-width', '1px');
+        await expect(panel).toHaveCSS('border-left-width', side === 'top' ? '0px' : '1px');
         const maximum = GEOMETRY_THRESHOLDS.structuralBorderContrastMaximum;
 
         await testInfo.attach(`modal-edge-${width}-${colorScheme}`, {
@@ -109,7 +120,7 @@ for (const { width, hasTouch } of [
 
         for (const surface of SURFACES) {
           await layGround(page, surface);
-          const ratio = await paintedEdge(page, panel);
+          const ratio = await paintedEdge(page, panel, side);
           expect(ratio, `the edge over ${surface} under the backdrop`).toBeLessThanOrEqual(maximum);
           expect(ratio, `the edge still reads over ${surface}`).toBeGreaterThan(1.1);
         }
