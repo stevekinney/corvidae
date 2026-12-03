@@ -184,6 +184,49 @@ describe('a delivery waiting out its backoff', () => {
   });
 });
 
+describe('the next try on the hooks list (design row 84j)', () => {
+  it('carries nextAttemptAt only while the newest delivery waits out its backoff', async () => {
+    const sleep = createManualSleep();
+    const { bureau, clock } = await open(
+      (_call, index) =>
+        index === 0 ? new Response('busy', { status: 503 }) : new Response('ok', { status: 200 }),
+      { sleep: sleep.sleep },
+    );
+    const hook = await bureau.hooks!.create(WEBHOOK);
+    await fireRunEvents(bureau);
+    await waitForCondition(
+      () => sleep.requested.length === 1,
+      'the delivery never waited for its next try',
+    );
+
+    const [waitingHook] = await bureau.hooks!.list();
+    expect(waitingHook!.lastDelivery).toMatchObject({
+      status: 'pending',
+      nextAttemptAt: clock.milliseconds + 1000,
+    });
+
+    const [waiting] = await deliveriesOf(bureau, hook.id);
+    await bureau.hooks!.retryDelivery(hook.id, waiting!.id);
+    await waitForSettledDeliveries(bureau, hook.id, 1);
+    const [deliveredHook] = await bureau.hooks!.list();
+    expect(deliveredHook!.lastDelivery!.status).toBe('delivered');
+    expect(deliveredHook!.lastDelivery).not.toHaveProperty('nextAttemptAt');
+  });
+
+  it('omits nextAttemptAt once a delivery has given up', async () => {
+    const { bureau } = await open(() => new Response('gone', { status: 410 }), {
+      maxAttempts: 2,
+    });
+    const hook = await bureau.hooks!.create(WEBHOOK);
+    await fireRunEvents(bureau);
+    await waitForSettledDeliveries(bureau, hook.id, 1);
+
+    const [gaveUp] = await bureau.hooks!.list();
+    expect(gaveUp!.lastDelivery!.status).toBe('exhausted');
+    expect(gaveUp!.lastDelivery).not.toHaveProperty('nextAttemptAt');
+  });
+});
+
 describe('testing a webhook before it is saved', () => {
   it('sends one signed test and writes nothing: no hook and no delivery', async () => {
     const { bureau, receiver, clock } = await open();

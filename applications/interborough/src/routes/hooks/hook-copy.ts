@@ -62,6 +62,13 @@ export const HOOKS_COPY = {
     inWorkflow: (workflow: string): string => `in ${workflow}`,
     onlyFor: (subject: string): string => `only for ${subject}`,
     lastDelivery: (when: string): string => `last delivery ${when}`,
+    /** Line two of a hook whose newest delivery is retrying: when the next try is, from `nextTryWords`. */
+    retrying: (when: string): string => `Retrying, next try in ${when}`,
+    /** Line two of a hook whose newest delivery gave up, with no next try to name. */
+    gaveUp: (tries: number | undefined): string =>
+      tries === undefined
+        ? 'Gave up'
+        : `Gave up after ${String(tries)} ${tries === 1 ? 'try' : 'tries'}`,
   },
   /** The list's own states, under a header that stays in every one of them. */
   list: {

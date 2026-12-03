@@ -44002,6 +44002,13 @@
                             ],
                             "description": "How the attempt made last ended; `null` before the first."
                           },
+                          "nextAttemptAt": {
+                            "description": "Epoch milliseconds the next attempt is due, while a `pending` delivery waits out its backoff after a failed attempt; `null` otherwise.",
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          },
                           "status": {
                             "enum": [
                               "pending",
@@ -44026,6 +44033,7 @@
                           "test",
                           "status",
                           "lastAttempt",
+                          "nextAttemptAt",
                           "createdAt",
                           "updatedAt"
                         ],

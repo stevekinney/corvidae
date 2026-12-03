@@ -397,8 +397,9 @@ describe('the hooks list', () => {
     // The name is the bold title and the link to the hook; line two is the sentence, in words.
     const broken = within(row(view.container, 'broken')!);
     expect(broken.getByRole('link', { name: 'Page the team' })).not.toBeNull();
+    // A delivery that gave up says so on line two, with no next try (row 84j).
     expect(lineTwo(view.container, 'broken')).toBe(
-      'When a review is waiting or a schedule misses a run, send a webhook to https://example.com/broken',
+      'Gave up after 1 try, when a review is waiting or a schedule misses a run, send a webhook to https://example.com/broken',
     );
     expect(broken.queryByText('review.requested', { exact: true })).toBeNull();
     // A hook with no name is titled by its sentence.
@@ -418,6 +419,22 @@ describe('the hooks list', () => {
     expect(view.getByTestId('hooks-count').textContent?.trim()).toBe('3 hooks');
     expect(view.getByRole('heading', { level: 1, name: 'Hooks' })).not.toBeNull();
     expect(view.getByText(HOOKS_COPY.list.subtitle)).not.toBeNull();
+  });
+
+  test('says on line two when a retrying delivery’s next try is, and leaves a delivered hook’s line alone (row 84j)', async () => {
+    const waiting = delivery('waiting', 'pending', { nextAttemptAt: Date.now() + 245_000 });
+    const { view } = open(
+      [hook('waiting', { name: 'Page the team' }), hook('done', { name: 'Audit' })],
+      { deliveries: { waiting: [waiting], done: [delivery('done', 'delivered')] } },
+    );
+
+    await waitFor(() => expect(lineTwo(view.container, 'waiting')).toStartWith('Retrying'));
+    expect(lineTwo(view.container, 'waiting')).toBe(
+      'Retrying, next try in 4 minutes, when a review is waiting, send a webhook to https://example.com/waiting',
+    );
+    expect(lineTwo(view.container, 'done')).toBe(
+      'When a review is waiting, send a webhook to https://example.com/done',
+    );
   });
 
   test('leads a hook that is off with Off, says no time, and moves its last delivery to line two', async () => {

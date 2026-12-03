@@ -1668,6 +1668,7 @@
     "$.hooks[].lastDelivery|anyOf[0].lastAttempt|anyOf[0].outcome",
     "$.hooks[].lastDelivery|anyOf[0].lastAttempt|anyOf[0].startedAt",
     "$.hooks[].lastDelivery|anyOf[0].lastAttempt|anyOf[0].status",
+    "$.hooks[].lastDelivery|anyOf[0].nextAttemptAt",
     "$.hooks[].lastDelivery|anyOf[0].status",
     "$.hooks[].lastDelivery|anyOf[0].test",
     "$.hooks[].lastDelivery|anyOf[0].updatedAt",
