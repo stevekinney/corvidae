@@ -2387,6 +2387,8 @@ async function measure(
     problems.push(...stepRowSpacingProblems(spacing));
   }
   if (stressCase.id === 9) problems.push(...(await readRunToolbarProblems(opened.page)));
+  if (stressCase.id === 21 || stressCase.id === 48)
+    problems.push(...(await readStepRowEndProblems(opened.page)));
   if (stressCase.id === 85) {
     problems.push(...(await readStoppedTurnOrderProblems(opened.page)));
   }
@@ -2578,6 +2580,37 @@ export const runToolbarGuard: PaintGuard = {
   ],
   apart: [['word', 'clock']],
 };
+
+/**
+ * A step's status and time end at the row's inline end, at every width (COR-2728): the rightmost
+ * of them in each row of a page that is not restrained stands within a pixel and a half of the
+ * row's own edge. A row that draws neither is not measured.
+ */
+export async function readStepRowEndProblems(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const problems: string[] = [];
+    for (const row of document.querySelectorAll<HTMLElement>(
+      '.chat-tool-call-timeline:not([data-restrained="true"]) .chat-tool-call-row',
+    )) {
+      const rowBox = row.getBoundingClientRect();
+      const ends = [
+        ...row.querySelectorAll<HTMLElement>(
+          ':scope > .chat-tool-call-status, :scope > .chat-tool-call-duration',
+        ),
+      ]
+        .map((element) => element.getBoundingClientRect())
+        .filter((box) => box.width > 0 && box.height > 0);
+      if (ends.length === 0) continue;
+      const rightmost = Math.max(...ends.map((box) => box.right));
+      if (Math.abs(rowBox.right - rightmost) > 1.5) {
+        problems.push(
+          `a step's status or time ends ${(rowBox.right - rightmost).toFixed(1)}px from the row's end`,
+        );
+      }
+    }
+    return problems;
+  });
+}
 
 /** The run toolbar's word and clock must be painted, not merely in the page (COR-2728, C4). */
 export async function readRunToolbarProblems(page: Page): Promise<string[]> {

@@ -453,7 +453,7 @@ describe('R7: a failed step', () => {
     }
   });
 
-  test('a call argument breaks only at its spaces: each word is its own unit', async () => {
+  test('a call argument is one line of plain text, with no piece of it left to wrap onto its own line', async () => {
     const pending: ToolCallPair = {
       call: {
         id: 'c1',
@@ -465,11 +465,62 @@ describe('R7: a failed step', () => {
     await tick();
     const argument = container.querySelector('.chat-tool-call-argument');
     expect(argument?.textContent).toBe('refund order 4471 --amount 4200');
-    expect(
-      [...(argument?.querySelectorAll('.chat-tool-call-argument-token') ?? [])].map(
-        (token) => token.textContent,
-      ),
-    ).toEqual(['refund', 'order', '4471', '--amount', '4200']);
+    expect(argument?.children).toHaveLength(0);
+    // The stacked layout keeps it on a line of its own and never lets it wrap.
+    const source = await Bun.file(new URL('./tool-call-timeline.svelte', import.meta.url)).text();
+    expect(source).not.toContain('chat-tool-call-argument-token');
+    const stacked = /@container \(max-width: 31\.99rem\) \{([\s\S]*?)\n {2}\}\n/u.exec(source)?.[1];
+    expect(stacked).toBeDefined();
+    expect(stacked).not.toContain('white-space: normal');
+  });
+
+  test('a step with no argument and no result ends its status and time at the row end, at every width (COR-2728)', async () => {
+    const waiting: ToolCallPair = {
+      call: { id: 'w1', name: 'issue_refund', arguments: {} },
+      result: {
+        callId: 'w1',
+        outcome: 'action_required',
+        content: null,
+        action: { type: 'approval', message: 'Refund?', risk: 'high' },
+      },
+    } as unknown as ToolCallPair;
+    const { container } = render(ToolCallTimeline, {
+      props: {
+        pairs: [failed('s2'), waiting],
+        describeToolCall,
+        durations: new Map([['s2', 1000]]),
+      },
+    });
+    await tick();
+    const source = await Bun.file(new URL('./tool-call-timeline.svelte', import.meta.url)).text();
+    // The authored rule that sends the first trailing item to the end of a row that is not
+    // restrained: the status, or the time when no status stands before it.
+    const css = source.replace(/\s+/gu, ' ');
+    expect(css).toContain(
+      ".chat-tool-call-timeline:not([data-restrained='true']) .chat-tool-call-status, .chat-tool-call-timeline:not([data-restrained='true']) .chat-tool-call-duration { margin-inline-start: auto; }",
+    );
+    expect(css).toContain(
+      '.chat-tool-call-status + .chat-tool-call-duration { margin-inline-start: 0; }',
+    );
+    // Every row's trailing items are the last children of the row, with no empty result between a
+    // flexing box and them that could take the room instead.
+    const rows = [...container.querySelectorAll('.chat-tool-call-row')];
+    expect(rows).toHaveLength(2);
+    for (const row of rows) {
+      const trailing = [
+        ...row.querySelectorAll(
+          ':scope > .chat-tool-call-status, :scope > .chat-tool-call-duration',
+        ),
+      ];
+      expect(trailing.length, row.textContent ?? '').toBeGreaterThan(0);
+      expect(
+        row.lastElementChild === trailing.at(-1) || row.lastElementChild?.nodeName === 'CODE',
+      ).toBe(true);
+      // The empty result is not drawn, so nothing but these two can take the free room.
+      for (const result of row.querySelectorAll(':scope > .chat-tool-call-result')) {
+        expect(result.textContent?.trim()).toBe('');
+      }
+    }
   });
 
   test('without the callback only Copy error shows', async () => {

@@ -113,9 +113,13 @@ export function isProblemStatus(status: ToolCallRowStatus): boolean {
 
 function oneLine(text: string): string {
   const collapsed = text.replace(/\s+/g, ' ').trim();
-  return collapsed.length > ONE_LINE_LIMIT
-    ? `${collapsed.slice(0, ONE_LINE_LIMIT - 1)}…`
-    : collapsed;
+  if (collapsed.length <= ONE_LINE_LIMIT) return collapsed;
+  // Cut between words: a piece of a word ("--") left before the ellipsis reads as an orphan, and
+  // wrapped it stands alone on a line. One unbroken string longer than the limit is cut where it is.
+  const window = collapsed.slice(0, ONE_LINE_LIMIT);
+  const lastSpace = window.lastIndexOf(' ');
+  const head = lastSpace > 0 ? window.slice(0, lastSpace) : window.slice(0, ONE_LINE_LIMIT - 1);
+  return `${head.trimEnd()}…`;
 }
 
 /** The first scalar argument, which usually names what the call acted on. */

@@ -811,13 +811,9 @@
                     >{row.pair.call.name}</code
                   >
                   {#if row.keyArgument}
-                    <!-- A command breaks only at its spaces; a token longer than the room is cut
-                         with an ellipsis and never runs under the status beside it. -->
-                    <span class="chat-tool-call-argument"
-                      >{#each row.keyArgument.split(' ') as token, index (index)}{#if index > 0}{' '}{/if}<span
-                          class="chat-tool-call-argument-token">{token}</span
-                        >{/each}</span
-                    >
+                    <!-- One line that ends in an ellipsis, so it never runs under the status beside
+                         it and never leaves a stray piece of a word on a line of its own. -->
+                    <span class="chat-tool-call-argument">{row.keyArgument}</span>
                   {/if}
                 {/if}
                 <span class="chat-tool-call-result">
@@ -1148,8 +1144,8 @@
 
   /* A call's own argument (a command, an order) is the first thing a row gives up: one line that
    * takes what the sentence, the tool and the status leave and ends in an ellipsis, so it never
-   * runs under the status and never takes a word of the sentence's room. (Its words are plain
-   * inline text here; the stacked grid below lets it wrap, at spaces only.) */
+   * runs under the status and never takes a word of the sentence's room. The stacked grid below
+   * keeps it on one line too, on a line of its own. */
   .chat-tool-call-argument {
     flex: 1 1 0;
     min-inline-size: 0;
@@ -1203,18 +1199,6 @@
      * in the title's cell beside the glyph. */
     .chat-tool-call-argument {
       grid-column: 2 / -1;
-      white-space: normal;
-    }
-
-    /* Stacked, the argument wraps and breaks only at its spaces: each word is a unit, and one
-     * longer than the column is cut with an ellipsis instead of running past it. */
-    .chat-tool-call-argument-token {
-      display: inline-block;
-      max-inline-size: 100%;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-      vertical-align: top;
     }
 
     .chat-tool-call-status,
@@ -1328,6 +1312,21 @@
     flex: none;
     white-space: nowrap;
     font-variant-numeric: tabular-nums;
+  }
+
+  /* A step's status and time end at the row's inline end, at every width. The first of them takes
+   * the free room as its start margin: an empty result draws no box to flex (and a row with no
+   * argument has nothing else that does), so without it they would follow the words. A restrained
+   * row keeps its badge beside its words and sends only the time to the end (below). */
+  .chat-tool-call-timeline:not([data-restrained='true']) .chat-tool-call-status,
+  .chat-tool-call-timeline:not([data-restrained='true']) .chat-tool-call-duration {
+    margin-inline-start: auto;
+  }
+
+  .chat-tool-call-timeline:not([data-restrained='true'])
+    .chat-tool-call-status
+    + .chat-tool-call-duration {
+    margin-inline-start: 0;
   }
 
   /* A restrained row keeps its badge beside the row's words, not at the far end of a wide column:
