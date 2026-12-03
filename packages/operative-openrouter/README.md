@@ -25,7 +25,7 @@ Declare `"@lostgradient/operative-openrouter": "workspace:*"` in the consuming w
 - Whole and streamed responses expose `metadata.providerResponse` with OpenRouter's `id`, serving `model`, and serving `provider`; each value is `null` when OpenRouter omits it.
 - Every error is a `ProviderError` for `openrouter`. OpenRouter's own message is kept, so a refusal such as "No endpoints found matching your data policy" reaches the caller. A 429 is retryable; a 400, 401, 402 or 404 is not.
 - No attribution header is sent, and the provider never falls back to `OPENAI_API_KEY`: without a key it fails as a 401 before any request.
-- A response that stops at `finish_reason: "length"` with no content, as a reasoning model does under a tiny limit, is a response, not an error.
+- A response that stops at `finish_reason: "length"`, whole or streamed, throws `OpenRouterOutputLimitError`: its text is cut short and its tool calls may be, so nothing in it is returned or executed. It is a non-retryable `ProviderContractError` carrying the billed `usage`, the upstream `nativeFinishReason` (such as `max_tokens`) and the `responseId`. An agent run over this provider ends with `finishReason: 'error'`, and the run's `AgentRunError` holds it as `cause`; `isOpenRouterOutputLimitError` recognizes it from another package copy.
 
 ## Rows
 
