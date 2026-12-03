@@ -25,6 +25,7 @@
     illustration,
     action,
     actions = [],
+    actionsLabel,
     children,
     ...rest
   }: EmptyStateProps = $props();
@@ -104,7 +105,11 @@
     <p class="cinder-empty-state-description">{description}</p>
   {/if}
   {#if showClearFilters || showAction}
-    <div class="cinder-empty-state-action">
+    <div
+      class="cinder-empty-state-action"
+      role={actionsLabel === undefined ? undefined : 'group'}
+      aria-label={actionsLabel}
+    >
       {#if showClearFilters}
         <Button variant="secondary" label={clearFiltersLabel} onclick={() => onClearFilters?.()} />
       {/if}

@@ -1034,6 +1034,7 @@ describe('testing a key', () => {
     async function openRouterManager(
       failure?: { readonly status: number },
       rowsOf?: Parameters<typeof contributedFixtures>[1],
+      reply: object = OPENROUTER_REPLY,
     ) {
       const asked: unknown[] = [];
       const client = {
@@ -1044,7 +1045,7 @@ describe('testing a key', () => {
               if (failure !== undefined) {
                 throw Object.assign(new Error('refused'), { status: failure.status });
               }
-              return OPENROUTER_REPLY;
+              return reply;
             },
           },
         },
@@ -1096,6 +1097,28 @@ describe('testing a key', () => {
         (model) => model.provider === 'openrouter' && model.model === sonnet.model,
       );
       expect(row?.maxOutputTokens).toBe(8_000);
+    });
+
+    test('reports success when a reasoning model spends the one-token probe and stops at the limit (COR-3028)', async () => {
+      const capped = {
+        id: 'completion-capped',
+        choices: [
+          {
+            index: 0,
+            message: { role: 'assistant', content: null, reasoning: 'Let' },
+            finish_reason: 'length',
+            native_finish_reason: 'max_tokens',
+          },
+        ],
+        usage: { prompt_tokens: 3, completion_tokens: 1, total_tokens: 4 },
+      };
+      const { manager } = await openRouterManager(undefined, undefined, capped);
+      const seed = contributedFixtures(['openrouter'])[0]!.rows;
+
+      expect(await manager.testKey({ provider: 'openrouter', apiKey: KEY })).toEqual({
+        ok: true,
+        models: seed.length,
+      });
     });
 
     test('reports a 401 as a refused key', async () => {

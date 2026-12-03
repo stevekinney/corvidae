@@ -108,6 +108,7 @@
   import ApprovalCardNoteToggle from './approval-card-note-toggle.svelte';
   import ApprovalCardFailure from './approval-card-failure.svelte';
   import {
+    armedFaceOf,
     describeDecidedAction,
     RISK_WORDS,
     STATE_LABELS,
@@ -204,8 +205,22 @@
   const armedLabel = $derived(
     `Press again to ${primaryLabel.charAt(0).toLowerCase()}${primaryLabel.slice(1)}`,
   );
+  const isToolFact = (fact: ApprovalFact): boolean => fact.label.trim().toLowerCase() === 'tool';
   const factRows = $derived.by(() => {
-    const rows: ApprovalFact[] = [...facts];
+    // A wide card lists the tool, then what the host says of the call, then the command: the tool
+    // is the card's own to say when the host's facts leave it out, and a narrow card drops it
+    // (COR-2327), so the facts and the command keep the room. A host's own Tool fact is kept.
+    const toolRow: ApprovalFact[] =
+      (facts.length > 0 || command !== undefined) && !facts.some(isToolFact)
+        ? [
+            {
+              label: 'Tool',
+              value: tool.label ?? tool.name,
+              ...(tool.label === undefined ? { monospace: true } : {}),
+            },
+          ]
+        : [];
+    const rows: ApprovalFact[] = [...toolRow, ...facts];
     // The irreversible fact states reversibility once; a second "Reversible" row never joins it.
     if (tool.irreversible === false && !irreversible)
       rows.push({ label: 'Reversible', value: 'Yes' });
@@ -406,7 +421,10 @@
   {#if factRows.length > 0 || command !== undefined}
     <dl class="cinder-approval-card__facts">
       {#each factRows as fact, index (index)}
-        <div class="cinder-approval-card__fact">
+        <div
+          class="cinder-approval-card__fact"
+          data-cinder-fact={isToolFact(fact) ? 'tool' : undefined}
+        >
           <dt dir="auto">{fact.label}</dt>
           <dd data-cinder-monospace={fact.monospace || undefined} dir="auto">{fact.value}</dd>
         </div>
@@ -518,6 +536,8 @@
           bind:armed
           confirmLabel={primaryLabel}
           {armedLabel}
+          armedFace={armedFaceOf(primaryLabel)}
+          armedFaceNarrow="Press again"
           armedHint="Reverts in 3 seconds."
           armedEscapeHint="Escape cancels."
           {requestKey}

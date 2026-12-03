@@ -935,7 +935,8 @@
     flex: 1 0 100%;
     order: 3;
     margin: 0;
-    text-align: start;
+    /* Under the primary, which ends the row at the trailing edge, and not across the card. */
+    text-align: end;
   }
 
   /* Approval words are critical confirmation text. Keep them inside the equal action faces even
@@ -1247,13 +1248,6 @@
       position: relative;
       min-block-size: auto;
     }
-
-    .cinder-approval-card__receipt .cinder-approval-card__input-toggle::after {
-      content: '';
-      position: absolute;
-      inset-inline: 0;
-      inset-block: calc((1lh - var(--cinder-touch-target-min)) / 2);
-    }
   }
 
   .cinder-approval-card__pause {
@@ -1422,6 +1416,16 @@
     text-align: start;
   }
 
+  /* A receipt's details name the command ("Command", as they name the note and the result), and
+   * the name stands on the card's text edge like those labels; only the code well hangs past it. */
+  .cinder-approval-card__receipt-details .cinder-approval-card__command {
+    margin-inline: 0;
+  }
+
+  .cinder-approval-card__receipt-details .cinder-approval-card__command > dd {
+    margin-inline: calc(-1 * var(--_cinder-approval-card-command-padding));
+  }
+
   /* The hang (`margin-inline`) is the padding, so the row's command text lands on the title column
    * and the panel keeps one space-1 from the card's border. */
   .cinder-approval-card--row .cinder-approval-card__command {
@@ -1470,7 +1474,8 @@
     align-items: center;
   }
 
-  /* The irreversible fact is muted danger text: the danger text colour, never a filled badge. */
+  /* The irreversible fact is a status word, so it is a soft danger Badge (the owner's rule: a
+   * status word is a badge); its line takes the danger text colour for the glyph's sake. */
   .cinder-approval-card__facts-line-fact[data-cinder-tone='danger'] {
     color: var(--cinder-status-danger-text);
   }
@@ -1973,6 +1978,32 @@
       position: absolute;
       inset-block: min(0px, calc((100% - var(--cinder-touch-target-min)) / 2));
       inset-inline: min(0px, calc((100% - var(--cinder-touch-target-min)) / 2));
+    }
+  }
+
+  /* A narrow card drops the Tool row (COR-2327): the title already names the action, and the target,
+   * the amount and the command keep the room. A wide card lists it. The doubled attribute outranks
+   * the right-to-left fact rows above, which set their own display. */
+  @container (inline-size < 24rem) {
+    .cinder-approval-card
+      .cinder-approval-card__fact[data-cinder-fact='tool'][data-cinder-fact='tool'] {
+      display: none;
+    }
+  }
+
+  /* An armed primary reads "Press again to refund" and, in a narrow card (a phone), "Press again":
+   * the rest of the face is hidden and the resting button holds room only for the short words, so
+   * it stays beside Deny and does not grow to the long ones. The accessible name is the whole
+   * sentence in both. */
+  @container (inline-size < 24rem) {
+    .cinder-approval-card .cinder-inline-confirm__face-more {
+      display: none;
+    }
+
+    .cinder-approval-card
+      .cinder-inline-confirm__two-press
+      .cinder-button__label[data-cinder-reserve-narrow]::after {
+      content: attr(data-cinder-reserve-narrow);
     }
   }
 

@@ -28,6 +28,18 @@ describe('toolCallKeyArgument', () => {
     expect(key).toBe(`${'a'.repeat(79)}…`);
   });
 
+  test('cuts a long command between words, so no piece of a word is left before the ellipsis (P1, COR-2728)', () => {
+    const command = `refund order 4471 --amount 4200 --reason "duplicate charge reported by the customer" --notify customer@example.com --ledger october-2026`;
+    const key = toolCallKeyArgument(command)!;
+    expect(key.endsWith('…')).toBe(true);
+    expect(key.length).toBeLessThanOrEqual(80);
+    // What stands before the ellipsis is a whole word of the command.
+    const kept = key.slice(0, -1);
+    expect(command.startsWith(kept)).toBe(true);
+    expect(command[kept.length]).toBe(' ');
+    expect(kept.endsWith('-')).toBe(false);
+  });
+
   test('reads a number or boolean when no string argument comes first', () => {
     expect(toolCallKeyArgument({ limit: 25 })).toBe('25');
     expect(toolCallKeyArgument({ blank: '  ', recursive: false })).toBe('false');
@@ -216,6 +228,25 @@ describe('toolCallSummaryParts', () => {
   });
   const lookup = { call: { id: 'a', name: 'lookup-order' } } as ToolCallPair;
   const refund = { call: { id: 'b', name: 'issue-refund' } } as ToolCallPair;
+
+  test('a group with a failed step describes that step, not a finished one (R7, COR-2728)', () => {
+    const parts = toolCallSummaryParts(
+      [lookup, lookup, refund],
+      ['succeeded', 'succeeded', 'failed'],
+      [400, 300, 100],
+      undefined,
+      ['Fetched a source', 'Fetched a source', 'Failed to fetch a source'],
+    );
+    expect(parts.problems).toEqual(['1 failed']);
+    expect(parts.description).toBe('Failed to fetch a source');
+    // With no failure the first finished step still speaks for the group.
+    expect(
+      toolCallSummaryParts([lookup, lookup], ['succeeded', 'succeeded'], [1, 1], undefined, [
+        'Fetched a source',
+        'Fetched a source',
+      ]).description,
+    ).toBe('Fetched a source');
+  });
 
   test('names each tool once with a count, then the problems, then the total time', () => {
     const parts = toolCallSummaryParts(

@@ -16,6 +16,7 @@ export { fetchOpenRouterRows, openRouterSeedRows } from './openrouter-catalog.ts
 export type { FetchOpenRouterRowsOptions } from './openrouter-catalog.ts';
 export { createOpenRouterDefinition, openrouterProvider } from './openrouter-definition.ts';
 export type { OpenRouterDefinition, OpenRouterDefinitionOptions } from './openrouter-definition.ts';
+export { OpenRouterOutputLimitError, isOpenRouterOutputLimitError } from './openrouter-errors.ts';
 export { openRouterRowsFromModels } from './openrouter-rows.ts';
 export type { OpenRouterRowsOptions, OpenRouterRowsResult } from './openrouter-rows.ts';
 export { OPENROUTER_BASE_URL } from './openrouter-types.ts';

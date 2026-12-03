@@ -370,6 +370,7 @@ export const CONTRACT: Record<string, ComponentContract> = {
         default: L('Clear filters'),
       },
       actions: { optional: true, type_kind: 'TSTypeOperator', default: L([]) },
+      actionsLabel: { optional: true, type_kind: 'TSStringKeyword', default: NO_DEFAULT },
       class: { optional: true, type_kind: 'TSStringKeyword', default: L(undefined) },
     },
     snippets: {

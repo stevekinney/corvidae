@@ -526,10 +526,8 @@ describe('Chat approval decision surface', () => {
     const labels = Array.from(card.querySelectorAll('.cinder-approval-card__fact dt'), (term) =>
       term.textContent?.trim(),
     );
-    expect(labels).toEqual(['Target', 'Amount', 'Command']);
-    expect(card.querySelector('.cinder-approval-card__fact dt')?.textContent?.trim()).not.toBe(
-      'Tool',
-    );
+    // The card lists the tool first, then the host's facts and the command (M6, COR-2728).
+    expect(labels).toEqual(['Tool', 'Target', 'Amount', 'Command']);
     expect(
       Array.from(card.querySelectorAll('.cinder-approval-card__fact dd')).some((value) =>
         value.textContent?.includes('refund --order 4471'),

@@ -41,6 +41,7 @@ import {
 import { sha256HexSync } from '@lostgradient/cryptography';
 import {
   decideBatch,
+  isProviderContractError,
   readBackendDescriptors,
   withBackendDescriptors,
   type BackendDescriptor,
@@ -880,6 +881,9 @@ export function createProviderManager(options: ProviderManagerOptions): Provider
       } catch (error) {
         // A person who cancelled is not told the key failed.
         if (signal?.aborted === true) throw error;
+        // A response the adapter could not use, such as one OpenRouter cut off at the one-token
+        // limit (COR-3028), still came back for this key: the provider accepted it.
+        if (isProviderContractError(error)) return { ok: true, models: offered.length };
         const status: unknown =
           typeof error === 'object' && error !== null
             ? Reflect.get(error, 'statusCode')

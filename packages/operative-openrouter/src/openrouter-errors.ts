@@ -1,4 +1,9 @@
-import { isProviderContractError, ProviderError } from '@lostgradient/operative/provider-kit';
+import {
+  isProviderContractError,
+  ProviderContractError,
+  ProviderError,
+  type GenerateResponse,
+} from '@lostgradient/operative/provider-kit';
 import type { OpenRouterBodyError } from './openrouter-types.ts';
 
 const PROVIDER = 'openrouter';
@@ -63,4 +68,60 @@ export function bodyErrorToProviderError(body: OpenRouterBodyError): ProviderErr
     statusCode: numericStatus(body.code),
     message: `[provider:${PROVIDER}] ${body.message ?? 'OpenRouter reported an error'}`,
   });
+}
+
+/**
+ * Thrown when OpenRouter reports that a response stopped at the output-token limit
+ * (`finish_reason: "length"`), whole or streamed. The response is discarded: its text is cut short
+ * and any tool call in it may carry cut-off arguments, so nothing in it is returned or executed. A
+ * run over this provider ends with `finishReason: 'error'` and this error.
+ *
+ * It is a {@link ProviderContractError} with the `truncated-stream` reason and keeps that class's
+ * `name`, so Operative's loop treats it as one wherever it checks, across package copies included:
+ * it is never retried, because the same request would stop at the same limit, and `usage`, the
+ * billed usage of the discarded response, still counts toward the run.
+ */
+export class OpenRouterOutputLimitError extends ProviderContractError {
+  /** OpenRouter's normalized finish reason. */
+  readonly finishReason = 'length';
+  /** The upstream provider's own finish reason, such as Anthropic's `max_tokens`, when reported. */
+  readonly nativeFinishReason: string | undefined;
+  /** OpenRouter's generation identifier for the discarded response, when reported. */
+  readonly responseId: string | undefined;
+
+  constructor(options: {
+    usage: GenerateResponse['usage'];
+    nativeFinishReason?: string | undefined;
+    responseId?: string | undefined;
+    toolCallCount: number;
+  }) {
+    super({
+      provider: PROVIDER,
+      reason: 'truncated-stream',
+      blockType: options.toolCallCount > 0 ? 'tool_call' : 'text',
+      partIndex: 0,
+      usage: options.usage,
+    });
+    const native =
+      options.nativeFinishReason === undefined
+        ? ''
+        : ` (upstream finish reason "${options.nativeFinishReason}")`;
+    const discarded =
+      options.toolCallCount > 0
+        ? `its text and ${options.toolCallCount} tool call(s) were discarded unexecuted`
+        : 'its text was discarded';
+    this.message = `[provider:${PROVIDER}] the response stopped at the output-token limit${native}; ${discarded}.`;
+    this.nativeFinishReason = options.nativeFinishReason;
+    this.responseId = options.responseId;
+  }
+}
+
+/** Structural guard for {@link OpenRouterOutputLimitError}, for a copy loaded from another package instance. */
+export function isOpenRouterOutputLimitError(error: unknown): error is OpenRouterOutputLimitError {
+  if (error instanceof OpenRouterOutputLimitError) return true;
+  return (
+    isProviderContractError(error) &&
+    error.provider === PROVIDER &&
+    (error as unknown as Record<string, unknown>)['finishReason'] === 'length'
+  );
 }
