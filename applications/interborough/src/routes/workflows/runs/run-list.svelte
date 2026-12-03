@@ -30,6 +30,7 @@
     Banner,
     Button,
     DataList,
+    EdgeToEdgeList,
     EmptyState,
     ErrorState,
     FilterBar,
@@ -712,7 +713,7 @@
           onClearFilters={clearFilters}
         />
       {:else}
-        <div class="ib-runs__list ib-records__phone-wide-list">
+        <EdgeToEdgeList gutter="var(--weft-outlet-gutter)" class="ib-runs__list">
           <DataList
             items={entries}
             key={(entry: RunListEntry) => entry.key}
@@ -758,7 +759,7 @@
               onLoadMore={showMore}
             />
           {/if}
-        </div>
+        </EdgeToEdgeList>
       {/if}
     {/if}
   </StaleRegion>

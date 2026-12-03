@@ -27,6 +27,7 @@
     change,
     icon,
     caption,
+    aligned = false,
     theme,
     valueFormatOptions,
     valueLocale,
@@ -113,6 +114,7 @@
   aria-describedby={hasCaption ? captionId : undefined}
   data-cinder-has-icon={icon ? '' : undefined}
   data-cinder-attention={attention ? '' : undefined}
+  data-cinder-aligned={aligned ? '' : undefined}
   style:--_cinder-chart-foreground={resolvedTheme.foreground}
   style:--_cinder-chart-muted={resolvedTheme.muted}
   style:--_cinder-chart-background={resolvedTheme.background}

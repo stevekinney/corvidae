@@ -11,6 +11,7 @@
    * announcement; this component supplies the actual filter and three-row list geometry around it.
    */
   import {
+    EdgeToEdgeList,
     FilterBar,
     Skeleton,
     Stack,
@@ -82,8 +83,8 @@
       {onFilterRemove}
       {onSearchChange}
     />
-    <div class="ib-records__phone-wide-list">
+    <EdgeToEdgeList gutter="var(--weft-outlet-gutter)">
       <Skeleton variant="list" rows={3} statusMarker="bar" />
-    </div>
+    </EdgeToEdgeList>
   </Stack>
 </Skeleton>

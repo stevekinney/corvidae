@@ -1019,16 +1019,6 @@
     min-inline-size: 0;
   }
 
-  /* "Back to memories" shows only on a phone: its chevron sits on the page's edge, like the rest of
-     the tab, and not one gutter in. */
-  .ib-memory__frame :global(.cinder-list-detail__back) {
-    padding-inline-start: 0;
-  }
-
-  .ib-memory__frame :global(.cinder-list-detail__back button) {
-    margin-inline-start: calc(-1 * var(--cinder-button-padding-x-sm, var(--cinder-space-3)));
-  }
-
   /* The two selects share the row where they fit, and stack where the list pane is narrow. */
   .ib-memory__filters {
     display: flex;

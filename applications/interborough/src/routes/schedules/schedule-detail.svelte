@@ -49,7 +49,6 @@
   import { showFault, showToast } from '~/src/application/toast-host.svelte';
   import { agentLabel } from '~/src/lib/agent-label.ts';
   import { agentPath } from '~/src/lib/agent-paths.ts';
-  import { phoneViewport } from '~/src/lib/phone-viewport.svelte.ts';
   import { getClient } from '~/src/lib/client.ts';
   import { faultErrorStateAdvice, faultTreatment } from '~/src/lib/faults.ts';
   import { workflowRelativePath } from '~/src/lib/host-paths.ts';
@@ -422,11 +421,7 @@
           {/if}
           {#if !fileDefined && kind.kind !== 'unknown'}
             <Dropdown id="ib-schedule-actions" placement="bottom-end">
-              <Dropdown.Trigger
-                caretVisible={false}
-                data-changes
-                {...phoneViewport.current ? { size: 'sm' as const } : {}}
-              >
+              <Dropdown.Trigger caretVisible={false} data-changes>
                 <Ellipsis aria-hidden="true" size={16} />
                 <VisuallyHidden>{SCHEDULE_COPY.moreActions}</VisuallyHidden>
               </Dropdown.Trigger>

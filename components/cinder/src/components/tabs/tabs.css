@@ -252,6 +252,15 @@
     outline: none;
   }
 
+  /* On a phone the select that replaces the tab bar already stands one tabs gap above the panel, so
+     the panel adds no padding of its own above its content: the content follows the select at one
+     section space, in every tab. */
+  @media (width < 640px) {
+    .cinder-tabs[data-cinder-collapsed] > .cinder-tab-panel {
+      padding-block-start: 0;
+    }
+  }
+
   @container cinder-tabs (max-width: 30rem) {
     .cinder-tabs[data-cinder-orientation='vertical'] {
       flex-direction: column;

@@ -286,35 +286,8 @@
   font-weight: var(--cinder-font-normal);
 }
 
-/*
- * On a phone the failure's facts keep each label and its value on one line, the label in a column
- * as wide as the longest label, instead of a label over a one-word value; and the disclosure's
- * trigger and the engine's stack stay inside the card.
- */
+/* On a phone the engine's stack stays inside the card. */
 @media (width < 640px) {
-  .ib-run-explanation .cinder-description-list[data-cinder-variant='two-column'] {
-    grid-template-columns: max-content minmax(0, 1fr);
-    column-gap: var(--cinder-space-4);
-  }
-
-  .ib-run-explanation
-    .cinder-description-list[data-cinder-variant='two-column']
-    .cinder-description-list__row {
-    grid-template-columns: subgrid;
-    column-gap: var(--cinder-space-4);
-  }
-
-  /* The focus ring is drawn around the trigger, so the label has room inside it: the trigger is
-   * padded in and pulled back out, and its words stay on the card's text edge. */
-  .ib-run-explanation
-    .cinder-collapsible[data-cinder-variant='flat']
-    > .cinder-collapsible__trigger {
-    margin-inline: calc(-1 * var(--cinder-space-2));
-    padding-inline: var(--cinder-space-2);
-    inline-size: calc(100% + 2 * var(--cinder-space-2));
-    border-radius: var(--cinder-radius-sm);
-  }
-
   /* The engine's stack is flat text on the card, not a box inside the card. */
   .ib-run-explanation .ib-run-failure-explanation__stack {
     padding-inline: 0;
@@ -322,24 +295,8 @@
   }
 }
 
-/* The Add a tag field: flat at rest, one hairline under it, and the same line in the accent colour
- * when it has focus, so the resting and focused states are one field and no ring boxes it. */
+/* The Add a tag field is a flat TagInput on a phone, so only the note above it is spaced here. */
 @media (width < 640px) {
-  .ib-run-tags .cinder-tag-input__control {
-    padding-inline: 0;
-    border-width: 0 0 var(--cinder-border-width);
-    border-style: solid;
-    border-color: var(--cinder-border-muted);
-    border-radius: 0;
-    background: transparent;
-    box-shadow: none;
-  }
-
-  .ib-run-tags .cinder-tag-input__control:focus-within {
-    border-color: var(--cinder-accent-solid);
-    box-shadow: 0 1px 0 var(--cinder-accent-solid);
-  }
-
   .ib-run-tags__label + .ib-run__note {
     margin-block-end: var(--cinder-space-1);
   }

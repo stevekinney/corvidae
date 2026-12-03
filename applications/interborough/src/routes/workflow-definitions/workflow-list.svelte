@@ -22,6 +22,7 @@
   import {
     Button,
     DataList,
+    EdgeToEdgeList,
     EmptyState,
     ErrorState,
     FilterBar,
@@ -421,7 +422,7 @@
           {#snippet icon()}<Search aria-hidden="true" />{/snippet}
         </EmptyState>
       {:else}
-        <div class="ib-records__bounded-list ib-records__phone-wide-list">
+        <EdgeToEdgeList gutter="var(--weft-outlet-gutter)" class="ib-records__bounded-list">
           <DataList
             items={visible}
             key={(item) => item.row.name}
@@ -432,7 +433,7 @@
               <WorkflowRow row={item.row} model={item.model} />
             {/snippet}
           </DataList>
-        </div>
+        </EdgeToEdgeList>
       {/if}
     {/if}
 

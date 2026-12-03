@@ -357,6 +357,7 @@
               >
                 <code>{arrivingReference.name}</code>
                 <Progress
+                  class="weft-agent-form__upload-progress"
                   size="xs"
                   ariaLabel={copy.edit.references.uploading(arrivingReference.name)}
                 />
@@ -536,7 +537,7 @@
   }
 
   /* The arriving row's bar takes the room between the name and Cancel upload, and its own line on a phone. */
-  .weft-agent-form__reference--arriving > :global(.cinder-progress) {
+  .weft-agent-form__reference--arriving > :global(.weft-agent-form__upload-progress) {
     flex: 1 1 8rem;
     min-inline-size: 0;
   }

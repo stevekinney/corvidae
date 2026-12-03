@@ -207,6 +207,7 @@ for (const width of WIDTHS) {
       'What runs',
       'Input',
       'When',
+      'Name',
     ]);
     await expect(main).toContainText('What Chat with an agent needs each time it runs.');
     await expect(main.getByLabel(/^Agent/)).toHaveValue(/assistant$/);
@@ -324,7 +325,12 @@ test('a workflow with input draws its fields from its schema under an Input sect
   const main = page.locator('main');
   await choose(page, /Release notes/);
 
-  await expect(main.getByRole('heading', { level: 2 })).toHaveText(['What runs', 'Input', 'When']);
+  await expect(main.getByRole('heading', { level: 2 })).toHaveText([
+    'What runs',
+    'Input',
+    'When',
+    'Name',
+  ]);
   await expect(main).toContainText('What Release notes needs each time it runs.');
   await expect(main.getByLabel(/^Branch/)).toBeVisible();
   await expect(main.getByLabel(/^Name/)).toHaveValue('Release notes');

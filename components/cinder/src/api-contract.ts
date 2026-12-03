@@ -287,6 +287,7 @@ export const CONTRACT: Record<string, ComponentContract> = {
       appearance: { optional: true, type_kind: 'TSUnionType', default: L('default') },
       class: { optional: true, type_kind: 'TSStringKeyword', default: NO_DEFAULT },
       onError: { optional: true, type_kind: 'TSFunctionType', default: NO_DEFAULT },
+      onCopiedChange: { optional: true, type_kind: 'TSFunctionType', default: NO_DEFAULT },
     },
     snippets: { children: s0(true), confirmation: s0(true) },
   },
@@ -747,6 +748,7 @@ export const CONTRACT: Record<string, ComponentContract> = {
       error: { optional: true, type_kind: 'TSBooleanKeyword', default: L(false) },
       statusPlacement: { optional: true, type_kind: 'TSTypeReference', default: L('below') },
       narrowActions: { optional: true, type_kind: 'TSTypeReference', default: L('own-row') },
+      narrowTitle: { optional: true, type_kind: 'TSTypeReference', default: L('visible') },
       compactActions: { optional: true, type_kind: 'TSBooleanKeyword', default: L(true) },
       titleText: { optional: true, type_kind: 'TSStringKeyword', default: NO_DEFAULT },
       // COR-2438: a title of one line, ending in an ellipsis, with an inline status that drops under

@@ -115,6 +115,23 @@
     }
   }
 
+  /* `sideBySide` keeps each term and its value on one line however narrow the list is: on a phone
+   * the term column is as wide as the longest term, and a row that would stack keeps its two cells. */
+  @media (width < 640px) {
+    .cinder-description-list[data-cinder-variant='two-column'][data-cinder-side-by-side] {
+      grid-template-columns: max-content minmax(0, 1fr);
+      column-gap: var(--cinder-space-4);
+    }
+  }
+
+  @container (max-width: 28rem) {
+    .cinder-description-list[data-cinder-variant='two-column'][data-cinder-side-by-side]
+      .cinder-description-list__row {
+      grid-template-columns: subgrid;
+      column-gap: var(--cinder-space-4);
+    }
+  }
+
   /* `stack` puts the term above its value at every width. Only two-column
    * places them side by side, so only its rows need the override; the
    * subgrid track list collapses with them. */

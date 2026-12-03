@@ -486,4 +486,48 @@
       min-block-size: var(--cinder-touch-target-min);
     }
   }
+
+  /* On a phone a list row's date and what it says about itself stack, so the date is one line and
+     "in 3 days" is one line, with the actions at the inline end. A past run's status drops under
+     its date so the date keeps the line, and its trailing content stays at the inline end. */
+  @media (width < 640px) {
+    .cinder-timeline[data-cinder-variant='list'] .cinder-timeline-item__header {
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 0;
+    }
+
+    .cinder-timeline[data-cinder-variant='list']
+      .cinder-timeline-item__header
+      .cinder-timeline-item__time {
+      white-space: nowrap;
+    }
+
+    /* Two actions (a note over its button) stack at the inline end, so neither squeezes the date. */
+    .cinder-timeline[data-cinder-variant='list']
+      .cinder-timeline-item__actions:has(> :nth-child(2)) {
+      flex-direction: column;
+      align-items: flex-end;
+      gap: var(--cinder-space-1);
+    }
+
+    .cinder-timeline[data-cinder-variant='list'][data-cinder-orientation='vertical']
+      > .cinder-timeline-item
+      > .cinder-timeline-item__run
+      > .cinder-stacked-list-item
+      > .cinder-stacked-list-item__layout {
+      grid-template-columns: minmax(0, 1fr) auto;
+      grid-template-areas:
+        'title trailing'
+        'status status'
+        'line line';
+    }
+
+    .cinder-timeline[data-cinder-variant='list'][data-cinder-orientation='vertical']
+      > .cinder-timeline-item
+      > .cinder-timeline-item__run
+      .cinder-stacked-list-item__status:has(> .cinder-status-dot) {
+      margin-inline-start: 0;
+    }
+  }
 }

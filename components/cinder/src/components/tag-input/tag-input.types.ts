@@ -44,6 +44,8 @@ export type TagInputProps = SupportedInputAttributes & {
   readonly?: boolean;
   /** Hidden input name used for native form submission. */
   name?: string;
+  /** On a phone (below 640px of viewport) draws the field flat on its surface: no box, one hairline under it, in the accent colour while it has focus, so a field in a card is not a box inside a box. A wider viewport keeps the box. */
+  flat?: boolean;
   /** Additional class merged onto the root element. */
   class?: string;
   /** Fires whenever a commit or removal requests a new tag list. */
@@ -89,6 +91,8 @@ export interface TagInputSchemaProps {
   disabled?: boolean;
   /** Hidden input name used for native form submission; one hidden field is rendered per tag. */
   name?: string;
+  /** On a phone (below 640px of viewport) draws the field flat on its surface: no box, one hairline under it, in the accent colour while it has focus, so a field in a card is not a box inside a box. A wider viewport keeps the box. */
+  flat?: boolean;
   /** Additional class merged onto the root element. */
   class?: string;
   /** Accessible label applied when no labelled-by chain is present. */

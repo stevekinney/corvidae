@@ -32,7 +32,6 @@
   import { getPlugins } from '~/src/lib/host-plugins.ts';
   import { hookPath } from '~/src/lib/identifier-paths.ts';
   import { keyedByOccurrence } from '~/src/lib/list-keys.ts';
-  import { phoneViewport } from '~/src/lib/phone-viewport.svelte.ts';
   import { queryKeys } from '~/src/lib/query.ts';
   import { router } from '~/src/lib/router.svelte.ts';
   import { HOOKS_COPY } from './hook-copy.ts';
@@ -169,7 +168,7 @@
         {#snippet meta()}
           {#if text.line !== ''}
             <span class="ib-hooks__line">
-              {#if showEventCodes && !phoneViewport.current}
+              {#if showEventCodes}
                 {#each keyedByOccurrence(hook.events, (event) => event) as { key, item: event }, index (key)}
                   {#if index > 0},
                   {/if}<code class="ib-hooks__event">{event}</code>

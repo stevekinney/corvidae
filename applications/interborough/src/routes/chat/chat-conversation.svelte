@@ -2817,6 +2817,7 @@
           titleLines={1}
           headingLevel={1}
           narrowActions="beside-status"
+          narrowTitle="visually-hidden"
           {...context.data?.parentContextId ? { description: details } : {}}
           {...gone ? {} : { actions: headerActions }}
           {...gone || chatStatus === undefined ? {} : { status: headerStatus }}

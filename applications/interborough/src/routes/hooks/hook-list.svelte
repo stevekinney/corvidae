@@ -22,6 +22,7 @@
   import {
     Banner,
     Button,
+    EdgeToEdgeList,
     EmptyState,
     ErrorState,
     FilterBar,
@@ -300,9 +301,9 @@
             {#snippet icon()}<Search aria-hidden="true" />{/snippet}
           </EmptyState>
         {:else}
-          <div class="ib-records__phone-wide-list">
+          <EdgeToEdgeList gutter="var(--weft-outlet-gutter)">
             <HookRows hooks={visible} />
-          </div>
+          </EdgeToEdgeList>
         {/if}
       {/if}
     </StaleRegion>

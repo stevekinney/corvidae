@@ -1246,7 +1246,9 @@ test.describe('Settings › Plugins', () => {
 
 test.describe('COR-2886 phone Plugins', () => {
   test.use({ viewport: { width: 320, height: 640 }, hasTouch: true });
-  test('shows four first-open rows and discloses the pending restart', async ({ page }) => {
+  test('shows its first rows under the pending restart notice, and discloses its detail', async ({
+    page,
+  }) => {
     await page.goto(`${E2E_SHOWCASE_URL}${ROUTE}`);
     await expect(row(page, 'inspectors')).toBeVisible();
     const notice = page.getByTestId('settings-restart-summary');
@@ -1258,9 +1260,10 @@ test.describe('COR-2886 phone Plugins', () => {
     ).toBeVisible();
     await expect(summary).toHaveText('1 change waits for a restart');
     await expect(summary).toBeInViewport({ ratio: 1 });
+    // The notice keeps its two actions on one row under a one-line summary; the detail is closed.
     await expect(notice).not.toHaveAttribute('open');
-    await expect(revert).toBeHidden();
-    await expect(restart).toBeHidden();
+    await expect(revert).toBeVisible();
+    await expect(restart).toBeVisible();
     await expect(page.getByRole('navigation', { name: 'Main tabs', exact: true })).toBeVisible();
     const measurement = await page.evaluate(() => {
       const rectangle = (element: Element) => {
@@ -1310,8 +1313,9 @@ test.describe('COR-2886 phone Plugins', () => {
     expect(measurement.scrollY).toBe(0);
     expect(measurement.outletScrollTop).toBe(0);
     expect(measurement.horizontalOverflow).toBe(false);
-    expect(measurement.fullyVisible).toBeGreaterThanOrEqual(4);
-    for (const row of measurement.rows.slice(0, 4)) {
+    // The list scrolls; no fixed number of rows has to fit above the tab bar (owner, 2026-12-02).
+    expect(measurement.fullyVisible).toBeGreaterThanOrEqual(2);
+    for (const row of measurement.rows.slice(0, 2)) {
       expect(row.height).toBeGreaterThanOrEqual(62.89);
     }
     await captureForDesignReview(page, {

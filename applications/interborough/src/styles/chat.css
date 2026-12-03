@@ -196,31 +196,6 @@
   }
 }
 
-/* On compact phones the breadcrumb already names the conversation. Keep the heading available
- * to assistive technology and leave the visible band to the status and actions. */
-@media (max-width: 360px) {
-  .weft-chat-heading h1 {
-    position: absolute;
-    inline-size: 1px;
-    block-size: 1px;
-    clip-path: inset(50%);
-  }
-
-  /* With no visible title the status shares the one row with the More menu: Cinder's one-line
-   * title layout leaves the title's row (and its 44px menu button) to the menu alone and puts the
-   * status on a second row, which was a faded empty band over a lone badge. */
-  .weft-chat-heading.cinder-page-header[data-cinder-narrow-actions='beside-status'][data-cinder-title-lines='1']
-    .cinder-page-header__status {
-    grid-column: 1;
-    grid-row: 1;
-  }
-
-  .weft-chat-heading.cinder-page-header[data-cinder-narrow-actions='beside-status'][data-cinder-title-lines='1']
-    .cinder-page-header__description {
-    grid-row: 2;
-  }
-}
-
 .weft-chat-approval__title,
 .weft-chat-approval__message {
   margin: 0;
@@ -342,13 +317,6 @@
   block-size: max(28rem, 100%);
   min-inline-size: 0;
   overflow: hidden;
-}
-
-/* When the list is the page (no chat open beside it: a phone, or the list alone) its title is the
- * page's heading, drawn as every other page's is. Beside an open chat it stays the pane's own h2. */
-.ib-chats h1.cinder-section-heading__title {
-  font-size: var(--cinder-text-page-title);
-  letter-spacing: var(--cinder-tracking-display);
 }
 
 /* A new chat that cannot work yet: why, and the missing step, centred where the composer would be. */

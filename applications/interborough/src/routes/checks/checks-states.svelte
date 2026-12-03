@@ -20,7 +20,7 @@
    * line says it is taking longer than usual, with Cancel. Cancel stops the read and replaces the
    * rows with "Loading canceled", a neutral state that says nothing is missing and offers Try again.
    */
-  import { ErrorState, Skeleton } from '@lostgradient/cinder';
+  import { EdgeToEdgeList, ErrorState, Skeleton } from '@lostgradient/cinder';
 
   import { CHECKS_COPY } from '~/src/application/copy/checks.ts';
   import { RETRY_LABEL } from '~/src/application/copy/views.ts';
@@ -48,7 +48,7 @@
     {onRetry}
   />
 {:else}
-  <div class="ib-records__phone-wide-list">
+  <EdgeToEdgeList gutter="var(--weft-outlet-gutter)">
     <Skeleton
       variant="list"
       rows={5}
@@ -59,5 +59,5 @@
       label={CHECKS_COPY.loading}
       {onCancel}
     />
-  </div>
+  </EdgeToEdgeList>
 {/if}

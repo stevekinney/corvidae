@@ -103,7 +103,7 @@ The list wraps unbroken values (an identifier) anywhere by default, and `Stacked
 This component does not declare any local CSS variables.
 <!-- generated:variables:end -->
 
-`--cinder-data-list-inline-inset` is a public custom property you set on the list or an ancestor. It insets a status-first row's content, a group header, the row hairline and the insertion strip from the list's inline edges; its default is `var(--cinder-space-3-5)`. A page that runs its list edge to edge on a phone sets it to its own gutter, so row text stays on the page's left edge while the hairlines reach the screen edges. The `Skeleton` list placeholder reads it too.
+`--cinder-data-list-inline-inset` is the custom property `DataList` reads; Cinder sets it, and an application never does. It insets a status-first row's content, a group header, the row hairline and the insertion strip from the list's inline edges; its default is `var(--cinder-space-3-5)`. `EdgeToEdgeList` sets it to the page's gutter on a phone, so row text stays on the page's left edge while the hairlines reach the screen edges. The `Skeleton` list placeholder and a `ListDetail`'s Back row read it too.
 
 ## Subcomponents
 

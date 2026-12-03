@@ -28,6 +28,7 @@
     Banner,
     Button,
     DataList,
+    EdgeToEdgeList,
     EmptyState,
     ErrorState,
     FilterBar,
@@ -359,7 +360,7 @@
           {#snippet icon()}<Search aria-hidden="true" />{/snippet}
         </EmptyState>
       {:else}
-        <div class="ib-records__phone-wide-list">
+        <EdgeToEdgeList gutter="var(--weft-outlet-gutter)">
           <DataList
             items={visibleRows}
             key={rowKey}
@@ -370,7 +371,7 @@
               <GoalListRow {row} agent={agentLabel(row.agentName)} {zone} {phone} />
             {/snippet}
           </DataList>
-        </div>
+        </EdgeToEdgeList>
       {/if}
     {/if}
   </StaleRegion>

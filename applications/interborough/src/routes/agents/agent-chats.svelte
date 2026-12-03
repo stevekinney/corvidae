@@ -19,6 +19,7 @@
   import {
     Button,
     DataList,
+    EdgeToEdgeList,
     EmptyState,
     FilterBar,
     StackedListItem,
@@ -275,7 +276,7 @@
         </EmptyState>
       {/if}
     {:else if rows.length > 0}
-      <div class="ib-records__phone-wide-list" data-testid="agent-chats-list">
+      <EdgeToEdgeList gutter="var(--weft-outlet-gutter)" data-testid="agent-chats-list">
         <DataList
           items={rows}
           key={(row: SessionRow) => row.id}
@@ -305,7 +306,7 @@
             </StackedListItem>
           {/snippet}
         </DataList>
-      </div>
+      </EdgeToEdgeList>
       {#if sessions.hasNextPage}
         <div>
           <Button

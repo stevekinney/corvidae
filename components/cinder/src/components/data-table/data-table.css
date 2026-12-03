@@ -82,6 +82,12 @@
  * Group rows, row messages and the footer: rows that span the table.
  * ---------------------------------------- */
 
+  /* The group row's cell carries the inset, so the row takes none from a frame around the table. */
+  .cinder-data-table__group-row {
+    --_cinder-table-row-inset-start: 0px;
+    --_cinder-table-row-inset-end: var(--cinder-space-2);
+  }
+
   .cinder-data-table__group-cell {
     padding-block: var(--cinder-space-2);
     padding-inline: var(--cinder-space-3);

@@ -21,6 +21,7 @@
   import {
     AccessGate,
     DataList,
+    EdgeToEdgeList,
     ErrorState,
     Section,
     Skeleton,
@@ -193,7 +194,7 @@
 {:else if view.kind === 'rows'}
   <Section title={copy.heading} description={view.description} data-section="run-hooks">
     {#if rows.length > 0}
-      <div class="ib-records__phone-wide-list">
+      <EdgeToEdgeList gutter="var(--weft-outlet-gutter)">
         <DataList
           items={rows}
           key={(entry: RunHookRow) => entry.key}
@@ -204,7 +205,7 @@
             {@render row(entry)}
           {/snippet}
         </DataList>
-      </div>
+      </EdgeToEdgeList>
     {/if}
   </Section>
 {/if}

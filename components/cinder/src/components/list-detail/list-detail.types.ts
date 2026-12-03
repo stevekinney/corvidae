@@ -203,7 +203,9 @@ export type ListDetailProps<T> = Omit<HTMLAttributes<HTMLDivElement>, 'children'
    */
   flushDetail?: boolean;
   /**
-   * Removes the list pane's inline padding, for a list that sits flush with its containing page.
+   * Removes the list pane's inline padding, for a list that sits flush with its containing page. The
+   * header also takes a tighter block step, the panels draw no side hairline, and below the push
+   * breakpoint the Back button's arrow starts on the pane's edge.
    * @default false
    */
   flushList?: boolean;

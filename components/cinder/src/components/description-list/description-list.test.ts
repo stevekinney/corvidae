@@ -556,3 +556,24 @@ describe('DescriptionList grid variant', () => {
     );
   });
 });
+
+describe('DescriptionList sideBySide', () => {
+  const items = [{ term: 'Cause', definition: 'Timeout' }];
+
+  test('marks a two-column list, and not one that is also stacked', () => {
+    const marked = render(DescriptionList, { items, variant: 'two-column', sideBySide: true });
+    expect(marked.container.querySelector('dl')?.hasAttribute('data-cinder-side-by-side')).toBe(
+      true,
+    );
+    cleanup();
+    const stacked = render(DescriptionList, {
+      items,
+      variant: 'two-column',
+      sideBySide: true,
+      stack: true,
+    });
+    expect(stacked.container.querySelector('dl')?.hasAttribute('data-cinder-side-by-side')).toBe(
+      false,
+    );
+  });
+});

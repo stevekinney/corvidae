@@ -10,6 +10,13 @@
     background: var(--_cinder-chart-background, transparent);
   }
 
+  /* An aligned statistic is a subgrid item: its label, value and caption sit on three tracks of the
+   * parent grid, which are shared with the statistic beside it. Its own row gap still applies. */
+  .cinder-statistic[data-cinder-aligned] {
+    grid-row: span 3;
+    grid-template-rows: subgrid;
+  }
+
   .cinder-statistic[data-cinder-has-icon] {
     grid-template-columns: auto 1fr;
     column-gap: var(--cinder-statistic-column-gap, var(--cinder-space-3, 0.75rem));

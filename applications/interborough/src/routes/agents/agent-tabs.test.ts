@@ -192,7 +192,7 @@ describe('the Chats tab', () => {
     expect(rows[1]?.textContent).toContain('Running');
     expect(rows[2]?.textContent).toContain('Done');
     // On a phone the list runs edge to edge on the shared mechanism, not in a second gutter.
-    expect(rows[0]?.closest('.ib-records__phone-wide-list')).not.toBeNull();
+    expect(rows[0]?.closest('.cinder-edge-to-edge-list')).not.toBeNull();
   });
 
   test('says an agent with no chats has none, with New chat as the action', async () => {

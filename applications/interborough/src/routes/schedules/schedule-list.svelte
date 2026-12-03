@@ -28,6 +28,7 @@
     formatTimeZoneLabel,
     PageHeader,
     DataList,
+    EdgeToEdgeList,
     StaleRegion,
     type AppliedFilter,
     type FacetDefinition,
@@ -465,7 +466,7 @@
           {#snippet icon()}<Search aria-hidden="true" />{/snippet}
         </EmptyState>
       {:else}
-        <div class="ib-records__phone-wide-list">
+        <EdgeToEdgeList gutter="var(--weft-outlet-gutter)">
           <DataList
             items={visibleRows}
             key={rowKey}
@@ -476,7 +477,7 @@
               <ScheduleListRow {row} {phone} {waitingRunIds} />
             {/snippet}
           </DataList>
-        </div>
+        </EdgeToEdgeList>
       {/if}
     {/if}
   </StaleRegion>

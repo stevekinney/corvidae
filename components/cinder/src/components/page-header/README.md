@@ -204,6 +204,7 @@ Below 720px of the hero's own width the focal value comes first and the copy fol
 | `headingLevel` | `1` \| `2` \| `3` \| `4` \| `5` \| `6` | no | `1` | Heading level for the title element. Defaults to `1`. |
 | `inset` | `boolean` | no | `false` | Insets the header with padding around it. Off by default: the header is flush with the content beneath it, so its title lines up with that content. Pass it where the header should sit in from the edge of its container. |
 | `narrowActions` | `"own-row"` \| `"beside-status"` | no | `"own-row"` | Where the actions go in a narrow header (a phone): `own-row` on a row of their own under the title and the status, or `beside-status` at the inline end of the status's row. |
+| `narrowTitle` | `"visible"` \| `"visually-hidden"` | no | `"visible"` | How the title is drawn in a compact header (21rem wide or less): `visible`, or `visually-hidden` to give its row to the status and the actions while keeping the heading for assistive technology. |
 | `overflowLabel` | `string` | no | `"More actions"` | The accessible name of the overflow menu button. |
 | `statusPlacement` | `"inline"` \| `"below"` | no | `"below"` | Where `status` sits: `inline` beside the title on its first line, or `below` the title. |
 | `title` | `string` | yes | — | Page-level heading text rendered inside the `headingLevel` heading; the runtime API also accepts a template-only snippet. |

@@ -31,6 +31,7 @@
     disabled,
     readonly = false,
     name,
+    flat = false,
     class: className,
     oninput: consumerInput,
     onkeydown: consumerKeyDown,
@@ -473,6 +474,7 @@
   class={classNames('cinder-tag-input', className)}
   data-disabled={field.disabled ? '' : undefined}
   data-invalid={isInvalid ? '' : undefined}
+  data-cinder-flat={flat ? '' : undefined}
 >
   <div class="cinder-tag-input__control" data-disabled={field.disabled ? '' : undefined}>
     <!-- Committed tags are confirmed VALUES with a per-item "remove" command,

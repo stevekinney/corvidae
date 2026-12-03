@@ -8,7 +8,7 @@
    * with the switch worded Active. An agent with none shows the empty state naming it, whose New
    * hook is secondary too (board PageAgent, rows 38s, 38t and 39q; sweep S51).
    */
-  import { Button, EmptyState } from '@lostgradient/cinder';
+  import { Button, EdgeToEdgeList, EmptyState } from '@lostgradient/cinder';
   import { Plus } from '@lucide/svelte';
   import { createQuery } from '@tanstack/svelte-query';
 
@@ -81,9 +81,9 @@
         <p class="ib-agent-hooks__line">{copy.intro(name)}</p>
         {@render newHook()}
       </div>
-      <div class="ib-records__phone-wide-list">
+      <EdgeToEdgeList gutter="var(--weft-outlet-gutter)">
         <HookRows hooks={hooks.data} showEventCodes />
-      </div>
+      </EdgeToEdgeList>
     {/if}
   </div>
 </AgentTabState>

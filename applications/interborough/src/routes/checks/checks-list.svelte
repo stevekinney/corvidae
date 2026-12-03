@@ -23,6 +23,7 @@
   import {
     Button,
     DataList,
+    EdgeToEdgeList,
     EmptyState,
     ErrorState,
     FilterBar,
@@ -329,7 +330,7 @@
           onClearFilters={clearFilters}
         />
       {:else}
-        <div class="ib-checks__list ib-records__phone-wide-list">
+        <EdgeToEdgeList gutter="var(--weft-outlet-gutter)" class="ib-checks__list">
           <DataList
             items={rows}
             key={checkKey}
@@ -351,7 +352,7 @@
               onLoadMore={loadMore}
             />
           {/if}
-        </div>
+        </EdgeToEdgeList>
       {/if}
     {/if}
   </StaleRegion>

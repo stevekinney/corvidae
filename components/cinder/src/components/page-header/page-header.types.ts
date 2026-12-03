@@ -14,6 +14,12 @@ export type PageHeaderStatusPlacement = 'inline' | 'below';
 export type PageHeaderNarrowActions = 'own-row' | 'beside-status';
 
 /**
+ * How a compact phone's header draws its title: `visible`, or `visually-hidden`, which keeps the
+ * heading for assistive technology and gives its row to the status and the actions.
+ */
+export type PageHeaderNarrowTitle = 'visible' | 'visually-hidden';
+
+/**
  * The header's layout. `default` is the page title beside its actions. `large` sets the title at
  * the large page-title size and, once it scrolls away, shows it at the default size in a sticky
  * bar. `hero` is a full-bleed band: an eyebrow, a display title, facts and actions beneath the
@@ -215,6 +221,14 @@ export type PageHeaderProps = Omit<
    */
   narrowActions?: PageHeaderNarrowActions;
   /**
+   * How the title is drawn in a compact header (21rem wide or less, a 360px phone). `visually-hidden` keeps the
+   * heading in the document outline and for assistive technology and gives its row to the status
+   * and the actions, for a page whose title another element, such as a breadcrumb, already shows.
+   * With `narrowActions="beside-status"` the status then shares the first row with the actions.
+   * @default "visible"
+   */
+  narrowTitle?: PageHeaderNarrowTitle;
+  /**
    * The title's plain text, for the tooltip that shows the full title when it is cut off, when
    * `title` is a snippet. A string `title` is used as it is.
    */
@@ -298,6 +312,12 @@ export interface PageHeaderSchemaProps {
    * @default "own-row"
    */
   narrowActions?: PageHeaderNarrowActions;
+  /**
+   * How the title is drawn in a compact header (21rem wide or less): `visible`, or `visually-hidden`
+   * to give its row to the status and the actions while keeping the heading for assistive technology.
+   * @default "visible"
+   */
+  narrowTitle?: PageHeaderNarrowTitle;
   /**
    * The accessible name of the overflow menu button.
    * @default "More actions"

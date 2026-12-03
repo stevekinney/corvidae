@@ -182,6 +182,16 @@
     .cinder-filter-bar:not([data-cinder-collapsible]) .cinder-filter-bar__row {
       flex-direction: column;
       align-items: stretch;
+      gap: var(--cinder-space-3);
+    }
+
+    /* A field a facet holds (an input, a tag field, a select) fills the facet, so every control in
+     * the column is one width. */
+    .cinder-filter-bar:not([data-cinder-collapsible])
+      .cinder-filter-bar__facet
+      > :is(.cinder-form-field, .cinder-tag-input) {
+      inline-size: 100%;
+      max-inline-size: none;
     }
 
     .cinder-filter-bar:not([data-cinder-collapsible]) .cinder-filter-bar__row > * {

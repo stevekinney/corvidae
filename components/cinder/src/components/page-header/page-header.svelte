@@ -56,6 +56,7 @@
     status,
     statusPlacement = 'below',
     narrowActions = 'own-row',
+    narrowTitle = 'visible',
     titleText,
     titleLines = 2,
     class: className,
@@ -342,6 +343,7 @@
   data-cinder-regular-actions={!useCompactActions && !hero ? '' : undefined}
   data-cinder-narrow-actions={narrowActions === 'beside-status' ? 'beside-status' : undefined}
   data-cinder-title-lines={titleLines === 1 ? '1' : undefined}
+  data-cinder-narrow-title={narrowTitle === 'visually-hidden' ? 'visually-hidden' : undefined}
   data-cinder-variant={resolvedVariant === 'default' ? undefined : resolvedVariant}
   data-cinder-tone={hero ? resolvedTone : undefined}
   data-theme={darkBand ? 'dark' : undefined}

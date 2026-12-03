@@ -758,12 +758,6 @@
     .ib-audit__footer {
       display: none;
     }
-
-    /* An event's heading and rows keep the card's own padding, like the day header above them. */
-    .ib-audit__frame
-      :global(.cinder-table__body .cinder-table__row:not(.cinder-data-table__group-row)) {
-      padding-inline: var(--cinder-space-3);
-    }
   }
 
   /* While Export reads the log: the spinner and its words, with Cancel beside them. */

@@ -27,6 +27,7 @@
     Button,
     Card,
     DataList,
+    EdgeToEdgeList,
     EmptyState,
     ErrorState,
     FilterBar,
@@ -399,7 +400,7 @@
               </h2>
               <span class="ib-agents__sorted">{AGENTS_COPY.groups.sortedBy}</span>
             </div>
-            <div class="ib-records__phone-wide-list">
+            <EdgeToEdgeList gutter="var(--weft-outlet-gutter)">
               <DataList
                 items={matchedAvailable}
                 key={(row) => row.id}
@@ -410,7 +411,7 @@
                   {@render agentRow(row)}
                 {/snippet}
               </DataList>
-            </div>
+            </EdgeToEdgeList>
           </section>
         {:else if matchedAvailable.length > 0}
           <Card
@@ -455,8 +456,9 @@
         {#if shownHeld.length > 0}
           <!-- A phone has no group header: each held-back row says why and carries its own Enable and restart. -->
           {#if phone}
-            <div
-              class="ib-agents__plain ib-records__phone-wide-list"
+            <EdgeToEdgeList
+              gutter="var(--weft-outlet-gutter)"
+              class="ib-agents__plain"
               data-testid="agents-unavailable"
             >
               <DataList
@@ -469,7 +471,7 @@
                   {@render agentRow(row)}
                 {/snippet}
               </DataList>
-            </div>
+            </EdgeToEdgeList>
           {:else}
             <Card
               title={AGENTS_COPY.groups.unavailableCount(shownHeld.length)}

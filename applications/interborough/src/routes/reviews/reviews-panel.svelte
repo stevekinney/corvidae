@@ -18,6 +18,7 @@
 
   import {
     Button,
+    EdgeToEdgeList,
     formatCompactAge,
     formatDateTime,
     Link,
@@ -590,7 +591,7 @@
 {:else if phase !== 'failed'}
   <!-- The host is measured, so the frame below can follow the page once ListDetail shows one pane
        at a time (below its `pushBelow`, 600px of its own width, the frame's width): reviews.css. -->
-  <div class="ib-reviews__frame-host ib-records__phone-wide-list">
+  <EdgeToEdgeList gutter="var(--weft-outlet-gutter)" class="ib-reviews__frame-host">
     <!-- svelte-ignore a11y_no_static_element_interactions -->
     <div
       class="ib-reviews__frame"
@@ -759,5 +760,5 @@
         {/snippet}
       </ListDetail>
     </div>
-  </div>
+  </EdgeToEdgeList>
 {/if}

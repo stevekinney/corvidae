@@ -60,8 +60,15 @@
     border-block-end: 1px solid var(--cinder-border-muted);
   }
 
+  /* A flush list is the page itself: its header keeps no inline padding and a tighter block step,
+   * and the panels draw no side hairline, so the list starts at the page's own edge. */
   .cinder-list-detail[data-cinder-flush-list] .cinder-list-detail__header {
+    padding-block: var(--cinder-space-3);
     padding-inline: 0;
+  }
+
+  .cinder-list-detail[data-cinder-flush-list] .cinder-list-detail__panels::after {
+    border-inline: 0;
   }
 
   /* A ghost text button in the header draws at the compact height, but keeps the side padding of
@@ -347,6 +354,23 @@
     border-block-end: 1px solid var(--cinder-border-muted);
   }
 
+  /* One pane at a time: the Back button's arrow starts on the list's own inline inset, the edge the
+   * rows' text starts on (`--cinder-data-list-inline-inset`, which an EdgeToEdgeList sets to the
+   * page's gutter). The button's own side padding is pulled back so its arrow, not its hit area,
+   * sits there. A flush list has no inset of its own, so the arrow sits on the pane's edge. */
+  .cinder-list-detail[data-cinder-layout='stacked'] .cinder-list-detail__back {
+    padding-inline: var(--cinder-data-list-inline-inset, var(--cinder-space-3)) 0;
+  }
+
+  .cinder-list-detail[data-cinder-layout='stacked'][data-cinder-flush-list]
+    .cinder-list-detail__back {
+    padding-inline: var(--cinder-data-list-inline-inset, 0px) 0;
+  }
+
+  .cinder-list-detail[data-cinder-layout='stacked'] .cinder-list-detail__back .cinder-button {
+    margin-inline-start: calc(-1 * var(--cinder-button-padding-x-sm));
+  }
+
   /* The detail pane keeps its own inset, so a detail view needs no compensating padding of its
    * own. A view that bleeds edge to edge (a table, a code frame) sets
    * `flushDetail`, or `--cinder-list-detail-detail-padding: 0` on an ancestor outside Interborough. */
@@ -366,6 +390,14 @@
   .cinder-list-detail__rows .cinder-table-scroll {
     border: 0;
     border-radius: 0;
+  }
+
+  /* One pane at a time, a fitted table's rows are a plain list that keeps its content on the page's
+   * edge. Inside this pane's frame they keep the pane's own inset instead, like the day heading
+   * above them. */
+  .cinder-list-detail[data-cinder-layout='stacked'] .cinder-list-detail__rows {
+    --_cinder-table-row-inset-start: var(--cinder-space-3);
+    --_cinder-table-row-inset-end: var(--cinder-space-3);
   }
 
   /* The loading placeholder for the list pane draws its own rows and keeps the pane's width. */

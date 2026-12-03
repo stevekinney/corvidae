@@ -678,6 +678,27 @@ describe('PageHeader narrowActions (COR-2327 B2)', () => {
     );
   });
 
+  test('narrowTitle visually-hidden marks the header and only then hides the title in a compact header', () => {
+    const marked = render(PageHeader, {
+      props: { title: 'Plan the week', narrowTitle: 'visually-hidden' },
+    });
+    expect(
+      marked.container
+        .querySelector('.cinder-page-header')
+        ?.getAttribute('data-cinder-narrow-title'),
+    ).toBe('visually-hidden');
+    const plain = render(PageHeader, { props: { title: 'Plan the week' } });
+    expect(
+      plain.container.querySelector('.cinder-page-header')?.hasAttribute('data-cinder-narrow-title'),
+    ).toBe(false);
+    const compact = stylesheet.slice(
+      stylesheet.indexOf('@container cinder-page-header (max-width: 21rem)'),
+    );
+    expect(compact).toMatch(
+      /\[data-cinder-narrow-title='visually-hidden'\] \.cinder-page-header__title \{[^}]*clip-path: inset\(50%\);/u,
+    );
+  });
+
   // COR-2438: in a narrow chat header the More menu sat on the status's line, 30px under the title.
   test('beside-status with a one-line title keeps the actions on the title line and the status under both', () => {
     const { container } = render(PageHeader, {

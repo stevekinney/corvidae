@@ -159,6 +159,14 @@ export type DescriptionListProps = Omit<HTMLAttributes<HTMLDListElement>, 'class
    */
   stack?: boolean;
   /**
+   * Keeps each term and its value on one line however narrow the list is, for a short list of
+   * facts (a cause and a count of tries) whose terms are one or two words. On a phone the term
+   * column is as wide as the longest term and the value takes the rest. Only the `two-column`
+   * variant stacks at narrow widths, so only it is affected; `stack` wins when both are set.
+   * @default false
+   */
+  sideBySide?: boolean;
+  /**
    * Keeps the tinted, rounded frame around the `fields` variant. The variant is flat by default, so
    * a record inside a pane or a card never draws a box inside a box; set this where the list stands
    * alone on the page canvas. While the list is narrower than 700px of its own width the frame takes

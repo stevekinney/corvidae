@@ -20,6 +20,7 @@
     items,
     variant = 'default',
     stack = false,
+    sideBySide = false,
     framed = false,
     class: className,
     actions,
@@ -112,6 +113,7 @@
   class={classNames('cinder-description-list', className)}
   data-cinder-variant={variant}
   data-cinder-stacked={stack || undefined}
+  data-cinder-side-by-side={(sideBySide && !stack) || undefined}
   data-cinder-framed={framed || undefined}
 >
   {#each items as item (item.id ?? item.term)}

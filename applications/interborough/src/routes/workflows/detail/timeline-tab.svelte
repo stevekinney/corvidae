@@ -621,14 +621,6 @@
     overflow: visible;
   }
 
-  .ib-steps-frame[data-phone] :global(.cinder-list-detail__back) {
-    padding-inline: 0;
-  }
-
-  .ib-steps-frame[data-phone] :global(.cinder-list-detail__back .cinder-button) {
-    margin-inline-start: calc(-1 * var(--cinder-button-padding-x-sm));
-  }
-
   .ib-steps-summary {
     display: flex;
     flex-wrap: wrap;

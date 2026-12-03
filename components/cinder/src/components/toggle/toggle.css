@@ -89,6 +89,14 @@
     gap: var(--cinder-space-3);
   }
 
+  /* On a phone the switch's touch-sized box already holds twelve pixels of air after its track, so
+ * the label sits straight after that box and not a further gap beyond it. */
+  @media (width < 640px) {
+    .cinder-toggle-field[data-cinder-description='below'] {
+      column-gap: 0;
+    }
+  }
+
   .cinder-toggle-field__text {
     display: flex;
     flex-direction: column;

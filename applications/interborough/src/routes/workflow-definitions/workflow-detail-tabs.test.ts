@@ -454,7 +454,7 @@ describe('starting a run', () => {
       root
         .querySelector('[data-run="agent-run-1"]')
         ?.closest('.ib-workflow-runs__list')
-        ?.classList.contains('ib-records__phone-wide-list'),
+        ?.classList.contains('cinder-edge-to-edge-list'),
     ).toBe(true);
   });
 });

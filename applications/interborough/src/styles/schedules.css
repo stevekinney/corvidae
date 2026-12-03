@@ -199,47 +199,6 @@
   font-size: var(--cinder-text-sm);
 }
 
-/* On a phone a run's date and what it says about itself stack, so the date is one line and "in 3
-   days" is one line, with Skip or Undo at the inline end. A past run's status drops under its date
-   so the date keeps the line, and its duration and chevron stay at the inline end. */
-@media (width < 640px) {
-  .ib-schedule-timeline .cinder-timeline-item__header {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 0;
-  }
-
-  .ib-schedule-timeline .cinder-timeline-item__header .cinder-timeline-item__time {
-    white-space: nowrap;
-  }
-
-  /* "Skipped" over Undo, both at the inline end, so neither squeezes the date. */
-  .ib-schedule-timeline .cinder-timeline-item__actions:has(.ib-schedule__skipped) {
-    flex-direction: column;
-    align-items: flex-end;
-    gap: var(--cinder-space-1);
-  }
-
-  .ib-schedule-timeline[data-cinder-variant='list'][data-cinder-orientation='vertical']
-    > .cinder-timeline-item
-    > .cinder-timeline-item__run
-    > .cinder-stacked-list-item
-    > .cinder-stacked-list-item__layout {
-    grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-areas:
-      'title trailing'
-      'status status'
-      'line line';
-  }
-
-  .ib-schedule-timeline[data-cinder-variant='list'][data-cinder-orientation='vertical']
-    > .cinder-timeline-item
-    > .cinder-timeline-item__run
-    .cinder-stacked-list-item__status:has(> .cinder-status-dot) {
-    margin-inline-start: 0;
-  }
-}
-
 /* Each fire the open band lists, under its "Run once now". */
 .ib-schedule__misses {
   display: flex;
@@ -480,12 +439,6 @@
   .ib-schedule-new__actions {
     align-items: center;
     margin-inline-start: 0;
-  }
-
-  /* The switch's touch-sized box already holds twelve pixels of air after its track, so its label
-     sits straight after the box and not a further gap beyond it. */
-  .ib-schedule-new .cinder-toggle-field[data-cinder-description='below'] {
-    column-gap: 0;
   }
 }
 
