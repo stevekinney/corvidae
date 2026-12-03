@@ -419,27 +419,21 @@ test('/workflows wraps the Order refund comma diagnostic onto a second line on a
   const problem = refund.getByTestId('workflow-problem');
   await expect(problem).toHaveText('order-refund.json, line 12: expected a comma.');
   const metrics = await problem.evaluate((element) => {
-    const meta = element.closest('.cinder-stacked-list-item__meta');
+    // On a phone this meta flows inline after the status, so line two is the box to measure.
     const line = element.closest('.cinder-stacked-list-item__line-two');
-    if (meta === null || line === null)
-      throw new Error('Expected the diagnostic in Cinder’s meta line.');
-    const metaStyle = getComputedStyle(meta);
+    if (line === null) throw new Error('Expected the diagnostic in Cinder’s second line.');
     return {
-      clientWidth: meta.clientWidth,
-      scrollWidth: meta.scrollWidth,
-      overflow: metaStyle.overflow,
-      textOverflow: metaStyle.textOverflow,
-      whiteSpace: metaStyle.whiteSpace,
-      lineHeight: Number.parseFloat(metaStyle.lineHeight),
-      height: meta.getBoundingClientRect().height,
+      clientWidth: line.clientWidth,
+      scrollWidth: line.scrollWidth,
+      // An inline element has one client rect for each line it is drawn on.
+      lines: new Set(Array.from(element.getClientRects(), (box) => Math.round(box.top))).size,
     };
   });
-  // On a phone the diagnostic takes up to two lines, so a short one reads whole instead of ending
-  // in a stub; past two lines it ends in an ellipsis.
+  // On a phone the diagnostic wraps onto a second line, so it reads whole instead of ending in a
+  // stub.
   expect(metrics.clientWidth).toBeGreaterThan(0);
   expect(metrics.scrollWidth).toBeLessThanOrEqual(metrics.clientWidth);
-  expect(metrics.overflow).toBe('hidden');
-  expect(metrics.height).toBeLessThanOrEqual(2 * metrics.lineHeight + 1);
+  expect(metrics.lines).toBe(2);
   await captureForDesignReview(page, {
     route: '/workflows',
     state: 'long invalid workflow diagnostic',

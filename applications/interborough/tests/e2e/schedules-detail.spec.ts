@@ -351,7 +351,8 @@ test('Weekly refund audit holds Run now off with its reason as its description, 
   await expect(main.getByTestId('schedule-status-line')).toContainText(
     'Runs Order refund with Tool runner every Monday at 11:00 AM.',
   );
-  await expect(main.locator('.cinder-page-header')).toContainText('Active');
+  // A schedule that will not start is held: the header says what it needs, not that it is on.
+  await expect(main.locator('.cinder-page-header')).toContainText('Needs attention');
   await expect(main.getByTestId('schedule-summary')).toContainText('Due ');
 
   await captureForDesignReview(page, {
@@ -580,7 +581,8 @@ for (const width of WIDTHS) {
     // The band finishes its sentence on a wide screen; a phone's band is only the count, and the
     // reason is on each fire it opens to.
     if (width >= 640) await expect(band).toContainText('while Interborough was off');
-    else await expect(band).not.toContainText('Interborough was off');
+    // The collapsed fires are in the same item, hidden, so only the drawn text is read.
+    else await expect(band).not.toContainText('Interborough was off', { useInnerText: true });
     const toggle = band.locator('button[aria-expanded]').first();
     await expect(toggle).toHaveAttribute('aria-expanded', 'false');
     await expect(list.locator('> li[data-cinder-kind="separator"]')).toHaveText(

@@ -266,6 +266,19 @@
   min-width: 0;
 }
 
+/* Only the identifier gives way: a shrunk wrapper let the copy button poke past the row. */
+.weft-workflows-table__id-line > :not(.weft-workflows-table__id) {
+  flex: none;
+}
+
+/* On a touch screen the copy button's 44px hit area reaches past its glyph; with the row's own end
+ * padding this keeps it inside the table, which would otherwise scroll sideways. */
+@media (any-pointer: coarse) {
+  .weft-workflows-table__id-line {
+    padding-inline-end: var(--cinder-space-2);
+  }
+}
+
 /* The run identifier is secondary text: monospace, shown whole, and broken only after a separator
  * (the markup puts a break opportunity after each), never cut in the middle. */
 .weft-workflows-table__id {

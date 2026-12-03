@@ -401,6 +401,32 @@ describe('Breadcrumbs maxVisible (sweep S18)', () => {
     }
   });
 
+  test('a cut current page folds the earlier ancestors and never its parent', async () => {
+    // happy-dom lays nothing out: only the current page ever reports a cut.
+    const scroll = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'scrollWidth');
+    Object.defineProperty(HTMLElement.prototype, 'scrollWidth', {
+      configurable: true,
+      get(this: HTMLElement) {
+        return this.matches('span.cinder-breadcrumbs__current') ? 200 : 0;
+      },
+    });
+    try {
+      for (const items of [deep, deep.slice(-2)]) {
+        const { container, unmount } = render(Breadcrumbs, { items });
+        await flushSync();
+        await Promise.resolve();
+        flushSync();
+        const links = [...container.querySelectorAll('.cinder-breadcrumbs__link')];
+        expect(links.map((link) => link.textContent?.trim())).toEqual(['Tool runner']);
+        unmount();
+      }
+    } finally {
+      if (scroll === undefined)
+        delete (HTMLElement.prototype as { scrollWidth?: number }).scrollWidth;
+      else Object.defineProperty(HTMLElement.prototype, 'scrollWidth', scroll);
+    }
+  });
+
   test('maxVisible of zero folds every ancestor, and a trail that fits folds none', () => {
     const none = render(Breadcrumbs, { items: deep, maxVisible: 0 });
     expect(none.container.querySelectorAll('.cinder-breadcrumbs__link')).toHaveLength(0);

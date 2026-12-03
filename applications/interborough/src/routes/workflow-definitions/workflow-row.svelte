@@ -34,7 +34,7 @@
       model.title.toLowerCase().replaceAll(/[^a-z0-9]/g, '') ===
         model.name.toLowerCase().replaceAll(/[^a-z0-9]/g, ''),
   );
-  /** Diagnostics stay normal inline text, so Cinder can apply its line-two ellipsis. */
+  /** Diagnostics stay normal inline text, which wraps so a diagnostic reads whole (`wrapMeta`). */
   const diagnostic = $derived(
     model.line.some(
       (part) => part.testId === 'workflow-problem' || part.testId === 'workflow-failure',

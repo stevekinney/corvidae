@@ -459,6 +459,18 @@
   overflow-wrap: anywhere;
 }
 
+/* The saved versions start one section space and a half step under the tab divider on a phone as on
+ * a desktop, so the panel keeps its top padding where a narrow tab bar would drop it (rows 62n to
+ * 62p). */
+.ib-workflow-history {
+  padding-block-start: var(--cinder-space-2);
+}
+
+/* A bar collapsed to a select keeps the one section space every other tab has under it. */
+[data-cinder-collapsed] > .ib-workflow-history {
+  padding-block-start: 0;
+}
+
 /* ── A workflow's Runs tab and its "⋯" menu ───────────────────────────────── */
 
 /* The Runs list's bar and rows, limited to one workflow, under the tabs. */

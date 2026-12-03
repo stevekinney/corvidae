@@ -42,6 +42,8 @@
     revert: SettingsRevert;
     /** Whether a save is in flight, which holds Revert back so it does not race the save. */
     saving?: boolean;
+    /** The style of Restart now in the wide notice; the compact phone notice always draws it primary. */
+    restartVariant?: 'primary' | 'secondary';
     /** Changes that are not settings, such as the plugins waiting for a restart, in the words a person reads them by. */
     extra?:
       | {
@@ -58,7 +60,17 @@
     back?: { readonly title: string; readonly text: string } | undefined;
   }
 
-  let { keys, snapshot, flow, revert, saving = false, extra, onRestart, back }: Props = $props();
+  let {
+    keys,
+    snapshot,
+    flow,
+    revert,
+    saving = false,
+    restartVariant = 'secondary',
+    extra,
+    onRestart,
+    back,
+  }: Props = $props();
 
   /** Every change that waits, in the words a person reads them by: the settings, then the rest. */
   const labels = $derived([...keys.map(settingLabel), ...(extra?.labels ?? [])]);
@@ -101,7 +113,7 @@
     {copy.revert(labels.length)}
   </Button>
   <Button
-    variant={collapsedLayout ? 'primary' : 'secondary'}
+    variant={collapsedLayout ? 'primary' : restartVariant}
     size="sm"
     disabled={flow.running || busy}
     onclick={() => (confirming = true)}

@@ -72,11 +72,8 @@
   const hiddenItems = $derived(items.slice(0, hiddenCount));
   const visibleItems = $derived(items.slice(hiddenCount));
 
-  function cutWords(trail: HTMLOListElement): boolean {
-    // The current page's popover trigger keeps one line by design: its full text is in the popover.
-    const crumbs = trail.querySelectorAll<HTMLElement>(
-      '.cinder-breadcrumbs__link-label, .cinder-breadcrumbs__link, span.cinder-breadcrumbs__current',
-    );
+  function cutWords(trail: HTMLOListElement, selector: string): boolean {
+    const crumbs = trail.querySelectorAll<HTMLElement>(selector);
     return [...crumbs].some((crumb) => crumb.scrollWidth > crumb.clientWidth + 1);
   }
 
@@ -94,7 +91,14 @@
     }
     const folded = measuredFold;
     if (folded >= items.length - 1) return;
-    if (cutWords(trail)) measuredFold = folded + 1;
+    // A cut current page folds the earlier ancestors, never its parent: it gives way before the
+    // parent does (it ends in an ellipsis). Its popover trigger keeps one line by design.
+    if (
+      cutWords(trail, '.cinder-breadcrumbs__link-label, .cinder-breadcrumbs__link') ||
+      (folded < items.length - 2 && cutWords(trail, 'span.cinder-breadcrumbs__current'))
+    ) {
+      measuredFold = folded + 1;
+    }
   });
   let overflowOpen = $state(false);
   let overflowTrigger = $state<HTMLButtonElement | null>(null);

@@ -201,6 +201,18 @@ describe('WorkflowTable', () => {
     expect(queryAllByRole('checkbox')).toHaveLength(0);
   });
 
+  test('a table that gains selection after mounting gives every row its checkbox cell', async () => {
+    const rows = [summary()];
+    const { container, rerender } = render(WorkflowTable, { props: { rows } });
+
+    await rerender({ rows, selectedIds: new Set<string>(), onSelectionChange: () => {} });
+
+    // A column with no cell in it shifts every column's width one place along.
+    const columns = container.querySelectorAll('col').length;
+    expect(container.querySelectorAll('thead th')).toHaveLength(columns);
+    expect(container.querySelectorAll('tbody tr > *')).toHaveLength(columns);
+  });
+
   test('selection checkboxes call onSelectionChange with the updated set', async () => {
     let latest: Set<string> | undefined;
     const { getAllByRole } = render(WorkflowTable, {

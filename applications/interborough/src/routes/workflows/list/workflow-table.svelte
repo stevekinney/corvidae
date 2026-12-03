@@ -120,107 +120,113 @@
 </script>
 
 <!-- Below its stack width the table stacks as flat rows (Cinder's `fit`): the name is the title. -->
-<Table caption="Workflows" selectable={selectionEnabled} fit class="weft-workflows-table">
-  <colgroup>
-    {#if selectionEnabled}<col style="width: 36px" />{/if}
-    <col style="width: 7rem" />
-    <col />
-    <col style="width: 10.25rem" />
-    <col style="width: 6.625rem" />
-    <col style="width: 6rem" />
-  </colgroup>
-  <Table.Header {allSelected} {someSelected} onSelectAll={toggleAll}>
-    <Table.Row>
-      <Table.HeaderCell label="Status">Status</Table.HeaderCell>
-      <Table.HeaderCell label="Type">Type</Table.HeaderCell>
-      <Table.HeaderCell label="Workflow ID">Workflow ID</Table.HeaderCell>
-      <Table.HeaderCell label="Revision">Revision</Table.HeaderCell>
-      <Table.HeaderCell label="Updated" align="right">Updated</Table.HeaderCell>
-    </Table.Row>
-  </Table.Header>
-  <Table.Body>
-    {#each rows as row (row.id)}
-      {@const selected = selectedIds?.has(row.id) ?? false}
-      {@const workflowOrigin = workflowOrigins?.get(row.id)}
-      {@const tags = (row.tags ?? []).filter((tag) => tag !== 'origin:agent-run')}
-      <Table.Row
-        {...recentlyChangedIds?.has(row.id) ? { class: 'weft-workflows-table__row--recent' } : {}}
-        {...selectionEnabled
-          ? {
-              selected,
-              selectionLabel: `Select workflow ${truncateId(row.id)}`,
-              onSelectedChange: (next: boolean) => toggleRow(row.id, next),
-            }
-          : {}}
-      >
-        <Table.Cell stack="status">
-          <StatusLabel word={workflowRunStatusWord(row.status)} />
-        </Table.Cell>
-        <Table.Cell as="th" clamp={false} class="weft-workflows-table__run-name">
-          <a
-            class="weft-workflows-table__run-link"
-            href={router.href(workflowRunPath(row.type, row.id))}>{row.type}</a
-          >
-          {#if tags.length > 0}
-            <span class="weft-workflows-table__tags">
-              {#each tags as tag (tag)}
-                <span class="weft-workflows-table__tag">{tag}</span>
-              {/each}
-            </span>
-          {/if}
-        </Table.Cell>
-        <Table.Cell>
-          <span class="weft-workflows-table__id-cell">
-            <span class="weft-workflows-table__id-line">
-              <code class="weft-workflows-table__id"
-                >{#each identifierParts(row.id) as part, index (index)}{part}<wbr />{/each}</code
-              >
-              <CopyButton value={row.id} label={`Copy workflow ID ${row.id}`} />
-            </span>
-            {#if workflowOrigin !== undefined}
-              <span class="weft-workflows-table__origin">
-                <span>
-                  <span class="weft-workflows-table__origin-label"
-                    >{STARTED_BY_LABELS['agent-run']}</span
-                  >, {workflowOrigin.agentId}
-                </span>
-                <a href={router.href(workflowDetailPath(workflowOrigin.runId))}>Calling run</a>
+<!-- Keyed: Cinder's rows read `selectable` once, as they mount, so a window widened from a phone's
+     would otherwise gain the checkbox column's width with no checkbox cell in it. -->
+{#key selectionEnabled}
+  <Table caption="Workflows" selectable={selectionEnabled} fit class="weft-workflows-table">
+    <colgroup>
+      {#if selectionEnabled}<col style="width: 36px" />{/if}
+      <col style="width: 7rem" />
+      <col />
+      <col style="width: 10.25rem" />
+      <col style="width: 6.625rem" />
+      <col style="width: 6rem" />
+    </colgroup>
+    <Table.Header {allSelected} {someSelected} onSelectAll={toggleAll}>
+      <Table.Row>
+        <Table.HeaderCell label="Status">Status</Table.HeaderCell>
+        <Table.HeaderCell label="Type">Type</Table.HeaderCell>
+        <Table.HeaderCell label="Workflow ID">Workflow ID</Table.HeaderCell>
+        <Table.HeaderCell label="Revision">Revision</Table.HeaderCell>
+        <Table.HeaderCell label="Updated" align="right">Updated</Table.HeaderCell>
+      </Table.Row>
+    </Table.Header>
+    <Table.Body>
+      {#each rows as row (row.id)}
+        {@const selected = selectedIds?.has(row.id) ?? false}
+        {@const workflowOrigin = workflowOrigins?.get(row.id)}
+        {@const tags = (row.tags ?? []).filter((tag) => tag !== 'origin:agent-run')}
+        <Table.Row
+          {...recentlyChangedIds?.has(row.id) ? { class: 'weft-workflows-table__row--recent' } : {}}
+          {...selectionEnabled
+            ? {
+                selected,
+                selectionLabel: `Select workflow ${truncateId(row.id)}`,
+                onSelectedChange: (next: boolean) => toggleRow(row.id, next),
+              }
+            : {}}
+        >
+          <Table.Cell stack="status">
+            <StatusLabel word={workflowRunStatusWord(row.status)} />
+          </Table.Cell>
+          <Table.Cell as="th" clamp={false} class="weft-workflows-table__run-name">
+            <a
+              class="weft-workflows-table__run-link"
+              href={router.href(workflowRunPath(row.type, row.id))}>{row.type}</a
+            >
+            {#if tags.length > 0}
+              <span class="weft-workflows-table__tags">
+                {#each tags as tag (tag)}
+                  <span class="weft-workflows-table__tag">{tag}</span>
+                {/each}
               </span>
             {/if}
-          </span>
-        </Table.Cell>
-        <Table.Cell>
-          {#if row.revision !== undefined}
-            <span class="weft-workflows-table__revision-cell">
-              <Tooltip
-                class="weft-workflows-table__revision-tooltip"
-                text={`Revision (exact executable artifact): ${row.revision}`}
-              >
-                <code class="weft-workflows-table__revision">{truncateRevision(row.revision)}</code>
-              </Tooltip>
-              {#if revisionComparison}
-                <RevisionComparisonBadge
-                  quiet
-                  comparison={revisionComparison(row.type, row.revision)}
-                />
+          </Table.Cell>
+          <Table.Cell>
+            <span class="weft-workflows-table__id-cell">
+              <span class="weft-workflows-table__id-line">
+                <code class="weft-workflows-table__id"
+                  >{#each identifierParts(row.id) as part, index (index)}{part}<wbr />{/each}</code
+                >
+                <CopyButton value={row.id} label={`Copy workflow ID ${row.id}`} />
+              </span>
+              {#if workflowOrigin !== undefined}
+                <span class="weft-workflows-table__origin">
+                  <span>
+                    <span class="weft-workflows-table__origin-label"
+                      >{STARTED_BY_LABELS['agent-run']}</span
+                    >, {workflowOrigin.agentId}
+                  </span>
+                  <a href={router.href(workflowDetailPath(workflowOrigin.runId))}>Calling run</a>
+                </span>
               {/if}
             </span>
-          {:else}
-            <Badge variant="neutral" size="xs">Unpinned</Badge>
-          {/if}
-        </Table.Cell>
-        <Table.Cell align="right" stack="end">
-          <span
-            class="weft-workflows-table__time"
-            title={`Updated ${new Date(row.updatedAt).toISOString()}. Created ${new Date(row.createdAt).toISOString()}.`}
-          >
-            {formatRelativeTime(row.updatedAt)}
-            <span class="weft-workflows-table__created"
-              >, created {formatRelativeTime(row.createdAt)}</span
+          </Table.Cell>
+          <Table.Cell>
+            {#if row.revision !== undefined}
+              <span class="weft-workflows-table__revision-cell">
+                <Tooltip
+                  class="weft-workflows-table__revision-tooltip"
+                  text={`Revision (exact executable artifact): ${row.revision}`}
+                >
+                  <code class="weft-workflows-table__revision"
+                    >{truncateRevision(row.revision)}</code
+                  >
+                </Tooltip>
+                {#if revisionComparison}
+                  <RevisionComparisonBadge
+                    quiet
+                    comparison={revisionComparison(row.type, row.revision)}
+                  />
+                {/if}
+              </span>
+            {:else}
+              <Badge variant="neutral" size="xs">Unpinned</Badge>
+            {/if}
+          </Table.Cell>
+          <Table.Cell align="right" stack="end">
+            <span
+              class="weft-workflows-table__time"
+              title={`Updated ${new Date(row.updatedAt).toISOString()}. Created ${new Date(row.createdAt).toISOString()}.`}
             >
-          </span>
-        </Table.Cell>
-      </Table.Row>
-    {/each}
-  </Table.Body>
-</Table>
+              {formatRelativeTime(row.updatedAt)}
+              <span class="weft-workflows-table__created"
+                >, created {formatRelativeTime(row.createdAt)}</span
+              >
+            </span>
+          </Table.Cell>
+        </Table.Row>
+      {/each}
+    </Table.Body>
+  </Table>
+{/key}

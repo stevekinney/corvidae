@@ -817,17 +817,24 @@
   const lastMessageId = $derived(transcript.lastMessageId);
   const rollbackBoundaryIndex = $derived(transcript.rollbackBoundaryIndex);
   const messageIndexById = $derived(transcript.messageIndexById);
-  // A message written in the same minute as the one after it draws no time: that one says it, so
-  // the time is said once (the minute is the first 16 characters of the ISO timestamp).
+  // A reply written in the same minute as the next reply of its turn draws no time when that one
+  // visibly says it (the minute is the first 16 characters of the ISO timestamp). The person's
+  // message always keeps its own. Narration, a tool row and a streaming reply draw no time of
+  // their own, so nothing is hidden in favour of them.
   function sharesTimeWithNext(message: Message): boolean {
-    if (typeof message.createdAt !== 'string' || message.toolCall !== undefined) return false;
+    if (message.role !== 'assistant' || message.toolCall !== undefined) return false;
+    if (typeof message.createdAt !== 'string') return false;
     const next = messages[(messageIndexById.get(message.id) ?? -2) + 1];
     return (
       next !== undefined &&
+      next.role === 'assistant' &&
+      !next.hidden &&
       next.toolCall === undefined &&
-      (next.role === 'user' || next.role === 'assistant') &&
       typeof next.createdAt === 'string' &&
-      next.createdAt.slice(0, 16) === message.createdAt.slice(0, 16)
+      next.createdAt.slice(0, 16) === message.createdAt.slice(0, 16) &&
+      assistantTextRoles.get(next.id) !== 'narration' &&
+      !(streaming && next.id === lastMessageId) &&
+      streamingState.messageId !== next.id
     );
   }
   // Regenerate rewrites the latest answer, so only the last assistant message offers it.
