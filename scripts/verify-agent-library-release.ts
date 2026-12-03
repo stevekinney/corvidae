@@ -181,6 +181,8 @@ const openRouterOutputLimitControl = `
     ok(isOpenRouterOutputLimitError(limited.result.error?.cause), mode + ' capped final is typed');
     strictEqual(limited.result.error.cause.nativeFinishReason, 'max_tokens', mode + ' capped final');
     deepStrictEqual(limited.notes, ['first'], mode + ' capped final');
+    // The discarded response's tokens still count toward the run, beside the tool round's.
+    strictEqual(limited.result.usage.completion, 24000, mode + ' capped final usage');
   }
 `;
 

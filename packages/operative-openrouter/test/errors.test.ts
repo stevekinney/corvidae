@@ -461,6 +461,8 @@ describe('a response stopped at the output-token limit, through an agent', () =>
       expect(error.retryable).toBe(false);
       expect(error.nativeFinishReason).toBe('max_tokens');
       expect(error.usage).toMatchObject({ completion: 12_000 });
+      // The discarded response's tokens still count toward the run, beside the tool round's.
+      expect(result.usage.completion).toBe(5 + 12_000);
       expect(notes).toEqual(['first']);
     });
 
