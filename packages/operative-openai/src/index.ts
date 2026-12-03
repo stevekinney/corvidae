@@ -28,6 +28,7 @@ export {
 export type { OpenAIRowsOptions } from './openai-catalog.ts';
 export { openaiProvider } from './openai-definition.ts';
 export type { OpenAIProviderConfiguration } from './openai-definition.ts';
+export { OpenAIOutputLimitError, isOpenAIOutputLimitError } from './openai-errors.ts';
 export { mapOpenAIMessage, mergeAssembledField } from './openai-parts.ts';
 export type { OpenAIMessageMapping } from './openai-parts.ts';
 export { toOpenAIResponseFormat } from './openai-response-format.ts';

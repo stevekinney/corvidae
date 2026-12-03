@@ -19,6 +19,7 @@ import {
   withInputLineage,
 } from '@lostgradient/operative/provider-kit';
 import { openAIRows, resolveOpenAIEffort, resolveOpenAIModel } from './openai-catalog.ts';
+import { OpenAIOutputLimitError, OUTPUT_LIMIT_FINISH_REASON } from './openai-errors.ts';
 import { mapOpenAIMessage, mergeAssembledField } from './openai-parts.ts';
 import { toOpenAIResponseFormat } from './openai-response-format.ts';
 import { assertChatCompletionsStop } from './openai-stop.ts';
@@ -63,6 +64,33 @@ function requireFunctionToolCalls(
     functionCalls.push(call);
   }
   return functionCalls;
+}
+
+/**
+ * Fails typed unless a response ended normally, before any of its text or tool calls is returned.
+ * Both factories call it once per response. The output limit keeps {@link OpenAIOutputLimitError}
+ * (COR-3028); every other abnormal end, a refusal included, is the shared stop error.
+ */
+function assertOpenAIStop(options: {
+  finishReason: string | null | undefined;
+  responseId: string | undefined;
+  refusal: unknown;
+  content: unknown;
+  usage: GenerateResponse['usage'];
+  toolCallCount: number;
+}): void {
+  const { finishReason, responseId, refusal, content, usage, toolCallCount } = options;
+  if (finishReason === OUTPUT_LIMIT_FINISH_REASON) {
+    throw new OpenAIOutputLimitError({ usage, responseId, toolCallCount });
+  }
+  assertChatCompletionsStop({
+    provider: 'openai',
+    finishReason,
+    refusal,
+    content,
+    usage,
+    toolCallCount,
+  });
 }
 
 /**
@@ -209,9 +237,9 @@ export function createOpenAIProvider(options: OpenAIProviderOptions): GenerateFu
       const choice = response.choices?.[0];
       // A response that did not end normally is discarded whole: its text may be cut short and its
       // tool calls may carry cut-off arguments, so none of it is returned or executed.
-      assertChatCompletionsStop({
-        provider: 'openai',
+      assertOpenAIStop({
         finishReason: choice?.finish_reason,
+        responseId: response.id,
         refusal: choice?.message.refusal,
         content: choice?.message.content,
         usage,
@@ -348,8 +376,9 @@ export function createOpenAIProviderStream(
       // completion once the stream has drained, so the two modes cannot disagree.
       const assembled: Record<string, unknown> = {};
       let textSequence = 0;
-      // The last non-null `finish_reason` a chunk carried.
+      // The last non-null `finish_reason` a chunk carried, and the id every chunk shares.
       let finishReason: string | undefined;
+      let responseId: string | undefined;
       const customToolCallIndexes = new Set<number>();
 
       // Track in-progress tool calls by index. `blockId` is the stable identity
@@ -362,6 +391,7 @@ export function createOpenAIProviderStream(
 
       for await (const chunk of stream) {
         if (context.signal?.aborted) break;
+        if (chunk.id !== undefined) responseId = chunk.id;
         const choice = chunk.choices[0];
 
         if (choice) {
@@ -485,12 +515,13 @@ export function createOpenAIProviderStream(
 
       // A stream that ended abnormally is discarded whole, before its tool-call arguments are
       // parsed: a capped stream's arguments are cut short, not malformed. A stream that never
-      // delivered a `finish_reason` was cut off, and ends the same way. An aborted stream is the
-      // caller's cancellation, not the provider's verdict.
+      // delivered a `finish_reason` was cut off, and ends the same way. The check waits for the
+      // drain because the billed usage arrives in a trailing chunk after the finish reason. An
+      // aborted stream is the caller's cancellation, not the provider's verdict.
       if (!context.signal?.aborted) {
-        assertChatCompletionsStop({
-          provider: 'openai',
+        assertOpenAIStop({
           finishReason,
+          responseId,
           refusal: assembled['refusal'],
           content: accumulatedText,
           usage,

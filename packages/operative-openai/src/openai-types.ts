@@ -126,6 +126,8 @@ export interface OpenAIClient {
  * Minimal shape of an OpenAI Chat Completion response.
  */
 export interface OpenAIChatCompletion {
+  /** The completion identifier. */
+  id?: string | undefined;
   /** An error the endpoint returned in a 200 body, in place of a completion. */
   error?: { message?: string | undefined; code?: number | string | undefined } | undefined;
   /** The generated choices; Operative reads the first. A 200 body that carries an `error` has none. */
@@ -188,6 +190,8 @@ export interface OpenAIProviderOptions extends BaseProviderOptions {
  * A single chunk from the OpenAI Chat Completions streaming API.
  */
 export interface OpenAIChatCompletionChunk {
+  /** The completion identifier every chunk of one stream shares. */
+  id?: string | undefined;
   /** An error a gateway puts in a chunk; the SDK throws it, a proxy may pass it through. */
   error?: { message?: string | undefined; code?: number | string | undefined } | undefined;
   /** The choice deltas this chunk carries; Operative reads the first. */

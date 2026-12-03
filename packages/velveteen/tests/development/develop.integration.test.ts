@@ -12,9 +12,10 @@ import {
 import { waitUntil } from "@lostgradient/testing/wait-until";
 import { afterAll, expect, test } from "bun:test";
 import { chromium } from "@playwright/test";
-import { mkdir, mkdtemp, readdir, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, rm, symlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { delimiter, join, resolve } from "node:path";
+import { searchPath } from "../../src/development/environment-configuration.ts";
 import { writeApplication } from "./application-fixture.ts";
 
 const framework = resolve(import.meta.dir, "../..");
@@ -34,10 +35,24 @@ await run(
 await writeApplication(directory, archive);
 await run([process.execPath, "install", "--ignore-scripts"], directory);
 
+// `bun --bun` and `[run] bun = true` put a `node` that is really Bun ahead of Node.
+const standIn = join(directory, "stand-in");
+await mkdir(standIn);
+await symlink(process.execPath, join(standIn, "node"));
+
 const progress = new HangGuardProgress();
 const session = spawnWithHangGuard(
   [join(directory, "node_modules/.bin/velveteen"), "dev", "--port", "0"],
-  { cwd: directory, stdout: "pipe", stderr: "pipe", progress },
+  {
+    cwd: directory,
+    env: {
+      ...process.env,
+      PATH: [standIn, searchPath()].join(delimiter),
+    },
+    stdout: "pipe",
+    stderr: "pipe",
+    progress,
+  },
 );
 let output = "";
 for (const stream of [session.stdout, session.stderr])
