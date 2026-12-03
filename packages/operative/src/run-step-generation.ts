@@ -445,6 +445,7 @@ export async function executeGeneration(
         // generated media part is admitted as a managed asset here, so no hook, event or row
         // below ever sees inline bytes.
         streamedRowId = streamedRowOf(response, conversation);
+        runState.uncommittedStreamedRowId = streamedRowId;
         const dropped = readDroppedReplayData(response.metadata);
         if (dropped.length > 0) emitter?.dispatch(new ReplayDataDroppedEvent(step, dropped));
         response = await settleResponse(response, 'generate', { step, admitter });
