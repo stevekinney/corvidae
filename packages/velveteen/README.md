@@ -8,6 +8,40 @@ Production builds write `velveteen-manifest.js` and `velveteen-registry.js` alon
 
 A production build can run on Node through any Fetch host, including `@lostgradient/node-host`. The build, compiler, and development server remain Bun tools.
 
+## Document template
+
+`createApplication` and prerendering accept a `template` string for the HTML document. The first `%sveltekit.head%` in it becomes the rendered head and stylesheet links, and the first `%sveltekit.body%` becomes the application element and its scripts. Keep both. Without a `template`, the document sets `lang="en"`, a UTF-8 `charset` and a `width=device-width, initial-scale=1` viewport, so supply your own for another language.
+
+## Actions and enhanced forms
+
+`fail`, with the `ActionData` and `ActionFailure` types, comes from `@lostgradient/velveteen/server` beside `error` and `redirect`. Return `fail(status, data)` from an action to answer with a 400 to 599 status and the data the page needs to explain it:
+
+```ts
+// routes/+page.server.ts
+import { fail } from "@lostgradient/velveteen/server";
+import type { RequestEvent } from "@lostgradient/velveteen/server";
+
+export const actions = {
+  default: async ({ request }: RequestEvent) => {
+    const text = String((await request.formData()).get("text") ?? "");
+    if (!text) return fail(422, { message: "Write something first" });
+    return { saved: text };
+  },
+};
+```
+
+`enhance(form, options)`, from `getNavigation()` in `@lostgradient/velveteen/navigation`, submits a POST form without a document load and resets its fields after a success. It works as a Svelte action, `use:enhance={options}`, and reads the options once:
+
+- `reset: false` keeps the field values.
+- `onResult(result)` receives each result the page committed, as `{ type, status, data }`, after any reset. It runs even when committing the result removed the form.
+- `onError(error)` receives a submission that failed without a result, such as a lost connection. The client's own error reporting still runs.
+
+A redirect, a newer submission of the same form, or another navigation ends a submission without calling either callback. The native `submit` event marks the start of one.
+
+## Server errors
+
+An unexpected server failure answers 500 with a message that carries no detail. Pass `handleError` in `hooks` to record it and choose the public error. Without that hook, Velveteen writes the failure to `console.error`. Errors raised with `error()` and `redirect()` are deliberate and are not logged.
+
 ## Cloudflare Workers
 
 Build the application before bundling a Worker, then make the Worker entry import the build-output modules. The entry constructs `createApplication` with the generated `manifest` and `registry`, and passes `fetchAssetSource(env.ASSETS)` for the Worker static-assets binding. It can also pass `env` as `platform`, mount Fetch services, and export Durable Object classes normally:

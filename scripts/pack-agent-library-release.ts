@@ -8,6 +8,7 @@ import ts from 'typescript';
 import { z } from 'zod';
 import { catalog } from '../package.json';
 import { libraryManifests, releaseEntries } from './agent-library-release-entries.ts';
+import { importCinderComponentsByPath } from './cinder-component-imports.ts';
 
 const repository = resolve(import.meta.dir, '..');
 const { values } = parseArgs({
@@ -434,7 +435,7 @@ if (library === 'velveteen') {
           component.replace(
             /(<script\b[^>]*>)([\s\S]*?)(<\/script>)/g,
             (_match, open: string, script: string, close: string) =>
-              open + rewriteModules(script, source) + close,
+              open + rewriteModules(importCinderComponentsByPath(script), source) + close,
           ),
         );
         const componentDeclaration = componentDeclarations.get(source);

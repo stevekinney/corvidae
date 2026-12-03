@@ -478,6 +478,23 @@ describe('CommandPalette — keyboard routing with registered items', () => {
     expectActiveOption(container, 'Gamma');
   });
 
+  test('a new query moves a chosen highlight back to the first matching item', async () => {
+    const { container } = render(CommandPaletteFixture, {
+      props: { filters: true },
+    });
+    await settleCommandPalette();
+    const input = getInput(container);
+
+    await fireEvent.keyDown(input, { key: 'ArrowDown' });
+    await tick();
+    expectActiveOption(container, 'Gamma');
+
+    // Gamma still matches "a"; the highlight must not stay with it.
+    await fireEvent.input(input, { target: { value: 'a' } });
+    await settleCommandPalette();
+    expectActiveOption(container, 'Alpha');
+  });
+
   test('Home and End use the registered enabled item boundaries', async () => {
     const { container } = render(CommandPaletteFixture);
     await settleCommandPalette();

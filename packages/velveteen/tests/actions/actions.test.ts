@@ -1,6 +1,7 @@
 import { throwingRejectionOf } from "@lostgradient/testing/promise-outcome";
 import { expect, test } from "bun:test";
 import { fail, runAction } from "../../src/actions/server.ts";
+import { fail as publicFail } from "../../src/server/index.ts";
 import {
   defineRemoteForm,
   remoteFormAction,
@@ -84,6 +85,15 @@ test("rejects invalid action exports, media types and named/default collisions",
     status: 422,
     data: { field: "bad" },
   });
+});
+
+test("the public fail() of the server entry produces a recognised failure", async () => {
+  expect(
+    await runAction(
+      { default: () => publicFail(409, { field: "stale" }) },
+      eventFor(formRequest("http://app.test/", {})),
+    ),
+  ).toEqual({ type: "failure", status: 409, data: { field: "stale" } });
 });
 
 test("requires valid native form data and the private failure brand", async () => {

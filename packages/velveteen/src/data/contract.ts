@@ -117,8 +117,27 @@ export type SnapshotRegistration<Value> = {
   capture: () => Value;
   restore: (value: Value) => void;
 };
+// Declared here, not beside the server's action runner: a browser type check that reads the
+// navigation protocol must not pull the server sources into its program.
+export type ActionData = Record<string, unknown> | undefined;
+/** The outcome of one action submission. */
+export type ActionResult =
+  | { type: "failure"; status: number; data: ActionData }
+  | { type: "success"; status: number; data: ActionData };
+/** What a page may ask of one enhanced form. */
+export type FormEnhancementOptions = {
+  /** Keep the field values after a successful submission with `false`. Defaults to `true`. */
+  reset?: boolean;
+  /** Receive the result of each submission the page committed, after any reset. */
+  onResult?: (result: ActionResult) => void;
+  /** Receive the failure of a submission that produced no result. */
+  onError?: (error: unknown) => void;
+};
 export type NavigationProtocol = {
-  enhance(form: HTMLFormElement): { destroy(): void };
+  enhance(
+    form: HTMLFormElement,
+    options?: FormEnhancementOptions,
+  ): { destroy(): void };
   goto(
     url: string | URL,
     options?: {

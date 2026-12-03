@@ -1,4 +1,5 @@
 import { isIPv4, isIPv6 } from 'node:net';
+import { isHttpsOrLoopback } from '../loopback.ts';
 import { canonicalizeIpAddress, expandIpv6Groups } from './canonicalize-ip-address.ts';
 
 function ipToBigInt(address: string): { family: 4 | 6; value: bigint } | null {
@@ -49,10 +50,7 @@ export function isValidRedirectUri(uri: string): boolean {
   }
   if (parsed.hash || parsed.username || parsed.password || parsed.hostname.includes('*'))
     return false;
-  if (parsed.protocol === 'https:') return true;
-  return (
-    parsed.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(parsed.hostname)
-  );
+  return isHttpsOrLoopback(parsed);
 }
 
 // Control characters are the security boundary this expression enforces.

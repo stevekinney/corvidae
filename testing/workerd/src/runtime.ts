@@ -127,7 +127,8 @@ export function listDurableObjectIds(namespace: DurableObjectNamespace): string[
 
 /**
  * Reset the object: its next request constructs a new instance from storage. Instance fields are
- * lost and `ctx.storage` survives.
+ * lost and `ctx.storage` survives. The abort closes hibernatable WebSockets; the host-side
+ * `evictDurableObject` that `withWorker` provides keeps them open.
  */
 export async function evictDurableObject(stub: DurableObjectStub): Promise<void> {
   // `abort` fails the request that called it, so the settled outcome is expected to be an error.

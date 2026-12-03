@@ -347,6 +347,7 @@ export function readJUnitArtifactReports(directory: string): Uint8Array[] {
 
 const expectedArtifacts = [
   'junit-root',
+  'junit-root-browser-fixtures',
   ...Array.from({ length: 11 }, (_, index) => `junit-tests-${index}`),
 ];
 

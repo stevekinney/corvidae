@@ -165,8 +165,10 @@ export function failedJobs(runner: Runner, repository: string, id: string): Fail
 export function renderVerdict(verdict: NightlyVerdict, branch: string): string {
   if (verdict.run === undefined) return `nightly unknown: ${verdict.problem ?? 'no run'}.`;
   const { run } = verdict;
-  const state = run.conclusion === 'success' ? 'green' : 'RED';
-  return `${branch} nightly at ${run.head.slice(0, 12)}: ${run.conclusion} at ${run.time} (${state}) ${run.url}`.trim();
+  // Only the gate's reading can name a run with no conclusion: it is queued or running.
+  const state =
+    run.conclusion === '' ? 'not finished' : run.conclusion === 'success' ? 'green' : 'RED';
+  return `${branch} nightly at ${run.head.slice(0, 12)}: ${run.conclusion || 'pending'} at ${run.time} (${state}) ${run.url}`.trim();
 }
 
 /** The Markdown summary of a nightly run's failed jobs. */

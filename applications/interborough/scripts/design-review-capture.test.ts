@@ -865,7 +865,7 @@ describe('captureDesignReview', () => {
       'bun',
       'scripts/run-gated-browser-suite.ts',
       '--playwright-child',
-      '--reporter=list,json',
+      '--reporter=list,json,./scripts/design-review-case-reporter.ts',
       'tests/e2e/15-view-states.spec.ts',
       '--grep',
       'agents',

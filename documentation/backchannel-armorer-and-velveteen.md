@@ -31,13 +31,18 @@ export const equipmentItem = asset.extend({ name: z.string() });
 const identity = { namespace: 'equipment', version: '1.0.0' };
 
 export const lookup = createTool({
-  ...identity, name: 'lookup', description: 'Look up an asset by ID.',
-  input: asset, metadata: { readOnly: true },
+  ...identity,
+  name: 'lookup',
+  description: 'Look up an asset by ID.',
+  input: asset,
+  metadata: { readOnly: true },
   execute: ({ assetId }, context) => inventoryFor(context).lookup(assetId),
 });
 
 export const rename = createTool({
-  ...identity, name: 'rename', description: 'Change the name of an asset.',
+  ...identity,
+  name: 'rename',
+  description: 'Change the name of an asset.',
   input: asset.extend({ name: z.string().max(80).regex(/\S/) }),
   metadata: { mutates: true },
   execute: ({ assetId, name }, context) => inventoryFor(context).rename(assetId, name),
@@ -72,16 +77,22 @@ import { toolContextForPrincipal } from './identity';
 
 const exposed = { outputSchema: equipmentItem, mcpExposable: true } as const;
 
-export const operations = operationsFromToolbox(toolbox, [
-  {
-    ...equipmentTools.lookup, ...exposed,
-    behavior: { kind: 'read', key: ['assetId'] },
-  },
-  {
-    ...equipmentTools.rename, ...exposed,
-    behavior: { kind: 'command', invalidates: ['equipment.lookup'] },
-  },
-], { requestContext: toolContextForPrincipal });
+export const operations = operationsFromToolbox(
+  toolbox,
+  [
+    {
+      ...equipmentTools.lookup,
+      ...exposed,
+      behavior: { kind: 'read', key: ['assetId'] },
+    },
+    {
+      ...equipmentTools.rename,
+      ...exposed,
+      behavior: { kind: 'command', invalidates: ['equipment.lookup'] },
+    },
+  ],
+  { requestContext: toolContextForPrincipal },
+);
 ```
 
 In this two-operation catalog the only invalidation target is `equipment.lookup`. The first implementation may invalidate all lookups for the current identity scope. It must refetch an active lookup for the edited asset. If `equipment.list` is later added, include it explicitly. A remote MCP client’s successful write does not broadcast into every open browser cache. A separately declared event subscription or a fresh read supplies cross-client updates.
@@ -98,10 +109,13 @@ import { authenticateRequest, inventory } from './server/inventory-host';
 const application = await createApplication({
   generation,
   mounts: {
-    '/api': () => createOperationHandler({
-      host: inventory, authenticate: authenticateRequest, operations,
-      mounts: [createOperationMcpMount({ serverInfo: { name: 'equipment', version: '1.0.0' } })],
-    }),
+    '/api': () =>
+      createOperationHandler({
+        host: inventory,
+        authenticate: authenticateRequest,
+        operations,
+        mounts: [createOperationMcpMount({ serverInfo: { name: 'equipment', version: '1.0.0' } })],
+      }),
   },
 });
 ```
@@ -141,8 +155,11 @@ In `src/routes/equipment/[assetId]/+page.svelte`, pass the route parameter as a 
 ```svelte
 <script lang="ts">
   import type { PageProps } from './$types';
-  import { getCatalogHost, useEquipmentLookup, useEquipmentRename }
-    from '../../../lib/generated/equipment.svelte.ts';
+  import {
+    getCatalogHost,
+    useEquipmentLookup,
+    useEquipmentRename,
+  } from '../../../lib/generated/equipment.svelte.ts';
 
   let { params, data }: PageProps = $props();
   const host = getCatalogHost();
@@ -165,7 +182,9 @@ In `src/routes/equipment/[assetId]/+page.svelte`, pass the route parameter as a 
         <button disabled={rename.isPending}>Rename</button>
       </form>
     {/key}
-    {#if rename.isError}<p role="alert">Couldn’t confirm the rename. Check the current name.</p>{/if}
+    {#if rename.isError}<p role="alert">
+        Couldn’t confirm the rename. Check the current name.
+      </p>{/if}
   {/if}
 {:else if item.isError}
   <p role="alert">Couldn’t load this equipment.</p>
@@ -206,19 +225,24 @@ There are two roles. As a **client**, Armorer already imports a configured remot
 import { createToolbox } from 'armorer';
 import { loadToolSource } from 'armorer/tool-sources';
 
-const source = await loadToolSource({
-  id: 'equipment',
-  kind: 'mcp',
-  transport: {
-    type: 'http', url: equipmentServerUrl,
-    authentication: { type: 'bearer', credential: 'equipment-api' },
+const source = await loadToolSource(
+  {
+    id: 'equipment',
+    kind: 'mcp',
+    transport: {
+      type: 'http',
+      url: equipmentServerUrl,
+      authentication: { type: 'bearer', credential: 'equipment-api' },
+    },
   },
-}, { resolveCredential: ({ credential }) => credentials.get(credential) });
+  { resolveCredential: ({ credential }) => credentials.get(credential) },
+);
 
 try {
   const equipment = createToolbox(source.tools);
   const result = await equipment.execute({
-    name: 'equipment.lookup', arguments: { assetId: 'CAM-7' },
+    name: 'equipment.lookup',
+    arguments: { assetId: 'CAM-7' },
   });
   // Consume the result while the source is connected.
 } finally {
@@ -244,7 +268,9 @@ import { mountCatalog } from '@lostgradient/backchannel-mcp/velveteen';
 import { createApplication } from '@lostgradient/velveteen/server';
 
 const browser = createBrowserSignIn({
-  publicOrigin, storage, workspaceId,
+  publicOrigin,
+  storage,
+  workspaceId,
   provider: oidc({ issuer, clientId, clientSecret }),
   resolveAccount: accounts.forExternalIdentity,
   resolveMembership: accounts.currentMembership,
@@ -264,7 +290,9 @@ const application = await createApplication({
   mounts: {
     '/auth': () => browser,
     ...mountCatalog({
-      ...equipmentCatalog, publicOrigin, basePath: '/api',
+      ...equipmentCatalog,
+      publicOrigin,
+      basePath: '/api',
       authenticateApi: browserSessionAuthenticator(browser),
       mcp: { serverInfo: { name: 'equipment', version: '1.0.0' }, authorization },
     }),
@@ -494,8 +522,10 @@ const apiKeys = createApiKeys({
 const authenticateApi = apiKeys.withSession(accounts.authenticateRequest);
 
 const mounts = mountCatalog({
-  basePath: '/api', publicOrigin: 'https://equipment.example.com',
-  host: inventory, operations,
+  basePath: '/api',
+  publicOrigin: 'https://equipment.example.com',
+  host: inventory,
+  operations,
   authenticateApi,
   mcp: { serverInfo: { name: 'equipment', version: '1.0.0' }, authorization: equipmentOAuth },
 });
@@ -545,12 +575,13 @@ import { accounts, apiKeys, publicOrigin } from './server/services';
 const application = await createApplication({
   generation,
   mounts: {
-    '/key-admin': () => createApiKeyManagementHandler({
-      apiKeys,
-      publicOrigin,
-      authenticateSession: accounts.authenticateSession,
-      listIssueTargets: accounts.listManageableServiceAccounts,
-    }),
+    '/key-admin': () =>
+      createApiKeyManagementHandler({
+        apiKeys,
+        publicOrigin,
+        authenticateSession: accounts.authenticateSession,
+        listIssueTargets: accounts.listManageableServiceAccounts,
+      }),
   },
 });
 ```

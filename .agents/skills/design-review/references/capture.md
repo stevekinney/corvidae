@@ -13,6 +13,7 @@ bun scripts/design-review-capture.ts --grep '<named spec>'
 The flags below also apply to captures on a Sprite.
 
 - `--shard` captures one shard of the specifications the other flags chose (whole files, planned by weight in `scripts/design-review-shards.ts`), for the workflow's matrix; a local run never needs it. A shard the filter does not reach exits 0 with nothing captured.
+- A lost host or browser stops a broad capture, which exits 1 and names it. `cases.json` lists every selected case as passed, failed, skipped, lost to the infrastructure or never started. To finish it, run the same arguments on the same clean commit with `--resume <that capture>` and a new `--out`: finished cases whose files are intact are copied, the rest run on a fresh host, and a product failure stays failed. Another revision, scheme, data, selection or `--expect` file is refused. A case that needs state an earlier case of its file left on the host can fail when resumed alone; capture that file again in full.
 - Every capture at 1280 is repeated at 1920 by 1080 (`tests/e2e/design-review-capture.ts`), as every phone capture is repeated at 320 by 640, so no specification lists 1920 itself.
 - Files are named `<spec>--<world>--<route>--<tab>--<state>--<width>--<scheme>.png`, where the world is `sample-world`, `stress`, `first-run`, `plugin-pages` or `e2e-host` (the main end-to-end host, as the view states read it). A capture that resolves to a name another capture of its process already wrote fails its test, and the merge fails on a file two captures claim.
 
@@ -41,6 +42,10 @@ gh run download <run id> -n design-review-capture-<run id> -D tmp/design-review/
 
 The inputs are `grep` (empty by default: no `--grep`), `scheme` and `data` (both `both` by default). The artifact is named `design-review-capture-<run id>`, and holds the screenshots, one `manifest.jsonl`, one `summary.json` and the geometry report, which covers every shard. The merge job's conclusion is the run's verdict: it fails when a planned shard is missing, nothing was captured, two captures share a file, or a screen exists in one scheme and not the other. A specification that fails its own assertion keeps its captures and shows as `clean: false` in `summary.json`, which does not fail the merge. Dispatching by name needs the workflow file on `main`.
 
+### A named capture with declared coverage
+
+For a case that exists only on the candidate, or that the merge base fails, declare what the capture must show: add `-f specification=<name.spec.ts> -f case='<exact title>' -f data=<showcase or stress> -f ref=<sha>` and `-f expectation=<JSON>` naming `version` 1, the same specification, case and data, the `schemes`, the `widths` and each state's `route`, `state` and `tab` when it has one. The run renders an archive of that revision. `summary.json` then holds `coverage`, complete only for a clean run with every declared screen captured once. `bun scripts/chef/design-rounds.ts dispatch --branch <branch> --capture <directory> --head <sha>` accepts it for that revision alone. It does not replace a comparison where one is required.
+
 ## Scoped comparisons
 
 Use the hosted comparison for diff-based implementation review and landing. Pass the exact candidate commit and name one specification for the changed interface paths. Keep the emitted `scope.json` with its own `diff-report.json`.
@@ -50,6 +55,8 @@ gh workflow run design-review-compare.yml --ref <branch> -f ref=<sha> -f specifi
 gh run download <run id> -n design-review-compare-<run id> -D <comparison directory>
 bun scripts/chef/design-rounds.ts dispatch --branch <branch> --diff <comparison directory> --head <sha>
 ```
+
+One job follows the captures. It merges both revisions, publishes them as `design-review-capture-<run id>-base` and `-head`, and compares them as `design-review-compare-<run id>`; the called capture workflow merges nothing for a pair.
 
 A comparison with no changed interface path is a control: any pixel difference fails it, unless a change is declared as below. When an intended change to the showcase data (a fixture and its assertions) should change the screens, add `-f intent=expected-fixture-change` with `data=showcase`. The changed screens are then published for independent review, and a run with no changed screen, or with an added, removed or resized one, still fails. The declaration is enforced the same way when the candidate also changed an interface path. A same-revision control cannot declare a change. `scope.json`, `diff-report.json` and `review-input.json` each record the `comparisonIntent`.
 

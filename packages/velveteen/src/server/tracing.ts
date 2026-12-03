@@ -1,4 +1,4 @@
-import type { ActionResult } from "../actions/server.ts";
+import type { ActionResult } from "../data/contract.ts";
 import { getControl } from "../data/errors.ts";
 import type { LoadObserver } from "../data/loads.ts";
 import type { RequestEvent } from "./types.ts";
