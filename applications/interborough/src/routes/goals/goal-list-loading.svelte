@@ -137,10 +137,6 @@
   /* Flat like the loaded list: no frame, and on a phone the edge-to-edge list gives it the same
      edges, and the rows below the page's own gutter as their text inset, like the rows that
      replace it. */
-  .ib-goal-loading {
-    overflow: hidden;
-  }
-
   .ib-goal-loading__band {
     display: flex;
     align-items: center;
