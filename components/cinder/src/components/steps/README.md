@@ -105,6 +105,33 @@ A step is static text by default. Give a `StepItem` an `href` or an `onclick` an
 
 When a step has both `href` and `onclick`, it renders as a link and still runs the callback on click — the consumer decides whether to `preventDefault` (for SPA routing interception, analytics, or confirmation). For the current step, `aria-current="step"` moves onto the interactive element; static steps keep it on the list item.
 
+## Compact narrow layout
+
+At 32rem and narrower a horizontal stepper restacks into a vertical list, which pushes the page under it a long way down on a phone. Set `narrowLayout="compact"` to keep it one row instead. Only the current step's label is shown, on a line of its own below the markers, where it wraps and is never cut short. Wider than 32rem the stepper is unchanged.
+
+```svelte
+<script lang="ts">
+  import { Steps } from '@lostgradient/cinder';
+  import type { StepItem } from '@lostgradient/cinder';
+
+  const steps: StepItem[] = [
+    { id: 'account', label: 'Account', href: '#account' },
+    { id: 'profile', label: 'Profile', href: '#profile' },
+    { id: 'invite', label: 'Invite teammates', href: '#invite' },
+    { id: 'review', label: 'Review', href: '#review' },
+  ];
+</script>
+
+<Steps {steps} currentStep={2} narrowLayout="compact" label="Onboarding" />
+```
+
+- The other labels and every `description` are hidden from view in the compact row. They stay in each step's accessible name.
+- A step with an `href` or `onclick` is still a link or button: a round target centred on its marker, up to the touch target size.
+- Up to about eight steps keep comfortable targets on a 320px screen. Beyond that the targets get small, so group the flow or use the stacked layout.
+- Once every step is complete there is no current step, so no line is drawn.
+- The line under the row renders the current step's `label` a second time, so a label snippet must not set an `id`.
+- Vertical steppers and the checklist and status variants ignore `narrowLayout`.
+
 ## Skipped steps
 
 In the stepper, `currentStep` marks the active index. Earlier steps are complete and later steps are upcoming. Set the stepper-only `state: 'skipped'` on a past step when a flow advances without completing it. Skipped steps keep their numeric marker, use neutral styling, and announce `skippedLabel`.
@@ -132,6 +159,7 @@ In the stepper, `currentStep` marks the active index. Earlier steps are complete
 | `heading` | `string` | no | — | Title of the `'checklist'` list, such as "Get started". It sits at the start of the line above the rows, with the counter at the end, and names the section. |
 | `headingLevel` | `1` \| `2` \| `3` \| `4` \| `5` \| `6` | no | `3` | Heading level for `heading`. |
 | `label` | `string` | no | `"Progress"` | Accessible name for the wrapper: the nav landmark of the `'stepper'`, the status region of the `'status'` variant, and the section of a `'checklist'` that has no `heading`. Defaults to 'Progress'. |
+| `narrowLayout` | `"stacked"` \| `"compact"` | no | `"stacked"` | What a horizontal `'stepper'` does at 32rem and narrower: `'stacked'` restacks it vertically, and `'compact'` keeps it one row with the current step's label below. With `'compact'`, a snippet `label` renders a second time for that line, so it must not set an `id`. Ignored by vertical steppers and the other variants. |
 | `orientation` | `"horizontal"` \| `"vertical"` | no | `"horizontal"` | Layout direction of the `'stepper'` variant. The `'checklist'` and `'status'` variants are always vertical. Defaults to 'horizontal'. |
 | `pendingLabel` | `string` | no | `"Pending"` | Visually-hidden text announced for a step that hasn't started in the `'status'` variant. |
 | `skippedLabel` | `string` | no | `"Skipped"` | Visually-hidden text prepended to skipped steps so screen readers announce state + label. Defaults to 'Skipped'. |

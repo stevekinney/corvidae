@@ -16,6 +16,17 @@
     --_marker-size: 1.5rem;
   }
 
+  /* A compact stepper answers to its own container name, so the stacked fallback at the end of this
+     file, which queries `cinder-steps`, never matches it. */
+  .cinder-steps[data-cinder-narrow-layout='compact'] {
+    container-name: cinder-steps-compact;
+  }
+
+  /* The current step's label under a compact row; drawn only below 32rem. */
+  .cinder-steps__caption {
+    display: none;
+  }
+
   /* ----------------------------------------
  * List
  * ---------------------------------------- */
@@ -95,6 +106,12 @@
   @container cinder-steps (width > 32rem) {
     .cinder-steps[data-cinder-orientation='horizontal'] .cinder-steps__body {
       /* Inset the text inside each column so the marker and connector track stays intact. */
+      padding-inline: calc(var(--cinder-space-3) / 2);
+    }
+  }
+
+  @container cinder-steps-compact (width > 32rem) {
+    .cinder-steps[data-cinder-narrow-layout='compact'] .cinder-steps__body {
       padding-inline: calc(var(--cinder-space-3) / 2);
     }
   }
@@ -732,6 +749,74 @@
       align-self: stretch;
       margin-block-start: 0;
       padding-block-start: 0;
+    }
+  }
+
+  /* ----------------------------------------
+   * Compact narrow layout
+   * The wide row stays: markers and connectors in a line, and only the current step's label, on a
+   * line of its own under them, where it wraps and is never cut short. Every other label and every
+   * description is hidden from the eye and stays in its step's accessible name. The step's link or
+   * button becomes a round target centred on the marker, so a tap on the marker follows it. The
+   * target never shrinks below 1.5rem, and the list's padding and the target's inset keep the focus
+   * ring inside the component.
+   * ---------------------------------------- */
+  @container cinder-steps-compact (max-width: 32rem) {
+    .cinder-steps[data-cinder-narrow-layout='compact'] .cinder-steps__list {
+      padding-block: var(--cinder-space-1);
+    }
+
+    .cinder-steps[data-cinder-narrow-layout='compact'] .cinder-steps__item {
+      block-size: var(--cinder-touch-target-min);
+      justify-content: center;
+    }
+
+    .cinder-steps[data-cinder-narrow-layout='compact'] .cinder-steps__marker {
+      /* The target beneath takes the tap. */
+      pointer-events: none;
+    }
+
+    .cinder-steps[data-cinder-narrow-layout='compact'] .cinder-steps__connector {
+      top: calc(50% - 0.5px);
+    }
+
+    .cinder-steps[data-cinder-narrow-layout='compact'] .cinder-steps__item > .cinder-steps__body {
+      position: absolute;
+      inset: 0;
+      /* The wide row centres its interactive body on its content, which would collapse it here. */
+      align-self: stretch;
+      margin: 0 auto;
+      padding: 0;
+      inline-size: clamp(
+        1.5rem,
+        calc(100% - var(--cinder-space-2)),
+        var(--cinder-touch-target-min)
+      );
+      max-inline-size: none;
+      border-radius: var(--cinder-radius-full);
+    }
+
+    .cinder-steps[data-cinder-narrow-layout='compact'] .cinder-steps__item .cinder-steps__label,
+    .cinder-steps[data-cinder-narrow-layout='compact']
+      .cinder-steps__item
+      .cinder-steps__description {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+    }
+
+    .cinder-steps[data-cinder-narrow-layout='compact'] .cinder-steps__caption {
+      display: block;
+      margin-block-start: var(--cinder-space-1);
+      text-align: center;
+      font-size: var(--cinder-text-sm);
+      font-weight: var(--cinder-font-semibold);
+      line-height: var(--cinder-leading-tight);
+      color: var(--cinder-text-default);
+      overflow-wrap: anywhere;
     }
   }
 }

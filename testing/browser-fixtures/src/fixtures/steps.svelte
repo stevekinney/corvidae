@@ -10,6 +10,27 @@
   const parameters = new URLSearchParams(globalThis.location.search);
   const showUnknown = parameters.has('unknown');
   const showWrapped = parameters.has('wrapped');
+  const showCompact = parameters.has('compact');
+  const setupSteps: StepItem[] = [
+    { id: 'account', label: 'Account', description: 'Your sign-in', href: '#account' },
+    { id: 'profile', label: 'Profile', description: 'About you', href: '#profile' },
+    {
+      id: 'invite',
+      label: 'Invite your teammates and choose what each of them can see',
+      description: 'Share access',
+      href: '#invite',
+    },
+    { id: 'confirm', label: 'Confirm', description: 'Check and finish', href: '#confirm' },
+  ];
+  const releaseSteps: StepItem[] = [
+    'Summary',
+    'Changed files',
+    'Test results',
+    'Security',
+    'Accessibility',
+    'Release notes',
+    'Publish',
+  ].map((label, index) => ({ id: `release-${index}`, label, href: `#release-${index}` }));
   const rolloutSteps: StepItem[] = [
     { id: 'plan', label: 'Plan' },
     { id: 'prepare', label: 'Prepare' },
@@ -34,7 +55,13 @@
   const refresh: StepItem = { id: 'refresh', label: 'Refresh results' };
 </script>
 
-{#if showWrapped}
+{#if showCompact}
+  <div class="compact-steps-fixture">
+    <Steps steps={setupSteps} currentStep={2} narrowLayout="compact" label="Compact setup" />
+    <Steps steps={releaseSteps} currentStep={3} narrowLayout="compact" label="Compact release" />
+    <Steps steps={setupSteps} currentStep={2} label="Stacked setup" />
+  </div>
+{:else if showWrapped}
   <div class="wrapped-steps-fixture">
     <Steps
       steps={interactiveRolloutSteps}
@@ -83,6 +110,12 @@
 {/snippet}
 
 <style>
+  .compact-steps-fixture {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--cinder-space-6);
+  }
+
   .wrapped-steps-fixture {
     display: grid;
     gap: var(--cinder-space-6);
