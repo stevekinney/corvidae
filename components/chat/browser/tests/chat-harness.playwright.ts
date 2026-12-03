@@ -2314,11 +2314,21 @@ test.describe('chat harness — tool calls', () => {
           'lookup_order',
           'issue_refund',
         ]);
-        // The name is shown whole, not cut with an ellipsis, at every width.
-        const clipped = await activity
-          .locator('.chat-tool-call-name')
-          .evaluateAll((names) => names.map((name) => name.scrollWidth - name.clientWidth));
-        for (const overflow of clipped) expect(overflow).toBeLessThanOrEqual(0);
+        // A drawn name is shown whole, not cut with an ellipsis, at every width. A name the step's
+        // title already says is kept in the row's text only: hidden from view and from screen
+        // readers (COR-2728), so it is not measured.
+        const names = await activity.locator('.chat-tool-call-name').evaluateAll((elements) =>
+          elements.map((name) => ({
+            hidden: name.classList.contains('cinder-sr-only'),
+            ariaHidden: name.getAttribute('aria-hidden'),
+            overflow: name.scrollWidth - name.clientWidth,
+          })),
+        );
+        expect(names.some((name) => !name.hidden)).toBe(true);
+        for (const name of names) {
+          if (name.hidden) expect(name.ariaHidden).toBe('true');
+          else expect(name.overflow).toBeLessThanOrEqual(0);
+        }
         await expectNoPageOverflow(page);
         // The header closes by keyboard, and the names leave the header with it.
         await toggle.focus();
