@@ -2,10 +2,10 @@
  * A fake `fetch` for the Gemini `generateContent` endpoints, so a test drives the real
  * `@google/genai` client and the adapter over it. A script is one response, in the vendor's terms;
  * the fake serves it whole or as server-sent events, by the endpoint the SDK calls. The SDK reads
- * the global `fetch`, so {@link installFetch} replaces it for the length of a test file.
+ * the global `fetch`, so {@link installFetch} replaces it until the current test finishes.
  */
 import { GoogleGenAI } from '@google/genai';
-import { afterAll } from 'bun:test';
+import { onTestFinished } from 'bun:test';
 
 export interface VendorUsage {
   readonly prompt: number;
@@ -119,13 +119,20 @@ export function servingScripts(scripts: readonly GenerateScript[]) {
 }
 
 const originalFetch = globalThis.fetch;
-afterAll(() => {
-  globalThis.fetch = originalFetch;
-});
 
-/** Makes the SDK's requests go to `serving`; the replacement lasts until the file's last test. */
+/**
+ * Makes the SDK's requests go to `serving` until the current test finishes. Call it inside a test.
+ *
+ * The restore is registered per test, not as a hook of this module: Bun runs a package's test files
+ * in one process and evaluates a shared module once, so a module-level hook belongs only to the
+ * first file that imports it, and every later file would leave the fake installed.
+ */
 export function installFetch(serving: ReturnType<typeof servingScripts>): void {
   globalThis.fetch = serving as unknown as typeof fetch;
+  // Always the real `fetch`, so a test that installs twice restores it whatever order these run in.
+  onTestFinished(() => {
+    globalThis.fetch = originalFetch;
+  });
 }
 
 export function geminiClient() {
