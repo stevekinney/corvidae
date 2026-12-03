@@ -436,6 +436,15 @@ describe('Approvals.dc.html A4 and A6: a decision stays as a receipt', () => {
     const receipt = container.querySelector('.cinder-approval-card[data-cinder-state="denied"]')!;
     expect(textOf(receipt)).toMatch(/Denied by you/);
     expect(textOf(receipt)).toContain('Check the carrier’s claim first.');
+    // The receipt says the decision, so the denied step's group stays closed (COR-2978 R9).
+    const step = container.querySelector('[data-cinder-tool-call-status="denied"]');
+    expect(step).not.toBeNull();
+    expect(
+      step
+        ?.closest('.chat-tool-call-timeline')
+        ?.querySelector('.chat-tool-call-toggle')
+        ?.getAttribute('aria-expanded'),
+    ).toBe('false');
   });
 });
 

@@ -4,7 +4,7 @@
  * who decided, where and when, with no Deny or Approve left; the rail row says the same in its own
  * words; and a polite live region announces it once. A decision made in this chat is not "elsewhere".
  */
-import { cleanup, render } from '@testing-library/svelte';
+import { cleanup, render, waitFor } from '@testing-library/svelte';
 import { afterEach, describe, expect, jest, test } from 'bun:test';
 
 import { taskFixture, toolApprovalFixture } from '~/src/lib/bureau-fixtures.test-support.ts';
@@ -217,6 +217,61 @@ describe('an approval decided on another page', () => {
       'No refund issued because approval stopped this call before execution.',
     );
     expect(result?.closest('[hidden]')).toBeNull();
+  });
+
+  test('a chat opened after a refusal draws the denied step’s group closed (COR-2978 R9)', async () => {
+    // The thread of the design capture `denied approval and note` (chat-page.spec.ts): the order
+    // was looked up and its refund refused in one turn.
+    const note = 'Check the carrier’s claim first.';
+    const stamped = (time: string) => ({
+      'conversationalist:createdAt': `2026-11-02T16:${time}.000Z`,
+    });
+    const call = (id: string, name: string, args: string) => ({
+      id,
+      type: 'function',
+      function: { name, arguments: args },
+    });
+    serve(() => [
+      { id: 'user-1', role: 'user', content: 'Refund order 4398.', metadata: stamped('38:00') },
+      {
+        id: 'assistant-1',
+        role: 'assistant',
+        content: '',
+        metadata: stamped('39:59'),
+        toolCalls: [
+          call('call-lookup', 'lookup-order', '{"orderId":4398}'),
+          call('call-refund', 'issue-refund', '{"orderId":4398,"amount":"$27.25"}'),
+        ],
+      },
+      {
+        id: 'result-lookup',
+        role: 'tool',
+        toolCallId: 'call-lookup',
+        content: '{"amount":"$27.25"}',
+        metadata: stamped('39:59'),
+      },
+      {
+        id: 'result-refund',
+        role: 'tool',
+        toolCallId: 'call-refund',
+        content: `Tool call denied: ${note}`,
+        error: `Tool call denied: ${note}`,
+        metadata: {
+          ...stamped('40:00'),
+          approvalDecision: { ...APPROVED, decision: 'deny', reason: note },
+        },
+      },
+      { id: 'reply-1', role: 'assistant', content: 'You denied this refund.' },
+    ]);
+    landAt('/chats/session-1');
+    const { container } = mount();
+    const step = () => container.querySelector('[data-cinder-tool-call-status="denied"]');
+    await waitFor(() => expect(step()).not.toBeNull());
+
+    const toggle = step()
+      ?.closest('.chat-tool-call-timeline')
+      ?.querySelector('.chat-tool-call-toggle');
+    expect(toggle?.getAttribute('aria-expanded')).toBe('false');
   });
 
   test('is still one receipt, with Reviews a link, when the page mounts again on a phone (CI run 44323536625)', async () => {

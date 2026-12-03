@@ -489,7 +489,7 @@ describe('an approval of an agent a disabled plugin holds back (19k)', () => {
     const row = railRow(view.container, 'List changes');
     expect(row.textContent).toContain('2.4');
     expect(row.textContent).toContain('→ 12 changes since 2.3');
-    expect(row.textContent).toContain('0.8s');
+    expect(groupTime(row)).toBe('0.8s');
   });
 
   test('draws no banner: the blocked row names the agent and the plugin once, with Enable and restart (19k)', async () => {
@@ -533,7 +533,7 @@ describe('an approval of an agent a disabled plugin holds back (19k)', () => {
     expect(input.textContent).toContain('Version 2.4');
     expect(input.textContent).toContain('Changes 12');
     await openToolCalls(view.container);
-    expect(railRow(view.container, 'List changes').textContent).toContain('0.8s');
+    expect(groupTime(railRow(view.container, 'List changes'))).toBe('0.8s');
   });
 });
 

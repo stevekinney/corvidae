@@ -374,7 +374,8 @@ if (CAPTURING) {
       const row = railRow(page, 'List changes');
       await expect(row).toContainText('2.4');
       await expect(row).toContainText('→ 12 changes since 2.3');
-      await expect(row).toContainText('0.8s');
+      // The only timed step beside the waiting one: the group's header says its time.
+      await expect(railGroup(row).locator('.chat-tool-call-summary-duration')).toHaveText('0.8s');
       // No banner: the composer’s blocked row already names the agent and the plugin, once.
       await expect(page.locator('.cinder-banner')).toHaveCount(0);
       await expect(blockedRow(page)).toContainText(
@@ -464,7 +465,7 @@ test.describe('Restarting after Enable and restart (frame i: 20f)', () => {
 
     const conversation = transcript(page);
     const row = railRow(page, 'List changes');
-    await expect(row).toContainText('0.8s');
+    await expect(railGroup(row).locator('.chat-tool-call-summary-duration')).toHaveText('0.8s');
     const card = conversation.locator('.cinder-approval-card');
     await expect(card).toHaveAttribute('data-cinder-layout', 'decision');
     await expect(card).toHaveAttribute('data-cinder-risk', 'medium');

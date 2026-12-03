@@ -654,6 +654,9 @@ describe('Chat — a restrained host draws the timeline for a reader (COR-2723)'
     expect(textOf(header?.querySelector('.chat-tool-call-summary-count'))).toBe('2 steps');
     expect(header?.querySelector('[data-problem]')).toBeNull();
     expect(textOf(header?.querySelector('.chat-tool-call-summary-duration'))).toBe('800ms');
+    // The finished step is the only timed one, so the open group says its time once.
+    expect(container.querySelector('.chat-tool-call-list')?.hasAttribute('hidden')).toBe(false);
+    expect(container.querySelector('.chat-tool-call-row .chat-tool-call-duration')).toBeNull();
     // The approval card in the turn says it waits too; the folded header still counts it.
     await fireEvent.click(container.querySelector('.chat-tool-call-toggle')!);
     expect(textOf(header?.querySelector('[data-problem]'))).toBe('1 waiting for approval');
@@ -704,6 +707,47 @@ describe('Chat — a restrained host draws the timeline for a reader (COR-2723)'
     expect(container.querySelector('.chat-tool-call-row-spinner')).not.toBeNull();
   });
 
+  test('a finished step keeps its time while the header counts a running one (COR-2978)', async () => {
+    const running = appendToolCall(answered('restrained-two', 'call-0'), {
+      id: 'call-1',
+      name: 'lookup_order',
+      arguments: { orderId: '4471' },
+    });
+    const { container } = render(Chat, {
+      id: 'restrained-two',
+      conversation: running,
+      adapter: {
+        ...quiet,
+        describeToolCall: (call) =>
+          call.id === 'call-1'
+            ? { verb: 'Using', detail: 'Lookup order 4471', tense: 'present' }
+            : { verb: 'Created', detail: 'workflow Morning briefing', tense: 'past' },
+      },
+      streaming: true,
+      toolCallHost: {
+        restrained: true,
+        facts: (callId) =>
+          callId === 'call-0' ? { durationMilliseconds: 800 } : { startedAt: Date.now() - 3_000 },
+      },
+    });
+    await tick();
+
+    expect(container.querySelector('.chat-tool-call-summary [data-elapsed]')).not.toBeNull();
+    expect(textOf(container.querySelector('.chat-tool-call-duration'))).toBe('800ms');
+  });
+
+  test('a step that failed still opens its restrained group (COR-2978)', async () => {
+    const { container } = render(Chat, {
+      id: 'restrained-failed',
+      conversation: answered('restrained-failed'),
+      adapter: quiet,
+      toolCallHost: { restrained: true, facts: () => ({ status: 'failed' }) },
+    });
+    await tick();
+
+    expect(container.querySelector('.chat-tool-call-list')?.hasAttribute('hidden')).toBe(false);
+  });
+
   test('a denial the host draws as a receipt keeps its group closed until opened (COR-2978)', async () => {
     const { container } = render(Chat, {
       id: 'restrained-denied',
@@ -728,7 +772,9 @@ describe('Chat — a restrained host draws the timeline for a reader (COR-2723)'
       'Denied by you 10:40 AM',
     );
     expect(textOf(container.querySelector('.chat-tool-call-item'))).toContain('nothing refunded');
-    expect(textOf(container.querySelector('.chat-tool-call-duration'))).toBe('100ms');
+    // One step: the header says its time, the row does not.
+    expect(textOf(container.querySelector('.chat-tool-call-summary-duration'))).toBe('100ms');
+    expect(container.querySelector('.chat-tool-call-duration')).toBeNull();
   });
 
   test('a denied approval has the neutral prohibition glyph, its action and only its recorded duration', async () => {
@@ -760,7 +806,9 @@ describe('Chat — a restrained host draws the timeline for a reader (COR-2723)'
     expect(row?.querySelector('.lucide-x')).toBeNull();
     expect(textOf(row)).toContain('Asked to use Issue refund 4471');
     expect(textOf(row)).toContain('Denied by you 10:40 AM');
-    expect(textOf(row?.querySelector('.chat-tool-call-duration'))).toBe('1.2s');
+    // One step: the recorded duration is said once, on the header.
+    expect(textOf(container.querySelector('.chat-tool-call-summary-duration'))).toBe('1.2s');
+    expect(row?.querySelector('.chat-tool-call-duration')).toBeNull();
     expect(
       row
         ?.querySelector('.chat-tool-call-status .cinder-badge')

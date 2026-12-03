@@ -1318,12 +1318,10 @@ test.describe('an open chat whose approval was denied with a note (18h)', () => 
     );
     const deniedGroup = deniedRail.locator('xpath=ancestor::ol[1]');
     const deniedToggle = deniedGroup.locator('xpath=preceding-sibling::h3[1]').getByRole('button');
-    // The receipt is visible above the rail; prove the row survives the rail's own collapsed state
-    // and then expand that group before reading its durable decision facts or capturing it.
-    if ((await deniedToggle.getAttribute('aria-expanded')) === 'true') {
-      await deniedToggle.click();
-      await expect(deniedToggle).toHaveAttribute('aria-expanded', 'false');
-    }
+    // The receipt says the decision, so the denied step's group arrives closed (COR-2978 R9). Open
+    // it to read the step's durable decision facts, and close it again: the capture below shows the
+    // chat as it is opened.
+    await expect(deniedToggle).toHaveAttribute('aria-expanded', 'false');
     await deniedToggle.click();
     await expect(deniedToggle).toHaveAttribute('aria-expanded', 'true');
     await expect(deniedRail).toBeVisible();
@@ -1338,6 +1336,8 @@ test.describe('an open chat whose approval was denied with a note (18h)', () => 
         '.chat-tool-call-item[data-cinder-tool-call-status="denied"] svg',
       ),
     ).toHaveClass(/lucide-ban/);
+    await deniedToggle.click();
+    await expect(deniedToggle).toHaveAttribute('aria-expanded', 'false');
     await expect(
       conversationArea(page).getByText(
         `You denied this refund and said: “${NOTE}” I haven’t issued it, and I’ll wait for the claim before trying again.`,
