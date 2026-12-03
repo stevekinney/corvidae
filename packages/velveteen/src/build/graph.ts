@@ -257,7 +257,10 @@ export async function buildProductionGraph(
         ...options,
         routesDirectory: options.manifest.routesDirectory,
       }),
-      createSveltePlugin({ development: options.mode === "development" }),
+      createSveltePlugin({
+        development: options.mode === "development",
+        cache: options.hotUpdates?.compileCache,
+      }),
       ...(options.browserPlugins ?? []),
     ],
   });
@@ -318,6 +321,9 @@ export async function buildProductionGraph(
       createSveltePlugin({
         target: "server",
         development: options.mode === "development",
+        // A hot-updating browser compile renders other block anchors, so the server must match it.
+        hmr: options.hotUpdates ? true : options.mode === "development",
+        cache: options.hotUpdates?.compileCache,
       }),
     ],
   });
@@ -414,6 +420,8 @@ export async function buildProductionGraph(
     ...staticFiles.assets,
   ];
   const styles = (index: number, role: "page" | "layout") => {
+    // The hot-updating browser bundle owns every stylesheet; a built one would outlive an edit.
+    if (options.hotUpdates) return [];
     const node = browserNodes[String(index)];
     return node?.[role]?.stylesheets ?? [];
   };

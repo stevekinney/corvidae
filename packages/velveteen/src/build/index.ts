@@ -1,5 +1,6 @@
 import { mkdir, mkdtemp, realpath, rm } from "node:fs/promises";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import type { CompileCache } from "../compiler/index.ts";
 import { buildRouteManifest } from "../routing/index.ts";
 import { buildProductionGraph } from "./graph.ts";
 import { publishProductionGeneration } from "./publication.ts";
@@ -45,6 +46,12 @@ export async function buildProduction(options: {
   browserConditions?: readonly string[];
   /** Extra Bun export conditions for the server graph that renders those routes. */
   serverConditions?: readonly string[];
+  /**
+   * Build the server half of a hot-updating session, as `velveteen dev` does. Components render
+   * the markup a hot-updating browser bundle hydrates, documents link no stylesheets because that
+   * bundle owns them, and unchanged sources are not compiled again. Never deploy such a build.
+   */
+  hotUpdates?: { compileCache: CompileCache };
   /** Optionally observe the browser and server dependencies before publishing. */
   onBuildMetadata?: (
     metadata: ProductionGraphResult["metadata"],
@@ -99,6 +106,7 @@ export async function buildProduction(options: {
       browserPlugins: options.browserPlugins,
       browserConditions,
       serverConditions: [...(options.serverConditions ?? [])],
+      hotUpdates: options.hotUpdates,
     });
     await onBuildMetadata?.(result.metadata);
     return await publishProductionGeneration({

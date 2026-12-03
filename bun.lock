@@ -1135,6 +1135,9 @@
     "packages/velveteen": {
       "name": "@lostgradient/velveteen",
       "version": "0.0.0",
+      "bin": {
+        "velveteen": "./src/development/cli.ts",
+      },
       "dependencies": {
         "@jridgewell/remapping": "2.3.5",
         "devalue": "5.9.4",
@@ -1157,7 +1160,11 @@
       },
       "peerDependencies": {
         "svelte": "catalog:",
+        "wrangler": "^4.169.1",
       },
+      "optionalPeers": [
+        "wrangler",
+      ],
     },
     "packages/ventriloquist": {
       "name": "@lostgradient/ventriloquist",

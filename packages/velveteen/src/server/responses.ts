@@ -88,7 +88,7 @@ export function documentResponse(options: DocumentOptions): Response {
     ? `<script id="${dataElementId}" type="application/json">${escapeJson(encoded!.initial)}</script>`
     : "";
   const bootstrap = csr
-    ? `<script type="module" async>import {start} from ${escapeJson(registryUrl)}; await start({target:document.getElementById("app"),appid:"app"});</script>`
+    ? `<script type="module" async data-velveteen-start>import {start} from ${escapeJson(registryUrl)}; await start({target:document.getElementById("app"),appid:"app"});</script>`
     : "";
   const body = `<div id="app">${rendered.body}</div>${initial}${bootstrap}`;
   // One pass with a replacer function: page content is inserted as written, so a `$` pattern or a
