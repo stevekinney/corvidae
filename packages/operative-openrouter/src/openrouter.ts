@@ -236,10 +236,10 @@ export function createOpenRouterProvider(options: OpenRouterProviderOptions): Ge
         params,
         requestOptions,
       );
-      if (response.error) throw bodyErrorToProviderError(response.error);
+      const usage = response.usage ? buildOpenRouterUsage(response.usage) : undefined;
+      if (response.error) throw bodyErrorToProviderError(response.error, usage);
 
       const choice = response.choices?.[0];
-      const usage = response.usage ? buildOpenRouterUsage(response.usage) : undefined;
       // An upstream failure OpenRouter reports on the choice is a failed request, however much
       // content came with it; a numeric code stays the status, so a 502 stays retryable.
       const choiceError = choiceErrorOf(choice);
@@ -309,6 +309,8 @@ export function createOpenRouterProviderStream(
   ): Promise<GenerateResponse> => {
     const stepEffort = effortFor(context);
     const { streaming } = context;
+    // Outside the `try` so a failure after a usage chunk still reports what the response billed.
+    let usage: GenerateResponse['usage'] | undefined;
     try {
       // The request first: it reads the caller's conversation and toolbox, before any other await.
       const { params, lineage } = await buildRequest(context, stepEffort);
@@ -321,7 +323,6 @@ export function createOpenRouterProviderStream(
       )) as AsyncIterable<OpenRouterChatCompletionChunk>;
 
       let accumulatedText = '';
-      let usage: GenerateResponse['usage'] | undefined;
       let responseIdentity: Pick<OpenRouterChatCompletion, 'id' | 'model' | 'provider'> = {};
       // The assistant message as the deltas assemble it; mapped by the same table as a whole
       // completion once the stream has drained, so the two modes cannot disagree.
@@ -340,7 +341,7 @@ export function createOpenRouterProviderStream(
           provider: chunk.provider ?? responseIdentity.provider,
         };
         if (context.signal?.aborted) break;
-        if (chunk.error) throw bodyErrorToProviderError(chunk.error);
+        if (chunk.error) throw bodyErrorToProviderError(chunk.error, usage);
         const choice = chunk.choices?.[0];
 
         if (choice) {
@@ -457,6 +458,7 @@ export function createOpenRouterProviderStream(
                 toolCallId: pending.id,
                 rawArguments: pending.arguments,
                 cause: parseError,
+                usage,
               });
             }
           }
@@ -487,7 +489,7 @@ export function createOpenRouterProviderStream(
         lineage,
       );
     } catch (error) {
-      throw toOpenRouterError(error);
+      throw toOpenRouterError(error, usage);
     }
   };
 

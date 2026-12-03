@@ -49,7 +49,10 @@ function bodyErrorOf(error: unknown): OpenRouterBodyError | undefined {
  * retryability from the status: 429 retries, and 400, 401, 402 and 404 never do. An error that is
  * already a `ProviderError` passes through untouched.
  */
-export function toOpenRouterError(error: unknown): ProviderError {
+export function toOpenRouterError(
+  error: unknown,
+  usage?: GenerateResponse['usage'],
+): ProviderError {
   if (error instanceof ProviderError || isProviderContractError(error)) return error;
   const body = bodyErrorOf(error);
   const statusCode =
@@ -61,6 +64,7 @@ export function toOpenRouterError(error: unknown): ProviderError {
     provider: PROVIDER,
     cause: error,
     statusCode,
+    usage,
     ...(text === undefined ? {} : { message: `[provider:${PROVIDER}] ${text}` }),
   });
 }

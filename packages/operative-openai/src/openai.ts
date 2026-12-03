@@ -315,12 +315,13 @@ export function createOpenAIProviderStream(
     // parking the `for await` below until the model finishes on its own.
     const requestOptions = context.signal ? { signal: context.signal } : undefined;
 
+    // Outside the `try` so a failure after a usage chunk still reports what the response billed.
+    let usage: GenerateResponse['usage'] | undefined;
     try {
       // Await handles both sync (mock) and async (real SDK APIPromise) returns
       const stream = await Promise.resolve(client.chat.completions.create(params, requestOptions));
 
       let accumulatedText = '';
-      let usage: GenerateResponse['usage'] | undefined;
       // The assistant message as the deltas assemble it; mapped by the same table as a whole
       // completion once the stream has drained, so the two modes cannot disagree.
       const assembled: Record<string, unknown> = {};
@@ -481,6 +482,7 @@ export function createOpenAIProviderStream(
                 toolCallId: pending.id,
                 rawArguments: pending.arguments,
                 cause: parseError,
+                usage,
               });
             }
           }
@@ -515,7 +517,7 @@ export function createOpenAIProviderStream(
       );
     } catch (error) {
       if (error instanceof ProviderError) throw error;
-      throw new ProviderError({ provider: 'openai', cause: error });
+      throw new ProviderError({ provider: 'openai', cause: error, usage });
     }
   };
 
