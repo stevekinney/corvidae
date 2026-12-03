@@ -137,7 +137,8 @@ export async function openEveryPickerGroup(picker: Locator): Promise<void> {
 export async function addTools(page: Page, names: readonly string[]): Promise<void> {
   await openToolPicker(page);
   for (const name of names) {
-    await (await pickerToolCheckbox(page, name)).check();
+    const checkbox = await pickerToolCheckbox(page, name);
+    await checkbox.check();
   }
   await closeToolPicker(page);
 }

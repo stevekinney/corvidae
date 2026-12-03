@@ -8,6 +8,7 @@
 
 <script lang="ts">
   import type { DescriptionListProps } from './description-list.types.ts';
+  import { phoneViewport } from '../../_internal/phone-viewport.svelte.ts';
   import { classNames } from '../../utilities/class-names.ts';
   import { devWarn } from '../../utilities/dev-warn.ts';
   import { formatDate } from '../../utilities/format-date.ts';
@@ -115,6 +116,7 @@
   data-cinder-stacked={stack || undefined}
   data-cinder-side-by-side={(sideBySide && !stack) || undefined}
   data-cinder-framed={framed || undefined}
+  data-cinder-phone={(sideBySide && !stack && phoneViewport.current) || undefined}
 >
   {#each items as item (item.id ?? item.term)}
     <div

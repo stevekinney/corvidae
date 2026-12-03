@@ -7,6 +7,7 @@
   import { Check, Funnel, Plug, Search, TriangleAlert } from '@lucide/svelte';
 
   import Button from '../button/button.svelte';
+  import { phoneViewport } from '../../_internal/phone-viewport.svelte.ts';
   import { classNames } from '../../utilities/class-names.ts';
 
   // One layout wherever the state sits (owner report, 2026-11-19): there is no size, alignment,
@@ -71,6 +72,7 @@
   role="group"
   data-cinder-kind={safeKind}
   data-cinder-placement={safePlacement}
+  data-cinder-phone={phoneViewport.current ? '' : undefined}
   aria-labelledby={titleId}
 >
   {#if illustration}

@@ -490,7 +490,11 @@
   /* On a phone a list row's date and what it says about itself stack, so the date is one line and
      "in 3 days" is one line, with the actions at the inline end. A past run's status drops under
      its date so the date keeps the line, and its trailing content stays at the inline end. */
-  @media (width < 640px) {
+  .cinder-timeline[data-cinder-variant='list'] {
+    container-type: inline-size;
+  }
+
+  @container (width < 640px) {
     .cinder-timeline[data-cinder-variant='list'] .cinder-timeline-item__header {
       flex-direction: column;
       align-items: flex-start;

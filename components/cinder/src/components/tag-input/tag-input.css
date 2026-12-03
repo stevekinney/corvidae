@@ -76,7 +76,11 @@
   /* `flat` on a phone: the field is flat at rest with one hairline under it, and the same line in the
    * accent colour when it has focus, so the resting and focused states are one field and no ring
    * boxes it. */
-  @media (width < 640px) {
+  .cinder-tag-input[data-cinder-flat] {
+    container-type: inline-size;
+  }
+
+  @container (width < 640px) {
     .cinder-tag-input[data-cinder-flat] .cinder-tag-input__control {
       padding-inline: 0;
       border-width: 0 0 var(--cinder-border-width);

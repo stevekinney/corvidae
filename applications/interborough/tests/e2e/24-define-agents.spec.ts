@@ -360,7 +360,8 @@ test.describe('a new agent', () => {
 
     // Clearing one in the picker leaves the other, and the save writes only that one.
     await openToolPicker(page);
-    await (await pickerToolCheckbox(page, reading?.name ?? '')).uncheck();
+    const readingCheckbox = await pickerToolCheckbox(page, reading?.name ?? '');
+    await readingCheckbox.uncheck();
     await closeToolPicker(page);
     await expect(toolsSection).toContainText(copy.newAgent.toolCount(1, catalog.tools.length));
     await page.getByRole('textbox', { name: /^Name/ }).fill('E2E Tool Picker');

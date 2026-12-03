@@ -271,15 +271,16 @@ describe('docked-action-bar.css', () => {
   test("insets its content by a GroupedList row's 16px text edge", () => {
     const rule = cssText.slice(cssText.indexOf('.cinder-docked-action-bar {'));
     const block = rule.slice(0, rule.indexOf('}'));
-    expect(block.replaceAll(/\s+/g, ' ')).toContain(
-      'padding: var(--cinder-space-2-5) var(--cinder-docked-action-bar-inline-inset, var(--cinder-space-4));',
+    expect(block.replaceAll(/\s+/g, ' ')).toContain('padding: var(--cinder-space-2-5) 0;');
+    expect(cssText.replaceAll(/\s+/g, ' ')).toContain(
+      '.cinder-docked-action-bar .cinder-docked-action-bar__status { padding-inline: var(--cinder-docked-action-bar-inline-inset, var(--cinder-space-4));',
     );
   });
 
   test("on a phone the flush strip adds no inset of its own, so its content sits on the page's edges", () => {
     const flat = cssText.replaceAll(/\s+/g, ' ');
     expect(flat).toContain(
-      "@media (width < 640px) { .cinder-docked-action-bar:not([data-cinder-variant='card']) { padding-inline: var(--cinder-docked-action-bar-inline-inset, 0px);",
+      "@container (width < 640px) { .cinder-docked-action-bar:not([data-cinder-variant='card']) :is(.cinder-docked-action-bar__row, .cinder-docked-action-bar__status) { padding-inline: var(--cinder-docked-action-bar-inline-inset, 0px);",
     );
   });
 

@@ -25,11 +25,11 @@
   }
 
   /* On a phone the state sits at the normal section spacing under its header, never floating
-   * mid-screen below a dead band. */
-  @media (width < 640px) {
-    .cinder-empty-state {
-      padding-block: var(--cinder-space-5) var(--cinder-space-6);
-    }
+   * mid-screen below a dead band. The spacing is on the state itself, which a container query
+   * cannot restyle, so the phone form is the `data-cinder-phone` mark the component sets from the
+   * shared `phoneViewport`. */
+  .cinder-empty-state[data-cinder-phone] {
+    padding-block: var(--cinder-space-5) var(--cinder-space-6);
   }
 
   /* The glyph sits in a 48px tinted disc. The disc is neutral by default (a filtered or

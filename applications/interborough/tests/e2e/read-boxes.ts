@@ -40,7 +40,7 @@ async function readBoxesOnce(
   try {
     // An element with no client rects (hidden, detached) has no box: `boundingBox()` returned
     // null for it, and the zero rect `getBoundingClientRect()` gives would let a comparison pass.
-    return (await page.evaluate((elements) => {
+    return await page.evaluate((elements): BoxRead => {
       const boxes: (Box | null)[] = [];
       const detached: boolean[] = [];
       for (const element of elements) {
@@ -53,7 +53,7 @@ async function readBoxesOnce(
         boxes.push({ x, y, width, height });
       }
       return { boxes, detached };
-    }, handles)) as BoxRead;
+    }, handles);
   } finally {
     await Promise.all(handles.map((handle) => handle.dispose()));
   }

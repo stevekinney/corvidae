@@ -160,9 +160,13 @@
     border-radius: 0;
   }
 
-  /* On a phone the focus ring is drawn around the trigger, so the label has room inside it: the
+  /* Below 640px of its own width the focus ring is drawn around the trigger, so the label has room inside it: the
    * trigger is padded in and pulled back out, and its words stay on the surrounding text edge. */
-  @media (width < 640px) {
+  .cinder-collapsible[data-cinder-variant='flat'] {
+    container-type: inline-size;
+  }
+
+  @container (width < 640px) {
     .cinder-collapsible[data-cinder-variant='flat'] > .cinder-collapsible__trigger {
       margin-inline: calc(-1 * var(--cinder-space-2));
       padding-inline: var(--cinder-space-2);

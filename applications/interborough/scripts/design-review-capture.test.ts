@@ -578,15 +578,11 @@ describe('nextFrame', () => {
       animationFramesAsked += 1;
       return 0;
     };
-    scope['ResizeObserver'] = class {
-      constructor() {
-        throw new Error('nextFrame must not wait for ResizeObserver delivery');
-      }
+    scope['ResizeObserver'] = function ResizeObserver() {
+      throw new Error('nextFrame must not wait for ResizeObserver delivery');
     };
-    scope['KeyframeEffect'] = class {
-      constructor() {
-        keyframesCreated += 1;
-      }
+    scope['KeyframeEffect'] = function KeyframeEffect() {
+      keyframesCreated += 1;
     };
     scope['Animation'] = class {
       readonly finished = Promise.resolve();
