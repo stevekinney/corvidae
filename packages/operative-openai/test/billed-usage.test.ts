@@ -10,7 +10,7 @@ import { z } from 'zod';
 import { createAgent, withStreaming, type GenerateFunction } from '@lostgradient/operative';
 import { ProviderError, ToolCallParseError } from '@lostgradient/operative/provider-kit';
 
-import { createOpenAIProviderStream } from '../src/index.ts';
+import { createOpenAIProvider, createOpenAIProviderStream } from '../src/index.ts';
 import { sdkOver, servingScripts, type VendorScript } from './chat-completions-fake.ts';
 
 const usage = { prompt: 20, completion: 12_000, total: 12_020 };
@@ -61,6 +61,34 @@ describe('billed usage on an adapter failure, through an agent', () => {
 
     expect(result.finishReason).toBe('error');
     expect((result.error as { cause?: unknown }).cause).toBeInstanceOf(ToolCallParseError);
+    expect(result.usage).toMatchObject(usage);
+  });
+
+  it('fails typed, with the usage, a whole choice that carries no message', async () => {
+    const result = await runWith(
+      createOpenAIProvider({
+        model: 'gpt-4o',
+        client: sdkOver(
+          servingScripts([
+            {
+              rawBody: {
+                id: 'chatcmpl-test',
+                object: 'chat.completion',
+                created: 1,
+                model: 'gpt-4o',
+                choices: [{ index: 0, finish_reason: 'stop' }],
+                usage: wireUsage,
+              },
+            },
+          ]),
+        ),
+      }),
+    );
+
+    expect(result.finishReason).toBe('error');
+    const cause = (result.error as { cause?: unknown }).cause;
+    expect(cause).toBeInstanceOf(ProviderError);
+    expect((cause as Error).message).toContain('carried no message');
     expect(result.usage).toMatchObject(usage);
   });
 

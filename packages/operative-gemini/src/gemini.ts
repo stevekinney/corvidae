@@ -912,42 +912,48 @@ export function createGeminiProvider(options: GeminiProviderOptions): GenerateFu
 
         const result = await client.models.generateContent(request);
 
-        const candidates = result.candidates ?? [];
-        const parts = candidates[0]?.content?.parts ?? [];
-
-        // Every part is output, a tool call, control or a typed error: nothing vanishes.
-        const mapper = createGeminiPartMapper({ modalities: advertisedModalities });
-        for (const [position, part] of parts.entries()) mapper.push(part, position);
-        const mapped = mapper.finish();
-
-        const toolCalls = parseGeminiToolCalls(toGeminiParts(parts));
-
+        // Read first, so any failure while checking or mapping the body reports what it billed.
         const usageMetadata = result.usageMetadata;
         const usage = usageMetadata ? buildGeminiUsage(usageMetadata) : undefined;
-        if (mapped.violation !== undefined) throw geminiViolationError(mapped.violation, usage);
-        // A response that did not end normally is discarded whole: its text may be cut short and
-        // its function calls incomplete, so none of it is returned or executed.
-        assertGeminiStop({
-          candidate: candidates[0],
-          promptFeedback: result.promptFeedback,
-          usage,
-          toolCallCount: toolCalls.length,
-        });
+        try {
+          const candidates = result.candidates ?? [];
+          const parts = candidates[0]?.content?.parts ?? [];
 
-        return withInputLineage(
-          {
-            content: concatenateTextParts(mapped.parts),
-            parts: mapped.parts,
-            toolCalls,
+          // Every part is output, a tool call, control or a typed error: nothing vanishes.
+          const mapper = createGeminiPartMapper({ modalities: advertisedModalities });
+          for (const [position, part] of parts.entries()) mapper.push(part, position);
+          const mapped = mapper.finish();
+
+          const toolCalls = parseGeminiToolCalls(toGeminiParts(parts));
+
+          if (mapped.violation !== undefined) throw geminiViolationError(mapped.violation, usage);
+          // A response that did not end normally is discarded whole: its text may be cut short and
+          // its function calls incomplete, so none of it is returned or executed.
+          assertGeminiStop({
+            candidate: candidates[0],
+            promptFeedback: result.promptFeedback,
             usage,
-            metadata: {
-              ...geminiMappingMetadata(mapped),
-              effectiveModel: resolvedModel,
-              effectiveEffort: stepEffort ? stepEffort.effort : 'none',
+            toolCallCount: toolCalls.length,
+          });
+
+          return withInputLineage(
+            {
+              content: concatenateTextParts(mapped.parts),
+              parts: mapped.parts,
+              toolCalls,
+              usage,
+              metadata: {
+                ...geminiMappingMetadata(mapped),
+                effectiveModel: resolvedModel,
+                effectiveEffort: stepEffort ? stepEffort.effort : 'none',
+              },
             },
-          },
-          content.lineage,
-        );
+            content.lineage,
+          );
+        } catch (error) {
+          if (error instanceof ProviderError || isProviderContractError(error)) throw error;
+          throw new ProviderError({ provider: 'gemini', cause: error, usage });
+        }
       },
     });
   };

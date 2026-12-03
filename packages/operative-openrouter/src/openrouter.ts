@@ -236,6 +236,8 @@ export function createOpenRouterProvider(options: OpenRouterProviderOptions): Ge
     context: GenerateContext,
   ): Promise<GenerateResponse> => {
     const stepEffort = effortFor(context);
+    // Outside the `try` so any failure after the body arrived reports what it billed.
+    let usage: GenerateResponse['usage'] | undefined;
     try {
       // The request first: it reads the caller's conversation and toolbox, before any other await.
       const { params, lineage } = await buildRequest(context, stepEffort);
@@ -246,7 +248,7 @@ export function createOpenRouterProvider(options: OpenRouterProviderOptions): Ge
         params,
         requestOptions,
       );
-      const usage = response.usage ? buildOpenRouterUsage(response.usage) : undefined;
+      usage = response.usage ? buildOpenRouterUsage(response.usage) : undefined;
       if (response.error) throw bodyErrorToProviderError(response.error, usage);
 
       const choice = response.choices?.[0];
@@ -266,12 +268,21 @@ export function createOpenRouterProvider(options: OpenRouterProviderOptions): Ge
         usage,
         toolCallCount: choice?.message?.tool_calls?.length ?? 0,
       });
-      const message: Record<string, unknown> = choice?.message ?? {};
+      // A choice that ended normally with no message is not an answer.
+      if (!choice?.message) {
+        throw new ProviderError({
+          provider: PROVIDER,
+          cause: undefined,
+          message: `[provider:${PROVIDER}] the response choice carried no message`,
+          usage,
+        });
+      }
+      const message: Record<string, unknown> = choice.message;
       assertMappable(message, usage);
       // Every message field is a part, metadata or a typed error: nothing the model returned vanishes.
       const mapped = mapOpenAIMessage(message, usage);
       const toolCalls = parseFunctionToolCalls(
-        requireFunctionToolCalls(choice?.message.tool_calls, usage),
+        requireFunctionToolCalls(choice.message.tool_calls, usage),
         {
           provider: PROVIDER,
           usage,
@@ -293,7 +304,7 @@ export function createOpenRouterProvider(options: OpenRouterProviderOptions): Ge
         lineage,
       );
     } catch (error) {
-      throw toOpenRouterError(error);
+      throw toOpenRouterError(error, usage);
     }
   };
 

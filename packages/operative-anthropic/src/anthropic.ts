@@ -127,19 +127,22 @@ export function createAnthropicProvider(options: AnthropicProviderOptions): Gene
 
     const requestOptions = context.signal ? { signal: context.signal } : undefined;
 
+    // Outside the `try` so any failure after the body arrived reports what it billed.
+    let usage: GenerateResponse['usage'] | undefined;
     try {
       const response = await client.messages.create(params, requestOptions);
 
+      usage = response.usage ? buildAnthropicUsage(response.usage) : undefined;
       return withInputLineage(
-        createAnthropicResponse(response, resolvedModel, stepEffort),
+        createAnthropicResponse(response, usage, resolvedModel, stepEffort),
         lineage,
       );
     } catch (error) {
       // A response the adapter has no mapping for is the model's output, not an API failure.
-      if (isProviderContractError(error)) throw error;
+      if (error instanceof ProviderError || isProviderContractError(error)) throw error;
       throw (
         samplingParameterRejection(error, resolvedModel) ??
-        new ProviderError({ provider: 'anthropic', cause: error })
+        new ProviderError({ provider: 'anthropic', cause: error, usage })
       );
     }
   };
@@ -200,25 +203,36 @@ function providerMessageOf(error: unknown): string {
 
 function createAnthropicResponse(
   response: AnthropicMessageResponse,
+  usage: GenerateResponse['usage'],
   model: string,
   effort: string | undefined,
 ): GenerateResponse {
-  const usage = response.usage ? buildAnthropicUsage(response.usage) : undefined;
+  // The wire can omit what the type promises.
+  const content: AnthropicMessageResponse['content'] | undefined = response.content;
   // A response that did not end normally is discarded whole: its text may be cut short and its
   // tool calls incomplete, so none of it is returned or executed.
   assertAnthropicStop({
     stopReason: response.stop_reason,
     missing: 'unrecognized',
     usage,
-    toolCallCount: response.content.filter((block) => block.type === 'tool_use').length,
+    toolCallCount: content?.filter((block) => block.type === 'tool_use').length ?? 0,
     stopDetails: response.stop_details,
   });
+  // A response that ended normally with no content array is not an answer.
+  if (!content) {
+    throw new ProviderError({
+      provider: 'anthropic',
+      cause: undefined,
+      message: '[provider:anthropic] the response carried no content',
+      usage,
+    });
+  }
   // Every block is a part, a tool call or an error: nothing the model returned vanishes.
-  const parts = anthropicPartsFromBlocks(response.content, usage);
+  const parts = anthropicPartsFromBlocks(content, usage);
   return {
     content: concatenateTextParts(parts),
     parts,
-    toolCalls: parseAnthropicToolCalls(response.content),
+    toolCalls: parseAnthropicToolCalls(content),
     usage,
     metadata: { effectiveModel: model, effectiveEffort: effort ?? 'none' },
   };

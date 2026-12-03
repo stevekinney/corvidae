@@ -218,10 +218,12 @@ export function createOpenAIProvider(options: OpenAIProviderOptions): GenerateFu
     // `signal` is serialized away and the request outlives `run.abort()`.
     const requestOptions = context.signal ? { signal: context.signal } : undefined;
 
+    // Outside the `try` so any failure after the body arrived reports what it billed.
+    let usage: GenerateResponse['usage'] | undefined;
     try {
       const response = await client.chat.completions.create(params, requestOptions);
 
-      const usage = response.usage ? buildOpenAIUsage(response.usage) : undefined;
+      usage = response.usage ? buildOpenAIUsage(response.usage) : undefined;
       // A 200 body can carry an error in place of a completion (compatible endpoints and gateways
       // do); it fails as the vendor's own error, with the message it gave.
       if (response.error) {
@@ -235,21 +237,32 @@ export function createOpenAIProvider(options: OpenAIProviderOptions): GenerateFu
         });
       }
       const choice = response.choices?.[0];
+      // The wire can omit what the type promises.
+      const message: NonNullable<typeof choice>['message'] | undefined = choice?.message;
       // A response that did not end normally is discarded whole: its text may be cut short and its
       // tool calls may carry cut-off arguments, so none of it is returned or executed.
       assertOpenAIStop({
         finishReason: choice?.finish_reason,
         responseId: response.id,
-        refusal: choice?.message.refusal,
-        content: choice?.message.content,
+        refusal: message?.refusal,
+        content: message?.content,
         usage,
-        toolCallCount: choice?.message.tool_calls?.length ?? 0,
+        toolCallCount: message?.tool_calls?.length ?? 0,
       });
+      // A choice that ended normally with no message is not an answer.
+      if (!message) {
+        throw new ProviderError({
+          provider: 'openai',
+          cause: undefined,
+          message: '[provider:openai] the response choice carried no message',
+          usage,
+        });
+      }
       // Every message field is a part, metadata or a typed error: nothing the model returned vanishes.
-      const mapped = mapOpenAIMessage(choice?.message ?? {}, usage);
+      const mapped = mapOpenAIMessage(message, usage);
       const content = concatenateTextParts(mapped.parts);
       const toolCalls = parseFunctionToolCalls(
-        requireFunctionToolCalls(choice?.message.tool_calls, usage),
+        requireFunctionToolCalls(message.tool_calls, usage),
         {
           provider: 'openai',
           usage,
@@ -272,7 +285,7 @@ export function createOpenAIProvider(options: OpenAIProviderOptions): GenerateFu
       );
     } catch (error) {
       if (error instanceof ProviderError || isProviderContractError(error)) throw error;
-      throw new ProviderError({ provider: 'openai', cause: error });
+      throw new ProviderError({ provider: 'openai', cause: error, usage });
     }
   };
 

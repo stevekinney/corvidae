@@ -9,7 +9,7 @@ import { z } from 'zod';
 import { createAgent, withStreaming } from '@lostgradient/operative';
 import { ProviderError, ToolCallParseError } from '@lostgradient/operative/provider-kit';
 
-import { createAnthropicProviderStream } from '../src/index.ts';
+import { createAnthropicProvider, createAnthropicProviderStream } from '../src/index.ts';
 import {
   sdkOver,
   servingScripts,
@@ -40,6 +40,30 @@ async function runStreamed(script: MessageScript) {
 }
 
 describe('billed usage when an Anthropic stream fails, through an agent', () => {
+  it('fails typed, with the usage, a whole response that carries no content', async () => {
+    const generate = createAnthropicProvider({
+      model: 'claude-sonnet-4-5',
+      client: sdkOver(
+        servingScripts([
+          {
+            content: [],
+            stopReason: 'end_turn',
+            usage: { input: 30, output: 7 },
+            extra: { content: undefined },
+          },
+        ]),
+      ),
+    });
+
+    const result = await createAgent({ generate }).run('Go.').result();
+
+    expect(result.finishReason).toBe('error');
+    const cause = (result.error as { cause?: unknown }).cause;
+    expect(cause).toBeInstanceOf(ProviderError);
+    expect((cause as Error).message).toContain('carried no content');
+    expect(result.usage).toMatchObject({ prompt: 30, completion: 7, total: 37 });
+  });
+
   it('reports a tool call capped inside its JSON as the output limit, with the usage', async () => {
     const result = await runStreamed({
       content: [toolUse('toolu_1', { note: 'a long note that is cut short' })],

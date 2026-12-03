@@ -85,6 +85,31 @@ describe('billed usage on an adapter failure, through an agent', () => {
     expect(result.usage).toMatchObject(usage);
   });
 
+  it('fails typed, with the usage, a whole choice that carries no message', async () => {
+    const result = await runWith(
+      createOpenRouterProvider(
+        options([
+          {
+            rawBody: {
+              id: 'gen-test',
+              object: 'chat.completion',
+              created: 1,
+              model: MODEL,
+              choices: [{ index: 0, finish_reason: 'stop' }],
+              usage: wireUsage,
+            },
+          },
+        ]),
+      ),
+    );
+
+    expect(result.finishReason).toBe('error');
+    const cause = (result.error as { cause?: unknown }).cause;
+    expect(cause).toBeInstanceOf(ProviderError);
+    expect((cause as Error).message).toContain('carried no message');
+    expect(result.usage).toMatchObject(usage);
+  });
+
   it('counts the usage of a stream that reports it and then fails', async () => {
     const result = await runWith(
       withStreaming(
