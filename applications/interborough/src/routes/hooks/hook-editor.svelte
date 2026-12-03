@@ -1257,7 +1257,7 @@
           <section class="ib-hook-step" aria-labelledby="ib-hook-step-check">
             <h2 id="ib-hook-step-check" class="ib-hook-step__title">
               <span class="ib-hook-step__number" aria-hidden="true">{copy.steps.check.number}</span>
-              {copy.steps.check.title}
+              {isDefault ? copy.steps.check.defaultTitle : copy.steps.check.title}
             </h2>
             {#if !isDefault}
               <Input
@@ -1269,9 +1269,7 @@
               />
             {/if}
             {#if isNew && form.events.length === 0}
-              <p class="ib-hook-editor__quiet" data-testid="hook-check-summary">
-                {copy.check.pickEvent}
-              </p>
+              <!-- Nothing to review yet: the required Event field above already says to pick one. -->
             {:else if isNew}
               <div class="ib-hook-editor__quiet" data-testid="hook-check-summary">
                 <p class="ib-hook-editor__quiet-line">
@@ -1283,7 +1281,8 @@
                 </p>
                 <p class="ib-hook-editor__quiet-line">{copy.check.saveToStart}</p>
               </div>
-            {:else}
+            {:else if draftSentence !== savedSentence}
+              <!-- The header says the saved hook once; this line is the new one an unsaved edit makes. -->
               <p class="ib-hook-editor__quiet" data-testid="hook-sentence">{draftSentence}</p>
             {/if}
             {#if failure !== null}

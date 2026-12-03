@@ -245,6 +245,12 @@
   /** Whether the Chats tab is its empty state, where its own New chat is the page's one primary (row 39p). */
   let chatsEmpty = $state(false);
   const newChatVariant = $derived(activeTab === 'chats' && chatsEmpty ? 'secondary' : 'primary');
+  // The empty Chats tab says "No chats yet" itself, so the header does not say it again there.
+  const shownStatus = $derived(
+    activeTab === 'chats' && chatsEmpty && status?.text === copy.header.noChats
+      ? undefined
+      : status,
+  );
 
   // Whether any provider is connected, the rule the first-run checklist states. An agent that runs
   // on a model cannot answer without one; one that names no model, such as a script, can.
@@ -555,12 +561,12 @@
         {#if description}
           <p class="ib-agent__description">{description}</p>
         {/if}
-        {#if status !== undefined}
+        {#if shownStatus !== undefined}
           <p class="ib-agent__status" data-testid="agent-status">
-            {#if status.tone === null}
-              {status.text}
+            {#if shownStatus.tone === null}
+              {shownStatus.text}
             {:else}
-              <StatusDot size="sm" status={status.tone} label={status.text} />
+              <StatusDot size="sm" status={shownStatus.tone} label={shownStatus.text} />
             {/if}
           </p>
         {/if}
@@ -578,7 +584,8 @@
                 )}
           </p>
         {/if}
-        {#if needsProvider}
+        <!-- The Settings tab's own notice names the provider and carries the same action: said once there. -->
+        {#if needsProvider && activeTab !== 'settings'}
           <p class="ib-agent__reason" data-testid="agent-provider-reason">
             {copy.header.needsProvider}
             <a href={router.href(connectPath)}>{copy.header.connectProvider}</a>

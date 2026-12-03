@@ -406,7 +406,7 @@
           </Button>
         {/snippet}
         <SortableListEditorRow
-          layout={depth === 0 ? 'card' : 'row'}
+          layout="row"
           position={row.position}
           label={row.step.kind === 'activity'
             ? host.activityTitle(row.step.handler)

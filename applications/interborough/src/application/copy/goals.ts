@@ -85,6 +85,7 @@ export const GOALS_COPY = {
     startAgainAction: 'Start again',
     stopAction: 'Stop goal',
     /** Why Start again is off for a model agent while no provider is connected, and where to fix it. */
+    needsProvider: 'Needs a model provider.',
     connectProvider: 'Connect a provider',
     connectProviderPath: '/settings/models',
     /** Why Edit and Stop goal are inert while the server gives no answer (row 68w). */
@@ -131,9 +132,10 @@ export const GOALS_COPY = {
     /** The note under the header: how the goal ended, or what its attempt waits on. */
     note: {
       done: (attempt: number, most: number, when: string | undefined): string =>
+        // The status already says Done, so the note says only what the check did, and when.
         when === undefined
-          ? `Done on attempt ${String(attempt)} of ${String(most)}: the check was met.`
-          : `Done on attempt ${String(attempt)} of ${String(most)}: the check was met on ${when}.`,
+          ? `The check was met on attempt ${String(attempt)} of ${String(most)}.`
+          : `The check was met on attempt ${String(attempt)} of ${String(most)} (${when}).`,
       gaveUp: (made: number): string =>
         `Gave up after ${String(made)} attempts. The check was never met.`,
       gaveUpNextSteps:
@@ -190,7 +192,7 @@ export const GOALS_COPY = {
     /** What each attempt's verdict panel says (COR-2124). */
     verdict: {
       /** The button on an attempt's row, named for the attempt it opens. */
-      action: 'Verdict',
+      action: 'See the verdict',
       actionLabel: (attempt: number): string => `Open the verdict of attempt ${String(attempt)}`,
       title: (attempt: number): string => `Attempt ${String(attempt)} verdict`,
       closeLabel: 'Close',

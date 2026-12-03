@@ -27,8 +27,8 @@ function happyDomAPI(): DetachedWindowAPI {
 }
 
 describe('WorkflowTable — active-versus-bound badge (COR-15)', () => {
-  test('shows "Active" for a row whose revision matches and "Differs from active" for one that does not', () => {
-    const { getByText } = render(WorkflowTable, {
+  test('marks only the row whose revision differs, with the whole word "Differs"', () => {
+    const { getByText, queryByText } = render(WorkflowTable, {
       props: {
         rows: [
           summary({ id: 'wf_match', revision: 'rev-match' }),
@@ -39,8 +39,9 @@ describe('WorkflowTable — active-versus-bound badge (COR-15)', () => {
       },
     });
 
-    expect(getByText('Active')).not.toBeNull();
-    expect(getByText('Differs from active')).not.toBeNull();
+    // A matching row is the expected case, so it draws nothing rather than "Active" down the page.
+    expect(queryByText('Active')).toBeNull();
+    expect(getByText('Differs')).not.toBeNull();
   });
 
   test('shows no comparison badge for unknown comparisons or when no comparison is supplied', () => {
@@ -51,12 +52,12 @@ describe('WorkflowTable — active-versus-bound badge (COR-15)', () => {
       },
     });
     expect(withUnknown.queryByText('Active')).toBeNull();
-    expect(withUnknown.queryByText('Differs from active')).toBeNull();
+    expect(withUnknown.queryByText('Differs')).toBeNull();
     withUnknown.unmount();
 
     const without = render(WorkflowTable, { props: { rows: [summary({ revision: 'rev-x' })] } });
     expect(without.queryByText('Active')).toBeNull();
-    expect(without.queryByText('Differs from active')).toBeNull();
+    expect(without.queryByText('Differs')).toBeNull();
   });
 });
 

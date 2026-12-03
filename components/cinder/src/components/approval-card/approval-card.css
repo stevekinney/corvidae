@@ -897,6 +897,34 @@
     direction: inherit;
   }
 
+  /* The host's review control ("Review in deck"). A card too narrow for it beside the buttons keeps
+   * it on a row of its own under them, at the inline end; it is not an item of the line, so it
+   * never makes "Add note" fall back to its icon. */
+  .cinder-approval-card__review-slot {
+    display: flex;
+    flex: 1 0 100%;
+    order: 4;
+    justify-content: flex-end;
+    min-inline-size: 0;
+  }
+
+  /* A card wide enough to hold "Add note", the review control, Deny and the primary on one line
+   * stands the review control on the action row at the leading side, with Deny and the primary at
+   * the inline end. The slot takes the free space, so the note toggle's own auto margin steps aside. */
+  @container (inline-size >= 36rem) {
+    .cinder-approval-card__review-slot {
+      flex: 0 1 auto;
+      order: 0;
+      justify-content: flex-start;
+      align-self: center;
+      margin-inline-end: auto;
+    }
+
+    .cinder-approval-card__note-toggle-tip:has(+ .cinder-approval-card__review-slot) {
+      margin-inline-end: 0;
+    }
+  }
+
   /* InlineConfirm owns the two-press state, but its action and status hint participate directly in
    * this row so Deny and the primary share one baseline and painted height. */
   .cinder-approval-card__row-actions .cinder-inline-confirm__two-press {

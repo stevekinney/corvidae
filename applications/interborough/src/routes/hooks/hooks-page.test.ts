@@ -437,14 +437,16 @@ describe('the hooks list', () => {
     );
   });
 
-  test('leads a hook that is off with Off, says no time, and moves its last delivery to line two', async () => {
+  test('says Off once, on the switch of a hook that is off, says no time, and moves its last delivery to line two', async () => {
     const { view } = open([hook('quiet', { enabled: false, name: 'Refund audit' })], {
       deliveries: { quiet: [delivery('quiet', 'delivered')] },
     });
 
     await waitFor(() => expect(row(view.container, 'quiet')).not.toBeNull());
     const quiet = row(view.container, 'quiet')!;
-    expect(quiet.querySelector('[data-status-word]')?.textContent?.trim()).toBe('Off');
+    // No status dot repeats the word the switch says.
+    expect(quiet.querySelector('[data-status-word]')).toBeNull();
+    expect(within(quiet).getAllByText('Off')).toHaveLength(1);
     expect(quiet.querySelector('.cinder-stacked-list-item__time')).toBeNull();
     expect(lineTwo(view.container, 'quiet')).toMatch(/, last delivery /);
     expect(within(quiet).getByRole('switch').getAttribute('aria-checked')).toBe('false');
@@ -767,10 +769,8 @@ describe('the hook editor', () => {
   test('makes a webhook hook from an event and an address, which the Bureau signs with a secret it makes', async () => {
     const { view } = open([], { path: '/hooks/new' });
     await view.findByRole('heading', { level: 1, name: HOOKS_COPY.editor.newTitle });
-    // A new hook is told what to do first, and has no secret field: the Bureau makes the secret.
-    expect(view.getByTestId('hook-check-summary').textContent).toContain(
-      HOOKS_COPY.editor.check.pickEvent,
-    );
+    // A new hook has no secret field (the Bureau makes the secret) and no hint floating above Save.
+    expect(view.queryByTestId('hook-check-summary')).toBeNull();
     await chooseEvent(view, 'review', 'A review is waiting');
     expect(view.queryByLabelText(HOOKS_COPY.editor.webhook.secretLabel)).toBeNull();
 
@@ -1475,9 +1475,9 @@ describe('a saved hook’s header', () => {
     await waitFor(() =>
       expect(within(header).getByRole('switch').getAttribute('aria-checked')).toBe('false'),
     );
-    // The switch says Off, and so does the one status line under the heading (COR-2181, row R10-02).
-    expect(within(header).getAllByText(HOOKS_COPY.editor.header.off)).toHaveLength(2);
-    expect(header.querySelector('[data-status-word="Off"]')).not.toBeNull();
+    // The switch says Off once: no status line under the heading repeats it.
+    expect(within(header).getAllByText(HOOKS_COPY.editor.header.off)).toHaveLength(1);
+    expect(header.querySelector('[data-status-word="Off"]')).toBeNull();
     expect(within(header).queryByText(HOOKS_COPY.editor.header.on)).toBeNull();
 
     await fireEvent.click(await view.findByRole('button', { name: 'Undo' }));
@@ -1541,7 +1541,7 @@ describe('the steps of a saved hook', () => {
     expect(view.container.querySelector('input[role="combobox"]')).toBeNull();
   });
 
-  test('is numbered 1 When, 2 Then, 3 Check, with the delivery log beside them', async () => {
+  test('is numbered 1 When, 2 Then, 3 Name and save, with the delivery log beside them', async () => {
     const { view } = open([hook('alpha')], { path: '/hooks/alpha' });
     const titles = await waitFor(() => {
       const found = Array.from(view.container.querySelectorAll('h2.ib-hook-step__title')).map(
@@ -1550,18 +1550,27 @@ describe('the steps of a saved hook', () => {
       expect(found.length).toBe(3);
       return found;
     });
-    expect(titles).toEqual(['1 When', '2 Then', '3 Check']);
+    expect(titles).toEqual(['1 When', '2 Then', '3 Name and save']);
     expect(
       view.container.querySelector('aside#ib-hook-log [data-testid="hook-deliveries"]'),
     ).not.toBeNull();
   });
 
-  test('keeps the Check sentence as the hook reads in the editor, in a quiet box above the buttons', async () => {
+  test('says the hook as a sentence once, in the header, and again above the buttons only once an edit changes it', async () => {
     const { view } = open([hook('alpha')], { path: '/hooks/alpha' });
-    const sentence = await view.findByTestId('hook-sentence');
-    expect(sentence.textContent).toBe('When a review is waiting, send a webhook to example.com.');
+    const sentence = 'When a review is waiting, send a webhook to example.com.';
+    const header = await view.findByTestId('hook-header');
+    expect(header.textContent).toContain(sentence);
+    expect(view.queryByTestId('hook-sentence')).toBeNull();
+    expect(view.container.textContent?.split(sentence).length).toBe(2);
+    // Edit the address: the line above the buttons now says what saving would make.
+    await fireEvent.input(view.getByLabelText(HOOKS_COPY.editor.webhook.urlLabel), {
+      target: { value: 'https://example.org/receive' },
+    });
+    const changed = await view.findByTestId('hook-sentence');
+    expect(changed.textContent).toContain('example.org');
     const formActions = view.getByRole('group', { name: 'Form actions' });
-    expect(sentence.nextElementSibling === formActions).toBe(true);
+    expect(changed.nextElementSibling === formActions).toBe(true);
   });
 
   test('on a phone When and Then are one-line summaries that open to their fields', async () => {
@@ -1678,11 +1687,9 @@ describe('the Then step of a new hook', () => {
       name: HOOKS_COPY.editor.check.create,
     })) as HTMLButtonElement;
     expect(save.disabled).toBe(false);
-    // Nothing is said before it is pressed, and the Check step says what to do first.
+    // Nothing is said before it is pressed, and no hint floats above the buttons.
     expect(view.queryByText(HOOKS_COPY.editor.event.required)).toBeNull();
-    expect(view.getByTestId('hook-check-summary').textContent).toContain(
-      HOOKS_COPY.editor.check.pickEvent,
-    );
+    expect(view.queryByTestId('hook-check-summary')).toBeNull();
 
     await fireEvent.click(save);
 
@@ -1898,7 +1905,7 @@ describe('the editor for a hook it cannot change the action of', () => {
       { path: '/hooks/alpha' },
     );
     await view.findByText(HOOKS_COPY.editor.action.plugin);
-    expect(view.getByTestId('hook-sentence').textContent).toContain('run Page from Acme');
+    expect(view.getByTestId('hook-header').textContent).toContain('run Page from Acme');
     expect(view.queryByLabelText(HOOKS_COPY.editor.action.label)).toBeNull();
     // Without a test: a plugin's action is not a signed message, and this one offers none.
     expect(

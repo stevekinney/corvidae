@@ -491,6 +491,14 @@
             onOpen={() => (noteOpen = true)}
           />
         {/if}
+        {#if decisionReview !== undefined}
+          <!-- The host's review control. In a card wide enough it stands on this row at the leading
+               side, after "Add note"; in a narrow card the stylesheet puts it on a row of its own
+               under the buttons at the inline end. -->
+          <div class="cinder-approval-card__review-slot">
+            {@render decisionReview(decide, isBusy || disabledReason !== undefined)}
+          </div>
+        {/if}
         <Button
           type="button"
           variant="secondary"
@@ -526,9 +534,6 @@
           onConfirm={() => decide('approve')}
         />
       </div>
-      {#if decisionReview !== undefined}
-        {@render decisionReview(decide, isBusy || disabledReason !== undefined)}
-      {/if}
       {#if footnote !== undefined}
         <p class="cinder-approval-card__footnote" dir="auto">{footnote}</p>
       {/if}

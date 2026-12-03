@@ -762,14 +762,16 @@
                 >{idProblem.message.slice(at + takenLink.length)}
               </p>
             {/if}
-            <Textarea
-              id="workflow-builder-description"
-              label={copy.descriptionLabel}
-              placeholder={copy.descriptionPlaceholder}
-              rows={2}
-              value={view.description}
-              oninput={(event) => write(setDescription(text, event.currentTarget.value))}
-            />
+            <div class="weft-workflow-builder__wide">
+              <Textarea
+                id="workflow-builder-description"
+                label={copy.descriptionLabel}
+                placeholder={copy.descriptionPlaceholder}
+                rows={2}
+                value={view.description}
+                oninput={(event) => write(setDescription(text, event.currentTarget.value))}
+              />
+            </div>
           </FormSection>
 
           <!-- One column: the trigger's choices, then its When block under them in the section's
@@ -992,6 +994,12 @@
   /* A read-only builder offers nothing to type: its fields show their values, never a prompt. */
   .weft-workflow-builder__body[data-read-only] :global(::placeholder) {
     color: transparent;
+  }
+
+  /* The description spans both columns of the Title and ID section, so its edge is the form's. */
+  .weft-workflow-builder__wide {
+    grid-column: 1 / -1;
+    min-width: 0;
   }
 
   .weft-workflow-builder__notice {

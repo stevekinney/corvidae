@@ -98,10 +98,10 @@
   white-space: nowrap;
 }
 
+/* The count and, for a built-in agent, ", Built in": one run of text, joined by a comma. */
 .ib-agent-row__count {
-  display: inline-flex;
   flex: none;
-  gap: var(--cinder-space-2);
+  white-space: nowrap;
 }
 
 .ib-agent-row__title {
@@ -273,13 +273,21 @@
 
 /* The agent file's body, rendered: long words and code break or scroll inside the outlet. */
 .ib-agent-document {
+  inline-size: 100%;
   max-inline-size: 48rem;
   min-inline-size: 0;
   overflow-wrap: anywhere;
 }
 
-.ib-agent-document pre {
+/* Prose, tables and code share the document's width, so their right edges line up. */
+.ib-agent-document pre,
+.ib-agent-document table {
+  inline-size: 100%;
   max-inline-size: 100%;
+  box-sizing: border-box;
+}
+
+.ib-agent-document pre {
   overflow-x: auto;
 }
 

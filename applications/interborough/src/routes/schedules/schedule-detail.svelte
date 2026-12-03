@@ -329,6 +329,7 @@
             {...{ 'data-changes': true }}
             id="ib-schedule-on"
             label={copy.onSwitch}
+            labelVisible={row.status === 'active'}
             nameDetail={copy.onSwitchName(name)}
             checked={row.status === 'active'}
             disabled={!fileDefined && (writeGate.disabled || actions.busy)}
@@ -352,7 +353,9 @@
         {#if switchable}
           <Divider orientation="vertical" decorative class="ib-schedule__status-divider" />
         {/if}
-        <!-- The switch, labeled Active, already says Active; Paused and the exceptions are words it cannot say. -->
+        <!-- The switch, labeled Active while it is on, already says Active. Once it is off its label is
+             hidden (its name stays), so the one word for the state is Paused here, never "Active" beside
+             an off switch. -->
         <StatusDot
           word={statusWord}
           {...going === undefined && row.statusKey === 'missed'
@@ -457,11 +460,7 @@
 
     <p class="ib-schedule__sentence" data-testid="schedule-status-line">
       {copy.sentence.runs}
-      <Link underline="always" href={router.href(workflowPath)}
-        >{#if row.blockers.some((blocker) => blocker.kind === 'cannot-load')}<code
-            class="ib-identifier">{row.workflowType}</code
-          >{:else}{row.workflowLabel}{/if}</Link
-      >
+      <Link underline="always" href={router.href(workflowPath)}>{row.workflowLabel}</Link>
       {#if agentNames.length > 0}
         {copy.sentence.with}
         {#each agentNames as agent, index (agent)}

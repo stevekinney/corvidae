@@ -174,9 +174,9 @@ describe('a row of the list', () => {
     const model = workflowListRow(row, undefined, NOW, ZONE);
     expect(model.name).toBe('release-notes');
     expect(model.title).toBe('Release notes');
-    expect(model.statusWord).toBeNull();
+    expect(model.statusWord).toBe('Failed');
     expect(model.date).toBe('Oct 30');
-    expect(textsOf(model.line)).toEqual(['4 steps', '1 run', 'last run failed at step 2']);
+    expect(textsOf(model.line)).toEqual(['4 steps', '1 run', 'stopped at step 2']);
   });
 
   test('shows a file with no title by its identifier alone', () => {

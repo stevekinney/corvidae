@@ -71,7 +71,11 @@ for (const width of WIDTHS) {
     const words = main.locator('li[data-schedule]');
     await expect(words.nth(0)).toHaveAttribute('data-status-word', 'Missed runs');
     await expect(words.nth(0).locator('.cinder-status-dot__qualifier')).toHaveText('4');
-    await expect(words.nth(phone ? 3 : 1)).toHaveAttribute('data-status-word', 'Active');
+    // A desktop row of a schedule that will not start says so as its status; a phone keeps Active.
+    await expect(words.nth(phone ? 3 : 1)).toHaveAttribute(
+      'data-status-word',
+      phone ? 'Active' : 'Needs attention',
+    );
     await expect(words.nth(phone ? 1 : 3)).toHaveAttribute('data-status-word', 'Paused');
 
     const refund = words.nth(phone ? 3 : 1);

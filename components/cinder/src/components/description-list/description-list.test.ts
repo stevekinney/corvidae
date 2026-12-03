@@ -412,6 +412,33 @@ describe('DescriptionList formatted values', () => {
     expect(container.querySelector('dd code')?.textContent?.trim()).toBe('run-42');
   });
 
+  test('an identifier offers a line break after every separator and nowhere else', () => {
+    const value = 'oct-30-workflow-run-1';
+    const { container } = render(DescriptionList, {
+      items: [
+        {
+          term: 'Run ID',
+          definition: { type: 'identifier', value, visibleCharacters: value.length },
+        },
+      ],
+    });
+    const code = container.querySelector('dd code') as HTMLElement;
+
+    // A hyphen before a digit is no break opportunity to the browser, so each separator gets one.
+    expect(code.textContent).toBe(value);
+    expect(code.querySelectorAll('wbr')).toHaveLength(5);
+    const pieces = Array.from(code.childNodes).filter(
+      (node) => node.nodeType === 3 && node.textContent !== '',
+    );
+    expect(pieces.map((node) => node.textContent)).toEqual([
+      'oct-',
+      '30-',
+      'workflow-',
+      'run-',
+      '1',
+    ]);
+  });
+
   test('lists read-only tags and counts system tags instead of listing them', () => {
     const { container } = render(DescriptionList, {
       items: [

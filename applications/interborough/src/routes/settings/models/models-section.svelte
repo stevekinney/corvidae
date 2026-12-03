@@ -12,7 +12,6 @@
    * fails to load after the key was saved, the error sits here and the provider row stays Connected.
    */
   import {
-    EmptyState,
     ErrorState,
     FormSection,
     Pagination,
@@ -22,7 +21,6 @@
     Text,
     type TableSort,
   } from '@lostgradient/cinder';
-  import { Cpu } from '@lucide/svelte';
 
   import { MODELS_COPY } from '~/src/application/copy/models.ts';
   import type { ProviderModel } from '~/src/lib/host-providers.ts';
@@ -44,14 +42,11 @@
     failure?: CatalogFailure | undefined;
     /** Reads the list of models again. */
     onRetry: () => void;
-    /** Takes the person to the Providers section, for the empty list. */
-    onGoToProviders: () => void;
   }
 
-  let { models, policy, failure, onRetry, onGoToProviders }: Props = $props();
+  let { models, policy, failure, onRetry }: Props = $props();
 
   const copy = MODELS_COPY.models;
-  const PROVIDERS_ANCHOR = '#ib-models-providers';
 
   /** How many models a page of the table holds; a longer list is paged, since OpenRouter lists hundreds. */
   const PAGE_SIZE = 25;
@@ -98,14 +93,6 @@
   const totalPages = $derived(Math.max(1, Math.ceil(matching.length / PAGE_SIZE)));
   const currentPage = $derived(Math.min(page, totalPages));
   const rows = $derived(matching.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE));
-
-  function goToProviders(event: MouseEvent): void {
-    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) {
-      return;
-    }
-    event.preventDefault();
-    onGoToProviders();
-  }
 </script>
 
 <div class="ib-models" data-section="models">
@@ -196,17 +183,9 @@
       />
     </FormSection>
   {:else}
-    <!-- The state alone, in no grouped box and under no "Models" heading (owner report, 2026-11-19). -->
-    <EmptyState
-      kind="first-use"
-      headingLevel={2}
-      title={copy.empty.title}
-      description={copy.empty.description}
-      data-testid="models-empty"
-      actions={[{ label: copy.empty.action, href: PROVIDERS_ANCHOR, onclick: goToProviders }]}
-    >
-      {#snippet icon()}<Cpu aria-hidden="true" />{/snippet}
-    </EmptyState>
+    <!-- One plain sentence: the Providers card right above it is where the models come from, so no
+         state, icon or button points back up at it. -->
+    <Text as="p" variant="caption" data-testid="models-empty">{copy.empty.description}</Text>
   {/if}
 </div>
 

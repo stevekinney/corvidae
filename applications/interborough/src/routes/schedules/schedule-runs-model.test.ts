@@ -8,7 +8,6 @@ import { describe, expect, test } from 'bun:test';
 import type { ScheduleSummary, WorkflowSummary } from '@lostgradient/weft';
 
 import type { MissedFire } from '~/src/lib/bureau-schedules.ts';
-import type { RowBlocker } from './schedule-row-model.ts';
 import {
   clockBreak,
   missedBand,
@@ -103,7 +102,7 @@ describe('upcomingRows', () => {
   });
 
   test('has no upcoming rows for a paused schedule', () => {
-    expect(upcomingRows(schedule(), { status: 'paused', allBlockers: [] }, NOW)).toEqual([]);
+    expect(upcomingRows(schedule(), { status: 'paused' }, NOW)).toEqual([]);
   });
 
   test('lists the runs of a schedule held for its workflow, which the Bureau reads as Active', () => {
@@ -112,35 +111,15 @@ describe('upcomingRows', () => {
     expect(upcomingRows(held, ACTIVE, NOW)).toHaveLength(3);
   });
 
-  test('says on the run that is due why it will not start', () => {
-    const blockers: RowBlocker[] = [
-      { kind: 'cannot-load', workflowType: 'order-refund', label: 'Order refund' },
-      { kind: 'provider' },
-    ];
+  test('repeats no reason on any run: the reasons a schedule will not start are said once, above the summary line', () => {
     const due = schedule({
       cronExpression: '0 17 * * 1',
       nextFireAt: Date.parse('2026-11-02T17:00:00.000Z'),
     });
-    const rows = upcomingRows(due, { status: 'active', allBlockers: blockers }, NOW);
+    const rows = upcomingRows(due, ACTIVE, NOW);
 
-    expect(rows.map((row) => row.note)).toEqual([
-      undefined,
-      'won’t start, Order refund can’t load, no provider',
-    ]);
-  });
-
-  test('says a deleted workflow on the run that is due', () => {
-    const due = schedule({
-      cronExpression: '0 17 * * 1',
-      nextFireAt: Date.parse('2026-11-02T17:00:00.000Z'),
-    });
-    const rows = upcomingRows(
-      due,
-      { status: 'active', allBlockers: [{ kind: 'deleted', workflowType: 'order-refund' }] },
-      NOW,
-    );
-
-    expect(rows.at(-1)?.note).toBe('won’t start, order-refund was deleted');
+    expect(rows.length).toBeGreaterThan(0);
+    for (const row of rows) expect(Object.keys(row)).not.toContain('note');
   });
 
   test('says no relative time for a run so far off that its date would be said twice', () => {

@@ -34,6 +34,10 @@
       .map((segment) => segment.map((part) => part.text).join(''))
       .join(', '),
   );
+  // On a desktop an active schedule that will not start is not called Active: its status is the
+  // blocking state its second line names. A phone keeps the word it had.
+  const blocked = $derived(!phone && row.statusKey === 'active' && row.blockers.length > 0);
+  const shownWord = $derived(blocked ? 'Needs attention' : row.statusWord);
   const statusText = $derived(
     row.statusKey === 'missed' ? `${row.statusWord} ${row.missedCount}` : row.statusWord,
   );
@@ -77,10 +81,10 @@
       data-kind={row.kind.kind}
       data-status={row.status}
       data-status-key={row.statusKey}
-      data-status-word={row.statusWord}
+      data-status-word={shownWord}
     >
       {#snippet status()}<StatusDot
-          word={row.statusWord}
+          word={shownWord}
           {...row.statusKey === 'missed' ? { qualifier: row.missedCount } : {}}
           size="sm"
         />{/snippet}

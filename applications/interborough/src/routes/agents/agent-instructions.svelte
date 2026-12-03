@@ -1,8 +1,8 @@
 <script lang="ts">
   /**
    * The Instructions tab of an agent's page (board PageAgent, rows 38i, 38j and 39r): the version of
-   * the agent's file ("Version 4, saved Oct 29 by you"), the body of the file as a document in a
-   * card, and the reference documents the file lists, read-only, each with its size. Documents are
+   * the agent's file ("Version 4, saved Oct 29 by you"), the body of the file as a document drawn
+   * flat on the page at a readable measure (no card around it), and the reference documents the file lists, read-only, each with its size. Documents are
    * added and removed in the editor, so the section says so with a link to it, and an agent that
    * reads none says it in one muted line whose "the editor" is the link. The tab bar names the tab
    * and the header holds Edit, so the body repeats neither (sweep S51). An agent defined in code has
@@ -10,14 +10,7 @@
    * any. The page's frame says when the agent is still being read or could not be
    * (`agent-tab-state.svelte`). The Markdown is rendered and sanitized by Cinder's `Markdown`.
    */
-  import {
-    Button,
-    Card,
-    EmptyState,
-    Markdown,
-    SectionHeading,
-    Skeleton,
-  } from '@lostgradient/cinder';
+  import { Button, EmptyState, Markdown, SectionHeading, Skeleton } from '@lostgradient/cinder';
   import { createQuery } from '@tanstack/svelte-query';
 
   import { AGENT_PAGE_COPY } from '~/src/application/copy/agents.ts';
@@ -163,13 +156,7 @@
           description={copy.emptyDescription}
         />
       {:else}
-        <Card variant="card" edge="border">
-          <Markdown
-            content={body}
-            class="ib-agent-document"
-            data-testid="agent-instructions-body"
-          />
-        </Card>
+        <Markdown content={body} class="ib-agent-document" data-testid="agent-instructions-body" />
       {/if}
     </section>
 

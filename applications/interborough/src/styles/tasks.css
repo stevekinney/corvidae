@@ -67,6 +67,13 @@
   gap: var(--cinder-space-2);
 }
 
+/* The caption under the header's buttons reads from the buttons' leading edge, not as a ragged
+   right-aligned block. */
+.ib-run__beside {
+  display: block;
+  text-align: start;
+}
+
 /* Run again, and the link to Settings beneath it while no provider is connected to run it. */
 .ib-run__again {
   display: inline-flex;

@@ -273,10 +273,12 @@ describe('a new agent', () => {
     expect(container.textContent).toContain('"enabled": true');
     expect(container.textContent).toContain(AGENT_EDITOR_COPY.noProvider.secretStep);
     expect(getByRole('button', { name: AGENT_EDITOR_COPY.noProvider.reload })).not.toBeNull();
-    // The card says nothing else works until a provider is connected (row 42b).
-    expect(getByTestId('agent-no-provider-blocked').textContent?.trim()).toBe(
-      AGENT_EDITOR_COPY.noProvider.blocked,
+    // The subtitle promises no form to try beside, and the card adds no line saying the form is dead.
+    expect(getByTestId('agent-new-subtitle').textContent?.trim()).toBe(
+      AGENT_EDITOR_COPY.newAgent.subtitleNoProvider,
     );
+    expect(container.textContent).not.toContain('Try it beside');
+    expect(queryByTestId('agent-no-provider-blocked')).toBeNull();
     // Nothing to fill in: no field, no model choice, no save; Cancel stays (row 42a).
     expect(queryAllByRole('textbox')).toEqual([]);
     expect(queryByRole('combobox')).toBeNull();
@@ -365,15 +367,14 @@ describe('a new agent', () => {
     expect(action?.children).toHaveLength(1);
     const details = container.querySelector('.cinder-empty-state-details');
     expect(details?.querySelector('ol.weft-no-provider__steps')).not.toBeNull();
-    // Description, Connect a provider, the line under it, "Or set it up by hand:", then the steps.
+    // Description, Connect a provider, "Or set it up by hand:", then the steps.
     const description = container.querySelector('.cinder-empty-state-description')!;
     const connect = getByTestId('agent-connect-provider');
-    const blocked = getByTestId('agent-no-provider-blocked');
     const byHand = [...container.querySelectorAll('p')].find(
       (line) => line.textContent?.trim() === AGENT_EDITOR_COPY.noProvider.byHand,
     )!;
     const steps = container.querySelector('ol.weft-no-provider__steps')!;
-    const inOrder = [description, connect, blocked, byHand, steps];
+    const inOrder = [description, connect, byHand, steps];
     for (const [index, node] of inOrder.entries()) {
       const next = inOrder[index + 1];
       if (next === undefined) continue;

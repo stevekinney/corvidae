@@ -96,7 +96,7 @@
     type ToolResult,
   } from '@lostgradient/chat';
   import { parseStepRowIdentifier } from '@lostgradient/operative/message-identifiers';
-  import { ChevronDown, CircleHelp, Workflow } from '@lucide/svelte';
+  import { ChevronDown, Workflow } from '@lucide/svelte';
   import { createQuery, useQueryClient } from '@tanstack/svelte-query';
 
   import { useChatReadiness } from '~/src/application/chat-readiness.svelte.ts';
@@ -3041,21 +3041,11 @@
           {#snippet hostQuestion(placed, placement)}
             {@const request = shownRequests.find((entry) => entry.interruptId === placed.id)}
             {#if request !== undefined}
-              {@render questionBlock(request, placement.docked)}
-              {#if placement.docked}
-                <div class="weft-chat-question__dock-actions">
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    disabled={answerHeld}
-                    title={answerHeld
-                      ? 'Reply in chat is available after Undo expires.'
-                      : undefined}
-                    onclick={placement.replyInChat}>{CHAT_COPY.replyInChat}</Button
-                  >
-                </div>
-              {/if}
+              {@render questionBlock(
+                request,
+                placement.docked,
+                placement.docked ? placement.replyInChat : undefined,
+              )}
             {/if}
           {/snippet}
           {#snippet composerControls({ folded })}
@@ -3068,9 +3058,7 @@
                   ? undefined
                   : contextReportOf(
                       contextWindow.data,
-                      contextRuns.data === undefined
-                        ? undefined
-                        : contextTotalOf(contextRuns.data),
+                      contextRuns.data === undefined ? undefined : contextTotalOf(contextRuns.data),
                     )}
                 failed={contextWindow.isError}
                 labels={CONTEXT_METER_LABELS}
@@ -3154,14 +3142,13 @@
           {/snippet}
         </Chat>
       </div>
-      {#snippet questionBlock(request: HumanRequest, docked: boolean)}
+      {#snippet questionBlock(request: HumanRequest, docked: boolean, onReply?: () => void)}
         <div
           class="weft-chat-question"
           data-interrupt={request.interruptId}
           data-docked={docked ? '' : undefined}
         >
           <p class="weft-chat-question__prompt">
-            <CircleHelp class="weft-chat-question__glyph" size={16} aria-hidden="true" />
             {request.message === '' ? CHAT_COPY.humanRequestFallback : request.message}
           </p>
           <div bind:this={questionElement} data-question-answer-region>
@@ -3184,8 +3171,23 @@
               }}
             />
           </div>
-          {#if numberedChoices > 0}
-            <p class="weft-chat-question__hint">{CHAT_COPY.pickHint(numberedChoices)}</p>
+          {#if numberedChoices > 0 || onReply !== undefined}
+            <!-- The hint leads and Reply in chat, a quiet button, ends the row under Answer. -->
+            <div class="weft-chat-question__footer">
+              {#if numberedChoices > 0}
+                <p class="weft-chat-question__hint">{CHAT_COPY.pickHint(numberedChoices)}</p>
+              {/if}
+              {#if onReply !== undefined}
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  disabled={answerHeld}
+                  title={answerHeld ? 'Reply in chat is available after Undo expires.' : undefined}
+                  onclick={onReply}>{CHAT_COPY.replyInChat}</Button
+                >
+              {/if}
+            </div>
           {/if}
         </div>
       {/snippet}

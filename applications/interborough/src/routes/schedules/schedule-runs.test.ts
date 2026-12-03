@@ -327,7 +327,7 @@ describe('a schedule that is paused, and one that has never run (rows 72v, 72w, 
     ]);
   });
 
-  test('says below Now why it will not start, and the due run says so on a second line', async () => {
+  test('says nothing below Now of why it will not start: the reasons above the summary line say it once', async () => {
     const due = schedule({
       cronExpression: '0 17 * * 1',
       nextFireAt: Date.parse('2026-11-02T17:00:00.000Z'),
@@ -349,12 +349,9 @@ describe('a schedule that is paused, and one that has never run (rows 72v, 72w, 
     });
 
     const empty = await findByRole('group', { name: 'No runs yet.' });
-    expect(empty.textContent).toContain(
-      'It won’t start until Order refund loads and a provider is connected.',
-    );
-    expect(container.querySelector('[data-testid="schedule-fire-note"]')?.textContent).toBe(
-      'won’t start, Order refund can’t load, no provider',
-    );
+    expect(empty.textContent?.trim()).toBe('No runs yet.');
+    expect(container.querySelector('[data-testid="schedule-fire-note"]')).toBeNull();
+    expect(container.textContent).not.toMatch(/won’t start|can’t load|no provider/);
     // Now sits between the upcoming runs and the empty state.
     expect(rows(container, 'now')).toHaveLength(1);
   });

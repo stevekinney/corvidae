@@ -316,9 +316,10 @@
             />
           {/if}
           {#if actions.startAgain}
+            <!-- The logical next step on a goal that ended: the primary, with its reason under it. -->
             <span class="ib-goal__start-again">
               <Button
-                variant="secondary"
+                variant="primary"
                 href={router.href(startAgainPath(found.goalRunId))}
                 aria-disabled={needsProvider ? 'true' : undefined}
                 aria-describedby={needsProvider ? providerReasonId : undefined}
@@ -326,6 +327,9 @@
                 {#snippet leadingIcon()}<RotateCcw size={16} />{/snippet}
                 {copy.startAgainAction}
               </Button>
+              {#if needsProvider}
+                {@render providerReason()}
+              {/if}
             </span>
           {/if}
           {#if actions.stop}
@@ -355,15 +359,13 @@
         aria-hidden="true"
         size={16}
       />{/snippet}
-    <!-- Why Start again is held sits beneath it, in the header's caption under the actions
-         (row 67p), tied to the button by its own aria-describedby. -->
+    <!-- Why Start again is held sits directly beneath it (row 67p), with the way to fix it, tied to
+         the button by its own aria-describedby. -->
     {#snippet providerReason()}
-      <a
-        class="ib-goal__reason"
-        id={providerReasonId}
-        data-testid="goal-provider-reason"
-        href={router.href(copy.connectProviderPath)}>{copy.connectProvider}</a
-      >
+      <span class="ib-goal__reason" id={providerReasonId} data-testid="goal-provider-reason">
+        {copy.needsProvider}
+        <a href={router.href(copy.connectProviderPath)}>{copy.connectProvider}</a>
+      </span>
     {/snippet}
     <StaleRegion
       stale={connection.unreachable}
@@ -376,7 +378,6 @@
           {status}
           statusPlacement={connection.unreachable ? 'below' : 'inline'}
           actions={headerActions}
-          {...actions.startAgain && needsProvider ? { actionsNote: providerReason } : {}}
         />
         {#if connection.unreachable}
           <p
@@ -558,6 +559,11 @@
     margin-block-start: var(--cinder-space-1);
   }
 
+  /* The reason sits under Start again and ends where the button ends. */
+  .ib-goal__start-again > .ib-goal__reason {
+    text-align: end;
+  }
+
   .ib-goal__validator {
     display: block;
     color: var(--cinder-text-muted);
@@ -582,8 +588,10 @@
     color: var(--cinder-text-muted);
   }
 
+  /* The sentence holds a readable measure, however wide the page. */
   .ib-goal__note-text {
     margin: 0;
+    max-inline-size: 75ch;
   }
 
   .ib-goal__note-link {

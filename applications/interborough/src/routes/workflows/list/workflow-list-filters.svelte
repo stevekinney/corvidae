@@ -30,6 +30,7 @@
   } from '@lostgradient/cinder';
   import { SlidersHorizontal } from '@lucide/svelte';
   import type { WorkflowStatus } from '@lostgradient/weft';
+  import type { Snippet } from 'svelte';
 
   import type { WorkflowListQuery } from '~/src/lib/filters.ts';
   import { workflowStatusBadge, WORKFLOW_STATUS_ORDER } from './workflow-status-badge.ts';
@@ -53,6 +54,8 @@
     activeConditionCount: number;
     /** The address names the type, so the list offers no filter for it. */
     lockType?: boolean;
+    /** Controls that sit at the inline end of the filter row, such as the live toggle. */
+    actions?: Snippet;
   }
 
   let {
@@ -62,6 +65,7 @@
     onQueryBuilderOpenChange,
     activeConditionCount,
     lockType = false,
+    actions,
   }: WorkflowListFiltersProps = $props();
 
   const statuses = $derived(normalizeWorkflowStatusFilter(filter.status));
@@ -153,6 +157,7 @@
 
 <div class="weft-workflow-filters">
   <div class="weft-workflow-filters__status-row" role="group" aria-label="Filter by status">
+    <span class="weft-workflow-filters__label" aria-hidden="true">Status</span>
     {#each WORKFLOW_STATUS_ORDER as status (status)}
       {@const badge = workflowStatusBadge(status)}
       {@const pressed = statuses.includes(status)}
@@ -167,36 +172,42 @@
     {/each}
   </div>
 
-  <FilterBar
-    aria-label="Workflow filters"
-    searchQuery={filter.idPrefix ?? ''}
-    searchPlaceholder="wf_… ID prefix"
-    searchAriaLabel="Filter by workflow ID prefix"
-    {onSearchChange}
-    {appliedFilters}
-    {onFacetChange}
-    {onFilterRemove}
-    facets={[
-      ...(lockType
-        ? []
-        : [{ type: 'custom' as const, key: 'type', label: 'Type', control: typeControl }]),
-      { type: 'custom', key: 'tags', label: 'Tags', control: tagsControl },
-      { type: 'custom', key: 'created', label: 'Created', control: createdControl },
-    ]}
-  />
+  <div class="weft-workflow-filters__row">
+    <FilterBar
+      class="weft-workflow-filters__bar"
+      aria-label="Workflow filters"
+      searchQuery={filter.idPrefix ?? ''}
+      searchPlaceholder="Search by workflow ID"
+      searchAriaLabel="Filter by workflow ID prefix"
+      {onSearchChange}
+      {appliedFilters}
+      {onFacetChange}
+      {onFilterRemove}
+      facets={[
+        ...(lockType
+          ? []
+          : [{ type: 'custom' as const, key: 'type', label: 'Type', control: typeControl }]),
+        { type: 'custom', key: 'tags', label: 'Tags', control: tagsControl },
+        { type: 'custom', key: 'created', label: 'Created', control: createdControl },
+      ]}
+    />
 
-  <button
-    type="button"
-    class="weft-workflow-filters__query-builder-toggle"
-    aria-expanded={queryBuilderOpen}
-    onclick={() => onQueryBuilderOpenChange(!queryBuilderOpen)}
-  >
-    <SlidersHorizontal aria-hidden="true" size={13} />
-    Search attributes
-    {#if activeConditionCount > 0}<span class="weft-workflow-filters__condition-count"
-        >{activeConditionCount}</span
-      >{/if}
-  </button>
+    <div class="weft-workflow-filters__actions">
+      <button
+        type="button"
+        class="weft-workflow-filters__query-builder-toggle"
+        aria-expanded={queryBuilderOpen}
+        onclick={() => onQueryBuilderOpenChange(!queryBuilderOpen)}
+      >
+        <SlidersHorizontal aria-hidden="true" size={13} />
+        Search attributes
+        {#if activeConditionCount > 0}<span class="weft-workflow-filters__condition-count"
+            >{activeConditionCount}</span
+          >{/if}
+      </button>
+      {@render actions?.()}
+    </div>
+  </div>
 </div>
 
 {#snippet typeControl({ onValueChange }: { value: string; onValueChange: (value: string) => void })}
@@ -204,7 +215,7 @@
     id="weft-workflow-filter-type"
     label="Workflow type"
     labelVisible={false}
-    placeholder="Workflow type…"
+    placeholder="Workflow type"
     value={filter.type ?? ''}
     oninput={(event) => onValueChange((event.currentTarget as HTMLInputElement).value)}
   />
@@ -214,7 +225,7 @@
   <TagInput
     id="weft-workflow-filter-tags"
     aria-label="Filter by tags (matches all)"
-    placeholder="add tag…"
+    placeholder="Add a tag"
     value={filter.tags ?? []}
     onValueChange={onTagsChange}
   />

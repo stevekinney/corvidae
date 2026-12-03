@@ -40,6 +40,7 @@
     SegmentedControl,
     Select,
     Skeleton,
+    Text,
   } from '@lostgradient/cinder';
   import type { DataTableColumn } from '@lostgradient/cinder';
   import { Database, Search } from '@lucide/svelte';
@@ -497,7 +498,15 @@
         >
           {#snippet cell({ row, column, value })}
             {#if column.key === 'key'}
-              {keyInItsGroup(row.key)}
+              <!-- Cut in the middle, so the tail that tells one key from the next stays in view; the
+                   whole key is the pane's heading and the text's tooltip when it is cut. -->
+              <Text
+                as="span"
+                variant="code"
+                truncate="middle"
+                tailLength={8}
+                text={keyInItsGroup(row.key)}
+              />
             {:else}
               {value}
             {/if}

@@ -187,12 +187,6 @@
   margin: 0;
 }
 
-/* The second line of the run that is due and will not start, in the warning tone. */
-.ib-schedule__fire-note {
-  color: var(--cinder-status-warning-text);
-  font-size: var(--cinder-text-sm);
-}
-
 /* A skipped run says so where its Skip button was. */
 .ib-schedule__skipped {
   color: var(--cinder-text-muted);

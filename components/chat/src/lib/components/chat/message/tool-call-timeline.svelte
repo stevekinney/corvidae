@@ -943,6 +943,8 @@
     min-block-size: var(--cinder-control-height-xs);
     padding: 0;
     border: 0;
+    /* The focus ring follows the corner: the app's rounded ring, never a square one. */
+    border-radius: var(--cinder-radius-md);
     background: transparent;
     color: var(--cinder-text-default);
     font: inherit;

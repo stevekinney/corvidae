@@ -336,7 +336,7 @@
         labelOverride={copy.agents.label}
         disabled={off}
         custom={agentSwitches}
-        controlWidth="16.25rem"
+        controlWidth="25rem"
         onEdit={() => revert.forget(AGENTS)}
       />
     {/if}

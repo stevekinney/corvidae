@@ -240,7 +240,8 @@
     list.push({
       id: 'run-id',
       term: RUN_PAGE_COPY.facts.runId,
-      definition: { type: 'identifier', value: runId },
+      // The whole identifier: a run's ID is what a person pastes into a search, never a stub.
+      definition: { type: 'identifier', value: runId, visibleCharacters: runId.length },
     });
     if (schedule !== undefined && scheduleRules.scheduleRow) {
       list.push({

@@ -94,6 +94,7 @@ export function nextSummary(
   }
   const today = formatDateTime(at, { dayWords: 'today', now }).startsWith('Today, ');
   const due = today ? `today, ${formatTimeOfDay(at)}` : day;
+  // That it will not start is said once, by the reasons above this line.
   return [
     {
       text: !saysRelative
@@ -101,7 +102,6 @@ export function nextSummary(
         : SCHEDULE_COPY.detail.summary.due(due, relative),
       tone: 'warning',
     },
-    { text: SCHEDULE_COPY.detail.summary.wontStart, tone: 'warning' },
   ];
 }
 

@@ -578,7 +578,8 @@ export const CHAT_COPY = {
       description: 'Running work picks up where it stopped; reviews stay waiting.',
       confirm: 'Enable and restart',
     },
-    ended: 'This chat has ended. The server stopped it when it restarted.',
+    /** The bar of an ended chat: the notice under its last reply says why, so this only offers the way on. */
+    ended: 'Start a new chat to keep going.',
     newChat: 'New chat',
     /** The primary action of an archived chat's bar, which brings the composer back. */
     unarchive: 'Unarchive',

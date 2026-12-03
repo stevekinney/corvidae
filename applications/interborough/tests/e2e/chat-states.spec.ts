@@ -191,10 +191,9 @@ if (CAPTURING) {
       expect(order.reply).toBeGreaterThanOrEqual(0);
       expect(order.notice).toBeGreaterThan(order.reply);
 
-      // The one blocked row says the chat has ended, with New chat; there is no text box.
-      await expect(blockedRow(page)).toContainText(
-        'This chat has ended. The server stopped it when it restarted.',
-      );
+      // The one blocked row offers the way on, with New chat; the notice above said why; there is
+      // no text box.
+      await expect(blockedRow(page)).toContainText('Start a new chat to keep going.');
       await expect(blockedRow(page).getByRole('link', { name: 'New chat' })).toBeVisible();
       await expect(page.getByRole('textbox', { name: /^Message/ })).toHaveCount(0);
       await captureForDesignReview(page, {

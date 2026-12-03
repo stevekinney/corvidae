@@ -41,6 +41,16 @@
     return `${value.slice(0, visibleCharacters)}…${value.slice(-IDENTIFIER_TAIL_LENGTH)}`;
   }
 
+  /**
+   * An identifier's pieces, each ending at a separator (hyphen, colon, slash, underscore or dot).
+   * The browser would not break after a hyphen that is followed by a digit (`oct-30-run-1`), so a
+   * narrow column broke such an ID in the middle of a word; a break opportunity after every
+   * separator makes it break only there, and only a piece longer than the line breaks anywhere.
+   */
+  function separatorSegments(value: string): string[] {
+    return value.match(/[^-:/_.]*[-:/_.]|[^-:/_.]+$/g) ?? [value];
+  }
+
   type ReadableTimestamp =
     { valid: true; iso: string; readable: string; exact: string } | { valid: false };
 
@@ -155,10 +165,8 @@
           {:else if item.definition.type === 'identifier'}
             <span class="cinder-description-list__identifier-group">
               <code class="cinder-description-list__identifier" title={item.definition.value}
-                >{shortenIdentifier(
-                  item.definition.value,
-                  item.definition.visibleCharacters ?? 8,
-                )}</code
+                >{#each separatorSegments(shortenIdentifier(item.definition.value, item.definition.visibleCharacters ?? 8)) as segment, index (index)}{segment}<wbr
+                  />{/each}</code
               >
               <CopyButton
                 appearance="inline"

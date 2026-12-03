@@ -48,7 +48,7 @@
     scheduleMissedQueryKey,
     scheduleRunHistoryQueryKey,
   } from './schedule-queries.ts';
-  import type { RowBlocker, ScheduleRow } from './schedule-row-model.ts';
+  import type { ScheduleRow } from './schedule-row-model.ts';
   import { missedOf } from './schedule-writes.ts';
 
   interface Props {
@@ -238,27 +238,14 @@
   });
 
   const runsEmpty = $derived(!pending && past.band === null && past.runs.length === 0);
+  // A schedule that will not start says why once, in the reasons above the summary line; the empty
+  // state then says nothing more than that no run has happened.
   const emptyDescription = $derived.by(() => {
     if (!active) return copy.empty.paused;
-    if (row.allBlockers.length > 0) return copy.empty.blocked(reasonsOf(row.allBlockers));
+    if (row.allBlockers.length > 0) return undefined;
     const first = upcoming.at(-1);
     return first === undefined ? copy.empty.paused : copy.empty.first(first.absolute);
   });
-
-  /** What has to happen before the schedule starts, as the end of a sentence: "Order refund loads and a provider is connected". */
-  function reasonsOf(blockers: readonly RowBlocker[]): string {
-    const parts = blockers.map((blocker) => {
-      switch (blocker.kind) {
-        case 'cannot-load':
-          return copy.empty.loads(blocker.label);
-        case 'deleted':
-          return copy.empty.workflowBack;
-        case 'provider':
-          return copy.empty.providerConnected;
-      }
-    });
-    return parts.join(' and ');
-  }
 
   function skipTarget(entry: TimelineEntry): UpcomingRow | undefined {
     return upcomingById.get(entry.id);
@@ -316,10 +303,6 @@
             label={entry.title}
           />
         </div>
-      {:else if skipTarget(entry)?.note !== undefined}
-        <span class="ib-schedule__fire-note" data-tone="warning" data-testid="schedule-fire-note"
-          >{skipTarget(entry)?.note}</span
-        >
       {/if}
     {/snippet}
     {#snippet actions(entry)}
@@ -364,7 +347,7 @@
   <EmptyState
     kind="first-use"
     title={copy.empty.title}
-    description={emptyDescription}
+    {...emptyDescription === undefined ? {} : { description: emptyDescription }}
     headingLevel={3}
   >
     {#snippet icon()}<Clock />{/snippet}

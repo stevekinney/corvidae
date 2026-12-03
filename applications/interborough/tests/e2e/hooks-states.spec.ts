@@ -122,9 +122,9 @@ test.describe('/hooks: the hooks list states', () => {
     await expect(rows.nth(0)).toContainText(
       'When a run fails, send a webhook to https://events.pagerduty.com/v2/enqueue',
     );
-    // The hook that is off leads with Off, says no time, and keeps its switch off.
+    // The hook that is off says Off once, on its switch, says no time, and keeps its switch off.
     const refund = rows.nth(4);
-    await expect(refund.locator('[data-status-word="Off"]')).toBeVisible();
+    await expect(refund.locator('[data-status-word]')).toHaveCount(0);
     await expect(refund.locator('.cinder-stacked-list-item__time')).toHaveCount(0);
     await expect(refund.getByRole('switch')).toHaveAttribute('aria-checked', 'false');
     await expect(refund).toContainText('only for Tool runner');

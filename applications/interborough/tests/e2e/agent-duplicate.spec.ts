@@ -169,7 +169,8 @@ for (const width of WIDTHS) {
     // The copy as it was made: its source is at the version it recorded, so the page says nothing.
     await page.goto(`/agents/${COPY}`);
     await expect(page.getByTestId('agent-header')).toBeVisible();
-    await expect(page.getByTestId('agent-status')).toBeVisible();
+    // A copy with no chats says so once, in its empty Chats tab, so the header has no status line.
+    await expect(page.getByTestId('agent-status')).toHaveCount(0);
     await expect(page.getByTestId('agent-copied-from')).toHaveCount(0);
     await captureForDesignReview(page, {
       route: '/agents/:agent (copy of an unchanged source)',

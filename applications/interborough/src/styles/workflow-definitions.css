@@ -160,6 +160,14 @@
   overflow-wrap: anywhere;
 }
 
+/* The identifier beside a title is secondary: smaller, muted and not bold. */
+.ib-workflow-row__slug {
+  font-family: var(--cinder-font-mono);
+  font-size: var(--cinder-text-xs);
+  font-weight: var(--cinder-font-normal);
+  color: var(--cinder-text-muted);
+}
+
 /* Line two is a spaced facts group; the run in progress stays on one line. */
 .ib-workflow-line {
   display: inline-flex;
@@ -377,7 +385,7 @@
 /* The file beside its outline where there is room, and the outline's select above it where not. */
 .ib-workflow-source {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 14rem;
+  grid-template-columns: minmax(0, 1fr) 11rem;
   gap: var(--cinder-space-5);
   align-items: start;
   min-width: 0;

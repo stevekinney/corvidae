@@ -771,7 +771,9 @@
   <PageHeader title={heading} headingLevel={1}>
     {#snippet description()}
       {#if agentId === undefined}
-        <span data-testid="agent-new-subtitle">{newAgentSubtitle}</span>
+        <span data-testid="agent-new-subtitle"
+          >{noProvider ? copy.newAgent.subtitleNoProvider : newAgentSubtitle}</span
+        >
       {:else}
         <span data-testid="agent-edit-subtitle">{editSubtitle}</span>
       {/if}

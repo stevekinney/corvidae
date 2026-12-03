@@ -693,7 +693,7 @@ describe('a goal’s page', () => {
     );
 
     const note = await view.findByTestId('goal-note');
-    expect(note.textContent).toContain('Done on attempt 2 of 3: the check was met');
+    expect(note.textContent).toContain('The check was met on attempt 2 of 3');
     const open2 = within(note).getByRole('link', { name: 'Open attempt 2' });
     expect(open2.getAttribute('href')).toBe('/runs/run-b');
     const actions = within(view.getByTestId('goal-actions'));
@@ -778,9 +778,11 @@ describe('a goal’s page', () => {
       .map((text) => text.closest('a, button'))
       .find((element) => element !== null);
     expect(again?.getAttribute('aria-disabled')).toBe('true');
-    expect(again?.getAttribute('aria-describedby')).toContain(reason.id);
-    // Beneath the button, in the header's caption under the actions, not beside the status (67p).
-    expect(reason.closest('.cinder-page-header__actions-note')).not.toBeNull();
+    // The reason and its link sit together, directly under the button they explain (67p).
+    const caption = reason.closest('[data-testid="goal-provider-reason"]');
+    expect(caption).not.toBeNull();
+    expect(again?.getAttribute('aria-describedby')).toContain(caption?.id ?? 'none');
+    expect(caption?.closest('.ib-goal__start-again')).toBe(again?.closest('.ib-goal__start-again'));
     expect(reason.closest('.cinder-page-header__status')).toBeNull();
   });
 

@@ -340,7 +340,9 @@
 <!-- Under the actions, Cinder's caption: which version each button runs on (row 54z), and the link
      to connect a provider while Run again is held (row 54f). -->
 {#snippet actionsNote()}
-  {#if besideButtons !== undefined}<span data-run-beside>{besideButtons}</span>{/if}
+  {#if besideButtons !== undefined}<span class="ib-run__beside" data-run-beside
+      >{besideButtons}</span
+    >{/if}
   {#if runAgain?.blocked === true}
     <a
       id="ib-run-again-blocked"

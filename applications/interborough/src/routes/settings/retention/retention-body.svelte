@@ -119,7 +119,7 @@
       {autosave}
       reverted={revert.isReverted(key)}
       custom={windowField}
-      controlWidth="26rem"
+      controlWidth="13rem"
       onEdit={() => revert.forget(key)}
     />
   {/if}

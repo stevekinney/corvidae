@@ -158,7 +158,11 @@
         data-enabled={hook.enabled ? 'true' : 'false'}
       >
         {#snippet status()}
-          {#if word !== undefined}
+          <!-- A hook that is off says Off once, on its switch: the status column is left empty, and the
+               last delivery stays on line two. -->
+          {#if !hook.enabled}
+            {null}
+          {:else if word !== undefined}
             <StatusDot {word} size="sm" data-status-word={word} />
           {:else}
             <StatusDot status="pending" label={HOOKS_COPY.row.noDelivery} size="sm" />

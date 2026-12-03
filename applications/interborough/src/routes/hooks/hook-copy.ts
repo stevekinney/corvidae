@@ -264,7 +264,8 @@ export const HOOKS_COPY = {
     steps: {
       when: { number: '1', title: 'When' },
       what: { number: '2', title: 'Then' },
-      check: { number: '3', title: 'Check' },
+      /** The step holds the name, Save hook and the test; a default hook has no name or Save, only the test. */
+      check: { number: '3', title: 'Name and save', defaultTitle: 'Test' },
       /** The phone's compact step opens its fields with this button. */
       edit: 'Edit',
       /** The compact summary of the When step: the events, then what the hook is limited to. */
@@ -402,8 +403,6 @@ export const HOOKS_COPY = {
     },
     check: {
       sentenceLabel: 'This hook',
-      /** In the quiet box of a hook that is not saved yet and has no event. */
-      pickEvent: 'Pick an event to see what this hook does.',
       /** In the quiet box of a hook that is not saved yet: the event it will watch. */
       eventLine: 'Event',
       saveToStart: 'Save hook to start watching.',

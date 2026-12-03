@@ -72,13 +72,8 @@ test.describe('Settings › Models, no provider connected', () => {
   }) => {
     await open(page, E2E_SHOWCASE_URL);
     await expect(page.getByText(MODELS_COPY.intro)).toBeVisible();
-    // The empty Models section is its empty state alone, the state's title its heading (owner
-    // report, 2026-11-19).
-    await expect(page.locator('main h2')).toHaveText([
-      'Providers',
-      MODELS_COPY.models.empty.title,
-      'Decisions',
-    ]);
+    // The empty Models section is one plain sentence, so it adds no heading.
+    await expect(page.locator('main h2')).toHaveText(['Providers', 'Decisions']);
     await expect(page.getByRole('tab')).toHaveCount(0);
 
     // The shell: breadcrumb, Models active in the section navigation, a 170px column.
@@ -107,14 +102,12 @@ test.describe('Settings › Models, no provider connected', () => {
     await expect(page.locator('[data-provider] .cinder-avatar')).toHaveCount(0);
     await expect(page.getByText(/no model provider connected/i)).toHaveCount(0);
 
-    // The empty catalog: the one empty state alone, under no heading, with a button up to Providers.
+    // The empty catalog: one plain sentence, under no heading and with no button back up to Providers.
     await expect(page.getByText(MODELS_COPY.models.emptyDescription)).toHaveCount(0);
     const empty = page.getByTestId('models-empty');
-    await expect(empty).toContainText(MODELS_COPY.models.empty.title);
-    await expect(empty).toContainText(MODELS_COPY.models.empty.description);
-    await expect(empty.getByRole('link', { name: MODELS_COPY.models.empty.action })).toHaveClass(
-      /cinder-button/,
-    );
+    await expect(empty).toHaveText(MODELS_COPY.models.empty.description);
+    await expect(empty.getByRole('link')).toHaveCount(0);
+    await expect(empty.getByRole('button')).toHaveCount(0);
 
     // Decisions: with no provider connected nothing can answer until TypeSafe is, yet every row stays editable.
     await expect(page.getByText(MODELS_COPY.decisions.description)).toBeVisible();
@@ -133,13 +126,6 @@ test.describe('Settings › Models, no provider connected', () => {
 
     await checkA11y('settings models, no provider, at 1280px');
     await captureAtEveryWidth(page, 'no-provider');
-  });
-
-  test('takes the empty catalog’s link to Providers on the same page', async ({ page }) => {
-    await open(page, E2E_SHOWCASE_URL);
-    await page.getByRole('link', { name: MODELS_COPY.models.empty.action }).click();
-    await expect(page).toHaveURL(new RegExp(`${ROUTE}$`));
-    await expect(page.locator('#ib-models-providers')).toBeFocused();
   });
 
   test('opens the plugin that holds TypeSafe’s key from Connect TypeSafe', async ({ page }) => {

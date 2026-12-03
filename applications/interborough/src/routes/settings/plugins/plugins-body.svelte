@@ -359,7 +359,6 @@
   snapshot={settings}
   {flow}
   {revert}
-  restartVariant="primary"
   extra={{
     labels: waiting.map((plugin) => plugin.descriptor.title),
     revert: revertWaiting,

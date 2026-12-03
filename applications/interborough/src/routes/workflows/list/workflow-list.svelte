@@ -304,7 +304,17 @@
       </div>
     {/if}
   {/snippet}
-  <PageHeader title={heading} {headingLevel} description={snapshot} actions={headerActions} />
+  {#if headingLevel === 2}
+    <!-- Under a page that already has its title (Health), the section says what it is for
+         assistive technology and shows the snapshot note and actions, with no second title. -->
+    <div class="weft-workflow-list__section-intro">
+      <h2 class="weft-workflow-list__section-title">{@render heading()}</h2>
+      <p class="weft-workflow-list__snapshot">{@render snapshot()}</p>
+      {@render headerActions()}
+    </div>
+  {:else}
+    <PageHeader title={heading} {headingLevel} description={snapshot} actions={headerActions} />
+  {/if}
 
   {#if listGate.disabled}
     <EmptyState kind="first-use" title="Access restricted" description={deniedDescription}>
@@ -318,6 +328,7 @@
       {queryBuilderOpen}
       onQueryBuilderOpenChange={(open) => (queryBuilderOpen = open)}
       activeConditionCount={conditionCount}
+      actions={liveToggle}
     />
 
     {#if queryBuilderOpen}
@@ -330,32 +341,20 @@
       />
     {/if}
 
-    <div class="weft-workflow-list__toolbar">
-      {#if showConnectionIndicator}
-        <ConnectionIndicator
-          status={liveController.enabled ? liveController.status : 'closed'}
-          {...liveController.enabled ? {} : { label: 'Live off' }}
-        />
-      {/if}
-      <Button
-        size="sm"
-        variant={liveController.enabled ? 'primary' : 'secondary'}
-        onclick={() =>
-          liveController.enabled ? liveController.disable() : liveController.enable()}
-      >
-        {liveController.enabled ? 'Live' : 'Go live'}
-      </Button>
-      {#if liveController.newCount > 0}
-        <button type="button" class="weft-workflow-list__new-count" onclick={onLiveRefresh}>
-          +{liveController.newCount} new
-        </button>
-      {/if}
-      {#if rows.length !== total}
-        <span class="weft-workflow-list__showing">
-          Showing <strong>{rows.length}</strong> of {total.toLocaleString()}
-        </span>
-      {/if}
-    </div>
+    {#if liveController.newCount > 0 || rows.length !== total}
+      <div class="weft-workflow-list__toolbar">
+        {#if liveController.newCount > 0}
+          <button type="button" class="weft-workflow-list__new-count" onclick={onLiveRefresh}>
+            +{liveController.newCount} new
+          </button>
+        {/if}
+        {#if rows.length !== total}
+          <span class="weft-workflow-list__showing">
+            Showing <strong>{rows.length}</strong> of {total.toLocaleString()}
+          </span>
+        {/if}
+      </div>
+    {/if}
 
     {#if listQuery.isPending}
       <div
@@ -405,13 +404,15 @@
         onSelectionChange={(next) => (selectedIds = next)}
         revisionComparison={revisionComparisons.compare}
       />
-      <WorkflowListPagination
-        offset={filter.offset ?? 0}
-        limit={filter.limit ?? DEFAULT_PAGE_SIZE}
-        {total}
-        onOffsetChange={(offset) => navigateToFilter({ ...filter, offset })}
-        onLimitChange={(limit) => navigateToFilter({ ...filter, limit })}
-      />
+      {#if total > (filter.limit ?? DEFAULT_PAGE_SIZE)}
+        <WorkflowListPagination
+          offset={filter.offset ?? 0}
+          limit={filter.limit ?? DEFAULT_PAGE_SIZE}
+          {total}
+          onOffsetChange={(offset) => navigateToFilter({ ...filter, offset })}
+          onLimitChange={(limit) => navigateToFilter({ ...filter, limit })}
+        />
+      {/if}
     {/if}
 
     <BulkSelectionBar
@@ -425,3 +426,20 @@
     />
   {/if}
 </div>
+
+{#snippet liveToggle()}
+  {#if showConnectionIndicator}
+    <ConnectionIndicator
+      status={liveController.enabled ? liveController.status : 'closed'}
+      {...liveController.enabled ? {} : { label: 'Live off' }}
+    />
+  {/if}
+  <Button
+    size="sm"
+    variant={liveController.enabled ? 'primary' : 'secondary'}
+    aria-pressed={liveController.enabled}
+    onclick={() => (liveController.enabled ? liveController.disable() : liveController.enable())}
+  >
+    {liveController.enabled ? 'Live' : 'Go live'}
+  </Button>
+{/snippet}

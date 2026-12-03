@@ -588,7 +588,7 @@
         <!-- The count is metadata, said once outside the table, never as a row of it (owner,
              2026-11-19: Storage's count was a row its own scroll box cut in half). -->
         <p class="ib-audit__footer" data-testid="audit-footer">
-          {copy.footer(events.length, totalQuery.data ?? undefined, trail.hasNextPage)}
+          {copy.footer(trail.hasNextPage)}
         </p>
         <div class="ib-audit__frame" data-shortcut-region="list-detail">
           <ListDetail

@@ -22,6 +22,8 @@ export const AGENT_EDITOR_COPY = {
     /** The line under the heading (row 41a). */
     subtitle:
       'An agent is a model with instructions and tools. Try it beside the form before you save.',
+    /** The line under the heading while no provider is connected: there is no form to try beside. */
+    subtitleNoProvider: 'An agent is a model with instructions and tools.',
     /** The icon button beside the file path (row 41c), and what it says once it has copied. */
     copyFilePath: 'Copy the file path',
     copiedFilePath: 'File path copied',
@@ -417,8 +419,6 @@ export const AGENT_EDITOR_COPY = {
     /** What the card says under its title (row 42b). */
     description:
       'An agent needs a model to answer. Connect a provider in Settings › Models; you return to this form afterwards.',
-    /** The line under Connect a provider (row 42b). */
-    blocked: 'Nothing else on this form works until then.',
     configurationStep:
       'Put this in the configuration file. If the file exists, add the provider’s plugin to its plugins.',
     /** Where or how a key is stored is never said (owner, 2026-11-19): no secret reference renders. */

@@ -23,7 +23,7 @@ export const REVIEWS_COPY = {
   /** How risky the tool is, by the risk the approval declares; a low risk says nothing. */
   risk: { high: 'Dangerous, Can’t be undone', medium: 'Changes things' },
   /** The disclosure of what an agent said when it asked (row 25f): "Request human input said …". */
-  said: (agent: string, text: string): string => `${agent} said ${text}`,
+  said: (agent: string, text: string): string => `${agent} said “${text}”`,
   /** On a row's second line, for an approval of a call that cannot be undone (rows 25x, 07c). */
   cantBeUndone: 'can’t be undone',
   /** The placeholder of the note field on an approval. */
@@ -156,7 +156,8 @@ export const REVIEWS_COPY = {
       `The permission was saved, but this agent will still ask before using ${toolName} again.`,
   },
   /** Said under a question that is picked from choices: the number keys. */
-  pickHint: 'Press 1 to 9 to pick a choice.',
+  pickHint: (count: number): string =>
+    count === 1 ? 'Press 1 to pick the choice.' : `Press 1 to ${String(count)} to pick a choice.`,
   noInput: 'This call was given no input.',
   /** What the open approval would run, and what it was given. */
   inputLabel: 'Input',

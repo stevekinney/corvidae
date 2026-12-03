@@ -271,7 +271,7 @@ test('limits a hook to one agent with Only for: it fires for that agent, and its
   await page.getByLabel(copy.check.nameLabel).fill(name);
   await page.getByRole('button', { name: copy.check.create }).click();
   await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
-  await expect(page.getByTestId('hook-sentence')).toContainText('for the agent');
+  await expect(page.getByTestId('hook-header')).toContainText('for the agent');
 
   const thread = newThreadId('hooks-only-for');
   try {

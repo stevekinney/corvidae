@@ -28,6 +28,12 @@
   const rowState = $derived(
     row.file?.state === 'invalid' ? 'invalid' : row.failure === null ? 'ready' : 'failed',
   );
+  /** A title that only spells the identifier out ("Release notes" for release-notes) says it all. */
+  const titleSaysName = $derived(
+    model.title !== null &&
+      model.title.toLowerCase().replaceAll(/[^a-z0-9]/g, '') ===
+        model.name.toLowerCase().replaceAll(/[^a-z0-9]/g, ''),
+  );
   /** Diagnostics stay normal inline text, so Cinder can apply its line-two ellipsis. */
   const diagnostic = $derived(
     model.line.some(
@@ -55,7 +61,11 @@
       <code class="ib-workflow-row__id">{model.name}</code>
     {:else}
       {model.title}
-      <code class="ib-identifier" data-testid="workflow-identifier">{model.name}</code>
+      {#if !titleSaysName}
+        <code class="ib-identifier ib-workflow-row__slug" data-testid="workflow-identifier"
+          >{model.name}</code
+        >
+      {/if}
     {/if}
   {/snippet}
   {#snippet time()}

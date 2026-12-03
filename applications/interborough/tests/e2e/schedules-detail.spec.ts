@@ -350,10 +350,10 @@ test('Weekly refund audit holds Run now off with its reason as its description, 
     'Order refund can’t load. No model provider is connected.',
   );
   await expect(main.getByTestId('schedule-status-line')).toContainText(
-    'Runs order-refund with Tool runner every Monday at 11:00 AM.',
+    'Runs Order refund with Tool runner every Monday at 11:00 AM.',
   );
   await expect(main.locator('.cinder-page-header')).toContainText('Active');
-  await expect(main.getByTestId('schedule-summary')).toContainText('won’t start');
+  await expect(main.getByTestId('schedule-summary')).toContainText('Due ');
 
   await captureForDesignReview(page, {
     route: '/schedules/:schedule',
@@ -760,8 +760,7 @@ test('Weekly refund audit, held for its workflow, skips a run and takes the skip
     await upcoming.nth(0).getByRole('button', { name: 'Skip Mon Nov 9, 11:00 AM' }).click();
     await expect(upcoming.nth(0).locator('time')).toHaveAttribute('data-cinder-struck', '');
     await expect(upcoming.nth(0).getByTestId('schedule-skipped')).toHaveText('Skipped');
-    // The run that is due keeps its note and its Skip.
-    await expect(upcoming.nth(1).getByTestId('schedule-fire-note')).toBeVisible();
+    // The run that is due keeps its Skip.
     await expect(upcoming.nth(1).getByRole('button', { name: /^Skip / })).toBeVisible();
 
     await undo.click();
@@ -1123,10 +1122,10 @@ for (const width of WIDTHS) {
       '/settings/models',
     );
     await expect(main.getByTestId('schedule-summary')).toHaveText(
-      'Due today, 11:00 AM (in 14 minutes), won’t start, Never run',
+      'Due today, 11:00 AM (in 14 minutes), Never run',
     );
 
-    // The run that is due says why it will not start; both runs are listed.
+    // The reasons above say why it will not start once; the runs only list both fires.
     const list = runsList(page);
     const upcoming = list.locator('li[data-cinder-tone="pending"]');
     await expect(upcoming).toHaveCount(2);
@@ -1134,9 +1133,7 @@ for (const width of WIDTHS) {
     await expect(upcoming.nth(0)).toContainText('in 7 days');
     await expect(upcoming.nth(1)).toContainText('Mon Nov 2, 11:00 AM');
     await expect(upcoming.nth(1)).toContainText('in 14 minutes');
-    await expect(upcoming.nth(1).getByTestId('schedule-fire-note')).toHaveText(
-      'won’t start, Order refund can’t load, no provider',
-    );
+    await expect(upcoming.nth(1).getByTestId('schedule-fire-note')).toHaveCount(0);
     // Both keep Skip, because skipping one prevents its start once things are fixed.
     await expect(
       upcoming.nth(0).getByRole('button', { name: 'Skip Mon Nov 9, 11:00 AM' }),
@@ -1146,9 +1143,9 @@ for (const width of WIDTHS) {
     ).toBeVisible();
     await expect(list.locator('li[data-cinder-kind="now"]')).toContainText('Mon Nov 2, 10:46 AM');
 
-    // Below Now, a compact empty state says why nothing has run.
-    await expect(main.getByRole('group', { name: 'No runs yet.' })).toContainText(
-      'It won’t start until Order refund loads and a provider is connected.',
+    // Below Now, a compact empty state says only that nothing has run.
+    await expect(main.getByRole('group', { name: 'No runs yet.' })).not.toContainText(
+      'won’t start',
     );
     await captureForDesignReview(page, {
       route: '/schedules/:schedule',

@@ -63,11 +63,14 @@
 </script>
 
 <div class="ib-providers" data-section="providers">
+  <!-- The heading stands alone and the list draws its own surface: a list inside a grouped section
+       was padded twice, so its rows sat 32px in while a sibling card's sat 16px. -->
   <FormSection
     grouped
     heading={copy.heading}
     description={anyConnected ? copy.connectedDescription : copy.description}
-  >
+  />
+  <div class="ib-providers__group">
     {#if locked}
       <Alert variant="info" data-testid="providers-locked">
         <p class="ib-providers__alert">{MODELS_COPY.locked}</p>
@@ -118,7 +121,7 @@
         </GroupedListItem>
       {/each}
     </GroupedList>
-  </FormSection>
+  </div>
 </div>
 
 <ConnectDialog bind:provider={connecting} {configurations} />
@@ -135,6 +138,13 @@
 
 <style>
   .ib-providers {
+    min-inline-size: 0;
+  }
+
+  .ib-providers__group {
+    display: grid;
+    gap: var(--cinder-space-3);
+    margin-block-start: var(--cinder-space-2);
     min-inline-size: 0;
   }
 

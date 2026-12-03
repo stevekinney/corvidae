@@ -9,15 +9,15 @@
    *
    * Where a key can be saved from Settings › Models, the state is the card the New agent board
    * draws (rows 42a, 42b): a plug in an accent disc, "No model provider yet", what to do, a primary
-   * Connect a provider that returns to this form once a provider is connected (row 42c), and the
-   * line saying nothing else on the form works until then. The steps to set one up by hand follow,
+   * Connect a provider that returns to this form once a provider is connected (row 42c). The
+   * card does not add a line saying the form does not work: no form is drawn. The steps to set one up by hand follow,
    * for a person who would rather edit the files; a host that keeps its keys in its deployment has
    * no Connect a provider, so the steps are all it shows.
    *
    * Only the Connect button is the state's action, which Cinder lays out as a row of buttons
    * (COR-2415). The two lines and the numbered steps are the state's children, which Cinder draws
-   * under the action in reading order: the description, Connect a provider, the line under it, "Or
-   * set it up by hand:", then the steps.
+   * under the action in reading order: the description, Connect a provider, "Or set it up by hand:",
+   * then the steps.
    */
   import { Button, CodeBlock, EmptyState } from '@lostgradient/cinder';
   import { Plug } from '@lucide/svelte';
@@ -76,7 +76,6 @@
     <Plug size={20} aria-hidden="true" />
   {/snippet}
   {#if canConnect}
-    <p class="weft-no-provider__text" data-testid="agent-no-provider-blocked">{copy.blocked}</p>
     <p class="weft-no-provider__text">{copy.byHand}</p>
   {/if}
   {@render steps()}

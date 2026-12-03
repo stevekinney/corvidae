@@ -166,10 +166,8 @@ describe('the agents a disabled plugin holds back', () => {
       expect(held?.querySelector('[data-testid="agent-description"]')?.textContent).toBe(
         description,
       );
-      // No icon buttons: the slot says why, in muted text, and Unavailable is neutral.
-      expect(held?.querySelector('[data-testid="agent-held"]')?.textContent).toBe(
-        'Plugin Demo is disabled',
-      );
+      // No icon buttons, and no reason on the row: the group says it once.
+      expect(held?.querySelector('[data-testid="agent-held"]')).toBeNull();
       expect(held?.querySelector('a[href$="/memory"]')).toBeNull();
       // Its address is not an agent the Bureau lists, so the row opens nothing.
       expect(held?.querySelector('a[href]')).toBeNull();

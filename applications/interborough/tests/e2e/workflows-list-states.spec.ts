@@ -211,9 +211,11 @@ for (const width of assertedWidths([1280, 768, 375] as const)) {
         entries.map((entry) => entry.getAttribute('data-workflow')),
       ),
     ).toEqual(['release-notes', 'order-refund', 'triage-inbox']);
-    await expect(notes.getByTestId('workflow-identifier')).toHaveText('release-notes');
+    // The title "Release notes" already says the identifier, so the row does not repeat it.
+    await expect(notes.getByTestId('workflow-identifier')).toHaveCount(0);
     await expect(notes.getByTestId('workflow-last-run')).toHaveText('Oct 30');
-    await expect(notes).toContainText('last run failed at step 2');
+    await expect(notes).toHaveAttribute('data-status', 'Failed');
+    await expect(notes).toContainText('stopped at step 2');
     await expect(notes.getByTestId('workflow-run-counts')).toHaveText('1 run');
     const bounds = await notes.boundingBox();
     expect(bounds?.width).toBeLessThanOrEqual(Math.min(width, 960));

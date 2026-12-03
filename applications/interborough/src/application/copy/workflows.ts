@@ -64,6 +64,8 @@ export const WORKFLOW_COPY = {
     /** The words in the status column: only a workflow that is paused or cannot load has one. */
     statusCantLoad: "Can't load",
     statusPaused: 'Paused',
+    /** A workflow whose latest run failed, with no newer run underway. */
+    statusFailed: 'Failed',
     /** The right edge of a row that has not run. */
     neverRun: 'Never run',
     /** The right edge of a row with a run in progress: when that run began. */
@@ -87,8 +89,8 @@ export const WORKFLOW_COPY = {
     waitingOnYou: 'Waiting on you',
     waiting: 'Waiting',
     lastRunDone: 'last run done',
-    lastRunFailed: 'last run failed',
-    lastRunFailedAtStep: (step: number): string => `last run failed at step ${String(step)}`,
+    /** Said beside the Failed status word, so it names only where the run stopped. */
+    lastRunFailedAtStep: (step: number): string => `stopped at step ${String(step)}`,
     lastRunCanceled: 'last run canceled',
     lastRunTimedOut: 'last run timed out',
     /** A file the Bureau cannot use, named by its file. */
@@ -452,11 +454,12 @@ export const WORKFLOW_COPY = {
     /** Said under the JSON editor when the text is empty: input that the form draws is never left empty. */
     jsonRequired: 'The input can’t be left empty. Enter it as JSON, or go back to the form.',
     whenHeading: 'When',
-    whenLabel: 'When to run',
+    /** The group's name under the When heading, which already says when: it names what is chosen. */
+    whenLabel: 'Run it',
     now: 'Now',
-    /** The line under Now. */
+    /** The line under Now. The footer says that the run starts at once, so this says what it uses. */
     optionsRegion: 'Run options',
-    nowDescription: 'Starts as soon as you press Start run.',
+    nowDescription: 'Uses the input above.',
     nowOnlyDescription: 'Starts as soon as you confirm.',
     schedule: 'On a schedule',
     scheduleDescription: 'Starts a run each time the schedule fires, with this input.',

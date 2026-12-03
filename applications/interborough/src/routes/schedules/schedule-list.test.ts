@@ -212,7 +212,8 @@ describe('the rows', () => {
     ]);
     expect(listedRows.map((row) => row.dataset['statusWord'])).toEqual([
       'Missed runs',
-      'Active',
+      // The refund audit will not start, so its desktop row says so and not Active.
+      'Needs attention',
       'Active',
       'Paused',
     ]);

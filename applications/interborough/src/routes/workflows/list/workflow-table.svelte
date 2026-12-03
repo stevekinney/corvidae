@@ -131,7 +131,7 @@
     <col style="width: 10.25rem" />
     <col />
     <col style="width: 6.625rem" />
-    <col style="width: 4.75rem" />
+    <col style="width: 6rem" />
   </colgroup>
   <Table.Header {allSelected} {someSelected} onSelectAll={toggleAll}>
     <Table.Row>
@@ -191,7 +191,9 @@
             {#if tags.length > 0}
               <span class="weft-workflows-table__tags">
                 {#each tags as tag (tag)}
-                  <Badge variant="neutral" size="xs" truncate>{tag}</Badge>
+                  <span class="weft-workflows-table__tag" title={tag}>
+                    <Badge variant="neutral" size="xs" truncate>{tag}</Badge>
+                  </span>
                 {/each}
               </span>
             {/if}
@@ -207,7 +209,10 @@
                 <code class="weft-workflows-table__revision">{truncateRevision(row.revision)}</code>
               </Tooltip>
               {#if revisionComparison}
-                <RevisionComparisonBadge comparison={revisionComparison(row.type, row.revision)} />
+                <RevisionComparisonBadge
+                  quiet
+                  comparison={revisionComparison(row.type, row.revision)}
+                />
               {/if}
             </span>
           {:else}

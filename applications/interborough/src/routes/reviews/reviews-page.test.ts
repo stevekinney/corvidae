@@ -1178,7 +1178,8 @@ describe('answering a Bureau question', () => {
     await openRow(container, 0);
     stub?.on('bureau.tasks.respond', () => RESPONDED);
     await findByRole('radio', { name: 'staging' });
-    await findByText(REVIEWS_COPY.pickHint);
+    // The hint says the real range: the question has two choices, not nine.
+    await findByText(REVIEWS_COPY.pickHint(2));
     expect(press('2', true)).toBe(false);
     expect(stub?.callsTo('bureau.tasks.respond')).toEqual([]);
     expect(press('2')).toBe(true);
