@@ -59,20 +59,49 @@ export function refundNotIssued(calls: readonly ToolCallEntry[]): boolean {
   return calls.some((call) => deniedApprovalOutcome(call) !== undefined);
 }
 
+/**
+ * The ids of the calls `runId` made: the calls its assistant rows declare, unless an earlier row
+ * of another run declared the same call first. Approving a call starts a continuation run that
+ * records the call's outcome under its own identifier, so a call belongs to the run that asked for
+ * it and not to the run that answered it (row 56l).
+ */
+export function callIdsOfRun(runId: string, messages: readonly unknown[]): Set<string> {
+  const declaredBy = new Map<string, boolean>();
+  for (const message of messages) {
+    const parsed = assistantSchema.safeParse(message);
+    if (!parsed.success) continue;
+    const own = parsed.data.id.startsWith(`${runId}:`);
+    for (const call of parsed.data.toolCalls ?? []) {
+      if (!declaredBy.has(call.id)) declaredBy.set(call.id, own);
+    }
+  }
+  return new Set([...declaredBy].filter(([, own]) => own).map(([callId]) => callId));
+}
+
 /** The calls the run `runId` made, in order, each with where it stands. */
 export function toolCallsOfRun(runId: string, messages: readonly unknown[]): ToolCallEntry[] {
+  const owned = callIdsOfRun(runId, messages);
+  // The outcome of a call is the last row that answers it, whichever run wrote it, so a
+  // continuation run's outcome (Approved, then the call's result) joins the run that asked.
   const results = new Map<string, z.infer<typeof toolSchema>>();
   for (const message of messages) {
     const parsed = toolSchema.safeParse(message);
-    if (parsed.success && parsed.data.id.startsWith(`${runId}:`)) {
-      results.set(parsed.data.toolCallId, parsed.data);
+    if (!parsed.success || !owned.has(parsed.data.toolCallId)) continue;
+    const held = results.get(parsed.data.toolCallId);
+    const heldOutcome = held?.metadata?.['conversationalist:toolResult']?.outcome;
+    const outcome = parsed.data.metadata?.['conversationalist:toolResult']?.outcome;
+    // A stale copy of the waiting row never takes back an outcome already written.
+    if (outcome === 'action_required' && heldOutcome !== undefined && heldOutcome !== outcome) {
+      continue;
     }
+    results.set(parsed.data.toolCallId, parsed.data);
   }
   const entries: ToolCallEntry[] = [];
   for (const message of messages) {
     const parsed = assistantSchema.safeParse(message);
     if (!parsed.success || !parsed.data.id.startsWith(`${runId}:`)) continue;
     for (const call of parsed.data.toolCalls ?? []) {
+      if (!owned.has(call.id)) continue;
       const row = results.get(call.id);
       const result = row?.metadata?.['conversationalist:toolResult'];
       const decision = recordedDecision(row?.metadata);

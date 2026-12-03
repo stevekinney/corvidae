@@ -22,6 +22,8 @@
   import { oneLine } from '~/src/lib/one-line.ts';
   import { durationWords } from './run-rows.ts';
   import RunFailureExplanation from './run-failure-explanation.svelte';
+  import RunInstancePartial from './run-instance-partial.svelte';
+  import type { StreamChunksClient } from '../detail/streams/stream-chunks-data.ts';
 
   interface RunInstanceHappenedProps {
     /** The instance's id, whose failure the block explains. */
@@ -49,6 +51,11 @@
     onOpenStep?: (() => void) | undefined;
     /** The signals the run is parked on, which the current step says it waits for (row 56h). */
     waitingForSignals?: readonly string[] | undefined;
+    /**
+     * The stream the current step writes its output to, while the run goes on (row 54m): the
+     * output so far shows under that step with a cursor.
+     */
+    streamed?: { readonly client: StreamChunksClient; readonly streamKey: string } | undefined;
   }
 
   let {
@@ -64,6 +71,7 @@
     retryVersion = undefined,
     onOpenStep = undefined,
     waitingForSignals = [],
+    streamed = undefined,
   }: RunInstanceHappenedProps = $props();
 
   const copy = RUN_DETAIL_COPY.instance;
@@ -147,6 +155,17 @@
         {/if}
         {#if entry.state === 'current' && signalDetail !== undefined}
           <span class="ib-run-happened__detail">{signalDetail}</span>
+        {/if}
+        {#if entry.state === 'current' && streamed !== undefined}
+          <!-- Keyed by the stream, so a step that moves on starts its own output afresh. -->
+          {#key streamed.streamKey}
+            <RunInstancePartial
+              client={streamed.client}
+              workflowId={runId}
+              streamKey={streamed.streamKey}
+              live
+            />
+          {/key}
         {/if}
       </li>
     {/each}

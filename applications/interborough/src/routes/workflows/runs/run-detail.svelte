@@ -99,6 +99,7 @@
     workflowTimelineQueryKey,
   } from '../detail/workflow-timeline-data.ts';
   import RunInstanceHappened from './run-instance-happened.svelte';
+  import { streamKeyOfStep } from './run-instance-partial.ts';
   import { RunInstance } from './run-instance.svelte.ts';
   import { RunRetry } from './run-retry.svelte.ts';
   import RunHowItRan from './run-how-it-ran.svelte';
@@ -794,6 +795,9 @@
   // How many times the failed step was tried, and how long that took: the engine's timeline keeps
   // one entry per try, which the Bureau's history does not (row 55b). The Timeline section reads the
   // same key, so this is one request.
+  const streamsWanted = $derived(
+    summary !== undefined && !summary.over && !instanceFailed && principal.hasScope('streams:read'),
+  );
   const failedTimeline = createQuery(
     () => ({
       queryKey: [
@@ -801,11 +805,25 @@
         principalQueryScope(principal.principal),
       ],
       queryFn: () => fetchWorkflowTimeline(engine.client, initialRunId),
-      enabled: instanceFailed && workflow !== undefined && task.data === undefined,
+      enabled:
+        (instanceFailed || streamsWanted) && workflow !== undefined && task.data === undefined,
       retry: false,
     }),
     undefined,
   );
+  // The step a live instance is on may stream its output (row 54m): the timeline names the stream
+  // the step writes to, and a caller who may read streams sees what it has written so far.
+  const streamChunksOperation = $derived(engine.client.operations['weft.workflows.streams.chunks']);
+  const streamed = $derived.by(() => {
+    if (!streamsWanted || streamChunksOperation === undefined) return undefined;
+    const streamKey = streamKeyOfStep(failedTimeline.data, progress?.at);
+    return streamKey === undefined
+      ? undefined
+      : {
+          client: { operations: { 'weft.workflows.streams.chunks': streamChunksOperation } },
+          streamKey,
+        };
+  });
   const stepTries = $derived(
     progress?.at === null || progress?.at === undefined || failedTimeline.data === undefined
       ? undefined
@@ -895,6 +913,7 @@
     failure={instanceFailed ? (workflow?.error ?? record?.error ?? undefined) : undefined}
     triesTook={stepTries?.took}
     waitingForSignals={statusLine?.signals}
+    {streamed}
     retryVersion={retryAction === undefined ? undefined : instance.version?.ran}
     onOpenStep={() => {
       howOverride = true;

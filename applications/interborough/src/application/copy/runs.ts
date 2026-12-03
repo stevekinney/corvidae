@@ -704,6 +704,10 @@ export const RUN_DETAIL_COPY = {
       `Waiting for signal ${signal}. It starts again when something sends it.`,
     /** Under a tool call: how long it ran. */
     ranIn: (name: string, duration: string): string => `${name}, ran in ${duration}`,
+    /** Under an approved call whose duration the Bureau did not record (row 56l). */
+    usedTool: (name: string): string => `Used ${name}`,
+    /** Over a streaming step's partial output (row 54m): the label, never read out as it grows. */
+    partialOutput: 'Output so far',
   },
   /** The header's links to the goal or the schedule a run belongs to, and to set up another run. */
   openGoal: 'Open goal',

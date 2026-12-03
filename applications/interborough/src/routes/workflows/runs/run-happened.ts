@@ -18,7 +18,7 @@ import {
   recordedTiming,
   toolDisplayName,
 } from '~/src/routes/chat/tool-activity.ts';
-import { refundNotIssued, toolCallsOfRun } from './run-tool-calls.ts';
+import { callIdsOfRun, refundNotIssued, toolCallsOfRun } from './run-tool-calls.ts';
 
 /** Where an entry stands: it happened, it is what the run is on now, or it is still to come. */
 export type HappenedState = 'done' | 'current' | 'pending';
@@ -130,11 +130,16 @@ function timesOfThread(
   messages: readonly unknown[],
 ): {
   readonly callStarts: ReadonlyMap<string, number>;
+  /** When each call was asked for, before an approval moved its start to when it ran. */
+  readonly callAsked: ReadonlyMap<string, number>;
   readonly callDurations: ReadonlyMap<string, number>;
   readonly messageInAt: number | undefined;
 } {
   const callStarts = new Map<string, number>();
+  const callAsked = new Map<string, number>();
   const callDurations = new Map<string, number>();
+  // A call's outcome may be written by the continuation run an approval starts (row 56l).
+  const ownCalls = callIdsOfRun(runId, messages);
   let lastUserAt: number | undefined;
   let messageInAt: number | undefined;
   let seenRun = false;
@@ -150,19 +155,24 @@ function timesOfThread(
       seenRun = true;
       const wrote = epochOf(assistant.data.createdAt);
       for (const call of assistant.data.toolCalls ?? []) {
-        if (wrote !== undefined) callStarts.set(call.id, wrote);
+        if (wrote === undefined) continue;
+        callStarts.set(call.id, wrote);
+        callAsked.set(call.id, wrote);
       }
       continue;
     }
     const tool = toolRow.safeParse(message);
-    if (tool.success && tool.data.id.startsWith(`${runId}:`)) {
+    if (
+      tool.success &&
+      (tool.data.id.startsWith(`${runId}:`) || ownCalls.has(tool.data.toolCallId))
+    ) {
       const timing = recordedTiming(tool.data.metadata);
       if (timing === undefined) continue;
       callStarts.set(tool.data.toolCallId, timing.startedAt);
       callDurations.set(tool.data.toolCallId, timing.endedAt - timing.startedAt);
     }
   }
-  return { callStarts, callDurations, messageInAt };
+  return { callStarts, callAsked, callDurations, messageInAt };
 }
 
 /**
@@ -286,12 +296,35 @@ export function happenedOfRun(input: HappenedInput): HappenedEntry[] {
     const name = toolDisplayName(call.name);
     const subject = keyInput(call.arguments);
     const duration = times.callDurations.get(call.callId);
-    if (decidedEntry !== undefined) activity.push(decidedEntry);
+    if (decidedEntry !== undefined) {
+      // An approved call reads as it happened: asked first, then answered, then run (row 56l).
+      if (decision?.asked !== undefined) {
+        activity.push({
+          key: `asked:${call.callId}`,
+          title: copy.askedApproval,
+          offsetMilliseconds: offsetOf(times.callAsked.get(call.callId), startedAt),
+          detail: decision.asked,
+          state: 'done',
+        });
+      }
+      activity.push(decidedEntry);
+    }
+    const ran =
+      duration === undefined
+        ? decidedEntry === undefined
+          ? undefined
+          : copy.usedTool(name)
+        : copy.ranIn(name, formatCallDuration(duration));
+    // What an approved call answered is its caption: the person did not see it run.
+    const said =
+      call.state === 'done' && decidedEntry !== undefined
+        ? call.summary.trim().replace(/\.+$/, '')
+        : '';
     activity.push({
       key: `call:${call.callId}`,
       title: subject === '' ? name : `${name} ${subject}`,
       offsetMilliseconds,
-      detail: duration === undefined ? undefined : copy.ranIn(name, formatCallDuration(duration)),
+      detail: ran === undefined ? undefined : said === '' ? ran : `${ran}. ${said}`,
       state: call.state === 'running' ? 'current' : 'done',
     });
   }
@@ -354,7 +387,14 @@ export function happenedOfRun(input: HappenedInput): HappenedEntry[] {
   }
   // A run that is over ends on how it ended, so the sequence never stops at "Started".
   if (over && input.ended !== undefined) {
-    const offsetMilliseconds = offsetOf(input.ended.at, startedAt);
+    // A decision recorded after the run's last update (an approval written into a settled run's
+    // chat) still comes before Done: the run is not done earlier than what it records (row 56l).
+    const recordedUntil = Math.max(0, ...entries.map((entry) => entry.offsetMilliseconds ?? 0));
+    const endOffsetMilliseconds = offsetOf(input.ended.at, startedAt);
+    const offsetMilliseconds =
+      endOffsetMilliseconds === undefined
+        ? undefined
+        : Math.max(endOffsetMilliseconds, recordedUntil);
     if (input.ended.outcome === 'done' && refundNotIssued(calls)) {
       // A denied refund finished the run but not its task, so it is never a plain Done (54k, 56q).
       entries.push({
@@ -371,7 +411,12 @@ export function happenedOfRun(input: HappenedInput): HappenedEntry[] {
     ).length;
     entries.push({
       key: 'ended',
-      title: copy.ended[input.ended.outcome](clockTime(input.ended.at, zone)),
+      title: copy.ended[input.ended.outcome](
+        clockTime(
+          offsetMilliseconds === undefined ? input.ended.at : startedAt + offsetMilliseconds,
+          zone,
+        ),
+      ),
       offsetMilliseconds,
       detail:
         input.ended.outcome !== 'done'
