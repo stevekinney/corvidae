@@ -444,9 +444,10 @@ export function createOpenAIProviderStream(
       }
 
       // A stream that ended abnormally is discarded whole, before its tool-call arguments are
-      // parsed: a capped stream's arguments are cut short, not malformed. An aborted stream is the
+      // parsed: a capped stream's arguments are cut short, not malformed. A stream that never
+      // delivered a `finish_reason` was cut off, and ends the same way. An aborted stream is the
       // caller's cancellation, not the provider's verdict.
-      if (!context.signal?.aborted && finishReason !== undefined) {
+      if (!context.signal?.aborted) {
         assertChatCompletionsStop({
           provider: 'openai',
           finishReason,

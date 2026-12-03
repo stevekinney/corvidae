@@ -151,6 +151,11 @@ runProviderStopContract({
     paused: 'not-applicable',
     'provider-error': 'not-applicable',
   },
-  noTerminalSignal: 'not-applicable',
+  // The stream's body closes with no `finish_reason` chunk: the SDK ends the iteration quietly.
+  noTerminalSignal: (scenario) =>
+    createOpenAIProviderStream({
+      model: 'gpt-4o',
+      client: sdkOver(servingScripts(scriptsFor(scenario, { finish: undefined }))),
+    }),
   invalidToolArguments: 'not-applicable',
 });

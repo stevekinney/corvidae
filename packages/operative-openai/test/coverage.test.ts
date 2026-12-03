@@ -361,6 +361,8 @@ describe('OpenAI provider coverage', () => {
         ],
         usage: null,
       },
+      // The stream ends normally; it is the arguments, not the stream, that are malformed.
+      { choices: [{ delta: {}, finish_reason: 'tool_calls' as const }], usage: null },
     ];
     const client = createMockOpenAIStreamingClient([malformedToolCallChunks]);
     const generate = createOpenAIProviderStream({ model: 'gpt-4o', client });
