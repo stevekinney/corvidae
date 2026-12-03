@@ -59,7 +59,7 @@ async function run(options: HostOptions): Promise<void> {
   let signature = first.signature;
   let revision: Revision = { build: 0, data: 0 };
 
-  const wrangler = startWrangler({
+  const wrangler = await startWrangler({
     projectDirectory: options.projectDirectory,
     configPath: options.configPath,
     script: workerFile(options.directory),
