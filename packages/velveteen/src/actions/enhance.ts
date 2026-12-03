@@ -1,5 +1,4 @@
-import type { ActionResult } from "./server.ts";
-import type { FormEnhancementOptions } from "../data/contract.ts";
+import type { ActionResult, FormEnhancementOptions } from "../data/contract.ts";
 export type EnhanceOptions = FormEnhancementOptions & {
   /** Resolve `undefined` when the submission committed nothing. */
   submit: (url: URL, init: RequestInit) => Promise<ActionResult | undefined>;

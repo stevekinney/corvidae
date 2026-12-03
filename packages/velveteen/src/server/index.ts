@@ -51,7 +51,8 @@ export type { RequestTraceSpan } from "./tracing.ts";
 export { getRequestEvent } from "./context.ts";
 export { error, redirect } from "../data/errors.ts";
 export { fail } from "../actions/server.ts";
-export type { ActionData, ActionFailure } from "../actions/server.ts";
+export type { ActionFailure } from "../actions/server.ts";
+export type { ActionData } from "../data/contract.ts";
 
 type ServerHandle = NonNullable<ServerHooks["handle"]>;
 const adoptMounts = Symbol("adopt mounts");

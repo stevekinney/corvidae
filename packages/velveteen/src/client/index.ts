@@ -6,7 +6,6 @@ import type {
   Prepared,
 } from "./types.ts";
 import { enhance as enhanceForm } from "../actions/enhance.ts";
-import type { ActionResult } from "../actions/server.ts";
 import { hydrate, mount, unmount, tick } from "svelte";
 import { listenNavigation } from "./events.ts";
 import { createErrorPayload, getControl } from "../data/errors.ts";
@@ -14,6 +13,7 @@ import { createReplayFetch } from "../data/fetch.ts";
 import { runUniversalLoads, resolveBranch } from "../data/loads.ts";
 import { assertRegistryPayload } from "../data/validate.ts";
 import type {
+  ActionResult,
   ApplicationState,
   Fetch,
   Invalidation,

@@ -1,5 +1,4 @@
 import type { Component } from "svelte";
-import type { ActionResult } from "../actions/server.ts";
 import type { Transport } from "./custom-transport.ts";
 import type {
   ClientRouteEntry,
@@ -118,6 +117,13 @@ export type SnapshotRegistration<Value> = {
   capture: () => Value;
   restore: (value: Value) => void;
 };
+// Declared here, not beside the server's action runner: a browser type check that reads the
+// navigation protocol must not pull the server sources into its program.
+export type ActionData = Record<string, unknown> | undefined;
+/** The outcome of one action submission. */
+export type ActionResult =
+  | { type: "failure"; status: number; data: ActionData }
+  | { type: "success"; status: number; data: ActionData };
 /** What a page may ask of one enhanced form. */
 export type FormEnhancementOptions = {
   /** Keep the field values after a successful submission with `false`. Defaults to `true`. */
