@@ -35,6 +35,16 @@
   max-inline-size: var(--weft-outlet-list-width, 60rem);
 }
 
+/* On a phone a record list runs edge to edge: its hairlines reach both sides of the screen, and its
+ * rows, day headings and insertion strip keep their content on the page's own gutter, so row text
+ * starts under the page heading (owner, 2026-12-02). */
+@media (width < 640px) {
+  .ib-records__phone-wide-list {
+    --cinder-data-list-inline-inset: var(--weft-outlet-gutter);
+    margin-inline: calc(-1 * var(--weft-outlet-gutter));
+  }
+}
+
 /* Count, filters, primary action: one row that wraps instead of widening the page. */
 .ib-records-toolbar {
   display: flex;

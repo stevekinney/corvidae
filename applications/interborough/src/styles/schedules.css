@@ -333,12 +333,32 @@
 }
 
 .ib-schedule-new__summary {
+  display: flex;
+  gap: var(--cinder-space-2);
+  align-items: flex-start;
   margin: 0;
   min-width: 0;
   flex: 1 1 16rem;
   color: var(--cinder-text-muted);
   font-size: var(--cinder-text-sm);
   line-height: var(--cinder-leading-normal);
+}
+
+/* The line beside the actions says whether the form is ready: a dashed circle while it waits on
+ * the person, a green check and full-strength text once pressing the button will go through. */
+.ib-schedule-new__readiness {
+  flex: none;
+  inline-size: 1rem;
+  block-size: 1rem;
+  margin-block-start: calc((1em * var(--cinder-leading-normal) - 1rem) / 2);
+}
+
+.ib-schedule-new__summary[data-ready] {
+  color: var(--cinder-text-default);
+}
+
+.ib-schedule-new__summary[data-ready] .ib-schedule-new__readiness {
+  color: var(--cinder-status-success-text);
 }
 
 .ib-schedule-new__actions {

@@ -712,7 +712,7 @@
           onClearFilters={clearFilters}
         />
       {:else}
-        <div class="ib-runs__list">
+        <div class="ib-runs__list ib-records__phone-wide-list">
           <DataList
             items={entries}
             key={(entry: RunListEntry) => entry.key}
@@ -763,12 +763,6 @@
 </section>
 
 <style>
-  @media (width < 640px) {
-    .ib-runs__list {
-      margin-inline: calc(-1 * var(--weft-outlet-gutter));
-    }
-  }
-
   .ib-runs__desktop-status {
     margin-block-end: var(--cinder-space-2);
   }

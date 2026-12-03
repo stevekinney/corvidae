@@ -531,6 +531,25 @@ test.describe('/hooks: the hooks list states', () => {
         await expect(row).toBeVisible();
         await expect(lineTwo).toContainText(redactedUrl);
         await expect(lineTwo).not.toContainText(token);
+        // The whole redacted destination is on screen, on the page's own edge under the count.
+        const fit = await row.evaluate((element) => {
+          const line = element.querySelector('.ib-hooks__line')!;
+          const heading = document.querySelector('main h1')!.getBoundingClientRect();
+          const title = element
+            .querySelector('.cinder-stacked-list-item__title')!
+            .getBoundingClientRect();
+          const count = document
+            .querySelector('[data-testid="hooks-count"]')!
+            .getBoundingClientRect();
+          return {
+            cut: line.scrollHeight > line.clientHeight + 1,
+            titleInset: title.left - heading.left,
+            countInset: count.left - heading.left,
+          };
+        });
+        expect(fit.cut).toBe(false);
+        expect(Math.abs(fit.titleInset)).toBeLessThanOrEqual(1);
+        expect(Math.abs(fit.countInset)).toBeLessThanOrEqual(1);
         // A linked row owns the native tooltip: its full title and its redacted line two (COR-2227).
         await row.hover();
         expect(await row.getAttribute('title')).toContain(url);
@@ -547,6 +566,13 @@ test.describe('/hooks: the hooks list states', () => {
       await then.getByRole('button', { name: 'Edit', exact: true }).click();
       const urlField = page.getByLabel('URL');
       await expect(urlField).toHaveValue(url);
+      // The field wraps the address, so none of it is scrolled out of sight.
+      expect(
+        await urlField.evaluate(
+          (field) =>
+            field.scrollWidth <= field.clientWidth && field.scrollHeight <= field.clientHeight + 1,
+        ),
+      ).toBe(true);
       // Browser-native title bubbles cannot be captured. Its title is asserted above; this witness
       // instead records the editor's unredacted field at both supported phone widths.
       await captureForDesignReview(page, {

@@ -330,6 +330,30 @@
   color: var(--cinder-text-muted);
 }
 
+/* A row one level in hangs from the row above it by an elbow, so the indent reads as "started
+ * this", never as a stray label (owner, 2026-12-02: "Run This run" read as a broken button). */
+.ib-run-lineage :is(.ib-run-lineage__item, .ib-run-lineage__self):not([data-depth='1']) {
+  display: flex;
+  gap: var(--cinder-space-1-5);
+  align-items: baseline;
+}
+
+.ib-run-lineage :is(.ib-run-lineage__item, .ib-run-lineage__self):not([data-depth='1'])::before {
+  flex: none;
+  inline-size: var(--cinder-space-2);
+  block-size: 0.6em;
+  border-block-end: var(--cinder-border-width) solid var(--cinder-border-strong, currentColor);
+  border-inline-start: var(--cinder-border-width) solid var(--cinder-border-strong, currentColor);
+  border-end-start-radius: var(--cinder-radius-sm, 2px);
+  content: '';
+  translate: 0 -0.25em;
+}
+
+/* The run's own row closes the chain quietly: the page is already about it. */
+.ib-run-lineage__self {
+  color: var(--cinder-text-muted);
+}
+
 /* The other runs of a chat, in the rail: one a line, with no markers. */
 .ib-run-related__list {
   display: grid;

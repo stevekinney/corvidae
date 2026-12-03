@@ -51,6 +51,7 @@
     SegmentedControl,
     Select,
     Skeleton,
+    Textarea,
   } from '@lostgradient/cinder';
   import { Play, Trash2 } from '@lucide/svelte';
   import { createMutation, createQuery, useQueryClient } from '@tanstack/svelte-query';
@@ -1178,15 +1179,24 @@
               {:else if form.choosePlugin}
                 <!-- The action is chosen above; its fields come with it. -->
               {:else if form.actionType === 'webhook'}
-                <Input
+                <!-- A field that grows with its value: an address with a long query wraps and is
+                     read whole here, where the list shows its query values redacted. An address
+                     is one line, so Enter adds none. -->
+                <Textarea
                   id="ib-hook-url"
-                  type="url"
                   variant="code"
+                  rows={1}
+                  inputmode="url"
+                  autocapitalize="off"
+                  spellcheck={false}
                   label={copy.webhook.urlLabel}
                   placeholder={copy.webhook.urlPlaceholder}
                   required
                   {...urlError === undefined ? {} : { error: urlError }}
                   autocomplete="off"
+                  onkeydown={(event) => {
+                    if (event.key === 'Enter') event.preventDefault();
+                  }}
                   bind:value={form.url}
                 />
                 {#if !isNew && hook !== undefined}

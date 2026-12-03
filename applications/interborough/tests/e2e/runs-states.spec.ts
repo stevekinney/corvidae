@@ -1181,7 +1181,20 @@ test.describe('COR-2886 phone Runs', () => {
       const header = view.querySelector('h1')!.getBoundingClientRect();
       const filter = view.querySelector('.cinder-filter-bar')!.getBoundingClientRect();
       const list = view.querySelector('.cinder-data-list')!.getBoundingClientRect();
+      const title = view
+        .querySelector('li[data-run] .cinder-stacked-list-item__title')!
+        .getBoundingClientRect();
+      const outlet = document.querySelector('.weft-shell-outlet')!;
+      const scroller = [outlet, document.documentElement].find(
+        (element) => element.scrollHeight > element.clientHeight,
+      );
+      const lastRow = [...view.querySelectorAll('li[data-run]')].at(-1)!;
+      lastRow.scrollIntoView({ block: 'end' });
+      const scrolled = (scroller?.scrollTop ?? 0) > 0;
+      scroller?.scrollTo(0, 0);
       return {
+        titleInset: title.left - header.left,
+        scrolled,
         left: list.left,
         right: list.right,
         width: window.innerWidth,
@@ -1194,6 +1207,10 @@ test.describe('COR-2886 phone Runs', () => {
     expect(layout.left).toBeCloseTo(0);
     expect(layout.right).toBeCloseTo(layout.width);
     expect(layout.overflow).toBe(false);
+    // Row text keeps the page's own edge, and the list scrolls to its last row instead of
+    // fitting a fixed number of rows above the tab bar.
+    expect(Math.abs(layout.titleInset)).toBeLessThanOrEqual(1);
+    expect(layout.scrolled).toBe(true);
     expect(layout.headerGap).toBeGreaterThanOrEqual(12);
     expect(layout.listGap).toBeGreaterThanOrEqual(12);
     await captureForDesignReview(page, {

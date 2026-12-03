@@ -50,6 +50,7 @@
     Toggle,
     type ScheduleValue,
   } from '@lostgradient/cinder';
+  import { CircleCheck, CircleDashed } from '@lucide/svelte';
   import { createMutation, createQuery, useQueryClient } from '@tanstack/svelte-query';
   import { tick, untrack } from 'svelte';
 
@@ -536,6 +537,14 @@
   const canCreate = $derived(
     !writeGate.disabled && !listLoading && !inputLoading && !creating && !stale,
   );
+  /**
+   * Whether pressing the primary action would go through as the form stands: something to run is
+   * picked, it can run, and no field shows a problem. The footer line is marked with it, so the
+   * line beside the button reads as ready or as still waiting on the person.
+   */
+  const ready = $derived(
+    canCreate && draft.workflowType !== '' && !blocked && problemField === undefined,
+  );
 
   /** Looks for a schedule that already has the name, in a read made now so a create that was lost is seen. */
   async function takenNow(name: string): Promise<typeof nameTaken> {
@@ -992,7 +1001,17 @@
   {/if}
 
   <div class="ib-schedule-new__footer" data-testid="new-schedule-footer">
-    <p class="ib-schedule-new__summary" data-testid="new-schedule-summary">{footerLine}</p>
+    <p
+      class="ib-schedule-new__summary"
+      data-testid="new-schedule-summary"
+      data-ready={ready ? '' : undefined}
+    >
+      {#if ready}
+        <CircleCheck class="ib-schedule-new__readiness" aria-hidden="true" />
+      {:else}
+        <CircleDashed class="ib-schedule-new__readiness" aria-hidden="true" />
+      {/if}<span>{footerLine}</span>
+    </p>
     <div class="ib-schedule-new__actions">
       <Button
         variant="secondary"

@@ -174,7 +174,7 @@
                   {/if}<code class="ib-hooks__event">{event}</code>
                 {/each}
                 {hook.events.length > 0 ? ': ' : ''}
-              {/if}{text.line}
+              {/if}<!-- An address breaks only after its separators, never inside a word. -->{#each text.line.split(/(?<=[/?&])(?!\/)/) as part, index (index)}{part}<wbr />{/each}
             </span>
           {/if}
         {/snippet}
@@ -234,6 +234,18 @@
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
     line-clamp: 2;
+  }
+
+  /* On a phone the sentence wraps in full: the destination is the end of it, and two lines cut it
+     off. Query values are already redacted, so what wraps is the address a person needs. */
+  @media (width < 640px) {
+    .ib-hooks__line {
+      display: block;
+      overflow: visible;
+      overflow-wrap: break-word;
+      -webkit-line-clamp: unset;
+      line-clamp: unset;
+    }
   }
 
   .ib-hooks__event {

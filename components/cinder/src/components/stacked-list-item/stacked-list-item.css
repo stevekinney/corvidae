@@ -274,7 +274,7 @@
 
   .cinder-stacked-list-item.cinder-stacked-list-item--lines:not([data-cinder-density='condensed']) {
     padding-block: var(--cinder-space-2-5);
-    padding-inline: var(--cinder-space-3-5);
+    padding-inline: var(--cinder-data-list-inline-inset, var(--cinder-space-3-5));
   }
 
   .cinder-stacked-list-item.cinder-stacked-list-item--lines > .cinder-stacked-list-item__layout {

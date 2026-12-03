@@ -300,7 +300,7 @@
             {#snippet icon()}<Search aria-hidden="true" />{/snippet}
           </EmptyState>
         {:else}
-          <div class="ib-hooks__list">
+          <div class="ib-records__phone-wide-list">
             <HookRows hooks={visible} />
           </div>
         {/if}
@@ -337,12 +337,13 @@
       gap: var(--cinder-space-2);
     }
 
+    /* The count captions the list: on the page's leading edge, directly over the first row. */
     .ib-hooks__count {
-      align-self: flex-end;
+      align-self: flex-start;
     }
 
-    .ib-hooks__list {
-      margin-inline: calc(-1 * var(--weft-outlet-gutter));
+    .ib-hooks__controls {
+      margin-block-end: calc(-1 * var(--cinder-space-2));
     }
   }
 </style>

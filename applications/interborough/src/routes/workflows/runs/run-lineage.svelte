@@ -4,7 +4,7 @@
    * the schedule, the goal, the person, the API) and, when the origin is another run (an agent's
    * child, or a step of a workflow), goes on to that run's own origin, up to three levels. A step
    * links to the workflow instance it is part of, which is the run it names (row 14c). When the chain holds
-   * another run, the list ends with a row for the run itself ("Run", "This run"), one level in from
+   * another run, the list ends with a row for the run itself ("This run"), one level in from
    * the last origin; a run that is the whole chain has no such row.
    *
    * The page has already read this run, its goal and its chat. The runs above it are read here, one
@@ -174,13 +174,14 @@
     {startedRun.title}, {dayStamp(startedRun.startedAt, viewerTimeZone())}
   </li>
 {/if}
-<!-- The run's own row says where it sits in a chain, so it is drawn when another run is in it, and after a chat, a goal, a schedule or a person, which are what the chain names (rows 06d, 55f, 55i, 54y, 54l). -->
-{#if (ancestors.data?.length ?? 0) > 0 || origin.kind === 'chat' || origin.kind === 'goal' || origin.kind === 'schedule' || (origin.kind === 'person' && task === undefined)}
+<!-- The run's own row says where it sits in a chain, so it is drawn only when another run is in the
+     chain. After a chat, a goal, a schedule or a person alone, the page is already that run and the
+     row says nothing (owner, 2026-12-02, replacing that part of rows 06d, 55f, 55i, 54y and 54l). -->
+{#if (ancestors.data?.length ?? 0) > 0 || (origin.kind === 'person' && task === undefined && startedRun !== undefined)}
   <li
     class="ib-run-lineage__self"
     data-depth={(ancestors.data?.length ?? 0) + (startedRun === undefined ? 2 : 3)}
   >
-    <span class="ib-run-origin__kind">{RUN_DETAIL_COPY.lineage.run}</span>
     {RUN_DETAIL_COPY.lineage.thisRun}
   </li>
 {/if}
