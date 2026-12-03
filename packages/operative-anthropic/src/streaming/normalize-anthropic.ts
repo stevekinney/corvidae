@@ -4,6 +4,7 @@ import {
   buildState,
   findBlock,
   ProviderContractError,
+  ProviderError,
   type NormalizerState,
   type PartDelta,
   type StreamBlock,
@@ -12,6 +13,12 @@ import {
 } from '@lostgradient/operative/provider-kit';
 import { anthropicOpeningState } from '../anthropic-blocks';
 import type { AnthropicStreamEvent } from '../anthropic-types';
+
+/** The HTTP status Anthropic documents for each error type, so a retryable one stays retryable. */
+const ANTHROPIC_ERROR_STATUS: Readonly<Record<string, number>> = Object.assign(
+  Object.create(null) as Record<string, number>,
+  { overloaded_error: 529, rate_limit_error: 429, api_error: 500, timeout_error: 504 },
+);
 
 /**
  * Normalizes an Anthropic Messages API streaming response into a
@@ -309,6 +316,26 @@ export async function* normalizeAnthropicStream(
           };
         }
         break;
+      }
+
+      case 'error': {
+        // A provider failure ends the stream at its error: nothing follows it, not even
+        // `stream:complete`, and it is not a truncation either.
+        const prompt = state.promptTokens ?? 0;
+        const completion = state.completionTokens ?? 0;
+        yield {
+          type: 'stream:error',
+          error: new ProviderError({
+            provider: 'anthropic',
+            cause: event.error,
+            message: `[provider:anthropic] ${event.error?.type ?? 'error'}: ${event.error?.message ?? 'The stream reported an error'}`,
+            statusCode: ANTHROPIC_ERROR_STATUS[event.error?.type ?? ''],
+            usage: state.hasUsageData
+              ? { prompt, completion, total: prompt + completion }
+              : undefined,
+          }),
+        };
+        return;
       }
 
       case 'message_stop': {

@@ -284,7 +284,10 @@ export interface AnthropicStreamEvent {
     | 'content_block_delta'
     | 'content_block_stop'
     | 'message_delta'
-    | 'message_stop';
+    | 'message_stop'
+    | 'error';
+  /** On `error`, what the API reported; the SDK throws it, a proxy may pass it through. */
+  error?: { type?: string | undefined; message?: string | undefined } | undefined;
   /** On `message_start`, the message envelope with its initial usage. */
   message?:
     | {

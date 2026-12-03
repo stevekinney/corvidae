@@ -188,6 +188,8 @@ export interface OpenAIProviderOptions extends BaseProviderOptions {
  * A single chunk from the OpenAI Chat Completions streaming API.
  */
 export interface OpenAIChatCompletionChunk {
+  /** An error a gateway puts in a chunk; the SDK throws it, a proxy may pass it through. */
+  error?: { message?: string | undefined; code?: number | string | undefined } | undefined;
   /** The choice deltas this chunk carries; Operative reads the first. */
   choices: Array<{
     delta: {
