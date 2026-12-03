@@ -16,7 +16,8 @@
     { id: 'profile', label: 'Profile', description: 'About you', href: '#profile' },
     {
       id: 'invite',
-      label: 'Invite your teammates and choose what each of them can see',
+      label:
+        'Invite your teammates and choose what each of them can see and change in every project',
       description: 'Share access',
       href: '#invite',
     },

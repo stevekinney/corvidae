@@ -20,6 +20,9 @@
      file, which queries `cinder-steps`, never matches it. */
   .cinder-steps[data-cinder-narrow-layout='compact'] {
     container-name: cinder-steps-compact;
+    /* The drawn size of a narrow row's round target. A literal, not a control-height token: those
+       rise to 44px on a coarse pointer, which here grows the hit area only. */
+    --_compact-target-size: 2rem;
   }
 
   /* The current step's label under a compact row; drawn only below 32rem. */
@@ -758,17 +761,22 @@
    * line of its own under them, where it wraps and is never cut short. Every other label and every
    * description is hidden from the eye and stays in its step's accessible name. The step's link or
    * button becomes a round target centred on the marker, so a tap on the marker follows it. The
-   * target never shrinks below 1.5rem, and the list's padding and the target's inset keep the focus
-   * ring inside the component.
+   * target takes no layout space: each step stays as tall as its marker. It is drawn between 1.5rem
+   * and 2rem across, as its column allows, and the list's padding and the target's inset keep the
+   * focus ring inside the component.
    * ---------------------------------------- */
   @container cinder-steps-compact (max-width: 32rem) {
     .cinder-steps[data-cinder-narrow-layout='compact'] .cinder-steps__list {
-      padding-block: var(--cinder-space-1);
+      /* Above: the target's overhang and its ring. Below: the wide layout's marker-to-label gap. */
+      padding-block: calc(
+          (var(--_compact-target-size) - var(--_marker-size)) / 2 + var(--cinder-ring-offset) +
+            var(--cinder-ring-width)
+        )
+        var(--cinder-space-2);
     }
 
     .cinder-steps[data-cinder-narrow-layout='compact'] .cinder-steps__item {
-      block-size: var(--cinder-touch-target-min);
-      justify-content: center;
+      block-size: var(--_marker-size);
     }
 
     .cinder-steps[data-cinder-narrow-layout='compact'] .cinder-steps__marker {
@@ -776,24 +784,38 @@
       pointer-events: none;
     }
 
-    .cinder-steps[data-cinder-narrow-layout='compact'] .cinder-steps__connector {
-      top: calc(50% - 0.5px);
-    }
-
     .cinder-steps[data-cinder-narrow-layout='compact'] .cinder-steps__item > .cinder-steps__body {
       position: absolute;
-      inset: 0;
-      /* The wide row centres its interactive body on its content, which would collapse it here. */
-      align-self: stretch;
+      inset-block-start: 50%;
+      inset-inline: 0;
+      translate: 0 -50%;
       margin: 0 auto;
       padding: 0;
-      inline-size: clamp(
-        1.5rem,
-        calc(100% - var(--cinder-space-2)),
-        var(--cinder-touch-target-min)
-      );
+      inline-size: clamp(1.5rem, calc(100% - var(--cinder-space-2)), var(--_compact-target-size));
       max-inline-size: none;
+      aspect-ratio: 1;
+      min-block-size: 0;
       border-radius: var(--cinder-radius-full);
+    }
+
+    /* A coarse pointer reaches 44px through a pseudo-element that takes no layout space, never
+       wider than the step's own column, so neighbouring steps do not overlap. */
+    @media (any-pointer: coarse) {
+      .cinder-steps[data-cinder-narrow-layout='compact'] .cinder-steps__item {
+        container-type: inline-size;
+      }
+
+      .cinder-steps[data-cinder-narrow-layout='compact']
+        .cinder-steps__item
+        > .cinder-steps__interactive::after {
+        content: '';
+        position: absolute;
+        inset-block: min(0px, calc((100% - var(--cinder-touch-target-min)) / 2));
+        inset-inline: max(
+          min(0px, calc((100% - var(--cinder-touch-target-min)) / 2)),
+          min(0px, calc((100% - 100cqi) / 2))
+        );
+      }
     }
 
     .cinder-steps[data-cinder-narrow-layout='compact'] .cinder-steps__item .cinder-steps__label,
@@ -810,11 +832,11 @@
 
     .cinder-steps[data-cinder-narrow-layout='compact'] .cinder-steps__caption {
       display: block;
-      margin-block-start: var(--cinder-space-1);
       text-align: center;
+      text-wrap: balance;
       font-size: var(--cinder-text-sm);
       font-weight: var(--cinder-font-semibold);
-      line-height: var(--cinder-leading-tight);
+      line-height: var(--cinder-leading-snug);
       color: var(--cinder-text-default);
       overflow-wrap: anywhere;
     }

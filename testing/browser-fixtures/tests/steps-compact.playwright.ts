@@ -35,6 +35,7 @@ async function measure(page: Page, name: string) {
     return {
       nav: box(nav),
       overflow: nav.scrollWidth - nav.clientWidth,
+      items: all('.cinder-steps__item'),
       markers: all('.cinder-steps__marker'),
       bodies: all('.cinder-steps__body'),
       labels: all('.cinder-steps__label'),
@@ -66,9 +67,13 @@ for (const width of [320, 375]) {
         expect(marker.left).toBeGreaterThanOrEqual(-TOLERANCE);
         expect(marker.right).toBeLessThanOrEqual(geometry.nav.width + TOLERANCE);
       }
-      // Each target is centred on its marker and no smaller than the 24px minimum.
+      // Each target is round, centred on its marker, no smaller than the 24px minimum, and takes
+      // no layout space.
       for (const [index, body] of geometry.bodies.entries()) {
         const marker = geometry.markers[index]!;
+        expect(geometry.items[index]!.height).toBeCloseTo(marker.height, 0);
+        expect(Math.abs(body.width - body.height)).toBeLessThanOrEqual(1);
+        expect(body.height).toBeLessThanOrEqual(32 + TOLERANCE);
         expect(Math.min(body.width, body.height)).toBeGreaterThanOrEqual(24 - TOLERANCE);
         expect(Math.abs(body.left + body.right - marker.left - marker.right)).toBeLessThanOrEqual(
           1,
@@ -95,6 +100,54 @@ for (const width of [320, 375]) {
     expect(setup.nav.height).toBeLessThan(stacked.nav.height / 2);
   });
 }
+
+test.describe('on a coarse pointer', () => {
+  // Chromium resolves the pointer media queries from these, not from `page.emulateMedia`.
+  test.use({ hasTouch: true, isMobile: true });
+
+  test('the hit area grows within its column and nothing is drawn or laid out larger', async ({
+    page,
+  }) => {
+    await open(page, 320);
+    expect(await page.evaluate(() => matchMedia('(any-pointer: coarse)').matches)).toBe(true);
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      ),
+    ).toBeLessThanOrEqual(0);
+
+    for (const name of ['Compact setup', 'Compact release']) {
+      const geometry = await measure(page, name);
+      expect(geometry.overflow).toBeLessThanOrEqual(0);
+      for (const [index, body] of geometry.bodies.entries()) {
+        expect(geometry.items[index]!.height).toBeCloseTo(geometry.markers[index]!.height, 0);
+        expect(Math.abs(body.width - body.height)).toBeLessThanOrEqual(1);
+        expect(body.height).toBeLessThanOrEqual(32 + TOLERANCE);
+      }
+
+      // A tap anywhere in a step's own 44px, capped at its column, reaches that step and no other.
+      const missed = await stepper(page, name).evaluate((nav) => {
+        nav.scrollIntoView({ block: 'center' });
+        return [...nav.querySelectorAll('.cinder-steps__item')].flatMap((item, index) => {
+          const column = item.getBoundingClientRect();
+          const middle = { x: column.left + column.width / 2, y: column.top + column.height / 2 };
+          const reachX = Math.min(44, column.width) / 2 - 1;
+          const points = [
+            [-reachX, 0],
+            [reachX, 0],
+            [0, -21],
+            [0, 21],
+          ] as const;
+          const link = item.querySelector('a');
+          return points
+            .filter(([x, y]) => document.elementFromPoint(middle.x + x, middle.y + y) !== link)
+            .map(([x, y]) => `${index}: ${x},${y}`);
+        });
+      });
+      expect(missed).toEqual([]);
+    }
+  });
+});
 
 test('a tap on a marker and a keyboard Tab both reach the step’s link', async ({ page }) => {
   await open(page, 320);
