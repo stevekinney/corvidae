@@ -4,9 +4,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import DesignReviewCaseReporter from './design-review-case-reporter.ts';
-import { testList, type CaseRecord } from './design-review-cases.ts';
+import { lastRunSelection, type CaseRecord } from './design-review-cases.ts';
 
 const reported = (title: string) => ({
+  id: `id-of-${title}`,
   titlePath: () => ['', 'chromium', 'e2e/a.spec.ts', 'group', title],
   location: { file: '/tests/e2e/a.spec.ts' },
 });
@@ -120,25 +121,19 @@ describe('the design capture case reporter (COR-3015)', () => {
     ]);
   });
 
-  test('the cases a run selected are journaled with the names a test list takes', async () => {
+  test('the cases a run selected are journaled with the ids a resume selects them by', async () => {
     const { lines } = await journalOf(true, (reporter) =>
-      reporter.onBegin({ rootDir: '/tests' }, { allTests: () => [reported('375 > 320')] }),
+      reporter.onBegin({ rootDir: '/tests' }, { allTests: () => [reported('375 › 320')] }),
     );
-    const listed = (lines[0]?.['cases'] ?? []) as {
-      case: string;
-      file: string;
-      titles: string[];
-    }[];
-    const [first] = listed;
-    expect(first).toEqual({
-      case: 'e2e/a.spec.ts › group › 375 > 320',
+    const [first] = (lines[0]?.['cases'] ?? []) as CaseRecord[];
+    expect(first).toMatchObject({
+      case: 'e2e/a.spec.ts › group › 375 › 320',
       file: 'e2e/a.spec.ts',
-      titles: ['group', '375 > 320'],
+      id: 'id-of-375 › 320',
     });
-    const record = { ...first!, outcome: 'unstarted', screens: [], artifacts: [] } as CaseRecord;
-    expect(testList([record])).toEqual({
-      list: '[chromium] › e2e/a.spec.ts › group › 375 > 320\n',
+    expect(JSON.parse(lastRunSelection([first!]))).toEqual({
+      status: 'failed',
+      failedTests: ['id-of-375 › 320'],
     });
-    expect(testList([{ ...record, titles: ['a › b'] }])).toEqual({ unlisted: record.case });
   });
 });

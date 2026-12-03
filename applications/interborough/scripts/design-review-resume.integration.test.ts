@@ -1,15 +1,16 @@
 /**
  * COR-3015: a capture whose fixture host dies halfway stops, and a resumed one finishes it. The
  * host is a real process that is really killed; the capture, the reporter, the case accounting and
- * the merge are the real ones; only Playwright is stood in for, by a driver that runs each listed
- * case against the host and reports it as Playwright would.
+ * the merge are the real ones. Which cases a command selects is real Playwright's answer (`--list`
+ * with the command's own selection, which starts no browser); only running them is stood in for, by
+ * a driver that runs each selected case against the host and reports it as Playwright would.
  */
-import { outcomeOf, rethrow, spawnWithHangGuard } from '@lostgradient/testing';
+import { outcomeOf, rethrow, runWithHangGuard, spawnWithHangGuard } from '@lostgradient/testing';
 import { expect, test } from 'bun:test';
 import { existsSync } from 'node:fs';
-import { cp, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { cp, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 
 import { captureDesignReview, type CaptureEnvironment } from './design-review-capture.ts';
 import DesignReviewCaseReporter from './design-review-case-reporter.ts';
@@ -18,6 +19,66 @@ import { mergeShards } from './design-review-merge.ts';
 
 const FILE = 'e2e/15-view-states.spec.ts';
 const TITLES = ['agents ready', 'agents empty', 'agents failed', 'agents loading'];
+
+/** A test's title, or a describe's title with the tests it holds. */
+type Declared = string | readonly [describe: string, tests: readonly string[]];
+
+/** A Playwright project in `root` holding one specification that declares `declared`, in order. */
+async function writeProject(root: string, declared: readonly Declared[]): Promise<string> {
+  const declare = (entry: Declared): string =>
+    typeof entry === 'string'
+      ? `test(${JSON.stringify(entry)}, () => {});`
+      : `test.describe(${JSON.stringify(entry[0])}, () => { ${entry[1].map(declare).join(' ')} });`;
+  const library = Bun.resolveSync('@playwright/test', import.meta.dir);
+  const project = join(root, 'project');
+  await Bun.write(
+    join(project, 'tests', FILE),
+    `import { test } from ${JSON.stringify(library)};\n${declared.map(declare).join('\n')}\n`,
+  );
+  await Bun.write(
+    join(project, 'playwright.config.mjs'),
+    "export default { testDir: './tests', projects: [{ name: 'chromium' }] };\n",
+  );
+  return project;
+}
+
+/**
+ * The identities of the cases real Playwright selects for `command`, journaled by the real case
+ * reporter where the capture reads them.
+ */
+async function selectedByPlaywright(
+  project: string,
+  command: readonly string[],
+  variables: Record<string, string>,
+): Promise<string[]> {
+  const library = dirname(Bun.resolveSync('@playwright/test', import.meta.dir));
+  const listing = await runWithHangGuard(
+    [
+      process.execPath,
+      '--bun',
+      join(library, 'cli.js'),
+      'test',
+      '--list',
+      '--config',
+      'playwright.config.mjs',
+      '--project=chromium',
+      `--reporter=${join(import.meta.dir, 'design-review-case-reporter.ts')}`,
+      // What follows the gated suite's own arguments: the specifications and the selection.
+      ...command.slice(command.indexOf('--playwright-child') + 1),
+    ].filter((argument) => !argument.startsWith('--reporter=list')),
+    { cwd: project, env: { ...process.env, ...variables } },
+  );
+  if (!listing.success) throw new Error(`playwright --list failed: ${listing.stderr.toString()}`);
+  const journal = await readFile(
+    join(
+      variables['INTERBOROUGH_DESIGN_REVIEW_CAPTURE']!,
+      `cases-${variables['INTERBOROUGH_DESIGN_REVIEW_COLOR_SCHEME']!}.jsonl`,
+    ),
+    'utf8',
+  );
+  const begin = JSON.parse(journal.split('\n')[0]!) as { cases: { case: string }[] };
+  return begin.cases.map((entry) => entry.case);
+}
 
 interface Host {
   readonly port: number;
@@ -48,8 +109,13 @@ async function startHost(): Promise<Host> {
   };
 }
 
-/** Stands in for Playwright: runs the selected cases against `host`, reporting each. */
-function playwright(host: Host, ran: string[], stopHostBefore?: string): CaptureEnvironment {
+/** Stands in for a run: runs the cases `project` selects against `host`, reporting each. */
+function playwright(
+  project: string,
+  host: Host,
+  ran: string[],
+  stopHostBefore?: string,
+): CaptureEnvironment {
   return {
     standardOutput: () => {},
     standardError: () => {},
@@ -58,17 +124,14 @@ function playwright(host: Host, ran: string[], stopHostBefore?: string): Capture
     async run(command, variables) {
       const out = variables['INTERBOROUGH_DESIGN_REVIEW_CAPTURE']!;
       const scheme = variables['INTERBOROUGH_DESIGN_REVIEW_COLOR_SCHEME']!;
-      const listAt = command.indexOf('--test-list');
-      const text = listAt === -1 ? undefined : await readFile(command[listAt + 1]!, 'utf8');
-      const listed = text?.split('\n');
-      const titles = TITLES.filter(
-        (title) => listed === undefined || listed.includes(`[chromium] › ${FILE} › ${title}`),
+      const reported = (await selectedByPlaywright(project, command, variables)).map(
+        (identity) => ({
+          id: identity,
+          title: identity.slice(`${FILE} › `.length),
+          titlePath: () => ['', 'chromium', identity],
+          location: { file: join('/tests', FILE) },
+        }),
       );
-      const reported = titles.map((title) => ({
-        title,
-        titlePath: () => ['', 'chromium', FILE, title],
-        location: { file: join('/tests', FILE) },
-      }));
       let stopped = false;
       const reporter = new DesignReviewCaseReporter(undefined, {
         journal: join(out, `cases-${scheme}.jsonl`),
@@ -76,7 +139,6 @@ function playwright(host: Host, ran: string[], stopHostBefore?: string): Capture
           stopped = true;
         },
       });
-      reporter.onBegin({ rootDir: '/tests' }, { allTests: () => reported });
       const append = async (name: string, line: unknown) => {
         const path = join(out, name);
         const earlier = (await Bun.file(path).exists()) ? await readFile(path, 'utf8') : '';
@@ -89,7 +151,7 @@ function playwright(host: Host, ran: string[], stopHostBefore?: string): Capture
         ran.push(entry.title);
         try {
           const page = await fetch(`http://localhost:${host.port}/`);
-          const slug = `${entry.title.replaceAll(' ', '-')}-${scheme}`;
+          const slug = `${entry.title.replaceAll(/[^A-Za-z0-9]/gu, '-')}-${scheme}`;
           const viewport = `screens/${slug}.png`;
           await Bun.write(join(out, viewport), `${await page.text()} ${slug}`);
           await append('manifest.jsonl', {
@@ -124,7 +186,7 @@ function playwright(host: Host, ran: string[], stopHostBefore?: string): Capture
 
 const read = async <T>(path: string): Promise<T> => JSON.parse(await readFile(path, 'utf8')) as T;
 const outcomes = (cases: CaptureCases, scheme: string) =>
-  cases.schemes[scheme]?.map((record) => [record.titles[0], record.outcome]);
+  cases.schemes[scheme]?.map((record) => [record.case.slice(`${FILE} › `.length), record.outcome]);
 const arguments_ = (scheme: string, out: string, ...more: string[]) => [
   '--out',
   out,
@@ -151,7 +213,8 @@ async function merge(root: string, attempt: string, name: string) {
 async function withHosts(
   scenario: (root: string, start: () => Promise<Host>) => Promise<void>,
 ): Promise<void> {
-  const root = await mkdtemp(join(tmpdir(), 'design-review-resume-'));
+  // Playwright names a test file by its path from the test directory, so no symlink stands between.
+  const root = await realpath(await mkdtemp(join(tmpdir(), 'design-review-resume-')));
   const hosts: Host[] = [];
   try {
     await scenario(root, async () => {
@@ -170,10 +233,14 @@ const interruptedAndResumed = await outcomeOf(() =>
   withHosts(async (root, start) => {
     const light = (out: string, ...more: string[]) => arguments_('light', out, ...more);
     const attempt = join(root, 'attempt-1');
+    const project = await writeProject(root, TITLES);
     const first = await start();
     const ranFirst: string[] = [];
     expect(
-      await captureDesignReview(light(attempt), playwright(first, ranFirst, 'agents failed')),
+      await captureDesignReview(
+        light(attempt),
+        playwright(project, first, ranFirst, 'agents failed'),
+      ),
     ).toBe(1);
     // The dead host stopped the shard: the fourth case never ran.
     expect(ranFirst).toEqual(['agents ready', 'agents empty', 'agents failed']);
@@ -205,7 +272,10 @@ const interruptedAndResumed = await outcomeOf(() =>
     const ranSecond: string[] = [];
     const resumed = join(root, 'attempt-2');
     expect(
-      await captureDesignReview(light(resumed, '--resume', attempt), playwright(second, ranSecond)),
+      await captureDesignReview(
+        light(resumed, '--resume', attempt),
+        playwright(project, second, ranSecond),
+      ),
     ).toBe(0);
     expect(ranSecond).toEqual(['agents failed', 'agents loading']);
     expect(await read(join(resumed, 'summary.json'))).toMatchObject({
@@ -229,7 +299,7 @@ const interruptedAndResumed = await outcomeOf(() =>
     expect(
       await captureDesignReview(
         light(join(root, 'attempt-3'), '--resume', damaged),
-        playwright(second, ranDamaged),
+        playwright(project, second, ranDamaged),
       ),
     ).toBe(0);
     expect(ranDamaged).toEqual(['agents ready', 'agents failed', 'agents loading']);
@@ -243,7 +313,7 @@ const interruptedAndResumed = await outcomeOf(() =>
     ] as const) {
       const ran: string[] = [];
       const environment = {
-        ...playwright(second, ran),
+        ...playwright(project, second, ran),
         sourceRevision: () => ({ revision, clean }),
       };
       expect(
@@ -255,7 +325,10 @@ const interruptedAndResumed = await outcomeOf(() =>
     const manifest = await readFile(join(attempt, 'manifest.jsonl'), 'utf8');
     await writeFile(join(damaged, 'manifest.jsonl'), `${manifest}${manifest}`);
     expect(
-      await captureDesignReview(light(refused, '--resume', damaged), playwright(second, [])),
+      await captureDesignReview(
+        light(refused, '--resume', damaged),
+        playwright(project, second, []),
+      ),
     ).toBe(2);
   }),
 );
@@ -264,9 +337,13 @@ const secondSchemeUnstarted = await outcomeOf(() =>
   withHosts(async (root, start) => {
     const both = (out: string, ...more: string[]) => arguments_('both', out, ...more);
     const attempt = join(root, 'both-1');
+    const project = await writeProject(root, TITLES);
     const ranFirst: string[] = [];
     expect(
-      await captureDesignReview(both(attempt), playwright(await start(), ranFirst, 'agents empty')),
+      await captureDesignReview(
+        both(attempt),
+        playwright(project, await start(), ranFirst, 'agents empty'),
+      ),
     ).toBe(1);
     expect(ranFirst).toEqual(['agents ready', 'agents empty']);
     const interrupted = await read<CaptureCases>(join(attempt, 'cases.json'));
@@ -276,10 +353,65 @@ const secondSchemeUnstarted = await outcomeOf(() =>
     expect(
       await captureDesignReview(
         both(join(root, 'both-2'), '--resume', attempt),
-        playwright(await start(), ranSecond),
+        playwright(project, await start(), ranSecond),
       ),
     ).toBe(0);
     expect(ranSecond).toEqual([...TITLES.slice(1), ...TITLES]);
+  }),
+);
+
+/** Titles a `--test-list` splits, trims, reads as more than one test, or cannot hold on a line. */
+const LOST_ON = 'a run that does not exist is not found, with Runs › Not found for a breadcrumb';
+const AWKWARD: readonly Declared[] = [
+  ['group', ['member']],
+  'agents ready',
+  LOST_ON,
+  // Also a describe's title: as a list line it takes `group › member` with it.
+  'group',
+  'a > b',
+  '[chromium] # not a project or a comment',
+  ' padded ',
+  'two\nlines',
+  ['Settings › Hooks', ['empty']],
+];
+
+const awkwardTitles = await outcomeOf(() =>
+  withHosts(async (root, start) => {
+    const light = (out: string, ...more: string[]) => arguments_('light', out, ...more);
+    const attempt = join(root, 'awkward-1');
+    const project = await writeProject(root, AWKWARD);
+    const ranFirst: string[] = [];
+    expect(
+      await captureDesignReview(
+        light(attempt),
+        playwright(project, await start(), ranFirst, LOST_ON),
+      ),
+    ).toBe(1);
+    expect(ranFirst).toEqual(['group › member', 'agents ready', LOST_ON]);
+
+    const ranSecond: string[] = [];
+    const resumed = join(root, 'awkward-2');
+    expect(
+      await captureDesignReview(
+        light(resumed, '--resume', attempt),
+        playwright(project, await start(), ranSecond),
+      ),
+    ).toBe(0);
+    // Every outstanding case and no finished one.
+    expect(ranSecond).toEqual([
+      LOST_ON,
+      'group',
+      'a > b',
+      '[chromium] # not a project or a comment',
+      ' padded ',
+      'two\nlines',
+      'Settings › Hooks › empty',
+    ]);
+    expect(await read(join(resumed, 'summary.json'))).toMatchObject({
+      captures: 9,
+      clean: true,
+      cases: { passed: 9, reused: 2, unstarted: 0 },
+    });
   }),
 );
 
@@ -289,4 +421,8 @@ test('stops at the lost host, then reuses what finished and runs only the rest (
 
 test('a host lost in the first scheme leaves the second unstarted by name, then runs it', () => {
   rethrow(secondSchemeUnstarted);
+});
+
+test('resumes exactly the outstanding cases whatever their titles contain (COR-3015)', () => {
+  rethrow(awkwardTitles);
 });

@@ -38,8 +38,8 @@ export interface CaseRecord {
   readonly case: string;
   /** The test's file, relative to Playwright's test directory. */
   readonly file: string;
-  /** Its describe titles and own title, as `--test-list` names them. */
-  readonly titles: readonly string[];
+  /** Playwright's `TestCase.id`, by which a resumed run selects it. */
+  readonly id: string;
   readonly outcome: CaseOutcome;
   /** The viewport images the case captured, whether or not their files could be read. */
   readonly screens: readonly string[];
@@ -104,13 +104,13 @@ export async function recordScheme(
   scheme: string,
 ): Promise<{ records: CaseRecord[]; infrastructure: InfrastructureFailure[] }> {
   const journal = await jsonLines(join(out, journalFile(scheme)));
-  const listed = new Map<string, { file: string; titles: string[] }>();
+  const listed = new Map<string, { file: string; id: string }>();
   const outcomes = new Map<string, CaseOutcome>();
   const infrastructure: InfrastructureFailure[] = [];
   for (const entry of journal) {
     if (entry['event'] === 'begin')
-      for (const item of entry['cases'] as { case: string; file: string; titles: string[] }[])
-        listed.set(item.case, { file: item.file, titles: item.titles });
+      for (const item of entry['cases'] as { case: string; file: string; id: string }[])
+        listed.set(item.case, { file: item.file, id: item.id });
     if (entry['event'] === 'end')
       outcomes.set(String(entry['case']), entry['outcome'] as CaseOutcome);
     if (entry['event'] === 'infrastructure')
@@ -261,16 +261,14 @@ export async function copyReused(
   }
 }
 
-/** The `--test-list` file that selects exactly `records`, or the title it cannot express. */
-export function testList(records: readonly CaseRecord[]): { list: string } | { unlisted: string } {
-  const lines: string[] = [];
-  for (const record of records) {
-    // Playwright splits a line on this character, so a title holding it cannot be named.
-    if (record.titles.length === 0 || record.titles.some((title) => /[›\n]/u.test(title)))
-      return { unlisted: record.case };
-    lines.push(['[chromium]', record.file, ...record.titles].join(' › '));
-  }
-  return { list: `${lines.join('\n')}\n` };
+/**
+ * The `--last-failed-file` that selects exactly `records`, by the id Playwright gives each test,
+ * whatever its title holds. A `--test-list` cannot: it splits a line on `›`, trims each title and
+ * takes a line as the start of every title path it begins. Playwright writes its own last run over
+ * the file when the run ends.
+ */
+export function lastRunSelection(records: readonly CaseRecord[]): string {
+  return `${JSON.stringify({ status: 'failed', failedTests: records.map((record) => record.id) })}\n`;
 }
 
 /** How many cases ended each way, over every scheme. */
