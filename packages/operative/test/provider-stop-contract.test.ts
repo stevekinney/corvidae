@@ -1,3 +1,4 @@
+import { rejectionOf } from '@lostgradient/testing/promise-outcome';
 import { describe, expect, it } from 'bun:test';
 
 import {
@@ -181,7 +182,7 @@ describe('the stop suite catches an adapter that drops the stop reason', () => {
   };
 
   it('fails a capped response, whole', async () => {
-    await expect(
+    const failure = await rejectionOf(
       checkProviderStoppedRun((counted) => {
         const generate = droppingBuilders.whole(scenario);
         return (context) => {
@@ -189,27 +190,33 @@ describe('the stop suite catches an adapter that drops the stop reason', () => {
           return generate(context);
         };
       }),
-    ).rejects.toThrow();
+    );
+
+    expect(failure).toBeInstanceOf(Error);
   });
 
   it('fails a streamed response with no terminal signal', async () => {
-    await expect(
+    const failure = await rejectionOf(
       checkProviderStoppedRun((counted) =>
         withStreaming((context) => {
           counted.calls += 1;
           return droppingBuilders.streamed({ ...scenario, stop: 'no-terminal-signal' })(context);
         }),
       ),
-    ).rejects.toThrow();
+    );
+
+    expect(failure).toBeInstanceOf(Error);
   });
 
   it('fails a tool call with unparseable arguments that runs as {}', async () => {
     const dropping = fakeFixtures(false);
-    await expect(
+    const failure = await rejectionOf(
       checkProviderInvalidToolArguments(() =>
         dropping.invalidToolArguments({ ...scenario, stop: 'tool-calls' }),
       ),
-    ).rejects.toThrow();
+    );
+
+    expect(failure).toBeInstanceOf(Error);
   });
 });
 
