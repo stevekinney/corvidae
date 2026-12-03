@@ -665,7 +665,7 @@ async function sendWithCacheRecovery<T>(
       return await sendWithCacheRecovery(input, recoveriesLeft - 1);
     }
     // A response the adapter has no mapping for is the model's output, not an API failure.
-    if (isProviderContractError(error)) throw error;
+    if (error instanceof ProviderError || isProviderContractError(error)) throw error;
     throw new ProviderError({ provider: 'gemini', cause: error });
   }
 }
@@ -1068,25 +1068,36 @@ export function createGeminiProviderStream(
           { finishReason?: string | undefined; finishMessage?: string | undefined } | undefined;
         let promptFeedback: GeminiGenerateContentResult['promptFeedback'];
 
-        for await (const chunk of stream) {
-          if (context.signal?.aborted) break;
-          const candidates = chunk.candidates ?? [];
-          const parts = candidates[0]?.content?.parts ?? [];
-          if (candidates[0]?.finishReason !== undefined) terminal = candidates[0];
-          if (chunk.promptFeedback !== undefined) promptFeedback = chunk.promptFeedback;
+        try {
+          for await (const chunk of stream) {
+            if (context.signal?.aborted) break;
+            const candidates = chunk.candidates ?? [];
+            const parts = candidates[0]?.content?.parts ?? [];
+            if (candidates[0]?.finishReason !== undefined) terminal = candidates[0];
+            if (chunk.promptFeedback !== undefined) promptFeedback = chunk.promptFeedback;
 
-          for (const part of parts) {
-            mapper.push(part, position);
-            position += 1;
-            if (part.functionCall) {
-              const functionCallPart = toGeminiFunctionCallPart(part.functionCall);
-              if (functionCallPart) accumulatedFunctionCallParts.push(functionCallPart);
+            for (const part of parts) {
+              mapper.push(part, position);
+              position += 1;
+              if (part.functionCall) {
+                const functionCallPart = toGeminiFunctionCallPart(part.functionCall);
+                if (functionCallPart) accumulatedFunctionCallParts.push(functionCallPart);
+              }
+            }
+
+            if (chunk.usageMetadata) {
+              latestUsageMetadata = chunk.usageMetadata;
             }
           }
-
-          if (chunk.usageMetadata) {
-            latestUsageMetadata = chunk.usageMetadata;
-          }
+        } catch (error) {
+          // A failure after a chunk reported usage still bills it, so the error carries it. With no
+          // usage seen the raw error goes on, which the cache recovery reads for its own wording.
+          if (latestUsageMetadata === undefined || error instanceof ProviderError) throw error;
+          throw new ProviderError({
+            provider: 'gemini',
+            cause: error,
+            usage: buildGeminiUsage(latestUsageMetadata),
+          });
         }
         const mapped = mapper.finish();
 
