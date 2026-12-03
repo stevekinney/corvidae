@@ -11,6 +11,7 @@ import { runDesignCaptureDiff } from '../../../scripts/chef/design-capture-diff.
 import { parseArguments } from './design-review-capture.ts';
 import { captureGrep } from './design-review-case-check.ts';
 import { mergeShards } from './design-review-merge.ts';
+import { mergeSourceReceipts } from './design-review-source-receipts.ts';
 
 type Step = {
   id?: string;
@@ -22,6 +23,7 @@ type Step = {
 };
 
 type Job = {
+  if?: string;
   steps?: Step[];
   uses?: string;
   with?: Record<string, unknown>;
@@ -74,6 +76,7 @@ describe('design review workflow contract', () => {
     // Every module the script imports must come from the same revision.
     expect(sparse).toContain('scripts/chef/design-rows-resolved.ts');
     expect(sparse).toContain('applications/interborough/scripts/design-review-rows.ts');
+    expect(sparse).toContain('applications/interborough/scripts/design-review-source-receipts.ts');
     const candidate = steps.find(
       (step) => step.uses?.startsWith('actions/checkout@') && step.with?.['ref'],
     );
@@ -353,20 +356,125 @@ const { diffAndCrop } = (await importWorkflowStep(
   ): Promise<number>;
 };
 
-const mergeCommand = capture.jobs['merge']?.steps?.find((step) =>
-  step.run?.includes('export async function mergeSourceReceipts'),
-)?.run;
-const { mergeSourceReceipts } = (await importWorkflowStep(
-  /export async function mergeSourceReceipts[\s\S]+?(?=\nJS\n)/.exec(mergeCommand ?? '')?.[0],
-)) as {
-  mergeSourceReceipts(
-    workspace: string,
-    sha: string,
-    schemes: string[],
-    data: string,
-    caseTitle?: string | null,
-  ): Promise<void>;
-};
+describe('a paired comparison merges and compares in one job (COR-3010)', () => {
+  const runId = '42';
+  const schemes = ['light', 'dark'];
+  const substitute = (text: string, values: Record<string, string>) =>
+    text.replaceAll(/\$\{\{ *([\w.]+) *\}\}/gu, (_match, name: string) => values[name] ?? name);
+  const uploads = (job: Job | undefined) =>
+    (job?.steps ?? []).filter((step) => step.uses?.startsWith('actions/upload-artifact@'));
+  const downloads = (comparison?.steps ?? []).filter((step) =>
+    step.uses?.startsWith('actions/download-artifact@'),
+  );
+
+  test('only the comparison follows the captures: the paired capture call merges nothing', () => {
+    expect(capture.jobs['merge']?.if).toContain("inputs.base_ref == ''");
+    expect(
+      Object.entries(compare.jobs).filter(([, job]) => [job.needs].flat().includes('capture')),
+    ).toEqual([['compare', comparison as Job]]);
+  });
+
+  test('it downloads exactly what both revisions upload for both schemes', () => {
+    const uploaded = uploads(capture.jobs['capture'])
+      .filter((step) => step.if?.includes("inputs.base_ref != ''"))
+      .flatMap((step) =>
+        schemes.map((scheme) =>
+          substitute(String(step.with?.['name']), {
+            'github.run_id': runId,
+            'matrix.scheme': scheme,
+            'inputs.artifact_suffix': '',
+          }),
+        ),
+      );
+    expect(uploaded).toHaveLength(4);
+    const wanted = downloads.map((step) =>
+      substitute(String(step.with?.['name']), { 'github.run_id': runId }),
+    );
+    expect(wanted.toSorted()).toEqual(uploaded.toSorted());
+    // Each lands in its revision's directory, named so the merge reads its scheme and shard.
+    for (const step of downloads) {
+      const name = substitute(String(step.with?.['name']), { 'github.run_id': runId });
+      const side = name.includes('-base-') ? 'base' : 'head';
+      expect(substitute(String(step.with?.['path']), { 'github.run_id': runId })).toBe(
+        `shards/${side}/${name}`,
+      );
+      // A dark or light only comparison never asks for the other scheme's artifact.
+      expect(step.if).toContain(
+        `inputs.scheme != '${name.includes('-light-') ? 'dark' : 'light'}'`,
+      );
+    }
+  });
+
+  test('it publishes both merged archives and the comparison under their existing names', () => {
+    expect(
+      uploads(comparison).map((step) =>
+        substitute(String(step.with?.['name']), { 'github.run_id': runId }),
+      ),
+    ).toEqual([
+      `design-review-capture-${runId}-base`,
+      `design-review-capture-${runId}-head`,
+      `design-review-compare-${runId}`,
+    ]);
+  });
+
+  test('both revisions merge with their own SHA, and an incomplete capture is refused first', () => {
+    const steps = comparison?.steps ?? [];
+    for (const [id, revision] of [
+      ['merge_base', 'base_sha'],
+      ['merge_head', 'head_sha'],
+    ] as const) {
+      const merge = steps.find((step) => step.id === id);
+      expect(merge?.env?.['CAPTURE_REF']).toBe(`\${{ needs.plan.outputs.${revision} }}`);
+      expect(merge?.run).toContain('design-review-merge.ts');
+      expect(merge?.run).toContain(
+        'tooling/applications/interborough/scripts/design-review-source-receipts.ts',
+      );
+    }
+    const refusal = steps.findIndex((step) =>
+      step.if?.includes("needs.capture.result != 'success'"),
+    );
+    expect(steps[refusal]?.run).toContain('exit 1');
+    expect(refusal).toBeGreaterThan(-1);
+    expect(refusal).toBeLessThan(steps.indexOf(diff as Step));
+    // The comparison keeps the default condition, so a failed merge or refusal stops it.
+    expect(diff?.if).toBeUndefined();
+  });
+
+  test('a missing or foreign shard is refused before any comparison', async () => {
+    const workspace = await mkdtemp(join(tmpdir(), 'design-review-pair-'));
+    try {
+      const shardsDirectory = join(workspace, 'shards');
+      const shard = join(shardsDirectory, 'design-review-capture-42-base-light-1');
+      const out = join(workspace, 'merged');
+      await Bun.write(join(shard, 'summary.json'), JSON.stringify({ captures: 1, clean: true }));
+      await Bun.write(
+        join(shard, 'manifest.jsonl'),
+        JSON.stringify({
+          source: 'a.spec.ts',
+          route: '/a',
+          state: 'ready',
+          width: 375,
+          colorScheme: 'light',
+          viewport: 'screens/a.png',
+        }),
+      );
+      await Bun.write(join(shard, 'screens/a.png'), 'fixture');
+      const merged = await mergeShards({
+        shardsDirectory,
+        out,
+        schemes: ['light', 'dark'],
+        shardCount: 1,
+      });
+      expect(merged.problems.join('\n')).toContain('dark shard 1 is missing');
+      const receipts = { out, shardsDirectory, schemes: ['light'], data: 'showcase' };
+      expect(
+        await throwingRejectionOf(mergeSourceReceipts({ ...receipts, sha: 'a'.repeat(40) })),
+      ).toThrow('unclean shard');
+    } finally {
+      await rm(workspace, { recursive: true, force: true });
+    }
+  });
+});
 
 test('the merge forwards only receipts from the shards with images', async () => {
   const workspace = await mkdtemp(join(tmpdir(), 'design-review-render-'));
@@ -392,29 +500,32 @@ test('the merge forwards only receipts from the shards with images', async () =>
     );
     const shardReceipt = join(workspace, 'shards', 'capture-light-2', 'capture-source.json');
     const mergedReceipt = join(out, 'capture-source.json');
-    expect(
-      await throwingRejectionOf(
-        mergeSourceReceipts(workspace, receipt.sha, ['light'], receipt.data),
-      ),
-    ).toThrow('Missing archived render receipt from capture-light-2');
+    const merge = (caseTitle?: string) =>
+      mergeSourceReceipts({
+        out,
+        shardsDirectory: join(workspace, 'shards'),
+        sha: receipt.sha,
+        schemes: ['light'],
+        data: receipt.data,
+        ...(caseTitle === undefined ? {} : { caseTitle }),
+      });
+    expect(await throwingRejectionOf(merge())).toThrow(
+      'Missing archived render receipt from capture-light-2',
+    );
     expect(await Bun.file(mergedReceipt).exists()).toBe(false);
     await Bun.write(shardReceipt, JSON.stringify(receipt));
-    await mergeSourceReceipts(workspace, receipt.sha, ['light'], receipt.data);
+    await merge();
     expect(await Bun.file(mergedReceipt).json()).toEqual([receipt]);
     // A named case must be the one the merge was told to expect, and an unnamed run must have none.
-    expect(
-      await throwingRejectionOf(
-        mergeSourceReceipts(workspace, receipt.sha, ['light'], receipt.data, 'one named test'),
-      ),
-    ).toThrow('Invalid archived render receipt from capture-light-2');
+    expect(await throwingRejectionOf(merge('one named test'))).toThrow(
+      'Invalid archived render receipt from capture-light-2',
+    );
     await Bun.write(shardReceipt, JSON.stringify({ ...receipt, case: 'one named test' }));
-    await mergeSourceReceipts(workspace, receipt.sha, ['light'], receipt.data, 'one named test');
+    await merge('one named test');
     expect(await Bun.file(mergedReceipt).json()).toEqual([{ ...receipt, case: 'one named test' }]);
-    expect(
-      await throwingRejectionOf(
-        mergeSourceReceipts(workspace, receipt.sha, ['light'], receipt.data),
-      ),
-    ).toThrow('Invalid archived render receipt from capture-light-2');
+    expect(await throwingRejectionOf(merge())).toThrow(
+      'Invalid archived render receipt from capture-light-2',
+    );
   } finally {
     await rm(workspace, { recursive: true, force: true });
   }
@@ -1012,4 +1123,24 @@ describe('the comparison intent: a control and an expected fixture change (COR-2
     expect(resolve?.run).toContain('--arg comparisonIntent "$INTENT"');
     expect(resolve?.run).toContain('needs a candidate that differs from its merge base');
   });
+});
+
+test('a declared expectation is checked before any capture and covered after the merge (COR-2986)', () => {
+  const script = 'design-review-source-receipts.ts';
+  expect(Object.keys(capture.on['workflow_dispatch']?.inputs ?? {})).toContain('expectation');
+  for (const [job, command] of [
+    ['plan', 'check'],
+    ['merge', 'cover'],
+  ] as const) {
+    const step = capture.jobs[job]?.steps?.find((candidate) =>
+      candidate.run?.includes(`${script}" ${command}`),
+    );
+    expect(step?.env?.['CAPTURE_EXPECTATION']).toBe('${{ inputs.expectation }}');
+    // The dispatching revision's rules judge it, never the candidate's.
+    expect(step?.run).toContain('$GITHUB_WORKSPACE/tooling/');
+  }
+  const render = capture.jobs['capture']?.steps?.find((step) => step.env?.['ARCHIVED_SOURCE']);
+  // A declared expectation always renders from an archive of the exact revision.
+  expect(render?.env?.['ARCHIVED_SOURCE']).toContain("inputs.expectation != ''");
+  expect(render?.env?.['CAPTURE_REF']).toContain('github.sha');
 });

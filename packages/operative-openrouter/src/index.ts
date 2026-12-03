@@ -26,6 +26,7 @@ export type {
   OpenRouterPluginConfiguration,
   OpenRouterProviderConfiguration,
   OpenRouterProviderOptions,
+  OpenRouterProviderRoute,
   OpenRouterUsage,
 } from './openrouter-types.ts';
 export { buildOpenRouterUsage } from './openrouter-usage.ts';

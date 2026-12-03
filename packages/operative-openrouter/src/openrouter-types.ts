@@ -20,6 +20,14 @@ export type OpenRouterFetch = (input: RequestInfo | URL, init?: RequestInit) => 
 /** Whether OpenRouter may route a request to an endpoint that logs or trains on prompts. */
 export type OpenRouterDataCollection = 'allow' | 'deny';
 
+/** A named OpenRouter upstream to use without silently falling back to another endpoint. */
+export interface OpenRouterProviderRoute {
+  /** The exact OpenRouter upstream name, for example `Together` or `Google AI Studio`. */
+  readonly name: string;
+  /** When true, OpenRouter must select an endpoint that supports every request parameter. */
+  readonly requireParameters?: boolean | undefined;
+}
+
 /**
  * The plugin-level configuration of the OpenRouter definition, the second argument of its
  * `generate` and `stream`.
@@ -45,6 +53,8 @@ export interface OpenRouterProviderOptions extends BaseProviderOptions {
   fetch?: OpenRouterFetch | undefined;
   /** The data-collection policy sent with every request. Defaults to `'deny'`. */
   dataCollection?: OpenRouterDataCollection | undefined;
+  /** An explicit upstream route. When set, OpenRouter fallback is disabled. */
+  providerRoute?: OpenRouterProviderRoute | undefined;
   /**
    * The catalog rows the provider reads. A model with a row that lists native effort takes
    * `reasoning: { effort }`; a model with no row, or a row without it, never does. Defaults to none.
@@ -64,8 +74,13 @@ export type OpenRouterProviderConfiguration = ProviderConfigurationBase &
 
 /** The request body: OpenAI's Chat Completions body plus OpenRouter's `provider` and `reasoning`. */
 export type OpenRouterChatCompletionCreateRequest = OpenAIChatCompletionCreateRequest & {
-  /** OpenRouter routing preferences; only `data_collection` is set. */
-  provider: { data_collection: OpenRouterDataCollection };
+  /** OpenRouter routing preferences. An explicit route never permits fallback. */
+  provider: {
+    data_collection: OpenRouterDataCollection;
+    order?: readonly string[];
+    allow_fallbacks?: boolean;
+    require_parameters?: boolean;
+  };
   /** The reasoning controls; only `effort` is set. */
   reasoning?: { effort: string } | undefined;
 };
@@ -102,14 +117,24 @@ export interface OpenRouterBodyError {
 
 /** A whole response, as OpenRouter may return it: a completion, or an `error` with no `choices`. */
 export type OpenRouterChatCompletion = Omit<OpenAIChatCompletion, 'choices' | 'usage'> & {
+  /** OpenRouter's generation identifier. */
+  id?: string | undefined;
   choices?: OpenAIChatCompletion['choices'] | undefined;
   usage?: OpenRouterUsage | undefined;
   error?: OpenRouterBodyError | undefined;
+  /** The upstream provider that served the request, when OpenRouter reports it. */
+  provider?: string | undefined;
+  /** The model that served the request, when OpenRouter reports it. */
+  model?: string | undefined;
 };
 
 /** One streamed chunk, as OpenRouter may send it: a delta, a usage-bearing chunk, or an `error`. */
 export type OpenRouterChatCompletionChunk = Omit<OpenAIChatCompletionChunk, 'choices' | 'usage'> & {
+  /** OpenRouter's generation identifier, repeated on streamed chunks when available. */
+  id?: string | undefined;
   choices?: OpenAIChatCompletionChunk['choices'] | undefined;
   usage?: OpenRouterUsage | null | undefined;
   error?: OpenRouterBodyError | undefined;
+  provider?: string | undefined;
+  model?: string | undefined;
 };

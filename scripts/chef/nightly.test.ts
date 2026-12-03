@@ -176,6 +176,30 @@ describe('the gate', () => {
     expect(main(['gate', '--repository', 'o/n'], answering('[]'))).toBe(1);
   });
 
+  test.each([
+    ['queued', { conclusion: '', displayTitle: 'Nightly' }],
+    ['not titled yet', { conclusion: '', displayTitle: 'Main' }],
+    ['cancelled', { conclusion: 'cancelled', displayTitle: 'Nightly' }],
+  ])('refuses when a newer %s nightly stands above an older green one', (_state, newer) => {
+    const runs = answering(
+      list(
+        { event: 'workflow_dispatch', ...newer },
+        { conclusion: 'success', event: 'schedule', displayTitle: 'Nightly' },
+      ),
+    );
+    expect(main(['gate', '--repository', 'o/n'], runs)).toBe(1);
+  });
+
+  test('a finished dispatch that is not a nightly never stands above the green nightly', () => {
+    const runs = answering(
+      list(
+        { conclusion: 'failure', event: 'workflow_dispatch', displayTitle: 'Main' },
+        { conclusion: 'success', event: 'schedule', displayTitle: 'Nightly' },
+      ),
+    );
+    expect(main(['gate', '--repository', 'o/n'], runs)).toBe(0);
+  });
+
   test('status reports without failing, and a bad command is a usage error', () => {
     expect(main(['status', '--repository', 'o/n'], nightly('failure'))).toBe(0);
     expect(main(['report', '--repository', 'o/n'], nightly('failure'))).toBe(2);

@@ -44,6 +44,7 @@ import {
   readExecutionSnapshot,
   type ExecutionStateStore,
 } from './execution-state.ts';
+import { GitHubRateLimitError } from './github-rate-limit.ts';
 import {
   changedAnswer,
   greenLandingAnswers,
@@ -916,6 +917,65 @@ scenarios.describe('prepare', () => {
       expect(sent).toHaveLength(1);
     },
   );
+
+  // A rate limit ends the poll that met it: no further read, dispatch or approval (COR-3004).
+  scenarios.scenario('a rate limit while looking for the run stops the polling', async () => {
+    const limit = new GitHubRateLimitError(403, new Date(NOW));
+    let reads = 0;
+    const setup = await harness({
+      provider: {
+        findRuns: async () => {
+          reads += 1;
+          if (reads === 1) return [];
+          throw limit;
+        },
+      },
+    });
+    expect(await rejectionOf(setup.prepared())).toBe(limit);
+    expect(reads).toBe(2);
+    expect(setup.waits).toEqual([]);
+    expect(setup.dispatched).toHaveLength(1);
+    expect(
+      Object.values(readExecutionSnapshot(setup.state).operations).flatMap(
+        (operation) => operation.approval ?? [],
+      ),
+    ).toEqual([]);
+  });
+
+  scenarios.scenario('a rate limit on the pull request lookup dispatches nothing', async () => {
+    const limit = new GitHubRateLimitError(429, undefined);
+    const setup = await harness(
+      {
+        provider: {
+          findRuns: async () => [],
+          findAutomaticPullRequestRuns: async () => {
+            throw limit;
+          },
+        },
+      },
+      {
+        route: 'pull-request',
+        sourceCriteria: {
+          version: 1,
+          members: [
+            {
+              identifier: 'COR-1',
+              criteria: ['AC1', 'AC2'].map((criterionId) => ({
+                criterionId,
+                testFiles: ['scripts/one.test.ts'],
+              })),
+            },
+            {
+              identifier: 'COR-2',
+              criteria: [{ criterionId: 'AC1', testFiles: ['scripts/one.test.ts'] }],
+            },
+          ],
+        },
+      },
+    );
+    expect(await rejectionOf(setup.prepared())).toBe(limit);
+    expect(setup.dispatched).toEqual([]);
+  });
 
   scenarios.scenario('failed preflight refuses dispatch without consuming the retry', async () => {
     let failed = true;

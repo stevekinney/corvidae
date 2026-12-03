@@ -4,7 +4,8 @@
 // pre-1.0 software runs its heavy and flaky suites nightly, not on every pull request). A nightly
 // run is a scheduled run, or a manual dispatch on the default branch, which `main.yml` names
 // `Nightly`. Its newest conclusive run (a `cancelled` or `skipped` run says nothing) is the nightly
-// verdict.
+// verdict that `status` reports. `gate` is stricter: the newest nightly in any state must have
+// succeeded, so a queued, running or cancelled one refuses the release.
 //
 //   bun scripts/chef/nightly.ts status [--repository <owner/name>] [--branch <name>]
 //   bun scripts/chef/nightly.ts gate [--repository <owner/name>] [--branch <name>]
@@ -60,24 +61,30 @@ function parseJson(stdout: string): unknown {
 /** The nightly-capable events: a push run is never a nightly run. */
 export const NIGHTLY_EVENTS = ['schedule', 'workflow_dispatch'] as const;
 
+/** A run GitHub has not titled yet carries the workflow's name; it may turn out to be a nightly. */
+const UNTITLED = 'Main';
+
 /**
  * The newest conclusive nightly `main.yml` run on `<branch>`. GitHub's filtered listings can omit a
  * recent run for hours (seen 2026-12-02), which would let an older green run hide a newer red one,
  * so the unfiltered listing is read too. Each event is also listed on its own, so many other runs
  * never push the nightly out of reach.
+ *
+ * `includeUnsettled` is the release gate's reading, and it fails closed: a newer nightly that is
+ * queued, running (a rerun included) or cancelled is the newest, so an older green run never
+ * answers for it.
  */
-export function latestNightly(runner: Runner, repository: string, branch: string): NightlyVerdict {
+export function latestNightly(
+  runner: Runner,
+  repository: string,
+  branch: string,
+  { includeUnsettled = false }: { includeUnsettled?: boolean } = {},
+): NightlyVerdict {
   const candidates: Record<string, unknown>[] = [];
+  const settled = includeUnsettled ? [] : ['--status', 'completed'];
   const filters = [
     [],
-    ...NIGHTLY_EVENTS.map((event) => [
-      '--branch',
-      branch,
-      '--event',
-      event,
-      '--status',
-      'completed',
-    ]),
+    ...NIGHTLY_EVENTS.map((event) => ['--branch', branch, '--event', event, ...settled]),
   ];
   for (const filter of filters) {
     const listed = runner([
@@ -107,19 +114,21 @@ export function latestNightly(runner: Runner, repository: string, branch: string
           typeof candidate === 'object' &&
           (filter.length > 0 ||
             (candidate['headBranch'] === branch &&
-              candidate['status'] === 'completed' &&
+              (includeUnsettled || candidate['status'] === 'completed') &&
               NIGHTLY_EVENTS.some((event) => event === candidate['event']))),
       ),
     );
   }
   const record = candidates
-    .filter(
-      (candidate) =>
-        (text(candidate['event']) === 'schedule' ||
-          text(candidate['displayTitle']) === NIGHTLY_TITLE) &&
-        text(candidate['conclusion']) !== '' &&
-        !inconclusive.has(text(candidate['conclusion'])),
-    )
+    .filter((candidate) => {
+      const nightly =
+        text(candidate['event']) === 'schedule' ||
+        text(candidate['displayTitle']) === NIGHTLY_TITLE;
+      const conclusion = text(candidate['conclusion']);
+      if (!includeUnsettled) return nightly && conclusion !== '' && !inconclusive.has(conclusion);
+      return nightly || (conclusion === '' && text(candidate['displayTitle']) === UNTITLED);
+    })
+    // A stable sort: for one run, the unfiltered listing's row, read first, stays first.
     .toSorted((left, right) => text(right['createdAt']).localeCompare(text(left['createdAt'])))[0];
   if (record === undefined)
     return { problem: `no conclusive nightly ${MAIN_WORKFLOW} run on ${branch}` };
@@ -156,8 +165,10 @@ export function failedJobs(runner: Runner, repository: string, id: string): Fail
 export function renderVerdict(verdict: NightlyVerdict, branch: string): string {
   if (verdict.run === undefined) return `nightly unknown: ${verdict.problem ?? 'no run'}.`;
   const { run } = verdict;
-  const state = run.conclusion === 'success' ? 'green' : 'RED';
-  return `${branch} nightly at ${run.head.slice(0, 12)}: ${run.conclusion} at ${run.time} (${state}) ${run.url}`.trim();
+  // Only the gate's reading can name a run with no conclusion: it is queued or running.
+  const state =
+    run.conclusion === '' ? 'not finished' : run.conclusion === 'success' ? 'green' : 'RED';
+  return `${branch} nightly at ${run.head.slice(0, 12)}: ${run.conclusion || 'pending'} at ${run.time} (${state}) ${run.url}`.trim();
 }
 
 /** The Markdown summary of a nightly run's failed jobs. */
@@ -221,7 +232,9 @@ export function main(argv: readonly string[], runner: Runner = defaultRunner): n
     process.stderr.write('usage: bun scripts/chef/nightly.ts status|gate|report [options]\n');
     return 2;
   }
-  const verdict = latestNightly(runner, repository, branch);
+  const verdict = latestNightly(runner, repository, branch, {
+    includeUnsettled: command === 'gate',
+  });
   process.stdout.write(`${renderVerdict(verdict, branch)}\n`);
   const green = verdict.run?.conclusion === 'success';
   if (command === 'gate') {

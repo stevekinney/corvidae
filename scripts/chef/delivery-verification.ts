@@ -23,6 +23,7 @@ import {
   withProviderTransitionLock,
   type ExecutionStateStore,
 } from './execution-state.ts';
+import { GitHubRateLimitError } from './github-rate-limit.ts';
 import { changedPaths } from './landing-plan.ts';
 import { defaultRunner } from './process-runner.ts';
 import { resolveMainCheckout } from './repository-locations.ts';
@@ -569,8 +570,9 @@ export async function validateDeliveryCiEvidence(
     if (runs === undefined) {
       try {
         runs = await source.findRuns(identity);
-      } catch {
-        return `CI evidence for run ${mapping.run.id} is unavailable`;
+      } catch (error) {
+        const why = error instanceof GitHubRateLimitError ? `: ${error.message}` : '';
+        return `CI evidence for run ${mapping.run.id} is unavailable${why}`;
       }
       observed.set(identity.requestKey, runs);
     }

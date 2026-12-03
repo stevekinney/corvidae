@@ -12,6 +12,10 @@ const issuer = hostedOAuth({
   startingScopes: ['read'],
   scopeDescriptions: { read: 'Read access' },
   store: new OAuthStore(new MemoryStorage()),
+  deviceAuthorization: {
+    verificationUri: 'https://issuer.test/device',
+    permittedScopes: ['read'],
+  },
   clientMetadataDocumentFetch: {
     fetchImpl: async () =>
       Response.json({
@@ -45,6 +49,14 @@ export default {
         ? new Response('protected')
         : new Response(null, { status: 401 });
     }
+    // Stands in for the application's approval page; a real one authenticates the member first.
+    if (url.pathname === '/test/approve')
+      return Response.json({
+        result: await issuer.approveDeviceCode(url.searchParams.get('user_code') ?? '', {
+          subject: 'workerd-user',
+          tenant: 'workerd-tenant',
+        }),
+      });
     if (url.pathname === '/dns-lookup-calls') return Response.json({ lookupCalls });
     return issuer.handle(request);
   },
