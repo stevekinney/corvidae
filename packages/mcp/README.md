@@ -1,6 +1,6 @@
 # Protected MCP HTTP
 
-`@lostgradient/mcp/http` wraps a Fetch dispatcher with protected-resource discovery and bearer admission. Configure a canonical HTTPS origin, resource path, external issuer, advertised scopes, a verifier, and a current-principal resolver. The verifier must authenticate the token using the issuer's keys or authenticated introspection and return its issuer, audience, subject, scopes, and expiration in Unix milliseconds. The principal resolver must consult current membership and return its delegable scopes. The handler checks the configured issuer, audience, and expiration and does not accept cookies or API keys as bearer credentials.
+`@lostgradient/mcp/http` wraps a Fetch dispatcher with protected-resource discovery and bearer admission. Configure a canonical HTTPS origin, resource path, external issuer, advertised scopes, a verifier, and a current-principal resolver. For local development, the origin, issuer, hosted OAuth resource and device `verificationUri` may also use `http:` on `localhost`, `127.0.0.1` or `[::1]`; every other host needs `https:`. The verifier must authenticate the token using the issuer's keys or authenticated introspection and return its issuer, audience, subject, scopes, and expiration in Unix milliseconds. The principal resolver must consult current membership and return its delegable scopes. The handler checks the configured issuer, audience, and expiration and does not accept cookies or API keys as bearer credentials.
 
 The dispatcher receives the verified grant. Immediately before invoking an operation, await `context.requireScopes(requiredScopes)` and return `decision.response` when `decision.ok` is false. When it succeeds, use `decision.principal` for that operation. The decision resolves current membership and refuses canceled requests; a missing scope produces an upgrade challenge only when the principal can delegate it. The dispatcher owns operation authorization and must propagate the request's cancellation signal to its work. Response streams are cancelled on client cancellation and their chunks are released only while the token and membership remain current. Public discovery URLs always use the configured origin, never forwarded host headers. `allowedOrigins` admits browser origins; by default no browser origin is admitted. `maximumRequestBytes` bounds request bodies and defaults to one mebibyte.
 
@@ -26,7 +26,7 @@ A command-line client that cannot receive a browser redirect signs in with the O
 
 | Option | Meaning |
 | --- | --- |
-| `verificationUri` | Your page's `https:` URL, with no query or fragment. |
+| `verificationUri` | Your page's `https:` (or loopback `http:`) URL, with no query or fragment. |
 | `permittedScopes` | The issuer scopes a device may ask for. At least one. |
 | `codeLifetimeSeconds` | 60 to 1800. Default 600. |
 | `intervalSeconds` | Seconds between polls, 1 to 60. Default 5. |

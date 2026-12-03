@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test";
+import { afterAll, beforeAll, expect, spyOn, test } from "bun:test";
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { stringify, parse } from "devalue";
@@ -14,6 +14,12 @@ import { dataMediaType } from "../../src/data/contract.ts";
 import { readDataResponse } from "../../src/data/transport.ts";
 import type { ApplicationOptions } from "../../src/server/types.ts";
 const origin = "http://mutation.test";
+// These cases throw on purpose, which an application without handleError logs.
+let logged: { mockRestore(): void };
+beforeAll(() => {
+  logged = spyOn(console, "error").mockImplementation(() => {});
+});
+afterAll(() => logged.mockRestore());
 async function fixture(options: Partial<ApplicationOptions> = {}) {
   const parent = resolve(".velveteen/mutations");
   await mkdir(parent, { recursive: true });
