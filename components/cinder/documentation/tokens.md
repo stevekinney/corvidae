@@ -886,6 +886,7 @@ Component-owned custom-property theming surfaces, one section per component (bes
 | Token | Default | Description |
 | --- | --- | --- |
 | `--cinder-modal-backdrop` | `var(--cinder-overlay-backdrop)` | `::backdrop` fill color override point. A consumer override should target `::backdrop` directly for cross-engine reliability. |
+| `--cinder-modal-edge` | `light-dark(var(--cinder-border), color-mix(in oklch, var(--cinder-border-ink), transparent 95%))` | The Modal panel's one-pixel structural edge. `border` in the light arm; a 5% step over `border.ink` in dark, quieter than `border.muted`, so the edge stays at most 1.5:1 against the page under the dimmed backdrop. |
 
 <!-- END GENERATED TOKEN TABLE -->
 

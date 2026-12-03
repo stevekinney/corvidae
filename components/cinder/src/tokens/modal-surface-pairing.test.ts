@@ -99,11 +99,11 @@ describe('Modal surface pairing (COR-2448 AC6)', () => {
         panel.set(declaration.prop, declaration.value);
       });
     });
-    expect(panel.get('border') ?? panel.get('border-color')).toMatch(/--cinder-border/);
+    expect(panel.get('border') ?? panel.get('border-color')).toMatch(/--cinder-modal-edge/);
   });
 });
 
-/** The border tier the panel's own rule draws in each theme: a token, or a `light-dark()` pair. */
+/** The colour token the panel's own rule draws in each theme: one token, or a `light-dark()` pair. */
 function panelEdgeTiers(): Record<'light' | 'dark', string> {
   let color: string | undefined;
   parse(modalCss).walkRules('.cinder-modal__panel', (rule) => {
@@ -112,7 +112,7 @@ function panelEdgeTiers(): Record<'light' | 'dark', string> {
     if (parent?.type !== 'atrule' || (parent as AtRule).name !== 'layer') return;
     rule.walkDecls(/^border(-color)?$/, (declaration) => {
       // The longhand after the shorthand wins; either may name the colour.
-      const named = /(?:light-dark\(.+\)|var\(--cinder-border(?!-width)[\w-]*\))$/.exec(
+      const named = /(?:light-dark\(.+\)|var\(--cinder-(?!border-width)[\w-]*\))$/.exec(
         declaration.value,
       );
       color = named?.[0] ?? color;
@@ -123,39 +123,58 @@ function panelEdgeTiers(): Record<'light' | 'dark', string> {
   const light = pair?.[1] ?? single?.[1];
   const dark = pair?.[2] ?? single?.[1];
   if (light === undefined || dark === undefined) {
-    throw new Error(`The Modal panel edge names no border token: ${String(color)}`);
+    throw new Error(`The Modal panel edge names no colour token: ${String(color)}`);
   }
   return { light, dark };
 }
 
 /**
- * COR-2985: the panel's edge is a structural hairline, measured as the design-review probe
- * measures it: the border over the panel's fill, against the surface the dialog stands in, to two
- * decimals. The rubric's limit for a structural border is 1.5:1.
+ * COR-2985: the panel's edge is a structural hairline: the border over the panel's fill, at most
+ * 1.5:1 (the rubric's structural limit) against the surface drawn outside it. An open dialog is
+ * never drawn beside a bare page: outside the panel is the page under the dimmed backdrop, so the
+ * backdrop is composed over every surface the panel can sit on, a card or another dialog included.
  */
 describe('Modal structural edge (COR-2985)', () => {
   const raised = readOklchToken('--cinder-surface-raised');
-  const outside = ['--cinder-surface-canvas', '--cinder-surface', '--cinder-surface-inset'];
+  const backdrop = readTranslucentToken('--cinder-overlay-backdrop');
+  const surfaces = [
+    '--cinder-surface-canvas',
+    '--cinder-surface',
+    '--cinder-surface-inset',
+    '--cinder-surface-raised',
+  ];
+  // The browser rounds every composed channel to 8 bits, which can move a ratio by about 0.02:
+  // the margin under the limit keeps rounding from deciding it.
+  const limit = 1.5 - 0.05;
+  const toRgb = (color: { l: number; c: number; h: number }) =>
+    clampRgb(oklchToLinearSrgb(color.l, color.c, color.h));
 
-  function edgeContrast(theme: 'light' | 'dark', surface: string): number {
+  function edge(theme: 'light' | 'dark') {
     const ink = readTranslucentToken(panelEdgeTiers()[theme])[theme];
-    const toRgb = (color: { l: number; c: number; h: number }) =>
-      clampRgb(oklchToLinearSrgb(color.l, color.c, color.h));
-    const edge = compositeOver(toRgb(ink), toRgb(raised[theme]), ink.alpha);
-    const ground = toRgb(readOklchToken(surface)[theme]);
-    const ratio = contrastRatio(relativeLuminance(edge), relativeLuminance(ground));
-    return Math.round(ratio * 100) / 100;
+    return compositeOver(toRgb(ink), toRgb(raised[theme]), ink.alpha);
   }
 
-  for (const surface of outside) {
-    test(`dark: the edge is at most 1.5:1 against ${surface}`, () => {
-      expect(edgeContrast('dark', surface)).toBeLessThanOrEqual(1.5);
+  const contrast = (first: ReturnType<typeof edge>, second: ReturnType<typeof edge>) =>
+    contrastRatio(relativeLuminance(first), relativeLuminance(second));
+
+  for (const surface of surfaces) {
+    test(`dark: the edge is quiet against ${surface} under the backdrop`, () => {
+      const outside = compositeOver(
+        toRgb(backdrop.dark),
+        toRgb(readOklchToken(surface).dark),
+        backdrop.dark.alpha,
+      );
+      expect(contrast(edge('dark'), outside)).toBeLessThanOrEqual(limit);
+      expect(contrast(edge('dark'), outside), 'the edge still reads').toBeGreaterThanOrEqual(1.14);
     });
   }
 
   test('light: the thin edge still parts the white panel from the white page', () => {
-    expect(panelEdgeTiers().light).toBe('--cinder-border');
-    expect(edgeContrast('light', '--cinder-surface-canvas')).toBeGreaterThanOrEqual(1.14);
-    expect(edgeContrast('light', '--cinder-surface-canvas')).toBeLessThanOrEqual(1.5);
+    expect(readTranslucentToken(panelEdgeTiers().light).light).toEqual(
+      readTranslucentToken('--cinder-border').light,
+    );
+    const onPage = contrast(edge('light'), toRgb(readOklchToken('--cinder-surface-canvas').light));
+    expect(onPage).toBeGreaterThanOrEqual(1.14);
+    expect(onPage).toBeLessThanOrEqual(1.5);
   });
 });
