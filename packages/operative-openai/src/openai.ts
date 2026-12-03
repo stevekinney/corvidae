@@ -19,6 +19,7 @@ import {
   withInputLineage,
 } from '@lostgradient/operative/provider-kit';
 import { openAIRows, resolveOpenAIEffort, resolveOpenAIModel } from './openai-catalog.ts';
+import { OpenAIOutputLimitError, OUTPUT_LIMIT_FINISH_REASON } from './openai-errors.ts';
 import { mapOpenAIMessage, mergeAssembledField } from './openai-parts.ts';
 import { toOpenAIResponseFormat } from './openai-response-format.ts';
 import { toOpenAIToolChoice } from './openai-tool-choice.ts';
@@ -184,6 +185,15 @@ export function createOpenAIProvider(options: OpenAIProviderOptions): GenerateFu
 
       const choice = response.choices[0];
       const usage = response.usage ? buildOpenAIUsage(response.usage) : undefined;
+      // A capped response is cut short: its text is partial and its tool calls may be, so none of
+      // it is mapped, returned for the loop to commit, or executed.
+      if (choice?.finish_reason === OUTPUT_LIMIT_FINISH_REASON) {
+        throw new OpenAIOutputLimitError({
+          usage,
+          responseId: response.id,
+          toolCallCount: choice.message.tool_calls?.length ?? 0,
+        });
+      }
       // Every message field is a part, metadata or a typed error: nothing the model returned vanishes.
       const mapped = mapOpenAIMessage(choice?.message ?? {}, usage);
       const content = concatenateTextParts(mapped.parts);
@@ -308,6 +318,8 @@ export function createOpenAIProviderStream(
       // completion once the stream has drained, so the two modes cannot disagree.
       const assembled: Record<string, unknown> = {};
       let textSequence = 0;
+      let finishReason: string | undefined;
+      let responseId: string | undefined;
 
       // Track in-progress tool calls by index. `blockId` is the stable identity
       // carried on the live `stream:tool-call-*` events, so a host can
@@ -319,9 +331,11 @@ export function createOpenAIProviderStream(
 
       for await (const chunk of stream) {
         if (context.signal?.aborted) break;
+        if (chunk.id !== undefined) responseId = chunk.id;
         const choice = chunk.choices[0];
 
         if (choice) {
+          if (choice.finish_reason) finishReason = choice.finish_reason;
           // Accumulate text content
           if (choice.delta.content != null && choice.delta.content !== '') {
             if (streaming.reportPart !== undefined) {
@@ -427,6 +441,17 @@ export function createOpenAIProviderStream(
         if (chunk.usage) {
           usage = buildOpenAIUsage(chunk.usage);
         }
+      }
+
+      // A capped stream's text and tool-call arguments are cut short by the limit, not malformed:
+      // fail typed before any of it is parsed, returned or executed. The check waits for the drain
+      // because the billed usage arrives in a trailing chunk after the finish reason.
+      if (!context.signal?.aborted && finishReason === OUTPUT_LIMIT_FINISH_REASON) {
+        throw new OpenAIOutputLimitError({
+          usage,
+          responseId,
+          toolCallCount: pendingToolCalls.size,
+        });
       }
 
       // Build completed tool calls. Skipped entirely when the caller aborted mid-stream:
