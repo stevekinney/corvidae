@@ -85,6 +85,105 @@ async function reportRemovedEntryPoints(
   return removed;
 }
 
+/**
+ * COR-3028: the installed OpenRouter provider, through an installed Operative agent and the real
+ * OpenAI SDK over a fake `fetch`, runs a tool round and then meets a final response OpenRouter
+ * stopped at the output-token limit, whole and streamed. The run must fail typed with the tool run
+ * once, and the paired `stop` control must return its summary.
+ */
+const openRouterOutputLimitControl = `
+  import { deepStrictEqual, ok, strictEqual } from 'node:assert';
+  import { createTool } from 'armorer';
+  import { z } from 'zod';
+  import { createAgent, withStreaming } from '@lostgradient/operative';
+  import {
+    createOpenRouterProvider,
+    createOpenRouterProviderStream,
+    isOpenRouterOutputLimitError,
+  } from '@lostgradient/operative-openrouter';
+
+  const usage = { prompt_tokens: 20, completion_tokens: 12000, total_tokens: 12020 };
+  const completion = (id, message, finish_reason, native_finish_reason) => ({
+    id,
+    choices: [{ index: 0, message: { role: 'assistant', ...message }, finish_reason, native_finish_reason }],
+    usage,
+  });
+  const toolRound = completion(
+    'gen-tool',
+    {
+      content: null,
+      tool_calls: [
+        { id: 'call_1', type: 'function', function: { name: 'record_note', arguments: '{"note":"first"}' } },
+      ],
+    },
+    'tool_calls',
+    'tool_use',
+  );
+  const stopped = completion('gen-stop', { content: 'The handoff summary.' }, 'stop', 'end_turn');
+  const capped = completion('gen-capped', { content: null }, 'length', 'max_tokens');
+
+  function events(body) {
+    const [choice] = body.choices;
+    const chunks = [];
+    if (choice.message.content) {
+      chunks.push({ id: body.id, choices: [{ index: 0, delta: { content: choice.message.content } }] });
+    }
+    for (const [index, call] of (choice.message.tool_calls ?? []).entries()) {
+      chunks.push({ id: body.id, choices: [{ index: 0, delta: { tool_calls: [{ index, ...call }] } }] });
+    }
+    chunks.push({
+      id: body.id,
+      choices: [{ index: 0, delta: {}, finish_reason: choice.finish_reason, native_finish_reason: choice.native_finish_reason }],
+      usage: body.usage,
+    });
+    return chunks.map((chunk) => 'data: ' + JSON.stringify(chunk) + '\\n\\n').join('') + 'data: [DONE]\\n\\n';
+  }
+
+  function serving(bodies) {
+    const queue = [...bodies];
+    return async (_input, init) => {
+      const body = queue.shift();
+      if (body === undefined) throw new Error('the fake fetch ran out of completions');
+      if (JSON.parse(String(init?.body)).stream !== true) return Response.json(body);
+      return new Response(events(body), { headers: { 'content-type': 'text/event-stream' } });
+    };
+  }
+
+  const modes = {
+    whole: (fetch) => createOpenRouterProvider({ model: 'anthropic/claude-opus-4.5', apiKey: 'sk-or-test', fetch }),
+    streamed: (fetch) =>
+      withStreaming(createOpenRouterProviderStream({ model: 'anthropic/claude-opus-4.5', apiKey: 'sk-or-test', fetch })),
+  };
+
+  async function run(generate) {
+    const notes = [];
+    const recordNote = createTool({
+      name: 'record_note',
+      description: 'Records a note',
+      input: z.object({ note: z.string() }),
+      execute: async ({ note }) => {
+        notes.push(note);
+        return 'noted';
+      },
+    });
+    const agent = createAgent({ generate, tools: { record_note: recordNote } });
+    return { result: await agent.run('Write the handoff.').result(), notes };
+  }
+
+  for (const [mode, provider] of Object.entries(modes)) {
+    const control = await run(provider(serving([toolRound, stopped])));
+    strictEqual(control.result.finishReason, 'stop-condition', mode + ' stop control');
+    strictEqual(control.result.content, 'The handoff summary.', mode + ' stop control');
+    deepStrictEqual(control.notes, ['first'], mode + ' stop control');
+
+    const limited = await run(provider(serving([toolRound, capped])));
+    strictEqual(limited.result.finishReason, 'error', mode + ' capped final');
+    ok(isOpenRouterOutputLimitError(limited.result.error?.cause), mode + ' capped final is typed');
+    strictEqual(limited.result.error.cause.nativeFinishReason, 'max_tokens', mode + ' capped final');
+    deepStrictEqual(limited.notes, ['first'], mode + ' capped final');
+  }
+`;
+
 const consumer = await mkdtemp(join(tmpdir(), 'corvidae-agent-library-consumer-'));
 try {
   await Bun.write(join(consumer, 'package.json'), '{"private":true,"type":"module"}');
@@ -837,10 +936,12 @@ try {
           ? `import { materializeToolResult as owner } from 'armorer/protocol';
          import { materializeToolResult as shared } from 'conversationalist/conversation';
          if (owner !== shared) throw new Error('Conversationalist duplicated the Armorer protocol');`
-          : library === 'operative-openai' || library === 'operative-openrouter'
-            ? ''
-            : // Storage identity is shared: the dependents resolve the one installed Storage.
-              `import { MemoryStorage } from '@lostgradient/storage';
+          : library === 'operative-openrouter'
+            ? openRouterOutputLimitControl
+            : library === 'operative-openai'
+              ? ''
+              : // Storage identity is shared: the dependents resolve the one installed Storage.
+                `import { MemoryStorage } from '@lostgradient/storage';
          if (typeof MemoryStorage !== 'function') throw new Error('Storage did not export MemoryStorage');`,
     ];
     if (

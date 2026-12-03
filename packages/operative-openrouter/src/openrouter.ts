@@ -29,7 +29,11 @@ import {
   withBackendDescriptors,
   withInputLineage,
 } from '@lostgradient/operative/provider-kit';
-import { bodyErrorToProviderError, toOpenRouterError } from './openrouter-errors.ts';
+import {
+  bodyErrorToProviderError,
+  OpenRouterOutputLimitError,
+  toOpenRouterError,
+} from './openrouter-errors.ts';
 import {
   OPENROUTER_BASE_URL,
   type OpenRouterChatCompletion,
@@ -92,6 +96,16 @@ function assertMappable(message: Record<string, unknown>, usage: GenerateRespons
       });
     }
   }
+}
+
+/** OpenRouter's normalized finish reason for a response cut off at the output-token limit. */
+const OUTPUT_LIMIT_FINISH_REASON = 'length';
+
+/** The upstream provider's own finish reason OpenRouter passes beside its normalized one. */
+function nativeFinishReasonOf(choice: object | undefined): string | undefined {
+  if (choice === undefined || !Object.hasOwn(choice, 'native_finish_reason')) return undefined;
+  const value = (choice as Record<string, unknown>)['native_finish_reason'];
+  return typeof value === 'string' ? value : undefined;
 }
 
 type PendingToolCall = {
@@ -228,6 +242,16 @@ export function createOpenRouterProvider(options: OpenRouterProviderOptions): Ge
 
       const choice = response.choices?.[0];
       const usage = response.usage ? buildOpenRouterUsage(response.usage) : undefined;
+      // A capped response is cut short: its text is partial and its tool calls may be, so none of
+      // it is returned for the loop to commit or execute.
+      if (choice?.finish_reason === OUTPUT_LIMIT_FINISH_REASON) {
+        throw new OpenRouterOutputLimitError({
+          usage,
+          nativeFinishReason: nativeFinishReasonOf(choice),
+          responseId: response.id,
+          toolCallCount: choice.message?.tool_calls?.length ?? 0,
+        });
+      }
       const message: Record<string, unknown> = choice?.message ?? {};
       assertMappable(message, usage);
       // Every message field is a part, metadata or a typed error: nothing the model returned vanishes.
@@ -294,6 +318,8 @@ export function createOpenRouterProviderStream(
       const assembled: Record<string, unknown> = {};
       let textSequence = 0;
       const pendingToolCalls = new Map<number, PendingToolCall>();
+      let finishReason: string | undefined;
+      let nativeFinishReason: string | undefined;
 
       for await (const chunk of stream) {
         responseIdentity = {
@@ -306,6 +332,10 @@ export function createOpenRouterProviderStream(
         const choice = chunk.choices?.[0];
 
         if (choice) {
+          if (choice.finish_reason) {
+            finishReason = choice.finish_reason;
+            nativeFinishReason = nativeFinishReasonOf(choice) ?? nativeFinishReason;
+          }
           const text = choice.delta.content;
           if (text != null && text !== '') {
             if (streaming.reportPart !== undefined) {
@@ -380,6 +410,17 @@ export function createOpenRouterProviderStream(
 
         // The usage can arrive on a chunk that also carries a choice.
         if (chunk.usage) usage = buildOpenRouterUsage(chunk.usage);
+      }
+
+      // A capped stream's text and tool-call arguments are cut short by the limit, not malformed:
+      // fail typed before any of it is parsed, returned or executed.
+      if (!context.signal?.aborted && finishReason === OUTPUT_LIMIT_FINISH_REASON) {
+        throw new OpenRouterOutputLimitError({
+          usage,
+          nativeFinishReason,
+          responseId: responseIdentity.id,
+          toolCallCount: pendingToolCalls.size,
+        });
       }
 
       // An aborted stream's arguments are caller-truncated, not model-malformed: never parsed.

@@ -1,15 +1,23 @@
 /** Error mapping (AC9): every failure is a ProviderError for openrouter, with a status where there is one. */
-import { createToolbox } from 'armorer';
+import { createTool, createToolbox } from 'armorer';
 import { describe, expect, it } from 'bun:test';
 import { Conversation } from 'conversationalist';
+import { z } from 'zod';
 
+import { AgentRunError, createAgent, withStreaming } from '@lostgradient/operative';
 import {
   ProviderContractError,
   ProviderError,
   type GenerateContext,
+  type GenerateFunction,
 } from '@lostgradient/operative/provider-kit';
 
-import { createOpenRouterProvider, createOpenRouterProviderStream } from '../src/index.ts';
+import {
+  createOpenRouterProvider,
+  createOpenRouterProviderStream,
+  isOpenRouterOutputLimitError,
+  OpenRouterOutputLimitError,
+} from '../src/index.ts';
 import type {
   OpenRouterChatCompletion,
   OpenRouterChatCompletionChunk,
@@ -245,4 +253,223 @@ describe('output the adapter cannot map', () => {
     expect(error.provider).toBe('openrouter');
     expect(error.message).toContain('custom tool call');
   });
+});
+
+/**
+ * COR-3028: a response OpenRouter stops at the output-token limit, after an ordinary tool round,
+ * through an agent and the real SDK over a fake `fetch`, as the Workshop run met it.
+ */
+describe('a response stopped at the output-token limit, through an agent', () => {
+  type FunctionCall = {
+    id: string;
+    type: 'function';
+    function: { name: string; arguments: string };
+  };
+  type Completion = {
+    id: string;
+    choices: Array<{
+      message: { role: 'assistant'; content: string | null; tool_calls?: FunctionCall[] };
+      finish_reason: string;
+      native_finish_reason: string;
+    }>;
+    usage: { prompt_tokens: number; completion_tokens: number; total_tokens: number };
+  };
+  const toolCall = (id: string, note: string): FunctionCall => ({
+    id,
+    type: 'function',
+    function: { name: 'record_note', arguments: JSON.stringify({ note }) },
+  });
+  const toolRound: Completion = {
+    id: 'gen-tool',
+    choices: [
+      {
+        message: { role: 'assistant', content: null, tool_calls: [toolCall('call_1', 'first')] },
+        finish_reason: 'tool_calls',
+        native_finish_reason: 'tool_use',
+      },
+    ],
+    usage: { prompt_tokens: 10, completion_tokens: 5, total_tokens: 15 },
+  };
+  const stopped: Completion = {
+    id: 'gen-stop',
+    choices: [
+      {
+        message: { role: 'assistant', content: 'The handoff summary.' },
+        finish_reason: 'stop',
+        native_finish_reason: 'end_turn',
+      },
+    ],
+    usage: { prompt_tokens: 20, completion_tokens: 6, total_tokens: 26 },
+  };
+  const capped: Completion = {
+    id: 'gen-capped',
+    choices: [
+      {
+        message: { role: 'assistant', content: null },
+        finish_reason: 'length',
+        native_finish_reason: 'max_tokens',
+      },
+    ],
+    usage: { prompt_tokens: 20, completion_tokens: 12_000, total_tokens: 12_020 },
+  };
+  const cappedWithToolCall: Completion = {
+    id: 'gen-capped-tool',
+    choices: [
+      {
+        message: { role: 'assistant', content: null, tool_calls: [toolCall('call_2', 'second')] },
+        finish_reason: 'length',
+        native_finish_reason: 'max_tokens',
+      },
+    ],
+    usage: { prompt_tokens: 20, completion_tokens: 12_000, total_tokens: 12_020 },
+  };
+
+  /** The completions as server-sent events, one chunk per choice field, as OpenRouter streams them. */
+  function asEvents(completion: Completion): string {
+    const [choice] = completion.choices;
+    const { message } = choice!;
+    const calls = message.tool_calls ?? [];
+    const chunks: unknown[] = [];
+    if (message.content) {
+      chunks.push({
+        id: completion.id,
+        choices: [{ index: 0, delta: { content: message.content } }],
+      });
+    }
+    calls.forEach((call, index) => {
+      const half = Math.floor(call.function.arguments.length / 2);
+      chunks.push({
+        id: completion.id,
+        choices: [
+          {
+            index: 0,
+            delta: {
+              tool_calls: [
+                {
+                  index,
+                  id: call.id,
+                  type: 'function',
+                  function: {
+                    name: call.function.name,
+                    arguments: call.function.arguments.slice(0, half),
+                  },
+                },
+              ],
+            },
+          },
+        ],
+      });
+      // A capped stream cuts the arguments off: the second half never arrives.
+      if (choice!.finish_reason !== 'length') {
+        chunks.push({
+          id: completion.id,
+          choices: [
+            {
+              index: 0,
+              delta: {
+                tool_calls: [
+                  { index, function: { arguments: call.function.arguments.slice(half) } },
+                ],
+              },
+            },
+          ],
+        });
+      }
+    });
+    chunks.push({
+      id: completion.id,
+      choices: [
+        {
+          index: 0,
+          delta: {},
+          finish_reason: choice!.finish_reason,
+          native_finish_reason: choice!.native_finish_reason,
+        },
+      ],
+      usage: completion.usage,
+    });
+    return `${chunks.map((chunk) => `data: ${JSON.stringify(chunk)}\n\n`).join('')}data: [DONE]\n\n`;
+  }
+
+  /** A fetch that answers each request with the next completion, whole or as a stream. */
+  function serving(completions: readonly Completion[]) {
+    const queue = [...completions];
+    return async (_input: unknown, init?: { body?: unknown }) => {
+      const completion = queue.shift();
+      if (completion === undefined) throw new Error('the fake fetch ran out of completions');
+      const body = JSON.parse(String(init?.body)) as { stream?: boolean };
+      if (body.stream !== true) return Response.json(completion);
+      return new Response(asEvents(completion), {
+        headers: { 'content-type': 'text/event-stream' },
+      });
+    };
+  }
+
+  const modes: Array<{
+    name: string;
+    provider: (fetch: ReturnType<typeof serving>) => GenerateFunction;
+  }> = [
+    {
+      name: 'whole',
+      provider: (fetch) => createOpenRouterProvider({ model: MODEL, apiKey: 'sk-or-test', fetch }),
+    },
+    {
+      name: 'streamed',
+      provider: (fetch) =>
+        withStreaming(
+          createOpenRouterProviderStream({ model: MODEL, apiKey: 'sk-or-test', fetch }),
+        ),
+    },
+  ];
+
+  async function runAgent(generate: GenerateFunction) {
+    const notes: string[] = [];
+    const recordNote = createTool({
+      name: 'record_note',
+      description: 'Records a note',
+      input: z.object({ note: z.string() }),
+      execute: async ({ note }) => {
+        notes.push(note);
+        return 'noted';
+      },
+    });
+    const agent = createAgent({ generate, tools: { record_note: recordNote } });
+    const result = await agent.run('Write the handoff.').result();
+    return { result, notes };
+  }
+
+  for (const { name, provider } of modes) {
+    it(`finishes with the stop's summary after a tool round, ${name}`, async () => {
+      const { result, notes } = await runAgent(provider(serving([toolRound, stopped])));
+
+      expect(result.finishReason).toBe('stop-condition');
+      expect(result.content).toBe('The handoff summary.');
+      expect(notes).toEqual(['first']);
+    });
+
+    it(`fails with a typed output-limit error when the final response is capped, ${name}`, async () => {
+      const { result, notes } = await runAgent(provider(serving([toolRound, capped])));
+
+      expect(result.finishReason).toBe('error');
+      // The run's error is Operative's AgentRunError, holding the provider's as its `cause`.
+      expect(result.error).toBeInstanceOf(AgentRunError);
+      const error = (result.error as AgentRunError).cause;
+      expect(error).toBeInstanceOf(OpenRouterOutputLimitError);
+      expect(isOpenRouterOutputLimitError(error)).toBe(true);
+      if (!isOpenRouterOutputLimitError(error)) return;
+      expect(error.provider).toBe('openrouter');
+      expect(error.retryable).toBe(false);
+      expect(error.nativeFinishReason).toBe('max_tokens');
+      expect(error.usage).toMatchObject({ completion: 12_000 });
+      expect(notes).toEqual(['first']);
+    });
+
+    it(`never executes a tool call from a capped response, ${name}`, async () => {
+      const { result, notes } = await runAgent(provider(serving([toolRound, cappedWithToolCall])));
+
+      expect(notes).toEqual(['first']);
+      expect(result.finishReason).toBe('error');
+      expect(isOpenRouterOutputLimitError((result.error as AgentRunError).cause)).toBe(true);
+    });
+  }
 });
