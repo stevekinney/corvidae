@@ -15,6 +15,7 @@ import { chromium } from "@playwright/test";
 import { mkdir, mkdtemp, readdir, rm, symlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { delimiter, join, resolve } from "node:path";
+import { searchPath } from "../../src/development/environment-configuration.ts";
 import { writeApplication } from "./application-fixture.ts";
 
 const framework = resolve(import.meta.dir, "../..");
@@ -46,7 +47,7 @@ const session = spawnWithHangGuard(
     cwd: directory,
     env: {
       ...process.env,
-      PATH: [standIn, process.env["PATH"]].join(delimiter),
+      PATH: [standIn, searchPath()].join(delimiter),
     },
     stdout: "pipe",
     stderr: "pipe",
