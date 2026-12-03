@@ -89,7 +89,13 @@ runProviderStopContract({
     // Chat Completions has no paused turn.
     paused: 'not-applicable',
   },
-  noTerminalSignal: 'not-applicable',
+  // The stream's body closes with no `finish_reason` chunk: the SDK ends the iteration quietly.
+  noTerminalSignal: (scenario) =>
+    createOpenRouterProviderStream({
+      model: MODEL,
+      apiKey: 'sk-or-test',
+      fetch: servingScripts(scriptsFor(scenario, { finish: undefined })),
+    }),
   invalidToolArguments: 'not-applicable',
 });
 

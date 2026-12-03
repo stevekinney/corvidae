@@ -423,18 +423,17 @@ export function createOpenRouterProviderStream(
       if (!context.signal?.aborted) {
         if (choiceError !== undefined) throw bodyErrorToProviderError(choiceError, usage);
         // A stream that ended abnormally is discarded whole, before any of its tool-call arguments
-        // is parsed: a capped stream's are cut short by the limit, not malformed.
-        if (finishReason !== undefined) {
-          assertOpenRouterStop({
-            finishReason,
-            nativeFinishReason,
-            responseId: responseIdentity.id,
-            refusal: assembled['refusal'],
-            content: accumulatedText,
-            usage,
-            toolCallCount: pendingToolCalls.size,
-          });
-        }
+        // is parsed: a capped stream's are cut short by the limit, not malformed. A stream that
+        // never delivered a `finish_reason` was cut off, and ends the same way.
+        assertOpenRouterStop({
+          finishReason,
+          nativeFinishReason,
+          responseId: responseIdentity.id,
+          refusal: assembled['refusal'],
+          content: accumulatedText,
+          usage,
+          toolCallCount: pendingToolCalls.size,
+        });
       }
 
       // An aborted stream's arguments are caller-truncated, not model-malformed: never parsed.
