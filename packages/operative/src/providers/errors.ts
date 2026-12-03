@@ -13,12 +13,19 @@ export class ProviderError extends Error {
   override readonly cause: unknown;
   readonly statusCode?: number | undefined;
   readonly retryable: boolean;
+  /**
+   * The billed usage of the response this failure follows, when the adapter had seen it. The loop
+   * reads `usage` from any error that carries a well-formed one, so a failure after a billed
+   * response still counts its tokens.
+   */
+  readonly usage?: TokenUsage | undefined;
 
   constructor(options: {
     provider: ProviderName;
     cause: unknown;
     message?: string | undefined;
     statusCode?: number | undefined;
+    usage?: TokenUsage | undefined;
   }) {
     const statusCode = options.statusCode ?? extractStatusCode(options.cause);
     const message =
@@ -28,6 +35,7 @@ export class ProviderError extends Error {
     this.name = 'ProviderError';
     this.provider = options.provider;
     this.cause = options.cause;
+    if (options.usage !== undefined) this.usage = options.usage;
     if (statusCode !== undefined) {
       this.statusCode = statusCode;
     }
@@ -130,7 +138,7 @@ export class ProviderContractError extends ProviderError {
   readonly blockType: string;
   /** The block's position in the provider's own sequence; an unlisted block never becomes a part. */
   readonly partIndex: number;
-  readonly usage: TokenUsage | undefined;
+  override readonly usage: TokenUsage | undefined;
 
   constructor(options: {
     provider: ProviderName;

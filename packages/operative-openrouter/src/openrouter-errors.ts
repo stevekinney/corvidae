@@ -1,8 +1,13 @@
 import {
+  assertChatCompletionsStop,
+  classifyChatCompletionsFinishReason,
+} from '@lostgradient/operative-openai';
+import {
   isProviderContractError,
   ProviderContractError,
   ProviderError,
   type GenerateResponse,
+  type ProviderStop,
 } from '@lostgradient/operative/provider-kit';
 import type { OpenRouterBodyError } from './openrouter-types.ts';
 
@@ -60,12 +65,20 @@ export function toOpenRouterError(error: unknown): ProviderError {
   });
 }
 
-/** The {@link ProviderError} for an `error` OpenRouter returned inside a response or a stream chunk. */
-export function bodyErrorToProviderError(body: OpenRouterBodyError): ProviderError {
+/**
+ * The {@link ProviderError} for an `error` OpenRouter returned inside a response, a choice or a
+ * stream chunk. A numeric `code` becomes the status, so a 502 stays retryable; `usage` is what the
+ * response reported before it failed, which the run still pays for.
+ */
+export function bodyErrorToProviderError(
+  body: OpenRouterBodyError,
+  usage?: GenerateResponse['usage'],
+): ProviderError {
   return new ProviderError({
     provider: PROVIDER,
     cause: body,
     statusCode: numericStatus(body.code),
+    usage,
     message: `[provider:${PROVIDER}] ${body.message ?? 'OpenRouter reported an error'}`,
   });
 }
@@ -124,4 +137,55 @@ export function isOpenRouterOutputLimitError(error: unknown): error is OpenRoute
     error.provider === PROVIDER &&
     (error as unknown as Record<string, unknown>)['finishReason'] === 'length'
   );
+}
+
+/** OpenRouter's `finish_reason`s: Chat Completions' table, plus `error` for a response that failed. */
+function classifyOpenRouterFinishReason(finishReason: string | null | undefined): ProviderStop {
+  return finishReason === 'error'
+    ? 'provider-error'
+    : classifyChatCompletionsFinishReason(finishReason);
+}
+
+/**
+ * The `error` OpenRouter documents on a choice (`{ code, message }`), whole or streamed, when the
+ * upstream provider failed after the response began. `undefined` when the choice carries none.
+ */
+export function choiceErrorOf(choice: object | undefined): OpenRouterBodyError | undefined {
+  if (choice === undefined || !Object.hasOwn(choice, 'error')) return undefined;
+  const value = (choice as Record<string, unknown>)['error'];
+  return isRecord(value) ? value : undefined;
+}
+
+/**
+ * Fails typed unless an OpenRouter response ended normally, before any of its text or tool calls
+ * is returned. The output limit keeps {@link OpenRouterOutputLimitError} (COR-3028); every other
+ * abnormal end, a refusal included, is the shared stop error.
+ */
+export function assertOpenRouterStop(options: {
+  finishReason: string | null | undefined;
+  nativeFinishReason: string | undefined;
+  responseId: string | undefined;
+  refusal: unknown;
+  content: unknown;
+  usage: GenerateResponse['usage'];
+  toolCallCount: number;
+}): void {
+  const { finishReason, usage, toolCallCount } = options;
+  if (classifyOpenRouterFinishReason(finishReason) === 'output-limit') {
+    throw new OpenRouterOutputLimitError({
+      usage,
+      nativeFinishReason: options.nativeFinishReason,
+      responseId: options.responseId,
+      toolCallCount,
+    });
+  }
+  assertChatCompletionsStop({
+    provider: PROVIDER,
+    finishReason,
+    refusal: options.refusal,
+    content: options.content,
+    usage,
+    toolCallCount,
+    classify: classifyOpenRouterFinishReason,
+  });
 }

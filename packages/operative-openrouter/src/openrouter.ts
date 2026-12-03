@@ -30,8 +30,9 @@ import {
   withInputLineage,
 } from '@lostgradient/operative/provider-kit';
 import {
+  assertOpenRouterStop,
   bodyErrorToProviderError,
-  OpenRouterOutputLimitError,
+  choiceErrorOf,
   toOpenRouterError,
 } from './openrouter-errors.ts';
 import {
@@ -97,9 +98,6 @@ function assertMappable(message: Record<string, unknown>, usage: GenerateRespons
     }
   }
 }
-
-/** OpenRouter's normalized finish reason for a response cut off at the output-token limit. */
-const OUTPUT_LIMIT_FINISH_REASON = 'length';
 
 /** The upstream provider's own finish reason OpenRouter passes beside its normalized one. */
 function nativeFinishReasonOf(choice: object | undefined): string | undefined {
@@ -242,16 +240,22 @@ export function createOpenRouterProvider(options: OpenRouterProviderOptions): Ge
 
       const choice = response.choices?.[0];
       const usage = response.usage ? buildOpenRouterUsage(response.usage) : undefined;
-      // A capped response is cut short: its text is partial and its tool calls may be, so none of
-      // it is returned for the loop to commit or execute.
-      if (choice?.finish_reason === OUTPUT_LIMIT_FINISH_REASON) {
-        throw new OpenRouterOutputLimitError({
-          usage,
-          nativeFinishReason: nativeFinishReasonOf(choice),
-          responseId: response.id,
-          toolCallCount: choice.message?.tool_calls?.length ?? 0,
-        });
-      }
+      // An upstream failure OpenRouter reports on the choice is a failed request, however much
+      // content came with it; a numeric code stays the status, so a 502 stays retryable.
+      const choiceError = choiceErrorOf(choice);
+      if (choiceError !== undefined) throw bodyErrorToProviderError(choiceError, usage);
+      // A response that did not end normally (capped, filtered, refused, errored, unrecognized or
+      // unfinished) is cut short or untrusted, so none of it is returned for the loop to commit or
+      // execute.
+      assertOpenRouterStop({
+        finishReason: choice?.finish_reason,
+        nativeFinishReason: nativeFinishReasonOf(choice),
+        responseId: response.id,
+        refusal: choice?.message?.refusal,
+        content: choice?.message?.content,
+        usage,
+        toolCallCount: choice?.message?.tool_calls?.length ?? 0,
+      });
       const message: Record<string, unknown> = choice?.message ?? {};
       assertMappable(message, usage);
       // Every message field is a part, metadata or a typed error: nothing the model returned vanishes.
@@ -320,6 +324,8 @@ export function createOpenRouterProviderStream(
       const pendingToolCalls = new Map<number, PendingToolCall>();
       let finishReason: string | undefined;
       let nativeFinishReason: string | undefined;
+      // An `error` a chunk's choice carried; thrown once the stream has drained and usage is known.
+      let choiceError: ReturnType<typeof choiceErrorOf>;
 
       for await (const chunk of stream) {
         responseIdentity = {
@@ -332,6 +338,7 @@ export function createOpenRouterProviderStream(
         const choice = chunk.choices?.[0];
 
         if (choice) {
+          choiceError = choiceErrorOf(choice) ?? choiceError;
           if (choice.finish_reason) {
             finishReason = choice.finish_reason;
             nativeFinishReason = nativeFinishReasonOf(choice) ?? nativeFinishReason;
@@ -412,15 +419,22 @@ export function createOpenRouterProviderStream(
         if (chunk.usage) usage = buildOpenRouterUsage(chunk.usage);
       }
 
-      // A capped stream's text and tool-call arguments are cut short by the limit, not malformed:
-      // fail typed before any of it is parsed, returned or executed.
-      if (!context.signal?.aborted && finishReason === OUTPUT_LIMIT_FINISH_REASON) {
-        throw new OpenRouterOutputLimitError({
-          usage,
-          nativeFinishReason,
-          responseId: responseIdentity.id,
-          toolCallCount: pendingToolCalls.size,
-        });
+      // An aborted stream is the caller's cancellation, not the provider's verdict.
+      if (!context.signal?.aborted) {
+        if (choiceError !== undefined) throw bodyErrorToProviderError(choiceError, usage);
+        // A stream that ended abnormally is discarded whole, before any of its tool-call arguments
+        // is parsed: a capped stream's are cut short by the limit, not malformed.
+        if (finishReason !== undefined) {
+          assertOpenRouterStop({
+            finishReason,
+            nativeFinishReason,
+            responseId: responseIdentity.id,
+            refusal: assembled['refusal'],
+            content: accumulatedText,
+            usage,
+            toolCallCount: pendingToolCalls.size,
+          });
+        }
       }
 
       // An aborted stream's arguments are caller-truncated, not model-malformed: never parsed.

@@ -46,8 +46,11 @@ export function assertChatCompletionsStop(options: {
   content: unknown;
   usage: Parameters<typeof assertProviderStop>[0]['usage'];
   toolCallCount: number;
+  /** A gateway's own table for its `finish_reason` values; defaults to Chat Completions'. */
+  classify?: ((finishReason: string | null | undefined) => ProviderStop) | undefined;
 }): void {
   const { provider, finishReason, refusal, content, usage, toolCallCount } = options;
+  const classify = options.classify ?? classifyChatCompletionsFinishReason;
   const rawStop = finishReason ?? undefined;
   const hasText = typeof content === 'string' && content !== '';
   // A refusal that comes with an answer is model output kept in metadata; one with no text is the
@@ -64,7 +67,7 @@ export function assertChatCompletionsStop(options: {
   }
   assertProviderStop({
     provider,
-    stop: classifyChatCompletionsFinishReason(finishReason),
+    stop: classify(finishReason),
     rawStop,
     usage,
     toolCallCount,
