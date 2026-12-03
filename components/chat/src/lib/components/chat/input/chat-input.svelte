@@ -2165,16 +2165,6 @@
             {@render controls(controlsContext)}
           {/if}
 
-          {#if runElapsed !== undefined}
-            <!-- The run toolbar: the word and the clock are their own elements, never joined by a
-                 separator glyph. It stays on screen while Stop shows (row C4): the clock is how
-                 long the run has worked, which the icon-only Stop does not say. -->
-            <span class="chat-input-running" data-chat-running="" aria-live="polite">
-              <span class="chat-input-running-label">{COMPOSER_RUNNING_LABEL}</span>
-              <span class="chat-input-running-time">{runElapsed}</span>
-            </span>
-          {/if}
-
           <!-- Visually hidden shortcut description: always in the accessibility tree even when hint is container-queried away -->
           <span id={shortcutDescriptionId} class="cinder-sr-only">
             {#if showStopButton && !allowFollowUp}
@@ -2197,6 +2187,18 @@
         <div class="chat-input-footer-right">
           {#if actions}
             {@render actions()}
+          {/if}
+
+          {#if runElapsed !== undefined}
+            <!-- The run toolbar: the word and the clock are their own elements, never joined by a
+                 separator glyph. It stays on screen while Stop shows (row C4): the clock is how
+                 long the run has worked, which the icon-only Stop does not say. It stands in the
+                 footer's right group, just before Stop: the left group is not drawn at all in a
+                 single-row composer, which is every composer that has only Send in its toolbar. -->
+            <span class="chat-input-running" data-chat-running="" aria-live="polite">
+              <span class="chat-input-running-label">{COMPOSER_RUNNING_LABEL}</span>
+              <span class="chat-input-running-time">{runElapsed}</span>
+            </span>
           {/if}
 
           {#if showSideStopButton}
@@ -2335,6 +2337,7 @@
   }
 
   .chat-input[data-compact] .chat-input-footer-left,
+  .chat-input[data-compact] .chat-input-running,
   .chat-input[data-compact] :global(.chat-input-send svg) {
     display: none;
   }

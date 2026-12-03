@@ -2374,6 +2374,7 @@ async function measure(
     }
     problems.push(...stepRowSpacingProblems(spacing));
   }
+  if (stressCase.id === 9) problems.push(...(await readRunToolbarProblems(opened.page)));
   if (stressCase.id === 85) {
     problems.push(...(await readStoppedTurnOrderProblems(opened.page)));
   }
@@ -2554,6 +2555,22 @@ export const failedStepGuard: PaintGuard = {
   ],
   apart: [['tool', 'duration']],
 };
+
+/** The run toolbar (C4): while a run works the composer paints Running and its clock, in view. */
+export const runToolbarGuard: PaintGuard = {
+  label: 'run toolbar',
+  scope: '.chat-input-running',
+  items: [
+    { name: 'word', selector: '.chat-input-running-label', pattern: '^Running$' },
+    { name: 'clock', selector: '.chat-input-running-time', pattern: '^\\d+:\\d{2}$' },
+  ],
+  apart: [['word', 'clock']],
+};
+
+/** The run toolbar's word and clock must be painted, not merely in the page (COR-2728, C4). */
+export async function readRunToolbarProblems(page: Page): Promise<string[]> {
+  return readPaintProblems(page, runToolbarGuard);
+}
 
 /** The repeated-call board row must keep its complete work identity and duration visibly painted. */
 export async function readRepeatedSummaryProblems(page: Page): Promise<string[]> {
