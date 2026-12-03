@@ -102,11 +102,13 @@
   import { dependentsLine } from '~/src/routes/agents/agent-settings.ts';
   import {
     AgentEditorState,
+    FIELD_IDS,
     RESERVED_IDENTIFIER,
     type ModelContext,
   } from './agent-editor-state.svelte.ts';
   import { copyIdentifierOf, copySeedOf } from './agent-copy.ts';
   import AgentEditorForm from './agent-editor-form.svelte';
+  import { AGENT_NO_PROVIDER_ID } from './agent-editor-form-id.ts';
   import AgentEditorLoading from './agent-editor-loading.svelte';
   import AgentEditorNoProvider from './agent-editor-no-provider.svelte';
   import AgentTryDrawer from './agent-try-drawer.svelte';
@@ -226,6 +228,8 @@
   const latestVersion = $derived(versions.data?.[0]);
 
   let editor = $state<AgentEditorState>();
+  /** Holds a new agent's loading Model field, drawn until its form is (row 42u). */
+  let modelPlaceholder = $state<HTMLElement>();
   /** A write was refused because the file changed on disk after the form was filled. */
   let stale = $state(false);
   /** A write failed for a reason the person can act on, in the Bureau's words. */
@@ -338,7 +342,7 @@
         return;
       }
       if (editor === undefined && catalogData === undefined && catalogFailed && freshAgent) {
-        editor = AgentEditorState.withoutCatalog(context);
+        buildNewForm(AgentEditorState.withoutCatalog(context));
         return;
       }
       if (editor !== undefined || catalogData === undefined) return;
@@ -349,7 +353,7 @@
           editor = AgentEditorState.copy(seed, copyIdentifierOf(copiedFrom), catalogData, context);
         }
       } else if (agentId === undefined) {
-        editor = AgentEditorState.create(catalogData, context);
+        buildNewForm(AgentEditorState.create(catalogData, context));
       } else if (detailData?.state === 'ready' && detailData.definition !== null) {
         editor = AgentEditorState.edit(detailData, catalogData, context);
       }
@@ -588,6 +592,21 @@
     document.getElementById(fieldId)?.focus();
   }
 
+  /** Whether focus is in a new agent's loading Model field, which is about to be replaced. */
+  function placeholderHasFocus(): boolean {
+    return modelPlaceholder?.contains(document.activeElement) === true;
+  }
+
+  /**
+   * Draws a new agent's form where the loading Model field was. The form's Model field is a
+   * different element, so focus held by the loading one moves to it rather than being lost.
+   */
+  function buildNewForm(next: AgentEditorState): void {
+    const held = placeholderHasFocus();
+    editor = next;
+    if (held) void focusField(FIELD_IDS.model);
+  }
+
   /**
    * Save and ⌘Enter (W35): a submit while a save is in flight is ignored. Otherwise the fields that
    * stop a save say why, focus goes to the first of them, and nothing is sent until they are fixed;
@@ -713,6 +732,15 @@
   const loading = $derived(
     !loadFailed && !copyFailed && !noProvider && editor === undefined && invalidAgent === undefined,
   );
+
+  // The no-provider state replaces a new agent's loading Model field too, straight from the
+  // catalog's answer, so focus is read here, before the DOM changes, while the field is still there.
+  $effect.pre(() => {
+    if (!noProvider) return;
+    untrack(() => {
+      if (placeholderHasFocus()) void focusField(AGENT_NO_PROVIDER_ID);
+    });
+  });
 
   /**
    * The header holds the delete only for a file the form cannot show, and only once the page knows
@@ -868,10 +896,10 @@
     />
   {:else if loading && agentId !== undefined}
     <AgentEditorLoading onCancel={cancel} />
-  {:else if loading && freshAgent && catalog.isPending}
-    <!-- The first thing a new agent needs is its model. Keep that named control in place while its
-         catalog is read, rather than replacing it with a generic page skeleton (row 42u). -->
-    <div class="weft-agent-editor__model-loading">
+  {:else if loading && freshAgent}
+    <!-- The first thing a new agent needs is its model. Keep that named control in place until the
+         form replaces it, rather than showing a generic page skeleton (row 42u). -->
+    <div class="weft-agent-editor__model-loading" bind:this={modelPlaceholder}>
       <Combobox
         id="agent-model"
         label={copy.modelLabel}

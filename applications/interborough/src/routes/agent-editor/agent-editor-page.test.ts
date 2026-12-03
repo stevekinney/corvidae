@@ -70,6 +70,8 @@ function bureau(
     }[];
     /** The `modelPolicy` setting. Left out, the settings are not readable. */
     readonly modelPolicy?: unknown;
+    /** Answers the settings read, so a test can hold it open. */
+    readonly settingsRead?: Promise<unknown>;
   } = {},
 ): BureauStub {
   const agent = options.agent ?? readyAgent();
@@ -96,6 +98,9 @@ function bureau(
         blocked: [],
       }),
       'bureau.agents.definitions.delete': () => ({ id: agent.id, hash: 'deleted' }),
+      ...(options.settingsRead === undefined
+        ? {}
+        : { 'bureau.settings.get': () => options.settingsRead }),
       ...(options.modelPolicy === undefined
         ? {}
         : {
@@ -212,9 +217,66 @@ describe('a new agent', () => {
       expect(view.getByRole('form', { name: AGENT_EDITOR_COPY.formLabel })).not.toBeNull();
       const loadedModel = view.getByRole('combobox', { name: AGENT_EDITOR_COPY.modelLabel });
       expect(loadedModel.getAttribute('aria-busy')).toBeNull();
+      // The placeholder did not hold focus, so the form does not take it.
+      await tick();
+      expect(document.activeElement === document.body).toBe(true);
       expect(await openModelOptions(loadedModel)).toHaveLength(2);
     } finally {
       heldCatalog.resolve(catalogFixture());
+    }
+  });
+
+  test('keeps focus on Model while the form replaces its loading placeholder', async () => {
+    const heldCatalog = Promise.withResolvers<AgentCatalog>();
+    const heldSettings = Promise.withResolvers<unknown>();
+    const settings = {
+      values: {},
+      effective: {},
+      running: {},
+      revision: 1,
+      persisted: true,
+      keys: {},
+    };
+    bureau({ catalog: () => heldCatalog.promise, settingsRead: heldSettings.promise });
+    let queryClient: QueryClient | undefined;
+    const view = mountEditor(undefined, (client) => (queryClient = client));
+
+    try {
+      const placeholder = view.getByRole('combobox', { name: AGENT_EDITOR_COPY.modelLabel });
+      placeholder.focus();
+      expect(document.activeElement === placeholder).toBe(true);
+
+      // The catalog answers before the settings do: the form cannot be built yet, and the focused
+      // placeholder stays rather than giving way to a skeleton.
+      if (queryClient === undefined) throw new Error('Expected the editor query client.');
+      queryClient.setQueryData(queryKeys.agents.catalog(), catalogFixture());
+      await tick();
+      expect(view.queryByRole('form')).toBeNull();
+      expect(document.activeElement === placeholder).toBe(true);
+
+      heldSettings.resolve(settings);
+      const form = await view.findByRole('form', { name: AGENT_EDITOR_COPY.formLabel });
+      const model = within(form).getByRole('combobox', { name: AGENT_EDITOR_COPY.modelLabel });
+      await waitFor(() => expect(document.activeElement === model).toBe(true));
+    } finally {
+      heldCatalog.resolve(catalogFixture());
+      heldSettings.resolve(settings);
+    }
+  });
+
+  test('moves focus from the loading Model field to the no-provider state', async () => {
+    const heldCatalog = Promise.withResolvers<AgentCatalog>();
+    const catalog = catalogFixture({ models: unkeyedModelFixtures() });
+    bureau({ catalog: () => heldCatalog.promise });
+    const view = mountEditor();
+
+    try {
+      view.getByRole('combobox', { name: AGENT_EDITOR_COPY.modelLabel }).focus();
+      heldCatalog.resolve(catalog);
+      const state = await view.findByRole('group', { name: AGENT_EDITOR_COPY.noProvider.title });
+      await waitFor(() => expect(document.activeElement === state).toBe(true));
+    } finally {
+      heldCatalog.resolve(catalog);
     }
   });
 

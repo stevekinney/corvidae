@@ -479,6 +479,23 @@ describe('Combobox loading and load error', () => {
     expect(trigger().getAttribute('aria-busy')).toBe('true');
   });
 
+  test('a loading picker trigger reports itself unavailable and stays focusable', async () => {
+    const properties = { ...pickerProps, loading: true };
+    const { rerender } = render(Combobox, properties);
+
+    expect(trigger().getAttribute('aria-disabled')).toBe('true');
+    expect(trigger().disabled).toBe(false);
+    trigger().focus();
+    expect(document.activeElement === trigger()).toBe(true);
+    await fireEvent.click(trigger());
+    await fireEvent.keyDown(trigger(), { key: 'Enter' });
+    expect(trigger().getAttribute('aria-expanded')).toBe('false');
+    expect(document.body.querySelector('.cinder-combobox__panel')).toBeNull();
+
+    await rerender({ ...properties, options: workflows, loading: false });
+    expect(trigger().hasAttribute('aria-disabled')).toBe(false);
+  });
+
   test("Skeleton's still-loading status with Cancel appears under the field, not a banner", async () => {
     let cancelled = false;
     const { container } = render(Combobox, {

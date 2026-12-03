@@ -67,7 +67,7 @@ The closed field is a `<button role="combobox" aria-haspopup="listbox">` labelle
 
 ## Loading and load error
 
-While `loading`, the field is `aria-busy`, shows the loading label as its placeholder (input) or button text (picker), and does not open. The input is read-only, not disabled, so it stays in the tab order and keeps its label. Skeleton's status line below it is a `role="status"` region. A `loadError` is a `role="alert"` message at the top of the panel, so it is announced when the list opens.
+While `loading`, the field is `aria-busy`, shows the loading label as its placeholder (input) or button text (picker), and does not open. The input is read-only, not disabled, so it stays in the tab order and keeps its label. The picker's button is `aria-disabled`, not `disabled`, so it also stays in the tab order while assistive technology presents it as unavailable; pressing it does nothing. Skeleton's status line below it is a `role="status"` region. A `loadError` is a `role="alert"` message at the top of the panel, so it is announced when the list opens.
 
 ## Hard scope caps (v1)
 

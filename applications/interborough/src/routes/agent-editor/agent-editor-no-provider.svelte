@@ -24,6 +24,7 @@
 
   import { AGENT_EDITOR_COPY } from '~/src/application/copy/agents.ts';
   import type { HostPaths } from '~/src/lib/host-paths.ts';
+  import { AGENT_NO_PROVIDER_ID } from './agent-editor-form-id.ts';
   import { connectProviderPath } from '~/src/lib/provider-return.ts';
   import { router } from '~/src/lib/router.svelte.ts';
 
@@ -61,7 +62,10 @@
   });
 </script>
 
+<!-- Focusable by script, so focus the loading Model field held can move here (row 42u). -->
 <EmptyState
+  id={AGENT_NO_PROVIDER_ID}
+  tabindex={-1}
   kind="first-use"
   title={copy.title}
   headingLevel={2}

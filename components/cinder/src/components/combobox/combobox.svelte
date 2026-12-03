@@ -938,6 +938,7 @@
         aria-invalid={field.ariaInvalid}
         aria-required={resolvedRequired || undefined}
         aria-busy={loading || undefined}
+        aria-disabled={loading || undefined}
         aria-describedby={describedBy}
         onclick={handleTriggerClick}
         onmousedown={handleTriggerMousedown}

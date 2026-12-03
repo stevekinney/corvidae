@@ -113,7 +113,7 @@ The `footer` snippet draws content under the options, outside the `role="listbox
 
 ## Loading and load errors
 
-`loading` keeps the field a combobox, with its label, required marker and chevron, and shows `loadingLabel` where the value goes; it does not open. Set `stillLoadingAfter` (10000 for the Cinder loading rule) and `onCancel` and Skeleton’s own "Still loading" status, with a ghost Cancel, appears under the field. It is not a banner.
+`loading` keeps the field a combobox, with its label, required marker and chevron, and shows `loadingLabel` where the value goes; it does not open. A picker's button is `aria-disabled` meanwhile and stays focusable. Set `stillLoadingAfter` (10000 for the Cinder loading rule) and `onCancel` and Skeleton’s own "Still loading" status, with a ghost Cancel, appears under the field. It is not a banner.
 
 `loadError` (`{ title, description?, retryLabel? }`) shows the failure above the options in the open panel, with a "Try again" button that calls `onRetry`. The options you do have stay listed and selectable beneath it. A divider appears below the error when visible options or empty-state text follow it. A footer draws its own divider.
 
