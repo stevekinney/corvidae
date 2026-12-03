@@ -145,6 +145,7 @@
     <EmptyState
       data-chat-availability="unconfigured"
       kind="disabled"
+      placement="page"
       headingLevel={2}
       title={labels.unconfiguredTitle}
       description={labels.unconfiguredDescription}

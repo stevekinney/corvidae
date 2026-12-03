@@ -3194,6 +3194,7 @@
             <div class="chat-empty" role="status">
               <EmptyState
                 kind="first-use"
+                placement="page"
                 headingLevel={2}
                 title={emptyTitle}
                 {...emptyDescription === undefined ? {} : { description: emptyDescription }}
