@@ -117,6 +117,16 @@ describe('ChoiceGridItem size CSS contract', () => {
     expect(coarseBlock).not.toMatch(/min-block-size:\s*44px;/);
   });
 
+  test('the row variant centres a one-line choice in a row held taller than its words (P3, COR-2728)', () => {
+    const row = styles.match(
+      /\.cinder-choice-grid-item\[data-cinder-variant='row'\]\s*\{([^}]*display: grid[^}]*)\}/,
+    )?.[1];
+    expect(row, 'expected the row variant rule').toBeDefined();
+    expect(row).toMatch(/align-items:\s*start;/);
+    expect(row).toMatch(/align-content:\s*center;/);
+    expect(row).toMatch(/min-block-size:\s*var\(--_cinder-choice-card-min-block-size, 0\);/);
+  });
+
   test('no selection/hover/focus/disabled/feedback rule sets block-size, padding, or font-size', () => {
     // Every state selector in this stylesheet: selected, disabled, and the
     // three feedback states. `size="sm"`'s own rules are excluded by name.

@@ -145,6 +145,26 @@
   const readToolCallHost = useToolCallHost();
   const toolCallHost = $derived(readToolCallHost());
   const restrained = $derived(toolCallHost?.restrained === true);
+  /** The tool's name as a person says it: `issue_refund` is `issue refund`, `requestHumanInput` is `request human input`. */
+  const toolLabelOf = (name: string): string =>
+    name
+      .replace(/([\p{Ll}\p{N}])(\p{Lu})/gu, '$1 $2')
+      .replace(/(\p{Lu})(\p{Lu}\p{Ll})/gu, '$1 $2')
+      .replace(/[_-]+/gu, ' ')
+      .trim()
+      .toLowerCase() || name;
+  function fallbackTitle(status: ToolCallRowStatus, name: string): string | undefined {
+    if (status === 'denied') return words.deniedTool(toolLabelOf(name));
+    if (
+      status === 'pending' ||
+      status === 'waiting' ||
+      status === 'waiting-input' ||
+      status === 'approved'
+    ) {
+      return words.usingTool(toolLabelOf(name));
+    }
+    return undefined;
+  }
   const rows = $derived(
     pairs.map((pair, index) => {
       const presentation = describeToolCall?.(pair);
@@ -184,6 +204,11 @@
         pair,
         presentation,
         prose: presentation ? formatToolCallProse(presentation) : undefined,
+        // The row's sentence: the host's, else one the page words from the call's state, so a
+        // step still to run, waiting or denied never leaves its glyph alone on a line.
+        title: presentation
+          ? formatToolCallProse(presentation)
+          : fallbackTitle(status, pair.call.name),
         status,
         // The host worded this call's state itself (a receipt it draws says the rest).
         hostSaid: facts?.status !== undefined,
@@ -316,6 +341,11 @@
       rows.map((row) => cardOwnedCallIds?.has(row.pair.call.id) ?? false),
     ),
   );
+  // A folded run of identical calls says what it is on a second line of the header (the tool in
+  // code and the total time). Open, the rows under it say the same, so the line is not drawn.
+  const rollupLine = $derived(
+    hasRepeatedSummary && !!summary.tools && !hasProblem && !hasHumanAction,
+  );
   // The group's time: the host's, where calls ran together and count once, else the steps' sum.
   const hostGroupDuration = $derived(
     summary.duration === undefined
@@ -332,11 +362,18 @@
   });
   // Once a step failed, the header counts the steps that worked out of all of them (R7).
   const failedCount = $derived(rows.filter((row) => row.status === 'failed').length);
-  const countText = $derived(
+  // A group nobody is still working on or waiting for has finished: its header states what
+  // happened, and a host's sentence for it ("Compared 20 recent orders…") does not trail off as
+  // one still under way does (M3).
+  const settledGroup = $derived(
+    rows.every((row) => !['pending', 'waiting', 'waiting-input', 'approved'].includes(row.status)),
+  );
+  const rawCountText = $derived(
     failedCount > 0
       ? words.stepsDone(rows.filter((row) => row.status === 'succeeded').length, pairs.length)
       : words.steps(pairs.length),
   );
+  const countText = $derived(settledGroup ? rawCountText.replace(/\s*[…]+$/u, '') : rawCountText);
   // A host may supply a count-bearing semantic sentence (for example, "Compared 20 recent
   // orders…"). In that case the first row prose is the same meaning without the count; avoid
   // rendering both sentences in the collapsed header. Failure summaries keep their description
@@ -664,13 +701,13 @@
           {/if}
           <!-- The tool name is run machinery: the collapsed summary shows it only as the repeated
                rollup's identity ("lookup_order ×20"); the expanded row keeps the name. -->
-          {#if summary.tools && !hasProblem && !hasHumanAction && hasRepeatedSummary}
-            <span class="chat-tool-call-summary-tools">{summary.tools}</span>
+          {#if rollupLine && !groupOpen}
+            <code class="chat-tool-call-summary-tools">{summary.tools}</code>
           {/if}
           {#if restrained && !groupOpen && foldedStatus}
             <Badge variant="neutral" size="sm">{foldedStatus}</Badge>
           {/if}
-          {#if summaryDuration && !(restrained && anyWaiting)}
+          {#if summaryDuration && !(restrained && anyWaiting) && !(rollupLine && groupOpen)}
             <span class="chat-tool-call-summary-duration"
               >{whollyRepeatedSummary ? repeatedSummaryDuration : summaryDuration}</span
             >
@@ -712,7 +749,14 @@
                     aria-hidden={restrained ? 'true' : undefined}>{row.pair.call.name}</code
                   >
                 {:else}
-                  <code class="chat-tool-call-name">{row.pair.call.name}</code>
+                  <!-- No sentence from the host: the page words one, so the glyph shares its line. -->
+                  {#if row.title}<span class="chat-tool-call-label">{row.title}</span>{/if}
+                  <code
+                    class="chat-tool-call-name"
+                    class:cinder-sr-only={row.title !== undefined}
+                    aria-hidden={row.title !== undefined ? 'true' : undefined}
+                    >{row.pair.call.name}</code
+                  >
                 {/if}
                 <span class="chat-tool-call-status"
                   >{#if restrained}<Badge variant={statusTone(row.status)} size="sm"
@@ -755,8 +799,22 @@
                     aria-hidden={restrained ? 'true' : undefined}>{row.pair.call.name}</code
                   >
                 {:else}
-                  <code class="chat-tool-call-name">{row.pair.call.name}</code>
-                  {#if row.keyArgument}<span>{row.keyArgument}</span>{/if}
+                  <!-- No sentence from the host: the page words one for a step still to run, waiting
+                       or denied, so the glyph shares its line; the tool stays in code. -->
+                  {#if row.title}<span class="chat-tool-call-label">{row.title}</span>{/if}
+                  <!-- A title that names the tool says it once: the id stays in the row's text for a
+                       search, never drawn and never read, as a restrained timeline's does. -->
+                  <code
+                    class="chat-tool-call-name"
+                    class:cinder-sr-only={row.title !== undefined}
+                    aria-hidden={row.title !== undefined ? 'true' : undefined}
+                    >{row.pair.call.name}</code
+                  >
+                  {#if row.keyArgument}
+                    <!-- One line that ends in an ellipsis, so it never runs under the status beside
+                         it and never leaves a stray piece of a word on a line of its own. -->
+                    <span class="chat-tool-call-argument">{row.keyArgument}</span>
+                  {/if}
                 {/if}
                 <span class="chat-tool-call-result">
                   {#if row.status !== 'failed' && row.resultLine && row.resultHref === undefined}→ {row.resultLine}{/if}
@@ -853,7 +911,8 @@
     box-sizing: border-box;
     min-inline-size: 0;
     font-size: 12.5px;
-    line-height: 1.4;
+    --_chat-tool-leading: 1.4;
+    line-height: var(--_chat-tool-leading);
     color: var(--cinder-text-muted);
     /* A group, folded or open, is its own block above the answer, a band of its own above it (the
      * 16px step: with the line itself, about 36px to the reply), never a bold first line of the
@@ -1056,8 +1115,9 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    font-family: inherit;
-    font-size: inherit;
+    /* An identifier is code, as the tool is in an expanded row. */
+    font-family: var(--cinder-font-mono);
+    font-size: 12px;
   }
 
   .chat-tool-call-timeline[data-has-repeated-summary='true'] .chat-tool-call-summary {
@@ -1082,10 +1142,34 @@
     grid-row: 2;
   }
 
+  /* A call's own argument (a command, an order) is the first thing a row gives up: one line that
+   * takes what the sentence, the tool and the status leave and ends in an ellipsis, so it never
+   * runs under the status and never takes a word of the sentence's room. The stacked grid below
+   * keeps it on one line too, on a line of its own. */
+  .chat-tool-call-argument {
+    flex: 1 1 0;
+    min-inline-size: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    overflow-wrap: normal;
+    word-break: normal;
+  }
+
+  /* The sentence keeps its width and breaks only between words: it never shrinks to a column that
+   * cuts "Using" in two. A long sentence wraps at spaces inside half the row. */
+  .chat-tool-call-label {
+    flex: 0 0 auto;
+    min-inline-size: 0;
+    max-inline-size: 50%;
+    overflow-wrap: normal;
+    color: var(--cinder-text-default);
+  }
+
   /* In a narrow chat pending human-action headers leave raw tool names out; repeated completed
    * work keeps its tool/count identity in the collapsed header. The semantic title yields space
    * first, so the work identity and duration remain readable on a phone. */
-  @container (max-width: 21.99rem) {
+  @container (max-width: 31.99rem) {
     /* Give the marker only the title line. Supporting text can use the whole row. */
     .chat-tool-call-row {
       display: grid;
@@ -1097,6 +1181,7 @@
     .chat-tool-call-label {
       grid-column: 2;
       grid-row: 1;
+      max-inline-size: none;
       font-weight: var(--cinder-font-semibold);
     }
 
@@ -1108,6 +1193,12 @@
     .chat-tool-call-result {
       grid-column: 2 / -1;
       grid-row: 3;
+    }
+
+    /* The call's argument takes the line under the rest, across the whole row, so it never lands
+     * in the title's cell beside the glyph. */
+    .chat-tool-call-argument {
+      grid-column: 2 / -1;
     }
 
     .chat-tool-call-status,
@@ -1188,6 +1279,12 @@
     white-space: nowrap;
     font-family: var(--cinder-font-mono);
     font-size: 12px;
+    /* The row's line, not the tool's own. A 12px tool name on the unitless leading draws a 16.8px
+     * line against the 18.2px line of the 13px title and status glyph beside it, and sat 0.7px
+     * above their shared centre when it led the row. */
+    line-height: calc(
+      var(--_cinder-chat-text-sm, var(--cinder-text-sm)) * var(--_chat-tool-leading)
+    );
     color: var(--cinder-text-default);
   }
 
@@ -1195,10 +1292,9 @@
     color: var(--cinder-text-muted);
   }
 
-  .chat-tool-call-label {
-    min-inline-size: 0;
-    overflow-wrap: anywhere;
-    color: var(--cinder-text-default);
+  /* A row with no result draws no empty box to share the free room with the argument. */
+  .chat-tool-call-result:empty {
+    display: none;
   }
 
   /* A zero basis: the result takes only the room the title, the tool and the time leave, so a long
@@ -1216,6 +1312,21 @@
     flex: none;
     white-space: nowrap;
     font-variant-numeric: tabular-nums;
+  }
+
+  /* A step's status and time end at the row's inline end, at every width. The first of them takes
+   * the free room as its start margin: an empty result draws no box to flex (and a row with no
+   * argument has nothing else that does), so without it they would follow the words. A restrained
+   * row keeps its badge beside its words and sends only the time to the end (below). */
+  .chat-tool-call-timeline:not([data-restrained='true']) .chat-tool-call-status,
+  .chat-tool-call-timeline:not([data-restrained='true']) .chat-tool-call-duration {
+    margin-inline-start: auto;
+  }
+
+  .chat-tool-call-timeline:not([data-restrained='true'])
+    .chat-tool-call-status
+    + .chat-tool-call-duration {
+    margin-inline-start: 0;
   }
 
   /* A restrained row keeps its badge beside the row's words, not at the far end of a wide column:

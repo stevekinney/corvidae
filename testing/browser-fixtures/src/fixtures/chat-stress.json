@@ -404,7 +404,7 @@
       },
       {
         "action": "expect-text",
-        "text": "You're offline"
+        "text": "Your draft is saved here, and Send comes back when you reconnect."
       }
     ],
     "variants": [],
@@ -522,7 +522,7 @@
     "steps": [
       {
         "action": "expect-text",
-        "text": "Compared 20 recent orders…"
+        "text": "Compared 20 recent orders"
       }
     ],
     "variants": [],
@@ -1589,18 +1589,12 @@
     "variants": [
       {
         "name": "choices-top",
-        "steps": [
-          { "action": "expect-question-dock", "choices": 7 },
-          { "action": "scroll-list", "target": "question-choices", "to": "start" }
-        ],
+        "steps": [{ "action": "expect-question-dock", "choices": 7 }],
         "profiles": ["320-dark"]
       },
       {
         "name": "choices-end",
-        "steps": [
-          { "action": "expect-question-dock", "choices": 7 },
-          { "action": "scroll-list", "target": "question-choices", "to": "end" }
-        ],
+        "steps": [{ "action": "expect-question-dock", "choices": 7 }],
         "profiles": ["320-dark"]
       }
     ],
@@ -1866,12 +1860,12 @@
       {
         "action": "click",
         "role": "button",
-        "name": "Compared 20 recent orders…"
+        "name": "Compared 20 recent orders"
       },
       {
         "action": "expect",
         "role": "button",
-        "name": "Compared 20 recent orders…"
+        "name": "Compared 20 recent orders"
       }
     ],
     "variants": [
@@ -1881,7 +1875,7 @@
           {
             "action": "expect",
             "role": "button",
-            "name": "Compared 20 recent orders…"
+            "name": "Compared 20 recent orders"
           }
         ]
       }
@@ -2767,7 +2761,7 @@
       },
       {
         "action": "expect-text",
-        "text": "You're offline"
+        "text": "Your draft is saved here, and Send comes back when you reconnect."
       },
       {
         "action": "expect-text",

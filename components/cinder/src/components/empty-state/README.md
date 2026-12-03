@@ -120,6 +120,7 @@ The `icon` snippet replaces the glyph in the disc. The `illustration` snippet dr
 
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
+| `actionsLabel` | `string` | no | — | Names the group of buttons when they are a set of choices (such as suggested prompts) and not one call to action: the group is then announced with this name. The group wraps and starts at the leading edge as every empty state's buttons do, so a host never draws a group of its own. |
 | `class` | `string` | no | — | Additional class merged onto the `.cinder-empty-state` root element. |
 | `clearFiltersLabel` | `string` | no | `"Clear filters"` | Label of the "Clear filters" button. |
 | `description` | `string` | no | — | Secondary descriptive text rendered as a paragraph below the title. |

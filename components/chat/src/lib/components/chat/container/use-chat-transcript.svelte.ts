@@ -5,6 +5,7 @@ import type { ChatTurnState } from '../message/turn-state.ts';
 import { resolveMessageTurnState } from '../message/turn-state.ts';
 import {
   getMessages,
+  getMessageText,
   pairToolCallsWithResults,
   resolveMessageReasoning,
 } from '../utilities/index.ts';
@@ -176,9 +177,30 @@ export function useChatTranscript(options: UseChatTranscriptOptions): UseChatTra
       toolActivity,
     }),
   );
-  // The three quiet dots follow the last assistant line whenever a run is active and neither
-  // reasoning nor a tool reports progress, including after partial text has streamed (a pause).
-  const showTypingIndicator = $derived(progressState === 'streaming');
+  // Whether the answer being written already has text. Its caret, at the end of that text, says
+  // the run is working (row R2); three dots under it would say it twice.
+  const answerHasText = $derived.by(() => {
+    if (!options.getStreaming()) return false;
+    const streamingId = options.getStreamingMessageId();
+    const activeMessage = messages.find(
+      (message) => message.id === (streamingId ?? messages.at(-1)?.id),
+    );
+    if (activeMessage === undefined || activeMessage.role !== 'assistant') return false;
+    // Only the message being streamed draws a caret; a reply that is not under way has none, and
+    // the dots stay as the only sign the run is working.
+    // A turn the host says is streaming (picked up again by Continue or Retry now) counts too.
+    const hostStreaming =
+      resolveMessageTurnState(activeMessage, options.getMessageTurnState?.())?.kind === 'streaming';
+    if (streamingId !== activeMessage.id && !isStreamingMessage(activeMessage) && !hostStreaming) {
+      return false;
+    }
+    const written = streamingId === activeMessage.id ? options.getStreamingContent() : '';
+    return written.trim() !== '' || getMessageText(activeMessage).trim() !== '';
+  });
+  // The three quiet dots follow the last assistant line while a run is active and neither
+  // reasoning nor a tool reports progress, until that line has text: then the caret shows the
+  // work (R2) and the dots go.
+  const showTypingIndicator = $derived(progressState === 'streaming' && !answerHasText);
 
   return {
     get messages() {

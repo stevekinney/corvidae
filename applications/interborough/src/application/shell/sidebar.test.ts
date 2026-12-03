@@ -13,6 +13,7 @@ import { toolApprovalFixture } from '~/src/lib/bureau-fixtures.test-support.ts';
 import { installFetchImplementation } from '~/src/lib/live-source/fetch.test-support.ts';
 import { router } from '~/src/lib/router.svelte.ts';
 import { AUTHORIZATION_SCOPES, type AuthorizationScope } from '~/src/lib/scopes.svelte.ts';
+import { NAVIGATION_COPY } from '../copy/shell.ts';
 import { LayoutPreferences } from '../layout-preferences.svelte.ts';
 import { ShellNavigation } from './shell-navigation.svelte.ts';
 import Harness from './sidebar.test-harness.svelte';
@@ -234,7 +235,7 @@ describe('the sidebar', () => {
     expect(name?.parentElement).toBe(collapse.parentElement);
   });
 
-  test('shows the commit its build was made from, quietly, beside the name', () => {
+  test('keeps the commit its build was made from out of the visible words: the name tooltip and the sidebar description say it', () => {
     onDesktop();
     stubEngine();
     landAt('/chats');
@@ -245,9 +246,21 @@ describe('the sidebar', () => {
     document.head.append(config);
     try {
       const { container } = mount();
+      const said = `${NAVIGATION_COPY.builtFromCommit}: abc1234 (edited)`;
+      // The description element is visually hidden and named by the sidebar landmark.
       const commit = container.querySelector('.weft-shell-sidebar__commit');
-      expect(commit?.textContent).toBe('abc1234 (edited)');
-      expect(commit?.previousElementSibling?.className).toContain('weft-shell-sidebar__name');
+      expect(commit?.textContent).toBe(said);
+      expect(commit?.classList.contains('cinder-sr-only')).toBe(true);
+      expect(
+        container.querySelector(`[aria-describedby="${commit?.id ?? 'none'}"]`),
+      ).not.toBeNull();
+      // The name's tooltip says it too; no visible text beside the name carries the hash.
+      const name = container.querySelector('.weft-shell-sidebar__name');
+      expect(
+        name?.closest('.weft-shell-sidebar__name-tip')?.querySelector('[role="tooltip"]')
+          ?.textContent,
+      ).toBe(said);
+      expect(name?.textContent).toBe(NAVIGATION_COPY.productName);
     } finally {
       config.remove();
     }

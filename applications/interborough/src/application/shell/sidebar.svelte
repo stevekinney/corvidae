@@ -23,6 +23,7 @@
     SideNavigation,
     SideNavigationGroup,
     SideNavigationItem,
+    Tooltip,
   } from '@lostgradient/cinder';
   import { PanelLeftClose, PanelLeftOpen } from '@lucide/svelte';
 
@@ -130,6 +131,13 @@
     };
   });
 
+  // The commit this build was made from is not part of the sidebar's words (owner, 2026-12-02): it
+  // is the product name's tooltip and the sidebar landmark's accessible description, so a person
+  // who wants it can find it and nobody reads a stray hash beside the name.
+  const commitDescriptionId = 'weft-shell-sidebar-build-commit';
+  const commit = $derived(buildCommit());
+  const commitText = $derived(commit === '' ? '' : `${NAVIGATION_COPY.builtFromCommit}: ${commit}`);
+
   function toggleCollapsed(): void {
     shell.collapsed = !shell.collapsed;
   }
@@ -143,6 +151,7 @@
 <Sidebar
   label={NAVIGATION_COPY.productName}
   closeLabel={NAVIGATION_COPY.closeNavigation}
+  aria-describedby={commitText === '' ? undefined : commitDescriptionId}
   mobileBreakpoint={DRAWER_BREAKPOINT}
   bind:collapsed={() => shell.collapsed, (value) => (shell.collapsed = value)}
   class={sidebarClass}
@@ -150,10 +159,21 @@
   {#snippet navigation()}
     {#snippet brandRow()}
       <div class="weft-shell-sidebar__brand">
-        <span class="weft-shell-sidebar__name">{NAVIGATION_COPY.productName}</span>
-        <span class="weft-shell-sidebar__commit" title={NAVIGATION_COPY.builtFromCommit}
-          >{buildCommit()}</span
-        >
+        {#if commitText === ''}
+          <span class="weft-shell-sidebar__name">{NAVIGATION_COPY.productName}</span>
+        {:else}
+          <Tooltip
+            text={commitText}
+            placement="bottom"
+            describe={false}
+            class="weft-shell-sidebar__name-tip"
+          >
+            <span class="weft-shell-sidebar__name">{NAVIGATION_COPY.productName}</span>
+          </Tooltip>
+          <span id={commitDescriptionId} class="weft-shell-sidebar__commit cinder-sr-only"
+            >{commitText}</span
+          >
+        {/if}
         <Button
           variant="ghost"
           iconOnly

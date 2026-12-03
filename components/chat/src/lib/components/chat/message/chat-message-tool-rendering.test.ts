@@ -1178,7 +1178,7 @@ describe('ChatMessage — tool-call rendering', () => {
       expect(source).toMatch(/\.chat-tool-call-running\s*\{[^}]*overflow-wrap:\s*anywhere/s);
       // A row wraps between its parts in a narrow chat, so a tool's name is never clipped there.
       expect(source).toMatch(
-        /@container \(max-width: 21\.99rem\)\s*\{[^@]*\.chat-tool-call-row\s*\{\s*display:\s*grid;/s,
+        /@container \(max-width: 31\.99rem\)\s*\{[^@]*\.chat-tool-call-row\s*\{\s*display:\s*grid;/s,
       );
       // A long result line takes only what is left, so it never squeezes the title.
       expect(source).toMatch(/\.chat-tool-call-result\s*\{\s*flex:\s*1 1 0;/);
@@ -1200,6 +1200,13 @@ describe('ChatMessage — tool-call rendering', () => {
         },
       });
       const toggle = groupToggle(container);
+      // Folded, the header says the rollup on a second line: the tool in code, then the time.
+      expect(toggle.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+        '20 steps Compared recent orders… lookup_order ×20 6.1 s',
+      );
+      expect(toggle.querySelector('code.chat-tool-call-summary-tools')?.textContent).toBe(
+        'lookup_order ×20',
+      );
       await clickAndFlush(toggle);
       const rows = callRows(container);
       expect(rows).toHaveLength(1);
@@ -1212,9 +1219,11 @@ describe('ChatMessage — tool-call rendering', () => {
           ?.getAttribute('data-cinder-tool-call-repeat'),
       ).toBe('20');
       // The group still counts every step, and its navigation row still counts every call.
+      // Open, the row under it says the tool and the time, so the header does not say them twice.
       expect(toggle.textContent?.replace(/\s+/g, ' ').trim()).toBe(
-        '20 steps Compared recent orders… lookup_order ×20 6.1 s',
+        '20 steps Compared recent orders…',
       );
+      expect(toggle.querySelector('.chat-tool-call-summary-tools')).toBeNull();
       expect(
         container
           .querySelector('.chat-tool-call-timeline')
