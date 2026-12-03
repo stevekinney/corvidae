@@ -394,11 +394,17 @@
   );
   // The host may word every time its own way (the page keeps its tenths of a second).
   const writeDuration = $derived(toolCallHost?.formatDuration ?? formatDuration);
+  // A time too short to read as anything but "0.0s" is not drawn: it says nothing.
+  const MINIMUM_SHOWN_MILLISECONDS = 50;
+  const isShownDuration = (milliseconds: number | undefined): milliseconds is number =>
+    milliseconds !== undefined && milliseconds >= MINIMUM_SHOWN_MILLISECONDS;
   const summaryDuration = $derived.by(() => {
-    if (hostGroupDuration !== undefined) return writeDuration(hostGroupDuration);
-    if (toolCallHost?.formatDuration === undefined) return summary.duration;
+    if (hostGroupDuration !== undefined) {
+      return isShownDuration(hostGroupDuration) ? writeDuration(hostGroupDuration) : undefined;
+    }
     const total = totalToolCallDuration(rows.map((row) => row.duration));
-    return total === undefined ? undefined : writeDuration(total);
+    if (!isShownDuration(total)) return undefined;
+    return toolCallHost?.formatDuration === undefined ? summary.duration : writeDuration(total);
   });
   // Once a step failed, the header counts the steps that worked out of all of them (R7).
   const failedCount = $derived(rows.filter((row) => row.status === 'failed').length);
@@ -812,7 +818,7 @@
             {#if row.resultLine}
               <span class="chat-tool-call-result">→ {row.resultLine}</span>
             {/if}
-            {#if row.duration !== undefined}
+            {#if isShownDuration(row.duration)}
               <span class="chat-tool-call-duration">{writeDuration(row.duration)}</span>
             {/if}
           </div>
@@ -875,7 +881,7 @@
               >
             {/if}
             <!-- One step in an open group: the header says its time, the row does not. -->
-            {#if row.duration !== undefined && !(restrained && rows.length === 1 && summaryDuration)}
+            {#if isShownDuration(row.duration) && !(restrained && rows.length === 1 && summaryDuration)}
               <span class="chat-tool-call-duration">{writeDuration(row.duration)}</span>
             {/if}
           </button>
@@ -1091,11 +1097,17 @@
 
   /* What a folded one-step group found: muted, on the same line, cut first when the line is full. */
   .chat-tool-call-summary-result {
-    flex: 1 1 0;
+    flex: 0 1 auto;
     min-inline-size: 0;
+    max-inline-size: 100%;
+    overflow-wrap: anywhere;
+    /* A result that does not fit beside the sentence wraps onto its own line, whole, and ends in
+     * an ellipsis only past two lines: it is never cut to a stub at the end of the first. */
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
     overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
 
   /* The sentence and what it found are muted, regular text: only the reply is body ink. */

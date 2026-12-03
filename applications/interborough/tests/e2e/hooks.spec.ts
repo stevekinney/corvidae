@@ -96,7 +96,7 @@ async function chooseEvent(page: Page, search: string, name: string): Promise<vo
 
 async function fillWebhook(page: Page, url: string, name: string): Promise<void> {
   await page.getByLabel(copy.webhook.urlLabel).fill(url);
-  await page.getByLabel(copy.check.nameLabel).fill(name);
+  await page.getByLabel(copy.check.nameLabel, { exact: true }).fill(name);
 }
 
 test('/hooks/:hook: makes a hook in the editor, sends a test event to a receiver, and shows the delivery', async ({
@@ -268,7 +268,7 @@ test('limits a hook to one agent with Only for: it fires for that agent, and its
   await expect(subject.locator(`option[value="${TEXT_ECHO_AGENT_NAME}"]`)).toBeAttached();
   await subject.selectOption(TEXT_ECHO_AGENT_NAME);
   await page.getByLabel(copy.webhook.urlLabel).fill(receiverUrl);
-  await page.getByLabel(copy.check.nameLabel).fill(name);
+  await page.getByLabel(copy.check.nameLabel, { exact: true }).fill(name);
   await page.getByRole('button', { name: copy.check.create }).click();
   await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
   await expect(page.getByTestId('hook-header')).toContainText('for the agent');
@@ -738,17 +738,20 @@ for (const width of WIDTHS) {
     }
     await expect(row('owner-plugin').getByTestId('hook-plugin-badge')).toHaveCount(0);
 
-    // R10-02: one status word per row, in the order Off, Unavailable, Needs setup, then the delivery.
+    // R10-02: one status word per row: Unavailable, Needs setup, then the delivery.
     const words = [
       ['default-on', 'Delivered'],
-      ['default-off', 'Off'],
-      ['default-withdrawn', 'Off'],
       ['default-plugin-disabled', 'Unavailable'],
       ['default-needs-setup', 'Needs setup'],
     ] as const;
     for (const [id, word] of words) {
       await expect(row(id).locator('.cinder-status-dot')).toHaveCount(1);
       await expect(row(id).locator('[data-status-word]')).toHaveAttribute('data-status-word', word);
+    }
+    // A hook that is off says Off once, on its switch: its status column is empty.
+    for (const id of ['default-off', 'default-withdrawn']) {
+      await expect(row(id).locator('.cinder-status-dot')).toHaveCount(0);
+      await expect(row(id).getByRole('switch')).toHaveAttribute('aria-checked', 'false');
     }
 
     // R10-03: a hook its plugin withdrew shows Off with its switch held, and the tooltip says why.
@@ -1276,8 +1279,10 @@ test('[default-hook-off] /hooks/:hook: a hook the owner turned off says so after
 }) => {
   await openHooks(page, '/hooks/default-off', [DEFAULT_OFF]);
   const head = page.getByTestId('hook-header');
-  await expect(head.locator('[data-status-word="Off"]')).toBeVisible();
+  // Off is said once, by the switch: no status dot repeats it beside the sentence.
   await expect(head.getByTestId('hook-standing-sentence')).toHaveText(standing.ownerOff);
+  await expect(head.locator('[data-status-word="Off"]')).toHaveCount(0);
+  await expect(head.getByRole('switch')).toHaveAttribute('aria-checked', 'false');
   await captureForDesignReview(page, {
     route: '/hooks/:hook',
     state: 'default-hook-off',
@@ -1290,8 +1295,9 @@ test('[default-hook-withdrawn] /hooks/:hook: a hook its plugin withdrew stays of
 }) => {
   await openHooks(page, '/hooks/default-withdrawn', [DEFAULT_WITHDRAWN]);
   const head = page.getByTestId('hook-header');
-  await expect(head.locator('[data-status-word="Off"]')).toBeVisible();
   await expect(head.getByRole('switch')).toBeDisabled();
+  await expect(head.getByRole('switch')).toHaveAttribute('aria-checked', 'false');
+  await expect(head.locator('[data-status-word="Off"]')).toHaveCount(0);
   await expect(page.getByTestId('hook-provenance')).toContainText(
     `Slack${defaults.provenance.withdrawn}`,
   );

@@ -206,10 +206,6 @@ function missedOf(
 /** What a schedule whose agent needs a model says while no provider is connected. */
 const PROVIDER_REASON: RowSegment = [{ text: 'won’t run until a provider is connected' }];
 
-function shortDate(at: number): string {
-  return formatDate(at, 'en-US', { month: 'short', day: 'numeric' });
-}
-
 function nextText(
   schedule: ScheduleSummary,
   status: 'active' | 'paused' | 'cancelled',
@@ -232,7 +228,8 @@ function nextText(
       : formatDateTime(at, { dayWords: false, now });
   if (blocked) {
     const due = today ? `today, ${formatTimeOfDay(at)}` : when;
-    return { text: `Due ${due}, won’t start`, tone: 'warning' };
+    // The status and line two already say it will not start, so the time says only when it is due.
+    return { text: `Due ${due}` };
   }
   return { text: `Next ${when}` };
 }
@@ -309,10 +306,7 @@ export function scheduleRowOf(schedule: ScheduleSummary, context: ScheduleRowCon
     !fixedInput && agentNames.length > 0 ? [[{ text: agentNames.join(', ') }]] : [];
 
   const workflowSegment: RowSegment = cannotLoad
-    ? [
-        { text: type, monospace: true },
-        { text: ' can’t load', tone: 'danger' },
-      ]
+    ? [{ text: `${workflowLabel} can’t load` }]
     : deleted
       ? [{ text: type, monospace: true }, { text: ' was deleted' }]
       : [{ text: workflowLabel }];
@@ -340,11 +334,8 @@ export function scheduleRowOf(schedule: ScheduleSummary, context: ScheduleRowCon
         return PROVIDER_REASON;
     }
   });
+  // The count of missed runs is the status's qualifier, so the lines never say it again.
   const phoneLineThree: RowSegment[] = [...reasonSegments];
-  if (missed.count > 0 && statusKey === 'missed') {
-    const since = missed.since === undefined ? '' : ` since ${shortDate(missed.since)}`;
-    phoneLineThree.push([{ text: `Missed ${String(missed.count)} times${since}` }]);
-  }
 
   const blocked = blockers.length > 0;
   const next = nextText(schedule, status, blocked, context.now);

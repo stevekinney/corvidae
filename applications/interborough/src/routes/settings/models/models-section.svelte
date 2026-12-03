@@ -185,7 +185,9 @@
   {:else}
     <!-- One plain sentence: the Providers card right above it is where the models come from, so no
          state, icon or button points back up at it. -->
-    <Text as="p" variant="caption" data-testid="models-empty">{copy.empty.description}</Text>
+    <Text as="p" variant="caption" class="ib-models__note" data-testid="models-empty"
+      >{copy.empty.description}</Text
+    >
   {/if}
 </div>
 
@@ -199,6 +201,14 @@
   .ib-models :global(.ib-models__name) {
     font-weight: var(--cinder-font-semibold);
     text-align: start;
+  }
+
+  /* The helper line of the Providers card above it: muted, and half the page's section gap away, so
+     it reads as that card's note and not as a stray line of body text. */
+  .ib-models :global(.ib-models__note) {
+    margin: calc(var(--cinder-space-4) * -1) 0 0;
+    color: var(--cinder-text-muted);
+    font-size: var(--cinder-text-sm);
   }
 
   .ib-models__filter,

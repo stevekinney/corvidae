@@ -163,7 +163,7 @@ describe('missedBand', () => {
     );
 
     expect(band?.title).toMatch(/^Missed 4 times since Oct 30$/);
-    expect(band?.detail).toBe('Interborough was off');
+    expect(band?.detail).toBe('while Interborough was off');
     expect(band?.rows.map((row) => row.at)).toEqual([
       Date.parse('2026-11-02T09:00:00.000Z'),
       Date.parse('2026-11-01T09:00:00.000Z'),
@@ -185,7 +185,7 @@ describe('missedBand', () => {
     );
 
     expect(band?.title).toMatch(/^Missed 3 times since/);
-    expect(band?.detail).toBe('The clock skipped this time, Interborough was off');
+    expect(band?.detail).toBe('because the clock skipped this time, while Interborough was off');
     expect(band?.rows[0]?.text).toBe('Missed 2 times, The clock skipped this time');
   });
 

@@ -42,6 +42,15 @@ function mount(props: Record<string, unknown>) {
 }
 
 describe('transcript presentation', () => {
+  test('a message written in the same minute as the next draws no time, so the time is said once', () => {
+    const shared = mount({ timeShared: true });
+    expect(shared.container.querySelector('time')).toBeNull();
+    // Its actions stay: only the repeated time goes.
+    expect(shared.container.querySelector('.chat-message-line-actions')).not.toBeNull();
+    cleanup();
+    expect(mount({}).container.querySelector('time')).not.toBeNull();
+  });
+
   test('passes message label overrides through to source controls', () => {
     const { getByRole } = mount({
       message: message({ role: 'assistant', content: 'See the policy.' }),

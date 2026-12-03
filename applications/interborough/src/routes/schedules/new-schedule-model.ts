@@ -155,6 +155,8 @@ export function workflowOptions(
       value: AGENT_RUN_TYPE,
       label: copy.chat.label,
       description: copy.chat.description,
+      // The closed picker names the workflow; the open list says what each does.
+      triggerDescription: '',
       group: copy.groups.builtIn,
     },
   ];
@@ -188,7 +190,13 @@ function optionOf(row: CatalogRow, group: string): ComboboxOption {
       disabled: true,
     };
   }
-  return { value: row.name, label, description: row.description ?? row.name, group };
+  return {
+    value: row.name,
+    label,
+    description: row.description ?? row.name,
+    triggerDescription: '',
+    group,
+  };
 }
 
 /** Whether an option matches what was typed: any word of it, ignoring case, in the label, the identifier or the description. */

@@ -293,7 +293,8 @@
 />
 
 <div class="ib-a2a" role="group" aria-label={SETTINGS_COPY.formLabel}>
-  <FormSection grouped heading={copy.heading}>
+  <!-- No heading of its own: the page title is the section, so naming it again would say it twice. -->
+  <FormSection grouped>
     {@render field(ENABLED, copy.enabled.label, copy.enabled.description, false)}
 
     <div class="ib-a2a__row" data-setting="agent-card-url">

@@ -222,7 +222,7 @@ describe('ChatContextMeter', () => {
     expect(text).toContain('Used in total: 900 tokens');
     expect(text).toContain('cost unknown');
     expect(text).not.toContain('$0.00');
-    expect(text).not.toContain('·');
+    expect(text).not.toContain(String.fromCodePoint(0xb7));
   });
 
   test('says the provider has not counted yet when no count was reported', async () => {

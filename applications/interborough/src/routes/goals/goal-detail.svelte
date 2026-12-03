@@ -33,6 +33,7 @@
     Banner,
     Button,
     ConfirmDialog,
+    DescriptionList,
     ErrorState,
     Link,
     PageHeader,
@@ -436,23 +437,20 @@
         <aside class="ib-goal__details" aria-labelledby={`${uid}-details`}>
           <h2 class="ib-goal__details-heading" id={`${uid}-details`}>{copy.detailsHeading}</h2>
           <!-- Flat label and value rows with a hairline between them, no box around the group. -->
-          <dl class="ib-goal__facts" data-testid="goal-facts">
-            {#each facts as fact (fact.term)}
-              <div class="ib-goal__fact">
-                <dt>{fact.term}</dt>
-                <dd>
-                  {fact.definition}
-                  {#if fact.validator !== undefined}
-                    <span class="ib-goal__validator"
-                      ><code>{fact.validator.name}</code>, {copy.validatorVersion(
-                        fact.validator.version,
-                      )}</span
-                    >
-                  {/if}
-                </dd>
-              </div>
-            {/each}
-          </dl>
+          <DescriptionList
+            variant="fields"
+            data-testid="goal-facts"
+            items={facts.map((fact) => ({
+              term: fact.term,
+              definition: fact.definition,
+              ...(fact.validator === undefined
+                ? {}
+                : {
+                    noteCode: fact.validator.name,
+                    note: copy.validatorVersion(fact.validator.version),
+                  }),
+            }))}
+          />
         </aside>
       </div>
     </StaleRegion>
@@ -564,12 +562,6 @@
     text-align: end;
   }
 
-  .ib-goal__validator {
-    display: block;
-    color: var(--cinder-text-muted);
-    font-size: var(--cinder-text-sm);
-  }
-
   /* The outcome: a mark, a sentence and its link, on the page itself. */
   .ib-goal__note {
     display: grid;
@@ -596,39 +588,6 @@
 
   .ib-goal__note-link {
     grid-column: 2;
-  }
-
-  /* Details: label above value, a hairline between rows, nothing around them. */
-  .ib-goal__facts {
-    margin: 0;
-    padding: 0;
-  }
-
-  .ib-goal__fact {
-    display: flex;
-    flex-direction: column;
-    gap: var(--cinder-space-1);
-    padding-block: var(--cinder-space-3);
-    border-block-end: 1px solid var(--cinder-border-muted);
-  }
-
-  .ib-goal__fact:first-child {
-    padding-block-start: 0;
-  }
-
-  .ib-goal__fact:last-child {
-    border-block-end: none;
-  }
-
-  .ib-goal__fact dt {
-    color: var(--cinder-text-muted);
-    font-size: var(--cinder-text-sm);
-  }
-
-  .ib-goal__fact dd {
-    margin: 0;
-    min-inline-size: 0;
-    overflow-wrap: anywhere;
   }
 
   /* The attempts take the room; the Details panel sits beside them, and under them on a phone. */

@@ -302,8 +302,8 @@ describe('the missed runs (rows 72i, 73l and 73m)', () => {
 });
 
 describe('a schedule that is paused, and one that has never run (rows 72v, 72w, 73a and 73b)', () => {
-  test('says there are no upcoming runs while paused, has no Now marker, and still lists its past runs', async () => {
-    const { container, findByTestId } = render(ScheduleRunsHarness, {
+  test('adds no line about upcoming runs while paused, has no Now marker, and still lists its past runs', async () => {
+    const { container, queryByTestId } = render(ScheduleRunsHarness, {
       props: {
         client: client({
           runs: [
@@ -317,8 +317,8 @@ describe('a schedule that is paused, and one that has never run (rows 72v, 72w, 
       },
     });
 
-    const note = await findByTestId('schedule-no-upcoming');
-    expect(note.textContent).toBe('No upcoming runs while the schedule is paused.');
+    // The status says paused, so the list adds no line of its own about the missing upcoming runs.
+    expect(queryByTestId('schedule-no-upcoming')).toBeNull();
     await waitFor(() => expect(rows(container, 'run')).toHaveLength(2));
     expect(rows(container, 'now')).toHaveLength(0);
     expect(rows(container, 'run').map((row) => row.textContent)).toEqual([

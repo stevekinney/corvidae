@@ -100,14 +100,23 @@
     });
   }
 
-  const createdOptions = (
-    ['all', '24h', '7d', '30d'] as const satisfies readonly CreatedDatePreset[]
-  ).map((value) => ({ value, label: CREATED_DATE_PRESET_LABEL[value] }));
-
   // On a phone the first screen shows runs: the status is one select, and everything else sits
   // behind the Filter button and its sheet, which holds the search, the type, tags, date, the
   // attribute search and the live switch.
   const phone = $derived(phoneViewport.current);
+
+  // In the row the select has no label beside it, so each option names what it filters ("Created
+  // any time"); the phone sheet labels the field "Created" itself.
+  const createdOptions = $derived(
+    (['all', '24h', '7d', '30d'] as const satisfies readonly CreatedDatePreset[]).map((value) => ({
+      value,
+      label: phone
+        ? CREATED_DATE_PRESET_LABEL[value]
+        : value === 'all'
+          ? 'Created any time'
+          : `Created ${CREATED_DATE_PRESET_LABEL[value].toLowerCase()}`,
+    })),
+  );
   const conditionLabel = $derived(
     `${String(activeConditionCount)} ${activeConditionCount === 1 ? 'condition' : 'conditions'}`,
   );
@@ -181,73 +190,25 @@
 </script>
 
 <div class="weft-workflow-filters">
-  {#if phone}
-    <FilterBar
-      class="weft-workflow-filters__bar"
-      aria-label="Workflow filters"
-      layout="narrow"
-      segments={phoneStatusSegments(statuses)}
-      segmentValue={phoneStatusValue(statuses)}
-      segmentsLabel="Status"
-      searchQuery={filter.idPrefix ?? ''}
-      searchPlaceholder="Search by workflow ID"
-      searchAriaLabel="Filter by workflow ID prefix"
-      onSegmentChange={(value) => {
-        const next = denormalizeWorkflowStatusFilter(phoneStatusSelection(value, statuses));
-        patch((draft) => {
-          if (next === undefined) delete draft.status;
-          else draft.status = next;
-        });
-      }}
-      {onSearchChange}
-      {appliedFilters}
-      {onFacetChange}
-      {onFilterRemove}
-      facets={[
-        ...(lockType
-          ? []
-          : [{ type: 'custom' as const, key: 'type', label: 'Type', control: typeControl }]),
-        { type: 'custom', key: 'tags', label: 'Tags', control: tagsControl },
-        { type: 'custom', key: 'created', label: 'Created', control: createdControl },
-        {
-          type: 'custom',
-          key: 'attributes',
-          label: 'Search attributes',
-          control: attributesControl,
-        },
-        ...(actions === undefined
-          ? []
-          : [
-              { type: 'custom' as const, key: 'live', label: 'Live updates', control: liveControl },
-            ]),
-      ]}
-    />
-  {:else}
-    <div class="weft-workflow-filters__status-row" role="group" aria-label="Filter by status">
-      <span class="weft-workflow-filters__label" aria-hidden="true">Status</span>
-      {#each WORKFLOW_STATUS_ORDER as status (status)}
-        {@const badge = workflowStatusBadge(status)}
-        {@const pressed = statuses.includes(status)}
-        <Chip
-          mode="toggle"
-          label={badge.label}
-          variant={pressed ? badge.tone : 'neutral'}
-          density="toolbar"
-          {pressed}
-          onPressedChange={() => toggleStatus(status)}
-        />
-      {/each}
-    </div>
-  {/if}
-
-  {#if !phone}
-    <div class="weft-workflow-filters__row">
+  <div class="weft-workflow-filters__layout">
+    {#if phone}
       <FilterBar
         class="weft-workflow-filters__bar"
         aria-label="Workflow filters"
+        layout="narrow"
+        segments={phoneStatusSegments(statuses)}
+        segmentValue={phoneStatusValue(statuses)}
+        segmentsLabel="Status"
         searchQuery={filter.idPrefix ?? ''}
         searchPlaceholder="Search by workflow ID"
         searchAriaLabel="Filter by workflow ID prefix"
+        onSegmentChange={(value) => {
+          const next = denormalizeWorkflowStatusFilter(phoneStatusSelection(value, statuses));
+          patch((draft) => {
+            if (next === undefined) delete draft.status;
+            else draft.status = next;
+          });
+        }}
         {onSearchChange}
         {appliedFilters}
         {onFacetChange}
@@ -258,26 +219,81 @@
             : [{ type: 'custom' as const, key: 'type', label: 'Type', control: typeControl }]),
           { type: 'custom', key: 'tags', label: 'Tags', control: tagsControl },
           { type: 'custom', key: 'created', label: 'Created', control: createdControl },
+          {
+            type: 'custom',
+            key: 'attributes',
+            label: 'Search attributes',
+            control: attributesControl,
+          },
+          ...(actions === undefined
+            ? []
+            : [
+                {
+                  type: 'custom' as const,
+                  key: 'live',
+                  label: 'Live updates',
+                  control: liveControl,
+                },
+              ]),
         ]}
       />
-
-      <div class="weft-workflow-filters__actions">
-        <button
-          type="button"
-          class="weft-workflow-filters__query-builder-toggle"
-          aria-expanded={queryBuilderOpen}
-          onclick={() => onQueryBuilderOpenChange(!queryBuilderOpen)}
-        >
-          <SlidersHorizontal aria-hidden="true" size={13} />
-          Search attributes
-          {#if activeConditionCount > 0}<span class="weft-workflow-filters__condition-count"
-              >{activeConditionCount}</span
-            >{/if}
-        </button>
-        {@render actions?.()}
+    {:else}
+      <div class="weft-workflow-filters__status-row" role="group" aria-label="Filter by status">
+        <span class="weft-workflow-filters__label" aria-hidden="true">Status</span>
+        {#each WORKFLOW_STATUS_ORDER as status (status)}
+          {@const badge = workflowStatusBadge(status)}
+          {@const pressed = statuses.includes(status)}
+          <Chip
+            mode="toggle"
+            label={badge.label}
+            variant={pressed ? badge.tone : 'neutral'}
+            density="toolbar"
+            {pressed}
+            onPressedChange={() => toggleStatus(status)}
+          />
+        {/each}
       </div>
-    </div>
-  {/if}
+    {/if}
+
+    {#if !phone}
+      <div class="weft-workflow-filters__row">
+        <FilterBar
+          class="weft-workflow-filters__bar"
+          aria-label="Workflow filters"
+          searchQuery={filter.idPrefix ?? ''}
+          searchPlaceholder="Search by workflow ID"
+          searchAriaLabel="Filter by workflow ID prefix"
+          {onSearchChange}
+          {appliedFilters}
+          {onFacetChange}
+          {onFilterRemove}
+          facets={[
+            ...(lockType
+              ? []
+              : [{ type: 'custom' as const, key: 'type', label: 'Type', control: typeControl }]),
+            { type: 'custom', key: 'tags', label: 'Tags', control: tagsControl },
+            { type: 'custom', key: 'created', label: 'Created', control: createdControl },
+          ]}
+        />
+
+        <div class="weft-workflow-filters__actions">
+          <button
+            type="button"
+            class="weft-workflow-filters__query-builder-toggle"
+            aria-expanded={queryBuilderOpen}
+            onclick={() => onQueryBuilderOpenChange(!queryBuilderOpen)}
+          >
+            <SlidersHorizontal aria-hidden="true" size={13} />
+            Search attributes
+            {#if activeConditionCount > 0}<span class="weft-workflow-filters__condition-count"
+                >{activeConditionCount}</span
+              >{/if}
+          </button>
+          {@render actions?.()}
+        </div>
+      </div>
+    {/if}
+  </div>
 </div>
 
 {#snippet attributesControl()}
@@ -311,7 +327,7 @@
   <TagInput
     id="weft-workflow-filter-tags"
     aria-label="Filter by tags (matches all)"
-    placeholder="Add a tag"
+    placeholder="Filter by tag"
     value={filter.tags ?? []}
     onValueChange={onTagsChange}
   />

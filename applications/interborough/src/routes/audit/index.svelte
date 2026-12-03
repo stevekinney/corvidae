@@ -540,7 +540,6 @@
               <FilterBar
                 layout="narrow"
                 class="ib-audit__filter-bar"
-                aria-label={copy.searchLabel}
                 searchVisible={false}
                 facets={phoneFacets}
                 appliedFilters={phoneApplied}

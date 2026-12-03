@@ -616,7 +616,7 @@ describe('a goal’s page', () => {
     const details = view.getByRole('complementary', { name: GOALS_COPY.detail.detailsHeading });
     const facts = within(details);
     // Flat label and value rows, with no inspector surface around them (the owner’s no-box rule).
-    const rows = [...details.querySelectorAll('dl.ib-goal__facts > .ib-goal__fact')];
+    const rows = [...details.querySelectorAll('[data-testid="goal-facts"] > div')];
     expect(details.querySelector('.cinder-inspector')).toBeNull();
     expect(rows.map((row) => row.querySelector('dt')?.textContent?.trim())).toEqual([
       'Check',
@@ -629,7 +629,7 @@ describe('a goal’s page', () => {
     expect(facts.getByText('Contains phrase "hello"')).not.toBeNull();
     expect(
       facts.getByText('contains-phrase', { selector: 'code' }).parentElement?.textContent?.trim(),
-    ).toBe('contains-phrase, version 1');
+    ).toBe('contains-phrase version 1');
     expect(facts.queryByText('Validator')).toBeNull();
     expect(facts.getByText('3 attempts')).not.toBeNull();
     expect(frameState(view.container)).toBe('ready');

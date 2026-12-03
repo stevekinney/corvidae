@@ -168,7 +168,7 @@ describe('the context meter in the page’s words', () => {
     const totalElement = await findByTestId('context-window-total');
     const total = totalElement.textContent?.trim();
     expect(total).toBe('Used in total: 118,400 tokens, $0.31');
-    expect(total).not.toContain('·');
+    expect(total).not.toContain(String.fromCodePoint(0xb7));
   });
 
   test('draws its track with the contrast rule, so an empty window still reads as a meter in both themes (18c)', async () => {

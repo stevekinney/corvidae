@@ -299,6 +299,27 @@
       justify-self: end;
     }
 
+    /* The title is centred on the switch's line, and the line is as tall as the title: under a
+       coarse pointer the switch's hit area is taller than the title, so its block margin gives the
+       difference back, and the description follows the title without a gap. */
+    .cinder-form-field.cinder-setting-row__field:has(> .cinder-toggle) > .cinder-form-field__label,
+    .cinder-form-field.cinder-setting-row__field:has(> .cinder-toggle)
+      > .cinder-form-field__label-row {
+      align-self: center;
+    }
+
+    @media (any-pointer: coarse) {
+      .cinder-form-field.cinder-setting-row__field:has(> .cinder-toggle) > .cinder-toggle {
+        margin-block: calc(
+          (
+              var(--cinder-text-base) * var(--cinder-leading-normal) -
+                var(--cinder-touch-target-min)
+            ) /
+            2
+        );
+      }
+    }
+
     /* The row gap spaces the lines now, so they add none of their own. */
     .cinder-setting-row__field .cinder-form-field__description,
     .cinder-setting-row__field .cinder-form-field__note,

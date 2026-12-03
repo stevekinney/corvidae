@@ -227,6 +227,13 @@
   margin-inline: calc(-1 * var(--cinder-space-2));
 }
 
+/* A docked question stands on the dock's own edges, which are the message column's: no inset of its
+ * own at any width (a 14px one put its words off the messages' left edge). The gap above it is the
+ * dock's, one ordinary message gap. */
+.weft-chat-question[data-docked] {
+  padding: 0;
+}
+
 /* The hint leads the row and the quiet Reply in chat button ends it, under Answer. */
 .weft-chat-question__footer {
   display: flex;
@@ -238,6 +245,12 @@
 
 .weft-chat-question__footer > :last-child:not(:first-child) {
   margin-inline-start: auto;
+}
+
+/* The quiet button's text ends on the answer field's right edge: the button's own inline padding is
+ * pulled back, as its hit area is a pseudo-element that takes no layout. */
+.weft-chat-question__footer > button:last-child {
+  margin-inline-end: calc(-1 * var(--cinder-button-padding-x-sm));
 }
 
 .weft-chat-question__footer:has(> :only-child) {

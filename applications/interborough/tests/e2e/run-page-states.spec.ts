@@ -20,6 +20,7 @@ import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-set
 import { SAMPLE_NOW, SAMPLE_TIME_ZONE } from '~/fixtures/sample-now.ts';
 import { readSampleWorldRecords } from '~/fixtures/sample-world-records.ts';
 import { designReviewCaptureDirectory } from '~/scripts/environment-configuration.ts';
+import { WORKFLOW_COPY } from '~/src/application/copy/workflows.ts';
 import { logLine } from '~/src/routes/workflows/runs/run-log-cases.test-support.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { E2E_SHOWCASE_URL } from './e2e-constants.ts';
@@ -340,7 +341,9 @@ test.describe('/workflows/:workflow/run — Run Again keeps Start run by the fin
       const start = setup.getByRole('button', { name: 'Start run' });
       await expect(start).toBeEnabled();
 
-      await expect(setup.getByRole('group', { name: 'When to run' })).toBeVisible();
+      await expect(
+        setup.getByRole('group', { name: WORKFLOW_COPY.runSetup.whenLabel }),
+      ).toBeVisible();
       const { startBox, fieldsBox } = await readBoxes(page, {
         startBox: start,
         fieldsBox: setup.getByTestId('run-setup-fields'),

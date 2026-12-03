@@ -198,9 +198,10 @@ for (const width of WIDTHS) {
     const main = page.locator('main');
     await choose(page, /Chat with an agent/);
 
-    // The closed field shows the name and its description on two lines.
+    // The closed field shows the name on one line, as tall as its siblings: the description is in
+    // the open list, where it wraps, and never clipped to a stub inside the field.
     await expect(workflowField(page)).toContainText('Chat with an agent');
-    await expect(workflowField(page)).toContainText(
+    await expect(workflowField(page)).not.toContainText(
       'Send a message to an agent each time it runs.',
     );
     await expect(main.getByRole('heading', { level: 2 })).toHaveText([

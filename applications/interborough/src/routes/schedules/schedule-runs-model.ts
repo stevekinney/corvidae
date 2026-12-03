@@ -151,7 +151,7 @@ export type MissedRow = {
 export type MissedBand = {
   /** "Missed 4 times since Oct 30". */
   readonly title: string;
-  /** "Interborough was off". */
+  /** "while Interborough was off": the rest of the band's sentence. */
   readonly detail: string;
   readonly rows: readonly MissedRow[];
   /** The newest and the oldest fire the band holds, which place it among the rows around it. */
@@ -170,7 +170,9 @@ export function missedBand(missed: readonly MissedFire[], now: number): MissedBa
   const newest = sorted[0]?.occurrence ?? now;
   const oldest = sorted.at(-1)?.occurrence ?? now;
   const count = sorted.reduce((sum, fire) => sum + fire.count, 0);
-  const reasons = [...new Set(sorted.map((fire) => reasonOf(fire.reason)))];
+  const reasons = [
+    ...new Set(sorted.map((fire) => SCHEDULE_COPY.detail.runs.missedBecause[fire.reason])),
+  ];
   return {
     title: SCHEDULE_COPY.detail.runs.missedTitle(
       count,

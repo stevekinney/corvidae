@@ -16,7 +16,6 @@
     Button,
     CopyableValue,
     DescriptionList,
-    EmptyState,
     SectionHeading,
     Toggle,
   } from '@lostgradient/cinder';
@@ -174,6 +173,8 @@
         <Toggle
           id={`plugin-enabled-${name}`}
           label={enabled ? copy.enabled : copy.disabled}
+          // hidden-label-allowed: the list badge and the switch's position already say whether it is on
+          labelVisible={false}
           checked={enabled}
           disabled={locked}
           pending={checking}
@@ -268,17 +269,17 @@
     </section>
   {/if}
 
-  {#if inUse !== undefined}
-    <p class="ib-plugin__in-use" data-testid="plugin-in-use">
-      {inUse}
-    </p>
-  {:else if running}
-    <EmptyState
-      kind="first-use"
-      headingLevel={4}
-      title={copy.inUse.nothing(title)}
-      data-testid="plugin-in-use"
-    />
+  {#if inUse !== undefined || running}
+    <section class="ib-plugin__section" data-testid="plugin-usage">
+      <SectionHeading level={4} title={copy.sections.usage} />
+      {#if inUse !== undefined}
+        <p class="ib-plugin__in-use" data-testid="plugin-in-use">
+          {inUse}
+        </p>
+      {:else}
+        <p class="ib-plugin__note" data-testid="plugin-in-use">{copy.inUse.nothing(title)}</p>
+      {/if}
+    </section>
   {/if}
 </article>
 
@@ -361,6 +362,12 @@
 
   .ib-plugin__holding {
     color: var(--cinder-text-muted);
+  }
+
+  /* A label sits level with the first line of its value, not the middle of a value that wraps over
+     several lines ("Panels" beside a list of seven). */
+  .ib-plugin :global([data-cinder-variant='fields'] > *) {
+    align-items: start;
   }
 
   .ib-plugin__section {

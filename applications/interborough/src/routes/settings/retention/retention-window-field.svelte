@@ -114,6 +114,7 @@
       label={DATA_RETENTION_COPY.retention.choiceLabel(name)}
       labelVisible={false}
       value={choice}
+      fullWidth
       {disabled}
       onValueChange={choose}
     >
@@ -129,7 +130,9 @@
         value={shown}
         {disabled}
         aria-invalid={invalid}
-        adornment={DATA_RETENTION_COPY.retention.days}
+        adornment={shown === 1
+          ? DATA_RETENTION_COPY.retention.day
+          : DATA_RETENTION_COPY.retention.days}
         onValueChange={type}
       />
     </div>
@@ -137,17 +140,22 @@
 </div>
 
 <style>
+  /* One column for every row: the choice and the days field under it take the column's whole width,
+     so every row's controls share a left and a right edge, and the right edge is the card's inner
+     edge. The cap keeps a stacked row on a phone at the same width, start-aligned. */
   .ib-retention-field {
     display: flex;
-    flex-wrap: wrap;
+    flex-direction: column;
     gap: var(--cinder-space-2);
-    align-items: center;
-    /* Start-aligned, so every row's first control sits on the column's one left edge. */
-    justify-content: flex-start;
+    align-items: stretch;
+    inline-size: 100%;
+    max-inline-size: 16rem;
+    min-inline-size: 0;
   }
 
   .ib-retention-field__days {
-    /* Wide enough for the longest value the field accepts, or one it refuses (9,999), beside the unit and the stepper. */
-    inline-size: 12rem;
+    /* The segmented control's width, so the stepper shares both its edges. */
+    inline-size: 100%;
+    min-inline-size: 0;
   }
 </style>

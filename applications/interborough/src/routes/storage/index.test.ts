@@ -129,10 +129,9 @@ describe('the key table', () => {
     expect(count.closest('table, tfoot, tbody, [role="table"]')).toBeNull();
     expect(table.textContent).not.toMatch(/\d+ keys?\b/);
     const row = rowOf(view, 'app:config');
-    // The key is cut in the middle by Cinder's Text (its pieces are measured in a real browser).
-    expect(row.querySelector('[data-cinder-truncate="middle"]')?.textContent).toContain('config');
     const cells = [...row.querySelectorAll('th, td')].map((cell) => cell.textContent?.trim());
-    expect(cells.some((cell) => cell?.includes('app:config'))).toBe(false);
+    expect(cells).toContain('config');
+    expect(cells).not.toContain('app:config');
   });
 
   test('lists every key with its group and size, and says how many it holds', async () => {

@@ -203,7 +203,9 @@ describe('the Chats tab', () => {
     // The header says "No chats yet" from the agent's counts before the tab's own read lands, so
     // wait for the tab's empty state itself; once it shows, the header does not say it again.
     await findByText('Chats with Researcher appear here, newest first.');
-    await waitFor(() => expect(container.querySelector('[data-testid="agent-status"]')).toBeNull());
+    await waitFor(() =>
+      expect(container.querySelector('[data-testid="agent-status"]')?.outerHTML ?? null).toBeNull(),
+    );
 
     expect(container.querySelector('[data-cinder-kind="first-use"]')).not.toBeNull();
     expect(container.querySelector('[role="status"]')).toBeNull();

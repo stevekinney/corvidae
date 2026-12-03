@@ -17,19 +17,19 @@
    * the *Schedule* list's grid (`Weft UI.dc.html` line ~931); the
    * `.dc.html` markup is PROJECT-BRIEF's pixel-fidelity source of truth.
    * `<colgroup>` + `table-layout:fixed` reproduces the same fixed/flexible
-   * column split for a real `<table>` (Tags is the flexible column). The
-   * table fits its container at every width (Cinder's `fit`, row 16c): a
-   * column whose content never wraps (a status badge with its icon, a
-   * shortened ID with its copy button, a time) is a fixed rem width that holds
-   * it, so the ID is never cut a second time; Revision holds a shortened
-   * revision (the repeated `sha256:` prefix dropped) on one line, and its
-   * comparison badge ends with an ellipsis beside its own tooltip. One Updated
-   * column carries the run's age and, in its time's title and for assistive
-   * technology, when it was created. Type takes all the width the fixed
-   * columns leave, with the run's tags as its second line (small badges that
-   * wrap, each cut at the cell's width), so Type and its tags are never
-   * crushed to a few characters at 768px; each ends a long value with an
-   * ellipsis.
+   * column split for a real `<table>` (Type is the flexible column). The
+   * table fits its container at every width (Cinder's `fit`), and below its
+   * stack width each row stacks as flat lines: the workflow's name leads (the
+   * row header, a link to the run), its status and age follow, and the run
+   * identifier and revision come after as labelled lines. The name is the row's
+   * primary text in the normal face; the run identifier is secondary monospace
+   * text shown whole and broken only after its separators (a `<wbr>` after
+   * each), never cut in the middle. Tags are small chips under the name that
+   * show whole and wrap. Revision holds a shortened revision (the repeated
+   * `sha256:` prefix dropped) on one line, and its comparison badge ends with
+   * an ellipsis beside its own tooltip. One Updated column carries the run's
+   * age and, in its time's title and for assistive technology, when it was
+   * created.
    *
    * No column is sortable: weft's list order is server-fixed
    * (`createdAt desc, id asc` — plan Ground Truth), so there is no sort
@@ -82,8 +82,6 @@
       string,
       Extract<NonNullable<WorkflowFileRun['origin']>, { kind: 'agent-run' }>
     >;
-    /** Health Runs uses Cinder's phone card layout; scoped workflow runs retain their table floor. */
-    stackTable?: boolean;
   }
 
   let {
@@ -93,8 +91,12 @@
     recentlyChangedIds,
     revisionComparison,
     workflowOrigins,
-    stackTable = false,
   }: WorkflowTableProps = $props();
+
+  /** A run identifier in the pieces a line may break between: each ends at a separator. */
+  function identifierParts(identifier: string): string[] {
+    return identifier.split(/(?<=[-_:./])/);
+  }
 
   const selectionEnabled = $derived(selectedIds !== undefined);
   const allSelected = $derived(
@@ -117,27 +119,21 @@
   }
 </script>
 
-<!-- Health Runs stacks through Cinder at phone width; scoped workflow runs retain their table floor. -->
-<Table
-  caption="Workflows"
-  selectable={selectionEnabled}
-  fit
-  {...stackTable ? {} : { stackBelow: false }}
-  class={`weft-workflows-table${stackTable ? '' : ' weft-workflows-table--with-floor'}`}
->
+<!-- Below its stack width the table stacks as flat rows (Cinder's `fit`): the name is the title. -->
+<Table caption="Workflows" selectable={selectionEnabled} fit class="weft-workflows-table">
   <colgroup>
     {#if selectionEnabled}<col style="width: 36px" />{/if}
     <col style="width: 7rem" />
-    <col style="width: 10.25rem" />
     <col />
+    <col style="width: 10.25rem" />
     <col style="width: 6.625rem" />
     <col style="width: 6rem" />
   </colgroup>
   <Table.Header {allSelected} {someSelected} onSelectAll={toggleAll}>
     <Table.Row>
       <Table.HeaderCell label="Status">Status</Table.HeaderCell>
-      <Table.HeaderCell label="Workflow ID">Workflow ID</Table.HeaderCell>
       <Table.HeaderCell label="Type">Type</Table.HeaderCell>
+      <Table.HeaderCell label="Workflow ID">Workflow ID</Table.HeaderCell>
       <Table.HeaderCell label="Revision">Revision</Table.HeaderCell>
       <Table.HeaderCell label="Updated" align="right">Updated</Table.HeaderCell>
     </Table.Row>
@@ -146,6 +142,7 @@
     {#each rows as row (row.id)}
       {@const selected = selectedIds?.has(row.id) ?? false}
       {@const workflowOrigin = workflowOrigins?.get(row.id)}
+      {@const tags = (row.tags ?? []).filter((tag) => tag !== 'origin:agent-run')}
       <Table.Row
         {...recentlyChangedIds?.has(row.id) ? { class: 'weft-workflows-table__row--recent' } : {}}
         {...selectionEnabled
@@ -156,21 +153,29 @@
             }
           : {}}
       >
-        <Table.Cell>
+        <Table.Cell stack="status">
           <StatusLabel word={workflowRunStatusWord(row.status)} />
         </Table.Cell>
-        <Table.Cell as="th" clamp={false} class="weft-workflows-table__run-identity">
+        <Table.Cell as="th" clamp={false} class="weft-workflows-table__run-name">
+          <a
+            class="weft-workflows-table__run-link"
+            href={router.href(workflowRunPath(row.type, row.id))}>{row.type}</a
+          >
+          {#if tags.length > 0}
+            <span class="weft-workflows-table__tags">
+              {#each tags as tag (tag)}
+                <span class="weft-workflows-table__tag">{tag}</span>
+              {/each}
+            </span>
+          {/if}
+        </Table.Cell>
+        <Table.Cell>
           <span class="weft-workflows-table__id-cell">
             <span class="weft-workflows-table__id-line">
-              <Tooltip text={row.id} placement="top">
-                <a
-                  class="weft-workflows-table__id-link"
-                  href={router.href(workflowRunPath(row.type, row.id))}
-                >
-                  <code>{truncateId(row.id)}</code>
-                </a>
-              </Tooltip>
-              <CopyButton value={row.id} label={`Copy workflow ID ${truncateId(row.id)}`} />
+              <code class="weft-workflows-table__id"
+                >{#each identifierParts(row.id) as part, index (index)}{part}<wbr />{/each}</code
+              >
+              <CopyButton value={row.id} label={`Copy workflow ID ${row.id}`} />
             </span>
             {#if workflowOrigin !== undefined}
               <span class="weft-workflows-table__origin">
@@ -183,21 +188,6 @@
               </span>
             {/if}
           </span>
-        </Table.Cell>
-        <Table.Cell truncate>
-          {row.type}
-          {#snippet detail()}
-            {@const tags = (row.tags ?? []).filter((tag) => tag !== 'origin:agent-run')}
-            {#if tags.length > 0}
-              <span class="weft-workflows-table__tags">
-                {#each tags as tag (tag)}
-                  <span class="weft-workflows-table__tag" title={tag}>
-                    <Badge variant="neutral" size="xs" truncate>{tag}</Badge>
-                  </span>
-                {/each}
-              </span>
-            {/if}
-          {/snippet}
         </Table.Cell>
         <Table.Cell>
           {#if row.revision !== undefined}
@@ -219,7 +209,7 @@
             <Badge variant="neutral" size="xs">Unpinned</Badge>
           {/if}
         </Table.Cell>
-        <Table.Cell align="right">
+        <Table.Cell align="right" stack="end">
           <span
             class="weft-workflows-table__time"
             title={`Updated ${new Date(row.updatedAt).toISOString()}. Created ${new Date(row.createdAt).toISOString()}.`}

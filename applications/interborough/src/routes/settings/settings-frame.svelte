@@ -41,6 +41,7 @@
   import { faultAdvisingRetry, faultTreatment } from '~/src/lib/faults.ts';
   import { queryKeys } from '~/src/lib/query.ts';
   import SettingsSectionNav from './settings-section-nav.svelte';
+  import SettingsStaticRestartNotice from './settings-static-restart-notice.svelte';
   import { SettingsFollower } from './settings-follower.ts';
   import { SettingsReader } from './settings-reader.ts';
 
@@ -51,11 +52,6 @@
     intro: string;
     /** Names the page for tests and the responsive specification. */
     page: string;
-    /**
-     * How wide the section's column is. `default` is the reading width every section shares (46rem).
-     * `wide` is for a section that draws a list beside a detail (64rem).
-     */
-    measure?: 'default' | 'wide';
     documentPath?: string | undefined;
     headingId?: string;
     staticState?: 'loading' | 'ready' | 'error';
@@ -74,17 +70,8 @@
   type FrameProps = FrameHeading &
     ({ body: SettingsBody; staticBody?: never } | { body?: never; staticBody: Snippet });
 
-  let {
-    title,
-    intro,
-    page,
-    measure = 'default',
-    body,
-    staticBody,
-    documentPath,
-    headingId,
-    staticState,
-  }: FrameProps = $props();
+  let { title, intro, page, body, staticBody, documentPath, headingId, staticState }: FrameProps =
+    $props();
 
   /** Whether the section navigation sits beside the content: 640px and wider. */
   const wide = new MediaQuery('(min-width: 40rem)', true);
@@ -184,9 +171,13 @@
   data-page={page}
   data-view={staticBody === undefined ? undefined : 'settings'}
   data-state={staticState}
-  data-measure={measure === 'wide' ? 'wide' : undefined}
 >
   <div class="weft-settings__nav"><SettingsSectionNav {documentPath} /></div>
+  {#if staticBody !== undefined}
+    <!-- A section that reads no settings of its own still shows the restart notice, in the place
+         every other section's body puts it, so the notice shows on every tab. -->
+    <SettingsStaticRestartNotice />
+  {/if}
   <div class="weft-settings__title-area">
     {#if wide.current}
       <PageHeader
@@ -272,41 +263,22 @@
   .weft-settings {
     /* One reading width for every section, so the column ends at the same edge on each of them. */
     --ib-settings-content-width: 46rem;
-    /* The measure the heading area and the content share. The Plugins page is a list beside a
-       detail, so it takes a wider one: below the cap the column is the room the shell leaves, and
-       the detail pane's content box reaches the 30rem at which a setting row sits side by side
-       (about 52rem at 1280px, less the 17.5rem list, the pane's own inset and the divider). */
+    /* The measure the heading area, the restart notice and the content share. */
     --ib-settings-measure: var(--ib-settings-content-width);
+    --ib-settings-banner-measure: var(--ib-settings-measure);
     display: grid;
     grid-template-columns: 170px minmax(0, 1fr);
+    /* The navigation spans every row and the restart notice sits in the content column, so a
+       pending restart moves the content down and never the navigation: it stays at one height on
+       every tab, with or without the notice. */
     grid-template-areas:
-      'banner banner'
+      'nav banner'
       'nav header'
       'nav content';
     grid-template-rows: auto auto 1fr;
     column-gap: var(--cinder-space-8);
     row-gap: 0;
     align-items: start;
-  }
-
-  /* A section asks for the wide measure with the frame's `measure` property; the frame does not know
-     a section by name. */
-  .weft-settings[data-measure='wide'] {
-    --ib-settings-measure: 64rem;
-  }
-
-  /* On desktop the restart notice shares the heading edge and the one reading width every section
-     shares, even above a wide section (Plugins), so the notice ends at the same edge on each
-     section. At intermediate widths, the full grid gives the notice and its actions space to wrap
-     above the navigation. */
-  @media (min-width: 80rem) {
-    .weft-settings {
-      --ib-settings-banner-measure: var(--ib-settings-content-width);
-      grid-template-areas:
-        '. banner'
-        'nav header'
-        'nav content';
-    }
   }
 
   .weft-settings__nav {

@@ -89,7 +89,7 @@ describe('the Agent2Agent section', () => {
       within(group)
         .getAllByRole('heading', { level: 2 })
         .map((heading) => heading.textContent),
-    ).toEqual(['Agent2Agent', 'Recent calls']);
+    ).toEqual(['Recent calls']);
     expect(
       [...group.querySelectorAll<HTMLElement>('[data-setting]')].map(
         (entry) => entry.dataset['setting'],

@@ -573,9 +573,14 @@ describe('an agent-authored type', () => {
     // The cadence is a clock time in the viewer's zone, so the hour is whatever zone the test runs in.
     expect(starts).toMatch(
       new RegExp(
-        `^Starts every day at \\d{1,2}:\\d{2} [AP]M.*, ${WORKFLOW_COPY.page.header.startYourself}, ${WORKFLOW_COPY.page.header.runsAs('Writer')}$`,
+        `^Starts every day at \\d{1,2}:\\d{2} [AP]M.* ${WORKFLOW_COPY.page.header.startYourself} ${WORKFLOW_COPY.page.header.runsAs('Writer')}$`,
       ),
     );
+    // Each fact stands on a line of its own, with no comma run-on between them.
+    expect(starts).not.toContain(',');
+    expect(
+      testId(root, 'workflow-line-starts')?.querySelectorAll('.ib-workflow-line__part'),
+    ).toHaveLength(3);
     // The steps are numbered rows with a title, a kind line, and what the step does.
     const steps = [...(testId(root, 'workflow-steps')?.querySelectorAll('li') ?? [])];
     expect(steps.map((step) => step.textContent)).toEqual([

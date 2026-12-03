@@ -337,10 +337,14 @@ describe('the builder', () => {
     await waitFor(() => expect(field(container, 'workflow-builder-title')).toBeTruthy());
   }
 
-  /** A phone's builder is read-only: its title, ID and description are plain text, not boxes. */
-  async function readyReadOnly(container: HTMLElement): Promise<void> {
+  /** A phone cannot make a workflow, so it shows the state that says so instead of the builder. */
+  async function readyOnPhone(container: HTMLElement): Promise<void> {
     await waitFor(() =>
-      expect(container.querySelector('[data-testid="workflow-builder-id-line"]')).toBeTruthy(),
+      expect(
+        [...container.querySelectorAll('h2')].some(
+          (heading) => heading.textContent?.trim() === WORKFLOW_COPY.creator.onPhone.title,
+        ),
+      ).toBe(true),
     );
   }
 
@@ -977,83 +981,46 @@ describe('the builder', () => {
     await waitFor(() => expect(router.pathname).toBe('/workflows/refund'));
   });
 
-  test('says the builder is read-only in the phone heading while tabs stay full width', async () => {
+  test('shows only the empty state on a phone: a title, one sentence and a way back, with no form and no placeholder values', async () => {
     phone();
     const { container } = open();
-    await readyReadOnly(container);
-    const readOnly = container.querySelector('.cinder-page-header__description');
-    expect(readOnly?.textContent).toBe(BUILDER.readOnlyOnScreen);
-    // The top of the form is plain text, with no empty boxes to type into, and nothing to save.
-    expect(container.querySelector('.weft-workflow-builder__facts')).toBeTruthy();
-    expect(container.querySelector('#workflow-builder-title')).toBeNull();
-    expect(container.querySelector('#workflow-builder-name')).toBeNull();
-    expect(container.querySelector('#workflow-builder-description')).toBeNull();
-    expect(container.querySelector('.weft-workflow-builder__actions')).toBeNull();
-    expect(readOnly?.closest('[role="tablist"]')).toBeNull();
-    expect(container.querySelector('.weft-workflow-builder__read-only')).toBeNull();
-    expect(container.querySelector('[data-testid="workflow-builder-phone"]')).toBeNull();
-    expect(container.querySelector('.weft-workflow-builder__body')?.hasAttribute('inert')).toBe(
-      true,
+    await readyOnPhone(container);
+    const onPhone = WORKFLOW_COPY.creator.onPhone;
+    expect(container.textContent).toContain(onPhone.description);
+    const back = [...container.querySelectorAll('a')].find(
+      (link) => link.textContent?.trim() === onPhone.action,
     );
-    const buttonLabels = [...container.querySelectorAll('button')].map((button) =>
-      button.textContent?.trim(),
-    );
-    expect(buttonLabels).not.toContain(BUILDER.addField);
-    // Design correction 2, N3: the fields are visibly inert (no prompts), and there is no Save.
-    expect(
-      container.querySelector('.weft-workflow-builder__body')?.hasAttribute('data-read-only'),
-    ).toBe(true);
-    expect(
-      [...container.querySelectorAll('button')].some(
-        (candidate) => candidate.textContent?.trim() === WORKFLOW_COPY.creator.saveAction,
-      ),
-    ).toBe(false);
-    // What cannot be used is not drawn: no add, move or remove, only the steps themselves.
-    expect(container.querySelector('#workflow-builder-add')).toBeNull();
-    // Nor the empty band its wrapper would leave.
-    expect(container.querySelector('.weft-step-list__add')).toBeNull();
-    expect(container.querySelector('.weft-step-list__actions')).toBeNull();
-    expect(container.querySelector('[aria-label^="Remove"]')).toBeNull();
-    expect(container.querySelector('[data-step-kind]')).toBeTruthy();
-    await openJson(container);
-    expect(container.querySelector('.weft-workflow-builder__json')?.hasAttribute('inert')).toBe(
-      true,
-    );
-    expect(container.querySelector('.cinder-page-header__description')?.textContent).toBe(
-      BUILDER.readOnlyOnScreen,
-    );
+    expect(back?.getAttribute('href')).toBe('/workflows');
+    // The page says it once: no header sentence, and nothing to type into or to read as unset.
+    expect(container.querySelector('.cinder-page-header__description')).toBeNull();
+    expect(container.querySelector('[data-testid="workflow-builder"]')).toBeNull();
+    expect(container.querySelector('input, textarea, select, [role="tab"]')).toBeNull();
+    expect(container.textContent).not.toContain(BUILDER.readOnlyEmpty.title);
+    expect(container.textContent).not.toContain(BUILDER.readOnlyEmpty.id);
+    expect(container.textContent).not.toContain(BUILDER.readOnlyOnScreen);
   });
 
-  test('keeps a seeded custom ID read-only on a phone without an inert Change or Reset ID action', async () => {
+  test('keeps what was typed when the window narrows to a phone and returns to the builder', async () => {
     const resize = phone(false);
     const { container } = open();
     await ready(container);
     await fireEvent.input(field(container, 'workflow-builder-title'), {
       target: { value: 'Morning Briefing' },
     });
-    await fireEvent.click(button(container, BUILDER.idChange));
-    await fireEvent.input(field(container, 'workflow-builder-name'), {
-      target: { value: 'custom-briefing' },
-    });
 
     resize(true);
-    await waitFor(() =>
-      expect(container.querySelector('.cinder-page-header__description')?.textContent).toBe(
-        BUILDER.readOnlyOnScreen,
-      ),
-    );
+    await readyOnPhone(container);
+    expect(container.querySelector('[data-testid="workflow-builder"]')).toBeNull();
 
-    const line = container.querySelector('[data-testid="workflow-builder-id-line"]');
-    expect(line?.textContent).toContain('custom-briefing');
-    expect(line?.querySelector('button')).toBeNull();
-    expect(container.querySelector('#workflow-builder-name')).toBeNull();
-    expect(container.querySelector('[aria-label="Reset ID"]')).toBeNull();
+    resize(false);
+    await ready(container);
+    expect(field(container, 'workflow-builder-title').value).toBe('Morning Briefing');
   });
 
-  test('COR-2432: ⌘Enter creates nothing below 640 pixels, where the builder is read-only', async () => {
+  test('COR-2432: ⌘Enter creates nothing below 640 pixels, where a workflow cannot be made', async () => {
     phone();
     const { container } = open(listed('demo:assistant'));
-    await readyReadOnly(container);
+    await readyOnPhone(container);
     shortcuts.handleKey(
       { key: 'Enter', metaKey: true, ctrlKey: false, altKey: false, editable: true },
       { routePattern: '/workflows/new', regions: [] },

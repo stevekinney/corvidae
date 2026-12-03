@@ -309,6 +309,15 @@
   display: inline;
 }
 
+/* A line of whole clauses puts each fact on a short line of its own, each starting with a capital. */
+.ib-workflow__line[data-stacked] .ib-workflow-line__part {
+  display: block;
+}
+
+.ib-workflow__line[data-stacked] .ib-workflow-line__part::first-letter {
+  text-transform: uppercase;
+}
+
 .ib-workflow__line code {
   font-family: var(--cinder-font-mono);
 }

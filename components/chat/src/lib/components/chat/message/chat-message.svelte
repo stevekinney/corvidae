@@ -57,6 +57,11 @@
      */
     asking?: boolean;
     /**
+     * Whether the next message of the conversation was written in the same minute, so that one
+     * carries the time and this one draws none: the time is said once. Default `false`.
+     */
+    timeShared?: boolean;
+    /**
      * Which part of a message this renders, for a turn the container draws in two places. A
      * stopped or failed turn that said only what it was doing sits its step row between the two:
      * `'body'` is the text alone, and `'outcome'` the notice, the line under it and the run's notes.
@@ -306,6 +311,7 @@
     presentation = 'default',
     narration = false,
     asking = false,
+    timeShared = false,
     section = 'whole',
     notSent,
     notSentOpen = $bindable(false),
@@ -654,7 +660,9 @@
   const endsInTerminalPunctuation = $derived(/[.!?…。！？][\s"'”’)\]*_`~]*$/u.test(textContent));
   const messageDirection = $derived(/[\u0590-\u08ff]/u.test(textContent) ? 'rtl' : 'ltr');
   const roleLabel = $derived(getMessageRoleLabel(message));
-  const formattedCreatedAt = $derived(formatMessageTimestamp(message.createdAt));
+  const formattedCreatedAt = $derived(
+    timeShared ? undefined : formatMessageTimestamp(message.createdAt),
+  );
   const createdAtValue = $derived(
     typeof message.createdAt === 'string' && formattedCreatedAt ? message.createdAt : undefined,
   );
@@ -2409,27 +2417,25 @@
     order: 1;
   }
 
-  /* In a narrow chat the whole line cannot fit on one row, so it wraps on purpose instead of
-   * wherever the width runs out: the icons (Copy, Quote, Regenerate) share the first row and the
-   * words (the host's model, Reply details, Branch) the second, so no item is left alone at a
-   * ragged end. A line with no words keeps its one row. */
+  /* In a narrow chat an assistant's line is one left-aligned group that wraps where the width runs
+   * out: the time and the actions are items of the line itself (the actions' own box is dropped), so
+   * a wrapped row starts on the message's left edge and no item hangs at a ragged indent under a
+   * sibling box. The host's Branch still follows Quote and Regenerate by its `order`. */
   @container (max-width: 480px) {
-    .chat-message-line-actions
-      > :global(
-        :not(.chat-message-copy, .chat-message-quote-button, .chat-message-regenerate-button)
-      ) {
-      order: 1;
+    .chat-message-wrapper:not([data-role='user']) .chat-message-line-actions {
+      display: contents;
     }
+  }
 
-    .chat-message-line-actions:has(
-        > :global(
-          :not(.chat-message-copy, .chat-message-quote-button, .chat-message-regenerate-button)
-        )
-      )::after {
-      content: '';
-      order: 0;
-      flex: 0 0 100%;
-      block-size: 0;
+  @container (max-width: 480px) {
+    @media (any-pointer: coarse) {
+      .chat-message-wrapper:not([data-role='user']) .chat-message-line {
+        column-gap: var(--cinder-space-3);
+      }
+
+      .chat-message-wrapper:not([data-role='user']) .chat-message-line-actions > :global(*) {
+        pointer-events: auto;
+      }
     }
   }
 

@@ -43,6 +43,7 @@ export const DATA_RETENTION_COPY = {
     heading: 'Retention',
     keepForever: 'Keep forever',
     deleteAfter: 'Delete after',
+    day: 'day',
     days: 'days',
     /** The accessible name of a row's choice between keeping and deleting. */
     choiceLabel: (name: string): string => `${name}: how long to keep`,

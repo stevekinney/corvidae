@@ -148,6 +148,12 @@
     min-inline-size: 0;
   }
 
+  /* A row's text action ends at the card's normal inline padding, the 16px its text starts at; a
+     row's own end padding is half that, which set Connect 8px from the edge. */
+  .ib-providers__group :global([data-provider] > div:last-child) {
+    padding-inline-end: var(--cinder-space-4);
+  }
+
   .ib-providers__alert {
     margin: 0;
     color: var(--cinder-text-muted);

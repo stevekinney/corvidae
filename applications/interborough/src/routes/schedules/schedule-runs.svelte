@@ -22,7 +22,7 @@
     Timeline,
     type TimelineEntry,
   } from '@lostgradient/cinder';
-  import { Clock, SkipForward, Undo2 } from '@lucide/svelte';
+  import { SkipForward, Undo2 } from '@lucide/svelte';
   import type { ScheduleSummary } from '@lostgradient/weft';
   import { createQueries, createQuery } from '@tanstack/svelte-query';
 
@@ -31,6 +31,7 @@
   import { getClient } from '~/src/lib/client.ts';
   import { getPrincipalStore, principalQueryScope } from '~/src/lib/scopes.svelte.ts';
   import { faultTreatment } from '~/src/lib/faults.ts';
+  import { phoneViewport } from '~/src/lib/phone-viewport.svelte.ts';
   import { router } from '~/src/lib/router.svelte.ts';
   import { browserTimeZone } from './cadence.ts';
   import FaultBanner from './fault-banner.svelte';
@@ -135,6 +136,7 @@
   });
 
   let bandOpen = $state(false);
+  const phone = $derived(phoneViewport.current);
 
   const iso = (at: number): string => new Date(at).toISOString();
   const upcomingById = $derived(
@@ -190,7 +192,9 @@
         datetime: iso(band.newest),
         timestamp: band.title,
         title: band.title,
-        detail: band.detail,
+        // The band is one line, so on a phone the reason would be cut to a stub beside "Show each":
+        // the reason waits in each missed fire the band opens to.
+        ...(phone ? {} : { detail: band.detail }),
         expandLabel: copy.showEach,
         collapseLabel: copy.hide,
         expanded: bandOpen,
@@ -264,9 +268,6 @@
     treatment={{ ...faultTreatment(missed.error), message: SCHEDULE_COPY.detail.missedFailed }}
     onRetry={() => void missed.refetch()}
   />
-{/if}
-{#if !active}
-  <p class="ib-records__muted" data-testid="schedule-no-upcoming">{copy.pausedNote}</p>
 {/if}
 {#if entries.length > 0}
   <Timeline
@@ -349,7 +350,5 @@
     title={copy.empty.title}
     {...emptyDescription === undefined ? {} : { description: emptyDescription }}
     headingLevel={3}
-  >
-    {#snippet icon()}<Clock />{/snippet}
-  </EmptyState>
+  />
 {/if}

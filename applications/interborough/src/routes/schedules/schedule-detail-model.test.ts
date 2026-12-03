@@ -70,10 +70,8 @@ describe('nextSummary', () => {
     expect(parts[0]?.text).toMatch(/^Next [A-Z][a-z]{2} Nov 3, .* \(in \d+ hours\)$/);
   });
 
-  test('says there is no next run while paused, and for a schedule that has none', () => {
-    expect(nextSummary(schedule(), { status: 'paused', blockers: [] }, NOW)).toEqual([
-      { text: 'No next run while paused' },
-    ]);
+  test('says nothing of a next run while paused, which the status says, and says so for a schedule that has none', () => {
+    expect(nextSummary(schedule(), { status: 'paused', blockers: [] }, NOW)).toEqual([]);
     expect(
       nextSummary(schedule({ nextFireAt: null }), { status: 'active', blockers: [] }, NOW),
     ).toEqual([{ text: 'No next run' }]);

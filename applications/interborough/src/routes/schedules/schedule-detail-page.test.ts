@@ -205,7 +205,9 @@ describe('the heading of a schedule', () => {
       ?.querySelector('.cinder-toggle-field__label');
     expect(label?.hasAttribute('data-hidden')).toBe(true);
     const summary = await findByTestId('schedule-summary');
-    expect(summary.textContent).toContain('No next run while paused');
+    // Paused is said once, by the status: the summary line only says when it last ran.
+    expect(summary.textContent).not.toContain('paused');
+    expect(summary.textContent?.trim()).toMatch(/^(Last ran|Never run)/);
   });
 });
 

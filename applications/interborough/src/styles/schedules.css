@@ -32,6 +32,12 @@
   color: var(--cinder-status-warning-text);
 }
 
+/* A phone row says each fact on a line of its own, whatever line two does around it. */
+.ib-schedule-fact,
+.ib-schedule-facts {
+  display: block;
+}
+
 /* The sentence under the heading, and the line under it that says when the schedule runs next. */
 .ib-schedule__sentence,
 .ib-schedule__summary {
@@ -404,9 +410,9 @@
  * the person, a green check and full-strength text once pressing the button will go through. */
 .ib-schedule-new__readiness {
   flex: none;
-  inline-size: 1rem;
-  block-size: 1rem;
-  margin-block-start: calc((1em * var(--cinder-leading-normal) - 1rem) / 2);
+  inline-size: var(--cinder-space-4);
+  block-size: var(--cinder-space-4);
+  margin-block-start: calc((1lh - var(--cinder-space-4)) / 2);
 }
 
 .ib-schedule-new__summary[data-ready] {
@@ -487,6 +493,8 @@
 .ib-schedule-card__row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+  /* A label with an info button is taller than its value: both sit on one centre line. */
+  align-items: center;
   gap: var(--cinder-space-3);
   padding-block: var(--cinder-space-2);
   border-block-end: 1px solid var(--cinder-border-muted);

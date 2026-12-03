@@ -1371,7 +1371,9 @@ describe('FilterBar narrow layout (rows 04l 10g)', () => {
 
     await fireEvent.click(document.querySelector('.cinder-filter-bar__menu-done')!);
     flushSync();
-    await waitFor(() => expect(document.querySelector('.cinder-filter-bar__menu')).toBeNull());
+    await waitFor(() =>
+      expect(document.querySelector('.cinder-filter-bar__menu')?.outerHTML ?? null).toBeNull(),
+    );
   });
 
   test('the Search row opens the search field', async () => {

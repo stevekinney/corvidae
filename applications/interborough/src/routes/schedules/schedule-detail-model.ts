@@ -59,7 +59,7 @@ export type SummaryPart = {
 
 /**
  * The first half of the summary line: when it runs next, and with what the viewer sees of it.
- * "Next Tue Nov 3, 3:00 AM (in 16 hours)", "No next run while paused", and for a schedule that is
+ * "Next Tue Nov 3, 3:00 AM (in 16 hours)", nothing while paused (the status says it), and for a schedule that is
  * due and will not start "Due today, 11:00 AM (in 14 minutes)" then "won't start", both in amber (row 72z).
  */
 export function nextSummary(
@@ -73,7 +73,8 @@ export function nextSummary(
    */
   stale = false,
 ): readonly SummaryPart[] {
-  if (row.status === 'paused') return [{ text: SCHEDULE_COPY.detail.summary.pausedNext }];
+  // The status already says paused, so the line says nothing of a next run.
+  if (row.status === 'paused') return [];
   if (row.status !== 'active' || schedule.nextFireAt === null) {
     return [{ text: SCHEDULE_COPY.detail.summary.noNext }];
   }

@@ -171,7 +171,7 @@ test('the Active switch turns the schedule off and on, and Run now still works w
   await toggle.click();
 
   await expect(toggle).toHaveAttribute('aria-checked', 'false');
-  await expect(page.getByText('No upcoming runs while the schedule is paused.')).toBeVisible();
+  await expect(page.locator('.cinder-page-header').getByText('Paused')).toBeVisible();
   await expect(
     page.getByTestId('schedule-runs').locator('li[data-cinder-tone="pending"]'),
   ).toHaveCount(0);

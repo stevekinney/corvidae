@@ -32,6 +32,7 @@
   } from '~/src/lib/live-source/cache-integration.ts';
   import { usePageLabel } from '~/src/application/breadcrumbs.svelte.ts';
   import { humanizeName } from '~/src/lib/plugin-presentation.ts';
+  import { phoneViewport } from '~/src/lib/phone-viewport.svelte.ts';
   import { queryKeys } from '~/src/lib/query.ts';
   import { router } from '~/src/lib/router.svelte.ts';
   import { getWorkflowFileRun, type WorkflowFileRunDetail } from '~/src/lib/workflow-files.ts';
@@ -58,8 +59,6 @@
     scopedType?: string | undefined;
     /** The enclosing page already owns the level-one heading. */
     headingLevel?: 1 | 2;
-    /** Health Run rows stack with Cinder's fitted-table layout on a phone. */
-    stackTable?: boolean;
     /** The Health frame owns the page-level connection indicator. */
     showConnectionIndicator?: boolean;
   }
@@ -67,7 +66,6 @@
   let {
     scopedType = undefined,
     headingLevel = 1,
-    stackTable = false,
     showConnectionIndicator = true,
   }: WorkflowListProps = $props();
 
@@ -283,7 +281,9 @@
     {/if}
   {/snippet}
   {#snippet snapshot()}
-    As of when this page opened{#if scopedType !== undefined}.
+    {liveController.enabled
+      ? 'New runs appear here as they start.'
+      : 'This list does not refresh on its own. Go live to see new runs as they start.'}{#if scopedType !== undefined}
       <a href={router.href(workflowTypePath(scopedType))}>Open the workflow</a>{/if}
   {/snippet}
   {#snippet headerActions()}
@@ -404,10 +404,10 @@
     {:else}
       <WorkflowTable
         {rows}
-        {stackTable}
         {workflowOrigins}
-        {selectedIds}
-        onSelectionChange={(next) => (selectedIds = next)}
+        {...phoneViewport.current
+          ? {}
+          : { selectedIds, onSelectionChange: (next: Set<string>) => (selectedIds = next) }}
         revisionComparison={revisionComparisons.compare}
       />
       {#if total > (filter.limit ?? DEFAULT_PAGE_SIZE)}
@@ -434,11 +434,10 @@
 </div>
 
 {#snippet liveToggle()}
-  {#if showConnectionIndicator}
-    <ConnectionIndicator
-      status={liveController.enabled ? liveController.status : 'closed'}
-      {...liveController.enabled ? {} : { label: 'Live off' }}
-    />
+  <!-- The button says whether it is live ("Go live" or "Live"), so the indicator draws only while it
+       is on: a "Live off" beside "Go live" would say the same fact twice. -->
+  {#if showConnectionIndicator && liveController.enabled}
+    <ConnectionIndicator status={liveController.status} />
   {/if}
   <Button
     size="sm"

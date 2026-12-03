@@ -817,6 +817,19 @@
   const lastMessageId = $derived(transcript.lastMessageId);
   const rollbackBoundaryIndex = $derived(transcript.rollbackBoundaryIndex);
   const messageIndexById = $derived(transcript.messageIndexById);
+  // A message written in the same minute as the one after it draws no time: that one says it, so
+  // the time is said once (the minute is the first 16 characters of the ISO timestamp).
+  function sharesTimeWithNext(message: Message): boolean {
+    if (typeof message.createdAt !== 'string' || message.toolCall !== undefined) return false;
+    const next = messages[(messageIndexById.get(message.id) ?? -2) + 1];
+    return (
+      next !== undefined &&
+      next.toolCall === undefined &&
+      (next.role === 'user' || next.role === 'assistant') &&
+      typeof next.createdAt === 'string' &&
+      next.createdAt.slice(0, 16) === message.createdAt.slice(0, 16)
+    );
+  }
   // Regenerate rewrites the latest answer, so only the last assistant message offers it.
   const lastAssistantMessageId = $derived(
     messages.findLast((candidate) => candidate.role === 'assistant')?.id,
@@ -2890,6 +2903,7 @@
           presentation={variant === 'transcript' ? 'transcript' : 'default'}
           narration={['narration', 'asking'].includes(assistantTextRoles.get(message.id) ?? '')}
           asking={assistantTextRoles.get(message.id) === 'asking'}
+          timeShared={sharesTimeWithNext(message)}
           section={rowPart === 'outcome'
             ? 'outcome'
             : deferredOutcomeIds.has(message.id)
@@ -4228,13 +4242,40 @@
     overflow-y: auto;
   }
 
-  /* On a wide conversation a host's docked question follows the transcript at the transcript's own
-     spacing, instead of waiting at the bottom of the surface behind an empty band: the transcript
-     takes its content's height (and still scrolls once the dock leaves it less room), and what is
-     left over falls below the dock. A narrow conversation keeps the dock at the bottom edge. */
-  @container (min-width: 40rem) {
-    .chat-container:has(.chat-host-question-dock) > .chat-timeline {
-      flex: 0 1 auto;
+  /* A host's docked question follows the transcript at one ordinary message gap, at every width,
+     instead of waiting at the bottom of the surface behind an empty band: the transcript takes its
+     content's height (and still scrolls once the dock leaves it less room), and what is left over
+     falls below the dock. While the transcript does not scroll, nothing reserves room after its
+     last row: no end padding, no end fade, and no gap before the empty trailing wrapper or the
+     sentinel; the input area's top padding supplies the one gap. */
+  .chat-container:has(.chat-host-question-dock) > .chat-timeline {
+    flex: 0 1 auto;
+  }
+
+  .chat-container:has(.chat-host-question-dock)
+    > .chat-timeline:not([data-cinder-overflows])
+    > .chat-bottom-sentinel {
+    margin-block-start: calc(-1 * var(--_cinder-chat-row-gap));
+  }
+
+  .chat-container:has(.chat-host-question-dock)
+    > .chat-timeline:not([data-cinder-overflows])
+    > .chat-trailing:empty {
+    display: none;
+  }
+
+  .chat-container:has(.chat-host-question-dock) > .chat-timeline:not([data-cinder-overflows]) {
+    --_chat-timeline-clear-end: 0px;
+    padding-block-end: 0;
+  }
+
+  .chat-input-area[data-question-docked] {
+    padding-block-start: var(--cinder-chat-message-gap);
+  }
+
+  @container (max-width: 480px) {
+    .chat-input-area[data-question-docked] {
+      padding-block-start: var(--cinder-chat-narrow-gap);
     }
   }
 

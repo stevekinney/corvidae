@@ -223,18 +223,17 @@ for (const width of [1280, 375, 320] as const) {
     };
     const description = await boxOf(state.getByText(words.description));
     const connect = await boxOf(page.getByTestId('agent-connect-provider'));
-    const blocked = await boxOf(page.getByTestId('agent-no-provider-blocked'));
     const byHand = await boxOf(state.getByText(words.byHand, { exact: true }));
     const steps = await boxOf(state.locator('ol.weft-no-provider__steps'));
 
     // Each piece sits under the one before it, with nothing beside the button.
-    const order = [description, connect, blocked, byHand, steps];
+    const order = [description, connect, byHand, steps];
     for (const [index, box] of order.entries()) {
       const next = order[index + 1];
       if (next !== undefined) expect(next.y).toBeGreaterThanOrEqual(box.y + box.height - 1);
     }
     // The content EmptyState places Connect and the setup steps at the same leading edge.
-    for (const box of [blocked, byHand, steps]) {
+    for (const box of [byHand, steps]) {
       expect(Math.abs(box.x - description.x)).toBeLessThanOrEqual(24);
     }
     const actionRow = await boxOf(state.locator('.cinder-empty-state-action'));
@@ -271,7 +270,6 @@ for (const width of [1280, 375, 320] as const) {
     await expect(state).toBeVisible();
 
     await expect(page.getByTestId('agent-connect-provider')).toHaveCount(0);
-    await expect(page.getByTestId('agent-no-provider-blocked')).toHaveCount(0);
     const description = await state
       .getByText(AGENT_EDITOR_COPY.noProvider.description)
       .boundingBox();

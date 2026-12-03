@@ -96,13 +96,18 @@ for (const width of WIDTHS) {
       expect(await release.getAttribute('title')).toBe(`Release notes digest\n${visibleMetadata}`);
     }
     if (width >= 640) {
-      await expect(refund).toContainText(/Due .+, won’t start/);
+      // The problem is said once, on line two; the time says only when the run is due.
+      await expect(refund.getByTestId('schedule-next')).toHaveText(/^Due /);
+      await expect(refund.getByTestId('schedule-next')).not.toContainText('won’t start');
       await expect(refund).not.toContainText('provider');
     } else {
-      // A phone's third line says the workflow first, then the provider, then the cadence.
-      await expect(refund.getByTestId('schedule-line-three')).toContainText(
-        'Order refund can’t load, won’t run until a provider is connected, Mondays at',
-      );
+      // A phone says each fact on a line of its own: the cadence, the workflow, then the provider.
+      const facts = refund.getByTestId('schedule-line-three').locator('.ib-schedule-fact');
+      await expect(facts.filter({ hasText: /^Mondays at/ })).toHaveCount(1);
+      await expect(facts.filter({ hasText: 'Order refund can’t load' })).toHaveCount(1);
+      await expect(
+        facts.filter({ hasText: 'won’t run until a provider is connected' }),
+      ).toHaveCount(1);
       // Rows are at least 44px tall.
       for (const row of await words.all()) {
         const box = await row.boundingBox();

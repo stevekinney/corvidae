@@ -3,11 +3,10 @@
    * One schedule as a row of the Schedules list, Cinder's status-first two-line row: the status dot
    * and word, the bold title and the next run on line one, and line two kind first. The whole row is
    * the link to the schedule, so there is no menu of actions here: pausing, editing and deleting
-   * are on the schedule's own page. On a phone the status moves to the start of line two, which is
-   * one run of text (`wrapMeta`) that wraps back to the row's leading edge: the workflow and its
-   * agents, the next run (a paused schedule says nothing of one), why the schedule will not run,
-   * what happened last, and the cadence, each a clause between commas, so nothing is cut and the
-   * title keeps all of line one.
+   * are on the schedule's own page. On a phone the status moves to the start of line two and the
+   * rest is a short line for each fact (`wrapMeta`): the workflow and its agents, the next run (a
+   * paused schedule says nothing of one), the cadence, why the schedule will not run, and what
+   * happened last, so nothing is cut and no line ends in a stranded comma.
    */
   import { StackedListItem, StatusDot } from '@lostgradient/cinder';
 
@@ -66,18 +65,28 @@
   {phone}
 >
   {#snippet children(lastRunText, lastRun)}
-    {#snippet phoneDetail()}
-      {#snippet phoneTail()}
-        {#if showLastRan}{@render lastRun()}{', '}{/if}
-        {row.phoneCadence}
-      {/snippet}
-      <span data-testid="schedule-line-three">
+    <!-- A phone says each fact on a line of its own, so no line ends in a stranded comma: what the
+         schedule runs and as whom, when it next runs and how often, why it will not start, and what
+         happened last. -->
+    {#snippet phoneFacts()}
+      {#each row.phoneLineTwo as segment, index (index)}
+        <span class="ib-schedule-fact"><ScheduleLine segments={[segment]} /></span>
+      {/each}
+      <span class="ib-schedule-facts" data-testid="schedule-line-three">
         {#if next !== undefined}
-          <span class="ib-schedule-next" data-tone={next.tone} data-testid="schedule-next"
-            >{next.text}</span
-          >{#if row.phoneLineThree.length > 0 || showLastRan || row.phoneCadence !== ''}{', '}{/if}
+          <span
+            class="ib-schedule-fact ib-schedule-next"
+            data-tone={next.tone}
+            data-testid="schedule-next">{next.text}</span
+          >
         {/if}
-        <ScheduleLine segments={row.phoneLineThree} tail={phoneTail} />
+        {#if row.phoneCadence !== ''}
+          <span class="ib-schedule-fact">{row.phoneCadence}</span>
+        {/if}
+        {#each row.phoneLineThree as segment, index (index)}
+          <span class="ib-schedule-fact"><ScheduleLine segments={[segment]} /></span>
+        {/each}
+        {#if showLastRan}<span class="ib-schedule-fact">{@render lastRun()}</span>{/if}
       </span>
     {/snippet}
 
@@ -109,7 +118,7 @@
       {#snippet title()}{row.title}{/snippet}
       {#snippet meta()}
         {#if phone}
-          <ScheduleLine segments={row.phoneLineTwo} />{', '}{@render phoneDetail()}
+          {@render phoneFacts()}
         {:else}
           <ScheduleLine segments={row.lineTwo} tail={lastRun} />
         {/if}

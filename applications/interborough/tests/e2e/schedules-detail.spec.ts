@@ -317,9 +317,8 @@ test('Inbox triage is paused and its workflow is paused too, with the link that 
   await expect(page.locator(`[id="${described}"]`)).toContainText(
     'Resuming this schedule would schedule runs that won’t start',
   );
-  await expect(main.getByTestId('schedule-summary')).toContainText(
-    'No next run while paused, Last ran Oct 24, done',
-  );
+  // Paused is said by the status and the sentence above; the summary only says when it last ran.
+  await expect(main.getByTestId('schedule-summary')).toHaveText('Last ran Oct 24, done');
   // Edit opens the workflow's editor, so it is a link; the rest are buttons.
   await expect(
     main.locator('.cinder-page-header').getByRole('link', { name: 'Edit' }),
@@ -578,7 +577,10 @@ for (const width of WIDTHS) {
     // The four misses are one collapsed amber band, with a break where the clock changed under it.
     const band = list.locator('li[data-cinder-kind="band"]');
     await expect(band).toContainText('Missed 4 times since Oct 30');
-    await expect(band).toContainText('Interborough was off');
+    // The band finishes its sentence on a wide screen; a phone's band is only the count, and the
+    // reason is on each fire it opens to.
+    if (width >= 640) await expect(band).toContainText('while Interborough was off');
+    else await expect(band).not.toContainText('Interborough was off');
     const toggle = band.locator('button[aria-expanded]').first();
     await expect(toggle).toHaveAttribute('aria-expanded', 'false');
     await expect(list.locator('> li[data-cinder-kind="separator"]')).toHaveText(
@@ -808,9 +810,7 @@ test('Inbox triage, paused with its workflow, has no upcoming runs and two Done 
   await openSchedule(page, 'Inbox triage');
   const list = runsList(page);
 
-  await expect(page.getByTestId('schedule-no-upcoming')).toHaveText(
-    'No upcoming runs while the schedule is paused.',
-  );
+  await expect(page.getByTestId('schedule-no-upcoming')).toHaveCount(0);
   await expect(list.locator('li[data-cinder-tone="pending"]')).toHaveCount(0);
   await expect(list.locator('li[data-cinder-kind="now"]')).toHaveCount(0);
   const done = list.locator('li[data-cinder-kind="run"]');

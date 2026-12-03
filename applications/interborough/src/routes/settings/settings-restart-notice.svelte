@@ -186,8 +186,10 @@
     }
   }
 
+  /* The compact notice sits in a frame whose rows are space-2 apart on a phone; the space below it
+     makes up the section gap the expanded notice has, so the next heading is never flush. */
   .weft-settings-restart[data-compact] {
-    margin-block: 0;
+    margin-block: 0 var(--cinder-space-2);
   }
 
   .weft-settings-restart__disclosure {

@@ -613,6 +613,12 @@ export const WORKFLOW_COPY = {
     /** The note under the JSON tab's editor (board PageWorkflowBuilder, "JSON tab"). */
     textDescription:
       'The file the builder writes; while it is valid JSON it is the same as the builder. It uses the extended workflow file format: timezone and catchUp on a schedule trigger, a manual trigger kind, and a title on the workflow and on each step. The titles are removed before the workflow runs. Every field the builder writes is here, including the schedule trigger, each title and the Input and Output schemas. Keys the builder doesn’t show are saved exactly as written.',
+    /** What a phone shows instead of the builder: a new workflow cannot be made below 640 pixels. */
+    onPhone: {
+      title: 'Workflows are built on a larger screen',
+      description: 'Open Interborough on a tablet or a computer to build a new workflow.',
+      action: 'Back to Workflows',
+    },
     saveAction: 'Create workflow',
     /** The primary button while the file is being written; the whole form is read-only meanwhile. */
     creatingAction: 'Creating…',
