@@ -2612,9 +2612,34 @@ export async function readStepRowEndProblems(page: Page): Promise<string[]> {
   });
 }
 
+/**
+ * The narrowest composer (chat-input.svelte's `@container (max-inline-size: 21.99rem)`) hides the
+ * word from the eye and keeps only the clock, so there the clock alone must be painted.
+ */
+export const narrowRunToolbarGuard: PaintGuard = {
+  label: 'run toolbar',
+  scope: '.chat-input-running',
+  items: runToolbarGuard.items.filter((item) => item.name === 'clock'),
+  apart: [],
+};
+
+/** The width, in rem, at or under which the composer shows the clock without the word. */
+export const NARROW_COMPOSER_REM = 21.99;
+
+/** Picks the run-toolbar guard for a composer of the given inline size in rem. */
+export function runToolbarGuardFor(composerRem: number): PaintGuard {
+  return composerRem <= NARROW_COMPOSER_REM ? narrowRunToolbarGuard : runToolbarGuard;
+}
+
 /** The run toolbar's word and clock must be painted, not merely in the page (COR-2728, C4). */
 export async function readRunToolbarProblems(page: Page): Promise<string[]> {
-  return readPaintProblems(page, runToolbarGuard);
+  const composerRem = await page.evaluate(() => {
+    const composer = document.querySelector<HTMLElement>('.chat-input');
+    if (composer === null) return Number.POSITIVE_INFINITY;
+    const rootFontSize = Number.parseFloat(getComputedStyle(document.documentElement).fontSize);
+    return composer.getBoundingClientRect().width / rootFontSize;
+  });
+  return readPaintProblems(page, runToolbarGuardFor(composerRem));
 }
 
 /** The repeated-call board row must keep its complete work identity and duration visibly painted. */
