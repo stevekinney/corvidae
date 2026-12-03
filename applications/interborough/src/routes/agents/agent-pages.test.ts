@@ -600,7 +600,9 @@ describe('the list of agents, and the agent editor', () => {
     const { container, findByText } = mount(AgentList);
 
     await findByText(AGENT_EDITOR_COPY.invalidBadge);
-    expect(container.querySelector('[data-agent="broken"] [data-testid="agent-file-path"]')).toBeNull();
+    expect(
+      container.querySelector('[data-agent="broken"] [data-testid="agent-file-path"]'),
+    ).toBeNull();
     expect(container.textContent).not.toContain('agents/broken.md');
     expect(container.textContent).not.toContain(STUB_REMOTE_AGENT_DIRECTORY);
     expect(container.textContent).not.toContain(AGENT_EDITOR_COPY.remote.fileLabel);

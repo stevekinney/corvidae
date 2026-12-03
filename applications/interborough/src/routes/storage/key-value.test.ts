@@ -32,14 +32,20 @@ describe('isJson', () => {
 describe('jsonErrorLocation', () => {
   test('reads the token and works the line out of a position, or takes a named line (row 80n)', () => {
     const text = '{\n  "a": 1,\n  "b": 2,\n  }';
-    expect(
-      jsonErrorLocation('Unexpected token } in JSON at position 24', text),
-    ).toEqual({ token: '}', line: 4 });
-    expect(jsonErrorLocation("Unexpected token '}', \"{...\" is not valid JSON", text)).toEqual({
+    expect(jsonErrorLocation('Unexpected token } in JSON at position 24', text)).toEqual({
+      token: '}',
+      line: 4,
+    });
+    expect(jsonErrorLocation('Unexpected token \'}\', "{..." is not valid JSON', text)).toEqual({
       token: '}',
       line: undefined,
     });
-    expect(jsonErrorLocation('JSON.parse: expected double-quoted property name at line 4 column 3', text)).toEqual({
+    expect(
+      jsonErrorLocation(
+        'JSON.parse: expected double-quoted property name at line 4 column 3',
+        text,
+      ),
+    ).toEqual({
       token: undefined,
       line: 4,
     });
@@ -55,7 +61,9 @@ describe('jsonErrorLocation', () => {
     expect(STORAGE_COPY.detail.invalidJson({ token: '}', line: 4 })).toBe(
       'Unexpected token } at line 4. Fix the JSON to save.',
     );
-    expect(STORAGE_COPY.detail.invalidJson({})).toBe('This is not valid JSON. Fix the JSON to save.');
+    expect(STORAGE_COPY.detail.invalidJson({})).toBe(
+      'This is not valid JSON. Fix the JSON to save.',
+    );
   });
 });
 

@@ -510,7 +510,9 @@ describe('the reference documents (row 41t)', () => {
     );
     expect(view.queryByTestId('agent-reference-arriving')).toBeNull();
     release();
-    await waitFor(() => expect(calls.callsTo('bureau.agents.definitions.addreference')).toHaveLength(1));
+    await waitFor(() =>
+      expect(calls.callsTo('bureau.agents.definitions.addreference')).toHaveLength(1),
+    );
     expect(view.container.textContent).not.toContain('references/draft.md');
   });
 

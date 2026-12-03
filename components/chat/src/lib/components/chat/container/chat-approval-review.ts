@@ -212,8 +212,7 @@ export function approvalPlacementShift(transcript: HTMLElement, card: HTMLElemen
   // header by the deficit (rank 3 below), rather than leaving the card's bottom cut off. Only a
   // card taller than the box is judged by its decision row.
   const cardBox = card.getBoundingClientRect();
-  const cardFits =
-    cardBox.bottom + fullUnitClearance - cardBox.top <= box.bottom - box.top + 0.5;
+  const cardFits = cardBox.bottom + fullUnitClearance - cardBox.top <= box.bottom - box.top + 0.5;
   const placementUnit =
     actionRow === null || fullUnitFits || cardFits
       ? unit

@@ -111,7 +111,9 @@ describe('the heading of the runs of a type', () => {
   test('links to the type, and leaves a modified click to the browser', async () => {
     const { container } = open('/workflows/order-processing/runs');
     await waitFor(() => expect(container.querySelectorAll('tbody tr').length).toBe(2));
-    const link = container.querySelector<HTMLAnchorElement>('a[href="/workflows/order-processing"]');
+    const link = container.querySelector<HTMLAnchorElement>(
+      'a[href="/workflows/order-processing"]',
+    );
     expect(link).not.toBeNull();
 
     link?.dispatchEvent(

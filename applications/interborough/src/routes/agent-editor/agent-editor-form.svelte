@@ -356,7 +356,10 @@
                 data-testid="agent-reference-arriving"
               >
                 <code>{arrivingReference.name}</code>
-                <Progress size="xs" ariaLabel={copy.edit.references.uploading(arrivingReference.name)} />
+                <Progress
+                  size="xs"
+                  ariaLabel={copy.edit.references.uploading(arrivingReference.name)}
+                />
                 <Button
                   type="button"
                   variant="ghost"

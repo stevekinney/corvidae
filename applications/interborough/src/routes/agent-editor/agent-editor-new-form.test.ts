@@ -161,7 +161,9 @@ describe('the New agent form', () => {
     await fireEvent.click(getByRole('button', { name: copy.addToolsAction }));
     for (const tool of TOOLS) {
       await fireEvent.click(
-        await findByRole('checkbox', { name: toolHeading({ name: tool.name, title: tool.title ?? null }) }),
+        await findByRole('checkbox', {
+          name: toolHeading({ name: tool.name, title: tool.title ?? null }),
+        }),
       );
     }
     await fireEvent.click(getByRole('button', { name: copy.toolPicker.done }));

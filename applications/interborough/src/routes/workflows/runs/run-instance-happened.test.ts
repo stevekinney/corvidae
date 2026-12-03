@@ -12,8 +12,18 @@ afterEach(cleanup);
 const STARTED = Date.parse('2026-11-02T09:50:02-06:00');
 
 const ENTRIES = [
-  { key: 'step-1', title: 'Step 1, Find the last release', offsetMilliseconds: 1_000, state: 'done' },
-  { key: 'step-2', title: 'Step 2, Wait for approval', offsetMilliseconds: 9_000, state: 'current' },
+  {
+    key: 'step-1',
+    title: 'Step 1, Find the last release',
+    offsetMilliseconds: 1_000,
+    state: 'done',
+  },
+  {
+    key: 'step-2',
+    title: 'Step 2, Wait for approval',
+    offsetMilliseconds: 9_000,
+    state: 'current',
+  },
 ] as const;
 
 describe('RunInstanceHappened', () => {

@@ -363,7 +363,9 @@ describe('CopyButton', () => {
     const { container } = render(CopyButton, { value: 'hi', onCopiedChange, confirmDuration: 20 });
     await fireEvent.click(requiredInstance(container.querySelector('button'), HTMLButtonElement));
 
-    await waitFor(() => expect(onCopiedChange.mock.calls.map(([copied]) => copied)).toEqual([true]));
+    await waitFor(() =>
+      expect(onCopiedChange.mock.calls.map(([copied]) => copied)).toEqual([true]),
+    );
     await waitFor(() =>
       expect(onCopiedChange.mock.calls.map(([copied]) => copied)).toEqual([true, false]),
     );

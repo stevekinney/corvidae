@@ -141,7 +141,9 @@ describe('transcript presentation', () => {
       })),
     });
     const labels = Array.from(
-      container.querySelectorAll('.chat-message-line-actions button, .chat-message-line-actions .model'),
+      container.querySelectorAll(
+        '.chat-message-line-actions button, .chat-message-line-actions .model',
+      ),
       (node) => node.getAttribute('aria-label') ?? node.textContent?.trim(),
     ).filter((text) => text);
     expect(labels).toEqual([

@@ -154,8 +154,7 @@ describe('compact header buttons raised to the small painted height on a phone',
       new URL('../../styles/foundation.css', import.meta.url),
       'utf8',
     );
-    const small =
-      Number(/--_cinder-painted-height-sm:\s*([\d.]+)rem;/.exec(foundation)?.[1]) * 16;
+    const small = Number(/--_cinder-painted-height-sm:\s*([\d.]+)rem;/.exec(foundation)?.[1]) * 16;
     const touch = Number(/--cinder-touch-target-min:\s*(\d+)px/.exec(tokens)?.[1]);
     const gap = rem('2') * 16;
     expect(small).toBe(28);

@@ -84,7 +84,9 @@ export function jsonErrorLocation(
 }
 
 /** Why `text` is not valid JSON, or `undefined` when it is. */
-export function jsonProblem(text: string): { token: string | undefined; line: number | undefined } | undefined {
+export function jsonProblem(
+  text: string,
+): { token: string | undefined; line: number | undefined } | undefined {
   try {
     JSON.parse(text);
     return undefined;
@@ -93,7 +95,7 @@ export function jsonProblem(text: string): { token: string | undefined; line: nu
   }
 }
 
-const ISO_TIMESTAMP =/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/;
+const ISO_TIMESTAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/;
 
 /**
  * How the Fields view writes a stored field a person reads: an ISO timestamp as the day and time in

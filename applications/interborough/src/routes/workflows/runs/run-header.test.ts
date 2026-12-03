@@ -365,10 +365,11 @@ describe('the run page header', () => {
     });
 
     await fireEvent.click(view.getByRole('button', { name: 'Cancel run' }));
-    expect(within(view.getByRole('dialog')).getByText(/Release notes is on step 2 of 4/).textContent)
-      .toBe(
-        'Release notes is on step 2 of 4. Canceling stops it now. Step 1’s result is kept; steps 3 and 4 won’t run.',
-      );
+    expect(
+      within(view.getByRole('dialog')).getByText(/Release notes is on step 2 of 4/).textContent,
+    ).toBe(
+      'Release notes is on step 2 of 4. Canceling stops it now. Step 1’s result is kept; steps 3 and 4 won’t run.',
+    );
     expect(RUN_DETAIL_COPY.instance.cancelOnStep('Notes', 1, 2)).toBe(
       'Notes is on step 1 of 2. Canceling stops it now. No step has a result to keep yet; step 2 won’t run.',
     );

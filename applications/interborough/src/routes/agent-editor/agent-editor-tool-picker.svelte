@@ -112,7 +112,8 @@
   let toggled = $state<Readonly<Record<string, boolean>>>({});
   function groupOpen(key: string, index: number): boolean {
     return (
-      toggled[key] ?? (search.trim() !== '' || editor.toolChoices.length < MANY_TOOLS || index === 0)
+      toggled[key] ??
+      (search.trim() !== '' || editor.toolChoices.length < MANY_TOOLS || index === 0)
     );
   }
 
@@ -166,11 +167,7 @@
             >
           </span>
         {/snippet}
-        <fieldset
-          class="weft-tool-picker__group"
-          data-group={group.key}
-          aria-label={group.label}
-        >
+        <fieldset class="weft-tool-picker__group" data-group={group.key} aria-label={group.label}>
           <Collapsible
             variant="flat"
             trigger={groupHeading}
@@ -178,31 +175,31 @@
             open={groupOpen(group.key, index)}
             onToggle={(next) => (toggled = { ...toggled, [group.key]: next })}
           >
-          <ul class="weft-tool-picker__list">
-            {#each group.tools as tool (tool.name)}
-              <AgentEditorToolRow {tool} standing={editor.standingOf(tool)}>
-                {#snippet lead()}
-                  <span class="weft-tool-picker__lead">
-                    <Checkbox
-                      id={`agent-tool-${tool.name}`}
-                      label={toolHeading(tool)}
-                      checked={selectedTool(tool.name)}
-                      onValueChange={(next) => chooseTool(tool.name, next)}
-                    />
-                    <!-- The identifier once, in monospace, then what the tool does and the level it
+            <ul class="weft-tool-picker__list">
+              {#each group.tools as tool (tool.name)}
+                <AgentEditorToolRow {tool} standing={editor.standingOf(tool)}>
+                  {#snippet lead()}
+                    <span class="weft-tool-picker__lead">
+                      <Checkbox
+                        id={`agent-tool-${tool.name}`}
+                        label={toolHeading(tool)}
+                        checked={selectedTool(tool.name)}
+                        onValueChange={(next) => chooseTool(tool.name, next)}
+                      />
+                      <!-- The identifier once, in monospace, then what the tool does and the level it
                          starts at: muted words with no select, which Access owns (rows 42h to 42j). -->
-                    <span class="weft-tool-picker__facts">
-                      <code class="weft-tool-picker__identifier" data-testid="agent-picker-name"
-                        >{tool.name}</code
-                      >
-                      <span data-testid="agent-picker-risk">{riskLabel(tierOf(tool))}</span>
-                      <span data-testid="agent-picker-asks">{copy.asks(asksWord(tool))}</span>
+                      <span class="weft-tool-picker__facts">
+                        <code class="weft-tool-picker__identifier" data-testid="agent-picker-name"
+                          >{tool.name}</code
+                        >
+                        <span data-testid="agent-picker-risk">{riskLabel(tierOf(tool))}</span>
+                        <span data-testid="agent-picker-asks">{copy.asks(asksWord(tool))}</span>
+                      </span>
                     </span>
-                  </span>
-                {/snippet}
-              </AgentEditorToolRow>
-            {/each}
-          </ul>
+                  {/snippet}
+                </AgentEditorToolRow>
+              {/each}
+            </ul>
           </Collapsible>
         </fieldset>
       {/each}

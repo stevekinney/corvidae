@@ -184,11 +184,7 @@ describe('the Add tools picker', () => {
     ]);
     expect(
       groups.map((group) => group.querySelector('.weft-tool-picker__legend span')?.textContent),
-    ).toEqual([
-      'Built in',
-      'github',
-      'petstore',
-    ]);
+    ).toEqual(['Built in', 'github', 'petstore']);
     expect(
       groups.map((group) =>
         Array.from(group.querySelectorAll('[data-tool]')).map((row) =>
@@ -244,19 +240,19 @@ describe('the Add tools picker', () => {
     const row = (name: string) =>
       document.querySelector<HTMLElement>(`fieldset [data-tool="${name}"]`);
 
-    expect(row('issue-refund')?.querySelector('[data-testid="agent-picker-name"]')?.textContent).toBe(
-      'issue-refund',
-    );
-    expect(row('issue-refund')?.querySelector('[data-testid="agent-picker-risk"]')?.textContent).toBe(
-      'Changes things',
-    );
-    expect(row('issue-refund')?.querySelector('[data-testid="agent-picker-asks"]')?.textContent).toBe(
-      'Asks: On changes',
-    );
+    expect(
+      row('issue-refund')?.querySelector('[data-testid="agent-picker-name"]')?.textContent,
+    ).toBe('issue-refund');
+    expect(
+      row('issue-refund')?.querySelector('[data-testid="agent-picker-risk"]')?.textContent,
+    ).toBe('Changes things');
+    expect(
+      row('issue-refund')?.querySelector('[data-testid="agent-picker-asks"]')?.textContent,
+    ).toBe('Asks: On changes');
     // A tool that only reads asks Never, and the picker has no select for it: Access owns that.
-    expect(row('lookup-order')?.querySelector('[data-testid="agent-picker-asks"]')?.textContent).toBe(
-      'Asks: Never',
-    );
+    expect(
+      row('lookup-order')?.querySelector('[data-testid="agent-picker-asks"]')?.textContent,
+    ).toBe('Asks: Never');
     expect(document.querySelector('fieldset [role="combobox"]')).toBeNull();
     // The title counts the tools on offer.
     expect(view.getByTestId('agent-tool-total').textContent).toBe(copy.toolPicker.resultCount(6));
@@ -297,9 +293,8 @@ describe('the Add tools picker', () => {
     const github = document.querySelector<HTMLElement>('fieldset[data-group="saved:github"]');
     if (github === null) throw new Error('expected the github group');
     expect(
-      github.querySelector('.weft-tool-picker__legend')?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
-      'github 1 of 2',
-    );
+      github.querySelector('.weft-tool-picker__legend')?.textContent?.replace(/\s+/g, ' ').trim(),
+    ).toBe('github 1 of 2');
     expect(standingIn(github, 'github__create_issue')).toBe('asks-first');
     expect(standingIn(github, 'github__list_repos')).toBeNull();
   });

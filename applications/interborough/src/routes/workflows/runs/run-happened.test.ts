@@ -428,7 +428,12 @@ describe('happenedOfRun', () => {
     } as const;
     const replied = happenedOfRun({ ...base, messages: [...THREAD_WITH_LOOKUP, REPLY_ROW] });
 
-    expect(replied.map((entry) => entry.key)).toEqual(['started', 'call:call-1', 'replied', 'ended']);
+    expect(replied.map((entry) => entry.key)).toEqual([
+      'started',
+      'call:call-1',
+      'replied',
+      'ended',
+    ]);
     expect(replied[2]).toMatchObject({
       title: 'Replied',
       offsetMilliseconds: 8_000,

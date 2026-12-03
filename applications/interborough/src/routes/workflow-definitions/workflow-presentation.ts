@@ -65,7 +65,9 @@ export function noMatchDescription(filters: {
 }): string {
   const onlyStarts =
     filters.starts === 'schedule' && filters.segment === 'all' && filters.search.trim() === '';
-  return onlyStarts ? WORKFLOW_COPY.list.noMatch.scheduleOnly : WORKFLOW_COPY.list.noMatch.description;
+  return onlyStarts
+    ? WORKFLOW_COPY.list.noMatch.scheduleOnly
+    : WORKFLOW_COPY.list.noMatch.description;
 }
 
 /**
