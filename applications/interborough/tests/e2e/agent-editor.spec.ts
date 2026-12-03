@@ -12,7 +12,6 @@ import { AGENT_EDITOR_COPY, AGENT_PAGE_COPY } from '~/src/application/copy/agent
 import { NAVIGATION_COPY } from '~/src/application/copy/shell.ts';
 import { agentDuplicatePath } from '~/src/lib/agent-paths.ts';
 import { AGENT_EDITOR_TOOL_PICKER_COPY } from '~/src/routes/agent-editor/agent-editor-tool-picker-copy.ts';
-import { toolHeading } from '~/src/routes/capabilities/capability-presentation.ts';
 import { providerDisplayName } from '~/src/routes/settings/models/format-model.ts';
 import { ACCESS_LOOKUP_MARKER } from './access-provider.ts';
 import {
@@ -312,10 +311,11 @@ for (const viewport of PICKER_VIEWPORTS) {
       await expectInViewport(savedTools.locator('.weft-tool-picker__legend'));
       const longTool = savedTools.locator(`[data-tool="${LONG_SAVED_SOURCE_TOOL}"]`);
       // The checkbox is named by the tool's heading; the identifier shows once beside it in monospace.
-      const longHeading = toolHeading({ name: LONG_SAVED_SOURCE_TOOL, title: null });
-      const checkbox = longTool.getByRole('checkbox', { name: longHeading });
+      const checkbox = longTool.getByRole('checkbox');
       const label = longTool.locator('.cinder-form-field__label');
-      await expect(label).toHaveText(longHeading);
+      await expect(label).not.toHaveText(LONG_SAVED_SOURCE_TOOL);
+      const labelText = await label.textContent();
+      await expect(checkbox).toHaveAccessibleName(labelText?.trim() ?? '');
       await expect(longTool.getByTestId('agent-picker-name')).toHaveText(LONG_SAVED_SOURCE_TOOL);
       await expect(checkbox).not.toBeChecked();
       await label.click();

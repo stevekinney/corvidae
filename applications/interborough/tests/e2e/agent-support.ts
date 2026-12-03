@@ -11,7 +11,6 @@ import { dirname, join } from 'node:path';
 
 import { AGENT_EDITOR_COPY } from '~/src/application/copy/agents.ts';
 import { AGENT_EDITOR_TOOL_PICKER_COPY } from '~/src/routes/agent-editor/agent-editor-tool-picker-copy.ts';
-import { toolHeading } from '~/src/routes/capabilities/capability-presentation.ts';
 
 /** What a spec writes through the management plane to create an agent, unless it says otherwise. */
 export const BASE_DEFINITION = {
@@ -120,9 +119,9 @@ export async function pickerToolCheckbox(page: Page, name: string): Promise<Loca
   await picker
     .getByRole('searchbox', { name: AGENT_EDITOR_TOOL_PICKER_COPY.searchLabel })
     .fill(name);
-  return picker
-    .locator(`[data-tool="${name}"]`)
-    .getByRole('checkbox', { name: toolHeading({ name, title: null }), exact: true });
+  // The row is found by its identifier; a browser spec never imports the page's own naming code,
+  // which would pull the app's components into the test process.
+  return picker.locator(`[data-tool="${name}"]`).getByRole('checkbox');
 }
 
 /** Opens every collapsed group in the picker, as a person does to see all the tools at once. */

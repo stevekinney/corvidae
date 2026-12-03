@@ -13,7 +13,6 @@ import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-set
 import { AGENT_EDITOR_COPY, AGENT_PAGE_COPY } from '~/src/application/copy/agents.ts';
 import { VIEW_COPY } from '~/src/application/copy/view-pages.ts';
 import { AGENT_EDITOR_TOOL_PICKER_COPY } from '~/src/routes/agent-editor/agent-editor-tool-picker-copy.ts';
-import { toolHeading } from '~/src/routes/capabilities/capability-presentation.ts';
 import {
   modelDisplayName,
   providerDisplayName,
@@ -177,10 +176,7 @@ test.describe('a new agent', () => {
       await openEveryPickerGroup(picker);
       await expect(page.getByRole('checkbox')).toHaveCount(catalog.tools.length);
       await expect(
-        picker.locator('[data-tool="demo:lookup-order"]').getByRole('checkbox', {
-          name: toolHeading({ name: 'demo:lookup-order', title: null }),
-          exact: true,
-        }),
+        picker.locator('[data-tool="demo:lookup-order"]').getByRole('checkbox'),
       ).toBeVisible();
       await closeToolPicker(page);
 
