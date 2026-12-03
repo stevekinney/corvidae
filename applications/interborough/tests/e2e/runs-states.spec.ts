@@ -1211,8 +1211,9 @@ test.describe('COR-2886 phone Runs', () => {
     // fitting a fixed number of rows above the tab bar.
     expect(Math.abs(layout.titleInset)).toBeLessThanOrEqual(1);
     expect(layout.scrolled).toBe(true);
-    expect(layout.headerGap).toBeGreaterThanOrEqual(12);
-    expect(layout.listGap).toBeGreaterThanOrEqual(12);
+    // A filled phone list keeps the compact 8px rhythm (COR-3016).
+    expect(layout.headerGap).toBeGreaterThanOrEqual(8);
+    expect(layout.listGap).toBeGreaterThanOrEqual(8);
     await captureForDesignReview(page, {
       route: '/runs',
       state: 'offline at 320px',

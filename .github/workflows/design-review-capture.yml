@@ -253,9 +253,10 @@ jobs:
     name: Capture ${{ matrix.scheme }} ${{ matrix.shard }}
     needs: plan
     runs-on: ubuntu-latest
-    # One shard is a sixth of one scheme: 12 to 20 minutes of capture on the sweep of 2026-11-19. The
-    # capture step stops earlier than the job so the upload still runs after an overrun.
-    timeout-minutes: 60
+    # One shard is a sixth of one scheme: 26 to 50 minutes of capture on the sweep of 2026-12-03,
+    # where two dark shards reached a 50-minute cap with tests left. The capture step stops earlier
+    # than the job so the upload still runs after an overrun.
+    timeout-minutes: 85
     strategy:
       fail-fast: false
       matrix:
@@ -328,7 +329,7 @@ jobs:
       # `GITHUB_WORKSPACE`; the upload step names it relative to the workspace.
       - name: Capture
         shell: bash
-        timeout-minutes: 50
+        timeout-minutes: 75
         env:
           CAPTURE_GREP: ${{ inputs.grep }}
           CAPTURE_SCHEME: ${{ matrix.scheme }}

@@ -113,7 +113,10 @@ test.describe('Settings › Models, no provider connected', () => {
     await expect(page.getByText(MODELS_COPY.decisions.description)).toBeVisible();
     const model = page.locator('[data-setting="decisions.model"]');
     await expect(model).toContainText('Decision model');
-    await expect(model).toContainText(MODELS_COPY.decisions.model.nothingAnswers);
+    // The chosen model is named with why it cannot answer yet.
+    await expect(model).toContainText(
+      MODELS_COPY.decisions.model.providerNotConnected('Jev', 'TypeSafe'),
+    );
     await expect(model.getByRole('combobox')).toBeEnabled();
     await expect(model.getByRole('link', { name: 'Connect TypeSafe' })).toBeVisible();
     const fallback = page.locator('[data-setting="decisions.fallbackModel"]');
