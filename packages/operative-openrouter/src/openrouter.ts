@@ -63,20 +63,28 @@ type FunctionToolCall = Extract<
   { type: 'function' }
 >;
 
-/** Narrows a response's tool calls to function entries; a `custom` call has nothing armorer can read. */
+/** A `custom` tool call has no mapping: the response fails typed, with its usage. */
+function customToolCallError(index: number, usage: GenerateResponse['usage']) {
+  return new ProviderContractError({
+    provider: PROVIDER,
+    reason: 'unlisted-block',
+    blockType: 'custom_tool_call',
+    partIndex: index,
+    usage,
+  });
+}
+
+/** Narrows a response's tool calls to function entries; a `custom` call fails typed, with usage. */
 function requireFunctionToolCalls(
   toolCalls: NonNullable<
     NonNullable<OpenAIChatCompletion['choices']>[number]
   >['message']['tool_calls'],
+  usage: GenerateResponse['usage'],
 ): FunctionToolCall[] | undefined {
   if (!toolCalls) return undefined;
   const functionCalls: FunctionToolCall[] = [];
-  for (const call of toolCalls) {
-    if (call.type !== 'function') {
-      throw new Error(
-        `OpenRouter returned a custom tool call (id "${call.id}"); only function tool calls are supported`,
-      );
-    }
+  for (const [index, call] of toolCalls.entries()) {
+    if (call.type !== 'function') throw customToolCallError(index, usage);
     functionCalls.push(call);
   }
   return functionCalls;
@@ -263,7 +271,7 @@ export function createOpenRouterProvider(options: OpenRouterProviderOptions): Ge
       // Every message field is a part, metadata or a typed error: nothing the model returned vanishes.
       const mapped = mapOpenAIMessage(message, usage);
       const toolCalls = parseFunctionToolCalls(
-        requireFunctionToolCalls(choice?.message.tool_calls),
+        requireFunctionToolCalls(choice?.message.tool_calls, usage),
         {
           provider: PROVIDER,
           usage,
@@ -331,6 +339,7 @@ export function createOpenRouterProviderStream(
       const assembled: Record<string, unknown> = {};
       let textSequence = 0;
       const pendingToolCalls = new Map<number, PendingToolCall>();
+      const customToolCallIndexes = new Set<number>();
       let finishReason: string | undefined;
       let nativeFinishReason: string | undefined;
       // An `error` a chunk's choice carried; thrown once the stream has drained and usage is known.
@@ -377,6 +386,16 @@ export function createOpenRouterProviderStream(
           }
 
           for (const toolCallDelta of choice.delta.tool_calls ?? []) {
+            // A custom tool call has no mapping: remember it and fail the response once it has
+            // drained and its usage is known, never returning it as a nameless function call.
+            if (
+              toolCallDelta.type === 'custom' ||
+              toolCallDelta.custom !== undefined ||
+              customToolCallIndexes.has(toolCallDelta.index)
+            ) {
+              customToolCallIndexes.add(toolCallDelta.index);
+              continue;
+            }
             let pending = pendingToolCalls.get(toolCallDelta.index);
             if (!pending) {
               pending = {
@@ -441,8 +460,10 @@ export function createOpenRouterProviderStream(
           refusal: assembled['refusal'],
           content: accumulatedText,
           usage,
-          toolCallCount: pendingToolCalls.size,
+          toolCallCount: pendingToolCalls.size + customToolCallIndexes.size,
         });
+        const [firstCustom] = customToolCallIndexes;
+        if (firstCustom !== undefined) throw customToolCallError(firstCustom, usage);
       }
 
       // An aborted stream's arguments are caller-truncated, not model-malformed: never parsed.

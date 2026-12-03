@@ -251,7 +251,7 @@ describe('output the adapter cannot map', () => {
     const error = await failure(() => generate(context()));
 
     expect(error.provider).toBe('openrouter');
-    expect(error.message).toContain('custom tool call');
+    expect(error).toMatchObject({ reason: 'unlisted-block', blockType: 'custom_tool_call' });
   });
 });
 
