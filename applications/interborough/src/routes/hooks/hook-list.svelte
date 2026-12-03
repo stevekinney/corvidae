@@ -207,6 +207,7 @@
       <PageHeader
         title={VIEW_COPY.hooks.label}
         description={nothingYet ? copy.subtitleShort : copy.subtitle}
+        narrowActions="beside-status"
         headingLevel={1}
         error={failedFirstLoad}
         createAction={{
@@ -299,7 +300,9 @@
             {#snippet icon()}<Search aria-hidden="true" />{/snippet}
           </EmptyState>
         {:else}
-          <HookRows hooks={visible} />
+          <div class="ib-hooks__list">
+            <HookRows hooks={visible} />
+          </div>
         {/if}
       {/if}
     </StaleRegion>
@@ -326,5 +329,20 @@
     color: var(--cinder-text-muted);
     font-size: var(--cinder-text-sm);
     white-space: nowrap;
+  }
+  @media (width < 640px) {
+    .ib-hooks__controls {
+      flex-direction: column;
+      align-items: stretch;
+      gap: var(--cinder-space-2);
+    }
+
+    .ib-hooks__count {
+      align-self: flex-end;
+    }
+
+    .ib-hooks__list {
+      margin-inline: calc(-1 * var(--weft-outlet-gutter));
+    }
   }
 </style>

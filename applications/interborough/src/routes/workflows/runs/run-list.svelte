@@ -624,12 +624,7 @@
   />
 {/snippet}
 
-<section
-  class="ib-runs ib-records"
-  aria-label={TASK_COPY.listHeading}
-  data-page="runs"
-  data-offline={connection.unreachable ? '' : undefined}
->
+<section class="ib-runs ib-records" aria-label={TASK_COPY.listHeading} data-page="runs">
   {#if wideDesktop.current && connection.unreachable && !connection.shownInPlace && !restartActivity.active}
     <Banner
       preset={connectionBannerPreset(connection)}
@@ -723,10 +718,12 @@
             key={(entry: RunListEntry) => entry.key}
             aria-label={TASK_COPY.list.rowsLabel}
             groupBy={(entry: RunListEntry) => runDayGroup(entry.at, now, zone)}
-            insertionAnnouncement={(count) =>
-              suppressPageRevealAnnouncement
-                ? ''
-                : `${String(count)} new run${count === 1 ? '' : 's'}`}
+            insertionAnnouncement={connection.unreachable
+              ? undefined
+              : (count) =>
+                  suppressPageRevealAnnouncement
+                    ? ''
+                    : `${String(count)} new run${count === 1 ? '' : 's'}`}
             {...costColumn}
           >
             {#snippet children(entry: RunListEntry)}
@@ -767,17 +764,8 @@
 
 <style>
   @media (width < 640px) {
-    /* A populated list needs its tighter row rhythm. First use stays on the shared list-page
-       rhythm, so its EmptyState begins 16px below the header like every other list. */
-    .ib-runs:has(.ib-runs__list) {
-      gap: var(--cinder-space-2);
-    }
-
-    /* The offline notice already occupies the shell's phone band. Keep the retained list's
-       controls together without spending another list gap, so four touch-safe rows remain above
-       the tab bar at 320 by 640. */
-    .ib-runs[data-offline]:has(.ib-runs__list) {
-      gap: 0;
+    .ib-runs__list {
+      margin-inline: calc(-1 * var(--weft-outlet-gutter));
     }
   }
 

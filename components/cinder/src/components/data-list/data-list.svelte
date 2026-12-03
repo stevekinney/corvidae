@@ -92,6 +92,7 @@
     if (previous !== undefined && insertionAnnouncement !== undefined) {
       for (const entryKey of currentKeys) if (!previous.has(entryKey)) added += 1;
     }
+    if (insertionAnnouncement === undefined) announcementText = '';
     if (added === 0) {
       restore?.();
       return;
@@ -127,10 +128,7 @@
     : trailingAlign}
 >
   {#if insertionAnnouncement !== undefined}
-    <li
-      class="cinder-data-list-live"
-      data-announced={announcementText === '' ? undefined : ''}
-    >
+    <li class="cinder-data-list-live" data-announced={announcementText === '' ? undefined : ''}>
       <span role="status" aria-live="polite" aria-atomic="true">
         {#key announcementId}{announcementText}{/key}
       </span>

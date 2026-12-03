@@ -135,6 +135,21 @@ describe('DataList live insertion', () => {
     expect(container.querySelector('.cinder-data-list-live')).toBeNull();
   });
 
+  test('turning off live announcements clears the old strip when announcements resume', async () => {
+    const rows = [row('a', 'Today'), row('b', 'Today')];
+    const { container, rerender } = render(StatusListFixture, {
+      props: { announce: true, rows: rows.slice(0, 1) },
+    });
+    await rerender({ rows });
+    expect(container.querySelector('.cinder-data-list-live[data-announced]')).not.toBeNull();
+
+    await rerender({ announce: false });
+    expect(container.querySelector('.cinder-data-list-live')).toBeNull();
+
+    await rerender({ announce: true });
+    expect(container.querySelector('.cinder-data-list-live[data-announced]')).toBeNull();
+  });
+
   test('the live region takes no space and every list child is still a list item', () => {
     expect(stylesheet).toMatch(/\.cinder-data-list-live\s*\{[^}]*position:\s*absolute/);
     const { container } = render(StatusListFixture, {
