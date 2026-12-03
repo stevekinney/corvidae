@@ -195,6 +195,126 @@ it('reads a malformed last use as never used and replaces it on the next verify'
   expect(await keys.list('manager', target)).toMatchObject([{ lastUsedAt: 1_000 }]);
 });
 
+it('waits a minute before retrying a last-use write that failed', async () => {
+  using storage = new MemoryStorage();
+  let clock = 1_000;
+  let failing = true;
+  let attempts = 0;
+  const { secret } = await createApiKeys({ storage, ...policy }).issue('manager', input);
+  const keys = createApiKeys({
+    storage: intercept(storage, {
+      conditionalBatch: async (...args) => {
+        attempts++;
+        if (failing) throw new Error('database is locked');
+        return storage.conditionalBatch(...args);
+      },
+    }),
+    ...policy,
+    now: () => clock,
+  });
+  const attemptsAt = async (time: number) => {
+    clock = time;
+    expect(await keys.verify(secret)).toMatchObject(target);
+    return attempts;
+  };
+
+  expect(await attemptsAt(1_000)).toBe(1);
+  expect(await attemptsAt(60_999)).toBe(1);
+  expect(await attemptsAt(61_000)).toBe(2);
+  failing = false;
+  expect(await attemptsAt(121_000)).toBe(3);
+
+  expect(await keys.list('manager', target)).toMatchObject([{ lastUsedAt: 121_000 }]);
+});
+
+it('does not start a second last-use write while one has not settled', async () => {
+  using storage = new MemoryStorage();
+  const { secret } = await createApiKeys({ storage, ...policy }).issue('manager', input);
+  const started = Promise.withResolvers<void>();
+  const stalled = Promise.withResolvers<boolean>();
+  let attempts = 0;
+  const keys = createApiKeys({
+    storage: intercept(storage, {
+      conditionalBatch: async () => {
+        // Only the first write stalls, so a second one fails the count instead of hanging.
+        if (++attempts > 1) return false;
+        started.resolve();
+        return stalled.promise;
+      },
+    }),
+    ...policy,
+    now: () => 1_000,
+  });
+
+  const first = keys.verify(secret);
+  await started.promise;
+  expect(await keys.verify(secret)).toMatchObject(target);
+
+  expect(attempts).toBe(1);
+  stalled.resolve(true);
+  expect(await first).toMatchObject(target);
+});
+
+it('keeps holding back for a newer pending write when an older one settles', async () => {
+  using storage = new MemoryStorage();
+  const { secret } = await createApiKeys({ storage, ...policy }).issue('manager', input);
+  const stall = () => ({
+    started: Promise.withResolvers<void>(),
+    settled: Promise.withResolvers<boolean>(),
+  });
+  const first = stall();
+  const second = stall();
+  const pending = [first, second];
+  let attempts = 0;
+  let clock = 1_000;
+  const keys = createApiKeys({
+    storage: intercept(storage, {
+      conditionalBatch: async () => {
+        attempts++;
+        // Only two writes stall, so a third one fails the count instead of hanging.
+        const write = pending.shift();
+        if (!write) return false;
+        write.started.resolve();
+        return write.settled.promise;
+      },
+    }),
+    ...policy,
+    now: () => clock,
+  });
+  const older = keys.verify(secret);
+  await first.started.promise;
+  clock = 61_000;
+  const newer = keys.verify(secret);
+  await second.started.promise;
+  first.settled.resolve(true);
+  await older;
+
+  await keys.verify(secret);
+
+  expect(attempts).toBe(2);
+  second.settled.resolve(true);
+  await newer;
+});
+
+it('records on the next verify after a write that lost its condition', async () => {
+  using storage = new MemoryStorage();
+  const { secret } = await createApiKeys({ storage, ...policy }).issue('manager', input);
+  let lose = true;
+  const keys = createApiKeys({
+    storage: intercept(storage, {
+      conditionalBatch: async (...args) => (lose ? false : storage.conditionalBatch(...args)),
+    }),
+    ...policy,
+    now: () => 1_000,
+  });
+  await keys.verify(secret);
+  lose = false;
+
+  await keys.verify(secret);
+
+  expect(await keys.list('manager', target)).toMatchObject([{ lastUsedAt: 1_000 }]);
+});
+
 it('starts a rotated replacement as never used', async () => {
   using storage = new MemoryStorage();
   const keys = createApiKeys({ storage, ...policy, now: () => 10 });

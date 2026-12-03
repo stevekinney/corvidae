@@ -21,6 +21,7 @@
       scopes: string[];
       workspaceId: string;
       actions: string[];
+      lastUsedAt?: number;
     }[]
   >([]);
   const transport = async (operation: string) =>
@@ -38,6 +39,16 @@
           scopes: ['read'],
           workspaceId: scope,
           actions: ['rotate', 'revoke'],
+        },
+        // A used key with no actions, so the test's button clicks still reach the first row.
+        {
+          id: 'used',
+          label: 'archive',
+          subject: 'service',
+          scopes: ['read'],
+          workspaceId: scope,
+          actions: [],
+          lastUsedAt: 1_700_000_000_000,
         },
       ];
       if (uncertain) throw new Error('Connection interrupted');

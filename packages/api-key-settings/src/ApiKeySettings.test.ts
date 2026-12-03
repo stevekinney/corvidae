@@ -51,7 +51,11 @@ it('drops one-time values and reconciles an uncertain write exactly once', async
     click('Dismiss');
     expect(target.textContent).not.toContain('secret-value');
     await waitUntil(() => target.textContent?.includes('sync') ?? false);
-    expect(target.textContent).toContain('Last used: Never used');
+    const row = (label: string) =>
+      [...target.querySelectorAll('li')].find((item) => item.textContent?.includes(label))
+        ?.textContent;
+    expect(row('sync')).toContain('Last used: Never used');
+    expect(row('archive')).toContain(`Last used: ${new Date(1_700_000_000_000).toLocaleString()}`);
     const readsBeforeRemount = Number(value('reads'));
     click('Toggle page');
     click('Toggle page');

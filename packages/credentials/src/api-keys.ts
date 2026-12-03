@@ -93,19 +93,28 @@ export function createApiKeys<Actor>(options: ApiKeyOptions<Actor>) {
       return undefined;
     }
   }
+  // When each id's failed or still pending last-use write started. Such a write stores nothing to
+  // measure the window from, so without this every verify would wait on another one.
+  const unwrittenSince = new Map<string, number>();
+  const withinWindow = (time: number, since: number | undefined) =>
+    since !== undefined && time - since < lastUseWindow;
   /**
-   * Records an accepted key unless its last use is under a window old. The write is skipped when
-   * another verify wrote first, or when a revoke or rotation changed the record since `recordBytes`
-   * was read. It only reads the record, so it never makes revoke or rotate fail. A failure never
-   * rejects the key.
+   * Records an accepted key unless its last use, or this service's last failed or pending write, is
+   * under a window old. The write is skipped when another verify wrote first, or when a revoke or
+   * rotation changed the record since `recordBytes` was read. It only reads the record, so it never
+   * makes revoke or rotate fail. A failure never rejects the key.
    */
   async function recordUse(id: string, recordBytes: Uint8Array) {
     try {
       const key = lastUseKey(id);
       const previous = await storage.get(key);
-      const previousUse = parseLastUsedAt(previous);
       const lastUsedAt = now();
-      if (previousUse !== undefined && lastUsedAt - previousUse < lastUseWindow) return;
+      if (
+        withinWindow(lastUsedAt, parseLastUsedAt(previous)) ||
+        withinWindow(lastUsedAt, unwrittenSince.get(id))
+      )
+        return;
+      unwrittenSince.set(id, lastUsedAt);
       await storageConditionalBatch(
         storage,
         [
@@ -114,6 +123,9 @@ export function createApiKeys<Actor>(options: ApiKeyOptions<Actor>) {
         ],
         [{ type: 'put', key, value: encode({ lastUsedAt }) }],
       );
+      // A lost condition is not a failure: the next verify reads again. A write that settles late
+      // leaves a newer attempt's mark in place.
+      if (unwrittenSince.get(id) === lastUsedAt) unwrittenSince.delete(id);
     } catch {
       // Recording last use is best effort.
     }
