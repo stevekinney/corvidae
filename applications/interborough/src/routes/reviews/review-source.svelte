@@ -49,7 +49,8 @@
   const runPath = $derived(workflowDetailPath(review.runId));
   const place = $derived.by(() => {
     if (review.kind === 'engine-review') {
-      return { path: runPath, label: truncateId(review.runId) };
+      // A run with no workflow name is known only by its id, which is set as an identifier.
+      return { path: runPath, label: truncateId(review.runId), identifier: true };
     }
     if (sessionId === undefined) return { path: runPath, label: REVIEWS_COPY.source.thisRun };
     return {
@@ -94,7 +95,10 @@
       >
     {/if}
     {REVIEWS_COPY.source.in}
-    <a href={router.href(place.path)}>{place.label}</a>,
+    <a href={router.href(place.path)}
+      >{#if 'identifier' in place}<code class="ib-identifier">{place.label}</code
+        >{:else}{place.label}{/if}</a
+    >,
     {@render when()}
   </p>
 {/if}
