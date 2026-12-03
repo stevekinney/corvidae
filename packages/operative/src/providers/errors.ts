@@ -98,10 +98,21 @@ export function isToolCallParseError(error: unknown): error is ToolCallParseErro
  * Why a provider response broke the adapter's mapping contract: a block, part or stream
  * delta type the mapping table does not list, a media part whose modality the selected
  * backend does not advertise as output, or a stream that ended before a block it opened had
- * stopped (`truncated-stream`: the half block is never finalized into a part).
+ * stopped (`truncated-stream`: the half block is never finalized into a part). The other reasons
+ * name a response the provider ended abnormally (see `assertProviderStop`): filtered, refused,
+ * paused, reported as an error, left with no terminal signal, or ended with a value the adapter
+ * does not recognize. `truncated-stream` is also what the output-token limit uses.
  */
 export type ProviderContractReason =
-  'unlisted-block' | 'unadvertised-modality' | 'truncated-stream';
+  | 'unlisted-block'
+  | 'unadvertised-modality'
+  | 'truncated-stream'
+  | 'content-filtered'
+  | 'refused'
+  | 'paused-turn'
+  | 'provider-reported-error'
+  | 'no-terminal-signal'
+  | 'unrecognized-stop';
 
 /**
  * Thrown when a provider returns output the adapter has no mapping for. Each built-in
