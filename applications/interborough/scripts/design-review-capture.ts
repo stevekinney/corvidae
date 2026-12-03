@@ -826,9 +826,7 @@ export async function captureDesignReview(
       '--reporter=list,json,./scripts/design-review-case-reporter.ts',
       ...options.specifications,
       ...(options.grep === undefined ? [] : ['--grep', options.grep]),
-      ...(outstanding === undefined
-        ? []
-        : ['--last-failed', '--last-failed-file', selectionFile]),
+      ...(outstanding === undefined ? [] : ['--last-failed', '--last-failed-file', selectionFile]),
     ];
     environment.standardOutput(`design review: capturing in ${scheme}: ${command.join(' ')}\n`);
     const exitCode = await environment.run(command, {

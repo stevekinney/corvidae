@@ -124,14 +124,13 @@ function playwright(
     async run(command, variables) {
       const out = variables['INTERBOROUGH_DESIGN_REVIEW_CAPTURE']!;
       const scheme = variables['INTERBOROUGH_DESIGN_REVIEW_COLOR_SCHEME']!;
-      const reported = (await selectedByPlaywright(project, command, variables)).map(
-        (identity) => ({
-          id: identity,
-          title: identity.slice(`${FILE} › `.length),
-          titlePath: () => ['', 'chromium', identity],
-          location: { file: join('/tests', FILE) },
-        }),
-      );
+      const selected = await selectedByPlaywright(project, command, variables);
+      const reported = selected.map((identity) => ({
+        id: identity,
+        title: identity.slice(`${FILE} › `.length),
+        titlePath: () => ['', 'chromium', identity],
+        location: { file: join('/tests', FILE) },
+      }));
       let stopped = false;
       const reporter = new DesignReviewCaseReporter(undefined, {
         journal: join(out, `cases-${scheme}.jsonl`),
