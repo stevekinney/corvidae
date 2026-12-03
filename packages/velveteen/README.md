@@ -109,7 +109,7 @@ Open the address the command prints (`http://127.0.0.1:8787/` unless `--port` sa
 Bun's development server bundles the browser code and the production build's server half renders it, so the application is close to what you deploy but is not that artifact. Build and check that before deploying. Differences to expect:
 
 - Files your own packaging step adds, such as a service worker, are not produced.
-- An asset a component imports has one address in the server's markup and another in the browser bundle.
+- An asset a component imports has one address in the server's markup and another in the browser bundle. The server's address keeps working, but Svelte logs a `hydration_attribute_changed` warning in the browser console for it. A production build does not. Files in `static/` have one address and no warning.
 - Global stylesheets of every route are loaded on every page.
 - WebSocket upgrades are not forwarded to the Worker.
 - Compiler warnings fail the Worker build, as in production, and are not reported again by the browser bundle.

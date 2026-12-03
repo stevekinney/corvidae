@@ -4,6 +4,7 @@
  * The steps share one session and run in order.
  */
 import {
+  HANG_GUARD_MILLISECONDS,
   HangGuardProgress,
   runWithHangGuard,
   spawnWithHangGuard,
@@ -54,6 +55,9 @@ const url = new URL(/velveteen: serving (\S+)/.exec(output)![1]!);
 
 const browser = await chromium.launch();
 const page = await browser.newPage();
+// Playwright's own defaults are deadlines a loaded host can miss.
+page.setDefaultTimeout(HANG_GUARD_MILLISECONDS);
+page.setDefaultNavigationTimeout(HANG_GUARD_MILLISECONDS);
 const problems: string[] = [];
 page.on("pageerror", (error) => problems.push(error.message));
 page.on("console", (message) => {
@@ -215,6 +219,14 @@ test("answers with the build's failure, then recovers", async () => {
   // The failed document's own status is the one problem the browser may report.
   expect(problems.filter((problem) => !problem.includes("500"))).toEqual([]);
   problems.length = 0;
+});
+
+test("loads a new document for a universal load edit", async () => {
+  await open("/");
+  await text("#kind", "first kind");
+  await edit("routes/+page.ts", "first kind", "second kind");
+  await text("#kind", "second kind");
+  expect(await sameDocument()).toBe(false);
 });
 
 test("serves a route added while it runs", async () => {

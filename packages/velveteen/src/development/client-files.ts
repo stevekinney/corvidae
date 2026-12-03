@@ -17,10 +17,13 @@ import { buildRouteManifest, createClientManifest } from "../routing/index.ts";
 export const eventsPath = "/__velveteen/events";
 export const revisionName = "velveteen-revision";
 
-const entry = `import { start } from "./registry.ts";
+// A change no component can apply in place, such as a new route or a universal load, needs a new
+// document. The registry accepts it: Bun asks each module an update passes through, not their importer.
+const reload = `
+if (import.meta.hot) import.meta.hot.accept(() => location.reload());
+`;
 
-// A change no component can apply in place, such as a new route, needs a new document.
-if (import.meta.hot) import.meta.hot.accept("./registry.ts", () => location.reload());
+const entry = `import { start } from "./registry.ts";
 
 const application = start({ target: document.getElementById("app"), appid: "app" });
 // The newest server data this document already shows.
@@ -85,7 +88,7 @@ export async function writeClientFiles(options: {
       createClientManifest(manifest),
       manifest.matcherModule,
       await existing("src/transport.ts"),
-    ),
+    ) + reload,
   );
   files.set("client.ts", entry);
   files.set("shell.html", shell);

@@ -72,6 +72,7 @@ export default {
 <p id="count">count {data.count}</p>
 <p id="note">{data.note}</p>
 <p id="label">{label}</p>
+<p id="kind">{data.kind}</p>
 <p id="submitted">{form?.submitted ?? "nothing submitted"}</p>
 <button id="inner" onclick={() => inner++}>inner {inner}</button>
 <form method="POST"><button id="add">Add</button></form>
@@ -94,6 +95,8 @@ export const actions = {
     return { submitted: "submitted" };
   },
 };
+`,
+  "routes/+page.ts": `export const load = ({ data }) => ({ ...data, kind: "first kind" });
 `,
   "routes/plain/+page.ts": `export const csr = false;
 `,
