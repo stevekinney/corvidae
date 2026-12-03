@@ -15,10 +15,12 @@ import { anthropicOpeningState } from '../anthropic-blocks';
 import type { AnthropicStreamEvent } from '../anthropic-types';
 
 /** The HTTP status Anthropic documents for each error type, so a retryable one stays retryable. */
-const ANTHROPIC_ERROR_STATUS: Readonly<Record<string, number>> = Object.assign(
-  Object.create(null) as Record<string, number>,
-  { overloaded_error: 529, rate_limit_error: 429, api_error: 500, timeout_error: 504 },
-);
+const ANTHROPIC_ERROR_STATUS: ReadonlyMap<string, number> = new Map([
+  ['overloaded_error', 529],
+  ['rate_limit_error', 429],
+  ['api_error', 500],
+  ['timeout_error', 504],
+]);
 
 /**
  * Normalizes an Anthropic Messages API streaming response into a
@@ -329,7 +331,7 @@ export async function* normalizeAnthropicStream(
             provider: 'anthropic',
             cause: event.error,
             message: `[provider:anthropic] ${event.error?.type ?? 'error'}: ${event.error?.message ?? 'The stream reported an error'}`,
-            statusCode: ANTHROPIC_ERROR_STATUS[event.error?.type ?? ''],
+            statusCode: ANTHROPIC_ERROR_STATUS.get(event.error?.type ?? ''),
             usage: state.hasUsageData
               ? { prompt, completion, total: prompt + completion }
               : undefined,
