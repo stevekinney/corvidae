@@ -85,10 +85,10 @@ test('light and dark are edited independently and compared side by side', async 
   await field(page, 'text').fill('oklch(0.6 0.1 250)');
   await apply(page).click();
   await expect(page.getByTestId('compare-light')).toContainText('oklch(0.6 0.1 250)');
-  await expect(page.getByTestId('compare-dark')).toContainText('oklch(0.72 0.14 270)');
+  await expect(page.getByTestId('compare-dark')).toContainText('oklch(0.72 0.155 290)');
 
   await selectContext(page, { colorMode: 'dark', motion: 'default' });
-  await expect(authored(page)).toHaveText('oklch(0.72 0.14 270)');
+  await expect(authored(page)).toHaveText('oklch(0.72 0.155 290)');
   await field(page, 'text').fill('oklch(0.8 0.1 200)');
   await apply(page).click();
   await expect(authored(page)).toHaveText('oklch(0.8 0.1 200)');
@@ -100,7 +100,7 @@ test('light and dark are edited independently and compared side by side', async 
 
   // Resetting one mode's field leaves the other mode's edit in place.
   await undo(page).click();
-  await expect(page.getByTestId('compare-dark')).toContainText('oklch(0.72 0.14 270)');
+  await expect(page.getByTestId('compare-dark')).toContainText('oklch(0.72 0.155 290)');
   await expect(page.getByTestId('compare-light')).toContainText('oklch(0.6 0.1 250)');
 });
 
@@ -186,7 +186,7 @@ test('a palette proposal previews, applies as one transaction, and undoes', asyn
   await undo(page).click();
   await expect(authored(page)).toHaveText(shipped);
   await expect(undo(page)).toBeDisabled();
-  await expect(page.getByTestId('compare-dark')).toContainText('oklch(0.72 0.14 270)');
+  await expect(page.getByTestId('compare-dark')).toContainText('oklch(0.72 0.155 290)');
 });
 
 test('a locked role and an existing override are never silently replaced', async ({ page }) => {

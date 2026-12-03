@@ -10,4 +10,9 @@ export default [
     name: 'alignment',
     host: './radio-group.fixture.svelte',
   },
+  {
+    name: 'cards',
+    host: './radio-group.fixture.svelte',
+    props: { variant: 'card' },
+  },
 ];

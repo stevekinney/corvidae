@@ -157,7 +157,7 @@
  *
  * Density is one axis: compact, default and comfortable (COR-2310). A consumer
  * product page, read rather than scanned, declares `data-density="comfortable"`
- * on an ancestor and gets roomier type (15px body, 14px secondary, an 18px
+ * on an ancestor and gets roomier type (16px body, 14px secondary, a 16px
  * section title and a 28px page title), taller controls (32, 40 and 48px),
  * rounder corners (16px surfaces, 10px fields; a Button stays a pill) and more
  * room (20px card padding, a 16px stack gap). Input, Select, Textarea and
@@ -192,9 +192,9 @@
  * `(pointer: coarse)` block below, which comes later so it wins.
  * ---------------------------------------------------------------------------- */
 :where([data-density='comfortable']) {
-  --cinder-text-body: 0.9375rem;
+  --cinder-text-body: 1rem;
   --cinder-text-secondary: 0.875rem;
-  --cinder-text-section-title: 1.125rem;
+  --cinder-text-section-title: 1rem;
   --cinder-text-page-title: var(--cinder-text-page-title-large);
   --cinder-control-height-sm: 2rem;
   --cinder-control-height-md: 2.5rem;

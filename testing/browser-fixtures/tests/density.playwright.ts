@@ -87,7 +87,7 @@ const PAGE_TITLE_EXPECTED: Record<Density, string> = {
 const TYPE_AND_GAP_EXPECTED: Record<Density, Record<string, string>> = {
   default: { body: '14px', secondary: '13px', section: '16px', gap: '12px' },
   compact: { body: '14px', secondary: '13px', section: '16px', gap: '12px' },
-  comfortable: { body: '15px', secondary: '14px', section: '18px', gap: '16px' },
+  comfortable: { body: '16px', secondary: '14px', section: '16px', gap: '16px' },
 };
 
 test.describe('COR-2310: density reaches Button, Card and PageHeader', () => {
@@ -185,12 +185,12 @@ test.describe('COR-2310: comfortable switches the light canvas only', () => {
       expect(canvas).toBe(reference);
     });
 
-    test(`dark ${density}: the canvas is the shipped oklch(14.5% 0.022 265)`, async ({ page }) => {
+    test(`dark ${density}: the canvas is the shipped oklch(15.5% 0.05 282)`, async ({ page }) => {
       const { canvas, reference } = await canvasUnder(
         page,
         'dark',
         density,
-        'oklch(14.5% 0.022 265)',
+        'oklch(15.5% 0.05 282)',
       );
       expect(canvas).toBe(reference);
     });

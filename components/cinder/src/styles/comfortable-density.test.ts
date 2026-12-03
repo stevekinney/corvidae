@@ -101,11 +101,11 @@ const LADDER = [
 ] as const;
 
 describe('COR-2310: the comfortable density', () => {
-  test('retunes type to 15px body, 14px secondary, an 18px section title and a 28px page title', () => {
+  test('retunes type to 16px body, 14px secondary, a 16px section title and a 28px page title', () => {
     const block = comfortableBlock();
-    expect(declaration(block, '--cinder-text-body')).toBe('0.9375rem');
+    expect(declaration(block, '--cinder-text-body')).toBe('1rem');
     expect(declaration(block, '--cinder-text-secondary')).toBe('0.875rem');
-    expect(declaration(block, '--cinder-text-section-title')).toBe('1.125rem');
+    expect(declaration(block, '--cinder-text-section-title')).toBe('1rem');
     expect(declaration(block, '--cinder-text-page-title')).toBe(
       'var(--cinder-text-page-title-large)',
     );
