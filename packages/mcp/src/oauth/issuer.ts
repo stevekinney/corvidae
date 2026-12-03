@@ -3,13 +3,17 @@ import type { ConditionalBatchCondition } from '@lostgradient/storage';
 import { randomBytes, randomInt, randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import type { VerifiedGrant } from '../http.ts';
-import { isHttpsOrLoopback, loopbackHosts } from '../loopback.ts';
 import { OAuthStore, type OAuthClient } from '../oauth-store.ts';
 import {
   fetchClientIdMetadataDocument,
   type ClientMetadataDocumentFetchDependencies,
 } from './client-metadata-documents.ts';
-import { isValidClientName, isValidRedirectUri } from './security-utilities.ts';
+import {
+  isHttpsOrLoopback,
+  isValidClientName,
+  isValidRedirectUri,
+  loopbackHosts,
+} from './security-utilities.ts';
 
 type Identity = {
   subject: string;

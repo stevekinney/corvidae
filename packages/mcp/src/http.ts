@@ -1,5 +1,3 @@
-import { isHttpsOrLoopback } from './loopback.ts';
-
 export interface VerifiedGrant {
   issuer: string;
   audience: string | readonly string[];
@@ -35,6 +33,12 @@ export interface ProtectedHttpOptions<T extends Principal> {
     },
   ): Response | Promise<Response>;
 }
+
+// `https:`, or `http:` on a loopback host, whose traffic never leaves the machine. This entry
+// installs as one file with no imports, so it keeps its own copy of the OAuth entry's rule.
+const isHttpsOrLoopback = (url: URL) =>
+  url.protocol === 'https:' ||
+  (url.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname));
 
 export function createProtectedHttpHandler<T extends Principal>(
   options: ProtectedHttpOptions<T>,
