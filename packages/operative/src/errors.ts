@@ -90,7 +90,6 @@ export type AgentRunErrorCode =
   | 'GENERATED_MEDIA_NOT_ADMITTED'
   | 'INVALID_AGENT_HANDLE'
   | 'INVALID_OUTPUT'
-  | 'INVALID_TOOL_CALL_IDENTIFIER'
   | 'MAXIMUM_STEPS'
   | 'MEDIA_NOT_ADMITTED'
   | 'NON_JSON_OUTPUT'
@@ -479,9 +478,11 @@ export class InvalidToolCallIdentifierError extends AgentRunError {
         : options.problem === 'repeated-in-response'
           ? `repeats the id "${options.toolCallId}" within the response`
           : `reuses the id "${options.toolCallId}" of an earlier step`;
+    // `UNKNOWN`, not a new code: `AgentRunErrorCode` is mirrored in Chat's wire vocabulary, and a
+    // new member is a wire change. The class and `problem` carry the detail.
     super(`A tool call in the response of step ${options.step} ${what}; no tool was run.`, {
       kind: 'contract',
-      code: 'INVALID_TOOL_CALL_IDENTIFIER',
+      code: 'UNKNOWN',
     });
     this.name = 'InvalidToolCallIdentifierError';
     this.step = options.step;
