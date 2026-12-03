@@ -4,6 +4,7 @@ import { unzipSync } from 'fflate';
 import { candidatePreflight } from './candidate-preflight.ts';
 
 import {
+  CiDispatchNotSentError,
   CiEvidenceError,
   ciEvidenceRequestKey,
   type AutomaticPullRequestEvidenceRequest,
@@ -17,6 +18,7 @@ import {
   type RawCommandResponse,
   type RawCommandTransport,
 } from './evidence-provider.ts';
+import { GitHubRateLimitError, rateLimitedRaw } from './github-rate-limit.ts';
 
 interface GitHubObject {
   object?: unknown;
@@ -415,7 +417,8 @@ function failedJobsOf(
         ? {}
         : { unreadJobs: unread.map((job) => text(job.name)).toSorted() }),
     };
-  } catch {
+  } catch (error) {
+    if (error instanceof GitHubRateLimitError) throw error;
     return {};
   }
 }
@@ -427,7 +430,7 @@ function failedJobsOf(
 export function createGitHubCiEvidenceProvider(
   options: GitHubCiEvidenceProviderOptions,
 ): CiEvidenceProvider {
-  const raw = options.raw ?? defaultRaw();
+  const raw = rateLimitedRaw(options.raw ?? defaultRaw());
   const git = options.git ?? defaultGit(options.cwd ?? process.cwd());
   const transport = createGitHubEvidenceTransport(options.repository, raw, options.cwd);
   const dispatchRef = options.dispatchRef;
@@ -719,21 +722,31 @@ export function createGitHubCiEvidenceProvider(
       preparedKey = request.requestKey;
     },
     async dispatch(request) {
-      if (preparedKey !== request.requestKey)
-        throw new CiEvidenceError('CI evidence dispatch requires a fresh candidate preflight');
-      preparedKey = undefined;
-      if (dispatchRef === undefined || !/^[A-Za-z0-9._/-]+$/.test(dispatchRef))
-        throw new CiEvidenceError('CI evidence dispatch requires a named branch');
-      const reference = query(raw, [
-        'gh',
-        'api',
-        `repos/${request.repository}/git/ref/heads/${encodeURIComponent(dispatchRef)}`,
-      ]);
-      const published = object(reference.object).sha;
-      if (!sha(published) || published !== request.candidate)
-        throw new CiEvidenceError(
-          'CI evidence dispatch ref does not publish the requested candidate',
-        );
+      /** The checks that end before the send, so a failure among them sent nothing. */
+      const publishedRef = (): string => {
+        if (preparedKey !== request.requestKey)
+          throw new CiEvidenceError('CI evidence dispatch requires a fresh candidate preflight');
+        preparedKey = undefined;
+        if (dispatchRef === undefined || !/^[A-Za-z0-9._/-]+$/.test(dispatchRef))
+          throw new CiEvidenceError('CI evidence dispatch requires a named branch');
+        const reference = query(raw, [
+          'gh',
+          'api',
+          `repos/${request.repository}/git/ref/heads/${encodeURIComponent(dispatchRef)}`,
+        ]);
+        const published = object(reference.object).sha;
+        if (!sha(published) || published !== request.candidate)
+          throw new CiEvidenceError(
+            'CI evidence dispatch ref does not publish the requested candidate',
+          );
+        return dispatchRef;
+      };
+      let ref: string;
+      try {
+        ref = publishedRef();
+      } catch (error) {
+        throw new CiDispatchNotSentError(error);
+      }
       const result: RawCommandResponse = raw.run([
         'gh',
         'workflow',
@@ -742,7 +755,7 @@ export function createGitHubCiEvidenceProvider(
         '--repo',
         request.repository,
         '--ref',
-        dispatchRef,
+        ref,
         '-f',
         `verification_request=${request.requestKey}`,
         '-f',

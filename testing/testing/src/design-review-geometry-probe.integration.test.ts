@@ -721,6 +721,70 @@ describe('design-review geometry probe', () => {
     }
   });
 
+  // COR-3012: a 17px disclosure whose 44px target reaches only upward (Cinder keeps the action
+  // below it usable). The probe samples that rectangle, not 22px either side of the painted center.
+  it('probes the edges of a directional hit area and still reports what covers it', async () => {
+    const browser = await chromium.launch();
+    try {
+      const page = await browser.newPage({
+        viewport: { width: 375, height: 640 },
+        hasTouch: true,
+        isMobile: true,
+      });
+      const control = (label: string, className: string, top: number) =>
+        `<button class="${className}" aria-label="${label}" style="top: ${top}px">${label}</button>`;
+      await page.setContent(`
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <main>
+          ${control('Directional', 'upward', 100)}
+          <div class="field" style="top: 117px"></div>
+          ${control('Covered above', 'upward', 220)}
+          <button class="cover" aria-label="Neighbor" style="top: 190px"></button>
+          ${control('Covered by a surface', 'upward', 320)}
+          <div class="field" style="top: 292px; height: 14px; z-index: 1"></div>
+          ${control('Centered', 'centered', 420)}
+          ${control('Short', 'short', 520)}
+        </main>
+        <style>
+          body { margin: 0; }
+          button, .field { position: absolute; left: 40px; width: 200px; margin: 0; padding: 0; border: 0; }
+          button { height: 17px; font-size: 12px; line-height: 17px; }
+          .field { height: 60px; background: #ddd; }
+          .upward::before { content: ''; position: absolute; inset: -27px 0 0 0; }
+          .centered::before { content: ''; position: absolute; inset: -13.5px 0; }
+          .cover { height: 14px; z-index: 1; }
+        </style>
+      `);
+
+      const facts = await page.evaluate(collectGeometryFacts);
+      const named = (label: string) =>
+        facts.controls.find((candidate) => candidate.accessibleLabel === label);
+      expect(named('Directional')?.rect.height).toBe(17);
+      expect(named('Directional')?.hit.height).toBe(44);
+      expect(named('Directional')?.unreached).toEqual([]);
+      expect(named('Covered above')?.unreached).toEqual([
+        expect.stringMatching(/^above \(reaches button\.cover\)$/),
+      ]);
+      expect(named('Covered by a surface')?.unreached).toEqual([
+        expect.stringMatching(/^above \(reaches div\.field\)$/),
+      ]);
+      expect(named('Centered')?.unreached).toEqual([]);
+      expect(named('Short')?.hit.height).toBe(17);
+
+      const findings = auditCapture(facts, { ...capture, width: 375 });
+      const about = (label: string) =>
+        findings
+          .filter((finding) => finding.measured.startsWith(`"${label}"`))
+          .map((finding) => finding.rule);
+      expect(about('Directional')).not.toContain('hit-unreached');
+      expect(about('Directional')).not.toContain('target-undersized');
+      expect(about('Covered above')).toContain('hit-unreached');
+      expect(about('Short')).toContain('target-undersized');
+    } finally {
+      await browser.close();
+    }
+  });
+
   it('measures a tooltip a hover opens, and nothing when none is visible', async () => {
     const browser = await chromium.launch();
     try {

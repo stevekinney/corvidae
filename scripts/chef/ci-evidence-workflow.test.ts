@@ -301,7 +301,11 @@ describe('createCiEvidenceWorkflowReceipt', () => {
       'bureau',
       'weft',
     ];
-    const jobs = ['junit-root', ...names.map((_, index) => `junit-tests-${index}`)];
+    const jobs = [
+      'junit-root',
+      'junit-root-browser-fixtures',
+      ...names.map((_, index) => `junit-tests-${index}`),
+    ];
     for (const job of jobs) {
       const bundle = join(directory, job);
       mkdirSync(bundle);
@@ -393,6 +397,41 @@ describe('CI evidence workflow producers', () => {
       expect(steps).toContain('TURBO_SCM_BASE=%s');
     }
     expect(pullRequest).not.toContain('TURBO_SCM_BASE: origin/');
+  });
+
+  // COR-2983: the root fixtures moved to a job of their own, which Main's evidence must still gate.
+  test("a failed root browser fixture job refuses Main's receipt", () => {
+    const evidence = (
+      Bun.YAML.parse(main) as {
+        jobs: {
+          evidence: { needs: string[]; steps: { id?: string; env?: Record<string, string> }[] };
+        };
+      }
+    ).jobs.evidence;
+    const expectedJobs =
+      evidence.steps.find((step) => step.id === 'receipt')?.env?.['CI_EVIDENCE_EXPECTED_JOBS'] ??
+      '';
+    expect(JSON.parse(expectedJobs)).toEqual(evidence.needs);
+    expect(evidence.needs).toContain('root-browser-fixtures');
+    const receipt = (result: string) =>
+      createCiEvidenceWorkflowReceipt({
+        environment: environment({
+          CI_EVIDENCE_EXPECTED_JOBS: expectedJobs,
+          CI_EVIDENCE_NEEDS: JSON.stringify(
+            Object.fromEntries(
+              evidence.needs.map((job) => [
+                job,
+                { result: job === 'root-browser-fixtures' ? result : 'success' },
+              ]),
+            ),
+          ),
+        }),
+        eventPayload: {},
+        git,
+      });
+    expect(receipt('success').jobs['root-browser-fixtures']).toBe('success');
+    for (const result of ['failure', 'skipped', 'cancelled'])
+      expect(() => receipt(result)).toThrow('root-browser-fixtures did not succeed');
   });
 
   test.each([
