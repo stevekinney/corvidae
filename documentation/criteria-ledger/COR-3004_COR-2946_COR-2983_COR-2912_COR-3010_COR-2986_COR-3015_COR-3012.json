@@ -1,7 +1,7 @@
 {
   "issue": "COR-3004_COR-2946_COR-2983_COR-2912_COR-3010_COR-2986_COR-3015_COR-3012",
   "branch": "chef/delivery-tooling",
-  "checkedAt": "46e452da3be6053cc2fd88aa0aa52127b70d7a14",
+  "checkedAt": "a8ce7cd476ec6140500c42f371eea14fc3406d44",
   "briefVersion": "2e2c33bfb2f2",
   "status": "BLOCKED",
   "criteria": [
@@ -28,7 +28,7 @@
     {
       "id": "COR-2983 AC2",
       "status": "not-met",
-      "evidence": "Implemented; no hosted candidate Main run yet, so the job and its JUnit report are unverified."
+      "evidence": "First hosted run 46988231672 failed the Oniguruma smoke: Turborepo dropped PLAYWRIGHT_BROWSERS_PATH. Fixed in turbo.json. The job's steps in the pinned image (arm64, not the hosted x64) reproduce the failure at d3672b2cb7 and pass at e6f852be13; no hosted run of the fix yet."
     },
     {
       "id": "COR-2983 AC3",
