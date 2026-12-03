@@ -4226,13 +4226,22 @@
      takes its content's height (and still scrolls once the dock leaves it less room), and what is
      left over falls below the dock. A narrow conversation keeps the dock at the bottom edge. */
   @container (min-width: 40rem) {
-    .chat-container:has(> .chat-input-area > .chat-host-question-dock) > .chat-timeline {
+    .chat-container:has(.chat-host-question-dock) > .chat-timeline {
       flex: 0 1 auto;
     }
   }
 
   .chat-composer-drawers {
     display: contents;
+  }
+
+  /* A narrow conversation with a host's question docked: the dock takes most of the screen, so the
+     transcript keeps a short end fade, and its last message rests whole above the dock rather
+     than under the header. */
+  @container (max-width: 480px) {
+    .chat-container:has(.chat-host-question-dock) .chat-timeline-mask-fade {
+      --_chat-timeline-fade-size: var(--cinder-space-2);
+    }
   }
 
   @container (max-width: 480px) {

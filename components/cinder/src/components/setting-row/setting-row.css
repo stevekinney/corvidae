@@ -26,7 +26,15 @@
      column whichever stylesheet a bundle puts last. */
   .cinder-form-field.cinder-setting-row__field {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) var(--cinder-setting-row-control-width, 15rem);
+    /* The label column never drops under a readable measure: when the row is too narrow for the
+       label and the whole control, the control column gives up width first, down to a floor (the
+       narrower of 10rem and its own width). Below the stack width the control moves under the text. */
+    grid-template-columns:
+      minmax(16rem, 1fr)
+      minmax(
+        min(10rem, var(--cinder-setting-row-control-width, 15rem)),
+        var(--cinder-setting-row-control-width, 15rem)
+      );
     column-gap: var(--cinder-space-6);
     /* The control spans every row of the left column, so rows add no gap of their own and each
        line sets its own space above it. */
@@ -262,6 +270,33 @@
 
     .cinder-setting-row__field .cinder-form-field__error {
       order: 4;
+    }
+
+    /* A switch stays on the title's line at the inline end, with the description and the lines
+       under it beneath both. */
+    .cinder-form-field.cinder-setting-row__field:has(> .cinder-toggle) {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      column-gap: var(--cinder-space-3);
+      align-items: start;
+    }
+
+    .cinder-form-field.cinder-setting-row__field:has(> .cinder-toggle) > * {
+      grid-column: 1 / -1;
+    }
+
+    .cinder-form-field.cinder-setting-row__field:has(> .cinder-toggle) > .cinder-form-field__label,
+    .cinder-form-field.cinder-setting-row__field:has(> .cinder-toggle)
+      > .cinder-form-field__label-row {
+      grid-column: 1;
+      grid-row: 1;
+    }
+
+    .cinder-form-field.cinder-setting-row__field:has(> .cinder-toggle) > .cinder-toggle {
+      grid-column: 2;
+      grid-row: 1;
+      align-self: center;
+      justify-self: end;
     }
 
     /* The row gap spaces the lines now, so they add none of their own. */

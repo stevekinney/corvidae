@@ -77,14 +77,14 @@
         <span data-testid={part.testId}>{part.text}</span>{index < model.line.length - 1 ? ' ' : ''}
       {/each}
     {:else}
-      <span class="ib-workflow-line" aria-label={model.line.map((part) => part.text).join(' ')}>
+      <span class="ib-workflow-line" aria-label={model.line.map((part) => part.text).join(', ')}>
         {#each model.line as part, index (index)}
           <span class="ib-workflow-line__part" data-testid={part.testId}>
             {#if part.status !== undefined}<StatusDot
                 word={part.status}
                 size="sm"
-              />{:else}{part.text}{/if}
-          </span>
+              />{:else}{part.text}{/if}</span
+          >{index < model.line.length - 1 ? ', ' : ''}
         {/each}
       </span>
     {/if}

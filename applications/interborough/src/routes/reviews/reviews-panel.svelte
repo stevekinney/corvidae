@@ -128,6 +128,8 @@
       submission: ReviewDecisionSubmission,
       onDone: () => void,
     ) => void;
+    /** Whether a review is open, which the page reads: on a phone an open review is its own screen. */
+    reviewOpen?: boolean;
   }
 
   let {
@@ -149,6 +151,7 @@
     onApprovalOutcome,
     onAnswer,
     onSubmit,
+    reviewOpen = $bindable(false),
   }: ReviewsPanelProps = $props();
 
   /** The list's width beside the open review at a desktop width, and at a tablet's. */
@@ -164,6 +167,14 @@
   const zone = viewerTimeZone();
   const selection = routerSelectionLocationFor('/reviews', reviewsNavigation());
   let selectedKey = $state<string | null>(null);
+  // The page hides its heading and filters while a review is open on a phone; a panel that goes
+  // away (the other tab) leaves nothing open.
+  $effect(() => {
+    reviewOpen = selectedKey !== null;
+  });
+  $effect(() => () => {
+    reviewOpen = false;
+  });
   let frameElement = $state<HTMLElement | undefined>();
   let detailElement = $state<HTMLElement | undefined>();
   let inFlightApproval = $state<InFlightApproval | undefined>();

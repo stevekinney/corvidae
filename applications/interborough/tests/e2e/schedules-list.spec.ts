@@ -82,13 +82,19 @@ for (const width of WIDTHS) {
     await expect(refund).toContainText('can’t load');
     const release = words.filter({ hasText: 'Release notes digest' });
     const releaseMetadata = release.locator('.cinder-stacked-list-item__meta');
-    await expect(releaseMetadata).toHaveCSS('white-space', 'nowrap');
-    await expect(releaseMetadata).toHaveCSS('text-overflow', 'ellipsis');
-    if (!phone) await expect(releaseMetadata).toContainText('Last run Oct 30, failed');
-    const visibleMetadata = await releaseMetadata.innerText();
-    expect(await release.getAttribute('title')).toBe(
-      `Release notes digest\n${phone ? 'Active ' : ''}${visibleMetadata}`,
-    );
+    if (phone) {
+      // A phone's line two is one run of text that wraps to the row's leading edge, so nothing on
+      // it is cut and it never starts with the word "Workflow".
+      await expect(releaseMetadata).toHaveCSS('white-space', 'normal');
+      await expect(releaseMetadata).not.toContainText('Workflow,');
+      expect(await release.getAttribute('title')).toContain('Active Release notes');
+    } else {
+      await expect(releaseMetadata).toHaveCSS('white-space', 'nowrap');
+      await expect(releaseMetadata).toHaveCSS('text-overflow', 'ellipsis');
+      await expect(releaseMetadata).toContainText('Last run Oct 30, failed');
+      const visibleMetadata = await releaseMetadata.innerText();
+      expect(await release.getAttribute('title')).toBe(`Release notes digest\n${visibleMetadata}`);
+    }
     if (width >= 640) {
       await expect(refund).toContainText(/Due .+, won’t start/);
       await expect(refund).not.toContainText('provider');

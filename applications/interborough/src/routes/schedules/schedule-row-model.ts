@@ -326,11 +326,9 @@ export function scheduleRowOf(schedule: ScheduleSummary, context: ScheduleRowCon
   ];
 
   const phoneWorkflow: RowSegment = [{ text: workflowLabel }];
-  const phoneLineTwo: RowSegment[] = [
-    [{ text: 'Workflow' }],
-    phoneWorkflow,
-    ...(fixedInput ? [definedInFile] : whoRuns),
-  ];
+  // A phone's line is narrow, so it opens with the workflow's name: the word "Workflow" before it
+  // says nothing.
+  const phoneLineTwo: RowSegment[] = [phoneWorkflow, ...(fixedInput ? [definedInFile] : whoRuns)];
 
   const reasonSegments: RowSegment[] = phoneBlockers.map((blocker) => {
     switch (blocker.kind) {

@@ -17,6 +17,7 @@
 <script lang="ts">
   import { tick, untrack } from 'svelte';
   import type { Attachment } from 'svelte/attachments';
+  import ChevronDown from '@lucide/svelte/icons/chevron-down';
   import Funnel from '@lucide/svelte/icons/funnel';
   import Search from '@lucide/svelte/icons/search';
   import X from '@lucide/svelte/icons/x';
@@ -461,6 +462,18 @@
     else fallbackFocusTarget(Math.max(removedIndex, 0))?.focus();
   }
 
+  /** Clears the search and every applied filter, one at a time so a consumer that rewrites the whole query reads each change. */
+  async function clearEverything(): Promise<void> {
+    if (currentSearchQuery !== '') handleSearchInput('');
+    await tick();
+    // A copy: removing a filter changes the list being walked.
+    const applied = appliedFilters.slice();
+    for (const filter of applied) {
+      onFilterRemove?.(filter.key);
+      await tick();
+    }
+  }
+
   function triggerId(key: string): string {
     return `${generatedId}-facet-${key}`;
   }
@@ -703,9 +716,15 @@
                 onclick={() => toggleSection(facet.key)}
               >
                 <span class="cinder-filter-bar__menu-label">{facet.label}</span>
-                {#if summary !== ''}
-                  <span class="cinder-filter-bar__menu-value">{summary}</span>
-                {/if}
+                <span
+                  class="cinder-filter-bar__menu-value"
+                  data-cinder-empty={summary === '' ? '' : undefined}
+                  >{summary === '' ? 'Any' : summary}</span
+                >
+                <ChevronDown
+                  class="cinder-icon-xs cinder-filter-bar__menu-chevron"
+                  aria-hidden="true"
+                />
               </button>
               {#if applied !== undefined}
                 {@render menuRemove(facet.key, facet.label, summary)}
@@ -758,12 +777,39 @@
             {#if currentSearchQuery !== ''}
               <span class="cinder-filter-bar__menu-value">{currentSearchQuery}</span>
             {/if}
+            <ChevronDown
+              class="cinder-icon-xs cinder-filter-bar__menu-chevron"
+              aria-hidden="true"
+            />
           </button>
           {#if menuSection === '__search'}
             <div id={`${generatedId}-menu-search`} class="cinder-filter-bar__menu-body">
               {@render searchField(`${searchId}-menu`)}
             </div>
           {/if}
+        </div>
+      {/if}
+      {#if whole}
+        <div class="cinder-filter-bar__menu-footer">
+          {#if appliedCount > 0 || currentSearchQuery !== ''}
+            <Button
+              type="button"
+              variant="ghost"
+              class="cinder-filter-bar__menu-clear"
+              {disabled}
+              onclick={clearEverything}
+            >
+              Clear all
+            </Button>
+          {/if}
+          <Button
+            type="button"
+            variant="primary"
+            class="cinder-filter-bar__menu-done"
+            onclick={() => setMenuOpen(false)}
+          >
+            Done
+          </Button>
         </div>
       {/if}
     </div>

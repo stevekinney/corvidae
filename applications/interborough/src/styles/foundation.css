@@ -382,6 +382,12 @@
     display: none;
   }
 
+  /* A page named by a title switcher (an open chat) gives the title the bar's room: the search
+   * icon moves into the quick settings menu (`topbar.svelte`, `quick-settings.svelte`). */
+  .weft-shell-topbar[data-titled] .weft-shell-search-trigger {
+    display: none;
+  }
+
   /* A page below a top-level one reads back link, title, then the three icons (design row 06m):
    * the trail's back link takes the menu button's place, so the title keeps its room. */
   .weft-shell-topbar[data-nested] .weft-shell-menu-trigger {

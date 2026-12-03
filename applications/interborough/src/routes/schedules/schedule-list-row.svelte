@@ -3,10 +3,11 @@
    * One schedule as a row of the Schedules list, Cinder's status-first two-line row: the status dot
    * and word, the bold title and the next run on line one, and line two kind first. The whole row is
    * the link to the schedule, so there is no menu of actions here: pausing, editing and deleting
-   * are on the schedule's own page. On a phone the status moves to line two beside the kind, and a
-   * third line leads with the next run (a paused schedule says nothing of one), then says why the
-   * schedule will not run and what happened last, ending in the cadence, wrapping so nothing on it
-   * is cut and the title keeps all of line one.
+   * are on the schedule's own page. On a phone the status moves to the start of line two, which is
+   * one run of text (`wrapMeta`) that wraps back to the row's leading edge: the workflow and its
+   * agents, the next run (a paused schedule says nothing of one), why the schedule will not run,
+   * what happened last, and the cadence, each a clause between commas, so nothing is cut and the
+   * title keeps all of line one.
    */
   import { StackedListItem, StatusDot } from '@lostgradient/cinder';
 
@@ -38,6 +39,21 @@
   // blocking state its second line names. A phone keeps the word it had.
   const blocked = $derived(!phone && row.statusKey === 'active' && row.blockers.length > 0);
   const shownWord = $derived(blocked ? 'Needs attention' : row.statusWord);
+  const phoneReasonsText = $derived(
+    row.phoneLineThree.map((segment) => segment.map((part) => part.text).join('')).join(', '),
+  );
+  /** A phone's whole line two, for the tooltip: the line wraps, but the title says it all too. */
+  function phoneWhole(lastRunText: string): string {
+    return [
+      lineTwoText,
+      next?.text ?? '',
+      phoneReasonsText,
+      showLastRan ? lastRunText : '',
+      row.phoneCadence,
+    ]
+      .filter((clause) => clause !== '')
+      .join(', ');
+  }
   const statusText = $derived(
     row.statusKey === 'missed' ? `${row.statusWord} ${row.missedCount}` : row.statusWord,
   );
@@ -75,8 +91,10 @@
     <StackedListItem
       href={router.href(scheduleDetailPath(row.id))}
       tooltip={row.title}
-      metaTooltip={phone ? `${statusText} ${lineTwoText}` : `${lineTwoText}, ${lastRunText}`}
-      {...phone ? { detail: phoneDetail } : { time: nextTime }}
+      metaTooltip={phone
+        ? `${statusText} ${phoneWhole(lastRunText)}`
+        : `${lineTwoText}, ${lastRunText}`}
+      {...phone ? { wrapMeta: true } : { time: nextTime }}
       data-schedule={row.id}
       data-kind={row.kind.kind}
       data-status={row.status}
@@ -91,7 +109,7 @@
       {#snippet title()}{row.title}{/snippet}
       {#snippet meta()}
         {#if phone}
-          <ScheduleLine segments={row.phoneLineTwo} />
+          <ScheduleLine segments={row.phoneLineTwo} />{', '}{@render phoneDetail()}
         {:else}
           <ScheduleLine segments={row.lineTwo} tail={lastRun} />
         {/if}

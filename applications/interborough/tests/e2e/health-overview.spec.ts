@@ -225,8 +225,8 @@ test.describe('the sample world', () => {
       ]);
       await expect(countCards(page).locator('.cinder-statistic__value')).toHaveText(['2', '4']);
       await expect(countCards(page).locator('.cinder-statistic__caption')).toHaveText([
-        'An approval and a question',
-        'Daily summary',
+        'an approval and a question',
+        'from Daily summary',
       ]);
       await expect(page.locator('.cinder-statistic__attention')).toHaveCount(2);
 

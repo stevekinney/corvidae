@@ -253,6 +253,17 @@
   font-size: var(--cinder-text-sm);
 }
 
+/* A narrow conversation: the dock already stands on Chat's inset, the page's own left edge, so the
+ * question, the choices and the answer field take no inset of their own (a 14px one put them off
+ * that edge), and the block gives the transcript above it the room it can. */
+@container weft-chat-route (max-width: 480px) {
+  .weft-chat-question {
+    gap: var(--cinder-space-2);
+    padding-block: 0;
+    padding-inline: 0;
+  }
+}
+
 /* The pick hint names number keys; a touch-only device has none at hand, so it is not drawn. */
 @media (hover: none) and (pointer: coarse) {
   .weft-chat-question__hint {

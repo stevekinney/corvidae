@@ -384,7 +384,9 @@
     caption:
       missedItems.length === 0
         ? counts.everyRunStarted
-        : missedItems.map((item) => item.scheduleName ?? 'A schedule').join(', '),
+        : counts.missedFrom(
+            missedItems.map((item) => item.scheduleName ?? 'a schedule').join(', '),
+          ),
     bad: true,
   });
 

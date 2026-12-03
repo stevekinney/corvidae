@@ -873,7 +873,10 @@
                   onClear={() => (typed = '')}
                 />
               </div>
-              <div class={['ib-memory__filters', { 'ib-memory__filters-pending': framePending }]}>
+              <div
+                class={['ib-memory__filters', { 'ib-memory__filters-pending': framePending }]}
+                data-stacked={phone.current ? '' : undefined}
+              >
                 <Select
                   id="ib-memory-kind"
                   aria-label={MEMORY_COPY.filter.kindLabel}
@@ -1029,6 +1032,12 @@
   .ib-memory__filters > :global(*) {
     flex: 1 1 8rem;
     min-inline-size: 0;
+  }
+
+  /* On a phone the two selects stack at the full width, so each value reads whole ("Written by:
+     Anyone" was cut to "A…" beside "Kind: All"). */
+  .ib-memory__filters[data-stacked] > :global(*) {
+    flex-basis: 100%;
   }
 
   /* Until the first read answers, filters have nothing to filter. At the smallest phone width,

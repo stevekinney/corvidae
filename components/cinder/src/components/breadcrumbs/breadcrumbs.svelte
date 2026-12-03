@@ -5,6 +5,7 @@
 <script lang="ts">
   import ChevronDown from '@lucide/svelte/icons/chevron-down';
   import ChevronLeft from '@lucide/svelte/icons/chevron-left';
+  import { untrack } from 'svelte';
 
   import {
     PHONE_VIEWPORT_BREAKPOINT,
@@ -14,9 +15,6 @@
   import Popover from '../popover/popover.svelte';
   import { phoneFormStyle } from './breadcrumbs-phone-form.ts';
   import type { BreadcrumbsProps } from './breadcrumbs.types.ts';
-
-  // 24rem at the default 16px root: the container width under which only one ancestor shows.
-  const NARROW_CONTAINER_PIXELS = 384;
 
   let {
     items,
@@ -54,23 +52,50 @@
   // The trail's own width, which a container query cannot report to script. Unset until measured,
   // so server markup and the first paint show every ancestor.
   let trailWidth = $state<number | undefined>(undefined);
-  const visibleAncestors = $derived.by(() => {
+  // How many of the earliest ancestors the measured fit has folded away. A trail folds an ancestor
+  // only when it does not fit: after each render the effect below checks whether a crumb's words
+  // are cut and, if so, folds one more, so every crumb keeps its whole label while room remains.
+  let measuredFold = $state(0);
+  let list = $state<HTMLOListElement | null>(null);
+  let fitKey = '';
+  const hiddenCount = $derived.by(() => {
+    const ancestors = items.length - 1;
     if (maxVisible !== undefined) {
       if (!Number.isInteger(maxVisible) || maxVisible < 0) {
         throw new Error('Breadcrumbs maxVisible must be a whole number of zero or more.');
       }
-      return maxVisible;
+      // The ancestors that fold away are the earliest ones: the nearest keep their place.
+      return Math.max(0, ancestors - Math.min(maxVisible, ancestors));
     }
-    return trailWidth !== undefined && trailWidth > 0 && trailWidth < NARROW_CONTAINER_PIXELS
-      ? 1
-      : Number.POSITIVE_INFINITY;
+    return Math.max(0, Math.min(measuredFold, ancestors));
   });
-  // The ancestors that fold away are the earliest ones: the nearest keep their place.
-  const hiddenCount = $derived(
-    Math.max(0, items.length - 1 - Math.min(visibleAncestors, items.length - 1)),
-  );
   const hiddenItems = $derived(items.slice(0, hiddenCount));
   const visibleItems = $derived(items.slice(hiddenCount));
+
+  function cutWords(trail: HTMLOListElement): boolean {
+    // The current page's popover trigger keeps one line by design: its full text is in the popover.
+    const crumbs = trail.querySelectorAll<HTMLElement>(
+      '.cinder-breadcrumbs__link-label, .cinder-breadcrumbs__link, span.cinder-breadcrumbs__current',
+    );
+    return [...crumbs].some((crumb) => crumb.scrollWidth > crumb.clientWidth + 1);
+  }
+
+  $effect(() => {
+    const trail = list;
+    if (trail === null || maxVisible !== undefined) return;
+    const key = `${trailWidth}:${items.map((item) => item.label).join('\u0000')}`;
+    if (key !== fitKey) {
+      fitKey = key;
+      // A new trail or a new width starts again from the whole trail.
+      if (untrack(() => measuredFold) !== 0) {
+        measuredFold = 0;
+        return;
+      }
+    }
+    const folded = measuredFold;
+    if (folded >= items.length - 1) return;
+    if (cutWords(trail)) measuredFold = folded + 1;
+  });
   let overflowOpen = $state(false);
   let overflowTrigger = $state<HTMLButtonElement | null>(null);
   let backLink = $state<HTMLAnchorElement | null>(null);
@@ -146,7 +171,7 @@
       {/if}
     </span>
   {/if}
-  <ol class="cinder-breadcrumbs__list">
+  <ol bind:this={list} class="cinder-breadcrumbs__list">
     <!--
       Key is `href`/`label` (the closest thing to a stable identity a breadcrumb
       has) with `index` always appended. `index` alone is already unique per

@@ -30,6 +30,7 @@
     WORKFLOWS_AGGREGATE_KEY_PREFIX,
     WORKFLOWS_LIST_KEY_PREFIX,
   } from '~/src/lib/live-source/cache-integration.ts';
+  import { usePageLabel } from '~/src/application/breadcrumbs.svelte.ts';
   import { humanizeName } from '~/src/lib/plugin-presentation.ts';
   import { queryKeys } from '~/src/lib/query.ts';
   import { router } from '~/src/lib/router.svelte.ts';
@@ -77,6 +78,11 @@
   const listPath = $derived(
     scopedType === undefined ? ENGINE_RUNS_PATH : workflowRunsPath(scopedType),
   );
+  // The trail names the workflow in words, as the heading does, in place of its identifier.
+  usePageLabel(() => ({
+    path: scopedType === undefined ? '' : workflowTypePath(scopedType),
+    label: scopedType === undefined ? undefined : humanizeName(scopedType),
+  }));
   const listGate = $derived(scopeGate(principalStore, ['workflows:read']));
   const bulkAdminGate = $derived(scopeGate(principalStore, ['workflows:admin']));
 
@@ -277,7 +283,7 @@
     {/if}
   {/snippet}
   {#snippet snapshot()}
-    Snapshot at page load{#if scopedType !== undefined}.
+    As of when this page opened{#if scopedType !== undefined}.
       <a href={router.href(workflowTypePath(scopedType))}>Open the workflow</a>{/if}
   {/snippet}
   {#snippet headerActions()}

@@ -263,8 +263,8 @@ describe('the page', () => {
       row.querySelector('.cinder-stacked-list-item__meta')?.textContent?.trim(),
     );
     expect(lineTwo).toEqual([
-      'Goal check, Tool runner, version 3',
-      'Scorer, Assistant, score 0.82, version 2',
+      'Goal check, Tool runner, version 3',
+      'Scorer, Assistant, score 0.82, version 2',
       'Tripwire, Tool runner',
       'Session, Tool runner',
       'Guardrail',
@@ -337,7 +337,7 @@ describe('the chips', () => {
       [...document.querySelectorAll('.cinder-filter-bar__options label')].map((label) =>
         label.textContent?.trim(),
       ),
-    ).toContain('Summary lists every refund, version 3');
+    ).toContain('Summary lists every refund, version 3');
 
     await fireEvent.click(radios.find((radio) => radio.value === 'politeness@2')!);
 

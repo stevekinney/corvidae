@@ -141,7 +141,7 @@ describe('a schedule that runs an agent', () => {
   test('on a phone the third line says what was missed and since when, then the cadence', () => {
     const { summary, attention, overlay: bureau } = dailySummary();
     const row = scheduleRowOf(summary, context({ overlay: bureau, attention }));
-    expect(text(row.phoneLineTwo)).toBe('Workflow, Chat with an agent, Assistant');
+    expect(text(row.phoneLineTwo)).toBe('Chat with an agent, Assistant');
     expect(text(row.phoneLineThree)).toMatch(/^Missed 4 times since [A-Z][a-z]{2} \d{1,2}$/);
     expect(row.phoneCadence).toMatch(/^every day at /);
   });

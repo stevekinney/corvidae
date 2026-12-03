@@ -84,16 +84,19 @@ describe('a list of agents that continues past the scroll box', () => {
       '[data-agent]:last-of-type',
     )!;
     const watcher = observers.find((record) => record.observed.length > 1 && !record.disconnected)!;
-    const cut = {
+    const entry = (
+      bottom: number,
+      intersectionRatio: number,
+    ): Partial<IntersectionObserverEntry> => ({
       target: last,
-      rootBounds: { bottom: 100 },
-      boundingClientRect: { bottom: 110 },
-      intersectionRatio: 0.5,
-    };
+      rootBounds: new DOMRectReadOnly(0, 0, 320, 100),
+      boundingClientRect: new DOMRectReadOnly(0, bottom - 20, 100, 20),
+      intersectionRatio,
+    });
 
-    watcher.callback([cut]);
+    watcher.callback([entry(110, 0.5)]);
     expect(last.hasAttribute('data-clipped')).toBe(true);
-    watcher.callback([{ ...cut, boundingClientRect: { bottom: 90 }, intersectionRatio: 1 }]);
+    watcher.callback([entry(90, 1)]);
     expect(last.hasAttribute('data-clipped')).toBe(false);
   });
 });

@@ -34,6 +34,7 @@
     DataTable,
     EmptyState,
     ErrorState,
+    FilterBar,
     InlineLoading,
     ListDetail,
     SearchField,
@@ -41,7 +42,7 @@
     Skeleton,
     StaleRegion,
   } from '@lostgradient/cinder';
-  import type { DataTableColumn } from '@lostgradient/cinder';
+  import type { AppliedFilter, DataTableColumn, FacetDefinition } from '@lostgradient/cinder';
   import { Download, FileText, Search } from '@lucide/svelte';
   import {
     createInfiniteQuery,
@@ -87,6 +88,7 @@
   import {
     AUDIT_ACTORS,
     AUDIT_PERIODS,
+    DEFAULT_AUDIT_PERIOD,
     draftFromSearch,
     filterOf,
     isNarrowed,
@@ -115,8 +117,12 @@
   /** How many pages a Who choice or a search reads on its own, looking for what it narrows to. */
   const NARROWING_PAGES = 20;
 
-  /** The width of the log below which the table and an event's pane show one at a time. */
-  const PUSH_BELOW = 600;
+  /**
+   * The width of the log below which the table and an event's pane show one at a time: the table's
+   * four columns need about 36rem, and the event beside it about 18rem, so a tablet shows the table
+   * whole, then the event with a Back row, instead of a table cut off by the pane.
+   */
+  const PUSH_BELOW = 880;
 
   /** How wide the table's pane starts, in pixels, before the divider is moved. */
   const LIST_PANE_WIDTH = 640;
@@ -231,6 +237,51 @@
     { value: '', label: copy.anyAction },
     ...AUDIT_ACTION_KINDS.map((kind) => ({ value: kind, label: copy.actions[kind] })),
   ];
+
+  // On a phone the three filters live in the Filter sheet. Each facet's own first row clears it:
+  // Anyone, Any action, and the default period (the page's own 7 days).
+  const phoneFacets: FacetDefinition[] = [
+    {
+      type: 'select',
+      key: 'actor',
+      label: copy.actorLabel,
+      placeholder: copy.anyone,
+      options: actorOptions.filter((option) => option.value !== ''),
+    },
+    {
+      type: 'select',
+      key: 'period',
+      label: copy.periodLabel,
+      placeholder: copy.periods[DEFAULT_AUDIT_PERIOD],
+      options: periodOptions.filter((option) => option.value !== DEFAULT_AUDIT_PERIOD),
+    },
+    {
+      type: 'select',
+      key: 'action',
+      label: copy.actionLabel,
+      placeholder: copy.anyAction,
+      options: actionOptions.filter((option) => option.value !== ''),
+    },
+  ];
+  const phoneApplied = $derived<AppliedFilter[]>(
+    [
+      { key: 'actor', value: applied.actor, label: copy.actorLabel },
+      {
+        key: 'period',
+        value: applied.period === DEFAULT_AUDIT_PERIOD ? '' : applied.period,
+        label: copy.periodLabel,
+      },
+      { key: 'action', value: applied.action, label: copy.actionLabel },
+    ].filter((entry) => entry.value !== ''),
+  );
+
+  /** A change in the Filter sheet; clearing a facet sets it back to what the page starts with. */
+  function changePhoneFacet(key: string, value: string): void {
+    if (key === 'actor') go({ actor: value as AuditDraft['actor'] });
+    else if (key === 'period')
+      go({ period: (value || DEFAULT_AUDIT_PERIOD) as AuditDraft['period'] });
+    else if (key === 'action') go({ action: value as AuditDraft['action'] });
+  }
 
   /** The count beside the search: what the filters match, as far as it is known. */
   const count = $derived(
@@ -440,39 +491,41 @@
             aria-label={copy.searchLabel}
             onsubmit={(event) => event.preventDefault()}
           >
-            <Select
-              id="ib-audit-actor"
-              label={copy.actorLabel}
-              labelVisible={false}
-              class="ib-audit__select"
-              presentation="listbox"
-              data-cinder-compact-touch=""
-              options={actorOptions}
-              value={applied.actor}
-              onValueChange={(value) => go({ actor: value as AuditDraft['actor'] })}
-            />
-            <Select
-              id="ib-audit-period"
-              label={copy.periodLabel}
-              labelVisible={false}
-              class="ib-audit__select"
-              presentation="listbox"
-              data-cinder-compact-touch=""
-              options={periodOptions}
-              value={applied.period}
-              onValueChange={(value) => go({ period: value as AuditDraft['period'] })}
-            />
-            <Select
-              id="ib-audit-action"
-              label={copy.actionLabel}
-              labelVisible={false}
-              class="ib-audit__select"
-              presentation="listbox"
-              data-cinder-compact-touch=""
-              options={actionOptions}
-              value={applied.action}
-              onValueChange={(value) => go({ action: value as AuditDraft['action'] })}
-            />
+            {#if !phoneViewport.current}
+              <Select
+                id="ib-audit-actor"
+                label={copy.actorLabel}
+                labelVisible={false}
+                class="ib-audit__select"
+                presentation="listbox"
+                data-cinder-compact-touch=""
+                options={actorOptions}
+                value={applied.actor}
+                onValueChange={(value) => go({ actor: value as AuditDraft['actor'] })}
+              />
+              <Select
+                id="ib-audit-period"
+                label={copy.periodLabel}
+                labelVisible={false}
+                class="ib-audit__select"
+                presentation="listbox"
+                data-cinder-compact-touch=""
+                options={periodOptions}
+                value={applied.period}
+                onValueChange={(value) => go({ period: value as AuditDraft['period'] })}
+              />
+              <Select
+                id="ib-audit-action"
+                label={copy.actionLabel}
+                labelVisible={false}
+                class="ib-audit__select"
+                presentation="listbox"
+                data-cinder-compact-touch=""
+                options={actionOptions}
+                value={applied.action}
+                onValueChange={(value) => go({ action: value as AuditDraft['action'] })}
+              />
+            {/if}
             <SearchField
               compactTouch
               aria-label={copy.textLabel}
@@ -481,6 +534,20 @@
               bind:value={text}
               onClear={() => (text = '')}
             />
+            <!-- A phone folds the three filters behind the app's Filter button and its sheet, the
+                 way Runs does, so the search and the events are what the first screen shows. -->
+            {#if phoneViewport.current}
+              <FilterBar
+                layout="narrow"
+                class="ib-audit__filter-bar"
+                aria-label={copy.searchLabel}
+                searchVisible={false}
+                facets={phoneFacets}
+                appliedFilters={phoneApplied}
+                onFacetChange={changePhoneFacet}
+                onFilterRemove={(key) => changePhoneFacet(key, '')}
+              />
+            {/if}
             <!-- Nothing is counted while the log is read: "0 events" would be a claim. -->
             {#if !loading}
               <p class="ib-audit__count" data-testid="audit-count">{count}</p>
@@ -741,7 +808,8 @@
     }
 
     .ib-audit__filters > :global(.ib-audit__select),
-    .ib-audit__filters > :global(.ib-audit__search) {
+    .ib-audit__filters > :global(.ib-audit__search),
+    .ib-audit__filters > :global(.ib-audit__filter-bar) {
       grid-column: 1 / -1;
       min-width: 0;
     }

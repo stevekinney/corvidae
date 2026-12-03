@@ -459,7 +459,9 @@ describe('on a phone', () => {
     ]);
     const [daily, inbox, release, refund] = rows(container);
 
-    expect(lineTwoOf(daily as HTMLElement)).toBe('Workflow, Chat with an agent, Assistant');
+    // Line two is one run of text: the workflow and agent open it, with no "Workflow" before them,
+    // and the next run is a clause of its own after them.
+    expect(lineTwoOf(daily as HTMLElement)).toMatch(/^Chat with an agent, Assistant, Next /);
     // A paused schedule says nothing of a next run, not a dash.
     expect(nextOf(inbox as HTMLElement)).toBe('');
     expect((inbox as HTMLElement).textContent).not.toContain('—');

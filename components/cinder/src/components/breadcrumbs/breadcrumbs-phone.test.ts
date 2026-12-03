@@ -375,6 +375,32 @@ describe('Breadcrumbs maxVisible (sweep S18)', () => {
     expect(opened).toEqual(['Agents']);
   });
 
+  test('folds the earliest ancestor only while a crumb is cut, then stops', async () => {
+    // happy-dom lays nothing out: a link reports a cut label while more than one ancestor shows.
+    const scroll = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'scrollWidth');
+    Object.defineProperty(HTMLElement.prototype, 'scrollWidth', {
+      configurable: true,
+      get(this: HTMLElement) {
+        const shown =
+          this.closest('ol')?.querySelectorAll('a.cinder-breadcrumbs__link').length ?? 0;
+        return this.classList.contains('cinder-breadcrumbs__link') && shown > 1 ? 200 : 0;
+      },
+    });
+    try {
+      const { container } = render(Breadcrumbs, { items: deep });
+      await flushSync();
+      await Promise.resolve();
+      flushSync();
+      const links = [...container.querySelectorAll('.cinder-breadcrumbs__link')];
+      expect(links.map((link) => link.textContent?.trim())).toEqual(['Tool runner']);
+      expect(container.querySelector('.cinder-breadcrumbs__overflow')).not.toBeNull();
+    } finally {
+      if (scroll === undefined)
+        delete (HTMLElement.prototype as { scrollWidth?: number }).scrollWidth;
+      else Object.defineProperty(HTMLElement.prototype, 'scrollWidth', scroll);
+    }
+  });
+
   test('maxVisible of zero folds every ancestor, and a trail that fits folds none', () => {
     const none = render(Breadcrumbs, { items: deep, maxVisible: 0 });
     expect(none.container.querySelectorAll('.cinder-breadcrumbs__link')).toHaveLength(0);

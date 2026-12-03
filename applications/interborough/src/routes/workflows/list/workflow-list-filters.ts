@@ -4,9 +4,11 @@
  * mapping, split out of `workflow-list-filters.svelte` so the value
  * conversions are unit-testable without mounting `FacetedFilterBar`.
  */
+import type { FilterSegment } from '@lostgradient/cinder';
 import type { WorkflowStatus } from '@lostgradient/weft';
 
 import type { TimeRange } from '~/src/lib/filters.ts';
+import { WORKFLOW_STATUS_ORDER, workflowStatusBadge } from './workflow-status-badge.ts';
 
 /** Toggles one status in/out of the current multi-select set, returning a new array (never mutates). */
 export function toggleWorkflowStatus(
@@ -36,6 +38,40 @@ export function denormalizeWorkflowStatusFilter(
 ): WorkflowStatus | WorkflowStatus[] | undefined {
   if (statuses.length === 0) return undefined;
   return statuses.length === 1 ? statuses[0] : [...statuses];
+}
+
+/** The value of the phone status select when more than one status is chosen, as a link may set. */
+export const SEVERAL_STATUSES = 'several';
+
+/** The phone status select: all of them, each status, and, while a link holds several, "Several". */
+export function phoneStatusSegments(statuses: readonly WorkflowStatus[]): FilterSegment[] {
+  return [
+    { value: 'all', label: 'All statuses' },
+    ...WORKFLOW_STATUS_ORDER.map((status) => ({
+      value: status,
+      label: workflowStatusBadge(status).label,
+    })),
+    ...(statuses.length > 1
+      ? [{ value: SEVERAL_STATUSES, label: `${String(statuses.length)} statuses` }]
+      : []),
+  ];
+}
+
+/** The segment the phone status select shows for the chosen statuses. */
+export function phoneStatusValue(statuses: readonly WorkflowStatus[]): string {
+  if (statuses.length === 0) return 'all';
+  return statuses.length === 1 ? statuses[0]! : SEVERAL_STATUSES;
+}
+
+/** The statuses a phone status select choice means; "several" keeps the current ones. */
+export function phoneStatusSelection(
+  value: string,
+  current: readonly WorkflowStatus[],
+): WorkflowStatus[] {
+  if (value === 'all') return [];
+  if (value === SEVERAL_STATUSES) return [...current];
+  const chosen = WORKFLOW_STATUS_ORDER.find((status) => status === value);
+  return chosen === undefined ? [...current] : [chosen];
 }
 
 export type CreatedDatePreset = 'all' | '24h' | '7d' | '30d';

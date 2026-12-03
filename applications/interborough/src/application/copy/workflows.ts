@@ -433,7 +433,7 @@ export const WORKFLOW_COPY = {
     /** The first word of the heading while On a schedule is chosen. */
     scheduleVerb: 'Schedule',
     inputHeading: 'Input',
-    inputDescription: 'The form is drawn from the workflow’s input schema.',
+    inputDescription: 'Fill in what this workflow needs.',
     /** Above the Input section while On a schedule is chosen, because the schedule keeps its input. */
     scheduleInputLead: 'These values are used on every run.',
     /** The link at the right of the Input description that swaps the drawn form for a JSON editor. */
@@ -664,7 +664,10 @@ export const WORKFLOW_COPY = {
     /** Beside an existing workflow's ID. */
     idFixed: 'Can’t be changed',
     resetId: 'Reset ID',
-    readOnlyOnScreen: 'Read-only on this screen.',
+    /** The one sentence a phone's header says where editing happens. */
+    readOnlyOnScreen: 'To edit a workflow, open this page on a tablet or a computer.',
+    /** What a read-only field with nothing in it says. */
+    readOnlyEmpty: { title: 'No title', id: 'Not set', description: 'No description' },
     descriptionLabel: 'Description',
     descriptionPlaceholder: 'What does this workflow do?',
     startsHeading: 'Starts',

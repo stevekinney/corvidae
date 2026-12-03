@@ -683,96 +683,119 @@
           inert={locked}
           data-read-only={readOnly ? '' : undefined}
         >
-          <FormSection>
-            <Input
-              id="workflow-builder-title"
-              label={copy.titleLabel}
-              optional
-              placeholder={copy.titlePlaceholder}
-              value={view.title}
-              onValueChange={changeTitle}
-            />
-            {#if mode === 'edit'}
-              <!-- An existing workflow's ID is its file's name, so it is read, never changed (row 65p). -->
-              <p class="weft-workflow-builder__id-line" data-testid="workflow-builder-id-line">
-                <span class="weft-workflow-builder__id-label">{copy.idLabel}</span>
-                <code id="workflow-builder-name" class="weft-workflow-builder__id">{view.name}</code
-                >
-                <span class="weft-workflow-builder__note">{copy.idFixed}</span>
-              </p>
-            {:else if readOnly && view.title.trim() !== '' && derivedId !== ''}
-              <p class="weft-workflow-builder__id-line" data-testid="workflow-builder-id-line">
-                <span class="weft-workflow-builder__id-label">{copy.idLabel}</span>
-                <code class="weft-workflow-builder__id">{view.name}</code>
-                <span class="weft-workflow-builder__note">{copy.idFixedOnCreate}</span>
-              </p>
-            {:else if idCollapsed}
-              <p class="weft-workflow-builder__id-line" data-testid="workflow-builder-id-line">
-                <span class="weft-workflow-builder__id-label">{copy.idLabel}</span>
-                <code class="weft-workflow-builder__id">{view.name}</code>
-                <Button
-                  id={ID_CHANGE_ID}
-                  variant="ghost-accent"
-                  size="sm"
-                  onclick={() => (idOpen = true)}
-                  label={copy.idChange}
+          {#if readOnly}
+            <!-- Nothing here can be typed into, so the top of the form is plain text, not boxes. -->
+            <dl class="weft-workflow-builder__facts">
+              <div>
+                <dt>{copy.titleLabel}</dt>
+                <dd data-empty={view.title.trim() === '' ? '' : undefined}>
+                  {view.title.trim() === '' ? copy.readOnlyEmpty.title : view.title}
+                </dd>
+              </div>
+              <div data-testid="workflow-builder-id-line">
+                <dt>{copy.idLabel}</dt>
+                <dd data-empty={view.name === '' ? '' : undefined}>
+                  {#if view.name === ''}{copy.readOnlyEmpty.id}{:else}<code
+                      class="weft-workflow-builder__id">{view.name}</code
+                    >{/if}
+                </dd>
+              </div>
+              <div>
+                <dt>{copy.descriptionLabel}</dt>
+                <dd data-empty={view.description.trim() === '' ? '' : undefined}>
+                  {view.description.trim() === ''
+                    ? copy.readOnlyEmpty.description
+                    : view.description}
+                </dd>
+              </div>
+            </dl>
+          {:else}
+            <FormSection>
+              <Input
+                id="workflow-builder-title"
+                label={copy.titleLabel}
+                optional
+                placeholder={copy.titlePlaceholder}
+                value={view.title}
+                onValueChange={changeTitle}
+              />
+              {#if mode === 'edit'}
+                <!-- An existing workflow's ID is its file's name, so it is read, never changed (row 65p). -->
+                <p class="weft-workflow-builder__id-line" data-testid="workflow-builder-id-line">
+                  <span class="weft-workflow-builder__id-label">{copy.idLabel}</span>
+                  <code id="workflow-builder-name" class="weft-workflow-builder__id"
+                    >{view.name}</code
+                  >
+                  <span class="weft-workflow-builder__note">{copy.idFixed}</span>
+                </p>
+              {:else if idCollapsed}
+                <p class="weft-workflow-builder__id-line" data-testid="workflow-builder-id-line">
+                  <span class="weft-workflow-builder__id-label">{copy.idLabel}</span>
+                  <code class="weft-workflow-builder__id">{view.name}</code>
+                  <Button
+                    id={ID_CHANGE_ID}
+                    variant="ghost-accent"
+                    size="sm"
+                    onclick={() => (idOpen = true)}
+                    label={copy.idChange}
+                  />
+                  <span class="weft-workflow-builder__note">{copy.idFixedOnCreate}</span>
+                </p>
+              {:else if view.title.trim() === '' || derivedId === ''}
+                <Input
+                  id="workflow-builder-name"
+                  label={copy.idLabel}
+                  placeholder={copy.idPlaceholder}
+                  description={copy.idDescription}
+                  variant="code"
+                  required
+                  {...idProblem?.kind === 'id' ? { error: idProblem.message } : {}}
+                  value={view.name}
+                  onValueChange={(next) => write(setName(text, next))}
                 />
-                <span class="weft-workflow-builder__note">{copy.idFixedOnCreate}</span>
-              </p>
-            {:else if view.title.trim() === '' || derivedId === ''}
-              <Input
-                id="workflow-builder-name"
-                label={copy.idLabel}
-                placeholder={copy.idPlaceholder}
-                description={copy.idDescription}
-                variant="code"
-                required
-                {...idProblem?.kind === 'id' ? { error: idProblem.message } : {}}
-                value={view.name}
-                onValueChange={(next) => write(setName(text, next))}
-              />
-            {:else}
-              <Input
-                id="workflow-builder-name"
-                label={copy.idLabel}
-                placeholder={copy.idPlaceholder}
-                description={copy.idChangedDescription.before}
-                variant="code"
-                required
-                {...idProblem?.kind === 'id' ? { error: idProblem.message } : {}}
-                value={view.name}
-                onValueChange={(next) => write(setName(text, next))}
-                trailing={resetIdAction}
-                trailingInteractive
-              >
-                {#snippet descriptionAction()}
-                  {' '}<code>{copy.idFile(view.name)}</code>{copy.idChangedDescription.after}
-                {/snippet}
-              </Input>
-            {/if}
-            {#if idProblem?.kind === 'id-taken'}
-              {@const takenPath = workflowTypePath(view.name)}
-              {@const at = idProblem.message.lastIndexOf(takenLink)}
-              <p
-                class="weft-workflow-builder__field-error"
-                role="alert"
-                data-testid="workflow-builder-id-taken"
-              >
-                {idProblem.message.slice(0, at)}<a href={router.href(takenPath)}>{takenLink}</a
-                >{idProblem.message.slice(at + takenLink.length)}
-              </p>
-            {/if}
-            <div class="weft-workflow-builder__wide">
-              <Textarea
-                id="workflow-builder-description"
-                label={copy.descriptionLabel}
-                placeholder={copy.descriptionPlaceholder}
-                rows={2}
-                value={view.description}
-                oninput={(event) => write(setDescription(text, event.currentTarget.value))}
-              />
-            </div>
-          </FormSection>
+              {:else}
+                <Input
+                  id="workflow-builder-name"
+                  label={copy.idLabel}
+                  placeholder={copy.idPlaceholder}
+                  description={copy.idChangedDescription.before}
+                  variant="code"
+                  required
+                  {...idProblem?.kind === 'id' ? { error: idProblem.message } : {}}
+                  value={view.name}
+                  onValueChange={(next) => write(setName(text, next))}
+                  trailing={resetIdAction}
+                  trailingInteractive
+                >
+                  {#snippet descriptionAction()}
+                    {' '}<code>{copy.idFile(view.name)}</code>{copy.idChangedDescription.after}
+                  {/snippet}
+                </Input>
+              {/if}
+              {#if idProblem?.kind === 'id-taken'}
+                {@const takenPath = workflowTypePath(view.name)}
+                {@const at = idProblem.message.lastIndexOf(takenLink)}
+                <p
+                  class="weft-workflow-builder__field-error"
+                  role="alert"
+                  data-testid="workflow-builder-id-taken"
+                >
+                  {idProblem.message.slice(0, at)}<a href={router.href(takenPath)}>{takenLink}</a
+                  >{idProblem.message.slice(at + takenLink.length)}
+                </p>
+              {/if}
+              <div class="weft-workflow-builder__wide">
+                <Textarea
+                  id="workflow-builder-description"
+                  label={copy.descriptionLabel}
+                  placeholder={copy.descriptionPlaceholder}
+                  rows={2}
+                  value={view.description}
+                  oninput={(event) => write(setDescription(text, event.currentTarget.value))}
+                />
+              </div>
+            </FormSection>
+          {/if}
 
           <!-- One column: the trigger's choices, then its When block under them in the section's
                width, as run setup lays it out (rows 65d, 65q). -->
@@ -970,8 +993,9 @@
         <span class="cinder-sr-only">{copy.readBack.label}: </span>{view?.readBack ?? ''}
       {/if}
     </p>
-    {#if actions !== undefined}
-      <div class="weft-workflow-builder__actions" inert={readOnly}>{@render actions(readOnly)}</div>
+    <!-- A read-only builder has nothing to save or cancel: the page's header says where to edit. -->
+    {#if actions !== undefined && !readOnly}
+      <div class="weft-workflow-builder__actions">{@render actions(readOnly)}</div>
     {/if}
   </footer>
 </div>
@@ -994,6 +1018,31 @@
   /* A read-only builder offers nothing to type: its fields show their values, never a prompt. */
   .weft-workflow-builder__body[data-read-only] :global(::placeholder) {
     color: transparent;
+  }
+
+  /* A read-only builder's title, ID and description: a label over its value, with no boxes. */
+  .weft-workflow-builder__facts {
+    display: flex;
+    flex-direction: column;
+    gap: var(--cinder-space-3);
+    margin: 0;
+  }
+
+  .weft-workflow-builder__facts dt {
+    color: var(--cinder-text-muted);
+    font-size: var(--cinder-text-xs);
+  }
+
+  .weft-workflow-builder__facts dd {
+    margin: 0;
+    color: var(--cinder-text-default);
+    font-size: var(--cinder-text-md);
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+  }
+
+  .weft-workflow-builder__facts dd[data-empty] {
+    color: var(--cinder-text-subtle);
   }
 
   /* The description spans both columns of the Title and ID section, so its edge is the form's. */

@@ -722,6 +722,7 @@ describe('Chat — a restrained host draws the timeline for a reader (COR-2723)'
     await tick();
 
     expect(container.querySelector('.chat-tool-call-list')?.hasAttribute('hidden')).toBe(false);
-    expect(textOf(container.querySelector('.chat-tool-call-status'))).toBe('Waiting for input');
+    // The host's header and the question say it; the row adds no second "waiting" mark.
+    expect(container.querySelector('.chat-tool-call-status')).toBeNull();
   });
 });

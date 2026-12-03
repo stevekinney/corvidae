@@ -17,7 +17,7 @@ describe('composerStatusText', () => {
 
   test('reads the offline drawer with the draft kept and Send coming back', () => {
     expect(composerStatusText({ kind: 'offline' })).toBe(
-      'Your draft is saved here, and Send comes back when you reconnect.',
+      'Draft saved here. Send comes back when you reconnect.',
     );
     // The page banner says the connection is gone; the drawer says only what is new.
     expect(composerStatusText({ kind: 'offline' })).not.toMatch(/offline/i);

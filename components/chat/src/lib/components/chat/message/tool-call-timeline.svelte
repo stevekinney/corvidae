@@ -806,7 +806,10 @@
               {#if row.status !== 'failed' && row.resultLine && row.resultHref === undefined}→ {row.resultLine}{/if}
             </span>
             <!-- A step under way turns; a "Pending" badge beside that would say the opposite. -->
-            {#if row.status !== 'succeeded' && row.status !== 'failed' && !(restrained && row.active && row.status === 'pending')}
+            <!-- A question that waits on the person is said once, by the host's own header and the
+                 question shown under the group: a restrained row adds no second "waiting" mark, but
+                 keeps a status the host worded itself. -->
+            {#if row.status !== 'succeeded' && row.status !== 'failed' && !(restrained && row.active && row.status === 'pending') && !(restrained && row.status === 'waiting-input' && row.statusLabel === undefined)}
               <span class="chat-tool-call-status"
                 >{#if restrained}<Badge variant={statusTone(row.status)} size="sm"
                     >{row.statusLabel ?? words.toolStatus(row.status)}</Badge

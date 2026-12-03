@@ -46,10 +46,10 @@ export type BreadcrumbsProps = Omit<HTMLAttributes<HTMLElement>, 'class'> & {
   backLabel?: string;
   /**
    * How many ancestors (every entry before the current page) show before the rest fold into a
-   * leading "…" button that lists them in a menu. Left unset, a trail shows every ancestor until
-   * its container is narrower than 24rem, where one ancestor shows (the current page's parent):
-   * an ancestor that cannot show its full first word is left out with its separator, never
-   * squeezed to a fragment. A number applies at every width, and `0` folds every ancestor.
+   * leading "…" button that lists them in a menu. Left unset, a trail shows every ancestor and
+   * folds the earliest ones only while a crumb's words do not fit its container: a crumb is never
+   * squeezed to a fragment while there is room. A number applies at every width, and `0` folds
+   * every ancestor.
    */
   maxVisible?: number;
   /**
@@ -103,7 +103,7 @@ export interface BreadcrumbsSchemaProps {
   backLabel?: string;
   /**
    * How many ancestors show before the rest fold into a "…" menu. Unset, every ancestor shows
-   * until the container is narrower than 24rem, where one does.
+   * and the earliest fold only while a crumb's words do not fit.
    */
   maxVisible?: number;
   /**
