@@ -18,9 +18,10 @@ import type { CacheEntry, CacheKeyFunction, CacheOptions } from './types';
 
 /**
  * Resolves the key strategy option into a concrete key function and a label
- * for storage in the cache entry.
+ * for storage in the cache entry. `withCacheMetrics` computes a request's key with it too, so the
+ * two cannot disagree about which key a hit was found under.
  */
-function resolveKeyStrategy(strategy: CacheOptions['keyStrategy']): {
+export function resolveKeyStrategy(strategy: CacheOptions['keyStrategy']): {
   keyFn: CacheKeyFunction;
   label: string;
 } {

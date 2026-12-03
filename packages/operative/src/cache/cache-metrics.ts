@@ -11,9 +11,8 @@ import {
   withBackendDescriptors,
 } from '../providers/backend-descriptor-attachment';
 import type { GenerateContext, GenerateFunction, TokenUsage } from '../types';
-import { conversationHashKey } from './cache-keys';
-import type { CacheKeyFunction, CacheMetrics, CacheOptions } from './types';
-import { withCache } from './with-cache';
+import type { CacheMetrics, CacheOptions } from './types';
+import { resolveKeyStrategy, withCache } from './with-cache';
 
 /** Options for `withCacheMetrics`, extending `CacheOptions` with an optional model for cost estimation. */
 export type CacheMetricsOptions = CacheOptions & {
@@ -25,14 +24,6 @@ export type CacheMetricsOptions = CacheOptions & {
    */
   pricing?: CostEstimationOptions | undefined;
 };
-
-/** Resolves the key strategy option to a concrete key function. */
-function resolveKeyStrategy(strategy: CacheOptions['keyStrategy']): CacheKeyFunction {
-  if (typeof strategy === 'function') return strategy;
-  // 'last-message' and 'conversation-hash' both use conversationHashKey as a safe default
-  // since we only need key identity (same key = same call), not the exact strategy
-  return conversationHashKey;
-}
 
 /**
  * Wraps a `GenerateFunction` with caching and accumulates performance metrics.
@@ -61,7 +52,7 @@ export function withCacheMetrics(
   // Keys are unique per-context, so concurrent calls with different contexts
   // won't interfere with each other.
   const pendingHitKeys = new Map<string, TokenUsage | undefined>();
-  const keyFn = resolveKeyStrategy(options.keyStrategy);
+  const { keyFn } = resolveKeyStrategy(options.keyStrategy);
 
   const cachedGenerate = withCache(generate, {
     ...rest,

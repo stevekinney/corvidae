@@ -204,6 +204,30 @@ describe('withCache serves each request its own answer', () => {
     expect(hit.messageId).toBeUndefined();
   });
 
+  it('counts the tokens a hit saved under the last-message key strategy', async () => {
+    const generate = countingGenerate([
+      { content: 'Hi', toolCalls: [], usage: { prompt: 100, completion: 50, total: 150 } },
+    ]);
+    const { generate: cached, metrics } = withCacheMetrics(generate, {
+      store: textValueStore(new MemoryStorage()),
+      keyStrategy: 'last-message',
+    });
+    // Two histories with the same last user message: one key under this strategy, two under any
+    // key that covers the whole history.
+    const short = new Conversation();
+    short.appendUserMessage('Hello');
+    const long = new Conversation();
+    long.appendUserMessage('Earlier');
+    long.appendUserMessage('Hello');
+
+    await cached(contextFor(short));
+    await cached(contextFor(long));
+
+    expect(generate.calls).toBe(1);
+    expect(metrics.hits).toBe(1);
+    expect(metrics.totalSavedTokens).toBe(150);
+  });
+
   it('still reports the tokens a hit saved through withCacheMetrics', async () => {
     const generate = countingGenerate([
       { content: 'Hi', toolCalls: [], usage: { prompt: 100, completion: 50, total: 150 } },
