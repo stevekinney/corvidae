@@ -57,8 +57,8 @@
  * gets it too; the extra attribute selector outranks the size rules above. */
   .cinder-button .cinder-kbd,
   .cinder-button .cinder-kbd[data-cinder-size] {
-    min-width: 1.6em;
-    height: 1.6em;
+    min-width: 1.5em;
+    height: 1.5em;
     padding: 0 0.4em;
     font-family: inherit;
     font-size: var(--cinder-text-2xs);

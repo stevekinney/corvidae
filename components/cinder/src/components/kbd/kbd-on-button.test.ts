@@ -31,7 +31,7 @@ describe('Kbd inside a Button', () => {
       'border-radius: var(--cinder-radius-sm);',
       'box-shadow: none;',
       'padding: 0 0.4em;',
-      'height: 1.6em;',
+      'height: 1.5em;',
       'font-size: var(--cinder-text-2xs);',
       'font-family: inherit;',
     ]) {

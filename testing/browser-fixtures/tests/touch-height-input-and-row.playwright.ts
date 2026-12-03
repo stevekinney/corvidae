@@ -30,7 +30,7 @@ const rowBaseline = [
 // Settled Chromium grouped-input focus shadows measured at 188c8d52af.
 const focusedShadow = {
   light: 'oklch(1 0 255) 0px 0px 0px 0px, oklch(0.612 0.16 272) 0px 0px 0px 2px',
-  dark: 'oklch(0.235 0.028 265) 0px 0px 0px 0px, oklch(0.62 0.16 270) 0px 0px 0px 2px',
+  dark: 'oklch(0.25 0.065 282) 0px 0px 0px 0px, oklch(0.77 0.125 290) 0px 0px 0px 2px',
 };
 
 function expectWithinTolerance(actual: number, expected: number, label: string) {
