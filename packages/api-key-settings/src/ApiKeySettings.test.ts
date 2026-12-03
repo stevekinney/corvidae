@@ -51,6 +51,7 @@ it('drops one-time values and reconciles an uncertain write exactly once', async
     click('Dismiss');
     expect(target.textContent).not.toContain('secret-value');
     await waitUntil(() => target.textContent?.includes('sync') ?? false);
+    expect(target.textContent).toContain('Last used: Never used');
     const readsBeforeRemount = Number(value('reads'));
     click('Toggle page');
     click('Toggle page');
