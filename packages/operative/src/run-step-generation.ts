@@ -26,7 +26,6 @@ import type { StepGeneratedMediaAdmitter } from './generated-media';
 import { composeGenerationSelectionRecord } from './generation-selection-record';
 import type { ErrorRecoveryAction } from './hooks/types';
 import { assistantMessageIdentifier } from './message-identifiers';
-import { isProviderContractError } from './providers/errors';
 import { type PlanReason, planReasonForStep } from './providers/plan-reason';
 import { readDroppedReplayData } from './providers/shared/replay-data';
 import type { EventDispatcher, RunState, StepDeps, StepOutcome } from './run-step';
@@ -130,8 +129,14 @@ export async function executeGeneration(
   // matching this function's prior behavior of never emitting
   // `generate.completed` for a prepareStep-short-circuited step.
   let generateDurationMilliseconds: number | undefined;
+  // LOOP-1: the usage of the response `generate` returned in this attempt, until the step hands it
+  // on to be counted; a throw in between discards the response, and it is counted in the catch.
+  let receivedUsage: GenerateResponse['usage'];
+  // The last error whose usage `callGenerateWithRetry` already counted.
+  let billedError: unknown;
   do {
     shouldRetryStep = false;
+    receivedUsage = undefined;
     generateDurationMilliseconds = undefined;
     streamedRowId = undefined;
     // COR-1810: a reply a hook supplies after a failed attempt was not produced by that attempt, so
@@ -385,6 +390,22 @@ export async function executeGeneration(
           ));
           return contextEpochId;
         };
+        // LOOP-1: every failed attempt of a retried call was billed, not only the last, so each one
+        // is counted as it fails; the catch below skips the error the loop rethrows.
+        const countFailedAttempt = (failure: unknown): void => {
+          const failedUsage = billedUsageOf(failure);
+          if (failedUsage !== undefined) {
+            accumulateUsage(
+              runState,
+              emitter,
+              step,
+              failedUsage,
+              deps.costEstimation,
+              steeringDesiredState,
+            );
+          }
+          billedError = failure;
+        };
         try {
           response =
             deps.parentContext !== undefined && deps.withTraceContext !== undefined
@@ -397,6 +418,7 @@ export async function executeGeneration(
                     deps.runtime,
                     sealMutatedEpoch,
                     admitMutated,
+                    countFailedAttempt,
                   ),
                 )
               : await callGenerateWithRetry(
@@ -407,7 +429,9 @@ export async function executeGeneration(
                   deps.runtime,
                   sealMutatedEpoch,
                   admitMutated,
+                  countFailedAttempt,
                 );
+          receivedUsage = response.usage;
           durationMilliseconds = deps.runtime.monotonic.now() - generateStart;
         } catch (generateError) {
           durationMilliseconds = deps.runtime.monotonic.now() - generateStart;
@@ -496,7 +520,11 @@ export async function executeGeneration(
     } catch (error) {
       // COR-713: a response the loop discards was still billed. Fold its usage in once per thrown
       // error, before any recovery, so a refused or unmapped response never reports zero cost.
-      const billedUsage = billedUsageOf(error);
+      // LOOP-1: an error the retry loop already counted is not counted again; an error that
+      // carries no usage of its own (a hook that threw after `generate` returned) leaves the
+      // returned response's usage to be counted.
+      const billedUsage =
+        error === billedError ? undefined : (billedUsageOf(error) ?? receivedUsage);
       if (billedUsage !== undefined) {
         accumulateUsage(
           runState,
@@ -651,16 +679,20 @@ function streamedRowOf(response: GenerateResponse, conversation: Conversation): 
   return last?.role === 'assistant' ? last.id : undefined;
 }
 
-/** The usage a thrown error carries for a response that was received and then discarded. */
+/**
+ * The usage a thrown error carries for a response that was received and then discarded, read
+ * structurally so an error from another installed copy of a provider package counts too (LOOP-1).
+ * A `usage` that is not three finite, non-negative numbers is ignored.
+ */
 function billedUsageOf(error: unknown): GenerateResponse['usage'] {
-  if (
-    error instanceof GeneratedMediaNotAdmittedError ||
-    error instanceof ResponsePartsMismatchError ||
-    isProviderContractError(error)
-  ) {
-    return error.usage;
+  if (typeof error !== 'object' || error === null) return undefined;
+  const candidate = (error as { usage?: unknown }).usage;
+  if (typeof candidate !== 'object' || candidate === null) return undefined;
+  const { prompt, completion, total } = candidate as Record<string, unknown>;
+  for (const count of [prompt, completion, total]) {
+    if (typeof count !== 'number' || !Number.isFinite(count) || count < 0) return undefined;
   }
-  return undefined;
+  return candidate as NonNullable<GenerateResponse['usage']>;
 }
 
 /**

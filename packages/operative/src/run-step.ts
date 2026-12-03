@@ -555,11 +555,28 @@ async function runStepBody(
     emitter?.dispatch(new GenerateCompletedEvent(step, response, generateDurationMilliseconds));
   }
 
+  // LOOP-1: a response discarded for an abort was billed all the same.
   if (signal?.aborted) {
+    accumulateUsage(
+      runState,
+      emitter,
+      step,
+      response.usage,
+      deps.costEstimation,
+      steeringDesiredState,
+    );
     return { kind: 'abort', reason: explicitAbortReason(signal) };
   }
 
   if (stepSignal.aborted && !signal?.aborted) {
+    accumulateUsage(
+      runState,
+      emitter,
+      step,
+      response.usage,
+      deps.costEstimation,
+      steeringDesiredState,
+    );
     emitter?.dispatch(new StepAbortedEvent(step, explicitAbortReason(stepAbortController.signal)));
     return { kind: 'continue' };
   }

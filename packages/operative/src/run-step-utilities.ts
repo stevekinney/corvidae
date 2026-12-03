@@ -208,6 +208,12 @@ export async function callGenerateWithRetry(
    * thrown out of the loop and never itself retried.
    */
   admitMutated?: (mutatedContext: GenerateContext) => Promise<GenerateContext>,
+  /**
+   * LOOP-1 — called with every error an attempt throws, the last one included, before any retry
+   * decision, so the caller can count the usage a failed attempt carried. Only a retried call
+   * reports here: a single attempt's error reaches the caller as the thrown error.
+   */
+  onFailedAttempt?: (error: unknown) => void,
 ): Promise<GenerateResponse> {
   if (!retry || retry.attempts <= 1) {
     return generate(context);
@@ -224,6 +230,7 @@ export async function callGenerateWithRetry(
       return await generate(currentContext);
     } catch (error) {
       lastError = error;
+      onFailedAttempt?.(error);
 
       if (attempt >= retry.attempts) break;
 
