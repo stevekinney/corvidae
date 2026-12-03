@@ -1146,6 +1146,30 @@
     grid-row: 2;
   }
 
+  /* A call's own argument (a command, an order) is the first thing a row gives up: one line that
+   * takes what the sentence, the tool and the status leave and ends in an ellipsis, so it never
+   * runs under the status and never takes a word of the sentence's room. (Its words are plain
+   * inline text here; the stacked grid below lets it wrap, at spaces only.) */
+  .chat-tool-call-argument {
+    flex: 1 1 0;
+    min-inline-size: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    overflow-wrap: normal;
+    word-break: normal;
+  }
+
+  /* The sentence keeps its width and breaks only between words: it never shrinks to a column that
+   * cuts "Using" in two. A long sentence wraps at spaces inside half the row. */
+  .chat-tool-call-label {
+    flex: 0 0 auto;
+    min-inline-size: 0;
+    max-inline-size: 50%;
+    overflow-wrap: normal;
+    color: var(--cinder-text-default);
+  }
+
   /* In a narrow chat pending human-action headers leave raw tool names out; repeated completed
    * work keeps its tool/count identity in the collapsed header. The semantic title yields space
    * first, so the work identity and duration remain readable on a phone. */
@@ -1282,30 +1306,6 @@
 
   .chat-tool-call-label + .chat-tool-call-name {
     color: var(--cinder-text-muted);
-  }
-
-  /* A call's own argument (a command, an order) is the first thing a row gives up: one line that
-   * takes what the sentence, the tool and the status leave and ends in an ellipsis, so it never
-   * runs under the status and never takes a word of the sentence's room. (Its words are plain
-   * inline text here; the stacked grid below lets it wrap, at spaces only.) */
-  .chat-tool-call-argument {
-    flex: 1 1 0;
-    min-inline-size: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    overflow-wrap: normal;
-    word-break: normal;
-  }
-
-  /* The sentence keeps its width and breaks only between words: it never shrinks to a column that
-   * cuts "Using" in two. A long sentence wraps at spaces inside half the row. */
-  .chat-tool-call-label {
-    flex: 0 0 auto;
-    min-inline-size: 0;
-    max-inline-size: 50%;
-    overflow-wrap: normal;
-    color: var(--cinder-text-default);
   }
 
   /* A row with no result draws no empty box to share the free room with the argument. */

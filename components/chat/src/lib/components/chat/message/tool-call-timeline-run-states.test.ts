@@ -441,6 +441,16 @@ describe('R7: a failed step', () => {
     expect(argument).toContain('flex: 1 1 0;');
     expect(argument).toContain('white-space: nowrap;');
     expect(argument).toContain('text-overflow: ellipsis;');
+    // Equal specificity: the stacked overrides apply only when they come after the base rules.
+    const stacked = source.indexOf('@container (max-width: 31.99rem) {');
+    for (const base of [
+      /\n {2}\.chat-tool-call-label \{[^}]*max-inline-size: 50%;/u,
+      /\n {2}\.chat-tool-call-argument \{[^}]*white-space: nowrap;/u,
+    ]) {
+      const position = source.search(base);
+      expect(position).toBeGreaterThan(-1);
+      expect(position).toBeLessThan(stacked);
+    }
   });
 
   test('a call argument breaks only at its spaces: each word is its own unit', async () => {
