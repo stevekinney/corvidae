@@ -1,7 +1,7 @@
 {
   "issue": "COR-2728",
   "branch": "chef/cor-2728-fixes",
-  "checkedAt": "b6b2d2620330c145b186e032e2ef7e7003b3f5ec",
+  "checkedAt": "cfada303f717ec9b25764071a9d7cac78e7203da",
   "briefVersion": "cfc20e885b05",
   "status": "BLOCKED",
   "criteria": [
@@ -43,7 +43,7 @@
     {
       "id": "AC8",
       "status": "not-met",
-      "evidence": "browser suites are not run on this host; specs changed for the targeted run: components/chat/browser/tests/chat-harness.playwright.ts (typing dots after partial text), testing/browser-fixtures/tests/disclosure-trigger-hit-area.playwright.ts"
+      "evidence": "browser suites are not run on this host; specs changed for the targeted run: components/chat/browser/tests/chat-harness.playwright.ts (typing dots after partial text), testing/browser-fixtures/tests/disclosure-trigger-hit-area.playwright.ts; correction round adds: tests in chat-input-composer-states, use-chat-transcript, chat-typing-indicator, tool-call-timeline-run-states, code-block-end-cue; capture guards for cases 9 and 47"
     }
   ]
 }
