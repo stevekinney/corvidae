@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { DurationField, PhoneInput, Select } from '@lostgradient/cinder';
+  import { DurationField, PhoneInput, ScheduleBuilder, Select } from '@lostgradient/cinder';
 
   const options = [
     { value: 'alpha', label: 'Alpha' },
@@ -26,12 +26,15 @@
     {/each}
   {/each}
 
-  <!-- The two controls a Select is half of: it keeps the other half's height there. -->
+  <!-- The controls a Select shares a row with: it keeps the other half's height there. -->
   <div data-testid="phone">
     <PhoneInput id="touch-phone" label="Phone number" />
   </div>
   <div data-testid="duration">
     <DurationField id="touch-duration" label="Time limit" />
+  </div>
+  <div data-testid="schedule">
+    <ScheduleBuilder value={{ every: { unit: 'hours', count: 2 }, timeZone: 'UTC' }} />
   </div>
 </div>
 

@@ -133,6 +133,16 @@ for (const { width, hasTouch } of [
           );
           expect(await heightOf(other), `${testId} other half`).toBeCloseTo(half, 0);
         }
+
+        // ScheduleBuilder's Repeats and Unit stand in rows with a number or a time field.
+        const schedule = page.getByTestId('schedule');
+        for (const label of ['Repeats', 'Unit']) {
+          expect(await heightOf(schedule.getByLabel(label)), label).toBeCloseTo(half, 0);
+        }
+        expect(await heightOf(schedule.locator('.cinder-number-input')), 'count').toBeCloseTo(
+          half,
+          0,
+        );
       });
 
       if (hasTouch) {
