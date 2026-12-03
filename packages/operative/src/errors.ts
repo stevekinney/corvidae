@@ -90,6 +90,7 @@ export type AgentRunErrorCode =
   | 'GENERATED_MEDIA_NOT_ADMITTED'
   | 'INVALID_AGENT_HANDLE'
   | 'INVALID_OUTPUT'
+  | 'INVALID_TOOL_CALL_IDENTIFIER'
   | 'MAXIMUM_STEPS'
   | 'MEDIA_NOT_ADMITTED'
   | 'NON_JSON_OUTPUT'
@@ -451,6 +452,41 @@ export class ResponsePartsMismatchError extends AgentRunError {
     this.contentLength = options.contentLength;
     this.textPartsLength = options.textPartsLength;
     this.usage = options.usage;
+  }
+}
+
+/**
+ * Raised when a response's tool calls carry ids the conversation cannot hold: an empty id, an id
+ * repeated within the response, or an id an earlier step already used (a result row pairs with
+ * its call by id, so two calls with one id cannot both be answered). The model or provider
+ * produced it, not the host, so the run ends `error` with its usage and none of the response's
+ * tools runs.
+ */
+export class InvalidToolCallIdentifierError extends AgentRunError {
+  readonly step: number;
+  readonly problem: 'empty' | 'repeated-in-response' | 'repeated-from-earlier-step';
+  /** The offending id; an empty string for `empty`. */
+  readonly toolCallId: string;
+
+  constructor(options: {
+    step: number;
+    problem: InvalidToolCallIdentifierError['problem'];
+    toolCallId: string;
+  }) {
+    const what =
+      options.problem === 'empty'
+        ? 'has an empty id'
+        : options.problem === 'repeated-in-response'
+          ? `repeats the id "${options.toolCallId}" within the response`
+          : `reuses the id "${options.toolCallId}" of an earlier step`;
+    super(`A tool call in the response of step ${options.step} ${what}; no tool was run.`, {
+      kind: 'contract',
+      code: 'INVALID_TOOL_CALL_IDENTIFIER',
+    });
+    this.name = 'InvalidToolCallIdentifierError';
+    this.step = options.step;
+    this.problem = options.problem;
+    this.toolCallId = options.toolCallId;
   }
 }
 
