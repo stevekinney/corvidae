@@ -85,22 +85,43 @@ async function reportRemovedEntryPoints(
   return removed;
 }
 
+/** What the output-limit control varies by provider: its imports, its options and its own field. */
+const outputLimitProviders = {
+  'operative-openrouter': {
+    imports: `import {
+    createOpenRouterProvider as createProvider,
+    createOpenRouterProviderStream as createProviderStream,
+    isOpenRouterOutputLimitError as isOutputLimitError,
+  } from '@lostgradient/operative-openrouter';`,
+    options: `{ model: 'anthropic/claude-opus-4.5', apiKey: 'sk-or-test', fetch }`,
+    field: `strictEqual(limited.result.error.cause.nativeFinishReason, 'max_tokens', mode + ' capped final');`,
+  },
+  'operative-openai': {
+    imports: `import OpenAI from 'openai';
+  import {
+    createOpenAIProvider as createProvider,
+    createOpenAIProviderStream as createProviderStream,
+    isOpenAIOutputLimitError as isOutputLimitError,
+  } from '@lostgradient/operative-openai';`,
+    options: `{ model: 'gpt-4.1', client: new OpenAI({ apiKey: 'sk-test', fetch, maxRetries: 0 }) }`,
+    field: `strictEqual(limited.result.error.cause.responseId, 'gen-capped', mode + ' capped final');`,
+  },
+} as const;
+
 /**
- * COR-3028: the installed OpenRouter provider, through an installed Operative agent and the real
- * OpenAI SDK over a fake `fetch`, runs a tool round and then meets a final response OpenRouter
- * stopped at the output-token limit, whole and streamed. The run must fail typed with the tool run
- * once, and the paired `stop` control must return its summary.
+ * COR-3028: the installed provider, through an installed Operative agent and the real OpenAI SDK
+ * over a fake `fetch`, runs a tool round and then meets a final response stopped at the
+ * output-token limit, whole and streamed. The run must fail typed with the tool run once, and the
+ * paired `stop` control must return its summary.
  */
-const openRouterOutputLimitControl = `
+const outputLimitControl = (
+  provider: (typeof outputLimitProviders)[keyof typeof outputLimitProviders],
+) => `
   import { deepStrictEqual, ok, strictEqual } from 'node:assert';
   import { createTool } from 'armorer';
   import { z } from 'zod';
   import { createAgent, withStreaming } from '@lostgradient/operative';
-  import {
-    createOpenRouterProvider,
-    createOpenRouterProviderStream,
-    isOpenRouterOutputLimitError,
-  } from '@lostgradient/operative-openrouter';
+  ${provider.imports}
 
   const usage = { prompt_tokens: 20, completion_tokens: 12000, total_tokens: 12020 };
   const completion = (id, message, finish_reason, native_finish_reason) => ({
@@ -150,9 +171,8 @@ const openRouterOutputLimitControl = `
   }
 
   const modes = {
-    whole: (fetch) => createOpenRouterProvider({ model: 'anthropic/claude-opus-4.5', apiKey: 'sk-or-test', fetch }),
-    streamed: (fetch) =>
-      withStreaming(createOpenRouterProviderStream({ model: 'anthropic/claude-opus-4.5', apiKey: 'sk-or-test', fetch })),
+    whole: (fetch) => createProvider(${provider.options}),
+    streamed: (fetch) => withStreaming(createProviderStream(${provider.options})),
   };
 
   async function run(generate) {
@@ -178,8 +198,8 @@ const openRouterOutputLimitControl = `
 
     const limited = await run(provider(serving([toolRound, capped])));
     strictEqual(limited.result.finishReason, 'error', mode + ' capped final');
-    ok(isOpenRouterOutputLimitError(limited.result.error?.cause), mode + ' capped final is typed');
-    strictEqual(limited.result.error.cause.nativeFinishReason, 'max_tokens', mode + ' capped final');
+    ok(isOutputLimitError(limited.result.error?.cause), mode + ' capped final is typed');
+    ${provider.field}
     deepStrictEqual(limited.notes, ['first'], mode + ' capped final');
     // The discarded response's tokens still count toward the run, beside the tool round's.
     strictEqual(limited.result.usage.completion, 24000, mode + ' capped final usage');
@@ -938,12 +958,10 @@ try {
           ? `import { materializeToolResult as owner } from 'armorer/protocol';
          import { materializeToolResult as shared } from 'conversationalist/conversation';
          if (owner !== shared) throw new Error('Conversationalist duplicated the Armorer protocol');`
-          : library === 'operative-openrouter'
-            ? openRouterOutputLimitControl
-            : library === 'operative-openai'
-              ? ''
-              : // Storage identity is shared: the dependents resolve the one installed Storage.
-                `import { MemoryStorage } from '@lostgradient/storage';
+          : library === 'operative-openrouter' || library === 'operative-openai'
+            ? outputLimitControl(outputLimitProviders[library])
+            : // Storage identity is shared: the dependents resolve the one installed Storage.
+              `import { MemoryStorage } from '@lostgradient/storage';
          if (typeof MemoryStorage !== 'function') throw new Error('Storage did not export MemoryStorage');`,
     ];
     if (
