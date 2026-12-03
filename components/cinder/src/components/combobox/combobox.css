@@ -112,6 +112,9 @@
   }
 
   .cinder-combobox__trigger-value[data-cinder-placeholder] {
+    /* The placeholder grows to fill the trigger, so centre its line in that height: on a tall
+       touch-screen field it otherwise sat at the top while the chevron sat in the middle. */
+    align-content: center;
     color: var(--cinder-text-muted);
   }
 
@@ -520,6 +523,14 @@
     .cinder-combobox__input:focus-visible {
       outline: var(--cinder-ring-width) solid ButtonText;
       outline-offset: 3px;
+    }
+  }
+
+  /* 16px on a touch screen, like Input and Select, so a phone browser does not zoom on focus
+     and a form's fields share one text size. */
+  @media (pointer: coarse) {
+    .cinder-combobox__input {
+      font-size: var(--cinder-text-lg);
     }
   }
 }

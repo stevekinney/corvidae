@@ -104,6 +104,28 @@ describe('Combobox', () => {
     expect(declarationsFor(readComboboxStyles(), selector).get('max-inline-size')).toBe('none');
   });
 
+  // A schedule form on a phone drew Input and the native Select at 16px but the Combobox and
+  // listbox Select triggers at 14px, because only some field faces carried the touch rule.
+  test('every field face takes the same 16px text under a coarse pointer', () => {
+    const faces: Array<[string, string]> = [
+      ['../input/input.css', ".cinder-input, .cinder-input[data-cinder-variant='code']"],
+      [
+        '../textarea/textarea.css',
+        ".cinder-textarea, .cinder-textarea[data-cinder-variant='code']",
+      ],
+      ['../select/select.css', '.cinder-select'],
+      ['./combobox.css', '.cinder-combobox__input'],
+      ['../date-picker/date-picker.css', '.cinder-date-picker__input'],
+    ];
+    for (const [file, selector] of faces) {
+      const css = readFileSync(new URL(file, import.meta.url), 'utf8');
+      expect(
+        atRuleDeclarationsFor(css, 'media', '(pointer: coarse)', selector).get('font-size'),
+        selector,
+      ).toBe('var(--cinder-text-lg)');
+    }
+  });
+
   test('sets the touch height on Combobox options under a coarse pointer', () => {
     const css = readComboboxStyles();
     const selector = '.cinder-combobox__option';

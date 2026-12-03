@@ -164,6 +164,19 @@ describe('accent + accent-text contrast (both arms)', () => {
     });
   }
 
+  // A selected tab, the current bottom-bar item and a link are marked only by accent-text
+  // ink. When the dark arm lifted muted text to 84% with a violet tint, an 82% accent-text
+  // of chroma 0.095 read as the same grey-lilac (review of the Narrowleaf backport), so the
+  // accent ink must stay clearly more coloured than either secondary-text tier.
+  for (const arm of ['light', 'dark'] as const) {
+    it(`${arm}: accent-text stays distinguishable from muted and subtle text`, () => {
+      for (const name of ['--cinder-text-muted', '--cinder-text-subtle']) {
+        const secondary = readOklchToken(name)[arm];
+        expect(accentText[arm].c - secondary.c, name).toBeGreaterThanOrEqual(0.08);
+      }
+    });
+  }
+
   it('accent-text clears AA on surface, bg, and inset (light arm)', () => {
     const textLuminance = wcagLuminance(accentText.light);
     for (const surfaceArms of [surface, bg, surfaceInset]) {

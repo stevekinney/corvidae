@@ -274,13 +274,13 @@
       "$root": {
         "$value": {
           "colorSpace": "oklch",
-          "components": [0.82, 0.095, 290]
+          "components": [0.74, 0.14, 290]
         }
       },
       "hover": {
         "$value": {
           "colorSpace": "oklch",
-          "components": [0.74, 0.095, 290]
+          "components": [0.66, 0.14, 290]
         },
         "$extensions": {
           "com.lostgradient.cinder": {

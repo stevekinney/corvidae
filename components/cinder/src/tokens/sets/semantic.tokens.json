@@ -665,7 +665,7 @@
             "cssProperty": "--cinder-accent-text",
             "public": true,
             "category": "color",
-            "cssRecipe": "light-dark(oklch(45% 0.22 270), oklch(82% 0.095 290))",
+            "cssRecipe": "light-dark(oklch(45% 0.22 270), oklch(74% 0.14 290))",
             "palette": {
               "family": "accent",
               "role": "text"

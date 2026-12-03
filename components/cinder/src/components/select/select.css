@@ -648,9 +648,10 @@
      of layout when no error is active — no per-component copy needed here. */
 
   /* 16px on a touch screen, so a phone browser does not zoom the page on focus (see Input). The
-     native `<select>` only: the listbox button is not a text field and never triggers the zoom. */
+     listbox button never triggers the zoom, but it takes the same size so a form's fields never
+     mix two text sizes (Combobox and DatePicker follow the same rule). */
   @media (pointer: coarse) {
-    select.cinder-select {
+    .cinder-select {
       font-size: var(--cinder-text-lg);
     }
   }

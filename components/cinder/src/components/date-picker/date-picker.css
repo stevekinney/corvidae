@@ -122,4 +122,12 @@
       box-shadow: none;
     }
   }
+
+  /* 16px on a touch screen, like Input and Select, so a phone browser does not zoom on focus
+     and a form's fields share one text size. */
+  @media (pointer: coarse) {
+    .cinder-date-picker__input {
+      font-size: var(--cinder-text-lg);
+    }
+  }
 }

@@ -79,8 +79,8 @@
     margin: 0;
     overflow: hidden;
     color: var(--cinder-text-default);
-    font-size: var(--cinder-text-2xl);
-    font-weight: var(--cinder-font-bold);
+    font-size: var(--cinder-text-lg);
+    font-weight: var(--cinder-font-semibold);
     letter-spacing: var(--cinder-tracking-tight);
     line-height: var(--cinder-leading-tight);
     text-overflow: ellipsis;

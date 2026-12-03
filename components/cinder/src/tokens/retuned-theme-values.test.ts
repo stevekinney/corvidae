@@ -160,8 +160,8 @@ const DARK_VALUES: readonly ExpectedColor[] = [
   ['--cinder-text-subtle', [0.74, 0.055, 282]],
   // The label on an accent fill is the canvas itself.
   ['--cinder-accent-contrast', [0.155, 0.05, 282]],
-  ['--cinder-accent-text', [0.82, 0.095, 290]],
-  ['--cinder-accent-text-hover', [0.74, 0.095, 290]],
+  ['--cinder-accent-text', [0.74, 0.14, 290]],
+  ['--cinder-accent-text-hover', [0.66, 0.14, 290]],
   ['--cinder-accent-solid', [0.72, 0.155, 290]],
   ['--cinder-accent-solid-active', [0.57, 0.155, 290]],
   ['--cinder-accent-solid-active-on-fill', [0.61, 0.155, 290]],
