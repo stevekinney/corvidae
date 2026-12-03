@@ -669,7 +669,7 @@ describe('Steps — narrow horizontal fallback (CSS contract)', () => {
     expect(start, '@container cinder-steps (max-width: 32rem) not found in CSS').toBeGreaterThan(
       -1,
     );
-    // The container query is the last block in the file; take everything after it.
+    // Take everything from the stacked fallback on.
     return stepsCss.slice(start);
   })();
 

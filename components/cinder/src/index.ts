@@ -1154,6 +1154,7 @@ export { default as Steps } from './components/steps/index.ts';
 export type {
   StepItem,
   StepItemState,
+  StepsNarrowLayout,
   StepsOrientation,
   StepsProps,
   StepsVariant,

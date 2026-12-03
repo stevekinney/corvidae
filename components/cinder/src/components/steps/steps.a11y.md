@@ -51,11 +51,20 @@ The current-step marker uses a `box-shadow` ring. In Windows High Contrast Mode 
 
 ## Touch targets
 
-The step markers (24px × 24px) are non-interactive display elements. Touch target minimums (WCAG 2.5.5 / 2.5.8) apply to interactive controls, not static indicators.
+The step markers (24px × 24px) are display elements. Touch target minimums (WCAG 2.5.5 / 2.5.8) apply to the link or button of a step that has `href` or `onclick`, not to a static step.
 
-## No keyboard interaction
+## Keyboard interaction
 
-This component is read-only — steps are not clickable or focusable. If a future use case requires navigating backward through completed steps, an optional `onSelect` callback should be added to render completed steps as `<button>` elements.
+A step with `href` is an `<a>`, and a step with only `onclick` is a `<button type="button">`. Each is reached with Tab, activated as a native link or button is, and draws a focus ring. For the current step, `aria-current="step"` sits on that link or button instead of the `<li>`. A step with neither is not focusable.
+
+## Compact narrow layout
+
+With `narrowLayout="compact"`, a stepper 32rem wide or narrower shows markers in a row and one visible label.
+
+- Every label and description is clipped from view, not removed, so each step keeps the same accessible name as in the wide layout.
+- The line below the row repeats the current step's label for sighted readers and is `aria-hidden`, so it is announced once, by the step itself.
+- An interactive step's link or button covers its marker and is the target: drawn 2rem across where the column allows, and never under 1.5rem (the WCAG 2.5.8 minimum). On a coarse pointer the hit area extends to `--cinder-touch-target-min`, or to the column's width if that is narrower.
+- Sighted users see no label for the other steps before following them. Where that matters, keep the stacked layout.
 
 ## Checklist and status variants
 

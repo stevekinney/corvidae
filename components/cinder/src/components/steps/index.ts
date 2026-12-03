@@ -5,6 +5,7 @@ export default Steps;
 export type {
   StepItem,
   StepItemState,
+  StepsNarrowLayout,
   StepsOrientation,
   StepsProps,
   StepsVariant,
