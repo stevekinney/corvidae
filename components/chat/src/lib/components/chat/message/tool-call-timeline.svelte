@@ -276,13 +276,15 @@
     return entry.kind === 'narration' ? `narration:${entry.line.id}` : stepKey(entry.step);
   }
   // A call that has no answer yet and that the host words in the present tense ("Using Lookup
-  // order…") is what the group's line says while it runs, in place of the past-tense count.
+  // order…"), or one approved elsewhere whose run is resuming, is what the group's line says while
+  // it runs.
   const runningRow = $derived(
     rows.findLast(
       (row) =>
-        row.presentation?.tense === 'present' &&
-        row.pair.result === undefined &&
-        row.status === 'pending',
+        (row.presentation?.tense === 'present' &&
+          row.pair.result === undefined &&
+          row.status === 'pending') ||
+        (row.active && row.status === 'approved'),
     ),
   );
   // Where the step under way falls among the steps so far, and how long it has run (R1). The clock
@@ -332,6 +334,7 @@
     ),
   );
   const pendingStatuses = new Set<string>(['waiting', 'waiting-input', 'expired']);
+  const waitingStatuses = new Set<string>(['waiting', 'waiting-input']);
   const summary = $derived(
     toolCallSummaryParts(
       pairs,
@@ -339,9 +342,22 @@
       rows.map((row) => row.duration),
       words.toolProblem,
       rows.map((row) => row.prose),
-      rows.map((row) => cardOwnedCallIds?.has(row.pair.call.id) ?? false),
+      // A card in the turn says a call waits or expired, and the header leaves those words to it.
+      // A restrained header has one form (the count, what did not work, the time), so it counts a
+      // waiting step as it does any other (COR-2978).
+      rows.map(
+        (row) =>
+          (cardOwnedCallIds?.has(row.pair.call.id) ?? false) &&
+          !(restrained && waitingStatuses.has(row.status)),
+      ),
     ),
   );
+  // The steps the group's time counts. In a restrained header a step still waiting is left out: it
+  // has run for no time worth saying, and the finished steps' time is known.
+  const timedRows = $derived(
+    restrained ? rows.filter((row) => !waitingStatuses.has(row.status)) : rows,
+  );
+  const timedTotal = $derived(totalToolCallDuration(timedRows.map((row) => row.duration)));
   // A folded run of identical calls says what it is on a second line of the header (the tool in
   // code and the total time). Open, the rows under it say the same, so the line is not drawn.
   const rollupLine = $derived(
@@ -349,17 +365,22 @@
   );
   // The group's time: the host's, where calls ran together and count once, else the steps' sum.
   const hostGroupDuration = $derived(
-    summary.duration === undefined
+    timedTotal === undefined
       ? undefined
-      : toolCallHost?.groupDuration?.(pairs.map((pair) => pair.call.id)),
+      : toolCallHost?.groupDuration?.(timedRows.map((row) => row.pair.call.id)),
   );
   // The host may word every time its own way (the page keeps its tenths of a second).
   const writeDuration = $derived(toolCallHost?.formatDuration ?? formatDuration);
   const summaryDuration = $derived.by(() => {
-    if (hostGroupDuration !== undefined) return writeDuration(hostGroupDuration);
-    if (toolCallHost?.formatDuration === undefined) return summary.duration;
-    const total = totalToolCallDuration(rows.map((row) => row.duration));
+    const total = hostGroupDuration ?? timedTotal;
     return total === undefined ? undefined : writeDuration(total);
+  });
+  // A restrained header carries the live step's clock, or the time of a group that has one
+  // timed step. Only that row leaves out its duration. Finished siblings keep theirs.
+  const rowTimedByHeader = $derived.by(() => {
+    if (!restrained) return undefined;
+    if (runningRow?.presentation) return runningElapsed === undefined ? undefined : runningRow.key;
+    return summaryDuration !== undefined && timedRows.length === 1 ? timedRows[0]?.key : undefined;
   });
   // Once a step failed, the header counts the steps that worked out of all of them (R7).
   const failedCount = $derived(rows.filter((row) => row.status === 'failed').length);
@@ -389,9 +410,6 @@
       ? rows[0].resultLine
       : undefined,
   );
-  const waitingStatuses = new Set<string>(['waiting', 'waiting-input']);
-  // A group with a step still waiting has no total time worth saying yet.
-  const anyWaiting = $derived(rows.some((row) => waitingStatuses.has(row.status)));
   // A one-step group folded says how its step ended when the host worded it ("No longer waiting").
   const foldedStatus = $derived(pairs.length === 1 ? rows[0]?.statusLabel : undefined);
   // Why a status reads the way it does, as a badge: the tone a Badge draws it in.
@@ -406,20 +424,17 @@
     return 'info';
   }
 
-  // Failures and denials start open; the reader's own toggle wins after that.
+  // Failures start open; the reader's own toggle wins after that. A denied approval does not: the
+  // header counts it, and opening the group shows its action, decision and time (COR-2978).
   let groupOverride = $state<boolean | undefined>(undefined);
   const hasPinnedContent = $derived(rows.some((row) => row.pinned));
-  // A denied approval is a durable decision the reader needs to audit. It opens with its action,
-  // recorded decision and elapsed tool time, while ordinary settled calls stay compact.
-  const hasDeniedApproval = $derived(rows.some((row) => row.deniedApproval));
   // A call that waits on the person is the row they act on: its group opens on it, so the
   // actionable row and its status are drawn, never folded away with the finished steps.
   const hasWaitingCall = $derived(
     rows.some((row) => row.status === 'waiting' || row.status === 'waiting-input'),
   );
   const groupOpen = $derived(
-    groupOverride ??
-      (expanded || hasProblem || hasPinnedContent || hasDeniedApproval || hasWaitingCall),
+    groupOverride ?? (expanded || hasProblem || hasPinnedContent || hasWaitingCall),
   );
   let callOverrides = $state(new Map<string, boolean>());
 
@@ -605,6 +620,28 @@
   {/if}
 {/snippet}
 
+{#snippet outcomes()}
+  {#each summary.problems as problem, problemIndex (problem)}
+    <!-- In a restrained timeline a step that waits says its status as the badge on its row. Open,
+         the row says it and the header leaves the count out; folded, the header says it in muted
+         words, never amber. -->
+    {@const rowBadged = restrained && waitingStatuses.has(summary.problemStatuses[problemIndex]!)}
+    {#if !(rowBadged && groupOpen)}
+      <span
+        class="chat-tool-call-summary-segment"
+        data-problem
+        data-tone={rowBadged
+          ? 'muted'
+          : pendingStatuses.has(summary.problemStatuses[problemIndex]!)
+            ? 'warning'
+            : summary.problemStatuses[problemIndex] === 'failed'
+              ? undefined
+              : 'muted'}>{problem}</span
+      >
+    {/if}
+  {/each}
+{/snippet}
+
 {#snippet output(pair: ToolCallPair, status: ToolCallRowStatus)}
   {#if pair.result?.outcome === 'error' && status === 'failed'}
     {@render failure(pair)}
@@ -657,16 +694,21 @@
           {:else if runningRow.icon}
             {@render runningRow.icon()}
           {/if}
-          {#if restrained && groupOpen}
-            <!-- Open, the row says what is running: the header holds the count, where the step
-                 falls and how long it has run, never the same sentence twice. -->
+          {#if restrained}
+            <!-- A restrained header keeps its one form while a step runs: the count, what did not
+                 work, then the time, which is the running step's own. -->
             <span class="chat-tool-call-summary-count">{countText}</span>
-          {:else}
+            {@render outcomes()}
+          {/if}
+          <!-- Open, the row says what is running: a restrained header never says the same sentence
+               twice. -->
+          {#if !(restrained && groupOpen)}
             <span class="chat-tool-call-running" dir="auto"
               >{runningLive ? runningStepTitle(runningRow.prose ?? '') : runningRow.prose}</span
             >
           {/if}
-          {#if runningLive}
+          <!-- One step has no position to give: the count would only be said again. -->
+          {#if runningLive && pairs.length > 1}
             <span class="chat-tool-call-summary-segment" data-step-position
               >{words.stepPosition(runningPosition, pairs.length)}</span
             >
@@ -680,21 +722,7 @@
           <!-- Counts, status and duration are separate facts. The flex gap supplies their reading
                space without punctuation that makes the status look like part of the count. -->
           <span class="chat-tool-call-summary-count">{countText}</span>
-          {#each summary.problems as problem, problemIndex (problem)}
-            <!-- A step that waits on the person says so as the badge on its row; the header's
-                 words are the count, what did not work, and the time. -->
-            {#if !(restrained && waitingStatuses.has(summary.problemStatuses[problemIndex]!))}
-              <span
-                class="chat-tool-call-summary-segment"
-                data-problem
-                data-tone={pendingStatuses.has(summary.problemStatuses[problemIndex]!)
-                  ? 'warning'
-                  : summary.problemStatuses[problemIndex] === 'failed'
-                    ? undefined
-                    : 'muted'}>{problem}</span
-              >
-            {/if}
-          {/each}
+          {@render outcomes()}
           {#if summary.description && showDescription && !(restrained && groupOpen && failedCount === 0)}
             <span class="chat-tool-call-summary-description" dir="auto">{summary.description}</span>
           {/if}
@@ -709,7 +737,7 @@
           {#if restrained && !groupOpen && foldedStatus}
             <Badge variant="neutral" size="sm">{foldedStatus}</Badge>
           {/if}
-          {#if summaryDuration && !(restrained && anyWaiting) && !(rollupLine && groupOpen)}
+          {#if summaryDuration && !(rollupLine && groupOpen)}
             <span class="chat-tool-call-summary-duration"
               >{whollyRepeatedSummary ? repeatedSummaryDuration : summaryDuration}</span
             >
@@ -741,8 +769,7 @@
             data-cinder-tool-call-id={row.pair.call.id}
           >
             {#if row.deniedApproval}
-              <div class="chat-tool-call-row chat-tool-call-row-summary">
-                {@render statusIcon(row.status, false)}
+              {#snippet deniedWords()}
                 {#if row.presentation}
                   <span class="chat-tool-call-label">{row.prose}</span>
                   <code
@@ -760,15 +787,28 @@
                     >{row.pair.call.name}</code
                   >
                 {/if}
+              {/snippet}
+              {#snippet deniedResult()}
+                {#if row.resultLine}
+                  <span class="chat-tool-call-result">→ {row.resultLine}</span>
+                {/if}
+              {/snippet}
+              <div class="chat-tool-call-row chat-tool-call-row-summary">
+                {@render statusIcon(row.status, false)}
+                {#if restrained}
+                  <span class="chat-tool-call-words"
+                    >{@render deniedWords()}{@render deniedResult()}</span
+                  >
+                {:else}
+                  {@render deniedWords()}
+                {/if}
                 <span class="chat-tool-call-status"
                   >{#if restrained}<Badge variant={statusTone(row.status)} size="sm"
                       >{row.statusLabel ?? words.toolStatus(row.status)}</Badge
                     >{:else}{row.statusLabel ?? words.toolStatus(row.status)}{/if}</span
                 >
-                {#if row.resultLine}
-                  <span class="chat-tool-call-result">→ {row.resultLine}</span>
-                {/if}
-                {#if row.duration !== undefined}
+                {#if !restrained}{@render deniedResult()}{/if}
+                {#if row.duration !== undefined && row.key !== rowTimedByHeader}
                   <span class="chat-tool-call-duration">{writeDuration(row.duration)}</span>
                 {/if}
               </div>
@@ -787,50 +827,59 @@
                     ? toolCallHost?.onInspect?.(row.pair.call.id)
                     : toggleStep(row.key, startsOpen)}
               >
-                {@render statusIcon(row.status, row.active)}
-                {#if row.presentation}
-                  <!-- The sentence names the tool for a person: its connector slug is run
-                       machinery, kept for the title and the accessible name only. -->
-                  <span class="chat-tool-call-label">{row.prose}</span>
-                  <!-- A restrained timeline names the tool once, in the sentence: the connector's
-                       own name stays in the row's text for a search, never drawn and never read,
-                       so the row's accessible name is the human sentence alone. -->
-                  <code
-                    class="chat-tool-call-name"
-                    class:cinder-sr-only={restrained}
-                    aria-hidden={restrained ? 'true' : undefined}>{row.pair.call.name}</code
-                  >
-                {:else}
-                  <!-- No sentence from the host: the page words one for a step still to run, waiting
-                       or denied, so the glyph shares its line; the tool stays in code. -->
-                  {#if row.title}<span class="chat-tool-call-label">{row.title}</span>{/if}
-                  <!-- A title that names the tool says it once: the id stays in the row's text for a
-                       search, never drawn and never read, as a restrained timeline's does. -->
-                  <code
-                    class="chat-tool-call-name"
-                    class:cinder-sr-only={row.title !== undefined}
-                    aria-hidden={row.title !== undefined ? 'true' : undefined}
-                    >{row.pair.call.name}</code
-                  >
-                  {#if row.keyArgument}
-                    <!-- One line that ends in an ellipsis, so it never runs under the status beside
-                         it and never leaves a stray piece of a word on a line of its own. -->
-                    <span class="chat-tool-call-argument">{row.keyArgument}</span>
+                {#snippet stepText()}
+                  {#if row.presentation}
+                    <!-- The sentence names the tool for a person: its connector slug is run
+                         machinery, kept for the title and the accessible name only. -->
+                    <span class="chat-tool-call-label">{row.prose}</span>
+                    <!-- A restrained timeline names the tool once, in the sentence: the connector's
+                         own name stays in the row's text for a search, never drawn and never read,
+                         so the row's accessible name is the human sentence alone. -->
+                    <code
+                      class="chat-tool-call-name"
+                      class:cinder-sr-only={restrained}
+                      aria-hidden={restrained ? 'true' : undefined}>{row.pair.call.name}</code
+                    >
+                  {:else}
+                    <!-- No sentence from the host: the page words one for a step still to run, waiting
+                         or denied, so the glyph shares its line; the tool stays in code. -->
+                    {#if row.title}<span class="chat-tool-call-label">{row.title}</span>{/if}
+                    <!-- A title that names the tool says it once: the id stays in the row's text for a
+                         search, never drawn and never read, as a restrained timeline's does. -->
+                    <code
+                      class="chat-tool-call-name"
+                      class:cinder-sr-only={row.title !== undefined}
+                      aria-hidden={row.title !== undefined ? 'true' : undefined}
+                      >{row.pair.call.name}</code
+                    >
+                    {#if row.keyArgument}
+                      <!-- One line that ends in an ellipsis, so it never runs under the status beside
+                           it and never leaves a stray piece of a word on a line of its own. -->
+                      <span class="chat-tool-call-argument">{row.keyArgument}</span>
+                    {/if}
                   {/if}
+                  <span class="chat-tool-call-result">
+                    {#if row.status !== 'failed' && row.resultLine && row.resultHref === undefined}→ {row.resultLine}{/if}
+                  </span>
+                {/snippet}
+                {@render statusIcon(row.status, row.active)}
+                {#if restrained}
+                  <span class="chat-tool-call-words">{@render stepText()}</span>
+                {:else}
+                  {@render stepText()}
                 {/if}
-                <span class="chat-tool-call-result">
-                  {#if row.status !== 'failed' && row.resultLine && row.resultHref === undefined}→ {row.resultLine}{/if}
-                </span>
-                <!-- A step under way turns; a "Pending" badge beside that would say the opposite. -->
-                {#if row.status !== 'succeeded' && row.status !== 'failed' && !(restrained && row.active && row.status === 'pending')}
+                <!-- A row worded in the present tense says the step is under way, spinner or not:
+                     a "Pending" badge beside it would say the opposite. -->
+                {#if row.status !== 'succeeded' && row.status !== 'failed' && !(row.status === 'pending' && row.presentation?.tense === 'present')}
                   <span class="chat-tool-call-status"
                     >{#if restrained}<Badge variant={statusTone(row.status)} size="sm"
                         >{row.statusLabel ?? words.toolStatus(row.status)}</Badge
                       >{:else}{words.toolStatus(row.status)}{/if}</span
                   >
                 {/if}
-                <!-- One step in an open group: the header says its time, the row does not. -->
-                {#if row.duration !== undefined && !(restrained && rows.length === 1 && summaryDuration)}
+                <!-- The only timed step of an open group: the header says its time, the row does
+                     not. A step still waiting has run for no time to say. -->
+                {#if row.duration !== undefined && row.key !== rowTimedByHeader && !(restrained && waitingStatuses.has(row.status))}
                   <span class="chat-tool-call-duration">{writeDuration(row.duration)}</span>
                 {/if}
               </button>
@@ -1217,14 +1266,26 @@
       grid-row: 2;
     }
 
-    /* With no tool name drawn, the result is the second line under the title, never a third with
-     * an empty one between; the time stays beside the status on the title's line. */
-    [data-restrained='true'] .chat-tool-call-result {
-      grid-row: 2;
+    /* A restrained row's words and answer are one box in the title's cell; the time stays beside
+     * the status on that line. */
+    [data-restrained='true'] .chat-tool-call-words {
+      grid-column: 2;
+      grid-row: 1;
     }
 
     [data-restrained='true'] .chat-tool-call-duration {
       grid-row: 1;
+    }
+
+    /* A waiting badge follows its step's words even when the row itself fills the column. */
+    [data-restrained='true']
+      .chat-tool-call-item:is(
+        [data-cinder-tool-call-status='waiting'],
+        [data-cinder-tool-call-status='waiting-input']
+      )
+      > .chat-tool-call-row {
+      grid-template-columns: auto minmax(0, max-content) auto;
+      justify-content: start;
     }
   }
 
@@ -1331,14 +1392,38 @@
     margin-inline-start: 0;
   }
 
-  /* A restrained row keeps its badge beside the row's words, not at the far end of a wide column:
-   * the result takes only what it needs, and the time alone goes to the end. */
-  [data-restrained='true'] .chat-tool-call-result {
-    flex: 0 1 auto;
+  /* The time is a fact about the step, not part of its answer: muted, and set well apart from it,
+   * so an answer that ends in a number never runs into the time. */
+  .chat-tool-call-duration {
+    margin-inline-start: var(--cinder-space-3);
+    color: var(--cinder-text-muted);
   }
 
-  [data-restrained='true'] .chat-tool-call-duration {
-    margin-inline-start: auto;
+  /* A restrained row keeps its words, its answer, its badge and its time together, not at the far
+   * end of a wide column, so its words and answer share one box beside the badge and the time. The
+   * answer follows the words where 8rem of it fits there (or all of a shorter one), and otherwise
+   * takes the line under them, on their edge: it never squeezes the words onto more lines, and
+   * never shrinks to a stub that says nothing (COR-2978). */
+  [data-restrained='true'] .chat-tool-call-words {
+    display: flex;
+    flex: 0 1 auto;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: var(--cinder-space-1) var(--cinder-space-2);
+    min-inline-size: 0;
+  }
+
+  [data-restrained='true'] .chat-tool-call-words > .chat-tool-call-label {
+    max-inline-size: 100%;
+  }
+
+  [data-restrained='true'] .chat-tool-call-result {
+    flex: 1 1 8rem;
+    max-inline-size: max-content;
+  }
+
+  [data-restrained='true'] .chat-tool-call-result:empty {
+    display: none;
   }
 
   /* The answer's page, on its own line under the row and on the row's text edge. */

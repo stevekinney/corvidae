@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, mock, test } from 'bun:test';
 
 import { readFileSync } from 'node:fs';
+import { parse, type Rule } from 'postcss';
 
 import { requiredInstance, setupHappyDom } from '@lostgradient/testing';
 import type { ScheduleFire, ScheduleValue } from './schedule-builder.types.ts';
@@ -1176,6 +1177,37 @@ describe('ScheduleBuilder', () => {
       );
       const input = readFileSync(new URL('../input/input.css', import.meta.url), 'utf8');
       expect(input).toContain('--_cinder-input-height: var(--cinder-control-height-md);');
+    });
+
+    test('a Select that shares a row with a field keeps its height on a coarse pointer (COR-3023)', () => {
+      const stylesheet = parse(
+        readFileSync(new URL('./schedule-builder.css', import.meta.url), 'utf8'),
+      );
+      // On a coarse pointer a Select is drawn at its painted height and a field at the 44px control
+      // step, so what each drawn select inherits decides whether the pair lines up.
+      const paintedHeight = (select: Element): string | undefined => {
+        let inherited: string | undefined;
+        stylesheet.walkDecls('--_cinder-painted-height-md', (declaration) => {
+          const rule = declaration.parent as Rule;
+          if (select.closest(rule.selector) !== null) inherited = declaration.value;
+        });
+        return inherited;
+      };
+
+      // An interval pairs the count with Unit; a daily schedule pairs Repeats with At.
+      for (const [value, labels] of [
+        [{ every: { unit: 'hours', count: 2 }, timeZone: 'UTC' }, ['Repeats', 'Unit']],
+        [{ cron: '0 9 * * *', timeZone: 'UTC' }, ['Repeats']],
+      ] as const) {
+        const { getByLabelText } = render(ScheduleBuilder, { value });
+        for (const label of labels) {
+          expect(paintedHeight(getByLabelText(label)), label).toBe(
+            'var(--cinder-control-height-md)',
+          );
+        }
+        cleanup();
+        document.body.replaceChildren();
+      }
     });
 
     test('aggregates the styles of the fields it composes before the component layer', async () => {

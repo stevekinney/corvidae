@@ -1,6 +1,7 @@
 <script lang="ts" module>
   import type { Snippet } from 'svelte';
   import type {
+    ApprovalFact,
     ApprovalFailure,
     ApprovalResolution,
     ApprovalResolving,
@@ -22,6 +23,8 @@
     approvalState: ApprovalState;
     /** The question the approval asks. */
     question: string;
+    /** The tool, target, amount or other facts the host wants the approver to see. */
+    facts: ApprovalFact[];
     /** The command or operation evidence, shown while the request is pending. */
     command: string | undefined;
     /** The primary action's label. */
@@ -120,6 +123,7 @@
     tool,
     approvalState,
     question,
+    facts,
     command,
     approveLabel,
     sourceText,
@@ -258,10 +262,11 @@
         {/if}
       </div>
       {#if !collapsed}
+        {@const hasToolFact = facts.some((fact) => fact.label.trim().toLowerCase() === 'tool')}
         <p class="cinder-approval-card__line">
           <span class="cinder-approval-card__line-tool">
             <span class="cinder-approval-card__line-facts"
-              >{#if tool.label !== undefined}<span
+              >{#if !hasToolFact && tool.label !== undefined}<span
                   class="cinder-approval-card__keep cinder-approval-card__line-tool-name"
                   ><span class="cinder-approval-card__tool-label">{tool.label}</span></span
                 >{' '}{/if}<span class="cinder-approval-card__keep"
@@ -280,6 +285,16 @@
             </span>
           {/if}
         </p>
+        {#if facts.length > 0}
+          <dl class="cinder-approval-card__facts">
+            {#each facts as fact, index (index)}
+              <div class="cinder-approval-card__fact">
+                <dt dir="auto">{fact.label}</dt>
+                <dd data-cinder-monospace={fact.monospace || undefined} dir="auto">{fact.value}</dd>
+              </div>
+            {/each}
+          </dl>
+        {/if}
       {/if}
       {#if consequence !== undefined && !isDecided}
         <p class="cinder-approval-card__consequence" dir="auto">{consequence}</p>

@@ -4,7 +4,7 @@
  * who decided, where and when, with no Deny or Approve left; the rail row says the same in its own
  * words; and a polite live region announces it once. A decision made in this chat is not "elsewhere".
  */
-import { cleanup, render } from '@testing-library/svelte';
+import { cleanup, render, waitFor } from '@testing-library/svelte';
 import { afterEach, describe, expect, jest, test } from 'bun:test';
 
 import { taskFixture, toolApprovalFixture } from '~/src/lib/bureau-fixtures.test-support.ts';
@@ -158,8 +158,8 @@ describe('an approval decided on another page', () => {
 
     await until(() => expect(container.querySelector('[data-chat-approval-open]')).toBeNull());
     const row = container.querySelector('.cinder-approval-card--decision');
-    // The receipt names the action that was approved, as its facts say it.
-    expect(row?.querySelector('h4')?.textContent).toContain('Issue refund');
+    // The receipt names the action that was approved, in the words its primary had (COR-2978).
+    expect(row?.querySelector('h4')?.textContent).toContain('Refund $42.00, order 4471');
     expect(
       row?.querySelector('.cinder-approval-card__settled-note')?.textContent?.replace(/\s+/g, ' '),
     ).toMatch(/^\s*Approved by you in Reviews, 4:46 PM\s*$/);
@@ -217,6 +217,61 @@ describe('an approval decided on another page', () => {
       'No refund issued because approval stopped this call before execution.',
     );
     expect(result?.closest('[hidden]')).toBeNull();
+  });
+
+  test('a chat opened after a refusal draws the denied step’s group closed (COR-2978 R9)', async () => {
+    // The thread of the design capture `denied approval and note` (chat-page.spec.ts): the order
+    // was looked up and its refund refused in one turn.
+    const note = 'Check the carrier’s claim first.';
+    const stamped = (time: string) => ({
+      'conversationalist:createdAt': `2026-11-02T16:${time}.000Z`,
+    });
+    const call = (id: string, name: string, args: string) => ({
+      id,
+      type: 'function',
+      function: { name, arguments: args },
+    });
+    serve(() => [
+      { id: 'user-1', role: 'user', content: 'Refund order 4398.', metadata: stamped('38:00') },
+      {
+        id: 'assistant-1',
+        role: 'assistant',
+        content: '',
+        metadata: stamped('39:59'),
+        toolCalls: [
+          call('call-lookup', 'lookup-order', '{"orderId":4398}'),
+          call('call-refund', 'issue-refund', '{"orderId":4398,"amount":"$27.25"}'),
+        ],
+      },
+      {
+        id: 'result-lookup',
+        role: 'tool',
+        toolCallId: 'call-lookup',
+        content: '{"amount":"$27.25"}',
+        metadata: stamped('39:59'),
+      },
+      {
+        id: 'result-refund',
+        role: 'tool',
+        toolCallId: 'call-refund',
+        content: `Tool call denied: ${note}`,
+        error: `Tool call denied: ${note}`,
+        metadata: {
+          ...stamped('40:00'),
+          approvalDecision: { ...APPROVED, decision: 'deny', reason: note },
+        },
+      },
+      { id: 'reply-1', role: 'assistant', content: 'You denied this refund.' },
+    ]);
+    landAt('/chats/session-1');
+    const { container } = mount();
+    const step = () => container.querySelector('[data-cinder-tool-call-status="denied"]');
+    await waitFor(() => expect(step()).not.toBeNull());
+
+    const toggle = step()
+      ?.closest('.chat-tool-call-timeline')
+      ?.querySelector('.chat-tool-call-toggle');
+    expect(toggle?.getAttribute('aria-expanded')).toBe('false');
   });
 
   test('is still one receipt, with Reviews a link, when the page mounts again on a phone (CI run 44323536625)', async () => {
@@ -360,6 +415,14 @@ describe('the run a decision on another page continues the chat with (design row
     const railRow = () => container.querySelector('.chat-tool-call-item');
     expect(railRow()?.getAttribute('data-cinder-tool-call-status')).toBe('approved');
     expect(railRow()?.textContent).toContain('Approved, resuming');
+    // It turns, on its row and on its group's header line, with how long it has run (COR-2978).
+    await until(() =>
+      expect(container.querySelector('.chat-tool-call-row-spinner') === null).toBe(false),
+    );
+    expect(
+      container.querySelector('.chat-tool-call-summary .chat-tool-call-spinner'),
+    ).not.toBeNull();
+    expect(container.querySelector('.chat-tool-call-summary [data-elapsed]')).not.toBeNull();
 
     // The continuation stops. The decision is no longer running, even though the chat as last read
     // still says a run is going: "running…" belongs to the run the decision continued, not the page.

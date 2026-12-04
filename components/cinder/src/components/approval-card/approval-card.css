@@ -1953,13 +1953,45 @@
     }
   }
 
-  /* A narrow card drops the Tool row (COR-2327): the title already names the action, and the target,
-   * the amount and the command keep the room. A wide card lists it. The doubled attribute outranks
-   * the right-to-left fact rows above, which set their own display. */
+  /* A narrow card keeps host-specified facts but omits the duplicate Tool row supplied by the
+   * card itself (COR-2327). Its attributes outrank the direction-specific fact display above. */
   @container (inline-size < 24rem) {
     .cinder-approval-card
-      .cinder-approval-card__fact[data-cinder-fact='tool'][data-cinder-fact='tool'] {
+      .cinder-approval-card__fact[data-cinder-fact='tool'][data-cinder-auto-fact] {
       display: none;
+    }
+
+    /* Keep explicit facts in view without making a short approval occupy another line. */
+    .cinder-approval-card__facts:is(
+      .cinder-approval-group .cinder-approval-card--row *,
+      .cinder-approval-card--decision *:has([data-cinder-fact='tool']:not([data-cinder-auto-fact]))
+    ) {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      column-gap: var(--cinder-space-2);
+    }
+
+    .cinder-approval-card__facts:is(
+        .cinder-approval-group .cinder-approval-card--row *,
+        .cinder-approval-card--decision
+          *:has([data-cinder-fact='tool']:not([data-cinder-auto-fact]))
+      )
+      > .cinder-approval-card__fact:not(.cinder-approval-card__fact--command) {
+      grid-template-columns: fit-content(50%) minmax(0, 1fr);
+      column-gap: var(--cinder-space-1);
+
+      > dt {
+        overflow-wrap: anywhere;
+      }
+    }
+
+    .cinder-approval-card__facts:is(
+        .cinder-approval-group .cinder-approval-card--row *,
+        .cinder-approval-card--decision
+          *:has([data-cinder-fact='tool']:not([data-cinder-auto-fact]))
+      )
+      > .cinder-approval-card__fact--command {
+      grid-column: 1 / -1;
     }
   }
 

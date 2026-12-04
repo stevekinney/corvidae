@@ -1,0 +1,74 @@
+{
+  "issue": "COR-3023_COR-2985",
+  "branch": "chef/cinder-polish",
+  "checkedAt": "1749c1dea7fa0bc90f1ea634dae57cb064908705",
+  "briefVersion": "6082807b8036",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "COR-3023 AC1",
+      "status": "met-on-branch",
+      "evidence": "Run 46974282259 passed the drawn-height and 44px hit-area specs at 375px in both themes. Its two opening failures were the spec watching only showPicker; the corrected tap and mouse-press tests have not run in a browser. Opening from the hit area in Safari is not verified: it has no showPicker on a select."
+    },
+    {
+      "id": "COR-3023 AC2",
+      "status": "met-on-branch",
+      "evidence": "ScheduleBuilder's Repeats and Unit had dropped to 32px beside 44px At and count fields on a coarse pointer (they matched at 44px on main). Its field rows keep the control step; schedule-builder.test.ts was red before the fix. The existing touch specs passed in run 46974282259; the extended select-touch spec has not run, and the geometry gate must run again."
+    },
+    {
+      "id": "COR-2985 AC1",
+      "status": "met-on-branch",
+      "evidence": "Dark edge is the new --cinder-modal-edge token, 1.41:1 at most over the backdrop-dimmed canvas, surface, inset and raised. modal-surface-pairing.test.ts was red against the 4ea9ca9844 stylesheet (1.54:1). modal-structural-edge.playwright.ts now reads painted pixels and has not run."
+    },
+    {
+      "id": "COR-2985 AC2",
+      "status": "met-on-branch",
+      "evidence": "The token's light arm equals --cinder-border (asserted), control border tokens are untouched, and prefers-contrast: more keeps --cinder-border on the panel."
+    },
+    {
+      "id": "COR-2985 AC3",
+      "status": "met-on-branch",
+      "evidence": "The Modal tests pass. The independent design review of default dark and light witnesses on desktop and phone is still the coordinator's to obtain."
+    },
+    {
+      "id": "COR-2978 R9 denied group stays closed",
+      "status": "met-on-branch",
+      "evidence": "The page already kept it closed at 4ea9ca9844; chat-page.spec.ts clicked the group open before its capture. The spec now asserts it arrives closed and captures it closed; not run in a browser. Two route tests pass at 4ea9ca9844 and fail when a denial is made to open its group."
+    },
+    {
+      "id": "COR-2978 R3 answer on a phone",
+      "status": "met-on-branch",
+      "evidence": "CSS and markup: a restrained row's answer takes its own line where 8rem does not fit beside the words. chat-tool-rows.playwright.ts asserts it at 375px; not shown red and not run."
+    },
+    {
+      "id": "COR-2978 one time said once",
+      "status": "met-on-branch",
+      "evidence": "A restrained row hides its time when it is the only timed step the header counts. chat-tool-call-host.test.ts had three tests red before the fix; boards 19k and 20f now read the header's time."
+    },
+    {
+      "id": "COR-2978 open group says waiting once",
+      "status": "met-on-branch",
+      "evidence": "chat-tool-call-host.test.ts: an open restrained group has no header count and a folded one says it; both tests were red on b6c26f5aeb."
+    },
+    {
+      "id": "COR-2978 one step has no position",
+      "status": "met-on-branch",
+      "evidence": "tool-call-timeline-run-states.test.ts and chat-message-tool-rendering.test.ts, red on b6c26f5aeb. chat-states.spec.ts expects no position for its one-step chat; not run in a browser."
+    },
+    {
+      "id": "COR-2978 duration muted and set apart",
+      "status": "met-on-branch",
+      "evidence": "CSS only. chat-tool-rows.playwright.ts asserts the wider gap and the different colour at 1280px; it was not shown red and has not run."
+    },
+    {
+      "id": "COR-3015 AC2",
+      "status": "met-on-branch",
+      "evidence": "design-review-resume.integration.test.ts selects with real Playwright --list: titles with the separator, outer spaces, a line break and a describe-named test resume exactly. Red on merged main (exit 2). The real capture receipt is the coordinator's rerun."
+    },
+    {
+      "id": "COR-3015 AC3",
+      "status": "met-on-branch",
+      "evidence": "The reuse rules in planResume are unchanged, and the same file's revision, tree, selection and duplicate refusals pass."
+    }
+  ]
+}

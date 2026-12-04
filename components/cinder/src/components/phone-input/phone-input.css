@@ -42,7 +42,12 @@
      minimum), so its longest option ("United Arab Emirates +971") never widens the field. The
      open list is the platform's own: full country names, as wide as they need, with type-ahead
      by country name. */
+  /* The country Select is half of one drawn field, so it keeps the number input's height on a
+     coarse pointer instead of the smaller painted height a Select has on its own. */
   .cinder-phone-input__country {
+    --_cinder-painted-height-md: var(--cinder-control-height-md);
+    --_cinder-painted-height-lg: var(--cinder-control-height-lg);
+
     display: grid;
     min-inline-size: 0;
   }

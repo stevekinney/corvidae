@@ -9,9 +9,9 @@
 import type { Page } from '@playwright/test';
 
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
-import { messagesOf, threadOf } from '~/fixtures/chat-states.ts';
+import { threadOf } from '~/fixtures/chat-states.ts';
 import { UPLOAD_CHUNK_BYTES } from '~/src/lib/bureau-assets.ts';
-import { connectProviderWithModels, openStatesChat } from './chat-states-support.ts';
+import { connectProviderWithModels, holdRunStream, openStatesChat } from './chat-states-support.ts';
 import { captureForDesignReviewWithPhone } from './design-review-capture.ts';
 import { E2E_SHOWCASE_URL } from './e2e-constants.ts';
 import { IMAGE_ECHO_AGENT_NAME } from './echo-agent.ts';
@@ -29,41 +29,8 @@ test.describe('the composer on a chat the sample world holds', () => {
     request,
   }) => {
     await connectProviderWithModels(page);
-    // A chat whose run is going: the Bureau says it is running, and the page's attach to the thread
-    // is answered with a run that has started and never ends, as a live run's stream is held open.
-    const thread = threadOf('workflow-created');
-    const history = messagesOf('workflow-created');
-    await page.addInitScript(
-      ({ threadId, messages }) => {
-        const original = window.fetch.bind(window);
-        const holding = async (
-          input: Parameters<typeof fetch>[0],
-          init?: Parameters<typeof fetch>[1],
-        ): Promise<Response> => {
-          const url =
-            typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
-          if (!url.includes(`/ag-ui/threads/${threadId}/run`)) return original(input, init);
-          const encoder = new TextEncoder();
-          return new Response(
-            new ReadableStream({
-              start(controller) {
-                // The run starts and the thread's messages arrive, so the chat finishes loading;
-                // only the end of the run is held back.
-                for (const frame of [
-                  { type: 'RUN_STARTED', threadId, runId: 'held-run' },
-                  { type: 'MESSAGES_SNAPSHOT', messages },
-                ]) {
-                  controller.enqueue(encoder.encode(`data: ${JSON.stringify(frame)}\n\n`));
-                }
-              },
-            }),
-            { headers: { 'content-type': 'text/event-stream' } },
-          );
-        };
-        window.fetch = Object.assign(holding, { preconnect: window.fetch.preconnect });
-      },
-      { threadId: thread, messages: history },
-    );
+    // A chat whose run is going: the Bureau says it is running, and its stream is held open.
+    await holdRunStream(page, 'workflow-created', 'held-run');
     await openStatesChat(page, request, 'workflow-created', undefined, { activity: 'running' });
 
     await expect(page.getByRole('button', { name: 'Stop generating' })).toBeVisible();

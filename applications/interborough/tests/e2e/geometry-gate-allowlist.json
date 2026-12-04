@@ -735,20 +735,6 @@
     "subject": "div.cinder-stacked-list-item__title and div.cinder-stacked-list-item__trailing"
   },
   {
-    "route": "/goals/:goal/edit",
-    "width": 375,
-    "pointer": "touch",
-    "rule": "control-height-mismatch",
-    "subject": "a.cinder-button[size=medium] and button.cinder-_row-item"
-  },
-  {
-    "route": "/goals/new",
-    "width": 375,
-    "pointer": "touch",
-    "rule": "control-height-mismatch",
-    "subject": "a.cinder-button[size=medium] and button.cinder-_row-item"
-  },
-  {
     "route": "/health",
     "width": 1280,
     "pointer": "fine",
@@ -1601,13 +1587,6 @@
     "pointer": "fine",
     "rule": "control-height-mismatch",
     "subject": "button.cinder-button[size=small] and button"
-  },
-  {
-    "route": "/settings/allowed-models",
-    "width": 375,
-    "pointer": "touch",
-    "rule": "control-height-mismatch",
-    "subject": "select.cinder-_input-frame[size=medium] and button.cinder-_row-item"
   },
   {
     "route": "/settings/allowed-models",

@@ -273,7 +273,8 @@
   function openSortPicker(event: MouseEvent): void {
     const { target, currentTarget } = event;
     if (!(target instanceof HTMLElement) || !(currentTarget instanceof HTMLElement)) return;
-    if (target.closest('select, .cinder-select-field__chevron')) return;
+    // The Select's own hit area, inside this box, opens the list and marks the event handled.
+    if (event.defaultPrevented || target.closest('select, .cinder-select-field__chevron')) return;
     currentTarget.querySelector('select')?.showPicker?.();
   }
 

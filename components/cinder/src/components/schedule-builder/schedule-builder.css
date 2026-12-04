@@ -31,6 +31,12 @@
     gap: var(--cinder-space-3);
   }
 
+  /* A Select here shares its row with a number or a time field, so it keeps their height on a
+     coarse pointer instead of the smaller painted height a Select has on its own. */
+  .cinder-schedule-builder__field-row {
+    --_cinder-painted-height-md: var(--cinder-control-height-md);
+  }
+
   /* Repeats takes the room its longest choice needs and At the width of a time, so they sit side
      by side at a form's reading width and the weekday group, Time zone or Unit wrap beneath. */
   .cinder-schedule-builder__repeats {

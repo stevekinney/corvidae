@@ -506,7 +506,8 @@ describe('ChatMessage — tool-call rendering', () => {
       ?.textContent?.replace(/\s+/g, ' ')
       .trim();
     expect(runningHeading).toContain('Using Lookup order…');
-    expect(runningHeading).toContain('Step 1 of 1');
+    // One step is not given a position among one.
+    expect(runningHeading).not.toContain('Step 1 of 1');
     cleanup();
 
     const answered = render(ToolCallTimeline, {
@@ -909,7 +910,7 @@ describe('ChatMessage — tool-call rendering', () => {
       expect(summaryOf(container)).toContain('1 expired');
     });
 
-    test('opens denied approvals for review without duplicating their receipt details', async () => {
+    test('keeps a denied approval closed until asked, then shows it without its receipt details', async () => {
       const { container } = render(ToolCallTimeline, {
         props: {
           pairs: [waitingPair('refund-1', 60_000)],
@@ -918,14 +919,14 @@ describe('ChatMessage — tool-call rendering', () => {
       });
       await tick();
       const toggle = container.querySelector<HTMLButtonElement>('.chat-tool-call-toggle')!;
-      expect(toggle.getAttribute('aria-expanded')).toBe('true');
-      expect(container.textContent).toContain('Denied');
-      expect(container.querySelector('.chat-tool-call-details')).toBeNull();
+      expect(toggle.getAttribute('aria-expanded')).toBe('false');
+      expect(summaryOf(container)).toContain('1 denied');
 
       toggle.click();
       await tick();
-      expect(toggle.getAttribute('aria-expanded')).toBe('false');
-      expect(summaryOf(container)).toContain('1 denied');
+      expect(toggle.getAttribute('aria-expanded')).toBe('true');
+      expect(container.textContent).toContain('Denied');
+      expect(container.querySelector('.chat-tool-call-details')).toBeNull();
     });
 
     test('lets a state the host settled win over the deadline', async () => {

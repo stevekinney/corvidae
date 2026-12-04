@@ -11,6 +11,7 @@ import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-set
 import { NOTIFICATION_COPY, PALETTE_COPY } from '~/src/application/copy/shell.ts';
 import { VIEW_COPY } from '~/src/application/copy/view-pages.ts';
 import { ROUTE_LOAD_FAILURE_COPY } from '~/src/application/copy/views.ts';
+import { decisionPrimary } from './approval-primary.ts';
 import { deleteChats, newThreadId, runToEnd } from './chat-support.ts';
 import { E2E_BUREAU_URL } from './e2e-constants.ts';
 import { expect, loggedFailedResponse, test } from './fixtures.ts';
@@ -163,7 +164,7 @@ test.describe('the notification bell, about the person and not the engine', () =
     await page.goto(`/chats/${approvalThread}`);
     const approval = page.locator('[data-chat-approval-open]');
     await expect(approval).toBeVisible();
-    await approval.getByRole('button', { name: 'Approve' }).click();
+    await decisionPrimary(approval).click();
     await expect(approval).toHaveCount(0);
 
     // Within the default five-second expectation: the decision refreshes the bell at once, and its
