@@ -73,6 +73,9 @@ export type SelectTone = 'default' | 'accent';
 /** Visual style of the select: bordered for forms and filter bars, ghost inside a bordered container, inline inside a sentence. */
 export type SelectVariant = 'default' | 'ghost' | 'inline';
 
+/** How wide the bordered select is: `fill` stretches to its container, `auto` fits its content. */
+export type SelectWidth = 'fill' | 'auto';
+
 /**
  * How the select is drawn. `native` is the platform `<select>`: right for forms, and the phone's
  * own picker. `listbox` is a button that opens a drawn listbox, which can show descriptions,
@@ -122,6 +125,15 @@ export type SelectProps<T extends string = string> = Omit<
    * @default "default"
    */
   variant?: SelectVariant;
+  /**
+   * How wide the `default` variant is. `fill` stretches to the container, as every select does
+   * unless told otherwise. `auto` sizes to the content (`inline-size: fit-content`, no wider than
+   * the container) and keeps the `size` height and the bordered look, so a bordered select can sit
+   * in a toolbar without a width of its own. The `ghost` and `inline` variants already size to their
+   * content and draw the same with either value.
+   * @default "fill"
+   */
+  width?: SelectWidth;
   /**
    * How the bordered select is drawn. `"outlined"` is the control fill inside a 1px edge.
    * `"filled"` is an inset fill inside the same 1px `--cinder-control-border` edge, which keeps

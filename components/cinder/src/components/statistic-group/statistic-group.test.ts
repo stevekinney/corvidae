@@ -174,7 +174,36 @@ describe('StatisticGroup', () => {
     expect(oneTrack).toContain('border-block-end: 1px solid var(--cinder-border-muted)');
   });
 
-  test("columns='auto' carries no per-cell divider rules at any width", async () => {
+  test('a divider under a cell sits midway: the gap is split above and below the rule', async () => {
+    const css = await Bun.file(new URL('./statistic-group.css', import.meta.url)).text();
+    const rules = normalizeCss(css.replace(/\/\*[\s\S]*?\*\//g, '')).split('}');
+
+    // Every default-variant rule that draws `border-block-end` also sets the half gap, so the
+    // rule is not left hugging the value with the whole gap below it.
+    const stacked = rules.filter(
+      (rule) =>
+        rule.includes("[data-cinder-variant='default']") && /border-block-end: 1px/.test(rule),
+    );
+    expect(stacked.length).toBeGreaterThanOrEqual(3);
+    for (const rule of stacked) {
+      expect(rule).toContain('--_cinder-statistic-divider-space: calc(');
+      expect(rule).toContain('var(--cinder-statistic-group-gap, var(--cinder-space-4)) / 2');
+    }
+
+    // The one cell rule takes that half as padding above the rule and margin below it, and
+    // the whole gap as margin when no divider sets it.
+    const cell = rules.find(
+      (rule) =>
+        rule.includes('.cinder-statistic-group__grid > .cinder-statistic {') &&
+        rule.includes('subgrid'),
+    );
+    expect(cell).toContain('padding-block-end: var(--_cinder-statistic-divider-space, 0)');
+    expect(cell).toContain(
+      'margin-block-end: var(--_cinder-statistic-divider-space, var(--cinder-statistic-group-gap, var(--cinder-space-4)))',
+    );
+  });
+
+  test("columns='auto' draws dividers only for exactly three statistics", async () => {
     const css = await Bun.file(new URL('./statistic-group.css', import.meta.url)).text();
 
     // `repeat(auto-fit, ...)` renders however many 16rem tracks fit, with no upper
@@ -193,9 +222,42 @@ describe('StatisticGroup', () => {
       .split('}')
       .filter((rule) => rule.includes("[data-cinder-columns='auto']"));
 
+    // The only `auto` rules that may draw a divider are the exactly-three and exactly-four
+    // quantity queries': their counts are known (three columns or one; one, two or four), so they
+    // draw the dividers `columns={3}` and `columns={4}` do (COR-3000). Every other `auto` rule
+    // carries no border.
+    const exactlyThree = ':has(> :nth-child(3):last-child)';
+    const exactlyFour = ':has(> :nth-child(4):last-child)';
     for (const rule of autoRules) {
-      expect(rule).not.toContain(':nth-child(');
+      if (!rule.includes(exactlyThree) && !rule.includes(exactlyFour)) {
+        expect(rule).not.toMatch(/border/);
+      }
+      if (rule.includes(':nth-child(')) {
+        const isQuantityQuery = rule.includes(exactlyThree) || rule.includes(exactlyFour);
+        expect(isQuantityQuery, `unexpected :nth-child in an auto rule: ${rule}`).toBe(true);
+      }
     }
+
+    // Four statistics step one, two, four columns and never three (3 + 1).
+    const fourRules = autoRules.filter(
+      (rule) => rule.includes(exactlyFour) && rule.includes('grid-template-columns'),
+    );
+    expect(fourRules).toHaveLength(3);
+    for (const rule of fourRules) {
+      expect(rule).toMatch(/grid-template-columns:\s*(1fr|repeat\((2|4), minmax\(0, 1fr\)\))\s*;/);
+    }
+    // Three statistics are three columns above 30rem and one at or below it, as `columns={3}`.
+    const threeRules = autoRules.filter((rule) => rule.includes(exactlyThree));
+    expect(
+      threeRules.some((rule) => rule.includes('grid-template-columns: repeat(3, minmax(0, 1fr))')),
+    ).toBe(true);
+    const thirtyRem = blockAfter(
+      normalizeCss(css),
+      '@container cinder-statistic-group (max-width: 30rem)',
+      exactlyThree,
+    );
+    expect(thirtyRem).toContain("[data-cinder-columns='auto']");
+    expect(thirtyRem).toContain('grid-template-columns: 1fr');
 
     // And no rule may select an `auto` group's cells directly -- that is the shape every
     // reintroduced band would take.
