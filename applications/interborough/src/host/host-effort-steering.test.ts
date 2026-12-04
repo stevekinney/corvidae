@@ -151,10 +151,17 @@ const CASES: readonly Case[] = [
                 (await take(body)) === 'tool'
                   ? {
                       candidates: [
-                        { content: { parts: [{ functionCall: { name: 'noop', args: {} } }] } },
+                        {
+                          content: { parts: [{ functionCall: { name: 'noop', args: {} } }] },
+                          finishReason: 'STOP',
+                        },
                       ],
                     }
-                  : { candidates: [{ content: { parts: [{ text: 'done' }] } }] },
+                  : {
+                      candidates: [
+                        { content: { parts: [{ text: 'done' }] }, finishReason: 'STOP' },
+                      ],
+                    },
             },
           },
         }),

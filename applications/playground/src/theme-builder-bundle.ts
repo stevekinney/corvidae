@@ -23,7 +23,7 @@ import { PLAYGROUND_TEMP_ROOT } from './playground-paths.ts';
  * The build is lazy and cached until a watched change invalidates it.
  */
 
-export const THEME_BUILDER_BUNDLE_PUBLIC_PATH = '/theme-builder-bundle/';
+const THEME_BUILDER_BUNDLE_PUBLIC_PATH = '/theme-builder-bundle/';
 
 export const THEME_BUILDER_ENTRY_SOURCES = {
   'theme-builder': '../../src/shell-app/theme-builder-entry.ts',

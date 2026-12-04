@@ -8,6 +8,7 @@ import {
   type ProviderJob,
   type ProviderRun,
 } from './evidence-transport.ts';
+import { rateLimitedRaw } from './github-rate-limit.ts';
 
 interface GitHubObject {
   artifacts?: unknown;
@@ -131,9 +132,10 @@ function defaultRawTransport(): RawCommandTransport {
 /** Default authenticated GitHub transport. Credentials remain inside `gh`. */
 export function createGitHubEvidenceTransport(
   repository: string,
-  raw: RawCommandTransport = defaultRawTransport(),
+  transport: RawCommandTransport = defaultRawTransport(),
   cwd = process.cwd(),
 ): ProviderEvidenceTransport {
+  const raw = rateLimitedRaw(transport);
   const runs = new Map<number, ProviderRun>();
   const jobs = new Map<string, ProviderJob>();
   return {

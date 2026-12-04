@@ -14,7 +14,7 @@ import { createRuntimeEvaluator } from './theme-runtime-evaluator.ts';
 import { sourceTokenRow } from './theme-source-token-row.ts';
 import { validateCssForRow } from './theme-token-edit.ts';
 import GenericTokenEditor from './theme-token-editor-generic.svelte';
-import { editorForToken, hasTypedEditor } from './theme-token-editors.ts';
+import { editorForToken } from './theme-token-editors.ts';
 import { ThemeWorkbenchState } from './theme-workbench-state.svelte.ts';
 
 setupHappyDom();
@@ -29,9 +29,7 @@ function editingPathsOf(row: CatalogueRow): EditingPath[] {
   const paths: EditingPath[] = [];
   switch (row.edit) {
     case 'supported':
-      if (hasTypedEditor(row.type) && editorForToken(row) !== GenericTokenEditor) {
-        paths.push('typed-editor');
-      }
+      if (editorForToken(row) !== GenericTokenEditor) paths.push('typed-editor');
       break;
     case 'recipe': {
       const inputsEditable =
@@ -82,13 +80,14 @@ describe('the coverage gate', () => {
 
   test('every effective type in the catalogue has a typed editor', () => {
     const types = new Set(catalogueRows.map((row) => row.type));
-    for (const type of types) expect(hasTypedEditor(type)).toBe(true);
+    for (const type of types) {
+      expect(editorForToken(sourceTokenRow(`coverage.${type}`, type))).not.toBe(GenericTokenEditor);
+    }
   });
 
   test('all 13 DTCG types have a typed editor, so a Source token of any type is editable', () => {
     expect(TOKEN_TYPES).toHaveLength(13);
     for (const type of TOKEN_TYPES) {
-      expect(hasTypedEditor(type)).toBe(true);
       expect(editorForToken(sourceTokenRow(`coverage.${type}`, type))).not.toBe(GenericTokenEditor);
     }
   });

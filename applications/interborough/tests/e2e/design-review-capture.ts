@@ -648,4 +648,22 @@ async function captureViewport(
     ...(geometryError === undefined ? {} : { geometryError }),
   };
   await appendFile(join(directory, 'manifest.jsonl'), `${JSON.stringify(entry)}\n`);
+  // Which case took this frame, kept out of the manifest, whose fields a comparison holds equal
+  // between two revisions. A resumed capture reuses a finished case's frames (COR-3015).
+  const running = runningCaseId();
+  if (running !== undefined)
+    await appendFile(
+      join(directory, 'case-captures.jsonl'),
+      `${JSON.stringify({ id: running, scheme: colorScheme, viewport })}\n`,
+    );
+}
+
+/** The identity of the case taking a frame, or none when no Playwright test is running. */
+function runningCaseId(): string | undefined {
+  try {
+    const id = test.info().testId;
+    return id.trim() === '' ? undefined : id;
+  } catch {
+    return undefined;
+  }
 }

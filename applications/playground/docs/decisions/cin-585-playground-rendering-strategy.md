@@ -1,6 +1,6 @@
 # Playground build costs and rendering strategy (CIN-585)
 
-Status: decided. The recorded runs, their raw results, and the comparison are committed beside this document in `cin-585-results/`.
+Status: decided. This is a historical record: the measurement harness (`scripts/measure-playground*.ts`) and the raw results (`cin-585-results/`, `cin-588-results/`) it names were removed once both decisions landed. They are in the repository's history at commit `a02b94bb33`.
 
 ## Decision
 

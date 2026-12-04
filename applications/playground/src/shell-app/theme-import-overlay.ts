@@ -18,7 +18,7 @@ const isObject = (value: unknown): value is JsonObject =>
 const isTokenNode = (node: JsonObject): boolean => '$value' in node || '$ref' in node;
 
 /** Deep-merge `incoming` over `base`: groups merge, a token node is replaced whole. */
-export function mergeTrees(base: JsonObject, incoming: JsonObject): JsonObject {
+function mergeTrees(base: JsonObject, incoming: JsonObject): JsonObject {
   const merged: JsonObject = { ...base };
   for (const [key, value] of Object.entries(incoming)) {
     const existing = merged[key];
@@ -31,7 +31,7 @@ export function mergeTrees(base: JsonObject, incoming: JsonObject): JsonObject {
 }
 
 /** The document without its `$schema` pointer, which names the format and is not token data. */
-export function overlayTree(document: JsonObject): JsonObject {
+function overlayTree(document: JsonObject): JsonObject {
   const { $schema: _schema, ...rest } = document;
   return rest;
 }

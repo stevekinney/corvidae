@@ -4,6 +4,17 @@ import type { HTMLAttributes } from 'svelte/elements';
 export type StepsOrientation = 'horizontal' | 'vertical';
 
 /**
+ * What a horizontal stepper does in a container 32rem wide or narrower:
+ *
+ * - `'stacked'`: it restacks into a vertical list, with every label and description visible.
+ * - `'compact'`: it stays one row of markers and connectors, with only the current step's label on a
+ *   line below. That label wraps and is never cut short. Other labels and every description are
+ *   hidden from view but stay in each step's accessible name, and a step with an `href` or `onclick`
+ *   is a round target on its marker. Suits flows of up to about eight steps on a phone.
+ */
+export type StepsNarrowLayout = 'stacked' | 'compact';
+
+/**
  * What kind of list the steps render as:
  *
  * - `'stepper'`: the ordered wizard indicator, a navigation landmark with markers and connectors.
@@ -89,6 +100,14 @@ export type StepsProps = Omit<HTMLAttributes<HTMLElement>, 'class'> & {
    * always vertical. Defaults to 'horizontal'. @default "horizontal"
    */
   orientation?: StepsOrientation;
+  /**
+   * What a horizontal `'stepper'` does at 32rem and narrower: `'stacked'` restacks it vertically,
+   * and `'compact'` keeps it one row with the current step's label below. With `'compact'`, a snippet
+   * `label` renders a second time for that line, so it must not set an `id`. Ignored by vertical
+   * steppers and the other variants.
+   * @default "stacked"
+   */
+  narrowLayout?: StepsNarrowLayout;
   /**
    * Title of the `'checklist'` list, such as "Get started". It sits at the start of the line above
    * the rows, with the counter at the end, and names the section.

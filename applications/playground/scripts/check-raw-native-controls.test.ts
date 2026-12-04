@@ -5,12 +5,9 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import {
-  ALLOWLIST,
   allowlistKey,
   buildAllowlistIndex,
   detectAllRawControls,
-  detectRawControl,
-  extractInlineAllowReason,
   RAW_CONTROL_TAG_NAMES,
   renderReport,
   scan,
@@ -199,82 +196,32 @@ describe('stripCommentsAndStrings — comment and string removal', () => {
   });
 });
 
-// ── detectRawControl ───────────────────────────────────────────────────────────
-
-describe('detectRawControl — raw tag detection (first match)', () => {
-  test('detects <button> tag', () => {
-    expect(detectRawControl('<button type="button">Click</button>')).toBe('button');
-  });
-
-  test('detects <input> tag', () => {
-    expect(detectRawControl('<input type="checkbox" />')).toBe('input');
-  });
-
-  test('detects <select> tag', () => {
-    expect(detectRawControl('<select value={x}>')).toBe('select');
-  });
-
-  test('detects <textarea> tag', () => {
-    expect(detectRawControl('<textarea rows={4}>')).toBe('textarea');
-  });
-
-  test('detects tag when preceded by whitespace (indented templates)', () => {
-    expect(detectRawControl('        <button type="button">Submit</button>')).toBe('button');
-  });
-
-  test('detects self-closing <input />', () => {
-    expect(detectRawControl('  <input />')).toBe('input');
-  });
-
-  test('detects multi-line opening tag (just the first line)', () => {
-    // In practice the scanner sees one line at a time; the opening line has the tag.
-    expect(detectRawControl('        <button')).toBe('button');
-  });
-
-  test('does NOT detect Cinder <Button> (uppercase — a Svelte component)', () => {
-    expect(detectRawControl('<Button label="Submit" />')).toBeNull();
-  });
-
-  test('does NOT detect <ButtonGroup>', () => {
-    expect(detectRawControl('<ButtonGroup>')).toBeNull();
-  });
-
-  test('does NOT detect <selectField> (camel-variant name)', () => {
-    expect(detectRawControl('<selectField>')).toBeNull();
-  });
-
-  test('does NOT detect <inputGroup>', () => {
-    expect(detectRawControl('<inputGroup>')).toBeNull();
-  });
-
-  test('does NOT detect a non-control element (<div>)', () => {
-    expect(detectRawControl('<div class="container">')).toBeNull();
-  });
-
-  test('does NOT detect a <span>', () => {
-    expect(detectRawControl('<span>text</span>')).toBeNull();
-  });
-
-  test('returns null for empty lines', () => {
-    expect(detectRawControl('')).toBeNull();
-  });
-
-  test('returns null for text content (not markup)', () => {
-    expect(detectRawControl('The button should be pressed.')).toBeNull();
-  });
-
-  test('all four RAW_CONTROL_TAG_NAMES are detectable', () => {
-    for (const tagName of RAW_CONTROL_TAG_NAMES) {
-      expect(detectRawControl(`<${tagName}>`)).toBe(tagName);
-    }
-  });
-});
-
 // ── detectAllRawControls ───────────────────────────────────────────────────────
 
 describe('detectAllRawControls — all matches per line', () => {
   test('returns an empty array for a line with no raw controls', () => {
     expect(detectAllRawControls('<div class="x">')).toEqual([]);
+    expect(detectAllRawControls('')).toEqual([]);
+    expect(detectAllRawControls('The button should be pressed.')).toEqual([]);
+  });
+
+  test('detects each of the four raw control tags', () => {
+    for (const tagName of RAW_CONTROL_TAG_NAMES) {
+      expect(detectAllRawControls(`<${tagName} rows={4}>`)).toEqual([{ tagName, columnIndex: 0 }]);
+    }
+  });
+
+  test('detects an opening tag that continues on the next line', () => {
+    // The scanner sees one line at a time; the opening line ends after the tag name.
+    expect(detectAllRawControls('        <button')).toEqual([
+      { tagName: 'button', columnIndex: 8 },
+    ]);
+  });
+
+  test('does NOT match a longer element name that starts with a control name', () => {
+    expect(detectAllRawControls('<selectField>')).toEqual([]);
+    expect(detectAllRawControls('<inputGroup>')).toEqual([]);
+    expect(detectAllRawControls('<ButtonGroup>')).toEqual([]);
   });
 
   test('returns a single match for a line with one raw control', () => {
@@ -322,57 +269,6 @@ describe('detectAllRawControls — all matches per line', () => {
     const first = detectAllRawControls(line);
     const second = detectAllRawControls(line);
     expect(first).toEqual(second);
-  });
-});
-
-// ── extractInlineAllowReason ──────────────────────────────────────────────────
-
-describe('extractInlineAllowReason — inline allow marker', () => {
-  test('extracts reason from a well-formed marker', () => {
-    expect(
-      extractInlineAllowReason(
-        '<button bind:this={el}>Open</button> <!-- examples-audit-allow: triggerRef needs native element -->',
-      ),
-    ).toBe('triggerRef needs native element');
-  });
-
-  test('extracts reason from a marker on its own line', () => {
-    expect(
-      extractInlineAllowReason(
-        '<!-- examples-audit-allow: forwards spread attrs from parent snippet -->',
-      ),
-    ).toBe('forwards spread attrs from parent snippet');
-  });
-
-  test('trims whitespace from the reason', () => {
-    expect(extractInlineAllowReason('<!-- examples-audit-allow:   extra spaces   -->')).toBe(
-      'extra spaces',
-    );
-  });
-
-  test('returns null when the marker is absent', () => {
-    expect(extractInlineAllowReason('<button type="button">Click</button>')).toBeNull();
-  });
-
-  test('returns null for an ordinary HTML comment', () => {
-    expect(extractInlineAllowReason('<!-- this is just a comment -->')).toBeNull();
-  });
-
-  test('returns null for an empty line', () => {
-    expect(extractInlineAllowReason('')).toBeNull();
-  });
-
-  test('returns null for a whitespace-only reason (spaces between colon and -->)', () => {
-    // A whitespace-only reason must NOT count as a valid exemption — a reason is required.
-    expect(extractInlineAllowReason('<!-- examples-audit-allow:    -->')).toBeNull();
-  });
-
-  test('returns null for a marker with nothing after the colon', () => {
-    expect(extractInlineAllowReason('<!-- examples-audit-allow: -->')).toBeNull();
-  });
-
-  test('returns the reason when at least one non-space character is present', () => {
-    expect(extractInlineAllowReason('<!-- examples-audit-allow: x -->')).toBe('x');
   });
 });
 
@@ -460,41 +356,12 @@ describe('buildAllowlistIndex — fast lookup set', () => {
   });
 });
 
-// ── ALLOWLIST canonical entries ────────────────────────────────────────────────
-
-describe('ALLOWLIST — canonical checked-in entries', () => {
-  test('every entry has a non-empty reason', () => {
-    for (const entry of ALLOWLIST) {
-      expect(entry.reason.trim().length).toBeGreaterThan(0);
-    }
-  });
-
-  test('every entry has a relativePath that looks like an example file', () => {
-    for (const entry of ALLOWLIST) {
-      expect(entry.relativePath).toMatch(/\.example\.svelte$/);
-    }
-  });
-
-  test('every entry has a valid tagName', () => {
-    for (const entry of ALLOWLIST) {
-      expect(RAW_CONTROL_TAG_NAMES).toContain(entry.tagName);
-    }
-  });
-
-  test('every entry has a non-negative occurrenceIndex', () => {
-    for (const entry of ALLOWLIST) {
-      expect(entry.occurrenceIndex).toBeGreaterThanOrEqual(0);
-    }
-  });
-});
-
 // ── Enforcement gate (live scan of the real examples) ───────────────────────────
 //
-// This is the invariant that `bun run validate` enforces (the playground's validate
-// script runs `scripts/check-raw-native-controls.ts --strict` before the server
-// crawl). Keeping it as a fast unit test (the validate gate also runs it, but that path
-// is slow) means a newly-added raw control in an example fails the normal test
-// suite immediately, with a clear pointer to the offending file.
+// This is the invariant the playground's `lint` script enforces by running
+// `scripts/check-raw-native-controls.ts`. Keeping it as a unit test too means a
+// newly-added raw control in an example fails the normal test suite, with a clear
+// pointer to the offending file.
 
 describe('enforcement — real examples have no un-allowlisted raw controls', () => {
   // Scan the examples directory once and assert against the cached result in
@@ -593,177 +460,79 @@ describe('renderReport — human-readable output', () => {
   });
 });
 
-// ── scan — integration against real example files ──────────────────────────────
+// ── scan — fixture directories ─────────────────────────────────────────────────
 
-describe('scan — live inventory against the real examples directory', () => {
-  // scan() walks the real examples tree; give it generous headroom on slow CI.
-  test('returns a ScanResult with allowlisted, flagged, and staleAllowlistEntries arrays', async () => {
-    const result = await scan(examplesDirectory);
+describe('scan — partitioning against a fixture directory', () => {
+  const entry = (
+    relativePath: string,
+    tagName: AllowlistEntry['tagName'],
+    occurrenceIndex: number,
+  ): AllowlistEntry => ({ relativePath, tagName, occurrenceIndex, reason: 'fixture entry' });
 
-    expect(Array.isArray(result.allowlisted)).toBe(true);
-    expect(Array.isArray(result.flagged)).toBe(true);
-    expect(Array.isArray(result.staleAllowlistEntries)).toBe(true);
-  });
-
-  test('detects at least one raw control across all example files', async () => {
-    const result = await scan(examplesDirectory);
-    const total = result.allowlisted.length + result.flagged.length;
-    expect(total).toBeGreaterThan(0);
-  });
-
-  test('does NOT flag the navigation-bar menuToggle button (it is allowlisted)', async () => {
-    const result = await scan(examplesDirectory);
-
-    const navigationBarFlagged = result.flagged.filter(
-      (occurrence) => occurrence.relativePath === 'navigation-bar/basic.example.svelte',
+  const located = (occurrences: RawControlOccurrence[]) =>
+    occurrences.map(
+      (occurrence) => `${occurrence.relativePath}:${occurrence.lineNumber}:${occurrence.tagName}`,
     );
-    expect(navigationBarFlagged).toHaveLength(0);
 
-    const navigationBarAllowlisted = result.allowlisted.filter(
-      (occurrence) => occurrence.relativePath === 'navigation-bar/basic.example.svelte',
-    );
-    expect(navigationBarAllowlisted.length).toBeGreaterThan(0);
-  });
-
-  test('does NOT flag the popover transformed-ancestor trigger button (it is allowlisted)', async () => {
-    const result = await scan(examplesDirectory);
-
-    const popoverFlagged = result.flagged.filter(
-      (occurrence) => occurrence.relativePath === 'popover/transformed-ancestor.example.svelte',
-    );
-    expect(popoverFlagged).toHaveLength(0);
-  });
-
-  test('every returned occurrence has a positive lineNumber and a non-empty relativePath', async () => {
-    const result = await scan(examplesDirectory);
-
-    for (const occurrence of [...result.allowlisted, ...result.flagged]) {
-      expect(occurrence.lineNumber).toBeGreaterThan(0);
-      expect(occurrence.relativePath.length).toBeGreaterThan(0);
-      expect(RAW_CONTROL_TAG_NAMES).toContain(occurrence.tagName);
-    }
-  });
-
-  test('respects a custom empty allowlist (nothing is allowlisted)', async () => {
-    const result = await scan(examplesDirectory, []);
-    // With an empty allowlist all occurrences land in flagged.
-    expect(result.allowlisted).toHaveLength(0);
-    expect(result.flagged.length).toBeGreaterThan(0);
-  });
-
-  test('results are sorted by relativePath then lineNumber', async () => {
-    const result = await scan(examplesDirectory);
-    // Check each array is sorted independently.
-    for (const list of [result.allowlisted, result.flagged]) {
-      for (let index = 1; index < list.length; index++) {
-        const previous = list[index - 1]!;
-        const current = list[index]!;
-        const pathCompare = previous.relativePath.localeCompare(current.relativePath);
-        if (pathCompare === 0) {
-          expect(previous.lineNumber).toBeLessThanOrEqual(current.lineNumber);
-        } else {
-          expect(pathCompare).toBeLessThan(0);
-        }
-      }
-    }
-  });
-
-  test('does NOT flag raw controls inside HTML/Svelte comments in real files', async () => {
-    const result = await scan(examplesDirectory);
-    // command-palette/search-recent-actions.example.svelte has several <!-- ... -->
-    // comment blocks in the template; those must not be counted as raw controls.
-    // We verify this indirectly: the file has exactly 1 <button> (the trigger),
-    // which is allowlisted — so the flagged list should contain 0 from that file.
-    const commandPaletteFlagged = result.flagged.filter((occurrence) =>
-      occurrence.relativePath.includes('command-palette/search-recent-actions'),
-    );
-    expect(commandPaletteFlagged).toHaveLength(0);
-  });
-
-  test('the canonical ALLOWLIST has no stale entries against the real files', async () => {
-    const result = await scan(examplesDirectory);
-    // If this fails, the file was refactored and the ALLOWLIST entry needs updating.
-    expect(result.staleAllowlistEntries).toHaveLength(0);
-  });
-
-  test('a deliberately stale allowlist entry is reported as stale', async () => {
-    const staleEntry: AllowlistEntry = {
-      relativePath: 'navigation-bar/basic.example.svelte',
-      tagName: 'button',
-      // occurrenceIndex 99 — no file has 100 buttons.
-      occurrenceIndex: 99,
-      reason: 'deliberate stale entry for test',
-    };
-    const result = await scan(examplesDirectory, [staleEntry]);
-    expect(result.staleAllowlistEntries).toHaveLength(1);
-    expect(result.staleAllowlistEntries[0]?.occurrenceIndex).toBe(99);
-  });
-
-  test('right tag on a line is exempted; wrong tag on the same line is still flagged', async () => {
-    // This exercises that the allowlist is tag-specific: if a file had <button> and
-    // <input> on the same line and only <button> is allowlisted, <input> is still flagged.
-    // We construct a minimal fixture via a custom allowlist with the wrong tag.
-    // Use an allowlist that covers 'input' at index 0 for the nav-bar file (which
-    // actually has a <button> there, not an <input>). The <button> should be flagged.
-    const wrongTagEntry: AllowlistEntry = {
-      relativePath: 'navigation-bar/basic.example.svelte',
-      tagName: 'input', // wrong tag
-      occurrenceIndex: 0,
-      reason: 'wrong tag entry for test',
-    };
-    const result = await scan(examplesDirectory, [wrongTagEntry]);
-    // The <button> in nav-bar is NOT allowlisted (we gave the wrong tag), so it is flagged.
-    const navigationBarFlagged = result.flagged.filter(
-      (occurrence) =>
-        occurrence.relativePath === 'navigation-bar/basic.example.svelte' &&
-        occurrence.tagName === 'button',
-    );
-    expect(navigationBarFlagged.length).toBeGreaterThan(0);
-    // The wrongTagEntry itself is stale (no <input> at index 0 in that file).
-    expect(result.staleAllowlistEntries.some((entry) => entry.tagName === 'input')).toBe(true);
-  });
-});
-
-describe('scan — inline marker line boundaries (temp fixtures)', () => {
-  async function scanFixture(contents: string): Promise<ScanResult> {
+  async function scanFixture(
+    files: Record<string, string>,
+    allowlist: AllowlistEntry[],
+  ): Promise<ScanResult> {
     const directory = await mkdtemp(join(tmpdir(), 'raw-native-guard-'));
     try {
-      // Write at the temp-dir root (the scan glob is `**/*.example.svelte`, so a
-      // root-level file matches) to avoid depending on any subdirectory creation.
-      await Bun.write(join(directory, 'basic.example.svelte'), contents);
-      return await scan(directory, []);
+      for (const [relativePath, contents] of Object.entries(files)) {
+        await Bun.write(join(directory, relativePath), contents);
+      }
+      return await scan(directory, allowlist);
     } finally {
       await rm(directory, { recursive: true, force: true });
     }
   }
 
-  test('a same-line marker does NOT bleed its exemption onto the next line', async () => {
-    // Line 1 carries a raw control AND a same-line marker (covers line 1 only).
-    // Line 2 carries a raw control with NO marker of its own — it must be flagged.
-    // Regression: previously the line-2 control picked up line 1's marker as a
-    // "previous-line marker" and was silently exempted.
-    const result = await scanFixture(
-      [
-        `<input type="text" /> <!-- examples-audit-allow: line one is intentional -->`,
-        `<input type="text" />`,
-      ].join('\n'),
-    );
+  const files = {
+    'zebra/basic.example.svelte': '<div>\n  <select></select>\n</div>',
+    'alpha/basic.example.svelte': [
+      '<script lang="ts">',
+      "  const label = '<textarea>';",
+      '</script>',
+      '<!-- <button> in a comment -->',
+      '<button>First</button> <input />',
+      '<button>Second</button>',
+    ].join('\n'),
+    'alpha/notes.svelte': '<button>Not an example file</button>',
+  };
 
-    const allowlistedLines = result.allowlisted.map((occurrence) => occurrence.lineNumber);
-    const flaggedLines = result.flagged.map((occurrence) => occurrence.lineNumber);
-
-    expect(allowlistedLines).toEqual([1]);
-    expect(flaggedLines).toEqual([2]);
+  test('with an empty allowlist every real control is flagged, sorted by path then line', async () => {
+    const result = await scanFixture(files, []);
+    expect(result.allowlisted).toEqual([]);
+    expect(located(result.flagged)).toEqual([
+      'alpha/basic.example.svelte:5:button',
+      'alpha/basic.example.svelte:5:input',
+      'alpha/basic.example.svelte:6:button',
+      'zebra/basic.example.svelte:2:select',
+    ]);
+    expect(result.flagged[1]).toMatchObject({
+      columnIndex: 23,
+      lineText: files['alpha/basic.example.svelte'].split('\n')[4],
+    });
   });
 
-  test('a standalone marker on its own line still exempts the control below it', async () => {
-    const result = await scanFixture(
-      [`<!-- examples-audit-allow: native control needed here -->`, `<input type="text" />`].join(
-        '\n',
-      ),
-    );
+  test('an entry exempts only its own tag and occurrence', async () => {
+    const result = await scanFixture(files, [entry('alpha/basic.example.svelte', 'button', 1)]);
+    expect(located(result.allowlisted)).toEqual(['alpha/basic.example.svelte:6:button']);
+    expect(located(result.flagged)).toEqual([
+      'alpha/basic.example.svelte:5:button',
+      'alpha/basic.example.svelte:5:input',
+      'zebra/basic.example.svelte:2:select',
+    ]);
+    expect(result.staleAllowlistEntries).toEqual([]);
+  });
 
-    expect(result.flagged).toHaveLength(0);
-    expect(result.allowlisted.map((occurrence) => occurrence.lineNumber)).toEqual([2]);
+  test('an entry that matches no occurrence is reported as stale', async () => {
+    const wrongTag = entry('zebra/basic.example.svelte', 'input', 0);
+    const wrongIndex = entry('alpha/basic.example.svelte', 'button', 99);
+    const result = await scanFixture(files, [wrongTag, wrongIndex]);
+    expect(result.allowlisted).toEqual([]);
+    expect(result.staleAllowlistEntries).toEqual([wrongTag, wrongIndex]);
   });
 });

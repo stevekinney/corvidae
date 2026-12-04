@@ -2,7 +2,7 @@
 
 import type { JsonObject, JsonValue } from './theme-draft-types.ts';
 
-export function splitPath(path: string): string[] {
+function splitPath(path: string): string[] {
   return path.split('.');
 }
 

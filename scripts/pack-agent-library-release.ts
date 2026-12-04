@@ -8,6 +8,7 @@ import ts from 'typescript';
 import { z } from 'zod';
 import { catalog } from '../package.json';
 import { libraryManifests, releaseEntries } from './agent-library-release-entries.ts';
+import { importCinderComponentsByPath } from './cinder-component-imports.ts';
 
 const repository = resolve(import.meta.dir, '..');
 const { values } = parseArgs({
@@ -21,6 +22,8 @@ const { values } = parseArgs({
     'storage-postgres-version': { type: 'string' },
     'credentials-version': { type: 'string' },
     'hoard-version': { type: 'string' },
+    'operative-version': { type: 'string' },
+    'operative-openai-version': { type: 'string' },
     'backchannel-version': { type: 'string' },
     'backchannel-svelte-version': { type: 'string' },
     'cinder-version': { type: 'string' },
@@ -42,9 +45,12 @@ const library = z
     'connected-apps',
     'conversationalist',
     'credentials',
+    'cryptography',
     'hoard',
     'mcp',
     'operative',
+    'operative-openai',
+    'operative-openrouter',
     'storage',
     'storage-cloudflare',
     'storage-d1',
@@ -115,7 +121,12 @@ if (library === 'backchannel-svelte' || library === 'backchannel-mcp') {
 if (library === 'backchannel-mcp') {
   publicWorkspaceVersions.set('@lostgradient/mcp', versionSchema.parse(values['mcp-version']));
 }
-if (library === 'conversationalist' || library === 'operative') {
+if (
+  library === 'conversationalist' ||
+  library === 'operative' ||
+  library === 'operative-openai' ||
+  library === 'operative-openrouter'
+) {
   publicWorkspaceVersions.set('armorer', versionSchema.parse(values['armorer-version']));
 }
 if (library === 'operative') {
@@ -124,6 +135,22 @@ if (library === 'operative') {
     versionSchema.parse(values['conversationalist-version']),
   );
   publicWorkspaceVersions.set('@lostgradient/weft', versionSchema.parse(values['weft-version']));
+}
+if (library === 'operative-openai' || library === 'operative-openrouter') {
+  publicWorkspaceVersions.set(
+    '@lostgradient/operative',
+    versionSchema.parse(values['operative-version']),
+  );
+  publicWorkspaceVersions.set(
+    'conversationalist',
+    versionSchema.parse(values['conversationalist-version']),
+  );
+}
+if (library === 'operative-openrouter') {
+  publicWorkspaceVersions.set(
+    '@lostgradient/operative-openai',
+    versionSchema.parse(values['operative-openai-version']),
+  );
 }
 // The testing helper lives under testing/ and emits its declarations to dist, not .types.
 const workspaceDirectory =
@@ -339,7 +366,9 @@ async function packSourceLibrary(): Promise<void> {
       const source = join(sourceDirectory, path);
       if (path.endsWith('.ts')) {
         // Every bare import of a shipped module names a declared dependency or a builtin.
-        for (const { path: specifier } of transpiler.scanImports(await Bun.file(source).text())) {
+        // The transpiler reads a module, and a command-line entry's `#!` line is not part of one.
+        const text = await Bun.file(source).text();
+        for (const { path: specifier } of transpiler.scanImports(text.replace(/^#!.*/, ''))) {
           if (specifier.startsWith('.') || isBuiltin(specifier)) continue;
           const name = specifier
             .split('/')
@@ -367,9 +396,14 @@ async function packSourceLibrary(): Promise<void> {
           },
           // The build and development server use Bun's bundler and file APIs.
           engines: { bun: '>=1.4.4' },
+          // `velveteen dev` is a shipped source file too.
+          ...('bin' in workspaceManifest ? { bin: workspaceManifest.bin } : {}),
           exports: workspaceManifest.exports,
           dependencies,
           peerDependencies,
+          peerDependenciesMeta: Object.fromEntries(
+            [...manifestOptionalPeers].map((name) => [name, { optional: true }]),
+          ),
         },
         undefined,
         2,
@@ -408,7 +442,7 @@ if (library === 'velveteen') {
           component.replace(
             /(<script\b[^>]*>)([\s\S]*?)(<\/script>)/g,
             (_match, open: string, script: string, close: string) =>
-              open + rewriteModules(script, source) + close,
+              open + rewriteModules(importCinderComponentsByPath(script), source) + close,
           ),
         );
         const componentDeclaration = componentDeclarations.get(source);
@@ -510,12 +544,17 @@ if (library === 'velveteen') {
             directory: workspaceDirectory,
           },
           // The helper bundles with Bun.build, so only Bun runs a Worker through it.
+          // Cryptography's synchronous helpers read `node:crypto` through
+          // `process.getBuiltinModule`, which the Node 22 line has from 22.3.
           engines:
             library === 'bungalow'
               ? { node: '>=22', bun: '>=1.4.4' }
               : library === 'workerd-testing'
                 ? { bun: '>=1.4.0' }
-                : { node: library === 'operative' ? '>=22.3' : '>=22', bun: '>=1.4.0' },
+                : {
+                    node: library === 'cryptography' || library === 'operative' ? '>=22.3' : '>=22',
+                    bun: '>=1.4.0',
+                  },
           ...(library === 'bungalow' ? { os: ['darwin', 'linux'] } : {}),
           exports,
           dependencies,

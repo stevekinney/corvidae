@@ -36,7 +36,7 @@ export const isGenericFamily = (family: string): boolean =>
   GENERIC_FAMILIES.has(family.trim().toLowerCase());
 
 /** The ordered stack as the families a theme names, from either `$value` shape. */
-export function familiesOf(value: string | readonly string[]): string[] {
+function familiesOf(value: string | readonly string[]): string[] {
   return typeof value === 'string' ? [value] : [...value];
 }
 
@@ -65,7 +65,7 @@ export function environmentDependentFamilies(
  * differently from the same text in two different fallbacks. The canvas is the only
  * resource it touches; with none (no DOM) every named family reads as unavailable.
  */
-export function createCanvasFontProbe(documentLike: Pick<Document, 'createElement'>): FontProbe {
+function createCanvasFontProbe(documentLike: Pick<Document, 'createElement'>): FontProbe {
   const context = documentLike.createElement('canvas').getContext('2d');
   const sample = 'mmmmmmmmmmlli0Oo@#WwQq';
   const baselines = ['monospace', 'serif'] as const;

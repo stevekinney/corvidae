@@ -367,10 +367,13 @@ export function collectGeometryFacts(): GeometryFacts {
   }
 
   /**
-   * The sides on which a tap half the touch minimum from the control's center does not reach it,
-   * each with what the tap reaches instead; `null` when the control could not be asked. The box
-   * `hitBounds` reads is what the styles claim. This asks the browser what a finger gets, so a
-   * hit area clipped by a parent, painted over by the next row, or cut by a bar shows up here.
+   * The sides on which a tap at the edge of the control's touch target does not reach it, each with
+   * what the tap reaches instead; `null` when the control could not be asked. The target is the
+   * touch minimum centered on the control, or, along an axis where a hit area that large extends to
+   * one side (Cinder grows some upward to keep the action below usable), the part of that hit area
+   * nearest the center. The box `hitBounds` reads is what the styles claim. This asks the browser
+   * what a finger gets, so a hit area clipped by a parent, painted over by the next row, or cut by a
+   * bar shows up here.
    */
   function unreachedSides(element: Element): string[] | null {
     if (!window.matchMedia('(pointer: coarse)').matches) return null;
@@ -396,17 +399,26 @@ export function collectGeometryFacts(): GeometryFacts {
     const reach = 21.5;
     const along = (halfExtent: number): number =>
       halfExtent >= 22 ? Math.min(reach, halfExtent - 1) : reach;
-    const reachX = along(own.width / 2);
-    const reachY = along(own.height / 2);
-    const sides: [string, number, number][] = [
-      ['left', centerX - reachX, centerY],
-      ['right', centerX + reachX, centerY],
-      ['above', centerX, centerY - reachY],
-      ['below', centerX, centerY + reachY],
+    // Where the 44px target sits on one axis: on the control's center, unless the hit area is that
+    // large and a target on the center would leave it, which makes the target directional. A
+    // directional target's edge is often the control's own, so it is asked one pixel inside.
+    const claimed = hitBounds(element);
+    const targetOn = (start: number, end: number, center: number, extent: number) => {
+      const at = end - start >= 44 ? Math.min(Math.max(center, start + 22), end - 22) : center;
+      const directional = Math.abs(at - center) > 0.5;
+      return { at, directional, reach: directional ? 21 : along(extent / 2) };
+    };
+    const across = targetOn(claimed.left, claimed.right, centerX, own.width);
+    const down = targetOn(claimed.top, claimed.bottom, centerY, own.height);
+    const sides: [string, number, number, boolean][] = [
+      ['left', across.at - across.reach, centerY, across.directional],
+      ['right', across.at + across.reach, centerY, across.directional],
+      ['above', centerX, down.at - down.reach, down.directional],
+      ['below', centerX, down.at + down.reach, down.directional],
     ];
     const short: string[] = [];
     let asked = 0;
-    for (const [side, x, y] of sides) {
+    for (const [side, x, y, directional] of sides) {
       if (x < 0 || y < 0 || x >= viewportWidth || y >= window.innerHeight) continue;
       // What is scrolled out of a region's visible box cannot be tapped at all; a swipe brings it back.
       if (scrolledOutOfView(element, x, y)) continue;
@@ -416,14 +428,18 @@ export function collectGeometryFacts(): GeometryFacts {
       if (top === null) continue;
       // Compact neighbors overlap their hit areas by design: a point outside this control's own box
       // that reaches another control is that control's tap. Inside the box, it is a neighbor
-      // covering this control's face.
-      const insideOwnBox = x >= own.left && x < own.right && y >= own.top && y < own.bottom;
+      // covering this control's face. A directional target is placed to stay clear of its
+      // neighbors, so one whose own box lies on it covers it too.
+      const within = (box: Bounds): boolean =>
+        x >= box.left && x < box.right && y >= box.top && y < box.bottom;
+      const insideOwnBox = within(own);
       const neighbor = top.closest(CONTROL_SELECTOR);
       if (
         !insideOwnBox &&
         neighbor !== null &&
         !neighbor.contains(element) &&
-        !element.contains(neighbor)
+        !element.contains(neighbor) &&
+        !(directional && within(neighbor.getBoundingClientRect()))
       ) {
         continue;
       }

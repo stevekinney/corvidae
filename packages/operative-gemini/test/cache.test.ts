@@ -58,7 +58,7 @@ function makeStreamingHandle(): StreamingHandle {
 
 function textResponse(text = 'ok'): GeminiGenerateContentResult {
   return {
-    candidates: [{ content: { parts: [{ text }] } }],
+    candidates: [{ content: { parts: [{ text }] }, finishReason: 'STOP' }],
     usageMetadata: { promptTokenCount: 10, candidatesTokenCount: 5, totalTokenCount: 15 },
   };
 }
@@ -66,7 +66,7 @@ function textResponse(text = 'ok'): GeminiGenerateContentResult {
 function streamChunks(text = 'ok'): GeminiGenerateContentResult[] {
   return [
     {
-      candidates: [{ content: { parts: [{ text }] } }],
+      candidates: [{ content: { parts: [{ text }] }, finishReason: 'STOP' }],
       usageMetadata: { promptTokenCount: 10, candidatesTokenCount: 5, totalTokenCount: 15 },
     },
   ];
@@ -1146,7 +1146,7 @@ describe('Gemini provider cache token accounting', () => {
   it('reports cacheReadTokens and excludes them from prompt', async () => {
     const client = createMockGeminiModel([
       {
-        candidates: [{ content: { parts: [{ text: 'hi' }] } }],
+        candidates: [{ content: { parts: [{ text: 'hi' }] }, finishReason: 'STOP' }],
         usageMetadata: {
           promptTokenCount: 1000,
           candidatesTokenCount: 20,
@@ -1179,7 +1179,7 @@ describe('Gemini provider cache token accounting', () => {
   it('never fabricates cacheCreationTokens — Gemini reports no cache-write count', async () => {
     const client = createMockGeminiModel([
       {
-        candidates: [{ content: { parts: [{ text: 'hi' }] } }],
+        candidates: [{ content: { parts: [{ text: 'hi' }] }, finishReason: 'STOP' }],
         usageMetadata: {
           promptTokenCount: 1000,
           candidatesTokenCount: 20,
@@ -1198,7 +1198,7 @@ describe('Gemini provider cache token accounting', () => {
   it('clamps prompt at zero when the cached count exceeds the prompt count', async () => {
     const client = createMockGeminiModel([
       {
-        candidates: [{ content: { parts: [{ text: 'hi' }] } }],
+        candidates: [{ content: { parts: [{ text: 'hi' }] }, finishReason: 'STOP' }],
         usageMetadata: { candidatesTokenCount: 20, cachedContentTokenCount: 900 },
       },
     ]);
@@ -1218,7 +1218,7 @@ describe('Gemini provider cache token accounting', () => {
     const client = createMockGeminiStreamingModel([
       [
         {
-          candidates: [{ content: { parts: [{ text: 'hi' }] } }],
+          candidates: [{ content: { parts: [{ text: 'hi' }] }, finishReason: 'STOP' }],
           usageMetadata: {
             promptTokenCount: 1000,
             candidatesTokenCount: 20,

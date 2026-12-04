@@ -154,6 +154,8 @@ export interface AnthropicMessageResponse {
     | undefined;
   /** Why generation stopped (`end_turn`, `tool_use`, `max_tokens`, ...), or `null` when absent. */
   stop_reason?: (string | null) | undefined;
+  /** What the API says about a refusal; carried in the error a refusal fails with. */
+  stop_details?: { category?: string | null; explanation?: string | null } | null | undefined;
 }
 
 /**
@@ -282,7 +284,10 @@ export interface AnthropicStreamEvent {
     | 'content_block_delta'
     | 'content_block_stop'
     | 'message_delta'
-    | 'message_stop';
+    | 'message_stop'
+    | 'error';
+  /** On `error`, what the API reported; the SDK throws it, a proxy may pass it through. */
+  error?: { type?: string | undefined; message?: string | undefined } | undefined;
   /** On `message_start`, the message envelope with its initial usage. */
   message?:
     | {
@@ -331,8 +336,18 @@ export interface AnthropicStreamEvent {
         usage?: { output_tokens?: number };
       }
     | undefined;
-  /** On `message_delta`, the cumulative output token count. */
-  usage?: { output_tokens?: number } | undefined;
+  /**
+   * On `message_delta`, the cumulative counts: `output_tokens` always, and the input and cache
+   * counters when the API restates them. A present counter replaces the `message_start` one.
+   */
+  usage?:
+    | {
+        output_tokens?: number;
+        input_tokens?: number | null;
+        cache_creation_input_tokens?: number | null;
+        cache_read_input_tokens?: number | null;
+      }
+    | undefined;
 }
 
 /**

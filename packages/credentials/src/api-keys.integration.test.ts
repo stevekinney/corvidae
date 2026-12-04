@@ -102,6 +102,7 @@ it('shares committed revocations and current membership across PostgreSQL hosts'
     id: issued.id,
     scopes: input.scopes,
   });
+  expect(await first.list('manager-A', target)).toMatchObject([{ lastUsedAt: 10 }]);
   expect(JSON.stringify(await first.list('manager-A', target))).not.toContain(issued.secret);
   const replacement = await first.rotate('manager-A', { ...target, id: issued.id, retiresAt: 20 });
   clock = 19;

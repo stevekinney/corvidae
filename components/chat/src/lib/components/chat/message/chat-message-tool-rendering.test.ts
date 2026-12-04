@@ -482,7 +482,9 @@ describe('ChatMessage — tool-call rendering', () => {
     expect(rows.map((row) => row.getAttribute('aria-expanded'))).toEqual(['false', 'true']);
     const controls = rows.map((row) => row.getAttribute('aria-controls'));
     expect(new Set(controls).size).toBe(rows.length);
-    expect(controls.every((id) => id?.includes('grouped-tools'))).toBe(true);
+    expect(controls).toEqual(
+      Array.from(container.querySelectorAll('.chat-tool-call-details'), (details) => details.id),
+    );
     const heading = container.querySelector('h3');
     expect(container.querySelector('section')?.getAttribute('aria-labelledby')).toBe(heading?.id);
     expect(heading?.textContent).toContain('2 steps');
@@ -576,21 +578,15 @@ describe('ChatMessage — tool-call rendering', () => {
       props: { pairs: [pair], messageId: 'timeline-one', describeToolCall },
     });
     const second = render(ToolCallTimeline, {
-      props: { pairs: [pair], messageId: 'timeline-two', describeToolCall },
+      props: { pairs: [pair], messageId: 'timeline-one', describeToolCall },
     });
     await openCall(first.container);
     await openCall(second.container);
     const firstControls = callRows(first.container)[0]!.getAttribute('aria-controls');
     const secondControls = callRows(second.container)[0]!.getAttribute('aria-controls');
-    expect(firstControls).toBe('timeline-one-0-reused-details');
-    expect(secondControls).toBe('timeline-two-0-reused-details');
+    expect(firstControls).toBe(first.container.querySelector('.chat-tool-call-details')!.id);
+    expect(secondControls).toBe(second.container.querySelector('.chat-tool-call-details')!.id);
     expect(firstControls).not.toBe(secondControls);
-    expect(
-      firstControls ? first.container.ownerDocument.getElementById(firstControls) : null,
-    ).not.toBeNull();
-    expect(
-      secondControls ? second.container.ownerDocument.getElementById(secondControls) : null,
-    ).not.toBeNull();
   });
 
   test('an action-required result with null content shows its Input and no Output (C#6)', async () => {
@@ -631,7 +627,7 @@ describe('ChatMessage — tool-call rendering', () => {
     expect(groupToggle(container).getAttribute('aria-expanded')).toBe('false');
   });
 
-  test('tool-call timeline IDs include the ChatMessage occurrence prefix', () => {
+  test('tool-call timelines and their headings have distinct IDs across message occurrences', () => {
     const message = toolCallMessage();
     const toolCallPairs: ToolCallPair[] = [
       {
@@ -674,12 +670,10 @@ describe('ChatMessage — tool-call rendering', () => {
     const timelineIds = timelines.map((timeline) => timeline.id);
     const headingIds = timelines.map((timeline) => timeline.getAttribute('aria-labelledby') ?? '');
 
-    expect(timelineIds).toEqual([
-      'message-sub-session-a-tc-1-message-tool-call-call-1',
-      'message-sub-session-b-tc-1-message-tool-call-call-1',
-      'message-message-foo-message-tool-call-call-1',
-      'message-foo-message-tool-call-call-1',
-    ]);
+    expect(timelines).toHaveLength(4);
+    expect(timelineIds.every(Boolean)).toBe(true);
+    expect(headingIds.every(Boolean)).toBe(true);
+    expect(headingIds).toEqual(timelines.map((timeline) => timeline.querySelector('h3')!.id));
     expect(new Set(timelineIds).size).toBe(timelineIds.length);
     expect(new Set(headingIds).size).toBe(headingIds.length);
   });
@@ -1178,7 +1172,7 @@ describe('ChatMessage — tool-call rendering', () => {
       expect(source).toMatch(/\.chat-tool-call-running\s*\{[^}]*overflow-wrap:\s*anywhere/s);
       // A row wraps between its parts in a narrow chat, so a tool's name is never clipped there.
       expect(source).toMatch(
-        /@container \(max-width: 21\.99rem\)\s*\{[^@]*\.chat-tool-call-row\s*\{\s*display:\s*grid;/s,
+        /@container \(max-width: 31\.99rem\)\s*\{[^@]*\.chat-tool-call-row\s*\{\s*display:\s*grid;/s,
       );
       // A long result line takes only what is left, so it never squeezes the title.
       expect(source).toMatch(/\.chat-tool-call-result\s*\{\s*flex:\s*1 1 0;/);
@@ -1200,6 +1194,13 @@ describe('ChatMessage — tool-call rendering', () => {
         },
       });
       const toggle = groupToggle(container);
+      // Folded, the header says the rollup on a second line: the tool in code, then the time.
+      expect(toggle.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+        '20 steps Compared recent orders… lookup_order ×20 6.1 s',
+      );
+      expect(toggle.querySelector('code.chat-tool-call-summary-tools')?.textContent).toBe(
+        'lookup_order ×20',
+      );
       await clickAndFlush(toggle);
       const rows = callRows(container);
       expect(rows).toHaveLength(1);
@@ -1212,9 +1213,11 @@ describe('ChatMessage — tool-call rendering', () => {
           ?.getAttribute('data-cinder-tool-call-repeat'),
       ).toBe('20');
       // The group still counts every step, and its navigation row still counts every call.
+      // Open, the row under it says the tool and the time, so the header does not say them twice.
       expect(toggle.textContent?.replace(/\s+/g, ' ').trim()).toBe(
-        '20 steps Compared recent orders… lookup_order ×20 6.1 s',
+        '20 steps Compared recent orders…',
       );
+      expect(toggle.querySelector('.chat-tool-call-summary-tools')).toBeNull();
       expect(
         container
           .querySelector('.chat-tool-call-timeline')

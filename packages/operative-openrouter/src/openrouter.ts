@@ -1,10 +1,10 @@
-import { parseOpenAIToolCalls } from 'armorer';
 import type { ToolCallInput } from 'armorer/protocol';
 import { toOpenAIMessagesGrouped } from 'conversationalist';
 
 import {
   mapOpenAIMessage,
   mergeAssembledField,
+  parseFunctionToolCalls,
   toOpenAIResponseFormat,
   toOpenAIToolChoice,
   type OpenAIChatCompletion,
@@ -29,7 +29,12 @@ import {
   withBackendDescriptors,
   withInputLineage,
 } from '@lostgradient/operative/provider-kit';
-import { bodyErrorToProviderError, toOpenRouterError } from './openrouter-errors.ts';
+import {
+  assertOpenRouterStop,
+  bodyErrorToProviderError,
+  choiceErrorOf,
+  toOpenRouterError,
+} from './openrouter-errors.ts';
 import {
   OPENROUTER_BASE_URL,
   type OpenRouterChatCompletion,
@@ -41,25 +46,45 @@ import { buildOpenRouterUsage } from './openrouter-usage.ts';
 
 const PROVIDER = 'openrouter';
 
+function responseMetadata(
+  response: Pick<OpenRouterChatCompletion, 'id' | 'model' | 'provider'>,
+): Record<string, string | null> {
+  return {
+    id: response.id ?? null,
+    model: response.model ?? null,
+    provider: response.provider ?? null,
+  };
+}
+
 type FunctionToolCall = Extract<
   NonNullable<
-    NonNullable<OpenAIChatCompletion['choices'][number]>['message']['tool_calls']
+    NonNullable<NonNullable<OpenAIChatCompletion['choices']>[number]>['message']['tool_calls']
   >[number],
   { type: 'function' }
 >;
 
-/** Narrows a response's tool calls to function entries; a `custom` call has nothing armorer can read. */
+/** A `custom` tool call has no mapping: the response fails typed, with its usage. */
+function customToolCallError(index: number, usage: GenerateResponse['usage']) {
+  return new ProviderContractError({
+    provider: PROVIDER,
+    reason: 'unlisted-block',
+    blockType: 'custom_tool_call',
+    partIndex: index,
+    usage,
+  });
+}
+
+/** Narrows a response's tool calls to function entries; a `custom` call fails typed, with usage. */
 function requireFunctionToolCalls(
-  toolCalls: NonNullable<OpenAIChatCompletion['choices'][number]>['message']['tool_calls'],
+  toolCalls: NonNullable<
+    NonNullable<OpenAIChatCompletion['choices']>[number]
+  >['message']['tool_calls'],
+  usage: GenerateResponse['usage'],
 ): FunctionToolCall[] | undefined {
   if (!toolCalls) return undefined;
   const functionCalls: FunctionToolCall[] = [];
-  for (const call of toolCalls) {
-    if (call.type !== 'function') {
-      throw new Error(
-        `OpenRouter returned a custom tool call (id "${call.id}"); only function tool calls are supported`,
-      );
-    }
+  for (const [index, call] of toolCalls.entries()) {
+    if (call.type !== 'function') throw customToolCallError(index, usage);
     functionCalls.push(call);
   }
   return functionCalls;
@@ -84,6 +109,13 @@ function assertMappable(message: Record<string, unknown>, usage: GenerateRespons
   }
 }
 
+/** The upstream provider's own finish reason OpenRouter passes beside its normalized one. */
+function nativeFinishReasonOf(choice: object | undefined): string | undefined {
+  if (choice === undefined || !Object.hasOwn(choice, 'native_finish_reason')) return undefined;
+  const value = (choice as Record<string, unknown>)['native_finish_reason'];
+  return typeof value === 'string' ? value : undefined;
+}
+
 type PendingToolCall = {
   id?: string | undefined;
   name: string;
@@ -97,6 +129,13 @@ function prepare<Client extends OpenAIClient | OpenAIStreamingClient>(
 ) {
   // A snapshot: the options object is the caller's, and the request is built after an `await`.
   const options = { ...callerOptions };
+  const providerRoute =
+    options.providerRoute === undefined
+      ? undefined
+      : {
+          name: options.providerRoute.name,
+          requireParameters: options.providerRoute.requireParameters,
+        };
   const model = options.model;
   const common = resolveCommonParameters(options);
   const rows: readonly BackendDescriptor[] = (options.rows ?? []).filter(
@@ -151,6 +190,13 @@ function prepare<Client extends OpenAIClient | OpenAIStreamingClient>(
       messages,
       provider: { data_collection: dataCollection },
     };
+    if (providerRoute !== undefined) {
+      params.provider.order = [providerRoute.name];
+      params.provider.allow_fallbacks = false;
+      if (providerRoute.requireParameters === true) {
+        params.provider.require_parameters = true;
+      }
+    }
     const maximumTokens = context.maximumTokens ?? common.maximumTokens;
     if (maximumTokens !== undefined) params['max_tokens'] = maximumTokens;
     if (stepEffort !== undefined) params.reasoning = { effort: stepEffort };
@@ -190,6 +236,8 @@ export function createOpenRouterProvider(options: OpenRouterProviderOptions): Ge
     context: GenerateContext,
   ): Promise<GenerateResponse> => {
     const stepEffort = effortFor(context);
+    // Outside the `try` so any failure after the body arrived reports what it billed.
+    let usage: GenerateResponse['usage'] | undefined;
     try {
       // The request first: it reads the caller's conversation and toolbox, before any other await.
       const { params, lineage } = await buildRequest(context, stepEffort);
@@ -200,15 +248,46 @@ export function createOpenRouterProvider(options: OpenRouterProviderOptions): Ge
         params,
         requestOptions,
       );
-      if (response.error) throw bodyErrorToProviderError(response.error);
+      usage = response.usage ? buildOpenRouterUsage(response.usage) : undefined;
+      if (response.error) throw bodyErrorToProviderError(response.error, usage);
 
       const choice = response.choices?.[0];
-      const usage = response.usage ? buildOpenRouterUsage(response.usage) : undefined;
-      const message: Record<string, unknown> = choice?.message ?? {};
+      // An upstream failure OpenRouter reports on the choice is a failed request, however much
+      // content came with it; a numeric code stays the status, so a 502 stays retryable.
+      const choiceError = choiceErrorOf(choice);
+      if (choiceError !== undefined) throw bodyErrorToProviderError(choiceError, usage);
+      // A response that did not end normally (capped, filtered, refused, errored, unrecognized or
+      // unfinished) is cut short or untrusted, so none of it is returned for the loop to commit or
+      // execute.
+      assertOpenRouterStop({
+        finishReason: choice?.finish_reason,
+        nativeFinishReason: nativeFinishReasonOf(choice),
+        responseId: response.id,
+        refusal: choice?.message?.refusal,
+        content: choice?.message?.content,
+        usage,
+        toolCallCount: choice?.message?.tool_calls?.length ?? 0,
+      });
+      // A choice that ended normally with no message is not an answer.
+      if (!choice?.message) {
+        throw new ProviderError({
+          provider: PROVIDER,
+          cause: undefined,
+          message: `[provider:${PROVIDER}] the response choice carried no message`,
+          usage,
+        });
+      }
+      const message: Record<string, unknown> = choice.message;
       assertMappable(message, usage);
       // Every message field is a part, metadata or a typed error: nothing the model returned vanishes.
       const mapped = mapOpenAIMessage(message, usage);
-      const toolCalls = parseOpenAIToolCalls(requireFunctionToolCalls(choice?.message.tool_calls));
+      const toolCalls = parseFunctionToolCalls(
+        requireFunctionToolCalls(choice.message.tool_calls, usage),
+        {
+          provider: PROVIDER,
+          usage,
+        },
+      );
       return withInputLineage(
         {
           content: concatenateTextParts(mapped.parts),
@@ -219,12 +298,13 @@ export function createOpenRouterProvider(options: OpenRouterProviderOptions): Ge
             ...mapped.metadata,
             effectiveModel: model,
             effectiveEffort: stepEffort ?? 'none',
+            providerResponse: responseMetadata(response),
           },
         },
         lineage,
       );
     } catch (error) {
-      throw toOpenRouterError(error);
+      throw toOpenRouterError(error, usage);
     }
   };
 
@@ -250,6 +330,8 @@ export function createOpenRouterProviderStream(
   ): Promise<GenerateResponse> => {
     const stepEffort = effortFor(context);
     const { streaming } = context;
+    // Outside the `try` so a failure after a usage chunk still reports what the response billed.
+    let usage: GenerateResponse['usage'] | undefined;
     try {
       // The request first: it reads the caller's conversation and toolbox, before any other await.
       const { params, lineage } = await buildRequest(context, stepEffort);
@@ -262,19 +344,34 @@ export function createOpenRouterProviderStream(
       )) as AsyncIterable<OpenRouterChatCompletionChunk>;
 
       let accumulatedText = '';
-      let usage: GenerateResponse['usage'] | undefined;
+      let responseIdentity: Pick<OpenRouterChatCompletion, 'id' | 'model' | 'provider'> = {};
       // The assistant message as the deltas assemble it; mapped by the same table as a whole
       // completion once the stream has drained, so the two modes cannot disagree.
       const assembled: Record<string, unknown> = {};
       let textSequence = 0;
       const pendingToolCalls = new Map<number, PendingToolCall>();
+      const customToolCallIndexes = new Set<number>();
+      let finishReason: string | undefined;
+      let nativeFinishReason: string | undefined;
+      // An `error` a chunk's choice carried; thrown once the stream has drained and usage is known.
+      let choiceError: ReturnType<typeof choiceErrorOf>;
 
       for await (const chunk of stream) {
+        responseIdentity = {
+          id: chunk.id ?? responseIdentity.id,
+          model: chunk.model ?? responseIdentity.model,
+          provider: chunk.provider ?? responseIdentity.provider,
+        };
         if (context.signal?.aborted) break;
-        if (chunk.error) throw bodyErrorToProviderError(chunk.error);
+        if (chunk.error) throw bodyErrorToProviderError(chunk.error, usage);
         const choice = chunk.choices?.[0];
 
         if (choice) {
+          choiceError = choiceErrorOf(choice) ?? choiceError;
+          if (choice.finish_reason) {
+            finishReason = choice.finish_reason;
+            nativeFinishReason = nativeFinishReasonOf(choice) ?? nativeFinishReason;
+          }
           const text = choice.delta.content;
           if (text != null && text !== '') {
             if (streaming.reportPart !== undefined) {
@@ -300,6 +397,16 @@ export function createOpenRouterProviderStream(
           }
 
           for (const toolCallDelta of choice.delta.tool_calls ?? []) {
+            // A custom tool call has no mapping: remember it and fail the response once it has
+            // drained and its usage is known, never returning it as a nameless function call.
+            if (
+              toolCallDelta.type === 'custom' ||
+              toolCallDelta.custom !== undefined ||
+              customToolCallIndexes.has(toolCallDelta.index)
+            ) {
+              customToolCallIndexes.add(toolCallDelta.index);
+              continue;
+            }
             let pending = pendingToolCalls.get(toolCallDelta.index);
             if (!pending) {
               pending = {
@@ -351,6 +458,25 @@ export function createOpenRouterProviderStream(
         if (chunk.usage) usage = buildOpenRouterUsage(chunk.usage);
       }
 
+      // An aborted stream is the caller's cancellation, not the provider's verdict.
+      if (!context.signal?.aborted) {
+        if (choiceError !== undefined) throw bodyErrorToProviderError(choiceError, usage);
+        // A stream that ended abnormally is discarded whole, before any of its tool-call arguments
+        // is parsed: a capped stream's are cut short by the limit, not malformed. A stream that
+        // never delivered a `finish_reason` was cut off, and ends the same way.
+        assertOpenRouterStop({
+          finishReason,
+          nativeFinishReason,
+          responseId: responseIdentity.id,
+          refusal: assembled['refusal'],
+          content: accumulatedText,
+          usage,
+          toolCallCount: pendingToolCalls.size + customToolCallIndexes.size,
+        });
+        const [firstCustom] = customToolCallIndexes;
+        if (firstCustom !== undefined) throw customToolCallError(firstCustom, usage);
+      }
+
       // An aborted stream's arguments are caller-truncated, not model-malformed: never parsed.
       const toolCalls: ToolCallInput[] = [];
       if (!context.signal?.aborted) {
@@ -366,6 +492,7 @@ export function createOpenRouterProviderStream(
                 toolCallId: pending.id,
                 rawArguments: pending.arguments,
                 cause: parseError,
+                usage,
               });
             }
           }
@@ -390,12 +517,13 @@ export function createOpenRouterProviderStream(
             ...mapped.metadata,
             effectiveModel: model,
             effectiveEffort: stepEffort ?? 'none',
+            providerResponse: responseMetadata(responseIdentity),
           },
         },
         lineage,
       );
     } catch (error) {
-      throw toOpenRouterError(error);
+      throw toOpenRouterError(error, usage);
     }
   };
 

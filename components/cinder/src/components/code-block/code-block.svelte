@@ -275,7 +275,7 @@
       scrollFadeVisible && 'cinder-_scroll-fade-inline-start cinder-_scroll-fade-inline-end',
     )}
     tabindex="0"
-    {@attach scrollFadeVisible ? viewportScrollFadeAttachment : noopScrollFadeAttachment}
+    {@attach viewportScrollFadeAttachment}
   >
     <!-- The svelte:boundary catches errors thrown during render of {@html highlighted}
          (e.g. a malformed HTML string that breaks Svelte's reconciliation). Sync/async

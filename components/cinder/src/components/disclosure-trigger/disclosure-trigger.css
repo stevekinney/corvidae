@@ -1,13 +1,17 @@
 @layer cinder.tokens, cinder.foundation, cinder.components, cinder.utilities;
 @layer cinder.components {
   .cinder-disclosure-trigger {
-    /* The control's face stays on its text line. Its press target grows through ::before, toward
-       the safe block and inline starts, so it never claims a following action or detail. */
+    /* The control's face stays on its text line. Its press target grows through ::before, evenly
+       above and below the line: all of it toward one side would put 27px over whatever precedes
+       the line (a message's actions, Copy among them) and leave the other side short of 44px. */
     --_cinder-disclosure-hit-target: 1.5rem;
-    --_cinder-disclosure-hit-block-end: 0px;
+    --_cinder-disclosure-hit-block-end: min(
+      0px,
+      calc((1lh - var(--_cinder-disclosure-hit-target)) / 2)
+    );
     --_cinder-disclosure-hit-block-start: min(
       0px,
-      calc(1lh - var(--_cinder-disclosure-hit-target))
+      calc((1lh - var(--_cinder-disclosure-hit-target)) / 2)
     );
 
     display: inline-flex;
@@ -27,8 +31,9 @@
   }
 
   /* A compact disclosure is often a metadata line. The invisible target reaches the 24px
-     minimum without giving the heading a taller layout box. It only grows toward the logical
-     starts. A following sibling therefore keeps its own press area, including in RTL. */
+     minimum without giving the heading a taller layout box. It grows evenly in the block
+     direction and only toward the logical start inline, so a following sibling keeps its own
+     press area, including in RTL. */
   .cinder-disclosure-trigger::before {
     content: '';
     position: absolute;
@@ -65,8 +70,7 @@
   .cinder-disclosure-trigger__label {
     min-inline-size: 0;
   }
-  /* Keep the same compact layout on touch. The overlay extends only into the component's safe
-     starts, leaving a following action and the detail under the heading outside its hit area. */
+  /* Keep the same compact layout on touch. The overlay reaches the 44px target about the line. */
   @media (any-pointer: coarse) {
     .cinder-disclosure-trigger {
       --_cinder-disclosure-hit-target: var(--cinder-touch-target-min);

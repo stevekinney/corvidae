@@ -13,6 +13,7 @@ Its source imports Operative only through `@lostgradient/operative/provider-kit`
 ## What It Exports
 
 - `createOpenAIProvider(options)` returns a `GenerateFunction` backed by the Chat Completions API. `createOpenAIProviderStream(options)` returns the streaming counterpart.
+- `OpenAIOutputLimitError` is what both factories throw when a response stops at `finish_reason: "length"`. Its text is cut short and its tool calls may be, so nothing in it is returned or executed. It is a non-retryable `ProviderContractError` carrying the billed `usage` and the `responseId`. An agent run over this provider ends with `finishReason: 'error'`, and the run's `AgentRunError` holds it as `cause`. `isOpenAIOutputLimitError` recognizes it from another package copy.
 - `openaiProvider` is the `ProviderDefinition` a host registers by name. Its `OpenAIProviderConfiguration` is the shared `ProviderConfigurationBase` plus every factory option.
 - `openAIRows(options?)` is the provider's catalog rows, one per model and frozen. `options.freshness` stamps every row. `options.baseURL`, or an `OPENAI_BASE_URL` in the environment, makes the endpoint ambiguous: the rows then report `endpointAmbiguous`, no batch inference and an `unknown` availability, because the request may reach a server that is not OpenAI's. The OpenAI plugin passes them as its provider's `rows`.
 - `openAIPricingTable` is the list prices by model (`ModelPricing`), the source of each row's `pricing`; a host that prices a run passes it as `customPricing`.

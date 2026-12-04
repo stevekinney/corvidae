@@ -231,10 +231,10 @@ function installLayoutModel(
   // shadowed or bypassed the way a prototype patch can.
   function stampMessageRect(element: Element | null): void {
     if (!element) return;
-    const elementId = (element as HTMLElement).id;
-    if (!elementId.startsWith('message-')) return;
+    const messageId = (element as HTMLElement).dataset['messageId'];
+    if (messageId === undefined) return;
     (element as HTMLElement).getBoundingClientRect = () => {
-      const messageOffset = messageOffsets.get(elementId.slice('message-'.length));
+      const messageOffset = messageOffsets.get(messageId);
       if (messageOffset === undefined) return domRect(0, 0);
       const viewportTop = triggerHeight() + messageOffset - timeline.scrollTop;
       return domRect(viewportTop, viewportTop + MESSAGE_HEIGHT);
@@ -346,7 +346,7 @@ describe('history prepend at scrollTop=0 (#1237)', () => {
       // the same injected geometry the component measured.)
       expect(timeline.scrollTop).toBe(180);
       const anchorRect = timeline
-        .querySelector<HTMLElement>('#message-message-0')!
+        .querySelector<HTMLElement>('.chat-navigation-row[data-message-id="message-0"]')!
         .getBoundingClientRect();
       expect(Math.abs(anchorRect.top - 50)).toBeLessThanOrEqual(1);
 
@@ -360,7 +360,7 @@ describe('history prepend at scrollTop=0 (#1237)', () => {
         expect(timeline.scrollTop).toBe(200);
       });
       const settledRect = timeline
-        .querySelector<HTMLElement>('#message-message-0')!
+        .querySelector<HTMLElement>('.chat-navigation-row[data-message-id="message-0"]')!
         .getBoundingClientRect();
       expect(Math.abs(settledRect.top - 50)).toBeLessThanOrEqual(1);
     } finally {
@@ -442,7 +442,7 @@ describe('history prepend at scrollTop=0 (#1237)', () => {
         expect(timeline.scrollTop).toBe(200);
       });
       const settledRect = timeline
-        .querySelector<HTMLElement>('#message-message-0')!
+        .querySelector<HTMLElement>('.chat-navigation-row[data-message-id="message-0"]')!
         .getBoundingClientRect();
       expect(Math.abs(settledRect.top - 50)).toBeLessThanOrEqual(1);
       expect(adapterErrors).toHaveLength(1);

@@ -8,6 +8,40 @@ Production builds write `velveteen-manifest.js` and `velveteen-registry.js` alon
 
 A production build can run on Node through any Fetch host, including `@lostgradient/node-host`. The build, compiler, and development server remain Bun tools.
 
+## Document template
+
+`createApplication` and prerendering accept a `template` string for the HTML document. The first `%sveltekit.head%` in it becomes the rendered head and stylesheet links, and the first `%sveltekit.body%` becomes the application element and its scripts. Keep both. Without a `template`, the document sets `lang="en"`, a UTF-8 `charset` and a `width=device-width, initial-scale=1` viewport, so supply your own for another language.
+
+## Actions and enhanced forms
+
+`fail`, with the `ActionData` and `ActionFailure` types, comes from `@lostgradient/velveteen/server` beside `error` and `redirect`. Return `fail(status, data)` from an action to answer with a 400 to 599 status and the data the page needs to explain it:
+
+```ts
+// routes/+page.server.ts
+import { fail } from "@lostgradient/velveteen/server";
+import type { RequestEvent } from "@lostgradient/velveteen/server";
+
+export const actions = {
+  default: async ({ request }: RequestEvent) => {
+    const text = String((await request.formData()).get("text") ?? "");
+    if (!text) return fail(422, { message: "Write something first" });
+    return { saved: text };
+  },
+};
+```
+
+`enhance(form, options)`, from `getNavigation()` in `@lostgradient/velveteen/navigation`, submits a POST form without a document load and resets its fields after a success. It works as a Svelte action, `use:enhance={options}`, and reads the options once:
+
+- `reset: false` keeps the field values.
+- `onResult(result)` receives each result the page committed, as `{ type, status, data }`, after any reset. It runs even when committing the result removed the form.
+- `onError(error)` receives a submission that failed without a result, such as a lost connection. The client's own error reporting still runs.
+
+A redirect, a newer submission of the same form, or another navigation ends a submission without calling either callback. The native `submit` event marks the start of one.
+
+## Server errors
+
+An unexpected server failure answers 500 with a message that carries no detail. Pass `handleError` in `hooks` to record it and choose the public error. Without that hook, Velveteen writes the failure to `console.error`. Errors raised with `error()` and `redirect()` are deliberate and are not logged.
+
 ## Cloudflare Workers
 
 Build the application before bundling a Worker, then make the Worker entry import the build-output modules. The entry constructs `createApplication` with the generated `manifest` and `registry`, and passes `fetchAssetSource(env.ASSETS)` for the Worker static-assets binding. It can also pass `env` as `platform`, mount Fetch services, and export Durable Object classes normally:
@@ -36,6 +70,72 @@ export default {
 ```
 
 The Worker needs Cloudflare's `nodejs_compat` compatibility flag because request context uses `AsyncLocalStorage`. Route compilation and the production build remain build-time work; the Worker only imports their generated modules and serves requests. Wrangler bundles that entry and generated output, while its assets binding owns response cache headers.
+
+### Develop with Workers bindings
+
+`velveteen dev` serves an application with its Cloudflare Workers bindings and updates it while you edit. It needs Bun, Node (Wrangler runs on it) and Wrangler as a development dependency of the application:
+
+```sh
+bun add --dev wrangler
+bunx velveteen dev
+```
+
+The Worker is the one your Wrangler configuration names. `main` points at your own entry, written as in [Package a Worker for Wrangler](#package-a-worker-for-wrangler): it imports `./velveteen-manifest.js` and `./velveteen-registry.js`, which the command supplies, and exports any Durable Object classes. Bindings, `vars`, `.dev.vars` and migrations are Wrangler's, and its state stays in `.wrangler/state`, so Durable Objects keep their data across rebuilds and restarts. The configuration needs an assets binding, with no directory:
+
+```jsonc
+// wrangler.jsonc
+{
+  "name": "velveteen-application",
+  "main": "worker.ts",
+  "compatibility_date": "2026-01-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": { "binding": "ASSETS" },
+  "durable_objects": {
+    "bindings": [{ "name": "COUNTER", "class_name": "Counter" }],
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Counter"] }],
+}
+```
+
+Open the address the command prints (`http://127.0.0.1:8787/` unless `--port` says otherwise). What an edit does:
+
+- **Styles** change in place. The component keeps its state and the Worker is not rebuilt.
+- **A component's script or markup** is replaced in place. The edited component and the components inside it start over; those around it keep their state.
+- **Server code**, such as `+page.server.ts` or the Worker entry, rebuilds the Worker, which Wrangler picks up without restarting. The open page then reruns its loads and keeps its state. A request made while a rebuild is pending waits for it.
+- **A module a component imports** replaces the components that import it, which start over.
+- **`+page.ts` and `+layout.ts`**, and **new or removed routes**, load a new document.
+- **A page with `csr = false`** has no client code to change anything in place, so it reloads after every edit.
+- **A build that fails** is reported in the terminal and the browser console. Documents answer 500 with the failure until it builds again.
+
+Bun's development server bundles the browser code and the production build's server half renders it, so the application is close to what you deploy but is not that artifact. Build and check that before deploying. Differences to expect:
+
+- Files your own packaging step adds, such as a service worker, are not produced.
+- An asset a component imports has one address in the server's markup and another in the browser bundle. The server's address keeps working, but Svelte logs a `hydration_attribute_changed` warning in the browser console for it. A production build does not. Files in `static/` have one address and no warning.
+- Global stylesheets of every route are loaded on every page.
+- WebSocket upgrades are not forwarded to the Worker.
+- Compiler warnings fail the Worker build, as in production, and are not reported again by the browser bundle.
+- Installing a package while the command runs may need a restart.
+
+```
+velveteen dev [--port 8787] [--ip 127.0.0.1] [--config wrangler.jsonc]
+  [--routes src/routes] [--static static] [--base-path /path]
+  [--define NAME=value] [--plugin ./plugin.ts] [--loader .sql=text]
+  [-- wrangler dev arguments]
+```
+
+`--define` replaces an expression in browser and Worker code, so quote strings: `--define 'BUILD="local"'`. `--plugin` names a module whose default export is a Bun plugin for browser code. Use `developApplication` from `@lostgradient/velveteen/development` to set the same options, and the export conditions, from a script:
+
+```ts
+// develop.ts
+import { developApplication } from "@lostgradient/velveteen/development";
+
+const server = await developApplication({
+  define: { BUILD: '"local"' },
+  loader: { ".sql": "text" },
+});
+console.log(server.url);
+process.exitCode = await server.closed;
+```
 
 ### Package a Worker for Wrangler
 

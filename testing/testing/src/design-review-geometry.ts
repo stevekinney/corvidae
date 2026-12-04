@@ -42,10 +42,11 @@ export interface ControlFact {
    */
   readonly hit: Box;
   /**
-   * On a touch screen, the sides on which a tap half the touch minimum from the center does not
-   * reach the control, each with what it reaches instead. Empty when every side answers, and `null`
-   * when the control was not asked: a mouse capture, a disabled control, one covered at its center,
-   * or one with every probe point off screen.
+   * On a touch screen, the sides on which a tap at the edge of the control's touch target does not
+   * reach the control, each with what it reaches instead. The target is the touch minimum on the
+   * control's center, or within a directional hit area at least that large. Empty when every side
+   * answers, and `null` when the control was not asked: a mouse capture, a disabled control, one
+   * covered at its center, or one with every probe point off screen.
    */
   readonly unreached: readonly string[] | null;
   /** A number shared by the controls of one parent, so controls in one row can be told apart. */
@@ -407,7 +408,7 @@ export const GEOMETRY_RULES = {
   },
   'hit-unreached': {
     title: 'Hit areas a tap does not reach',
-    principle: `On a touch screen a tap ${GEOMETRY_THRESHOLDS.touchTargetMinimum / 2} pixels from a control's center reaches the control, on every side in view. A hit area the styles extend but a parent clips, the next row paints over, or a bar cuts is not there: give the parent room for the overhang, or stop what covers it from taking the tap. A neighboring control's own hit area may take the point; anything else may not.`,
+    principle: `On a touch screen a tap at each edge of a control's ${GEOMETRY_THRESHOLDS.touchTargetMinimum} pixel target reaches the control, on every side in view: centered on it, or where a directional hit area that large places it. A hit area the styles extend but a parent clips, the next row paints over, or a bar cuts is not there: give the parent room for the overhang, or stop what covers it from taking the tap. A neighboring control's own hit area may take the point; anything else may not.`,
   },
   'icon-pitch': {
     title: 'Icon buttons spaced too far apart',

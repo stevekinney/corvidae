@@ -23,9 +23,8 @@ import { DEFAULT_THEME_PREVIEW_SCENE_ID, themePreviewSceneById } from './theme-p
 import type { SaveIndicator } from './theme-save-status.ts';
 
 export type WorkbenchPane = 'edit' | 'preview' | 'checks';
-export const WORKBENCH_PANES: readonly WorkbenchPane[] = ['edit', 'preview', 'checks'];
 
-export type PreviewPhase = 'loading' | 'ready' | 'error';
+type PreviewPhase = 'loading' | 'ready' | 'error';
 
 export type PreviewStatus = {
   phase: PreviewPhase;

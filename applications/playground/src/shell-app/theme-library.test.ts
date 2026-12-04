@@ -15,7 +15,6 @@ import {
   restoreTheme,
   saveDraftAsCopy,
   switchTheme,
-  themeCount,
   type LibraryResult,
   type ThemeLibrary,
 } from './theme-library.ts';
@@ -137,7 +136,7 @@ describe('local theme library', () => {
     let library = emptyLibrary();
     for (let i = 0; i < 50; i += 1)
       library = ok(createTheme(library, `id${i}`, `T${i}`, testBase()));
-    expect(themeCount(library)).toBe(50);
+    expect(Object.keys(library.entries)).toHaveLength(50);
     expect(createTheme(library, 'x', 'Extra', testBase())).toEqual({
       ok: false,
       reason: 'theme-limit',

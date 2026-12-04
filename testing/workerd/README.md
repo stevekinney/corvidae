@@ -7,6 +7,8 @@ Name it in `devDependencies` as `@lostgradient/workerd-testing`.
 `withWorker` bundles a Worker entry with Bun using the `workerd`, `worker`, and `browser` conditions, then runs it in Miniflare's workerd runtime. The helper uses the shared `WORKERD_COMPATIBILITY_DATE` and enables `nodejs_compat` for every Worker.
 
 ```ts
+import { withWorker } from '@lostgradient/workerd-testing';
+
 await withWorker(
   { entry: new URL('./worker.ts', import.meta.url).pathname, d1Databases: ['DB'] },
   async ({ dispatchFetch }) => {
@@ -22,7 +24,12 @@ Pass `durableObjects` to name Durable Object classes, `assets` to bind a static-
 A `durableObjects` value is either a class name or `{ className, useSQLite: true }`. Use the object form for a SQLite-backed class: `ctx.storage.sql` fails with "SQL is not enabled for this Durable Object class" otherwise.
 
 ```ts
-durableObjects: { CLAIMS: { className: 'Claims', useSQLite: true }, COUNTER: 'Counter' },
+import type { WorkerOptions } from '@lostgradient/workerd-testing';
+
+const durableObjects: WorkerOptions['durableObjects'] = {
+  CLAIMS: { className: 'Claims', useSQLite: true },
+  COUNTER: 'Counter',
+};
 ```
 
 The bundler leaves `cloudflare:*` imports external, so workerd resolves them at runtime. A Worker can import `DurableObject` or `WorkerEntrypoint` from `cloudflare:workers` and expose RPC methods on its Durable Object classes.
@@ -30,6 +37,8 @@ The bundler leaves `cloudflare:*` imports external, so workerd resolves them at 
 Pass `bindings` to give the Worker plain-text variables, the equivalent of `vars` in a `wrangler.jsonc`. Each key becomes a string on the Worker's `env`, so the code under test reads `env.PUBLIC_ORIGIN` exactly as it does in production. Values are strings only; secrets and JSON values are not supported.
 
 ```ts
+import { withWorker } from '@lostgradient/workerd-testing';
+
 await withWorker(
   {
     entry: new URL('./worker.ts', import.meta.url).pathname,
@@ -40,6 +49,91 @@ await withWorker(
   },
 );
 ```
+
+## Reading what the Worker logs
+
+The Worker's `console` calls run inside workerd, so a spy on `console` in the test sees none of them. The bindings of `withWorker` and the worker that `startWorker` returns have `logs()` and `clearLogs()` instead. `logs()` returns a new array of `WorkerLogEntry`, `{ level: string; message: string }`, in arrival order, and `clearLogs()` empties it. Later output is captured as before. Each entry is also printed by the test process, `warn` and `error` through `console.error` and every other level through `console.log`.
+
+`console.log`, `console.info`, `console.warn`, `console.error` and `console.debug` give the levels `log`, `info`, `warn`, `error` and `debug`. A message with a newline is one entry, and so is an `Error` with its stack. Order across levels is not promised.
+
+**A line may arrive after its response.** Wait for the line you expect. A test that asserts a value was never logged first waits for a sentinel line that the Worker logs last, or it can pass before the value arrives.
+
+```ts file=worker-logs.integration.test.ts
+import { expect, test } from 'bun:test';
+
+import { withWorker, type WorkerLogEntry } from '@lostgradient/workerd-testing';
+
+test('never logs the device code', async () => {
+  await withWorker(
+    { entry: new URL('./worker.ts', import.meta.url).pathname },
+    async ({ dispatchFetch, logs }) => {
+      // The Worker logs "approval finished" after everything else it logs for this request.
+      await dispatchFetch('https://example.test/approve?code=ABCD-1234');
+      const arrived = (entries: readonly WorkerLogEntry[]) =>
+        entries.some(({ message }) => message === 'approval finished');
+      while (!arrived(logs())) await Bun.sleep(10);
+
+      expect(logs().some(({ message }) => message.includes('ABCD-1234'))).toBe(false);
+    },
+  );
+});
+```
+
+Some output produces no entry, so its absence proves nothing:
+
+- `console.trace`, `console.table`, `console.dir` and `console.assert`.
+- A thrown error and an unhandled rejection.
+- A message containing `took recursive isolate lock`, `Not symbolizing stack traces` or a hexadecimal `stack:` run, and an `info` or `error` message containing `CODE_MOVED for unknown code block`. Miniflare drops these, together with anything else in the same message.
+- A line from workerd that is valid JSON but not a log record. A line that is not valid JSON arrives with the level `log`.
+
+The entries are held in memory, with no size cap. They survive a restart of workerd and live as long as the worker: `dispose()` drops them, so read them first. The worker that `runSuiteInWorkerd` starts captures and prints output too, but exposes no accessor.
+
+## Evicting a Durable Object from the host
+
+The bindings of `withWorker` and the worker that `startWorker` returns have `evictDurableObject(binding, object, options?)`. `binding` is a key of `durableObjects` (from the option or a `wrangler` file), and `object` is `{ name }`, as given to `idFromName`, or `{ id }`, an id string. The object's instance is dropped: its memory is lost, `ctx.storage` survives, and the next event builds a new instance. The class needs no instrumentation.
+
+`options.webSockets` says what happens to the object's hibernatable sockets, the ones it took with `ctx.acceptWebSocket`:
+
+- `'hibernate'`, the default, keeps them open. A message sent afterwards reaches `webSocketMessage` on the new instance.
+- `'close'` closes them, and the client sees code 1006.
+
+```ts file=eviction.integration.test.ts
+import { expect, test } from 'bun:test';
+
+import { withWorker } from '@lostgradient/workerd-testing';
+
+test('a listener survives eviction', async () => {
+  await withWorker(
+    { entry: new URL('./room.ts', import.meta.url).pathname, durableObjects: { ROOM: 'Room' } },
+    async ({ dispatchFetch, evictDurableObject }) => {
+      const response = await dispatchFetch('https://example.test/lobby', {
+        headers: { upgrade: 'websocket' },
+      });
+      const socket = response.webSocket!;
+      const reply = () =>
+        new Promise((resolve) =>
+          socket.addEventListener('message', ({ data }) => resolve(data), { once: true }),
+        );
+      socket.accept();
+
+      await evictDurableObject('ROOM', { name: 'lobby' });
+
+      const answered = reply();
+      socket.send('still there?');
+      expect(await answered).toBe('yes');
+    },
+  );
+});
+```
+
+The call rejects in these cases:
+
+- `binding` is not a Durable Object binding: a `TypeError`.
+- `object` has no string `id` or `name`: a `TypeError`. An `id` that is `undefined` counts as absent, so `{ name, id: undefined }` evicts the object named `name`. When both are strings, `id` wins.
+- The object is not running, because it was never started, was already evicted, or hibernated on its own. workerd does that to an idle object after some seconds, so evict right after the last exchange with it.
+- The instance stays busy. The call waits for it to become idle, so a short in-flight request only delays it. A request, timer or non-hibernatable socket (one taken with `accept()`) that outlasts the wait, about 30 seconds for a single call, makes it reject, and `webSockets: 'close'` does not help.
+
+This is not the `evictDurableObject(stub)` of `@lostgradient/workerd-testing/runtime`, which runs inside a suite and [aborts the object](#the-helpers). An abort closes hibernatable sockets (1006) and breaks existing stubs, but it does not wait for the object to become idle.
 
 ## Running a suite inside workerd
 
@@ -342,7 +436,7 @@ workerd ties a Durable Object's storage to the object. SQL used from anywhere el
 - `runInDurableObject(stub, callback)` runs `callback(instance, state)` inside the object. It resolves to the callback's return value, or rejects with the error it threw.
 - `runDurableObjectAlarm(stub)` resolves to `false` when the object has no alarm set. Otherwise it clears the alarm, awaits `alarm()` and resolves to `true`.
 - `listDurableObjectIds(namespace)` returns the id string of every object of that namespace constructed in this host file's Miniflare instance, in construction order. This differs from the Vitest plugin, which lists the objects that have persisted storage: an object whose storage persisted but that nothing constructed in this run is absent, and an object constructed without storing anything is present.
-- `evictDurableObject(stub)` aborts the object with `ctx.abort()`. The next request to the object builds a new instance from storage: instance fields reset and `ctx.storage` survives. workerd breaks every stub it handed out for the object, so after eviction take a new stub from the namespace; the stub you passed rejects every later request with the abort reason.
+- `evictDurableObject(stub)` aborts the object with `ctx.abort()`. The next request to the object builds a new instance from storage: instance fields reset and `ctx.storage` survives. workerd breaks every stub it handed out for the object, so after eviction take a new stub from the namespace; the stub you passed rejects every later request with the abort reason. The abort also closes the object's hibernatable sockets (1006). To keep them open, [evict from the host](#evicting-a-durable-object-from-the-host) instead.
 - `proxyIntoDurableObject(stub, create)` runs `create(instance, state)` inside the object and returns a proxy of what it built. Each method call on the proxy runs inside the object. A method that returns an async iterable (`scan`, `keys`, `scanWithMetadata`) is collected inside, and the proxy yields the items outside: iterate the result with `for await`, or await it for the array. Properties that are not functions are read directly. The proxy keeps the object it built, so call `proxyIntoDurableObject` again after an eviction.
 
 ```ts file=storage-in-object.workerd-suite.ts
@@ -350,7 +444,13 @@ import { expect, test } from 'bun:test';
 import { env } from 'cloudflare:workers';
 
 import { proxyIntoDurableObject } from '@lostgradient/workerd-testing/runtime';
-import { CloudflareDurableObjectSQLiteStorage, type Sql } from '@lostgradient/storage-cloudflare';
+
+// The adapter under test, imported from its module: it reads and writes `state.storage.sql`.
+declare class SqlStore {
+  constructor(sql: unknown);
+  put(key: string, value: Uint8Array): Promise<void>;
+  scan(prefix: string): AsyncIterable<[key: string, value: Uint8Array]>;
+}
 
 test('puts and scans inside the object', async () => {
   const namespace = env['SQL_OBJECT'] as {
@@ -359,8 +459,7 @@ test('puts and scans inside the object', async () => {
   };
   const storage = await proxyIntoDurableObject(
     namespace.get(namespace.idFromName('proxied')),
-    (_instance, state) =>
-      new CloudflareDurableObjectSQLiteStorage({ sql: state.storage.sql as Sql }),
+    (_instance, state) => new SqlStore(state.storage.sql),
   );
   await storage.put('a:one', new Uint8Array([1]));
   const keys: string[] = [];
@@ -368,3 +467,24 @@ test('puts and scans inside the object', async () => {
   expect(keys).toEqual(['a:one']);
 });
 ```
+
+## Coverage for code that runs in workerd
+
+Bun's `--coverage` sees only the host process, so source that an in-workerd suite exercises counts as uncovered there. Set `WORKERD_TESTING_COVERAGE` to a directory (absolute, or relative to `process.cwd()`) and `runSuiteInWorkerd` collects coverage from workerd and writes it as LCOV. With the variable unset it opens no inspector port and writes nothing.
+
+```bash
+WORKERD_TESTING_COVERAGE="$PWD/coverage/workerd" bun test
+```
+
+Each host file that calls `runSuiteInWorkerd` writes one file into the directory when its last case ends. The file name is the host file's path relative to `process.cwd()` with `/` replaced by `__`, plus `.lcov.info` (`src/queue.integration.test.ts` becomes `src__queue.integration.test.ts.lcov.info`), so two host files never collide. It holds one `SF:` record for each repository source file the suite executed, with the original path (relative to `process.cwd()`, the form Bun's own LCOV reporter writes) and a `DA:` line for each line with code. Dependencies under `node_modules`, the runner's own modules (the `bun:test` stand-in, `runtime.ts` and the generated entry) and modules that are not files, such as `node:assert`, are left out. A suite that is cancelled or hangs, so that the host disposes workerd without waiting on it, writes no file.
+
+The data is function-level. workerd intercepts V8's `Profiler` domain, so the precise coverage that Bun and Node report (`Profiler.takePreciseCoverage`) is unavailable. The collector reads `Profiler.getBestEffortCoverage` through Miniflare's inspector, once, as the instance is disposed. V8 answers with each function it has compiled and the number of times it ran, and the bundle's inline source map turns those ranges into source lines. Every line of a function that ran counts as hit, and every line of a function that did not run counts as zero, so a branch inside a function that ran is not told apart. A function that never ran and that nothing in the bundle references is not listed by V8 at all, and a function the bundler dropped is not in the bundle: neither gets a line. `coverage.integration.test.ts` asserts that `Profiler.startPreciseCoverage` is still refused, so a workerd release that allows it turns that test red and prompts a move to line-level data.
+
+To merge the report with a workspace's own `coverage/lcov.info`, concatenate the records. LCOV readers add up the hits of a repeated `SF:` record, and both files name sources relative to the workspace:
+
+```bash
+bun test --coverage --coverage-reporter=lcov
+cat coverage/workerd/*.lcov.info >> coverage/lcov.info
+```
+
+`lcov --add-tracefile coverage/lcov.info --add-tracefile coverage/workerd/<file> --output-file coverage/merged.info` does the same where `lcov` is installed. The report adds no threshold: coverage never fails a run.

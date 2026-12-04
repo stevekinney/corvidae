@@ -5,6 +5,10 @@
 
 <script lang="ts">
   import { PolicyLock } from '@lostgradient/cinder';
+
+  let { mountIdPrefix }: { mountIdPrefix?: string } = $props();
+  const uid = $props.id();
+  let policyId = $derived(`${mountIdPrefix ?? uid}-retention-policy`);
 </script>
 
-<PolicyLock id="retention-policy" reason="Managed by your organization" source="Security policy" />
+<PolicyLock id={policyId} reason="Managed by your organization" source="Security policy" />

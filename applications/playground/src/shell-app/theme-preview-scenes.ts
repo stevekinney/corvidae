@@ -44,7 +44,7 @@ export type ThemePreviewState = (typeof THEME_PREVIEW_STATES)[number];
  * interaction; `interaction` means a pointer or keyboard action reaches it; and
  * `applicable: false` records why the component or scene has no such state.
  */
-export type ThemePreviewStateSupport =
+type ThemePreviewStateSupport =
   | { applicable: true; reach: 'rendered' | 'interaction'; note?: string }
   | { applicable: false; reason: string };
 

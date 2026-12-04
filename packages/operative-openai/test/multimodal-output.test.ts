@@ -58,7 +58,7 @@ function recordingHandle(): {
 }
 
 type OpenAIMessage = NonNullable<
-  Parameters<typeof createMockOpenAIClient>[0][number]['choices'][number]
+  NonNullable<Parameters<typeof createMockOpenAIClient>[0][number]['choices']>[number]
 >['message'];
 
 function completion(
@@ -82,6 +82,8 @@ function chunksFor(message: Record<string, unknown>) {
   for (const [key, value] of Object.entries(rest)) {
     chunks.push({ choices: [{ delta: { [key]: value } }], usage: null });
   }
+  // A stream ends with a terminal chunk; one without it is a cut-off stream and fails typed.
+  chunks.push({ choices: [{ delta: {}, finish_reason: 'stop' }], usage: null });
   chunks.push({ choices: [], usage: { prompt_tokens: 9, completion_tokens: 4, total_tokens: 13 } });
   return chunks;
 }

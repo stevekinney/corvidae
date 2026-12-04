@@ -349,9 +349,8 @@
   // block and a tool-call card discloses each independently.
   function remeasureRow(messageId: string): void {
     if (!isVirtualized || !viewport) return;
-    // Find the message row DOM node via the stable id and re-measure it so
-    // the virtualizer updates the row's height after the disclosure transitions.
-    const rowNode = viewport.querySelector<HTMLElement>(`#message-${CSS.escape(messageId)}`);
+    // Remeasure the message so the virtualizer tracks its height after disclosure.
+    const rowNode = renderedMessageById(messageId);
     if (rowNode) {
       chatVirtualizer.measureElementNode(rowNode);
     }
@@ -2339,11 +2338,6 @@
     keyboardNav.handleKeyDown(event, viewport);
   }
 
-  function messageIdFromElement(element: HTMLElement): string | null {
-    if (!element.id.startsWith('message-')) return null;
-    return element.id.slice('message-'.length);
-  }
-
   function isRenderedNavigationRow(element: HTMLElement): boolean {
     if (!element.matches('.chat-navigation-row')) return false;
     const owningMessage = element.closest('.chat-message');
@@ -2358,7 +2352,11 @@
   }
 
   function renderedMessageById(messageId: string): HTMLElement | null {
-    return viewport?.querySelector<HTMLElement>(`#message-${CSS.escape(messageId)}`) ?? null;
+    return (
+      viewport?.querySelector<HTMLElement>(
+        `.chat-navigation-row[data-message-id="${CSS.escape(messageId)}"]`,
+      ) ?? null
+    );
   }
 
   function firstVisibleRenderedMessage(): { messageId: string; viewportOffset: number } | null {
@@ -2366,7 +2364,7 @@
 
     const viewportRect = viewport.getBoundingClientRect();
     for (const message of renderedNavigationRows()) {
-      const messageId = messageIdFromElement(message);
+      const messageId = message.dataset['messageId'];
       if (!messageId) continue;
 
       const rect = message.getBoundingClientRect();
@@ -2408,7 +2406,7 @@
       document.activeElement instanceof HTMLElement ? document.activeElement : null;
     if (!activeElement || !isRenderedNavigationRow(activeElement)) return false;
 
-    const currentMessageId = messageIdFromElement(activeElement);
+    const currentMessageId = activeElement.dataset['messageId'];
     if (!currentMessageId) return false;
 
     const currentIndex = findRenderRowIndexByMessageId(renderRows, currentMessageId);
@@ -2459,7 +2457,7 @@
       }
     }
 
-    const messageElement = viewport.querySelector<HTMLElement>(`#message-${CSS.escape(messageId)}`);
+    const messageElement = renderedMessageById(messageId);
     if (messageElement) {
       messageElement.scrollIntoView({ behavior: 'auto', block: 'nearest' });
     }
@@ -2835,7 +2833,10 @@
         streamingState.messageId === null &&
         message.id === lastMessageId &&
         message.role === 'assistant' &&
-        isStreamingMessage(message) &&
+        // A message marked as streaming, or one the host says is streaming: a turn picked up
+        // again (Continue, Retry now) keeps its text and is written on without a streaming marker.
+        (isStreamingMessage(message) ||
+          resolveMessageTurnState(message, messageTurnState)?.kind === 'streaming') &&
         getMessageText(message).trim().length > 0}
       {@const isPresentingStreamingMessage =
         (isImperativeStreamingMessage && streamingState.content.trim().length > 0) ||
@@ -3121,19 +3122,19 @@
     {/snippet}
 
     {#snippet emptyPromptButtons()}
-      <div class="chat-empty-prompts" role="group" aria-label="Suggested prompts">
-        {#each emptyPrompts ?? [] as prompt, index (index)}
-          <Button
-            type="button"
-            class="chat-empty-prompt"
-            size="sm"
-            variant="secondary"
-            onclick={() => handlePromptClick(prompt)}
-          >
-            {prompt}
-          </Button>
-        {/each}
-      </div>
+      <!-- The buttons sit in EmptyState's own action group (named by `actionsLabel`), which wraps
+           and starts at the title's edge: Chat draws no group, padding or alignment of its own. -->
+      {#each emptyPrompts ?? [] as prompt, index (index)}
+        <Button
+          type="button"
+          class="chat-empty-prompt"
+          size="sm"
+          variant="secondary"
+          onclick={() => handlePromptClick(prompt)}
+        >
+          {prompt}
+        </Button>
+      {/each}
     {/snippet}
 
     {#key timelineResetIdentity}
@@ -3191,10 +3192,13 @@
             <div class="chat-empty" role="status">
               <EmptyState
                 kind="first-use"
+                placement="page"
                 headingLevel={2}
                 title={emptyTitle}
                 {...emptyDescription === undefined ? {} : { description: emptyDescription }}
-                {...emptyPrompts && emptyPrompts.length > 0 ? { action: emptyPromptButtons } : {}}
+                {...emptyPrompts && emptyPrompts.length > 0
+                  ? { action: emptyPromptButtons, actionsLabel: 'Suggested prompts' }
+                  : {}}
               >
                 {#snippet icon()}
                   <MessageSquare />
@@ -3734,6 +3738,16 @@
     align-self: center;
   }
 
+  /* The bounded measure above is already the column the transcript and the composer stand on, so
+   * the loading skeleton and the slow notice add no inline padding of their own beyond a phone's
+   * (below 481px they take the whole width and the narrow padding, as the composer does): their
+   * first letters stand on the column's edge, not one more inset in (V2, COR-2728). */
+  @container (min-width: 481px) {
+    .chat-container[data-surface-mode='default'] > :global(.chat-availability) {
+      padding-inline: 0;
+    }
+  }
+
   /* Scroll-fade color must match the background set immediately above — the
    * fade is an opaque overlay, never a mask (see @lostgradient/cinder's
    * _scroll-fade.css). Scoped to the same [data-surface-mode='default']
@@ -3868,15 +3882,6 @@
     gap: var(--cinder-space-4);
     text-align: center;
     color: var(--cinder-text-muted);
-  }
-
-  .chat-empty-prompts {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--cinder-space-2);
-    justify-content: center;
-    max-width: 36rem;
-    padding: 0 var(--cinder-space-4);
   }
 
   /* Unread Divider */

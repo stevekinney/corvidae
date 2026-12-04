@@ -111,6 +111,7 @@ export const computedPathRules: readonly ComputedPathRule[] = [
     tests: [
       'applications/playground/src/component-page-overview-stage.test.ts',
       'applications/playground/src/declared-examples.test.ts',
+      'applications/playground/src/example-metadata.test.ts',
     ],
     reads: 'the playground examples by a path it computes',
   },

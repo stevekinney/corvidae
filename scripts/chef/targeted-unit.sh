@@ -34,6 +34,11 @@ conditions=(--conditions browser --conditions svelte)
 if [ -z "$UNIT_CONFIG" ] && [ "$UNIT_WORKSPACE" = applications/interborough ]; then
   conditions=()
 fi
+# Bureau SDK's own `test` script runs without the browser condition, under which prettier resolves
+# to its standalone build and scripts/generate.test.ts cannot load.
+if [ "$UNIT_WORKSPACE" = packages/bureau-sdk ]; then
+  conditions=()
+fi
 if [ "$UNIT_WORKSPACE" = applications/playground ]; then
   bun_test "${reporter[@]}" --isolate "${config[@]}" "${conditions[@]}" "${paths[@]}"
   exit

@@ -34,11 +34,9 @@ export type DiscoveredComponent = {
 
 /**
  * Scans a component-source root for the absolute paths of every public
- * component `.svelte` file. Covers both the legacy flat layout
- * (`<root>/<name>.svelte`) and the per-directory migrated layout
- * (`<root>/<name>/<name>.svelte`).
+ * component `.svelte` file, each at `<root>/<name>/<name>.svelte`.
  *
- * Exclusions, applied identically to both layouts:
+ * Exclusions:
  *  - underscore-prefixed names (internal-only),
  *  - the `icons/` directory,
  *  - directories whose `<name>/<name>.svelte` file does not exist.
@@ -50,13 +48,6 @@ export type DiscoveredComponent = {
 export async function discoverComponentFilePaths(root: string): Promise<string[]> {
   const filePaths = new Set<string>();
 
-  // Flat (legacy) components.
-  for await (const file of new Bun.Glob('*.svelte').scan({ cwd: root })) {
-    if (file.startsWith('_')) continue;
-    filePaths.add(join(root, file));
-  }
-
-  // Directory-shaped (migrated) components: `<name>/<name>.svelte`.
   for await (const dir of new Bun.Glob('*/').scan({ cwd: root, onlyFiles: false })) {
     const dirName = dir.replace(/\/$/, '');
     if (dirName.startsWith('_')) continue;
@@ -184,8 +175,7 @@ async function scanComponents(): Promise<string[]> {
 
 /**
  * Returns a sorted array of component kebab names across every configured
- * package. Discovers both legacy flat files and per-component directories.
- * Underscore-prefixed names are excluded as internal-only.
+ * package, one per component directory. Underscore-prefixed names are excluded as internal-only.
  *
  * The result is memoized at module scope: this function runs on every `/`,
  * `/c/:name`, and `/page/:name` request, so the full `Bun.Glob` scan only

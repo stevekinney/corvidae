@@ -62,6 +62,31 @@ describe('the default empty state', () => {
     expect(state!.querySelector('.cinder-empty-state-action')).toBeNull();
   });
 
+  test('the first-use state and the unconfigured state take the whole body, so they centre as the error state does (rule-empty-state, COR-2728)', () => {
+    const firstUse = render(Chat, {
+      props: { id: 'empty-page', conversation: createConversationHistory({ id: 'empty-page-1' }) },
+    });
+    expect(
+      firstUse.container
+        .querySelector('.chat-empty .cinder-empty-state')
+        ?.getAttribute('data-cinder-placement'),
+    ).toBe('page');
+    cleanup();
+
+    const unconfigured = render(Chat, {
+      props: {
+        id: 'unconfigured-page',
+        conversation: createConversationHistory({ id: 'unconfigured-page-1' }),
+        availability: { kind: 'unconfigured', onConnect: () => undefined },
+      },
+    });
+    expect(
+      unconfigured.container
+        .querySelector('[data-chat-availability="unconfigured"]')
+        ?.getAttribute('data-cinder-placement'),
+    ).toBe('page');
+  });
+
   test('says the host title and the agent description', () => {
     const { container } = render(Chat, {
       props: {
@@ -94,9 +119,12 @@ describe('the default empty state', () => {
       },
     });
 
+    // EmptyState's own action group holds the prompts and carries the name; Chat draws no group,
+    // padding or alignment of its own (V1, rule-empty-state, COR-2728).
     const group = container.querySelector(
-      '.cinder-empty-state-action [role="group"][aria-label="Suggested prompts"]',
+      '.cinder-empty-state-action[role="group"][aria-label="Suggested prompts"]',
     )!;
+    expect(container.querySelector('.chat-empty-prompts')).toBeNull();
     const buttons = [...group.querySelectorAll<HTMLButtonElement>('button.chat-empty-prompt')];
     expect(buttons.map((button) => button.textContent?.trim())).toEqual([
       'Summarize this',
@@ -105,6 +133,14 @@ describe('the default empty state', () => {
 
     await fireEvent.click(buttons[1]!);
     expect(submitted).toEqual(['Explain like I am five']);
+  });
+
+  test('the loading skeleton and the slow notice stand on the column edge, with no inset of their own (V2, COR-2728)', async () => {
+    const source = await Bun.file(new URL('./container/chat.svelte', import.meta.url)).text();
+    expect(source).toMatch(
+      /@container \(min-width: 481px\)\s*\{\s*\.chat-container\[data-surface-mode='default'\] > :global\(\.chat-availability\)\s*\{\s*padding-inline: 0;/,
+    );
+    expect(source).not.toContain('.chat-empty-prompts');
   });
 
   test('uses Cinder’s compact secondary button contract for prompt faces and hit targets', async () => {

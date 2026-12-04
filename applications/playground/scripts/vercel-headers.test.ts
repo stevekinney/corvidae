@@ -45,14 +45,14 @@ describe('vercel.json framing policy', () => {
     }
   });
 
-  it('keeps the other security headers on the preview route', async () => {
-    const allRules = await headerRules();
-    const preview = allRules.find((rule) => rule.source === '/theme-builder/preview');
-    expect(preview?.headers.map((header) => header.key).toSorted()).toEqual([
-      'Content-Security-Policy',
-      'Permissions-Policy',
-      'Referrer-Policy',
-      'X-Content-Type-Options',
-    ]);
+  it('sends the preview route every header the other routes get', async () => {
+    // The general rule does not match the preview path, so the preview rule must repeat it.
+    const rules = await headerRules();
+    const headerKeys = (path: string) =>
+      rules
+        .filter((rule) => matches(rule.source, path))
+        .flatMap((rule) => rule.headers.map((header) => header.key))
+        .toSorted();
+    expect(headerKeys('/theme-builder/preview')).toEqual(headerKeys('/theme-builder'));
   });
 });

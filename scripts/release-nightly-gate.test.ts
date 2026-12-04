@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 
 import type { Runner } from './chef/process-runner.ts';
 import { verifyVisualNightly } from './chef/visual-nightly-release.ts';
@@ -66,6 +66,42 @@ test('the required release job runs the same source check against the triggering
   );
 });
 
+/** Every file the script loads, following relative imports from `entry`. */
+function importClosure(entry: string): string[] {
+  const seen = new Set<string>();
+  const pending = [entry];
+  const transpiler = new Bun.Transpiler({ loader: 'ts' });
+  for (let file = pending.pop(); file !== undefined; file = pending.pop()) {
+    if (seen.has(file)) continue;
+    seen.add(file);
+    const code = readFileSync(join(root, file), 'utf8').replace(/^#!.*\n/, '');
+    for (const { path } of transpiler.scanImports(code))
+      if (path.startsWith('.')) pending.push(join(dirname(file), path));
+  }
+  return [...seen];
+}
+
+// The gate scripts run from a sparse checkout, so an import outside it fails only at publish time.
+test.each([
+  ['visual-nightly-release.yml', 'verify'],
+  ['cinder-npm-release.yml', 'publish'],
+  ['interborough-npm-release.yml', 'publish'],
+  ['interborough-homebrew-release.yml', 'release'],
+] as const)('%s checks out every file its nightly gates import', (workflow, jobName) => {
+  const parsed = Bun.YAML.parse(
+    readFileSync(join(root, '.github/workflows', workflow), 'utf8'),
+  ) as { jobs: Record<string, { steps: { with?: { 'sparse-checkout'?: string } }[] }> };
+  const checkedOut = parsed.jobs[jobName]?.steps
+    .flatMap((step) => step.with?.['sparse-checkout']?.trim().split('\n') ?? [])
+    .filter((path) => path !== 'package.json');
+  const needed = ['scripts/chef/visual-nightly-release.ts', 'scripts/chef/nightly.ts'].flatMap(
+    importClosure,
+  );
+  expect(
+    needed.filter((file) => !checkedOut?.some((directory) => file.startsWith(`${directory}/`))),
+  ).toEqual([]);
+});
+
 const head = 'a'.repeat(40);
 const source = 'b'.repeat(40);
 const repository = 'stevekinney/corvidae';
@@ -77,6 +113,7 @@ const scheduledRun = {
   head_sha: head,
   status: 'completed',
   conclusion: 'success',
+  displayTitle: 'Nightly',
 };
 const fullReceipt = {
   sha: head,
@@ -99,18 +136,44 @@ function verify({
   jobName = 'Visual fixture nightly / Merge',
 } = {}) {
   let listings = 0;
+  let current = run;
   const runner: Runner = (args) => {
     const reply = (value: unknown) => ({ code: 0, stdout: JSON.stringify(value), stderr: '' });
-    if (args[1] === 'run') {
+    if (args[1] === 'run' && args[2] === 'download') {
       expect(args).toContain('42');
       expect(args).toContain(`visual-fixture-nightly-${head}-1`);
       return { code: missing ? 1 : 0, stdout: '', stderr: '' };
     }
+    if (args[1] === 'run') {
+      // Each read of the nightly starts unfiltered; the second read sees `newer`.
+      if (!args.includes('--event')) {
+        current = listings++ === 0 ? run : newer;
+        return reply([]);
+      }
+      const event = args[args.indexOf('--event') + 1];
+      const completedOnly = args.includes('--status');
+      // An older green run sits beneath every newer one, as it would on GitHub.
+      const older = { ...scheduledRun, id: 7, createdAt: '2026-12-01T00:00:00Z' };
+      return reply(
+        [{ ...current, createdAt: '2026-12-02T00:00:00Z' }, ...(current === run ? [] : [older])]
+          .filter((listed) => listed.id && listed.event === event)
+          .filter((listed) => !completedOnly || listed.status === 'completed')
+          .map((listed) => ({
+            databaseId: listed.id,
+            conclusion: listed.conclusion,
+            headSha: listed.head_sha,
+            url: '',
+            createdAt: listed.createdAt,
+            event: listed.event,
+            displayTitle: listed.displayTitle,
+          })),
+      );
+    }
     switch (args[2]) {
       case `repos/${repository}`:
         return reply({ default_branch: 'main' });
-      case `repos/${repository}/actions/workflows/main.yml/runs?branch=main&event=schedule&per_page=1`:
-        return reply({ workflow_runs: [listings++ === 0 ? run : newer].filter(({ id }) => id) });
+      case `repos/${repository}/actions/runs/${current.id}`:
+        return reply(current);
       case `repos/${repository}/actions/runs/42/attempts/1/jobs?per_page=100`:
         return reply({
           jobs: [
@@ -130,19 +193,26 @@ function verify({
   return verifyVisualNightly(repository, source, runner, () => JSON.stringify(receipt));
 }
 
-test('accepts the latest green scheduled main run with an exact-head full artifact', () => {
-  expect(verify()).toContain('run 42 verified');
-});
+test.each(['schedule', 'workflow_dispatch'])(
+  'accepts the latest green %s nightly with an exact-head full artifact',
+  (event) => {
+    const run = { ...scheduledRun, event };
+    expect(verify({ run, newer: run })).toContain('run 42 verified');
+  },
+);
 
 test.each([
-  [{ run: { ...scheduledRun, id: 0 } }, 'Missing scheduled'],
-  [{ run: { ...scheduledRun, event: 'workflow_dispatch' } }, 'Missing scheduled'],
+  [{ run: { ...scheduledRun, id: 0 } }, 'Missing nightly'],
+  [
+    { run: { ...scheduledRun, event: 'workflow_dispatch', displayTitle: 'Main' } },
+    'Missing nightly',
+  ],
   [{ run: { ...scheduledRun, conclusion: 'failure' } }, 'failure'],
   [{ run: { ...scheduledRun, conclusion: 'cancelled' } }, 'cancelled'],
-  [{ run: { ...scheduledRun, status: 'in_progress' } }, 'in_progress'],
+  [{ run: { ...scheduledRun, status: 'in_progress', conclusion: '' } }, 'in_progress'],
+  [{ newer: { ...scheduledRun, id: 43, status: 'queued', conclusion: '' } }, 'queued'],
   [{ status: 'diverged' }, 'ancestor'],
   [{ mergeBase: source }, 'ancestor'],
-  [{ newer: { ...scheduledRun, id: 43, status: 'queued', conclusion: '' } }, 'queued'],
   [{ newer: { ...scheduledRun, id: 43, conclusion: 'failure' } }, 'failure'],
   [{ newer: { ...scheduledRun, run_attempt: 2 } }, 'changed during release verification'],
   [{ receipt: { ...fullReceipt, sha: source } }, 'full fixture receipt'],

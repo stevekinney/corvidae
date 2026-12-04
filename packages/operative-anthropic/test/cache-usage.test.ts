@@ -33,6 +33,7 @@ describe('Anthropic provider cache token accounting', () => {
     const client = createMockAnthropicClient([
       {
         content: [{ type: 'text', text: 'hi' }],
+        stop_reason: 'end_turn',
         usage: {
           input_tokens: 10,
           output_tokens: 5,
@@ -57,7 +58,11 @@ describe('Anthropic provider cache token accounting', () => {
 
   it('leaves cache fields absent (not zero) when the API omits them', async () => {
     const client = createMockAnthropicClient([
-      { content: [{ type: 'text', text: 'hi' }], usage: { input_tokens: 10, output_tokens: 5 } },
+      {
+        content: [{ type: 'text', text: 'hi' }],
+        stop_reason: 'end_turn',
+        usage: { input_tokens: 10, output_tokens: 5 },
+      },
     ]);
     const generate = createAnthropicProvider({ model: 'claude-3-5-sonnet-20241022', client });
 
@@ -81,7 +86,7 @@ describe('Anthropic provider cache token accounting', () => {
             },
           },
         },
-        { type: 'message_delta', usage: { output_tokens: 5 } },
+        { type: 'message_delta', delta: { stop_reason: 'end_turn' }, usage: { output_tokens: 5 } },
         { type: 'message_stop' },
       ],
     ]);

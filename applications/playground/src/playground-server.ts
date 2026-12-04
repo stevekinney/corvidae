@@ -9,9 +9,8 @@
  *                              Entry URLs are bare component names (e.g. chat.js);
  *                              chunk URLs are hashed (e.g. core-abc123.js). Both
  *                              artifact types share a flat namespace under /page-bundle/
- *                              so all dynamic-import URLs from either bundle family
- *                              resolve through this single route.
- *   GET /bundle/:name/:scenario.js → compiled example bundle (standalone — useful for tests/debugging)
+ *                              so every dynamic-import URL a page bundle emits
+ *                              resolves through this single route.
  *   GET /styles.css    → 307 to /styles/index.css (the slim base — no per-component CSS — beside its relative imports)
  *   GET /styles/shell.css → shell chrome styles (base CSS plus shell component CSS)
  *   GET /styles/all.css → full cascade aggregator (all component CSS — used by the
@@ -41,7 +40,11 @@ import { type FSWatcher } from 'node:fs';
 import { dirname, join } from 'node:path';
 
 import { initializeHighlighter, renderMarkdown } from '@lostgradient/markdown';
-import { fixtureRenderMode } from '@lostgradient/testing';
+import {
+  fixtureRenderMode,
+  resolveFixtureFilePath,
+  resolveFixtureHostPath,
+} from '@lostgradient/testing';
 import { analyzeComponent } from './analyze.ts';
 import { collectCoordinatedGarbage, findArtifactForFamily } from './build-artifacts-shared.ts';
 import { validateComponentDocumentationPayload } from './component-documentation-reference.ts';
@@ -74,12 +77,7 @@ import {
   waitForPendingRebuild,
 } from './file-watcher.ts';
 import { buildFixtureBundle, findFixtureArtifact } from './fixture-bundle.ts';
-import {
-  findFixture,
-  loadFixtureFile,
-  resolveFixtureFilePath,
-  resolveFixtureHostPath,
-} from './fixture-loader.ts';
+import { findFixture, loadFixtureFile } from './fixture-loader.ts';
 import { notFound } from './http-responses.ts';
 import {
   componentManifestCache,
@@ -107,7 +105,6 @@ import {
 } from './render-shell.ts';
 import { repositorySourceHref, rewriteRelativeRenderedMarkdownLinks } from './repository-links.ts';
 import { matchRoute, type RouteDefinition } from './route-table.ts';
-import { buildBundle } from './scenario-bundle.ts';
 import { humanizeComponentName } from './shell-app/humanize.ts';
 import { buildShellBundle } from './shell-bundle.ts';
 import {
@@ -115,7 +112,7 @@ import {
   snapshotModeHtmlAttribute,
   snapshotModeStyleTag,
 } from './snapshot-mode.ts';
-import { newestSourceMtimeMs, type PlaygroundFreshnessFingerprint } from './source-fingerprint.ts';
+import { newestSourceMtimeMs } from './source-fingerprint.ts';
 import {
   advertiseLiveReload,
   handleEventsRoute,
@@ -155,16 +152,7 @@ import type { ComponentManifest } from './types.ts';
 export const PORT = resolvePreferredPort();
 let startupReady = true;
 const SOCIAL_IMAGE_FILE = join(PLAYGROUND_ROOT, 'src', 'assets', 'social.png');
-
-/**
- * Startup identity reported by `/ready` so `start-server.ts` can refuse to
- * reuse a server that predates the current source tree — see
- * `source-fingerprint.ts` for the staleness comparison.
- */
-const STARTUP_FINGERPRINT: PlaygroundFreshnessFingerprint = {
-  startedAtMs: Date.now(),
-  newestSourceMtimeMs: newestSourceMtimeMs(REPOSITORY_ROOT),
-};
+const MEDIA_ROUTE_PATTERN = /^\/media\/([a-z0-9-]+\.(?:mp3|mp4|jpg))$/;
 
 /**
  * `Cache-Control` value for content-hashed bundle artifacts (hashed entry
@@ -176,10 +164,10 @@ const IMMUTABLE_CACHE_CONTROL = 'public, max-age=31536000, immutable';
 
 /**
  * `Cache-Control` value for the bare, unhashed bundle entry URLs the browser
- * requests directly (`/page-bundle/<component>.js`, `/shell-bundle/shell.js`,
- * and `/bundle/<name>/<scenario>.js`). These point at whatever the latest build
- * produced, so they must never be cached: a watcher rebuild swaps the bytes
- * behind the same URL, and the hot-reload flow depends on the browser refetching.
+ * requests directly (`/page-bundle/<component>.js` and `/shell-bundle/shell.js`).
+ * These point at whatever the latest build produced, so they must never be
+ * cached: a watcher rebuild swaps the bytes behind the same URL, and the
+ * hot-reload flow depends on the browser refetching.
  */
 const NO_STORE_CACHE_CONTROL = 'no-store';
 const SHA256_HEX_PATTERN = /^[a-f0-9]{64}$/;
@@ -946,17 +934,28 @@ async function handleSocialImageRoute(): Promise<Response> {
   });
 }
 
+async function handleExampleMediaRoute(fileName: string): Promise<Response> {
+  const file = Bun.file(join(PLAYGROUND_ROOT, 'src', 'assets', 'media', fileName));
+  if (!(await file.exists())) return notFound(`media file "${fileName}" not found`);
+  return new Response(file, { headers: { 'Content-Type': file.type } });
+}
+
 /**
  * Every route the playground server serves, in dispatch order. `matchRoute`
  * (from `route-table.ts`) tries patterns top to bottom, so a more specific
  * exact-match entry (row 4, `/styles.css`) must be listed before a broader
  * wildcard it would otherwise also match (row 5, `/styles/*`).
  */
-export const ROUTES: RouteDefinition[] = [
+const ROUTES: RouteDefinition[] = [
   {
     method: 'GET',
     pattern: /^\/social\.png$/,
     handler: () => handleSocialImageRoute(),
+  },
+  {
+    method: 'GET',
+    pattern: MEDIA_ROUTE_PATTERN,
+    handler: ({ match }) => handleExampleMediaRoute(match[1]!),
   },
   {
     method: 'GET',
@@ -969,10 +968,7 @@ export const ROUTES: RouteDefinition[] = [
     handler: () =>
       new Response(startupReady ? 'ready' : 'warming', {
         status: startupReady ? 200 : 503,
-        headers: {
-          'Content-Type': 'text/plain',
-          'X-Cinder-Playground-Fingerprint': JSON.stringify(STARTUP_FINGERPRINT),
-        },
+        headers: { 'Content-Type': 'text/plain' },
       }),
   },
   {
@@ -1004,26 +1000,6 @@ export const ROUTES: RouteDefinition[] = [
     method: 'GET',
     pattern: /^\/package-components\/([a-z0-9][a-z0-9-]*)\/(.+\.css)$/,
     handler: ({ match }) => handlePackageComponentStyleRoute(match[1]!, match[2]!),
-  },
-  {
-    method: 'GET',
-    pattern: /^\/bundle\/([^/]+)\/([^/]+)\.js$/,
-    handler: async ({ match }) => {
-      const componentName = match[1]!;
-      const scenario = match[2]!;
-      if (!isSafeSegment(componentName) || !isSafeSegment(scenario)) return notFound();
-      const code = await buildBundle(componentName, scenario);
-      if (code === null) {
-        return notFound(`Example "${componentName}/${scenario}" not found or failed to build`);
-      }
-      // Bare, unhashed scenario entry URL — never cache (see NO_STORE_CACHE_CONTROL).
-      return new Response(code, {
-        headers: {
-          'Content-Type': 'application/javascript',
-          'Cache-Control': NO_STORE_CACHE_CONTROL,
-        },
-      });
-    },
   },
   {
     method: 'GET',
@@ -1172,7 +1148,7 @@ export async function handleRequest(request: Request): Promise<Response> {
   return matched.route.handler(matched.context);
 }
 
-export type PlaygroundServer = {
+type PlaygroundServer = {
   port: number;
   /** Stop the HTTP server and all file watchers. Awaitable. */
   dispose: () => Promise<void>;
@@ -1223,64 +1199,6 @@ export function eagerPrebuildComponents(
     );
   }
   return components.filter((component) => requested.includes(component));
-}
-
-/**
- * Run `task` once per item with at most `limit` concurrent calls in flight.
- * Returns one `PromiseSettledResult` per item, in input order — same shape
- * as `Promise.allSettled`, but without ever holding more than `limit`
- * `Bun.build()` calls live at once.
- */
-async function mapWithConcurrencyLimit<T, R>(
-  items: readonly T[],
-  limit: number,
-  task: (item: T) => Promise<R>,
-): Promise<PromiseSettledResult<R>[]> {
-  if (!Number.isInteger(limit) || limit < 1) {
-    throw new RangeError(`concurrencyLimit must be a positive integer; received ${limit}`);
-  }
-  const results: PromiseSettledResult<R>[] = Array.from({ length: items.length });
-  let nextIndex = 0;
-
-  async function worker(): Promise<void> {
-    for (;;) {
-      const index = nextIndex++;
-      if (index >= items.length) return;
-      try {
-        results[index] = { status: 'fulfilled', value: await task(items[index]!) };
-      } catch (error) {
-        results[index] = { status: 'rejected', reason: error };
-      }
-    }
-  }
-
-  const workerCount = Math.min(limit, items.length);
-  await Promise.all(Array.from({ length: workerCount }, () => worker()));
-  return results;
-}
-
-export async function mapWithConcurrencyLimitInBatches<T, R>(
-  items: readonly T[],
-  concurrencyLimit: number,
-  batchSize: number,
-  task: (item: T) => Promise<R>,
-  afterBatch: (completedItems: number) => void,
-): Promise<PromiseSettledResult<R>[]> {
-  if (!Number.isInteger(concurrencyLimit) || concurrencyLimit < 1) {
-    throw new RangeError(
-      `concurrencyLimit must be a positive integer; received ${concurrencyLimit}`,
-    );
-  }
-  if (!Number.isInteger(batchSize) || batchSize < 1) {
-    throw new RangeError(`batchSize must be a positive integer; received ${batchSize}`);
-  }
-  const results: PromiseSettledResult<R>[] = [];
-  for (let offset = 0; offset < items.length; offset += batchSize) {
-    const batch = items.slice(offset, offset + batchSize);
-    results.push(...(await mapWithConcurrencyLimit(batch, concurrencyLimit, task)));
-    afterBatch(results.length);
-  }
-  return results;
 }
 
 /**
@@ -1380,24 +1298,6 @@ export function createSharedDisposer(disposeWork: () => Promise<void>): () => Pr
   };
 }
 
-export function isWarmupStable(
-  generationAtStart: number,
-  generationAtEnd: number,
-  sourceMtimeAtStart: number | null,
-  sourceMtimeAtEnd: number | null,
-  hasPendingRebuildFlag = false,
-): boolean {
-  return (
-    warmupInstabilityReasons(
-      generationAtStart,
-      generationAtEnd,
-      sourceMtimeAtStart,
-      sourceMtimeAtEnd,
-      hasPendingRebuildFlag,
-    ).length === 0
-  );
-}
-
 /** Explain why a warmup pass must be retried, for diagnostics in slow CI. */
 export function warmupInstabilityReasons(
   generationAtStart: number,
@@ -1448,11 +1348,10 @@ export async function runGenerationCheckedWarmup<T>(
  * `startupReady` -- while `page-server-entry.ts` was still uncompiled, and the
  * first page request paid a full uncached `Bun.build()` of that entry.
  *
- * That is a latency gap, not a correctness one, but `validate-playground.ts`
- * crawls every route under a fixed 5s `AbortSignal.timeout` with no warmup and
- * no retry, so the alphabetically-first component absorbed the entire compile
- * and intermittently blew the budget -- turning main red after a merge, since
- * that crawl runs only on main and never on pull requests.
+ * That is a latency gap, not a correctness one, but a client that requests a
+ * page as soon as the server reports ready, under a fixed request timeout with
+ * no retry, had its first page absorb the entire compile and intermittently
+ * time out.
  *
  * Runs behind the same generation/pending-rebuild validation the shell renderer
  * uses. Awaiting the load alone is not enough: if a watched source changes while

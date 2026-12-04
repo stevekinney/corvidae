@@ -35,6 +35,7 @@ import { ciEvidenceRequestKey, type CiEvidenceProvider } from './ci-evidence.ts'
 import { batchVerificationPlanDigest } from './delivery-completion.ts';
 import type { LoadedDeliveryVerification } from './delivery-verification.ts';
 import { designStagingPath, designVerdictPath, failingVerdictRows } from './design-verdict.ts';
+import { GitHubRateLimitError } from './github-rate-limit.ts';
 import {
   carriedComparisonProblem,
   carryReceiptSuffix,
@@ -224,8 +225,9 @@ async function checkDigests(
     let observed;
     try {
       observed = await source.findRuns(identity);
-    } catch {
-      return `CI evidence for ${identity.workflowPath} could not be read`;
+    } catch (error) {
+      const why = error instanceof GitHubRateLimitError ? `: ${error.message}` : '';
+      return `CI evidence for ${identity.workflowPath} could not be read${why}`;
     }
     const run = observed[0];
     // A red bound run covered by recorded shared failures is bound and covers the head, though it

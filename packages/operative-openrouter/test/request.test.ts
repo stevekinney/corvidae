@@ -12,6 +12,7 @@ import {
   createOpenRouterDefinition,
   createOpenRouterProvider,
   createOpenRouterProviderStream,
+  OpenRouterOutputLimitError,
   openRouterSeedRows,
 } from '../src/index.ts';
 import {
@@ -71,6 +72,11 @@ describe('the request to OpenRouter', () => {
       );
 
       expect(response.content).toBe('Hello from OpenRouter!');
+      expect(response.metadata?.['providerResponse']).toEqual({
+        id: 'gen-plain',
+        model: 'anthropic/claude-sonnet-4.5',
+        provider: 'Anthropic',
+      });
       expect(requests).toHaveLength(1);
       expect(requests[0]!.url).toBe('https://openrouter.ai/api/v1/chat/completions');
       expect(requests[0]!.method).toBe('POST');
@@ -78,6 +84,63 @@ describe('the request to OpenRouter', () => {
       expect(bodies[0]!['model']).toBe(model);
       expect(Object.hasOwn(bodies[0]!, 'stream_options')).toBe(false);
     }
+  });
+
+  it('pins an explicit upstream route and requires parameter support without fallback', async () => {
+    const recorder = recordingFetch(() => Response.json(openRouterPlainResponse));
+
+    await createOpenRouterProvider({
+      model: 'anthropic/claude-sonnet-4.5',
+      apiKey: 'sk-or-test',
+      fetch: recorder.fetch,
+      providerRoute: { name: 'Anthropic', requireParameters: true },
+    })(context());
+
+    expect(recorder.bodies[0]!['provider']).toEqual({
+      data_collection: 'deny',
+      order: ['Anthropic'],
+      allow_fallbacks: false,
+      require_parameters: true,
+    });
+  });
+
+  it('snapshots the explicit upstream route before asynchronous tool conversion', async () => {
+    const recorder = recordingFetch(() => Response.json(openRouterPlainResponse));
+    const route = { name: 'Anthropic', requireParameters: true };
+    let beginToolConversion!: () => void;
+    let unblockToolConversion!: () => void;
+    const toolConversionStarted = new Promise<void>((resolve) => {
+      beginToolConversion = resolve;
+    });
+    const toolConversion = new Promise<void>((resolve) => {
+      unblockToolConversion = resolve;
+    });
+    const toolbox = {
+      toOpenAITools: async () => {
+        beginToolConversion();
+        await toolConversion;
+        return [];
+      },
+    } as unknown as GenerateContext['toolbox'];
+
+    const request = createOpenRouterProvider({
+      model: 'anthropic/claude-sonnet-4.5',
+      apiKey: 'sk-or-test',
+      fetch: recorder.fetch,
+      providerRoute: route,
+    })(context({ toolbox }));
+    await toolConversionStarted;
+    route.name = 'Google AI Studio';
+    route.requireParameters = false;
+    unblockToolConversion();
+    await request;
+
+    expect(recorder.bodies[0]!['provider']).toEqual({
+      data_collection: 'deny',
+      order: ['Anthropic'],
+      allow_fallbacks: false,
+      require_parameters: true,
+    });
   });
 
   it('sends no stream_options on a streamed request, and reads the stream the SDK parses', async () => {
@@ -93,6 +156,11 @@ describe('the request to OpenRouter', () => {
     expect(bodies[0]!['stream']).toBe(true);
     expect(Object.hasOwn(bodies[0]!, 'stream_options')).toBe(false);
     expect(response.content).toBe('Hello from OpenRouter!');
+    expect(response.metadata?.['providerResponse']).toEqual({
+      id: 'gen-stream',
+      model: 'anthropic/claude-sonnet-4.5',
+      provider: 'Anthropic',
+    });
     expect(response.usage).toEqual({ prompt: 10, completion: 5, total: 15 });
   });
 
@@ -291,37 +359,44 @@ describe('reasoning effort', () => {
   });
 });
 
-describe('a response that stops at the length limit with no content', () => {
-  it('returns a response, not an error, whole', async () => {
+describe('a response that stops at the length limit with no content (COR-3028)', () => {
+  async function rejection(run: () => Promise<unknown>): Promise<unknown> {
+    return run().then(
+      () => undefined,
+      (caught: unknown) => caught,
+    );
+  }
+
+  it('is a non-retryable output-limit error carrying the billed usage, whole', async () => {
     const client = createMockOpenRouterClient([openRouterLengthResponse]);
 
-    const response = await createOpenRouterProvider({
-      model: reasoningRow.model,
-      client,
-      rows,
-      maximumTokens: 1,
-    })(context());
+    const error = await rejection(() =>
+      createOpenRouterProvider({ model: reasoningRow.model, client, rows, maximumTokens: 1 })(
+        context(),
+      ),
+    );
 
     expect(client._calls[0]!['max_tokens']).toBe(1);
-    expect(response.content).toBe('');
-    expect(response.parts).toEqual([]);
-    expect(response.toolCalls).toEqual([]);
-    expect(response.usage).toMatchObject({ completion: 1, reportedCost: 0.00001 });
+    expect(error).toBeInstanceOf(OpenRouterOutputLimitError);
+    expect(error).toMatchObject({
+      retryable: false,
+      usage: { completion: 1, reportedCost: 0.00001 },
+    });
   });
 
-  it('returns a response, not an error, streamed', async () => {
+  it('is a non-retryable output-limit error carrying the billed usage, streamed', async () => {
     const client = createMockOpenRouterStreamingClient([openRouterStreamLengthChunks]);
 
-    const response = await createOpenRouterProviderStream({
-      model: reasoningRow.model,
-      client,
-      rows,
-      maximumTokens: 1,
-    })(streamContext());
+    const error = await rejection(() =>
+      createOpenRouterProviderStream({ model: reasoningRow.model, client, rows, maximumTokens: 1 })(
+        streamContext(),
+      ),
+    );
 
-    expect(response.content).toBe('');
-    expect(response.parts).toEqual([]);
-    expect(response.usage).toMatchObject({ completion: 1, reportedCost: 0.00001 });
-    expect(response.metadata?.['providerExtensions']).toEqual({ reasoning: 'Let me think' });
+    expect(error).toBeInstanceOf(OpenRouterOutputLimitError);
+    expect(error).toMatchObject({
+      retryable: false,
+      usage: { completion: 1, reportedCost: 0.00001 },
+    });
   });
 });

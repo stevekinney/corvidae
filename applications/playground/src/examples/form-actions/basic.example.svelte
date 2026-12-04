@@ -7,6 +7,12 @@
 <script lang="ts">
   import { Button, Checkbox, Form, FormActions } from '@lostgradient/cinder';
 
+  let { mountIdPrefix }: { mountIdPrefix?: string } = $props();
+  const uid = $props.id();
+  let issuesId = $derived(`${mountIdPrefix ?? uid}-connect-issues`);
+  let pullsId = $derived(`${mountIdPrefix ?? uid}-connect-pulls`);
+  let branchesId = $derived(`${mountIdPrefix ?? uid}-connect-branches`);
+
   let issues = $state(true);
   let pulls = $state(true);
   let branches = $state(false);
@@ -14,9 +20,9 @@
 </script>
 
 <Form onSubmit={() => {}} novalidate>
-  <Checkbox id="connect-issues" label="List issues" bind:checked={issues} />
-  <Checkbox id="connect-pulls" label="Create pull request" bind:checked={pulls} />
-  <Checkbox id="connect-branches" label="Delete branch" bind:checked={branches} />
+  <Checkbox id={issuesId} label="List issues" bind:checked={issues} />
+  <Checkbox id={pullsId} label="Create pull request" bind:checked={pulls} />
+  <Checkbox id={branchesId} label="Delete branch" bind:checked={branches} />
   <FormActions label="Connect tools">
     {#snippet summary()}{chosen}
       {chosen === 1 ? 'tool' : 'tools'} from GitHub will join Capabilities.{/snippet}

@@ -258,8 +258,8 @@ describe('a docked question', () => {
     expect(dock).toContain('border: 1px solid var(--cinder-border);');
     expect(dock).toContain('border-radius: var(--cinder-radius-lg);');
     expect(dock).not.toContain('background:');
-    expect(dock).not.toContain('padding:');
-    expect(dock).not.toContain('padding:');
+    // The frame has an inner inset, so nothing stands on its border or its corners (P3, COR-2728).
+    expect(dock).toContain('padding: var(--cinder-space-3);');
     expect(source).toMatch(
       /\.chat-question-dock-body :global\(\.cinder-choice-grid-item\[data-cinder-variant='row'\]\)\s*\{[^}]*--_cinder-choice-card-min-block-size: 3.25rem;/,
     );

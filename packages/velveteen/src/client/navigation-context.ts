@@ -76,4 +76,8 @@ export function snapshot<Value>(registration: SnapshotRegistration<Value>) {
   onMount(() => state.registerSnapshot?.(registration));
 }
 
-export type { ApplicationState } from "../data/contract.ts";
+export type {
+  ActionResult,
+  ApplicationState,
+  FormEnhancementOptions,
+} from "../data/contract.ts";

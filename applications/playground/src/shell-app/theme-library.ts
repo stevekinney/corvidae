@@ -40,9 +40,9 @@ export type LibraryResult =
 
 export const emptyLibrary = (): ThemeLibrary => ({ entries: {}, activeId: null });
 
-export const themeCount = (library: ThemeLibrary): number => Object.keys(library.entries).length;
+const themeCount = (library: ThemeLibrary): number => Object.keys(library.entries).length;
 
-export const allNames = (library: ThemeLibrary, exceptId?: string): string[] =>
+const allNames = (library: ThemeLibrary, exceptId?: string): string[] =>
   Object.entries(library.entries)
     .filter(([id]) => id !== exceptId)
     .map(([, entry]) => entry.draft.envelope.name);

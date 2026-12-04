@@ -10,7 +10,7 @@ import type { EditableState, ThemeEnvelope } from './theme-draft-types.ts';
 export type PreflightOutcome =
   'cinder-envelope' | 'dtcg-document' | 'unsupported-profile' | 'invalid';
 
-export type ImportFindingCode =
+type ImportFindingCode =
   | LimitCode
   | 'invalid-json'
   | 'not-an-object'
@@ -31,7 +31,7 @@ export type ImportFindingCode =
 export type ImportFinding = { code: ImportFindingCode; path: string; message: string };
 
 /** What an Apply would commit. */
-export type ImportCandidate =
+type ImportCandidate =
   /** A self-contained envelope whose Cinder base is the one this build ships. */
   | { kind: 'envelope'; envelope: ThemeEnvelope }
   /** One DTCG document laid over the open theme's shared overrides. */
