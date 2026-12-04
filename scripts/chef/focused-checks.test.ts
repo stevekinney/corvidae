@@ -21,6 +21,7 @@ import {
   FILE_LIMIT,
   FIXTURE_SPEC_LIMIT,
   fixtureSpecAdvice,
+  laneAdmits,
   launchesBrowser,
   LINE_LIMIT,
   planSteps,
@@ -924,6 +925,29 @@ describe('runChecks', () => {
           { path: admitted, stage: 'tests:isolated', admitted: true },
         ]);
         expect(isolatedReceiptProblems(parsed.receipt, head)).toEqual([]);
+      });
+
+      test('Playground admits discovered isolated files and rejects unrelated paths', async () => {
+        const playgroundPackage = readFileSync(
+          join(import.meta.dir, '../../applications/playground/package.json'),
+          'utf8',
+        );
+        await expect(
+          laneAdmits(
+            playgroundPackage,
+            'src/analyze.slow.test.ts',
+            'applications/playground',
+            'test:slow',
+          ),
+        ).resolves.toBe(true);
+        await expect(
+          laneAdmits(
+            playgroundPackage,
+            'src/analyze.test.ts',
+            'applications/playground',
+            'test:slow',
+          ),
+        ).resolves.toBe(false);
       });
 
       test('a workspace whose package.json cannot be read is not judged', async () => {

@@ -80,6 +80,7 @@ import { spawn } from 'node:child_process';
 import { existsSync, lstatSync, readFileSync } from 'node:fs';
 import { constants } from 'node:os';
 import { join } from 'node:path';
+import { discoverTestFiles } from '../../applications/playground/scripts/run-tests.ts';
 import {
   narrowBunTestArguments,
   SELECTION_VARIABLE,
@@ -290,55 +291,57 @@ export function directManifest(
  * `planSteps` route them. Root admission is checked against `test:self:slow`; a test under
  * `testing/browser-fixtures` has no stage here.
  */
-function isolatedTestReceipts(
+async function isolatedTestReceipts(
   tests: readonly string[],
   workspaces: readonly WorkspaceReference[],
   readText: (path: string) => string | undefined = () => undefined,
-): IsolatedTestReceipt[] {
-  return tests
-    .filter(
-      (test) =>
-        !test.startsWith(browserFixtures) &&
-        ISOLATED_SUFFIXES.some((suffix) => test.endsWith(suffix)),
-    )
-    .map((path) => {
-      const owner = workspaceOf(path, workspaces);
-      const packaged = owner !== undefined && !owner.directory.startsWith('scripts/');
-      if (!packaged) {
-        const admitted = laneAdmits(readText('package.json'), path, '.', 'test:self:slow');
+): Promise<IsolatedTestReceipt[]> {
+  return Promise.all(
+    tests
+      .filter(
+        (test) =>
+          !test.startsWith(browserFixtures) &&
+          ISOLATED_SUFFIXES.some((suffix) => test.endsWith(suffix)),
+      )
+      .map(async (path) => {
+        const owner = workspaceOf(path, workspaces);
+        const packaged = owner !== undefined && !owner.directory.startsWith('scripts/');
+        if (!packaged) {
+          const admitted = await laneAdmits(readText('package.json'), path, '.', 'test:self:slow');
+          return {
+            path,
+            stage: 'tests:root:isolated',
+            ...(admitted === undefined ? {} : { admitted }),
+          } as const;
+        }
+        const admitted = await laneAdmits(
+          readText(`${owner.directory}/package.json`),
+          path.slice(owner.directory.length + 1),
+          owner.directory,
+          'test:slow',
+        );
         return {
           path,
-          stage: 'tests:root:isolated',
+          stage: 'tests:isolated',
           ...(admitted === undefined ? {} : { admitted }),
         } as const;
-      }
-      const admitted = laneAdmits(
-        readText(`${owner.directory}/package.json`),
-        path.slice(owner.directory.length + 1),
-        owner.directory,
-        'test:slow',
-      );
-      return {
-        path,
-        stage: 'tests:isolated',
-        ...(admitted === undefined ? {} : { admitted }),
-      } as const;
-    })
-    .toSorted((a, b) => a.path.localeCompare(b.path));
+      }),
+  ).then((receipts) => receipts.toSorted((a, b) => a.path.localeCompare(b.path)));
 }
 
 /**
  * Whether a workspace's `test:slow` script runs `file` (relative to the workspace directory): some
  * `bun-test-selected.ts` invocation in it must admit the file, because that wrapper treats a
- * selection it narrows to nothing as a successful no-op. `undefined` when the package or script
- * cannot be read, which is no verdict.
+ * selection it narrows to nothing as a successful no-op. Playground's custom runner has the same
+ * selection contract, so it is admitted by its own discovery rather than a copied suffix rule.
+ * `undefined` when the package or script cannot be read, which is no verdict.
  */
-export function laneAdmits(
+export async function laneAdmits(
   packageText: string | undefined,
   file: string,
   directory: string,
   scriptName: 'test:slow' | 'test:self:slow',
-): boolean | undefined {
+): Promise<boolean | undefined> {
   let script: unknown;
   try {
     script = (JSON.parse(packageText ?? '') as { scripts?: Record<string, unknown> }).scripts?.[
@@ -348,6 +351,9 @@ export function laneAdmits(
     return undefined;
   }
   if (typeof script !== 'string') return undefined;
+  if (directory === 'applications/playground' && script === 'bun scripts/run-tests.ts --slow') {
+    return (await discoverTestFiles('slow')).some((test) => test.path === file);
+  }
   const invocations = script
     .split('&&')
     .map((part) =>
@@ -975,7 +981,7 @@ export async function runChecks(
         : { name: step.name, command, exitCode: null, ...ended },
     );
   }
-  const isolatedTests = isolatedTestReceipts(selectedTests, workspaces, readText);
+  const isolatedTests = await isolatedTestReceipts(selectedTests, workspaces, readText);
   for (const test of isolatedTests)
     if (test.admitted === false)
       warnings.push(

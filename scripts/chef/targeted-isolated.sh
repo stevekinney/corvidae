@@ -15,9 +15,8 @@ import { laneAdmits } from "./scripts/chef/focused-checks.ts";
 const [workspace, path] = process.argv.slice(1);
 const root = workspace === ".";
 const manifest = root ? "package.json" : `${workspace}/package.json`;
-const file = root ? path : path;
 const command = root ? "test:self:slow" : "test:slow";
-console.log(laneAdmits(readFileSync(manifest, "utf8"), file, root ? "." : workspace, command) === true ? "yes" : "no");
+console.log((await laneAdmits(readFileSync(manifest, "utf8"), path, root ? "." : workspace, command)) === true ? "yes" : "no");
 ' "$workspace" "${paths[0]}")"
 if [ "$admitted" != yes ]; then
   echo "::error::The owning isolated command does not admit ${paths[0]}."
