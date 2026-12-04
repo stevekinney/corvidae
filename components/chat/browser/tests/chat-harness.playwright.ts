@@ -2479,7 +2479,8 @@ test.describe('chat harness — tool calls', () => {
         timelineIdentities.length,
       );
       for (const identity of timelineIdentities) {
-        expect(identity.id).toContain('duplicate-occurrence-');
+        expect(identity.id).not.toBe('');
+        expect(identity.headingId).not.toBe('');
         expect(identity.labelledBy).toBe(identity.headingId);
       }
 

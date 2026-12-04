@@ -149,7 +149,7 @@ jobs:
       selection: ${{ steps.selection.outputs.selection }}
     steps:
       # Only a named standalone capture needs the repository to plan: an unfiltered capture keeps its
-      # six shards and a paired call keeps its one.
+      # full shard matrix and a paired call keeps its one.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: ${{ inputs.specification != '' && inputs.base_ref == '' }}
         with:
@@ -217,13 +217,13 @@ jobs:
             echo 'shards=[1]' >> "$GITHUB_OUTPUT"
           elif [[ -n "$CAPTURE_SPECIFICATION" ]]; then
             # The selection step planned the one shard that holds the file. Without it there is no plan.
-            if [[ ! "$SELECTED_SHARDS" =~ ^\[[1-6]\]$ ]]; then
+            if [[ ! "$SELECTED_SHARDS" =~ ^\[([1-9]|1[0-2])\]$ ]]; then
               echo "No planned shard for specification '$CAPTURE_SPECIFICATION'" >&2
               exit 1
             fi
             echo "shards=$SELECTED_SHARDS" >> "$GITHUB_OUTPUT"
           else
-            echo 'shards=[1,2,3,4,5,6]' >> "$GITHUB_OUTPUT"
+            echo 'shards=[1,2,3,4,5,6,7,8,9,10,11,12]' >> "$GITHUB_OUTPUT"
           fi
       # An incomplete or mismatched expectation is refused before any capture runner starts, by the
       # dispatching revision's rules.
@@ -253,7 +253,7 @@ jobs:
     name: Capture ${{ matrix.scheme }} ${{ matrix.shard }}
     needs: plan
     runs-on: ubuntu-latest
-    # One shard is a sixth of one scheme: 12 to 20 minutes of capture on the sweep of 2026-11-19. The
+    # Each runner owns part of one scheme. The December 3 sweep exceeded its capture budget with six shards. The
     # capture step stops earlier than the job so the upload still runs after an overrun.
     timeout-minutes: 60
     strategy:
@@ -345,7 +345,7 @@ jobs:
             cd "$1/applications/interborough"
             export ARCHIVED_SHA="$2" CAPTURE_OUT="$GITHUB_WORKSPACE/design-review-capture$3"
             export CAPTURE_SHARD="$4"
-            arguments=(--out "$CAPTURE_OUT" --scheme "$CAPTURE_SCHEME" --data "$CAPTURE_DATA" --shard "$CAPTURE_SHARD/6")
+            arguments=(--out "$CAPTURE_OUT" --scheme "$CAPTURE_SCHEME" --data "$CAPTURE_DATA" --shard "$CAPTURE_SHARD/12")
             status=0
             if [[ -n "$CAPTURE_SPECIFICATION" ]]; then
               if [[ -n "$CAPTURE_GREP" || ! "$CAPTURE_SPECIFICATION" =~ ^[a-z0-9-]+\.spec\.ts$ ]]; then
@@ -426,12 +426,16 @@ jobs:
           if (import.meta.main) {
             const { captureDesignReview, hostEnvironment, inProcessGroup, parseArguments } =
               await import('./scripts/design-review-capture.ts');
+            const { SHARD_COUNT } = await import('./scripts/design-review-shards.ts');
             const { CAPTURE_SPECIFICATION: name, CAPTURE_GREP: grep, CAPTURE_SCHEME: scheme,
               CAPTURE_DATA: data, CAPTURE_SHARD: index, CAPTURE_OUT: out,
               ARCHIVED_SHA: sha } = process.env;
             const unsharded = ['--out', out, '--scheme', scheme, '--data', data];
             const plan = parseArguments(unsharded);
-            const shard = index ? parseArguments([...unsharded, '--shard', `${index}/6`]) : undefined;
+            // A named archival capture uses the source revision's planner and its shard count.
+            const shard = index
+              ? parseArguments([...unsharded, '--shard', `${index}/${SHARD_COUNT}`])
+              : undefined;
             if (typeof plan === 'string' || typeof shard === 'string') {
               throw new Error(`Cannot resolve capture shard: ${plan} ${shard}`);
             }
@@ -629,7 +633,7 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         if: ${{ inputs.base_ref == '' && inputs.specification == '' }}
         with:
-          pattern: design-review-capture-${{ github.run_id }}-{light,dark}-[1-6]${{ inputs.artifact_suffix }}
+          pattern: design-review-capture-${{ github.run_id }}-{light,dark}-[0-9]*${{ inputs.artifact_suffix }}
           path: shards
       - name: Merge
         working-directory: applications/interborough
@@ -639,7 +643,7 @@ jobs:
           CAPTURE_DATA: ${{ inputs.data }}
           CAPTURE_REF: ${{ inputs.ref || github.sha }}
           CAPTURE_EXPECTATION: ${{ inputs.expectation }}
-          SHARD_COUNT: '6'
+          SHARD_COUNT: '12'
           CAPTURE_SPECIFICATION: ${{ inputs.specification }}
           CAPTURE_CASE: ${{ inputs.case }}
           PLANNED_SHARDS: ${{ needs.plan.outputs.shards }}

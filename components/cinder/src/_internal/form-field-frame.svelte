@@ -18,6 +18,7 @@
     id,
     label,
     labelVisible = true,
+    labelAsCaption = false,
     description,
     descriptionAction,
     warning,
@@ -56,6 +57,7 @@
     id: string;
     label?: string | undefined;
     labelVisible?: boolean | undefined;
+    labelAsCaption?: boolean | undefined;
     description?: string | undefined;
     /** Rendered after the helper text inside the same paragraph, so it joins `aria-describedby`: a quiet link such as "Where do I get one?". Shown only with `description`. */
     descriptionAction?: Snippet | undefined;
@@ -170,9 +172,10 @@
   data-cinder-managed-by={managed?.by || undefined}
 >
   {#snippet labelElement()}
-    <label
+    <svelte:element
+      this={labelAsCaption ? 'span' : 'label'}
       id={labelId}
-      for={id}
+      for={labelAsCaption ? undefined : id}
       class={classNames('cinder-form-field__label', labelClass, !labelVisible && 'cinder-sr-only')}
       data-disabled={disabled || undefined}
     >
@@ -182,7 +185,7 @@
       {:else if optional}
         <span class="cinder-_optional-marker">Optional</span>
       {/if}
-    </label>
+    </svelte:element>
   {/snippet}
   {#if label}
     {#if labelSuffix}

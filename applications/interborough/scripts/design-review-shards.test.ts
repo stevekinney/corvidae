@@ -90,6 +90,13 @@ describe('the workflow', () => {
     'utf8',
   );
 
+  test('resolves the named capture shard with the archived source planner’s count', () => {
+    expect(workflow).toContain(
+      "const { SHARD_COUNT } = await import('./scripts/design-review-shards.ts')",
+    );
+    expect(workflow).toContain("'--shard', `${index}/${SHARD_COUNT}`");
+  });
+
   test('runs exactly the shards the plan makes, for each scheme, and merges them', () => {
     const listed = /shards=\[(\d+(?:,\d+)+)\]/
       .exec(workflow)?.[1]

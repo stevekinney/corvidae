@@ -406,7 +406,7 @@ describe('ScheduleBuilder', () => {
       ).toEqual(expect.arrayContaining(['UTC\u22126', 'UTC\u22128', 'UTC\u22127', 'UTC±0']));
     });
 
-    test('the footer counts every zone and tells the person to type', async () => {
+    test('one footer counts every zone and tells the person to type', async () => {
       const { container } = render(ScheduleBuilder, {
         value: { cron: '0 9 * * *', timeZone: 'America/Chicago' },
       });
@@ -415,6 +415,7 @@ describe('ScheduleBuilder', () => {
       expect(
         document.body.querySelector('.cinder-schedule-builder__time-zone-footer')?.textContent,
       ).toBe(`Showing 5 of ${total} zones. Type to narrow.`);
+      expect(document.body.querySelector('[data-testid="combobox-cap-note"]')).toBeNull();
     });
 
     test('the footer drops its advice once every match is listed', async () => {

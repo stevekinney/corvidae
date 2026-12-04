@@ -32,7 +32,7 @@
  * whose files are intact and runs only the rest; product failures stay failed.
  *
  * `--shard` captures one shard of the specifications the other flags chose (`design-review-shards.ts`
- * plans them by weight, whole files each), so a runner takes a sixth of a sweep; the workflow runs
+ * plans them by weight, whole files each), so a runner takes one shard of a sweep; the workflow runs
  * each scheme's shards in parallel and merges them (`design-review-merge.ts`). A shard the filter
  * does not reach exits 0 with nothing captured, since only the merge sees the whole run.
  *

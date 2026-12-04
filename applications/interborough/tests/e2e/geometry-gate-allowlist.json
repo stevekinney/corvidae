@@ -1225,13 +1225,6 @@
     "subject": "a.cinder-button[size=extra-small] and button"
   },
   {
-    "route": "/runs/:run",
-    "width": 1280,
-    "pointer": "fine",
-    "rule": "control-height-mismatch",
-    "subject": "button.cinder-button[size=extra-small] and button.cinder-collapsible__trigger"
-  },
-  {
     "route": "/schedules",
     "width": 1280,
     "pointer": "fine",
@@ -1740,7 +1733,7 @@
     "width": 1280,
     "pointer": "fine",
     "rule": "row-text-off-line",
-    "subject": "label.cinder-form-field__label and button.cinder-button[size=small]"
+    "subject": "span.cinder-form-field__label and button.cinder-button[size=small]"
   },
   {
     "route": "/settings/data-and-retention",

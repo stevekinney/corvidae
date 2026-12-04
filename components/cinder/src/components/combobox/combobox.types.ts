@@ -157,6 +157,11 @@ export type ComboboxProps<T extends string = string, AllowCustom extends boolean
   required?: boolean;
   /** Hard cap on visible filtered options. Default 200. */
   maxVisibleOptions?: number;
+  /**
+   * Whether to draw the default result-cap note. Set to false when a custom footer reports the cap.
+   * @default true
+   */
+  capNoteVisible?: boolean;
   /** Allow committing typed text that is not present in `options`. */
   customValueAllowed?: AllowCustom;
   /**
