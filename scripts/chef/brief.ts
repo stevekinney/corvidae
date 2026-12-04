@@ -104,11 +104,11 @@ import {
 export { UsageError };
 
 /**
- * The push rule (COR-2464): a restart that strands a worker must leave its commits on the remote.
- * The agent definitions restate its key phrase, and `brief.test.ts` pins both.
+ * Candidate publication (COR-2595): retain local commits through focused checks, then publish one
+ * reviewable candidate. A coordinator can request a separately named recovery checkpoint.
  */
 export const pushRule =
-  'after every commit, push your own branch to origin (`git push origin HEAD:<your branch>`), never to `main`, and do not wait for the focused checks before that push (they still gate ready-for-review); run the revert check before each push. After the final push run `bun scripts/chef/targeted-run.ts --dry-run --json` once per batch and include its plan and the exact candidate SHA in the ready-for-review receipt. The coordinator decides whether to dispatch discretionary CI.';
+  'commit each issue locally. After focused checks pass, run `bun scripts/chef/revert-check.ts` and push one ordinary branch candidate per stable batch or correction round, never to `main`. The existing dispatcher handles final required provider verification once. Only an explicit owner or coordinator request may publish a remote recovery checkpoint as `steve/recovery/<first-issue>/<full-head-sha>`; record that exact ref and the current check status in the handoff, and open no pull request or targeted run for it. Ordinary interrupts preserve the existing local-worktree recovery procedure.';
 
 /**
  * The delivery shape, stated once: every brief carries this sentence, and no other worker-facing
@@ -848,7 +848,7 @@ function filesAndRules(
 
 /**
  * One brief for a batch of consecutive issues in one area, in dependency order. The worker commits
- * once per issue and pushes once, so the batch gets one CI run, one review and one merge. Each
+ * once per issue and publishes one stable candidate, so the batch gets one CI run, one review and one merge. Each
  * issue keeps its own heading, execution brief, criteria, blockers and claim; the files,
  * verification and charter rules follow once.
  */
@@ -861,7 +861,7 @@ export function renderBatchBrief(
     '',
     `Model: ${options.model} (use another only with a stated reason). One fresh session for this batch; it ends when the batch merges.`,
     '',
-    "Implement the issues in the order below, in one worktree on one branch. Commit once per issue, in this order, naming the issue in each commit message, and push once at the end; the batch gets one CI run, one review and one merge. A native dependency remains open until actual completion evidence exists; ordering or a commit alone does not clear it. Report each issue's acceptance criteria separately, under its own heading.",
+    "Implement the issues in the order below, in one worktree on one branch. Commit once per issue, in this order, naming the issue in each commit message. After focused checks pass and the revert check is clean, publish one stable candidate for the batch; the batch gets one CI run, one review and one merge. A native dependency remains open until actual completion evidence exists; ordering or a commit alone does not clear it. Report each issue's acceptance criteria separately, under its own heading.",
     '',
   ];
   for (const entry of issues)
