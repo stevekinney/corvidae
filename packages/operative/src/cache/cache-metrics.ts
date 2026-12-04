@@ -10,10 +10,9 @@ import {
   readBackendDescriptors,
   withBackendDescriptors,
 } from '../providers/backend-descriptor-attachment';
-import type { GenerateContext, GenerateFunction } from '../types';
-import { conversationHashKey } from './cache-keys';
-import type { CacheKeyFunction, CacheMetrics, CacheOptions } from './types';
-import { withCache } from './with-cache';
+import type { GenerateContext, GenerateFunction, TokenUsage } from '../types';
+import type { CacheMetrics, CacheOptions } from './types';
+import { resolveKeyStrategy, withCache } from './with-cache';
 
 /** Options for `withCacheMetrics`, extending `CacheOptions` with an optional model for cost estimation. */
 export type CacheMetricsOptions = CacheOptions & {
@@ -25,14 +24,6 @@ export type CacheMetricsOptions = CacheOptions & {
    */
   pricing?: CostEstimationOptions | undefined;
 };
-
-/** Resolves the key strategy option to a concrete key function. */
-function resolveKeyStrategy(strategy: CacheOptions['keyStrategy']): CacheKeyFunction {
-  if (typeof strategy === 'function') return strategy;
-  // 'last-message' and 'conversation-hash' both use conversationHashKey as a safe default
-  // since we only need key identity (same key = same call), not the exact strategy
-  return conversationHashKey;
-}
 
 /**
  * Wraps a `GenerateFunction` with caching and accumulates performance metrics.
@@ -60,14 +51,14 @@ export function withCacheMetrics(
   // After the await resolves, we check if this call's key is in the set.
   // Keys are unique per-context, so concurrent calls with different contexts
   // won't interfere with each other.
-  const pendingHitKeys = new Set<string>();
-  const keyFn = resolveKeyStrategy(options.keyStrategy);
+  const pendingHitKeys = new Map<string, TokenUsage | undefined>();
+  const { keyFn } = resolveKeyStrategy(options.keyStrategy);
 
   const cachedGenerate = withCache(generate, {
     ...rest,
     onHit: (event) => {
       hits++;
-      pendingHitKeys.add(event.key);
+      pendingHitKeys.set(event.key, event.usage);
       onHit?.(event);
     },
     onMiss: (event) => {
@@ -80,15 +71,18 @@ export function withCacheMetrics(
   const trackedGenerate: GenerateFunction = async (context: GenerateContext) => {
     const response = await cachedGenerate(context);
     const myKey = `${options.namespace ?? 'llm-cache:'}${keyFn(context)}`;
-    const wasHit = pendingHitKeys.delete(myKey);
+    const wasHit = pendingHitKeys.has(myKey);
+    // A hit's response carries no usage; what it saved is the stored response's.
+    const savedUsage = pendingHitKeys.get(myKey);
+    pendingHitKeys.delete(myKey);
 
-    if (wasHit && response.usage) {
-      const saved = response.usage.prompt + response.usage.completion;
+    if (wasHit && savedUsage) {
+      const saved = savedUsage.prompt + savedUsage.completion;
       totalSavedTokens += saved;
 
       if (model) {
         try {
-          const cost = estimateCost(response.usage, model, pricing);
+          const cost = estimateCost(savedUsage, model, pricing);
           estimatedSavedCost += cost.totalCost;
         } catch {
           // A model with no price — skip cost estimation

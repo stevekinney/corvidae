@@ -6,7 +6,11 @@ import {
 import type { JSONValue, ToolCall } from 'armorer/protocol';
 import { Conversation, materializeToolCalls } from 'conversationalist';
 
-import { GuardrailTripwireError, reclassifyToolError } from './errors';
+import {
+  GuardrailTripwireError,
+  InvalidToolCallIdentifierError,
+  reclassifyToolError,
+} from './errors';
 import {
   RunErrorEvent,
   StepAbortedEvent,
@@ -99,6 +103,38 @@ function skippedCallResult(call: ToolCall): ToolExecutionResult {
   };
 }
 
+/**
+ * The first problem with the ids of a step's tool calls, or `undefined` when each is non-empty,
+ * unique within the response and new to the conversation. The conversation pairs a result row with
+ * its call by id and rejects a second call with the same id.
+ */
+function invalidToolCallIdentifier(
+  calls: readonly ToolCall[],
+  conversation: Conversation,
+  step: number,
+): InvalidToolCallIdentifierError | undefined {
+  const earlier = new Set<string>();
+  for (const message of conversation.getMessages({ includeHidden: true })) {
+    if (message.toolCall !== undefined) earlier.add(message.toolCall.id);
+  }
+  const inResponse = new Set<string>();
+  for (const call of calls) {
+    const problem =
+      call.id === ''
+        ? 'empty'
+        : inResponse.has(call.id)
+          ? 'repeated-in-response'
+          : earlier.has(call.id)
+            ? 'repeated-from-earlier-step'
+            : undefined;
+    if (problem !== undefined) {
+      return new InvalidToolCallIdentifierError({ step, problem, toolCallId: call.id });
+    }
+    inResponse.add(call.id);
+  }
+  return undefined;
+}
+
 export interface ToolExecutionResultSet {
   materializedToolCalls: ToolCall[];
   results: ToolExecutionResult[];
@@ -161,6 +197,13 @@ export async function executeTools(
 
   if (toolCallInputs.length > 0) {
     materializedToolCalls = materializeToolCalls(toolCallInputs);
+    // LOOP-3: refuse an id set the conversation cannot hold before anything is appended or run,
+    // so a bad id fails the run with its usage instead of rejecting the run's result.
+    const invalidIdentifier = invalidToolCallIdentifier(materializedToolCalls, conversation, step);
+    if (invalidIdentifier !== undefined) {
+      emitter?.dispatch(new RunErrorEvent(step, invalidIdentifier, 'output'));
+      return { kind: 'error', error: invalidIdentifier, errorKind: 'output' };
+    }
     const assistantMessageId = assistantMessageIdentifier(deps.runId, step);
     const callRowIds = toolCallMessageIdentifiers(
       assistantMessageId,

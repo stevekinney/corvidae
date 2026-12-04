@@ -23,7 +23,7 @@ export async function runRuntimeSmoke(outbound?: typeof globalThis.fetch): Promi
           body: JSON.stringify(params),
         });
         return {
-          candidates: [{ content: { parts: [{ text: 'portable' }] } }],
+          candidates: [{ content: { parts: [{ text: 'portable' }] }, finishReason: 'STOP' }],
           usageMetadata: { promptTokenCount: 1, candidatesTokenCount: 1, totalTokenCount: 2 },
         };
       },

@@ -129,7 +129,7 @@ export function fakeProvider(reply: string) {
     },
     models: {
       generateContent: async () => ({
-        candidates: [{ content: { parts: [{ text: reply }] } }],
+        candidates: [{ content: { parts: [{ text: reply }] }, finishReason: 'STOP' }],
         usageMetadata: { promptTokenCount: 3, candidatesTokenCount: 5, totalTokenCount: 8 },
       }),
     },

@@ -128,8 +128,10 @@ export interface OpenAIClient {
 export interface OpenAIChatCompletion {
   /** The completion identifier. */
   id?: string | undefined;
-  /** The generated choices; Operative reads the first. */
-  choices: Array<{
+  /** An error the endpoint returned in a 200 body, in place of a completion. */
+  error?: { message?: string | undefined; code?: number | string | undefined } | undefined;
+  /** The generated choices; Operative reads the first. A 200 body that carries an `error` has none. */
+  choices?: Array<{
     message: {
       content?: (string | null) | undefined;
       /** The model's refusal text; model output, kept in metadata. */
@@ -190,6 +192,8 @@ export interface OpenAIProviderOptions extends BaseProviderOptions {
 export interface OpenAIChatCompletionChunk {
   /** The completion identifier every chunk of one stream shares. */
   id?: string | undefined;
+  /** An error a gateway puts in a chunk; the SDK throws it, a proxy may pass it through. */
+  error?: { message?: string | undefined; code?: number | string | undefined } | undefined;
   /** The choice deltas this chunk carries; Operative reads the first. */
   choices: Array<{
     delta: {
@@ -206,6 +210,8 @@ export interface OpenAIChatCompletionChunk {
             id?: string;
             type?: 'function' | 'custom';
             function?: { name?: string; arguments?: string };
+            /** A custom tool call's payload; unmapped, so a stream carrying it fails typed. */
+            custom?: { name?: string; input?: string };
           }>
         | undefined;
     };

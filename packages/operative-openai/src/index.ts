@@ -32,6 +32,9 @@ export { OpenAIOutputLimitError, isOpenAIOutputLimitError } from './openai-error
 export { mapOpenAIMessage, mergeAssembledField } from './openai-parts.ts';
 export type { OpenAIMessageMapping } from './openai-parts.ts';
 export { toOpenAIResponseFormat } from './openai-response-format.ts';
+export { assertChatCompletionsStop, classifyChatCompletionsFinishReason } from './openai-stop.ts';
+export { parseFunctionToolCalls } from './openai-tool-calls.ts';
+export type { FunctionToolCallEntry } from './openai-tool-calls.ts';
 export { toOpenAIToolChoice } from './openai-tool-choice.ts';
 export type {
   OpenAIBatch,

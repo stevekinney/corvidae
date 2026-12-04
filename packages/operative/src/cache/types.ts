@@ -7,7 +7,7 @@
 
 import type { TextValueStore } from '@lostgradient/storage';
 
-import type { GenerateContext, GenerateResponse } from '../types';
+import type { GenerateContext, GenerateResponse, TokenUsage } from '../types';
 
 /** Function that derives a cache key from a generate context. */
 export type CacheKeyFunction = (context: GenerateContext) => string;
@@ -39,6 +39,11 @@ export type CacheHitEvent = {
   key: string;
   /** Milliseconds since the entry was cached. */
   age: number;
+  /**
+   * The usage the stored response was billed, absent when it had none. The hit's own response
+   * carries no usage, so this is what the hit saved.
+   */
+  usage?: TokenUsage | undefined;
 };
 
 /** Event dispatched when no cached response is found. */

@@ -148,6 +148,7 @@ export {
   ElicitationDeniedError,
   GeneratedMediaNotAdmittedError,
   GuardrailTripwireError,
+  InvalidToolCallIdentifierError,
   MaximumStepsExceededError,
   MediaAdmissionError,
   NonJsonOutputError,

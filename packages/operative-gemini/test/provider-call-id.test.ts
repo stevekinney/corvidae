@@ -44,11 +44,15 @@ async function providerCalls(kind: 'generate' | 'stream') {
   ];
   const context = { conversation: new Conversation(), step: 0, toolbox: createToolbox([]) };
   if (kind === 'generate') {
-    const client = createMockGeminiModel([{ candidates: [{ content: { parts } }] }]);
+    const client = createMockGeminiModel([
+      { candidates: [{ content: { parts }, finishReason: 'STOP' }] },
+    ]);
     const response = await createGeminiProvider({ model: 'gemini-pro', client })(context);
     return response.toolCalls;
   }
-  const client = createMockGeminiStreamingModel([[{ candidates: [{ content: { parts } }] }]]);
+  const client = createMockGeminiStreamingModel([
+    [{ candidates: [{ content: { parts }, finishReason: 'STOP' }] }],
+  ]);
   const response = await createGeminiProviderStream({ model: 'gemini-pro', client })({
     ...context,
     streaming: { update: () => undefined, messageId: 'message-1' },

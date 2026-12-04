@@ -38,6 +38,7 @@ import {
   buildAnthropicMessageRequest,
   resolveAnthropicStepEffort,
 } from './anthropic-shared.ts';
+import { assertAnthropicStop } from './anthropic-stop.ts';
 import type { AnthropicProviderOptions, AnthropicStreamingClient } from './anthropic-types.ts';
 
 /**
@@ -168,10 +169,22 @@ async function consumeAnthropicStream(
     sequences: new Map(),
     violation: undefined,
     openBlocks: new Map(),
+    stopReason: undefined,
   };
-  for await (const event of stream) {
-    if (signal?.aborted) break;
-    handleAnthropicStreamEvent(event, state, streaming);
+  try {
+    for await (const event of stream) {
+      if (signal?.aborted) break;
+      handleAnthropicStreamEvent(event, state, streaming);
+    }
+  } catch (error) {
+    // An SSE `error` event or a dropped connection after `message_start` still bills what the
+    // stream had reported, so the failure carries it.
+    if (error instanceof ProviderError) throw error;
+    throw new ProviderError({
+      provider: 'anthropic',
+      cause: error,
+      usage: buildStreamUsage(state),
+    });
   }
   const usage = buildStreamUsage(state);
   // An unlisted block or delta is the model's output the adapter cannot map. It fails the response
@@ -188,7 +201,18 @@ async function consumeAnthropicStream(
   // A stream that ends before a block it opened has stopped was cut off. The half block is never
   // finalized into a part and the response never completes empty: it fails typed, and is never
   // retried (a contract error). An abort ends the loop early on purpose and is not truncation.
-  const truncated = signal?.aborted ? undefined : [...state.openBlocks.entries()][0];
+  const aborted = signal?.aborted === true;
+  const assertStop = () =>
+    assertAnthropicStop({
+      stopReason: state.stopReason,
+      missing: 'no-terminal-signal',
+      usage,
+      toolCallCount: state.pendingToolCalls.size,
+    });
+  // A stop reason the stream did send is the verdict even when a block is still open: a response
+  // capped inside a tool call's JSON is the output limit, not malformed arguments.
+  if (!aborted && state.stopReason !== undefined) assertStop();
+  const truncated = aborted ? undefined : [...state.openBlocks.entries()][0];
   if (truncated !== undefined) {
     throw new ProviderContractError({
       provider: 'anthropic',
@@ -198,7 +222,9 @@ async function consumeAnthropicStream(
       usage,
     });
   }
-  const toolCalls = completeAnthropicToolCalls(state.pendingToolCalls, signal?.aborted);
+  // A stream that never sent a stop reason was cut off, and ends the same way.
+  if (!aborted && state.stopReason === undefined) assertStop();
+  const toolCalls = completeAnthropicToolCalls(state.pendingToolCalls, signal?.aborted, usage);
   const parts = [...state.parts.values()]
     .filter((entry) => entry.partIndex !== undefined)
     .toSorted((left, right) => left.partIndex! - right.partIndex!)
@@ -238,6 +264,8 @@ type StreamState = {
   violation: { blockType: string; position: number } | undefined;
   /** Provider block index to type, for every block that has started and not yet stopped. */
   openBlocks: Map<number, string>;
+  /** The `stop_reason` a `message_delta` carried; `undefined` until one does. */
+  stopReason: string | undefined;
 };
 
 function handleAnthropicStreamEvent(
@@ -252,7 +280,16 @@ function handleAnthropicStreamEvent(
     return handleAnthropicBlockDelta(event, state, streaming);
   if (event.type === 'content_block_stop') return handleAnthropicBlockStop(event, state, streaming);
   if (event.type === 'message_delta') {
-    state.outputTokens = event.usage?.output_tokens;
+    const reported = event.usage;
+    // The counters here are cumulative: a present one replaces what `message_start` said.
+    if (reported?.output_tokens != null) state.outputTokens = reported.output_tokens;
+    if (reported?.input_tokens != null) state.inputTokens = reported.input_tokens;
+    if (reported?.cache_creation_input_tokens != null)
+      state.cacheCreationTokens = reported.cache_creation_input_tokens;
+    if (reported?.cache_read_input_tokens != null)
+      state.cacheReadTokens = reported.cache_read_input_tokens;
+    const stopReason = event.delta?.stop_reason;
+    if (stopReason !== undefined && stopReason !== null) state.stopReason = stopReason;
     return;
   }
   // `message_stop` and `ping` carry no output; any other event type is outside the table.
@@ -266,6 +303,9 @@ function handleAnthropicMessageStart(
   state: StreamState,
 ): void {
   state.inputTokens = event.message?.usage?.input_tokens;
+  // The tokens generated so far; a `message_delta` replaces them with the running total, and a
+  // stream that never sends one still reports what `message_start` said.
+  state.outputTokens = event.message?.usage?.output_tokens;
   state.cacheCreationTokens = event.message?.usage?.cache_creation_input_tokens;
   state.cacheReadTokens = event.message?.usage?.cache_read_input_tokens;
 }
@@ -442,12 +482,13 @@ function handleAnthropicJsonDelta(
 function completeAnthropicToolCalls(
   pendingCalls: Map<number, PendingToolCall>,
   aborted: boolean | undefined,
+  usage: GenerateResponse['usage'],
 ): ToolCallInput[] {
   if (aborted) return [];
   return [...pendingCalls.values()].map((pending) => ({
     id: pending.id,
     name: pending.name,
-    arguments: parseAnthropicToolArguments(pending),
+    arguments: parseAnthropicToolArguments(pending, usage),
   }));
 }
 
@@ -464,7 +505,10 @@ function buildStreamUsage(state: StreamState): GenerateResponse['usage'] {
   };
 }
 
-function parseAnthropicToolArguments(pending: PendingToolCall): unknown {
+function parseAnthropicToolArguments(
+  pending: PendingToolCall,
+  usage: GenerateResponse['usage'],
+): unknown {
   if (!pending.partialJson) return undefined;
   try {
     return JSON.parse(pending.partialJson) as unknown;
@@ -475,6 +519,7 @@ function parseAnthropicToolArguments(pending: PendingToolCall): unknown {
       toolCallId: pending.id,
       rawArguments: pending.partialJson,
       cause,
+      usage,
     });
   }
 }
