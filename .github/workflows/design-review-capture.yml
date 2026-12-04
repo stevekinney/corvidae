@@ -370,7 +370,10 @@ jobs:
           }
 
           const archiveConfiguration = 'playwright.design-review-archive.config.ts';
-          const chromiumRasterizationFlag = '--disable-gpu-rasterization';
+          const chromiumRasterizationFlags = [
+            '--disable-gpu-rasterization',
+            '--run-all-compositor-stages-before-draw',
+          ];
 
           export async function writeArchiveConfiguration(directory) {
             const { writeFile } = await import('node:fs/promises');
@@ -385,14 +388,14 @@ jobs:
                   if (project.name !== 'chromium') return project;
                   const launchOptions = project.use?.launchOptions ?? configuration.use?.launchOptions;
                   const args = launchOptions?.args ?? [];
-                  const flag = ${JSON.stringify(chromiumRasterizationFlag)};
+                  const flags = ${JSON.stringify(chromiumRasterizationFlags)};
                   return {
                     ...project,
                     use: {
                       ...project.use,
                       launchOptions: {
                         ...launchOptions,
-                        args: args.includes(flag) ? args : [...args, flag],
+                        args: [...new Set([...args, ...flags])],
                       },
                     },
                   };
