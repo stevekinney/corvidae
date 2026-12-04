@@ -733,8 +733,8 @@ test('requires every shared interface path to have a named witness reviewed for 
 // spawn-free: committed sources and the registry are supplied as archived Git observations.
 test('admits the independently reviewed Quick settings overlay witness and refuses an incomplete receipt', async () => {
   const comparison = withComparisonArtifacts();
-  const quickSettings = 'applications/interborough/src/app/shell/quick-settings.svelte';
-  const settingsCopy = 'applications/interborough/src/app/copy/settings.ts';
+  const quickSettings = 'applications/interborough/src/application/shell/quick-settings.svelte';
+  const settingsCopy = 'applications/interborough/src/application/copy/settings.ts';
   const witness = 'applications/interborough/tests/e2e/shell-chrome.spec.ts';
   const paths = [quickSettings, settingsCopy];
   const before = "export const QUICK_SETTINGS_COPY = { trigger: 'Quick settings' };";
@@ -877,7 +877,7 @@ test('admits the independently reviewed Quick settings overlay witness and refus
     });
     expect(await comparison.check(paths, overrides)).toContain('does not prove both schemes');
 
-    const topbar = 'applications/interborough/src/app/shell/topbar.svelte';
+    const topbar = 'applications/interborough/src/application/shell/topbar.svelte';
     const other = 'applications/interborough/tests/e2e/hooks.spec.ts';
     const widePaths = [...paths, topbar];
     const wideOverrides = {

@@ -832,8 +832,8 @@ function visualCaptureSpecs(context: EvidenceContext): string[] {
   return [...registeredCaptures(context.read(captureProducer), context.paths).keys()].toSorted();
 }
 
-const QUICK_SETTINGS = 'applications/interborough/src/app/shell/quick-settings.svelte';
-const SETTINGS_COPY = 'applications/interborough/src/app/copy/settings.ts';
+const QUICK_SETTINGS = 'applications/interborough/src/application/shell/quick-settings.svelte';
+const SETTINGS_COPY = 'applications/interborough/src/application/copy/settings.ts';
 const QUICK_SETTINGS_WITNESS = 'applications/interborough/tests/e2e/shell-chrome.spec.ts';
 const QUICK_SETTINGS_TRIGGER_BEFORE = `    <Button
       variant="ghost"

@@ -221,6 +221,7 @@ export function captureScope(
     data,
     chromiumRasterizationFlag: '--disable-gpu-rasterization',
   });
+  const colorSchemes: Array<'light' | 'dark'> = scheme === 'both' ? ['light', 'dark'] : [scheme];
   return {
     beforeSha: base,
     afterSha: head,
@@ -231,12 +232,8 @@ export function captureScope(
     scheme,
     data,
     renders: {
-      before: (scheme === 'both' ? ['light', 'dark'] : [scheme]).map((colorScheme) =>
-        receipt(base, colorScheme),
-      ),
-      after: (scheme === 'both' ? ['light', 'dark'] : [scheme]).map((colorScheme) =>
-        receipt(head, colorScheme),
-      ),
+      before: colorSchemes.map((colorScheme) => receipt(base, colorScheme)),
+      after: colorSchemes.map((colorScheme) => receipt(head, colorScheme)),
     },
   };
 }

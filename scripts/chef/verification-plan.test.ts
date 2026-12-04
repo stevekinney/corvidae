@@ -897,10 +897,10 @@ test.each([
 });
 
 test('uses the registered shell witness only for the independently reviewed Quick settings overlay', () => {
-  const quickSettings = 'applications/interborough/src/app/shell/quick-settings.svelte';
-  const settingsCopy = 'applications/interborough/src/app/copy/settings.ts';
+  const quickSettings = 'applications/interborough/src/application/shell/quick-settings.svelte';
+  const settingsCopy = 'applications/interborough/src/application/copy/settings.ts';
   const shellChrome = 'applications/interborough/tests/e2e/shell-chrome.spec.ts';
-  const otherShell = 'applications/interborough/src/app/shell/topbar.svelte';
+  const otherShell = 'applications/interborough/src/application/shell/topbar.svelte';
   const otherCapture = 'applications/interborough/tests/e2e/hooks.spec.ts';
   const before = "export const QUICK_SETTINGS_COPY = { trigger: 'Quick settings' };";
   const after =
