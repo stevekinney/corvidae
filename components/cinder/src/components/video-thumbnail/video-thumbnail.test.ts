@@ -457,6 +457,23 @@ describe('VideoThumbnail previewOnHover', () => {
     expect(calls).toEqual([]);
   });
 
+  test('enabling reduced motion stops a running preview at its poster frame', async () => {
+    const { container } = renderStandalone({ previewOnHover: true, posterTime: 3 });
+    const media = videoOf(container);
+    const calls = recordPlayback(media);
+    Object.defineProperty(media, 'paused', {
+      configurable: true,
+      get: () => calls.at(-1) !== 'play',
+    });
+    const root = wrapperOf(container);
+    await fireEvent(root, new Event('pointerenter'));
+    media.currentTime = 20;
+    applyReducedMotionPreference(document.documentElement, 'on');
+    flushSync();
+    expect(calls).toEqual(['play', 'pause']);
+    expect(media.currentTime).toBe(3);
+  });
+
   test('under the system reduced-motion query it never calls play', async () => {
     const original = window.matchMedia;
     const list = original.call(window, '');
@@ -570,12 +587,23 @@ describe('VideoThumbnail touch and the preview host', () => {
     return { calls: recordPlayback(videoOf(container)), root: wrapperOf(container) };
   }
 
-  test('touch never starts the preview, but focus still does', async () => {
-    const { calls, root } = renderPreviewing();
-    await fireEvent(root, pointer('pointerenter', 'touch'));
-    expect(calls).toEqual([]);
-    await fireEvent(root, new Event('focusin'));
-    expect(calls).toEqual(['play']);
+  test.each(['a', 'button'])('touch and its resulting focus do not play inside %s', async (tag) => {
+    const host = document.createElement(tag);
+    if (tag === 'a') host.setAttribute('href', '/recordings/intro');
+    const calls = mountInside(host);
+    try {
+      await fireEvent(host, pointer('pointerenter', 'touch'));
+      await fireEvent(host, pointer('pointerdown', 'touch'));
+      await fireEvent(host, new FocusEvent('focusin'));
+      await fireEvent(host, new FocusEvent('focusout'));
+      expect(calls).toEqual([]);
+
+      await fireEvent(document.body, new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }));
+      await fireEvent(host, new FocusEvent('focusin'));
+      expect(calls).toEqual(['play']);
+    } finally {
+      host.remove();
+    }
   });
 
   test.each(['mouse', 'pen'])('a %s pointer starts the preview', async (pointerType) => {
