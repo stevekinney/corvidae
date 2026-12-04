@@ -687,11 +687,13 @@
   label: string,
   description?: string,
   labelVisible = true,
+  useRowLabel = false,
 )}
   <SchemaFormSecret
     {id}
     {label}
     {labelVisible}
+    {useRowLabel}
     {description}
     error={fieldError(field)}
     required={mustHaveText(field)}
@@ -803,9 +805,9 @@
   {/if}
 {/snippet}
 
-{#snippet settingControl(field: SchemaFormField, id: string)}
+{#snippet settingControl(field: SchemaFormField, id: string, useRowLabel = false)}
   {#if field.kind === 'secret'}
-    {@render secretControl(field, id, rowLabel(field), undefined, false)}
+    {@render secretControl(field, id, rowLabel(field), undefined, false, useRowLabel)}
   {:else if field.kind === 'string'}
     <Input
       {id}
@@ -825,7 +827,7 @@
   {:else if field.kind === 'enum'}
     <Select
       {id}
-      label={rowLabel(field)}
+      {...useRowLabel ? {} : { label: rowLabel(field) }}
       labelVisible={false}
       required={mustHaveText(field)}
       disabled={frozen}
@@ -835,7 +837,7 @@
       onblur={() => formState.validateTouchedField(field)}
     />
   {:else if field.kind === 'boolean' && field.nullable}
-    {@render triStateControl(field, id, rowLabel(field), false)}
+    {@render triStateControl(field, useRowLabel ? `${id}-segments` : id, rowLabel(field), false)}
   {:else if field.kind === 'boolean'}
     <Toggle
       {id}
@@ -970,7 +972,7 @@
             {@render settingControl(lone, id)}
           </SchemaFormNamedControl>
         {:else if inline}
-          {@render settingControl(field, id)}
+          {@render settingControl(field, id, true)}
         {/if}
       {/snippet}
       {#snippet disclosure()}

@@ -152,3 +152,16 @@ test('approves and denies browser consent on D1 under workerd with GitHub stubbe
     expect(requests.every((value) => value.startsWith('https://'))).toBe(true);
   });
 });
+
+test('records when an API key was last used on D1 under workerd', async () => {
+  const outboundService = async () => new Response('Not Found', { status: 404 });
+  await withWorker({ entry, d1Databases: ['DB'], outboundService }, async ({ dispatchFetch }) => {
+    const response = await dispatchFetch(`${origin}/keys/last-use`);
+    expect(await response.json()).toEqual({
+      before: null,
+      verified: true,
+      after: 1_000,
+      afterRevoke: null,
+    });
+  });
+});

@@ -20,11 +20,11 @@
 
 import type { ProfileDefinition } from '@lostgradient/cinder/tokens/runtime';
 
-export const MAX_CSS_VALUE_LENGTH = 4096;
+const MAX_CSS_VALUE_LENGTH = 4096;
 const MAX_DEPTH = 8;
 const MAX_TOKENS = 256;
 
-export type CssValueKind = 'color' | 'dimension' | 'duration' | 'number' | 'other';
+type CssValueKind = 'color' | 'dimension' | 'duration' | 'number' | 'other';
 
 export type CssValueContract = {
   kind: CssValueKind;
@@ -85,7 +85,7 @@ export function contractFor(
 }
 
 /** `CSS.supports` when the platform has it. */
-export function platformSupports(): SupportsFunction | null {
+function platformSupports(): SupportsFunction | null {
   const css = (globalThis as { CSS?: { supports?: (property: string, value: string) => boolean } })
     .CSS;
   return typeof css?.supports === 'function'

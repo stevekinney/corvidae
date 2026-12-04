@@ -1,33 +1,30 @@
 /**
- * Type-equality tests proving the per-directory migration did not drift the
- * public-facing Breadcrumbs prop surface. These are compile-time-only — Bun runs
- * them via `bun test`, but the assertions are purely TypeScript `Equals<>`
- * checks.
- *
- * If either assertion fails, the migrated `BreadcrumbsProps` no longer matches
- * the pre-migration snapshot recorded below.
+ * Compile-time checks for the public-facing Breadcrumbs props and item options.
  */
 
 import { expect, test } from 'bun:test';
 import type { ComponentProps, Snippet } from 'svelte';
 
 import Breadcrumbs from './breadcrumbs.svelte';
-import type { BreadcrumbsProps } from './breadcrumbs.types.ts';
+import type {
+  BreadcrumbItem,
+  BreadcrumbsProps,
+  BreadcrumbsSchemaProps,
+} from './breadcrumbs.types.ts';
 
-// --- Snapshot of the pre-migration BreadcrumbsProps shape -----------------------------
-// Copied verbatim from the original module-script types in `src/components/breadcrumbs.svelte`
-// at the start of the migration. This anchors the public surface so future
-// refactors must explicitly update both the migrated type AND this snapshot.
+// Snapshot of the public props covered by this test.
 
 type _SnapshotBreadcrumbItem = {
   label: string;
   href?: string;
+  monospace?: boolean;
 };
 
 type SnapshotBreadcrumbsProps = {
   items: _SnapshotBreadcrumbItem[];
   separator?: Snippet | string;
   label?: string;
+  phoneLayout?: 'inline' | 'stacked';
   class?: string;
 };
 
@@ -46,6 +43,15 @@ type Assignable<A, B> = A extends B ? true : false;
 const aliasAssignableForward: Assignable<BreadcrumbsProps, SnapshotBreadcrumbsProps> = true;
 const aliasAssignableBackward: Assignable<SnapshotBreadcrumbsProps, BreadcrumbsProps> = true;
 
+const phoneLayoutMatches: Assignable<
+  [BreadcrumbsProps['phoneLayout'], BreadcrumbsSchemaProps['phoneLayout']],
+  [SnapshotBreadcrumbsProps['phoneLayout'], SnapshotBreadcrumbsProps['phoneLayout']]
+> = true;
+const monospaceMatches: Assignable<
+  BreadcrumbItem['monospace'],
+  _SnapshotBreadcrumbItem['monospace']
+> = true;
+
 // 2. Every snapshot-shaped prop set is accepted by the migrated component.
 //    This is the consumer-facing guarantee: code that used to compile against
 //    pre-migration Breadcrumbs still compiles. We use one-way assignability here
@@ -57,8 +63,10 @@ const componentAcceptsSnapshot: Assignable<
   ComponentProps<typeof Breadcrumbs>
 > = true;
 
-test('Breadcrumbs public prop surface unchanged after migration', () => {
+test('Breadcrumbs accepts its public prop snapshot', () => {
   expect(aliasAssignableForward).toBe(true);
   expect(aliasAssignableBackward).toBe(true);
   expect(componentAcceptsSnapshot).toBe(true);
+  expect(phoneLayoutMatches).toBe(true);
+  expect(monospaceMatches).toBe(true);
 });

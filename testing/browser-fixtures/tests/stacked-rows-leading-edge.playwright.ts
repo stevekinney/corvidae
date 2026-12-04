@@ -72,10 +72,12 @@ async function tint(page: Page, rowSelector: string, hostSelector: string, textS
       if (!row || !host || !textElement) throw new Error(`no ${rowQuery}`);
       const after = getComputedStyle(host, '::after');
       const box = row.getBoundingClientRect();
-      const left = box.left + Number.parseFloat(after.left);
-      const right = box.right - Number.parseFloat(after.right);
-      const top = box.top + Number.parseFloat(after.top);
-      const bottom = box.bottom - Number.parseFloat(after.bottom);
+      // Each box edge is its inset plus its margin: an outset may be carried by either.
+      const px = (value: string) => Number.parseFloat(value);
+      const left = box.left + px(after.left) + px(after.marginLeft);
+      const right = box.right - px(after.right) - px(after.marginRight);
+      const top = box.top + px(after.top) + px(after.marginTop);
+      const bottom = box.bottom - px(after.bottom) - px(after.marginBottom);
       const middle = (top + bottom) / 2;
       const hit = document.elementFromPoint(left + 1, middle);
       const hitsRow = hit !== null && (hit === row || hit === host || row.contains(hit));

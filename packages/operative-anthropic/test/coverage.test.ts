@@ -129,10 +129,12 @@ describe('Anthropic provider coverage', () => {
       anthropicNoUsageResponse,
       {
         content: [{ type: 'text' }],
+        stop_reason: 'end_turn',
         usage: { input_tokens: 3 },
       },
       {
         content: [{ type: 'text', text: 'No cache activity.' }],
+        stop_reason: 'end_turn',
         // A real Anthropic response reports these as `null`, not merely
         // omitted, when there was no cache activity — see
         // `buildAnthropicUsage`'s doc comment.
@@ -214,7 +216,11 @@ describe('Anthropic provider coverage', () => {
       anthropicStreamToolUseEvents,
       anthropicStreamMixedEvents,
       anthropicStreamEmptyEvents,
-      [{ type: 'message_start' }, { type: 'message_delta' }, { type: 'message_stop' }],
+      [
+        { type: 'message_start' },
+        { type: 'message_delta', delta: { stop_reason: 'end_turn' } },
+        { type: 'message_stop' },
+      ],
       anthropicStreamMultiToolEvents,
       [
         {
@@ -230,7 +236,7 @@ describe('Anthropic provider coverage', () => {
             },
           },
         },
-        { type: 'message_delta' },
+        { type: 'message_delta', delta: { stop_reason: 'end_turn' } },
         { type: 'message_stop' },
       ],
     ]);
@@ -341,6 +347,7 @@ describe('Anthropic provider coverage', () => {
         delta: { type: 'input_json_delta', partial_json: '{"sides": 2' },
       },
       { type: 'content_block_stop', index: 0 },
+      { type: 'message_delta', delta: { stop_reason: 'tool_use' } },
       { type: 'message_stop' },
     ];
     const client = createMockAnthropicStreamingClient([malformedToolUseEvents]);

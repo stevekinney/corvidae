@@ -8,41 +8,14 @@
  *
  * This script scans every `applications/playground/src/examples/**\/*.example.svelte`
  * file for raw interactive native control tags and reports them, partitioned into:
- *   - allowlisted: genuinely intentional raw controls (see ALLOWLIST below, or
- *     inline `<!-- examples-audit-allow: <reason> -->` markers)
+ *   - allowlisted: genuinely intentional raw controls (see ALLOWLIST below)
  *   - flagged: raw controls that should be swapped for a Cinder primitive
  *   - stale: allowlist entries that no longer match any raw control in the file
  *
- * Two modes:
- *   - default (report-only): prints the full inventory. Always exits 0.
- *     Intended for human review and CI audit visibility.
- *   - `--strict`: exits non-zero when any NON-allowlisted raw controls are found,
- *     OR when any stale allowlist entries are present.
- *     `--strict` runs in CI via `main-green.yaml`'s "Source audits (playground)" step, through the root `validate:playground` script.
+ * It prints the inventory and exits non-zero when a non-allowlisted raw control is found or an
+ * allowlist entry is stale. The playground's `lint` script runs it.
  *
- * Run via:
- *   bun run --filter=@cinder/playground examples:audit          (report)
- *   bun run --filter=@cinder/playground examples:audit --strict (gate)
- *
- * Model: mirrors check-platform-features.ts's report-then-strict pattern.
- *
- * ── Allowlist Mechanism ────────────────────────────────────────────────────────
- *
- * Two complementary approaches — use the one that fits best:
- *
- * 1. INLINE MARKER (preferred): place `<!-- examples-audit-allow: <reason> -->`
- *    on the SAME line as the raw control, or on the line immediately above it.
- *    The reason is self-documenting at the call site and survives line-number drift.
- *
- *      <!-- examples-audit-allow: triggerRef requires a native HTMLButtonElement -->
- *      <button bind:this={triggerElement}>…</button>
- *
- *    Or on the same line:
- *
- *      <button bind:this={triggerElement}>…</button> <!-- examples-audit-allow: triggerRef ref path -->
- *
- * 2. ALLOWLIST ARRAY (below): key by relativePath + tagName + occurrenceIndex.
- *    Use this for files where the inline marker would be awkward.
+ * To exempt a control, add an ALLOWLIST entry keyed by relativePath + tagName + occurrenceIndex.
  */
 
 import { Glob } from 'bun';
@@ -120,13 +93,9 @@ export type AllowlistEntry = {
  * native element (e.g. triggerRef with bind:this).
  *
  * Be conservative: only allowlist controls that GENUINELY cannot use a Cinder
- * primitive. Everything else stays flagged for the sweep PR.
- *
- * Alternatively, place `<!-- examples-audit-allow: <reason> -->` on the same line
- * or the line immediately above the raw control — that approach is more robust
- * than this array for long-lived exemptions.
+ * primitive.
  */
-export const ALLOWLIST: AllowlistEntry[] = [
+const ALLOWLIST: AllowlistEntry[] = [
   {
     relativePath: 'navigation-bar/basic.example.svelte',
     tagName: 'button',
@@ -508,59 +477,9 @@ export function detectAllRawControls(
   return results;
 }
 
-/**
- * Test whether a single source line contains a raw native control opening tag.
- * Returns the matched tag name, or `null` if no raw control is present.
- *
- * NOTE: only returns the FIRST match. Use `detectAllRawControls` when you need
- * all matches on a line. This function is kept for backward compatibility with
- * tests that check single-detection semantics.
- *
- * Pure — no I/O. Exported for unit tests.
- */
-export function detectRawControl(line: string): RawControlTagName | null {
-  const matches = detectAllRawControls(line);
-  return matches[0]?.tagName ?? null;
-}
-
 /** Normalize a path to forward slashes for cross-platform stability. */
 export function toPosixPath(path: string): string {
   return path.replaceAll('\\', '/');
-}
-
-// ── Inline Allow-Marker ───────────────────────────────────────────────────────
-
-/**
- * The inline allow marker syntax.
- * A line (or the line above a raw control) may contain this marker to exempt
- * ALL raw controls on that line from being flagged.
- *
- * Format: `<!-- examples-audit-allow: <reason> -->`
- * The reason is required (non-empty after trimming).
- *
- * Examples:
- *   <button bind:this={el}>…</button> <!-- examples-audit-allow: triggerRef needs native element -->
- *
- *   <!-- examples-audit-allow: forwards spread attrs from parent snippet -->
- *   <button type="button" {...attrs}>…</button>
- */
-export const INLINE_ALLOW_MARKER = /<!--\s*examples-audit-allow\s*:\s*(.+?)\s*-->/;
-
-/**
- * Returns the reason string from an inline allow marker in `line`, or `null` if
- * the marker is not present OR the reason is empty/whitespace-only.
- *
- * A whitespace-only reason is treated the same as no reason — the docs require
- * a non-empty rationale. `<!-- examples-audit-allow:    -->` returns null and
- * leaves the control flagged.
- *
- * Pure — no I/O. Exported for unit tests.
- */
-export function extractInlineAllowReason(line: string): string | null {
-  const match = INLINE_ALLOW_MARKER.exec(line);
-  if (!match) return null;
-  const reason = match[1]?.trim() ?? '';
-  return reason.length > 0 ? reason : null;
 }
 
 // ── Allowlist Key ─────────────────────────────────────────────────────────────
@@ -604,9 +523,8 @@ function sortOccurrences(items: RawControlOccurrence[]): RawControlOccurrence[] 
  * Scan all `*.example.svelte` files under `examplesDirectory` for raw native
  * controls, partitioning them into allowlisted and flagged occurrences.
  *
- * Exemption hierarchy (checked in order):
- *  1. Inline allow-marker on the control's line, or on the line immediately above.
- *  2. ALLOWLIST entry matching relativePath + tagName + occurrenceIndex.
+ * A control is exempt when an ALLOWLIST entry matches its relativePath + tagName +
+ * occurrenceIndex.
  *
  * Comment/string stripping is applied before scanning so that raw controls inside
  * HTML/Svelte comments, JS block/line comments, and JS string literals are not
@@ -651,22 +569,6 @@ export async function scan(
       const matches = detectAllRawControls(strippedLine);
       if (matches.length === 0) continue;
 
-      // Check for an inline allow-marker on this line or the line immediately above.
-      const markerOnSameLine = extractInlineAllowReason(originalLine);
-
-      // A previous-line marker only covers THIS line when it sits on its own —
-      // i.e. line N-1 carries the marker but no raw control of its own. If line
-      // N-1 also had a raw control, its marker was a SAME-LINE marker scoped to
-      // N-1 and must not bleed its exemption down onto line N.
-      const previousStrippedLine = lineIndex > 0 ? (strippedLines[lineIndex - 1] ?? '') : '';
-      const previousLineHasOwnControl =
-        lineIndex > 0 && detectAllRawControls(previousStrippedLine).length > 0;
-      const markerOnPreviousLine =
-        lineIndex > 0 && !previousLineHasOwnControl
-          ? extractInlineAllowReason(originalLines[lineIndex - 1] ?? '')
-          : null;
-      const inlineAllowReason = markerOnSameLine ?? markerOnPreviousLine;
-
       for (const { tagName, columnIndex } of matches) {
         const currentIndex = occurrenceCounts[tagName] ?? 0;
         occurrenceCounts[tagName] = currentIndex + 1;
@@ -678,12 +580,6 @@ export async function scan(
           tagName,
           lineText: originalLine.trim(),
         };
-
-        // Inline marker exempts ALL controls on the covered line(s).
-        if (inlineAllowReason !== null) {
-          allowlisted.push(occurrence);
-          continue;
-        }
 
         // Check the ALLOWLIST array.
         const key = allowlistKey(posixPath, tagName, currentIndex);
@@ -732,7 +628,7 @@ function renderOccurrenceList(occurrences: RawControlOccurrence[]): string {
  */
 export function renderReport(result: ScanResult): string {
   const total = result.allowlisted.length + result.flagged.length;
-  let report = `examples:audit — raw native control inventory\n`;
+  let report = `check-raw-native-controls — raw native control inventory\n`;
   report += `  Total raw controls found: ${total} (${result.flagged.length} flagged, ${result.allowlisted.length} allowlisted)\n\n`;
 
   if (result.flagged.length > 0) {
@@ -744,7 +640,7 @@ export function renderReport(result: ScanResult): string {
   }
 
   if (result.allowlisted.length > 0) {
-    report += `  Allowlisted (intentional — documented in ALLOWLIST or inline marker): ${result.allowlisted.length}\n`;
+    report += `  Allowlisted (intentional — documented in ALLOWLIST): ${result.allowlisted.length}\n`;
     report += renderOccurrenceList(result.allowlisted);
     report += '\n';
   }
@@ -762,58 +658,39 @@ export function renderReport(result: ScanResult): string {
 // ── Main ──────────────────────────────────────────────────────────────────────
 
 async function main(): Promise<void> {
-  const strict = process.argv.includes('--strict');
   const result = await scan(examplesRoot);
 
   process.stdout.write(renderReport(result));
 
-  if (!strict) {
-    // Report-only mode: always exit 0 regardless of flagged count.
-    // A later PR will flip strict mode on after the sweep.
-    if (result.flagged.length > 0) {
-      process.stdout.write(
-        `  (report-only) ${result.flagged.length} flagged control${result.flagged.length === 1 ? '' : 's'} above should be replaced with Cinder primitives.\n` +
-          `  Run with --strict to make this check fail on non-allowlisted raw controls.\n`,
-      );
-    }
-    if (result.staleAllowlistEntries.length > 0) {
-      process.stdout.write(
-        `  (report-only) ${result.staleAllowlistEntries.length} stale allowlist entr${result.staleAllowlistEntries.length === 1 ? 'y' : 'ies'} above — remove them from ALLOWLIST.\n`,
-      );
-    }
-    return;
-  }
-
-  // Strict mode: exit non-zero if any flagged (non-allowlisted) raw controls remain,
-  // or if any stale allowlist entries are present.
-  const strictFailures: string[] = [];
+  // Exit non-zero if any flagged (non-allowlisted) raw controls remain, or if any stale
+  // allowlist entries are present.
+  const failures: string[] = [];
 
   if (result.flagged.length > 0) {
-    strictFailures.push(
+    failures.push(
       `  ${result.flagged.length} non-allowlisted raw native control${result.flagged.length === 1 ? '' : 's'} found.\n` +
         `  Replace each with the Cinder equivalent (Button, Checkbox, Select, Textarea, Input),\n` +
-        `  or add an exemption via an inline <!-- examples-audit-allow: <reason> --> marker\n` +
-        `  or an ALLOWLIST entry in scripts/check-raw-native-controls.ts.`,
+        `  or add an ALLOWLIST entry in scripts/check-raw-native-controls.ts.`,
     );
   }
 
   if (result.staleAllowlistEntries.length > 0) {
-    strictFailures.push(
+    failures.push(
       `  ${result.staleAllowlistEntries.length} stale allowlist entr${result.staleAllowlistEntries.length === 1 ? 'y' : 'ies'} — remove from ALLOWLIST in scripts/check-raw-native-controls.ts.`,
     );
   }
 
-  if (strictFailures.length > 0) {
-    process.stderr.write(`examples:audit (strict) — failures:\n${strictFailures.join('\n')}\n`);
+  if (failures.length > 0) {
+    process.stderr.write(`check-raw-native-controls: failures:\n${failures.join('\n')}\n`);
     process.exit(1);
   }
 
-  process.stdout.write(`  examples:audit (strict) — no non-allowlisted raw controls. OK.\n`);
+  process.stdout.write(`  check-raw-native-controls: no non-allowlisted raw controls. OK.\n`);
 }
 
 if (import.meta.main) {
   main().catch((error: unknown) => {
-    console.error('examples:audit failed:', error);
+    console.error('check-raw-native-controls failed:', error);
     process.exit(1);
   });
 }

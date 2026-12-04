@@ -33,7 +33,7 @@ import { applyCssOverrides } from './theme-runtime-evaluator.ts';
 import { evaluatedThemeOf, tokenEvaluationOf } from './theme-token-dependents.ts';
 import { authoredValueOf, resolvedValueOf } from './theme-token-edit.ts';
 
-export type ImpactRow = {
+type ImpactRow = {
   path: string;
   context: ThemeContextId;
   before: string;

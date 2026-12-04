@@ -6,7 +6,7 @@
  *
  * The name ends in `.check.ts`, not `.test.ts`, so the default `test` suite never launches a
  * browser (`run-tests.test.ts` asserts that). `test:lifecycle` runs it by path, after the
- * stand-in cases, and the Linux recipe runs `test:lifecycle` in both container modes. It exits 0
+ * stand-in cases. It exits 0
  * when every captured process and group is gone and an unrelated sentinel survives.
  */
 import { existsSync } from 'node:fs';

@@ -22,8 +22,8 @@ export type ThemeStore = {
   ): Promise<T>;
 };
 
-export const THEME_DATABASE_NAME = 'cinder-playground-theme-builder';
-export const THEME_DATABASE_VERSION = 1;
+const THEME_DATABASE_NAME = 'cinder-playground-theme-builder';
+const THEME_DATABASE_VERSION = 1;
 
 export type StorageErrorKind = 'storage-denied' | 'quota-exceeded' | 'storage-error';
 

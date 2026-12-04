@@ -92,6 +92,18 @@ describe('ChatConversationHeader', () => {
     expect(container.querySelector('[aria-label="Export conversation"]')).not.toBeNull();
   });
 
+  test('gives export controls unique IDs for two headers of the same conversation', () => {
+    const shared = conversation();
+    const headers = [1, 2].map(() =>
+      render(ChatConversationHeader, { props: { conversation: shared } }),
+    );
+    const ids = headers.flatMap(({ container }) =>
+      Array.from(container.querySelectorAll('[id]'), (element) => element.id),
+    );
+    expect(ids.length).toBeGreaterThanOrEqual(2);
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+
   test('omits the action area when export actions and custom actions are absent', () => {
     const { container } = render(ChatConversationHeader, {
       props: {

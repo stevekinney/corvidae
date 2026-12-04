@@ -5,7 +5,13 @@ import { waitUntil } from '@lostgradient/testing/wait-until';
 
 import { readD1Migrations } from './d1-migrations.ts';
 import { applyD1Migrations } from './runtime.ts';
-import { withWorker, type WorkerOptions } from './workerd.ts';
+import {
+  startWorker,
+  withWorker,
+  type WorkerBindings,
+  type WorkerLogEntry,
+  type WorkerOptions,
+} from './workerd.ts';
 
 const entry = new URL('./fixture-worker.ts', import.meta.url).pathname;
 const assets = new URL('./fixtures', import.meta.url).pathname;
@@ -235,4 +241,131 @@ test('applies a directory of D1 migrations once', async () => {
     const notes = await database.prepare('select body from notes order by id').all();
     expect(notes.results).toEqual([{ body: 'first; seeded' }, { body: 'second' }]);
   });
+});
+
+/**
+ * The Worker's entries once one holds each of `messages`. Every test reads `logs()` through this,
+ * because a line may arrive after the response of the request that logged it.
+ */
+async function logsOnceSeen(
+  bindings: Pick<WorkerBindings, 'logs'>,
+  ...messages: string[]
+): Promise<readonly WorkerLogEntry[]> {
+  await waitUntil(
+    () => messages.every((part) => bindings.logs().some(({ message }) => message.includes(part))),
+    { message: `the Worker to log ${messages.join(', ')}` },
+  );
+  return bindings.logs();
+}
+
+const fromEveryLevel = ['from log', 'from info', 'from warn', 'from error', 'from debug'];
+
+async function request(bindings: WorkerBindings, path: string): Promise<void> {
+  expect(await responseText(bindings.dispatchFetch(`https://fixture.test${path}`))).toBe('logged');
+}
+
+test('captures what the Worker logs, in a new array on each read', async () => {
+  await withWorker({ entry }, async (bindings) => {
+    await request(bindings, '/log?message=marker');
+
+    const first = await logsOnceSeen(bindings, 'marker');
+
+    expect(first).toContainEqual({ level: 'log', message: 'marker' });
+    expect(await logsOnceSeen(bindings)).not.toBe(first);
+  });
+});
+
+test('keeps two messages of one request in the order they were logged', async () => {
+  await withWorker({ entry }, async (bindings) => {
+    await request(bindings, '/log?message=first+marker&message=second+marker');
+
+    const entries = await logsOnceSeen(bindings, 'first marker', 'second marker');
+
+    expect(entries.map(({ message }) => message)).toEqual(['first marker', 'second marker']);
+  });
+});
+
+test('gives each console method its own level', async () => {
+  await withWorker({ entry }, async (bindings) => {
+    await request(bindings, '/log-levels');
+
+    const entries = await logsOnceSeen(bindings, ...fromEveryLevel);
+
+    // No order is asserted: Miniflare promises none across its two streams.
+    expect(entries).toHaveLength(5);
+    for (const level of ['log', 'info', 'warn', 'error', 'debug']) {
+      expect(entries).toContainEqual({ level, message: `from ${level}` });
+    }
+  });
+});
+
+test('keeps a message with a newline, and an error with its stack, as one entry each', async () => {
+  await withWorker({ entry }, async (bindings) => {
+    await request(bindings, '/log?message=first+line%0Asecond+line');
+    await request(bindings, '/log-error');
+
+    const entries = await logsOnceSeen(bindings, 'second line', 'Error: x');
+
+    expect(entries).toHaveLength(2);
+    expect(entries).toContainEqual({ level: 'log', message: 'first line\nsecond line' });
+    const failure = entries.find(({ level }) => level === 'error');
+    expect(failure?.message).toContain('Error: x');
+    expect(failure?.message).toMatch(/\n\s+at /);
+  });
+});
+
+test('clearLogs empties the buffer and capture goes on', async () => {
+  await withWorker({ entry }, async (bindings) => {
+    await request(bindings, '/log?message=before+clearing');
+    await logsOnceSeen(bindings, 'before clearing');
+
+    bindings.clearLogs();
+
+    expect(await logsOnceSeen(bindings)).toEqual([]);
+    await request(bindings, '/log?message=after+clearing');
+    expect(await logsOnceSeen(bindings, 'after clearing')).toEqual([
+      { level: 'log', message: 'after clearing' },
+    ]);
+  });
+});
+
+test('echoes each entry to the test process, warn and error through console.error', async () => {
+  const log = spyOn(console, 'log').mockImplementation(() => {});
+  const error = spyOn(console, 'error').mockImplementation(() => {});
+  try {
+    await withWorker({ entry }, async (bindings) => {
+      await request(bindings, '/log-levels');
+      await logsOnceSeen(bindings, ...fromEveryLevel);
+    });
+
+    const printed = (spy: typeof log) =>
+      spy.mock.calls.map(([message]) => String(message)).toSorted();
+    expect(printed(log)).toEqual(['from debug', 'from info', 'from log']);
+    expect(printed(error)).toEqual(['from error', 'from warn']);
+  } finally {
+    log.mockRestore();
+    error.mockRestore();
+  }
+});
+
+test('a value is looked for only after a sentinel logged behind it has arrived', async () => {
+  await withWorker({ entry }, async (bindings) => {
+    await request(bindings, '/log?message=token-1234&message=sentinel');
+
+    const entries = await logsOnceSeen(bindings, 'sentinel');
+
+    expect(entries.some(({ message }) => message.includes('token-1234'))).toBe(true);
+  });
+});
+
+test('drops the entries when the worker is disposed', async () => {
+  const worker = await startWorker({ entry });
+  try {
+    await request(worker, '/log?message=marker');
+    await logsOnceSeen(worker, 'marker');
+  } finally {
+    await worker.dispose();
+  }
+
+  expect(await logsOnceSeen(worker)).toEqual([]);
 });

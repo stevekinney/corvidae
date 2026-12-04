@@ -1,0 +1,39 @@
+{
+  "issue": "COR-2871",
+  "branch": "worktree-wf_5309d223-e27-2",
+  "checkedAt": "cffbfa2523e5d6d27fcdeaa12b403c3ef1dfd372",
+  "briefVersion": "c6c808af6642",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-main",
+      "evidence": "Per brief revision: npm 0.4.0 manifest exports . and ./runtime"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "Local pack 0.4.0 then verify-agent-library-release.ts workerd-testing: runner suite with runInDurableObject from /runtime passed (2 pass)"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-main",
+      "evidence": "Per brief revision: run 46956003155 publish job tested the tarball"
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-main",
+      "evidence": "Per brief revision: verify job compared integrity"
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-main",
+      "evidence": "Per brief revision: provenance slsa.dev/provenance/v1"
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-main",
+      "evidence": "Per brief revision: published-exports.json records both exports"
+    }
+  ]
+}

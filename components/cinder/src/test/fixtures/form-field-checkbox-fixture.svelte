@@ -10,6 +10,7 @@
     disabled = false,
     required = false,
     checkboxLabel,
+    checkboxLabelVisible,
     checkboxDescription,
     checkboxError,
     /** When true, omit `id` on the Checkbox so it inherits controlId from FormField context. */
@@ -22,6 +23,7 @@
     disabled?: boolean;
     required?: boolean;
     checkboxLabel?: string;
+    checkboxLabelVisible?: boolean;
     checkboxDescription?: string;
     checkboxError?: string;
     inheritId?: boolean;
@@ -39,6 +41,7 @@
   <Checkbox
     {...inheritId ? {} : { id: fieldId }}
     {...checkboxLabel !== undefined ? { label: checkboxLabel } : {}}
+    {...checkboxLabelVisible !== undefined ? { labelVisible: checkboxLabelVisible } : {}}
     {...checkboxDescription !== undefined ? { description: checkboxDescription } : {}}
     {...checkboxError !== undefined ? { error: checkboxError } : {}}
   />

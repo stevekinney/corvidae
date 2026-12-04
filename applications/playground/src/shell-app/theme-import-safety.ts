@@ -71,7 +71,7 @@ function hasControlCharacter(text: string): boolean {
 }
 
 /** A relative, normalized document path, or `null` when the path could leave the bundle. */
-export function normalizeDocumentPath(raw: string): string | null {
+function normalizeDocumentPath(raw: string): string | null {
   if (raw === '' || raw.includes('\\') || hasControlCharacter(raw)) return null;
   if (/%2e|%2f|%5c/i.test(raw)) return null;
   if (raw.startsWith('/') || /^[a-z][a-z0-9+.-]*:/i.test(raw)) return null;

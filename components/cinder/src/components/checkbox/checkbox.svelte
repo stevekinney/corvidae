@@ -25,6 +25,7 @@
     onValueChange,
     indeterminate = $bindable(false),
     label,
+    labelVisible = true,
     description,
     error,
     disabled,
@@ -193,6 +194,7 @@
     <FormFieldFrame
       id={field.id}
       label={renderInlineLabel ? label : undefined}
+      {labelVisible}
       {description}
       {error}
       descriptionId={field.ownDescriptionId}
@@ -209,6 +211,7 @@
   <FormField
     id={field.id}
     {label}
+    {labelVisible}
     {description}
     {error}
     required={field.required}

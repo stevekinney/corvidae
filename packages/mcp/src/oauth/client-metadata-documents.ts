@@ -79,7 +79,8 @@ const clientMetadataDocumentSchema = z
       ),
     grant_types: z
       // Client metadata may advertise grants this server does not implement.
-      // The token endpoint still accepts only authorization_code and refresh_token.
+      // The token endpoint accepts only authorization_code, refresh_token and, when the issuer
+      // configures it, the device grant.
       .array(
         z
           .string()

@@ -90,8 +90,9 @@ export function mapOpenAIMessage(
 
 /**
  * Folds one streamed delta field into the assembled message: strings concatenate across deltas,
- * anything else keeps its latest value. A provider chooses the field name, so it is stored as an
- * own entry even when it is `__proto__`.
+ * arrays accumulate (entries that share a numeric `index` are one entry in pieces, as OpenRouter
+ * documents for `reasoning_details`), anything else keeps its latest value. A provider chooses the
+ * field name, so it is stored as an own entry even when it is `__proto__`.
  */
 export function mergeAssembledField(
   assembled: Record<string, unknown>,
@@ -99,9 +100,49 @@ export function mergeAssembledField(
   value: unknown,
 ): void {
   const previous = Object.hasOwn(assembled, field) ? assembled[field] : undefined;
+  if (Array.isArray(value) && Array.isArray(previous)) {
+    defineOwn(assembled, field, mergeEntries(previous as unknown[], value as unknown[]));
+    return;
+  }
   defineOwn(
     assembled,
     field,
     typeof value === 'string' && typeof previous === 'string' ? previous + value : value,
   );
+}
+
+/** The fields of an indexed array entry whose pieces concatenate; every other field is the latest. */
+const PIECEWISE_FIELDS: ReadonlySet<string> = new Set(['text', 'summary', 'data']);
+
+function indexOf(entry: unknown): number | undefined {
+  if (typeof entry !== 'object' || entry === null || Array.isArray(entry)) return undefined;
+  const index = (entry as { index?: unknown }).index;
+  return typeof index === 'number' ? index : undefined;
+}
+
+function mergeEntries(previous: readonly unknown[], incoming: readonly unknown[]): unknown[] {
+  const merged = [...previous];
+  for (const entry of incoming) {
+    const index = indexOf(entry);
+    const at = index === undefined ? -1 : merged.findIndex((held) => indexOf(held) === index);
+    if (at === -1) {
+      merged.push(entry);
+      continue;
+    }
+    const held = merged[at] as Record<string, unknown>;
+    const next: Record<string, unknown> = { ...held };
+    for (const [key, piece] of Object.entries(entry as Record<string, unknown>)) {
+      if (piece === undefined || piece === null) continue;
+      const before = Object.hasOwn(held, key) ? held[key] : undefined;
+      defineOwn(
+        next,
+        key,
+        PIECEWISE_FIELDS.has(key) && typeof piece === 'string' && typeof before === 'string'
+          ? before + piece
+          : piece,
+      );
+    }
+    merged[at] = next;
+  }
+  return merged;
 }

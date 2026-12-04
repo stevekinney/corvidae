@@ -121,6 +121,7 @@ describe('live tool-call streaming — Anthropic adapter', () => {
             log.push('PROVIDER: tool_use block emitted, response still open');
             await gate;
             log.push('PROVIDER: response closing');
+            yield { type: 'message_delta', delta: { stop_reason: 'end_turn' } };
             yield { type: 'message_stop' };
           })();
         },
@@ -180,6 +181,7 @@ describe('live tool-call streaming — Anthropic adapter', () => {
             };
             await gate;
             yield { type: 'content_block_stop', index: 0 };
+            yield { type: 'message_delta', delta: { stop_reason: 'end_turn' } };
             yield { type: 'message_stop' };
           })();
         },
@@ -224,6 +226,7 @@ describe('live tool-call streaming — Anthropic adapter', () => {
               delta: { type: 'input_json_delta', partial_json: '{"location":"Denver"}' },
             };
             yield { type: 'content_block_stop', index: 3 };
+            yield { type: 'message_delta', delta: { stop_reason: 'end_turn' } };
             yield { type: 'message_stop' };
           })();
         },
@@ -298,6 +301,7 @@ describe('live tool-call streaming — Anthropic adapter', () => {
               delta: { type: 'input_json_delta', partial_json: '{"loc' },
             };
             controller.abort();
+            yield { type: 'message_delta', delta: { stop_reason: 'end_turn' } };
             yield { type: 'message_stop' };
           })();
         },

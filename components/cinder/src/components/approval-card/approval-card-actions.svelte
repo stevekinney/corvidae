@@ -7,7 +7,7 @@
   import InlineConfirm from '../inline-confirm/inline-confirm.svelte';
   import Textarea from '../textarea/textarea.svelte';
   import ApprovalCardNoteToggle from './approval-card-note-toggle.svelte';
-  import { formatEditableArguments, parseJsonText } from './approval-card-state.ts';
+  import { armedFaceOf, formatEditableArguments, parseJsonText } from './approval-card-state.ts';
   import type {
     ApprovalResolution,
     ApprovalResolutionDecision,
@@ -224,6 +224,8 @@
             presentation="two-press"
             bind:armed={approvalArmed}
             confirmLabel="Approve"
+            armedFace={armedFaceOf('Approve')}
+            armedFaceNarrow="Press again"
             armedHint="Reverts in 3 seconds."
             armedEscapeHint="Escape cancels."
             {requestKey}

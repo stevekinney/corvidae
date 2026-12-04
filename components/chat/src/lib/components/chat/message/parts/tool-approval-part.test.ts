@@ -158,7 +158,8 @@ describe('ToolApprovalPart', () => {
     const approve = getByRole('button', { name: 'Approve' });
     fireEvent.click(approve);
     expect(onApprovalResolve).not.toHaveBeenCalled();
-    expect(container.textContent).toContain('Press again to approve');
+    // The armed button draws "Press again" and is named by the whole sentence.
+    expect(container.textContent).toContain('Press again');
     fireEvent.click(getByRole('button', { name: 'Press again to approve' }));
     expect(onApprovalResolve).toHaveBeenCalledTimes(1);
   });

@@ -28,6 +28,8 @@ export const environmentBoundaries = [
       'testing/testing/src/environment-configuration.ts',
       'packages/weft/src/runtime/environment-configuration.ts',
       'packages/storage/src/environment-configuration.ts',
+      'testing/workerd/src/environment-configuration.ts',
+      'packages/velveteen/src/development/environment-configuration.ts',
     ]),
   },
   {

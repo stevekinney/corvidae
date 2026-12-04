@@ -26,7 +26,7 @@ export const checksEvaluator: ThemeEvaluator = {
     defaultThemeEvaluator().evaluate(source, revision, context),
 };
 
-export type FindingSummary = {
+type FindingSummary = {
   id: string;
   severity: Severity;
   message: string;
@@ -34,7 +34,7 @@ export type FindingSummary = {
   context: ThemeContextId;
 };
 
-export type SeverityDelta = {
+type SeverityDelta = {
   severity: Severity;
   introduced: readonly FindingSummary[];
   resolved: readonly FindingSummary[];

@@ -6,7 +6,7 @@
  * which is what keeps a stale report from ever reading as a Pass.
  */
 
-import { buildAccessibilityReport, countReport, outstandingCount } from './theme-check-engine.ts';
+import { buildAccessibilityReport, countReport } from './theme-check-engine.ts';
 import type { AccessibilityReport } from './theme-check-types.ts';
 import {
   EvaluationGate,
@@ -99,9 +99,4 @@ export class ThemeChecksSession {
     this.#requested = null;
     this.running = false;
   }
-}
-
-/** The numbers the toolbar shows. */
-export function reportSummary(report: AccessibilityReport | null): { outstanding: number } {
-  return { outstanding: report === null ? 0 : outstandingCount(countReport(report)) };
 }

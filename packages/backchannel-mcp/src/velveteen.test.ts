@@ -1,8 +1,11 @@
 import { defineOperation, principalFromApiKey } from '@lostgradient/backchannel';
-import { externalOAuth } from '@lostgradient/mcp/oauth';
+import { externalOAuth, hostedOAuth, OAuthStore } from '@lostgradient/mcp/oauth';
+import { MemoryStorage } from '@lostgradient/storage';
+import { rejectionOf } from '@lostgradient/testing/promise-outcome';
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 import { expect, test } from 'bun:test';
 import { z } from 'zod';
+import type { OperationMcpResource } from './operation-tools.ts';
 import { mountCatalog } from './velveteen.ts';
 
 test('declares machine endpoints for the hosted issuer path only', () => {
@@ -75,6 +78,41 @@ test.each(['/café space', '/caf%C3%A9%20space'])(
   },
 );
 
+/** An MCP client that reaches a started mount's default resource with a bearer token. */
+async function connectWithBearer(
+  service: (request: Request) => Promise<Response>,
+  token: string,
+  mode: 'modern' | 'legacy',
+) {
+  const transport = new StreamableHTTPClientTransport(
+    new URL('https://equipment.example/app/api/mcp'),
+    {
+      fetch: (url, init) => {
+        const request = new Request(url, init);
+        const target = new URL(request.url);
+        target.pathname = '/mcp';
+        const headers = new Headers(request.headers);
+        headers.set('authorization', `Bearer ${token}`);
+        return service(
+          new Request(target, {
+            method: request.method,
+            headers,
+            body: request.body,
+            signal: request.signal,
+            duplex: 'half',
+          } as RequestInit),
+        );
+      },
+    },
+  );
+  const client = new Client(
+    { name: 'test', version: '1' },
+    { versionNegotiation: { mode: mode === 'modern' ? { pin: '2026-07-28' } : 'legacy' } },
+  );
+  await client.connect(transport);
+  return client;
+}
+
 test.each(['modern', 'legacy'] as const)(
   'dispatches catalog tools with current authority (%s)',
   async (mode) => {
@@ -142,32 +180,7 @@ test.each(['modern', 'legacy'] as const)(
     const service = group.start('/app').fetch;
     const clients: Client[] = [];
     async function connect(token: string, fetchService = service) {
-      const transport = new StreamableHTTPClientTransport(
-        new URL('https://equipment.example/app/api/mcp'),
-        {
-          fetch: (url, init) => {
-            const request = new Request(url, init);
-            const target = new URL(request.url);
-            target.pathname = '/mcp';
-            const headers = new Headers(request.headers);
-            headers.set('authorization', `Bearer ${token}`);
-            return fetchService(
-              new Request(target, {
-                method: request.method,
-                headers,
-                body: request.body,
-                signal: request.signal,
-                duplex: 'half',
-              } as RequestInit),
-            );
-          },
-        },
-      );
-      const client = new Client(
-        { name: 'test', version: '1' },
-        { versionNegotiation: { mode: mode === 'modern' ? { pin: '2026-07-28' } : 'legacy' } },
-      );
-      await client.connect(transport);
+      const client = await connectWithBearer(fetchService, token, mode);
       clients.push(client);
       return client;
     }
@@ -448,4 +461,269 @@ test('refuses additional scopes alongside a prebuilt authority at the call', () 
   expect(() => catalogWith({ additionalScopes: { 'events:receive': 'Receive events' } })).toThrow(
     TypeError,
   );
+});
+
+type Authorization = Parameters<typeof mountCatalog>[0]['mcp']['authorization'];
+const devicePath = '/oauth/device_authorization';
+const prebuilt = (extra: Record<string, unknown> = {}) => ({
+  issuer: 'https://equipment.example/tenant',
+  verifyAccessToken: async () => null,
+  resolvePrincipal: async () => null,
+  handle: async () => new Response(),
+  ...extra,
+});
+
+test.each<[string, Authorization, string | null]>([
+  [
+    'a flagged profile',
+    { deviceAuthorization: true, configure: () => rootAuthority() },
+    devicePath,
+  ],
+  [
+    'a flagged authority that serves its issuer',
+    prebuilt({ deviceAuthorization: true }),
+    `/tenant${devicePath}`,
+  ],
+  [
+    'a profile flagged false',
+    { deviceAuthorization: false, configure: () => rootAuthority() },
+    null,
+  ],
+  [
+    'a profile that only its configured authority flags',
+    { configure: () => ({ ...rootAuthority(), deviceAuthorization: true }) },
+    null,
+  ],
+  ['an authority without the flag', prebuilt(), null],
+  [
+    'a flagged authority that serves no issuer routes',
+    {
+      issuer: 'https://login.example',
+      verifyAccessToken: async () => null,
+      resolvePrincipal: async () => null,
+      deviceAuthorization: true,
+    },
+    null,
+  ],
+])('claims the device endpoint for %s', (_label, authorization, expected) => {
+  const group = catalogWith({ authorization });
+  for (const paths of [group.rootPaths('/app'), group.machineFormPaths()])
+    expect(paths.filter((path) => path.endsWith(devicePath))).toEqual(expected ? [expected] : []);
+});
+
+test('keeps the flag a profile held when the catalog was mounted', () => {
+  const profile = { deviceAuthorization: true, configure: () => rootAuthority() };
+  const group = catalogWith({ authorization: profile });
+  profile.deviceAuthorization = false;
+  expect(group.machineFormPaths()).toContain(devicePath);
+});
+
+const deviceFunctions = {
+  lookupDeviceCode: async () => null,
+  approveDeviceCode: async () => 'approved' as const,
+  denyDeviceCode: async () => 'denied' as const,
+};
+
+test.each<[string, (authority: ReturnType<typeof prebuilt>) => Authorization]>([
+  ['a prebuilt authority', (authority) => authority],
+  ['a profile', (authority) => ({ configure: () => authority })],
+])('returns the device functions of %s, also after close', async (_label, authorizationOf) => {
+  const calls: unknown[][] = [];
+  const authority = prebuilt({
+    ...deviceFunctions,
+    async approveDeviceCode(...input: unknown[]) {
+      calls.push(input);
+      return 'approved' as const;
+    },
+  });
+  const service = catalogWith({ authorization: authorizationOf(authority) }).start('/app');
+  service.close();
+  const member = { subject: 'subject', tenant: 'tenant' };
+  expect(await service.lookupDeviceCode?.('BCDF-GHJK', member)).toBeNull();
+  expect(await service.approveDeviceCode?.('BCDF-GHJK', member)).toBe('approved');
+  expect(await service.denyDeviceCode?.('BCDF-GHJK', member)).toBe('denied');
+  expect(calls).toEqual([['BCDF-GHJK', member]]);
+});
+
+const appPage = {
+  uri: 'ui://equipment/page',
+  name: 'equipment-page',
+  mimeType: 'text/html;profile=mcp-app',
+  text: '<!doctype html><title>equipment</title>',
+};
+const appPageMeta = () => ({ ui: { csp: { connectDomains: ['https://equipment.example'] } } });
+
+test.each(['modern', 'legacy'] as const)(
+  'forwards MCP Apps resources and tool metadata as they were at the call (%s)',
+  async (mode) => {
+    const page = { ...appPage, _meta: appPageMeta() };
+    const editorPage: OperationMcpResource = {
+      ...appPage,
+      uri: 'ui://equipment/editor',
+      name: 'equipment-editor',
+      authorize: ({ principal }) =>
+        principal.method !== 'unauthenticated' && principal.scopes.has('equipment:write'),
+    };
+    const resources: OperationMcpResource[] = [page, editorPage];
+    const toolMeta = { 'equipment.lookup': { ui: { resourceUri: appPage.uri } } };
+    const defaultToolMeta = { ui: { visibility: ['app'] } };
+    const principal = principalFromApiKey({
+      subject: 'user',
+      scopes: ['equipment:read', 'equipment:write'],
+    });
+    const service = mountCatalog({
+      basePath: '/api',
+      publicOrigin: 'https://equipment.example',
+      operations: [rootLookup, defineOperation({ ...rootLookup, name: 'equipment.count' })],
+      host: {},
+      authenticateApi: async () => ({ method: 'api-key', principal }),
+      mcp: {
+        serverInfo: { name: 'equipment', version: '1' },
+        authorization: externalOAuth({
+          issuer: 'https://login.example',
+          verifyAccessToken: async (token: string) => ({
+            issuer: 'https://login.example',
+            audience: 'https://equipment.example/app/api/mcp',
+            expiresAt: Date.now() + 60000,
+            subject: token,
+            scopes: token === 'editor' ? ['equipment:read', 'equipment:write'] : ['equipment:read'],
+          }),
+          resolvePrincipal: async () => ({
+            principal,
+            delegableScopes: ['equipment:read', 'equipment:write'],
+          }),
+        }),
+        resources,
+        toolMeta,
+        defaultToolMeta,
+      },
+    })['/api']!.start('/app').fetch;
+    page.text = 'changed';
+    page._meta.ui.csp.connectDomains.push('https://changed.example');
+    Object.assign(editorPage, { uri: 'ui://changed', authorize: () => true });
+    resources.push({ ...appPage, uri: 'ui://equipment/late' });
+    toolMeta['equipment.lookup'].ui.resourceUri = 'ui://changed';
+    defaultToolMeta.ui.visibility.push('model');
+
+    const reader = await connectWithBearer(service, 'reader', mode);
+    const editor = await connectWithBearer(service, 'editor', mode);
+    try {
+      const listed = await reader.listResources();
+      expect(listed.resources.map((resource) => resource.uri)).toEqual([appPage.uri]);
+      expect(listed.resources[0]?._meta).toEqual(appPageMeta());
+      const read = await reader.readResource({ uri: appPage.uri });
+      expect(read.contents).toEqual([
+        { uri: appPage.uri, mimeType: appPage.mimeType, text: appPage.text, _meta: appPageMeta() },
+      ]);
+      const refused = await rejectionOf(reader.readResource({ uri: 'ui://equipment/editor' }));
+      expect(refused).toBeInstanceOf(Error);
+      const editorListed = await editor.listResources();
+      expect(editorListed.resources.map((resource) => resource.uri)).toEqual([
+        appPage.uri,
+        'ui://equipment/editor',
+      ]);
+      const { tools } = await reader.listTools();
+      expect(tools.find((tool) => tool.name === 'equipment.lookup')?._meta).toMatchObject({
+        ui: { resourceUri: appPage.uri },
+      });
+      expect(tools.find((tool) => tool.name === 'equipment.count')?._meta?.['ui']).toEqual({
+        visibility: ['app'],
+      });
+    } finally {
+      await Promise.all([reader.close(), editor.close()]);
+    }
+  },
+);
+
+test('accepts a resource class whose members live on its prototype, and metadata JSON can carry', () => {
+  class Page implements OperationMcpResource {
+    get uri() {
+      return appPage.uri;
+    }
+    get name() {
+      return appPage.name;
+    }
+    get mimeType() {
+      return appPage.mimeType;
+    }
+    get text() {
+      return appPage.text;
+    }
+  }
+  const second = { ...appPage, uri: 'ui://equipment/second' };
+  expect(() =>
+    catalogWith({
+      resources: [new Page(), second],
+      defaultToolMeta: { home: new URL('https://equipment.example') },
+    }),
+  ).not.toThrow();
+  // Reading the members, not spreading them, is what keeps the duplicate check seeing the URI.
+  expect(() => catalogWith({ resources: [new Page(), new Page()] })).toThrow(appPage.uri);
+});
+
+test.each<[string, OperationMcpResource[]]>([
+  ['a duplicate URI', [appPage, appPage]],
+  ['an empty URI', [{ ...appPage, uri: '' }]],
+  ['an empty name', [{ ...appPage, name: '' }]],
+  ['an empty media type', [{ ...appPage, mimeType: '' }]],
+])('refuses resources with %s at the call', (_label, resources) => {
+  expect(() => catalogWith({ resources })).toThrow(RangeError);
+});
+
+const hostedAt = (publicOrigin: string) => {
+  const profile = hostedOAuth({
+    stores: new OAuthStore(new MemoryStorage()),
+    defaultScopes: ['equipment:read'],
+    scopeDescriptions: { 'equipment:read': 'Read equipment' },
+    identity: {
+      session: async () => null,
+      signIn: async () => new Response(null, { status: 401 }),
+      principalForGrant: async () => ({
+        principal: principalFromApiKey({ subject: 'user', scopes: ['equipment:read'] }),
+        delegableScopes: ['equipment:read'],
+      }),
+    },
+  });
+  return mountCatalog({
+    basePath: '/api',
+    publicOrigin,
+    operations: [rootLookup],
+    host: {},
+    authenticateApi: async () => new Response(null, { status: 401 }),
+    mcp: { serverInfo: { name: 'equipment', version: '1' }, authorization: profile },
+  })['/api']!;
+};
+
+test.each(['http://localhost:8787', 'http://127.0.0.1:8787', 'http://[::1]:8787'])(
+  'serves a hosted issuer and its protected resource on loopback at %s',
+  async (origin) => {
+    const service = hostedAt(origin).start('').fetch;
+    const resource = await service(
+      new Request(`${origin}/.well-known/oauth-protected-resource/api/mcp`),
+    );
+    expect(await resource.json()).toMatchObject({
+      resource: `${origin}/api/mcp`,
+      authorization_servers: [origin],
+    });
+    const server = await service(new Request(`${origin}/.well-known/oauth-authorization-server`));
+    expect(await server.json()).toMatchObject({ issuer: origin });
+  },
+);
+
+test.each(['http://equipment.example', 'http://localhost.equipment.example'])(
+  'refuses a hosted issuer over http away from loopback at %s',
+  (origin) => {
+    expect(() => hostedAt(origin).start('')).toThrow(TypeError);
+  },
+);
+
+test('omits the device functions an authority does not provide', () => {
+  const service = catalogWith().start('/app');
+  expect(Object.keys(service).toSorted()).toEqual(['close', 'fetch', 'verifyAccessToken']);
+  const partial = catalogWith({
+    authorization: prebuilt({ lookupDeviceCode: deviceFunctions.lookupDeviceCode }),
+  }).start('/app');
+  expect('lookupDeviceCode' in partial).toBe(true);
+  expect('approveDeviceCode' in partial).toBe(false);
+  expect('denyDeviceCode' in partial).toBe(false);
 });

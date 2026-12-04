@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'bun:test';
-import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 
 import {
@@ -24,13 +23,7 @@ import {
 const COMPONENTS_DIR = CINDER_COMPONENT_SOURCE.componentsRoot;
 
 function componentPath(name: string): string {
-  // Migrated components live in `<name>/<name>.svelte`; legacy flat components
-  // live in `<name>.svelte`. Prefer the directory shape so the analyzer's
-  // component-side fallback to `<name>.types.ts` (next to the .svelte) finds
-  // the types file.
-  const directoryPath = join(COMPONENTS_DIR, name, `${name}.svelte`);
-  if (existsSync(directoryPath)) return directoryPath;
-  return join(COMPONENTS_DIR, `${name}.svelte`);
+  return join(COMPONENTS_DIR, name, `${name}.svelte`);
 }
 
 describe('shared ts-morph project over the full inventory', () => {

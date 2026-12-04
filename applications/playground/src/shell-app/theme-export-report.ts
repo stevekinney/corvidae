@@ -12,10 +12,10 @@ import { themeFileSlug } from './theme-envelope.ts';
 import type { PortablePlan } from './theme-export-portable.ts';
 import type { ExportSnapshot } from './theme-export-snapshot.ts';
 
-export const REPORT_FORMAT = 'com.lostgradient.cinder.theme-report';
+const REPORT_FORMAT = 'com.lostgradient.cinder.theme-report';
 
 /** Limitations that apply to every report, whatever the findings say. */
-export const REPORT_LIMITATIONS: readonly string[] = [
+const REPORT_LIMITATIONS: readonly string[] = [
   'Results are scoped to the checked scenes and pairings, WCAG 2.2 AA contrast only. This is not an accessibility certification or a conformance claim.',
   'Font availability and glyph metrics depend on the environment that renders the page; font-family stacks are exported as written and no font is fetched or bundled.',
   'CSS parity is promised against the exact Cinder base named here and the fonts available to the browser.',

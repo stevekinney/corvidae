@@ -50,6 +50,9 @@ export type {
 export type { RequestTraceSpan } from "./tracing.ts";
 export { getRequestEvent } from "./context.ts";
 export { error, redirect } from "../data/errors.ts";
+export { fail } from "../actions/server.ts";
+export type { ActionFailure } from "../actions/server.ts";
+export type { ActionData } from "../data/contract.ts";
 
 type ServerHandle = NonNullable<ServerHooks["handle"]>;
 const adoptMounts = Symbol("adopt mounts");
@@ -248,6 +251,17 @@ async function createGeneration(
     const reroutedEvents = new WeakSet<RequestEvent>();
     let page: ResolvedPage | undefined;
     const isData = dataRequest(request);
+    // Without a `handleError` hook this is the only trace an unexpected failure leaves.
+    const logUnhandled = (cause: unknown) => {
+      if (cause !== controller.signal.reason && !getControl(cause))
+        console.error("Unhandled server error", cause);
+    };
+    const deferredError = hooks?.handleError
+      ? undefined
+      : (cause: unknown) => {
+          logUnhandled(cause);
+          return { message: "Internal Error" };
+        };
     const publicError = async (
       cause: unknown,
       event: RequestEvent,
@@ -255,6 +269,7 @@ async function createGeneration(
       const control = getControl(cause);
       if (control?.kind === "error")
         return { status: control.status, error: control.error };
+      if (!hooks?.handleError) logUnhandled(cause);
       try {
         const reported = await hooks?.handleError?.({
           event,
@@ -266,7 +281,13 @@ async function createGeneration(
           status: 500,
           error: reported ?? { message: "Internal Error" },
         };
-      } catch {
+      } catch (hookFailure) {
+        console.error(
+          "handleError failed",
+          hookFailure,
+          "while handling",
+          cause,
+        );
         return { status: 500, error: { message: "Internal Error" } };
       }
     };
@@ -275,6 +296,7 @@ async function createGeneration(
         return dataResponse(payload, {
           signal: controller.signal,
           transport: registry.transport,
+          onError: deferredError,
         });
       if (!htmlRequest(request))
         return new Response("Not Acceptable", { status: 406 });
@@ -308,6 +330,7 @@ async function createGeneration(
         registryUrl: generation.manifest.client.url,
         transport: registry.transport,
         signal: controller.signal,
+        onError: deferredError,
       });
     };
     const failed = async (

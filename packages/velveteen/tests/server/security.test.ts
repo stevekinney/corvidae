@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test";
+import { afterAll, beforeAll, expect, spyOn, test } from "bun:test";
 import type { Component } from "svelte";
 import type { ProductionGeneration } from "../../src/build/manifest-types.ts";
 import type { RootProps } from "../../src/data/contract.ts";
@@ -7,6 +7,13 @@ import type {
   ServerRegistry,
 } from "../../src/server/types.ts";
 import { createApplication, getRequestEvent } from "../../src/server/index.ts";
+
+// These cases throw on purpose, which an application without handleError logs.
+let logged: { mockRestore(): void };
+beforeAll(() => {
+  logged = spyOn(console, "error").mockImplementation(() => {});
+});
+afterAll(() => logged.mockRestore());
 
 const component = {} as Component<Record<string, unknown>>;
 const manifest = {

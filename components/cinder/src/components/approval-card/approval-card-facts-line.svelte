@@ -2,6 +2,7 @@
   import Clock from '@lucide/svelte/icons/clock';
   import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
 
+  import Badge from '../badge/badge.svelte';
   import Tooltip from '../tooltip/tooltip.svelte';
 
   type ApprovalCardFactsLineProps = {
@@ -46,14 +47,16 @@
     {/if}
     {#if irreversible}
       <span class="cinder-approval-card__facts-line-fact" data-cinder-tone="danger">
-        <Tooltip
-          text={undoneExplanation}
-          describe={false}
-          class="cinder-approval-card__facts-line-tip"
-        >
-          <TriangleAlert size={14} strokeWidth={2} aria-hidden="true" />
-        </Tooltip>
-        <span class="cinder-approval-card__irreversible">Can't be undone</span>
+        <Badge variant="danger" size="sm">
+          <Tooltip
+            text={undoneExplanation}
+            describe={false}
+            class="cinder-approval-card__facts-line-tip"
+          >
+            <TriangleAlert size={14} strokeWidth={2} aria-hidden="true" />
+          </Tooltip>
+          <span class="cinder-approval-card__irreversible">Can't be undone</span>
+        </Badge>
       </span>
     {/if}
   </p>

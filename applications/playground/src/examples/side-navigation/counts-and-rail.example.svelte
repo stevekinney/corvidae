@@ -32,14 +32,16 @@
   </SideNavigation>
 {/snippet}
 
+<!-- Both columns stay inline: below the default breakpoint a Sidebar becomes a drawer, and an
+     uncontrolled one opens over the page. -->
 <div style="display: flex; gap: var(--cinder-space-6); align-items: flex-start;">
   <div style="inline-size: 14rem;">
-    <Sidebar label="Workspace">
+    <Sidebar label="Workspace" mobileBreakpoint="0px">
       {#snippet navigation()}{@render rows()}{/snippet}
     </Sidebar>
   </div>
   <div style="inline-size: 4rem;">
-    <Sidebar label="Workspace rail" collapsed>
+    <Sidebar label="Workspace rail" mobileBreakpoint="0px" collapsed>
       {#snippet navigation()}{@render rows()}{/snippet}
     </Sidebar>
   </div>
