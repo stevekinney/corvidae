@@ -792,11 +792,21 @@ for (const width of REVIEW_STATUS_WIDTHS) {
         });
 
         await page.goto(`/agents/${id}/access`);
-        await expect(page.getByRole('button', { name: settingsCopy.deleteAction })).toHaveCount(0);
+        // The Delete button is also absent while the next route loads. Wait for its actual tool
+        // data before asserting the absence or taking the Access screenshot.
+        const expectAccessWithoutDelete = async (shown: Page): Promise<void> => {
+          const tools = shown.getByTestId('agent-access-table');
+          await expect(tools.locator('[data-tool="bureau:assets-publish"]')).toBeVisible();
+          await expect(shown.getByRole('button', { name: settingsCopy.deleteAction })).toHaveCount(
+            0,
+          );
+        };
+        await expectAccessWithoutDelete(page);
         await captureForDesignReview(page, {
           route: '/agents/:agent/access',
           state: 'shared agent delete absent',
           source: SOURCE,
+          ready: expectAccessWithoutDelete,
         });
       } finally {
         release();
