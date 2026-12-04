@@ -727,13 +727,22 @@ describe('Chat — a restrained host draws the timeline for a reader (COR-2723)'
       toolCallHost: {
         restrained: true,
         facts: (callId) =>
-          callId === 'call-0' ? { durationMilliseconds: 800 } : { startedAt: Date.now() - 3_000 },
+          callId === 'call-0'
+            ? { durationMilliseconds: 800 }
+            : { startedAt: Date.now() - 3_000, durationMilliseconds: 3_000 },
       },
     });
     await tick();
 
     expect(container.querySelector('.chat-tool-call-summary [data-elapsed]')).not.toBeNull();
-    expect(textOf(container.querySelector('.chat-tool-call-duration'))).toBe('800ms');
+    expect(
+      textOf(
+        container.querySelector('[data-cinder-tool-call-id="call-0"] .chat-tool-call-duration'),
+      ),
+    ).toBe('800ms');
+    expect(
+      container.querySelector('[data-cinder-tool-call-id="call-1"] .chat-tool-call-duration'),
+    ).toBeNull();
   });
 
   test('a step that failed still opens its restrained group (COR-2978)', async () => {
