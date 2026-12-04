@@ -368,6 +368,12 @@ for (const width of WIDTHS) {
       );
       await expect(detail.getByTestId('tool-source')).toContainText('From the Demo plugin');
       await expect(detail.getByTestId('tool-lost-enable')).toHaveText('Enable and restart');
+      if (width >= 1280) {
+        const selectedTool = page.locator('[data-tool-row="demo__draft-release-notes"]');
+        await selectedTool.evaluate((element) => element.scrollIntoView({ block: 'end' }));
+        await expect(selectedTool).toBeInViewport();
+        await expect(selectedTool).toHaveAttribute('aria-current', 'true');
+      }
       await captureForDesignReview(page, {
         route: '/capabilities',
         state: 'lost tool, disabled plugin',
