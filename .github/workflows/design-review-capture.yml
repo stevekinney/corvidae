@@ -385,14 +385,14 @@ jobs:
                   if (project.name !== 'chromium') return project;
                   const launchOptions = project.use?.launchOptions ?? configuration.use?.launchOptions;
                   const args = launchOptions?.args ?? [];
-                  const flag = ${JSON.stringify(chromiumRasterizationFlag)};
+                  const flags = [${JSON.stringify(chromiumRasterizationFlag)}, "--disable-gpu", "--disable-lcd-text"];
                   return {
                     ...project,
                     use: {
                       ...project.use,
                       launchOptions: {
                         ...launchOptions,
-                        args: args.includes(flag) ? args : [...args, flag],
+                        args: [...args, ...flags.filter((flag) => !args.includes(flag))],
                       },
                     },
                   };
