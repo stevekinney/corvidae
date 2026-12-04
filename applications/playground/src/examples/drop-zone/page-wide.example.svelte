@@ -7,11 +7,18 @@
 <script lang="ts">
   import { DropZone } from '@lostgradient/cinder';
 
-  let names = $state<string[]>([]);
-  let problems = $state<string[]>([]);
+  type Entry = { id: number; text: string };
+
+  let nextEntryId = 0;
+  let names = $state<Entry[]>([]);
+  let problems = $state<Entry[]>([]);
+
+  function createEntry(text: string): Entry {
+    return { id: nextEntryId++, text };
+  }
 
   function addFiles(files: File[]) {
-    names = [...names, ...files.map((file) => file.name)];
+    names = [...names, ...files.map((file) => createEntry(file.name))];
   }
 </script>
 
@@ -20,19 +27,19 @@
   paste
   label="Drop images to attach"
   onFiles={addFiles}
-  onReject={(rejected) => (problems = rejected.map((entry) => entry.message))}
+  onReject={(rejected) => (problems = rejected.map((entry) => createEntry(entry.message)))}
 />
 
-{#each problems as problem}
-  <p role="alert">{problem}</p>
+{#each problems as problem (problem.id)}
+  <p role="alert">{problem.text}</p>
 {/each}
 
 {#if names.length === 0}
   <p>Drop or paste an image anywhere on this page.</p>
 {:else}
   <ul>
-    {#each names as name}
-      <li>{name}</li>
+    {#each names as name (name.id)}
+      <li>{name.text}</li>
     {/each}
   </ul>
 {/if}
