@@ -7,7 +7,7 @@
       "id": "page-wide",
       "title": "Page-wide drop and paste",
       "description": "Drag image files over the window to see the overlay, drop them anywhere, or paste a copied image. Only the images the accept filter allows reach onFiles, and onReject names the rest.",
-      "code": "<script lang=\"ts\">\n  import { DropZone } from '@lostgradient/cinder';\n\n  let names = $state<string[]>([]);\n  let problems = $state<string[]>([]);\n\n  function addFiles(files: File[]) {\n    names = [...names, ...files.map((file) => file.name)];\n  }\n</script>\n\n<DropZone\n  accept=\"image/*\"\n  paste\n  label=\"Drop images to attach\"\n  onFiles={addFiles}\n  onReject={(rejected) => (problems = rejected.map((entry) => entry.message))}\n/>\n\n{#each problems as problem (problem)}\n  <p role=\"alert\">{problem}</p>\n{/each}\n\n{#if names.length === 0}\n  <p>Drop or paste an image anywhere on this page.</p>\n{:else}\n  <ul>\n    {#each names as name (name)}\n      <li>{name}</li>\n    {/each}\n  </ul>\n{/if}\n"
+      "code": "<script lang=\"ts\">\n  import { DropZone } from '@lostgradient/cinder';\n\n  let names = $state<string[]>([]);\n  let problems = $state<string[]>([]);\n\n  function addFiles(files: File[]) {\n    names = [...names, ...files.map((file) => file.name)];\n  }\n</script>\n\n<DropZone\n  accept=\"image/*\"\n  paste\n  label=\"Drop images to attach\"\n  onFiles={addFiles}\n  onReject={(rejected) => (problems = rejected.map((entry) => entry.message))}\n/>\n\n{#each problems as problem}\n  <p role=\"alert\">{problem}</p>\n{/each}\n\n{#if names.length === 0}\n  <p>Drop or paste an image anywhere on this page.</p>\n{:else}\n  <ul>\n    {#each names as name}\n      <li>{name}</li>\n    {/each}\n  </ul>\n{/if}\n"
     }
   ]
 }

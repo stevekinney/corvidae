@@ -23,7 +23,7 @@
   onReject={(rejected) => (problems = rejected.map((entry) => entry.message))}
 />
 
-{#each problems as problem (problem)}
+{#each problems as problem}
   <p role="alert">{problem}</p>
 {/each}
 
@@ -31,7 +31,7 @@
   <p>Drop or paste an image anywhere on this page.</p>
 {:else}
   <ul>
-    {#each names as name (name)}
+    {#each names as name}
       <li>{name}</li>
     {/each}
   </ul>
