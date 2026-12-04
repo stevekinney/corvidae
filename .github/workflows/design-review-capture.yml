@@ -373,7 +373,7 @@ jobs:
           const chromiumRasterizationFlag = '--disable-gpu-rasterization';
           const chromiumRasterizationFlags = [
             chromiumRasterizationFlag,
-            '--run-all-compositor-stages-before-draw',
+            '--disable-partial-raster',
           ];
 
           export async function writeArchiveConfiguration(directory) {
