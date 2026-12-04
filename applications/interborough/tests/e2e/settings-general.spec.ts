@@ -45,6 +45,39 @@ async function openGeneral(page: Page) {
   await expect(settingRow(page, 'tools.wakeup')).toBeVisible();
 }
 
+test('the desktop Settings breadcrumb has room for its keyboard focus ring', async ({ page }) => {
+  await page.emulateMedia({ forcedColors: 'active' });
+  await resizeAndSettle(page, { width: 1280, height: 900 });
+  await page.goto(`${E2E_SHOWCASE_URL}/settings/a2a`);
+  const parent = page
+    .getByRole('navigation', { name: 'Breadcrumb' })
+    .getByRole('link', { name: 'Settings', exact: true });
+  await expect(parent).toBeVisible();
+  await parent.focus();
+  await expect(parent).toBeFocused();
+  const clippedBy = await parent.evaluate((link) => {
+    const rect = link.getBoundingClientRect();
+    const style = getComputedStyle(link);
+    const reach = Number.parseFloat(style.outlineWidth) + Number.parseFloat(style.outlineOffset);
+    if (reach <= 0) return ['missing focus outline'];
+    const clipped: string[] = [];
+    for (let ancestor = link.parentElement; ancestor; ancestor = ancestor.parentElement) {
+      const clip = ancestor.getBoundingClientRect();
+      const style = getComputedStyle(ancestor);
+      if (
+        (style.overflowX !== 'visible' &&
+          (rect.left - reach < clip.left || rect.right + reach > clip.right)) ||
+        (style.overflowY !== 'visible' &&
+          (rect.top - reach < clip.top || rect.bottom + reach > clip.bottom))
+      ) {
+        clipped.push(ancestor.className);
+      }
+    }
+    return clipped;
+  });
+  expect(clippedBy).toEqual([]);
+});
+
 type SettingsKeyState = {
   apply: 'live' | 'restart';
   locked: boolean;

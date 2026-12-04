@@ -58,6 +58,7 @@
   <SettingRow
     id="ib-clean-up"
     label={copy.label}
+    labelAsCaption
     {...description === undefined ? {} : { description }}
     {...clean.isPending
       ? { status: 'saving' as const, statusLabel: copy.working }

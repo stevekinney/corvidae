@@ -334,7 +334,10 @@ test.describe('the list (/checks) on a phone, a tablet, with scorers, a menu ope
           };
         }),
       );
-      const samples = observations.slice(0, 5).map(({ text, datetime }) => [text, datetime]);
+      // The seed's clock may advance within the minute while recording a result.
+      const samples = observations
+        .slice(0, 5)
+        .map(({ text, datetime }) => [text, datetime.slice(0, 16)]);
       const maximumTrailingGap = Math.max(
         ...observations.map(({ trailingGap }) => Math.abs(trailingGap)),
       );
@@ -343,11 +346,11 @@ test.describe('the list (/checks) on a phone, a tablet, with scorers, a menu ope
         `COR-2880 Checks timestamps at ${width}px ${JSON.stringify({ samples, timestampsInSlot, maximumTrailingGap })}\n`,
       );
       expect(samples).toEqual([
-        ['10:15 AM', '2026-10-30T15:15:00.000Z'],
-        ['10:07 AM', '2026-10-30T15:07:00.000Z'],
-        ['9:30 AM', '2026-10-30T14:30:00.000Z'],
-        ['9:12 AM', '2026-10-30T14:12:00.000Z'],
-        ['8:40 AM', '2026-10-30T13:40:00.000Z'],
+        ['10:15 AM', '2026-10-30T15:15'],
+        ['10:07 AM', '2026-10-30T15:07'],
+        ['9:30 AM', '2026-10-30T14:30'],
+        ['9:12 AM', '2026-10-30T14:12'],
+        ['8:40 AM', '2026-10-30T13:40'],
       ]);
       const clock = new Intl.DateTimeFormat('en-US', {
         timeStyle: 'short',

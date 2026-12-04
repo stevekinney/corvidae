@@ -122,6 +122,15 @@ test.describe('Settings › Data and retention', () => {
     );
     await expect(page.getByRole('meter')).toHaveCount(0);
     await expect(page.getByText('Warn at')).toHaveCount(0);
+    expect(
+      await page
+        .locator('main label[for]')
+        .evaluateAll((labels) =>
+          labels
+            .filter((label) => (label as HTMLLabelElement).control === null)
+            .map((label) => label.getAttribute('for')),
+        ),
+    ).toEqual([]);
     await checkA11y('settings data and retention');
     await captureAtEveryWidth(page, 'ready');
   });

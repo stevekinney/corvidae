@@ -44,6 +44,7 @@
     disabled,
     required,
     maxVisibleOptions = 200,
+    capNoteVisible = true,
     customValueAllowed = false as AllowCustom,
     size = 'md',
     appearance,
@@ -905,7 +906,7 @@
       -->
       <div class="cinder-combobox__empty" data-cinder-active>{noMatchText}</div>
     {/if}
-    {#if capped}
+    {#if capped && capNoteVisible}
       <div class="cinder-combobox__cap-note" data-testid="combobox-cap-note">
         Showing {filteredOptions.length} of {matchedOptions.length}. Type to narrow.
       </div>
