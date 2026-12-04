@@ -8,13 +8,15 @@
 import type { Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 
-import { AUDIT_COPY } from '../../src/app/copy/audit.ts';
-import { STORAGE_COPY } from '../../src/app/copy/settings.ts';
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
+import { AUDIT_COPY } from '~/src/application/copy/audit.ts';
+import { STORAGE_COPY } from '~/src/application/copy/settings.ts';
+import { assertedWidths } from './asserted-widths.ts';
 import { expectAuditSettled } from './audit-support.ts';
 import { expect, test } from './fixtures.ts';
 import { pressChord } from './shortcut-support.ts';
 
-const WIDTHS = [375, 1280] as const;
+const WIDTHS = assertedWidths([375, 1280] as const);
 
 const APP_KEY = 'e2e-storage:note';
 const APP_VALUE = 'a note from the end-to-end suite';
@@ -49,7 +51,7 @@ test.describe('storage', () => {
       page,
       checkA11y,
     }) => {
-      await page.setViewportSize({ width, height: 900 });
+      await resizeAndSettle(page, { width, height: 900 });
       await page.goto('/health/storage');
       await expect(page.locator('[data-view="storage"]')).toHaveAttribute('data-state', 'ready');
       await expect(page.getByTestId('storage-count')).toBeVisible();
@@ -67,7 +69,7 @@ test.describe('storage', () => {
   test('names the backend in use, and opens what the storage can do from that line', async ({
     page,
   }) => {
-    await page.setViewportSize({ width: 1280, height: 900 });
+    await resizeAndSettle(page, { width: 1280, height: 900 });
     await page.goto('/health/storage');
     const backend = page.getByTestId('storage-backend');
     await expect(backend).toContainText('Running on SQLite');
@@ -80,7 +82,7 @@ test.describe('storage', () => {
   test('narrows the table to one group, and to the keys that start with the search', async ({
     page,
   }) => {
-    await page.setViewportSize({ width: 1280, height: 900 });
+    await resizeAndSettle(page, { width: 1280, height: 900 });
     await page.goto('/health/storage');
     const group = page.getByLabel(STORAGE_COPY.groupLabel, { exact: true });
     await expect(group.locator('option', { hasText: 'e2e-storage:' })).toHaveCount(1);
@@ -90,13 +92,17 @@ test.describe('storage', () => {
 
     // Inside a small group the prefix read is short, so it can say that none matches.
     await searchKeys(page, 'no-key-has-this-text');
-    await expect(page.getByRole('heading', { name: STORAGE_COPY.noMatches.title })).toBeVisible();
+    await expect(
+      page.getByRole('heading', {
+        name: STORAGE_COPY.noMatches.title('no-key-has-this-text', 'e2e-storage:'),
+      }),
+    ).toBeVisible();
     await page.getByRole('button', { name: STORAGE_COPY.noMatches.clear }).click();
     await expect(page.getByTestId('storage-count')).toBeVisible();
   });
 
   test('a key the application manages is locked: no Edit, no Delete', async ({ page }) => {
-    await page.setViewportSize({ width: 1280, height: 900 });
+    await resizeAndSettle(page, { width: 1280, height: 900 });
     await page.goto('/health/storage');
     const group = page.getByLabel(STORAGE_COPY.groupLabel, { exact: true });
     await expect(group.locator('option', { hasText: 'webhook-delivery:' })).toHaveCount(1);
@@ -120,7 +126,7 @@ test.describe('storage', () => {
     page,
     request,
   }) => {
-    await page.setViewportSize({ width: 1280, height: 900 });
+    await resizeAndSettle(page, { width: 1280, height: 900 });
     await page.goto('/health/storage');
     await searchKeys(page, 'e2e-storage');
     await keyButton(page, APP_KEY).click();
@@ -140,7 +146,7 @@ test.describe('storage', () => {
   });
 
   test('deletes a key after a confirmation', async ({ page, request }) => {
-    await page.setViewportSize({ width: 1280, height: 900 });
+    await resizeAndSettle(page, { width: 1280, height: 900 });
     await page.goto('/health/storage');
     await searchKeys(page, 'e2e-storage');
     await keyButton(page, APP_KEY).click();
@@ -164,7 +170,7 @@ test.describe('the audit log', () => {
       page,
       checkA11y,
     }) => {
-      await page.setViewportSize({ width, height: 900 });
+      await resizeAndSettle(page, { width, height: 900 });
       await page.goto('/health/audit');
       await expect(page.locator('[data-view="audit"]')).toHaveAttribute('data-state', 'ready');
       const first = page.locator('tbody tr[data-cinder-row-id]').first();
@@ -180,7 +186,7 @@ test.describe('the audit log', () => {
   }
 
   test('Export saves the trail as JSON Lines, one record per line', async ({ page }) => {
-    await page.setViewportSize({ width: 1280, height: 900 });
+    await resizeAndSettle(page, { width: 1280, height: 900 });
     await page.goto('/health/audit');
     await expect(page.locator('tbody tr[data-cinder-row-id]').first()).toBeVisible();
 
@@ -201,7 +207,7 @@ test.describe('the audit log', () => {
 });
 
 test('G T opens Storage and G D opens the audit log', async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 900 });
+  await resizeAndSettle(page, { width: 1280, height: 900 });
   await page.goto('/agents');
   await expect(page.getByRole('navigation', { name: 'Views' })).toBeVisible();
 

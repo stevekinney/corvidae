@@ -10,7 +10,9 @@
  */
 import type { APIRequestContext } from '@playwright/test';
 
-import { SCHEDULE_COPY } from '../../src/app/copy/schedules.ts';
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
+import { SCHEDULE_COPY } from '~/src/application/copy/schedules.ts';
+import { assertedWidths } from './asserted-widths.ts';
 import { expect, test } from './fixtures.ts';
 
 /**
@@ -20,7 +22,7 @@ import { expect, test } from './fixtures.ts';
 let SCHEDULE_ID = '';
 let made = 0;
 const DESCRIPTION = 'Tokyo morning sync';
-const WIDTHS = [375, 768, 1280] as const;
+const WIDTHS = assertedWidths([375, 768, 1280] as const);
 
 async function createSchedule(request: APIRequestContext): Promise<void> {
   made += 1;
@@ -68,7 +70,7 @@ for (const width of WIDTHS) {
     page,
     checkA11y,
   }) => {
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     await page.goto(`/schedules/${SCHEDULE_ID}`);
 
     await expect(page.getByRole('heading', { level: 1, name: DESCRIPTION })).toBeVisible();

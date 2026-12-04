@@ -3,11 +3,11 @@
  * alert above the footer's buttons, built from the fault the Bureau answered with. The pages put
  * what failed first and what is kept after it, so the person reads that nothing was lost.
  */
-import { HttpClientError } from '@lostgradient/weft';
+import { HttpClientError } from '@lostgradient/weft/client';
 
-import { GOALS_COPY } from '../../app/copy/goals.ts';
-import { wireCodeOf } from '../../lib/bureau-client.ts';
-import { faultTreatment } from '../../lib/faults.ts';
+import { GOALS_COPY } from '~/src/application/copy/goals.ts';
+import { wireCodeOf } from '~/src/lib/bureau-client.ts';
+import { faultTreatment } from '~/src/lib/faults.ts';
 
 const copy = GOALS_COPY.form;
 

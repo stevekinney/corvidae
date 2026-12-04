@@ -26,7 +26,7 @@
  *
  * @module scope-gate
  */
-import { API_SCOPES, type ApiScope } from '../lib/api-scopes.ts';
+import { API_SCOPES, type ApiScope } from '~/src/lib/api-scopes.ts';
 import type { ApiPrincipal } from './api-routes.ts';
 
 /**
@@ -79,7 +79,11 @@ export const BUREAU_METHOD_SCOPES: ReadonlyMap<string, ApiScope> = new Map<strin
   ['bureau.schedules.cancel', 'schedules:write'],
   ['bureau.agents.definitions.create', 'agents:write'],
   ['bureau.agents.definitions.update', 'agents:write'],
+  ['bureau.agents.definitions.addreference', 'agents:write'],
   ['bureau.agents.definitions.duplicate', 'agents:write'],
+  ['bureau.agents.definitions.rename', 'agents:write'],
+  // The impact preview uses the same authorization as the rename it describes.
+  ['bureau.agents.definitions.renameimpact', 'agents:write'],
   ['bureau.agents.definitions.delete', 'agents:write'],
   ['bureau.agents.versions.restore', 'agents:write'],
   ['bureau.agents.overrides.update', 'agents:write'],
@@ -98,6 +102,77 @@ export const BUREAU_METHOD_SCOPES: ReadonlyMap<string, ApiScope> = new Map<strin
   // COR-2188: cancelling the embedding switch changes what `memory.embedder` asked for.
   ['bureau.memory.embedding.cancel', 'settings:write'],
 ]);
+
+/**
+ * The Bureau operations that may write (they are `destructive`, or their last name segment is not a
+ * read such as `get` or `list`) and that no scope of Interborough's API gates. They are unreviewed:
+ * each was served before the gate classified writes explicitly (COR-2928), and whether a scope
+ * should gate it is an owner decision, so none is a statement that the operation needs no scope.
+ * Some may only read (`bureau.workflows.validate`); the name rule fails closed. An operation that
+ * may write is either a key of {@link BUREAU_METHOD_SCOPES} or listed here, and
+ * `scope-classification.test.ts` fails for one that is neither, so a new write never reaches the
+ * browser unclassified (`bureau.agents.definitions.addreference` was served with no `agents:write`
+ * row). Prefer a scope to a row here.
+ */
+export const BUREAU_UNSCOPED_MUTATIONS: ReadonlyMap<string, string> = new Map<string, string>(
+  [
+    'bureau.agents.try',
+    'bureau.assets.uploads.abort',
+    'bureau.assets.uploads.append',
+    'bureau.assets.uploads.complete',
+    'bureau.assets.uploads.create',
+    'bureau.contexts.archive',
+    'bureau.contexts.delete',
+    'bureau.contexts.discardturn',
+    'bureau.contexts.forgetgrants',
+    'bureau.contexts.fork',
+    'bureau.contexts.rename',
+    'bureau.contexts.resumeturn',
+    'bureau.contexts.retract',
+    'bureau.contexts.share',
+    'bureau.contexts.share.request',
+    'bureau.contexts.share.request.resolve',
+    'bureau.contexts.share.revoke',
+    'bureau.contexts.unarchive',
+    'bureau.contexts.window',
+    'bureau.decisions.decide',
+    'bureau.deployments.promote',
+    'bureau.deployments.ramp',
+    'bureau.deployments.rollback',
+    'bureau.events.format',
+    'bureau.goals.cancel',
+    'bureau.goals.create',
+    'bureau.goals.update',
+    'bureau.goals.verdict',
+    'bureau.health.attention',
+    'bureau.hooks.deliveries',
+    'bureau.memory.correct',
+    'bureau.memory.embedding',
+    'bureau.memory.export',
+    'bureau.memory.forget',
+    'bureau.memory.hold',
+    'bureau.memory.hold.release',
+    'bureau.memory.quarantine',
+    'bureau.memory.quarantine.release',
+    'bureau.memory.remember',
+    'bureau.memory.share',
+    'bureau.memory.share.revoke',
+    'bureau.notifications.dismiss',
+    'bureau.notifications.markread',
+    'bureau.plugins.contributions',
+    'bureau.tasks.respond',
+    'bureau.workflows.concurrency',
+    'bureau.workflows.create',
+    'bureau.workflows.delete',
+    'bureau.workflows.impact',
+    'bureau.workflows.pause',
+    'bureau.workflows.resume',
+    'bureau.workflows.runs.cancel',
+    'bureau.workflows.triggers.retry',
+    'bureau.workflows.update',
+    'bureau.workflows.validate',
+  ].map((name) => [name, 'unreviewed: served before writes were classified explicitly (COR-2928)']),
+);
 
 /** The Bureau's JSON-RPC path, with the `/bureau` prefix removed. */
 const JSON_RPC_PATH = '/jsonrpc';

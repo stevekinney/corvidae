@@ -12,8 +12,9 @@
   min-width: 0;
 }
 
-/* The conversation and, when a tool call is opened, its panel docked beside it (from 1280px; below
- * that Cinder opens the panel over the page). */
+/* The conversation and, when a failed call or a call with a plugin panel is opened, its panel docked
+ * beside it (from 1280px; below that Cinder opens the panel over the page). An ordinary step opens
+ * its payload in its row on Chat's own timeline (COR-2723). */
 .ib-chat-frame {
   display: flex;
   gap: var(--cinder-space-3);
@@ -84,67 +85,6 @@
   display: flex;
   min-inline-size: 0;
   padding-block-start: var(--cinder-space-1);
-}
-
-/* The chat's one context meter (COR-2438): a ghost button on the composer's control row beside
- * Send, holding a short bar and its percentage, which opens the breakdown. */
-.weft-context-meter {
-  gap: var(--cinder-space-2);
-  color: var(--cinder-text-muted);
-  font-variant-numeric: tabular-nums;
-}
-
-/* The bar carries Cinder's contrast rule (`border.contrast`, the edge of an indicator with no other
- * boundary) as an outline around the Meter, so its edge clears the 3:1 a graphic needs against the
- * composer in both themes and an empty window still reads as a meter: the inset fill alone was a
- * near-black bar on a near-black ground in the dark theme. */
-.weft-context-meter__bar {
-  display: flex;
-  inline-size: 2.25rem;
-  border-radius: var(--cinder-radius-full);
-  outline: 1px solid var(--cinder-border-contrast);
-}
-
-.weft-context-meter__unavailable {
-  color: var(--cinder-text-muted);
-  font-size: var(--cinder-text-xs);
-}
-
-.weft-context-window {
-  display: flex;
-  flex-direction: column;
-  gap: var(--cinder-space-2);
-  min-inline-size: min(20rem, 100%);
-}
-
-.weft-context-window__summary,
-.weft-context-window__note {
-  margin: 0;
-}
-
-.weft-context-window__note {
-  color: var(--cinder-text-muted);
-  font-size: var(--cinder-text-sm);
-}
-
-.weft-context-window__categories {
-  display: flex;
-  flex-direction: column;
-  gap: var(--cinder-space-2);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.weft-context-window__category {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  gap: var(--cinder-space-1) var(--cinder-space-3);
-  font-size: var(--cinder-text-sm);
-}
-
-.weft-context-window__category > :last-child {
-  grid-column: 1 / -1;
 }
 
 /* The conversation is one reading column, centred in the pane with no frame around it (COR-2327):
@@ -272,12 +212,6 @@
   margin: 0;
 }
 
-.weft-chat-approval__provider-note {
-  margin: var(--cinder-space-2) 0 0;
-  color: var(--cinder-text-muted);
-  font-size: var(--cinder-text-sm);
-}
-
 .weft-chat-question {
   display: flex;
   flex-direction: column;
@@ -319,12 +253,6 @@
   .weft-chat-question__hint {
     display: none;
   }
-}
-
-.weft-chat-approval__actions {
-  display: flex;
-  gap: var(--cinder-space-2);
-  margin-block-start: var(--cinder-space-2);
 }
 
 .weft-chat-tasks {
@@ -421,34 +349,9 @@
   font-size: var(--cinder-text-sm);
 }
 
-/* The pane's header is ListDetail's column: the title and "+", then the search field and the status
- * segments under them, each on a line of its own so the action never reads as the field's submit
- * button. The title row is measured for the width the segments need. */
-.ib-chats__title {
-  min-inline-size: 0;
-}
-
-/* The compact action's touch area extends below the title line. Keep it clear of phone search. */
-@media (max-width: 639.98px) and (any-pointer: coarse) {
-  .ib-chats__title:has(+ .ib-chats__search) {
-    padding-block-end: var(--cinder-space-1);
-  }
-}
-
-/* The archived view's way back sits above its title, its chevron lined up with the title's start. */
-.ib-chats__back-row {
-  display: flex;
-  margin-inline-start: calc(-1 * var(--cinder-space-2));
-}
-
 /* The open chat's skeleton while the list is read keeps the inset a detail pane would have. */
 .ib-chats__loading-detail {
   padding: var(--cinder-space-4);
-}
-
-/* The agent that line two names in a pane wide enough for it keeps the muted line's colour. */
-.ib-chat-row__agent {
-  color: var(--cinder-text-muted);
 }
 
 /* An agent keeps its colour: eight hues (`agentTone`), each a soft fill with initials in a deep shade
@@ -551,6 +454,14 @@
   font-size: var(--cinder-text-sm);
 }
 
+/* The "More agents" cue is a band of its own above the composer, outside the scroll box, while the
+   last agent is cut off by the box's end: it takes the room it needs and covers no choice. */
+.ib-new-chat-more {
+  display: flex;
+  justify-content: center;
+  padding-block-end: var(--cinder-space-2);
+}
+
 /* A prompt is a sentence, not a label: it is a pill that wraps inside its button (Cinder's buttons
    never wrap) and a word too long for the line breaks, so a long prompt cannot widen the page. */
 .ib-new-chat-choices__row .ib-new-chat-choices__prompt {
@@ -612,82 +523,4 @@
 .ib-new-chat-lead .ib-agent-select {
   border-radius: var(--cinder-radius-full);
   background: var(--cinder-surface-hover);
-}
-
-/* The settings the composer folds into one control when it is too narrow for them side by side. */
-.ib-composer-settings {
-  font-weight: var(--cinder-font-semibold);
-}
-
-.ib-composer-settings__fields {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: var(--cinder-space-1);
-  min-inline-size: min(16rem, 100%);
-}
-
-/* The popover on an agent's reply: why this model, what it saw, the run's tokens. */
-.weft-reply-details {
-  display: flex;
-  flex-direction: column;
-  gap: var(--cinder-space-3);
-  min-inline-size: min(20rem, 100%);
-  max-inline-size: min(28rem, 100%);
-  overflow-wrap: anywhere;
-}
-
-.weft-reply-details__part {
-  display: flex;
-  flex-direction: column;
-  gap: var(--cinder-space-1);
-}
-
-.weft-reply-details__heading,
-.weft-reply-details__subheading,
-.weft-reply-details__lead,
-.weft-reply-details__note {
-  margin: 0;
-}
-
-.weft-reply-details__heading {
-  font-size: var(--cinder-text-sm);
-  font-weight: 600;
-}
-
-.weft-reply-details__subheading {
-  margin-block-start: var(--cinder-space-1);
-  color: var(--cinder-text-muted);
-  font-size: var(--cinder-text-xs);
-  font-weight: 600;
-}
-
-.weft-reply-details__note {
-  color: var(--cinder-text-muted);
-  font-size: var(--cinder-text-sm);
-}
-
-.weft-reply-details__list {
-  margin: 0;
-  padding-inline-start: var(--cinder-space-4);
-  font-size: var(--cinder-text-sm);
-}
-
-.weft-reply-details__usage {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  gap: var(--cinder-space-1) var(--cinder-space-3);
-  margin: 0;
-  font-size: var(--cinder-text-sm);
-}
-
-.weft-reply-details__usage dd {
-  margin: 0;
-  font-variant-numeric: tabular-nums;
-}
-
-/* "Reply details" is a link-like disclosure in the line under a reply. */
-.weft-reply-details__trigger {
-  text-decoration: underline;
-  text-underline-offset: 2px;
 }

@@ -67,7 +67,7 @@ describe('StackedListItem trailing track (COR-2525)', () => {
 
   test('a DataList accepts the line-centred control alignment', () => {
     const list = listOf({ trailingAlign: 'line' });
-    expect(list.getAttribute('data-cinder-trailing-align')).toBe('line');
+    expect(list.dataset['cinderTrailingAlign']).toBe('line');
     expect(list.style.getPropertyValue('--cinder-stacked-list-item-trailing-align')).toBe('center');
   });
 

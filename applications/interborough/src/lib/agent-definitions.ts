@@ -7,12 +7,12 @@
  * the `hash` of the file the caller read, so a file that changed since is refused instead of
  * overwritten. `a2a` (whether the agent opts into A2A) is part of the definition a save sends.
  */
-import { HttpClientError } from '@lostgradient/weft';
+import { HttpClientError } from '@lostgradient/weft/client';
 import { z } from 'zod';
 
+import type { CatalogOperations } from '@lostgradient/bureau-sdk';
 import { bureauClient, type BureauInput, type BureauOutput } from './bureau-api.ts';
 import type { Fetcher } from './bureau-client.ts';
-import type { CatalogOperations } from './generated/bureau-operation-client.generated.ts';
 
 /**
  * What an agent's identifier must look like, and the longest it may be. The Bureau owns both rules
@@ -223,6 +223,8 @@ const detailSchema = z.object({
    */
   state: z.enum(['ready', 'invalid', 'unavailable', 'disabled']),
   unavailable: unavailableSchema,
+  /** A disabled plugin agent keeps the Chat visibility its plugin declared (COR-2233). */
+  visibility: z.literal('hidden').optional(),
   name: z.string(),
   description: z.string().nullable(),
   a2a: z.boolean(),
@@ -415,6 +417,8 @@ const catalogModelSchema = z.object({
   provider: z.string(),
   model: z.string(),
   aliases: z.array(z.object({ alias: z.string(), resolvesTo: z.string() })),
+  /** A display class the provider or operator explicitly declared, when present. */
+  modelClass: z.string().optional(),
   /** Where the row is in its life; the Bureau refuses an agent file whose model is `retired`. */
   lifecycle: z.enum(['preview', 'stable', 'deprecated', 'retired']),
   /** `unavailable` is a row turned off in Settings › Models, which agents and plans do not use. */
@@ -636,6 +640,8 @@ const listingSchema = z.object({
   /** `unavailable` is a code agent of a disabled plugin, `disabled` an agent a person disabled (COR-2429). */
   state: z.enum(['ready', 'invalid', 'unavailable', 'disabled']),
   unavailable: unavailableSchema,
+  /** `hidden` keeps a disabled plugin agent out of Chat's agent picker (COR-2233). */
+  visibility: z.literal('hidden').optional(),
   name: z.string(),
   description: z.string().nullable(),
   a2a: z.boolean(),
@@ -725,6 +731,57 @@ export async function updateAgent(
 ): Promise<AgentWriteResult> {
   return bureauClient['bureau.agents.definitions.update'](
     { id, expectedHash, definition: wireDefinition(definition) },
+    options,
+  );
+}
+
+/** Changes a saved agent's identifier through the same abortable editor-save boundary. */
+export async function renameAgent(
+  id: string,
+  to: string,
+  expectedHash: string,
+  options?: Options,
+  definition?: AgentDefinitionInput,
+  referenceDocuments?: readonly { readonly path: string; readonly text: string }[],
+): Promise<BureauOutput<'bureau.agents.definitions.rename'>> {
+  return bureauClient['bureau.agents.definitions.rename'](
+    {
+      id,
+      to,
+      expectedHash,
+      ...(definition === undefined ? {} : { definition: wireDefinition(definition) }),
+      ...(referenceDocuments === undefined ? {} : { referenceDocuments }),
+    },
+    options,
+  );
+}
+
+/** What Bureau will rewrite, and what currently blocks, a saved-agent ID change. */
+export type AgentRenameImpact = BureauOutput<'bureau.agents.definitions.renameimpact'>;
+
+/**
+ * Previews an authorized saved-agent identifier change. A successful reply with no `blocked`
+ * entries is the Bureau's current authorization to submit the rename; the rename itself still
+ * fences the file by its expected hash.
+ */
+export async function getAgentRenameImpact(
+  id: string,
+  to: string,
+  options?: Options,
+): Promise<AgentRenameImpact> {
+  return bureauClient['bureau.agents.definitions.renameimpact']({ id, to }, options);
+}
+
+/** Adds one UTF-8 text reference document to an editable saved agent. */
+export async function addAgentReference(
+  id: string,
+  expectedHash: string,
+  name: string,
+  content: string,
+  options?: Options,
+): Promise<BureauOutput<'bureau.agents.definitions.addreference'>> {
+  return bureauClient['bureau.agents.definitions.addreference'](
+    { id, expectedHash, name, content },
     options,
   );
 }

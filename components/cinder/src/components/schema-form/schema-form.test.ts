@@ -1,7 +1,7 @@
 /// <reference lib="dom" />
 import { afterEach, describe, expect, test } from 'bun:test';
 
-import { requiredInstance, setupHappyDom } from '@lostgradient/testing';
+import { requiredInstance, setupHappyDom, stubPrototypeMethod } from '@lostgradient/testing';
 
 setupHappyDom();
 
@@ -20,6 +20,11 @@ async function submit(form: HTMLFormElement): Promise<SubmitEvent> {
   await flush();
   await flush();
   return event;
+}
+
+/** The text a raw JSON field is edited in: JsonEditor keeps a textarea, whatever it draws over it. */
+function rawJsonTextarea(): HTMLTextAreaElement {
+  return requiredInstance(document.querySelector('textarea'), HTMLTextAreaElement);
 }
 
 function formFrom(container: HTMLElement): HTMLFormElement {
@@ -178,7 +183,7 @@ describe('SchemaForm', () => {
     });
     await flush();
 
-    const rawInputs = within(container).getAllByRole('textbox');
+    const rawInputs = [...container.querySelectorAll('textarea')];
     expect(rawInputs).toHaveLength(2);
     await fireEvent.input(rawInputs[1]!, { target: { value: '{"ok":42}' } });
     await submit(formFrom(container));
@@ -213,7 +218,7 @@ describe('SchemaForm', () => {
     });
     await flush();
 
-    const rawInputs = within(container).getAllByRole('textbox');
+    const rawInputs = [...container.querySelectorAll('textarea')];
     expect(rawInputs).toHaveLength(2);
     await fireEvent.input(rawInputs[1]!, { target: { value: '{"ok":99}' } });
     await fireEvent.click(within(container).getByRole('button', { name: 'Remove Items item 1' }));
@@ -226,13 +231,14 @@ describe('SchemaForm', () => {
     const onsubmitCalls: unknown[] = [];
     const disabledStatesAtFocus: boolean[] = [];
     const originalFocus = HTMLInputElement.prototype.focus;
-    HTMLInputElement.prototype.focus = function focusWithDisabledStateCapture(
-      this: HTMLInputElement,
-      options?: FocusOptions,
-    ) {
-      disabledStatesAtFocus.push(this.disabled);
-      return originalFocus.call(this, options);
-    };
+    const restoreFocus = stubPrototypeMethod(
+      HTMLInputElement.prototype,
+      'focus',
+      function focusWithDisabledStateCapture(this: HTMLInputElement, options?: FocusOptions) {
+        disabledStatesAtFocus.push(this.disabled);
+        return originalFocus.call(this, options);
+      },
+    );
     const { container } = render(SchemaForm, {
       props: {
         schema: {
@@ -261,7 +267,7 @@ describe('SchemaForm', () => {
       expect(disabledStatesAtFocus).toEqual([false]);
       expect(document.activeElement).toBe(input);
     } finally {
-      HTMLInputElement.prototype.focus = originalFocus;
+      restoreFocus();
     }
   });
 
@@ -331,7 +337,7 @@ describe('SchemaForm', () => {
     expect(screen.getByRole('button', { name: 'Remove Scores item 2' })).toBeTruthy();
 
     await fireEvent.input(screen.getByLabelText(/Owner/), { target: { value: 'Grace' } });
-    await fireEvent.input(screen.getByLabelText(/Raw payload/), {
+    await fireEvent.input(rawJsonTextarea(), {
       target: { value: '{"ok":true,"level":2}' },
     });
 
@@ -366,11 +372,13 @@ describe('SchemaForm', () => {
     });
     await flush();
 
-    await fireEvent.input(screen.getByLabelText(/Raw payload/), { target: { value: '{' } });
+    await fireEvent.input(rawJsonTextarea(), {
+      target: { value: '{' },
+    });
     await submit(formFrom(container));
 
     expect(calls).toHaveLength(0);
-    expect(screen.getByLabelText(/Raw payload/).getAttribute('aria-invalid')).toBe('true');
+    expect(rawJsonTextarea().getAttribute('aria-invalid')).toBe('true');
     expect(screen.getByText(/JSON|Expected|position/i)).toBeTruthy();
   });
 
@@ -387,7 +395,7 @@ describe('SchemaForm', () => {
     });
     await flush();
 
-    const rawTextarea = screen.getByLabelText(/Raw payload/);
+    const rawTextarea = rawJsonTextarea();
     await fireEvent.input(rawTextarea, { target: { value: '{' } });
     await fireEvent.blur(rawTextarea);
     await flush();
@@ -534,7 +542,6 @@ describe('SchemaForm — composed-control regressions', () => {
     expect(requiredInstance(countInput, HTMLInputElement).value).toBe('7'); // does not revert after blur commit
 
     const rawTextarea = requiredInstance(container.querySelector('textarea'), HTMLTextAreaElement);
-    expect(rawTextarea.getAttribute('data-cinder-variant')).toBe('code');
     await fireEvent.input(rawTextarea, { target: { value: '{"ok":true}' } });
     expect(rawTextarea.value).toBe('{"ok":true}'); // draft does not revert
 
@@ -768,8 +775,10 @@ describe('SchemaForm — schema-change resets form state; value is seed-only', (
     });
     await flush();
 
-    await fireEvent.input(screen.getByLabelText(/Raw payload/), { target: { value: '{' } });
-    await fireEvent.input(screen.getByLabelText(/Raw payload/), {
+    await fireEvent.input(rawJsonTextarea(), {
+      target: { value: '{' },
+    });
+    await fireEvent.input(rawJsonTextarea(), {
       target: { value: '{"ok":false}' },
     });
 

@@ -2,21 +2,22 @@
  * The Capabilities page: the tools of the catalog and the executable skills as a list with the open
  * item beside it, their empty states, and the tab in the address.
  */
+import { stubPrototypeMethod } from '@lostgradient/testing';
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/svelte';
 import { afterEach, describe, expect, jest, test } from 'bun:test';
 import { flushSync, tick } from 'svelte';
 
-import { breadcrumbTrail } from '../../app/breadcrumbs.svelte.ts';
-import { CAPABILITIES_COPY } from '../../app/copy/capabilities.ts';
-import { installFetchImplementation } from '../../lib/live-source/fetch.test-support.ts';
-import { router } from '../../lib/router.svelte.ts';
+import { breadcrumbTrail } from '~/src/application/breadcrumbs.svelte.ts';
+import { CAPABILITIES_COPY } from '~/src/application/copy/capabilities.ts';
+import { installFetchImplementation } from '~/src/lib/live-source/fetch.test-support.ts';
+import QueryPage from '~/src/lib/query-page.test-harness.svelte';
+import { AGENT, bureau, landAt } from '~/src/lib/route-component.test-support.ts';
+import { router } from '~/src/lib/router.svelte.ts';
 import {
   forbiddenVisibleText,
   PATH_ALLOWED_SELECTOR,
   visibleTextOutsideCopyControls,
-} from '../../lib/visible-text-rules.ts';
-import { AGENT, bureau, landAt } from '../chat/pages.test-support.ts';
-import QueryPage from '../chat/query-page.test-harness.svelte';
+} from '~/src/lib/visible-text-rules.ts';
 import CapabilitiesPage from './index.svelte';
 
 let restore: (() => void) | undefined;
@@ -550,12 +551,16 @@ describe('a tool’s page', () => {
     restore = serve().restore;
     const measure = Element.prototype.getBoundingClientRect;
     // A phone's width: ListDetail shows one pane at a time and its empty pane is never reached.
-    Element.prototype.getBoundingClientRect = function (this: Element): DOMRect {
-      const rect = measure.call(this);
-      return this.classList.contains('ib-capabilities__frame')
-        ? new DOMRect(rect.x, rect.y, 400, rect.height)
-        : rect;
-    };
+    const restoreMeasure = stubPrototypeMethod(
+      Element.prototype,
+      'getBoundingClientRect',
+      function (this: Element): DOMRect {
+        const rect = measure.call(this);
+        return this.classList.contains('ib-capabilities__frame')
+          ? new DOMRect(rect.x, rect.y, 400, rect.height)
+          : rect;
+      },
+    );
     try {
       landAt('/capabilities?tool=no-such-tool');
       const { container, findByRole, findByText } = mount();
@@ -568,7 +573,7 @@ describe('a tool’s page', () => {
       // With nothing missing the list is back.
       await waitFor(() => expect(container.querySelector('[data-tool-row]')).not.toBeNull());
     } finally {
-      Element.prototype.getBoundingClientRect = measure;
+      restoreMeasure();
     }
   });
 

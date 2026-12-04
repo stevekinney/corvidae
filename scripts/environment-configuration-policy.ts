@@ -28,6 +28,8 @@ export const environmentBoundaries = [
       'testing/testing/src/environment-configuration.ts',
       'packages/weft/src/runtime/environment-configuration.ts',
       'packages/storage/src/environment-configuration.ts',
+      'testing/workerd/src/environment-configuration.ts',
+      'packages/velveteen/src/development/environment-configuration.ts',
     ]),
   },
   {
@@ -36,8 +38,8 @@ export const environmentBoundaries = [
       'applications/interborough/scripts/environment-configuration.ts',
       'applications/playground/scripts/environment-configuration.ts',
       'applications/terminal-example/tests/environment-configuration.ts',
-      'internal/component-tooling/scripts/environment-configuration.ts',
-      'scripts/browser-fixtures/environment-configuration.ts',
+      'packages/component-tooling/scripts/environment-configuration.ts',
+      'testing/browser-fixtures/environment-configuration.ts',
       'scripts/environment-configuration.ts',
       'packages/armorer/test/fixtures/environment-configuration.ts',
       'packages/bureau/src/test/signal-shutdown/environment-configuration.ts',
@@ -48,6 +50,7 @@ export const environmentBoundaries = [
       'packages/weft/scripts/benchmarks/environment-configuration.ts',
       'packages/weft/src/core/realm/node-runtime-test-environment.ts',
       'packages/velveteen/tests/environment-configuration.ts',
+      'testing/workerd/src/fixtures/environment-configuration.ts',
     ]),
   },
 ] satisfies readonly {

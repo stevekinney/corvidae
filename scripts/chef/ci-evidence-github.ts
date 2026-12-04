@@ -1,8 +1,10 @@
 import { createHash } from 'node:crypto';
 
 import { unzipSync } from 'fflate';
+import { candidatePreflight } from './candidate-preflight.ts';
 
 import {
+  CiDispatchNotSentError,
   CiEvidenceError,
   ciEvidenceRequestKey,
   type AutomaticPullRequestEvidenceRequest,
@@ -16,6 +18,7 @@ import {
   type RawCommandResponse,
   type RawCommandTransport,
 } from './evidence-provider.ts';
+import { GitHubRateLimitError, rateLimitedRaw } from './github-rate-limit.ts';
 
 interface GitHubObject {
   object?: unknown;
@@ -65,6 +68,7 @@ export interface GitHubCiEvidenceProviderOptions {
   raw?: RawCommandTransport;
   git?: GitReader;
   cwd?: string;
+  preflight?: typeof candidatePreflight;
 }
 
 interface Receipt {
@@ -250,6 +254,16 @@ function parseReceipt(value: unknown): Receipt {
 }
 
 const MAX_RECEIPT_BYTES = 64 * 1024;
+/**
+ * The `main.yml` jobs a dispatch may skip, by receipt key, with the name GitHub shows for the
+ * skipped job: the scheduled visual capture, and the nightly-only suites a dispatch runs only with
+ * `heavy_suites` (owner decision, 2026-12-01).
+ */
+const SKIPPABLE_DISPATCH_JOBS: Readonly<Record<string, string>> = {
+  'visual-fixture-nightly': 'Visual fixture nightly',
+  'tests-slow': 'Slow and integration tests',
+  browser: 'Browser suites',
+};
 
 function readReceipt(bytes: Uint8Array, artifactDigest: string | undefined): Receipt {
   if (bytes.length === 0 || bytes.length > MAX_RECEIPT_BYTES)
@@ -370,24 +384,72 @@ function completedJobs(
 }
 
 /**
+ * The failed jobs of a failed attempt, or nothing when the jobs cannot be read, a job is unfinished
+ * or ended in an unrecognised way, or no job failed: a run whose failure is unexplained is never
+ * covered. A cancelled job is unread, not discarded evidence: it is named in `unreadJobs` beside
+ * the failed jobs, and `sharedFailureProblem` refuses to cover a run that has any.
+ */
+function failedJobsOf(
+  raw: RawCommandTransport,
+  request: CiEvidenceRequest,
+  runId: number,
+  attempt: number,
+): { failedJobs?: string[]; unreadJobs?: string[] } {
+  try {
+    const current = pages(
+      raw,
+      request.repository,
+      `actions/runs/${runId}/attempts/${attempt}/jobs`,
+      'jobs',
+    );
+    const records = completedJobs(raw, request, runId, attempt, current);
+    const failed = records.filter((job) => ['failure', 'timed_out'].includes(text(job.conclusion)));
+    const unread = records.filter((job) => text(job.conclusion) === 'cancelled');
+    const settled = records.every(
+      (job) =>
+        text(job.status) === 'completed' &&
+        ['failure', 'timed_out', 'success', 'skipped', 'cancelled'].includes(text(job.conclusion)),
+    );
+    if (!settled || failed.length === 0) return {};
+    return {
+      failedJobs: failed.map((job) => text(job.name)).toSorted(),
+      ...(unread.length === 0
+        ? {}
+        : { unreadJobs: unread.map((job) => text(job.name)).toSorted() }),
+    };
+  } catch (error) {
+    if (error instanceof GitHubRateLimitError) throw error;
+    return {};
+  }
+}
+
+/**
  * Authenticated `gh` implementation for the durable CI evidence provider. A run becomes usable
  * only after its attempt-scoped receipt artifact binds the requested identity to local Git data.
  */
 export function createGitHubCiEvidenceProvider(
   options: GitHubCiEvidenceProviderOptions,
 ): CiEvidenceProvider {
-  const raw = options.raw ?? defaultRaw();
+  const raw = rateLimitedRaw(options.raw ?? defaultRaw());
   const git = options.git ?? defaultGit(options.cwd ?? process.cwd());
   const transport = createGitHubEvidenceTransport(options.repository, raw, options.cwd);
   const dispatchRef = options.dispatchRef;
-  const findRuns = async (request: CiEvidenceRequest): Promise<CiEvidenceObservation[]> => {
+  let preparedKey: string | undefined;
+  const findRuns = async (
+    request: CiEvidenceRequest,
+    discovered?: GitHubObject,
+  ): Promise<CiEvidenceObservation[]> => {
     if (request.repository !== options.repository)
       throw new CiEvidenceError('CI evidence request repository differs from provider');
-    const candidates = pages(
-      raw,
-      request.repository,
-      `actions/workflows/${workflowFile(request.workflowPath)}/runs?event=${encodeURIComponent(request.event)}&head_sha=${request.candidate}`,
-      'workflow_runs',
+    const candidates = (
+      discovered === undefined
+        ? pages(
+            raw,
+            request.repository,
+            `actions/workflows/${workflowFile(request.workflowPath)}/runs?event=${encodeURIComponent(request.event)}&head_sha=${request.candidate}`,
+            'workflow_runs',
+          )
+        : [discovered]
     ).filter(
       (run) =>
         text(run.event) === request.event &&
@@ -396,13 +458,10 @@ export function createGitHubCiEvidenceProvider(
         (request.event === 'workflow_dispatch'
           ? text(run.display_title) === `P07 ${request.requestKey}` &&
             (text(run.name) === request.workflow || text(run.name) === text(run.display_title))
-          : text(run.name) === request.workflow) &&
-        (request.event === 'pull_request'
-          ? pullRequestIdentity(run)?.head === request.candidate &&
-            pullRequestIdentity(run)?.base === request.base
-          : true),
+          : text(run.name) === request.workflow),
     );
-    return candidates.map((run): CiEvidenceObservation => {
+    const observations: CiEvidenceObservation[] = [];
+    for (const run of candidates) {
       const id = integer(run.id);
       const attempt = integer(run.run_attempt);
       if (id === undefined || id < 1 || attempt === undefined || attempt < 1)
@@ -417,9 +476,18 @@ export function createGitHubCiEvidenceProvider(
         runDetail.attempt !== attempt
       )
         throw new CiEvidenceError('authenticated CI run details changed during collection');
-      if (runDetail.status !== 'completed') return { state: 'pending', id, attempt };
-      if (runDetail.conclusion === 'cancelled') return { state: 'canceled', id, attempt };
-      if (runDetail.conclusion !== 'success') return { state: 'failed', id, attempt };
+      if (runDetail.status !== 'completed' || runDetail.conclusion !== 'success') {
+        // Only a successful PR receipt can establish which base this run actually checked.
+        if (request.event === 'pull_request') continue;
+        observations.push(
+          runDetail.status !== 'completed'
+            ? { state: 'pending', id, attempt }
+            : runDetail.conclusion === 'cancelled'
+              ? { state: 'canceled', id, attempt }
+              : { state: 'failed', id, attempt, ...failedJobsOf(raw, request, id, attempt) },
+        );
+        continue;
+      }
       const metadata = transport.artifact(id, `ci-evidence-receipt-${attempt}`);
       if (!metadata.present || metadata.expired || metadata.id === undefined)
         throw new CiEvidenceError('authenticated CI run has no usable receipt artifact');
@@ -432,6 +500,14 @@ export function createGitHubCiEvidenceProvider(
       const archive = transport.downloadArtifact?.(metadata.id);
       if (archive === undefined) throw new CiEvidenceError('CI receipt download is unavailable');
       const receipt = readReceipt(archive, metadata.digest);
+      if (
+        request.event === 'pull_request' &&
+        (receipt.base !== request.base ||
+          receipt.workflowRevision !== request.workflowRevision ||
+          receipt.planDigest !== request.verificationPlanDigest ||
+          Object.values(receipt.jobs).some((status) => status !== 'success'))
+      )
+        continue;
       if (
         receipt.repository !== request.repository ||
         receipt.event !== request.event ||
@@ -467,41 +543,39 @@ export function createGitHubCiEvidenceProvider(
       const jobs = jobRecords.map((job) => text(job.name)).filter(Boolean);
       if (jobs.length === 0 || new Set(jobs).size !== jobs.length)
         throw new CiEvidenceError('authenticated CI run has invalid job inventory');
-      const maySkipBrowser = request.event === 'pull_request';
+      // Manual Main is delivery evidence. The full visual capture and the nightly-only suites are
+      // scheduled evidence, so a dispatch skips them and its receipt records them as not applicable.
+      const dispatchedMain =
+        request.event === 'workflow_dispatch' &&
+        request.workflowPath === '.github/workflows/main.yml';
+      const skipped = dispatchedMain
+        ? new Set(
+            Object.entries(SKIPPABLE_DISPATCH_JOBS)
+              .filter(([key]) => receipt.jobs[key] === 'not-applicable')
+              .map(([, name]) => name),
+          )
+        : new Set<string>();
       if (
-        jobRecords.some(
-          (job) =>
-            text(job.status) !== 'completed' ||
-            (text(job.conclusion) !== 'success' &&
-              !(
-                maySkipBrowser &&
-                text(job.name).startsWith('Browser suites / ') &&
-                text(job.conclusion) === 'skipped'
-              )),
-        )
+        jobRecords.some((job) => {
+          const expected = skipped.has(text(job.name)) ? 'skipped' : 'success';
+          return text(job.status) !== 'completed' || text(job.conclusion) !== expected;
+        })
       )
         throw new CiEvidenceError(
           'authenticated CI run contains a required job without a successful conclusion',
         );
       if (
         Object.entries(receipt.jobs).some(
-          ([name, status]) => status !== 'success' && !(maySkipBrowser && name === 'browser'),
+          ([key, status]) =>
+            status !== 'success' &&
+            !(
+              dispatchedMain &&
+              status === 'not-applicable' &&
+              Object.hasOwn(SKIPPABLE_DISPATCH_JOBS, key)
+            ),
         )
       )
         throw new CiEvidenceError('CI receipt declares a required job not successful');
-      if (maySkipBrowser) {
-        const browserJobs = jobRecords.filter((job) =>
-          text(job.name).startsWith('Browser suites / '),
-        );
-        const browser = receipt.jobs['browser'];
-        const actualSuccess = browserJobs.some((job) => text(job.conclusion) === 'success');
-        if (
-          browserJobs.length === 0 ||
-          (browser !== 'success' && browser !== 'not-applicable') ||
-          (browser === 'success') !== actualSuccess
-        )
-          throw new CiEvidenceError('CI browser receipt disagrees with authenticated jobs');
-      }
       const evidenceRun: CiEvidenceRun = {
         id,
         repository: request.repository,
@@ -525,14 +599,15 @@ export function createGitHubCiEvidenceProvider(
           .filter((job) => text(job.conclusion) === 'success')
           .map((job) => text(job.name)),
       };
-      return evidenceRun;
-    });
+      observations.push(evidenceRun);
+    }
+    return observations;
   };
   return {
     findRuns,
     async findAutomaticPullRequestRuns(
       request: AutomaticPullRequestEvidenceRequest,
-    ): Promise<CiEvidenceRun[]> {
+    ): Promise<CiEvidenceObservation[]> {
       if (request.repository !== options.repository)
         throw new CiEvidenceError('CI evidence request repository differs from provider');
       const candidates = pages(
@@ -545,16 +620,28 @@ export function createGitHubCiEvidenceProvider(
           text(run.event) === 'pull_request' &&
           text(run.head_sha) === request.candidate &&
           text(run.path) === request.workflowPath &&
-          text(run.name) === request.workflow &&
-          pullRequestIdentity(run)?.head === request.candidate &&
-          pullRequestIdentity(run)?.base === request.base,
+          text(run.name) === request.workflow,
       );
-      const runs = new Map<number, CiEvidenceRun>();
+      const runs = new Map<number, CiEvidenceObservation>();
       for (const candidate of candidates) {
         const id = integer(candidate.id);
         const attempt = integer(candidate.run_attempt);
         if (id === undefined || id < 1 || attempt === undefined || attempt < 1)
           throw new CiEvidenceError('authenticated CI run has invalid identity');
+        // The workflow listing is fresh on every call. Avoid caching a queued run's details.
+        if (
+          ['queued', 'in_progress', 'pending', 'requested', 'waiting'].includes(
+            text(candidate.status),
+          )
+        ) {
+          const metadata = pullRequestIdentity(candidate);
+          if (
+            metadata === undefined ||
+            (metadata.head === request.candidate && metadata.base === request.base)
+          )
+            runs.set(id, { state: 'pending', id, attempt });
+          continue;
+        }
         const detail = transport.run(id);
         if (
           detail.repository !== request.repository ||
@@ -610,25 +697,56 @@ export function createGitHubCiEvidenceProvider(
           !bindsCheckout(identity, receipt, git, raw)
         )
           continue;
-        for (const observed of await findRuns(identity)) {
-          if (!('state' in observed)) runs.set(observed.id, observed);
+        try {
+          for (const observed of await findRuns(identity, candidate)) {
+            if (!('state' in observed)) runs.set(observed.id, observed);
+          }
+        } catch (error) {
+          if (!(error instanceof CiEvidenceError)) throw error;
+          // An unusable receipt for this head does not invalidate a different run.
         }
       }
       return [...runs.values()];
     },
-    async dispatch(request) {
-      if (dispatchRef === undefined || !/^[A-Za-z0-9._/-]+$/.test(dispatchRef))
+    async preflight(request) {
+      if (dispatchRef === undefined)
         throw new CiEvidenceError('CI evidence dispatch requires a named branch');
-      const reference = query(raw, [
-        'gh',
-        'api',
-        `repos/${request.repository}/git/ref/heads/${encodeURIComponent(dispatchRef)}`,
-      ]);
-      const published = object(reference.object).sha;
-      if (!sha(published) || published !== request.candidate)
-        throw new CiEvidenceError(
-          'CI evidence dispatch ref does not publish the requested candidate',
-        );
+      (options.preflight ?? candidatePreflight)({
+        root: options.cwd ?? process.cwd(),
+        base: request.base,
+        head: request.candidate,
+        branch: dispatchRef,
+        repository: request.repository,
+        request: request.requestKey,
+      });
+      preparedKey = request.requestKey;
+    },
+    async dispatch(request) {
+      /** The checks that end before the send, so a failure among them sent nothing. */
+      const publishedRef = (): string => {
+        if (preparedKey !== request.requestKey)
+          throw new CiEvidenceError('CI evidence dispatch requires a fresh candidate preflight');
+        preparedKey = undefined;
+        if (dispatchRef === undefined || !/^[A-Za-z0-9._/-]+$/.test(dispatchRef))
+          throw new CiEvidenceError('CI evidence dispatch requires a named branch');
+        const reference = query(raw, [
+          'gh',
+          'api',
+          `repos/${request.repository}/git/ref/heads/${encodeURIComponent(dispatchRef)}`,
+        ]);
+        const published = object(reference.object).sha;
+        if (!sha(published) || published !== request.candidate)
+          throw new CiEvidenceError(
+            'CI evidence dispatch ref does not publish the requested candidate',
+          );
+        return dispatchRef;
+      };
+      let ref: string;
+      try {
+        ref = publishedRef();
+      } catch (error) {
+        throw new CiDispatchNotSentError(error);
+      }
       const result: RawCommandResponse = raw.run([
         'gh',
         'workflow',
@@ -637,13 +755,15 @@ export function createGitHubCiEvidenceProvider(
         '--repo',
         request.repository,
         '--ref',
-        dispatchRef,
+        ref,
         '-f',
         `verification_request=${request.requestKey}`,
         '-f',
         `verification_plan=${request.verificationPlanDigest}`,
         '-f',
         `verification_base=${request.base}`,
+        '-f',
+        `chef_candidate=${request.candidate}`,
       ]);
       if (result.exitCode !== 0) throw new CiEvidenceError('CI evidence dispatch failed');
     },

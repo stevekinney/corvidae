@@ -10,19 +10,46 @@
  */
 import type { APIRequestContext, Page } from '@playwright/test';
 
-import { AGENT_PAGE_COPY } from '../../src/app/copy/agents.ts';
+import { AGENT_PAGE_COPY } from '~/src/application/copy/agents.ts';
 
-import { designReviewCaptureDirectory } from '../../scripts/environment-configuration.ts';
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { bureau } from './agent-support.ts';
+import { assertedWidths } from './asserted-widths.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { E2E_SHOWCASE_URL } from './e2e-constants.ts';
 import { expect, test } from './fixtures.ts';
 import { TEXT_ECHO_AGENT_NAME } from './text-echo-agent.ts';
 
-const WIDTHS = designReviewCaptureDirectory() === undefined ? [375, 1280] : [1280, 768, 375];
+const WIDTHS = assertedWidths([1280, 768, 375] as const);
 const SOURCE = 'agent-plugin-editing.spec.ts';
 const ECHO = 'demo:echo';
 const settings = AGENT_PAGE_COPY.settings;
+
+test('/agents/:agent/settings opens the shared restart question for Release helper (COR-2427)', async ({
+  page,
+}) => {
+  await resizeAndSettle(page, { width: 1280, height: 900 });
+  await page.goto(
+    `${E2E_SHOWCASE_URL}/agents/${encodeURIComponent('demo:release-helper')}/settings`,
+  );
+
+  const unavailable = page.getByTestId('agent-unavailable');
+  await unavailable.getByRole('button', { name: 'Enable and restart' }).click();
+
+  const question = page.getByRole('dialog', { name: 'Enable Demo and restart?' });
+  await expect(question).toContainText('Release helper becomes available afterwards.');
+  await expect(question).toContainText('Running work picks up where it stopped');
+  await expect(question.getByRole('button', { name: 'Enable and restart' })).toBeEnabled();
+  await captureForDesignReview(page, {
+    route: '/agents/:agent/settings',
+    state: 'unavailable agent restart question',
+    source: SOURCE,
+  });
+
+  await question.getByRole('button', { name: 'Cancel' }).click();
+  await expect(question).toHaveCount(0);
+  await expect(unavailable).toBeVisible();
+});
 
 /** Puts the agent's overrides back to none, as a save of an empty set does, so a run leaves nothing behind. */
 async function resetOverrides(request: APIRequestContext): Promise<void> {
@@ -164,7 +191,7 @@ test('replaces a built-in agent’s Asks as an explicit empty override', async (
   };
   const original = await read();
   expect(original.overrides.approvals).toBeNull();
-  await page.setViewportSize({ width: 375, height: 900 });
+  await resizeAndSettle(page, { width: 375, height: 900 });
   await page.goto(`/agents/${encodeURIComponent(id)}/access`);
   const replace = page.getByRole('button', { name: AGENT_PAGE_COPY.plugin.replaceAsks });
   const note = page.getByTestId('agent-built-in');
@@ -220,7 +247,7 @@ for (const width of WIDTHS) {
     request,
     checkA11y,
   }) => {
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     const base = await versionNow(request);
     await page.goto(`/agents/${encodeURIComponent(ECHO)}/settings`);
 
@@ -259,7 +286,7 @@ for (const width of WIDTHS) {
     request,
     checkA11y,
   }) => {
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     const read = await bureau(request, 'bureau.agents.overrides.get', { id: ECHO });
     const { hash, version } = read.result as { hash: string; version: number | null };
     const first = (version ?? 0) + 1;
@@ -327,7 +354,7 @@ for (const width of WIDTHS) {
     page,
     checkA11y,
   }) => {
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     await page.goto(`/agents/${encodeURIComponent(ECHO)}/instructions`);
     // The scripted echo states no instructions, so its empty state's action goes to Settings.
     const action = page.getByTestId('agent-instructions-settings');
@@ -364,7 +391,7 @@ for (const width of WIDTHS) {
     page,
     checkA11y,
   }) => {
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     for (const tab of ['settings', 'access'] as const) {
       await page.goto(
         `${E2E_SHOWCASE_URL}/agents/${encodeURIComponent('demo:release-helper')}/${tab}`,
@@ -388,7 +415,7 @@ for (const width of WIDTHS) {
     page,
     checkA11y,
   }) => {
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     // No plugin ships an agent file today: `demo:release-helper` is a code agent, so while Demo
     // runs its tabs are the editable form. The Bureau is made to answer for it as a ready agent
     // that is a file of the Demo plugin, which is the one shape the read-only branch renders for.
@@ -453,7 +480,7 @@ for (const width of WIDTHS) {
     page,
     checkA11y,
   }) => {
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     for (const [agent, kind] of [
       ['demo:release-helper', 'a running plugin’s agent'],
       [TEXT_ECHO_AGENT_NAME, 'a built-in agent'],
@@ -492,7 +519,7 @@ for (const width of WIDTHS) {
       page,
       checkA11y,
     }) => {
-      await page.setViewportSize({ width, height: 900 });
+      await resizeAndSettle(page, { width, height: 900 });
       const route = `/agents/:agent/${tab} (a plugin’s code agent)`;
       let release = (): void => undefined;
       const held = new Promise<void>((resolve) => {
@@ -535,7 +562,7 @@ for (const width of WIDTHS) {
     page,
     checkA11y,
   }) => {
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     const alert = page.getByRole('alert');
 
     // Settings: the instructions are saved with Save changes.

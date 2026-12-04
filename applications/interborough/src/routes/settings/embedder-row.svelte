@@ -31,14 +31,14 @@
   import { createQuery, useQueryClient } from '@tanstack/svelte-query';
   import { untrack } from 'svelte';
 
-  import { EMBEDDER_COPY } from '../../app/copy/embedder.ts';
-  import { SETTINGS_COPY } from '../../app/copy/settings.ts';
+  import { EMBEDDER_COPY } from '~/src/application/copy/embedder.ts';
+  import { SETTINGS_COPY } from '~/src/application/copy/settings.ts';
   import {
     cancelEmbeddingSwitch,
     embeddingFaultOf,
     getEmbeddingStatus,
     type EmbeddingStatus,
-  } from '../../lib/bureau-embedding.ts';
+  } from '~/src/lib/bureau-embedding.ts';
   import {
     getSettings,
     settingsFaultOf,
@@ -46,12 +46,12 @@
     type SchemaNode,
     type SettingKeyState,
     type SettingsSnapshot,
-  } from '../../lib/bureau-settings.ts';
-  import { getHostSession } from '../../lib/host-session.ts';
-  import { getPlugins } from '../../lib/host-plugins.ts';
-  import { phoneViewport } from '../../lib/phone-viewport.svelte.ts';
-  import { queryKeys } from '../../lib/query.ts';
-  import { router } from '../../lib/router.svelte.ts';
+  } from '~/src/lib/bureau-settings.ts';
+  import { getHostSession } from '~/src/lib/host-session.ts';
+  import { getPlugins } from '~/src/lib/host-plugins.ts';
+  import { phoneViewport } from '~/src/lib/phone-viewport.svelte.ts';
+  import { queryKeys } from '~/src/lib/query.ts';
+  import { router } from '~/src/lib/router.svelte.ts';
   import {
     embedderName,
     embedderOptions,
@@ -60,7 +60,7 @@
     switchLine,
   } from './embedder-model.ts';
   import { settingLabel } from './settings-controls.ts';
-  import SecretDialog, { type SecretTarget } from './plugins/secret-dialog.svelte';
+  import SecretDialog, { type SecretTarget } from '~/src/lib/secret-dialog.svelte';
 
   interface Props {
     /** The setting's key, `memory.embedder`. */
@@ -70,9 +70,11 @@
     keyState: SettingKeyState;
     /** The embedder the setting holds now, else the one it applies by while it holds none. */
     stored: string | undefined;
+    /** Whether General's tablet layout currently stacks its explanatory rows. */
+    stacked: boolean;
   }
 
-  let { name, node, keyState, stored }: Props = $props();
+  let { name, node, keyState, stored, stacked }: Props = $props();
 
   const copy = EMBEDDER_COPY;
   const queryClient = useQueryClient();
@@ -180,22 +182,7 @@
   });
   let secretTarget = $state<SecretTarget | null>(null);
 
-  function openPlugin(event: MouseEvent, plugin: string): void {
-    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) {
-      return;
-    }
-    event.preventDefault();
-    router.navigate(pluginPath(plugin));
-  }
   const pluginPath = (plugin: string): string => `/settings/plugins?plugin=${plugin}`;
-
-  function openPlugins(event: MouseEvent): void {
-    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) {
-      return;
-    }
-    event.preventDefault();
-    router.navigate('/settings/plugins');
-  }
 
   // The switch confirmation, which "Embed again" and "Retry switch" open too.
   let switchOpen = $state(false);
@@ -355,10 +342,7 @@
 
 {#snippet descriptionAction()}
   {#if cause === 'not-loaded' && owner !== undefined}
-    <Link
-      href={router.href(pluginPath(owner.descriptor.name))}
-      underline="always"
-      onclick={(event: MouseEvent) => openPlugin(event, owner.descriptor.name)}
+    <Link href={router.href(pluginPath(owner.descriptor.name))} underline="always"
       >{copy.problem.openPlugin(owner.descriptor.title)}</Link
     >
   {:else if cause === 'needs-setup' && owner !== undefined}
@@ -370,10 +354,7 @@
         onclick={() => (secretTarget = { plugin: owner.descriptor.name, key: missingKey })}
       />
     {:else}
-      <Link
-        href={router.href(pluginPath(owner.descriptor.name))}
-        underline="always"
-        onclick={(event: MouseEvent) => openPlugin(event, owner.descriptor.name)}
+      <Link href={router.href(pluginPath(owner.descriptor.name))} underline="always"
         >{copy.problem.openPlugin(owner.descriptor.title)}</Link
       >
     {/if}
@@ -386,9 +367,7 @@
       onclick={() => askSwitch(inUse)}
     />
   {:else if cause === undefined && embedding !== undefined && embedding.embedders.length === 1}
-    <Link href={router.href('/settings/plugins')} underline="always" onclick={openPlugins}
-      >{copy.openPlugins}</Link
-    >
+    <Link href={router.href('/settings/plugins')} underline="always">{copy.openPlugins}</Link>
   {/if}
 {/snippet}
 
@@ -404,6 +383,7 @@
     label={settingLabel(name)}
     {...phoneViewport.current ? {} : { identifier: name }}
     {description}
+    {stacked}
     {...cause !== undefined || (embedding !== undefined && embedding.embedders.length === 1)
       ? { descriptionAction }
       : {}}
@@ -424,6 +404,8 @@
         // hidden-label-allowed: the SettingRow beside the select draws its label, name and description
         labelVisible={false}
         presentation="listbox"
+        appearance="outlined"
+        quietBorder
         {options}
         {value}
         disabled={inert}

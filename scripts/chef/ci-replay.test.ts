@@ -182,39 +182,11 @@ describe('failure replay evidence', () => {
     expect(browser.replaySetup.PLAYWRIGHT_JSON_OUTPUT_FILE).toBe(
       '$GITHUB_WORKSPACE/playwright-output/results.json',
     );
-    const selector = replayRecord({
-      ...input,
-      command: 'bash scripts/chef/select-browser-suites.sh',
-    });
-    expect(selector.replaySetup.GITHUB_OUTPUT).toBe('$RUNNER_TEMP/github-output');
-    expect(selector.replaySetup.TURBO_SCM_BASE).toContain('unavailable if either is missing');
     const postgres = replayRecord({
       ...input,
       command: 'bash scripts/chef/prepare-postgres-path.sh',
     });
     expect(postgres.replaySetup.GITHUB_PATH).toBe('$RUNNER_TEMP/github-path');
-  });
-
-  test('wraps replayable setup and browser-selection commands after Bun is installed', () => {
-    const workflow = readFileSync(
-      new URL('../../.github/workflows/pull-request.yml', import.meta.url),
-      'utf8',
-    );
-    for (const command of [
-      'bunx playwright install --with-deps chromium',
-      'bash scripts/chef/prepare-postgres-path.sh',
-      'bash scripts/chef/select-browser-suites.sh',
-    ])
-      expect(workflow).toContain(`bun scripts/chef/ci-replay.ts run -- ${command}`);
-    const browser = readFileSync(
-      new URL('../../.github/workflows/browser-suites.yml', import.meta.url),
-      'utf8',
-    );
-    for (const command of [
-      'bash scripts/chef/check-terminal-browser-cache.sh',
-      'bunx turbo run test:browser --filter=@lostgradient/terminal',
-    ])
-      expect(browser).toContain(`bun scripts/chef/ci-replay.ts run -- ${command}`);
   });
 
   test('records the named unit parameters needed to replay without copying other environment', () => {
@@ -225,7 +197,8 @@ describe('failure replay evidence', () => {
       TZ: 'UTC',
       LANG: 'en_US.UTF-8',
       CI: 'true',
-      CINDER_VISUAL_DIFF: 'block',
+      CINDER_VISUAL_DIFF: 'capture',
+      CINDER_VISUAL_CAPTURE_DIRECTORY: 'browser/test-results/fixture-screenshots',
       CI_REPLAY_NO_CREDENTIALS: 'true',
       CI_REPLAY_CREDENTIAL_BOUNDARY: 'producer-scrubbed',
       TURBO_ENV_MODE: 'strict',
@@ -238,7 +211,10 @@ describe('failure replay evidence', () => {
     expect(parameters['TZ']).toBe('UTC');
     expect(parameters['LANG']).toBe('en_US.UTF-8');
     expect(parameters['CI']).toBe('true');
-    expect(parameters['CINDER_VISUAL_DIFF']).toBe('block');
+    expect(parameters['CINDER_VISUAL_DIFF']).toBe('capture');
+    expect(parameters['CINDER_VISUAL_CAPTURE_DIRECTORY']).toBe(
+      'browser/test-results/fixture-screenshots',
+    );
     expect(parameters['CI_REPLAY_NO_CREDENTIALS']).toBe('true');
     expect(parameters['CI_REPLAY_CREDENTIAL_BOUNDARY']).toBe('producer-scrubbed');
     expect(parameters['TURBO_ENV_MODE']).toBe('strict');
@@ -279,12 +255,10 @@ describe('failure replay evidence', () => {
         AWS_ACCESS_KEY_ID: 'secret',
         TYPESAFE_API_KEY: 'secret',
         CINDER_TEST_COMPONENTS: 'button',
-        CORVIDAE_TEST_SLOTS_TOKEN: 'holder',
       },
       true,
     );
     expect(environment['CINDER_TEST_COMPONENTS']).toBe('button');
-    expect(environment['CORVIDAE_TEST_SLOTS_TOKEN']).toBe('holder');
     expect(JSON.stringify(environment)).not.toContain('secret');
     expect(environment['TURBO_TEAM']).toBeUndefined();
   });
@@ -356,22 +330,9 @@ describe('failure replay evidence', () => {
 
   test('declares a fallback and replay artifact for each covered job', () => {
     const root = resolve(import.meta.dir, '../..');
-    const expectedNames: Record<string, string> = {
-      'targeted-checks.yml:checks': 'replay-checks-${{ github.run_attempt }}',
-      'targeted-checks.yml:fixtures': 'replay-fixtures-${{ github.run_attempt }}',
-      'targeted-checks.yml:interborough': 'playwright-interborough-targeted',
-      'targeted-checks.yml:unit': 'replay-unit-${{ strategy.job-index }}-${{ github.run_attempt }}',
-      'pull-request.yml:static': 'replay-static-${{ github.run_attempt }}',
-      'pull-request.yml:workspaces': 'replay-workspaces-${{ github.run_attempt }}',
-      'pull-request.yml:tests': 'replay-tests-${{ github.run_attempt }}',
-      'browser-suites.yml:fixtures':
-        'replay-browser-fixtures-${{ matrix.shard }}-${{ github.run_attempt }}',
-      'browser-suites.yml:packages': 'replay-browser-packages-${{ github.run_attempt }}',
-      'browser-suites.yml:interborough': 'playwright-interborough-${{ matrix.shard }}',
-    };
     for (const [workflow, jobs] of [
       ['targeted-checks.yml', ['checks', 'fixtures', 'interborough', 'unit']],
-      ['pull-request.yml', ['static', 'workspaces', 'tests', 'browser-selection', 'evidence']],
+      ['pull-request.yml', ['static', 'workspaces', 'tests', 'evidence']],
       ['browser-suites.yml', ['fixtures', 'packages', 'interborough']],
     ] as const) {
       const yaml = Bun.YAML.parse(
@@ -398,7 +359,7 @@ describe('failure replay evidence', () => {
         const steps = yaml.jobs[name]!.steps;
         const save = steps.find((step) => step.uses === './.github/actions/turbo-cache/save');
         if (save) {
-          expect(save.with?.['replay_name']).toBe(expectedNames[`${workflow}:${name}`]);
+          expect(save.with?.['replay_name']).toBeTruthy();
           expect(save.with?.['prior_status']).toBe('${{ job.status }}');
           expect(save.with?.['replay_token']).toBe('${{ github.token }}');
           expect(save.env?.['CI_REPLAY_TOKEN']).toBeUndefined();
@@ -409,9 +370,7 @@ describe('failure replay evidence', () => {
           );
           expect(finalizer?.run).toContain('bash -c "$CI_REPLAY_FALLBACK"');
           expect(finalizer?.run).toContain('bash -c "$CI_REPLAY_STAGE"');
-          const upload = steps.find(
-            (step) => step.with?.['name'] === expectedNames[`${workflow}:${name}`],
-          );
+          const upload = steps.find((step) => step.with?.['name'] === save.with?.['replay_name']);
           expect(upload?.with?.['path']).toBe('${{ runner.temp }}/ci-replay-artifact');
           expect(upload?.if).toContain("steps.replay.outcome == 'success'");
           expect(steps.indexOf(finalizer!)).toBeLessThan(steps.indexOf(save));

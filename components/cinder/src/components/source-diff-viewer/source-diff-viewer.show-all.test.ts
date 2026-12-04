@@ -59,7 +59,10 @@ describe('SourceDiffViewer: Show all', () => {
     expect(footer.querySelector('[role="status"]')?.textContent?.trim()).toBe(
       'Showing 3 of 7 changed lines',
     );
-    expect(getByRole('button', { name: 'Show all' }).textContent?.trim()).toBe('Show all');
+    const showAll = getByRole('button', { name: 'Show all' });
+    expect(showAll.textContent?.trim()).toBe('Show all');
+    expect(showAll.getAttribute('data-cinder-hit-target')).toBe('44');
+    expect(showAll.classList.contains('cinder-source-diff-viewer__show-all--default')).toBe(true);
     // The old banner above the rows is gone.
     expect(container.querySelector('.cinder-source-diff-viewer__notice')).toBeNull();
   });
@@ -139,6 +142,7 @@ describe('SourceDiffViewer: inline variant', () => {
     });
     const link = getByRole('button', { name: 'Show all 9 lines' });
     expect(link.querySelector('svg')).not.toBeNull();
+    expect(link.classList.contains('cinder-source-diff-viewer__show-all--default')).toBe(false);
     // No "Showing x of y" status beside it: the link says it all.
     expect(container.querySelector('.cinder-source-diff-viewer__footer-status')).toBeNull();
   });

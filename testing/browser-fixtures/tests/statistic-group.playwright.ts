@@ -1,0 +1,205 @@
+import type { ComponentEntry, Theme, Viewport } from '@lostgradient/testing';
+import { loadManifest, VIEWPORTS } from '@lostgradient/testing';
+import type { Locator, Page } from '@playwright/test';
+
+import { expect, test } from '@lostgradient/testing/playwright/component-page-fixture';
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
+
+/**
+ * Computed-style coverage for StatisticGroup's container-query column collapse
+ * (COR-602). A size query measures the container's CONTENT box, and the
+ * `default` variant pads its root by 1rem on each side and draws no border
+ * (the GroupedList's surface, 2026-11-28 review), so the applied inline-size is
+ * the target content width plus 32px. The thresholds are 30rem (480px) and
+ * 18rem (288px), both inclusive.
+ *
+ * Content-box widths: 500 -> 3 tracks, 400 -> 2 tracks, 260 -> 1 track.
+ */
+const CHROME = 32;
+const CASES = [
+  { content: 500, tracks: 3 },
+  { content: 400, tracks: 2 },
+  { content: 260, tracks: 1 },
+] as const;
+
+const allEntries = loadManifest();
+
+type ComponentPage = {
+  open(args: {
+    entry: ComponentEntry;
+    theme: Theme;
+    viewport: Viewport;
+    fixtureName?: string;
+    fixtureContentHash?: string;
+  }): Promise<Page>;
+};
+
+async function openFixture(componentPage: ComponentPage, slug: string): Promise<Page> {
+  const entry = allEntries.find((candidate) => candidate.slug === slug);
+  expect(entry, `${slug} must be present in the fixture manifest`).toBeDefined();
+  const fixture = entry?.fixtures?.find((candidate) => candidate.name === 'assertion');
+  expect(fixture, `${slug} must expose its assertion fixture`).toBeDefined();
+  const page = await componentPage.open({
+    entry: entry!,
+    theme: 'light',
+    viewport: VIEWPORTS.find((viewport) => viewport.name === 'desktop')!,
+    fixtureName: fixture!.name,
+    fixtureContentHash: fixture!.fixtureContentHash,
+  });
+  await resizeAndSettle(page, { width: 1200, height: 900 });
+  return page;
+}
+
+async function setInlineSize(root: Locator, content: number): Promise<void> {
+  await root.evaluate((element, inlineSize) => {
+    if (!(element instanceof HTMLElement)) throw new Error('Expected StatisticGroup root.');
+    element.style.inlineSize = `${inlineSize}px`;
+    element.style.maxInlineSize = `${inlineSize}px`;
+  }, content + CHROME);
+}
+
+async function contentWidth(root: Locator): Promise<number> {
+  return root.evaluate((element) => {
+    const style = getComputedStyle(element);
+    return (
+      element.getBoundingClientRect().width -
+      parseFloat(style.paddingLeft) -
+      parseFloat(style.paddingRight) -
+      parseFloat(style.borderLeftWidth) -
+      parseFloat(style.borderRightWidth)
+    );
+  });
+}
+
+async function trackCount(root: Locator): Promise<number> {
+  return root
+    .locator('> .cinder-statistic-group__grid')
+    .evaluate((grid) => getComputedStyle(grid).gridTemplateColumns.split(' ').length);
+}
+
+// Cinder's transition rules settle a directly-applied size a frame later, so
+// wait for the content box to reach the target before reading computed styles.
+async function expectContentWidth(root: Locator, content: number): Promise<void> {
+  await expect
+    .poll(() => contentWidth(root), { message: `content box at ${content}px` })
+    .toBeCloseTo(content, 0);
+}
+
+type CellBorders = { inlineEnd: string; blockEnd: string };
+
+async function cellBorders(root: Locator): Promise<CellBorders[]> {
+  return root.locator('> .cinder-statistic-group__grid > .cinder-statistic').evaluateAll((cells) =>
+    cells.map((cell) => {
+      const style = getComputedStyle(cell);
+      return { inlineEnd: style.borderInlineEndWidth, blockEnd: style.borderBlockEndWidth };
+    }),
+  );
+}
+
+test.describe('StatisticGroup column collapse (computed style)', () => {
+  test('standalone six-cell group collapses 3, 2, 1 tracks with shifting row-end dividers', async ({
+    componentPage,
+  }) => {
+    const page = await openFixture(componentPage, 'statistic-group-six-cell');
+    const root = page.locator('#statistic-group-six-cell');
+    for (const { content, tracks } of CASES) {
+      await setInlineSize(root, content);
+      await expectContentWidth(root, content);
+      await expect
+        .poll(() => trackCount(root), { message: `tracks at content width ${content}px` })
+        .toBe(tracks);
+
+      const expected = Array.from({ length: 6 }, (_, index): CellBorders => {
+        const position = index + 1;
+        const isLast = position === 6;
+        if (tracks === 1) return { inlineEnd: '0px', blockEnd: isLast ? '0px' : '1px' };
+        const rowEnd = position % tracks === 0;
+        return { inlineEnd: rowEnd || isLast ? '0px' : '1px', blockEnd: '0px' };
+      });
+      await expect
+        .poll(() => cellBorders(root), { message: `dividers at ${tracks} tracks` })
+        .toEqual(expected);
+    }
+  });
+
+  test('nested inner group queries its own width while the outer stays at 3 tracks', async ({
+    componentPage,
+  }) => {
+    const page = await openFixture(componentPage, 'statistic-group-nested');
+    const outer = page.locator('#statistic-group-outer');
+    await setInlineSize(outer, CASES[0].content);
+    const names = ['wide', 'medium', 'narrow'] as const;
+    for (const [index, name] of names.entries()) {
+      const inner = page.locator(`#statistic-group-inner-${name}`);
+      const { content } = CASES[index]!;
+      await setInlineSize(inner, content);
+      await expectContentWidth(inner, content);
+    }
+    for (const [index, name] of names.entries()) {
+      const inner = page.locator(`#statistic-group-inner-${name}`);
+      await expect
+        .poll(() => trackCount(inner), { message: `inner ${name} tracks` })
+        .toBe(CASES[index]!.tracks);
+    }
+    await expectContentWidth(outer, CASES[0].content);
+    expect(await trackCount(outer)).toBe(3);
+  });
+});
+
+test.describe('StatisticGroup plain variant (computed style)', () => {
+  test('draws no frame and sets its value a step smaller than a framed stat (COR-2329)', async ({
+    componentPage,
+  }) => {
+    const page = await openFixture(componentPage, 'statistic-group');
+    const plain = page.getByTestId('plain-group');
+    const frame = await plain.evaluate((element) => {
+      const style = getComputedStyle(element);
+      return {
+        border: style.borderTopWidth,
+        padding: style.paddingTop,
+        background: style.backgroundColor,
+      };
+    });
+    expect(frame).toEqual({ border: '0px', padding: '0px', background: 'rgba(0, 0, 0, 0)' });
+    const cell = await plain.locator('.cinder-statistic').evaluate((element) => {
+      const style = getComputedStyle(element);
+      return { border: style.borderTopWidth, padding: style.paddingTop };
+    });
+    expect(cell).toEqual({ border: '0px', padding: '0px' });
+    const plainSize = await plain
+      .locator('.cinder-statistic__value')
+      .evaluate((element) => parseFloat(getComputedStyle(element).fontSize));
+    const framedSize = await page
+      .locator('.cinder-statistic-group[data-cinder-variant="default"] .cinder-statistic__value')
+      .first()
+      .evaluate((element) => parseFloat(getComputedStyle(element).fontSize));
+    expect(plainSize).toBeLessThan(framedSize);
+  });
+
+  test('a loading stat is as tall as a loaded one, in the plain variant and the framed one (COR-2329)', async ({
+    componentPage,
+  }) => {
+    const page = await openFixture(componentPage, 'statistic-group');
+    const height = (locator: Locator) =>
+      locator.evaluate((element) => element.getBoundingClientRect().height);
+    // Plain: the placeholder block was taller than a 20px figure's line, so the page moved 6px.
+    const loaded = await height(
+      page.getByTestId('plain-group').locator('.cinder-statistic__value'),
+    );
+    const loading = await height(
+      page.getByTestId('plain-group-loading').locator('.cinder-statistic__value'),
+    );
+    expect(Math.abs(loading - loaded)).toBeLessThanOrEqual(1);
+    expect(
+      Math.abs(
+        (await height(page.getByTestId('plain-group-loading'))) -
+          (await height(page.getByTestId('plain-group'))),
+      ),
+    ).toBeLessThanOrEqual(1);
+    // The placeholder bar sits inside that line.
+    const bar = await height(
+      page.getByTestId('plain-group-loading').locator('.cinder-statistic__value .cinder-skeleton'),
+    );
+    expect(bar).toBeLessThan(loaded);
+  });
+});

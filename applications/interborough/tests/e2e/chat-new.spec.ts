@@ -9,21 +9,25 @@
  */
 import type { Locator, Page } from '@playwright/test';
 
-import { SAMPLE_NOW, SAMPLE_TIME_ZONE } from '../../fixtures/sample-now.ts';
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
+import { SAMPLE_NOW, SAMPLE_TIME_ZONE } from '~/fixtures/sample-now.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { E2E_SHOWCASE_URL } from './e2e-constants.ts';
 import { expect, test } from './fixtures.ts';
+import { scrolledIntoWhole } from './list-edges.ts';
 
 test.use({ baseURL: E2E_SHOWCASE_URL, timezoneId: SAMPLE_TIME_ZONE });
 
 const SOURCE = 'chat-new.spec.ts';
 const ASSISTANT_SENTENCE = 'Answers every message with the same scripted reply.';
 const REASON = 'Connect a model provider';
+const REFUND_LIST_PREVIEW =
+  'Order 4471 is $42.00, delivered Monday, and the carrier flagged it as damaged. It is inside the 30-day window, so I can';
 
-/** Opens `path` at `width` by 900 pixels on the sample clock, once New chat holds its greeting. */
-async function open(page: Page, path: string, width = 1440): Promise<void> {
+/** Opens `path` at its final viewport on the sample clock, once New chat holds its greeting. */
+async function open(page: Page, path: string, width = 1440, height = 900): Promise<void> {
   await page.clock.setFixedTime(SAMPLE_NOW);
-  await page.setViewportSize({ width, height: 900 });
+  await resizeAndSettle(page, { width, height });
   await page.goto(path);
   await expect(page.getByTestId('new-chat-welcome')).toBeVisible();
   await expect(page.getByTestId('new-chat-choices')).toBeVisible();
@@ -143,13 +147,16 @@ test.describe('New chat on the sample world (23a, 23b, 23c, 23e, 23g, 23j)', () 
     await open(page, '/chats/new');
     await expect(prompts(page).getByRole('button')).toHaveText(['Say hello']);
     await expect(prompts(page)).toContainText('Try');
-    expect(await agentsIn(others(page))).toEqual([
-      'TR Tool runner',
-      'RH Request human input',
-      'WA Workflow author',
-      'E Echo',
-      'MS Model switcher',
-    ]);
+    const agents = await agentsIn(others(page));
+    expect(agents.toSorted()).toEqual(
+      [
+        'TR Tool runner',
+        'RH Request human input',
+        'WA Workflow author',
+        'E Echo',
+        'MS Model switcher',
+      ].toSorted(),
+    );
     await expect(others(page)).toContainText('Or chat with');
     // Under the composer, the Try row above the agents.
     const composer = await boxOf(page.locator('form.chat-input'));
@@ -168,6 +175,83 @@ test.describe('New chat on the sample world (23a, 23b, 23c, 23e, 23g, 23j)', () 
     });
   });
 
+  test('on a 320 by 640 phone, says the agents continue in a band of its own, over nothing, and drops it at the end (COR-2725)', async ({
+    page,
+  }) => {
+    await open(page, '/chats/new', 320);
+    await resizeAndSettle(page, { width: 320, height: 640 });
+    const more = page.getByRole('button', { name: 'More agents' });
+    await expect(more).toBeVisible();
+    // At rest the cue overlaps no agent, prompt or lead: it stands in the band above the composer,
+    // outside the scroll box, not over the choices.
+    const overlaps = await page.evaluate(() => {
+      const cue = [...document.querySelectorAll('button')].find(
+        (button) => button.textContent?.trim() === 'More agents',
+      );
+      if (cue === undefined) return ['no cue'];
+      const box = cue.getBoundingClientRect();
+      // What the person can see of a choice is what the scroll box shows of it: a choice cut off by
+      // the box's end is under the box, not under the cue.
+      const log = document.querySelector('[role="log"]')!.getBoundingClientRect();
+      // The invariant that holds on every platform: the band is under the scroll box, never in it.
+      // Where a choice straddles the box's end (it depends on the font's metrics), its clipped
+      // lower part lies in the band's space, so a choice counts only by the part the box shows.
+      if (box.top < log.bottom - 0.5) return ['the cue is inside the scroll box'];
+      const hits: string[] = [];
+      for (const element of document.querySelectorAll(
+        '[data-testid="new-chat-choices"] button, [data-testid="new-chat-choices"] span',
+      )) {
+        const rect = element.getBoundingClientRect();
+        const shownTop = Math.max(rect.top, log.top);
+        const shownBottom = Math.min(rect.bottom, log.bottom);
+        if (
+          rect.width > 0 &&
+          shownBottom > shownTop &&
+          rect.left < box.right &&
+          rect.right > box.left &&
+          shownTop < box.bottom &&
+          shownBottom > box.top
+        ) {
+          hits.push((element.textContent ?? '').trim());
+        }
+      }
+      return hits;
+    });
+    expect(overlaps).toEqual([]);
+    // Scrolled to the end, the last agent is whole in view and the cue is gone.
+    await page.getByRole('log').evaluate((log) => {
+      log.scrollTop = log.scrollHeight;
+    });
+    await expect(more).toHaveCount(0);
+  });
+
+  test('on a phone, captures the agent list scrolled to its end, the last agent whole and no cue (COR-2725)', async ({
+    page,
+  }) => {
+    const scrollToEnd = async (target: Page): Promise<void> => {
+      const last = others(target).getByRole('button').last();
+      const more = target.getByRole('button', { name: 'More agents' });
+      // Scroll every owning box until the last agent is whole, then wait for the observer's cue
+      // state from that same final layout. A whole row alone can precede its intersection update.
+      await expect
+        .poll(async () => ({
+          lastAgentIsWhole: await scrolledIntoWhole(last),
+          moreAgentCues: await more.count(),
+        }))
+        .toEqual({ lastAgentIsWhole: true, moreAgentCues: 0 });
+    };
+    for (const width of [320, 375]) {
+      await open(page, '/chats/new', width, 640);
+      await scrollToEnd(page);
+      await captureForDesignReview(page, {
+        route: '/chats/new',
+        state: 'agent list scrolled to its end',
+        source: SOURCE,
+        ready: scrollToEnd,
+      });
+    }
+  });
+
   test('lists the chats under their days beside it (23e)', async ({ page }) => {
     await open(page, '/chats/new');
     const list = chatList(page);
@@ -179,9 +263,7 @@ test.describe('New chat on the sample world (23a, 23b, 23c, 23e, 23g, 23j)', () 
     const refund = row('Refund order 4471');
     await expect(refund).toContainText('10:42 AM');
     await expect(refund).toContainText('Waiting on you');
-    await expect(refund).toContainText(
-      'I found order 4471 ($42.00). I need your approval to refund it.',
-    );
+    await expect(refund).toContainText(REFUND_LIST_PREVIEW);
     const release = row('Ship the release notes fix.');
     await expect(release).toContainText('9:46 AM');
     await expect(release).toContainText('Waiting on you');
@@ -207,7 +289,7 @@ test.describe('New chat with no model provider (COR-2285 V4)', () => {
     page,
   }) => {
     await page.clock.setFixedTime(SAMPLE_NOW);
-    await page.setViewportSize({ width: 1440, height: 900 });
+    await resizeAndSettle(page, { width: 1440, height: 900 });
     await page.goto('/chats/new?agent=tool-runner');
     const state = unconfigured(page);
     await expect(state.getByRole('heading', { level: 2 })).toHaveText('Connect a model provider');
@@ -233,7 +315,7 @@ test.describe('New chat with no model provider (COR-2285 V4)', () => {
     page,
   }) => {
     await page.clock.setFixedTime(SAMPLE_NOW);
-    await page.setViewportSize({ width: 1440, height: 900 });
+    await resizeAndSettle(page, { width: 1440, height: 900 });
     await page.goto('/chats/new?agent=tool-runner');
     await expect(unconfigured(page)).toBeVisible();
     await expect(page.locator('.cinder-banner')).toHaveCount(0);

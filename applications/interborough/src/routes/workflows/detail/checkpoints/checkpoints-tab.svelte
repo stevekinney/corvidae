@@ -37,20 +37,19 @@
     Skeleton,
   } from '@lostgradient/cinder';
   import { createQuery } from '@tanstack/svelte-query';
-  import type { HttpClient } from '@lostgradient/weft';
 
-  import { RETRY_LABEL } from '../../../../app/copy/views.ts';
-  import { RUN_CHECKPOINTS_COPY, RUN_COMPARISON_COPY } from '../../../../app/copy/runs.ts';
-  import { faultTitle, faultTreatment, treatmentErrorStateAdvice } from '../../../../lib/faults.ts';
-  import { formatBytes, formatRelativeTime } from '../../../../lib/format/index.ts';
+  import { RETRY_LABEL } from '~/src/application/copy/views.ts';
+  import { RUN_CHECKPOINTS_COPY, RUN_COMPARISON_COPY } from '~/src/application/copy/runs.ts';
+  import { faultTitle, faultTreatment, treatmentErrorStateAdvice } from '~/src/lib/faults.ts';
+  import { formatBytes, formatRelativeTime } from '~/src/lib/format/index.ts';
   import ForkComparison from './fork-comparison.svelte';
   import type { ForkComparisonClient, ForkPreviewClient } from './fork-comparison-data.ts';
   import {
     checkpointsListQueryKey,
     listCheckpoints,
     type CheckpointsOperationsClient,
-    type ForkClient,
     type ForkSourceClient,
+    type ReplayClient,
   } from './checkpoints-data.ts';
   import ForkDialog from './fork-dialog.svelte';
   import type { WorkflowRevisionListClient } from './fork-revision-picker.ts';
@@ -58,8 +57,7 @@
 
   interface CheckpointsTabProps {
     readonly client: CheckpointsOperationsClient &
-      Pick<HttpClient, 'replayTo'> &
-      ForkClient &
+      ReplayClient &
       ForkPreviewClient &
       ForkComparisonClient &
       ForkSourceClient &

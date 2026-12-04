@@ -28,6 +28,7 @@ function isRecordValue(value: unknown): value is Record<string, unknown> {
 }
 
 type ParsedRawDraft = { ok: true; value: unknown } | { ok: false; message: string };
+const INCOMPLETE_DATE = 'Enter a complete date.';
 
 export type SchemaFormStateOptions = {
   /**
@@ -68,6 +69,7 @@ export class SchemaFormState {
   #rawDrafts = $state<Record<string, string>>({});
   #parsedRawDrafts = $state<Record<string, ParsedRawDraft>>({});
   #numericDrafts = $state<Record<string, string>>({});
+  #unfinishedDates = $state<Record<string, true>>({});
   // Text typed into a tag input but not yet committed as a tag. The tag input keeps it in its own
   // state, which is lost when a filter or a closed group unmounts it, so it is mirrored here.
   #tagDrafts = $state<Record<string, string>>({});
@@ -152,6 +154,7 @@ export class SchemaFormState {
       const { [key]: _removedDraft, ...remainingDrafts } = this.#numericDrafts;
       this.#numericDrafts = remainingDrafts;
     }
+    this.#clearUnfinishedDate(key);
     if (ownEntry(this.#tagDrafts, key) !== undefined) {
       const { [key]: _removedTagDraft, ...remainingTagDrafts } = this.#tagDrafts;
       this.#tagDrafts = remainingTagDrafts;
@@ -168,7 +171,32 @@ export class SchemaFormState {
   updateNumberValue(field: SchemaFormField, next: number | null): void {
     const draft = ownEntry(this.#numericDrafts, pathKey(field.path));
     if (next === null && draft !== undefined && draft.trim() !== '') return;
-    this.updateValue(field.path, next ?? undefined);
+    this.updateValue(field.path, next ?? this.#clearedValue(field));
+  }
+
+  #clearUnfinishedDate(key: string): void {
+    if (ownEntry(this.#unfinishedDates, key) !== true) return;
+    const { [key]: _removedDate, ...remainingDates } = this.#unfinishedDates;
+    this.#unfinishedDates = remainingDates;
+  }
+
+  trackDateInput(field: SchemaFormField, event: Event): void {
+    const input = event.currentTarget;
+    if (
+      this.#options.getSubmitting() ||
+      !(input instanceof HTMLInputElement) ||
+      input.type !== 'date'
+    ) {
+      return;
+    }
+    const key = pathKey(field.path);
+    if (!input.validity.badInput) {
+      this.#clearUnfinishedDate(key);
+      return;
+    }
+    this.#unfinishedDates = { ...this.#unfinishedDates, [key]: true };
+    this.#bumpTouchedValidationSequence(field.path);
+    this.clearSerializedValue();
   }
 
   async validateTouchedField(field: SchemaFormField): Promise<void> {
@@ -179,6 +207,10 @@ export class SchemaFormState {
       ...this.#touchedValidationSequences,
       [fieldKey]: sequence,
     };
+    if (ownEntry(this.#unfinishedDates, fieldKey) === true) {
+      this.#errors = { ...this.#errors, [fieldKey]: INCOMPLETE_DATE };
+      return;
+    }
     const raw = this.#rawJsonIssues();
     const rawIssue = raw.issues.find((candidateIssue) => {
       const candidateKey = pathKey(candidateIssue.path);
@@ -214,11 +246,23 @@ export class SchemaFormState {
     if (this.#options.getSubmitting()) return;
     const select = event.currentTarget;
     if (!(select instanceof HTMLSelectElement)) return;
-    // The empty choice of a clearable field leaves it unset, which the draft reports as absent.
+    // The empty choice of a clearable field leaves it unset, which the draft reports as absent, or
+    // `null` when its schema allows that.
     this.updateValue(
       field.path,
-      field.clearable && select.value === '' ? undefined : decodeEnumValue(select.value),
+      field.clearable && select.value === ''
+        ? this.#clearedValue(field)
+        : decodeEnumValue(select.value),
     );
+  }
+
+  /**
+   * What a field holds once it is cleared: `null` for a field whose schema allows it, a value of
+   * its own that is neither a missing property nor an empty text, and a property left out for any
+   * other field.
+   */
+  #clearedValue(field: SchemaFormField): null | undefined {
+    return field.nullable ? null : undefined;
   }
 
   /** JSON fields hold a raw text draft (validated/parsed on submit), so the
@@ -296,6 +340,17 @@ export class SchemaFormState {
     this.updateValue(field.path, defaultValueForField(branch));
   }
 
+  /**
+   * Sets a field that allows `null` to `null` or to a value, such as an object's fields at their
+   * defaults. Every draft and error under the field is dropped, because it described what the field
+   * held before.
+   */
+  setNullable(field: SchemaFormField, next: unknown): void {
+    if (this.#options.getSubmitting()) return;
+    this.#dropStateBelow(field.path);
+    this.updateValue(field.path, next);
+  }
+
   #dropStateBelow(path: readonly string[]): void {
     const key = pathKey(path);
     const prefix = key === '' ? '' : `${key}/`;
@@ -306,6 +361,7 @@ export class SchemaFormState {
     this.#rawDrafts = keep(this.#rawDrafts);
     this.#parsedRawDrafts = keep(this.#parsedRawDrafts);
     this.#numericDrafts = keep(this.#numericDrafts);
+    this.#unfinishedDates = keep(this.#unfinishedDates);
     this.#tagDrafts = keep(this.#tagDrafts);
     this.#errors = keep(this.#errors);
     this.#arrayKeys = keep(this.#arrayKeys);
@@ -328,6 +384,7 @@ export class SchemaFormState {
     this.#arrayKeys = this.#seedArrayKeys(this.#model.field, value);
     this.#parsedRawDrafts = {};
     this.#numericDrafts = {};
+    this.#unfinishedDates = {};
     this.#tagDrafts = {};
     this.#errors = {};
     this.#recordEntries = {};
@@ -384,6 +441,7 @@ export class SchemaFormState {
     this.#rawDrafts = this.#reindexArrayPathState(this.#rawDrafts, field.path, index);
     this.#parsedRawDrafts = this.#reindexArrayPathState(this.#parsedRawDrafts, field.path, index);
     this.#numericDrafts = this.#reindexArrayPathState(this.#numericDrafts, field.path, index);
+    this.#unfinishedDates = this.#reindexArrayPathState(this.#unfinishedDates, field.path, index);
     this.#tagDrafts = this.#reindexArrayPathState(this.#tagDrafts, field.path, index);
     this.#errors = this.#reindexArrayPathState(this.#errors, field.path, index);
     this.#recordEntries = this.#reindexArrayPathState(this.#recordEntries, field.path, index);
@@ -500,6 +558,8 @@ export class SchemaFormState {
         visit(choiceBranchForValue(candidate, getValueAtPath(currentValue, candidate.path)));
         return;
       }
+      // An object that is not set draws none of its fields, so none has a draft to write into it.
+      if (candidate.nullable && getValueAtPath(currentValue, candidate.path) === null) return;
       for (const child of candidate.fields) visit(child);
       if (candidate.kind === 'array' && candidate.item) {
         for (const [index] of arrayValueAtPath(currentValue, candidate.path).entries()) {
@@ -568,8 +628,15 @@ export class SchemaFormState {
   buildSubmitCandidate(isRendered: (field: SchemaFormField) => boolean): SchemaFormSubmitCandidate {
     const raw = this.#rawJsonIssues();
     const recordIssues = this.#recordEntryIssues();
-    if (raw.issues.length > 0 || recordIssues.length > 0) {
-      return { ok: false, issues: [...raw.issues, ...recordIssues] };
+    const dateIssues = this.#currentFields(
+      this.#model.field,
+      this.formValue,
+      (field) =>
+        field.kind === 'string' && ownEntry(this.#unfinishedDates, pathKey(field.path)) === true,
+    ).map((field) => ({ path: field.path, message: INCOMPLETE_DATE }));
+    const issues = [...raw.issues, ...recordIssues, ...dateIssues];
+    if (issues.length > 0) {
+      return { ok: false, issues };
     }
 
     let candidate = raw.value;

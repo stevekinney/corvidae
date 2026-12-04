@@ -19,9 +19,9 @@ import {
 } from '@lostgradient/chat';
 import { afterEach, describe, expect, test } from 'bun:test';
 
-import { CHAT_COPY } from '../../app/copy/chat.ts';
-import type { Fetcher } from '../../lib/bureau-client.ts';
-import { installFetchImplementation } from '../../lib/live-source/fetch.test-support.ts';
+import { CHAT_COPY } from '~/src/application/copy/chat.ts';
+import type { Fetcher } from '~/src/lib/bureau-client.ts';
+import { installFetchImplementation } from '~/src/lib/live-source/fetch.test-support.ts';
 import { ChatSessionState } from './chat-session.svelte.ts';
 import type { ToolInfo } from './tool-activity.ts';
 
@@ -263,6 +263,18 @@ describe('running the last turn again', () => {
     expect(state.bodies[0]).toContain('Please refund 4471');
     expect(state.bodies[0]).toContain('Order 4471 is');
     expect(session.failure).toBeUndefined();
+  });
+
+  test('is one turn when it is asked for twice before the first has gone out (COR-2725)', async () => {
+    const { session, state } = open(FAILED_ON_CALL, stoppedOnCall);
+    const tools = REFUND_THEN_LOOKUP;
+
+    // A repeat press, and a late repeat from a stale control, both land while the grant is forgotten.
+    await Promise.all([session.retryTurn({ tools }), session.retryTurn({ tools })]);
+
+    expect(state.forgets).toHaveLength(1);
+    expect(state.bodies).toHaveLength(1);
+    expect(visibleText(session).filter((line) => line.startsWith('user:'))).toHaveLength(2);
   });
 
   test('keeps the failed attempt when the run ends with the thread the Bureau holds', async () => {

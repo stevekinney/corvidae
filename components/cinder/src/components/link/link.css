@@ -38,11 +38,15 @@
  * reaches 24px under a mouse and 44px under a coarse pointer, as a compact button's does.
  * ---------------------------------------- */
 
+  .cinder-link[data-cinder-touch-target],
   .cinder-link[data-variant='more'] {
     /* @runtime-state */
     --_cinder-link-hit: 1.5rem;
 
     position: relative;
+  }
+
+  .cinder-link[data-variant='more'] {
     z-index: 1;
     display: inline-flex;
     align-items: center;
@@ -60,16 +64,45 @@
   }
 
   /* The hit area takes no layout: at least 24px under a mouse and 44px under a coarse pointer
-   * (WCAG 2.5.8 and 2.5.5), centred on the face. The link stacks above what follows it, so a list
-   * row drawn after it, itself positioned, never paints over the bottom of that area (COR-2329). */
+   * (WCAG 2.5.8 and 2.5.5), centred on the face. Only the more variant stacks above what follows
+   * it, so a positioned list row never paints over the bottom of its area (COR-2329). */
+  .cinder-link[data-cinder-touch-target]::before,
   .cinder-link[data-variant='more']::before {
     content: '';
     position: absolute;
-    inset-block: min(0px, calc((100% - var(--_cinder-link-hit)) / 2));
+    /* The height is stated, so the hit area is exactly the hit variable (44px on a coarse pointer).
+     * Deriving it as the face less two insets left it a layout unit short in Chromium (43.9844px
+     * on a coarse pointer, COR-2809). The face still wins when it is taller than the hit area. */
+    block-size: max(100%, var(--_cinder-link-hit));
+    inset-block-start: calc(50% - max(100%, var(--_cinder-link-hit)) / 2);
     inset-inline: min(0px, calc((100% - var(--_cinder-link-hit)) / 2));
   }
 
+  /* Keep an inline link in its text flow. The extra pixel keeps both 12px
+   * edge samples inside the hit box, including the exclusive ending edge. */
+  @media (pointer: fine) {
+    a.cinder-link:not([data-cinder-touch-target], [data-variant='more']) {
+      position: relative;
+    }
+
+    /* A following link's enlarged halo must not cover the end of a prose link's
+     * halo. Keep these controls on top at that boundary without moving either line. */
+    :where(p) a.cinder-link:not([data-cinder-touch-target], [data-variant='more']) {
+      z-index: 1;
+    }
+
+    a.cinder-link:not([data-cinder-touch-target], [data-variant='more'])::before {
+      content: '';
+      position: absolute;
+      block-size: max(100%, calc(1.5rem + 1px));
+      inset-block-start: 50%;
+      inset-inline: 0;
+      transform: translateY(-50%);
+    }
+  }
+
   @media (any-pointer: coarse) {
+    .cinder-link[data-cinder-touch-target],
     .cinder-link[data-variant='more'] {
       /* @runtime-state */
       --_cinder-link-hit: var(--cinder-touch-target-min);

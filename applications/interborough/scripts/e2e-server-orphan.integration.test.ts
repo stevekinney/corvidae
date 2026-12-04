@@ -3,7 +3,7 @@ import { join } from 'node:path';
 
 import { outcomeOf, rethrow, spawnWithHangGuard, waitUntil } from '@lostgradient/testing';
 
-import { readProcessTable } from '../../../scripts/bun-test-pool.ts';
+import { readProcessTable } from '../../../scripts/process-table.ts';
 import { processTreeOf } from '../../../scripts/test-watchdog.ts';
 
 /**

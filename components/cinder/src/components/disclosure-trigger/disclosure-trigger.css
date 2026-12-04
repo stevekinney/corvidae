@@ -1,6 +1,21 @@
+@layer cinder.tokens, cinder.foundation, cinder.components, cinder.utilities;
 @layer cinder.components {
   .cinder-disclosure-trigger {
+    /* The control's face stays on its text line. Its press target grows through ::before, evenly
+       above and below the line: all of it toward one side would put 27px over whatever precedes
+       the line (a message's actions, Copy among them) and leave the other side short of 44px. */
+    --_cinder-disclosure-hit-target: 1.5rem;
+    --_cinder-disclosure-hit-block-end: min(
+      0px,
+      calc((1lh - var(--_cinder-disclosure-hit-target)) / 2)
+    );
+    --_cinder-disclosure-hit-block-start: min(
+      0px,
+      calc((1lh - var(--_cinder-disclosure-hit-target)) / 2)
+    );
+
     display: inline-flex;
+    position: relative;
     align-items: flex-start;
     gap: var(--cinder-space-1-5);
     padding: 0;
@@ -13,6 +28,19 @@
     line-height: var(--cinder-leading-snug);
     text-align: start;
     cursor: pointer;
+  }
+
+  /* A compact disclosure is often a metadata line. The invisible target reaches the 24px
+     minimum without giving the heading a taller layout box. It grows evenly in the block
+     direction and only toward the logical start inline, so a following sibling keeps its own
+     press area, including in RTL. */
+  .cinder-disclosure-trigger::before {
+    content: '';
+    position: absolute;
+    inset-block-end: var(--_cinder-disclosure-hit-block-end);
+    inset-block-start: var(--_cinder-disclosure-hit-block-start);
+    inset-inline: 0;
+    margin-inline-start: min(0px, calc(100% - var(--_cinder-disclosure-hit-target)));
   }
   .cinder-disclosure-trigger__chevron {
     flex: none;
@@ -27,18 +55,25 @@
   .cinder-disclosure-trigger[aria-expanded='true'] .cinder-disclosure-trigger__chevron {
     transform: rotate(90deg);
   }
-  .cinder-disclosure-trigger:dir(rtl)[aria-expanded='false'] .cinder-disclosure-trigger__chevron {
+  .cinder-disclosure-trigger[aria-expanded='false']:where([dir='rtl'], [dir='rtl'] *)
+    .cinder-disclosure-trigger__chevron {
     transform: scaleX(-1);
+  }
+
+  .cinder-disclosure-trigger[aria-expanded='false']:where(
+      [dir='rtl'] [dir='ltr'],
+      [dir='rtl'] [dir='ltr'] *
+    )
+    .cinder-disclosure-trigger__chevron {
+    transform: none;
   }
   .cinder-disclosure-trigger__label {
     min-inline-size: 0;
   }
-  /* A disclosure is a control even when its face is only a line of metadata. Use actual control
-     height here instead of an overflowing pseudo-element: adjacent disclosures can otherwise own
-     one another's overhang on a touch screen. */
+  /* Keep the same compact layout on touch. The overlay reaches the 44px target about the line. */
   @media (any-pointer: coarse) {
     .cinder-disclosure-trigger {
-      min-block-size: var(--cinder-touch-target-min);
+      --_cinder-disclosure-hit-target: var(--cinder-touch-target-min);
     }
   }
   .cinder-disclosure-trigger:focus-visible {

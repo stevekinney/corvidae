@@ -17,14 +17,14 @@
   } from '@lostgradient/cinder';
   import { createQuery } from '@tanstack/svelte-query';
 
-  import { CAPABILITIES_COPY } from '../../app/copy/capabilities.ts';
-  import ListPageEmpty from '../../app/list-page-empty.svelte';
-  import { RETRY_LABEL } from '../../app/copy/views.ts';
-  import { getAgentCatalog } from '../../lib/agent-definitions.ts';
-  import { listSkillCatalog } from '../../lib/bureau-skills.ts';
-  import { queryKeys } from '../../lib/query.ts';
-  import { router } from '../../lib/router.svelte.ts';
-  import { listSkillUsers } from '../../lib/skill-users.ts';
+  import { CAPABILITIES_COPY } from '~/src/application/copy/capabilities.ts';
+  import ListPageEmpty from '~/src/application/list-page-empty.svelte';
+  import { RETRY_LABEL } from '~/src/application/copy/views.ts';
+  import { getAgentCatalog } from '~/src/lib/agent-definitions.ts';
+  import { listSkillCatalog } from '~/src/lib/bureau-skills.ts';
+  import { queryKeys } from '~/src/lib/query.ts';
+  import { router } from '~/src/lib/router.svelte.ts';
+  import { listSkillUsers } from '~/src/lib/skill-users.ts';
   import {
     isUntrusted,
     matchesSkillFilter,
@@ -32,7 +32,7 @@
     skillKey,
     trustLabel,
   } from './capability-presentation.ts';
-  import { routerSelectionLocationFor } from '../../lib/router-selection-location.ts';
+  import { routerSelectionLocationFor } from '~/src/lib/router-selection-location.ts';
   import CapabilitiesLoading from './capabilities-loading.svelte';
   import SkillDetail from './skill-detail.svelte';
 
@@ -71,15 +71,6 @@
   const all = $derived(skills.data?.skills ?? []);
   const hasSources = $derived((skills.data?.sourceCount ?? 0) > 0);
   const shown = $derived(all.filter((skill) => matchesSkillFilter(skill, filter)));
-
-  /** Goes to the plugins page, unless the person asked for a new tab or window. */
-  function addPlugin(event: MouseEvent): void {
-    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) {
-      return;
-    }
-    event.preventDefault();
-    router.navigate(copy.skill.empty.action.href);
-  }
 </script>
 
 <div class="ib-capabilities__panel" data-testid="skills-panel">
@@ -109,7 +100,6 @@
       create={{
         label: copy.skill.empty.action.label,
         href: router.href(copy.skill.empty.action.href),
-        onclick: addPlugin,
         mutating: false,
       }}
       data-testid="skills-first-use"

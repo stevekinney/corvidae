@@ -8,12 +8,12 @@
   import { QueryClientProvider, type QueryClient } from '@tanstack/svelte-query';
   import { untrack, type Component } from 'svelte';
 
-  import { provideClient } from '../../lib/client.ts';
+  import { provideClient } from '~/src/lib/client.ts';
   import {
     AUTHORIZATION_SCOPES,
     providePrincipalStore,
     type AuthorizationScope,
-  } from '../../lib/scopes.svelte.ts';
+  } from '~/src/lib/scopes.svelte.ts';
 
   interface Props {
     client: HttpClient;

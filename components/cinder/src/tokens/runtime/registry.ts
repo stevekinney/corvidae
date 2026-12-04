@@ -55,7 +55,7 @@ const PRIVATE_TOKEN_PREFIX = '--_cinder-';
  * The full grammar a `cssProperty` must satisfy, not just its prefix.
  *
  * CSS itself permits uppercase and underscores in a custom-property name, and
- * the generators would happily emit one -- but `tokens-doc-drift.test.ts`
+ * the generators would happily emit one -- but `tokens-doc-drift.slow.test.ts`
  * parses generated rows with a `[a-z0-9-]+` suffix, so a token named
  * `--cinder-fontAxis` would generate CSS and a documentation row and then be
  * reported by the required drift gate as MISSING, pointing at documentation

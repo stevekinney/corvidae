@@ -18,7 +18,8 @@ export type ToolCallRowStatus =
   | 'waiting'
   | 'waiting-input'
   | 'approved'
-  | 'answered';
+  | 'answered'
+  | 'interrupted';
 
 const STATUS_TEXT: Record<ToolCallRowStatus, string> = {
   pending: 'Pending',
@@ -30,6 +31,7 @@ const STATUS_TEXT: Record<ToolCallRowStatus, string> = {
   'waiting-input': 'Waiting for input',
   approved: 'Approved, resuming',
   answered: 'Answered',
+  interrupted: 'Interrupted',
 };
 
 /**
@@ -75,7 +77,8 @@ const ONE_LINE_LIMIT = 80;
  * An approval nobody settled reads `expired` from its deadline on, measured
  * against `now` (COR-2280); a state the host settled wins over the deadline.
  * An approval the person approved reads `approved`, and a question they
- * `answered` reads `answered`, until the run reports what happened next.
+ * `answered` reads `answered`, until the run reports what happened next. `interrupted` is a call
+ * the run that made it stopped before it was answered, which only the host knows (COR-2723).
  */
 export function toolCallRowStatus(
   pair: ToolCallPair,
@@ -110,9 +113,13 @@ export function isProblemStatus(status: ToolCallRowStatus): boolean {
 
 function oneLine(text: string): string {
   const collapsed = text.replace(/\s+/g, ' ').trim();
-  return collapsed.length > ONE_LINE_LIMIT
-    ? `${collapsed.slice(0, ONE_LINE_LIMIT - 1)}…`
-    : collapsed;
+  if (collapsed.length <= ONE_LINE_LIMIT) return collapsed;
+  // Cut between words: a piece of a word ("--") left before the ellipsis reads as an orphan, and
+  // wrapped it stands alone on a line. One unbroken string longer than the limit is cut where it is.
+  const window = collapsed.slice(0, ONE_LINE_LIMIT);
+  const lastSpace = window.lastIndexOf(' ');
+  const head = lastSpace > 0 ? window.slice(0, lastSpace) : window.slice(0, ONE_LINE_LIMIT - 1);
+  return `${head.trimEnd()}…`;
 }
 
 /** The first scalar argument, which usually names what the call acted on. */
@@ -304,10 +311,20 @@ export function toolCallSummaryParts(
   const total = totalToolCallDuration(durations);
   const asking = (status: ToolCallRowStatus | undefined) =>
     status === 'waiting' || status === 'waiting-input' || status === 'answered';
+  // A group with a failed step names that step, never a finished one: "Checked 2 of 3 sources, 1
+  // failed" is not followed by "Fetched a source", which says the opposite (R7).
+  const failedDescription =
+    failed > 0
+      ? descriptions.find(
+          (description, index) => description !== undefined && statuses[index] === 'failed',
+        )
+      : undefined;
   return {
-    description: descriptions.find(
-      (description, index) => description !== undefined && !asking(statuses[index]),
-    ),
+    description:
+      failedDescription ??
+      descriptions.find(
+        (description, index) => description !== undefined && !asking(statuses[index]),
+      ),
     tools: toolNamesSegment(pairs.filter((_pair, index) => !asking(statuses[index]))),
     problems,
     problemStatuses,
@@ -326,6 +343,7 @@ function defaultProblemText(count: number, status: ToolCallRowStatus): string {
     'waiting-input': 'waiting for input',
     approved: 'approved, resuming',
     answered: 'answered',
+    interrupted: 'interrupted',
   };
   return `${count} ${phrase[status]}`;
 }

@@ -11,13 +11,13 @@
   import { createQuery } from '@tanstack/svelte-query';
   import { GitBranch } from '@lucide/svelte';
 
-  import { RETRY_LABEL } from '../../../app/copy/views.ts';
-  import { WORKFLOW_COPY } from '../../../app/copy/workflows.ts';
-  import { getClient } from '../../../lib/client.ts';
-  import { queryKeys } from '../../../lib/query.ts';
-  import { router } from '../../../lib/router.svelte.ts';
-  import { CATALOG_STALE_TIME_MS, loadCatalog } from '../../../lib/workflow-catalog.ts';
-  import { workflowNewPath, workflowRunSetupPath } from '../../../lib/workflow-type-paths.ts';
+  import { RETRY_LABEL } from '~/src/application/copy/views.ts';
+  import { WORKFLOW_COPY } from '~/src/application/copy/workflows.ts';
+  import { getClient } from '~/src/lib/client.ts';
+  import { queryKeys } from '~/src/lib/query.ts';
+  import { router } from '~/src/lib/router.svelte.ts';
+  import { CATALOG_STALE_TIME_MS, loadCatalog } from '~/src/lib/workflow-catalog.ts';
+  import { workflowNewPath, workflowRunSetupPath } from '~/src/lib/workflow-type-paths.ts';
   import { startChoices } from './runnable-workflows.ts';
 
   const FIELD_ID = 'run-picker-workflow';
@@ -47,14 +47,6 @@
       disabled: choice.reason !== null,
     })),
   ]);
-
-  function go(event: MouseEvent, path: string): void {
-    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) {
-      return;
-    }
-    event.preventDefault();
-    router.navigate(path);
-  }
 
   /** Goes to the chosen workflow's setup page, or focuses the field and says what is missing. */
   function proceed(): void {
@@ -91,12 +83,7 @@
     >
       {#snippet icon()}<GitBranch size={24} aria-hidden="true" />{/snippet}
       {#snippet action()}
-        <Button
-          variant="primary"
-          href={router.href(workflowNewPath())}
-          onclick={(event) => go(event, workflowNewPath())}
-          label={copy.emptyAction}
-        />
+        <Button variant="primary" href={router.href(workflowNewPath())} label={copy.emptyAction} />
       {/snippet}
     </EmptyState>
   {:else}
@@ -112,12 +99,7 @@
       />
     </div>
     <div class="ib-run-picker__actions">
-      <Button
-        variant="secondary"
-        href={router.href('/runs')}
-        onclick={(event) => go(event, '/runs')}
-        label={copy.cancel}
-      />
+      <Button variant="secondary" href={router.href('/runs')} label={copy.cancel} />
       <Button variant="primary" onclick={proceed} label={copy.continue} />
     </div>
   {/if}

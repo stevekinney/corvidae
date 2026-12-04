@@ -164,18 +164,18 @@ export const issueVerificationLead =
  */
 export const charterRules = [
   '**Cost:** batch independent reads and searches into one message. Edit with Edit or Write, never a shell heredoc (a throwaway codemod for a mechanical multi-file rewrite is the exception).',
-  '**Checks:** local checks run only direct tests (owner decision, 2026-11-16). Run the focused checks on what you changed once, when the change is complete, in the background and never polled, not `bun run check` and never the affected-test graph: `bun scripts/chef/focused-checks.ts`; fix every failed step, and never rerun it until green. A step reported pending (the test pool never admitted it) is no failure and no correction: run the command its `run it directly:` line names, once, and report that exit code. It runs prettier on the changed files, `bun run lint:root`, the root type-check when root or `scripts/` files changed, lint and type-check of each changed workspace, and only the test files of what you changed: changed `*.test.ts` files, plus the test files beside each changed source file (same directory, same stem). A test file that starts a process is named `*.integration.test.ts`; it and `*.slow.test.ts` files in that set run the way the isolated lane does. The coordinator owns remote verification on the pushed branch. The full suite applies to a one-way door, the lock or concurrency infrastructure, or `turbo.json` and the root scripts. Delivery runs no gate.',
+  '**Checks:** local checks run only direct tests (owner decision, 2026-11-16). Run the focused checks on what you changed once, when the change is complete, in the background and never polled, not `bun run check` and never the affected-test graph: `bun scripts/chef/focused-checks.ts`; fix every failed step, and never rerun it until green. For routine pull request delivery, add `--pull-request` and require hosted root lint before merging. The check runs prettier on the changed files, `bun run lint:root` when required locally, the root type-check when root or `scripts/` files changed, lint and type-check of each changed workspace, and only the test files of what you changed: changed `*.test.ts` files, plus the test files beside each changed source file (same directory, same stem), plus the fast-lane tests `scripts/computed-path-tests.ts` lists for the changed paths. A test file that starts a process is named `*.integration.test.ts`; it and `*.slow.test.ts` files in that set run the way the isolated lane does. When you change a rule, a shared string or markup, a package inventory or a fixture contract, grep every consumer (tests, end-to-end selectors and fixtures included) and run the focused checks of each dependent lane `scripts/computed-path-tests.ts` names. A new test is shown failing against the old source once. A test for a CSS, workflow or document change renders, runs or computes the artifact, or you write no test. A performance criterion ("under N ms") is a `*.bench.ts` measurement, never a gating test. The coordinator owns remote verification on the pushed branch. The full suite applies to a one-way door, the lock or concurrency infrastructure, or `turbo.json` and the root scripts. Delivery runs no gate.',
   "**Browser suites:** never run a Playwright fixture suite, the Interborough end-to-end suite, a design-review capture (the coordinator runs it for your design rows), `validate` or `harden` on this host (owner decision, 2026-11-13). When the change reaches a browser suite, include the dry-run CI plan in the handoff for the coordinator. Use `bun scripts/chef/wait-run.ts <run id>` to read the result when the coordinator assigns it. Before any re-run, read the failing test names and download the failing shard's artifact.",
   '**Processes:** never end a process by name or pattern (`pkill`, `killall`, `kill` of a pid you did not start): a worker ends only a process it started, by pid.',
   '**Scratch:** keep your logs and temporary files only in the scratch directory this brief names under `## Scratch directory`, never in `/tmp` or any path another worker can write.',
   `**Push:** ${pushRule}`,
-  '**Branch:** update from `main` only by a real merge (`git fetch origin main && git merge FETCH_HEAD`), never `git reset --soft` onto a newer `main`. Before every push, run `bun scripts/chef/revert-check.ts` and read `git diff --name-only origin/main...HEAD`; a file you did not mean to change means a stale tree.',
+  '**Branch:** before you branch, and before you repair a red `main`, search for existing coverage against the exact base SHA: `git log origin/main --oneline --grep=<issue id>` and for the failing test path, `git branch -r`, `gh pr list --search` for the issue id and the failing test name, and a Linear search. If it is covered, stop and report blocked. A repair names the COR issue it claims, and closing a pull request unmerged leaves a one-line reason. Update from `main` only by a real merge (`git fetch origin main && git merge FETCH_HEAD`), never `git reset --soft` onto a newer `main`. Before every push, run `bun scripts/chef/revert-check.ts` and read `git diff --name-only origin/main...HEAD`; a file you did not mean to change means a stale tree.',
   `**Delivery:** ${deliveryRule}`,
-  '**Review rounds, with a pull request open (AGENTS.md "Review guidelines"):** answer every thread before merge; at most three rounds; round one fixes every real finding; rounds two and three fix only regressions, one-way-door defects, and real defects in changed lines; then open items go to one follow-up issue; push once per round, because Codex reviews every push automatically; do not re-answer a re-reported comment.',
+  '**Review rounds, with a pull request open (AGENTS.md "Review guidelines"):** answer every thread before merge; at most three rounds; round one fixes every real finding; rounds two and three fix only regressions, one-way-door defects, and real defects in changed lines; then open items go to one follow-up issue; name one primary reviewer for the stable candidate and keep required independent reviews; compare corrections with the last reviewed head; push once per round and consolidate duplicate findings.',
   '**Turn rule:** end a turn only on a state change: merged, blocked, needs-decision, or ready-for-review. Wait on a completion; never poll, and never end a turn to say you are still waiting.',
   '**Defect-class self-check:** before pushing, check the diff against every class in `.agents/skills/chef/references/defect-classes.md` and report each. With a pull request open, run `bun scripts/chef/review-threads.ts classes --pr <n>` before every fix push; on exit 1, push nothing more and return blocked.',
   '**Context:** there is no context ceiling; work until the change is complete and verified. Keep context small anyway: write long output to a file and read its tail.',
-  '**Report:** before you stop, write your report file with `bun scripts/chef/report.ts write <brief stem> --file <json in your scratch directory> --brief-version <the "Brief version:" line at the end of this brief, copied as you read it>` (it refuses when the brief on disk has changed since; list the ids of every correction you read in `correctionsRead`) and commit the criteria ledger it writes under `documentation/criteria-ledger/`; a hook refuses your stop without a valid report. Your final message is the report, at most 15 lines; create no `report.md`. Lines: `status:`, `pr:` (or none), `head:`, `worktree:`, `checks:` (command and exit code), `revert check:`, `changed files:`, `not verified:`, `decisions:`, and each acceptance criterion with its status. Evidence for the coordinator goes under `tmp/chef/<package>/round-<n>/` in the main checkout. Keep the PIDs of every background process you start. Your final step runs `bun scripts/chef/leftovers.ts --worktree <owned-worktree> --pids <owned-pid,...>` and quotes its line; a live owned PID is a reported charter defect, never a clean handoff.',
+  '**Report:** before you stop, write your report file with `bun scripts/chef/report.ts write <brief stem> --file <json in your scratch directory> --brief-version <the "Brief version:" line at the end of this brief, copied as you read it>` (it refuses when the brief on disk has changed since; list the ids of every correction you read in `correctionsRead`) and commit the criteria ledger it writes under `documentation/criteria-ledger/`. Your final message is the report, at most 15 lines; create no `report.md`. Lines: `status:`, `pr:` (or none), `head:`, `worktree:`, `checks:` (command and exit code), `revert check:`, `changed files:`, `not verified:`, `decisions:`, and each acceptance criterion with its status. Evidence for the coordinator goes under `tmp/chef/<package>/round-<n>/` in the main checkout. Keep the PIDs of every background process you start. Your final step runs `bun scripts/chef/leftovers.ts --worktree <owned-worktree> --pids <owned-pid,...>` and quotes its line; a live owned PID is a reported charter defect, never a clean handoff.',
   '**Corrections:** after two unsuccessful attempts at the same defect or acceptance criterion, stop patching and return evidence for causal reassessment.',
   '**Acceptance criteria:** give every criterion exactly one status in the return. Implemented: not yet checked. Verified: a named command passed or a manual check was done. Failed: a check failed. Blocked: an external dependency prevents checking. Not verified: not checked, with the reason. Criteria include dated revisions and amending comments; a conflict between them is needs-decision. Number unnumbered criteria AC1, AC2 in the return only.',
 ];
@@ -338,11 +338,13 @@ function resolvedLines(identifier: string, resolved: ResolvedRows | undefined): 
     ),
     ...(resolved.conflicts.length === 0 ? ['- No row conflicts with a literal criterion.'] : []),
     ...resolved.rows.flatMap((row) => [
-      `- Row ${row.id} is captured in: ${row.states.map((state) => `${state.route} "${state.state}" (${state.kind})`).join('; ')}. Build every one of these states.`,
-      ...row.states.map(
-        (state) =>
-          `  - Physical witness for ${state.route} "${state.state}": ${state.witness.specification}, title "${state.witness.title}", ${state.witness.world}; ${state.witness.profiles.map((profile) => `${profile.name} (${profile.width}px ${profile.theme}, ${profile.scrolling} scroll): ${profile.visible}; targets ${profile.targets.join(', ')}`).join(' | ')}.`,
-      ),
+      `- Row ${row.id} declares: ${row.states.map((state) => `${state.route} "${state.state}" (${state.kind})`).join('; ')}. Build every one of these states.`,
+      ...row.states
+        .filter((state) => state.kind !== 'many')
+        .map(
+          (state) =>
+            `  - Physical witness for ${state.route} "${state.state}": ${state.witness.specification}, title "${state.witness.title}", ${state.witness.world}; ${state.witness.profiles.map((profile) => `${profile.name} (${profile.width}px ${profile.theme}, ${profile.scrolling} scroll): ${profile.visible}; targets ${profile.targets.join(', ')}`).join(' | ')}.`,
+        ),
     ]),
     '',
   ];
@@ -453,6 +455,7 @@ export function stripShared(description: string): SharedStripped {
 
 /** The heading that opens an issue's brief: "Execution brief", or "Brief" alone. */
 const briefHeading = /execution\s+brief|^brief$/i;
+const filesHeading = /^files?\b|files? to (?:change|touch)/i;
 
 /**
  * The sections a brief carries after the issue's own brief, in this order. Each is the issue's
@@ -474,7 +477,7 @@ const carriedSections: {
   { title: 'Decisions', heading: /^decisions?\b/i },
   { title: 'Out of scope', heading: /^out\s+of\s+scope\b/i },
   { title: 'Constraints', heading: /^constraints?\b/i },
-  { title: 'Files', heading: /^files?\b|files? to (?:change|touch)/i },
+  { title: 'Files', heading: filesHeading },
   { title: 'Verification', heading: /^verification\b/i, before: () => issueVerificationLead },
   { title: 'Delivery boundary', heading: /^delivery\s+boundary\b/i, after: deliveryRoute },
 ];
@@ -509,6 +512,8 @@ export interface BriefOptions {
   scratch?: string | undefined;
   /** The parent of every brief's scratch directory; `readBrief` appends `<issue>-<short id>`. */
   scratchRoot?: string | undefined;
+  /** Repository containing the rule sources and, by default, the briefs directory. */
+  repositoryRoot?: string | undefined;
   /**
    * The briefs directory that holds each issue's `<ID>/rows.resolved.json`. When set, an issue with
    * design rows is refused until its pre-build critique wrote a valid file there.
@@ -629,18 +634,94 @@ export function blockerLines(blockers: BlockerRead | undefined, depth = 0): stri
 function pathsOfIssue(issue: IssueSummary, options: BriefOptions): string[] {
   if (options.paths.length > 0) return options.paths;
   const description = stripShared((issue.description ?? '').trim()).text.trim();
-  const filesSection = sectionOf(description, /^files?\b|files? to (?:change|touch)/i);
-  return (filesSection !== undefined ? pathsIn(filesSection) : []).concat(
-    filesSection === undefined ? pathsIn(description) : [],
+  return pathsIn(sectionOf(description, filesHeading) ?? description);
+}
+
+const uiPath =
+  /^(?:components\/(?:cinder|chat)\/src|applications\/interborough\/src\/(?:application|routes|styles)|applications\/playground\/src|testing\/browser-fixtures\/src)\//;
+
+function touchesUi(issue: IssueSummary, options: BriefOptions): boolean {
+  const files = sectionOf(issue.description ?? '', filesHeading);
+  return (
+    pathsOfIssue(issue, options).some((path) => uiPath.test(path)) ||
+    pathsIn(files ?? '').some((path) => uiPath.test(path))
   );
 }
 
-/** Render the brief for `issue`. Pure. */
+function standingRules(root = join(import.meta.dir, '..', '..')): string[] {
+  const guardedPath = join(root, 'documentation/repository/owner-rules.json');
+  let guarded: unknown;
+  try {
+    guarded = JSON.parse(readFileSync(guardedPath, 'utf8'));
+  } catch {
+    throw new LinearError(`Cannot read owner rules JSON at ${guardedPath}.`);
+  }
+  if (
+    typeof guarded !== 'object' ||
+    guarded === null ||
+    !('rules' in guarded) ||
+    !Array.isArray(guarded.rules)
+  )
+    throw new LinearError(`Owner rules source ${guardedPath} is missing its rules array.`);
+  const guardedRules = guarded.rules.map((entry: unknown) => {
+    if (
+      typeof entry !== 'object' ||
+      entry === null ||
+      !('rule' in entry) ||
+      typeof entry.rule !== 'string'
+    )
+      throw new LinearError(`Owner rules source ${guardedPath} has an entry without rule text.`);
+    return `- ${entry.rule}`;
+  });
+
+  const reviewPath = join(root, '.agents/skills/design-review/SKILL.md');
+  let skill: string;
+  try {
+    skill = readFileSync(reviewPath, 'utf8');
+  } catch {
+    throw new LinearError(`Cannot read owner review rules at ${reviewPath}.`);
+  }
+  const heading = /^## The owner's standing rules[ \t]*\r?$/m.exec(skill);
+  if (heading === null)
+    throw new LinearError(
+      `Owner review rules source ${reviewPath} is missing "## The owner's standing rules".`,
+    );
+  const reviewSection =
+    skill.slice(heading.index + heading[0].length).split(/^#{1,2}[ \t]+/m, 1)[0] ?? '';
+  const reviewRules = [...reviewSection.matchAll(/^[-+*][ \t]+(.+)$/gm)].map(
+    (match) => `- ${match[1]}`,
+  );
+  return [
+    "## Owner's standing rules",
+    '',
+    '### Guarded rules',
+    '',
+    ...guardedRules,
+    '',
+    '### Review rules',
+    '',
+    ...reviewRules,
+    '',
+  ];
+}
+
+function startingBaseLines(options: BriefOptions): string[] {
+  return options.base === undefined ? [] : [`Starting base: \`${options.base}\``, ''];
+}
+
+/** Render the brief for `issue`. UI briefs read their standing rules from the repository. */
 export function renderBrief(issue: IssueSummary, options: BriefOptions): string {
+  const rules = touchesUi(issue, options) ? standingRules(options.repositoryRoot) : [];
+  const details = issueLines(issue, options, 0).join('\n').split('\n');
+  const filesIndex = rules.length === 0 ? -1 : details.indexOf('## Files');
+  const base = startingBaseLines(options);
+  // Keep the issue's Files wording and the separate coordinator assignment.
+  if (filesIndex >= 0) details.splice(filesIndex, 0, ...base, ...rules);
   const lines = [
-    ...issueLines(issue, options, 0),
+    ...details,
     ...scratchLines(options),
-    ...filesAndRules(options, [issue]),
+    ...(filesIndex < 0 ? base : []),
+    ...filesAndRules(options, [issue], filesIndex < 0 ? rules : []),
     ...versionLines([issue]),
   ];
   return withSize(lines.join('\n'));
@@ -649,7 +730,7 @@ export function renderBrief(issue: IssueSummary, options: BriefOptions): string 
 /**
  * The brief's version: a digest of what its content derives from, each issue's identifier, its
  * `updatedAt` and its description, never of the rendered text, which holds a random scratch name.
- * The worker's report records it, and the stop hook compares it with the brief on disk, so an
+ * The worker's report records it, and `report.ts write` compares it with the brief on disk, so an
  * amendment after dispatch is a different version.
  */
 export function briefVersionOf(issues: readonly IssueSummary[]): string {
@@ -731,7 +812,11 @@ function writeContextSnapshots(options: BriefOptions, scratch: string | undefine
 }
 
 /** The coordinator's owned paths, checks and charter sections that close every brief. */
-function filesAndRules(options: BriefOptions, issues: readonly IssueSummary[]): string[] {
+function filesAndRules(
+  options: BriefOptions,
+  issues: readonly IssueSummary[],
+  rules: string[],
+): string[] {
   const paths = [...new Set(issues.flatMap((issue) => pathsOfIssue(issue, options)))];
   // The machine-readable verification plan takes only coordinator-provided commands; the issue's
   // own Verification section travels verbatim under the issue, as commands the worker runs.
@@ -739,8 +824,8 @@ function filesAndRules(options: BriefOptions, issues: readonly IssueSummary[]): 
     (command) => `- \`${command}\``,
   );
   return [
-    ...(options.base === undefined ? [] : [`Starting base: \`${options.base}\``, '']),
-    '## Owned paths',
+    ...rules,
+    rules.length > 0 ? '## Files' : '## Owned paths',
     '',
     "The repository paths the coordinator's assignment records (`--path`, else the path-like entries of the issue's Files section).",
     '',
@@ -765,7 +850,7 @@ function filesAndRules(options: BriefOptions, issues: readonly IssueSummary[]): 
  * One brief for a batch of consecutive issues in one area, in dependency order. The worker commits
  * once per issue and pushes once, so the batch gets one CI run, one review and one merge. Each
  * issue keeps its own heading, execution brief, criteria, blockers and claim; the files,
- * verification and charter rules follow once. Pure.
+ * verification and charter rules follow once.
  */
 export function renderBatchBrief(
   issues: readonly { issue: IssueSummary; options: BriefOptions }[],
@@ -783,9 +868,13 @@ export function renderBatchBrief(
     lines.push(...issueLines(entry.issue, { ...options, ...entry.options }, 1));
   lines.push(
     ...scratchLines(options),
+    ...startingBaseLines(options),
     ...filesAndRules(
       options,
       issues.map(({ issue }) => issue),
+      issues.some(({ issue }) => touchesUi(issue, options))
+        ? standingRules(options.repositoryRoot)
+        : [],
     ),
     ...versionLines(issues.map(({ issue }) => issue)),
   );
@@ -1333,6 +1422,7 @@ export async function run(
     const pinnedOptions = {
       ...options,
       identityErrors: dispatchIdentityErrors(options, runner),
+      ...(customDirectory === undefined ? { repositoryRoot: checkout } : {}),
       resolvedRoot: outDirectory,
     };
     const brief = batch

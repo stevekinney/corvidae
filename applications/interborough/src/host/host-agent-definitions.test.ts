@@ -33,11 +33,11 @@ import {
   tryAgent,
   updateAgent,
   type AgentDefinitionInput,
-} from '../lib/agent-definitions.ts';
-import { bureauClient } from '../lib/bureau-api.ts';
-import type { Fetcher } from '../lib/bureau-client.ts';
-import { urlOf } from '../lib/bureau-stub.test-support.ts';
-import { getHostPaths } from '../lib/host-paths.ts';
+} from '~/src/lib/agent-definitions.ts';
+import { bureauClient } from '~/src/lib/bureau-api.ts';
+import type { Fetcher } from '~/src/lib/bureau-client.ts';
+import { urlOf } from '~/src/lib/bureau-stub.test-support.ts';
+import { getHostPaths } from '~/src/lib/host-paths.ts';
 import { enableDemoPlugin } from './demo-plugin-home.ts';
 import { startHost, type Host, type HostOptions } from './host.ts';
 import { runTask } from './run-task.test-support.ts';
@@ -185,6 +185,7 @@ describe('the host’s /host/paths', () => {
       { name: 'anthropic', secretFile: `workspace:${host.workspaceId}/anthropic-api-key` },
       { name: 'openai', secretFile: `workspace:${host.workspaceId}/openai-api-key` },
       { name: 'gemini', secretFile: `workspace:${host.workspaceId}/gemini-api-key` },
+      { name: 'openrouter', secretFile: `workspace:${host.workspaceId}/openrouter-api-key` },
       { name: 'typesafe', secretFile: `workspace:${host.workspaceId}/typesafe-api-key` },
     ]);
   });

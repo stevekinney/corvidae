@@ -8,10 +8,10 @@
    */
   import { Section } from '@lostgradient/cinder';
 
-  import { RUN_DETAIL_COPY } from '../../../app/copy/runs.ts';
-  import type { Goal } from '../../../lib/bureau-goals.ts';
-  import type { BureauSchedule } from '../../../lib/bureau-schedules.ts';
-  import { router, workflowDetailPath } from '../../../lib/router.svelte.ts';
+  import { RUN_DETAIL_COPY } from '~/src/application/copy/runs.ts';
+  import type { Goal } from '~/src/lib/bureau-goals.ts';
+  import type { BureauSchedule } from '~/src/lib/bureau-schedules.ts';
+  import { router, workflowDetailPath } from '~/src/lib/router.svelte.ts';
   import { otherAttempts, scheduleRelatedSentence } from './run-related-lines.ts';
 
   interface RunRelatedRunsProps {
@@ -46,15 +46,6 @@
       ? undefined
       : scheduleRelatedSentence(schedule, startedAt, missedSince),
   );
-
-  /** Opens a link in place, leaving a modified click to the browser. */
-  function open(event: MouseEvent, path: string): void {
-    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) {
-      return;
-    }
-    event.preventDefault();
-    router.navigate(path);
-  }
 </script>
 
 {#if goal !== undefined || sentence !== undefined}
@@ -77,7 +68,7 @@
       {#each attempts as attempt (attempt.runId)}
         {@const path = workflowDetailPath(attempt.runId)}
         <li>
-          <a href={router.href(path)} onclick={(event) => open(event, path)}>{attempt.label}</a>
+          <a href={router.href(path)}>{attempt.label}</a>
         </li>
       {/each}
     </ul>

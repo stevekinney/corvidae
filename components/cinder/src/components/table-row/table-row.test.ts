@@ -44,6 +44,8 @@ describe('TableRow', () => {
     const bodyRow = container.querySelector('tbody tr');
     const checkbox = bodyRow?.querySelector<HTMLInputElement>('input[type="checkbox"]');
     expect(checkbox?.disabled).toBe(true);
+    expect(checkbox?.checked).toBe(false);
+    expect(checkbox?.closest('.cinder-table__selection-hit')).toBeNull();
   });
 
   test('throws when a selectable body row supplies only part of the selection-prop trio', () => {

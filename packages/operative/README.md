@@ -1,5 +1,7 @@
 # Operative
 
+This package runs on Cloudflare Workers with `nodejs_compat`.
+
 `@lostgradient/operative` is Corvidae's provider-agnostic agent runtime. It owns the loop that assembles context, calls a generate function, executes tools, records steps, handles stop conditions, emits events, manages sessions, and coordinates advanced runtime behavior.
 
 ## Workspace usage
@@ -1492,7 +1494,7 @@ Anthropic's `metadata` accepts only `user_id`; see the caveat in `@lostgradient/
 
 ### Provider Errors
 
-Every shipped provider throws `ProviderError` (`@lostgradient/operative`) for HTTP/SDK failures—it carries `provider`, `cause`, an optional `statusCode`, and `retryable` (true only for status codes in `{429, 500, 502, 503, 504}`).
+Every shipped provider throws `ProviderError` (`@lostgradient/operative`) for HTTP/SDK failures—it carries `provider`, `cause`, an optional `statusCode`, and `retryable` (true only for status codes in `{429, 500, 502, 503, 504, 529}`).
 
 `createAnthropicProviderStream` (from `@lostgradient/operative-anthropic`) and `createOpenAIProviderStream` (from `@lostgradient/operative-openai`) throw the more specific `ToolCallParseError`—a `ProviderError` subclass—when the model finishes a turn but the accumulated tool-call argument JSON it streamed doesn't parse. This is a malformed-output problem, not an API failure: the request succeeded, the model just emitted bad JSON. It carries `toolName`, `toolCallId` (`string | undefined`—the provider didn't always assign one before the parse failed), and `rawArguments` (the unparsed fragment) alongside the inherited `ProviderError` fields, and `retryable` is always `false` since it never has a `statusCode`.
 

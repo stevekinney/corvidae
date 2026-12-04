@@ -1,5 +1,5 @@
 {
-  "$schema": "../../../../../internal/component-tooling/src/schemas/examples.schema.json",
+  "$schema": "../../../../../packages/component-tooling/src/schemas/examples.schema.json",
   "component": "link",
   "import": "@lostgradient/cinder",
   "examples": [
@@ -8,6 +8,18 @@
       "title": "Link",
       "description": "Inline text link with underline and color variants.",
       "code": "<script lang=\"ts\">\n  import { Link } from '@lostgradient/cinder';\n</script>\n\n<!-- Links inside a text block must stay distinguishable without relying on color\n     (WCAG 1.4.1 / axe link-in-text-block), so in-prose links use underline=\"always\". -->\n<p>\n  Read the\n  <Link href=\"/docs\" underline=\"always\">documentation</Link>\n  for more details, or visit the\n  <Link href=\"https://example.com\" external underline=\"always\">official site</Link>.\n</p>\n\n<!-- Underline/color variants shown as a standalone list (one link per row), not inside\n     running prose. Outside a text block the hover/none treatments are an acceptable,\n     intentional choice and don't trip axe's link-in-text-block rule. -->\n<ul style=\"list-style: none; padding: 0; display: flex; flex-direction: column; gap: 0.5rem;\">\n  <li><Link href=\"/pricing\" underline=\"always\">Always underlined</Link></li>\n  <li><Link href=\"/pricing\" underline=\"hover\">Underline on hover</Link></li>\n  <li><Link href=\"/pricing\" underline=\"none\">No underline</Link></li>\n  <li><Link href=\"/pricing\" color=\"inherit\" underline=\"always\">Inherits text color</Link></li>\n  <li><Link href=\"/pricing\" disabled>Disabled link</Link></li>\n</ul>\n"
+    },
+    {
+      "id": "touch-target",
+      "title": "Standalone link with a larger hit area",
+      "description": "Use touchTarget instead of padding a link that stands alone on one line in a table cell or description value. Leave it off for links that can wrap in prose. Use Button variant=\"link\" for an action.",
+      "code": "<script lang=\"ts\">\n  import { Link } from '@lostgradient/cinder';\n</script>\n\n<Link href=\"/runs/12\" touchTarget>Run 12</Link>\n"
+    },
+    {
+      "id": "more-inline-label",
+      "title": "More link with inline code",
+      "description": "A more label can contain inline elements such as code and preserves the spaces around them.",
+      "code": "<script lang=\"ts\">\n  import { Link } from '@lostgradient/cinder';\n</script>\n\n<Link href=\"/events/12\" variant=\"more\">Event <code>12</code> failed</Link>\n"
     }
   ]
 }

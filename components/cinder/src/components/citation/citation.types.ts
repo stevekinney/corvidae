@@ -13,6 +13,8 @@ export type CitationProps = Omit<HTMLAttributes<HTMLSpanElement>, 'class'> & {
   labels?: CitationLabels | undefined;
   /** The marker's accessible name when it has sources, for a marker whose children already say how many ("3 sources"). Defaults to `label` and the count, such as "Sources (3)". */
   markerLabel?: string | undefined;
+  /** Draws the marker as a chip: a soft accent pill on the text line whose label ends in an ellipsis inside the pill when it is longer than the chip. Without it the marker is plain accent text. */
+  chip?: boolean;
   /** The index in `sources` of the source the reader followed a marker for. Its row is marked as the current one, and the list opens scrolled to it. */
   current?: number | undefined;
   /** Opens the sources under the marker instead of in a floating popover, on a viewport at least as wide as a phone. On a phone they still open in the bottom sheet. */

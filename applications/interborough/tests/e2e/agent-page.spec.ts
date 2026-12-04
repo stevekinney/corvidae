@@ -10,14 +10,17 @@
  */
 import type { APIRequestContext, Page } from '@playwright/test';
 
-import { AGENT_PAGE_COPY } from '../../src/app/copy/agents.ts';
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
+import { AGENT_PAGE_COPY } from '~/src/application/copy/agents.ts';
 import { bureau, createAgentFile, readAgent, removeAgent } from './agent-support.ts';
+import { assertedWidths } from './asserted-widths.ts';
 import { deleteChats, newThreadId, runToEnd } from './chat-support.ts';
+import { captureForDesignReview } from './design-review-capture.ts';
 import { expect, test } from './fixtures.ts';
 import { TEXT_ECHO_AGENT_NAME } from './text-echo-agent.ts';
 import { expectTabOpen } from './workflow-support.ts';
 
-const WIDTHS = [375, 1280] as const;
+const WIDTHS = assertedWidths([375, 1280] as const);
 const CHATS = AGENT_PAGE_COPY.chats;
 
 const page_ = (page: Page) => page.locator('[data-page="agent-detail"]');
@@ -39,6 +42,29 @@ async function chat(request: APIRequestContext, message: string): Promise<string
   await runToEnd(request, TEXT_ECHO_AGENT_NAME, threadId, message);
   return threadId;
 }
+
+test('/agents/:agent/access: at 375px the Access tab is one collapsed Tab: Access select, not a visible tab bar', async ({
+  page,
+  request,
+}) => {
+  const id = 'e2e-page-access-collapse';
+  agents.add(id);
+  await createAgentFile(request, id);
+  await resizeAndSettle(page, { width: 375, height: 812 });
+  await page.goto(`/agents/${id}/access`);
+
+  const tabs = page.locator('.cinder-tabs');
+  await expect(tabs).toHaveAttribute('data-cinder-collapsed', '');
+  const tabPicker = tabs.getByRole('combobox', { name: 'Tab', exact: true });
+  await expect(tabPicker).toBeVisible();
+  await expect(tabPicker).toContainText(/Tab:\s*Access/);
+  await expect(tabs.getByRole('tablist')).toBeHidden();
+  await captureForDesignReview(page, {
+    route: '/agents/:agent/access',
+    state: '375px collapsed Access tab',
+    source: 'agent-page.spec.ts',
+  });
+});
 
 test.describe('the Chats tab', () => {
   test('finds a chat beyond the first page by its title, and filters by state', async ({
@@ -106,7 +132,7 @@ test.describe('the Chats tab', () => {
 });
 
 test.describe('the Instructions tab', () => {
-  test('renders the body as a document, leaves Edit to the header, and says there are no reference documents', async ({
+  test('/agents/:agent/instructions and /agents/:agent/edit?section=references: renders the body as a document, leaves Edit to the header, and says there are no reference documents', async ({
     page,
     request,
   }) => {
@@ -124,8 +150,20 @@ test.describe('the Instructions tab', () => {
     await expect(
       page.getByRole('main').getByRole('link', { name: 'Edit', exact: true }),
     ).toHaveCount(1);
-    await page.getByTestId('agent-header').getByRole('link', { name: 'Edit', exact: true }).click();
-    await expect(page).toHaveURL(new RegExp(`/agents/${id}/edit$`));
+    await captureForDesignReview(page, {
+      route: '/agents/:agent/instructions',
+      tab: 'Instructions',
+      state: '39r reference documents source link',
+      source: 'agent-page.spec.ts',
+    });
+    await page.getByTestId('agent-no-references').getByRole('link', { name: 'the editor' }).click();
+    await expect(page).toHaveURL(new RegExp(`/agents/${id}/edit\\?section=references$`));
+    await expect(page.locator('#agent-reference-documents')).toBeFocused();
+    await captureForDesignReview(page, {
+      route: '/agents/:agent/edit?section=references',
+      state: 'reference documents deep-link focus',
+      source: 'agent-page.spec.ts',
+    });
   });
 
   test('gives each tab its own path, which a reload keeps, and replaces an old ?tab= address', async ({
@@ -226,7 +264,7 @@ for (const width of WIDTHS) {
   test.describe(`at ${width} pixels`, () => {
     for (const tab of ['chats', 'instructions', 'access', 'memory', 'settings'] as const) {
       test(`the ${tab} tab passes axe`, async ({ page, request, checkA11y }) => {
-        await page.setViewportSize({ width, height: 900 });
+        await resizeAndSettle(page, { width, height: 900 });
         const id = 'e2e-page-axe';
         agents.add(id);
         await createAgentFile(request, id);

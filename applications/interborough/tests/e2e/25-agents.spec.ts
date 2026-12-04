@@ -6,12 +6,14 @@
  */
 import type { Page } from '@playwright/test';
 
-import { VIEW_COPY } from '../../src/app/copy/view-pages.ts';
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
+import { VIEW_COPY } from '~/src/application/copy/view-pages.ts';
+import { assertedWidths } from './asserted-widths.ts';
 import { newThreadId, runToEnd } from './chat-support.ts';
 import { expect, test } from './fixtures.ts';
 import { TEXT_ECHO_AGENT_NAME } from './text-echo-agent.ts';
 
-const WIDTHS = [375, 1280] as const;
+const WIDTHS = assertedWidths([375, 1280] as const);
 
 const row = (page: Page, agent: string) => page.locator(`[data-agent="${agent}"]`);
 const chatCount = (page: Page, agent: string) => row(page, agent).getByTestId('agent-chat-count');
@@ -110,11 +112,13 @@ test.describe('one agent', () => {
     await page.goto(`/agents/${TEXT_ECHO_AGENT_NAME}`);
 
     const frame = page.locator('[data-view="agents"]');
-    await expect(frame.getByRole('heading', { level: 1 })).toHaveText(TEXT_ECHO_AGENT_NAME);
+    const header = page.getByTestId('agent-header');
+    await expect(frame.getByRole('heading', { level: 1 })).toHaveText('Echo text');
     // The name is the heading and appears nowhere else in the header: no subtitle repeats it.
-    await expect(
-      page.getByTestId('agent-header').getByText(TEXT_ECHO_AGENT_NAME, { exact: true }),
-    ).toHaveCount(1);
+    await expect(header.getByText('Echo text', { exact: true })).toHaveCount(1);
+    const identifier = header.getByTestId('agent-identifier');
+    await expect(identifier).toBeVisible();
+    await expect(identifier).toHaveText(TEXT_ECHO_AGENT_NAME);
     await expect(frame).not.toContainText('Scripted');
     await expect(frame).not.toContainText('Model');
     await expect(frame).not.toContainText('Defined in');
@@ -148,10 +152,14 @@ test.describe('one agent', () => {
     await page.goto('/agents/demo:tool-runner');
 
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('tool-runner');
-    // Its tools are named, each as code.
-    const tools = page.getByRole('list', { name: 'Tools' });
-    await expect(tools.locator('li')).toHaveText(['lookup-order', 'issue-refund']);
+    // Tools are managed on Access, not repeated on the Chats page.
     const chats = page.getByTestId('agent-chats');
+    await expect(chats.locator('[data-tool]')).toHaveCount(0);
+    await page.getByRole('tab', { name: /^Access/ }).click();
+    const access = page.getByTestId('agent-access-table');
+    await expect(access.locator('[data-tool="demo:lookup-order"] input')).toBeChecked();
+    await expect(access.locator('[data-tool="demo:issue-refund"] input')).toBeChecked();
+    await page.getByRole('tab', { name: /^Chats/ }).click();
     await expect(chats.getByRole('link', { name: new RegExp(label) })).toHaveCount(1);
     await expect(chats).toContainText('refund for the runner');
     await expect(chats).not.toContainText('hello for the assistant');
@@ -193,7 +201,7 @@ test.describe('one agent', () => {
 for (const width of WIDTHS) {
   test.describe(`at ${width} pixels`, () => {
     test.beforeEach(async ({ page }) => {
-      await page.setViewportSize({ width, height: 900 });
+      await resizeAndSettle(page, { width, height: 900 });
     });
 
     test('the list of agents passes axe, with a chat count and a model', async ({
@@ -327,10 +335,12 @@ for (const width of WIDTHS) {
         await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
         expect(await fits(), `the page of ${name}`).toBe(true);
       }
-      // The same tool listed twice shows twice, without the page failing on a repeated key, and so
-      // do two skills that share a name.
-      await expect(page.getByRole('list', { name: 'Tools' }).getByRole('listitem')).toHaveCount(2);
-      await expect(page.getByRole('list', { name: 'Skills' }).getByRole('listitem')).toHaveCount(2);
+      // Access deduplicates a repeated tool and keeps distinct skills as separate rows without
+      // widening the outlet.
+      await page.goto(`/agents/${withSkills}/access`);
+      await expect(page.locator(`[data-tool="${longTool}"]`)).toHaveCount(1);
+      await expect(page.locator('[data-skill="skill-a"]')).toHaveCount(1);
+      await expect(page.locator('[data-skill="skill-b"]')).toHaveCount(1);
       expect(await fits()).toBe(true);
     });
 

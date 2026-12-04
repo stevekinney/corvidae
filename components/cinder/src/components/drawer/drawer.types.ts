@@ -8,7 +8,7 @@ export type DrawerSize = 'xs' | 'sm' | 'md' | 'lg' | 'xl';
  * height, 90% of the viewport.
  */
 export type DrawerDetent = 'peek' | 'medium' | 'large';
-export type DrawerProps = {
+type DrawerComponentProps = {
   /** Whether the drawer is open. Bindable via `bind:open`. */
   open?: boolean;
   /**
@@ -32,6 +32,18 @@ export type DrawerProps = {
    */
   closeIconLabel?: string;
   /**
+   * Whether to render the built-in close control. A header that sets this to false must offer
+   * its own accessible close control.
+   * @default true
+   */
+  closeButtonVisible?: boolean;
+  /**
+   * Size the body to its content so the footer follows short content. A long body still scrolls
+   * above the footer.
+   * @default false
+   */
+  fitContent?: boolean;
+  /**
    * Whether the drawer is modal. Modal drawers use the native dialog top layer,
    * backdrop, body scroll lock, and focus trap. Non-modal drawers render as an
    * aside and leave the page interactive.
@@ -39,12 +51,13 @@ export type DrawerProps = {
    */
   modal?: boolean;
   /**
-   * Accessible name for the drawer. Required for screen-reader labelling.
-   * Rendered as a visible `<h2>` in the default header. When a custom
-   * `header` snippet is provided without `ariaLabelledby`, this text is
-   * rendered in a visually-hidden `<h2>` as the accessible name fallback.
+   * Non-modal panel surface. Use `inset` for a region of the page or `default` for a detail
+   * panel beside a master list. Modal drawers ignore this prop.
+   * @default 'inset'
    */
-  title: string;
+  surface?: 'inset' | 'default';
+  /** Plain text for a snippet title. Names the drawer and is shown in the hidden heading and sheet peek bar. */
+  titleText?: string;
   /** Additional class names merged with `.cinder-drawer`. */
   class?: string;
   /**
@@ -116,15 +129,32 @@ export type DrawerProps = {
    * the exit transition plays before the instance is destroyed.
    */
   onExitComplete?: () => void;
-} & Omit<
-  HTMLDialogAttributes,
-  | 'open'
-  | 'class'
-  | 'children'
-  | 'aria-labelledby'
-  | 'aria-modal'
-  | 'role'
-  | 'onclose'
-  | 'oncancel'
-  | 'onclick'
->;
+};
+
+/** JSON-expressible component props. The runtime also accepts a title snippet. */
+type DrawerSchemaProps = DrawerComponentProps & {
+  /** Title rendered in the default heading. In Svelte, a title snippet must emit phrasing content and requires `titleText`. */
+  title: string;
+};
+
+export type DrawerProps = (
+  | DrawerSchemaProps
+  | (DrawerComponentProps & {
+      /** Title rendered in the default heading. The snippet must emit phrasing content. */
+      title: Snippet;
+      titleText: string;
+    })
+) &
+  Omit<
+    HTMLDialogAttributes,
+    | 'open'
+    | 'class'
+    | 'title'
+    | 'children'
+    | 'aria-labelledby'
+    | 'aria-modal'
+    | 'role'
+    | 'onclose'
+    | 'oncancel'
+    | 'onclick'
+  >;

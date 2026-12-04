@@ -15,10 +15,12 @@
  */
 import type { Page } from '@playwright/test';
 
-import { CHAT_COPY } from '../../src/app/copy/chat.ts';
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
+import { CHAT_COPY } from '~/src/application/copy/chat.ts';
 import { deleteChats, newThreadId, runToEnd } from './chat-support.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { expect, test } from './fixtures.ts';
+import { trailingEdgesShared } from './list-edges.ts';
 import { bureauCall } from './task-support.ts';
 
 const SOURCE = 'chat-archive.spec.ts';
@@ -42,7 +44,7 @@ const moreButton = (page: Page) => page.getByRole('button', { name: MORE.label }
 const archivedBar = (page: Page) => page.locator('[data-chat-composer-status="archived"]');
 const composer = (page: Page) => page.getByRole('textbox', { name: /message/i });
 /** The Archived chats row at the end of the chat list. */
-const archivedEntry = (page: Page) => page.locator('[data-chats-archived-entry] a[href]');
+const archivedEntry = (page: Page) => page.locator('[data-cinder-conversation-entry] a[href]');
 const chatRow = (page: Page, threadId: string) => page.locator(`[data-chat="${threadId}"]`);
 
 /** Starts a chat with one finished turn and opens its page. */
@@ -74,7 +76,7 @@ async function archivedAtOf(
 for (const viewport of VIEWPORTS) {
   test.describe(`at ${viewport.width} pixels`, () => {
     test.beforeEach(async ({ page }) => {
-      await page.setViewportSize(viewport);
+      await resizeAndSettle(page, viewport);
     });
 
     test('archives from the More menu, lists the chat under Archived chats, and Unarchive brings it back', async ({
@@ -139,6 +141,12 @@ for (const viewport of VIEWPORTS) {
       await expect(archivedEntry(page)).toBeVisible();
       await expect(archivedEntry(page)).toHaveText(LIST.archivedTitle);
       await expect(chatRow(page, threadId)).toHaveCount(0);
+      if (viewport.width >= 768) {
+        // Beside the Hide chats handle the Archived chats chevron ends on the row times' edge, not
+        // out at the list's own edge (COR-2725).
+        // A glyph's box ends a pixel or two before a time's last letter.
+        await expect.poll(() => trailingEdgesShared(page, 3)).toBe('shared');
+      }
       await checkA11y(`the chat list with archived chats at ${viewport.width}px`);
       await captureForDesignReview(page, {
         route: '/chats',
@@ -195,7 +203,7 @@ for (const viewport of VIEWPORTS) {
     }) => {
       // The tool runner asks before it refunds, so its chat waits on the person.
       await openChat(page, request, 'archive-busy', 'demo:tool-runner', 'Refund order-1001');
-      await expect(page.locator('[data-approval-decision]')).toBeVisible();
+      await expect(page.locator('[data-chat-approval-open]')).toBeVisible();
 
       await moreButton(page).click();
       const archive = page.getByRole('menuitem', { name: MORE.archive, exact: true });

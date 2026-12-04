@@ -1,8 +1,14 @@
 {
-  "$schema": "../../../../../internal/component-tooling/src/schemas/examples.schema.json",
+  "$schema": "../../../../../packages/component-tooling/src/schemas/examples.schema.json",
   "component": "steps",
   "import": "@lostgradient/cinder",
   "examples": [
+    {
+      "id": "compact",
+      "title": "Compact on narrow screens",
+      "description": "narrowLayout=\"compact\" keeps the stepper one row at 32rem and narrower, naming only the current step below it. Each step’s link stays on its marker.",
+      "code": "<script lang=\"ts\">\n  import { Steps } from '@lostgradient/cinder';\n  import type { StepItem } from '@lostgradient/cinder';\n\n  const steps: StepItem[] = [\n    { id: 'account', label: 'Account', href: '#account' },\n    { id: 'profile', label: 'Profile', href: '#profile' },\n    { id: 'invite', label: 'Invite teammates', href: '#invite' },\n    { id: 'review', label: 'Review', href: '#review' },\n  ];\n</script>\n\n<Steps {steps} currentStep={2} narrowLayout=\"compact\" label=\"Onboarding\" />\n"
+    },
     {
       "id": "completed",
       "title": "Completed (terminal state)",
@@ -18,7 +24,7 @@
     {
       "id": "skipped",
       "title": "Skipped step",
-      "description": "Use `state: \"skipped\"` when a flow advances past a step without completing it.",
+      "description": "Use the stepper-only `state: \"skipped\"` when a flow advances past a step without completing it.",
       "code": "<script lang=\"ts\">\n  import { Steps } from '@lostgradient/cinder';\n  import type { StepItem } from '@lostgradient/cinder';\n\n  const steps: StepItem[] = [\n    { id: 'account', label: 'Account', description: 'Create your login' },\n    {\n      id: 'profile',\n      label: 'Profile',\n      description: 'Optional details were skipped',\n      state: 'skipped',\n    },\n    { id: 'review', label: 'Review', description: 'Confirm and submit' },\n  ];\n</script>\n\n<Steps {steps} currentStep={2} label=\"Onboarding\" />\n"
     },
     {
@@ -38,6 +44,12 @@
       "title": "Progress by step",
       "description": "variant=\"status\" lists what is done, what is running and what is waiting, as a status region that announces changes.",
       "code": "<script lang=\"ts\">\n  import { Steps } from '@lostgradient/cinder';\n  import type { StepItem } from '@lostgradient/cinder';\n\n  const steps: StepItem[] = [\n    { id: 'saved', label: 'Saved your choice', done: true },\n    { id: 'stopped', label: 'Stopped the server', done: true },\n    { id: 'starting', label: 'Starting Interborough' },\n    { id: 'plugins', label: 'Checking plugins' },\n  ];\n</script>\n\n<Steps {steps} variant=\"status\" label=\"Restart progress\" />\n"
+    },
+    {
+      "id": "unknown",
+      "title": "Unknown outcome",
+      "description": "Use an unknown step in a status list or checklist to show a neutral dashed ring. When the first unfinished step is unknown, the list has no current step or spinner. Set unknownLabel to override the visually hidden prefix.",
+      "code": "<script lang=\"ts\">\n  import { Steps } from '@lostgradient/cinder';\n  import type { StepItem } from '@lostgradient/cinder';\n\n  const steps: StepItem[] = [\n    { id: 'sent', label: 'Sent request', done: true },\n    { id: 'confirmed', label: 'Confirm update', state: 'unknown' },\n  ];\n</script>\n\n<Steps {steps} variant=\"status\" label=\"Update progress\" unknownLabel=\"Could not confirm\" />\n"
     }
   ]
 }

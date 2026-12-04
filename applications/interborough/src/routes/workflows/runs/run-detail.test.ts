@@ -9,27 +9,33 @@ import { cleanup, fireEvent, render, waitFor } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 
-import { RUN_DETAIL_COPY, RUN_PAGE_COPY } from '../../../app/copy/runs.ts';
-import { TASK_COPY } from '../../../app/copy/tasks.ts';
-import RouteOutletHarness from '../../../app/shell/route-outlet.test-harness.svelte';
+import { RUN_DETAIL_COPY, RUN_PAGE_COPY } from '~/src/application/copy/runs.ts';
+import { TASK_COPY } from '~/src/application/copy/tasks.ts';
+import RouteOutletHarness from '~/src/application/shell/route-outlet.test-harness.svelte';
 import {
   contextDetailFixture,
   goalAttemptFixture,
   goalFixture,
   taskFixture,
-} from '../../../lib/bureau-fixtures.test-support.ts';
-import type { Goal } from '../../../lib/bureau-goals.ts';
-import { SCHEDULER_ACTOR, type TaskView } from '../../../lib/bureau-tasks.ts';
+  toolApprovalFixture,
+} from '~/src/lib/bureau-fixtures.test-support.ts';
+import type { Goal } from '~/src/lib/bureau-goals.ts';
+import type { BureauReview } from '~/src/lib/bureau-reviews.ts';
+import {
+  catalogModelFixture,
+  type CatalogModelFixture,
+} from '~/src/lib/bureau-stub.test-support.ts';
+import { SCHEDULER_ACTOR, type TaskView } from '~/src/lib/bureau-tasks.ts';
 import {
   emptyBureauWorld,
   installBureauWorld,
   snapshotElement,
   statusElement,
   type BureauWorldStub,
-} from '../../../lib/bureau-world.test-support.ts';
-import { router } from '../../../lib/router.svelte.ts';
-import { AUTHORIZATION_SCOPES, type AuthorizationScope } from '../../../lib/scopes.svelte.ts';
-import { landAt } from '../../chat/pages.test-support.ts';
+} from '~/src/lib/bureau-world.test-support.ts';
+import { landAt } from '~/src/lib/route-component.test-support.ts';
+import { router } from '~/src/lib/router.svelte.ts';
+import { AUTHORIZATION_SCOPES, type AuthorizationScope } from '~/src/lib/scopes.svelte.ts';
 import RunDetailEngineHarness from './run-detail-engine.test-harness.svelte';
 import RunInputOutputHarness from './run-input-output.test-harness.svelte';
 import { durationWords } from './run-rows.ts';
@@ -52,13 +58,24 @@ function open(
   path: string,
   options: {
     tasks?: TaskView[];
+    reviews?: BureauReview[];
+    catalogModels?: readonly CatalogModelFixture[];
     goals?: readonly Goal[];
     scopes?: readonly AuthorizationScope[];
     /** Provides the fleet feed the engine's workflow page reads, for a test that opens it. */
     withEngine?: boolean;
   } = {},
 ) {
-  stub = installBureauWorld(emptyBureauWorld({ tasks: options.tasks ?? [] }));
+  stub = installBureauWorld(
+    emptyBureauWorld({ tasks: options.tasks ?? [], reviews: options.reviews ?? [] }),
+  );
+  if (options.catalogModels !== undefined) {
+    stub.on('bureau.agents.catalog', () => ({
+      models: options.catalogModels?.map(catalogModelFixture) ?? [],
+      tools: [],
+      skills: [],
+    }));
+  }
   const goals = options.goals ?? [];
   stub.on('bureau.goals.list', () => ({ goals, nextOffset: null }));
   stub.on('bureau.contexts.list', () => ({ contexts: [], nextOffset: null }));
@@ -286,6 +303,80 @@ describe('where a run came from', () => {
   });
 });
 
+describe('a run parked on an approval (COR-2023 row 06e)', () => {
+  test('keeps the approval decision and links to the authorized Chat composer without sending', async () => {
+    const originalMatchMedia = window.matchMedia;
+    window.matchMedia = ((query: string) => ({
+      matches: query === '(width < 640px)',
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      addListener: () => {},
+      removeListener: () => {},
+    })) as unknown as typeof window.matchMedia;
+    const task = taskFixture({
+      id: 'run-refund',
+      contextId: 'refund-chat',
+      status: 'input-required',
+      openWaits: [
+        { kind: 'tool-approval', reviewId: 'approval:run-refund:call-1', callId: 'call-1' },
+      ],
+    });
+    try {
+      const view = open('/runs/run-refund', {
+        tasks: [task],
+        reviews: [
+          toolApprovalFixture({
+            id: 'approval:run-refund:call-1',
+            runId: task.id,
+            sessionId: task.contextId,
+            agentName: 'tool-runner',
+            requestedAt: Date.now() - 4 * 60_000,
+            approval: {
+              callId: 'call-1',
+              toolName: 'issue-refund',
+              arguments: { orderId: '4471', amount: '$42.00' },
+              reason: 'Tool "issue-refund" requires approval.',
+              action: {
+                type: 'approval',
+                message: 'Refund order 4471 for $42.00?',
+                risk: 'high',
+                irreversible: true,
+                consequence: 'Sends $42.00 back to the original card.',
+                operation: { kind: 'other' },
+              },
+              policyPauseTier: 'capability',
+              mayRemember: true,
+            },
+          }),
+        ],
+        catalogModels: [{ provider: 'anthropic', model: 'claude-sonnet-5-5' }],
+      });
+
+      expect(await view.findByRole('button', { name: 'Deny' })).not.toBeNull();
+      expect(await view.findByRole('button', { name: 'Approve' })).not.toBeNull();
+      const approval = view.container.querySelector<HTMLElement>(
+        '[data-approval-decision][data-details]',
+      );
+      expect(approval?.dataset['tone']).toBe('warning');
+      expect(approval?.textContent).toContain('Approval from Tool runner');
+      expect(approval?.textContent).toContain('Issue refund');
+      expect(approval?.textContent).toContain('issue-refund');
+      expect(approval?.textContent).toContain('Dangerous');
+      expect(approval?.textContent).toContain("Can't be undone");
+      expect(approval?.textContent).toContain('Sends $42.00 back to the original card.');
+
+      const message = await view.findByRole('link', { name: RUN_DETAIL_COPY.sendMessage.field });
+      expect(message.getAttribute('href')).toBe('/chats/refund-chat');
+      expect(message.hasAttribute('data-cinder-full-width')).toBe(true);
+      expect(message.getAttribute('data-cinder-hit-target')).toBe('44');
+      expect(stub?.callsTo('bureau.contexts.input')).toEqual([]);
+    } finally {
+      window.matchMedia = originalMatchMedia;
+    }
+  });
+});
+
 describe('what started the run, and what started that', () => {
   test('follows a child run to the run that started it, and a step to its workflow, up to three levels', async () => {
     const view = open('/runs/child-1', {
@@ -504,6 +595,36 @@ describe('a goal’s attempt', () => {
     expect(canceledRail.textContent).not.toContain(RUN_PAGE_COPY.facts.message);
     expect(canceledRail.textContent).not.toContain('AbortAgentRunError');
     expect(canceledRail.textContent).not.toContain('aborted');
+  });
+
+  test('keeps the activity and session available without showing Input and output on a canceled goal attempt (55g)', async () => {
+    const view = open('/runs/goal-1-a0', {
+      tasks: [
+        taskFixture({
+          id: 'goal-1-a0',
+          contextId: 'goal-1-a0',
+          kind: 'catalog',
+          status: 'canceled',
+          origin: { kind: 'goal', goalRunId: 'goal-1', attemptId: 'goal-1:a0' },
+        }),
+      ],
+      goals: [attempt('aborted')],
+      scopes: BUREAU_ONLY,
+    });
+    stub?.on('bureau.contexts.get', (params) => ({
+      ...contextDetailFixture(String(params['contextId'])),
+      origin: 'goal',
+    }));
+
+    await view.findByRole('heading', { name: 'What happened' });
+    await view.findByRole('link', { name: TASK_COPY.openSession });
+    expect(view.queryByRole('heading', { name: 'Input and output' })).toBeNull();
+    expect(
+      view.getByText('This run was canceled before it finished, so there’s no reply to show.'),
+    ).not.toBeNull();
+    expect(
+      view.getByRole('list', { name: RUN_DETAIL_COPY.happened.listLabel }).textContent,
+    ).toContain('Canceled');
   });
 
   test('names the goal by its own name in the rail and in Started by, never by its identifier (rows 55f, 55h)', async () => {

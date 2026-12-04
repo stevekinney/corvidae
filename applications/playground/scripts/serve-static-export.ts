@@ -1,7 +1,8 @@
 /**
- * Serves the static export in `build/` the way the hosting configuration does: clean URLs
- * (`/theme-builder` answers from `theme-builder/index.html`) and literal files. It exists so
- * the browser tests can drive the exported site; it is not a deployment.
+ * Serves the static export in `build/` with clean URLs (`/theme-builder` answers from
+ * `theme-builder/index.html`) and literal files. It applies none of `vercel.json`: no response
+ * headers, redirects or rewrites. It exists so the browser tests can drive the exported site; it
+ * is not a deployment.
  *
  * Usage: bun scripts/serve-static-export.ts --port 54232
  */

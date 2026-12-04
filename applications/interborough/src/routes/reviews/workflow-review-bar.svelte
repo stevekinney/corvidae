@@ -9,8 +9,8 @@
    */
   import { Button, DockedActionBar, Textarea, Tooltip } from '@lostgradient/cinder';
 
-  import { REVIEWS_COPY } from '../../app/copy/reviews.ts';
-  import type { ScopeGate } from '../../lib/scopes.svelte.ts';
+  import { REVIEWS_COPY } from '~/src/application/copy/reviews.ts';
+  import type { ScopeGate } from '~/src/lib/scopes.svelte.ts';
   import type { ReviewDecisionSubmission } from './review-decision-form.svelte';
 
   interface WorkflowReviewBarProps {

@@ -7,9 +7,12 @@
 //       --base <sha> --run <id> [--project <name>] --issue <ID> [--issue <ID> ...]
 //       [--route branch|pull-request] [--no-track] [--no-close] [--leave-open <ID> ...]
 //       [--classification behavior|no-behavior] [--context <json>] [--source-criteria <json>] [--wait-minutes <n>]
+//       [--shared-failure "<job name>=<control result file | run id>" ...]
 //       [--config <file>] [--json]
 //   bun scripts/chef/delivery-request.ts check --file <json> --digest <sha256>
 //       [--head <sha>] [--state-directory <dir>] [--config <file>] [--json]
+//   bun scripts/chef/delivery-request.ts reapprove-rerun --file <json> --digest <sha256>
+//       --attempt <n> [--proof] [--state-directory <dir>] [--json]
 //
 // `prepare` is the coordinator's acceptance of a pushed head. It writes
 // `<main checkout>/tmp/chef/requests/<operation>-<digest prefix>.json` (outside every worktree, as
@@ -45,9 +48,29 @@
 //      and prepare again. The execution state's authority is the project lease's
 //      (`project:<id>`, owner `linear:<run>`, from `linear.ts lease`) when `--project` is given.
 //      Without a project, every member instead retains its current `issue:<identifier>` claim.
+//   A bound run red only on failures `main` already has (AGENTS.md "Gate on local checks") lands
+//   through `--shared-failure`, repeatable, run once the bound run has finished red: the
+//   coordinator names each failed job with its evidence, either a `gate-run.ts control --json` result
+//   in which the base fails on the job's failing tests, or the id of a run on another branch whose
+//   same job failed on the same tests (`shared-failures.ts`). `prepare` refuses an entry whose
+//   evidence does not show the same failure, and a run whose failed jobs the entries do not all
+//   cover (`Evidence aggregate` needs none, but needs another failed job). The entries enter the
+//   digest-pinned file, and the earlier approval of the same request is replaced by the one that
+//   carries them, before any merge; `check` and `deliver.ts` then pass the red run, and the delivery
+//   report and completion comment list each accepted entry. Delivery infers nothing: a failed job
+//   without an entry still refuses.
 //   Members are tracked and closed on delivery by default (`--no-track` tracks none, `--no-close`
 //   closes none, `--leave-open <ID>` keeps one open). `--route` is the approval's route, `branch`
 //   unless the head lands by pull request; one-way doors need `pull-request`.
+//
+// A same-run retry whose runner changed is explicit: run
+// `delivery-request.ts reapprove-rerun --file <original> --digest <original digest> --attempt <n>`.
+// It prints the replacement file and digest to pass unchanged to `deliver.ts`; `--proof` performs
+// the authenticated attempt and artifact read but leaves the existing approval untouched.
+//
+// A GitHub rate limit stops the command with the provider's retry time: no further read, no
+// dispatch and no approval change (`github-rate-limit.ts`, COR-3004). The candidate preflight
+// records its run ID and verifies that run alone on the next entry.
 //
 // `check` runs what `deliver.ts` runs before it merges, without merging: it loads the request,
 // derives the current base, head and integration tree from git (`git fetch origin <default>`;
@@ -62,11 +85,13 @@
 // lease, authority or evidence condition, printed); `check` 0 when `deliver.ts` would proceed past
 // verification, 1 with each refusal printed; both 2 on invalid usage.
 
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { hostname } from 'node:os';
 import { join, resolve } from 'node:path';
 
 import { readBatchBrief, refusalReasons, sourceContext } from './brief.ts';
+import { candidatePreflight } from './candidate-preflight.ts';
+import type { RunFailures } from './ci-compare.ts';
 import { createGitHubCiEvidenceProvider } from './ci-evidence-github.ts';
 import {
   CiEvidenceError,
@@ -78,6 +103,7 @@ import {
 } from './ci-evidence.ts';
 import {
   batchVerificationPlanDigest,
+  collectCompletionRecords,
   readDeliveryRequest,
   validateFrozenDeliveryMember,
   type DeliveryMember,
@@ -86,12 +112,17 @@ import {
 import {
   loadDeliveryVerification,
   prepareDeliveryVerification,
+  reapproveDeliveryVerification,
   validateDeliveryCiEvidence,
   validateDeliveryVerification,
   type DeliveryVerificationDependencies,
 } from './delivery-verification.ts';
 import { repositoryContext } from './evidence-plan.ts';
-import { EvidenceRequestError } from './evidence.ts';
+import {
+  createGitHubEvidenceTransport,
+  EvidenceRequestError,
+  type ProviderEvidenceTransport,
+} from './evidence.ts';
 import {
   createExecutionStateStore,
   currentAuthority,
@@ -103,6 +134,7 @@ import {
   type Authority,
   type ExecutionStateStore,
 } from './execution-state.ts';
+import { GitHubRateLimitError, rateLimitedRunner } from './github-rate-limit.ts';
 import { validateLandingEvidence } from './landing-evidence.ts';
 import { changedPaths } from './landing-plan.ts';
 import { createClient, LinearError, readProject } from './linear.ts';
@@ -115,8 +147,10 @@ import {
   UsageError,
   type Runner,
 } from './process-runner.ts';
+import { REMOTE_GIT_DEADLINE_MILLISECONDS } from './remote-git.ts';
 import { DEFAULT_CONFIGURATION_PATH, loadRepositoryConfig } from './repository-config.ts';
 import { resolveMainCheckout } from './repository-locations.ts';
+import { acceptSharedFailures, SharedFailureError, type SharedFailure } from './shared-failures.ts';
 import { inputsFromPlan } from './targeted-inputs.ts';
 import { dispatchVerificationRun, type VerificationBinding } from './targeted-run.ts';
 import {
@@ -141,7 +175,9 @@ const EVIDENCE_WORKFLOW_PATH = '.github/workflows/main.yml';
 const PULL_REQUEST_WORKFLOW = 'Pull request';
 const PULL_REQUEST_WORKFLOW_PATH = '.github/workflows/pull-request.yml';
 const PULL_REQUEST_AGGREGATE = 'Evidence aggregate';
-const PULL_REQUEST_RECEIPT_JOBS = ['static', 'workspaces', 'tests', 'browser-selection', 'browser'];
+// The pull request workflow runs no browser suite (they run nightly), and automatic pull request
+// evidence serves only a plan with no browser case (`supportsAutomaticPullRequestEvidence`).
+const PULL_REQUEST_RECEIPT_JOBS = ['static', 'workspaces', 'tests'];
 
 const ISSUE = /^[A-Z][A-Z0-9]*-[1-9]\d*$/;
 const COMMIT = /^[0-9a-f]{40}$/;
@@ -168,6 +204,11 @@ export interface PrepareOptions {
   /** Coordinator-approved, per-member test bindings required before automatic PR reuse. */
   sourceCriteria?: PullRequestSourceCriteriaBinding | undefined;
   waitMinutes: number;
+  /**
+   * `<job name>=<evidence>` entries: failed jobs of the bound run accepted as `main`'s own failure
+   * (`shared-failures.ts`). Each is verified against the failed run before it is recorded.
+   */
+  sharedFailures?: string[] | undefined;
 }
 
 export interface PrepareResult {
@@ -211,8 +252,11 @@ export interface PrepareDependencies {
   readJobs: (runId: number) => RunJob[];
   wait: (milliseconds: number) => Promise<void>;
   dispatch: (ref: string, binding: VerificationBinding, cwd: string) => string[];
+  preflight: typeof candidatePreflight;
   /** The current time in epoch milliseconds, read when the saved members are written and read. */
   now: () => number;
+  /** A run's failed jobs and tests for `--shared-failure`; `ci-compare.ts`'s `readFailures` by default. */
+  readRunFailures?: (id: string) => RunFailures;
 }
 
 function operationIdOf(branch: string, head: string): string {
@@ -220,7 +264,10 @@ function operationIdOf(branch: string, head: string): string {
 }
 
 function git(runner: Runner, cwd: string, args: string[]): string {
-  const result = runner(['git', ...args], { cwd });
+  const result = runner(
+    ['git', ...(args[0] === 'status' ? ['-c', 'core.fsmonitor=false'] : []), ...args],
+    { cwd },
+  );
   if (result.code !== 0)
     throw new UsageError(
       `git ${args[0] ?? ''} failed (exit ${result.code}): ${result.stderr.trim().split('\n')[0] ?? ''}`,
@@ -384,11 +431,7 @@ function reusablePullRequestRun(
   if (candidateRun === undefined || !candidateRun.jobs.includes(PULL_REQUEST_AGGREGATE))
     return undefined;
   if (
-    PULL_REQUEST_RECEIPT_JOBS.some((job) =>
-      job === 'browser'
-        ? !['success', 'not-applicable'].includes(candidateRun.receiptJobs[job] ?? '')
-        : candidateRun.receiptJobs[job] !== 'success',
-    ) ||
+    PULL_REQUEST_RECEIPT_JOBS.some((job) => candidateRun.receiptJobs[job] !== 'success') ||
     Object.keys(candidateRun.receiptJobs).length !== PULL_REQUEST_RECEIPT_JOBS.length
   )
     return undefined;
@@ -413,10 +456,27 @@ function reusablePullRequestRun(
   return candidateRun;
 }
 
+/**
+ * The Linear issue revision is a general activity timestamp. A progress note changes it without
+ * changing the accepted source, criteria, plan, or authority, so it cannot invalidate a frozen
+ * delivery by itself. Its digest is derived from that revision and is normalized with it.
+ */
+function frozenMember(member: DeliveryMember): DeliveryMember {
+  const assignment = structuredClone(member.assignment);
+  assignment.identity.revision = '';
+  assignment.identity.digest = '';
+  const plan = structuredClone(member.plan);
+  plan.invalidatedBy.assignment = '';
+  return { ...member, assignment, plan };
+}
+
 function frozenFingerprint(members: readonly DeliveryMember[]): string {
   return digest(
     JSON.stringify(
-      members.map(({ assignment, authority, plan }) => ({ assignment, authority, plan })),
+      members.map((member) => {
+        const { assignment, authority, plan } = frozenMember(member);
+        return { assignment, authority, plan };
+      }),
     ),
   );
 }
@@ -447,6 +507,24 @@ function writeWhole(path: string, text: string): void {
   const staged = `${path}.${crypto.randomUUID()}`;
   writeFileSync(staged, text);
   renameSync(staged, path);
+}
+
+/**
+ * True when the request approved earlier is exactly `request` without its shared failures: the one
+ * change an approval may take before a provider outcome.
+ */
+function isSharedFailureAmendment(
+  earlierFile: string,
+  earlierDigest: string,
+  request: DeliveryRequest,
+): boolean {
+  try {
+    const earlier = readDeliveryRequest(earlierFile, earlierDigest);
+    const { sharedFailures: _accepted, ...rest } = request;
+    return earlier.sharedFailures === undefined && JSON.stringify(earlier) === JSON.stringify(rest);
+  } catch {
+    return false;
+  }
 }
 
 /** How long an attempt's saved members are reused: the lifetime of the project lease. */
@@ -708,25 +786,27 @@ export async function prepare(
   // first run, polls for that run instead of sending a second one that would cancel it.
   let dispatched = false;
   let command: string[] = [];
-  await withProviderTransitionLock(
-    dependencies.state,
-    `delivery-dispatch:${identity.requestKey}`,
-    async () =>
-      withDeliveryAuthorityFences(
-        dependencies.state,
-        [deliveryAuthority, ...frozenMembers.flatMap((member) => member.authority ?? [])],
-        async () => {
-          if (
-            options.route === 'pull-request' &&
-            !plan.requires_full_run &&
-            !dispatchAttempted(pendingFile, manualIdentity.requestKey) &&
-            dependencies.provider.findAutomaticPullRequestRuns !== undefined
-          ) {
-            // A provider error is not proof and cannot block the frozen manual request path.
-            try {
-              const reusable = reusablePullRequestRun(
-                plan,
-                await dependencies.provider.findAutomaticPullRequestRuns({
+  let pendingAutomaticRun: number | undefined;
+  const bindRun = () =>
+    withProviderTransitionLock(
+      dependencies.state,
+      `delivery-dispatch:${identity.requestKey}`,
+      async () =>
+        withDeliveryAuthorityFences(
+          dependencies.state,
+          [deliveryAuthority, ...frozenMembers.flatMap((member) => member.authority ?? [])],
+          async () => {
+            if (
+              options.route === 'pull-request' &&
+              supportsAutomaticPullRequestEvidence(plan) &&
+              inputsFromPlan(plan).undispatchable.length === 0 &&
+              sourceCriteria !== undefined &&
+              !dispatchAttempted(pendingFile, manualIdentity.requestKey) &&
+              dependencies.provider.findAutomaticPullRequestRuns !== undefined
+            ) {
+              // A provider error is not proof and cannot block the frozen manual request path.
+              try {
+                const runs = await dependencies.provider.findAutomaticPullRequestRuns({
                   repository,
                   resource: deliveryAuthority.resource,
                   base: options.base,
@@ -734,69 +814,116 @@ export async function prepare(
                   integrationTree,
                   workflow: PULL_REQUEST_WORKFLOW,
                   workflowPath: PULL_REQUEST_WORKFLOW_PATH,
-                }),
-                sourceCriteria,
-              );
-              if (reusable !== undefined) {
-                const automaticIdentity = {
-                  repository,
-                  resource: deliveryAuthority.resource,
-                  base: options.base,
-                  candidate: options.head,
-                  integrationTree,
-                  verificationPlanDigest: reusable.verificationPlanDigest,
-                  workflow: PULL_REQUEST_WORKFLOW,
-                  workflowPath: PULL_REQUEST_WORKFLOW_PATH,
-                  workflowRevision: reusable.workflowRevision,
-                  event: 'pull_request' as const,
-                  ...(sourceCriteria === undefined ? {} : { sourceCriteria }),
-                };
-                identity = {
-                  ...automaticIdentity,
-                  requestKey: ciEvidenceRequestKey(automaticIdentity),
-                };
-                automaticRun = reusable;
-                return;
+                });
+                const pending = runs.find(
+                  (observation) => 'state' in observation && observation.state === 'pending',
+                );
+                if (pending !== undefined) {
+                  pendingAutomaticRun = pending.id;
+                  return;
+                }
+                const reusable = reusablePullRequestRun(
+                  plan,
+                  runs.filter(
+                    (observation): observation is CiEvidenceRun => !('state' in observation),
+                  ),
+                  sourceCriteria,
+                );
+                if (reusable !== undefined) {
+                  const automaticIdentity = {
+                    repository,
+                    resource: deliveryAuthority.resource,
+                    base: options.base,
+                    candidate: options.head,
+                    integrationTree,
+                    verificationPlanDigest: reusable.verificationPlanDigest,
+                    workflow: PULL_REQUEST_WORKFLOW,
+                    workflowPath: PULL_REQUEST_WORKFLOW_PATH,
+                    workflowRevision: reusable.workflowRevision,
+                    event: 'pull_request' as const,
+                    ...(sourceCriteria === undefined ? {} : { sourceCriteria }),
+                  };
+                  identity = {
+                    ...automaticIdentity,
+                    requestKey: ciEvidenceRequestKey(automaticIdentity),
+                  };
+                  automaticRun = reusable;
+                  return;
+                }
+              } catch (error) {
+                // A rate limit stops everything, dispatch included (COR-3004). Otherwise the
+                // manually bound full run is the only fallback after an unreadable receipt.
+                if (error instanceof GitHubRateLimitError) throw error;
               }
-            } catch {
-              // The manually bound full run remains the only fallback after an unreadable receipt.
             }
-          }
-          const found = await dependencies.provider.findRuns(identity);
-          if (found.length > 1)
-            throw new UsageError(
-              `${found.length} runs carry request key ${identity.requestKey}: a second dispatch for this head cannot be told from the first; push a new head.`,
-            );
-          if (found.length > 0 || dispatchAttempted(pendingFile, identity.requestKey)) return;
-          writeWhole(
-            pendingFile,
-            JSON.stringify({
-              fingerprint,
-              members,
-              savedAt: dependencies.now(),
-              dispatchedRequestKey: identity.requestKey,
-            }),
-          );
-          command = dependencies.dispatch(
-            options.branch,
-            {
-              request: identity.requestKey,
-              plan: identity.verificationPlanDigest,
+            const found = await dependencies.provider.findRuns(identity);
+            if (found.length > 1)
+              throw new UsageError(
+                `${found.length} runs carry request key ${identity.requestKey}: a second dispatch for this head cannot be told from the first; push a new head.`,
+              );
+            if (found.length > 0 || dispatchAttempted(pendingFile, identity.requestKey)) return;
+            if (
+              git(runner, cwd, ['rev-parse', 'HEAD']) !== options.head ||
+              git(runner, cwd, ['status', '--porcelain']) !== ''
+            )
+              throw new UsageError(
+                'candidate worktree must be clean and remain at the requested head.',
+              );
+            dependencies.preflight({
+              root: cwd,
               base: options.base,
-            },
-            cwd,
-          );
-          dispatched = true;
-        },
-      ),
-  );
+              head: options.head,
+              branch: options.branch,
+              repository,
+              request: identity.requestKey,
+              warn: (message) => process.stderr.write(`warning: ${message}\n`),
+            });
+            if (
+              git(runner, cwd, ['rev-parse', 'HEAD']) !== options.head ||
+              git(runner, cwd, ['status', '--porcelain']) !== ''
+            )
+              throw new UsageError('candidate worktree changed during preflight.');
+            writeWhole(
+              pendingFile,
+              JSON.stringify({
+                fingerprint,
+                members,
+                savedAt: dependencies.now(),
+                dispatchedRequestKey: identity.requestKey,
+              }),
+            );
+            command = dependencies.dispatch(
+              options.branch,
+              {
+                request: identity.requestKey,
+                plan: identity.verificationPlanDigest,
+                base: options.base,
+                candidate: options.head,
+              },
+              cwd,
+            );
+            dispatched = true;
+          },
+        ),
+    );
+  // Wait outside the dispatch lock and revalidate authorities on each attempt.
+  const bound = await poll(attempts, dependencies, async () => {
+    pendingAutomaticRun = undefined;
+    await bindRun();
+    return pendingAutomaticRun === undefined ? true : undefined;
+  });
+  if (bound === undefined)
+    throw new UsageError(
+      `automatic pull-request run ${pendingAutomaticRun} is still active; run the same command again after it finishes.`,
+    );
   const observed =
     automaticRun ??
     (await poll(attempts, dependencies, async () => {
       try {
         const runs = await dependencies.provider.findRuns(identity);
         return runs.length === 1 ? runs[0] : undefined;
-      } catch {
+      } catch (error) {
+        if (error instanceof GitHubRateLimitError) throw error;
         return undefined;
       }
     }));
@@ -804,7 +931,24 @@ export async function prepare(
     throw new UsageError(
       `no run carries request key ${identity.requestKey} yet; run the same command again (it dispatches nothing twice).`,
     );
-  if ('state' in observed && (observed.state === 'failed' || observed.state === 'canceled'))
+  let sharedFailures: SharedFailure[] | undefined;
+  if ((options.sharedFailures ?? []).length > 0) {
+    try {
+      sharedFailures = acceptSharedFailures(options.sharedFailures ?? [], {
+        runner,
+        repository,
+        branch: options.branch,
+        head: options.head,
+        observation: observed,
+        ...(dependencies.readRunFailures === undefined
+          ? {}
+          : { readRunFailures: dependencies.readRunFailures }),
+      });
+    } catch (error) {
+      if (error instanceof SharedFailureError) throw new UsageError(error.message);
+      throw error;
+    }
+  } else if ('state' in observed && (observed.state === 'failed' || observed.state === 'canceled'))
     throw new UsageError(
       `run ${observed.id} ${observed.state}: it cannot be replaced for this head; push a new head and prepare again.`,
     );
@@ -847,6 +991,7 @@ export async function prepare(
     worktree: resolve(cwd),
     members: finished,
     ciEvidence: [identity],
+    ...(sharedFailures === undefined ? {} : { sharedFailures }),
   };
   const text = JSON.stringify(request);
   const requestDigest = digest(text);
@@ -882,6 +1027,27 @@ export async function prepare(
           { route: options.route, action: 'merge' },
           { state: dependencies.state },
         );
+      else if (
+        sharedFailures !== undefined &&
+        existing.requestDigest !== requestDigest &&
+        existing.route === options.route &&
+        isSharedFailureAmendment(
+          join(
+            directory,
+            `${operationId.replaceAll(':', '-')}-${existing.requestDigest.slice(0, 12)}.json`,
+          ),
+          existing.requestDigest,
+          request,
+        )
+      )
+        // The run went red after the first approval: the same request plus the accepted entries.
+        await prepareDeliveryVerification(
+          binding,
+          finished.map((member) => member.assignment),
+          { route: options.route, action: 'merge' },
+          { state: dependencies.state },
+          existing.requestDigest,
+        );
       else if (existing.requestDigest !== requestDigest || existing.route !== options.route)
         throw new UsageError(
           `${operationId} is already approved for another request (${existing.requestDigest.slice(0, 12)}, ${existing.route}); an approval is written once: push a new head.`,
@@ -905,6 +1071,119 @@ export interface CheckOptions {
   digest: string;
   stateDirectory?: string | undefined;
   head?: string | undefined;
+}
+
+interface ReapproveRerunOptions {
+  file: string;
+  digest: string;
+  attempt: number;
+  stateDirectory?: string | undefined;
+  proof: boolean;
+}
+
+interface ReapproveRerunDependencies {
+  state: ExecutionStateStore;
+  transport?: ProviderEvidenceTransport;
+}
+
+interface ReapproveRerunResult {
+  file: string;
+  digest: string;
+  operationId: string;
+  environment: string;
+  attempt: number;
+  proof: boolean;
+}
+
+/**
+ * Writes a digest-pinned replacement request only after authenticated evidence has named the
+ * requested rerun's runner. `--proof` performs the same read-only evidence check without
+ * advancing the durable approval.
+ */
+async function reapproveRerun(
+  options: ReapproveRerunOptions,
+  dependencies: ReapproveRerunDependencies,
+): Promise<ReapproveRerunResult> {
+  if (!Number.isSafeInteger(options.attempt) || options.attempt < 1)
+    throw new UsageError('--attempt must be a positive whole number.');
+  const original = readDeliveryRequest(options.file, options.digest);
+  const transport = dependencies.transport ?? createGitHubEvidenceTransport(original.repository);
+  const runs = original.members.flatMap((member) => member.providerRuns);
+  if (runs.length === 0)
+    throw new UsageError('delivery request has no provider evidence to reapprove.');
+  const environments = new Set<string>();
+  for (const binding of runs) {
+    const observedRun = transport.run(binding.id);
+    if (observedRun.attempt !== options.attempt)
+      throw new UsageError(`run ${binding.id} is not on requested attempt ${options.attempt}.`);
+    const job = transport.job(binding.id, binding.job);
+    if (job.runtime === '')
+      throw new UsageError(`run ${binding.id}'s ${binding.job} has no runner.`);
+    environments.add(job.runtime);
+  }
+  if (environments.size !== 1)
+    throw new UsageError('requested rerun does not have one authenticated runner environment.');
+  const environment = [...environments][0];
+  if (environment === undefined)
+    throw new UsageError('requested rerun has no authenticated runner.');
+  const replacement: DeliveryRequest = {
+    ...structuredClone(original),
+    environment,
+    members: original.members.map((member) => ({
+      ...structuredClone(member),
+      providerRuns: member.providerRuns.map((binding) => ({
+        ...binding,
+        attempt: options.attempt,
+      })),
+    })),
+  };
+  const text = JSON.stringify(replacement);
+  const replacementDigest = digest(text);
+  const file = join(
+    resolve(options.file, '..'),
+    `${replacement.operationId.replaceAll(':', '-')}-${replacementDigest.slice(0, 12)}.json`,
+  );
+  const verification = {
+    file,
+    digest: replacementDigest,
+    ...(options.stateDirectory === undefined ? {} : { stateDirectory: options.stateDirectory }),
+  };
+  const records = collectCompletionRecords(replacement, 'pre-integration', transport);
+  if (records.some((record) => record.remainingGates.length > 0))
+    throw new UsageError('requested rerun lacks current authenticated evidence.');
+  const route = readExecutionSnapshot(dependencies.state).operations[replacement.operationId]
+    ?.approval?.route;
+  if (route !== 'branch' && route !== 'pull-request')
+    throw new UsageError('delivery request has no coordinator approval binding.');
+  if (!options.proof)
+    await withProviderTransitionLock(
+      dependencies.state,
+      `delivery-operation:${replacement.operationId}`,
+      async () => {
+        const existed = existsSync(file);
+        writeWhole(file, text);
+        try {
+          await reapproveDeliveryVerification(
+            { file: options.file, digest: options.digest, stateDirectory: options.stateDirectory },
+            verification,
+            replacement.members.map((member) => member.assignment),
+            { route, action: 'merge' },
+            { state: dependencies.state, transport },
+          );
+        } catch (error) {
+          if (!existed) rmSync(file, { force: true });
+          throw error;
+        }
+      },
+    );
+  return {
+    file,
+    digest: replacementDigest,
+    operationId: replacement.operationId,
+    environment,
+    attempt: options.attempt,
+    proof: options.proof,
+  };
 }
 
 export interface CheckDependencies {
@@ -947,7 +1226,14 @@ export async function check(
   if (route !== 'branch' && route !== 'pull-request')
     return ['the request has no coordinator approval binding, so deliver.ts refuses it'];
   const problems: string[] = [];
-  const fetched = runner(['git', 'fetch', 'origin', defaultBranch], { cwd });
+  const fetched = runner(['git', 'fetch', 'origin', defaultBranch], {
+    cwd,
+    timeoutMilliseconds: REMOTE_GIT_DEADLINE_MILLISECONDS,
+  });
+  if (fetched.timedOut === true)
+    return [
+      `git fetch origin ${defaultBranch} timed out after ${REMOTE_GIT_DEADLINE_MILLISECONDS} ms for head ${options.head ?? 'HEAD'}: the remote did not answer; the recorded evidence is unchanged, so retry once connectivity returns.`,
+    ];
   if (fetched.code !== 0)
     return [
       `git fetch origin ${defaultBranch} failed (exit ${fetched.code}): ${fetched.stderr.trim().split('\n')[0] ?? ''}`,
@@ -1000,7 +1286,7 @@ export async function check(
     () =>
       validateLandingEvidence(
         loaded,
-        { route, defaultBranch, integrationTree },
+        { route, defaultBranch, integrationTree, incomingBase: base },
         {
           runner,
           ...(dependencies.verification.ciProvider === undefined
@@ -1062,8 +1348,9 @@ async function productionDependencies(
   const config = loadRepositoryConfig(configPath);
   const mainCheckout = resolveMainCheckout();
   const client = createClient();
+  const runner = rateLimitedRunner(defaultRunner);
   return {
-    runner: defaultRunner,
+    runner,
     repository: config.repository,
     defaultBranch: config.defaultBranch,
     mainCheckout,
@@ -1106,22 +1393,27 @@ async function productionDependencies(
       repository: config.repository,
       cwd: worktree,
     }),
-    readJobs: (runId) => jobsOf(defaultRunner, config.repository, worktree, runId),
+    readJobs: (runId) => jobsOf(runner, config.repository, worktree, runId),
     wait: (milliseconds) => Bun.sleep(milliseconds),
     now: () => Date.now(),
     dispatch: (ref, binding, cwd) =>
       dispatchVerificationRun(defaultRunner, ref, binding, { cwd }).command,
+    preflight: candidatePreflight,
   };
 }
 
 export async function run(
   argv: string[],
-  dependencies?: { prepare?: PrepareDependencies; check?: CheckDependencies },
+  dependencies?: {
+    prepare?: PrepareDependencies;
+    check?: CheckDependencies;
+    reapprove?: ReapproveRerunDependencies;
+  },
 ): Promise<{ code: number; output: string }> {
   const [subcommand, ...rest] = argv;
   if (subcommand === '--help' || subcommand === 'help') return { code: 0, output: usageText() };
-  if (subcommand !== 'prepare' && subcommand !== 'check')
-    throw new UsageError('Give a subcommand, prepare or check; see --help.');
+  if (subcommand !== 'prepare' && subcommand !== 'check' && subcommand !== 'reapprove-rerun')
+    throw new UsageError('Give a subcommand, prepare, check, or reapprove-rerun; see --help.');
   const parsed = parseOptions(rest, {
     values: [
       'branch',
@@ -1139,15 +1431,47 @@ export async function run(
       'file',
       'digest',
       'state-directory',
+      'attempt',
     ],
-    repeated: ['issue', 'leave-open'],
-    flags: ['no-track', 'no-close', 'json', 'help'],
+    repeated: ['issue', 'leave-open', 'shared-failure'],
+    flags: ['no-track', 'no-close', 'proof', 'json', 'help'],
   });
   if (parsed.flags.has('help')) return { code: 0, output: usageText() };
   if (parsed.positionals.length > 0)
     throw new UsageError(`Unexpected argument ${parsed.positionals[0]}.`);
   const json = parsed.flags.has('json');
   const configPath = parsed.values['config'] ?? DEFAULT_CONFIGURATION_PATH;
+  if (subcommand === 'reapprove-rerun') {
+    const file = resolve(requireOption(parsed, 'file'));
+    if (!existsSync(file)) throw new UsageError(`No such request file: ${file}`);
+    const stateDirectory =
+      parsed.values['state-directory'] === undefined
+        ? join(resolveMainCheckout(), 'tmp', 'chef', 'execution-state')
+        : resolve(parsed.values['state-directory']);
+    const result = await reapproveRerun(
+      {
+        file,
+        digest: requireOption(parsed, 'digest'),
+        attempt: Number(requireOption(parsed, 'attempt')),
+        stateDirectory,
+        proof: parsed.flags.has('proof'),
+      },
+      dependencies?.reapprove ?? {
+        state: createExecutionStateStore({ stateDirectory, hostId: hostname() }),
+      },
+    );
+    return {
+      code: 0,
+      output: json
+        ? JSON.stringify(result)
+        : [
+            `file ${result.file}`,
+            `digest ${result.digest}`,
+            `run attempt ${result.attempt}; runner ${result.environment}`,
+            result.proof ? 'proof complete; approval unchanged.' : 'rerun approval recorded.',
+          ].join('\n'),
+    };
+  }
   if (subcommand === 'check') {
     const file = resolve(requireOption(parsed, 'file'));
     if (!existsSync(file)) throw new UsageError(`No such request file: ${file}`);
@@ -1168,7 +1492,7 @@ export async function run(
         head: parsed.values['head'],
       },
       dependencies?.check ?? {
-        runner: defaultRunner,
+        runner: rateLimitedRunner(defaultRunner),
         defaultBranch: config.defaultBranch,
         verification,
       },
@@ -1217,6 +1541,9 @@ export async function run(
           ) as PullRequestSourceCriteriaBinding,
         }),
     waitMinutes: Number(parsed.values['wait-minutes'] ?? '10'),
+    ...(parsed.repeated['shared-failure'] === undefined
+      ? {}
+      : { sharedFailures: parsed.repeated['shared-failure'] }),
   };
   validatePrepare(options);
   let result: PrepareResult;
@@ -1232,7 +1559,8 @@ export async function run(
       error instanceof ExecutionStateError ||
       error instanceof EvidenceRequestError ||
       error instanceof CiEvidenceError ||
-      error instanceof LinearError
+      error instanceof LinearError ||
+      error instanceof GitHubRateLimitError
     )
       return {
         code: 1,
@@ -1261,8 +1589,14 @@ if (import.meta.main) {
     emitResult(Bun.argv.slice(2), { code, output });
     process.exitCode = code;
   } catch (error) {
-    if (!(error instanceof UsageError)) throw error;
-    process.stderr.write(`${error.message}\n`);
-    process.exitCode = 2;
+    // `reapprove-rerun` reads GitHub outside `prepare`'s refusal handling: a limit is a refusal.
+    if (error instanceof GitHubRateLimitError) {
+      process.stderr.write(`REFUSED: ${error.message}\n`);
+      process.exitCode = 1;
+    } else {
+      if (!(error instanceof UsageError)) throw error;
+      process.stderr.write(`${error.message}\n`);
+      process.exitCode = 2;
+    }
   }
 }

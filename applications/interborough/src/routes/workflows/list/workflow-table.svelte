@@ -52,14 +52,14 @@
   import { Badge, CopyButton, Table, Tooltip } from '@lostgradient/cinder';
   import type { WorkflowSummary } from '@lostgradient/weft';
 
-  import { formatRelativeTime, truncateId, truncateRevision } from '../../../lib/format/index.ts';
-  import { router, workflowDetailPath, workflowRunPath } from '../../../lib/router.svelte.ts';
-  import type { RevisionActiveComparison } from '../../../lib/workflow-revision.ts';
-  import type { WorkflowFileRun } from '../../../lib/workflow-files.ts';
+  import { formatRelativeTime, truncateId, truncateRevision } from '~/src/lib/format/index.ts';
+  import { router, workflowDetailPath, workflowRunPath } from '~/src/lib/router.svelte.ts';
+  import type { RevisionActiveComparison } from '~/src/lib/workflow-revision.ts';
+  import type { WorkflowFileRun } from '~/src/lib/workflow-files.ts';
   import RevisionComparisonBadge from '../revision-comparison-badge.svelte';
   import { STARTED_BY_LABELS } from '../runs/started-by.ts';
-  import { workflowRunStatusWord } from '../../../lib/status.ts';
-  import StatusLabel from '../../../lib/status-label.svelte';
+  import { workflowRunStatusWord } from '~/src/lib/status.ts';
+  import StatusLabel from '~/src/lib/status-label.svelte';
 
   interface WorkflowTableProps {
     rows: readonly WorkflowSummary[];
@@ -115,24 +115,6 @@
     else nextSet.delete(id);
     onSelectionChange?.(nextSet);
   }
-
-  /**
-   * SPA-intercepted navigation for the id link, mirroring the shell's own
-   * `router.href()` + guarded `preventDefault()` convention
-   * (`src/app/shell/sidebar.svelte`'s `onNavClick`) so modifier-clicks
-   * (open in new tab, etc.) keep working. The id link is the row's whole
-   * navigation affordance — a `<tr onclick>` was considered and rejected:
-   * it would also fire when the click originates from the row's own
-   * selection checkbox or the copy button, re-navigating away from a
-   * selection/copy action the user did not ask to leave the page for.
-   */
-  function onIdLinkClick(event: MouseEvent, workflowType: string, workflowId: string): void {
-    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) {
-      return;
-    }
-    event.preventDefault();
-    router.navigate(workflowRunPath(workflowType, workflowId));
-  }
 </script>
 
 <!-- Health Runs stacks through Cinder at phone width; scoped workflow runs retain their table floor. -->
@@ -148,16 +130,16 @@
     <col style="width: 7rem" />
     <col style="width: 10.25rem" />
     <col />
-    <col style="width: 6.5rem" />
+    <col style="width: 6.625rem" />
     <col style="width: 4.75rem" />
   </colgroup>
   <Table.Header {allSelected} {someSelected} onSelectAll={toggleAll}>
     <Table.Row>
-      <Table.HeaderCell>Status</Table.HeaderCell>
-      <Table.HeaderCell>Workflow ID</Table.HeaderCell>
-      <Table.HeaderCell>Type</Table.HeaderCell>
-      <Table.HeaderCell>Revision</Table.HeaderCell>
-      <Table.HeaderCell align="right">Updated</Table.HeaderCell>
+      <Table.HeaderCell label="Status">Status</Table.HeaderCell>
+      <Table.HeaderCell label="Workflow ID">Workflow ID</Table.HeaderCell>
+      <Table.HeaderCell label="Type">Type</Table.HeaderCell>
+      <Table.HeaderCell label="Revision">Revision</Table.HeaderCell>
+      <Table.HeaderCell label="Updated" align="right">Updated</Table.HeaderCell>
     </Table.Row>
   </Table.Header>
   <Table.Body>
@@ -184,7 +166,6 @@
                 <a
                   class="weft-workflows-table__id-link"
                   href={router.href(workflowRunPath(row.type, row.id))}
-                  onclick={(event) => onIdLinkClick(event, row.type, row.id)}
                 >
                   <code>{truncateId(row.id)}</code>
                 </a>
@@ -219,7 +200,10 @@
         <Table.Cell>
           {#if row.revision !== undefined}
             <span class="weft-workflows-table__revision-cell">
-              <Tooltip text={`Revision (exact executable artifact): ${row.revision}`}>
+              <Tooltip
+                class="weft-workflows-table__revision-tooltip"
+                text={`Revision (exact executable artifact): ${row.revision}`}
+              >
                 <code class="weft-workflows-table__revision">{truncateRevision(row.revision)}</code>
               </Tooltip>
               {#if revisionComparison}

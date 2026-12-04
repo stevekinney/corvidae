@@ -12,9 +12,13 @@ A navigation trail that shows the current page's position in a hierarchy.
 <Breadcrumbs items={[{ label: 'Home', href: '/' }, { label: 'Docs' }]} />
 ```
 
+Set `monospace: true` on individual items that carry identifiers. The item keeps the monospace font in the trail, the phone back label, and any menu or default current-page popover that repeats its label.
+
 ## Phone form
 
-Below `collapseBelow` (640px by default) the trail collapses to a back link labelled with the parent, then the current page, which truncates first. The back link is a real link with the accessible name "Back to Runs" (`backLabel` words it), at least 44px tall. A trail with one entry shows just that entry, and `collapseBelow={false}` keeps the whole trail at every width and renders no back link.
+Below `collapseBelow` (640px by default) the inline phone form shows a back link labelled with the parent, the trail's separator, then the current page, which truncates first. The back chevron hangs, so its ink starts on the trail's edge, the edge a page title below it shares. The back link is a real link with the accessible name "Back to Runs" (`backLabel` words it), at least 44px tall. A trail with one entry shows just that entry, and `collapseBelow={false}` keeps the whole trail at every width and renders no back link.
+
+`phoneLayout` defaults to `"inline"`. Set `phoneLayout="stacked"` to put the back link above the current page and align both to the trail's start edge. The `<nav>` exposes `data-cinder-phone-below` and `data-cinder-phone-layout` as styling hooks.
 
 The phone form is chosen in CSS, so it is already on the first paint: server HTML holds both forms, the whole trail and the back link, and a viewport query shows one of them before any script runs. The hidden form is `display: none`, so the accessibility tree holds one form at a time, with one navigation landmark and one current page. The rules for the default 640px are in the component's stylesheet. Any other length brings the same rules in a small `<style>` element inside the trail, so a page whose Content Security Policy refuses inline styles keeps the default `collapseBelow`.
 
@@ -48,6 +52,7 @@ Give the last item a `popover` and it draws as a bordered button with a chevron 
 | `label` | `string` | no | `"Breadcrumb"` | Accessible name for the nav landmark. |
 | `maxVisible` | `number` | no | — | How many ancestors show before the rest fold into a "…" menu. Unset, every ancestor shows until the container is narrower than 24rem, where one does. |
 | `overflowLabel` | `string` | no | `"Show earlier pages"` | Accessible name of the "…" button that opens the hidden ancestors. |
+| `phoneLayout` | `"inline"` \| `"stacked"` | no | `"inline"` | Arrange the phone back link and current page on one line or stack them. |
 | `separator` | `string` | no | `"/"` | Custom string separator between entries. |
 | `onOverflowNavigate` | `(opaque)` | no | — | Called when a link in the hidden-ancestors menu is clicked, with the entry it opens. Call `event.preventDefault()` to open the page without a reload, as an application's router does. The menu renders in a portal, outside the trail's own element, so a click handler on the trail never sees these links. Not expressible in JSON Schema; see the component types for the signature. |
 

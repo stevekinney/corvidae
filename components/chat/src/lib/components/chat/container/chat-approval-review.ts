@@ -179,8 +179,11 @@ export function approvalArrivalRestShift(
     const lowerHalf = card.bottom >= (viewport.top + viewport.bottom) / 2;
     return lowerHalf ? 0 : limited(toFadeLine);
   }
-  // Fits: the usual resting place, held between the two lines.
-  return limited(Math.min(Math.max(result, toFadeLine), toTop));
+  // Fits: its top on the header's line, or the transcript's end where that comes first. One place,
+  // from wherever the unit starts: resting it wherever it happened to stand between the two lines
+  // left it on the fade line when it came from below and on the header's line when it came from the
+  // end, so the same card in the same box rested in two places.
+  return limited(toTop);
 }
 
 /**
@@ -333,22 +336,20 @@ export function pendingApprovalCard(
 
 /** Where the row that labels an approval card is looked for, nearest container first. */
 const LABEL_SCOPES = [
-  '.cinder-tool-call-rail__item',
-  '.cinder-tool-call-rail',
+  '.chat-tool-call-group',
   'article[data-message-id]',
   '.chat-timeline > *',
 ] as const;
 
 /**
- * The box of a pending approval to keep clear of the header and the composer: the card and the rail
- * row that labels it ("Issue refund 4471, Waiting on you"), the one above it, as one unit. The
- * labelling row sits above the card, so a card placed on its own top leaves the row's top under the
- * header, where it takes no tap.
+ * The box of a pending approval to keep clear of the header and the composer: the card and the step
+ * of the timeline that labels it ("Issue refund 4471, Waiting for approval"), or the header of its
+ * closed group, the one above it, as one unit. The labelling row sits above the card, so a card placed on its own top leaves the row's
+ * top under the header, where it takes no tap.
  *
  * The row is searched for in the closest container that holds both, in the order the markup really
- * has them: the tool-call rail's item (an application that draws the card inside the rail, as
- * Interborough does through its own `row` snippet, has no message article), the rail, the message
- * article (Chat's own message), and the timeline's row wrapper.
+ * has them: the group of tool calls Chat draws the card in, the message article (a card on a row of
+ * its own), and the timeline's row wrapper.
  */
 export function approvalUnitBox(card: HTMLElement): Pick<DOMRectReadOnly, 'top' | 'bottom'> {
   const box = card.getBoundingClientRect();
@@ -356,8 +357,12 @@ export function approvalUnitBox(card: HTMLElement): Pick<DOMRectReadOnly, 'top' 
   for (const selector of LABEL_SCOPES) {
     const scope = card.closest<HTMLElement>(selector);
     if (scope === null) continue;
-    // The nearest row before the card in document order is the one that labels it.
-    for (const row of scope.querySelectorAll<HTMLElement>('.cinder-tool-call-rail__row')) {
+    // The nearest drawn row before the card in document order is the one that labels it: a step
+    // of an open group, or the header of one that is closed, whose steps take no room.
+    for (const row of scope.querySelectorAll<HTMLElement>(
+      '.chat-tool-call-heading, .chat-tool-call-row',
+    )) {
+      if (row.closest('[hidden]') !== null) continue;
       if (row.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING) label = row;
     }
     if (label !== undefined) break;
@@ -479,4 +484,63 @@ export function focusPendingApproval(root: ParentNode | null | undefined): boole
   actions?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
   card.focus({ preventScroll: true });
   return card.ownerDocument.activeElement === card;
+}
+
+/** The arrival placements that hold each transcript right now: what each does to place again. */
+const placementHolds = new WeakMap<HTMLElement, Set<() => void>>();
+
+/**
+ * Says a waiting approval's arrival placement holds `transcript`, until the function it returns is
+ * called. While one does, it is the one thing that rests the transcript: the pin to the last row
+ * stands aside (`approvalPlacementHeld`), so the card is never carried past its place and brought
+ * back from the other side. Chat's own placement holds it, and so does a host that places the
+ * approval itself by the same rule (`approvalPlacementShift`); each lets go when the person takes
+ * the transcript.
+ *
+ * `placeAgain` places the approval again against the layout as it is now, before it returns. The
+ * pin, which watches the transcript's box and the box of each of its rows, calls it in the frame
+ * one of them changes, and when a message arrives (`heldApprovalLayoutChanged`), so no frame is
+ * painted with the layout settled and the card where the layout before it had left it. A
+ * placement's own observers see only the transcript and its card, and a pass that waits for an
+ * animation frame comes a frame late: later still under a page clock that owns animation frames.
+ */
+export function holdApprovalPlacement(
+  transcript: HTMLElement,
+  placeAgain: () => void = () => {},
+): () => void {
+  // Each hold is its own entry, whatever it was given to place with.
+  const hold = (): void => placeAgain();
+  const holds = placementHolds.get(transcript) ?? new Set<() => void>();
+  holds.add(hold);
+  placementHolds.set(transcript, holds);
+  return () => {
+    holds.delete(hold);
+    if (holds.size === 0 && placementHolds.get(transcript) === holds) {
+      placementHolds.delete(transcript);
+    }
+  };
+}
+
+/**
+ * Whether a waiting approval's arrival placement holds `transcript` (`holdApprovalPlacement`): a
+ * placement holds it, and an approval still waits in it. A hold a host has not let go of once the
+ * approval was decided (somewhere else, with no input here) holds nothing.
+ */
+function approvalPlacementHeld(transcript: HTMLElement): boolean {
+  return (
+    placementHolds.has(transcript) &&
+    transcript.querySelector(PENDING_APPROVAL_CARD_SELECTOR) !== null
+  );
+}
+
+/**
+ * The layout of `transcript` changed, or a message arrived in it: every placement that holds it
+ * places its approval again, now. Says whether one holds it, which is whether the pin stands
+ * aside.
+ */
+export function heldApprovalLayoutChanged(transcript: HTMLElement): boolean {
+  if (!approvalPlacementHeld(transcript)) return false;
+  // A copy: a placement may let go while it places.
+  for (const placeAgain of Array.from(placementHolds.get(transcript) ?? [])) placeAgain();
+  return true;
 }

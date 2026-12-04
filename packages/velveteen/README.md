@@ -1,12 +1,46 @@
 # Velveteen
 
-Velveteen is a private Bun-native Svelte compiler and application framework. Corvidae consumers can depend on `@lostgradient/velveteen` with `workspace:*` and import `@lostgradient/velveteen/compiler` to use its Bun build plugin.
+Velveteen is a Bun-native Svelte compiler and application framework. Install `@lostgradient/velveteen` from npm (Corvidae workspaces depend on it with `workspace:*`) and import `@lostgradient/velveteen/compiler` to use its Bun build plugin. The package ships its TypeScript source: the build bundles the framework's own client sources by path, and a consumer's type check needs `allowImportingTsExtensions`.
 
 From this directory, run `bun run test` for the workspace tests and `bun run test:package-consumer` to verify the packed compiler and TypeScript starter in independent applications. Run `bun run prepare:reference` before `bun run typecheck:reference` or `bun run test:batch-j`, which includes the pinned SvelteKit comparisons.
 
 Production builds write `velveteen-manifest.js` and `velveteen-registry.js` alongside `manifest.json`. A host can import both modules and pass their `manifest` and `registry` values to `createApplication`, avoiding a runtime filesystem import of the generation. Supply an `assets` source when the host owns static assets. `fetchAssetSource(env.ASSETS)` adapts a Fetch binding such as a Cloudflare Workers `ASSETS` binding and delegates asset responses without Velveteen compression.
 
 A production build can run on Node through any Fetch host, including `@lostgradient/node-host`. The build, compiler, and development server remain Bun tools.
+
+## Document template
+
+`createApplication` and prerendering accept a `template` string for the HTML document. The first `%sveltekit.head%` in it becomes the rendered head and stylesheet links, and the first `%sveltekit.body%` becomes the application element and its scripts. Keep both. Without a `template`, the document sets `lang="en"`, a UTF-8 `charset` and a `width=device-width, initial-scale=1` viewport, so supply your own for another language.
+
+## Actions and enhanced forms
+
+`fail`, with the `ActionData` and `ActionFailure` types, comes from `@lostgradient/velveteen/server` beside `error` and `redirect`. Return `fail(status, data)` from an action to answer with a 400 to 599 status and the data the page needs to explain it:
+
+```ts
+// routes/+page.server.ts
+import { fail } from "@lostgradient/velveteen/server";
+import type { RequestEvent } from "@lostgradient/velveteen/server";
+
+export const actions = {
+  default: async ({ request }: RequestEvent) => {
+    const text = String((await request.formData()).get("text") ?? "");
+    if (!text) return fail(422, { message: "Write something first" });
+    return { saved: text };
+  },
+};
+```
+
+`enhance(form, options)`, from `getNavigation()` in `@lostgradient/velveteen/navigation`, submits a POST form without a document load and resets its fields after a success. It works as a Svelte action, `use:enhance={options}`, and reads the options once:
+
+- `reset: false` keeps the field values.
+- `onResult(result)` receives each result the page committed, as `{ type, status, data }`, after any reset. It runs even when committing the result removed the form.
+- `onError(error)` receives a submission that failed without a result, such as a lost connection. The client's own error reporting still runs.
+
+A redirect, a newer submission of the same form, or another navigation ends a submission without calling either callback. The native `submit` event marks the start of one.
+
+## Server errors
+
+An unexpected server failure answers 500 with a message that carries no detail. Pass `handleError` in `hooks` to record it and choose the public error. Without that hook, Velveteen writes the failure to `console.error`. Errors raised with `error()` and `redirect()` are deliberate and are not logged.
 
 ## Cloudflare Workers
 
@@ -36,5 +70,219 @@ export default {
 ```
 
 The Worker needs Cloudflare's `nodejs_compat` compatibility flag because request context uses `AsyncLocalStorage`. Route compilation and the production build remain build-time work; the Worker only imports their generated modules and serves requests. Wrangler bundles that entry and generated output, while its assets binding owns response cache headers.
+
+### Develop with Workers bindings
+
+`velveteen dev` serves an application with its Cloudflare Workers bindings and updates it while you edit. It needs Bun, Node (Wrangler runs on it) and Wrangler as a development dependency of the application:
+
+```sh
+bun add --dev wrangler
+bunx velveteen dev
+```
+
+The Worker is the one your Wrangler configuration names. `main` points at your own entry, written as in [Package a Worker for Wrangler](#package-a-worker-for-wrangler): it imports `./velveteen-manifest.js` and `./velveteen-registry.js`, which the command supplies, and exports any Durable Object classes. Bindings, `vars`, `.dev.vars` and migrations are Wrangler's, and its state stays in `.wrangler/state`, so Durable Objects keep their data across rebuilds and restarts. The configuration needs an assets binding, with no directory:
+
+```jsonc
+// wrangler.jsonc
+{
+  "name": "velveteen-application",
+  "main": "worker.ts",
+  "compatibility_date": "2026-01-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": { "binding": "ASSETS" },
+  "durable_objects": {
+    "bindings": [{ "name": "COUNTER", "class_name": "Counter" }],
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Counter"] }],
+}
+```
+
+Open the address the command prints (`http://127.0.0.1:8787/` unless `--port` says otherwise). What an edit does:
+
+- **Styles** change in place. The component keeps its state and the Worker is not rebuilt.
+- **A component's script or markup** is replaced in place. The edited component and the components inside it start over; those around it keep their state.
+- **Server code**, such as `+page.server.ts` or the Worker entry, rebuilds the Worker, which Wrangler picks up without restarting. The open page then reruns its loads and keeps its state. A request made while a rebuild is pending waits for it.
+- **A module a component imports** replaces the components that import it, which start over.
+- **`+page.ts` and `+layout.ts`**, and **new or removed routes**, load a new document.
+- **A page with `csr = false`** has no client code to change anything in place, so it reloads after every edit.
+- **A build that fails** is reported in the terminal and the browser console. Documents answer 500 with the failure until it builds again.
+
+Bun's development server bundles the browser code and the production build's server half renders it, so the application is close to what you deploy but is not that artifact. Build and check that before deploying. Differences to expect:
+
+- Files your own packaging step adds, such as a service worker, are not produced.
+- An asset a component imports has one address in the server's markup and another in the browser bundle. The server's address keeps working, but Svelte logs a `hydration_attribute_changed` warning in the browser console for it. A production build does not. Files in `static/` have one address and no warning.
+- Global stylesheets of every route are loaded on every page.
+- WebSocket upgrades are not forwarded to the Worker.
+- Compiler warnings fail the Worker build, as in production, and are not reported again by the browser bundle.
+- Installing a package while the command runs may need a restart.
+
+```
+velveteen dev [--port 8787] [--ip 127.0.0.1] [--config wrangler.jsonc]
+  [--routes src/routes] [--static static] [--base-path /path]
+  [--define NAME=value] [--plugin ./plugin.ts] [--loader .sql=text]
+  [-- wrangler dev arguments]
+```
+
+`--define` replaces an expression in browser and Worker code, so quote strings: `--define 'BUILD="local"'`. `--plugin` names a module whose default export is a Bun plugin for browser code. Use `developApplication` from `@lostgradient/velveteen/development` to set the same options, and the export conditions, from a script:
+
+```ts
+// develop.ts
+import { developApplication } from "@lostgradient/velveteen/development";
+
+const server = await developApplication({
+  define: { BUILD: '"local"' },
+  loader: { ".sql": "text" },
+});
+console.log(server.url);
+process.exitCode = await server.closed;
+```
+
+### Package a Worker for Wrangler
+
+This recipe turns an installed `@lostgradient/velveteen` application into one relocatable directory: the bundled Worker, the public files, and a Wrangler configuration with relative paths. It needs no workspace link and no Cloudflare account. It was run from a fresh install of `@lostgradient/velveteen` 0.2.1 with Wrangler 4.170.0 and Bun 1.4.4.
+
+```sh
+bun add @lostgradient/velveteen svelte
+bun add --dev wrangler
+```
+
+Put the routes in `routes/` and public files in `static/`. This page counts its visits in a Durable Object:
+
+```svelte
+<!-- routes/+page.svelte -->
+<script lang="ts">
+  let { data }: { data: { durableCount: string } } = $props();
+</script>
+
+<h1>Velveteen on Workers</h1>
+<p>durable count: {data.durableCount}</p>
+
+<style>
+  h1 {
+    color: rebeccapurple;
+  }
+</style>
+```
+
+```ts
+// routes/+page.server.ts
+export const load = async ({ platform }) => {
+  const counter = platform.COUNTER.get(platform.COUNTER.idFromName("visits"));
+  const response = await counter.fetch(new Request("https://counter.invalid/"));
+  return { durableCount: await response.text() };
+};
+```
+
+The Worker entry exports the application's own SQLite-backed Durable Object class. Wrangler finds the class by this export name, so keep the export in the bundled entry. Save it as `worker.ts` at the project root:
+
+```ts
+// worker.ts
+import {
+  createApplication,
+  fetchAssetSource,
+} from "@lostgradient/velveteen/server";
+import { manifest } from "./velveteen-manifest.js";
+import { registry } from "./velveteen-registry.js";
+
+export class Counter {
+  constructor(private readonly state: DurableObjectState) {
+    state.storage.sql.exec(
+      "CREATE TABLE IF NOT EXISTS visits (id INTEGER PRIMARY KEY CHECK (id = 1), count INTEGER NOT NULL)",
+    );
+  }
+
+  async fetch(): Promise<Response> {
+    const row = this.state.storage.sql
+      .exec<{ count: number }>(
+        "INSERT INTO visits (id, count) VALUES (1, 1) ON CONFLICT (id) DO UPDATE SET count = count + 1 RETURNING count",
+      )
+      .one();
+    return new Response(String(row.count));
+  }
+}
+
+let application: ReturnType<typeof createApplication> | undefined;
+
+export default {
+  async fetch(request: Request, env: Record<string, any>): Promise<Response> {
+    application ??= createApplication({
+      generation: { directory: "", manifest },
+      registry,
+      assets: fetchAssetSource(env.ASSETS),
+      platform: env,
+    });
+    return (await application).fetch(request);
+  },
+};
+```
+
+`package.ts` builds, bundles the Worker from inside the generation (the generated registry imports server files by relative path), stages only the manifest-listed public files at the paths the manifest serves them from, and writes the configuration. Run it with `bun package.ts`:
+
+```ts
+// package.ts
+import { cp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { dirname, join } from "node:path";
+import { buildProduction } from "@lostgradient/velveteen/build";
+
+const project = import.meta.dir;
+const artifact = join(project, "artifact");
+
+const generation = await buildProduction({
+  projectDirectory: project,
+  routesDirectory: join(project, "routes"),
+  staticDirectory: join(project, "static"),
+  outputDirectory: join(project, "output"),
+});
+
+const entry = join(generation.directory, "worker.ts");
+await cp(join(project, "worker.ts"), entry);
+await rm(artifact, { recursive: true, force: true });
+const bundle = await Bun.build({
+  entrypoints: [entry],
+  outdir: join(artifact, "worker"),
+  target: "node",
+  format: "esm",
+  external: ["node:*", "cloudflare:*"],
+});
+if (!bundle.success) throw new Error(bundle.logs.join("\n"));
+
+const { assets } = JSON.parse(
+  await readFile(join(generation.directory, "manifest.json"), "utf8"),
+) as { assets: { file: string; url: string }[] };
+for (const asset of assets) {
+  const destination = join(artifact, "public", asset.url);
+  await mkdir(dirname(destination), { recursive: true });
+  await cp(join(generation.directory, asset.file), destination);
+}
+
+await writeFile(
+  join(artifact, "wrangler.json"),
+  JSON.stringify(
+    {
+      name: "velveteen-application",
+      main: "worker/worker.js",
+      compatibility_date: "2026-01-01",
+      compatibility_flags: ["nodejs_compat"],
+      assets: { directory: "public", binding: "ASSETS" },
+      durable_objects: {
+        bindings: [{ name: "COUNTER", class_name: "Counter" }],
+      },
+      migrations: [{ tag: "v1", new_sqlite_classes: ["Counter"] }],
+    },
+    null,
+    2,
+  ),
+);
+```
+
+`artifact/` is self-contained: copy it anywhere, with the project source removed. Keep the Worker bundle and `public/` as siblings, because `--no-bundle` makes Wrangler attach every module-like file beside the Worker entry. Browser files are served from `/_assets/...` and static files from their own paths; the manifest lists every public URL, so nothing else is staged. Launch it from the copy with an explicit state directory:
+
+```sh
+STATE_DIRECTORY="$HOME/.velveteen-state"
+cd artifact
+CLOUDFLARE_CF_FETCH_ENABLED=false wrangler dev --local --no-bundle --config ./wrangler.json --ip 127.0.0.1 --persist-to "$STATE_DIRECTORY"
+```
+
+`CLOUDFLARE_CF_FETCH_ENABLED=false` keeps Wrangler from fetching Cloudflare request metadata, so the launch needs neither credentials nor outbound network access. The page and each `/_assets/` file match the manifest's `bytes` and `sha256`. Stop Wrangler and start it again with the same `--persist-to` directory: the Durable Object count continues from where it stopped, because the SQLite record lives in that directory. A different or omitted `--persist-to` starts with an empty record. Do not put the log or state directory inside `artifact/`: Wrangler reloads when files beside the Worker change.
 
 The original prototype plan and evidence summaries are in [FEASIBILITY.md](./FEASIBILITY.md) and [EXECUTION.md](./EXECUTION.md).

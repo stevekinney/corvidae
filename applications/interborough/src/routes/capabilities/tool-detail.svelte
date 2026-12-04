@@ -10,14 +10,14 @@
 
   import { createQuery } from '@tanstack/svelte-query';
 
-  import { usePageLeaf } from '../../app/breadcrumbs.svelte.ts';
-  import { listAgentDefinitions } from '../../lib/agent-definitions.ts';
-  import { agentLabel } from '../../lib/agent-label.ts';
-  import { agentsListQuery } from '../../lib/agent-queries.ts';
-  import { getToolSources } from '../../lib/host-tool-sources.ts';
-  import { queryKeys } from '../../lib/query.ts';
-  import { router } from '../../lib/router.svelte.ts';
-  import { CAPABILITIES_COPY } from '../../app/copy/capabilities.ts';
+  import { usePageLeaf } from '~/src/application/breadcrumbs.svelte.ts';
+  import { listAgentDefinitions } from '~/src/lib/agent-definitions.ts';
+  import { agentLabel } from '~/src/lib/agent-label.ts';
+  import { agentsListQuery } from '~/src/lib/agent-queries.ts';
+  import { getToolSources } from '~/src/lib/host-tool-sources.ts';
+  import { queryKeys } from '~/src/lib/query.ts';
+  import { router } from '~/src/lib/router.svelte.ts';
+  import { CAPABILITIES_COPY } from '~/src/application/copy/capabilities.ts';
   import AgentUsers from './agent-users.svelte';
   import {
     blockedUsers,
@@ -72,14 +72,6 @@
       (definitions.data ?? []).filter((agent) => agent.source === 'code').map((agent) => agent.id),
     ),
   );
-
-  function addToAgent(event: MouseEvent): void {
-    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) {
-      return;
-    }
-    event.preventDefault();
-    router.navigate(copy.addToAgent.href);
-  }
 </script>
 
 <article class="ib-capability" data-testid="tool-detail" data-tool={tool.name} data-tier={tier}>
@@ -95,7 +87,6 @@
           href={router.href(copy.addToAgent.href)}
           variant="secondary"
           size="sm"
-          onclick={addToAgent}
           data-testid="tool-add-to-agent"
           label={copy.addToAgent.label}
         />

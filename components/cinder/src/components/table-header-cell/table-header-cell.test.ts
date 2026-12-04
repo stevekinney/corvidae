@@ -27,6 +27,42 @@ describe('TableHeaderCell', () => {
     expect(container.querySelector('th')?.getAttribute('data-cinder-sizing')).toBe(sizing);
   });
 
+  test.each(['sm', 'md', 'lg'] as const)('hideBelow="%s" marks the header', (hideBelow) => {
+    const { container } = render(Fixture, { headerCellProps: { hideBelow } });
+    expect(container.querySelector('th')?.getAttribute('data-cinder-hide-below')).toBe(hideBelow);
+  });
+
+  test.each(['table', 'stacked'] as const)('showOnly="%s" marks the header', (showOnly) => {
+    const { container } = render(Fixture, { headerCellProps: { showOnly } });
+    expect(container.querySelector('th')?.getAttribute('data-cinder-show-only')).toBe(showOnly);
+  });
+
+  test('omits both visibility attributes by default and on spanning headers', () => {
+    const ordinary = render(Fixture, {});
+    const spanning = render(Fixture, {
+      headerCellProps: { colspan: 2, hideBelow: 'md', showOnly: 'table' },
+    });
+    for (const { container } of [ordinary, spanning]) {
+      expect(container.querySelector('th')?.getAttribute('data-cinder-hide-below')).toBeNull();
+      expect(container.querySelector('th')?.getAttribute('data-cinder-show-only')).toBeNull();
+    }
+  });
+
+  // COR-2771: the label is required, so an untyped caller that leaves it out fails at once.
+  test('a header cell without a label throws', () => {
+    expect(() =>
+      render(Fixture, { headerCellProps: { label: undefined as unknown as string } }),
+    ).toThrow('Table.HeaderCell requires a label');
+  });
+
+  test('a header cell carries its label for the stacked cells under it', () => {
+    const { container } = render(Fixture, {});
+    expect(container.querySelector('th')?.getAttribute('data-cinder-label')).toBe('Commits');
+    expect(container.querySelector('tbody td')?.getAttribute('data-cinder-stack-label')).toBe(
+      'Commits',
+    );
+  });
+
   test('a header cell without sizing carries no sizing attribute', () => {
     const { container } = render(Fixture, {});
     expect(container.querySelector('th')?.hasAttribute('data-cinder-sizing')).toBe(false);

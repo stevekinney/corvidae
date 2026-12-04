@@ -14,30 +14,38 @@
    *
    * Owner scoping does not apply: the settings are deployment-wide, and the caller holds the scopes
    * that read and change them (`bureau.settings:read`, `:write`). Whether the Bureau is failing or
-   * refusing is the view frame's to say (`app/view-probes.ts`).
+   * refusing is the view frame's to say (`application/view-probes.ts`).
    */
-  import { Alert, Banner, Button, ErrorState, PageHeader, Skeleton } from '@lostgradient/cinder';
+  import {
+    Alert,
+    Banner,
+    Button,
+    ErrorState,
+    PageHeader,
+    Skeleton,
+    VisuallyHidden,
+  } from '@lostgradient/cinder';
   import { CircleCheck } from '@lucide/svelte';
   import { createQuery, useQueryClient } from '@tanstack/svelte-query';
   import { onMount, type Snippet } from 'svelte';
   import { MediaQuery } from 'svelte/reactivity';
 
-  import { RETRY_LABEL } from '../../app/copy/views.ts';
-  import { SETTINGS_COPY } from '../../app/copy/settings.ts';
-  import { VIEW_COPY } from '../../app/copy/view-pages.ts';
+  import { RETRY_LABEL } from '~/src/application/copy/views.ts';
+  import { SETTINGS_COPY } from '~/src/application/copy/settings.ts';
+  import { VIEW_COPY } from '~/src/application/copy/view-pages.ts';
   import {
     getSettings,
     getSettingsSchema,
     type SettingsSchema,
     type SettingsSnapshot,
-  } from '../../lib/bureau-settings.ts';
-  import { faultAdvisingRetry, faultErrorStateAdvice } from '../../lib/faults.ts';
-  import { queryKeys } from '../../lib/query.ts';
+  } from '~/src/lib/bureau-settings.ts';
+  import { faultAdvisingRetry, faultErrorStateAdvice } from '~/src/lib/faults.ts';
+  import { queryKeys } from '~/src/lib/query.ts';
   import SettingsSectionNav from './settings-section-nav.svelte';
   import { SettingsFollower } from './settings-follower.ts';
   import { SettingsReader } from './settings-reader.ts';
 
-  interface Props {
+  interface FrameHeading {
     /** The page's heading. */
     title: string;
     /** The sentence under the heading. */
@@ -49,24 +57,35 @@
      * `wide` is for a section that draws a list beside a detail (64rem).
      */
     measure?: 'default' | 'wide';
-    /**
-     * The section's settings. It draws straight into the page's grid, so it places what it draws
-     * in the grid areas `banner` (a sticky notice) and `content` (the reading
-     * column); a section saves each setting as it is left. `setHeaderStatus` puts a status at the
-     * right of the heading ("Saved just now"), or takes it away when given nothing.
-     */
-    body: Snippet<
-      [
-        {
-          schema: SettingsSchema;
-          snapshot: SettingsSnapshot;
-          setHeaderStatus: (status: string | undefined) => void;
-        },
-      ]
-    >;
+    documentPath?: string | undefined;
+    headingId?: string;
+    staticState?: 'loading' | 'ready' | 'error';
   }
 
-  let { title, intro, page, measure = 'default', body }: Props = $props();
+  type SettingsBody = Snippet<
+    [
+      {
+        schema: SettingsSchema;
+        snapshot: SettingsSnapshot;
+        setHeaderStatus: (status: string | undefined) => void;
+      },
+    ]
+  >;
+
+  type FrameProps = FrameHeading &
+    ({ body: SettingsBody; staticBody?: never } | { body?: never; staticBody: Snippet });
+
+  let {
+    title,
+    intro,
+    page,
+    measure = 'default',
+    body,
+    staticBody,
+    documentPath,
+    headingId,
+    staticState,
+  }: FrameProps = $props();
 
   /** Whether the section navigation sits beside the content: 640px and wider. */
   const wide = new MediaQuery('(min-width: 40rem)', true);
@@ -108,6 +127,7 @@
       queryFn: ({ signal }) => getSettingsSchema({ signal }),
       staleTime: Number.POSITIVE_INFINITY,
       retry: false,
+      enabled: staticBody === undefined,
     }),
     undefined,
   );
@@ -117,6 +137,7 @@
       queryKey: queryKeys.settings.snapshot(),
       queryFn: ({ signal }) => getSettings({ signal }),
       retry: false,
+      enabled: staticBody === undefined,
     }),
     undefined,
   );
@@ -138,6 +159,7 @@
   // A change made elsewhere reaches the page as an event; the settings are read again on each one,
   // and once the Bureau accepts the subscription, so none is missed in between.
   onMount(() => {
+    if (staticBody !== undefined) return;
     const follower = new SettingsFollower({
       onChange: (revision) => void reader.notify(revision),
     });
@@ -153,20 +175,32 @@
   </span>
 {/snippet}
 
+{#snippet labelledHeading()}<span id={headingId}>{title}</span>{/snippet}
+
 <section
   class="weft-settings"
   aria-label={title}
   data-page={page}
+  data-view={staticBody === undefined ? undefined : 'settings'}
+  data-state={staticState}
   data-measure={measure === 'wide' ? 'wide' : undefined}
 >
-  <div class="weft-settings__nav"><SettingsSectionNav /></div>
+  <div class="weft-settings__nav"><SettingsSectionNav {documentPath} /></div>
   <div class="weft-settings__title-area">
-    <PageHeader
-      title={wide.current ? title : SETTINGS_COPY.general.narrowTitle}
-      {...wide.current ? { description: intro } : {}}
-      {...headerStatus === undefined ? {} : { actions: headerStatusLine }}
-    />
-    {#if phase === 'ready' && refreshFailed}
+    {#if wide.current}
+      <PageHeader
+        title={headingId === undefined ? title : labelledHeading}
+        titleText={title}
+        description={intro}
+        {...headerStatus === undefined ? {} : { actions: headerStatusLine }}
+      />
+    {:else}
+      <VisuallyHidden as="h1" id={headingId}>{title}</VisuallyHidden>
+      {#if headerStatus !== undefined}
+        {@render headerStatusLine()}
+      {/if}
+    {/if}
+    {#if staticBody === undefined && phase === 'ready' && refreshFailed}
       <div class="weft-settings__refresh-failed">
         <Banner
           preset="refresh-failed"
@@ -180,7 +214,11 @@
     {/if}
   </div>
 
-  {#if phase === 'ready' && schema.data !== undefined && snapshot.data !== undefined}
+  {#if staticBody}
+    <div class="weft-settings__content">
+      {@render staticBody()}
+    </div>
+  {:else if phase === 'ready' && schema.data !== undefined && snapshot.data !== undefined}
     {#if !snapshot.data.persisted}
       <div class="weft-settings__content">
         <Alert variant="info" data-testid="settings-not-persisted">
@@ -188,7 +226,7 @@
         </Alert>
       </div>
     {/if}
-    {@render body({
+    {@render body?.({
       schema: schema.data,
       snapshot: snapshot.data,
       setHeaderStatus: (status) => (headerStatus = status),
@@ -232,7 +270,7 @@
 <style>
   /*
    * One page: the section navigation in a 170px column beside one reading column, from 640px up
-   * (design rows 05f, 47a). Below it the heading, the section select, a notice and the content
+   * (design rows 05f, 47a). Below it the section select, any notices and the content
    * stack. A section can add a sticky notice in the `banner` area.
    */
   .weft-settings {
@@ -314,16 +352,23 @@
     .weft-settings {
       grid-template-columns: minmax(0, 1fr);
       grid-template-areas:
-        'header'
         'nav'
+        'header'
         'banner'
         'content';
       grid-template-rows: auto;
-      row-gap: var(--cinder-space-3);
+    }
+
+    .weft-settings__nav {
+      margin-block-end: var(--cinder-space-3);
     }
 
     .weft-settings__title-area {
       margin-block-end: 0;
+    }
+
+    .weft-settings:has(> :global(.weft-settings-restart[data-compact])) {
+      row-gap: var(--cinder-space-2);
     }
   }
 </style>

@@ -1,0 +1,19 @@
+{
+  "$schema": "../../../../../packages/component-tooling/src/schemas/examples.schema.json",
+  "component": "image-compare",
+  "import": "@lostgradient/cinder",
+  "examples": [
+    {
+      "id": "basic",
+      "title": "Side by side",
+      "description": "Two captioned panes that scroll together, so two screenshots of one screen stay row for row.",
+      "code": "<script lang=\"ts\">\n  import { ImageCompare } from '@lostgradient/cinder';\n\n  function capture(fill: string) {\n    const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='320' height='200'><rect width='320' height='200' fill='#ffffff'/><rect x='20' y='140' width='280' height='40' rx='4' fill='${fill}'/></svg>`;\n    return `data:image/svg+xml,${encodeURIComponent(svg)}`;\n  }\n</script>\n\n<ImageCompare\n  before={{ src: capture('#1b2433'), alt: 'Checkout form, round 2', label: 'Round 2', caption: 'previous version' }}\n  after={{ src: capture('#4537c9'), alt: 'Checkout form, round 3', label: 'Round 3', caption: 'this round' }}\n/>\n"
+    },
+    {
+      "id": "wipe",
+      "title": "Wipe",
+      "description": "The two images overlap; drag the handle or use the slider to move the divider between them.",
+      "code": "<script lang=\"ts\">\n  import { ImageCompare } from '@lostgradient/cinder';\n\n  function capture(fill: string) {\n    const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='320' height='200'><rect width='320' height='200' fill='#ffffff'/><rect x='20' y='140' width='280' height='40' rx='4' fill='${fill}'/></svg>`;\n    return `data:image/svg+xml,${encodeURIComponent(svg)}`;\n  }\n\n  let position = $state(0.5);\n</script>\n\n<ImageCompare\n  mode=\"wipe\"\n  bind:position\n  before={{ src: capture('#1b2433'), alt: 'Checkout form, round 2', label: 'Round 2' }}\n  after={{ src: capture('#4537c9'), alt: 'Checkout form, round 3', label: 'Round 3' }}\n/>\n"
+    }
+  ]
+}

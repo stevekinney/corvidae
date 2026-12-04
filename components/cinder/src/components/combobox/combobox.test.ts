@@ -4,7 +4,11 @@ import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { flushSync, tick } from 'svelte';
 
-import { stripCinderComponentsLayer } from '@lostgradient/component-tooling/test/css.ts';
+import {
+  atRuleDeclarationsFor,
+  declarationsFor,
+  stripCinderComponentsLayer,
+} from '@lostgradient/component-tooling/test/css.ts';
 import { requiredInstance, setupHappyDom, trackTimers } from '@lostgradient/testing';
 import { waitUntil } from '@lostgradient/testing/wait-until';
 
@@ -95,6 +99,46 @@ function render(...args: Parameters<typeof renderIntoContainer>) {
 }
 
 describe('Combobox', () => {
+  test('clears the anchored inline-size cap when the panel docks', () => {
+    const selector = ".cinder-combobox__panel.cinder-popover[data-cinder-sheet='docked']";
+    expect(declarationsFor(readComboboxStyles(), selector).get('max-inline-size')).toBe('none');
+  });
+
+  test('sets the touch height on Combobox options under a coarse pointer', () => {
+    const css = readComboboxStyles();
+    const selector = '.cinder-combobox__option';
+    expect(declarationsFor(css, selector).has('min-block-size')).toBe(false);
+    expect(
+      atRuleDeclarationsFor(css, 'media', '(any-pointer: coarse)', selector).get('min-block-size'),
+    ).toBe('var(--cinder-touch-target-min)');
+    expect(css).not.toMatch(/\.cinder-_option-row\b/);
+  });
+
+  test.each([undefined, false, true])(
+    'puts the monospace marker on the root for monospace=%s',
+    (monospace) => {
+      const { container } = render(Combobox, {
+        id: 'attributes',
+        options: fruits,
+        ...(monospace === undefined ? {} : { monospace }),
+      });
+      const root = requiredInstance(container.querySelector('.cinder-combobox'), HTMLElement);
+      expect(root.hasAttribute('data-cinder-monospace')).toBe(monospace === true);
+    },
+  );
+
+  test.each([
+    '.cinder-combobox__content[data-cinder-monospace] .cinder-combobox__option-label',
+    '.cinder-combobox[data-cinder-monospace] input.cinder-combobox__input',
+    '.cinder-combobox[data-cinder-monospace] input.cinder-combobox__input::placeholder',
+    '.cinder-combobox[data-cinder-monospace] .cinder-combobox__trigger-value',
+    '.cinder-combobox[data-cinder-monospace] .cinder-combobox__trigger-value[data-cinder-placeholder]',
+  ])('uses the code face for %s', (selector) => {
+    expect(declarationsFor(readComboboxStyles(), selector).get('font-family')).toBe(
+      'var(--cinder-font-mono)',
+    );
+  });
+
   test('active-row treatment comes from the shared _option-row primitive, not a local override', () => {
     // The shared `.cinder-_option-row[data-cinder-active]` rules in
     // styles/components/_row-item.css own the raised-hover fill and the inset

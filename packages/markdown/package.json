@@ -38,6 +38,7 @@
     "unist-util-visit": "catalog:"
   },
   "devDependencies": {
+    "@lostgradient/workerd-testing": "workspace:*",
     "@lostgradient/testing": "workspace:*",
     "@lostgradient/typescript": "workspace:*",
     "@types/bun": "catalog:",

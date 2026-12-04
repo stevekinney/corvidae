@@ -210,4 +210,30 @@ describe('happenedOfRun', () => {
       ),
     ).not.toContain('ended');
   });
+
+  test('a canceled run keeps recorded calls in order and does not invent activity when its thread is empty', () => {
+    const canceledAt = STARTED + 72_000;
+    const recorded = happenedOfRun({
+      runId: 'run-1',
+      messages: THREAD_WITH_LOOKUP,
+      startedAt: STARTED,
+      waiting: null,
+      over: true,
+      zone: ZONE,
+      ended: { outcome: 'canceled', at: canceledAt },
+    });
+    expect(recorded.map((entry) => entry.key)).toEqual(['started', 'call:call-1', 'ended']);
+    expect(recorded[1]).toMatchObject({ title: 'Lookup order 4471', offsetMilliseconds: 3_000 });
+
+    const empty = happenedOfRun({
+      runId: 'run-1',
+      messages: [],
+      startedAt: STARTED,
+      waiting: null,
+      over: true,
+      zone: ZONE,
+      ended: { outcome: 'canceled', at: canceledAt },
+    });
+    expect(empty.map((entry) => entry.key)).toEqual(['started', 'ended']);
+  });
 });

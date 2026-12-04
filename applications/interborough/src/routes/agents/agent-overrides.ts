@@ -23,7 +23,7 @@
  * mount again after a write, so a copy of the binding's own could disagree with what the person
  * saw, and a field they never touched would count as changed.
  */
-import { HttpClientError } from '@lostgradient/weft';
+import { HttpClientError } from '@lostgradient/weft/client';
 
 import {
   updateAgentOverrides,
@@ -32,7 +32,7 @@ import {
   type AgentOverridesInput,
   type AgentOverridesState,
   type AgentWriteResult,
-} from '../../lib/agent-definitions.ts';
+} from '~/src/lib/agent-definitions.ts';
 
 /** The definition of an agent as the tabs read it. */
 type Definition = NonNullable<AgentDetail['definition']>;

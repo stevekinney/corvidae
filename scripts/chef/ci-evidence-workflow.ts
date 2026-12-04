@@ -254,11 +254,11 @@ function reportedTestFiles(
   return files.size === 0 ? undefined : [...files].toSorted();
 }
 
-function payloadCommit(payload: unknown, side: 'base' | 'head'): string {
+function pullRequestHead(payload: unknown): string {
   const pullRequest = record(record(payload)?.['pull_request']);
-  const sha = record(pullRequest?.[side])?.['sha'];
+  const sha = record(pullRequest?.['head'])?.['sha'];
   if (!commit(sha))
-    throw new CiEvidenceWorkflowError(`pull_request event payload has no valid ${side} SHA`);
+    throw new CiEvidenceWorkflowError('pull_request event payload has no valid head SHA');
   return sha;
 }
 
@@ -347,7 +347,8 @@ export function readJUnitArtifactReports(directory: string): Uint8Array[] {
 
 const expectedArtifacts = [
   'junit-root',
-  ...Array.from({ length: 9 }, (_, index) => `junit-tests-${index}`),
+  'junit-root-browser-fixtures',
+  ...Array.from({ length: 11 }, (_, index) => `junit-tests-${index}`),
 ];
 
 export function createCiEvidenceWorkflowReceipt(input: {
@@ -391,7 +392,7 @@ export function createCiEvidenceWorkflowReceipt(input: {
     );
   const base =
     event === 'pull_request'
-      ? payloadCommit(input.eventPayload, 'base')
+      ? checkedCommit(input.git, 'HEAD^1')
       : event === 'push'
         ? pushCommit(input.eventPayload, 'before')
         : manualBound
@@ -399,10 +400,12 @@ export function createCiEvidenceWorkflowReceipt(input: {
           : checkedCommit(input.git, 'HEAD^');
   const candidate =
     event === 'pull_request'
-      ? payloadCommit(input.eventPayload, 'head')
+      ? pullRequestHead(input.eventPayload)
       : event === 'push'
         ? pushCommit(input.eventPayload, 'after')
         : checkedRevision;
+  if (event === 'pull_request' && checkedCommit(input.git, 'HEAD^2') !== candidate)
+    throw new CiEvidenceWorkflowError('pull_request head differs from the checked merge parent');
   const planDigest = manualBound
     ? requiredDigest(environment.VERIFICATION_PLAN, 'VERIFICATION_PLAN')
     : derivedPlanDigest({ event, workflowPath, workflowRevision, jobs });

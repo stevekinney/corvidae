@@ -70,9 +70,6 @@
   .cinder-timeline__group-header {
     margin: 0 0 var(--cinder-space-2)
       calc(var(--_cinder-timeline-rail-size) + var(--_cinder-timeline-column-gap));
-    color: var(--cinder-text-muted);
-    font-size: var(--cinder-text-xs);
-    font-weight: var(--cinder-font-semibold);
   }
 
   /* Connecting line between items. It is anchored to the event row, not the
@@ -151,7 +148,14 @@
     display: flex;
     align-items: baseline;
     gap: var(--cinder-space-2);
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
+  }
+
+  /* The title wraps inside its own column, so a long title or identifier never pushes the time onto
+     a line of its own. */
+  .cinder-timeline:not([data-cinder-variant='list']) .cinder-timeline-item__title {
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
   }
 
   .cinder-timeline-item__title {
@@ -160,10 +164,21 @@
     color: var(--cinder-text-default);
   }
 
+  .cinder-timeline-item__title[data-cinder-monospace] {
+    font-family: var(--cinder-font-mono);
+  }
+
   .cinder-timeline-item__time {
     font-size: var(--cinder-text-xs);
     color: var(--cinder-text-muted);
     font-variant-numeric: tabular-nums;
+  }
+
+  .cinder-timeline:not([data-cinder-variant='list'])
+    .cinder-timeline-item__header
+    .cinder-timeline-item__time {
+    flex: none;
+    white-space: nowrap;
   }
 
   .cinder-timeline-item__body {
@@ -385,6 +400,40 @@
   .cinder-timeline[data-cinder-variant='list'] {
     --_cinder-timeline-rail-size: 0.5rem;
     --_cinder-timeline-marker-size: 0.5rem;
+  }
+
+  /* Start the run date at the same inset as a marked event. Keep the status beside the date
+     and put the trailing content on that first grid row, even when the run has a detail line. */
+  .cinder-timeline[data-cinder-variant='list'][data-cinder-orientation='vertical']
+    > .cinder-timeline-item
+    > .cinder-timeline-item__run
+    > .cinder-stacked-list-item
+    > .cinder-stacked-list-item__layout {
+    padding-inline-start: calc(
+      var(--_cinder-timeline-rail-size) + var(--_cinder-timeline-column-gap)
+    );
+    align-items: center;
+    grid-template-columns: minmax(0, max-content) minmax(min-content, 1fr) auto;
+    grid-template-areas:
+      'title status trailing'
+      'line line .';
+  }
+
+  .cinder-timeline[data-cinder-variant='list'][data-cinder-orientation='vertical']
+    > .cinder-timeline-item
+    > .cinder-timeline-item__run
+    .cinder-stacked-list-item__status {
+    align-items: center;
+    min-block-size: 0;
+    margin-inline-end: 0;
+    padding-inline-end: 0;
+  }
+
+  .cinder-timeline[data-cinder-variant='list'][data-cinder-orientation='vertical']
+    > .cinder-timeline-item
+    > .cinder-timeline-item__run
+    .cinder-stacked-list-item__status:has(> .cinder-status-dot) {
+    margin-inline-start: var(--cinder-space-3);
   }
 
   .cinder-timeline[data-cinder-variant='list'] .cinder-timeline-item {

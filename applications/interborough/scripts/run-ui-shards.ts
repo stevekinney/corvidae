@@ -16,15 +16,31 @@
  * `scripts/bun-test-junit.ts`, so it carries the shared per-test deadline and writes
  * `test-output/junit/ui-<n>.xml`, which `scripts/check-test-durations.ts` reads with every other
  * report in that directory.
+ * `--ui-shard=N` runs only the corresponding one-based partition and retains its report name;
+ * without it, all four partitions run as before.
+ * `--progress-recording=<path>` appends one JSON object per line to `<path>` as the run goes: when
+ * each shard starts and finishes each file, how much memory is available and how long each shard has
+ * been silent every {@link WATCH_INTERVAL_MS}, and when a shard exits. Each line is written
+ * synchronously, so a run that ends without a log (a lost runner, a container the kernel killed)
+ * still leaves the file at the point it reached. Like `--ui-shard`, the option is not passed on to
+ * the shards.
  *
  * The coverage run (`scripts/run-coverage.ts`) deliberately stays one process, in a fixed order.
  *
  * Usage: `bun scripts/run-ui-shards.ts <bun test arguments>`
  */
 
-import { existsSync, mkdirSync, readdirSync, rmSync, statSync } from 'node:fs';
+import {
+  appendFileSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+} from 'node:fs';
 import { freemem } from 'node:os';
-import { join, relative } from 'node:path';
+import { isAbsolute, join, relative } from 'node:path';
 
 import {
   rootAdmits,
@@ -33,7 +49,6 @@ import {
   splitBunTestArguments,
 } from '../../../scripts/affected-tests-manifest.ts';
 import { rootScriptEnvironment } from '../../../scripts/environment-configuration.ts';
-import { readMemory } from '../../../scripts/run-exclusively.ts';
 
 /** How many `bun test` processes the UI suite is spread over. */
 export const SHARD_COUNT = 4;
@@ -57,11 +72,19 @@ export const MINIMUM_FREE_MEMORY_BYTES = 512 * 1024 * 1024;
 
 /**
  * The memory the kernel can hand out without swapping, in bytes: `MemAvailable` on Linux, through
- * the reader the host lock uses, not `os.freemem()`, which leaves out the page cache the kernel
- * reclaims on demand. Where no reading is possible it falls back to `os.freemem()`.
+ * from `/proc/meminfo`, not `os.freemem()`, which leaves out the page cache the kernel reclaims on
+ * demand. Where no reading is possible it falls back to `os.freemem()`.
  */
 function availableMemory(): number {
-  return readMemory()?.availableBytes ?? freemem();
+  if (process.platform === 'linux') {
+    try {
+      const match = /^MemAvailable:\s+(\d+)\s+kB$/m.exec(readFileSync('/proc/meminfo', 'utf8'));
+      if (match?.[1] !== undefined) return Number(match[1]) * 1024;
+    } catch {
+      // No reading is possible, so the fallback below stands.
+    }
+  }
+  return freemem();
 }
 
 /**
@@ -78,6 +101,26 @@ export const WATCH_INTERVAL_MS = 15_000;
  * SIGTERM did not end the wrapper.
  */
 export const STOP_GRACE_MS = 2 * WATCH_INTERVAL_MS;
+
+/** The option that names the file {@link runUiShards} appends its progress recording to. */
+const PROGRESS_RECORDING_OPTION = '--progress-recording=';
+
+/**
+ * One line of the progress recording. `at` is the milliseconds since the run started, on the run's
+ * clock.
+ */
+export type ProgressEvent =
+  | { event: 'run-started'; at: number; files: number; shards: number }
+  | { event: 'file-started'; at: number; shard: number; file: string }
+  | { event: 'file-finished'; at: number; shard: number; file: string }
+  | { event: 'shard-exited'; at: number; shard: number; exitCode: number }
+  | {
+      event: 'sample';
+      at: number;
+      availableBytes: number;
+      shards: { shard: number; file: string | null; silentMs: number }[];
+    }
+  | { event: 'run-stopped'; at: number; reason: string };
 
 /** How many of a shard's last output lines a hang report quotes. */
 const REPORT_TAIL_LINES = 40;
@@ -153,11 +196,15 @@ export function partitionIntoShards(
   return shards;
 }
 
-function removeStaleReports(reportDirectory: string): void {
+function removeStaleReports(reportDirectory: string, selectedShard: number | undefined): void {
   if (!existsSync(reportDirectory)) return;
   for (const name of readdirSync(reportDirectory)) {
     // `ui.xml` is the single-process report this script replaced.
-    if (name === 'ui.xml' || /^ui-\d+\.xml$/.test(name)) {
+    if (
+      selectedShard === undefined
+        ? name === 'ui.xml' || /^ui-\d+\.xml$/.test(name)
+        : name === `${shardReportName(selectedShard)}.xml`
+    ) {
       rmSync(join(reportDirectory, name), { force: true });
     }
   }
@@ -202,6 +249,11 @@ export interface ShardRunDependencies {
   every?: (milliseconds: number, check: () => void) => () => void;
   /** The host's free memory in bytes. */
   freeMemory?: () => number;
+  /**
+   * Where each line of the progress recording goes. Without it, a `--progress-recording=<path>`
+   * option appends to that path, and without the option nothing is recorded.
+   */
+  recordProgress?: (line: string) => unknown;
 }
 
 /** A running shard's output as it arrives, and how much awake time it has been silent. */
@@ -211,6 +263,8 @@ export interface ShardWatch {
   output: string;
   silentFor: number;
   finished: boolean;
+  /** The test file the shard's output says it is in, or `null` between files. */
+  currentFile: string | null;
 }
 
 /** One stream's text so far, kept so a stopped shard's partial output can still be written. */
@@ -218,22 +272,38 @@ interface StreamText {
   text: string;
 }
 
-/** Reads a stream to its end, appending each chunk to the shard's output as it arrives. */
+/** The file a `bun test` output line announces as started (`path/to/file.test.ts:`), if it does. */
+export function startedFileOf(line: string): string | null {
+  if (!line.endsWith(':')) return null;
+  const path = line.slice(0, -1);
+  return !/\s/.test(path) && BUN_TEST_FILE_PATTERN.test(path) ? path.replace(/^\.\//, '') : null;
+}
+
+/**
+ * Reads a stream to its end, appending each chunk to the shard's output as it arrives and telling
+ * `onLine` about each complete line.
+ */
 async function collect(
   stream: ReadableStream<Uint8Array>,
   watch: ShardWatch,
   into: StreamText,
+  onLine: (line: string) => void,
 ): Promise<void> {
   const decoder = new TextDecoder();
-  for await (const chunk of stream) {
-    const piece = decoder.decode(chunk, { stream: true });
+  let partial = '';
+  const take = (piece: string) => {
     into.text += piece;
     watch.output += piece;
+    const lines = (partial + piece).split('\n');
+    partial = lines.pop() ?? '';
+    for (const line of lines) onLine(line);
+  };
+  for await (const chunk of stream) {
+    take(decoder.decode(chunk, { stream: true }));
     watch.silentFor = 0;
   }
-  const rest = decoder.decode();
-  into.text += rest;
-  watch.output += rest;
+  take(decoder.decode());
+  if (partial !== '') onLine(partial);
 }
 
 /**
@@ -260,6 +330,11 @@ export function hangReport(
   }
   return `${lines.join('\n')}\n`;
 }
+
+/** `Omit` that keeps each member of a union apart. */
+type DistributiveOmit<Type, Key extends PropertyKey> = Type extends unknown
+  ? Omit<Type, Key>
+  : never;
 
 /** `setInterval`, returning its own cancel. */
 function everyWithInterval(milliseconds: number, check: () => void): () => void {
@@ -299,14 +374,65 @@ export async function runUiShards(
     every = everyWithInterval,
     freeMemory = availableMemory,
   } = dependencies;
-  const { flags, roots, ignorePatterns } = splitBunTestArguments(argumentsList);
+  const recordingOptions = argumentsList.filter((argument) =>
+    argument.startsWith(PROGRESS_RECORDING_OPTION),
+  );
+  if (
+    recordingOptions.length > 1 ||
+    recordingOptions[0]?.length === PROGRESS_RECORDING_OPTION.length
+  ) {
+    writeStandardError(
+      'run-ui-shards: --progress-recording must occur once and name a file: --progress-recording=<path>.\n',
+    );
+    return 1;
+  }
+  const recordingPath = recordingOptions[0]?.slice(PROGRESS_RECORDING_OPTION.length);
+  const shardOptions = argumentsList.filter((argument) => argument.startsWith('--ui-shard'));
+  if (
+    shardOptions.length > 1 ||
+    (shardOptions.length === 1 && !/^--ui-shard=[1-4]$/u.test(shardOptions[0] ?? ''))
+  ) {
+    writeStandardError(
+      'run-ui-shards: --ui-shard must occur once and be an integer from 1 to 4.\n',
+    );
+    return 1;
+  }
+  const selectedShard =
+    shardOptions.length === 0 ? undefined : Number(shardOptions[0]?.slice('--ui-shard='.length));
+  const { flags, roots, ignorePatterns } = splitBunTestArguments(
+    argumentsList.filter(
+      (argument) =>
+        !argument.startsWith('--ui-shard') && !argument.startsWith(PROGRESS_RECORDING_OPTION),
+    ),
+  );
   const files = narrowToSelection(
     discoverTestFiles(packageRoot, roots, ignorePatterns),
     selectedFilesFor(environment, relative(repositoryRoot, packageRoot), repositoryRoot),
   );
+  const writeRecording =
+    dependencies.recordProgress ??
+    (recordingPath === undefined
+      ? undefined
+      : (line: string) =>
+          appendFileSync(
+            isAbsolute(recordingPath) ? recordingPath : join(packageRoot, recordingPath),
+            line,
+          ));
+  const startedAt = now();
+  let recordingFailed = false;
+  const record = (event: DistributiveOmit<ProgressEvent, 'at'>) => {
+    if (writeRecording === undefined) return;
+    try {
+      writeRecording(`${JSON.stringify({ ...event, at: Math.round(now() - startedAt) })}\n`);
+    } catch (error) {
+      if (recordingFailed) return;
+      recordingFailed = true;
+      writeStandardError(`run-ui-shards: the progress recording stopped: ${String(error)}\n`);
+    }
+  };
   const reportDirectory = join(packageRoot, JUNIT_DIRECTORY);
   mkdirSync(reportDirectory, { recursive: true });
-  removeStaleReports(reportDirectory);
+  removeStaleReports(reportDirectory, selectedShard);
   if (files.length === 0) {
     writeStandardOutput(
       'run-ui-shards: no UI test file is reachable from the change; nothing to run.\n',
@@ -320,13 +446,21 @@ export async function runUiShards(
 
   const wrapper = join(repositoryRoot, 'scripts', 'bun-test-junit.ts');
   const shards = partitionIntoShards(files);
+  record({ event: 'run-started', files: files.length, shards: shards.length });
   const children = new Set<ShardProcess>();
   forwardStopSignals(children, subscribe);
 
   const watches: ShardWatch[] = [];
+  /** A shard's file is finished when the next one starts or the shard ends. */
+  const finishFile = (watch: ShardWatch) => {
+    if (watch.currentFile === null) return;
+    record({ event: 'file-finished', shard: watch.number, file: watch.currentFile });
+    watch.currentFile = null;
+  };
   let markStopped: () => void = () => undefined;
   const whenStopped = new Promise<void>((resolve) => (markStopped = resolve));
   const runs = shards.flatMap((shardFiles, index) => {
+    if (selectedShard !== undefined && selectedShard !== index + 1) return [];
     if (shardFiles.length === 0) return [];
     const child = spawn(
       [
@@ -345,6 +479,7 @@ export async function runUiShards(
       output: '',
       silentFor: 0,
       finished: false,
+      currentFile: null,
     };
     watches.push(watch);
     // A shard's output is held until it finishes, so concurrent runs never interleave lines; the
@@ -353,14 +488,23 @@ export async function runUiShards(
       (async () => {
         const standardOutput: StreamText = { text: '' };
         const standardError: StreamText = { text: '' };
+        const onLine = (line: string) => {
+          const file = startedFileOf(line);
+          if (file === null) return;
+          finishFile(watch);
+          watch.currentFile = file;
+          record({ event: 'file-started', shard: watch.number, file });
+        };
         const streams = Promise.all([
-          collect(child.stdout, watch, standardOutput),
-          collect(child.stderr, watch, standardError),
+          collect(child.stdout, watch, standardOutput, onLine),
+          collect(child.stderr, watch, standardError, onLine),
         ]);
         const exitCode = await child.exited;
         // A stopped shard's tests may outlive it and hold its pipes open, so once the run is
         // stopped, the shard's exit is the end of its output.
         await Promise.race([streams, whenStopped]);
+        finishFile(watch);
+        record({ event: 'shard-exited', shard: watch.number, exitCode });
         watch.finished = true;
         children.delete(child);
         writeStandardOutput(
@@ -380,6 +524,7 @@ export async function runUiShards(
     if (stopped) return;
     stopped = true;
     markStopped();
+    record({ event: 'run-stopped', reason });
     writeStandardError(hangReport(reason, watches, freeMemory()));
     for (const child of children) child.kill('SIGTERM');
   };
@@ -395,6 +540,18 @@ export async function runUiShards(
       return;
     }
     for (const watch of watches) if (!watch.finished) watch.silentFor += credit;
+    const freeBytes = freeMemory();
+    record({
+      event: 'sample',
+      availableBytes: freeBytes,
+      shards: watches
+        .filter((watch) => !watch.finished)
+        .map((watch) => ({
+          shard: watch.number,
+          file: watch.currentFile,
+          silentMs: Math.round(watch.silentFor),
+        })),
+    });
     const silent = watches.find(
       (watch) => !watch.finished && watch.silentFor >= SHARD_SILENCE_LIMIT_MS,
     );
@@ -404,7 +561,6 @@ export async function runUiShards(
       );
       return;
     }
-    const freeBytes = freeMemory();
     if (snapshotWritten || freeBytes >= MINIMUM_FREE_MEMORY_BYTES) return;
     snapshotWritten = true;
     writeStandardError(

@@ -6,11 +6,11 @@
 import { cleanup, fireEvent, render, waitFor, within } from '@testing-library/svelte';
 import { afterEach, describe, expect, jest, test } from 'bun:test';
 
-import { setAnswerUndoMilliseconds } from '../../lib/answer-undo.ts';
-import { shortcuts } from '../../lib/shortcuts.ts';
+import { setAnswerUndoMilliseconds } from '~/src/lib/answer-undo.ts';
+import QueryPage from '~/src/lib/query-page.test-harness.svelte';
+import { bureau, CONTEXT, landAt, loadedComposer } from '~/src/lib/route-component.test-support.ts';
+import { shortcuts } from '~/src/lib/shortcuts.ts';
 import ChatConversation from './chat-conversation.svelte';
-import { bureau, CONTEXT, landAt, loadedComposer } from './pages.test-support.ts';
-import QueryPage from './query-page.test-harness.svelte';
 
 let restore: (() => void) | undefined;
 let restoreWindow: (() => void) | undefined;
@@ -243,6 +243,52 @@ describe('a question with choices', () => {
     unmount();
 
     expect(registered()).toEqual([]);
+  });
+});
+
+describe('where Chat places a question (COR-2724)', () => {
+  const asked = (container: HTMLElement) =>
+    [...container.querySelectorAll('.weft-chat-question')].map((card) =>
+      card.closest('.chat-host-question-dock') !== null
+        ? 'dock'
+        : card.closest('.chat-trailing') !== null
+          ? 'transcript'
+          : 'elsewhere',
+    );
+
+  test('a question with choices is shown once, in the composer’s place, and once in the transcript after Reply in chat', async () => {
+    serve(ask(CHOICES));
+    const { container, findByRole } = await open();
+    await findByRole('radio', { name: 'production' });
+
+    expect(asked(container)).toEqual(['dock']);
+    await fireEvent.click(await findByRole('button', { name: 'Reply in chat' }));
+
+    await waitFor(() => expect(asked(container)).toEqual(['transcript']));
+    expect(container.querySelector('.chat-host-question-dock')).toBeNull();
+  });
+
+  test('a question answered in the composer is shown once, in the transcript', async () => {
+    serve(ask(undefined));
+    const { container, findByText } = await open();
+    await findByText('Which environment should the release go to?');
+
+    expect(asked(container)).toEqual(['transcript']);
+  });
+
+  test('is answered with the keyboard alone: a number key picks the choice and it goes to the run', async () => {
+    const { bodies } = serve(ask(CHOICES));
+    const { container, findByRole } = await open();
+    await findByRole('radio', { name: 'staging' });
+
+    expect(press('2')).toBe(true);
+
+    await waitFor(() => expect(bodies).toHaveLength(2));
+    expect(bodies[1]?.resume?.[0]?.payload).toEqual({ decision: 'approve', answer: 'production' });
+    // Answered, the question is not drawn a second time in the dock.
+    await waitFor(() =>
+      expect(container.querySelector('.chat-host-question-dock')?.outerHTML ?? null).toBeNull(),
+    );
   });
 });
 

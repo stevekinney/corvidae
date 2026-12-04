@@ -17,8 +17,8 @@
   } from '@lostgradient/cinder';
   import { untrack } from 'svelte';
 
-  import { PLUGIN_KINDS_COPY } from '../app/copy/plugins.ts';
-  import { numbersCommitted } from '../routes/settings/settings-form-schema.ts';
+  import { PLUGIN_KINDS_COPY } from '~/src/application/copy/plugins.ts';
+  import { numbersCommitted } from '~/src/routes/settings/settings-form-schema.ts';
   import {
     contributedFormHasFields,
     contributedFormSchema,

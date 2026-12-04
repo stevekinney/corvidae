@@ -22,7 +22,8 @@ export type StatisticGroupProps = Omit<HTMLAttributes<HTMLDivElement>, 'class'> 
   columns?: StatisticGroupColumns;
   /**
    * Visual variant; surfaced as `data-cinder-variant` for CSS styling.
-   * - `'default'` — a bordered resting surface, with dividers between stats when
+   * - `'default'` — the GroupedList's surface (the raised fill, no border, the surface
+   *   radius), with dividers between stats when
    *   `columns` is a fixed count. `columns='auto'` has no dividers: an auto-fit grid's
    *   column count is unbounded, so CSS cannot tell which cells end a row.
    * - `'cards'` — each stat gets a card of its own, with the one edge `edge` names.
@@ -59,7 +60,8 @@ export interface StatisticGroupSchemaProps {
   columns?: StatisticGroupColumns;
   /**
    * Visual variant; surfaced as `data-cinder-variant` for CSS styling.
-   * - `'default'` — a bordered resting surface, with dividers between stats when
+   * - `'default'` — the GroupedList's surface (the raised fill, no border, the surface
+   *   radius), with dividers between stats when
    *   `columns` is a fixed count. `columns='auto'` has no dividers: an auto-fit grid's
    *   column count is unbounded, so CSS cannot tell which cells end a row.
    * - `'cards'` — each stat gets a card of its own, with the one edge `edge` names.

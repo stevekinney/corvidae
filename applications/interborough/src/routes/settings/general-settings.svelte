@@ -26,34 +26,35 @@
   } from '@lostgradient/cinder';
   import { createQuery, useQueryClient } from '@tanstack/svelte-query';
   import { onDestroy, untrack } from 'svelte';
+  import { MediaQuery } from 'svelte/reactivity';
 
-  import { SETTINGS_COPY } from '../../app/copy/settings.ts';
-  import { getKeyboardPreferences } from '../../app/keyboard-preferences.svelte.ts';
-  import { getLayoutPreferences } from '../../app/layout-preferences.svelte.ts';
-  import { HostRestartFlow } from '../../app/restart/host-restart-flow.svelte.ts';
-  import { getTheme } from '../../app/theme-context.ts';
-  import type { ThemeMode } from '../../app/theme.svelte.ts';
-  import { dismissToast, showToast } from '../../app/toast-host.svelte';
+  import { SETTINGS_COPY } from '~/src/application/copy/settings.ts';
+  import { getKeyboardPreferences } from '~/src/application/keyboard-preferences.svelte.ts';
+  import { getLayoutPreferences } from '~/src/application/layout-preferences.svelte.ts';
+  import { HostRestartFlow } from '~/src/application/restart/host-restart-flow.svelte.ts';
+  import { getTheme } from '~/src/application/theme-context.ts';
+  import type { ThemeMode } from '~/src/application/theme.svelte.ts';
+  import { dismissToast, showToast } from '~/src/application/toast-host.svelte';
   import {
     getSettings,
     updateSettings,
     type SettingKeyState,
     type SettingsSchema,
     type SettingsSnapshot,
-  } from '../../lib/bureau-settings.ts';
-  import { agentLabel } from '../../lib/agent-label.ts';
-  import { defaultAgentQuery, listAgentsWithReadiness } from '../../lib/default-agent.ts';
-  import { getHostPaths } from '../../lib/host-paths.ts';
-  import { phoneViewport } from '../../lib/phone-viewport.svelte.ts';
-  import { readPreferredAgent, writePreferredAgent } from '../../lib/preferred-agent.ts';
-  import { queryKeys } from '../../lib/query.ts';
-  import { storageFacts } from '../storage/storage-location.ts';
+  } from '~/src/lib/bureau-settings.ts';
+  import { agentLabel } from '~/src/lib/agent-label.ts';
+  import { defaultAgentQuery, listAgentsWithReadiness } from '~/src/lib/default-agent.ts';
+  import { getHostPaths } from '~/src/lib/host-paths.ts';
+  import { phoneViewport } from '~/src/lib/phone-viewport.svelte.ts';
+  import { readPreferredAgent, writePreferredAgent } from '~/src/lib/preferred-agent.ts';
+  import { queryKeys } from '~/src/lib/query.ts';
+  import { storageFacts } from '~/src/routes/storage/storage-location.ts';
   import EmbedderRow from './embedder-row.svelte';
   import { generalSections } from './general-sections.ts';
   import SettingField from './setting-field.svelte';
   import { SettingsAutosave } from './settings-autosave.svelte.ts';
   import { controlFor, settingLabel, type Control } from './settings-controls.ts';
-  import { formSchemaOf, numbersCommitted } from './settings-form-schema.ts';
+  import { numbersCommitted } from './settings-form-schema.ts';
   import { SettingsForm } from './settings-form.svelte.ts';
   import SettingsRestartNotice from './settings-restart-notice.svelte';
   import { SettingsRevert } from './settings-revert.svelte.ts';
@@ -69,6 +70,8 @@
   const theme = getTheme();
   const layout = getLayoutPreferences();
   const keyboard = getKeyboardPreferences();
+  /** General's rows remain side by side above the desktop settings viewport. */
+  const generalRowsStacked = new MediaQuery('(max-width: 63.99rem)', false);
 
   const hostPaths = createQuery(
     () => ({
@@ -96,13 +99,13 @@
   async function validate(key: string, value: unknown): Promise<string | undefined> {
     const node = schema[key];
     if (node === undefined) return undefined;
-    const result = await validateSchemaFormValue(formSchemaOf(key, node), value);
+    const result = await validateSchemaFormValue(node, value);
     return result.valid ? undefined : (result.issues[0]?.message ?? SETTINGS_COPY.invalidValue);
   }
 
   function committed(key: string, value: unknown): boolean {
     const node = schema[key];
-    return node === undefined || numbersCommitted(formSchemaOf(key, node), value);
+    return node === undefined || numbersCommitted(node, value);
   }
 
   const form = new SettingsForm(controls, (key) => stateOf(key).locked, validate, committed);
@@ -214,6 +217,7 @@
       {...phoneViewport.current ? {} : { identifier: copy.identifier }}
       description={remoteMode ? copy.remoteDescription : copy.description}
       {...remoteMode ? { managed: { message: copy.setByDeployment } } : {}}
+      stacked={generalRowsStacked.current}
     >
       {#snippet control()}
         <span class="weft-general__value" data-testid="storage-backend-value"
@@ -229,7 +233,13 @@
   {@const control = controls.get(key)}
   {#if node !== undefined && control !== undefined && control.kind === 'choice' && control.source === 'embedders'}
     <!-- The embedder is picked from the ones memory can use, and a switch is confirmed before it is written. -->
-    <EmbedderRow name={key} {node} keyState={stateOf(key)} stored={embedderStored(key)} />
+    <EmbedderRow
+      name={key}
+      {node}
+      keyState={stateOf(key)}
+      stored={embedderStored(key)}
+      stacked={generalRowsStacked.current}
+    />
   {:else if node !== undefined && control !== undefined}
     <SettingField
       name={key}
@@ -238,6 +248,9 @@
       {form}
       keyState={stateOf(key)}
       {autosave}
+      controlAppearance="outlined"
+      controlQuietBorder
+      controlStacked={generalRowsStacked.current}
       inForce={snapshot.effective[key]}
       appliedNote={appliedNoteOf(key)}
       reverted={revert.isReverted(key)}
@@ -256,6 +269,13 @@
 />
 
 <div class="weft-general__content" role="group" aria-label={SETTINGS_COPY.formLabel}>
+  {#if phoneViewport.current}
+    <!-- The page header omits its description on a phone, so keep General's save timing beside the
+         settings it describes instead of leaving it implicit above the section selector. -->
+    <p class="weft-general__autosave-guidance" data-testid="settings-autosave-guidance">
+      {SETTINGS_COPY.general.intro}
+    </p>
+  {/if}
   {#each sections as section (section.id)}
     {#if section.id === 'advanced'}
       <Collapsible
@@ -265,13 +285,17 @@
         idBase="weft-settings-advanced"
         data-testid="settings-advanced"
       >
-        {#each section.keys as key (key)}
-          {@render field(key, false)}
-        {/each}
+        <!-- A flat list has no card to pad its rows, so the list spaces them. -->
+        <FormSection columns={1} gap="loose">
+          {#each section.keys as key (key)}
+            {@render field(key, false)}
+          {/each}
+        </FormSection>
       </Collapsible>
     {:else}
       <FormSection
         grouped
+        borderTone="muted"
         heading={SETTINGS_COPY.general.sections[section.id].title}
         {...section.id === 'runs'
           ? { description: SETTINGS_COPY.general.sections.runs.description }
@@ -291,6 +315,7 @@
 
   <FormSection
     grouped
+    borderTone="muted"
     heading={SETTINGS_COPY.general.sections.preferences.title}
     description={SETTINGS_COPY.general.sections.preferences.description}
   >
@@ -302,6 +327,7 @@
           label={copy.label}
           {...phoneViewport.current ? {} : { identifier: copy.identifier }}
           description={copy.description}
+          stacked={generalRowsStacked.current}
         >
           {#snippet control()}
             <SegmentedControl
@@ -327,12 +353,15 @@
           label={copy.label}
           {...phoneViewport.current ? {} : { identifier: copy.identifier }}
           description={copy.description}
+          stacked={generalRowsStacked.current}
         >
           {#snippet control()}
             <Select
               id="weft-setting-sidebar"
               label={copy.label}
               labelVisible={false}
+              appearance="outlined"
+              quietBorder
               value={layout.sidebarCollapsed ? 'collapsed' : 'expanded'}
               options={[
                 { value: 'expanded', label: copy.options.expanded },
@@ -353,12 +382,15 @@
           label={copy.label}
           {...phoneViewport.current ? {} : { identifier: copy.identifier }}
           description={copy.description}
+          stacked={generalRowsStacked.current}
         >
           {#snippet control()}
             <Select
               id="weft-setting-default-agent"
               label={copy.label}
               labelVisible={false}
+              appearance="outlined"
+              quietBorder
               value={agentChoice}
               options={(agents.data ?? [])
                 .filter((agent) => agent.ready || agent.name === agentChoice)
@@ -380,6 +412,7 @@
           label={copy.label}
           {...phoneViewport.current ? {} : { identifier: copy.identifier }}
           description={copy.description}
+          stacked={generalRowsStacked.current}
         >
           {#snippet control()}
             <Toggle
@@ -398,12 +431,13 @@
        setting. One row, the data folder, for troubleshooting, with its Copy button; secret
        references never render. -->
   {#if dataFolder !== undefined}
-    <FormSection grouped heading={SETTINGS_COPY.about.title}>
+    <FormSection grouped borderTone="muted" heading={SETTINGS_COPY.about.title}>
       <div class="weft-general__row" data-setting="data-folder">
         <SettingRow
           id="weft-settings-data-folder"
           label={SETTINGS_COPY.about.dataFolder}
           description={SETTINGS_COPY.about.dataFolderDescription}
+          stacked={generalRowsStacked.current}
         >
           {#snippet control()}
             <CopyableValue
@@ -432,5 +466,14 @@
   .weft-general__value {
     font-weight: var(--cinder-font-semibold);
     white-space: nowrap;
+  }
+
+  /* General is the one Settings section whose header description is intentionally compacted on a
+     phone. The same sentence stays immediately before its first editable row. */
+  .weft-general__autosave-guidance {
+    margin: 0;
+    font-size: var(--cinder-text-sm);
+    line-height: var(--cinder-leading-normal);
+    color: var(--cinder-text-muted);
   }
 </style>

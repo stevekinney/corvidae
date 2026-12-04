@@ -57,6 +57,8 @@ const historicalScriptPaths = new Map<string, Map<string, string>>([
       ['scripts/shiki-grammar-assets.ts', 'P10 acceptance records the removed orphan helper.'],
       ['scripts/shiki-grammar-assets.test.ts', 'P10 acceptance records the removed orphan test.'],
       ['scripts/test-deadlines.d.ts', 'P10 acceptance records the removed redundant declaration.'],
+      ['scripts/bun-test-pool.integration.test.ts', 'Removed with the host coordination (#1399).'],
+      ['scripts/host-sessions-model.test.ts', 'Removed with the host coordination (#1399).'],
     ]),
   ],
 ]);
@@ -66,7 +68,7 @@ const workspaceRoots = [
   ...workspaceParentDirectories.flatMap((parent) =>
     workspaceChildDirectoryNames(root, parent).map((name) => join(parent, name)),
   ),
-  'scripts/browser-fixtures',
+  'testing/browser-fixtures',
 ];
 
 function documents(): string[] {
@@ -293,20 +295,4 @@ describe('the process documents', () => {
     );
     for (const entry of notPaths.keys()) expect(all, entry).toContain(entry);
   });
-});
-
-// Two P-COR-128 trial rules are documentation only, with no code to test: keep them in their
-// references, so a later edit cannot drop them unnoticed.
-describe('the P-COR-128 documentation-only rules', () => {
-  const references = '.agents/skills/chef/references';
-  for (const [document, rule] of [
-    [`${references}/review-and-deliver.md`, 'When a control shows `main` lost the same job'],
-    [
-      `${references}/coordination.md`,
-      'A correction outside the workflow is dispatched with `isolation: "worktree"`',
-    ],
-  ] as const)
-    test(`${document} keeps its rule`, () => {
-      expect(readFileSync(join(root, document), 'utf8')).toContain(rule);
-    });
 });

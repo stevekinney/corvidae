@@ -286,10 +286,25 @@ describe('publishedModuleMap', () => {
       join(repositoryRoot, 'scripts/published-exports.json'),
     ).json();
     const roots: Record<string, string> = {
+      '@lostgradient/api-key-settings': 'packages/api-key-settings',
+      '@lostgradient/backchannel': 'packages/backchannel',
+      '@lostgradient/backchannel-mcp': 'packages/backchannel-mcp',
+      '@lostgradient/backchannel-svelte': 'packages/backchannel-svelte',
       '@lostgradient/cinder': 'components/cinder',
+      '@lostgradient/connected-apps': 'packages/connected-apps',
+      '@lostgradient/credentials': 'packages/credentials',
+      '@lostgradient/cryptography': 'packages/cryptography',
       '@lostgradient/editor': 'components/editor',
+      '@lostgradient/hoard': 'packages/hoard',
       '@lostgradient/markdown': 'packages/markdown',
+      '@lostgradient/mcp': 'packages/mcp',
+      '@lostgradient/storage': 'packages/storage',
+      '@lostgradient/storage-cloudflare': 'packages/storage-cloudflare',
+      '@lostgradient/storage-d1': 'packages/storage-d1',
+      '@lostgradient/storage-postgres': 'packages/storage-postgres',
+      '@lostgradient/velveteen': 'packages/velveteen',
       '@lostgradient/weft': 'packages/weft',
+      '@lostgradient/workerd-testing': 'testing/workerd',
     };
     expect(Object.keys(surface.packages).toSorted()).toEqual(Object.keys(roots));
 
@@ -300,12 +315,13 @@ describe('publishedModuleMap', () => {
         expect(modules, name).toBeUndefined();
         continue;
       }
-      expect(modules?.get(name), name).toBeDefined();
+      // Credentials publishes subpaths only, so a package needs an entry, not necessarily a root.
+      expect(modules?.size, name).toBeGreaterThan(0);
       for (const source of modules?.values() ?? []) expect(existsSync(source), source).toBe(true);
     }
   });
 
-  test('prefers a source condition and skips JSON and stylesheet exports', () => {
+  test('prefers a source condition and skips JSON, stylesheet and Svelte component exports', () => {
     const editorRoot = join(repositoryRoot, 'components/editor');
     const surface = {
       packages: {
@@ -315,6 +331,11 @@ describe('publishedModuleMap', () => {
             './package.json': './package.json',
             './examples': './dist/examples.json',
             './styles': { types: './dist/review-editor.css.d.ts' },
+            './provider': {
+              types: './dist/Provider.svelte.d.ts',
+              svelte: './dist/Provider.svelte',
+              default: './dist/Provider.svelte',
+            },
           },
         },
       },
@@ -323,6 +344,52 @@ describe('publishedModuleMap', () => {
     const modules = publishedModuleMap(surface, 'fixture', editorRoot);
 
     expect([...(modules ?? [])]).toEqual([['fixture', join(editorRoot, 'src/lib/index.ts')]]);
+  });
+
+  test('maps a packed release shape to the same sources as the earlier shape', () => {
+    const editorRoot = join(repositoryRoot, 'components/editor');
+    const packed = {
+      packages: {
+        fixture: {
+          exports: {
+            '.': {
+              types: './.types/src/index.d.ts',
+              browser: './lib/index.js',
+              svelte: './lib/index.js',
+              default: './dist/index.js',
+            },
+            './anchoring': {
+              types: './.types/src/lib/anchoring.d.ts',
+              browser: './lib/lib/anchoring.js',
+              svelte: './lib/lib/anchoring.js',
+              default: './dist/lib/anchoring.js',
+            },
+            './comments': { types: './.types/src/lib/comments/index.d.ts' },
+            './review-editor/styles': {
+              types: './dist/stylesheet.d.ts',
+              default: './lib/lib/components/review-editor/review-editor.css',
+            },
+            './package.json': './package.json',
+          },
+        },
+      },
+    };
+
+    expect([...(publishedModuleMap(packed, 'fixture', editorRoot) ?? [])]).toEqual([
+      ['fixture', join(editorRoot, 'src/index.ts')],
+      ['fixture/anchoring', join(editorRoot, 'src/lib/anchoring.ts')],
+      ['fixture/comments', join(editorRoot, 'src/lib/comments/index.ts')],
+    ]);
+  });
+
+  test('maps an export that names a TypeScript source file to that file', () => {
+    const surface = {
+      packages: { fixture: { exports: { './compiler': './src/compiler/index.ts' } } },
+    };
+
+    expect([...(publishedModuleMap(surface, 'fixture', weftRoot) ?? [])]).toEqual([
+      ['fixture/compiler', join(weftRoot, 'src/compiler/index.ts')],
+    ]);
   });
 
   test('returns undefined when the surface has no exports map for the package', () => {

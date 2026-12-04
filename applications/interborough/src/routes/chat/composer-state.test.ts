@@ -4,7 +4,7 @@
  */
 import { describe, expect, test } from 'bun:test';
 
-import { CHAT_COPY } from '../../app/copy/chat.ts';
+import { CHAT_COPY } from '~/src/application/copy/chat.ts';
 import { composerStatusOf, type ComposerFacts } from './composer-state.ts';
 
 const QUIET: ComposerFacts = {
@@ -202,6 +202,13 @@ describe('the line under the composer', () => {
       kind: 'reconnecting',
       attempt: 3,
     });
+  });
+
+  test('leaves a dropped run’s reconnect to the turn’s own warning, so it is said once (COR-2725)', () => {
+    expect(
+      composerStatusOf(facts({ working: true, reconnectAttempt: 3, reconnectOnTurn: true })),
+    ).toEqual({ kind: 'note', text: CHAT_COPY.composer.working });
+    expect(composerStatusOf(facts({ reconnectAttempt: 3, reconnectOnTurn: true }))).toBeUndefined();
   });
 
   test('says a follow-up is queued, ahead of a setting note and of steering', () => {

@@ -13,7 +13,8 @@
  */
 import type { Page } from '@playwright/test';
 
-import { DATA_RETENTION_COPY } from '../../src/app/copy/settings.ts';
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
+import { DATA_RETENTION_COPY } from '~/src/application/copy/settings.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { E2E_SHOWCASE_URL } from './e2e-constants.ts';
 import { expect, loggedFailedResponse, test } from './fixtures.ts';
@@ -23,10 +24,10 @@ const ROUTE = '/settings/data-and-retention';
 
 async function captureAtEveryWidth(page: Page, state: string) {
   for (const width of [1280, 768, 375] as const) {
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     await captureForDesignReview(page, { route: ROUTE, state, source: SOURCE });
   }
-  await page.setViewportSize({ width: 1280, height: 900 });
+  await resizeAndSettle(page, { width: 1280, height: 900 });
 }
 
 const row = (page: Page, key: string) => page.locator(`[data-setting="${key}"]`);
@@ -188,7 +189,7 @@ test.describe('Settings › Data and retention', () => {
       pattern: loggedFailedResponse(500, /\/jsonrpc/),
       reason: 'the test answers the refresh of the settings with a 500 to draw the banner',
     });
-    await page.setViewportSize({ width: 1280, height: 900 });
+    await resizeAndSettle(page, { width: 1280, height: 900 });
     await page.goto(ROUTE);
     const audit = row(page, 'retention.audit');
     await expect(audit.getByRole('spinbutton')).toHaveValue('90');
@@ -202,14 +203,27 @@ test.describe('Settings › Data and retention', () => {
       }
       await route.fallback();
     });
-    await page.evaluate(() => {
-      Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true });
-      document.dispatchEvent(new Event('visibilitychange', { bubbles: true }));
-      Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true });
-      document.dispatchEvent(new Event('visibilitychange', { bubbles: true }));
-    });
-
+    // A refocus while a read is already in flight (the one the page makes once the Bureau accepts
+    // its subscription) joins that read, which began before the 500 was routed, so it finds
+    // nothing to fail. The window regains focus again until a read of its own meets the 500.
     const banner = page.getByTestId('settings-refresh-failed');
+    await expect
+      .poll(async () => {
+        await page.evaluate(() => {
+          Object.defineProperty(document, 'visibilityState', {
+            value: 'hidden',
+            configurable: true,
+          });
+          document.dispatchEvent(new Event('visibilitychange', { bubbles: true }));
+          Object.defineProperty(document, 'visibilityState', {
+            value: 'visible',
+            configurable: true,
+          });
+          document.dispatchEvent(new Event('visibilitychange', { bubbles: true }));
+        });
+        return banner.count();
+      })
+      .toBe(1);
     await expect(banner).toContainText('Couldn’t refresh these settings.');
     await expect(banner).toContainText('Showing what loaded as of');
     await expect(banner.getByRole('button', { name: 'Try again' })).toBeVisible();

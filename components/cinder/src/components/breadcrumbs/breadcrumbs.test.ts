@@ -50,9 +50,20 @@ describe('Breadcrumbs', () => {
 
   test('separator defaults to "/"', () => {
     const { container } = render(Breadcrumbs, { items });
-    const seps = container.querySelectorAll('.cinder-breadcrumbs__separator');
+    const seps = container.querySelectorAll(
+      '.cinder-breadcrumbs__list .cinder-breadcrumbs__separator',
+    );
     expect(seps.length).toBe(2);
     expect(seps[0]?.textContent?.trim()).toBe('/');
+  });
+
+  test("the phone form's back link is followed by the trail's own separator", () => {
+    const { container } = render(Breadcrumbs, { items, separator: '›' });
+    const back = container.querySelector('.cinder-breadcrumbs__back');
+    const separator = back?.nextElementSibling;
+    expect(separator?.classList.contains('cinder-breadcrumbs__back-separator')).toBe(true);
+    expect(separator?.getAttribute('aria-hidden')).toBe('true');
+    expect(separator?.textContent?.trim()).toBe('›');
   });
 
   test('custom string separator is applied', () => {
@@ -66,10 +77,13 @@ describe('Breadcrumbs', () => {
       render: () => '<span data-testid="custom-separator">to</span>',
     }));
     const { container } = render(Breadcrumbs, { items, separator });
-    const seps = container.querySelectorAll('.cinder-breadcrumbs__separator');
+    const seps = container.querySelectorAll(
+      '.cinder-breadcrumbs__list .cinder-breadcrumbs__separator',
+    );
 
     expect(seps.length).toBe(2);
-    expect(container.querySelectorAll('[data-testid="custom-separator"]').length).toBe(2);
+    // The two in the trail and the back link's own, which shows only in the phone form.
+    expect(container.querySelectorAll('[data-testid="custom-separator"]').length).toBe(3);
     expect(seps[0]?.textContent?.trim()).toBe('to');
   });
 

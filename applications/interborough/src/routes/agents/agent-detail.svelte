@@ -37,6 +37,8 @@
   import {
     Alert,
     Button,
+    Callout,
+    Container,
     PageHeader,
     StaleRegion,
     StatusDot,
@@ -51,10 +53,11 @@
     useQueryClient,
   } from '@tanstack/svelte-query';
 
-  import { usePageLabel } from '../../app/breadcrumbs.svelte.ts';
-  import { AGENT_EDITOR_COPY, AGENT_PAGE_COPY } from '../../app/copy/agents.ts';
-  import { CHAT_COPY } from '../../app/copy/chat.ts';
-  import { chatReadiness, CHAT_READINESS_PATHS } from '../../app/first-run.ts';
+  import { usePageLabel } from '~/src/application/breadcrumbs.svelte.ts';
+  import { AGENT_EDITOR_COPY, AGENT_PAGE_COPY } from '~/src/application/copy/agents.ts';
+  import { CHAT_COPY } from '~/src/application/copy/chat.ts';
+  import { MEMORY_COPY } from '~/src/application/copy/memory.ts';
+  import { chatReadiness, CHAT_READINESS_PATHS } from '~/src/application/first-run.ts';
   import {
     agentDuplicatePath,
     agentEditPath,
@@ -63,29 +66,28 @@
     isAgentTab,
     pluginOfAgent,
     type AgentTab,
-  } from '../../lib/agent-paths.ts';
+  } from '~/src/lib/agent-paths.ts';
   import {
     agentFaultOf,
     duplicateAgent,
     getAgentDefinition,
     getAgentOverrides,
-  } from '../../lib/agent-definitions.ts';
-  import { agentLabel } from '../../lib/agent-label.ts';
-  import { agentsListQuery } from '../../lib/agent-queries.ts';
-  import { listAllContexts } from '../../lib/bureau-client.ts';
-  import { listHooks } from '../../lib/bureau-hooks.ts';
-  import { combinePages } from '../../lib/combine-pages.ts';
-  import { getPlugins } from '../../lib/host-plugins.ts';
-  import { getProviders } from '../../lib/host-providers.ts';
-  import { listMemories, MEMORY_PAGE_SIZE } from '../../lib/memory-client.ts';
-  import { queryKeys } from '../../lib/query.ts';
-  import { router } from '../../lib/router.svelte.ts';
+  } from '~/src/lib/agent-definitions.ts';
+  import { agentLabel } from '~/src/lib/agent-label.ts';
+  import { agentsListQuery } from '~/src/lib/agent-queries.ts';
+  import { listAllContexts } from '~/src/lib/bureau-client.ts';
+  import { listHooks } from '~/src/lib/bureau-hooks.ts';
+  import { combinePages } from '~/src/lib/combine-pages.ts';
+  import { getPlugins } from '~/src/lib/host-plugins.ts';
+  import { getProviders } from '~/src/lib/host-providers.ts';
+  import { listMemories, MEMORY_PAGE_SIZE } from '~/src/lib/memory-client.ts';
+  import { queryKeys } from '~/src/lib/query.ts';
+  import { router } from '~/src/lib/router.svelte.ts';
   import AgentAccess from './agent-access.svelte';
   import type { ChatCounts } from './agent-chat-filters.ts';
   import { AgentOverridesBinding, isOverridable, overridableDetail } from './agent-overrides.ts';
   import AgentChats from './agent-chats.svelte';
   import AgentDuplicateDialog from './agent-duplicate-dialog.svelte';
-  import AgentFacts from './agent-facts.svelte';
   import AgentHooks from './agent-hooks.svelte';
   import AgentInstructions from './agent-instructions.svelte';
   import AgentMemory from './agent-memory.svelte';
@@ -205,7 +207,9 @@
   }
   /** The agent's name as a person reads it, and its description: the listing's, or its definition's. */
   const name = $derived(
-    listed?.displayName ??
+    (listed?.kind === 'code' && plugin === null
+      ? agentLabel(id, agents.data)
+      : listed?.displayName) ??
       (unavailable || disabled ? agentLabel(definition.data?.name ?? id, undefined) : undefined),
   );
   const description = $derived(
@@ -329,10 +333,13 @@
 
   // How many tab bodies show data a read failed to refresh: while any does, Edit is held back.
   let staleTabs = $state(0);
-  provideAgentTabStale(() => {
+  let staleReason = $state<string | undefined>(undefined);
+  provideAgentTabStale((reason) => {
     staleTabs += 1;
+    staleReason = reason;
     return () => {
       staleTabs -= 1;
+      if (staleTabs === 0) staleReason = undefined;
     };
   });
 
@@ -407,14 +414,6 @@
   const duplicatePath = agentDuplicatePath(id);
   const connectPath = CHAT_READINESS_PATHS['needs-provider'];
 
-  function goTo(event: MouseEvent, path: string): void {
-    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) {
-      return;
-    }
-    event.preventDefault();
-    router.navigate(path);
-  }
-
   // The address owns the tab, so a tab can be linked and the back button returns to it:
   // `activeTab` follows the route, and a tab the person picks writes the address before Tabs
   // commits it (`onValueChangeRequest`), so a jump through history to an older tab is only read,
@@ -472,13 +471,7 @@
       >
     </Tooltip>
   {:else if listed?.kind === 'file'}
-    <Button
-      href={router.href(editPath)}
-      variant="secondary"
-      size="sm"
-      mutating
-      onclick={(event) => goTo(event, editPath)}
-    >
+    <Button href={router.href(editPath)} variant="secondary" size="sm" mutating>
       {#snippet leadingIcon()}<Pencil aria-hidden="true" size={14} />{/snippet}
       {AGENT_EDITOR_COPY.editAction}
     </Button>
@@ -491,9 +484,7 @@
         variant="secondary"
         size="sm"
         iconOnly
-        aria-label={copy.duplicate}
-        onclick={(event) => goTo(event, duplicatePath)}
-        ><CopyPlus aria-hidden="true" size={14} /></Button
+        aria-label={copy.duplicate}><CopyPlus aria-hidden="true" size={14} /></Button
       >
     </Tooltip>
   {/if}
@@ -513,12 +504,7 @@
       </Button>
     </Tooltip>
   {:else if !needsProvider}
-    <Button
-      href={router.href(newChatPath(id))}
-      variant={newChatVariant}
-      size="sm"
-      onclick={(event) => goTo(event, newChatPath(id))}
-    >
+    <Button href={router.href(newChatPath(id))} variant={newChatVariant} size="sm">
       {#snippet leadingIcon()}<Plus aria-hidden="true" size={14} />{/snippet}
       {CHAT_COPY.newChat}
     </Button>
@@ -540,7 +526,7 @@
 {/snippet}
 
 {#if name !== undefined}
-  <StaleRegion stale={staleTabs > 0} reason={copy.tabState.staleTitle}>
+  <StaleRegion stale={staleTabs > 0} reason={staleReason ?? copy.tabState.staleTitle}>
     <article class="ib-agent" data-page="agent-detail">
       <PageHeader
         data-testid="agent-header"
@@ -588,9 +574,7 @@
                not a banner, because it asks for nothing. -->
           <p class="ib-agent__reason" data-testid="agent-copied-from">
             {copy.header.copiedFrom.lead}
-            <a
-              href={router.href(agentPath(copiedFrom.agent))}
-              onclick={(event) => goTo(event, agentPath(copiedFrom.agent))}>{copiedFrom.name}</a
+            <a href={router.href(agentPath(copiedFrom.agent))}>{copiedFrom.name}</a
             >{copiedFrom.versions === null
               ? copy.header.copiedFrom.changed
               : copy.header.copiedFrom.changedFrom(
@@ -602,16 +586,10 @@
         {#if needsProvider}
           <p class="ib-agent__reason" data-testid="agent-provider-reason">
             {copy.header.needsProvider}
-            <a href={router.href(connectPath)} onclick={(event) => goTo(event, connectPath)}
-              >{copy.header.connectProvider}</a
-            >
+            <a href={router.href(connectPath)}>{copy.header.connectProvider}</a>
           </p>
         {/if}
       </div>
-
-      {#if listed !== undefined}
-        <AgentFacts agent={listed} detailed detail={definition.data} />
-      {/if}
 
       <Tabs bind:value={activeTab} onValueChangeRequest={requestTab} activateOnFocus={false}>
         <Tabs.List label={copy.tabsLabel}>
@@ -691,8 +669,27 @@
           <AgentHooks {id} name={name ?? id} />
         </Tabs.Panel>
         <Tabs.Panel value="memory">
-          {@render unavailableBanner()}
-          <AgentMemory />
+          {#if unavailable && plugin !== null}
+            <Container
+              maxWidth="prose"
+              centered={false}
+              padded={false}
+              class="ib-agent__memory-unavailable"
+            >
+              <Callout
+                variant="neutral"
+                semantic="note"
+                title={MEMORY_COPY.unavailable.title(name ?? id)}
+                id="agent-memory-unavailable"
+                data-testid="agent-memory-unavailable"
+              >
+                <span id="agent-memory-unavailable-reason"
+                  >{MEMORY_COPY.unavailable.description(pluginTitle)}</span
+                >
+              </Callout>
+            </Container>
+          {/if}
+          <AgentMemory {...unavailable ? { agentName: name } : {}} readOnly={unavailable} />
         </Tabs.Panel>
         <Tabs.Panel value="settings">
           {@render unavailableBanner()}

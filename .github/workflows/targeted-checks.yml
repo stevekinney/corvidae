@@ -6,16 +6,15 @@
 #
 #   gh workflow run targeted-checks.yml --ref <branch> \
 #     -f fixture_components='approval-card,description-list' \
-#     -f fixture_specs='scripts/browser-fixtures/tests/approval-card-input-rows.playwright.ts' \
+#     -f fixture_specs='testing/browser-fixtures/tests/approval-card-input-rows.playwright.ts' \
 #     -f e2e_specs='tests/e2e/chat-responsive.spec.ts tests/e2e/chat-toast-clearance.spec.ts' \
 #     -f unit_lanes='[{"workspace":"components/cinder","paths":["src/components/approval-card"],"config":""}]'
 #
 # Every input is optional. The `checks` job always runs lint and type-check on the changed
 # workspaces; each other job runs only when its inputs name something. The browser jobs copy
-# the image and setup of `browser-suites.yml`, so the renderer and fonts are the baselines' own, and
-# the fixtures job uploads `playwright-fixtures-targeted` on failure, which
-# `scripts/browser-fixtures/scripts/baselines-from-run.ts <run id>` reads like a `main.yml` run's.
-# `scripts/browser-fixtures/scripts/browser-suites-workflow.test.ts` keeps the image tag equal to the
+# the image and setup of `browser-suites.yml`, so both workflows use the same renderer and fonts.
+# The fixtures job uploads `playwright-fixtures-targeted` on failure.
+# `testing/browser-fixtures/scripts/browser-suites-workflow.test.ts` keeps the image tag equal to the
 # Playwright that `bun.lock` resolves. Inputs reach the shell through `env`, never interpolated.
 name: Targeted checks
 
@@ -177,12 +176,11 @@ jobs:
     container:
       image: mcr.microsoft.com/playwright:v1.63.0-jammy
     env:
-      CINDER_VISUAL_DIFF: block
       CI_REPLAY_IMAGE: mcr.microsoft.com/playwright:v1.63.0-jammy
       CINDER_TEST_COMPONENTS: ${{ inputs.fixture_components }}
       FIXTURE_SPECS: ${{ inputs.fixture_specs }}
     steps:
-      - run: apt-get update && apt-get install -y --no-install-recommends git unzip
+      - run: apt-get update && apt-get install -y --no-install-recommends git unzip make g++ python3
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
@@ -201,19 +199,19 @@ jobs:
       - run: bun scripts/chef/ci-replay.ts run -- bunx turbo run metadata
         env:
           CI_REPLAY_TOKEN: ${{ github.token }}
-      - run: bun scripts/chef/ci-replay.ts run -- bun scripts/browser-fixtures/scripts/prepare-manifest.ts
+      - run: bun scripts/chef/ci-replay.ts run -- bun testing/browser-fixtures/scripts/prepare-manifest.ts
         env:
           CI_REPLAY_TOKEN: ${{ github.token }}
       # Named components with no spec run the screenshot suite for those components alone.
       - run: |
           read -r -a specs <<< "$FIXTURE_SPECS"
           if [ -n "$CINDER_TEST_COMPONENTS" ]; then
-            specs+=(scripts/browser-fixtures/tests/components.playwright.ts scripts/browser-fixtures/tests/components-sweep.playwright.ts)
+            specs+=(testing/browser-fixtures/tests/components.playwright.ts testing/browser-fixtures/tests/components-sweep.playwright.ts)
           fi
           PLAYWRIGHT_HTML_OUTPUT_DIR="$GITHUB_WORKSPACE/playwright-output/report" \
           PLAYWRIGHT_JSON_OUTPUT_FILE="$GITHUB_WORKSPACE/playwright-output/results.json" \
           PLAYWRIGHT_JUNIT_OUTPUT_FILE="$RUNNER_TEMP/ci-replay-junit-raw.xml" \
-          bun scripts/chef/ci-replay.ts run -- bun --bun playwright test --config scripts/browser-fixtures/playwright.config.ts \
+          bun scripts/chef/ci-replay.ts run -- bun --bun playwright test --config testing/browser-fixtures/playwright.config.ts \
             --project=chromium --workers=4 --reporter=line,html,json,junit "${specs[@]}"
         env:
           CI_REPLAY_TOKEN: ${{ github.token }}
@@ -225,7 +223,7 @@ jobs:
         continue-on-error: true
         with:
           name: playwright-fixtures-targeted
-          path: scripts/browser-fixtures/test-results/**/*-actual.png
+          path: testing/browser-fixtures/test-results/**/*-actual.png
           retention-days: 14
           if-no-files-found: ignore
       - name: Retain first-failure replay record
@@ -269,7 +267,7 @@ jobs:
       E2E_SPECS: ${{ inputs.e2e_specs }}
       CI_REPLAY_IMAGE: mcr.microsoft.com/playwright:v1.63.0-jammy
     steps:
-      - run: apt-get update && apt-get install -y --no-install-recommends git unzip
+      - run: apt-get update && apt-get install -y --no-install-recommends git unzip make g++ python3
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
@@ -277,6 +275,10 @@ jobs:
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: package.json
+      - name: Verify Git checkout in the container
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          git -C "$GITHUB_WORKSPACE" rev-parse --verify HEAD
       - run: bun scripts/chef/ci-replay.ts run -- bun install --frozen-lockfile
         env:
           CI_REPLAY_TOKEN: ${{ github.token }}
@@ -338,7 +340,7 @@ jobs:
       QUALIFICATION_REQUEST: ${{ inputs.e2e_specs }}
       QUALIFICATION_SHA: ${{ github.sha }}
     steps:
-      - run: apt-get update && apt-get install -y --no-install-recommends git unzip
+      - run: apt-get update && apt-get install -y --no-install-recommends git unzip make g++ python3
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
@@ -394,7 +396,7 @@ jobs:
           CI_REPLAY_TOKEN: ${{ github.token }}
       # Fixture verification launches Chromium even when it runs in the unit lane.
       - run: bun scripts/chef/ci-replay.ts run -- bunx playwright install --with-deps chromium
-        if: ${{ matrix.lane.workspace == 'scripts/browser-fixtures' }}
+        if: ${{ matrix.lane.workspace == 'testing/browser-fixtures' }}
         env:
           CI_REPLAY_TOKEN: ${{ github.token }}
       - run: bun scripts/chef/ci-replay.ts run -- bash scripts/chef/targeted-unit.sh

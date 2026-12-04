@@ -30,12 +30,15 @@
     "./playwright/editors-complex-support": "./src/playwright/editors-complex-support.ts",
     "./playwright/overlay-fixture": "./src/playwright/overlay-fixture.ts",
     "./playwright/page-timers": "./src/playwright/page-timers.ts",
+    "./playwright/resize-and-settle": "./src/playwright/resize-and-settle.ts",
     "./playwright/review-editor-browser-errors": "./src/playwright/review-editor-browser-errors.ts",
+    "./playwright/settle-transitions": "./src/playwright/settle-transitions.ts",
     "./postgres-server": "./src/postgres-server.ts",
     "./promise-outcome": "./src/helpers/promise-outcome.ts",
     "./real-timer-leak-guard": "./src/real-timer-leak-guard.ts",
     "./s3-server": "./src/s3-server.ts",
     "./temporary-path": "./src/temporary-path.ts",
+    "./text-control": "./src/helpers/text-control.ts",
     "./wait-until": "./src/wait-until.ts"
   },
   "scripts": {
@@ -61,9 +64,6 @@
     "@lostgradient/typescript": "workspace:*",
     "@types/node": "catalog:",
     "@types/bun": "catalog:",
-    "oxlint": "catalog:",
-    "pngjs": "catalog:",
-    "pixelmatch": "catalog:",
-    "@types/pngjs": "catalog:"
+    "oxlint": "catalog:"
   }
 }

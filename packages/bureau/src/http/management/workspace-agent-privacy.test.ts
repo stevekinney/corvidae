@@ -1,13 +1,12 @@
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
-import { tmpdir } from 'node:os';
 import { afterEach, expect, test } from 'bun:test';
-import { workspaceConformanceLedger } from '../workspace-conformance-ledger.test-support.ts';
-import { DEFINITION, disposeServed, serve } from './agent-definitions-fixtures.test-support.ts';
-import { createBureauHandler } from '../create-bureau-handler.ts';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { agentFileDirectory } from '../../sources/agent-file-directory.ts';
-import { agentFileText, KNOWN_MODEL } from '../../testing/agent-file-fixtures.test-support.ts';
 import { waitForCondition } from '../../test';
+import { agentFileText, KNOWN_MODEL } from '../../testing/agent-file-fixtures.test-support.ts';
+import { createBureauHandler } from '../create-bureau-handler.ts';
+import { workspaceConformanceLedger } from '../workspace-conformance-ledger.test-support.ts';
 import {
   WORKSPACE_PRIVACY_ACTORS,
   workspacePrivacyAuthentication,
@@ -15,6 +14,13 @@ import {
   workspacePrivacyDirectory,
   type WorkspacePrivacyActor,
 } from '../workspace-privacy-fixtures.test-support.ts';
+import { WORKSPACE_CROSS_PRODUCERS } from '../workspace-projection-schema.test-support.ts';
+import {
+  DEFINITION,
+  disposeServed,
+  serve,
+  serveWithExclusiveRename,
+} from './agent-definitions-fixtures.test-support.ts';
 
 afterEach(disposeServed);
 const witnesses = workspaceConformanceLedger('management/workspace-agent-privacy.test.ts');
@@ -24,8 +30,11 @@ const cases = [
   ['bureau.agents.models', false],
   ['bureau.agents.references', true],
   ['bureau.agents.try', true],
+  ['bureau.agents.definitions.addreference', true],
   ['bureau.agents.definitions.create', true],
   ['bureau.agents.definitions.update', true],
+  ['bureau.agents.definitions.rename', true],
+  ['bureau.agents.definitions.renameimpact', true],
   ['bureau.agents.definitions.delete', true],
   ['bureau.agents.definitions.get', false],
   ['bureau.agents.definitions.list', false],
@@ -42,7 +51,9 @@ const cases = [
 for (const [operation, administrative] of cases) {
   test(`${operation} executes all six actor cases on real shared agent files`, async () => {
     const workspace = workspacePrivacyDirectory();
-    const served = await serve({ overrides: { workspace } });
+    const serveOperation =
+      operation === 'bureau.agents.definitions.rename' ? serveWithExclusiveRename : serve;
+    const served = await serveOperation({ overrides: { workspace } });
     const fixture = {
       handler: createBureauHandler(served.bureau, {
         workspace,
@@ -88,7 +99,8 @@ for (const [operation, administrative] of cases) {
       contextId: privateTask.contextId,
     });
     expect(ownerContext.text).toContain('PRIVATE-AGENT-RUN-837d');
-    witnesses.confirmPrivateSource(operation, ownerContext);
+    if (WORKSPACE_CROSS_PRODUCERS.has(operation))
+      witnesses.confirmPrivateSource(operation, ownerContext);
     const input =
       operation === 'bureau.agents.list' ||
       operation === 'bureau.agents.catalog' ||
@@ -98,27 +110,42 @@ for (const [operation, administrative] of cases) {
           ? { agentName: 'workspace-agent' }
           : operation === 'bureau.agents.try'
             ? { definition: DEFINITION, message: 'administrator test' }
-            : operation === 'bureau.agents.definitions.create'
-              ? { id: 'new-workspace-agent', definition: DEFINITION }
-              : operation === 'bureau.agents.definitions.update'
-                ? {
-                    id: 'workspace-agent',
-                    expectedHash: hash,
-                    definition: { ...DEFINITION, description: 'updated shared definition' },
-                  }
-                : operation === 'bureau.agents.definitions.delete'
-                  ? { id: 'workspace-agent', expectedHash: hash }
-                  : operation === 'bureau.agents.versions.restore'
-                    ? { id: 'workspace-agent', revision: 1, expectedHash: hash }
-                    : operation === 'bureau.agents.overrides.get'
-                      ? { id: 'alpha' }
-                      : operation === 'bureau.agents.overrides.update'
-                        ? {
-                            id: 'alpha',
-                            expectedHash: override.body?.result?.['hash'],
-                            overrides: { limits: { steps: 20 } },
-                          }
-                        : { id: 'workspace-agent' };
+            : operation === 'bureau.agents.definitions.addreference'
+              ? {
+                  id: 'workspace-agent',
+                  expectedHash: hash,
+                  name: 'guide.txt',
+                  content: 'Shared guide',
+                }
+              : operation === 'bureau.agents.definitions.create'
+                ? { id: 'new-workspace-agent', definition: DEFINITION }
+                : operation === 'bureau.agents.definitions.update'
+                  ? {
+                      id: 'workspace-agent',
+                      expectedHash: hash,
+                      definition: { ...DEFINITION, description: 'updated shared definition' },
+                    }
+                  : operation === 'bureau.agents.definitions.rename'
+                    ? {
+                        id: 'workspace-agent',
+                        to: 'renamed-workspace-agent',
+                        expectedHash: hash,
+                      }
+                    : operation === 'bureau.agents.definitions.renameimpact'
+                      ? { id: 'workspace-agent', to: 'renamed-workspace-agent' }
+                      : operation === 'bureau.agents.definitions.delete'
+                        ? { id: 'workspace-agent', expectedHash: hash }
+                        : operation === 'bureau.agents.versions.restore'
+                          ? { id: 'workspace-agent', revision: 1, expectedHash: hash }
+                          : operation === 'bureau.agents.overrides.get'
+                            ? { id: 'alpha' }
+                            : operation === 'bureau.agents.overrides.update'
+                              ? {
+                                  id: 'alpha',
+                                  expectedHash: override.body?.result?.['hash'],
+                                  overrides: { limits: { steps: 20 } },
+                                }
+                              : { id: 'workspace-agent' };
     for (const actor of [
       ...actors.filter((value) => value !== 'administrator'),
       'administrator',

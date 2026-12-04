@@ -12,7 +12,7 @@
    * `bureau.checks.list` (`checksQuery`), so the rows are the server's answer to it and never a
    * narrowing of what was loaded.
    *
-   * The page keeps its header in every state, so it draws its own (`ownsStates` in `app/views.ts`):
+   * The page keeps its header in every state, so it draws its own (`ownsStates` in `application/views.ts`):
    * nothing yet is an empty state with no filter bar; filters that match nothing keep the bar over a
    * Clear filters state; a read in progress shows placeholders after 300 ms (`checks-states.svelte`),
    * and once it is slow, a Cancel that leaves "Loading canceled" and Try again; a read that failed
@@ -35,30 +35,29 @@
   } from '@lostgradient/cinder';
   import { createInfiniteQuery, createQuery, useQueryClient } from '@tanstack/svelte-query';
 
-  import { getConnection } from '../../app/connection.svelte.ts';
-  import ListPageEmpty from '../../app/list-page-empty.svelte';
+  import { getConnection } from '~/src/application/connection.svelte.ts';
+  import ListPageEmpty from '~/src/application/list-page-empty.svelte';
   import {
     CHECK_SEGMENTS,
     CHECK_TIMES,
     CHECK_OUTCOME_WORDS,
     CHECKS_COPY,
-  } from '../../app/copy/checks.ts';
-  import { TASK_COPY } from '../../app/copy/tasks.ts';
-  import { CONNECTION_COPY, RETRY_LABEL } from '../../app/copy/views.ts';
-  import { agentLabel as agentLabelOf } from '../../lib/agent-label.ts';
-  import { listAgents } from '../../lib/bureau-client.ts';
-  import { listChecks, type CheckRow } from '../../lib/bureau-checks.ts';
-  import { combinePages } from '../../lib/combine-pages.ts';
-  import { faultErrorStateAdvice } from '../../lib/faults.ts';
-  import { createBureauClient } from '../../lib/generated/bureau-operation-client.generated.ts';
-  import { followLinks } from '../../lib/follow-links.ts';
-  import { viewerTimeZone } from '../../lib/format/clock.ts';
-  import { queryKeys } from '../../lib/query.ts';
-  import { router } from '../../lib/router.svelte.ts';
-  import { getPrincipalStore, principalQueryScope } from '../../lib/scopes.svelte.ts';
-  import { HOME_CLOCK_MILLISECONDS } from '../home/home-clock.svelte.ts';
-  import { runListFailure } from '../workflows/runs/run-list-states.ts';
-  import { filterLabelOf, runDayGroup } from '../workflows/runs/run-rows.ts';
+  } from '~/src/application/copy/checks.ts';
+  import { TASK_COPY } from '~/src/application/copy/tasks.ts';
+  import { CONNECTION_COPY, RETRY_LABEL } from '~/src/application/copy/views.ts';
+  import { agentLabel as agentLabelOf } from '~/src/lib/agent-label.ts';
+  import { listAgents } from '~/src/lib/bureau-client.ts';
+  import { listChecks, type CheckRow } from '~/src/lib/bureau-checks.ts';
+  import { combinePages } from '~/src/lib/combine-pages.ts';
+  import { faultErrorStateAdvice } from '~/src/lib/faults.ts';
+  import { createBureauClient } from '~/src/lib/bureau-api.ts';
+  import { viewerTimeZone } from '~/src/lib/format/clock.ts';
+  import { queryKeys } from '~/src/lib/query.ts';
+  import { router } from '~/src/lib/router.svelte.ts';
+  import { getPrincipalStore, principalQueryScope } from '~/src/lib/scopes.svelte.ts';
+  import { HOME_CLOCK_MILLISECONDS } from '~/src/routes/home/home-clock.svelte.ts';
+  import { runListFailure } from '~/src/routes/workflows/runs/run-list-states.ts';
+  import { filterLabelOf, runDayGroup } from '~/src/routes/workflows/runs/run-rows.ts';
   import ChecksRow from './checks-row.svelte';
   import {
     checkKey,
@@ -246,14 +245,6 @@
     router.navigate(CHECKS_PATH, { replace: true });
   }
 
-  function open(event: MouseEvent, path: string): void {
-    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) {
-      return;
-    }
-    event.preventDefault();
-    router.navigate(path);
-  }
-
   async function loadMore(): Promise<void> {
     // The failure is the footer's: it keeps every row and offers Try again.
     await results.fetchNextPage({ throwOnError: true });
@@ -300,7 +291,6 @@
           <Button
             variant="secondary"
             href={router.href(TASK_COPY.list.loadFailed.healthPath)}
-            onclick={(event) => open(event, TASK_COPY.list.loadFailed.healthPath)}
             label={TASK_COPY.list.loadFailed.checkHealth}
           />
         {/snippet}
@@ -324,7 +314,6 @@
         create={{
           label: CHECKS_COPY.empty.action,
           href: router.href(CHECKS_COPY.empty.path),
-          onclick: (event) => open(event, CHECKS_COPY.empty.path),
         }}
       />
     {:else}
@@ -340,7 +329,7 @@
           onClearFilters={clearFilters}
         />
       {:else}
-        <div class="ib-checks__list" {@attach followLinks}>
+        <div class="ib-checks__list">
           <DataList
             items={rows}
             key={checkKey}

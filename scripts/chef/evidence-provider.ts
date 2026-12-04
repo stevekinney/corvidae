@@ -8,6 +8,7 @@ import {
   type ProviderJob,
   type ProviderRun,
 } from './evidence-transport.ts';
+import { rateLimitedRaw } from './github-rate-limit.ts';
 
 interface GitHubObject {
   artifacts?: unknown;
@@ -39,6 +40,9 @@ export interface RawCommandTransport {
   run(argv: string[]): RawCommandResponse;
 }
 
+/** A transport failure may be retried through an independently authenticated endpoint. */
+class EndpointUnavailable extends EvidenceRequestError {}
+
 function object(value: unknown): GitHubObject {
   if (typeof value !== 'object' || value === null || Array.isArray(value))
     throw new EvidenceRequestError('authenticated GitHub response has invalid shape');
@@ -51,7 +55,7 @@ function integer(value: unknown): number | undefined {
   return typeof value === 'number' && Number.isSafeInteger(value) ? value : undefined;
 }
 function json(response: RawCommandResponse): unknown {
-  if (response.exitCode !== 0) throw new EvidenceRequestError('authenticated GitHub query failed');
+  if (response.exitCode !== 0) throw new EndpointUnavailable('authenticated GitHub query failed');
   try {
     return JSON.parse(new TextDecoder().decode(response.stdout));
   } catch {
@@ -68,11 +72,24 @@ function pages(
   path: string,
   key: 'jobs' | 'artifacts',
   raw: RawCommandTransport,
+  pageSize = 100,
+  onFirstPageUnavailable?: () => GitHubObject[],
 ): GitHubObject[] {
   const values: GitHubObject[] = [];
   let expected: number | undefined;
   for (let page = 1; page <= 1000; page += 1) {
-    const value = query(repository, `${path}?per_page=100&page=${page}`, raw);
+    let value: GitHubObject;
+    try {
+      value = query(repository, `${path}?per_page=${pageSize}&page=${page}`, raw);
+    } catch (error) {
+      if (
+        page === 1 &&
+        error instanceof EndpointUnavailable &&
+        onFirstPageUnavailable !== undefined
+      )
+        return onFirstPageUnavailable();
+      throw error;
+    }
     const total = integer(value.total_count);
     const entries = value[key];
     if (total === undefined || !Array.isArray(entries))
@@ -86,6 +103,17 @@ function pages(
       throw new EvidenceRequestError('authenticated GitHub pagination is incomplete');
   }
   throw new EvidenceRequestError('authenticated GitHub pagination exceeds limit');
+}
+
+function jobsForAttempt(
+  repository: string,
+  runId: number,
+  attempt: number,
+  raw: RawCommandTransport,
+): GitHubObject[] {
+  if (!Number.isSafeInteger(attempt) || attempt < 1)
+    throw new EvidenceRequestError('authenticated workflow run has no attempt identity');
+  return pages(repository, `actions/runs/${runId}/attempts/${attempt}/jobs`, 'jobs', raw, 30);
 }
 function unique<T>(values: T[], description: string): T {
   if (values.length !== 1)
@@ -104,9 +132,10 @@ function defaultRawTransport(): RawCommandTransport {
 /** Default authenticated GitHub transport. Credentials remain inside `gh`. */
 export function createGitHubEvidenceTransport(
   repository: string,
-  raw: RawCommandTransport = defaultRawTransport(),
+  transport: RawCommandTransport = defaultRawTransport(),
   cwd = process.cwd(),
 ): ProviderEvidenceTransport {
+  const raw = rateLimitedRaw(transport);
   const runs = new Map<number, ProviderRun>();
   const jobs = new Map<string, ProviderJob>();
   return {
@@ -141,10 +170,11 @@ export function createGitHubEvidenceTransport(
       const key = `${id}:${jobName}`;
       const cached = jobs.get(key);
       if (cached !== undefined) return cached;
+      const attempt = this.run(id).attempt;
       const value = unique(
-        pages(repository, `actions/runs/${id}/jobs`, 'jobs', raw).filter(
-          (candidate) => string(candidate.name) === jobName,
-        ),
+        pages(repository, `actions/runs/${id}/jobs`, 'jobs', raw, 100, () =>
+          jobsForAttempt(repository, id, attempt, raw),
+        ).filter((candidate) => string(candidate.name) === jobName),
         'job mapping',
       );
       const steps = Array.isArray(value.steps) ? value.steps.map(object) : [];

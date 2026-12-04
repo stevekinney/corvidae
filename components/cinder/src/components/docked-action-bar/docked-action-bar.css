@@ -28,7 +28,9 @@
     flex-direction: column;
     gap: var(--cinder-space-1-5);
     margin-block-start: auto;
-    padding: var(--cinder-space-2-5);
+    /* The inline padding is a GroupedList row's text inset, so the bar's words start on the same
+     * 16px edge as the rows above it (2026-11-28 review). */
+    padding: var(--cinder-space-2-5) var(--cinder-space-4);
     padding-block-end: max(var(--cinder-space-2-5), env(safe-area-inset-bottom));
     border: 0;
     border-block-start: var(--cinder-border-width) solid var(--cinder-border);
@@ -95,26 +97,14 @@
     color: var(--cinder-text-muted);
   }
 
-  /* Every button and field in the bar is a full 44px target on touch (row 04u) and in a narrow bar
-   * (row 26p: the bar at 375px has equal-width 44px Deny and Approve whatever the pointer). The
-   * selectors repeat the controls' own attribute and class so they outrank the compact desktop
-   * height without a cross-component custom property, which the variable-ownership contract
-   * forbids. */
-  @media (pointer: coarse) {
-    .cinder-docked-action-bar
-      .cinder-button:is(
-        .button-size-extra-small,
-        .button-size-small,
-        .button-size-medium,
-        .button-size-large
-      ),
-    .cinder-docked-action-bar .cinder-input.cinder-input {
-      min-height: var(--cinder-touch-target-min);
-    }
-  }
+  /* The bar draws its buttons and fields at their own compact size on every pointer and at every
+   * width: under touch only a Button's hit area grows to 44px, through its own positioned
+   * pseudo-element, never its face (owner rule, 2026-11-28 review; supersedes rows 04u and 26p's
+   * 44px faces). */
 
-  /* A narrow bar puts the actions on their own row under the content, sharing it. */
-  @container (inline-size < 32rem) {
+  /* Below 40rem the content stacks above the actions, which take a row of their own, instead of
+   * squeezing the words into a narrow column beside the buttons. */
+  @container (inline-size < 40rem) {
     .cinder-docked-action-bar__row {
       flex-wrap: wrap;
     }
@@ -134,17 +124,6 @@
     .cinder-docked-action-bar__actions > * {
       flex: 0 1 auto;
       min-inline-size: 0;
-    }
-
-    .cinder-docked-action-bar
-      .cinder-button:is(
-        .button-size-extra-small,
-        .button-size-small,
-        .button-size-medium,
-        .button-size-large
-      ),
-    .cinder-docked-action-bar .cinder-input.cinder-input {
-      min-height: var(--cinder-touch-target-min);
     }
   }
 

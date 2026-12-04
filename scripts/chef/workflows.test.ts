@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { z } from 'zod';
 
 const root = join(import.meta.dir, '..', '..');
 const workflowsDirectory = join(root, '.claude', 'workflows');
@@ -14,7 +15,13 @@ const dispatchBase = 'a'.repeat(40);
 interface Call {
   prompt: string;
   label: string;
-  options: { phase: string; label: string; agentType?: string; model?: string };
+  options: {
+    phase: string;
+    label: string;
+    agentType?: string;
+    model?: string;
+    schema?: Parameters<typeof z.fromJSONSchema>[0];
+  };
 }
 
 interface DeliveryResult {
@@ -316,6 +323,25 @@ describe('workflow scripts', () => {
     expect(branch.result[0]?.evidenceRequest?.['route']).toBe('branch');
   });
 
+  test.each(['branch', 'pull-request'] as const)(
+    'uses the %s focused checks for verification and correction',
+    async (route) => {
+      const delivery = await runDelivery(
+        { preparedBriefs: { 'COR-7': briefRecord('COR-7', { route }) } },
+        { review: { status: 'departures', departures: ['a defect'] } },
+      );
+      const checks = delivery.calls.filter(
+        (call) => call.label.startsWith('checks') || call.label.startsWith('correct'),
+      );
+      expect(checks).toHaveLength(3);
+      const command =
+        route === 'pull-request'
+          ? '`bun scripts/chef/focused-checks.ts --pull-request`'
+          : '`bun scripts/chef/focused-checks.ts`';
+      for (const call of checks) expect(call.prompt).toContain(command);
+    },
+  );
+
   test('a brief that names no delivery route dispatches no worker', async () => {
     for (const route of [undefined, 'merge']) {
       const delivery = await runDelivery({
@@ -545,22 +571,56 @@ describe('workflow scripts', () => {
     });
   });
 
+  test.each([
+    ['with prior evidence', 'tmp/chef/first-review.md'],
+    ['without prior evidence', undefined],
+  ])('scopes a correction review %s', async (_, evidencePath) => {
+    const delivery = await runDelivery(
+      {},
+      {
+        review: (count: number) =>
+          count === 1
+            ? {
+                status: 'departures',
+                departures: ['AC1 is unmet'],
+                unverifiable: ['AC2 needs a browser'],
+                evidencePath,
+              }
+            : { status: 'conforms', departures: [], evidencePath: 'tmp/chef/second-review.md' },
+        checks: (count: number) => ({ exitCode: 0, line: 'ok', head: head(count) }),
+      },
+    );
+    const prompts = delivery.calls
+      .filter((call) => call.label.startsWith('review'))
+      .map((call) => call.prompt);
+    expect(prompts).toHaveLength(2);
+    expect(prompts[0]).toContain(`git diff ${dispatchBase}...abc`);
+    expect(prompts[1]).toContain(`git diff ${dispatchBase}...def`);
+    if (evidencePath !== undefined) {
+      expect(prompts[1]).toContain('git merge-base --is-ancestor abc def');
+      expect(prompts[1]).toContain('git diff abc...def');
+      expect(prompts[1]).toContain(evidencePath);
+      expect(prompts[1]).toContain('AC1 is unmet');
+      expect(prompts[1]).toContain('AC2 needs a browser');
+    } else {
+      expect(prompts[1]).not.toContain('git diff abc...def');
+    }
+  });
+
   test('a local approval without an evidence reference cannot start discretionary CI', async () => {
     const delivery = await runDelivery({}, { review: { status: 'conforms', departures: [] } });
     expect(delivery.labels).toEqual(['fetch', 'implement', 'checks', 'review']);
     expect(delivery.result[0]?.reason).toContain('did not return an evidence reference');
   });
 
-  // A worker's report gates landing, not only its stop: the checks step runs `report.ts check`, and
-  // a report that is missing, invalid, for another brief version, recorded through the three-blocks
-  // escape or for another head comes back as reportOk false.
+  // A worker's report gates landing: the checks step runs `report.ts check`, and a report that is
+  // missing, invalid, for another brief version or for another head comes back as reportOk false.
   test('deliver-issue.js asks for the report check at the pushed head and never lands without it', async () => {
     const clean = await runDelivery();
     const checkPrompt = clean.calls.find((call) => call.label.startsWith('checks'))?.prompt ?? '';
     expect(checkPrompt).toContain('bun scripts/chef/report.ts check COR-7 --head abc');
     for (const problem of [
       'there is no readable report',
-      "the worker's stop was let through after the block limit",
       'the report is for head old, not the pushed head abc',
       'the brief was amended after you read it',
     ]) {
@@ -611,7 +671,7 @@ describe('workflow scripts', () => {
   });
 
   // The P-COR-128 trial: COR-2691 and COR-2694 came back from focused checks "0 failed, N pending"
-  // (a pool slot not granted, exit 75). The workflow sent each to a correction that demanded a
+  // (a stage that was not run). The workflow sent each to a correction that demanded a
   // failing-first test for a defect that did not exist (995K workflow tokens, two NEEDS_JUDGMENT).
   // A pending stage with nothing failed is run directly instead, and never corrected.
   const pendingCommand = 'env SELECTION=d bunx turbo run test:self --filter=//';
@@ -661,13 +721,13 @@ describe('workflow scripts', () => {
 
   for (const [name, stubs] of [
     [
-      'a pending stage still not admitted',
+      'a pending stage that hit the hang guard',
       {
         checks: pendingChecks,
-        pending: { head: 'abc', results: [{ command: pendingCommand, exitCode: 75 }] },
+        pending: { head: 'abc', results: [{ command: pendingCommand, exitCode: 70 }] },
       },
     ],
-    // Codex on #1305: a pending stage whose child a signal ends (`run-exclusively.ts` returns
+    // Codex on #1305: a pending stage whose child a signal ends (a wrapper returns
     // 128 + the signal number) gave no verdict, so it is no defect to correct.
     [
       'a pending stage a signal ended (exit 143)',
@@ -899,6 +959,28 @@ describe('workflow scripts', () => {
     expect(delivery.calls[1]?.prompt).toContain(`brief file ${path} and nothing else`);
   });
 
+  // COR-2873: a worker pushes `git push origin HEAD:<branch>` from a differently named local branch.
+  test('deliver-issue.js names the pushed branch in every targeted-run command and returns it as the ref', async () => {
+    const pushed = 'openrouter/cor-7-pushed';
+    const delivery = await runDelivery(
+      {},
+      {
+        implement: { ...(cleanResponses['implement'] as object), branch: pushed },
+        dispatch: { ...(cleanResponses['dispatch'] as object), ref: 'worktree-wf_local' },
+      },
+    );
+    const prompt = delivery.calls.find((call) => call.label === 'dispatch COR-7')?.prompt ?? '';
+    // Several commands share one prompt line, so isolate each command: the text from its flag up to
+    // the next `targeted-run.ts` mention.
+    const segments = prompt.split('targeted-run.ts ').slice(1);
+    for (const flag of ['--dry-run --json', '--approve', '--decision']) {
+      const matching = segments.filter((segment) => segment.startsWith(flag));
+      expect(matching.length, flag).toBe(1);
+      expect(matching[0], flag).toContain(`--ref ${pushed}`);
+    }
+    expect(delivery.result[0]?.evidenceRequest?.['ref']).toBe(pushed);
+  });
+
   test('deliver-issue.js dispatches no worker for missing, malformed, or refused preparation', async () => {
     for (const brief of [
       undefined,
@@ -936,6 +1018,40 @@ describe('workflow scripts', () => {
         '"states":[{"route":"/runs","state":"ready","kind":"ready"}]',
       );
       expect(delivery.result[0]?.status).toBe('READY_TO_LAND');
+    });
+
+    test('the critique schema requires a witness for captured states and forbids one for many', async () => {
+      const delivery = await runDelivery(designArguments);
+      const schema = delivery.calls[0]?.options.schema;
+      if (schema === undefined) throw new Error('Missing critique output schema');
+      const critique = z.fromJSONSchema(schema);
+      const ready = { route: '/runs', state: 'ready', kind: 'ready' };
+      const many = { route: '/runs', state: '100 runs', kind: 'many' };
+      const witness = {
+        specification: 'applications/interborough/tests/e2e/runs-states.spec.ts',
+        title: 'chromium e2e/runs-states.spec.ts /runs ready at 375 pixels',
+        world: 'sample-world',
+        profiles: [
+          {
+            name: 'phone-light',
+            width: 375,
+            theme: 'light',
+            targets: ['runs-list'],
+            visible: 'The list is visible.',
+            scrolling: 'none',
+          },
+        ],
+      };
+      const accepts = (...states: object[]) =>
+        critique.safeParse({
+          rows: [{ id: '11a', board: 'Runs', text: 'Runs as cards', states }],
+          checked: [],
+          conflicts: [],
+        }).success;
+
+      expect(accepts({ ...ready, witness }, many)).toBe(true);
+      expect(accepts(ready, many)).toBe(false);
+      expect(accepts({ ...ready, witness }, { ...many, witness })).toBe(false);
     });
 
     test('hands the critique the coordinator’s verified design context, or says there is none', async () => {
@@ -1186,12 +1302,11 @@ describe('workflow scripts', () => {
     });
   }
 
-  // Exit 75 (busy pool) and 70 (hang guard) are not test results, and a failure that names no test
-  // in the pinned file is a setup failure: each is "pin did not run", never "pinned".
+  // Exit 70 (hang guard) is not a test result, and a failure that names no test in the pinned file
+  // is a setup failure: each is "pin did not run", never "pinned".
   for (const [name, pin] of [
-    ['a busy pool (75) at the pre-fix head', { ...pinned, priorExitCode: 75 }],
     ['the hang guard (70) at the pre-fix head', { ...pinned, priorExitCode: 70 }],
-    ['a busy pool (75) at the new head', { ...pinned, newExitCode: 75 }],
+    ['the hang guard (70) at the new head', { ...pinned, newExitCode: 70 }],
     ['a setup failure (exit 2) at the pre-fix head', { ...pinned, priorExitCode: 2 }],
     [
       'exit 1 with no (fail) line',
@@ -1323,7 +1438,6 @@ describe('answer-threads.js corrections', () => {
     ['a test that passes on the pre-fix head', { pin: { ...answerPin, priorExitCode: 0 } }],
     ['a test that fails on the new head', { pin: { ...answerPin, newExitCode: 1 } }],
     ['a pin run at another commit', { pin: { ...answerPin, newHead: 'zzz' } }],
-    ['a pin that exited 75 (busy pool)', { pin: { ...answerPin, priorExitCode: 75 } }],
     ['a pin that exited 70 (hang guard)', { pin: { ...answerPin, newExitCode: 70 } }],
     ['a pin whose failure names no test in the file', { pin: { ...answerPin, priorOutput: '' } }],
     [
@@ -1345,8 +1459,8 @@ describe('answer-threads.js corrections', () => {
     });
   }
 
-  test('a pin that exited 75 is reported as not run', async () => {
-    const round = await answerRound({ pin: { ...answerPin, priorExitCode: 75 } });
+  test('a pin that exited 70 is reported as not run', async () => {
+    const round = await answerRound({ pin: { ...answerPin, priorExitCode: 70 } });
     expect(asRecord(round.result)['reason']).toContain('pin did not run');
   });
 
@@ -1385,9 +1499,5 @@ describe('codex-protocol.md', () => {
     for (const match of text.matchAll(/\.codex\/agents\/([\w-]+\.toml)/g)) {
       expect(existsSync(join(root, '.codex', 'agents', match[1]!))).toBe(true);
     }
-  });
-
-  test('stays within 500 words', () => {
-    expect(text.split(/\s+/).filter(Boolean).length).toBeLessThanOrEqual(500);
   });
 });

@@ -5,10 +5,10 @@
  * something to fix and not something that "nothing you did caused", and a read that got no answer
  * says so. The error's own words are kept for the "Show the error details" disclosure.
  */
-import { HttpClientError } from '@lostgradient/weft';
+import { HttpClientError } from '@lostgradient/weft/client';
 
-import { GOALS_COPY } from '../../app/copy/goals.ts';
-import { classifyFault, isNetworkFailure } from '../../lib/faults.ts';
+import { GOALS_COPY } from '~/src/application/copy/goals.ts';
+import { classifyFault, isNetworkFailure } from '~/src/lib/faults.ts';
 
 /** The title and sentence of a read that did not give the page its goals. */
 export interface GoalsLoadFailure {

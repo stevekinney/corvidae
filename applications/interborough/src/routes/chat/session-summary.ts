@@ -1,7 +1,7 @@
 import type { ConversationSummary } from '@lostgradient/chat';
 
-import { CHAT_COPY } from '../../app/copy/chat.ts';
-import type { AgentSummary, ChatContext } from '../../lib/bureau-client.ts';
+import { CHAT_COPY } from '~/src/application/copy/chat.ts';
+import type { AgentSummary, ChatContext } from '~/src/lib/bureau-client.ts';
 
 /**
  * A session as `ChatConversationList` shows it. The fields map as the Bureau gives them: `id`,

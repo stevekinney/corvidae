@@ -14,11 +14,11 @@
   import type { Snippet } from 'svelte';
 
   import { Banner, ErrorState, Skeleton } from '@lostgradient/cinder';
-  import { HttpClientError } from '@lostgradient/weft';
+  import { HttpClientError } from '@lostgradient/weft/client';
 
-  import { AGENT_PAGE_COPY } from '../../app/copy/agents.ts';
-  import { RETRY_LABEL } from '../../app/copy/views.ts';
-  import { faultErrorStateAdvice } from '../../lib/faults.ts';
+  import { AGENT_PAGE_COPY } from '~/src/application/copy/agents.ts';
+  import { RETRY_LABEL } from '~/src/application/copy/views.ts';
+  import { faultErrorStateAdvice } from '~/src/lib/faults.ts';
   import { useAgentTabStale } from './agent-tab-stale.ts';
 
   interface Props {
@@ -34,11 +34,40 @@
     updatedAt: number;
     /** Reads the tab again. */
     onRetry: () => void;
+    /** The words a tab owns when its retained data cannot refresh. */
+    staleTitle?: string | undefined;
+    /** What the retained-data notice calls the still-visible data. */
+    staleSubject?: string | undefined;
+    /** The controls held while a retained-data refresh is waiting. */
+    staleConsequence?: string | undefined;
+    /** Seconds until an actual scheduled retry, omitted when no retry is scheduled. */
+    retryInSeconds?: number | undefined;
+    /** A scope-specific label for the retained-data retry, leaving generic tabs unchanged. */
+    staleRetryLabel?: string | undefined;
+    /** A scope-specific explanation for a forbidden initial read. */
+    forbiddenDescription?: string | undefined;
+    /** Whether a non-HTTP client error represents a forbidden response. */
+    forbidden?: boolean | undefined;
     /** The tab's body, drawn once there is data to show. */
     children: Snippet;
   }
 
-  let { tab, shape, pending, error, updatedAt, onRetry, children }: Props = $props();
+  let {
+    tab,
+    shape,
+    pending,
+    error,
+    updatedAt,
+    onRetry,
+    staleTitle,
+    staleSubject,
+    staleConsequence,
+    retryInSeconds,
+    staleRetryLabel,
+    forbiddenDescription,
+    forbidden,
+    children,
+  }: Props = $props();
 
   const copy = AGENT_PAGE_COPY.tabState;
   const failed = $derived(error !== null && error !== undefined);
@@ -50,7 +79,7 @@
   const markStale = useAgentTabStale();
   $effect(() => {
     if (!stale) return;
-    return markStale();
+    return markStale(staleConsequence ?? copy.staleTitle);
   });
 </script>
 
@@ -58,8 +87,11 @@
   <div class="ib-agent-tab-state" data-testid="agent-tab-failed">
     <ErrorState
       variant="flat"
+      measure
       title={copy.failedTitle}
-      description={copy.failedDescription(status)}
+      description={(status === 403 || forbidden === true) && forbiddenDescription !== undefined
+        ? forbiddenDescription
+        : copy.failedDescription(status)}
       headingLevel={2}
       retryLabel={RETRY_LABEL}
       {...faultErrorStateAdvice(error, onRetry)}
@@ -81,10 +113,12 @@
   {#if stale}
     <Banner
       preset="refresh-failed"
-      title={copy.staleTitle}
-      subject={copy.staleSubject}
+      title={staleTitle ?? copy.staleTitle}
+      subject={staleSubject ?? copy.staleSubject}
       dataUpdatedAt={updatedAt}
-      retryLabel={RETRY_LABEL}
+      retryLabel={staleRetryLabel ?? RETRY_LABEL}
+      consequence={staleConsequence}
+      {retryInSeconds}
       {onRetry}
       data-testid="agent-tab-stale"
     />

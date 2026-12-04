@@ -12,7 +12,7 @@ import { describe, expect, test } from 'bun:test';
 import { HttpClient } from '@lostgradient/weft';
 
 import { awakeTurns } from '@lostgradient/testing/wait-until';
-import { startLiveSourceTestServer } from '../../lib/live-source/live-source-test-server.test-support.ts';
+import { startLiveSourceTestServer } from '~/src/lib/live-source/live-source-test-server.test-support.ts';
 import { completedEntriesOnly, pendingEntriesOnly } from './review-domain.ts';
 
 const REVIEW_PERSISTENCE_POLL_DELAY_MS = 20;
@@ -62,7 +62,8 @@ describe('Reviews data layer (integration, real server)', () => {
         sections: { headline: 'Ship it', body: 'Body copy', callToAction: 'Go' },
       });
 
-      await client.submitReview(pendingReview.reviewId, {
+      await client.operations['weft.reviews.decision.submit']({
+        reviewId: pendingReview.reviewId,
         decision: 'needs-changes',
         reviewer: 'ops@example.com',
         feedback: 'Tighten the CTA.',

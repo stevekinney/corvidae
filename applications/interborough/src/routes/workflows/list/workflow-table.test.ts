@@ -4,7 +4,7 @@ import { Window, type DetachedWindowAPI } from 'happy-dom';
 
 import type { WorkflowSummary } from '@lostgradient/weft';
 
-import { router } from '../../../lib/router.svelte.ts';
+import { router } from '~/src/lib/router.svelte.ts';
 import WorkflowTable from './workflow-table.svelte';
 
 function summary(overrides: Partial<WorkflowSummary> = {}): WorkflowSummary {

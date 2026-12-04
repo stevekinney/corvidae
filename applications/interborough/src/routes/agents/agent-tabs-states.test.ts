@@ -2,16 +2,18 @@ import { cleanup, fireEvent, render, waitFor, within } from '@testing-library/sv
 import { afterEach, describe, expect, test } from 'bun:test';
 import { flushSync } from 'svelte';
 
-import { AGENT_PAGE_COPY } from '../../app/copy/agents.ts';
+import { AGENT_PAGE_COPY } from '~/src/application/copy/agents.ts';
+import { MEMORY_COPY } from '~/src/application/copy/memory.ts';
 import {
   catalogFixture,
   faults,
   readyAgent,
   StubFault,
-} from '../../lib/bureau-stub.test-support.ts';
-import { router } from '../../lib/router.svelte.ts';
-import { AGENT, bureau, CONTEXT, landAt } from '../chat/pages.test-support.ts';
-import QueryPage from '../chat/query-page.test-harness.svelte';
+} from '~/src/lib/bureau-stub.test-support.ts';
+import QueryPage from '~/src/lib/query-page.test-harness.svelte';
+import { createQueryClient, queryKeys } from '~/src/lib/query.ts';
+import { AGENT, bureau, CONTEXT, landAt } from '~/src/lib/route-component.test-support.ts';
+import { router } from '~/src/lib/router.svelte.ts';
 import AgentDetail from './agent-detail.svelte';
 import { settingsOf } from './agent-settings.ts';
 
@@ -225,6 +227,149 @@ describe('Edit, which the header holds once for every tab', () => {
     await fireEvent.click(await findByRole('link', { name: 'Edit' }), { ctrlKey: true });
 
     expect(router.pathname).toBe('/agents/researcher/instructions');
+  });
+});
+
+describe('stale Agent tab reads', () => {
+  test('keeps Hooks rows under a stale banner and holds Edit after a failed refresh', async () => {
+    landAt('/agents/researcher/hooks');
+    let failing = false;
+    serve({
+      'bureau.hooks.list': () => {
+        if (failing) throw new StubFault('EngineFailure', 500, 'It broke.');
+        return { hooks: [] };
+      },
+    });
+    const client = createQueryClient();
+    const { findByRole, findByTestId } = render(QueryPage, {
+      props: { page: AgentDetail, client },
+    } as never);
+
+    await findByTestId('agent-hooks');
+    failing = true;
+    await client
+      .refetchQueries({ queryKey: queryKeys.hooks.ofAgent('researcher') })
+      .catch(() => undefined);
+
+    await findByTestId('agent-tab-stale');
+    const edit = await findByRole('link', { name: 'Edit' });
+    expect(edit.getAttribute('aria-disabled')).toBe('true');
+  });
+
+  test('uses the Memory consequence for mutations while a retained list refresh failed', async () => {
+    landAt('/agents/researcher/memory');
+    const memory = {
+      id: 'memory-1',
+      content: 'Known memory.',
+      memoryClass: 'episodic',
+      kind: 'fact',
+      source: 'chat',
+      writer: 'agent',
+      trust: 'observed',
+      createdAt: '2026-10-19T08:00:00.000Z',
+      sessionId: null,
+    };
+    serve({
+      'bureau.memory.list': ({ offset }: { offset?: number }) => {
+        if (offset === 1) throw new StubFault('EngineFailure', 500, 'It broke.');
+        return {
+          memories: [memory],
+          nextOffset: 1,
+        };
+      },
+      'bureau.memory.get': () => ({
+        memory,
+        lineage: { runId: null, corrects: null, correctedBy: null },
+        history: [],
+      }),
+    });
+    const { findByRole, findByTestId, findByText } = mount();
+
+    const memoryText = await findByText('Known memory.');
+    const row = memoryText.closest('button');
+    if (row === null) throw new Error('expected the loaded memory to be selectable');
+    await fireEvent.click(row);
+    const detail = await findByRole('region', { name: MEMORY_COPY.detail.heading });
+    await waitFor(() => expect(detail.querySelector('[data-memory-detail]')).not.toBeNull());
+    await fireEvent.click(await findByRole('button', { name: 'Load more' }));
+
+    const stale = await findByTestId('agent-tab-stale');
+    expect(detail.querySelector('[data-memory-detail]')).not.toBeNull();
+    expect(
+      within(stale).getByRole('button', { name: MEMORY_COPY.refreshFailed.retry }),
+    ).not.toBeNull();
+
+    const reasonFor = (button: HTMLElement): string[] =>
+      (button.getAttribute('aria-describedby') ?? '')
+        .split(/\s+/)
+        .filter(Boolean)
+        .map((id) => document.getElementById(id)?.textContent ?? '');
+    const buttonNamed = (name: string): HTMLElement => {
+      const button = [...document.querySelectorAll<HTMLElement>('button')].find(
+        (candidate) =>
+          candidate.getAttribute('aria-label') === name || candidate.textContent?.trim() === name,
+      );
+      if (button === undefined) throw new Error(`expected a button named ${name}`);
+      return button;
+    };
+    const mutations = [
+      buttonNamed(MEMORY_COPY.add.action),
+      buttonNamed(MEMORY_COPY.correct.iconLabel),
+      buttonNamed(MEMORY_COPY.forget.iconLabel),
+    ];
+    for (const mutation of mutations) {
+      expect(mutation.getAttribute('aria-disabled')).toBe('true');
+      expect(reasonFor(mutation)).toContain(MEMORY_COPY.refreshFailed.consequence);
+    }
+    // Export reads the retained list and remains usable while its write controls are held.
+    expect(buttonNamed(MEMORY_COPY.govern.export.action).getAttribute('aria-disabled')).toBeNull();
+  });
+
+  test('keeps Memory controls and loaded rows under a stale banner after a failed search', async () => {
+    landAt('/agents/researcher/memory');
+    serve({
+      'bureau.memory.list': () => ({
+        memories: [
+          {
+            id: 'memory-1',
+            content: 'Known memory.',
+            memoryClass: 'episodic',
+            kind: 'fact',
+            source: 'chat',
+            writer: 'agent',
+            trust: 'observed',
+            createdAt: '2026-10-19T08:00:00.000Z',
+            sessionId: null,
+          },
+        ],
+        nextOffset: null,
+      }),
+      'bureau.memory.search': () => {
+        throw new StubFault('EngineFailure', 500, 'It broke.');
+      },
+    });
+    const { findByRole, findByTestId, findByText } = mount();
+
+    await findByText('Known memory.');
+    await fireEvent.input(await findByRole('searchbox', { name: 'Search memories' }), {
+      target: { value: 'known' },
+    });
+
+    await findByTestId('agent-tab-stale');
+    expect(await findByRole('searchbox', { name: 'Search memories' })).not.toBeNull();
+  });
+
+  test('names bureau.memory:read when the first Memory read is forbidden', async () => {
+    landAt('/agents/researcher/memory');
+    serve({
+      'bureau.memory.list': () => {
+        throw new StubFault('Forbidden', 403, 'No.');
+      },
+    });
+    const { findByTestId } = mount();
+
+    const failed = await findByTestId('agent-tab-failed');
+    expect(failed.textContent).toContain('bureau.memory:read');
   });
 });
 
@@ -510,7 +655,7 @@ describe('the versions of an agent', () => {
     ['a file that changed', faults.stale('hash-2')],
     ['a definition that no longer loads', faults.unprocessable('The model is gone.')],
   ] as const) {
-    test(`says why a restore failed: ${name}`, async () => {
+    test(`keeps the confirmation and retries after a restore fails: ${name}`, async () => {
       landAt('/agents/researcher/settings');
       const version = (revision: number) => ({
         revision,
@@ -522,22 +667,35 @@ describe('the versions of an agent', () => {
         referenceDigests: null,
         changedKeys: ['model'],
       });
-      serve({
-        'bureau.agents.versions.list': () => ({ versions: [version(2), version(1)] }),
+      const served = serve({
+        'bureau.agents.versions.list': () => ({ versions: [version(4), version(3)] }),
         'bureau.agents.versions.restore': () => {
           throw fault;
         },
       });
-      const { findByRole, container } = mount();
+      const { findByRole } = mount();
 
-      await fireEvent.click(await findByRole('button', { name: 'Restore Version 1' }));
-      const dialog = await findByRole('dialog', { name: 'Restore Version 1?' });
-      await fireEvent.click(within(dialog).getByRole('button', { name: 'Restore Version 1' }));
+      await fireEvent.click(await findByRole('button', { name: 'Restore Version 3' }));
+      const dialog = await findByRole('dialog', { name: 'Restore Version 3?' });
+      const controls = within(dialog);
+      const confirm = controls.getByRole('button', { name: 'Restore Version 3' });
+      await fireEvent.click(confirm);
 
-      await waitFor(() => expect(container.querySelector('[role="alert"]') !== null).toBe(true));
-      await fireEvent.click(await findByRole('button', { name: /dismiss/i }));
+      await controls.findByText('Couldn’t restore.');
+      const failure = controls.getByRole('alert');
+      expect(failure.querySelector('[data-cinder-variant="danger"]')).not.toBeNull();
+      expect(failure.textContent).toContain(
+        name === 'a file that changed'
+          ? 'This agent changed after the page loaded.'
+          : 'Nothing changed; Version 4 is still current.',
+      );
+      expect(controls.queryByRole('button', { name: 'Try again' })).toBeNull();
+      await waitFor(() => expect(confirm).toBeEnabled());
+      await fireEvent.click(confirm);
       await waitFor(() =>
-        expect(container.querySelector('[role="alert"]')?.outerHTML ?? null).toBeNull(),
+        expect(
+          served.calls.filter((call) => call.method === 'bureau.agents.versions.restore'),
+        ).toHaveLength(2),
       );
     });
   }

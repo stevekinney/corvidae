@@ -38,6 +38,38 @@ function idsIn(container: Element): string[] {
 }
 
 describe('Select', () => {
+  test('marks a quiet filled boundary on native and listbox presentations', () => {
+    const native = render(Select, {
+      props: {
+        id: 'quiet-native-select',
+        value: 'one',
+        options: [{ value: 'one', label: 'One' }],
+        appearance: 'filled',
+        quietBorder: true,
+      },
+    });
+    expect(native.container.querySelector('select')?.hasAttribute('data-cinder-quiet-border')).toBe(
+      true,
+    );
+    native.unmount();
+
+    const listbox = render(Select, {
+      props: {
+        id: 'quiet-listbox-select',
+        value: 'one',
+        options: [{ value: 'one', label: 'One' }],
+        presentation: 'listbox',
+        appearance: 'filled',
+        quietBorder: true,
+      },
+    });
+    expect(
+      listbox.container
+        .querySelector('[role="combobox"]')
+        ?.hasAttribute('data-cinder-quiet-border'),
+    ).toBe(true);
+  });
+
   test('compact listbox touch targets use the painted height and extend their hit area', () => {
     const css = readSelectStyles();
     expect(css).toMatch(

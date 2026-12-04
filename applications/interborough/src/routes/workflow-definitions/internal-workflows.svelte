@@ -13,18 +13,18 @@
   import { EmptyState, ErrorState, Link, PageHeader, Skeleton, Table } from '@lostgradient/cinder';
   import { createQuery } from '@tanstack/svelte-query';
 
-  import { RETRY_LABEL } from '../../app/copy/views.ts';
-  import { WORKFLOW_COPY } from '../../app/copy/workflows.ts';
-  import { getClient } from '../../lib/client.ts';
-  import { faultErrorStateAdvice } from '../../lib/faults.ts';
-  import { queryKeys } from '../../lib/query.ts';
-  import { router } from '../../lib/router.svelte.ts';
+  import { RETRY_LABEL } from '~/src/application/copy/views.ts';
+  import { WORKFLOW_COPY } from '~/src/application/copy/workflows.ts';
+  import { getClient } from '~/src/lib/client.ts';
+  import { faultErrorStateAdvice } from '~/src/lib/faults.ts';
+  import { queryKeys } from '~/src/lib/query.ts';
+  import { router } from '~/src/lib/router.svelte.ts';
   import {
     CATALOG_STALE_TIME_MS,
     loadCatalog,
     loadInternalActivity,
-  } from '../../lib/workflow-catalog.ts';
-  import { workflowRunsPath } from '../../lib/workflow-type-paths.ts';
+  } from '~/src/lib/workflow-catalog.ts';
+  import { workflowRunsPath } from '~/src/lib/workflow-type-paths.ts';
   import { internalCells, internalWords, sortInternalRows } from './workflow-presentation.ts';
 
   const client = getClient();
@@ -59,14 +59,6 @@
     void activity.dataUpdatedAt;
     return Date.now();
   });
-
-  function go(event: MouseEvent, path: string): void {
-    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) {
-      return;
-    }
-    event.preventDefault();
-    router.navigate(path);
-  }
 </script>
 
 <section class="ib-workflows ib-records" aria-label={copy.title} data-page="internal-workflows">
@@ -105,10 +97,12 @@
       </colgroup>
       <Table.Header>
         <Table.Row>
-          <Table.HeaderCell>{copy.columns.workflow}</Table.HeaderCell>
-          <Table.HeaderCell>{copy.columns.description}</Table.HeaderCell>
-          <Table.HeaderCell>{copy.columns.runs}</Table.HeaderCell>
-          <Table.HeaderCell>{copy.columns.lastRun}</Table.HeaderCell>
+          <Table.HeaderCell label={copy.columns.workflow}>{copy.columns.workflow}</Table.HeaderCell>
+          <Table.HeaderCell label={copy.columns.description}
+            >{copy.columns.description}</Table.HeaderCell
+          >
+          <Table.HeaderCell label={copy.columns.runs}>{copy.columns.runs}</Table.HeaderCell>
+          <Table.HeaderCell label={copy.columns.lastRun}>{copy.columns.lastRun}</Table.HeaderCell>
         </Table.Row>
       </Table.Header>
       <Table.Body>
@@ -117,10 +111,7 @@
           {@const cells = internalCells(activity.data?.get(row.name), now)}
           <Table.Row data-workflow={row.name} data-engine>
             <Table.Cell as="th" class="ib-records__wrap ib-records__row-name">
-              <Link
-                href={router.href(workflowRunsPath(row.name))}
-                onclick={(event) => go(event, workflowRunsPath(row.name))}>{words.title}</Link
-              >
+              <Link href={router.href(workflowRunsPath(row.name))}>{words.title}</Link>
               {#snippet detail()}
                 <code
                   class="ib-identifier ib-workflows__code-name"

@@ -42,14 +42,14 @@
     Table,
   } from '@lostgradient/cinder';
 
-  import { AGENT_PAGE_COPY } from '../../app/copy/agents.ts';
-  import { CAPABILITIES_COPY } from '../../app/copy/capabilities.ts';
-  import { SOURCE_TOOL_APPROVALS, type SourceToolApproval } from '../../lib/host-tool-sources.ts';
+  import { AGENT_PAGE_COPY } from '~/src/application/copy/agents.ts';
+  import { CAPABILITIES_COPY } from '~/src/application/copy/capabilities.ts';
+  import { SOURCE_TOOL_APPROVALS, type SourceToolApproval } from '~/src/lib/host-tool-sources.ts';
   import {
     chosenToolCount,
     type ToolChoice,
     type ToolSourceFormKind,
-  } from '../../lib/tool-source-form.ts';
+  } from '~/src/lib/tool-source-form.ts';
   import {
     riskLabel,
     sourceToolHeading,
@@ -216,10 +216,10 @@
         <Table caption={copy.caption(sourceName)} density="comfortable">
           <Table.Header>
             <Table.Row>
-              <Table.HeaderCell>{copy.columns.on}</Table.HeaderCell>
-              <Table.HeaderCell>{copy.columns.tool}</Table.HeaderCell>
-              <Table.HeaderCell>{copy.columns.risk}</Table.HeaderCell>
-              <Table.HeaderCell>{copy.columns.asks}</Table.HeaderCell>
+              <Table.HeaderCell label={copy.columns.on}>{copy.columns.on}</Table.HeaderCell>
+              <Table.HeaderCell label={copy.columns.tool}>{copy.columns.tool}</Table.HeaderCell>
+              <Table.HeaderCell label={copy.columns.risk}>{copy.columns.risk}</Table.HeaderCell>
+              <Table.HeaderCell label={copy.columns.asks}>{copy.columns.asks}</Table.HeaderCell>
             </Table.Row>
           </Table.Header>
           <Table.Body>

@@ -12,13 +12,13 @@
   import { useQueryClient } from '@tanstack/svelte-query';
   import { onDestroy } from 'svelte';
 
-  import { CAPABILITIES_COPY } from '../../app/copy/capabilities.ts';
-  import RestartConfirmDialog from '../../app/restart/restart-confirm-dialog.svelte';
-  import RestartDialog from '../../app/restart/restart-dialog.svelte';
-  import { showToast } from '../../app/toast-host.svelte';
-  import { queryKeys } from '../../lib/query.ts';
-  import { router } from '../../lib/router.svelte.ts';
-  import { RestartFlow } from '../settings/plugins/restart-flow.svelte.ts';
+  import { CAPABILITIES_COPY } from '~/src/application/copy/capabilities.ts';
+  import RestartConfirmDialog from '~/src/application/restart/restart-confirm-dialog.svelte';
+  import RestartDialog from '~/src/application/restart/restart-dialog.svelte';
+  import { showToast } from '~/src/application/toast-host.svelte';
+  import { queryKeys } from '~/src/lib/query.ts';
+  import { router } from '~/src/lib/router.svelte.ts';
+  import { RestartFlow } from '~/src/application/restart/restart-flow.svelte.ts';
   import { lostToolWarning, type LostCause } from './capability-presentation.ts';
 
   interface Props {
@@ -53,14 +53,6 @@
       : '/capabilities',
   );
 
-  function reconnect(event: MouseEvent): void {
-    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) {
-      return;
-    }
-    event.preventDefault();
-    router.navigate(sourcePath);
-  }
-
   function enable(): void {
     if (cause.kind !== 'plugin') return;
     void restart.run([{ name: cause.name, enabled: true }], false, { changes: [cause.title] });
@@ -75,7 +67,6 @@
         variant="secondary"
         size="sm"
         href={router.href(sourcePath)}
-        onclick={reconnect}
         data-testid="tool-lost-reconnect"
         label={copy.reconnect}
       />

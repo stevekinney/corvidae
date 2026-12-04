@@ -1,5 +1,5 @@
 {
-  "$schema": "../../../../../internal/component-tooling/src/schemas/examples.schema.json",
+  "$schema": "../../../../../packages/component-tooling/src/schemas/examples.schema.json",
   "component": "button",
   "import": "@lostgradient/cinder",
   "examples": [
@@ -45,6 +45,12 @@
       "title": "Button sizes",
       "description": "xs, sm, md, and lg sizes, on the shared 24/28/32/40px control height scale. Use md for inline actions and keep lg for a page-level primary action.",
       "code": "<script lang=\"ts\">\n  import { Button } from '@lostgradient/cinder';\n</script>\n\n<div class=\"example-preview-row\">\n  <Button size=\"xs\" label=\"Extra Small\" />\n  <Button size=\"sm\" label=\"Small\" />\n  <Button size=\"md\" label=\"Medium\" />\n  <Button size=\"lg\" label=\"Large\" />\n</div>\n"
+    },
+    {
+      "id": "touch-face",
+      "title": "Touch-sized button face",
+      "description": "Set touchFace to make the visible button at least 44px tall and wide on coarse pointers. Both faces use the same size on fine pointers.",
+      "code": "<script lang=\"ts\">\n  import { Button } from '@lostgradient/cinder';\n</script>\n\n<div class=\"example-preview-row\">\n  <Button size=\"sm\" variant=\"secondary\" label=\"Read details\" touchFace />\n  <Button size=\"sm\" variant=\"secondary\" label=\"Read history\" />\n</div>\n"
     },
     {
       "id": "soft",

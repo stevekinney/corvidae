@@ -51,7 +51,7 @@ export type PagePayload = {
   params: Record<string, RouteParameterValue>;
   status: number;
   error: PublicError | null;
-  redirect?: string;
+  redirect?: string | undefined;
   form?: Data | null;
   prerendered?: true;
   options: { ssr: boolean; csr: boolean };
@@ -93,7 +93,7 @@ export type RuntimeRegistry = {
   manifest: ClientRouteManifest;
 };
 export type RenderNode = Branch & {
-  component?: Component<Record<string, unknown>>;
+  component?: Component<Record<string, unknown>> | undefined;
   data: Data;
 };
 export type UniversalResult = { key: string; data: Data; uses: Uses };
@@ -117,8 +117,27 @@ export type SnapshotRegistration<Value> = {
   capture: () => Value;
   restore: (value: Value) => void;
 };
+// Declared here, not beside the server's action runner: a browser type check that reads the
+// navigation protocol must not pull the server sources into its program.
+export type ActionData = Record<string, unknown> | undefined;
+/** The outcome of one action submission. */
+export type ActionResult =
+  | { type: "failure"; status: number; data: ActionData }
+  | { type: "success"; status: number; data: ActionData };
+/** What a page may ask of one enhanced form. */
+export type FormEnhancementOptions = {
+  /** Keep the field values after a successful submission with `false`. Defaults to `true`. */
+  reset?: boolean;
+  /** Receive the result of each submission the page committed, after any reset. */
+  onResult?: (result: ActionResult) => void;
+  /** Receive the failure of a submission that produced no result. */
+  onError?: (error: unknown) => void;
+};
 export type NavigationProtocol = {
-  enhance(form: HTMLFormElement): { destroy(): void };
+  enhance(
+    form: HTMLFormElement,
+    options?: FormEnhancementOptions,
+  ): { destroy(): void };
   goto(
     url: string | URL,
     options?: {
@@ -130,6 +149,8 @@ export type NavigationProtocol = {
       keepView?: boolean;
       /** Update the URL and history state without replacing the rendered branch. */
       shallow?: boolean;
+      /** Skip this navigation while an earlier document navigation is still pending. */
+      onlyIfIdle?: boolean;
       /** State associated with the history entry. */
       state?: Record<string, unknown>;
     },
@@ -148,15 +169,17 @@ export type ResolvedPage = {
 export type ApplicationState = {
   page: ResolvedPage;
   /** The identity used to recreate only the leaf page component. */
-  pageKey?: string;
+  pageKey?: string | undefined;
   /** The URL and route that a shallow navigation targets, when active. */
-  shallow?: {
-    url: URL;
-    params: Record<string, RouteParameterValue>;
-    routeId: string | null;
-  };
+  shallow?:
+    | {
+        url: URL;
+        params: Record<string, RouteParameterValue>;
+        routeId: string | null;
+      }
+    | undefined;
   state: Record<string, unknown>;
-  onError?: (error: unknown, index: number) => void;
+  onError?: ((error: unknown, index: number) => void) | undefined;
   navigation?: NavigationProtocol;
   registerNavigationHook?: <Stage extends keyof NavigationHooks>(
     stage: Stage,

@@ -10,13 +10,13 @@ import { cleanup, fireEvent, render, waitFor, within } from '@testing-library/sv
 import { afterEach, describe, expect, jest, test } from 'bun:test';
 import { flushSync } from 'svelte';
 
-import { AGENTS_COPY } from '../../app/copy/agents.ts';
-import { VIEW_COPY } from '../../app/copy/view-pages.ts';
-import { StubFault } from '../../lib/bureau-stub.test-support.ts';
-import { installFetchImplementation } from '../../lib/live-source/fetch.test-support.ts';
-import { createQueryClient, queryKeys } from '../../lib/query.ts';
-import { AGENT, bureau, landAt } from '../chat/pages.test-support.ts';
-import QueryPage from '../chat/query-page.test-harness.svelte';
+import { AGENTS_COPY } from '~/src/application/copy/agents.ts';
+import { VIEW_COPY } from '~/src/application/copy/view-pages.ts';
+import { StubFault } from '~/src/lib/bureau-stub.test-support.ts';
+import { installFetchImplementation } from '~/src/lib/live-source/fetch.test-support.ts';
+import QueryPage from '~/src/lib/query-page.test-harness.svelte';
+import { createQueryClient, queryKeys } from '~/src/lib/query.ts';
+import { AGENT, bureau, landAt } from '~/src/lib/route-component.test-support.ts';
 import AgentList from './agent-list.svelte';
 
 let restore: (() => void) | undefined;
@@ -53,7 +53,7 @@ describe('the Agents list while it loads', () => {
     return rendered;
   }
 
-  test('draws the header at once and nothing for the read until 300 ms, then four placeholder rows', () => {
+  test('draws the header at once and nothing for the read until 300 ms, then Status controls and four placeholder rows', () => {
     jest.useFakeTimers();
     const { container } = openHanging();
 
@@ -65,6 +65,11 @@ describe('the Agents list while it loads', () => {
 
     advance(1);
     expect(container.querySelectorAll('.cinder-skeleton-row')).toHaveLength(4);
+    expect(container.querySelectorAll('[data-cinder-count-pending]')).toHaveLength(2);
+    expect(within(container).getByRole('radio', { name: /^All\s*,\s*loading/ })).not.toBeNull();
+    expect(
+      within(container).getByRole('radio', { name: /^Available\s*,\s*loading/ }),
+    ).not.toBeNull();
     expectHeader(container);
     // No segments, no cards and no empty state are drawn before the agents are known.
     expect(container.querySelector('[data-testid="agents-available"]')).toBeNull();
@@ -157,6 +162,23 @@ describe('the Agents list when a refresh fails over a list already read', () => 
 });
 
 describe('the Agents list, in the states of its board', () => {
+  test('marks Assistant and Echo as Built in when the sample list names the host agents without a plugin namespace', async () => {
+    const builtIns = [AGENT, { ...AGENT, name: 'echo', displayName: 'Echo' }];
+    restore = bureau({
+      'bureau.agents.list': () => ({ agents: builtIns }),
+      'bureau.contexts.list': () => ({ contexts: [], nextOffset: null }),
+    }).restore;
+    landAt('/agents');
+    const { container, findByRole } = mount();
+
+    for (const agent of builtIns) {
+      await findByRole('link', { name: new RegExp(`^${agent.displayName}`) });
+      const row = container.querySelector(`[data-agent="${agent.name}"]`);
+      expect(row?.querySelector('[data-testid="agent-built-in"]')?.textContent).toBe('Built in');
+    }
+    expect(container.querySelector('[data-agent^="demo:"]')).toBeNull();
+  });
+
   test('has no filter row when no agent exists, and New agent leads the state’s buttons', async () => {
     restore = bureau({
       'bureau.agents.list': () => ({ agents: [] }),

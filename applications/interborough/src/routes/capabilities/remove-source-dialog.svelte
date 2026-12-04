@@ -8,17 +8,17 @@
   import { Alert, Button, Modal, Skeleton } from '@lostgradient/cinder';
   import { createMutation, createQuery, useQueryClient } from '@tanstack/svelte-query';
 
-  import { CAPABILITIES_COPY } from '../../app/copy/capabilities.ts';
-  import { showFault, showToast } from '../../app/toast-host.svelte';
+  import { CAPABILITIES_COPY } from '~/src/application/copy/capabilities.ts';
+  import { showFault, showToast } from '~/src/application/toast-host.svelte';
   import {
     HostToolSourceError,
     previewToolSourceRemoval,
     removeToolSource,
     toolSourceFaultTreatment,
-  } from '../../lib/host-tool-sources.ts';
-  import { agentPath } from '../../lib/agent-paths.ts';
-  import { queryKeys } from '../../lib/query.ts';
-  import { router } from '../../lib/router.svelte.ts';
+  } from '~/src/lib/host-tool-sources.ts';
+  import { agentPath } from '~/src/lib/agent-paths.ts';
+  import { queryKeys } from '~/src/lib/query.ts';
+  import { router } from '~/src/lib/router.svelte.ts';
 
   interface Props {
     /** The source the question is about. */
@@ -102,12 +102,16 @@
                 <a
                   href={router.href(agentPath(agent.id))}
                   onclick={(event) => {
-                    if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) {
+                    if (
+                      event.metaKey ||
+                      event.ctrlKey ||
+                      event.shiftKey ||
+                      event.altKey ||
+                      event.button !== 0
+                    ) {
                       return;
                     }
-                    event.preventDefault();
                     onClose();
-                    router.navigate(agentPath(agent.id));
                   }}>{agent.name}</a
                 >
                 <span class="ib-capability__identifier"

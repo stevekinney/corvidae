@@ -395,6 +395,9 @@
     /* One frame groups the dock without turning its coarse 52px choices into nested cards. */
     border: 1px solid var(--cinder-border);
     border-radius: var(--cinder-radius-lg);
+    /* The frame has its own inner inset: the question, the step tag, the choices and the actions
+     * stand one space-3 in from its border, not on the border and the rounded corners (P3). */
+    padding: var(--cinder-space-3);
     max-block-size: min(100%, 80dvh);
   }
 

@@ -8,7 +8,7 @@ import {
   createS3ObjectOperations,
   createSigV4Presigner,
   type S3ObjectStoreOperations,
-} from '@lostgradient/object-store';
+} from '@lostgradient/hoard';
 
 const ACCESS_KEY_ID = 'AKIACORVIDAEEXAMPLE';
 const SECRET_ACCESS_KEY = 'secret-access-key-for-the-test-only';

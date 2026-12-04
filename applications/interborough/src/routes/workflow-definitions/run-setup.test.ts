@@ -12,11 +12,11 @@ import { cleanup, fireEvent, render, waitFor } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { Window } from 'happy-dom';
 
-import { breadcrumbTrail } from '../../app/breadcrumbs.svelte.ts';
-import { WORKFLOW_COPY } from '../../app/copy/workflows.ts';
-import { StubFault } from '../../lib/bureau-stub.test-support.ts';
-import { router } from '../../lib/router.svelte.ts';
-import { AUTHORIZATION_SCOPES, type AuthorizationScope } from '../../lib/scopes.svelte.ts';
+import { breadcrumbTrail } from '~/src/application/breadcrumbs.svelte.ts';
+import { WORKFLOW_COPY } from '~/src/application/copy/workflows.ts';
+import { StubFault } from '~/src/lib/bureau-stub.test-support.ts';
+import { router } from '~/src/lib/router.svelte.ts';
+import { AUTHORIZATION_SCOPES, type AuthorizationScope } from '~/src/lib/scopes.svelte.ts';
 import {
   codeDefinition,
   emptyWorld,
@@ -28,10 +28,12 @@ import {
   workflowFaults,
   type WorkflowStub,
   type World,
-} from '../../lib/workflow-world.test-support.ts';
+} from '~/src/lib/workflow-world.test-support.ts';
 import Harness from './area-harness.test-harness.svelte';
 
 const COPY = WORKFLOW_COPY.runSetup;
+const SCHEDULE_CLEARED_SINCE =
+  'Cleared for the schedule: a fixed date would re-collect the same changes on every run.';
 
 let stub: WorkflowStub | undefined;
 
@@ -61,17 +63,20 @@ const LIST_SCHEMA = { type: 'array', items: { type: 'integer' } };
 /** An object schema that names no field, which the form cannot draw either. */
 const FREE_OBJECT_SCHEMA = { type: 'object' };
 
-/** The input of the sample world's Release notes: a required branch and an optional date. */
+/** The title-less input schema of the shipped Release notes sample: a branch and optional date. */
 const RELEASE_SCHEMA = {
   type: 'object',
   properties: {
     branch: {
       type: 'string',
-      title: 'Branch',
       description: 'The branch to release from.',
-      examples: ['such as main'],
     },
-    since: { type: 'string', title: 'Since', format: 'date' },
+    since: {
+      type: 'string',
+      format: 'date',
+      description:
+        'Only include changes merged after this date. Leave empty to start from the last release.',
+    },
   },
   required: ['branch'],
 };
@@ -299,6 +304,16 @@ describe('starting now', () => {
         { type: 'order-processing', input: { topic: 'refund' } },
       ]),
     );
+    expect(stub?.callsTo('weft.workflows.start')).toEqual([
+      {
+        method: 'weft.workflows.start',
+        params: {
+          type: 'order-processing',
+          input: { topic: 'refund' },
+          idempotencyKey: expect.any(String),
+        },
+      },
+    ]);
     expect(stub?.callsTo('bureau.workflows.start')).toEqual([]);
     await waitFor(() =>
       expect(router.pathname).toBe('/workflows/order-processing/runs/engine-run-1'),
@@ -491,13 +506,13 @@ describe('JSON input under a declared schema the form cannot draw', () => {
   test('refuses input the schema rejects, names where, and starts nothing', async () => {
     const view = await typeJson('/workflows/list-input/run', '[1, "two"]');
     expect(await view.findByText(/^1: /)).not.toBeNull();
-    expect(stub?.callsTo('POST /workflows')).toEqual([]);
+    expect(stub?.callsTo('weft.workflows.start')).toEqual([]);
     expect(router.pathname).toBe('/workflows/list-input/run');
   });
 
   test('starts input the schema accepts', async () => {
     await typeJson('/workflows/list-input/run', '[1, 2]');
-    await waitFor(() => expect(stub?.callsTo('POST /workflows')).toHaveLength(1));
+    await waitFor(() => expect(stub?.callsTo('weft.workflows.start')).toHaveLength(1));
   });
 });
 
@@ -536,7 +551,7 @@ describe('a start that fails', () => {
 
   test('puts the engine’s failure to start a code-defined type in a banner, and keeps the input', async () => {
     const { container, findByText } = open('/workflows/order-processing/run');
-    stub?.on('POST /workflows', () => {
+    stub?.on('weft.workflows.start', () => {
       throw new Error('The engine is not accepting work.');
     });
     const root = await ready(container);
@@ -615,7 +630,7 @@ describe('a start whose answer is lost', () => {
   test('reuses one idempotency key when Start run retries a code workflow after a lost answer', async () => {
     const { container, findByText } = open('/workflows/order-processing/run');
     const requests: Array<Record<string, unknown>> = [];
-    stub?.on('POST /workflows', (params) => {
+    stub?.on('weft.workflows.start', (params) => {
       requests.push({ ...params });
       if (requests.length === 1) throw new TypeError('Failed to fetch');
       return { id: 'engine-run-replayed' };
@@ -636,7 +651,7 @@ describe('a start whose answer is lost', () => {
 
   test('says the run may have started, links to the runs, and keeps the input', async () => {
     const { container, findByText, findByRole } = open('/workflows/order-processing/run');
-    stub?.on('POST /workflows', () => {
+    stub?.on('weft.workflows.start', () => {
       throw new TypeError('Failed to fetch');
     });
     const root = await ready(container);
@@ -1001,7 +1016,7 @@ describe('the design of the page', () => {
     expect(root.textContent).toContain(COPY.inputDescription);
     expect(view.getByRole('button', { name: COPY.editAsJson })).toBeTruthy();
     expect(field(root, 'Branch').required).toBe(true);
-    expect(field(root, 'Branch').placeholder).toBe('such as main');
+    expect(field(root, 'Branch').placeholder).toBe('');
     expect(root.textContent).toContain('The branch to release from.');
     expect(summaryText(root)).toBe(COPY.summaryNow());
   });
@@ -1246,6 +1261,41 @@ describe('On a schedule, for a file', () => {
         /^Creates a schedule that runs Release notes on main, from the last release, every day at 9:00 AM /,
       ),
     );
+  });
+
+  test('clears Release notes’ optional fixed date before it creates a repeating schedule', async () => {
+    const workflow = 'release-notes-scheduled';
+    const view = open(`/workflows/${workflow}/run`, {
+      files: [
+        readyFile(workflow, {
+          title: 'Release notes',
+          description: 'Collects merged changes into a draft.',
+          inputSchema: RELEASE_SCHEMA,
+          trigger: { kind: 'schedule', spec: '0 11 * * 5' },
+        }),
+      ],
+    });
+    const root = await ready(view.container);
+    await type(field(root, 'Branch'), 'main');
+    await type(field(root, 'Since'), '2026-10-23');
+    await fireEvent.click(
+      [...root.querySelectorAll<HTMLInputElement>('input[type="radio"]')].find(
+        (radio) => radio.value === 'schedule',
+      ) as HTMLElement,
+    );
+
+    await waitFor(() => expect(field(root, 'Since').value).toBe(''));
+    expect(root.textContent).toContain(SCHEDULE_CLEARED_SINCE);
+    expect(root.textContent).toContain(
+      'Only include changes merged after this date. Leave empty to start from the last release.',
+    );
+    await fireEvent.click(primary(root));
+
+    await waitFor(() => expect(stub?.callsTo('POST /schedules')).toHaveLength(1));
+    expect(stub?.callsTo('POST /schedules')[0]?.params).toMatchObject({
+      input: { branch: 'main' },
+    });
+    expect(stub?.callsTo('POST /schedules')[0]?.params['input']).not.toHaveProperty('since');
   });
 
   test('sends the name the person typed in its place', async () => {

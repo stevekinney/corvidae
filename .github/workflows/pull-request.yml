@@ -1,11 +1,26 @@
-# Advisory checks for pull requests (COR-2369). Nothing here is a required status check; the jobs
-# produce evidence for making CI the full tier. This is the quick tier, `bun run check`, split into
-# jobs, plus the browser suites (`browser-suites.yml`) when a change reaches them. The full tier runs
-# from `main.yml`.
+# No status check is required for main (.github/required-status-checks.json): this workflow is opt-in.
+# This is the quick tier: format, lint, type-check, affected application builds, and
+# affected in-process tests (`affected-tests.ts --fast-only`). The isolated lanes
+# (`*.slow.test.ts`, `*.integration.test.ts`) and the Playwright browser suites (`browser-suites.yml`)
+# run in the nightly `main.yml` run, not here (owner decision, 2026-11-29: every workspace is
+# pre-1.0, and pre-1.0 software runs its heavy and flaky suites nightly). The one exception: a
+# change under `scripts/chef/` also runs the root slow and integration tests it reaches
+# (`--isolated-chef`, owner decision, 2026-11-30). For a focused browser
+# spec while a change is in progress, dispatch `targeted-checks.yml` through `targeted-run.ts`.
+#
+# Opt-in (owner decision, 2026-11-29): the jobs run only while the pull request carries the `ci`
+# label, and never on open or push, because only label changes trigger the workflow. Add `ci` to
+# run them; remove and re-add it to run them again on a new head.
+#
+# The `fast-track` label, with `ci`, skips tests and builds and keeps format, the root lint and
+# type-check, and the affected workspaces' lint and type-check. Evidence aggregate records the
+# skipped jobs as not applicable. Any label change starts a run, with the labels the pull request
+# then has, that cancels the previous one.
 name: Pull request
 
 on:
   pull_request:
+    types: [labeled, unlabeled]
 
 permissions:
   contents: read
@@ -16,8 +31,6 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  # `--affected` and the test selection compare against the pull request's base branch.
-  TURBO_SCM_BASE: origin/${{ github.base_ref }}
   TURBO_TELEMETRY_DISABLED: '1'
   DO_NOT_TRACK: '1'
   # Vercel Remote Cache, shared with the owner's machine; empty (a fork), remote caching is off.
@@ -59,6 +72,7 @@ env:
 jobs:
   static:
     name: Format and root checks
+    if: ${{ contains(github.event.pull_request.labels.*.name, 'ci') }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -76,7 +90,7 @@ jobs:
       - uses: ./.github/actions/turbo-cache/restore
         with:
           name: pr-static
-      - run: bun scripts/chef/ci-replay.ts run -- bun run format:check
+      - run: bun scripts/chef/ci-replay.ts run -- bun scripts/check-changed-format.ts
         env:
           CI_REPLAY_TOKEN: ${{ github.token }}
       - run: bun scripts/chef/ci-replay.ts run -- bun run lint:root
@@ -114,6 +128,7 @@ jobs:
 
   workspaces:
     name: Affected workspaces lint and type-check
+    if: ${{ contains(github.event.pull_request.labels.*.name, 'ci') }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -121,6 +136,10 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      - name: Pin the affected checks to the tested base
+        run: |
+          base="$(git rev-parse --verify HEAD^1)"
+          printf 'TURBO_SCM_BASE=%s\nCI_REPLAY_BASE=%s\n' "$base" "$base" >> "$GITHUB_ENV"
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: package.json
@@ -135,6 +154,11 @@ jobs:
       # runner has 4 vCPUs and 16 GB (public repositories). The root `turbo.json` caps at 34%, one
       # task here, for the shared 12-core development host.
       - run: bun scripts/chef/ci-replay.ts run -- bunx turbo run lint typecheck --affected --continue --concurrency=4
+        env:
+          CI_REPLAY_TOKEN: ${{ github.token }}
+      - name: Build affected applications
+        if: ${{ !contains(github.event.pull_request.labels.*.name, 'fast-track') }}
+        run: bun scripts/chef/ci-replay.ts run -- bunx turbo run build --affected --concurrency=2
         env:
           CI_REPLAY_TOKEN: ${{ github.token }}
       - name: Retain first-failure replay record
@@ -164,6 +188,7 @@ jobs:
 
   tests:
     name: Affected fast-lane tests
+    if: ${{ contains(github.event.pull_request.labels.*.name, 'ci') && !contains(github.event.pull_request.labels.*.name, 'fast-track') }}
     outputs:
       junit_artifact: ${{ steps.junit.outputs.artifact-id }}
     runs-on: ubuntu-latest
@@ -175,6 +200,10 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      - name: Pin the affected checks to the tested base
+        run: |
+          base="$(git rev-parse --verify HEAD^1)"
+          printf 'TURBO_SCM_BASE=%s\nCI_REPLAY_BASE=%s\n' "$base" "$base" >> "$GITHUB_ENV"
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: package.json
@@ -185,7 +214,8 @@ jobs:
       - uses: ./.github/actions/turbo-cache/restore
         with:
           name: pr-tests
-      # A change that reaches the root workspace runs `test:browser-fixtures`, which needs Chromium.
+      # A change that reaches the root workspace runs `test:browser-fixtures`, the fixture tooling's
+      # in-process tests, which need Chromium installed.
       - run: bun scripts/chef/ci-replay.ts run -- bunx playwright install --with-deps chromium
         env:
           CI_REPLAY_TOKEN: ${{ github.token }}
@@ -199,11 +229,15 @@ jobs:
       - run: bun scripts/chef/ci-replay.ts run -- bash scripts/chef/prepare-postgres-path.sh
         env:
           CI_REPLAY_TOKEN: ${{ github.token }}
+      # `--fast-only`: the isolated lanes stay out even when the change edits one of their files;
+      # they run nightly. `--isolated-chef` is the one exception (owner decision, 2026-11-30): a
+      # change under `scripts/chef/` also runs the root slow and integration tests it reaches,
+      # because Chef's delivery rules are enforced only there (#1435 broke the `deliver` test
+      # and merged untested). Review in a month: drop it if it has caught nothing.
       - name: Run affected tests
         env:
-          TEST_LANES: ${{ vars.PAUSE_AUTOMATIC_SLOW_TESTS == 'true' && '--fast-only' || '--isolated' }}
           CI_REPLAY_TOKEN: ${{ github.token }}
-        run: bun scripts/chef/ci-replay.ts run -- bun scripts/affected-tests.ts run "$TEST_LANES" --base "$TURBO_SCM_BASE"
+        run: bun scripts/chef/ci-replay.ts run -- bun scripts/affected-tests.ts run --fast-only --isolated-chef --base "$TURBO_SCM_BASE"
       - name: Retain first-failure replay record
         id: replay
         if: ${{ failure() }}
@@ -233,9 +267,8 @@ jobs:
             components/*/test-output/junit/*.xml
             packages/*/test-output/junit/*.xml
             testing/*/test-output/junit/*.xml
-            internal/*/test-output/junit/*.xml
+            configuration/*/test-output/junit/*.xml
             plugins/*/test-output/junit/*.xml
-            scripts/browser-fixtures/test-output/junit/*.xml
           if-no-files-found: warn
       - uses: ./.github/actions/turbo-cache/save
         if: ${{ !cancelled() }}
@@ -244,71 +277,10 @@ jobs:
           prior_status: ${{ job.status }}
           replay_token: ${{ github.token }}
 
-  # The browser suites run only when the change reaches them, by the selection the `workspaces` job
-  # uses: Turborepo's affected packages, which include a workspace's dependents. Their own workflow
-  # sits in no workspace, so a change to it selects both by name.
-  browser-selection:
-    name: Browser suites selection
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    outputs:
-      fixtures: ${{ steps.select.outputs.fixtures }}
-      interborough: ${{ steps.select.outputs.interborough }}
-    steps:
-      - name: Report paused browser suites
-        if: ${{ vars.PAUSE_AUTOMATIC_SLOW_TESTS == 'true' }}
-        run: echo 'Automatic browser suites are paused. Use the Main workflow to run them manually.' >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        if: ${{ vars.PAUSE_AUTOMATIC_SLOW_TESTS != 'true' }}
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
-        if: ${{ vars.PAUSE_AUTOMATIC_SLOW_TESTS != 'true' }}
-        with:
-          bun-version-file: package.json
-      - run: bun scripts/chef/ci-replay.ts run -- bun install --frozen-lockfile
-        env:
-          CI_REPLAY_TOKEN: ${{ github.token }}
-        if: ${{ vars.PAUSE_AUTOMATIC_SLOW_TESTS != 'true' }}
-      - id: select
-        if: ${{ vars.PAUSE_AUTOMATIC_SLOW_TESTS != 'true' }}
-        run: bun scripts/chef/ci-replay.ts run -- bash scripts/chef/select-browser-suites.sh
-        env:
-          CI_REPLAY_TOKEN: ${{ github.token }}
-      - name: Retain first-failure replay record
-        id: replay
-        if: ${{ failure() }}
-        env:
-          CI_REPLAY_TOKEN: ${{ github.token }}
-        run: |
-          if command -v bun >/dev/null && [ -f scripts/chef/ci-replay.ts ]; then
-            bun scripts/chef/ci-replay.ts finalize || { [ -f "$RUNNER_TEMP/ci-replay-record.json" ] || bash -c "$CI_REPLAY_FALLBACK"; }
-          else
-            bash -c "$CI_REPLAY_FALLBACK"
-          fi
-          bash -c "$CI_REPLAY_STAGE"
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: ${{ failure() && steps.replay.outcome == 'success' }}
-        with:
-          name: replay-browser-selection-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/ci-replay-artifact
-          if-no-files-found: error
-
-  browser:
-    name: Browser suites
-    needs: browser-selection
-    uses: ./.github/workflows/browser-suites.yml
-    # The called workflow reads TURBO_TOKEN for the remote cache.
-    secrets: inherit
-    with:
-      fixtures: ${{ needs.browser-selection.outputs.fixtures == 'true' }}
-      interborough: ${{ needs.browser-selection.outputs.interborough == 'true' }}
-
   evidence:
     name: Evidence aggregate
-    needs: [static, workspaces, tests, browser-selection, browser]
-    if: ${{ always() }}
+    needs: [static, workspaces, tests]
+    if: ${{ always() && contains(github.event.pull_request.labels.*.name, 'ci') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -327,19 +299,18 @@ jobs:
           artifact-ids: ${{ needs.tests.outputs.junit_artifact }}
           merge-multiple: true
           path: ci-evidence-tests
-      # A pull-request receipt names the PR head and base from the authenticated event payload;
-      # the checked revision remains the merge checkout and is never presented as the PR head.
+      # The first parent of the merge checkout is the base selected by the affected jobs.
       - name: Record pull-request checkout identity and planned job states
         id: receipt
         env:
           CI_REPLAY_TOKEN: ${{ github.token }}
           CI_EVIDENCE_NEEDS: ${{ toJSON(needs) }}
-          CI_EVIDENCE_NOT_APPLICABLE: ${{ needs.browser-selection.outputs.fixtures != 'true' && needs.browser-selection.outputs.interborough != 'true' && '["browser"]' || '[]' }}
-          CI_EVIDENCE_EXPECTED_JOBS: '["static","workspaces","tests","browser-selection","browser"]'
+          CI_EVIDENCE_NOT_APPLICABLE: ${{ contains(github.event.pull_request.labels.*.name, 'fast-track') && '["tests"]' || '[]' }}
+          CI_EVIDENCE_EXPECTED_JOBS: '["static","workspaces","tests"]'
           CI_EVIDENCE_TEST_REPORT_DIRECTORY: ci-evidence-tests
         run: bun scripts/chef/ci-replay.ts run -- bun scripts/chef/ci-evidence-workflow.ts ci-evidence-receipt.json
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: ${{ always() }}
+        if: ${{ steps.receipt.outcome == 'success' }}
         with:
           name: ci-evidence-receipt-${{ github.run_attempt }}
           path: ci-evidence-receipt.json

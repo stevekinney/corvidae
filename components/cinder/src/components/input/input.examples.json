@@ -1,12 +1,12 @@
 {
-  "$schema": "../../../../../internal/component-tooling/src/schemas/examples.schema.json",
+  "$schema": "../../../../../packages/component-tooling/src/schemas/examples.schema.json",
   "component": "input",
   "import": "@lostgradient/cinder",
   "examples": [
     {
       "id": "basic",
       "title": "Basic input",
-      "description": "Text input with label and bound value.",
+      "description": "Text input with a label, a bound value, and a 44px minimum height on touch. The input keeps this touch minimum when paired with an addon.",
       "code": "<script lang=\"ts\">\n  import { Input } from '@lostgradient/cinder';\n\n  let name = $state('');\n</script>\n\n<Input id=\"field\" bind:value={name} label=\"Full name\" placeholder=\"Jane Smith\" />\n{#if name}\n  <p style=\"margin-top: 0.5rem; color: var(--cinder-text-muted);\">Hello, {name}!</p>\n{/if}\n"
     },
     {

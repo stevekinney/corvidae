@@ -5,9 +5,9 @@
  */
 import { createQuery } from '@tanstack/svelte-query';
 
-import { listContributedProviders } from '../../../lib/bureau-plugin-kinds.ts';
-import { getPlugins } from '../../../lib/host-plugins.ts';
-import { queryKeys } from '../../../lib/query.ts';
+import { listContributedProviders } from '~/src/lib/bureau-plugin-kinds.ts';
+import { getPlugins } from '~/src/lib/host-plugins.ts';
+import { queryKeys } from '~/src/lib/query.ts';
 import { providerConfigurationSources, providerTitle } from './provider-configuration.ts';
 
 export function createProviderTitles() {

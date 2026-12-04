@@ -60,6 +60,11 @@ const RUNNER_NAME = 'run-tests.ts';
 const root = join(import.meta.dir, '..');
 const ALLOWLIST_PATH = join(root, 'scripts', 'test-duration-allowlist.json');
 const WORKSPACE_DIRECTORIES = [...workspaceParentDirectories];
+/**
+ * Workspaces whose lanes the root scripts run (`test:browser-fixtures`, `test:self:slow`) because
+ * the workspace has no `scripts` field of its own. The root workspace owns their test files.
+ */
+const ROOT_LANE_WORKSPACES = ['testing/browser-fixtures'];
 const SKIPPED_DIRECTORIES = new Set([
   'node_modules',
   'build',
@@ -127,13 +132,15 @@ export interface DurationFindings {
 /**
  * Judge measured tests against the allowlist. `coveredWorkspaces` limits the stale check to the
  * workspaces whose reports were read, so an entry is never called gone for a report that is absent.
- * `existingWorkspaces`, when given, makes an entry for a workspace that is no longer there stale.
+ * `existingWorkspaces`, when given, makes an entry for a workspace that is no longer there stale,
+ * and `testFileExists` likewise one whose test file is gone, whether or not a report was read.
  */
 export function judgeDurations(
   measured: readonly MeasuredTest[],
   allowlist: readonly string[],
   coveredWorkspaces: ReadonlySet<string>,
   existingWorkspaces?: ReadonlySet<string>,
+  testFileExists?: (workspace: string, file: string) => boolean,
 ): DurationFindings {
   const allowed = new Set(allowlist);
   const byKey = new Map(measured.map((test) => [test.key, test.milliseconds]));
@@ -147,6 +154,12 @@ export function judgeDurations(
     // One that exists but produced no report is left alone: its tests were not measured.
     if (existingWorkspaces !== undefined && !existingWorkspaces.has(workspace)) {
       stale.push({ key, reason: 'its workspace no longer exists' });
+      continue;
+    }
+    // Likewise a deleted or renamed test file, which a workspace without a report would hide.
+    const file = key.split(' :: ')[1]!;
+    if (testFileExists !== undefined && !testFileExists(workspace, file)) {
+      stale.push({ key, reason: 'its test file no longer exists' });
       continue;
     }
     if (!coveredWorkspaces.has(workspace)) continue;
@@ -170,7 +183,8 @@ function walkWorkspaces(): string[] {
     if (!existsSync(groupPath)) continue;
     for (const entry of readdirSync(groupPath, { withFileTypes: true })) {
       if (entry.isDirectory() && existsSync(join(groupPath, entry.name, 'package.json'))) {
-        workspaces.push(`${group}/${entry.name}`);
+        const workspace = `${group}/${entry.name}`;
+        if (!ROOT_LANE_WORKSPACES.includes(workspace)) workspaces.push(workspace);
       }
     }
   }
@@ -347,8 +361,20 @@ export function laneWiringProblems(): string[] {
       workspace === '.'
         ? new Set([...SKIPPED_DIRECTORIES, ...WORKSPACE_DIRECTORIES])
         : SKIPPED_DIRECTORIES;
-    const slowFiles = laneTestFiles(directory, SLOW_LANE_SUFFIX, skipped);
-    const integrationFiles = laneTestFiles(directory, INTEGRATION_LANE_SUFFIX, skipped);
+    const rootLaneFiles = (suffix: string) =>
+      workspace === '.'
+        ? ROOT_LANE_WORKSPACES.flatMap((owned) =>
+            laneTestFiles(join(root, owned), suffix, SKIPPED_DIRECTORIES),
+          )
+        : [];
+    const slowFiles = [
+      ...laneTestFiles(directory, SLOW_LANE_SUFFIX, skipped),
+      ...rootLaneFiles(SLOW_LANE_SUFFIX),
+    ];
+    const integrationFiles = [
+      ...laneTestFiles(directory, INTEGRATION_LANE_SUFFIX, skipped),
+      ...rootLaneFiles(INTEGRATION_LANE_SUFFIX),
+    ];
     problems.push(
       ...laneProblems(
         workspace,
@@ -455,6 +481,7 @@ function main(): number {
     allowlist,
     collected.coveredWorkspaces,
     collected.existingWorkspaces,
+    (workspace, file) => existsSync(join(root, workspace, file)),
   );
 
   if (mode === '--shrink') {

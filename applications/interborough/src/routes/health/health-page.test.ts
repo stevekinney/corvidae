@@ -8,36 +8,40 @@
  */
 import { waitUntil } from '@lostgradient/testing/wait-until';
 import { HttpClient } from '@lostgradient/weft';
+import type { QueryClient } from '@tanstack/svelte-query';
 import { cleanup, fireEvent, render, waitFor, within } from '@testing-library/svelte';
 import { afterEach, describe, expect, jest, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { flushSync } from 'svelte';
 
-import RouteOutletHarness from '../../app/shell/route-outlet.test-harness.svelte';
+import { ConnectionMonitor } from '~/src/application/connection.svelte.ts';
+import RouteOutletHarness from '~/src/application/shell/route-outlet.test-harness.svelte';
 import {
   installBureauStub,
   StubFault,
   type BureauStub,
-} from '../../lib/bureau-stub.test-support.ts';
-import { timesShowIn } from '../../lib/format/clock.ts';
-import { FleetEventSource } from '../../lib/live-source/fleet-event-source.svelte.ts';
-import { AUTHORIZATION_SCOPES } from '../../lib/scopes.svelte.ts';
+} from '~/src/lib/bureau-stub.test-support.ts';
+import { timesShowIn } from '~/src/lib/format/clock.ts';
+import { FleetEventSource } from '~/src/lib/live-source/fleet-event-source.svelte.ts';
+import { queryKeys } from '~/src/lib/query.ts';
+import { landAt } from '~/src/lib/route-component.test-support.ts';
+import { AUTHORIZATION_SCOPES } from '~/src/lib/scopes.svelte.ts';
 import {
   forbiddenVisibleText,
   PATH_ALLOWED_SELECTOR,
   visibleTextOutsideCopyControls,
-} from '../../lib/visible-text-rules.ts';
+} from '~/src/lib/visible-text-rules.ts';
 import {
   emptyWorld,
   installWorkflowWorld,
   runFixture,
   type WorkflowStub,
-} from '../../lib/workflow-world.test-support.ts';
-import { landAt } from '../chat/pages.test-support.ts';
+} from '~/src/lib/workflow-world.test-support.ts';
 import HealthCountsRow from './health-counts-row.svelte';
 
 let stub: BureauStub | undefined;
 let engine: WorkflowStub | undefined;
+const monitors: ConnectionMonitor[] = [];
 afterEach(() => {
   jest.useRealTimers();
   cleanup();
@@ -45,6 +49,7 @@ afterEach(() => {
   stub = undefined;
   engine?.restore();
   engine = undefined;
+  for (const monitor of monitors.splice(0)) monitor.dispose();
 });
 
 const AT = Date.now() - 60 * 60_000;
@@ -111,6 +116,8 @@ function open(
   path = '/health',
   handlers: Record<string, (params: Record<string, unknown>) => unknown> = {},
   passThrough = false,
+  onQueryClient?: (queryClient: QueryClient) => void,
+  connection?: ConnectionMonitor,
 ) {
   stub = installBureauStub(
     {
@@ -131,6 +138,8 @@ function open(
       client: new HttpClient({ baseUrl: 'http://localhost/api' }),
       scopes: AUTHORIZATION_SCOPES,
       fleetEvents: new FleetEventSource({ baseUrl: 'http://weft.test' }),
+      onQueryClient,
+      connection,
     },
   } as never);
 }
@@ -175,13 +184,80 @@ describe('the frame', () => {
       'Overview',
       'Runs',
       'Workers',
-      'Storage',
+      'Storage 1',
       'Audit log',
     ]);
     expect(view.getByRole('tab', { name: 'Runs' }).getAttribute('aria-selected')).toBe('true');
     for (const word of ['Diagnostics', 'Metrics', 'Alerts', 'Checks']) {
       expect(view.queryByRole('tab', { name: word })).toBeNull();
     }
+  });
+
+  test('attaches amber attention counts only to Workers and Storage', async () => {
+    const view = open('/health', {
+      'bureau.health.attention': () => ({
+        items: [
+          {
+            kind: 'worker-disconnected',
+            area: 'workers',
+            at: AT,
+            workerId: 'reports-worker',
+            workerName: 'Reports worker',
+            queue: 'reports',
+            waiting: 12,
+            failedForGood: 2,
+          },
+          ATTENTION.items[1],
+        ],
+        count: 2,
+        checks: [
+          { area: 'workers', count: 1 },
+          { area: 'storage', count: 1 },
+        ],
+      }),
+    });
+
+    await view.findByTestId('needs-attention');
+    await waitFor(() =>
+      expect(view.getByRole('tab', { name: 'Workers 1 needs attention' })).toBeVisible(),
+    );
+    expect(view.getByRole('tab', { name: 'Storage 1 needs attention' })).toBeVisible();
+    for (const label of ['Overview', 'Runs', 'Audit log']) {
+      expect(view.getByRole('tab', { name: label }).querySelector('.cinder-tab__count')).toBeNull();
+    }
+  });
+
+  test('keeps tab counts hidden after a denied attention query is followed by a network failure', async () => {
+    let queryClient: QueryClient | undefined;
+    const view = open('/health', {}, false, (client) => {
+      queryClient = client;
+    });
+    await view.findByTestId('needs-attention');
+    await waitFor(() =>
+      expect(view.getByRole('tab', { name: 'Storage 1 needs attention' })).toBeVisible(),
+    );
+
+    stub?.on('bureau.health.attention', () => {
+      throw new StubFault('Forbidden', 403, 'The caller may not read Health.');
+    });
+    await queryClient?.invalidateQueries({ queryKey: queryKeys.bureauAttention.list() });
+    await waitFor(() =>
+      expect(view.container.querySelectorAll('.cinder-tab__count')).toHaveLength(0),
+    );
+
+    stub?.on('bureau.health.attention', () => {
+      throw new StubFault('Internal', 500, 'The Bureau failed.');
+    });
+    await queryClient?.invalidateQueries({ queryKey: queryKeys.bureauAttention.list() });
+    await waitFor(() =>
+      expect(view.container.querySelectorAll('.cinder-tab__count')).toHaveLength(0),
+    );
+
+    await fireEvent.click(view.getByRole('tab', { name: 'Workers' }));
+    await waitFor(() => expect(window.location.pathname).toBe('/health/workers'));
+    await waitFor(() =>
+      expect(view.container.querySelectorAll('.cinder-tab__count')).toHaveLength(0),
+    );
   });
 
   test('has one Live indicator and no "Updated every" text', async () => {
@@ -311,16 +387,173 @@ describe('Needs attention', () => {
     expect(view.queryByTestId('needs-attention')).toBeNull();
   });
 
-  test('a list that could not be read says so and never claims all is well', async () => {
+  test('a first attention read failure replaces the Overview with the Health error and retries', async () => {
+    let reads = 0;
     const view = open('/health', {
       'bureau.health.attention': () => {
-        throw new StubFault('Internal', 500, 'The Bureau failed.');
+        reads += 1;
+        if (reads === 1) throw new StubFault('Internal', 500, 'The Bureau failed.');
+        return ALL_CLEAR;
+      },
+    });
+    const error = await view.findByRole('heading', { level: 2, name: 'Couldn’t load Health' });
+    expect(error.closest('.cinder-error-state')?.getAttribute('data-cinder-tone')).toBe('danger');
+    expect(view.getByText('Interborough didn’t answer. Nothing you did caused it.')).not.toBeNull();
+    expect(view.getByRole('heading', { level: 1, name: 'Health' })).not.toBeNull();
+    expect(view.getByTestId('storage-backend')).not.toBeNull();
+    expect(view.getAllByRole('tab')).toHaveLength(5);
+    expect(view.queryByTestId('needs-attention')).toBeNull();
+    expect(view.container.querySelector('.ib-health-overview')).toBeNull();
+    expect(view.container.querySelector('.cinder-banner')).toBeNull();
+
+    await fireEvent.click(view.getByRole('button', { name: 'Try again' }));
+    await view.findByTestId('needs-attention-clear');
+  });
+
+  test('a forbidden first attention read keeps the partial-access state instead of the Health error', async () => {
+    const view = open('/health', {
+      'bureau.health.attention': () => {
+        throw new StubFault('Forbidden', 403, 'The caller may not read Health.');
       },
     });
     const card = await view.findByTestId('needs-attention');
-    await waitFor(() => expect(card.textContent).toContain('Couldn’t read what needs attention'));
-    expect(card.textContent).not.toContain('Nothing needs attention');
-    expect(view.getByRole('button', { name: 'Try again' })).not.toBeNull();
+    await waitFor(() => expect(card.textContent).toContain('Not available to you'));
+    expect(view.queryByRole('heading', { name: 'Couldn’t load Health' })).toBeNull();
+    expect(view.getByRole('heading', { level: 1, name: 'Health' })).not.toBeNull();
+  });
+});
+
+describe('connection recovery', () => {
+  test('exhausts and resumes the connection monitor that drives retained Health data', async () => {
+    let probes = 0;
+    let recovered = false;
+    const connection = new ConnectionMonitor({
+      probe: async () => {
+        probes += 1;
+        if (!recovered) throw new TypeError('Failed to fetch');
+      },
+      probeDelayMs: () => 0,
+      now: () => Date.UTC(2026, 10, 2, 16, 44),
+    });
+    monitors.push(connection);
+
+    connection.reportUnreachable();
+    await waitUntil(() => connection.stopped, { message: 'Health retries to stop' });
+    expect(probes).toBe(8);
+    expect(connection.attempt).toBe(8);
+
+    recovered = true;
+    await connection.retryNow();
+    expect(probes).toBe(9);
+    expect(connection.unreachable).toBe(false);
+    expect(connection.stopped).toBe(false);
+  });
+
+  test('keeps the loaded Overview across transport refresh failures', async () => {
+    const connection = new ConnectionMonitor({
+      probe: async () => {},
+      probeDelayMs: () => 60_000,
+    });
+    monitors.push(connection);
+    let queryClient: QueryClient | undefined;
+    const view = open(
+      '/health',
+      {},
+      false,
+      (client) => {
+        queryClient = client;
+      },
+      connection,
+    );
+    const card = await view.findByTestId('needs-attention');
+    await waitFor(() => expect(card.querySelectorAll('li')).toHaveLength(3));
+    await waitFor(() => expect(view.container.querySelectorAll('[data-activity]')).toHaveLength(3));
+
+    stub?.on('bureau.health.attention', () => {
+      throw new StubFault('Internal', 500, 'The Bureau failed.');
+    });
+    stub?.on('bureau.audit.query', () => {
+      throw new StubFault('Internal', 500, 'The audit trail failed.');
+    });
+    connection.reportUnreachable();
+    await queryClient?.invalidateQueries({ queryKey: queryKeys.bureauAttention.list() });
+    await queryClient?.invalidateQueries({ queryKey: ['health', 'activity'] });
+    await waitFor(() => expect(stub?.callsTo('bureau.health.attention')).toHaveLength(2));
+    await waitFor(() => expect(stub?.callsTo('bureau.audit.query')).toHaveLength(2));
+
+    expect(card.querySelectorAll('li')).toHaveLength(3);
+    expect(card.textContent).not.toContain('Couldn’t read what needs attention');
+    expect(
+      view.getByTestId('health-counts').querySelector('[data-count="missed"]')?.textContent,
+    ).toContain('4');
+    expect(view.container.querySelectorAll('[data-activity]')).toHaveLength(3);
+    expect(view.container.textContent).not.toContain('Couldn’t read recent activity');
+  });
+
+  test('keeps previously denied attention hidden after a later transport failure', async () => {
+    let queryClient: QueryClient | undefined;
+    const view = open('/health', {}, false, (client) => {
+      queryClient = client;
+    });
+    const card = await view.findByTestId('needs-attention');
+    await waitFor(() => expect(card.querySelectorAll('li')).toHaveLength(3));
+    await waitFor(() => expect(view.container.querySelectorAll('[data-activity]')).toHaveLength(3));
+
+    stub?.on('bureau.health.attention', () => {
+      throw new StubFault('Forbidden', 403, 'The caller may not read Health.');
+    });
+    await queryClient?.invalidateQueries({ queryKey: queryKeys.bureauAttention.list() });
+    await waitFor(() => expect(card.textContent).toContain('Not available to you'));
+    expect(card.querySelectorAll('li')).toHaveLength(0);
+    await waitFor(() => expect(view.container.querySelectorAll('[data-activity]')).toHaveLength(0));
+
+    stub?.on('bureau.health.attention', () => {
+      throw new StubFault('Internal', 500, 'The Bureau failed.');
+    });
+    await queryClient?.invalidateQueries({ queryKey: queryKeys.bureauAttention.list() });
+    await waitFor(() => expect(stub?.callsTo('bureau.health.attention')).toHaveLength(3));
+
+    expect(card.textContent).toContain('Not available to you');
+    expect(card.querySelectorAll('li')).toHaveLength(0);
+    const missed = view.getByTestId('health-counts').querySelector('[data-count="missed"]');
+    expect(missed?.textContent).toContain('—');
+    expect(missed?.textContent).not.toContain('4');
+  });
+
+  test('keeps permitted activity readable when waiting reviews are denied', async () => {
+    let queryClient: QueryClient | undefined;
+    const view = open('/health', {}, false, (client) => {
+      queryClient = client;
+    });
+    await view.findByTestId('needs-attention');
+    await waitFor(() => expect(view.container.querySelectorAll('[data-activity]')).toHaveLength(3));
+
+    stub?.on('bureau.reviews.list', () => {
+      throw new StubFault('Forbidden', 403, 'The caller may not read reviews.');
+    });
+    await queryClient?.invalidateQueries({ queryKey: queryKeys.reviews.inbox('pending') });
+
+    await waitFor(() => expect(stub?.callsTo('bureau.reviews.list')).toHaveLength(2));
+    expect(view.container.textContent).not.toContain('Couldn’t read recent activity');
+  });
+
+  test('leaves an offline browser to the shell before Health has retained data', async () => {
+    const connection = new ConnectionMonitor({
+      probe: async () => {
+        throw new TypeError('Failed to fetch');
+      },
+      browserOffline: true,
+      probeDelayMs: () => 60_000,
+    });
+    monitors.push(connection);
+    const view = open('/health', {}, false, undefined, connection);
+    connection.reportUnreachable();
+    connection.stopped = true;
+    flushSync();
+
+    expect(view.queryByRole('status', { name: 'Connection: Out of date' })).toBeNull();
+    expect(view.container.querySelector('[data-cinder-preset]')).toBeNull();
+    expect(connection.bannerDrawnByPage).toBe(false);
   });
 });
 
@@ -516,6 +749,49 @@ describe('more runs than one page holds', () => {
 });
 
 describe('Advanced', () => {
+  test('a non-storage attention alert opens its Alerts detail on the Health overview', async () => {
+    const view = open('/health', {
+      'bureau.health.attention': () => ({
+        items: [
+          {
+            kind: 'alert',
+            area: 'runs',
+            at: AT,
+            metric: 'workflow.failure_rate',
+            currentValue: 0.5,
+            threshold: 0.2,
+          },
+        ],
+        count: 1,
+        checks: [{ area: 'runs', count: 1 }],
+      }),
+    });
+    const advanced = await view.findByTestId('advanced-diagnostics');
+    expect(advanced.querySelector('button[aria-expanded]')?.getAttribute('aria-expanded')).toBe(
+      'false',
+    );
+    const attention = await view.findByTestId('needs-attention');
+    const action = await within(attention).findByRole('link', { name: 'Open alerts' });
+    expect(action.getAttribute('href')).toBe('/health?advanced=alerts');
+    await fireEvent.click(action);
+    await waitFor(() => {
+      expect(window.location.pathname).toBe('/health');
+      expect(window.location.search).toBe('?advanced=alerts');
+      expect(advanced.querySelector('button[aria-expanded]')?.getAttribute('aria-expanded')).toBe(
+        'true',
+      );
+    });
+    expect(advanced.querySelector('[data-section="metrics"]')).not.toBeNull();
+    expect(advanced.querySelector('[data-section="alerts"]')).not.toBeNull();
+    expect(advanced.querySelector('[data-section="checks"]')).not.toBeNull();
+    expect(
+      within(advanced)
+        .getByRole('link', { name: /^Close$/ })
+        .getAttribute('aria-expanded'),
+    ).toBe('true');
+    expect(advanced.querySelector('[aria-label="Alerts detail"]')).not.toBeNull();
+  });
+
   test('is collapsed at the foot, and holds Metrics, Alerts and Checks only behind it', async () => {
     const view = open();
     const advanced = await view.findByTestId('advanced-diagnostics');
@@ -523,7 +799,7 @@ describe('Advanced', () => {
     expect(advanced.textContent).toContain('Metrics, alerts and checks');
     const trigger = advanced.querySelector('button[aria-expanded]');
     expect(trigger?.getAttribute('aria-expanded')).toBe('false');
-    expect(view.queryByText('Open metrics ›')).toBeNull();
+    expect(view.queryByRole('link', { name: /^Open metrics$/ })).toBeNull();
     // It is the last thing on the page.
     expect(
       view.container
@@ -532,11 +808,11 @@ describe('Advanced', () => {
     ).toBe('advanced-diagnostics');
   });
 
-  test('is opened by an Open Diagnostics link, with three rows and a link on each', async () => {
+  test('the Overview deep link opens three rows with a link on each', async () => {
     const view = open('/health?advanced=open');
-    await view.findByText('Open metrics ›');
-    expect(view.getByText('Open alerts ›')).not.toBeNull();
-    expect(view.getByText('Open system checks ›')).not.toBeNull();
+    await view.findByRole('link', { name: /^Open metrics$/ });
+    expect(view.getByRole('link', { name: /^Open alerts$/ })).not.toBeNull();
+    expect(view.getByRole('link', { name: /^Open system checks$/ })).not.toBeNull();
     const advanced = view.getByTestId('advanced-diagnostics');
     expect(advanced.querySelector('button[aria-expanded]')?.getAttribute('aria-expanded')).toBe(
       'true',

@@ -65,10 +65,10 @@ describe.each([
     const command = manifest.scripts[script];
     if (command === undefined) throw new Error(`missing root script ${script}`);
     const directory =
-      job === 'fixtures' ? 'scripts/browser-fixtures/' : 'applications/interborough/';
+      job === 'fixtures' ? 'testing/browser-fixtures/' : 'applications/interborough/';
     const entrypoint =
       job === 'fixtures'
-        ? 'scripts/browser-fixtures/scripts/prepare-manifest.ts'
+        ? 'testing/browser-fixtures/scripts/prepare-manifest.ts'
         : 'applications/interborough/scripts/run-gated-browser-suite.ts';
     // Workspace source follows its `transit` dependency; the root has no workspace dependency on
     // its runner helpers, so those are the files this task must declare itself. `hang-guard.ts`
@@ -90,12 +90,12 @@ describe.each([
       if (!isCodeFile(path)) return false;
       if (job === 'fixtures')
         return (
-          path === 'scripts/browser-fixtures/playwright.config.ts' ||
-          path === 'scripts/browser-fixtures/scripts/prepare-manifest.ts' ||
-          path === 'scripts/browser-fixtures/scripts/build.ts' ||
-          path === 'scripts/browser-fixtures/scripts/serve.ts' ||
-          path.startsWith('scripts/browser-fixtures/src/') ||
-          (path.endsWith('.playwright.ts') && path.startsWith('scripts/browser-fixtures/tests/'))
+          path === 'testing/browser-fixtures/playwright.config.ts' ||
+          path === 'testing/browser-fixtures/scripts/prepare-manifest.ts' ||
+          path === 'testing/browser-fixtures/scripts/build.ts' ||
+          path === 'testing/browser-fixtures/scripts/serve.ts' ||
+          path.startsWith('testing/browser-fixtures/src/') ||
+          (path.endsWith('.playwright.ts') && path.startsWith('testing/browser-fixtures/tests/'))
         );
       return (
         path === 'applications/interborough/playwright.config.ts' ||
@@ -150,7 +150,7 @@ describe.each([
         {
           // The helper walks Cinder's `src` and `scripts`, and reads the root `workspaces` and the
           // workspace manifests they list only to find the one named `@lostgradient/cinder`.
-          fingerprint: '717730156d1ee877d2e21febd9340b24f6784aea8419b23eee78358bd352cf4f',
+          fingerprint: 'f99a56721b306c8ec8b3647946c265b7763ea3a8bb3127062ea871c11384a74a',
           inputs: [
             '$TURBO_ROOT$/components/cinder/{src,scripts}/**',
             '$TURBO_ROOT$/package.json',
@@ -169,30 +169,9 @@ describe.each([
       // Lock and process inspection are host state, not repository source inputs. A source change
       // must nevertheless reclassify the edge rather than silently retain this waiver.
       [
-        'scripts/bun-test-pool.ts',
-        {
-          fingerprint: 'f0e6863d1cbe8a500723851f082f63c6290751fbe7257c1b8b1fdc001fc07e39',
-          inputs: [],
-        },
-      ],
-      [
         'packages/process-lease/src/reclaim.ts',
         {
-          fingerprint: 'eefe51d37564a021376c0c579f32a78c2e24aaddbe376e454ecb80f7d018e824',
-          inputs: [],
-        },
-      ],
-      [
-        'scripts/run-exclusively.ts',
-        {
-          fingerprint: 'b488e2c1ac6dd5ab2172944fb6c9319d54e4d00fc91405705c3ed5e5fed19ae2',
-          inputs: [],
-        },
-      ],
-      [
-        'scripts/test-watchdog.ts',
-        {
-          fingerprint: 'f2b2a60c6ea53cbaafdb8394f2647cb7d37c81621df997c16f77b2bbaebfb951',
+          fingerprint: '93d20a359ff0433d643932b49bb09178008c362d1c5e90e803c63269d49d4c65',
           inputs: [],
         },
       ],
@@ -226,16 +205,16 @@ describe.each([
       expect(
         Object.hasOwn(
           cinder.inputs,
-          '../../internal/component-tooling/scripts/generate-component-artifacts.ts',
+          '../../packages/component-tooling/scripts/generate-component-artifacts.ts',
         ),
       ).toBe(true);
       expect(
-        Object.hasOwn(cinder.inputs, '../../internal/component-tooling/src/schema-types.ts'),
+        Object.hasOwn(cinder.inputs, '../../packages/component-tooling/src/schema-types.ts'),
       ).toBe(true);
       expect(Object.hasOwn(tooling.inputs, 'package.json')).toBe(true);
       for (const path of paths) {
         if (
-          !/^internal\/component-tooling\/(?:scripts|src)\//u.test(path) ||
+          !/^packages\/component-tooling\/(?:scripts|src)\//u.test(path) ||
           /\.test\.[cm]?[jt]s$/u.test(path)
         )
           continue;
@@ -245,8 +224,8 @@ describe.each([
         );
       }
       const metadataInputs = configuration.tasks['metadata']?.inputs ?? [];
-      expect(metadataInputs).toContain('$TURBO_ROOT$/internal/component-tooling/scripts/**');
-      expect(metadataInputs).toContain('$TURBO_ROOT$/internal/component-tooling/src/**');
+      expect(metadataInputs).toContain('$TURBO_ROOT$/packages/component-tooling/scripts/**');
+      expect(metadataInputs).toContain('$TURBO_ROOT$/packages/component-tooling/src/**');
     }
     expect(reachableRootHelpers).toContain(ENSURE_CINDER_GENERATED);
     // The group starts this fixed executable by path, which the static import graph cannot see.

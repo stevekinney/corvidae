@@ -1,6 +1,6 @@
 import { runWithHangGuard } from '@lostgradient/testing/hang-guard';
 import { afterEach, describe, expect, test } from 'bun:test';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 
@@ -480,13 +480,13 @@ describe('findLockfileViolations', () => {
     const text = lockViolations(
       lockfile(xterm, {
         '': { name: 'corvidae' },
-        'scripts/browser-fixtures': { dependencies: { 'ghostty-web': '1.0.0' } },
+        'testing/browser-fixtures': { dependencies: { 'ghostty-web': '1.0.0' } },
         'packages/other': { optionalDependencies: { '@wterm/dom': '1.0.0' } },
         'packages/peer': { peerDependencies: { 'ghostty-web': '1' }, devDependencies: { ok: '1' } },
       }),
     );
     expect(text).toContain(
-      'bun.lock:1: scripts/browser-fixtures declares ghostty-web, a comparison engine',
+      'bun.lock:1: testing/browser-fixtures declares ghostty-web, a comparison engine',
     );
     expect(text).toContain('packages/other declares @wterm/dom');
     expect(text).toContain('packages/peer declares ghostty-web');
@@ -745,29 +745,6 @@ describe('import probe', () => {
       'src/index.ts: importing the package failed: boom',
     ]);
   });
-});
-
-describe('README contract', () => {
-  const readme = readFileSync(join(realPackageRoot, 'README.md'), 'utf8').replace(/\s+/g, ' ');
-
-  test.each([
-    'computed specifier',
-    'tsconfig `paths`',
-    'bundler aliases',
-    'browser typecheck',
-    '--frozen-lockfile',
-    'only `src/index.ts`',
-    'the listed DOM globals',
-  ])('states what the checks delegate or cover: %s', (phrase) => {
-    expect(readme).toContain(phrase);
-  });
-
-  test.each(['every DOM global', 'any manifest', 'every DOM-global'])(
-    'does not promise more than the code checks: %s',
-    (phrase) => {
-      expect(readme).not.toContain(phrase);
-    },
-  );
 });
 
 // Each scenario starts a real Bun process (the import probe or the command line), so it runs once

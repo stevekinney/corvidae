@@ -14,7 +14,7 @@ import {
 } from '@lostgradient/weft';
 import { QueryClient } from '@tanstack/svelte-query';
 
-import { taskLedgerDetailFixture } from '../../workers/workers-route-test-support.test-support.ts';
+import { taskLedgerDetailFixture } from '~/src/lib/workers-route.test-support.ts';
 import { REMOTE_TASK_STATE_LABELS } from './remote-task-view.ts';
 import { openStepNumber } from './steps/open-step.test-support.ts';
 import TimelineTabHarness from './timeline-tab.test-harness.svelte';
@@ -86,8 +86,9 @@ function renderTab(
           'weft.workflows.timeline.get': async () => entries,
           'weft.workflows.activities.pending.list': async () => ({ items: pending }),
           ...(readTask === undefined ? {} : { 'weft.tasks.get': readTask }),
+          'weft.activities.complete': async () => ({ ok: true as const }),
+          'weft.activities.fail': async () => ({ ok: true as const }),
         },
-        activity: { complete: async () => {}, completeExceptionally: async () => {} },
         // A scripted fake: `weft.tasks.get` answers with a hand-built record, typed `unknown` here.
       } as never,
       workflow: workflow(),

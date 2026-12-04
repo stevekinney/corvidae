@@ -28,6 +28,112 @@ afterEach(() => {
   resetEscapeStack();
 });
 describe('Drawer', () => {
+  const customHeader = createRawSnippet(() => ({
+    render: () => '<button type="button">Custom close</button>',
+  }));
+
+  for (const header of [undefined, customHeader]) {
+    test.each([true, false, undefined])(
+      `closeButtonVisible=%s controls the built-in button with a ${header ? 'custom' : 'default'} header`,
+      (closeButtonVisible) => {
+        const { container } = render(Drawer, {
+          props: {
+            open: true,
+            title: 'Test',
+            children: emptySnippet,
+            ...(header && { header }),
+            ...(closeButtonVisible !== undefined && { closeButtonVisible }),
+          },
+        });
+
+        expect(container.querySelectorAll('.cinder-drawer__close')).toHaveLength(
+          closeButtonVisible === false ? 0 : 1,
+        );
+      },
+    );
+  }
+
+  test.each(['Escape', 'backdrop'])(
+    'a modal without the close button dismisses via %s',
+    async (via) => {
+      let openValue = true;
+      const { container } = render(Drawer, {
+        props: {
+          get open() {
+            return openValue;
+          },
+          set open(value: boolean) {
+            openValue = value;
+          },
+          title: 'Test',
+          closeButtonVisible: false,
+          children: emptySnippet,
+        },
+      });
+      const dialog = requiredInstance(container.querySelector('dialog'), HTMLDialogElement);
+      if (via === 'Escape') {
+        await fireEvent(dialog, new Event('cancel', { cancelable: true }));
+      } else {
+        await fireEvent.pointerDown(dialog);
+        await fireEvent.click(dialog);
+      }
+      expect(openValue).toBe(false);
+    },
+  );
+
+  const title = createRawSnippet(() => ({
+    render: () => '<span>Event <code>12</code></span>',
+  }));
+
+  test('renders one visible heading with a snippet title and uses its plain text for the name', () => {
+    const { getByRole } = render(Drawer, {
+      props: { open: true, title, titleText: 'Event twelve', children: emptySnippet },
+    });
+    const dialog = getByRole('dialog', { name: 'Event twelve' });
+    expect(dialog.querySelectorAll('h2')).toHaveLength(1);
+    expect(dialog.querySelector('h2.cinder-drawer__title code')?.textContent).toBe('12');
+  });
+
+  test('uses the snippet title’s plain text in the hidden heading with a custom header', () => {
+    const { getByRole } = render(Drawer, {
+      props: {
+        open: true,
+        title,
+        titleText: 'Event 12',
+        header: emptySnippet,
+        children: emptySnippet,
+      },
+    });
+    const dialog = getByRole('dialog', { name: 'Event 12' });
+    expect(dialog.querySelectorAll('h2')).toHaveLength(1);
+    expect(dialog.querySelector('h2.cinder-sr-only')?.textContent).toBe('Event 12');
+    expect(dialog.querySelector('code')).toBeNull();
+  });
+
+  test('uses the snippet title’s plain text in the bottom sheet peek bar', () => {
+    const { container } = render(Drawer, {
+      props: {
+        open: true,
+        placement: 'bottom',
+        detents: ['peek', 'medium'],
+        title,
+        titleText: 'Event 12',
+        children: emptySnippet,
+      },
+    });
+    const peekTitle = container.querySelector('.cinder-drawer__peek-title');
+    expect(peekTitle?.textContent).toBe('Event 12');
+    expect(peekTitle?.querySelector('code')).toBeNull();
+  });
+
+  test('uses the string title as the default heading and dialog name', () => {
+    const { getByRole } = render(Drawer, {
+      props: { open: true, title: 'Event 12', children: emptySnippet },
+    });
+    const dialog = getByRole('dialog', { name: 'Event 12' });
+    expect(dialog.querySelector('h2.cinder-drawer__title')?.innerHTML).toBe('Event 12');
+  });
+
   test('data-testid pass-through reaches the dialog element', () => {
     const { container } = render(Drawer, {
       props: {

@@ -3,7 +3,7 @@ import { describe, expect, test } from 'bun:test';
 import { normalizeMarkdown, parseClaim, parseLease } from './linear.ts';
 
 describe('Linear marker parsing', () => {
-  test('normalizes Markdown without provider or host-lock work', () => {
+  test('normalizes Markdown without provider work', () => {
     expect(normalizeMarkdown('* item')).toBe(normalizeMarkdown('- item'));
   });
 

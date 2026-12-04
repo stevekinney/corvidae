@@ -11,11 +11,11 @@
   import { SendHorizontal } from '@lucide/svelte';
   import { createMutation } from '@tanstack/svelte-query';
 
-  import { RUN_DETAIL_COPY } from '../../../app/copy/runs.ts';
-  import { showFault, showToast } from '../../../app/toast-host.svelte';
-  import { sendContextInput } from '../../../lib/bureau-client.ts';
-  import type { TaskView } from '../../../lib/bureau-tasks.ts';
-  import { faultTreatment } from '../../../lib/faults.ts';
+  import { RUN_DETAIL_COPY } from '~/src/application/copy/runs.ts';
+  import { showFault, showToast } from '~/src/application/toast-host.svelte';
+  import { sendContextInput } from '~/src/lib/bureau-client.ts';
+  import type { TaskView } from '~/src/lib/bureau-tasks.ts';
+  import { faultTreatment } from '~/src/lib/faults.ts';
   import RunCancel from './run-cancel.svelte';
   import { newMessageIdentifier } from './run-send-message.ts';
 
@@ -30,7 +30,8 @@
   let { contextId, runId, task = undefined }: RunSendMessageProps = $props();
 
   const copy = RUN_DETAIL_COPY.sendMessage;
-  // hidden-label-allowed: the bar's placeholder says Send a message, and a docked bar draws no label above its field
+  const placeholder = 'Add context the agent will see on its next step';
+  // hidden-label-allowed: a docked bar keeps its field label available to assistive technology.
   const hiddenLabel = { labelVisible: false } as const;
   let text = $state('');
   // One identifier for each message written: sending it again after a failure that may have reached
@@ -73,19 +74,25 @@
      dock it to the bottom of the screen (row 06b). The run's page is its parent's box. -->
 <form class="ib-run-send-message" data-testid="run-send-message" onsubmit={submit}>
   <DockedActionBar label={copy.label} variant="card">
-    <Input
-      id={`run-send-message-${runId}`}
-      bind:value={text}
-      label={copy.field}
-      {...hiddenLabel}
-      placeholder={copy.field}
-      autocomplete="off"
-    />
+    <div class="ib-run-send-message-field">
+      <Input
+        id={`run-send-message-${runId}`}
+        class="ib-run-send-message-input"
+        bind:value={text}
+        label={copy.field}
+        {...hiddenLabel}
+        {placeholder}
+        autocomplete="off"
+      />
+      <span class="ib-run-send-message-hint" aria-hidden="true" data-testid="run-message-hint">
+        {placeholder}
+      </span>
+    </div>
     {#snippet actions()}
       <Button
         type="submit"
         variant="primary"
-        label={copy.send}
+        label={copy.field}
         loading={send.isPending}
         disabled={message === ''}
       >
@@ -95,3 +102,47 @@
     {/snippet}
   </DockedActionBar>
 </form>
+
+<style>
+  .ib-run-send-message-field {
+    display: contents;
+  }
+
+  .ib-run-send-message-hint {
+    display: none;
+  }
+
+  /* Keep the native single-line field and its default form submission. In a narrow dock,
+   * the visual placeholder can wrap over the same field without duplicating its accessible name. */
+  @container (inline-size < 19rem) {
+    .ib-run-send-message-field {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .ib-run-send-message-field > :global(*) {
+      grid-area: 1 / 1;
+    }
+
+    .ib-run-send-message-field :global(.ib-run-send-message-input) {
+      block-size: 100%;
+    }
+
+    .ib-run-send-message-field :global(.ib-run-send-message-input::placeholder) {
+      opacity: 0;
+    }
+
+    .ib-run-send-message-field:has(:global(.ib-run-send-message-input:placeholder-shown))
+      .ib-run-send-message-hint {
+      display: block;
+      z-index: 1;
+      align-self: center;
+      padding: var(--cinder-space-1) calc(var(--cinder-space-3) + var(--cinder-border-width));
+      color: var(--cinder-text-subtle);
+      font-size: var(--cinder-text-sm);
+      line-height: var(--cinder-leading-normal);
+      pointer-events: none;
+      overflow-wrap: anywhere;
+    }
+  }
+</style>

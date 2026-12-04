@@ -3,19 +3,23 @@
  * row of the conversation, and a turn that calls several has a row for each, back to back. They
  * are shown as one group: a rail with a row per call, which Cinder's tool call rail folds from
  * three calls. A call that needs a decision, failed or was interrupted is never inside the fold.
+ *
+ * The chat page draws its calls with Chat's own timeline (COR-2723) and uses this only to know each
+ * call's state, time and approval, which `tool-call-host-facts.ts` tells Chat. The rail rows
+ * (`railCall`) are the run page's.
  */
 import {
   pairToolCallsWithResults,
   type ConversationHistory,
   type ToolCallPair,
 } from '@lostgradient/chat';
-import { parseStepRowIdentifier } from '@lostgradient/operative';
+import { parseStepRowIdentifier } from '@lostgradient/operative/message-identifiers';
 
 import { humanizeIdentifier, type ToolCallRailCall } from '@lostgradient/cinder';
 
-import { CHAT_COPY } from '../../app/copy/chat.ts';
-import { resultSummary } from '../../lib/tool-text.ts';
-import { workflowTypePath } from '../../lib/workflow-type-paths.ts';
+import { CHAT_COPY } from '~/src/application/copy/chat.ts';
+import { resultSummary } from '~/src/lib/tool-text.ts';
+import { workflowTypePath } from '~/src/lib/workflow-type-paths.ts';
 import {
   continuesAfterDecision,
   decidedLine,

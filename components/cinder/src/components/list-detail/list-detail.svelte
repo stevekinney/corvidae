@@ -82,6 +82,7 @@
     defaultListWidth = 280,
     maximumListWidth = 560,
     flushDetail = false,
+    flushList = false,
     listCollapsible = false,
     listCollapsed = $bindable(false),
     collapseListLabel = 'Hide list',
@@ -144,6 +145,9 @@
   const collapsed = $derived(toggleShown && listCollapsed);
   // The list pane's size, which places the handle on the divider as the divider is dragged.
   let listPaneWidth = $state(0);
+  // The Hide handle floats over the list's rows only in the side-by-side layout; the rows keep
+  // their text clear of it while it is drawn, at every list width (see list-detail.css).
+  const handleInset = $derived(toggleShown && !below && !collapsed);
   let listPaneHeight = $state(0);
 
   /** Hides or shows the list, remembers it, and moves focus to the toggle, which has moved. */
@@ -518,8 +522,10 @@
   class={classNames('cinder-list-detail', className)}
   data-cinder-layout={narrow ? 'stacked' : below ? 'below' : 'split'}
   data-cinder-flush-detail={flushDetail ? '' : undefined}
+  data-cinder-flush-list={flushList ? '' : undefined}
   data-cinder-showing={narrow ? (showsDetail ? 'detail' : 'list') : undefined}
   data-cinder-list-collapsed={collapsed ? '' : undefined}
+  data-cinder-handle-inset={handleInset ? '' : undefined}
 >
   {#if narrow}
     {#if showsDetail}

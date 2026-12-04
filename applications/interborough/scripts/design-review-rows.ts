@@ -24,8 +24,8 @@
  * invalid. `--checklist` prints those lines as a template.
  *
  * The same module turns an issue's `rows.resolved.json` into the capture manifest that
- * `design-review-capture.ts --expect` holds a capture to: every row's declared states by route,
- * state, theme and width, the widest width first so a review leads with it.
+ * `design-review-capture.ts --expect` holds a capture to: every row's capturable states by route,
+ * state, theme and width, the widest width first. Many is listed as declared, not captured.
  *
  *   bun scripts/design-review-rows.ts --manifest <rows.resolved.json> [--only <id,id>] [--out <file>]
  */
@@ -34,10 +34,12 @@ import { readFile, writeFile } from 'node:fs/promises';
 import {
   DEFAULT_THEMES,
   DEFAULT_WIDTHS,
+  isFixtureCheck,
   isWitnessTarget,
   validateResolved,
   WITNESS_SPECIFICATION,
   WITNESS_WORLDS,
+  type FixtureCheck,
   type ResolvedRows,
   type StateKind,
   type ViewportWitnessProfile,
@@ -259,6 +261,8 @@ export interface ViewportWitnessExpectation extends ViewportWitnessProfile {
   readonly specification: string;
   readonly title: string;
   readonly world: string;
+  /** The live host state this case needs, observed on the owning host before any case launches. */
+  readonly fixture?: FixtureCheck;
 }
 
 /** The durable identifier a capture records for a row's physical proof. */
@@ -272,10 +276,17 @@ export interface CaptureManifest {
   readonly issue: string;
   readonly captures: readonly CaptureExpectation[];
   readonly witnesses: readonly ViewportWitnessExpectation[];
+  readonly uncaptured?: readonly {
+    readonly row: string;
+    readonly route: string;
+    readonly state: string;
+    readonly kind: 'many';
+    readonly status: 'declared, not captured';
+  }[];
 }
 
 /**
- * The capture manifest of a resolved rows file: one entry per row, declared state, theme and
+ * The capture manifest of a resolved rows file: one entry per row, capturable state, theme and
  * width. The widest width comes first across the whole manifest (the owner works at about 1,950
  * pixels, so a review leads with 1920 and 1280), then light before dark, then the rows in file
  * order. A row that declares no state yields nothing, so it is the validator's to refuse.
@@ -283,13 +294,18 @@ export interface CaptureManifest {
 export function captureManifest(resolved: ResolvedRows, only?: readonly string[]): CaptureManifest {
   const entries: CaptureExpectation[] = [];
   const witnesses: ViewportWitnessExpectation[] = [];
+  const uncaptured: NonNullable<CaptureManifest['uncaptured']>[number][] = [];
   for (const row of resolved.rows) {
     if (only !== undefined && !only.includes(row.id)) continue;
+    const capturedStates = row.states.filter((state) => state.kind !== 'many');
+    for (const { route, state, kind } of row.states)
+      if (kind === 'many')
+        uncaptured.push({ row: row.id, route, state, kind, status: 'declared, not captured' });
     for (const width of row.widths ?? DEFAULT_WIDTHS)
       for (const theme of row.themes ?? DEFAULT_THEMES)
-        for (const { route, state, kind } of row.states)
+        for (const { route, state, kind } of capturedStates)
           entries.push({ row: row.id, route, state, kind, theme, width });
-    for (const { route, state, kind, witness } of row.states)
+    for (const { route, state, kind, witness } of capturedStates)
       for (const profile of witness.profiles)
         witnesses.push({
           row: row.id,
@@ -299,6 +315,7 @@ export function captureManifest(resolved: ResolvedRows, only?: readonly string[]
           specification: witness.specification,
           title: witness.title,
           world: witness.world,
+          ...(witness.fixture === undefined ? {} : { fixture: witness.fixture }),
           ...profile,
         });
   }
@@ -311,7 +328,36 @@ export function captureManifest(resolved: ResolvedRows, only?: readonly string[]
       themeOrder[left.theme] - themeOrder[right.theme] ||
       position(left) - position(right),
   );
-  return { version: 2, issue: resolved.issue, captures: sorted, witnesses };
+  return {
+    version: 2,
+    issue: resolved.issue,
+    captures: sorted,
+    witnesses,
+    ...(uncaptured.length === 0 ? {} : { uncaptured }),
+  };
+}
+
+/** The preferred widths for design review, followed by any other width in descending order. */
+export const REVIEW_WIDTH_ORDER: readonly number[] = [1920, 1280, 768, 375];
+
+/** The manifest metadata used to order screenshots for review. */
+export type ReviewOrderEntry = {
+  readonly width: number;
+  readonly colorScheme: 'light' | 'dark';
+};
+
+/** Orders screenshots by review width, then light before dark, preserving capture order on ties. */
+export function reviewOrder<Entry extends ReviewOrderEntry>(entries: readonly Entry[]): Entry[] {
+  const rank = (width: number): number => {
+    const index = REVIEW_WIDTH_ORDER.indexOf(width);
+    return index === -1 ? REVIEW_WIDTH_ORDER.length : index;
+  };
+  return entries.toSorted(
+    (left, right) =>
+      rank(left.width) - rank(right.width) ||
+      right.width - left.width ||
+      Number(left.colorScheme === 'dark') - Number(right.colorScheme === 'dark'),
+  );
 }
 
 /** One line of the capture's `manifest.jsonl`, as far as coverage reads it. */
@@ -404,8 +450,25 @@ export function parseCaptureManifest(text: string): CaptureManifest | string {
   const file = parsed as Partial<CaptureManifest> | null;
   if (file?.version !== 2 || !Array.isArray(file.captures) || !Array.isArray(file.witnesses))
     return 'the capture manifest needs version 2, captures and witnesses lists';
-  // An empty plan is covered by anything, so it is no plan.
-  if (file.captures.length === 0) return 'the capture manifest expects no captures';
+  // A plan must either expect captures or record declarations that have no capture yet.
+  if (
+    file.uncaptured !== undefined &&
+    (!Array.isArray(file.uncaptured) ||
+      !file.uncaptured.every((value: unknown) => {
+        if (typeof value !== 'object' || value === null) return false;
+        const entry = value as Record<string, unknown>;
+        return (
+          entry['kind'] === 'many' &&
+          entry['status'] === 'declared, not captured' &&
+          [entry['row'], entry['route'], entry['state']].every(
+            (field) => typeof field === 'string' && field.trim() !== '',
+          )
+        );
+      }))
+  )
+    return 'the capture manifest has malformed uncaptured declarations';
+  if (file.captures.length === 0 && !file.uncaptured?.length)
+    return 'the capture manifest expects no captures';
   // The witnesses become Playwright arguments and locators, so a hand-edited file is held to the
   // same shapes `validateResolved` holds the rows to.
   const malformed = file.witnesses.findIndex((witness) => !wellFormedWitness(witness));
@@ -430,6 +493,7 @@ function wellFormedWitness(value: unknown): boolean {
     witness.targets.length > 0 &&
     witness.targets.every(isWitnessTarget) &&
     (WITNESS_WORLDS as readonly unknown[]).includes(witness.world) &&
+    (witness.fixture === undefined || isFixtureCheck(witness.fixture)) &&
     [witness.row, witness.name, witness.route, witness.state, witness.visible].every(
       (field) => typeof field === 'string' && field !== '',
     )
@@ -477,7 +541,7 @@ async function emitManifest(argv: readonly string[], streams: RowReportStreams):
     return 1;
   }
   const manifest = captureManifest(resolved, only);
-  if (manifest.captures.length === 0) {
+  if (manifest.captures.length === 0 && !manifest.uncaptured?.length) {
     streams.standardError('the capture manifest would expect nothing\n');
     return 1;
   }

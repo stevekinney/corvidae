@@ -1,0 +1,54 @@
+{
+  "issue": "COR-2869",
+  "branch": "worktree-wf_509f3ee2-363-2",
+  "checkedAt": "5131013b6039f0ace7011dc7c50e72c780e926c8",
+  "briefVersion": "c8717db43487",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "testing/weft-cloudflare/src/weft-durable-object.workerd-suite.ts and weft-durable-object.workerd-fixture.ts, run through testing/weft-cloudflare/src/weft-durable-object.workerd.integration.test.ts"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "sleep test passes with waitUntil and no runDurableObjectAlarm"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "getTimeline holds exactly one completed 'greet' activity entry"
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "evictDurableObject after begin; run still completes"
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "1s completes while 3s is still running, then 3s completes"
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "check-export-runtime-reach exit 0, no allowlist change"
+    },
+    {
+      "id": "AC7",
+      "status": "met-on-branch",
+      "evidence": "storage-cloudflare README section rewritten, Bureau dropped, suite linked"
+    },
+    {
+      "id": "AC8",
+      "status": "met-on-branch",
+      "evidence": "suite uses only toBe, toHaveLength"
+    },
+    {
+      "id": "AC9",
+      "status": "met-on-branch",
+      "evidence": "test:slow ran via focused-checks, 4 pass, exit 0"
+    }
+  ]
+}

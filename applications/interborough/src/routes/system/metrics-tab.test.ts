@@ -3,11 +3,12 @@
  * Dashboard/Raw toggle, stat rendering from a polled snapshot, and the raw
  * Prometheus text view including its fault path.
  */
+import { stubPrototypeMethod } from '@lostgradient/testing';
 import { fireEvent, render } from '@testing-library/svelte';
 import { afterEach, describe, expect, jest, mock, test } from 'bun:test';
 
-import { settle, until } from '../../lib/fake-timers.test-support.ts';
-import { createQueryClient } from '../../lib/query.ts';
+import { settle, until } from '~/src/lib/fake-timers.test-support.ts';
+import { createQueryClient } from '~/src/lib/query.ts';
 import MetricsTab from './metrics-tab.svelte';
 import SystemRouteTestHarness from './system-route-test-harness.test-harness.svelte';
 import { realClient, ScriptedFetch } from './system-test-support.test-support.ts';
@@ -75,8 +76,7 @@ describe('MetricsTab', () => {
     URL.revokeObjectURL = revokeObjectURL;
 
     const click = mock(() => undefined);
-    const originalClick = HTMLAnchorElement.prototype.click;
-    HTMLAnchorElement.prototype.click = click;
+    const restoreClick = stubPrototypeMethod(HTMLAnchorElement.prototype, 'click', click);
 
     try {
       scripted = new ScriptedFetch();
@@ -99,7 +99,7 @@ describe('MetricsTab', () => {
     } finally {
       URL.createObjectURL = originalCreateObjectURL;
       URL.revokeObjectURL = originalRevokeObjectURL;
-      HTMLAnchorElement.prototype.click = originalClick;
+      restoreClick();
     }
   });
 

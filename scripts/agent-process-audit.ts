@@ -17,15 +17,18 @@
  * parent is alive is listed and never stopped: its session may still be using it, so that is its
  * owner's call. Nothing is ever matched by name alone: other sessions run on this host.
  *
+ * A shell older than the threshold whose `until`/`while` loop polls `pgrep -f <pattern>` with a
+ * pattern its own command line matches is also listed, with the wait loop as its reason
+ * (`selfMatchingWaitPattern`): it can never see the process it waits for end. It is stopped only
+ * when it is an orphan like any other.
+ *
  * Usage: `bun scripts/agent-process-audit.ts [--older-than <hours>] [--kill]`
  */
 
-import { readlinkSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 
-import { processTableEnvironment } from '../packages/process-lease/src/index.ts';
-import { readProcessTable, type ProcessTable } from './bun-test-pool.ts';
-import { ancestorsOf } from './run-exclusively.ts';
+import { ProcessPathsUnavailable, readProcessPaths, type ProcessPaths } from './process-paths.ts';
+import { ancestorsOf, readProcessTable, type ProcessTable } from './process-table.ts';
 import { footprintReader, type FootprintReader } from './test-watchdog.ts';
 
 /** A process older than this is listed even while its parent lives. */
@@ -52,14 +55,11 @@ export function parseWorktreeRoots(porcelain: string): string[] {
     .map((line) => line.slice('worktree '.length));
 }
 
-/** The working directory of each process in the output of `lsof -a -d cwd -Fpn`. */
-export function parseWorkingDirectories(listing: string): Map<number, string> {
+/** The working directory of each process in a process listing that shows one. */
+export function workingDirectoriesOf(listing: readonly ProcessPaths[]): Map<number, string> {
   const directories = new Map<number, string>();
-  let pid: number | undefined;
-  for (const line of listing.split('\n')) {
-    if (line.startsWith('p')) pid = Number(line.slice(1));
-    else if (line.startsWith('n') && pid !== undefined) directories.set(pid, line.slice(1));
-  }
+  for (const item of listing)
+    if (item.workingDirectory !== undefined) directories.set(item.pid, item.workingDirectory);
   return directories;
 }
 
@@ -105,6 +105,37 @@ function isToolchain(command: string): boolean {
   );
 }
 
+const shellPrograms = new Set(['sh', 'bash', 'zsh', 'dash']);
+const waitPatternPattern = /\bpgrep\s+-[A-Za-z]*f[A-Za-z]*\s+(?:"([^"]*)"|'([^']*)'|(\S+))/g;
+
+/**
+ * The `pgrep -f` pattern of a shell wait loop that matches its own command line, or `undefined`.
+ * `pgrep -f` reads every process's whole command line, and a shell started as `sh -c "<script>"`
+ * has the script in its own, so a loop `until ! pgrep -f "scripts/chef/focused-checks.ts"` sees the
+ * shell itself after the check has exited and polls for as long as the shell lives (COR-2936;
+ * fourteen such shells ran for 46 to 53 hours). A pattern the command line cannot match, as in
+ * `[f]ocused-checks`, is a sound probe and is not reported; an interactive shell has no script.
+ */
+export function selfMatchingWaitPattern(command: string): string | undefined {
+  const words = command.split(/\s+/);
+  const program = words[0] ?? '';
+  if (!shellPrograms.has(program.slice(program.lastIndexOf('/') + 1).replace(/^-/, ''))) {
+    return undefined;
+  }
+  if (!words.slice(1).some((word) => /^-[A-Za-z]*c[A-Za-z]*$/.test(word))) return undefined;
+  if (!/\b(?:while|until)\b/.test(command) || !/\bsleep\b/.test(command)) return undefined;
+  for (const match of command.matchAll(waitPatternPattern)) {
+    const pattern = match[1] ?? match[2] ?? match[3] ?? '';
+    if (pattern === '') continue;
+    try {
+      if (new RegExp(pattern).test(command)) return pattern;
+    } catch {
+      // Not a regular expression pgrep would read the way JavaScript does; it is no finding.
+    }
+  }
+  return undefined;
+}
+
 // `turbo daemon` detaches from the run that started it and exits by itself when idle.
 const detachedByDesign = /(?:^|\/)turbo(?:\s+--skip-infer)?\s+daemon(?:\s|$)/;
 
@@ -140,6 +171,16 @@ export function auditProcesses(input: AuditInput): AuditFinding[] {
     ) {
       reasons.push(`older than ${Math.round(input.olderThanMilliseconds / 3_600_000)} h`);
     }
+    const waitPattern = selfMatchingWaitPattern(command);
+    if (
+      waitPattern !== undefined &&
+      ageMilliseconds !== undefined &&
+      ageMilliseconds > input.olderThanMilliseconds
+    ) {
+      reasons.push(
+        `self-matching wait loop (its pgrep -f "${waitPattern}" matches its own command line, so it never sees the check end; read the check's saved result with focused-checks.ts --saved-result)`,
+      );
+    }
     if (reasons.length === 0) continue;
     findings.push({
       pid,
@@ -173,25 +214,14 @@ export function describeFinding(finding: AuditFinding): string {
   return `pid ${finding.pid}, ${describeAge(finding.ageMilliseconds)}, ${megabytes} MB, ${finding.reasons.join(' and ')}, in ${finding.worktree}: ${command}`;
 }
 
-function readWorkingDirectories(table: ProcessTable): Map<number, string> {
-  if (process.platform === 'linux') {
-    const directories = new Map<number, string>();
-    for (const pid of table.keys()) {
-      try {
-        directories.set(pid, readlinkSync(`/proc/${pid}/cwd`));
-      } catch {
-        // Another user's process, or one that has exited.
-      }
-    }
-    return directories;
+/** The working directory of each readable process; the reason when the listing failed. */
+function readWorkingDirectories(): Map<number, string> | { unavailable: string } {
+  try {
+    return workingDirectoriesOf(readProcessPaths());
+  } catch (error) {
+    if (error instanceof ProcessPathsUnavailable) return { unavailable: error.message };
+    throw error;
   }
-  // `lsof` exits 1 when it could not read some process, and still lists the rest.
-  const listing = Bun.spawnSync(['lsof', '-a', '-d', 'cwd', '-Fpn'], {
-    env: processTableEnvironment(),
-    stdout: 'pipe',
-    stderr: 'ignore',
-  });
-  return parseWorkingDirectories(listing.stdout.toString());
 }
 
 function readWorktreeRoots(): string[] | undefined {
@@ -262,11 +292,18 @@ async function main(): Promise<number> {
     );
     return 2;
   }
+  const workingDirectories = readWorkingDirectories();
+  if (!(workingDirectories instanceof Map)) {
+    process.stderr.write(
+      `agent-process-audit: could not read the processes' working directories (${workingDirectories.unavailable})\n`,
+    );
+    return 2;
+  }
   const parents = new Map<number, number>();
   for (const [pid, entry] of table) if (entry.parent !== undefined) parents.set(pid, entry.parent);
   const findings = auditProcesses({
     table,
-    workingDirectories: readWorkingDirectories(table),
+    workingDirectories,
     roots,
     exempt: new Set([process.pid, ...ancestorsOf(process.pid, parents)]),
     now: Date.now(),

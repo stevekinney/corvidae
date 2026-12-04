@@ -1623,9 +1623,13 @@ export type AgentFileErrorCode =
   | 'agent-version-not-found'
   | 'agent-directory-not-configured'
   | 'agent-file-read-only'
+  | 'agent-file-renaming'
   | 'agent-unavailable'
   | 'agent-not-overridable'
-  | 'agent-file-has-references';
+  | 'agent-file-has-references'
+  | 'invalid-reference-name'
+  | 'unsupported-reference-type'
+  | 'reference-exists';
 
 /** A write or read of an agent file that was refused. `problem` carries the detail, when there is any. */
 export class AgentFileError extends Error {

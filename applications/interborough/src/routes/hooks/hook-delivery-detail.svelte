@@ -9,8 +9,8 @@
   import { Button, Link, PayloadInspector, Text } from '@lostgradient/cinder';
   import { RefreshCw } from '@lucide/svelte';
 
-  import type { HookDelivery } from '../../lib/bureau-hooks.ts';
-  import { workflowDetailPath } from '../../lib/router.svelte.ts';
+  import type { HookDelivery } from '~/src/lib/bureau-hooks.ts';
+  import { workflowDetailPath } from '~/src/lib/router.svelte.ts';
   import { HOOKS_COPY } from './hook-copy.ts';
   import {
     ATTEMPTS_SHOWN,

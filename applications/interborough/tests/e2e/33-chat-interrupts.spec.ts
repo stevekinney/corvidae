@@ -9,8 +9,8 @@
  */
 import type { Page } from '@playwright/test';
 
-import { CHAT_COPY } from '../../src/app/copy/chat.ts';
-import { chatSessionPath } from '../../src/lib/identifier-paths.ts';
+import { CHAT_COPY } from '~/src/application/copy/chat.ts';
+import { chatSessionPath } from '~/src/lib/identifier-paths.ts';
 import {
   conversation,
   expectWaiting,
@@ -125,7 +125,7 @@ test.describe('a run that asks a question and then for an approval', () => {
 
     await send(page, 'staging');
 
-    const approval = page.locator('[data-approval-decision]');
+    const approval = page.locator('[data-chat-approval-open]');
     await expect(approval).toBeVisible();
     await expect(question(page, ENVIRONMENT_QUESTION)).toHaveCount(0);
     await expect(

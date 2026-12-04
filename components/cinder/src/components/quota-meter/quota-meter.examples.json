@@ -1,5 +1,5 @@
 {
-  "$schema": "../../../../../internal/component-tooling/src/schemas/examples.schema.json",
+  "$schema": "../../../../../packages/component-tooling/src/schemas/examples.schema.json",
   "component": "quota-meter",
   "import": "@lostgradient/cinder",
   "examples": [
@@ -8,6 +8,12 @@
       "title": "QuotaMeter",
       "description": "Show finite quota consumption with an accessible value summary.",
       "code": "<script lang=\"ts\">\n  import { QuotaMeter } from '@lostgradient/cinder';\n</script>\n\n<QuotaMeter used={72} />\n"
+    },
+    {
+      "id": "soft-limit",
+      "title": "Fair-use guide",
+      "description": "A soft limit reads as a guide: under it the bar is calm, past it the bar turns to the warning tone and says how far over, and nothing stops.",
+      "code": "<script lang=\"ts\">\n  import { QuotaMeter } from '@lostgradient/cinder';\n</script>\n\n<div style=\"display: flex; flex-direction: column; gap: 1.5rem; max-inline-size: 28rem;\">\n  <QuotaMeter used={7940} limit={10000} limitKind=\"soft\" label=\"Emails sorted\" locale=\"en-US\">\n    A fair-use guide, not a wall. Going over never pauses sorting.\n  </QuotaMeter>\n  <QuotaMeter used={12400} limit={10000} limitKind=\"soft\" label=\"Emails sorted\" locale=\"en-US\">\n    Past the guide. Sorting carries on, and nothing extra is charged.\n  </QuotaMeter>\n  <QuotaMeter used={20} limit={20} label=\"Calendar suggestions\" locale=\"en-US\">\n    New suggestions wait in Review until December 1.\n  </QuotaMeter>\n</div>\n"
     }
   ]
 }

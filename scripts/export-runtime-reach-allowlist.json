@@ -122,8 +122,20 @@
   {
     "package": "@lostgradient/velveteen",
     "subpath": "./build",
+    "finding": "Bun.hash",
+    "reason": "Velveteen's compiler marks hot-update versions with Bun's hash."
+  },
+  {
+    "package": "@lostgradient/velveteen",
+    "subpath": "./build",
     "finding": "Bun.ModuleGraph",
     "reason": "Velveteen's build tool analyzes modules with Bun."
+  },
+  {
+    "package": "@lostgradient/velveteen",
+    "subpath": "./build",
+    "finding": "Bun.resolveSync",
+    "reason": "Velveteen's Bun build tool resolves Svelte from the application project, keeping out-of-root builds on that project's runtime."
   },
   {
     "package": "@lostgradient/velveteen",
@@ -139,6 +151,12 @@
   },
   {
     "package": "@lostgradient/velveteen",
+    "subpath": "./compiler",
+    "finding": "Bun.hash",
+    "reason": "Velveteen's compiler marks hot-update versions with Bun's hash."
+  },
+  {
+    "package": "@lostgradient/velveteen",
     "subpath": "./create",
     "finding": "Bun.argv",
     "reason": "Velveteen's project creator is a Bun command-line tool."
@@ -148,6 +166,84 @@
     "subpath": "./create",
     "finding": "Bun.spawnSync",
     "reason": "Velveteen's project creator runs Bun commands."
+  },
+  {
+    "package": "@lostgradient/velveteen",
+    "subpath": "./development",
+    "finding": "Bun.build",
+    "reason": "The development command bundles the Worker with Bun."
+  },
+  {
+    "package": "@lostgradient/velveteen",
+    "subpath": "./development",
+    "finding": "Bun.file",
+    "reason": "The development command reads application files with Bun."
+  },
+  {
+    "package": "@lostgradient/velveteen",
+    "subpath": "./development",
+    "finding": "Bun.Glob",
+    "reason": "The development command enumerates routes with Bun."
+  },
+  {
+    "package": "@lostgradient/velveteen",
+    "subpath": "./development",
+    "finding": "Bun.hash",
+    "reason": "Velveteen's compiler marks hot-update versions with Bun's hash."
+  },
+  {
+    "package": "@lostgradient/velveteen",
+    "subpath": "./development",
+    "finding": "Bun.JSONC",
+    "reason": "The development command reads the Wrangler configuration with Bun."
+  },
+  {
+    "package": "@lostgradient/velveteen",
+    "subpath": "./development",
+    "finding": "Bun.listen",
+    "reason": "The development command picks a free port for Wrangler with Bun."
+  },
+  {
+    "package": "@lostgradient/velveteen",
+    "subpath": "./development",
+    "finding": "Bun.ModuleGraph",
+    "reason": "The development command analyzes Bun modules while building."
+  },
+  {
+    "package": "@lostgradient/velveteen",
+    "subpath": "./development",
+    "finding": "Bun.resolveSync",
+    "reason": "The development build resolves Svelte from the application project."
+  },
+  {
+    "package": "@lostgradient/velveteen",
+    "subpath": "./development",
+    "finding": "Bun.sleep",
+    "reason": "The development command waits between polls with Bun."
+  },
+  {
+    "package": "@lostgradient/velveteen",
+    "subpath": "./development",
+    "finding": "Bun.spawn",
+    "reason": "The development command runs its session and Wrangler as processes."
+  },
+  {
+    "package": "@lostgradient/velveteen",
+    "subpath": "./development",
+    "finding": "Bun.TOML",
+    "reason": "The development command reads a TOML Wrangler configuration with Bun."
+  },
+  {
+    "package": "@lostgradient/velveteen",
+    "subpath": "./development",
+    "finding": "Bun.which",
+    "reason": "The development command finds Node for Wrangler with Bun."
+  },
+  {
+    "package": "@lostgradient/velveteen",
+    "subpath": "./development",
+    "finding": "Bun.write",
+    "reason": "The development command writes its session files with Bun."
   },
   {
     "package": "@lostgradient/velveteen",

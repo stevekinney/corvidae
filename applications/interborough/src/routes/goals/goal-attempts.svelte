@@ -10,10 +10,9 @@
   import { DataList, EmptyState, StackedListItem, StatusDot } from '@lostgradient/cinder';
   import { Target } from '@lucide/svelte';
 
-  import { GOALS_COPY } from '../../app/copy/goals.ts';
-  import { followLinks } from '../../lib/follow-links.ts';
-  import { clockTime } from '../../lib/format/clock.ts';
-  import { router, workflowDetailPath } from '../../lib/router.svelte.ts';
+  import { GOALS_COPY } from '~/src/application/copy/goals.ts';
+  import { clockTime } from '~/src/lib/format/clock.ts';
+  import { router, workflowDetailPath } from '~/src/lib/router.svelte.ts';
   import type { AttemptRow } from './goal-page-rows.ts';
 
   interface Props {
@@ -63,8 +62,8 @@
       {copy.attemptsHeading}
       <span class="ib-goal-attempts__count">{count}</span>
     </h2>
-    <div {@attach followLinks}>
-      <DataList items={[...rows]} key={rowKey} aria-label={copy.attemptsLabel}>
+    <div>
+      <DataList items={[...rows]} key={rowKey} statusTrack="12rem" aria-label={copy.attemptsLabel}>
         {#snippet children(row: AttemptRow)}
           <StackedListItem
             href={router.href(workflowDetailPath(row.runId))}

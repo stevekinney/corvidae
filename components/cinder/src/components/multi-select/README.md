@@ -2,6 +2,8 @@
 
 Multi-value dropdown that presents checkbox options inside an anchored floating list.
 
+Option group headings follow Cinder’s [group label pattern](../../../documentation/interface-guide.md#group-labels).
+
 ## Usage
 
 ```svelte
@@ -41,6 +43,8 @@ Give items a `group` name to render them under headings. Ungrouped items come fi
 
 <MultiSelect id="tools" label="Tools" items={tools} filterable bind:selectedIds={selected} />
 ```
+
+The options list stays anchored to the field at every viewport width inside an open modal dialog, including a bottom sheet.
 
 ## Props
 

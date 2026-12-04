@@ -52,7 +52,7 @@ The [November 11 assessment](chef-assessment.md) records real use of the deliver
 | `executionReportProblems()` in [deliver.ts](../../scripts/chef/deliver.ts) checks a marker and ten ordered headings. `--closes` then permits moving the issue to Done after merge. | A correctly formatted report can describe incomplete evidence; the command does not independently validate those assertions. | Validate a compact evidence record against the accepted criteria and delivery boundary. Generate the human report from that record. |
 | Current delivery intentionally does not wait for CI; latest `main` health is advisory. | “Merged,” “verified,” and “delivered” can diverge. | Keep these as separate states. Required sensitive-change checks gate integration; all applicable release obligations gate delivery. This is a proposed policy change, not a description of the current rules. |
 | Coordination guidance gives fixed tool/context cost figures and line-count sizing rules. | Historical harness observations become universal policy; adding code can appear to improve efficiency. | Keep observations dated. Size by independently verifiable behavior and coupling; measure total cost per accepted outcome. Remove the 300-line floor. |
-| [Workflow tests](../../scripts/chef/workflows.test.ts) largely inspect source strings; [moved-rule tests](../../scripts/process-docs-moved-rules.test.ts) preserve phrases. | Text can stay compliant while execution changes, and useful simplification can fail a wording test. | Preserve command/link validation; replace semantic phrase assertions with behavioral scenarios for the policy they protect. |
+| [Workflow tests](../../scripts/chef/workflows.test.ts) largely inspect source strings; the moved-rule tests preserved phrases (since removed). | Text can stay compliant while execution changes, and useful simplification can fail a wording test. | Preserve command/link validation; replace semantic phrase assertions with behavioral scenarios for the policy they protect. |
 
 One additional ownership limit matters: [claimIssue() and leaseProject()](../../scripts/chef/linear.ts) read, write a comment/update, then read back. These are useful coordination records, but not atomic exclusion. Two callers can both read “unclaimed,” then A can write/read/return before B writes/reads/returns. Source inspection establishes this possible interleaving; this spike did not reproduce it against live Linear. Use the existing host-lock primitive to serialize claim acquisition for the supported single-host scope, and validate the current owner before consequential transitions. A future multi-host controller would need an actual shared conditional-write mechanism and fencing; do not claim that comment read-back supplies one.
 
@@ -92,7 +92,7 @@ The apparently contrary [AGENTS.md efficiency study, v2, March 2026](https://arx
 
 [Meta's predictive test-selection deployment](https://engineering.fb.com/2018/11/21/developer-tools/predictive-test-selection/) reports substantial savings using historical change/test outcomes, while retaining exhaustive testing before deployment. Its high change-level recall does not mean every relevant test was selected or every regression was impossible. We already have graph-based selection; improve and audit that first. Run any more aggressive selector in shadow against full results before allowing it to omit a gate. There is no present justification for building an ML selector.
 
-[FoundationDB's simulation documentation](https://apple.github.io/foundationdb/testing.html) describes reproducible schedules and injected failures, alongside live performance and hardware testing. Adopt the principle narrowly: deterministic event schedules for Chef ownership, retries, cleanup, and partial completion. Corvidae already has [host-session interleaving tests](../../scripts/host-sessions-model.test.ts); extend that pattern instead of building a general simulation platform.
+[FoundationDB's simulation documentation](https://apple.github.io/foundationdb/testing.html) describes reproducible schedules and injected failures, alongside live performance and hardware testing. Adopt the principle narrowly: deterministic event schedules for Chef ownership, retries, cleanup, and partial completion. Prefer small deterministic interleaving tests next to the code they cover over a general simulation platform.
 
 [Turborepo's caching documentation](https://turborepo.dev/docs/crafting-your-repository/caching) makes determinism and known inputs prerequisites for reuse. Corvidae already tests transitive cache inputs and artifact restoration in [task-cache.integration.test.ts](../../scripts/task-cache.integration.test.ts). Preserve valid cached evidence, label it as reused, and invalidate it when a relevant input changes. Recording a candidate SHA is useful provenance; hashing the entire SHA into every task would unnecessarily discard reuse.
 
@@ -160,7 +160,7 @@ Own the change in `.agents/skills/chef/`, `scripts/chef/brief.ts`, both Chef rol
 
 Acceptance: a direct assignment and a multi-issue batch each produce one unambiguous contract; supported provider routes agree on blockers, candidate identity, review disposition, and delivery boundary. Preparation invokes no model. An invalid brief dispatches no worker. Requested versus actual model differences are visible. No permanent minimum line count remains.
 
-Verification: `bun scripts/bun-test.ts scripts/chef/brief.test.ts scripts/chef/workflows.test.ts scripts/chef/command-spellings.test.ts scripts/process-docs-budget.test.ts scripts/process-docs-references.test.ts scripts/process-docs-moved-rules.test.ts`; `with-turborepo-cache bun scripts/chef/focused-checks.ts --json`.
+Verification: `bun scripts/bun-test.ts scripts/chef/brief.test.ts scripts/chef/workflows.test.ts scripts/chef/command-spellings.test.ts scripts/process-docs-budget.test.ts scripts/process-docs-references.test.ts`; `with-turborepo-cache bun scripts/chef/focused-checks.ts --json`.
 
 ### Enforce ownership and evidence transitions
 
@@ -184,7 +184,7 @@ Choose one existing ownership or delivery transition. Derive its expected behavi
 
 Acceptance: the intended invariants pass; each named wrong behavior fails for the intended reason; the same event sequence reproduces the same result; at least one real integration check covers the boundary the simulation replaces. No performance deadline substitutes for an invariant, and no assertion is weakened to match the implementation.
 
-Verification: `bun scripts/bun-test.ts scripts/host-sessions-model.test.ts` plus the selected owning test file through `bun scripts/bun-test.ts <test-file>`; focused checks; applicable infrastructure CI. Record the broken-control and repaired results separately.
+Verification: the selected owning test file through `bun scripts/bun-test.ts <test-file>`; focused checks; applicable infrastructure CI. Record the broken-control and repaired results separately.
 
 ### Remove demonstrated orphans and add reachability protection
 

@@ -4,32 +4,47 @@
 // reassembling the list from prose.
 //
 // Usage:
-//   bun scripts/chef/focused-checks.ts [--base <rev>] [--json] [--dry-run]
+//   bun scripts/chef/focused-checks.ts [--base <rev>] [--json] [--dry-run] [--no-tests] [--pull-request]
+//   bun scripts/chef/focused-checks.ts --check-receipt <saved --json result> --head <full SHA>
+//   bun scripts/chef/focused-checks.ts --saved-result [--head <full SHA>] [--json]
+//
+// A completed run also saves its result at `tmp/chef/focused-checks/<commit>.json` (COR-2972,
+// `saved-focused-result.ts`), so a lost command output is read back with `--saved-result`, which
+// exits 0 only for a clean pass at that exact commit and never reports an interrupted or running
+// attempt as one.
+//
+// `--no-tests` drops both test tiers and keeps the format, lint and type-check steps: the local
+// half of the `fast-track` skill, matching what the `fast-track` label leaves running in CI.
 //
 // The changed set is every path that differs from the merge base with `--base` (default
 // `origin/main`): committed, staged, unstaged and untracked. The plan, in order:
 //   prettier        bunx prettier --check on the changed files that still exist
-//   lint:root       bun run lint:root, always
+//   lint:root       bun run lint:root. With --pull-request, leave it to hosted CI for routine diffs.
 //   typecheck:root  bun run typecheck:root, when a changed file is at the root or under scripts/
 //   turbo           bunx turbo run lint typecheck, filtered to each changed workspace and its
-//                   dependents (`--filter=...name`) (typecheck:root and turbo run under `scripts/host-slots.ts`, one and two pool
-//                   slots, waiting at most five minutes for them, then `not run locally: pool busy`)
-//   tests           the direct tests only (owner decision, 2026-11-16): each changed
+//                   dependents (`--filter=...name`)//   tests           the direct tests only (owner decision, 2026-11-16): each changed
 //                   `*.test.ts` file, and the test files beside each changed source file (same
-//                   directory, same stem). Never `affected-tests.ts`'s dependency graph, which
-//                   hung over 60 minutes per run on the shared pool. The selection is written as a
+//                   directory, same stem), plus the fast-lane tests `scripts/computed-path-tests.ts`
+//                   lists for the changed paths, which read files by a path no sibling or import
+//                   names. Never `affected-tests.ts`'s dependency graph, which
+//                   hung over 60 minutes per run on a shared host. The selection is written as a
 //                   manifest that narrows each workspace's own `test` lane (`tests`) and the root
 //                   `test:self` lane (`tests:root`).
 //   tests:isolated  the same set through the `test:slow` lanes (`tests:isolated`,
 //                   `tests:root:isolated`), when it holds a *.integration.test.ts or
 //                   *.slow.test.ts file
+// A directly added or edited isolated test is accounted for in the result's `receipt` (COR-2918,
+// `isolated-receipt.ts`): the commit the checks ran at, whether the tree was clean, each isolated
+// test with its owning stage, and every isolated stage's exit. `--check-receipt` reads a saved
+// `--json` result against the commit being delivered and fails for a test whose stage is missing,
+// has no exit code, failed, ran at another commit or on a dirty tree.
 // The full test evidence is CI on the pushed branch, run once per batch and never waited on.
 // A change to a governed process document (AGENTS.md, .agents/skills, .claude/agents,
 // .codex/agents) also selects every `*.test.ts` under `scripts/` whose source names that
 // document's path or its directory prefix (the word budgets, moved rules, references, command
 // spellings, charter), because no sibling test sits beside a Markdown file. An integration test
 // that names it joins the isolated set.
-// Tests under `scripts/browser-fixtures` are left to CI: their lane builds a curated site.
+// Tests under `testing/browser-fixtures` are left to CI: their lane builds a curated site.
 // Steps run one after another and a failure does not stop the rest. A diff of more than 3,000 added
 // and deleted lines outside test files, or of more than 60 files, prints a warning suggesting a
 // split; it never fails the run.
@@ -48,18 +63,14 @@
 // `main.yml` CI run does.
 //
 // Each step runs in a process group of its own. The hang guard, SIGTERM and SIGINT end the whole
-// group (SIGTERM, then SIGKILL after a grace), so no turbo or `bun test` worker outlives its step
-// holding a pool slot; a signal to this command also names the step it interrupted.
+// group (SIGTERM, then SIGKILL after a grace), so no turbo or `bun test` worker outlives its step;
+// a signal to this command also names the step it interrupted.
 //
 // A change to a Cinder, Chat or Editor component also prints a warning naming the Chromium fixture
-// specs (`scripts/browser-fixtures/tests`) that cover it and the command that runs them, for
+// specs (`testing/browser-fixtures/tests`) that cover it and the command that runs them, for
 // whoever runs the design-review capture to run before dispatching the reviewer. A change to
 // Cinder's styles, tokens or shared code, or one more than `FIXTURE_SPEC_LIMIT` specs name, gets
 // the whole suite's command instead. No step runs them.
-//
-// A step the test pool did not admit within the bound is pending, never passed: the output names
-// it in a `<step>: pending (pool busy); run it directly: <command>` line, the command without the
-// bound, and a pending step with no failure beside it is a stage to run, never a defect to correct.
 //
 // Exit codes: 0 every step passed, 1 a step failed or the changed set could not be read,
 // 2 invalid usage, 3 a step was killed by a signal, 4 a step hung. 3 and 4 outrank 1: a step that
@@ -69,15 +80,21 @@ import { spawn } from 'node:child_process';
 import { existsSync, lstatSync, readFileSync } from 'node:fs';
 import { constants } from 'node:os';
 import { join } from 'node:path';
-import { SELECTION_VARIABLE, writeManifest, type Manifest } from '../affected-tests-manifest.ts';
-import { ISOLATED_SUFFIXES } from '../affected-tests.ts';
 import {
-  poolAdmissionErrorExitCode,
-  poolBusyExitCode,
-  poolWaitVariable,
-} from '../bun-test-pool.ts';
-import { terminateProcessGroup } from '../run-exclusively.ts';
+  narrowBunTestArguments,
+  SELECTION_VARIABLE,
+  writeManifest,
+  type Manifest,
+} from '../affected-tests-manifest.ts';
+import { ISOLATED_SUFFIXES } from '../affected-tests.ts';
+import { computedPathSpecs, computedPathTests } from '../computed-path-tests.ts';
+import { terminateProcessGroup } from '../process-group.ts';
 import { directoryGlob, workspaceParentDirectories } from '../workspace-directories.ts';
+import {
+  isolatedReceiptProblems,
+  type DeliveryReceipt,
+  type IsolatedTestReceipt,
+} from './isolated-receipt.ts';
 import {
   defaultRunner,
   describeError,
@@ -86,6 +103,12 @@ import {
   UsageError,
   type Runner,
 } from './process-runner.ts';
+import {
+  beginAttempt,
+  describeSavedResult,
+  lookupSavedResult,
+  saveCompleted,
+} from './saved-focused-result.ts';
 import { fileNames, sourceNames } from './verification-plan.ts';
 
 export { UsageError };
@@ -125,6 +148,7 @@ export interface PlanInput {
   existing: readonly string[];
   workspaces: readonly WorkspaceReference[];
   base: string;
+  pullRequest?: boolean;
   /** The direct tests' manifest, written by the caller; absent when no test is selected. */
   direct?: DirectSelection | undefined;
 }
@@ -142,7 +166,7 @@ export interface DirectSelection {
 }
 
 const testSuffix = /\.test\.[cm]?[jt]sx?$/;
-const browserFixtures = 'scripts/browser-fixtures/';
+const browserFixtures = 'testing/browser-fixtures/';
 
 /** Whether `path` is a test file `bun test` would pick up. */
 export function isTestFile(path: string): boolean {
@@ -191,14 +215,22 @@ export function documentGuardTests(
  * the test files beside each changed source file, in its directory and with its stem
  * (`a.ts` selects `a.test.ts`, `a.slow.test.ts` and `a.integration.test.ts`). The import graph is
  * never read. A changed governed document also selects the `scriptTests` that name it
- * (`documentGuardTests`). A path that no longer exists selects nothing. Pure given its inputs.
+ * (`documentGuardTests`). Of `testPaths`, the repository's test files, it also selects the
+ * fast-lane tests `computedPathTests` lists for the change: a test that reads files by a path it
+ * computes has no sibling to find it, so without the list a change to what it reads lands with
+ * that test unrun (on 2026-11-29 a Cinder props change left `api-contract.test.ts` red on five
+ * `main` runs). A path that no longer exists selects nothing. Pure given its inputs.
  */
 export function directTests(
   changed: readonly string[],
   exists: (path: string) => boolean,
   scriptTests: ReadonlyMap<string, string> = new Map(),
+  testPaths: Iterable<string> = [],
 ): string[] {
   const selected = new Set<string>();
+  for (const { path } of computedPathTests(changed, testPaths))
+    if (!ISOLATED_SUFFIXES.some((suffix) => path.endsWith(suffix)) && exists(path))
+      selected.add(path);
   for (const test of documentGuardTests(changed.filter(exists), scriptTests))
     if (exists(test)) selected.add(test);
   for (const path of changed) {
@@ -224,7 +256,7 @@ export function directTests(
 /**
  * The manifest that narrows the lanes to `tests`, with the lanes it reaches. A test inside a
  * package workspace is listed relative to it; every other test is a root test, relative to the
- * repository root. Tests under `scripts/browser-fixtures` are left to CI.
+ * repository root. Tests under `testing/browser-fixtures` are left to CI.
  */
 export function directManifest(
   tests: readonly string[],
@@ -252,6 +284,79 @@ export function directManifest(
   return { manifest, filters: filters.toSorted(), root, isolated };
 }
 
+/**
+ * The isolated tests among `tests`, each with the stage that runs it: a test inside a package
+ * workspace runs in `tests:isolated`, any other in `tests:root:isolated`, as `directManifest` and
+ * `planSteps` route them. A test under `testing/browser-fixtures` has no stage here.
+ */
+function isolatedTestReceipts(
+  tests: readonly string[],
+  workspaces: readonly WorkspaceReference[],
+  readText: (path: string) => string | undefined = () => undefined,
+): IsolatedTestReceipt[] {
+  return tests
+    .filter(
+      (test) =>
+        !test.startsWith(browserFixtures) &&
+        ISOLATED_SUFFIXES.some((suffix) => test.endsWith(suffix)),
+    )
+    .map((path) => {
+      const owner = workspaceOf(path, workspaces);
+      const packaged = owner !== undefined && !owner.directory.startsWith('scripts/');
+      if (!packaged) return { path, stage: 'tests:root:isolated' } as const;
+      const admitted = laneAdmits(
+        readText(`${owner.directory}/package.json`),
+        path.slice(owner.directory.length + 1),
+        owner.directory,
+      );
+      return {
+        path,
+        stage: 'tests:isolated',
+        ...(admitted === undefined ? {} : { admitted }),
+      } as const;
+    })
+    .toSorted((a, b) => a.path.localeCompare(b.path));
+}
+
+/**
+ * Whether a workspace's `test:slow` script runs `file` (relative to the workspace directory): some
+ * `bun-test-selected.ts` invocation in it must admit the file, because that wrapper treats a
+ * selection it narrows to nothing as a successful no-op. `undefined` when the package or script
+ * cannot be read, which is no verdict.
+ */
+function laneAdmits(
+  packageText: string | undefined,
+  file: string,
+  directory: string,
+): boolean | undefined {
+  let script: unknown;
+  try {
+    script = (JSON.parse(packageText ?? '') as { scripts?: Record<string, unknown> }).scripts?.[
+      'test:slow'
+    ];
+  } catch {
+    return undefined;
+  }
+  if (typeof script !== 'string') return undefined;
+  const invocations = script
+    .split('&&')
+    .map((part) =>
+      part
+        .trim()
+        .split(/\s+/)
+        .map((token) => token.replaceAll(/['"]/gu, '')),
+    )
+    .map((tokens) => ({
+      tokens,
+      at: tokens.findIndex((token) => token.endsWith('bun-test-selected.ts')),
+    }))
+    .filter(({ at }) => at !== -1);
+  if (invocations.length === 0) return undefined;
+  return invocations.some(
+    ({ tokens, at }) => narrowBunTestArguments(tokens.slice(at + 1), [file], directory) !== null,
+  );
+}
+
 /** Whether a test's source launches a browser itself, with no environment gate in front of it. */
 export function launchesBrowser(source: string): boolean {
   return (
@@ -274,30 +379,16 @@ export function workspaceOf(
   return owner;
 }
 
-/** Whether `path` is a root file or lives under `scripts/`, which the root type-check covers. */
-export function touchesRootTypecheck(path: string): boolean {
-  return !path.includes('/') || path.startsWith('scripts/');
-}
-
-/** The slots the turbo lint and type-check step holds: its task concurrency, one slot per task. */
-const TURBO_SLOTS = 2;
-
 /**
- * The prefix that runs a type-check under host slots from the pool `bun test` uses, one slot per
- * task kept busy, with the same bounded wait as the direct tests. Several sessions' `svelte-check`
- * runs filled the host's swap, and one focused-checks run sat for over an hour on a 33-second
- * type-check; past the bound the step reports `not run locally: pool busy`, as the tests do.
+ * Whether `path` is a root file, lives under `scripts/`, or lives in the browser fixture workspace,
+ * which the root type-check covers.
  */
-function pooled(slots: number): string[] {
-  return [
-    'env',
-    `${poolWaitVariable}=300`,
-    'bun',
-    'scripts/host-slots.ts',
-    `--slots=${slots}`,
-    '--',
-  ];
+export function touchesRootTypecheck(path: string): boolean {
+  return !path.includes('/') || path.startsWith('scripts/') || path.startsWith(browserFixtures);
 }
+
+/** The task concurrency of the turbo lint and type-check step. */
+const TURBO_CONCURRENCY = 2;
 
 /** The focused-check steps for a change, in order. Pure. */
 export function planSteps(input: PlanInput): PlannedStep[] {
@@ -307,11 +398,20 @@ export function planSteps(input: PlanInput): PlannedStep[] {
       name: 'prettier',
       command: ['bunx', 'prettier', '--check', '--ignore-unknown', ...input.existing],
     });
-  steps.push({ name: 'lint:root', command: ['bun', 'run', 'lint:root'] });
-  if (input.changed.some(touchesRootTypecheck))
+  const rootTypecheck = input.changed.some(
+    (path) =>
+      touchesRootTypecheck(path) &&
+      !(input.pullRequest === true && !path.includes('/') && path.endsWith('.md')),
+  );
+  const rootChange =
+    rootTypecheck ||
+    input.changed.some((path) => path.startsWith('.github/') || path.startsWith('configuration/'));
+  if (input.pullRequest !== true || rootChange)
+    steps.push({ name: 'lint:root', command: ['bun', 'run', 'lint:root'] });
+  if (rootTypecheck)
     steps.push({
       name: 'typecheck:root',
-      command: [...pooled(1), 'bun', 'run', 'typecheck:root'],
+      command: ['bun', 'run', 'typecheck:root'],
     });
   const names = [
     ...new Set(
@@ -325,13 +425,12 @@ export function planSteps(input: PlanInput): PlannedStep[] {
     steps.push({
       name: 'turbo',
       command: [
-        ...pooled(TURBO_SLOTS),
         'bunx',
         'turbo',
         'run',
         'lint',
         'typecheck',
-        `--concurrency=${TURBO_SLOTS}`,
+        `--concurrency=${TURBO_CONCURRENCY}`,
         // `...name` adds the workspaces that depend on a changed one: a type error there is this change's.
         ...names.map((n) => `--filter=...${n}`),
       ],
@@ -342,15 +441,7 @@ export function planSteps(input: PlanInput): PlannedStep[] {
   const lanes = (isolated: boolean) => {
     const suffix = isolated ? ':isolated' : '';
     const extra = isolated ? ['--concurrency=1'] : [];
-    // A worker's direct tests wait at most five minutes for a pool slot, then run without one.
-    const select = [
-      'env',
-      `${SELECTION_VARIABLE}=${direct.digest}`,
-      `${poolWaitVariable}=300`,
-      'bunx',
-      'turbo',
-      'run',
-    ];
+    const select = ['env', `${SELECTION_VARIABLE}=${direct.digest}`, 'bunx', 'turbo', 'run'];
     if (filters.length > 0)
       steps.push({
         name: `tests${suffix}`,
@@ -410,16 +501,11 @@ export function sizeWarnings(size: DiffSize): string[] {
   return warnings;
 }
 
-/** Above this many fixture specs for one change, the advice is the whole Chromium suite. */
+/** Above this many fixture specs for one change, advise a component-scoped visual check. */
 export const FIXTURE_SPEC_LIMIT = 8;
-/** Runs the whole Chromium fixture suite. */
-export const FIXTURE_SUITE_COMMAND = 'bun run test:browser:chromium';
-/** Runs the named Chromium fixture specs, which follow it. */
-export const FIXTURE_SPECS_COMMAND =
-  'bun scripts/browser-fixtures/scripts/prepare-manifest.ts && bun scripts/host-slots.ts --slots=1 -- bun --bun playwright test --config scripts/browser-fixtures/playwright.config.ts --project=chromium';
 /**
- * The sweep that mounts every Cinder component from the manifest. It takes about 20 minutes on one
- * slot, so the named specs leave it out; the whole suite runs it.
+ * The sweep that mounts every Cinder component from the manifest. Named interaction specs leave
+ * it out.
  */
 export const FIXTURE_SWEEP_SPEC = 'components-sweep.playwright.ts';
 
@@ -428,8 +514,8 @@ const cinderComponent = /^components\/cinder\/src\/components\/([^/]+)\//;
 const editorComponent = /^components\/editor\/src\/lib\/components\/([^/]+)\//;
 
 /**
- * The warning that names the Chromium fixture specs covering a change to a Cinder, Chat or Editor
- * component, or the whole suite for a change no component name bounds. Undefined when the change
+ * The hosted Chromium fixture command for a change to a Cinder, Chat or Editor component,
+ * or a component-scoped check when interaction specs cannot bound the change. Undefined when it
  * touches none of them. `specs` maps each spec's file name to its source. Pure.
  */
 export function fixtureSpecAdvice(
@@ -450,10 +536,16 @@ export function fixtureSpecAdvice(
     else if (path.startsWith('components/chat/src/')) others.add('chat');
   }
   if (!shared && cinder.size + others.size === 0) return undefined;
-  const reason = 'workers never run a browser on the host';
-  const whole = (why: string) =>
-    `${why}; ${reason}, so whoever runs the design-review capture runs the whole Chromium fixture suite first: \`${FIXTURE_SUITE_COMMAND}\`.`;
-  if (shared) return whole("the change touches Cinder's styles, tokens or shared code");
+  const command = 'bun scripts/chef/targeted-run.ts';
+  const components = (subject: string, slugs: readonly string[] = []) => {
+    const selection = slugs.length === 0 ? '<affected-slug>[,<affected-slug>...]' : slugs.join(',');
+    const instructions =
+      slugs.length === 0
+        ? ' Replace the template with comma-separated affected fixture slugs.'
+        : '';
+    return `${subject}. Check the affected components in CI with \`${command} --fixture-components ${selection}\`.${instructions} The scheduled \`main.yml\` run covers the full visual suite.`;
+  };
+  if (shared) return components("The change touches Cinder's styles, tokens or shared code");
   const names = [...cinder, ...others].toSorted();
   const selected = new Set<string>();
   for (const [spec, source] of specs) {
@@ -461,16 +553,23 @@ export function fixtureSpecAdvice(
     if (names.some((name) => fileNames(spec, name))) selected.add(spec);
     else if ([...cinder].some((name) => sourceNames(source, name))) selected.add(spec);
   }
-  const subject = `the change touches ${names.join(', ')}`;
-  if (selected.size === 0) return whole(`${subject}, which no fixture spec names`);
+  const subject = `The change touches ${names.join(', ')}`;
+  if (selected.size === 0) return components(`${subject}, which no fixture spec names`);
   if (selected.size > FIXTURE_SPEC_LIMIT)
-    return whole(`${subject}, which ${selected.size} fixture specs name`);
-  return `${subject}; ${reason}, so whoever runs the design-review capture runs these fixture specs first: \`${FIXTURE_SPECS_COMMAND} ${[...selected].toSorted().join(' ')}\`.`;
+    return components(
+      `${subject}, which ${selected.size} fixture specs name`,
+      others.size === 0 ? [...cinder].toSorted() : [],
+    );
+  const argumentsForSpecs = [...selected]
+    .toSorted()
+    .map((spec) => `--fixture-spec testing/browser-fixtures/tests/${spec}`)
+    .join(' ');
+  return `${subject}. Check the Chromium fixtures in CI before the design-review capture with \`${command} ${argumentsForSpecs}\`.`;
 }
 
 /** Each Chromium fixture spec's file name and source; empty where the directory is missing. */
 export function readFixtureSpecs(root: string): Map<string, string> {
-  const directory = join(root, 'scripts/browser-fixtures/tests');
+  const directory = join(root, 'testing/browser-fixtures/tests');
   const specs = new Map<string, string>();
   if (!existsSync(directory)) return specs;
   for (const name of new Bun.Glob('*.playwright.ts').scanSync({ cwd: directory }))
@@ -486,6 +585,11 @@ export function readScriptTests(root: string): Map<string, string> {
   return tests;
 }
 
+/** Every tracked `*.test.ts` file, repository-relative. */
+function readTestPaths(runner: Runner, root: string): string[] {
+  return gitLines(runner, root, ['ls-files', '--', '*.test.ts']);
+}
+
 export interface StepResult {
   name: string;
   command: string;
@@ -495,20 +599,6 @@ export interface StepResult {
   signal?: string;
   /** Set when the step produced no result within the hang guard and was stopped. */
   hung?: true;
-  /** The test pool did not admit this step, so it did not start tests. */
-  pending?: true;
-  /** For a pending step: the command that runs it directly, without the pool-wait bound. */
-  direct?: string;
-}
-
-/**
- * A step's command without the pool-wait bound ({@link poolWaitVariable}), so it waits as long as
- * the slot holders run instead of giving up after five minutes; an `env` left with no assignment is
- * dropped. A pending step is a stage that never ran, not a failure: this is how it is run.
- */
-export function directCommand(command: readonly string[]): string[] {
-  const kept = command.filter((part) => !part.startsWith(`${poolWaitVariable}=`));
-  return kept[0] === 'env' && !/^\w+=/.test(kept[1] ?? '') ? kept.slice(1) : kept;
 }
 
 /** How a step ended without an exit code: by a signal, or by outliving the hang guard. */
@@ -541,15 +631,27 @@ export interface FocusedDependencies {
   fixtureSpecs?: (root: string) => ReadonlyMap<string, string>;
   /** Each `*.test.ts` file under `scripts/` and its source, which a governed document change reads. */
   scriptTests?: (root: string) => ReadonlyMap<string, string>;
+  /** Every tracked test file, which the computed-path rules select from. */
+  testPaths?: (root: string) => string[];
   /** Progress lines; standard error by default. */
   log?: (line: string) => void;
+  /** Saves the attempt marker and the completed result under `tmp/` (COR-2972). */
+  saved?: {
+    begin: (root: string, commit: string) => string | void;
+    complete: (
+      root: string,
+      commit: string,
+      result: { ok: boolean; clean: boolean; code: number } & Record<string, unknown>,
+      attempt?: string,
+    ) => void;
+  };
 }
 
 /** Every workspace below `root`, named by its `package.json`. The root package is not one. */
 export function discoverWorkspaceReferences(root: string): WorkspaceReference[] {
   const patterns = [
     `${directoryGlob(workspaceParentDirectories)}/*/package.json`,
-    'scripts/browser-fixtures/package.json',
+    'testing/browser-fixtures/package.json',
     'scripts/groom/package.json',
   ];
   const found: WorkspaceReference[] = [];
@@ -607,7 +709,7 @@ export async function executeStep(
   } finally {
     clearTimeout(timer);
     activeStep.group = undefined;
-    // What the step leaked (a worker still holding a pool slot) ends with it.
+    // What the step leaked (a worker still running) ends with it.
     await terminateProcessGroup(group);
   }
 }
@@ -655,10 +757,74 @@ export function broaderObligations(browserTests: readonly string[]): string[] {
   return obligations;
 }
 
+/** What one isolated stage did, in a few words for the result line. */
+function stageOutcome(receipt: DeliveryReceipt, stage: string): string {
+  const step = receipt.stages.find((entry) => entry.name === stage);
+  if (step === undefined) return 'not planned';
+  if (step.hung === true) return 'hung';
+  if (step.signal !== undefined) return `killed by ${step.signal}`;
+  return step.exitCode === null ? 'not run' : `exit ${step.exitCode}`;
+}
+
+/** The commit and tree state of a checkout at one moment; `''` and `false` when unreadable. */
+interface CheckoutState {
+  commit: string;
+  clean: boolean;
+}
+
+function readCheckout(runner: Runner, root: string): CheckoutState {
+  try {
+    return {
+      commit: gitLines(runner, root, ['rev-parse', 'HEAD'])[0] ?? '',
+      clean: gitLines(runner, root, ['status', '--porcelain']).length === 0,
+    };
+  } catch {
+    return { commit: '', clean: false };
+  }
+}
+
+/**
+ * The receipt the delivery gate reads (`isolated-receipt.ts`): the commit the checks ran at, whether
+ * the tree matched it (both read before the first step and again after the last; a checkout that
+ * changed in between vouches for nothing), the directly selected isolated tests and every isolated stage's outcome. A
+ * commit or tree the runner cannot read gives `''` and `false`, which never vouch for a test.
+ */
+function buildReceipt(
+  started: CheckoutState,
+  ended: CheckoutState,
+  isolatedTests: readonly IsolatedTestReceipt[],
+  results: readonly StepResult[],
+): DeliveryReceipt {
+  // The results belong to the checkout the steps started in; one that moved or turned dirty by the
+  // end tested nothing a single commit can vouch for.
+  const held = started.commit !== '' && started.commit === ended.commit;
+  const commit = held ? started.commit : '';
+  const clean = held && started.clean && ended.clean;
+  return {
+    commit,
+    clean,
+    isolatedTests,
+    stages: results
+      .filter((step) => step.name.endsWith(':isolated'))
+      .map(({ name, exitCode, signal, hung }) => ({
+        name,
+        exitCode,
+        ...(signal === undefined ? {} : { signal }),
+        ...(hung === undefined ? {} : { hung }),
+      })),
+  };
+}
+
 /** Plan, and unless `dryRun`, run the focused checks for the change at `root`. */
 export async function runChecks(
   root: string,
-  options: { base: string; json: boolean; dryRun: boolean },
+  options: {
+    base: string;
+    json: boolean;
+    dryRun: boolean;
+    noTests?: boolean;
+    pullRequest?: boolean;
+  },
   dependencies: FocusedDependencies = {},
 ): Promise<FocusedResult> {
   const runner = dependencies.runner ?? defaultRunner;
@@ -710,10 +876,17 @@ export async function runChecks(
   );
   if (fixtureAdvice !== undefined) warnings.push(fixtureAdvice);
 
+  let testPaths: string[];
+  try {
+    testPaths = (dependencies.testPaths ?? ((at: string) => readTestPaths(runner, at)))(root);
+  } catch (error) {
+    return failure(`focused-checks: could not list the test files (${describeError(error)}).`);
+  }
   const candidates = directTests(
     changed,
     exists,
     (dependencies.scriptTests ?? readScriptTests)(root),
+    [...testPaths, ...changed],
   );
   const browserTests = candidates.filter(
     (path) =>
@@ -724,8 +897,11 @@ export async function runChecks(
     candidates.filter((path) => !browserTests.includes(path)),
     workspaces,
   );
+  // `--no-tests` still names the isolated tests the change selects, so the receipt shows their stage
+  // missing instead of listing none.
+  const selectedTests = candidates.filter((path) => !browserTests.includes(path));
   const direct: DirectSelection | undefined =
-    selected === undefined
+    selected === undefined || options.noTests === true
       ? undefined
       : {
           digest: (dependencies.writeSelection ?? writeManifest)(selected.manifest, root),
@@ -734,19 +910,45 @@ export async function runChecks(
           isolated: selected.isolated,
         };
 
+  const directPaths = candidates.filter((path) => !browserTests.includes(path)).toSorted();
   const steps = planSteps({
     changed,
     existing: changed.filter(exists),
     workspaces,
     base,
     direct,
+    pullRequest: options.pullRequest === true,
   });
   if (browserTests.length > 0)
     warnings.push(
       `${browserTests.join(', ')} launch a browser, which workers never run on the host, so no lane runs them; only the full \`main.yml\` CI run does.`,
     );
   const broader = broaderObligations(browserTests);
+  // A rule's Playwright specifications run in CI alone; name each so the receipt carries it.
+  for (const spec of computedPathSpecs(changed, exists))
+    broader.push(
+      `${spec} is related browser evidence for this change: run it in CI (\`bun scripts/chef/targeted-run.ts --e2e-spec ${spec.replace('applications/interborough/', '')}\`).`,
+    );
+  if (options.pullRequest && !steps.some((step) => step.name === 'lint:root'))
+    broader.unshift('lint:root on the pull request must pass before merging.');
   const results: StepResult[] = [];
+  const started = readCheckout(runner, root);
+  const saved = dependencies.saved ?? { begin: beginAttempt, complete: saveCompleted };
+  // A run that cannot save still runs; the saved result is a convenience, never a gate.
+  const attempt = (action: () => void): void => {
+    try {
+      action();
+    } catch (error) {
+      log(`focused-checks: could not save the result (${describeError(error)})`);
+    }
+  };
+  const saving = !options.dryRun && started.commit !== '';
+  let attemptId: string | undefined;
+  if (saving)
+    attempt(() => {
+      const begun = saved.begin(root, started.commit);
+      if (typeof begun === 'string') attemptId = begun;
+    });
   for (const step of steps) {
     const command = step.command.join(' ');
     if (options.dryRun) {
@@ -759,47 +961,61 @@ export async function runChecks(
     activeStep.name = undefined;
     results.push(
       typeof ended === 'number'
-        ? {
-            name: step.name,
-            command,
-            exitCode: ended,
-            ...(ended === poolBusyExitCode || ended === poolAdmissionErrorExitCode
-              ? { pending: true as const, direct: directCommand(step.command).join(' ') }
-              : {}),
-          }
+        ? { name: step.name, command, exitCode: ended }
         : { name: step.name, command, exitCode: null, ...ended },
     );
   }
-  const pending = results.filter((step) => step.pending === true);
-  const failed = results.filter(
-    (step) => step.exitCode !== null && step.exitCode !== 0 && step.pending !== true,
-  );
+  const isolatedTests = isolatedTestReceipts(selectedTests, workspaces, readText);
+  for (const test of isolatedTests)
+    if (test.admitted === false)
+      warnings.push(
+        `${test.path} is admitted by no test:slow invocation of its workspace, so the lane never runs it (bun-test-selected.ts reports that as success); it is not receipted as passed.`,
+      );
+  const receipt = buildReceipt(started, readCheckout(runner, root), isolatedTests, results);
+  const failed = results.filter((step) => step.exitCode !== null && step.exitCode !== 0);
   const killed = results.filter((step) => step.signal !== undefined);
   const hung = results.filter((step) => step.hung === true);
-  const ok = failed.length + killed.length + hung.length + pending.length === 0;
+  const ok = failed.length + killed.length + hung.length === 0;
   // A signal or a hang means a step gave no verdict, so it outranks a failure that did.
-  const code =
-    killed.length > 0 ? 3 : hung.length > 0 ? 4 : failed.length + pending.length > 0 ? 1 : 0;
-  if (options.json)
-    return {
-      code,
-      output: JSON.stringify({ ok, steps: results, warnings, broaderObligations: broader }),
-    };
+  const code = killed.length > 0 ? 3 : hung.length > 0 ? 4 : failed.length > 0 ? 1 : 0;
+  const payload = {
+    ok,
+    steps: results,
+    warnings,
+    receipt,
+    directTests: directPaths,
+    broaderObligations: broader,
+  };
+  // Saved under the commit the run started at, with whether the tree held, so the result survives
+  // a command whose output was lost. A checkout that moved or turned dirty has `clean: false`
+  // (and an empty receipt commit), which a lookup reads as vouching for nothing; it is still saved
+  // so the running marker never outlives the run.
+  if (saving)
+    attempt(() =>
+      saved.complete(root, started.commit, { ...payload, code, clean: receipt.clean }, attemptId),
+    );
+  if (options.json) return { code, output: JSON.stringify(payload) };
   const named = (group: StepResult[]) => group.map((step) => step.name).join(', ');
   const summary = options.dryRun
     ? `focused-checks: dry run, ${results.length} steps planned`
-    : `focused-checks: ${results.length - failed.length - killed.length - hung.length - pending.length} passed, ${failed.length} failed${
+    : `focused-checks: ${results.length - failed.length - killed.length - hung.length} passed, ${failed.length} failed${
         failed.length > 0 ? ` (${named(failed)})` : ''
-      }${pending.length > 0 ? `, ${pending.length} pending (${named(pending)})` : ''}${
-        killed.length > 0 ? `, ${killed.length} killed by a signal` : ''
-      }${hung.length > 0 ? `, ${hung.length} hung` : ''}`;
+      }${killed.length > 0 ? `, ${killed.length} killed by a signal` : ''}${
+        hung.length > 0 ? `, ${hung.length} hung` : ''
+      }`;
   const lines = [
     ...warnings.map((warning) => `focused-checks: warning: ${warning}`),
+    ...(receipt.isolatedTests.length > 0
+      ? [
+          `focused-checks: ${receipt.isolatedTests.length} isolated test(s) at ${receipt.commit === '' ? 'an unknown commit' : receipt.commit}${receipt.clean ? '' : ' (working tree not clean)'}: ${receipt.isolatedTests
+            .map(({ path, stage }) => `${path} (${stage}: ${stageOutcome(receipt, stage)})`)
+            .join(', ')}`,
+        ]
+      : []),
+    ...(directPaths.length > 0
+      ? [`focused-checks: ${directPaths.length} direct test(s) selected: ${directPaths.join(', ')}`]
+      : []),
     ...(options.dryRun ? results.map((step) => `  ${step.name}: ${step.command}`) : []),
-    ...pending.map(
-      (step) =>
-        `focused-checks: ${step.name}: pending (pool busy); run it directly: ${step.direct ?? step.command}`,
-    ),
     ...killed.map((step) => `focused-checks: ${step.name}: killed by ${step.signal}`),
     ...hung.map(
       (step) =>
@@ -817,20 +1033,77 @@ function worktreeRoot(runner: Runner): string {
   return result.stdout.trim();
 }
 
+/**
+ * `--check-receipt`: read the `--json` result a worker saved and say whether its isolated tests
+ * passed at `head`. Exit 0 when each did or none was directly edited, 1 otherwise.
+ */
+function checkReceiptFile(file: string, head: string): FocusedResult {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(readFileSync(file, 'utf8'));
+  } catch (error) {
+    return {
+      code: 1,
+      output: `focused-checks: could not read the receipt ${file} (${describeError(error)}).`,
+    };
+  }
+  const receipt =
+    typeof parsed === 'object' && parsed !== null
+      ? (parsed as { receipt?: unknown }).receipt
+      : undefined;
+  const problems = isolatedReceiptProblems(receipt, head);
+  return problems.length === 0
+    ? { code: 0, output: `focused-checks: the receipt vouches for every isolated test at ${head}.` }
+    : {
+        code: 1,
+        output: problems.map((problem) => `focused-checks: receipt: ${problem}`).join('\n'),
+      };
+}
+
 export async function run(
   argv: string[],
   dependencies: FocusedDependencies = {},
   root?: string,
 ): Promise<FocusedResult> {
-  const parsed = parseOptions(argv, { values: ['base'], flags: ['json', 'dry-run'] });
+  const parsed = parseOptions(argv, {
+    values: ['base', 'check-receipt', 'head'],
+    flags: ['json', 'dry-run', 'no-tests', 'pull-request', 'saved-result'],
+  });
   if (parsed.positionals.length > 0)
-    throw new UsageError('Usage: focused-checks.ts [--base <rev>] [--json] [--dry-run]');
+    throw new UsageError(
+      'Usage: focused-checks.ts [--base <rev>] [--json] [--dry-run] [--no-tests] [--pull-request]\n       focused-checks.ts --check-receipt <result.json> --head <full SHA>\n       focused-checks.ts --saved-result [--head <full SHA>]',
+    );
+  if (parsed.flags.has('saved-result')) {
+    const checkout = root ?? worktreeRoot(dependencies.runner ?? defaultRunner);
+    const head =
+      parsed.values['head'] ??
+      (dependencies.runner ?? defaultRunner)(['git', 'rev-parse', 'HEAD'], {
+        cwd: checkout,
+      }).stdout.trim();
+    if (!/^[0-9a-f]{40}([0-9a-f]{24})?$/.test(head))
+      throw new UsageError('--saved-result needs a full commit SHA (--head, or a readable HEAD).');
+    const found = lookupSavedResult(checkout, head);
+    return {
+      code: found.status === 'passed' ? 0 : 1,
+      output: parsed.flags.has('json')
+        ? JSON.stringify({ commit: head, ...found })
+        : describeSavedResult(head, found),
+    };
+  }
+  const receiptFile = parsed.values['check-receipt'];
+  if (receiptFile !== undefined) {
+    const head = parsed.values['head'];
+    if (head === undefined) throw new UsageError('--check-receipt needs --head <full SHA>.');
+    return checkReceiptFile(receiptFile, head);
+  }
   return runChecks(
     root ?? worktreeRoot(dependencies.runner ?? defaultRunner),
     {
       base: parsed.values['base'] ?? 'origin/main',
       json: parsed.flags.has('json'),
       dryRun: parsed.flags.has('dry-run'),
+      noTests: parsed.flags.has('no-tests'),
+      pullRequest: parsed.flags.has('pull-request'),
     },
     dependencies,
   );

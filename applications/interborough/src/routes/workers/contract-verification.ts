@@ -39,18 +39,18 @@
  * a `Conflict` fault carrying `compatibilityReasons`
  * (`compatibility-verdict.ts`).
  */
-import { activityContractHash, HttpClientError } from '@lostgradient/weft';
+import { activityContractHash, HttpClientError } from '@lostgradient/weft/client';
 
-import { compareCodepoint } from '../../lib/compare-codepoint.ts';
-import { FAULT_TREATMENT_TITLE, faultTreatment } from '../../lib/faults.ts';
+import { compareCodepoint } from '~/src/lib/compare-codepoint.ts';
+import { FAULT_TREATMENT_TITLE, faultTreatment } from '~/src/lib/faults.ts';
 import {
   type KNOWN_COMPATIBILITY_REASONS,
   readActivationConflictData,
-} from '../system/compatibility-verdict.ts';
+} from '~/src/routes/system/compatibility-verdict.ts';
 import type {
   RegistrySnapshotSource,
   WorkflowRevisionManifestSource,
-} from '../system/registry-view.ts';
+} from '~/src/routes/system/registry-view.ts';
 import { MalformedRegistrySnapshotError } from './registry-snapshot-guard.ts';
 import {
   MalformedWorkerDiagnosticsError,

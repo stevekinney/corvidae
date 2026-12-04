@@ -1,12 +1,14 @@
 {
-  "$schema": "../../../../../internal/component-tooling/src/schemas/component-meta.schema.json",
+  "$schema": "../../../../../packages/component-tooling/src/schemas/component-meta.schema.json",
   "category": "data-display",
   "status": "alpha",
   "purpose": "Data-driven convenience wrapper over the compositional Table family that renders a full semantic table from columns and rows, with custom cells, day groups, a footer and rows that open a detail pane.",
   "tags": ["table", "data"],
   "useWhen": [
-    "Rendering a structured dataset where columns and rows are known at runtime (e.g. API responses, config-driven dashboards).",
-    "You want correct scope=col / scope=row semantics and aria-sort wiring without writing Table.Header / Table.Body manually."
+    "Rendering runtime datasets (API responses or config dashboards).",
+    "You want scope and aria-sort wiring without writing Table.Header/Table.Body.",
+    "Naming stacked titles with labels via labelStackedTitle (opt-in).",
+    "Selecting stacked cards with a trailing touch target."
   ],
   "avoidWhen": [
     {

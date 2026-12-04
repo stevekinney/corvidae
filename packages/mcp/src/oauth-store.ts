@@ -5,6 +5,7 @@ import {
 } from '@lostgradient/cryptography';
 import {
   storageConditionalBatch,
+  type BatchOperation,
   type ConditionalBatchCondition,
   type Storage,
 } from '@lostgradient/storage';
@@ -37,8 +38,14 @@ export type OAuthGrant = Omit<Approval, 'code'> & {
   client: string;
   active: boolean;
   approvedAt: number | null;
+  /**
+   * Epoch milliseconds of the last accepted access token, or null when never used. Stored under a
+   * separate key so recording a use never changes the grant record's bytes.
+   */
+  lastUsedAt: number | null;
 };
 type Grant = OAuthGrant;
+type StoredGrant = Omit<OAuthGrant, 'lastUsedAt'>;
 type Code = {
   grantId: string;
   client: string;
@@ -86,12 +93,84 @@ export type OAuthClient = {
   secretHash: string | null;
   secretExpiresAt: number | null;
 };
+/** What a device authorization request asked for (RFC 8628). */
+type DeviceCodeRequest = {
+  issuer: string;
+  client: string;
+  resource: string;
+  scopes: string[];
+  /** The request named no scope, so approval narrows these to what the member delegates. */
+  defaulted: boolean;
+  harness: string | null;
+  host: string | null;
+  expiresAt: number;
+  /** Seconds a client waits between polls; each early poll adds five. */
+  interval: number;
+};
+type DeviceCode = DeviceCodeRequest & {
+  status: 'pending' | 'approved' | 'denied';
+  grantId: string | null;
+  polledAt: number | null;
+  /** Storage key of the user-code record pointing here, so an exchange deletes both. */
+  userCodeKey: string;
+};
+type DeviceCodeServer = Pick<DeviceCodeRequest, 'issuer' | 'resource'>;
+type DeviceApproval = DeviceCodeServer & {
+  grantId: string;
+  subject: string;
+  tenant: string;
+  scopes: string[];
+};
+type DeviceExchange = DeviceCodeServer &
+  Pick<Exchange, 'client' | 'access' | 'refresh' | 'accessExpiresAt' | 'refreshExpiresAt'> & {
+    deviceCode: string;
+  };
+type SessionCondition = ConditionalBatchCondition & { deadline?: number | undefined };
 
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
 const encode = (value: unknown) => encoder.encode(JSON.stringify(value));
 const key = (kind: string, value: string) => `oauth:${kind}:${sha256HexSync(value)}`;
 const equal = (left: string, right: string) => timingSafeEqualText(left, right);
+/**
+ * A typed user code without its spaces and hyphens, upper-cased, or null when it holds anything
+ * else. ASCII only, so upper-casing never folds another letter into the code.
+ */
+function userCodeKey(userCode: string): string | null {
+  const compact = userCode.replaceAll(/[ -]/g, '');
+  return /^[A-Za-z0-9]+$/.test(compact) ? key('user-code', compact.toUpperCase()) : null;
+}
+/** The access token record and, when there is one, the refresh token record. */
+function credentialWrites(
+  grant: { grantId: string; scopes: string[] },
+  input: Pick<Exchange, 'access' | 'refresh' | 'accessExpiresAt' | 'refreshExpiresAt'>,
+) {
+  const accessKey = key('access', input.access);
+  const refreshKey = input.refresh === null ? null : key('refresh', input.refresh);
+  const credential: Credential = {
+    grantId: grant.grantId,
+    expiresAt: input.accessExpiresAt,
+    scopes: grant.scopes,
+    spent: false,
+    accessKey,
+  };
+  const entries = [
+    { key: accessKey, value: encode(credential) },
+    ...(refreshKey
+      ? [{ key: refreshKey, value: encode({ ...credential, expiresAt: input.refreshExpiresAt }) }]
+      : []),
+  ];
+  return {
+    conditions: entries.map((entry) => ({ key: entry.key, expectedValue: null })),
+    operations: entries.map((entry) => ({ type: 'put' as const, ...entry })),
+  };
+}
+function hasLiveLifetimes(
+  input: Pick<Exchange, 'refresh' | 'accessExpiresAt' | 'refreshExpiresAt'>,
+): boolean {
+  const live = (expiresAt: number) => Number.isFinite(expiresAt) && expiresAt > Date.now();
+  return live(input.accessExpiresAt) && (input.refresh === null || live(input.refreshExpiresAt));
+}
 
 export class OAuthStore {
   constructor(private readonly storage: Storage) {
@@ -212,7 +291,7 @@ export class OAuthStore {
     const grantKey = key('grant', approval.grantId);
     const codeKey = key('code', approval.code);
     const { code: _code, ...authority } = approval;
-    const grant: Grant = {
+    const grant: StoredGrant = {
       ...authority,
       issuer: consent.issuer,
       client: binding.client,
@@ -246,8 +325,12 @@ export class OAuthStore {
   async getGrant(id: string): Promise<Grant | null> {
     const value = await this.storage.get(key('grant', id));
     if (!value) return null;
-    const grant = JSON.parse(decoder.decode(value)) as Grant;
-    return { ...grant, approvedAt: grant.approvedAt ?? null };
+    const grant = JSON.parse(decoder.decode(value)) as StoredGrant;
+    return {
+      ...grant,
+      approvedAt: grant.approvedAt ?? null,
+      lastUsedAt: await this.readLastUsed(id),
+    };
   }
 
   async listGrants(identity: {
@@ -258,16 +341,65 @@ export class OAuthStore {
     identity = { ...identity };
     const grants: OAuthGrant[] = [];
     for await (const [, value] of this.storage.scan('oauth:grant:')) {
-      const grant = JSON.parse(decoder.decode(value)) as OAuthGrant;
+      const grant = JSON.parse(decoder.decode(value)) as StoredGrant;
       if (
         grant.active &&
         grant.issuer === identity.issuer &&
         grant.tenant === identity.tenant &&
         grant.subject === identity.subject
       )
-        grants.push({ ...grant, approvedAt: grant.approvedAt ?? null });
+        grants.push({
+          ...grant,
+          approvedAt: grant.approvedAt ?? null,
+          lastUsedAt: await this.readLastUsed(grant.grantId),
+        });
     }
     return grants;
+  }
+
+  private async readLastUsed(grantId: string): Promise<number | null> {
+    // Last use is telemetry: an unreadable or malformed record reads as never used and must not
+    // fail token verification, rotation or the inventory.
+    try {
+      const bytes = await this.storage.get(key('grant-use', grantId));
+      if (!bytes) return null;
+      const lastUsedAt = (JSON.parse(decoder.decode(bytes)) as { lastUsedAt?: unknown }).lastUsedAt;
+      return Number.isFinite(lastUsedAt) ? (lastUsedAt as number) : null;
+    } catch {
+      return null;
+    }
+  }
+
+  /**
+   * Records that a grant's access token was accepted at `now`, under its own key so the grant
+   * record never changes. Writes at most once per `windowMs` per grant, skips an inactive grant,
+   * and returns whether it wrote. The write is conditioned on the grant record too, so a
+   * revocation that lands between the read and the write leaves no record behind it.
+   */
+  async recordGrantUse(id: string, now: number, windowMs: number): Promise<boolean> {
+    const grantKey = key('grant', id);
+    const useKey = key('grant-use', id);
+    for (;;) {
+      const grantBytes = await this.storage.get(grantKey);
+      if (!grantBytes || !(JSON.parse(decoder.decode(grantBytes)) as StoredGrant).active)
+        return false;
+      const value = await this.storage.get(useKey);
+      const previous = value
+        ? (JSON.parse(decoder.decode(value)) as { lastUsedAt?: unknown }).lastUsedAt
+        : null;
+      if (Number.isFinite(previous) && now - (previous as number) < windowMs) return false;
+      if (
+        await storageConditionalBatch(
+          this.storage,
+          [
+            { key: grantKey, expectedValue: grantBytes },
+            { key: useKey, expectedValue: value },
+          ],
+          [{ type: 'put', key: useKey, value: encode({ lastUsedAt: now }) }],
+        )
+      )
+        return true;
+    }
   }
 
   async revokeOwnedGrant(
@@ -291,7 +423,10 @@ export class OAuthStore {
         await storageConditionalBatch(
           this.storage,
           [{ key: grantKey, expectedValue: value }],
-          [{ type: 'put', key: grantKey, value: encode({ ...grant, active: false }) }],
+          [
+            { type: 'put', key: grantKey, value: encode({ ...grant, active: false }) },
+            { type: 'delete', key: key('grant-use', id) },
+          ],
         )
       )
         return true;
@@ -313,10 +448,7 @@ export class OAuthStore {
       code.client !== input.client ||
       code.redirect !== input.redirect ||
       code.expiresAt <= Date.now() ||
-      !Number.isFinite(input.accessExpiresAt) ||
-      input.accessExpiresAt <= Date.now() ||
-      (input.refresh !== null &&
-        (!Number.isFinite(input.refreshExpiresAt) || input.refreshExpiresAt <= Date.now())) ||
+      !hasLiveLifetimes(input) ||
       !/^[A-Za-z0-9._~-]{43,128}$/.test(input.verifier) ||
       !equal(sha256Base64UrlSync(input.verifier), code.challenge)
     )
@@ -327,35 +459,237 @@ export class OAuthStore {
     const grant = JSON.parse(decoder.decode(grantBytes)) as Grant;
     if (!grant.active || grant.issuer !== input.issuer || grant.resource !== input.resource)
       return false;
-    const accessKey = key('access', input.access);
-    const refreshKey = input.refresh === null ? null : key('refresh', input.refresh);
-    const credential: Credential = {
-      grantId: code.grantId,
-      expiresAt: input.accessExpiresAt,
-      scopes: grant.scopes,
-      spent: false,
-      accessKey,
-    };
+    const credentials = credentialWrites({ grantId: code.grantId, scopes: grant.scopes }, input);
     return storageConditionalBatch(
       this.storage,
       [
         { key: codeKey, expectedValue: codeBytes },
         { key: grantKey, expectedValue: grantBytes },
-        { key: accessKey, expectedValue: null },
-        ...(refreshKey ? [{ key: refreshKey, expectedValue: null }] : []),
+        ...credentials.conditions,
+      ],
+      [{ type: 'delete', key: codeKey }, ...credentials.operations],
+    );
+  }
+
+  async createDeviceCode(
+    deviceCode: string,
+    userCode: string,
+    request: DeviceCodeRequest,
+  ): Promise<boolean> {
+    const deviceKey = key('device', deviceCode);
+    const pointerKey = userCodeKey(userCode);
+    if (!pointerKey) return false;
+    const record: DeviceCode = {
+      ...request,
+      status: 'pending',
+      grantId: null,
+      polledAt: null,
+      userCodeKey: pointerKey,
+    };
+    return storageConditionalBatch(
+      this.storage,
+      [
+        { key: deviceKey, expectedValue: null },
+        { key: pointerKey, expectedValue: null },
       ],
       [
-        { type: 'delete', key: codeKey },
-        { type: 'put', key: accessKey, value: encode(credential) },
-        ...(refreshKey
-          ? [
-              {
-                type: 'put' as const,
-                key: refreshKey,
-                value: encode({ ...credential, expiresAt: input.refreshExpiresAt }),
-              },
-            ]
-          : []),
+        { type: 'put', key: deviceKey, value: encode(record) },
+        { type: 'put', key: pointerKey, value: encode({ deviceKey }) },
+      ],
+    );
+  }
+
+  async getDeviceCode(deviceCode: string): Promise<DeviceCode | null> {
+    const found = await this.readDeviceCode(key('device', deviceCode));
+    return found?.record ?? null;
+  }
+
+  async getDeviceCodeByUserCode(userCode: string): Promise<DeviceCode | null> {
+    const deviceKey = await this.deviceKeyFor(userCode);
+    const found = deviceKey ? await this.readDeviceCode(deviceKey) : null;
+    return found?.record ?? null;
+  }
+
+  private async deviceKeyFor(userCode: string): Promise<string | null> {
+    const pointerKey = userCodeKey(userCode);
+    const bytes = pointerKey ? await this.storage.get(pointerKey) : null;
+    return bytes ? (JSON.parse(decoder.decode(bytes)) as { deviceKey: string }).deviceKey : null;
+  }
+
+  private async readDeviceCode(deviceKey: string) {
+    const bytes = await this.storage.get(deviceKey);
+    return bytes ? { bytes, record: JSON.parse(decoder.decode(bytes)) as DeviceCode } : null;
+  }
+
+  /**
+   * Records a poll of a pending code at `now`. A poll before the code's interval has passed since
+   * the last one answers `slow_down` and adds five seconds to the interval. Answers `changed`,
+   * writing nothing, when the code is gone, decided or expired.
+   */
+  async recordDevicePoll(
+    deviceCode: string,
+    now: number,
+  ): Promise<'pending' | 'slow_down' | 'changed'> {
+    const deviceKey = key('device', deviceCode);
+    for (;;) {
+      const found = await this.readDeviceCode(deviceKey);
+      if (!found || found.record.status !== 'pending' || found.record.expiresAt <= now)
+        return 'changed';
+      const { bytes, record } = found;
+      const early = record.polledAt !== null && now - record.polledAt < record.interval * 1000;
+      const next = { ...record, polledAt: now, interval: record.interval + (early ? 5 : 0) };
+      if (
+        await storageConditionalBatch(
+          this.storage,
+          [{ key: deviceKey, expectedValue: bytes }],
+          [{ type: 'put', key: deviceKey, value: encode(next) }],
+        )
+      )
+        return early ? 'slow_down' : 'pending';
+    }
+  }
+
+  /** Approves a pending code and creates its grant in one batch. */
+  async approveDeviceCode(
+    userCode: string,
+    approval: DeviceApproval,
+    now: number,
+    sessionCondition?: SessionCondition,
+  ): Promise<boolean> {
+    approval = { ...approval, scopes: [...approval.scopes] };
+    const grantKey = key('grant', approval.grantId);
+    return this.decideDeviceCode(userCode, approval, now, sessionCondition, (record) => {
+      const asRequested = record.defaulted || approval.scopes.length === record.scopes.length;
+      if (
+        !asRequested ||
+        !approval.scopes.length ||
+        approval.scopes.some((scope) => !record.scopes.includes(scope))
+      )
+        return null;
+      const grant: StoredGrant = {
+        grantId: approval.grantId,
+        subject: approval.subject,
+        tenant: approval.tenant,
+        resource: record.resource,
+        scopes: approval.scopes,
+        issuer: record.issuer,
+        client: record.client,
+        active: true,
+        approvedAt: now,
+      };
+      return {
+        record: { ...record, status: 'approved', grantId: approval.grantId },
+        conditions: [{ key: grantKey, expectedValue: null }],
+        operations: [{ type: 'put', key: grantKey, value: encode(grant) }],
+      };
+    });
+  }
+
+  async denyDeviceCode(
+    userCode: string,
+    server: DeviceCodeServer,
+    now: number,
+    sessionCondition?: SessionCondition,
+  ): Promise<boolean> {
+    return this.decideDeviceCode(userCode, server, now, sessionCondition, (record) => ({
+      record: { ...record, status: 'denied' },
+      conditions: [],
+      operations: [],
+    }));
+  }
+
+  /**
+   * Writes one decision on a pending, unexpired code, conditioned on the record it read. A poll
+   * that rewrites the record in between is read again rather than overwritten or reported as
+   * unavailable; any other refused condition, such as the session's, answers false.
+   */
+  private async decideDeviceCode(
+    userCode: string,
+    server: DeviceCodeServer,
+    now: number,
+    sessionCondition: SessionCondition | undefined,
+    decide: (record: DeviceCode) => {
+      record: DeviceCode;
+      conditions: ConditionalBatchCondition[];
+      operations: BatchOperation[];
+    } | null,
+  ): Promise<boolean> {
+    const { issuer, resource } = server;
+    const condition = sessionCondition && {
+      key: sessionCondition.key,
+      expectedValue: sessionCondition.expectedValue?.slice() ?? null,
+    };
+    const deadline = sessionCondition?.deadline;
+    const deviceKey = await this.deviceKeyFor(userCode);
+    if (!deviceKey) return false;
+    let found = await this.readDeviceCode(deviceKey);
+    for (;;) {
+      if (
+        !found ||
+        found.record.issuer !== issuer ||
+        found.record.resource !== resource ||
+        found.record.status !== 'pending' ||
+        found.record.expiresAt <= now
+      )
+        return false;
+      const decision = decide(found.record);
+      if (!decision) return false;
+      if (
+        await storageConditionalBatch(
+          this.storage,
+          [
+            { key: deviceKey, expectedValue: found.bytes },
+            ...decision.conditions,
+            ...(condition ? [condition] : []),
+          ],
+          [{ type: 'put', key: deviceKey, value: encode(decision.record) }, ...decision.operations],
+          deadline,
+        )
+      )
+        return true;
+      const current = await this.readDeviceCode(deviceKey);
+      if (current && decoder.decode(current.bytes) === decoder.decode(found.bytes)) return false;
+      found = current;
+    }
+  }
+
+  /**
+   * Exchanges an approved, unexpired code for tokens in one batch that deletes both code records.
+   * `now` judges the code; token lifetimes are judged by the real clock.
+   */
+  async exchangeDeviceCode(input: DeviceExchange, now: number): Promise<boolean> {
+    input = { ...input };
+    const deviceKey = key('device', input.deviceCode);
+    const found = await this.readDeviceCode(deviceKey);
+    if (
+      !found ||
+      found.record.status !== 'approved' ||
+      !found.record.grantId ||
+      found.record.issuer !== input.issuer ||
+      found.record.resource !== input.resource ||
+      found.record.client !== input.client ||
+      found.record.expiresAt <= now ||
+      !hasLiveLifetimes(input)
+    )
+      return false;
+    const { grantId, userCodeKey: pointerKey } = found.record;
+    const grantKey = key('grant', grantId);
+    const grantBytes = await this.storage.get(grantKey);
+    if (!grantBytes) return false;
+    const grant = JSON.parse(decoder.decode(grantBytes)) as StoredGrant;
+    if (!grant.active) return false;
+    const credentials = credentialWrites({ grantId, scopes: grant.scopes }, input);
+    return storageConditionalBatch(
+      this.storage,
+      [
+        { key: deviceKey, expectedValue: found.bytes },
+        { key: grantKey, expectedValue: grantBytes },
+        ...credentials.conditions,
+      ],
+      [
+        { type: 'delete', key: deviceKey },
+        { type: 'delete', key: pointerKey },
+        ...credentials.operations,
       ],
     );
   }
@@ -400,7 +734,10 @@ export class OAuthStore {
         await storageConditionalBatch(
           this.storage,
           [{ key: grantKey, expectedValue: value }],
-          [{ type: 'put', key: grantKey, value: encode({ ...grant, active: false }) }],
+          [
+            { type: 'put', key: grantKey, value: encode({ ...grant, active: false }) },
+            { type: 'delete', key: key('grant-use', id) },
+          ],
         )
       )
         return true;
@@ -435,7 +772,10 @@ export class OAuthStore {
               { key: refreshKey, expectedValue: refreshBytes },
               { key: grantKey, expectedValue: grantBytes },
             ],
-            [{ type: 'put', key: grantKey, value: encode({ ...grant, active: false }) }],
+            [
+              { type: 'put', key: grantKey, value: encode({ ...grant, active: false }) },
+              { type: 'delete', key: key('grant-use', prior.grantId) },
+            ],
           )
         )
           return 'replay_revoked';

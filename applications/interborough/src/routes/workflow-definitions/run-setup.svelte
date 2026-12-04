@@ -18,16 +18,16 @@
   import { Ban } from '@lucide/svelte';
   import { untrack } from 'svelte';
 
-  import { usePageLabel } from '../../app/breadcrumbs.svelte.ts';
-  import { WORKFLOW_COPY } from '../../app/copy/workflows.ts';
-  import { readScheduleAttention } from '../../lib/bureau-attention.ts';
-  import { getClient } from '../../lib/client.ts';
-  import { queryKeys, workflowViewInstance } from '../../lib/query.ts';
-  import { router } from '../../lib/router.svelte.ts';
-  import { getDefinition, resolveWorkflow, type CatalogRow } from '../../lib/workflow-catalog.ts';
-  import { resumeWorkflowFile } from '../../lib/workflow-files.ts';
-  import { workflowRunSetupPath, workflowTypePath } from '../../lib/workflow-type-paths.ts';
-  import { loadModelAgents } from '../schedules/schedule-row-context.ts';
+  import { usePageLabel } from '~/src/application/breadcrumbs.svelte.ts';
+  import { WORKFLOW_COPY } from '~/src/application/copy/workflows.ts';
+  import { readScheduleAttention } from '~/src/lib/bureau-attention.ts';
+  import { getClient } from '~/src/lib/client.ts';
+  import { queryKeys, workflowViewInstance } from '~/src/lib/query.ts';
+  import { router } from '~/src/lib/router.svelte.ts';
+  import { getDefinition, resolveWorkflow, type CatalogRow } from '~/src/lib/workflow-catalog.ts';
+  import { resumeWorkflowFile } from '~/src/lib/workflow-files.ts';
+  import { workflowRunSetupPath, workflowTypePath } from '~/src/lib/workflow-type-paths.ts';
+  import { loadModelAgents } from '~/src/routes/schedules/schedule-row-context.ts';
   import {
     agentNames,
     jsonFallbackTarget,
@@ -219,14 +219,6 @@
     if (hash === null || hash === undefined || resume.isPending) return;
     resume.mutate(hash);
   }
-
-  function go(event: MouseEvent, path: string): void {
-    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) {
-      return;
-    }
-    event.preventDefault();
-    router.navigate(path);
-  }
 </script>
 
 {#snippet headingText()}
@@ -245,13 +237,7 @@
       <code>{unreadable.fileName}</code>{unreadable.rest}
       {copy.unreadableStartOff}
       {#snippet actions()}
-        <Button
-          variant="secondary"
-          size="sm"
-          href={router.href(codePath)}
-          onclick={(event: MouseEvent) => go(event, codePath)}
-          label={copy.openCode}
-        />
+        <Button variant="secondary" size="sm" href={router.href(codePath)} label={copy.openCode} />
       {/snippet}
     </Alert>
   {:else if target?.status === 'paused'}
@@ -278,7 +264,6 @@
           variant="secondary"
           size="sm"
           href={router.href(MODELS_PATH)}
-          onclick={(event: MouseEvent) => go(event, MODELS_PATH)}
           label={copy.connectProvider}
         />
       {/snippet}
@@ -306,7 +291,6 @@
         <Button
           variant="secondary"
           href={router.href(workflowPath)}
-          onclick={(event: MouseEvent) => go(event, workflowPath)}
           label={copy.blocked.openWorkflow}
         />
       {/snippet}

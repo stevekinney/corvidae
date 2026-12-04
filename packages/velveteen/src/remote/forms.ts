@@ -1,6 +1,6 @@
+import type { ActionData } from "../data/contract.ts";
 import { error } from "../data/errors.ts";
 import {
-  type ActionData,
   type ActionFailure,
   executeFormAction,
   isActionFailure,
@@ -67,7 +67,9 @@ function selectForm(
   const name = event.url.searchParams.get("/remote");
   if (!name || !validRemoteName(name) || !Object.hasOwn(forms, name))
     throw error(404, "Not Found");
-  return forms[name];
+  const form = forms[name];
+  if (form === undefined) throw error(404, "Not Found");
+  return form;
 }
 
 /** Execute a registered remote form through the ordinary action result lifecycle. */

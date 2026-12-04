@@ -8,24 +8,24 @@ import { HttpClient } from '@lostgradient/weft';
 import { cleanup, fireEvent, render, waitFor, within } from '@testing-library/svelte';
 import { afterEach, describe, expect, test } from 'bun:test';
 
-import { MODELS_COPY } from '../../../app/copy/models.ts';
-import { SETTINGS_COPY } from '../../../app/copy/settings.ts';
-import RouteOutletHarness from '../../../app/shell/route-outlet.test-harness.svelte';
-import type { EmbeddingJob } from '../../../lib/bureau-embedding.ts';
+import { MODELS_COPY } from '~/src/application/copy/models.ts';
+import { SETTINGS_COPY } from '~/src/application/copy/settings.ts';
+import RouteOutletHarness from '~/src/application/shell/route-outlet.test-harness.svelte';
+import type { EmbeddingJob } from '~/src/lib/bureau-embedding.ts';
 import {
   catalogModelFixture,
   type BureauStub,
   type CatalogModelFixture,
-} from '../../../lib/bureau-stub.test-support.ts';
-import { router } from '../../../lib/router.svelte.ts';
-import { AUTHORIZATION_SCOPES } from '../../../lib/scopes.svelte.ts';
-import { landAt } from '../../chat/pages.test-support.ts';
+} from '~/src/lib/bureau-stub.test-support.ts';
 import {
   contribution,
   installFakePluginHost,
   type FakePluginHost,
   type PluginFixture,
-} from '../plugins/plugins-host.test-support.ts';
+} from '~/src/lib/plugins-host.test-support.ts';
+import { landAt } from '~/src/lib/route-component.test-support.ts';
+import { router } from '~/src/lib/router.svelte.ts';
+import { AUTHORIZATION_SCOPES } from '~/src/lib/scopes.svelte.ts';
 import {
   hashingEmbeddingStatus,
   installSettingsBureau,
@@ -39,6 +39,8 @@ const KEY = 'sk-live-0123456789-never-print-this';
 const SONNET = model('anthropic', 'claude-sonnet-5', { aliases: ['sonnet'] });
 const HAIKU = model('anthropic', 'claude-haiku-4-5', { aliases: ['haiku'], images: true });
 const GPT = model('openai', 'gpt-5', { tools: false, structuredOutput: false });
+const OPENROUTER_SONNET = model('openrouter', 'anthropic/claude-sonnet-4.5');
+const OPENROUTER_HAIKU = model('openrouter', 'anthropic/claude-haiku-4.5');
 
 let stub: BureauStub | undefined;
 let host: FakeHost | undefined;
@@ -78,6 +80,8 @@ function open(
     embeddingUnreadable?: boolean;
     /** The providers the running plugins contribute; the three the page knows, each from a plugin of its name, when left out. */
     contributedProviders?: { plugin: string; name: string }[];
+    /** The models OpenRouter offers once connected; two when left out. */
+    openrouterModels?: ReturnType<typeof model>[];
   } = {},
 ) {
   const agents = options.agents ?? {};
@@ -136,7 +140,12 @@ function open(
   });
   host = installFakeHost({
     keys: options.keys ?? { anthropic: true, openai: false, gemini: false },
-    offered: { anthropic: [SONNET, HAIKU], openai: [GPT], gemini: [] },
+    offered: {
+      anthropic: [SONNET, HAIKU],
+      openai: [GPT],
+      gemini: [],
+      openrouter: options.openrouterModels ?? [OPENROUTER_SONNET, OPENROUTER_HAIKU],
+    },
     ...(options.catalog === undefined ? {} : { catalog: options.catalog }),
     ...(options.lockReason === undefined ? {} : { lockReason: options.lockReason }),
   });
@@ -229,6 +238,36 @@ describe('the providers', () => {
     expect(within(unconnected!).queryByRole('button', { name: /Manage/ })).toBeNull();
     expect(unconnected?.textContent).not.toContain(MODELS_COPY.providers.connected);
     expect(container.textContent?.toLowerCase()).not.toContain('not connected');
+
+    // COR-2917: each action is a GroupedListItem `actions` entry carrying its whole visible label,
+    // never a text button in the fixed icon column that clipped it to its first letter.
+    expect(container.querySelector('[data-provider] .cinder-grouped-list-item__action')).toBeNull();
+    const labels = [...container.querySelectorAll('[data-provider]')].map((row) =>
+      row.querySelector('.cinder-grouped-list-item__actions button')?.textContent?.trim(),
+    );
+    expect(labels).toEqual([
+      MODELS_COPY.providers.manage,
+      MODELS_COPY.providers.connect,
+      MODELS_COPY.providers.connect,
+    ]);
+  });
+
+  test('give every row action its own accessible name, so no two buttons share one', async () => {
+    const { container } = open();
+    await loaded(container);
+
+    const buttons = [...container.querySelectorAll('[data-provider] button')];
+    expect(buttons.length).toBeGreaterThan(1);
+    const names = buttons.map((button) => button.getAttribute('aria-label') ?? button.textContent);
+    expect(new Set(names).size).toBe(names.length);
+    expect(
+      within(providerOf(container, 'openai')!).getByRole('button', { name: 'Connect OpenAI' }),
+    ).toBeDefined();
+    expect(
+      within(providerOf(container, 'anthropic')!).getByRole('button', {
+        name: /^Manage Anthropic/,
+      }),
+    ).toBeDefined();
   });
 
   test('describe themselves by whether one is connected', async () => {
@@ -750,7 +789,13 @@ describe('connecting a provider', () => {
     const button = within(providerOf(container, 'openai')!).getByRole(
       'button',
     ) as HTMLButtonElement;
-    expect(button.disabled).toBe(true);
+    // The row's action is a GroupedListItem `actions` entry: aria-disabled, still focusable, with
+    // the host's reason as its title and its description.
+    expect(button.getAttribute('aria-disabled')).toBe('true');
+    expect(button.getAttribute('title')).toBe(MODELS_COPY.locked);
+    expect(button.textContent?.trim()).toBe(MODELS_COPY.providers.connect);
+    await fireEvent.click(button);
+    expect([...container.querySelectorAll('dialog')].some((dialog) => dialog.open)).toBe(false);
     expect(writes()).toEqual([]);
   });
 });
@@ -820,9 +865,9 @@ describe('managing a connected provider', () => {
 describe('replacing a provider’s key', () => {
   const copy = MODELS_COPY.replaceDialog;
 
-  async function replace(container: HTMLElement) {
+  async function replace(container: HTMLElement, name = 'anthropic') {
     await fireEvent.click(
-      within(providerOf(container, 'anthropic')!).getByRole('button', { name: /^Manage/ }),
+      within(providerOf(container, name)!).getByRole('button', { name: /^Manage/ }),
     );
     const manage = await dialogOf(container);
     await fireEvent.click(
@@ -851,6 +896,29 @@ describe('replacing a provider’s key', () => {
     expect(dialog.querySelector('.cinder-_required-marker')).toBeNull();
     expect(dialog.textContent).not.toContain(MODELS_COPY.connectDialog.keyHelp);
     expect(writes()).toEqual([]);
+  });
+
+  test('says an account with no credits has none, with a link to add them, on a 402 (COR-2861)', async () => {
+    const { container } = open({
+      keys: { anthropic: true, openai: false, gemini: false, openrouter: true },
+    });
+    await loaded(container);
+    const { dialog, field } = await replace(container, 'openrouter');
+    host!.testAnswer = { ok: false, status: 402 };
+
+    await fireEvent.input(field, { target: { value: KEY } });
+    await fireEvent.click(within(dialog).getByRole('button', { name: copy.replace }));
+
+    const notice = await within(dialog).findByTestId('provider-replace-notice');
+    expect(notice.textContent).toContain(MODELS_COPY.keyTest.noCredits('OpenRouter'));
+    expect(notice.getAttribute('data-cinder-variant')).toBe('warning');
+    expect(
+      within(notice)
+        .getByRole('link', { name: MODELS_COPY.connectDialog.addCredits })
+        .getAttribute('href'),
+    ).toBe('https://openrouter.ai/settings/credits');
+    expect(field.getAttribute('aria-invalid')).not.toBe('true');
+    expect(writes().filter((request) => request.method === 'PUT')).toEqual([]);
   });
 
   test('tests the new key while the old one stays in use, then replaces it and says so', async () => {
@@ -1235,7 +1303,8 @@ describe('removing a provider’s key', () => {
     const button = within(providerOf(container, 'anthropic')!).getByRole('button', {
       name: /^Manage/,
     });
-    expect((button as HTMLButtonElement).disabled).toBe(true);
+    expect(button.getAttribute('aria-disabled')).toBe('true');
+    expect(button.getAttribute('title')).toBe(MODELS_COPY.locked);
     expect(writes()).toEqual([]);
   });
 });
@@ -1293,5 +1362,145 @@ describe('a way back from connecting a provider', () => {
     await loaded(container);
 
     expect(queryByTestId('models-return')).toBeNull();
+  });
+});
+
+describe('OpenRouter (COR-2861)', () => {
+  const copy = MODELS_COPY.connectDialog;
+  const keys = { anthropic: true, openai: false, gemini: false, openrouter: false };
+
+  async function beginOpenRouter(container: HTMLElement) {
+    await fireEvent.click(within(providerOf(container, 'openrouter')!).getByRole('button'));
+    const dialog = await dialogOf(container);
+    const field = dialog.querySelector<HTMLInputElement>('input[type="password"]')!;
+    return { dialog, field };
+  }
+
+  test('is listed after Gemini, named OpenRouter, with the tagline Models from many providers', async () => {
+    const { container } = open({ keys: { openrouter: false, gemini: false, anthropic: false } });
+    await loaded(container);
+
+    const rows = [...container.querySelectorAll<HTMLElement>('[data-provider]')];
+    expect(rows.map((row) => row.dataset['provider'])).toEqual([
+      'anthropic',
+      'gemini',
+      'openrouter',
+    ]);
+    expect(rows.at(-1)?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+      'OpenRouter Models from many providers Connect',
+    );
+  });
+
+  test('links Where do I get one? to OpenRouter’s key page', async () => {
+    const { container } = open({ keys });
+    await loaded(container);
+
+    const { dialog } = await beginOpenRouter(container);
+
+    expect(within(dialog).getByRole('heading', { name: copy.title('OpenRouter') })).toBeDefined();
+    expect(within(dialog).getByRole('link', { name: copy.getKey }).getAttribute('href')).toBe(
+      'https://openrouter.ai/settings/keys',
+    );
+  });
+
+  test('draws a saved key with the sk-or- prefix', () => {
+    expect(maskedKey('openrouter')).toBe(`sk-or-${'•'.repeat(16)}`);
+  });
+
+  test('reports a test that passes with the count of offered models', async () => {
+    const { container } = open({ keys });
+    await loaded(container);
+    const { dialog, field } = await beginOpenRouter(container);
+
+    await fireEvent.input(field, { target: { value: KEY } });
+    await fireEvent.click(within(dialog).getByRole('button', { name: copy.test }));
+
+    const banner = await within(dialog).findByTestId('provider-connect-success');
+    expect(banner.textContent).toContain(copy.models(2));
+  });
+
+  test('pages a long list of models at 25 rows, and a filter narrows it by name or ID', async () => {
+    const many = Array.from({ length: 60 }, (_, index) =>
+      model('openrouter', `vendor-${String(index)}/model-${String(index)}`),
+    );
+    const { container, getByLabelText } = open({
+      keys: { ...keys, openrouter: true },
+      openrouterModels: [OPENROUTER_SONNET, ...many],
+    });
+    await loaded(container);
+    await waitFor(() => expect(container.querySelector('table')).not.toBeNull());
+
+    const shown = () => container.querySelectorAll('tbody tr[data-model^="openrouter/"]');
+    expect(container.querySelectorAll('tbody tr')).toHaveLength(25);
+
+    await fireEvent.input(getByLabelText(MODELS_COPY.models.filterLabel), {
+      target: { value: 'sonnet-4.5' },
+    });
+    await waitFor(() => expect(shown()).toHaveLength(1));
+    expect(container.querySelectorAll('tbody tr')).toHaveLength(1);
+
+    await fireEvent.input(getByLabelText(MODELS_COPY.models.filterLabel), {
+      target: { value: 'vendor-5' },
+    });
+    // vendor-5, and vendor-50 to vendor-59.
+    await waitFor(() => expect(container.querySelectorAll('tbody tr')).toHaveLength(11));
+  });
+
+  test('shows a 401 as a refused key', async () => {
+    const { container } = open({ keys });
+    await loaded(container);
+    const { dialog, field } = await beginOpenRouter(container);
+    host!.testAnswer = { ok: false, status: 401 };
+
+    await fireEvent.input(field, { target: { value: KEY } });
+    await fireEvent.click(within(dialog).getByRole('button', { name: copy.test }));
+
+    await waitFor(() =>
+      expect(dialog.textContent).toContain(MODELS_COPY.keyTest.rejected('OpenRouter', 401)),
+    );
+  });
+
+  test('shows a 402 as an account with no credits, and saves nothing', async () => {
+    const { container } = open({ keys });
+    await loaded(container);
+    const { dialog, field } = await beginOpenRouter(container);
+    host!.testAnswer = { ok: false, status: 402 };
+
+    await fireEvent.input(field, { target: { value: KEY } });
+    await fireEvent.click(within(dialog).getByRole('button', { name: copy.connect }));
+
+    const words =
+      'OpenRouter accepted the key, but the account has no credits. Add credits, then test again.';
+    await waitFor(() => expect(dialog.textContent).toContain(words));
+    expect(MODELS_COPY.keyTest.noCredits('OpenRouter')).toBe(words);
+    expect(dialog.textContent).not.toContain(MODELS_COPY.keyTest.rejected('OpenRouter', 402));
+    expect(writes().filter((request) => request.method === 'PUT')).toEqual([]);
+
+    // The key is fine, so the field stays valid; the words are a warning with a link to add credits.
+    const notice = within(dialog).getByTestId('provider-connect-notice');
+    expect(notice.textContent).toContain(words);
+    expect(notice.getAttribute('data-cinder-variant')).toBe('warning');
+    expect(within(notice).getByRole('link', { name: copy.addCredits }).getAttribute('href')).toBe(
+      'https://openrouter.ai/settings/credits',
+    );
+    const keyField = dialog.querySelector('input#provider-api-key')!;
+    expect(keyField.getAttribute('aria-invalid')).not.toBe('true');
+  });
+
+  test('words a 402 from any provider the same way, by status', async () => {
+    const { container } = open();
+    await loaded(container);
+    const opened = await fireEvent
+      .click(within(providerOf(container, 'openai')!).getByRole('button'))
+      .then(() => dialogOf(container));
+    host!.testAnswer = { ok: false, status: 402 };
+    const field = opened.querySelector<HTMLInputElement>('input[type="password"]')!;
+
+    await fireEvent.input(field, { target: { value: KEY } });
+    await fireEvent.click(within(opened).getByRole('button', { name: copy.test }));
+
+    await waitFor(() =>
+      expect(opened.textContent).toContain(MODELS_COPY.keyTest.noCredits('OpenAI')),
+    );
   });
 });

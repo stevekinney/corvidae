@@ -1,6 +1,7 @@
 /**
- * COR-2315: the sidebar is a tonal surface (`--cinder-surface`) with no rule beside it. The paint cannot be evaluated
- * here, so these pin the declarations.
+ * COR-2315: the sidebar is a tonal surface (`--cinder-surface`). COR-2697 made the light page white too, so the
+ * sidebar draws the page hairline (`--_cinder-page-edge`) beside it: `--cinder-border` in light, transparent in
+ * dark. The paint cannot be evaluated here, so these pin the declarations.
  */
 import { describe, expect, test } from 'bun:test';
 
@@ -89,9 +90,10 @@ describe('Sidebar surface', () => {
     expect(selected.get('border-bottom-color')).toBe('transparent');
   });
 
-  test('draws no inline-end border', () => {
-    const column = declarationsFor(sidebarCss, '.cinder-sidebar');
-    expect(column.get('border-inline-end')).toBe('none');
+  test('draws the page hairline at its inline end, never a fixed 1px rule', () => {
+    expect(sidebarCss).toMatch(
+      /border-inline-end: var\(--cinder-border-width\) solid var\(--_cinder-page-edge\);/,
+    );
     expect(sidebarCss).not.toMatch(/border-inline-end:\s*1px/);
   });
 

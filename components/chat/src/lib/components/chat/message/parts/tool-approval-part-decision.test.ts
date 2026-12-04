@@ -60,8 +60,7 @@ describe('ToolApprovalPart decision surface', () => {
       Array.from(card?.querySelectorAll('.cinder-approval-card__fact dt') ?? [], (term) =>
         term.textContent?.trim(),
       ),
-    ).toEqual(['Command']);
-    expect(card?.textContent).not.toContain('Tool');
+    ).toEqual(['Tool', 'Command']);
     expect(getByRole('button', { name: 'Approve' })).not.toBeNull();
   });
 
@@ -82,8 +81,7 @@ describe('ToolApprovalPart decision surface', () => {
       Array.from(card?.querySelectorAll('.cinder-approval-card__fact dt') ?? [], (term) =>
         term.textContent?.trim(),
       ),
-    ).toEqual(['Target', 'Amount', 'Command']);
-    expect(card?.textContent).not.toContain('Tool');
+    ).toEqual(['Tool', 'Target', 'Amount', 'Command']);
     expect(getByRole('button', { name: 'Why the agent wants to do this' })).not.toBeNull();
     expect(getByRole('button', { name: 'Refund $42.00' })).not.toBeNull();
   });
@@ -176,7 +174,7 @@ describe('ToolApprovalPart receipt', () => {
     expect(container.querySelector('.chat-approval-time')).toBeNull();
   });
 
-  test('a denial keeps the note that went with it in the one disclosure', () => {
+  test('a denial quotes the note that went with it once, in the body', () => {
     const { container } = render(ToolApprovalPart, {
       props: {
         part: refundPart({
@@ -191,9 +189,13 @@ describe('ToolApprovalPart receipt', () => {
       container.querySelector('.cinder-approval-card__settled-note')?.textContent?.trim(),
     ).toBe('Denied by you, 10:46 AM');
     expect(
-      container.querySelector('.cinder-approval-card__receipt-details')?.textContent?.trim(),
-    ).toContain('Refund it through the original card instead');
-    expect(container.querySelector('.cinder-approval-card__receipt-quote')).toBeNull();
+      container.querySelector('.cinder-approval-card__decision-quote')?.textContent?.trim(),
+    ).toBe(
+      'Your note: Refund it through the original card instead Sent to the agent as the reason.',
+    );
+    expect(
+      container.querySelector('.cinder-approval-card__receipt-details')?.textContent ?? '',
+    ).not.toContain('Refund it through the original card instead');
   });
 
   test('without a description a decision made here is still a receipt', () => {
@@ -208,7 +210,7 @@ describe('ToolApprovalPart receipt', () => {
     expect(card?.querySelector('.cinder-approval-card__settled-note')?.textContent?.trim()).toBe(
       'Denied by you, 10:46 AM',
     );
-    expect(card?.querySelector('.cinder-approval-card__receipt-details')?.textContent).toContain(
+    expect(card?.querySelector('.cinder-approval-card__decision-quote')?.textContent).toContain(
       'Not today',
     );
   });

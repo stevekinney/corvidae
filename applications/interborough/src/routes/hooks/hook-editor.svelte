@@ -56,11 +56,11 @@
   import { createMutation, createQuery, useQueryClient } from '@tanstack/svelte-query';
   import { onDestroy, tick, untrack } from 'svelte';
 
-  import { usePageLabel } from '../../app/breadcrumbs.svelte.ts';
-  import { RETRY_LABEL, STALE_COPY } from '../../app/copy/views.ts';
-  import NotFoundState from '../../app/not-found-state.svelte';
-  import { dismissToast, showFault, showToast } from '../../app/toast-host.svelte';
-  import { agentFaultOf } from '../../lib/agent-definitions.ts';
+  import { usePageLabel } from '~/src/application/breadcrumbs.svelte.ts';
+  import { RETRY_LABEL, STALE_COPY } from '~/src/application/copy/views.ts';
+  import NotFoundState from '~/src/application/not-found-state.svelte';
+  import { dismissToast, showFault, showToast } from '~/src/application/toast-host.svelte';
+  import { agentFaultOf } from '~/src/lib/agent-definitions.ts';
   import {
     createHook,
     deleteHook,
@@ -76,18 +76,18 @@
     HOOK_ACTION_TYPES,
     type Hook,
     type HookActionType,
-  } from '../../lib/bureau-hooks.ts';
-  import { hookActionKindId, listContributedKinds } from '../../lib/bureau-plugin-kinds.ts';
-  import { classifyFault, faultErrorStateAdvice, faultTreatment } from '../../lib/faults.ts';
-  import { getHostPaths } from '../../lib/host-paths.ts';
-  import { getPlugins } from '../../lib/host-plugins.ts';
-  import { hookPath } from '../../lib/identifier-paths.ts';
-  import { phoneViewport } from '../../lib/phone-viewport.svelte.ts';
-  import { queryKeys } from '../../lib/query.ts';
-  import { routerSelectionLocationFor } from '../../lib/router-selection-location.ts';
-  import { router } from '../../lib/router.svelte.ts';
-  import { listWorkflowFiles } from '../../lib/workflow-files.ts';
-  import SecretDialog, { type SecretTarget } from '../settings/plugins/secret-dialog.svelte';
+  } from '~/src/lib/bureau-hooks.ts';
+  import { hookActionKindId, listContributedKinds } from '~/src/lib/bureau-plugin-kinds.ts';
+  import { classifyFault, faultErrorStateAdvice, faultTreatment } from '~/src/lib/faults.ts';
+  import { getHostPaths } from '~/src/lib/host-paths.ts';
+  import { getPlugins } from '~/src/lib/host-plugins.ts';
+  import { hookPath } from '~/src/lib/identifier-paths.ts';
+  import { phoneViewport } from '~/src/lib/phone-viewport.svelte.ts';
+  import { queryKeys } from '~/src/lib/query.ts';
+  import { routerSelectionLocationFor } from '~/src/lib/router-selection-location.ts';
+  import { router } from '~/src/lib/router.svelte.ts';
+  import { listWorkflowFiles } from '~/src/lib/workflow-files.ts';
+  import SecretDialog, { type SecretTarget } from '~/src/lib/secret-dialog.svelte';
   import HookConfiguration from './hook-configuration.svelte';
   import { HOOKS_COPY } from './hook-copy.ts';
   import HookEditorHeader from './hook-editor-header.svelte';
@@ -681,11 +681,6 @@
    */
   function adopt(before: Hook, saved: Hook): void {
     if (loadedRevision === before.revision) loadedRevision = saved.revision;
-    reconcileSavedHook(saved);
-  }
-
-  /** Reconciles a durable write even when the editor that started it has since been left. */
-  function reconcileSavedHook(saved: Hook): void {
     queryClient.setQueryData(queryKeys.hooks.detail(hookId), saved);
     void queryClient.invalidateQueries({ queryKey: ['hooks'] });
   }
@@ -696,24 +691,17 @@
     void queryClient.invalidateQueries({ queryKey: queryKeys.hooks.detail(hookId) });
   }
 
-  /** Every Undo this editor showed, rather than a toast another page showed. */
-  let toggleUndoToasts: string[] = [];
   let editorActive = true;
-  function dismissToggleUndos(): void {
-    for (const toast of toggleUndoToasts) dismissToast(toast);
-    toggleUndoToasts = [];
-  }
-  // The outlet keys hook pages by their address, so destruction is leaving or changing this hook.
+  const switchUndoToasts = new Set<string>();
   onDestroy(() => {
     editorActive = false;
-    dismissToggleUndos();
+    for (const id of switchUndoToasts) dismissToast(id);
   });
 
   const switching = createMutation(() => ({
     mutationFn: (input: { hook: Hook; enabled: boolean; undoing: boolean }) =>
       updateHook(input.hook.id, input.hook.revision, { enabled: input.enabled }),
     onSuccess: (saved, input) => {
-      // A write can answer after this editor's route was left. Its old Undo belongs nowhere then.
       if (!editorActive) {
         void queryClient.invalidateQueries({ queryKey: ['hooks'] });
         return;
@@ -725,15 +713,13 @@
         anyScopeOf(scopeKindsFor(saved.events, kinds.data ?? [])),
         titleOfPlugin,
       );
-      let toast: string | undefined;
-      toast = showToast(saved.enabled ? copy.toggled.on(name) : copy.toggled.off(name), {
+      const toast = showToast(saved.enabled ? copy.toggled.on(name) : copy.toggled.off(name), {
         undo: () => switching.mutate({ hook: saved, enabled: input.hook.enabled, undoing: true }),
         onClose: () => {
-          if (toast !== undefined)
-            toggleUndoToasts = toggleUndoToasts.filter((candidate) => candidate !== toast);
+          if (toast !== undefined) switchUndoToasts.delete(toast);
         },
       });
-      if (toast !== undefined) toggleUndoToasts = [...toggleUndoToasts, toast];
+      if (toast !== undefined) switchUndoToasts.add(toast);
     },
     onError: (error: unknown, input) => {
       if (!editorActive) {
@@ -946,14 +932,6 @@
     testing.mutate();
   }
 
-  function leave(event: MouseEvent, path: string): void {
-    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) {
-      return;
-    }
-    event.preventDefault();
-    router.navigate(path);
-  }
-
   /** Moves to the delivery log, which holds the payload each delivery sent. */
   function jumpToLog(event: MouseEvent): void {
     event.preventDefault();
@@ -1017,6 +995,7 @@
     {:else if loading}
       <div data-testid="hook-loading">
         <Skeleton
+          class="ib-spaced-loading-placeholder"
           delay={LOADING_DELAY_MILLISECONDS}
           stillLoadingAfter={STILL_LOADING_MILLISECONDS}
           stillLoadingLabel={copy.stillLoading}
@@ -1040,7 +1019,6 @@
               <Link
                 underline="always"
                 href={router.href(pluginSettings.pathTo('plugin', declared.plugin))}
-                onclick={(event) => leave(event, pluginSettings.pathTo('plugin', declared.plugin))}
                 >{declaringTitle}</Link
               >{declared.withdrawn
                 ? HOOKS_COPY.defaultHook.provenance.withdrawn
@@ -1250,7 +1228,6 @@
                       {
                         label: copy.workflow.create,
                         href: router.href('/workflows/new'),
-                        onclick: (event) => leave(event, '/workflows/new'),
                       },
                     ]}
                   />
@@ -1383,9 +1360,7 @@
                 {#if testReasonParts !== undefined}
                   {testReasonParts?.before}<Link
                     underline="always"
-                    href={router.href(testReasonParts?.path ?? '')}
-                    onclick={(event) => leave(event, testReasonParts?.path ?? '')}
-                    >{testReasonParts?.link}</Link
+                    href={router.href(testReasonParts?.path ?? '')}>{testReasonParts?.link}</Link
                   >{testReasonParts?.after}
                 {:else}
                   {testReason}

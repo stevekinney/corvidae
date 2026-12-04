@@ -17,6 +17,7 @@ import { FIXTURE_ORIGIN } from '@lostgradient/testing/browser/fixture-port';
 import { loadManifest, runAxe, THEME_STORAGE_KEY } from '@lostgradient/testing';
 import { environmentConfiguration } from '@lostgradient/testing/environment-configuration';
 import { fixtureRoute } from '@lostgradient/testing/playwright/overlay-fixture';
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import {
   expect,
   test,
@@ -163,6 +164,31 @@ async function openHarness(
  * between a click and Svelte flushing the log mutation (a bare `.count()`
  * after `.click()` can read 0 before the flush and fail spuriously).
  */
+/**
+ * How far the end of the transcript's last row is below the end of its reading box (its box less
+ * its scroll padding): about 0 where a transcript rests, which is where Jump to latest lands. A row
+ * takes no room when it draws nothing, the sentinel is not a row, and a row's own end padding is room
+ * it keeps from the row after it.
+ */
+async function lastRowEndFromReadingEnd(timeline: Locator): Promise<number> {
+  return timeline.evaluate((element) => {
+    let row = element.lastElementChild;
+    while (
+      row !== null &&
+      (row.classList.contains('chat-bottom-sentinel') || row.getBoundingClientRect().height < 0.5)
+    ) {
+      row = row.previousElementSibling;
+    }
+    if (row === null) throw new Error('The transcript has no row.');
+    const padding = Number.parseFloat(getComputedStyle(row).paddingBottom);
+    const rowEnd = row.getBoundingClientRect().bottom - (Number.isFinite(padding) ? padding : 0);
+    const scrollPadding = Number.parseFloat(getComputedStyle(element).scrollPaddingBottom);
+    const readingEnd =
+      element.getBoundingClientRect().bottom - (Number.isFinite(scrollPadding) ? scrollPadding : 0);
+    return rowEnd - readingEnd;
+  });
+}
+
 async function expectLoggedEvent(harness: Locator, event: string): Promise<void> {
   await expect(
     harness.locator(`[data-testid="event-log-entry"][data-event="${event}"]`).first(),
@@ -966,9 +992,12 @@ test.describe('chat harness — mounts cleanly', () => {
         await expect(
           card.getByRole('heading', { name: 'Approve running this tool before it executes?' }),
         ).toBeVisible();
-        // The input is in the open as rows, with the command above it, and no disclosure.
+        // Input starts closed; opening it reveals the same rows below the command.
+        const inputToggle = card.getByRole('button', { name: 'Input' });
+        await expect(inputToggle).toHaveAttribute('aria-expanded', 'false');
+        await inputToggle.click();
         await expect(card.getByRole('group', { name: 'Input' })).toBeVisible();
-        await expect(card.getByRole('button', { name: /^Input/ })).toHaveCount(0);
+        await expect(inputToggle).toHaveAttribute('aria-expanded', 'true');
         await expect(
           card.getByText('deploy_to_production --environment production --version 2.4.1', {
             exact: true,
@@ -1196,9 +1225,8 @@ for (const mechanism of ['imperative', 'content-mutation'] as const) {
         // observe an intermediate partial that is non-empty but not yet final.
         const assistant = harness.locator('[data-role="assistant"]').last();
         await expect.poll(() => messageBodyText(assistant)).not.toBe('');
-        // The run is active and nothing else reports progress, so the typing indicator follows the
-        // partial text (H6) and goes with the run.
-        await expect(harness.locator('.chat-typing-indicator')).toBeVisible();
+        // The answer has text, so its caret says the run is working and the typing dots go (R2).
+        await expect(harness.locator('.chat-typing-indicator')).toHaveCount(0);
         await expect(assistant.locator('.chat-message')).toHaveAttribute('aria-busy', 'true');
         await expect(assistant.locator('.chat-message-streaming-progress')).toBeVisible();
         const partialText = await messageBodyText(assistant);
@@ -1249,8 +1277,8 @@ test.describe('chat harness — streaming presentation', () => {
       await captureHarnessScreenshot(page, testInfo, 'held-first-token-before');
 
       await expect.poll(() => trimmedLength(assistant)).toBeGreaterThan(0);
-      // The indicator follows the partial text while the run is active (H6).
-      await expect(externalTyping).toBeVisible();
+      // Once the answer has text its caret shows the work and the dots go (R2).
+      await expect(externalTyping).toHaveCount(0);
       await expect(message).toHaveAttribute('aria-busy', 'true');
       await expect(progress).toBeVisible();
       await captureHarnessScreenshot(page, testInfo, 'held-first-token-after');
@@ -1281,7 +1309,7 @@ test.describe('chat harness — streaming presentation', () => {
         const assistant = harness.locator('[data-role="assistant"]').last();
         const message = assistant.locator('.chat-message');
         await expect.poll(() => trimmedLength(assistant)).toBeGreaterThan(0);
-        await expect(harness.locator('.chat-typing-indicator')).toBeVisible();
+        await expect(harness.locator('.chat-typing-indicator')).toHaveCount(0);
         await expect(message).toHaveAttribute('aria-busy', 'true');
         const progress = assistant.locator('.chat-message-streaming-progress');
         await expect(progress).toBeVisible();
@@ -1551,12 +1579,12 @@ test.describe('chat harness — wide Markdown tables (COR-2261)', () => {
       await expect(scroller).not.toHaveAttribute('role', /.*/);
       await expect(harness.locator('.cinder-markdown-table-cue')).toHaveCount(0);
 
-      await page.setViewportSize({ width: 320, height: 900 });
+      await resizeAndSettle(page, { width: 320, height: 900 });
       await expect(scroller).toHaveAttribute('tabindex', '0');
       await expect(scroller).toHaveAttribute('role', 'region');
       await expect(harness.locator('.cinder-markdown-table-cue')).toHaveCount(1);
 
-      await page.setViewportSize({ width: 1440, height: 900 });
+      await resizeAndSettle(page, { width: 1440, height: 900 });
       await expect(scroller).not.toHaveAttribute('tabindex', /.*/);
       await expect(harness.locator('.cinder-markdown-table-cue')).toHaveCount(0);
     } finally {
@@ -2235,7 +2263,12 @@ test.describe('chat harness — tool calls', () => {
         await expectContainerThreshold(activity, width);
 
         const toggle = activity.locator('.chat-tool-call-toggle');
-        await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+        // A group holding a call that waits on the person opens, so the actionable row and its
+        // status are drawn (COR-2723).
+        await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+        await expect(
+          activity.locator('.chat-tool-call-status', { hasText: 'Waiting for approval' }),
+        ).toBeVisible();
         // The approval card owns the waiting state, so the summary counts both steps and leaves the
         // status word to the card.
         await expect(toggle).toContainText('2 steps');
@@ -2276,20 +2309,32 @@ test.describe('chat harness — tool calls', () => {
         });
         expect(Math.abs(alignment.chevronMiddle - alignment.countMiddle)).toBeLessThanOrEqual(2);
 
-        // Opening the group by keyboard shows each call with its full tool name.
-        await toggle.focus();
-        await page.keyboard.press('Enter');
-        await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+        // The open group shows each call with its full tool name.
         await expect(activity.locator('.chat-tool-call-name')).toHaveText([
           'lookup_order',
           'issue_refund',
         ]);
-        // The name is shown whole, not cut with an ellipsis, at every width.
-        const clipped = await activity
-          .locator('.chat-tool-call-name')
-          .evaluateAll((names) => names.map((name) => name.scrollWidth - name.clientWidth));
-        for (const overflow of clipped) expect(overflow).toBeLessThanOrEqual(0);
+        // A drawn name is shown whole, not cut with an ellipsis, at every width. A name the step's
+        // title already says is kept in the row's text only: hidden from view and from screen
+        // readers (COR-2728), so it is not measured.
+        const names = await activity.locator('.chat-tool-call-name').evaluateAll((elements) =>
+          elements.map((name) => ({
+            hidden: name.classList.contains('cinder-sr-only'),
+            ariaHidden: name.getAttribute('aria-hidden'),
+            overflow: name.scrollWidth - name.clientWidth,
+          })),
+        );
+        expect(names.some((name) => !name.hidden)).toBe(true);
+        for (const name of names) {
+          if (name.hidden) expect(name.ariaHidden).toBe('true');
+          else expect(name.overflow).toBeLessThanOrEqual(0);
+        }
         await expectNoPageOverflow(page);
+        // The header closes by keyboard, and the names leave the header with it.
+        await toggle.focus();
+        await page.keyboard.press('Enter');
+        await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+        await expect(toggle).not.toContainText('issue_refund');
       } finally {
         await dispose();
       }
@@ -3211,13 +3256,12 @@ test.describe('chat harness — scroll, unread, jump', () => {
       await resolveHistory.dispatchEvent('click');
 
       await expectLoggedEvent(harness, 'onloadhistory');
-      await expect
-        .poll(async () =>
-          timeline.evaluate((element) =>
-            Math.abs(element.scrollHeight - element.clientHeight - element.scrollTop),
-          ),
-        )
-        .toBeLessThan(2);
+      // Jump to latest lands where every rest does: the last row ends on the end of the reading
+      // box (COR-2725), not at the true end, which is the clear space after it further on. What the
+      // test is about is that the pending history anchor does not carry the transcript back up
+      // when the earlier messages arrive: then the last row would end far below the reading box.
+      await expect.poll(async () => lastRowEndFromReadingEnd(timeline)).toBeGreaterThanOrEqual(-2);
+      await expect.poll(async () => lastRowEndFromReadingEnd(timeline)).toBeLessThanOrEqual(1);
     } finally {
       await dispose();
     }

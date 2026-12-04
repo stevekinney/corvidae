@@ -184,16 +184,18 @@
     content: attr(data-label);
     position: absolute;
     inset-block-start: 0;
-    inset-inline-start: 0;
+    inset-inline: 0;
     display: inline-flex;
     align-items: center;
     box-sizing: border-box;
     min-block-size: 24px;
+    inline-size: max-content;
     max-inline-size: min(100%, 7rem);
     padding: var(--cinder-space-1) var(--cinder-space-2);
     overflow: hidden;
     color: var(--cinder-accent-text);
-    background: color-mix(in oklch, var(--cinder-accent-solid), transparent 88%);
+    /* The accent tint sits on the surface, never on nothing, so the pill reads over the rows it floats above. */
+    background: color-mix(in oklch, var(--cinder-accent-solid) 12%, var(--cinder-surface));
     border: 1px solid var(--cinder-accent-solid);
     border-radius: var(--cinder-radius-full);
     font-size: var(--cinder-text-xs);

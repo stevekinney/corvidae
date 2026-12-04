@@ -10,6 +10,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { type ProcessPathsReader, ProcessPathsUnavailable } from '../process-paths.ts';
 import type { Runner } from './process-runner.ts';
 import {
   branchOwner,
@@ -253,6 +254,61 @@ describe('createWorktree --install-log', () => {
       rmSync(caller, { recursive: true, force: true });
     }
   });
+
+  describe('on-demand Git objects (COR-2939)', () => {
+    const datalessStore = (stalls: boolean) => {
+      const calls: string[][] = [];
+      const runner: Runner = (command) => {
+        calls.push(command);
+        if (command[0] === 'find')
+          return { code: 0, stdout: '/home/dev/corvidae/.git/objects/ab/cdef\n', stderr: '' };
+        if (command.includes('--git-common-dir'))
+          return { code: 0, stdout: '/home/dev/corvidae/.git\n', stderr: '' };
+        if (command[1] === 'cat-file')
+          return stalls
+            ? { code: 143, stdout: '', stderr: '', timedOut: true }
+            : { code: 0, stdout: '', stderr: '' };
+        return { code: 0, stdout: listing, stderr: '' };
+      };
+      return { calls, runner };
+    };
+    const attempt =
+      (runner: Runner, platform: NodeJS.Platform) =>
+      (configPath: string): unknown =>
+        createWorktree(
+          { configPath, provider: 'claude', name: 'alpha', branch: 'feature/alpha' },
+          { runner, checkout: '/home/dev/corvidae', platform },
+        );
+
+    test('a store whose object read stalls is refused before fetching or adding anything', () => {
+      const { calls, runner } = datalessStore(true);
+      withConfiguration((configPath) => {
+        expect(() => attempt(runner, 'darwin')(configPath)).toThrow(
+          'on-demand Git objects: /home/dev/corvidae/.git',
+        );
+      });
+      expect(calls.some((command) => command[1] === 'fetch' || command.includes('add'))).toBe(
+        false,
+      );
+    });
+
+    test('a store whose reads still return is reported by create, not refused', () => {
+      const { calls, runner } = datalessStore(false);
+      withConfiguration((configPath) => {
+        // The fake store has no package.json, so create stops after `worktree add`: past the check.
+        expect(() => attempt(runner, 'darwin')(configPath)).toThrow('could not read');
+      });
+      expect(calls.some((command) => command[1] === 'fetch')).toBe(true);
+    });
+
+    test('another platform is never checked, so its behavior is untouched', () => {
+      const { calls, runner } = datalessStore(true);
+      withConfiguration((configPath) => {
+        expect(() => attempt(runner, 'linux')(configPath)).not.toThrow('on-demand');
+      });
+      expect(calls.some((command) => command[0] === 'find')).toBe(false);
+    });
+  });
 });
 
 describe('removeWorktree delivery guard with a fake runner', () => {
@@ -266,10 +322,13 @@ describe('removeWorktree delivery guard with a fake runner', () => {
     /** What `gh pr view <branch>` answers; `undefined` means gh found no pull request. */
     pullRequest?: { state: string; headRefOid: string } | undefined;
     ghCode?: number;
-    /** What `lsof +D` answers; the default is exit 1 with no output, which means no process. */
-    lsof?: { code: number; stdout: string; stderr: string; pid?: number };
     /**
-     * What each host-wide working-directory `lsof` answers, in turn, as `pid cwd` pairs under the
+     * The processes holding a file inside the worktree, as the listing with held paths shows them;
+     * the default is none. `'unavailable'` makes that listing fail.
+     */
+    holders?: { pid: number; command: string }[] | 'unavailable';
+    /**
+     * What each host-wide working-directory listing answers, in turn, as `pid cwd` pairs under the
      * worktree's path (`{}` stands for it); the last answer repeats.
      */
     workingDirectories?: string[][];
@@ -303,20 +362,34 @@ describe('removeWorktree delivery guard with a fake runner', () => {
       const root = JSON.parse(readFileSync(configPath, 'utf8')).worktreeRoots.claude as string;
       const path = join(root, 'alpha');
       const listings = [...(world.workingDirectories ?? [[]])];
+      const readPaths: ProcessPathsReader = (options) => {
+        if (options?.heldPaths === true) {
+          if (world.holders === 'unavailable')
+            throw new ProcessPathsUnavailable('cannot read /proc: ENOENT');
+          const held = join(existsSync(path) ? realpathSync(path) : path, 'held.txt');
+          return (world.holders ?? []).map(({ pid, command }) => ({
+            pid,
+            parent: 1,
+            command,
+            workingDirectory: '/',
+            heldPaths: [held],
+          }));
+        }
+        const listing = (listings.length > 1 ? listings.shift() : listings[0]) ?? [];
+        return listing.map((entry) => {
+          const [pid, cwd = ''] = entry.split(' ');
+          return {
+            pid: Number(pid),
+            parent: 1,
+            command: 'bun',
+            workingDirectory: cwd.replace('{}', path),
+            heldPaths: [],
+          };
+        });
+      };
       const runner: Runner = (command) => {
         calls.push(command);
         const [program, ...rest] = command;
-        if (program === 'lsof' && command.includes('cwd')) {
-          const listing = (listings.length > 1 ? listings.shift() : listings[0]) ?? [];
-          const stdout = listing
-            .map((entry) => {
-              const [pid, cwd = ''] = entry.split(' ');
-              return `p${pid}\ncbun\nn${cwd.replace('{}', path)}\n`;
-            })
-            .join('');
-          return { code: 0, stdout, stderr: '' };
-        }
-        if (program === 'lsof') return world.lsof ?? { code: 1, stdout: '', stderr: '' };
         if (program === 'gh') {
           if (world.ghCode !== undefined)
             return { code: world.ghCode, stdout: '', stderr: 'gh: not available' };
@@ -344,6 +417,7 @@ describe('removeWorktree delivery guard with a fake runner', () => {
           {
             runner,
             checkout: '/home/dev/corvidae',
+            readProcessPaths: readPaths,
             endProcesses: {
               signal: (pid, signal) => signals.push([pid, signal]),
               sleep: () => {},
@@ -453,15 +527,16 @@ describe('removeWorktree delivery guard with a fake runner', () => {
     const root = realpathSync(mkdtempSync(join(tmpdir(), 'worktree-parent-')));
     try {
       const signals: number[] = [];
-      const runner: Runner = (command) =>
-        command[0] === 'lsof'
-          ? {
-              code: 0,
-              stdout: `p${process.ppid}\ncbun\nn${root}\np${process.pid}\ncbun\nn${root}\np999999\ncbun\nn${root}\n`,
-              stderr: '',
-            }
-          : { code: 1, stdout: '', stderr: 'ps: unavailable' };
+      const runner: Runner = () => ({ code: 1, stdout: '', stderr: 'ps: unavailable' });
       const ended = endProcessesInside(root, runner, {
+        readProcessPaths: () =>
+          [process.ppid, process.pid, 999999].map((pid) => ({
+            pid,
+            parent: 1,
+            command: 'bun',
+            workingDirectory: root,
+            heldPaths: [],
+          })),
         parents: undefined,
         signal: (pid) => signals.push(pid),
         sleep: () => {},
@@ -479,8 +554,7 @@ describe('removeWorktree delivery guard with a fake runner', () => {
     removal(
       {
         ancestor: 0,
-        // A real runner reports its probe PID separately; it need not itself appear in `lsof +D`.
-        lsof: { code: 0, pid: 99, stdout: 'p10\ncbun\n', stderr: '' },
+        holders: [{ pid: 10, command: 'bun' }],
       },
       (remove, calls, _path, signals) => {
         expect(() => remove()).toThrow('processes are inside it: 10 bun');
@@ -511,15 +585,16 @@ describe('removeWorktree delivery guard with a fake runner', () => {
     });
   });
 
-  test('refuses when lsof cannot be run, because "no processes" would be a guess', () => {
+  test('refuses when the process listing cannot be read, because "no processes" would be a guess', () => {
     removal(
       {
         ancestor: 0,
-        lsof: { code: 127, stdout: '', stderr: 'could not start the command (Error ENOENT)' },
+        holders: 'unavailable',
       },
       (remove, calls) => {
         expect(() => remove()).toThrow(Refusal);
-        expect(() => remove()).toThrow('lsof could not check');
+        expect(() => remove()).toThrow('it could not be checked for processes');
+        expect(() => remove()).toThrow('cannot read /proc: ENOENT');
         expect(mutations(calls)).toEqual([]);
       },
     );
@@ -630,8 +705,7 @@ describe('removeWorktree under the Agent tool directory and a locked worktree', 
     const calls: string[][] = [];
     const runner: Runner = (command) => {
       calls.push(command);
-      const [program, ...rest] = command;
-      if (program === 'lsof') return { code: 1, stdout: '', stderr: '' };
+      const [, ...rest] = command;
       if (rest[0] === 'worktree' && rest[1] === 'list')
         return {
           code: 0,
@@ -646,7 +720,7 @@ describe('removeWorktree under the Agent tool directory and a locked worktree', 
         () =>
           removeWorktree(
             { configPath, provider: 'claude', name, keepRemote: true },
-            { runner, checkout: CHECKOUT },
+            { runner, checkout: CHECKOUT, readProcessPaths: () => [] },
           ),
         calls,
       ),

@@ -9,7 +9,7 @@
    * The list carries each hook's newest delivery, so every hook sorts by it, a failing one first. A
    * home that keeps hooks off says so in place of the page (`hooks-unavailable.svelte`).
    *
-   * The page keeps its header in every state, so it draws its own (`ownsStates` in `app/views.ts`):
+   * The page keeps its header in every state, so it draws its own (`ownsStates` in `application/views.ts`):
    * nothing yet is an empty state that is the page, with no filter row and the one primary "New
    * hook"; filters that match nothing keep the filter row over a "Clear filters" state; a read in
    * progress shows placeholders after 300 ms, and after 10 s a status line with Cancel; a read that
@@ -32,15 +32,15 @@
   import { Search } from '@lucide/svelte';
   import { createQuery, useQueryClient } from '@tanstack/svelte-query';
 
-  import { getConnection } from '../../app/connection.svelte.ts';
-  import ListPageEmpty from '../../app/list-page-empty.svelte';
-  import { CONNECTION_COPY, RETRY_LABEL } from '../../app/copy/views.ts';
-  import { VIEW_COPY } from '../../app/copy/view-pages.ts';
-  import { listHooks } from '../../lib/bureau-hooks.ts';
-  import { classifyFault, faultErrorStateAdvice } from '../../lib/faults.ts';
-  import { getPlugins } from '../../lib/host-plugins.ts';
-  import { queryKeys } from '../../lib/query.ts';
-  import { router } from '../../lib/router.svelte.ts';
+  import { getConnection } from '~/src/application/connection.svelte.ts';
+  import ListPageEmpty from '~/src/application/list-page-empty.svelte';
+  import { CONNECTION_COPY, RETRY_LABEL } from '~/src/application/copy/views.ts';
+  import { VIEW_COPY } from '~/src/application/copy/view-pages.ts';
+  import { listHooks } from '~/src/lib/bureau-hooks.ts';
+  import { classifyFault, faultErrorStateAdvice } from '~/src/lib/faults.ts';
+  import { getPlugins } from '~/src/lib/host-plugins.ts';
+  import { queryKeys } from '~/src/lib/query.ts';
+  import { router } from '~/src/lib/router.svelte.ts';
   import { HOOKS_COPY } from './hook-copy.ts';
   import {
     eventChosenLabel,
@@ -195,9 +195,6 @@
   const heldReason = $derived(
     connection.unreachable ? CONNECTION_COPY.changesOff : copy.refreshOff,
   );
-  const rowHeldReason = $derived(
-    connection.unreachable || refreshFailed ? copy.refreshRowReason : undefined,
-  );
 </script>
 
 {#if unavailable}
@@ -302,7 +299,7 @@
             {#snippet icon()}<Search aria-hidden="true" />{/snippet}
           </EmptyState>
         {:else}
-          <HookRows hooks={visible} heldReason={rowHeldReason} />
+          <HookRows hooks={visible} />
         {/if}
       {/if}
     </StaleRegion>

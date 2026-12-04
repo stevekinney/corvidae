@@ -4,28 +4,31 @@
  * table (`bureau-world.test-support.ts`). The keys that act on the open review are checked through
  * the registry, as the shell reads them (`lib/shortcuts.ts`).
  */
+import { quietFor } from '@lostgradient/testing/wait-until';
 import { HttpClient, type PendingReviewEntry, type ReviewListEntry } from '@lostgradient/weft';
+import type { QueryClient } from '@tanstack/svelte-query';
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { Window } from 'happy-dom';
 
-import { REVIEWS_COPY } from '../../app/copy/reviews.ts';
-import { humanWaitFixture, toolApprovalFixture } from '../../lib/bureau-fixtures.test-support.ts';
-import type { BureauToolApproval } from '../../lib/bureau-reviews.ts';
-import { StubFault } from '../../lib/bureau-stub.test-support.ts';
+import { REVIEWS_COPY } from '~/src/application/copy/reviews.ts';
+import { humanWaitFixture, toolApprovalFixture } from '~/src/lib/bureau-fixtures.test-support.ts';
+import type { BureauToolApproval } from '~/src/lib/bureau-reviews.ts';
+import { StubFault } from '~/src/lib/bureau-stub.test-support.ts';
 import {
   emptyBureauWorld,
   installBureauWorld,
   type BureauWorld,
   type BureauWorldStub,
-} from '../../lib/bureau-world.test-support.ts';
-import { router } from '../../lib/router.svelte.ts';
+} from '~/src/lib/bureau-world.test-support.ts';
+import { router } from '~/src/lib/router.svelte.ts';
 import {
   AUTHORIZATION_SCOPES,
   type AuthorizationScope,
   type PrincipalStore,
-} from '../../lib/scopes.svelte.ts';
-import { shortcuts } from '../../lib/shortcuts.ts';
+} from '~/src/lib/scopes.svelte.ts';
+import { shortcuts } from '~/src/lib/shortcuts.ts';
+import { waitingReviewsQueryKey } from './reviews-data.ts';
 import Harness from './reviews-shell.test-harness.svelte';
 
 let stub: BureauWorldStub | undefined;
@@ -60,11 +63,12 @@ function open(
   world: Partial<BureauWorld> = {},
   scopes: readonly AuthorizationScope[] = AUTHORIZATION_SCOPES,
   address = '/reviews',
+  onQueryClient?: (client: QueryClient) => void,
 ) {
   stub = installBureauWorld(emptyBureauWorld(world));
   router.navigate(address, { replace: true });
   return render(Harness, {
-    props: { client: new HttpClient({ baseUrl: 'http://localhost/api' }), scopes },
+    props: { client: new HttpClient({ baseUrl: 'http://localhost/api' }), scopes, onQueryClient },
   } as never);
 }
 
@@ -197,12 +201,25 @@ describe('the reviews page', () => {
         sessionId: `session:${index}`,
       }),
     );
-    const { container } = open({ reviews });
+    let queryClient: QueryClient | undefined;
+    const { container } = open({ reviews }, AUTHORIZATION_SCOPES, '/reviews', (client) => {
+      queryClient = client;
+    });
     await waitFor(() => expect(rows(container)).toHaveLength(101));
     expect(container.textContent).toContain('101');
     expect(
       stub?.callsTo('bureau.reviews.list').some((call) => call.params['pageToken'] === '100'),
     ).toBe(true);
+    expect(
+      queryClient?.getQueryData(
+        waitingReviewsQueryKey({
+          workspace: { workspaceId: 'workspace-a', actorId: 'actor-a' },
+          scopes: AUTHORIZATION_SCOPES,
+          subject: 'tester',
+          unauthenticatedAccess: null,
+        }),
+      ),
+    ).toHaveLength(101);
   });
   test('draws its heading, the J and K hint and placeholder rows while its list is read (row 26a)', async () => {
     stub = installBureauWorld(emptyBureauWorld());
@@ -224,16 +241,15 @@ describe('the reviews page', () => {
     expect(rows(container)).toHaveLength(0);
   });
 
-  test('says a high-risk approval cannot be undone after its time, never after a name cut short (rows 07c, 07f)', async () => {
+  test('keeps an irreversible approval consequence after its two core lines, with its comma (rows 07c, 07f)', async () => {
     const { container } = open({ reviews: [APPROVAL] });
     await waitFor(() => expect(rows(container).length).toBe(1));
     const risk = container.querySelector('[data-testid="review-row-risk"]');
 
     expect(risk?.textContent).toBe(`, ${REVIEWS_COPY.cantBeUndone}`);
-    // It follows the time, not the line that names the agent.
-    expect(risk?.closest('.ib-review-row__when')).not.toBeNull();
+    // The separate meta line cannot be cut short with the agent or timestamp.
+    expect(risk?.closest('.cinder-selectable-row__meta')).not.toBeNull();
     expect(risk?.closest('.ib-review-row__kind')).toBeNull();
-    expect(risk?.parentElement?.textContent).toMatch(/ago, can’t be undone$/);
   });
 
   test('lists the Bureau’s reviews and the engine’s in one list, the longest waiting first', async () => {
@@ -259,6 +275,22 @@ describe('the reviews page', () => {
     await findByText(REVIEWS_COPY.allCaughtUp);
     expect(container.querySelector('[data-kind="done"], .cinder-empty-state')).not.toBeNull();
     expect(container.querySelector('[role="status"][aria-busy="true"]')).toBeNull();
+    expect(container.textContent).not.toContain(REVIEWS_COPY.pastDecisions);
+  });
+
+  test('recovers the ordinary Done list from an empty Waiting inbox with past decisions', async () => {
+    const pastDecision = toolApprovalFixture({
+      status: 'approved',
+      resolution: { decision: 'approve', decidedBy: 'steve', decidedAt: Date.now() - 60_000 },
+    });
+    const { findByRole, container } = open({ reviews: [pastDecision] });
+    const link = await findByRole('link', { name: REVIEWS_COPY.pastDecisions });
+
+    expect(link.getAttribute('href')).toBe('/reviews?tab=done');
+    await fireEvent.click(link);
+    await waitFor(() => expect(router.search.get('tab')).toBe('done'));
+    await waitFor(() => expect(rows(container).length).toBe(1));
+    expect(rows(container)[0]?.textContent).toContain('Approved');
   });
 
   test('opens a review from its row, and keeps it in the address', async () => {
@@ -318,6 +350,7 @@ describe('deciding a Bureau tool approval', () => {
         action: {
           type: 'approval',
           risk: 'high',
+          irreversible: true,
           operation: { kind: 'other' },
           message: 'Refund order 4471 for $42.00?',
           consequence: 'Sends $42.00 back to the original card.',
@@ -800,6 +833,51 @@ describe('the approval’s details', () => {
 });
 
 describe('a decision that took effect', () => {
+  test('refreshes each generated page once after approval and still forwards external invalidations', async () => {
+    const world = emptyBureauWorld({ reviews: [APPROVAL] });
+    stub = installBureauWorld(world);
+    router.navigate('/reviews', { replace: true });
+    const clients: QueryClient[] = [];
+    const { container, findByRole } = render(Harness, {
+      props: {
+        client: new HttpClient({ baseUrl: 'http://localhost/api' }),
+        scopes: AUTHORIZATION_SCOPES,
+        onQueryClient: (client: QueryClient) => clients.push(client),
+      },
+    } as never);
+    await waitFor(() => expect(rows(container).length).toBe(1));
+    await openRow(container, 0);
+    const baseline = stub.callsTo('bureau.reviews.list').length;
+    const pending = Promise.withResolvers<{ reviews: []; nextPageToken: null; total: 0 }>();
+    const resolved = Promise.withResolvers<{ reviews: []; nextPageToken: null; total: 0 }>();
+    stub.on('bureau.reviews.list', (params) =>
+      params['status'] === 'pending' ? pending.promise : resolved.promise,
+    );
+    try {
+      await approveRefund(findByRole);
+      await waitFor(() =>
+        expect(stub?.callsTo('bureau.reviews.list').length).toBeGreaterThanOrEqual(baseline + 2),
+      );
+      await quietFor(50);
+      const statuses = stub
+        .callsTo('bureau.reviews.list')
+        .slice(baseline)
+        .map((call) => call.params['status']);
+      expect(statuses).toHaveLength(2);
+      expect(statuses).toContain('pending');
+      expect(statuses).toContain('resolved');
+      pending.resolve({ reviews: [], nextPageToken: null, total: 0 });
+      resolved.resolve({ reviews: [], nextPageToken: null, total: 0 });
+      await waitFor(() => expect(clients[0]!.isFetching({ queryKey: ['backchannel'] })).toBe(0));
+      await clients[0]!.invalidateQueries({ queryKey: ['reviews'] });
+      await quietFor(50);
+      expect(stub.callsTo('bureau.reviews.list')).toHaveLength(baseline + 4);
+    } finally {
+      pending.resolve({ reviews: [], nextPageToken: null, total: 0 });
+      resolved.resolve({ reviews: [], nextPageToken: null, total: 0 });
+    }
+  });
+
   /** Answers as the Bureau does: the decision is committed, so the review leaves the pending list, and then the write fails. */
   function writeFails(world: BureauWorld, decidedId: string): void {
     stub?.on('bureau.reviews.resolve', () => {

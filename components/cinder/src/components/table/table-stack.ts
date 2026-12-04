@@ -1,10 +1,13 @@
 // What a stacked `fit` table's cards need from the DOM that CSS cannot say alone: which cell is the
-// title, which cells have nothing to draw, and which header buttons sort. Every write here is an
-// attribute, set only when it differs, so the table's own MutationObserver (children and text)
-// never sees its own work and never loops.
+// title, which cells have nothing to draw, and which header buttons leave the tab order. Every write
+// here is an attribute, set only when it differs, so the table's own MutationObserver (children and
+// text) never sees its own work and never loops.
 
 const TITLE_ATTRIBUTE = 'data-cinder-stack-title';
 const EMPTY_ATTRIBUTE = 'data-cinder-stack-empty';
+const FORM_ATTRIBUTE = 'data-cinder-stack-form';
+
+const BODY_CELLS = ':scope > .cinder-table__body > .cinder-table__row > .cinder-table__cell';
 
 function setFlag(element: Element, name: string, on: boolean): void {
   if (element.hasAttribute(name) !== on) element.toggleAttribute(name, on);
@@ -41,65 +44,58 @@ export function markCardCells(table: HTMLTableElement): void {
   }
 }
 
-/** Takes the marks off when the table stops drawing cards. */
-export function unmarkCardCells(table: HTMLTableElement): void {
-  for (const cell of Array.from(
-    table.querySelectorAll(`[${TITLE_ATTRIBUTE}], [${EMPTY_ATTRIBUTE}]`),
-  )) {
-    cell.removeAttribute(TITLE_ATTRIBUTE);
-    cell.removeAttribute(EMPTY_ATTRIBUTE);
-  }
-}
-
-/** One way to order the rows: a sortable column and a direction. `value` is `index:direction`. */
-export type StackSortOption = { value: string; label: string };
-
-function sortButtons(table: HTMLTableElement): { label: string; button: HTMLButtonElement }[] {
-  const found: { label: string; button: HTMLButtonElement }[] = [];
-  for (const cell of Array.from(table.querySelectorAll(':scope > thead > tr:first-child > th'))) {
-    const button = cell.querySelector<HTMLButtonElement>('.cinder-table__sort-button');
-    if (button) found.push({ label: cell.textContent?.trim() ?? '', button });
-  }
-  return found;
-}
-
-/** The ways to sort the table, one per sortable column and direction, in the order of its columns. */
-export function readSortOptions(table: HTMLTableElement): StackSortOption[] {
-  const columns = Array.from(
-    table.querySelectorAll(':scope > thead > tr:first-child > th'),
-  ).flatMap((cell, index) =>
-    cell.querySelector('.cinder-table__sort-button')
-      ? [{ index, label: cell.textContent?.trim() ?? '' }]
-      : [],
-  );
-  return columns.flatMap(({ index, label }) => [
-    { value: `${index}:ascending`, label: `${label} ascending` },
-    { value: `${index}:descending`, label: `${label} descending` },
-  ]);
-}
-
 /**
  * The header is out of the layout while stacked, and the sort control above the rows stands in for
  * its buttons, so they leave the tab order. Returns the function that puts them back.
  */
 export function holdSortButtonsOutOfTabOrder(table: HTMLTableElement): () => void {
-  const held = sortButtons(table).map(({ button }) => button);
+  const held = Array.from(
+    table.querySelectorAll<HTMLButtonElement>(
+      ':scope > thead > tr:first-child > th .cinder-table__sort-button',
+    ),
+  );
   for (const button of held) button.tabIndex = -1;
   return () => {
     for (const button of held) button.removeAttribute('tabindex');
   };
 }
 
-/** Activates the header button of the chosen column, once or twice, to reach the chosen direction. */
-export function applySortOption(
-  table: HTMLTableElement,
-  value: string,
-  directionAfterClick: () => string | undefined,
-): void {
-  const [index, direction] = value.split(':');
-  const cell = table.querySelectorAll(':scope > thead > tr:first-child > th')[Number(index)];
-  const button = cell?.querySelector<HTMLButtonElement>('.cinder-table__sort-button');
-  if (!button) return;
-  button.click();
-  if (directionAfterClick() !== direction) button.click();
+/** Which form a table may take: `card`, `control`, or `none`, as `table-stack-rules.ts` words it. */
+type StackForm = 'card' | 'control' | 'none';
+
+/**
+ * The form a table may take, from the same facts its `:has()` rules read: `fit` tables stack as
+ * cards unless a body cell holds a control that fills its cell, which asks for the control layout;
+ * other tables take the control layout when any body cell holds a control.
+ */
+function readStackForm(table: HTMLTableElement): StackForm {
+  const fills = table.querySelector(`${BODY_CELLS}[data-cinder-controls='']`) !== null;
+  if (table.hasAttribute('data-cinder-fit')) return fills ? 'control' : 'card';
+  const holdsControl = fills || table.querySelector(`${BODY_CELLS}[data-cinder-controls]`) !== null;
+  return holdsControl ? 'control' : 'none';
+}
+
+/**
+ * Writes `data-cinder-stack-form` on the table and keeps it current as cells come and go (COR-2907).
+ * The stacking rules read it instead of asking `:has()` of the table, which restyles every row each
+ * time a cell is added. Only that attribute is written, so no observer of this table sees its own
+ * work. Returns the function that stops watching.
+ */
+export function keepStackFormCurrent(table: HTMLTableElement): () => void {
+  const update = (): void => {
+    const form = readStackForm(table);
+    if (table.getAttribute(FORM_ATTRIBUTE) !== form) table.setAttribute(FORM_ATTRIBUTE, form);
+  };
+  update();
+  const observer = new MutationObserver(update);
+  observer.observe(table, {
+    childList: true,
+    subtree: true,
+    attributes: true,
+    attributeFilter: ['data-cinder-controls', 'data-cinder-fit'],
+  });
+  return () => {
+    observer.disconnect();
+    table.removeAttribute(FORM_ATTRIBUTE);
+  };
 }

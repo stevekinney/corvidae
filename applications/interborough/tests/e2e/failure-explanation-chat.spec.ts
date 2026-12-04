@@ -48,7 +48,7 @@ test.describe('/chats/:chat, the failure explanation in Chat', () => {
     );
     await expect(
       page
-        .getByRole('region', { name: 'Tool calls' })
+        .locator('.chat-tool-call-timeline')
         .getByRole('listitem')
         .filter({ has: page.locator('iframe[title="Failure explanation"]') }),
     ).toHaveCount(1);

@@ -6,6 +6,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { buildRelease } from './build-release.ts';
+import { failedPhaseOf } from './installed-release-phase.ts';
+import { sharedReleaseArchive } from './test-installed-release-archive.ts';
 import { validateInspection, validateInstalledUi } from './test-installed-release-browser.ts';
 import { mcp, runFixtureAgent } from './test-installed-release-transport.ts';
 import {
@@ -114,43 +116,81 @@ const commandSeamOutcome = await outcomeOf(async () => {
   }
 });
 
-const packagedJourneyOutcome = await outcomeOf(async () => {
-  const root = await mkdtemp(join(tmpdir(), 'installed-release-packaged-coverage-'));
-  const output = join(root, 'release');
+const isMacOsArm64 = process.platform === 'darwin' && process.arch === 'arm64';
+
+// The release is built on macOS arm64 only. Elsewhere the journey cannot start, so the build
+// must refuse with its reason instead of producing an archive.
+const unsupportedBuildOutcome = await outcomeOf(async () => {
+  if (isMacOsArm64) return;
+  const root = await mkdtemp(join(tmpdir(), 'installed-release-unsupported-build-'));
   try {
-    const buildArguments = ['--version', '0.0.0-coverage', '--outdir', output];
-    // The release is built on macOS arm64 only. Elsewhere the journey cannot start, so the build
-    // must refuse with its reason instead of producing an archive.
-    if (process.platform !== 'darwin' || process.arch !== 'arm64') {
-      expect(await rejectionOf(buildRelease(buildArguments))).toEqual(
-        new Error('macOS arm64 is required to build this release'),
-      );
-      return;
-    }
-    const archive = await buildRelease(buildArguments);
+    expect(
+      await rejectionOf(
+        buildRelease(['--version', '0.0.0-coverage', '--outdir', join(root, 'release')]),
+      ),
+    ).toEqual(new Error('macOS arm64 is required to build this release'));
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+// Each macOS phase below gets its own hang guard, and all of them consume one archive.
+const archiveBuildOutcome = await outcomeOf(async () => {
+  if (!isMacOsArm64) return;
+  await sharedReleaseArchive();
+}, 240_000);
+
+const packagedJourneyOutcome = await outcomeOf(async () => {
+  if (!isMacOsArm64) return;
+  const archive = await sharedReleaseArchive();
+  const root = await mkdtemp(join(tmpdir(), 'installed-release-packaged-coverage-'));
+  try {
     const evidence = await runInstalledRelease([
       '--archive',
-      archive,
+      archive.archive,
       '--evidence',
       join(root, 'evidence'),
     ]);
     const payload = await Bun.file(evidence).json();
-    expect(payload.assertions[0].details.manifest.sourceSha).toBeString();
+    expect(payload.assertions[0].details.manifest.sourceSha).toBe(archive.sourceSha);
+    expect(payload.archive.sha256).toBe(archive.sha256);
+    expect(payload.phases.map((phase: { phase: string; exit: number }) => phase.phase)).toEqual([
+      'archive-verification',
+      'installed-journey',
+      'relocation',
+      'relocated-journey',
+      'cleanup',
+    ]);
+    expect(payload.phases.every((phase: { exit: number }) => phase.exit === 0)).toBe(true);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+}, 240_000);
+
+const authorityCleanupOutcome = await outcomeOf(async () => {
+  if (!isMacOsArm64) return;
+  const archive = await sharedReleaseArchive();
+  const root = await mkdtemp(join(tmpdir(), 'installed-release-authority-cleanup-'));
+  try {
     const authorityUrls: string[] = [];
     const failure = new Error('intentional authority cleanup probe');
     expect(
       await rejectionOf(
-        runInstalledRelease(['--archive', archive, '--evidence', join(root, 'failure-evidence')], {
-          runInstalled: (executable, prefix, relocated, port, home) =>
-            runInstalled(executable, prefix, relocated, port, home, {
-              failAfterAuthority: (urls) => {
-                authorityUrls.push(...urls);
-                throw failure;
-              },
-            }),
-        }),
+        runInstalledRelease(
+          ['--archive', archive.archive, '--evidence', join(root, 'failure-evidence')],
+          {
+            runInstalled: (executable, prefix, relocated, port, home) =>
+              runInstalled(executable, prefix, relocated, port, home, {
+                failAfterAuthority: (urls) => {
+                  authorityUrls.push(...urls);
+                  throw failure;
+                },
+              }),
+          },
+        ),
       ),
     ).toBe(failure);
+    expect(failedPhaseOf(failure)).toBe('installed-journey');
     expect(authorityUrls).toHaveLength(2);
     for (const url of authorityUrls) {
       expect(await rejectionOf(fetch(url))).toBeInstanceOf(Error);
@@ -362,6 +402,7 @@ describe('installed-release harness arguments', () => {
     expect(() => validateInspection(response, {})).toThrow('returned an error');
   });
 
+  // spawn-free: unpack and runInstalled use in-process results for both runs.
   test('orchestrates archive and relocation through injectable process seams', async () => {
     const calls: string[] = [];
     const evidenceDirectory = await mkdtemp(join(tmpdir(), 'installed-release-seam-'));
@@ -532,8 +573,16 @@ describe('installed-release harness arguments', () => {
     }
   });
 
+  test('refuses to build outside macOS arm64', () => rethrow(unsupportedBuildOutcome));
+
+  test('builds one archive and records its source SHA and SHA-256', () =>
+    rethrow(archiveBuildOutcome));
+
   test('covers the packaged CLI journey in the coverage-eligible harness', () =>
     rethrow(packagedJourneyOutcome));
+
+  test('closes both started hosts after an intentional post-authority failure', () =>
+    rethrow(authorityCleanupOutcome));
 
   test('rejects a missing or mixed mode', () => {
     for (const arguments_ of [

@@ -6,8 +6,8 @@ import { flushSync } from 'svelte';
 import type { WorkflowState, WorkflowTimelineEntry } from '@lostgradient/weft';
 import { QueryClient } from '@tanstack/svelte-query';
 
-import type { FleetEventFrame } from '../../../lib/live-source/fleet-event-source.svelte.ts';
-import { router } from '../../../lib/router.svelte.ts';
+import type { FleetEventFrame } from '~/src/lib/live-source/fleet-event-source.svelte.ts';
+import { router } from '~/src/lib/router.svelte.ts';
 import TimelineTabHarness from './timeline-tab.test-harness.svelte';
 import { WorkflowLiveObservations } from './timeline/workflow-live-observations.svelte.ts';
 
@@ -51,10 +51,8 @@ function renderTimeline(id: string, timeline: WorkflowTimelineEntry[]) {
         operations: {
           'weft.workflows.timeline.get': async () => timeline,
           'weft.workflows.activities.pending.list': async () => ({ items: [] }),
-        },
-        activity: {
-          complete: async () => {},
-          completeExceptionally: async () => {},
+          'weft.activities.complete': async () => ({ ok: true as const }),
+          'weft.activities.fail': async () => ({ ok: true as const }),
         },
       },
       workflow: workflow(id),

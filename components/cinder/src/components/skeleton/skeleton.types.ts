@@ -7,9 +7,9 @@ import type { Snippet } from 'svelte';
  * surface, the shape of a list of stacked list items, `'grouped'` draws `rows` rows of a grouped
  * list (two text bars, and a button block when `action` is set) on the one rounded surface a
  * grouped list draws, and `'form'` draws `rows` fields, each a short label bar above a full-width
- * control bar, the shape of a form that is still loading.
+ * control bar, and `'table'` draws a Table with a bar in each data cell.
  */
-export type SkeletonVariant = 'row' | 'card' | 'list' | 'grouped' | 'form';
+export type SkeletonVariant = 'row' | 'card' | 'list' | 'grouped' | 'form' | 'table';
 
 /**
  * What stands in for a list row's status in the reserved status column: a short `'bar'` for a
@@ -23,6 +23,11 @@ export type SkeletonProps = {
   width?: string;
   /** CSS height value applied as an inline style on the skeleton block (e.g. `'1rem'`, `'48px'`). */
   height?: string;
+  /**
+   * Content sized under a single bar. The content is hidden and inert, and measures the bar
+   * within the available width. Explicit `width` and `height` override the measured dimensions.
+   */
+  holds?: Snippet;
   /** CSS border-radius value applied as an inline style, overriding the default pill shape (e.g. `'4px'`, `'50%'`). */
   radius?: string;
   /** Additional class merged onto the root element: `.cinder-skeleton` for a single block, or `.cinder-skeleton-group` when `lines`, `variant`, or `stillLoadingAfter` render a group. */
@@ -37,18 +42,28 @@ export type SkeletonProps = {
    * Shape of the group. `'row'` stacks the bars directly; `'card'` wraps a heading bar and the
    * `lines` bars in a bordered card; `'list'` draws `rows` status-first list rows; `'grouped'`
    * draws `rows` grouped-list rows; `'form'` draws `rows` fields, a label bar over a control bar
-   * each.
+   * each; `'table'` draws `rows` rows using Table's wide and stacked layouts.
    * @default 'row'
    */
   variant?: SkeletonVariant;
   /**
    * Number of fields to draw when `variant` is `'form'`, of list rows when it is `'list'`, and of
-   * grouped-list rows when it is `'grouped'`. A list row keeps the 8rem status
+   * grouped-list rows when it is `'grouped'`, or of table rows when it is `'table'`. A list row keeps the 8rem status
    * column reserved, then shows two text bars and a time bar, with no leading circle, so
    * nothing shifts when data arrives. Clamped to between 1 and 20. Ignored by other variants.
    * @default 3
    */
   rows?: number;
+  /**
+   * Table column labels and alignment, in display order. The first column is the stacked row's title.
+   * @schemaObject
+   */
+  columns?: { label: string; align?: 'start' | 'end' }[];
+  /**
+   * Reserve Table's leading selection column when `variant` is `'table'`.
+   * @default false
+   */
+  selectable?: boolean;
   /**
    * Draw a block the size of a small button at the end of each row when `variant` is `'grouped'`,
    * for a grouped list whose rows end in text actions. In a row narrower than 26rem, as on a phone,
@@ -112,16 +127,15 @@ export type SkeletonProps = {
    */
   detailLine?: boolean;
   /**
-   * Draw a day band (a tinted header with one bar) above the rows when `variant` is `'list'`,
+   * Draw a ruled day heading with one bar above the rows when `variant` is `'list'`,
    * the placeholder for a list that groups its rows by day. Ignored by other variants.
    * @default false
    */
   dayBand?: boolean;
   /**
-   * The text of the day band, when the page knows the day it is about to list ("Today, Monday,
-   * Nov 2"): the band then draws it, in the type of a real day band, in place of the bar, so a
-   * placeholder under a real band does not change what it says when the rows arrive. Setting it
-   * draws the band without `dayBand`. Ignored by variants other than `'list'`.
+   * The text of the day heading when the page knows which day it will list ("Today, Monday, Nov
+   * 2"). The placeholder draws it in DataList’s group-label type in place of the bar. Setting it
+   * draws the heading without `dayBand`. Ignored by variants other than `'list'`.
    */
   dayBandLabel?: string | undefined;
   /**
@@ -133,7 +147,7 @@ export type SkeletonProps = {
    * Accessible name of the loading region, announced politely once the placeholder appears
    * (for example `'Loading agents'`). The placeholder bars stay hidden from assistive
    * technology and no spinner is drawn. Applies to the grouped variants; omit it when the
-   * surrounding region already says what is loading.
+   * surrounding region already says what is loading. The table variant defaults to `'Loading table'`.
    */
   label?: string;
   /**
@@ -175,9 +189,9 @@ export type SkeletonProps = {
    * whole page (real labels and headings with placeholder values and rows). The group still owns
    * the timing: nothing is drawn until `delay` has passed, and the "Still loading" status leads
    * the content, above it, after `stillLoadingAfter`, or takes the place of the block marked
-   * `holdsStatusLine`. The group is marked busy while it shows. Draw each placeholder block with a
-   * `Skeleton` of its own; the content is not hidden from assistive technology, so text in it is
-   * read as written.
+   * `holdsStatusLine`. The group is marked busy while it shows and adds no gap between blocks.
+   * Set spacing in the page layout and draw each placeholder block with a `Skeleton` of its own.
+   * Assistive technology reads the content as written.
    */
   children?: Snippet;
 };

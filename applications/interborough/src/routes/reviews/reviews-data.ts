@@ -23,30 +23,36 @@ import {
   type CreateQueryResult,
 } from '@tanstack/svelte-query';
 
-import { useBureauEventsLive, useFleetEventsLive } from '../../app/live-polling.svelte.ts';
-import { showFault } from '../../app/toast-host.svelte';
+import { useBureauEventsLive, useFleetEventsLive } from '~/src/application/live-polling.svelte.ts';
+import { showFault } from '~/src/application/toast-host.svelte';
 import {
   isReviewNoLongerWaiting,
   listBureauReviews,
   listPendingReviews,
   type BureauReview,
   type ListedReview,
-} from '../../lib/bureau-reviews.ts';
-import { respondToTask, type TaskRespondAnswer } from '../../lib/bureau-tasks.ts';
-import { faultTreatment } from '../../lib/faults.ts';
-import { queryKeys } from '../../lib/query.ts';
-import { invalidateReviewQueries } from '../../lib/review-queries.ts';
+} from '~/src/lib/bureau-reviews.ts';
+import { respondToTask, type TaskRespondAnswer } from '~/src/lib/bureau-tasks.ts';
+import { faultTreatment } from '~/src/lib/faults.ts';
+import { queryKeys } from '~/src/lib/query.ts';
+import { invalidateReviewQueries } from '~/src/lib/review-queries.ts';
 import {
   getPrincipalStore,
   hasPrincipalStore,
   principalQueryScope,
-} from '../../lib/scopes.svelte.ts';
+  type Principal,
+} from '~/src/lib/scopes.svelte.ts';
 
 /** How often the list and the count ask what is waiting, while the feed that carries it is not live. */
 export const REVIEW_POLL_MILLISECONDS = 5_000;
 type WeftReviewsClient = {
   readonly operations: Pick<HttpClient['operations'], 'weft.reviews.list'>;
 };
+
+/** The one pending-review cache entry for a caller and its current grants. */
+export function waitingReviewsQueryKey(principal: Principal | null): readonly unknown[] {
+  return [...queryKeys.reviews.inbox('pending'), principalQueryScope(principal)];
+}
 
 /** Refresh lists whose query observers already expose failures to the Reviews fault banner. */
 export async function refreshObservedReviews(...reads: readonly (() => Promise<unknown>)[]) {
@@ -144,8 +150,9 @@ export function waitingReviewsQuery(
 ): CreateQueryResult<readonly ListedReview[]> {
   const bureauLive = useBureauEventsLive();
   const fleetLive = useFleetEventsLive();
+  const principal = hasPrincipalStore() ? getPrincipalStore() : undefined;
   return createQuery(() => ({
-    queryKey: queryKeys.reviews.inbox('pending'),
+    queryKey: waitingReviewsQueryKey(principal?.principal ?? null),
     queryFn: ({ signal }) => listPendingReviews({ signal }),
     enabled: options.enabled?.() ?? true,
     // poll-reason: fallback
@@ -164,7 +171,7 @@ export interface SubmitReviewDecisionVariables {
 }
 
 /**
- * Mutation for `POST /v1/reviews/:reviewId/decision` of the engine. On success it asks every review
+ * Mutation for `weft.reviews.decision.submit`. On success it asks every review
  * list again: a decision moves a review from the `pending` list to the `completed` one, so both are
  * stale whichever state the decision was submitted from.
  *
@@ -179,8 +186,9 @@ export function submitReviewDecisionMutation(
   const queryClient = useQueryClient();
 
   return createMutation(() => ({
-    mutationFn: ({ reviewId, options }: SubmitReviewDecisionVariables) =>
-      client.submitReview(reviewId, options),
+    mutationFn: async ({ reviewId, options }: SubmitReviewDecisionVariables) => {
+      await client.operations['weft.reviews.decision.submit']({ ...options, reviewId });
+    },
     onSuccess: () => {
       void invalidateReviewQueries(queryClient);
     },

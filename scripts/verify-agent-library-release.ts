@@ -1,16 +1,390 @@
 import { $ } from 'bun';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { appendFile, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { z } from 'zod';
+import { catalog } from '../package.json';
+import { sveltePlugin } from '../testing/testing/src/svelte-plugin.ts';
 import { libraryManifests, releaseEntries } from './agent-library-release-entries.ts';
+import { rootScriptEnvironment } from './environment-configuration.ts';
 
 const library = z
-  .enum(['armorer', 'bungalow', 'conversationalist', 'operative'])
+  .enum([
+    'api-key-settings',
+    'armorer',
+    'backchannel',
+    'backchannel-mcp',
+    'backchannel-svelte',
+    'bungalow',
+    'connected-apps',
+    'conversationalist',
+    'credentials',
+    'cryptography',
+    'hoard',
+    'mcp',
+    'operative',
+    'operative-openai',
+    'operative-openrouter',
+    'storage',
+    'storage-cloudflare',
+    'storage-d1',
+    'storage-postgres',
+    'velveteen',
+    'workerd-testing',
+  ])
   .parse(process.argv[2]);
 const tarballs = process.argv.slice(3).map((file) => resolve(file));
-if (tarballs.length < 1 || tarballs.length > 2) {
-  throw new Error('Pass the package tarball and optionally its Armorer dependency tarball');
+if (tarballs.length < 1 || tarballs.length > 4) {
+  throw new Error('Pass the package tarball and optionally its unpublished dependency tarballs');
+}
+
+// Protokit published `@lostgradient/mcp` up to 0.2.6 before Corvidae took the package over. The
+// release lists every entry point the new version no longer ships, so the owner sees what dropped.
+const previousMcpVersion = '0.2.6';
+
+/** Fails when a dependent installed its own copy of `@lostgradient/storage`. */
+async function assertSingleStorage(root: string, dependents: string[]): Promise<void> {
+  for (const nested of dependents) {
+    const copy = join(
+      root,
+      'node_modules/@lostgradient',
+      nested,
+      'node_modules/@lostgradient/storage',
+    );
+    if (await Bun.file(join(copy, 'package.json')).exists()) {
+      throw new Error(`${nested} installed its own copy of @lostgradient/storage`);
+    }
+  }
+}
+
+/** Reports the entry points of an earlier release that this release no longer exports. */
+async function reportRemovedEntryPoints(
+  directory: string,
+  name: string,
+  current: Record<string, unknown>,
+): Promise<string[]> {
+  // The directory sits outside the repository: npm reads the repository's overrides otherwise.
+  const registry = await $`npm view ${name}@${previousMcpVersion} exports --json --prefer-online`
+    .cwd(directory)
+    .quiet()
+    .nothrow();
+  if (registry.exitCode !== 0) {
+    throw new Error(
+      `Could not read ${name}@${previousMcpVersion} from the registry: ${registry.stderr.toString()}`,
+    );
+  }
+  const parsed: unknown = JSON.parse(registry.stdout.toString());
+  const published = (Array.isArray(parsed) ? parsed[0] : parsed) as Record<string, unknown>;
+  const removed = Object.keys(published).filter((entry) => !Object.hasOwn(current, entry));
+  const report = removed.length
+    ? `${name}@${previousMcpVersion} export subpaths this release no longer ships: ${removed.join(', ')}`
+    : `${name} still ships every export subpath of ${previousMcpVersion}`;
+  process.stdout.write(report + '\n');
+  const summary = rootScriptEnvironment()['GITHUB_STEP_SUMMARY'];
+  if (summary) await appendFile(summary, report + '\n');
+  return removed;
+}
+
+/** What the output-limit control varies by provider: its imports, its options and its own field. */
+const outputLimitProviders = {
+  'operative-openrouter': {
+    imports: `import {
+    createOpenRouterProvider as createProvider,
+    createOpenRouterProviderStream as createProviderStream,
+    isOpenRouterOutputLimitError as isOutputLimitError,
+  } from '@lostgradient/operative-openrouter';`,
+    options: `{ model: 'anthropic/claude-opus-4.5', apiKey: 'sk-or-test', fetch }`,
+    field: `strictEqual(limited.result.error.cause.nativeFinishReason, 'max_tokens', mode + ' capped final');`,
+  },
+  'operative-openai': {
+    imports: `import OpenAI from 'openai';
+  import {
+    createOpenAIProvider as createProvider,
+    createOpenAIProviderStream as createProviderStream,
+    isOpenAIOutputLimitError as isOutputLimitError,
+  } from '@lostgradient/operative-openai';`,
+    options: `{ model: 'gpt-4.1', client: new OpenAI({ apiKey: 'sk-test', fetch, maxRetries: 0 }) }`,
+    field: `strictEqual(limited.result.error.cause.responseId, 'gen-capped', mode + ' capped final');`,
+  },
+} as const;
+
+/**
+ * COR-3028: the installed provider, through an installed Operative agent and the real OpenAI SDK
+ * over a fake `fetch`, runs a tool round and then meets a final response stopped at the
+ * output-token limit, whole and streamed. The run must fail typed with the tool run once, and the
+ * paired `stop` control must return its summary.
+ */
+const outputLimitControl = (
+  provider: (typeof outputLimitProviders)[keyof typeof outputLimitProviders],
+) => `
+  import { deepStrictEqual, ok, strictEqual } from 'node:assert';
+  import { createTool } from 'armorer';
+  import { z } from 'zod';
+  import { createAgent, withStreaming } from '@lostgradient/operative';
+  ${provider.imports}
+
+  const usage = { prompt_tokens: 20, completion_tokens: 12000, total_tokens: 12020 };
+  const completion = (id, message, finish_reason, native_finish_reason) => ({
+    id,
+    choices: [{ index: 0, message: { role: 'assistant', ...message }, finish_reason, native_finish_reason }],
+    usage,
+  });
+  const toolRound = completion(
+    'gen-tool',
+    {
+      content: null,
+      tool_calls: [
+        { id: 'call_1', type: 'function', function: { name: 'record_note', arguments: '{"note":"first"}' } },
+      ],
+    },
+    'tool_calls',
+    'tool_use',
+  );
+  const stopped = completion('gen-stop', { content: 'The handoff summary.' }, 'stop', 'end_turn');
+  const capped = completion('gen-capped', { content: null }, 'length', 'max_tokens');
+
+  function events(body) {
+    const [choice] = body.choices;
+    const chunks = [];
+    if (choice.message.content) {
+      chunks.push({ id: body.id, choices: [{ index: 0, delta: { content: choice.message.content } }] });
+    }
+    for (const [index, call] of (choice.message.tool_calls ?? []).entries()) {
+      chunks.push({ id: body.id, choices: [{ index: 0, delta: { tool_calls: [{ index, ...call }] } }] });
+    }
+    chunks.push({
+      id: body.id,
+      choices: [{ index: 0, delta: {}, finish_reason: choice.finish_reason, native_finish_reason: choice.native_finish_reason }],
+      usage: body.usage,
+    });
+    return chunks.map((chunk) => 'data: ' + JSON.stringify(chunk) + '\\n\\n').join('') + 'data: [DONE]\\n\\n';
+  }
+
+  function serving(bodies) {
+    const queue = [...bodies];
+    return async (_input, init) => {
+      const body = queue.shift();
+      if (body === undefined) throw new Error('the fake fetch ran out of completions');
+      if (JSON.parse(String(init?.body)).stream !== true) return Response.json(body);
+      return new Response(events(body), { headers: { 'content-type': 'text/event-stream' } });
+    };
+  }
+
+  const modes = {
+    whole: (fetch) => createProvider(${provider.options}),
+    streamed: (fetch) => withStreaming(createProviderStream(${provider.options})),
+  };
+
+  async function run(generate) {
+    const notes = [];
+    const recordNote = createTool({
+      name: 'record_note',
+      description: 'Records a note',
+      input: z.object({ note: z.string() }),
+      execute: async ({ note }) => {
+        notes.push(note);
+        return 'noted';
+      },
+    });
+    const agent = createAgent({ generate, tools: { record_note: recordNote } });
+    return { result: await agent.run('Write the handoff.').result(), notes };
+  }
+
+  for (const [mode, provider] of Object.entries(modes)) {
+    const control = await run(provider(serving([toolRound, stopped])));
+    strictEqual(control.result.finishReason, 'stop-condition', mode + ' stop control');
+    strictEqual(control.result.content, 'The handoff summary.', mode + ' stop control');
+    deepStrictEqual(control.notes, ['first'], mode + ' stop control');
+
+    const limited = await run(provider(serving([toolRound, capped])));
+    strictEqual(limited.result.finishReason, 'error', mode + ' capped final');
+    ok(isOutputLimitError(limited.result.error?.cause), mode + ' capped final is typed');
+    ${provider.field}
+    deepStrictEqual(limited.notes, ['first'], mode + ' capped final');
+    // The discarded response's tokens still count toward the run, beside the tool round's.
+    strictEqual(limited.result.usage.completion, 24000, mode + ' capped final usage');
+  }
+`;
+
+/**
+ * COR-3029: the provider's installed stop and usage contract, through an installed Operative agent
+ * and the real OpenAI SDK over a fake `fetch`, whole and streamed. `providerImports` imports the
+ * provider and defines `modes`: a `whole` and a `streamed` function from a `fetch` to a generate
+ * function. `extraScenarios` runs after the shared ones with `run`, `serving`, `wire` and `toolCall`
+ * in scope.
+ */
+function chatCompletionsScenarios(providerImports: string, extraScenarios: string): string {
+  return `
+  import { deepStrictEqual, ok, strictEqual } from 'node:assert';
+  import { createTool } from 'armorer';
+  import { z } from 'zod';
+  import { createAgent, withStreaming } from '@lostgradient/operative';
+  ${providerImports}
+
+  const wireUsage = (prompt, completion) => ({
+    prompt_tokens: prompt,
+    completion_tokens: completion,
+    total_tokens: prompt + completion,
+  });
+  const toolCall = (id, args) => ({
+    id,
+    type: 'function',
+    function: { name: 'record_note', arguments: args },
+  });
+  const wire = (message, finish_reason, usage, extra = {}) => ({
+    id: 'chatcmpl-release',
+    object: 'chat.completion',
+    created: 1,
+    model: 'release-model',
+    choices: [{ index: 0, message: { role: 'assistant', content: null, ...message }, finish_reason, ...extra }],
+    ...(usage === undefined ? {} : { usage }),
+  });
+  const toolRound = wire({ tool_calls: [toolCall('call_round', '{"note":"first"}')] }, 'tool_calls', wireUsage(10, 5));
+
+  // The body's choice as the chunks of a stream. A stream with no terminal chunk ends after its
+  // deltas, with no finish reason.
+  function events(body, terminal = true) {
+    const [choice] = body.choices;
+    const chunks = [];
+    if (choice.message.content) {
+      chunks.push({ id: body.id, choices: [{ index: 0, delta: { content: choice.message.content } }] });
+    }
+    for (const [index, call] of (choice.message.tool_calls ?? []).entries()) {
+      chunks.push({ id: body.id, choices: [{ index: 0, delta: { tool_calls: [{ index, ...call }] } }] });
+    }
+    if (terminal) {
+      chunks.push({
+        id: body.id,
+        choices: [{ index: 0, delta: {}, finish_reason: choice.finish_reason, ...(choice.error === undefined ? {} : { error: choice.error }) }],
+        ...(body.usage === undefined ? {} : { usage: body.usage }),
+      });
+    }
+    return chunks.map((chunk) => 'data: ' + JSON.stringify(chunk) + '\\n\\n').join('') + 'data: [DONE]\\n\\n';
+  }
+
+  function serving(bodies, terminal = true) {
+    const queue = [...bodies];
+    return async (_input, init) => {
+      const body = queue.shift();
+      if (body === undefined) throw new Error('the fake fetch ran out of completions');
+      if (JSON.parse(String(init?.body)).stream !== true) return Response.json(body);
+      return new Response(events(body, terminal), { headers: { 'content-type': 'text/event-stream' } });
+    };
+  }
+
+  async function run(generate) {
+    const notes = [];
+    const recordNote = createTool({
+      name: 'record_note',
+      description: 'Records a note',
+      input: z.object({ note: z.string() }),
+      execute: async ({ note }) => {
+        notes.push(note);
+        return 'noted';
+      },
+    });
+    const agent = createAgent({ generate, tools: { record_note: recordNote } });
+    return { result: await agent.run('Go.').result(), notes };
+  }
+
+  const causeOf = ({ result }) => result.error?.cause;
+  const filtered = wire(
+    { content: 'Partial answer', tool_calls: [toolCall('call_filtered', '{"note":"filtered"}')] },
+    'content_filter',
+    wireUsage(20, 7),
+  );
+
+  for (const [mode, provider] of Object.entries(modes)) {
+    // A response the content filter stopped fails typed, and its tool call does not run.
+    const stopped = await run(provider(serving([filtered])));
+    strictEqual(stopped.result.finishReason, 'error', mode + ' content filter');
+    strictEqual(causeOf(stopped)?.name, 'ProviderContractError', mode + ' content filter is typed');
+    strictEqual(causeOf(stopped).stop, 'content-filter', mode + ' content filter stop');
+    deepStrictEqual(stopped.notes, [], mode + ' content filter runs no tool');
+
+    // The discarded response's billed usage is in the run's usage, beside the tool round's.
+    strictEqual(stopped.result.usage.prompt, 20, mode + ' discarded usage');
+    strictEqual(stopped.result.usage.completion, 7, mode + ' discarded usage');
+    const afterRound = await run(provider(serving([toolRound, filtered])));
+    deepStrictEqual(afterRound.notes, ['first'], mode + ' tool round runs once');
+    strictEqual(afterRound.result.usage.prompt, 30, mode + ' usage sums the round and the discard');
+    strictEqual(afterRound.result.usage.completion, 12, mode + ' usage sums the round and the discard');
+
+    // A stream with no terminal chunk, or a response with no choice, fails typed.
+    const cutOff = await run(
+      provider(
+        mode === 'streamed'
+          ? serving([wire({ content: 'Cut off' }, 'stop', wireUsage(20, 7))], false)
+          : serving([{ ...wire({}, 'stop'), choices: [] }]),
+      ),
+    );
+    strictEqual(cutOff.result.finishReason, 'error', mode + ' no terminal chunk');
+    strictEqual(causeOf(cutOff)?.name, 'ProviderContractError', mode + ' no terminal chunk is typed');
+    strictEqual(causeOf(cutOff).reason, 'no-terminal-signal', mode + ' no terminal chunk reason');
+  }
+
+  // A whole response whose tool arguments are not JSON fails typed and runs no tool.
+  const unparseable = await run(
+    modes.whole(serving([wire({ tool_calls: [toolCall('call_bad', '{"note": oops}')] }, 'tool_calls', wireUsage(20, 7))])),
+  );
+  strictEqual(unparseable.result.finishReason, 'error', 'unparseable arguments');
+  strictEqual(causeOf(unparseable)?.name, 'ToolCallParseError', 'unparseable arguments are typed');
+  deepStrictEqual(unparseable.notes, [], 'unparseable arguments run no tool');
+  strictEqual(unparseable.result.usage.completion, 7, 'unparseable arguments keep the usage');
+
+  ${extraScenarios}
+`;
+}
+
+const openAiScenarios = chatCompletionsScenarios(
+  `
+  import OpenAI from 'openai';
+  import { createOpenAIProvider, createOpenAIProviderStream } from '@lostgradient/operative-openai';
+
+  const client = (fetch) => new OpenAI({ apiKey: 'sk-release', fetch, maxRetries: 0 });
+  const modes = {
+    whole: (fetch) => createOpenAIProvider({ model: 'gpt-4o', client: client(fetch) }),
+    streamed: (fetch) => withStreaming(createOpenAIProviderStream({ model: 'gpt-4o', client: client(fetch) })),
+  };
+  `,
+  '',
+);
+
+const openRouterScenarios = chatCompletionsScenarios(
+  `
+  import { createOpenRouterProvider, createOpenRouterProviderStream } from '@lostgradient/operative-openrouter';
+
+  const modes = {
+    whole: (fetch) => createOpenRouterProvider({ model: 'anthropic/claude-sonnet-4.5', apiKey: 'sk-or-release', fetch }),
+    streamed: (fetch) =>
+      withStreaming(createOpenRouterProviderStream({ model: 'anthropic/claude-sonnet-4.5', apiKey: 'sk-or-release', fetch })),
+  };
+  `,
+  `
+  // An error OpenRouter puts on the choice fails the run with what the vendor said and the usage.
+  for (const [mode, provider] of Object.entries(modes)) {
+    const failing = wire({ content: 'Partial answer' }, 'error', wireUsage(20, 7), {
+      error: { code: 502, message: 'Upstream provider unavailable' },
+    });
+    const errored = await run(provider(serving([failing])));
+    strictEqual(errored.result.finishReason, 'error', mode + ' choice error');
+    ok(String(causeOf(errored)?.message).includes('Upstream provider unavailable'), mode + ' choice error names the vendor message');
+    strictEqual(errored.result.usage.completion, 7, mode + ' choice error keeps the usage');
+    deepStrictEqual(errored.notes, [], mode + ' choice error runs no tool');
+  }
+  `,
+);
+
+/** Fails unless the consumer holds exactly one installed copy of the package. */
+async function assertSingleInstalledCopy(root: string, name: string): Promise<void> {
+  const copies = await Array.fromAsync(
+    new Bun.Glob(`**/node_modules/${name}/package.json`).scan({ cwd: root, dot: true }),
+  );
+  if (copies.length !== 1) {
+    throw new Error(
+      `Expected one installed copy of ${name}, found ${copies.length}: ${copies.join(', ')}`,
+    );
+  }
 }
 
 const consumer = await mkdtemp(join(tmpdir(), 'corvidae-agent-library-consumer-'));
@@ -21,7 +395,69 @@ try {
   const specifiers = Object.keys(releaseEntries[library]).map(
     (entry) => packageName + entry.slice(1),
   );
-  if (library === 'bungalow') {
+  // The provider libraries and Operative must run against the one installed Operative: a second
+  // copy has its own error classes and its own loop, and a scenario would test the wrong one.
+  if (
+    library === 'operative' ||
+    library === 'operative-openai' ||
+    library === 'operative-openrouter'
+  ) {
+    await assertSingleInstalledCopy(consumer, '@lostgradient/operative');
+  }
+  if (library === 'hoard') {
+    // The installed package presigns an upload without the network, in Node and in Bun. It imports
+    // `node:crypto`, which a Worker reaches through `nodejs_compat`, so it has no browser build.
+    const verificationFile = join(consumer, 'verify.mjs');
+    await Bun.write(
+      verificationFile,
+      `
+      import { ok, strictEqual } from 'node:assert';
+      import { createSigV4Presigner, presignObjectUpload } from '@lostgradient/hoard';
+
+      for (const specifier of ${JSON.stringify(specifiers)}) {
+        await import(specifier);
+      }
+      const presigner = createSigV4Presigner({
+        endpoint: 'https://account.r2.cloudflarestorage.com',
+        region: 'auto',
+        accessKeyId: 'release-smoke',
+        secretAccessKey: 'release-smoke',
+        bucket: 'release-smoke',
+        now: () => new Date('2026-01-01T00:00:00Z'),
+      });
+      const url = new URL(presignObjectUpload(presigner, 'smoke.txt', { contentType: 'text/plain' }));
+      strictEqual(url.pathname, '/release-smoke/smoke.txt');
+      ok(url.searchParams.get('X-Amz-Signature'));
+    `,
+    );
+    await $`node ${verificationFile}`.cwd(consumer);
+    await $`bun ${verificationFile}`.cwd(consumer);
+  } else if (library === 'bungalow') {
+    // Bungalow shares Hoard's types with its callers, so it depends on the one installed Hoard at
+    // its exact version and ships no copy of Hoard's source.
+    const installedRoot = join(consumer, 'node_modules/@lostgradient');
+    const bungalowManifest = (await Bun.file(
+      join(installedRoot, 'bungalow/package.json'),
+    ).json()) as {
+      dependencies?: Record<string, string>;
+    };
+    const hoardManifest = (await Bun.file(join(installedRoot, 'hoard/package.json')).json()) as {
+      version: string;
+    };
+    if (bungalowManifest.dependencies?.['@lostgradient/hoard'] !== hoardManifest.version) {
+      throw new Error('Bungalow does not depend on the installed Hoard at its exact version');
+    }
+    if (
+      await Bun.file(
+        join(installedRoot, 'bungalow/node_modules/@lostgradient/hoard/package.json'),
+      ).exists()
+    ) {
+      throw new Error('Bungalow installed its own copy of @lostgradient/hoard');
+    }
+    const inlinedHoard = await Array.fromAsync(
+      new Bun.Glob('dist/internal/hoard/**').scan({ cwd: join(installedRoot, 'bungalow') }),
+    );
+    if (inlinedHoard.length > 0) throw new Error('Bungalow ships a copy of Hoard');
     const verificationFile = join(consumer, 'verify.test.ts');
     await Bun.write(
       verificationFile,
@@ -94,6 +530,504 @@ try {
     `,
     );
     await $`node ${nodeVerificationFile}`.cwd(consumer);
+  } else if (library === 'workerd-testing') {
+    // The installed helper bundles a Worker with Bun and runs it under workerd, so one bun test
+    // starts a Worker and asserts its response.
+    await Bun.write(
+      join(consumer, 'worker.ts'),
+      "export default { fetch: () => new Response('installed worker') };",
+    );
+    const verificationFile = join(consumer, 'verify.test.ts');
+    await Bun.write(
+      verificationFile,
+      `
+      import { expect, test } from 'bun:test';
+      import { WORKERD_COMPATIBILITY_DATE, withWorker } from '@lostgradient/workerd-testing';
+
+      test('the installed package starts a Worker and returns its response', async () => {
+        expect(WORKERD_COMPATIBILITY_DATE).toMatch(/^\\d{4}-\\d{2}-\\d{2}$/);
+        // Miniflare resolves the Worker's module path against the working directory, and the
+        // verifier runs from the repository while this consumer sits outside it.
+        process.chdir(import.meta.dir);
+        const body = await withWorker(
+          { entry: new URL('./worker.ts', import.meta.url).pathname },
+          async ({ dispatchFetch }) => (await dispatchFetch('https://example.test/')).text(),
+        );
+        expect(body).toBe('installed worker');
+      });
+    `,
+    );
+    await $`bun ${join(import.meta.dir, 'bun-test.ts')} ${verificationFile}`;
+    // The runner loads its in-isolate files by path, so the installed package must ship them: one
+    // suite runs inside workerd and reports its case back to this host file.
+    await Bun.write(
+      join(consumer, 'installed.workerd-suite.ts'),
+      `
+      import { expect, test } from 'bun:test';
+      import { env } from 'cloudflare:workers';
+      import { runInDurableObject } from '@lostgradient/workerd-testing/runtime';
+
+      test('runs inside the installed runner', () => {
+        expect(1 + 1).toBe(2);
+      });
+
+      test('runs a callback inside a Durable Object through the installed runtime subpath', async () => {
+        const namespace = env.COUNTER as {
+          idFromName(name: string): unknown;
+          get(id: unknown): { fetch(input: string): Promise<Response> };
+        };
+        const stub = namespace.get(namespace.idFromName('installed'));
+        await stub.fetch('https://example.test/');
+        const count = await runInDurableObject<{ count: number }, number>(
+          stub,
+          (instance) => instance.count,
+        );
+        expect(count).toBe(1);
+      });
+    `,
+    );
+    await Bun.write(
+      join(consumer, 'counter.ts'),
+      `
+      export class Counter {
+        count = 0;
+
+        fetch(): Response {
+          this.count += 1;
+          return new Response(String(this.count));
+        }
+      }
+    `,
+    );
+    const runnerVerificationFile = join(consumer, 'runner.integration.test.ts');
+    await Bun.write(
+      runnerVerificationFile,
+      `
+      import { runSuiteInWorkerd } from '@lostgradient/workerd-testing';
+
+      process.chdir(import.meta.dir);
+      await runSuiteInWorkerd({
+        suite: new URL('./installed.workerd-suite.ts', import.meta.url).pathname,
+        durableObjects: { COUNTER: 'Counter' },
+        durableObjectClasses: { Counter: new URL('./counter.ts', import.meta.url).pathname },
+      });
+    `,
+    );
+    await $`bun ${join(import.meta.dir, 'bun-test.ts')} ${runnerVerificationFile}`;
+  } else if (library === 'backchannel') {
+    // The installed layer serves an operation over JSON-RPC, the generator loads, and the browser
+    // entries bundle without a Node or Bun API.
+    const verificationFile = join(consumer, 'verify.mjs');
+    await Bun.write(
+      verificationFile,
+      `
+      import { deepStrictEqual, strictEqual } from 'node:assert';
+      import { createOperationHandler, defineOperation } from '@lostgradient/backchannel';
+      import { createOperationClientSources } from '@lostgradient/backchannel/generator';
+      import { z } from 'zod';
+
+      for (const specifier of ${JSON.stringify(specifiers)}) {
+        await import(specifier);
+      }
+      strictEqual(typeof createOperationClientSources, 'function');
+
+      const echo = defineOperation({
+        name: 'probe.echo',
+        mcpExposable: false,
+        summary: 'Echo a message',
+        destructive: false,
+        inputSchema: z.object({ message: z.string() }),
+        outputSchema: z.object({ message: z.string() }),
+        access: { kind: 'public' },
+        transports: { http: false, jsonRpcHttp: true, jsonRpcWebSocket: false, jsonRpcStdio: false },
+        unknownKeyPolicy: { http: 'reject', jsonRpc: 'reject' },
+        invoke: async ({ input }) => ({ message: input.message }),
+      });
+      const handler = createOperationHandler({ operations: [echo], host: {} });
+      const response = await handler(
+        new Request('http://localhost/jsonrpc', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'probe.echo', params: { message: 'hello' } }),
+        }),
+      );
+      deepStrictEqual(await response.json(), { jsonrpc: '2.0', result: { message: 'hello' }, id: 1 });
+    `,
+    );
+    await $`node ${verificationFile}`.cwd(consumer);
+    await $`bun ${verificationFile}`.cwd(consumer);
+    await assertSingleStorage(consumer, ['credentials']);
+    for (const browserSpecifier of [packageName, packageName + '/client']) {
+      const browserEntry = join(consumer, 'browser.js');
+      await Bun.write(browserEntry, `export * from ${JSON.stringify(browserSpecifier)};`);
+      const browser = await Bun.build({ entrypoints: [browserEntry], target: 'browser' });
+      if (!browser.success || browser.logs.length > 0) {
+        throw new Error(browser.logs.map((log) => log.message).join('\n'));
+      }
+    }
+  } else if (library === 'backchannel-svelte') {
+    // Svelte components load only through a Svelte-aware bundler, so Node cannot import this
+    // package by itself. The consumer bundles it as an application would, renders the provider on
+    // the server, and runs that bundle on Node and Bun.
+    await Bun.write(
+      join(consumer, 'host.svelte'),
+      `<script lang="ts">
+  import Provider from '@lostgradient/backchannel-svelte/provider';
+  let { cache, transport }: { cache: never; transport: never } = $props();
+</script>
+
+<Provider scope="release-smoke" {cache} {transport}>
+  <p>installed provider</p>
+</Provider>
+`,
+    );
+    const serverEntry = join(consumer, 'server-entry.ts');
+    await Bun.write(
+      serverEntry,
+      `
+      import { QueryClient } from '@tanstack/svelte-query';
+      import { render } from 'svelte/server';
+      import { createCatalogHost, createPagination } from '@lostgradient/backchannel-svelte';
+      import Host from './host.svelte';
+
+      const { body } = render(Host, { props: { cache: new QueryClient(), transport: {} } });
+      if (!body.includes('installed provider')) throw new Error('The provider did not render its children');
+      if (typeof createCatalogHost !== 'function' || typeof createPagination !== 'function') {
+        throw new Error('The installed bindings are missing their exports');
+      }
+      console.log('rendered');
+    `,
+    );
+    const server = await Bun.build({
+      entrypoints: [serverEntry],
+      target: 'node',
+      outdir: join(consumer, 'server-output'),
+      plugins: [sveltePlugin({ generate: 'server', development: false })],
+    });
+    if (!server.success || server.logs.length > 0) {
+      throw new Error(server.logs.map((log) => log.message).join('\n'));
+    }
+    const bundle = server.outputs[0]?.path;
+    if (bundle === undefined) throw new Error('The server bundle was not written');
+    await $`node ${bundle}`.cwd(consumer);
+    await $`bun ${bundle}`.cwd(consumer);
+    // Bun loads the Svelte sources itself: the post-publication smoke test imports the root with it.
+    await $`bun --eval ${`const bindings = await import('@lostgradient/backchannel-svelte'); if (typeof bindings.createCatalogHost !== 'function') throw new Error('No bindings');`}`.cwd(
+      consumer,
+    );
+    const browserEntry = join(consumer, 'browser.ts');
+    await Bun.write(
+      browserEntry,
+      `export * from '@lostgradient/backchannel-svelte';
+       export { default as Provider } from '@lostgradient/backchannel-svelte/provider';`,
+    );
+    const browser = await Bun.build({
+      entrypoints: [browserEntry],
+      target: 'browser',
+      plugins: [sveltePlugin({ generate: 'client', development: false })],
+    });
+    if (!browser.success || browser.logs.length > 0) {
+      throw new Error(browser.logs.map((log) => log.message).join('\n'));
+    }
+    await assertSingleStorage(consumer, ['credentials']);
+  } else if (library === 'backchannel-mcp') {
+    // The installed mount serves a catalog's operation as an MCP tool to the official client.
+    const clientVersion = catalog['@modelcontextprotocol/client'];
+    await $`npm install --ignore-scripts --no-audit --no-fund ${'@modelcontextprotocol/client@' + clientVersion}`.cwd(
+      consumer,
+    );
+    const verificationFile = join(consumer, 'verify.mjs');
+    await Bun.write(
+      verificationFile,
+      `
+      import { deepStrictEqual, ok, strictEqual } from 'node:assert';
+      import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
+      import { createOperationHandler, defineOperation } from '@lostgradient/backchannel';
+      import { createOperationMcpMount } from '@lostgradient/backchannel-mcp';
+      import { z } from 'zod';
+
+      for (const specifier of ${JSON.stringify(specifiers)}) {
+        ok(Object.keys(await import(specifier)).length > 0, specifier + ' exports nothing');
+      }
+      const echo = defineOperation({
+        name: 'probe.echo',
+        mcpExposable: true,
+        summary: 'Echo a message',
+        destructive: false,
+        inputSchema: z.object({ message: z.string() }),
+        outputSchema: z.object({ message: z.string() }),
+        access: { kind: 'public' },
+        transports: { http: true, jsonRpcHttp: true, jsonRpcWebSocket: false, jsonRpcStdio: false },
+        unknownKeyPolicy: { http: 'reject', jsonRpc: 'reject' },
+        invoke: async ({ input }) => ({ message: input.message }),
+      });
+      const handler = createOperationHandler({
+        operations: [echo],
+        host: {},
+        mounts: [createOperationMcpMount({ serverInfo: { name: 'release-smoke', version: '1.0.0' } })],
+      });
+      const client = new Client({ name: 'release-smoke-client', version: '1.0.0' });
+      await client.connect(
+        new StreamableHTTPClientTransport(new URL('http://catalog.test/mcp'), {
+          fetch: (url, init) => handler(new Request(url, init)),
+        }),
+      );
+      try {
+        const { tools } = await client.listTools();
+        deepStrictEqual(tools.map((tool) => tool.name), ['probe.echo']);
+        const result = await client.callTool({ name: 'probe.echo', arguments: { message: 'hello' } });
+        deepStrictEqual(result.structuredContent, { message: 'hello' });
+        strictEqual(result.isError ?? false, false);
+      } finally {
+        await client.close();
+      }
+    `,
+    );
+    await $`node ${verificationFile}`.cwd(consumer);
+    await $`bun ${verificationFile}`.cwd(consumer);
+    await assertSingleStorage(consumer, ['credentials', 'mcp']);
+  } else if (library === 'velveteen') {
+    // A project that installs only the tarball compiles one Svelte page through the compiler entry,
+    // then builds a one-route production application: the build reads Velveteen's own client
+    // sources by path, which only an installed copy proves present.
+    await Bun.write(
+      join(consumer, 'src/Page.svelte'),
+      `<script lang="ts">
+  import { counter } from './counter.svelte.ts';
+  const state = counter();
+</script>
+
+<button onclick={() => state.increment()}>Count: {state.value}</button>
+<style>
+  button { color: rgb(1, 2, 3); }
+</style>
+`,
+    );
+    await Bun.write(
+      join(consumer, 'src/counter.svelte.ts'),
+      'export function counter() { let value = $state(3); return { get value() { return value; }, increment() { value += 1; } }; }',
+    );
+    await Bun.write(
+      join(consumer, 'src/server.ts'),
+      "import { render } from 'svelte/server'; import Page from './Page.svelte'; export const rendered = render(Page);",
+    );
+    await Bun.write(
+      join(consumer, 'src/client.ts'),
+      "import { mount } from 'svelte'; import Page from './Page.svelte'; mount(Page, { target: document.body });",
+    );
+    await Bun.write(
+      join(consumer, 'routes/+page.svelte'),
+      '<h1>Installed Velveteen</h1>\n<p>It builds from the tarball.</p>\n',
+    );
+    await Bun.write(join(consumer, 'static/robots.txt'), 'User-agent: *\n');
+    const verificationFile = join(consumer, 'verify.ts');
+    await Bun.write(
+      verificationFile,
+      `
+      import { strictEqual } from 'node:assert';
+      import { join } from 'node:path';
+      import { buildProduction } from '@lostgradient/velveteen/build';
+      import { createSveltePlugin } from '@lostgradient/velveteen/compiler';
+      import { createApplication } from '@lostgradient/velveteen/server';
+
+      for (const specifier of ${JSON.stringify(specifiers)}) {
+        if (specifier.endsWith('/create')) continue;
+        await import(specifier);
+      }
+      const root = import.meta.dir;
+      const client = await Bun.build({
+        entrypoints: [join(root, 'src/client.ts')],
+        outdir: join(root, 'client'),
+        target: 'browser',
+        plugins: [createSveltePlugin({ css: 'external', hmr: false })],
+      });
+      if (!client.success) throw new Error(JSON.stringify(client.logs));
+      if (!client.outputs.some((output) => output.path.endsWith('.css'))) {
+        throw new Error('The compiled page emitted no stylesheet');
+      }
+      const server = await Bun.build({
+        entrypoints: [join(root, 'src/server.ts')],
+        outdir: join(root, 'server'),
+        target: 'bun',
+        plugins: [createSveltePlugin({ target: 'server', css: 'external', hmr: false })],
+      });
+      if (!server.success) throw new Error(JSON.stringify(server.logs));
+      const entry = server.outputs.find((output) => output.kind === 'entry-point');
+      if (!entry) throw new Error('The server entry was not emitted');
+      const { rendered } = await import(entry.path);
+      strictEqual(rendered.body.includes('Count: 3'), true);
+
+      const generation = await buildProduction({
+        projectDirectory: root,
+        routesDirectory: join(root, 'routes'),
+        staticDirectory: join(root, 'static'),
+        outputDirectory: join(root, 'output'),
+      });
+      for (const file of ['velveteen-manifest.js', 'velveteen-registry.js']) {
+        if (!(await Bun.file(join(generation.directory, file)).exists())) {
+          throw new Error(file + ' was not written');
+        }
+      }
+      const { manifest } = await import(join(generation.directory, 'velveteen-manifest.js'));
+      const { registry } = await import(join(generation.directory, 'velveteen-registry.js'));
+      const application = await createApplication({ generation: { directory: generation.directory, manifest }, registry });
+      const response = await application.fetch(new Request('https://example.test/'));
+      strictEqual(response.status, 200);
+      strictEqual((await response.text()).includes('Installed Velveteen'), true);
+    `,
+    );
+    await $`bun ${verificationFile}`.cwd(consumer);
+  } else if (library === 'api-key-settings' || library === 'connected-apps') {
+    // The tarball names the published Cinder release as the floor of its optional peer, so the
+    // consumer installs that release, as a host that mounts the page does.
+    const cinderVersion = rootScriptEnvironment()['CINDER_VERSION'];
+    if (!cinderVersion) {
+      throw new Error('Set CINDER_VERSION to the cinder-version the tarball was packed with');
+    }
+    const installed: { peerDependencies: Record<string, string> } = await Bun.file(
+      join(consumer, 'node_modules', packageName, 'package.json'),
+    ).json();
+    if (installed.peerDependencies['@lostgradient/cinder'] !== '^' + cinderVersion) {
+      throw new Error(
+        `The Cinder peer is ${installed.peerDependencies['@lostgradient/cinder']}, not ^${cinderVersion}`,
+      );
+    }
+    await $`npm install --ignore-scripts --no-audit --no-fund ${'@lostgradient/cinder@' + cinderVersion}`.cwd(
+      consumer,
+    );
+    // The operations entry imports on Node and Bun; the Svelte entries load only through a
+    // Svelte-aware bundler, so the consumer bundles them as an application would.
+    const nodeVerification = join(consumer, 'verify.mjs');
+    await Bun.write(
+      nodeVerification,
+      `
+      import { strictEqual } from 'node:assert';
+      const operations = await import(${JSON.stringify(packageName + '/backchannel')});
+      strictEqual(Object.keys(operations).length > 0, true);
+    `,
+    );
+    await $`node ${nodeVerification}`.cwd(consumer);
+    await $`bun ${nodeVerification}`.cwd(consumer);
+    const hookPrefix = library === 'api-key-settings' ? 'ApiKeySettings' : 'ConnectedApps';
+    const serverEntry = join(consumer, 'server-entry.ts');
+    await Bun.write(
+      serverEntry,
+      `
+      import Page from ${JSON.stringify(packageName + '/ui')};
+      import * as bindings from ${JSON.stringify(packageName + '/svelte')};
+
+      if (typeof Page !== 'function') throw new Error('The page is not a component');
+      if (typeof bindings.${hookPrefix}Provider !== 'function') throw new Error('No provider');
+      if (typeof bindings.get${hookPrefix}Host !== 'function') throw new Error('No host lookup');
+      console.log('imported');
+    `,
+    );
+    for (const [generate, target] of [
+      ['server', 'node'],
+      ['client', 'browser'],
+    ] as const) {
+      const bundle = await Bun.build({
+        entrypoints: [serverEntry],
+        target,
+        outdir: join(consumer, generate + '-output'),
+        plugins: [sveltePlugin({ generate, development: false })],
+      });
+      if (!bundle.success || bundle.logs.length > 0) {
+        throw new Error(bundle.logs.map((log) => log.message).join('\n'));
+      }
+      if (generate === 'server') {
+        const path = bundle.outputs[0]?.path;
+        if (path === undefined) throw new Error('The server bundle was not written');
+        await $`bun ${path}`.cwd(consumer);
+      }
+    }
+    await assertSingleStorage(consumer, ['credentials']);
+  } else if (library === 'mcp') {
+    // Case one: a consumer that installs only the issuer. Its optional peers stay out, and the
+    // entries a Worker uses import and run without them.
+    for (const absent of ['pg', '@lostgradient/storage-postgres']) {
+      if (await Bun.file(join(consumer, 'node_modules', absent, 'package.json')).exists()) {
+        throw new Error(
+          `${absent} was installed for a consumer that never imports ./oauth/postgres`,
+        );
+      }
+    }
+    const verificationFile = join(consumer, 'verify.mjs');
+    await Bun.write(
+      verificationFile,
+      `
+      import { strictEqual } from 'node:assert';
+      import { MemoryStorage } from '@lostgradient/storage';
+      import { createProtectedHttpHandler } from '@lostgradient/mcp/http';
+      import { OAuthStore, externalOAuth, hostedOAuth } from '@lostgradient/mcp/oauth';
+
+      strictEqual(typeof hostedOAuth, 'function');
+      const store = new OAuthStore(new MemoryStorage());
+      strictEqual(store instanceof OAuthStore, true);
+      const authority = { issuer: 'https://login.example.com', verifyAccessToken: async () => null, resolvePrincipal: async () => null };
+      strictEqual(externalOAuth(authority), authority);
+      const handler = createProtectedHttpHandler({
+        origin: 'https://equipment.example.com',
+        resourcePath: '/api/mcp',
+        issuer: authority.issuer,
+        scopes: [],
+        verifyAccessToken: authority.verifyAccessToken,
+        resolvePrincipal: authority.resolvePrincipal,
+        dispatch: () => new Response(),
+      });
+      const request = (origin) => new Request('https://equipment.example.com/api/mcp', { headers: { origin } });
+      strictEqual((await handler(request('https://equipment.example.com'))).status, 401);
+      strictEqual((await handler(request('https://other.example.com'))).status, 403);
+    `,
+    );
+    await $`node ${verificationFile}`.cwd(consumer);
+    await $`bun ${verificationFile}`.cwd(consumer);
+    await assertSingleStorage(consumer, ['mcp']);
+
+    // Case two: a consumer that installs the optional peers and imports ./oauth/postgres.
+    const installed: {
+      peerDependencies: Record<string, string>;
+      exports: Record<string, unknown>;
+    } = await Bun.file(join(consumer, 'node_modules/@lostgradient/mcp/package.json')).json();
+    // The peer is the exact Storage Postgres release the workflow was given, never a range.
+    const expectedStoragePostgres = rootScriptEnvironment()['STORAGE_POSTGRES_VERSION'];
+    if (!expectedStoragePostgres) {
+      throw new Error(
+        'Set STORAGE_POSTGRES_VERSION to the storage-postgres-version the tarball was packed with',
+      );
+    }
+    if (installed.peerDependencies['@lostgradient/storage-postgres'] !== expectedStoragePostgres) {
+      throw new Error(
+        `The storage-postgres peer is ${installed.peerDependencies['@lostgradient/storage-postgres']}, not exactly ${expectedStoragePostgres}`,
+      );
+    }
+    const peerConsumer = await mkdtemp(join(tmpdir(), 'corvidae-agent-library-peer-consumer-'));
+    try {
+      await Bun.write(join(peerConsumer, 'package.json'), '{"private":true,"type":"module"}');
+      const peers = ['@lostgradient/storage-postgres', 'pg'].map(
+        (name) => name + '@' + (installed.peerDependencies[name] ?? ''),
+      );
+      await $`npm install --ignore-scripts --no-audit --no-fund ${[...tarballs, ...peers]}`.cwd(
+        peerConsumer,
+      );
+      const peerVerification = join(peerConsumer, 'verify.mjs');
+      await Bun.write(
+        peerVerification,
+        `
+        import { strictEqual } from 'node:assert';
+        import { createPostgresGrantRevocationChannel, createPostgresOAuthStores } from '@lostgradient/mcp/oauth/postgres';
+
+        strictEqual(typeof createPostgresOAuthStores, 'function');
+        strictEqual(typeof createPostgresGrantRevocationChannel, 'function');
+      `,
+      );
+      await $`node ${peerVerification}`.cwd(peerConsumer);
+      await $`bun ${peerVerification}`.cwd(peerConsumer);
+      await assertSingleStorage(peerConsumer, ['mcp', 'storage-postgres']);
+    } finally {
+      await rm(peerConsumer, { recursive: true, force: true });
+    }
+    await reportRemovedEntryPoints(consumer, packageName, installed.exports);
   } else if (library === 'operative') {
     const bunTestingEntries = new Set([
       '@lostgradient/operative/decision-testing',
@@ -105,13 +1039,71 @@ try {
       `
       import { deepStrictEqual, strictEqual } from 'node:assert';
       import { fileURLToPath } from 'node:url';
-      import { assembleBaselineArtifact, createAgent, createRunEngine, createScriptedGenerate, readReproductionArtifact, writeReproductionArtifact } from '@lostgradient/operative';
+      import { createAgent, createRunEngine } from '@lostgradient/operative';
+      import { assembleBaselineArtifact, createScriptedGenerate, readReproductionArtifact, writeReproductionArtifact } from '@lostgradient/operative/testing';
       import { workflow } from '@lostgradient/weft';
       import { MemoryStorage } from '@lostgradient/weft/storage';
+      import { createTool } from 'armorer';
+      import { z } from 'zod';
+      import { ProviderStopError } from '@lostgradient/operative/provider-kit';
 
       for (const specifier of ${JSON.stringify(specifiers.filter((entry) => !bunTestingEntries.has(entry)))}) {
         await import(specifier);
       }
+
+      // COR-3029 (H4): a response the loop discards was still billed, and counts toward the run once.
+      const billed = { prompt: 10, completion: 5, total: 15 };
+      const discarded = await createAgent({
+        generate: async () => {
+          throw new ProviderStopError({
+            provider: 'openai',
+            stop: 'content-filter',
+            rawStop: 'content_filter',
+            usage: billed,
+            toolCallCount: 0,
+          });
+        },
+      })
+        .run('hello')
+        .result();
+      strictEqual(discarded.finishReason, 'error', 'a discarded response fails the run');
+      deepStrictEqual(
+        [discarded.usage.prompt, discarded.usage.completion, discarded.usage.total],
+        [10, 5, 15],
+        'a discarded response is counted once',
+      );
+
+      // COR-3029 (H6): a tool call whose id repeats cannot be answered, so the run fails with an error
+      // and no tool of the response runs.
+      const ran = [];
+      const probe = createTool({
+        name: 'probe',
+        description: 'Records that it ran',
+        input: z.object({}),
+        execute: async () => {
+          ran.push('probe');
+          return 'ok';
+        },
+      });
+      const duplicate = await createAgent({
+        tools: { probe },
+        generate: createScriptedGenerate([
+          {
+            kind: 'respond',
+            response: {
+              content: '',
+              toolCalls: [
+                { id: 'repeated', name: 'probe', arguments: {} },
+                { id: 'repeated', name: 'probe', arguments: {} },
+              ],
+            },
+          },
+        ]),
+      })
+        .run('go')
+        .result();
+      strictEqual(duplicate.finishReason, 'error', 'a repeated tool-call id fails the run');
+      deepStrictEqual(ran, [], 'no tool of a response with a repeated id runs');
 
       const generate = createScriptedGenerate([
         { kind: 'respond', response: { content: 'installed agent', toolCalls: [] } },
@@ -165,6 +1157,44 @@ try {
     if (!browser.success || browser.logs.length > 0) {
       throw new Error(browser.logs.map((log) => log.message).join('\n'));
     }
+  } else if (library === 'cryptography') {
+    // The installed package seals a value and opens it under the exported, re-imported key, and its
+    // synchronous hash finds `node:crypto`, on Node and on Bun.
+    const verificationFile = join(consumer, 'verify.mjs');
+    await Bun.write(
+      verificationFile,
+      `
+      import { strictEqual } from 'node:assert';
+      import {
+        decrypt,
+        encrypt,
+        exportEncryptionKey,
+        generateEncryptionKey,
+        importEncryptionKey,
+        sha256Hex,
+        sha256HexSync,
+      } from '@lostgradient/cryptography';
+
+      for (const specifier of ${JSON.stringify(specifiers)}) {
+        await import(specifier);
+      }
+      const key = await generateEncryptionKey();
+      const restored = await importEncryptionKey(await exportEncryptionKey(key));
+      strictEqual(restored.keyId, key.keyId);
+      const stored = await encrypt('release smoke', key);
+      strictEqual(await decrypt(stored, { current: restored }), 'release smoke');
+      strictEqual(sha256HexSync('release smoke'), await sha256Hex('release smoke'));
+    `,
+    );
+    await $`node ${verificationFile}`.cwd(consumer);
+    await $`bun ${verificationFile}`.cwd(consumer);
+    // Encryption runs on Web Crypto alone, so the root entry bundles for a browser.
+    const browserEntry = join(consumer, 'browser.js');
+    await Bun.write(browserEntry, `export * from ${JSON.stringify(packageName)};`);
+    const browser = await Bun.build({ entrypoints: [browserEntry], target: 'browser' });
+    if (!browser.success || browser.logs.length > 0) {
+      throw new Error(browser.logs.map((log) => log.message).join('\n'));
+    }
   } else {
     const tests = [
       ...specifiers.map((specifier) => `await import(${JSON.stringify(specifier)});`),
@@ -172,17 +1202,58 @@ try {
         ? `import { createTool as root } from 'armorer';
          import { createTool as lazy } from 'armorer/lazy';
          if (root !== lazy) throw new Error('Armorer entry points created distinct tool factories');`
-        : `import { materializeToolResult as owner } from 'armorer/protocol';
+        : library === 'conversationalist'
+          ? `import { materializeToolResult as owner } from 'armorer/protocol';
          import { materializeToolResult as shared } from 'conversationalist/conversation';
-         if (owner !== shared) throw new Error('Conversationalist duplicated the Armorer protocol');`,
+         if (owner !== shared) throw new Error('Conversationalist duplicated the Armorer protocol');`
+          : library === 'operative-openrouter' || library === 'operative-openai'
+            ? // The output-limit control (COR-3028); the other scenarios run as modules below.
+              outputLimitControl(outputLimitProviders[library])
+            : // Storage identity is shared: the dependents resolve the one installed Storage.
+              `import { MemoryStorage } from '@lostgradient/storage';
+         if (typeof MemoryStorage !== 'function') throw new Error('Storage did not export MemoryStorage');`,
     ];
+    if (
+      library !== 'armorer' &&
+      library !== 'conversationalist' &&
+      library !== 'operative-openai' &&
+      library !== 'operative-openrouter'
+    ) {
+      await assertSingleStorage(consumer, [
+        'storage',
+        'storage-cloudflare',
+        'storage-d1',
+        'storage-postgres',
+        'credentials',
+      ]);
+    }
     const verificationFile = join(consumer, 'verify.mjs');
     await Bun.write(verificationFile, tests.join('\n'));
     await $`node ${verificationFile}`.cwd(consumer);
     await $`bun ${verificationFile}`.cwd(consumer);
+    // The provider scenarios run after the entry-point check, each as its own module under Node and
+    // then Bun, so the installed tarball is the one exercised.
+    const providerScenarios =
+      library === 'operative-openai'
+        ? [openAiScenarios]
+        : library === 'operative-openrouter'
+          ? [openRouterScenarios]
+          : [];
+    for (const [index, scenarios] of providerScenarios.entries()) {
+      const scenarioFile = join(consumer, `verify-scenarios-${index}.mjs`);
+      await Bun.write(scenarioFile, scenarios);
+      await $`node ${scenarioFile}`.cwd(consumer);
+      await $`bun ${scenarioFile}`.cwd(consumer);
+    }
     const browserEntry = join(consumer, 'browser.js');
-    await Bun.write(browserEntry, `export * from ${JSON.stringify(library)};`);
-    await Bun.build({ entrypoints: [browserEntry], target: 'browser' });
+    // Credentials has no root entry, so its first subpath stands in for the root.
+    const browserSpecifier =
+      library === 'credentials' ? (specifiers[0] ?? packageName) : packageName;
+    await Bun.write(browserEntry, `export * from ${JSON.stringify(browserSpecifier)};`);
+    // The Postgres adapter loads the Node-only pg driver, so it has no browser build to check.
+    if (library !== 'storage-postgres') {
+      await Bun.build({ entrypoints: [browserEntry], target: 'browser' });
+    }
   }
 } finally {
   await rm(consumer, { recursive: true, force: true });

@@ -77,6 +77,12 @@ const triggerSnippet = createRawSnippet(() => ({
   setup: () => {},
 }));
 
+const popoverTriggerSnippet = createRawSnippet(() => ({
+  render: () =>
+    '<div class="cinder-popover__trigger" data-cinder-portal-owner="test-popover-scope"><button type="button">Hover me</button></div>',
+  setup: () => {},
+}));
+
 const multiDescriptionTriggerSnippet = createRawSnippet(() => ({
   render: () => `<button type="button" aria-describedby="alpha beta">Hover me</button>`,
   setup: () => {},
@@ -220,6 +226,42 @@ describe('Tooltip', () => {
     await triggerDelayedTooltipShow(wrapper);
     flushSync();
     expect(queryTooltip()?.parentElement).toBe(document.body);
+  });
+
+  test('elevates only a visible tooltip whose trigger belongs to an open popover', async () => {
+    const { container } = render(Tooltip, {
+      props: {
+        text: 'Tooltip content',
+        children: popoverTriggerSnippet,
+      },
+    });
+    const wrapper = requiredInstance(
+      container.querySelector('.cinder-tooltip-wrapper'),
+      HTMLElement,
+    );
+
+    await triggerDelayedTooltipShow(wrapper);
+    flushSync();
+
+    expect(queryTooltip()?.hasAttribute('data-cinder-over-popover')).toBe(true);
+  });
+
+  test('keeps the ordinary overlay layer when its trigger is not in an open popover', async () => {
+    const { container } = render(Tooltip, {
+      props: {
+        text: 'Tooltip content',
+        children: triggerSnippet,
+      },
+    });
+    const wrapper = requiredInstance(
+      container.querySelector('.cinder-tooltip-wrapper'),
+      HTMLElement,
+    );
+
+    await triggerDelayedTooltipShow(wrapper);
+    flushSync();
+
+    expect(queryTooltip()?.hasAttribute('data-cinder-over-popover')).toBe(false);
   });
 
   test('server output omits the tooltip panel (OVERLAY-POLICY SSR hard constraint)', () => {

@@ -13,9 +13,9 @@
    */
   import { Badge, Button, DescriptionList, EmptyState, Table, Tooltip } from '@lostgradient/cinder';
 
-  import { keyedByOccurrence } from '../../lib/list-keys.ts';
-  import { truncateId } from '../../lib/format/index.ts';
-  import type { ScopeGate } from '../../lib/scopes.svelte.ts';
+  import { keyedByOccurrence } from '~/src/lib/list-keys.ts';
+  import { truncateId } from '~/src/lib/format/index.ts';
+  import type { ScopeGate } from '~/src/lib/scopes.svelte.ts';
   import { DIAGNOSTIC_GUIDANCE } from './diagnostics-guidance.ts';
   import { exactTimestamp } from './task-attempt-evidence.ts';
   import type { RoutingPolicy } from '@lostgradient/weft';
@@ -110,10 +110,10 @@
       <Table caption="Dead letters" scrollable class="weft-dead-letters-table">
         <Table.Header>
           <Table.Row>
-            <Table.HeaderCell>Task</Table.HeaderCell>
-            <Table.HeaderCell>Activity</Table.HeaderCell>
-            <Table.HeaderCell>Failed for good</Table.HeaderCell>
-            <Table.HeaderCell>Actions</Table.HeaderCell>
+            <Table.HeaderCell label="Task">Task</Table.HeaderCell>
+            <Table.HeaderCell label="Activity">Activity</Table.HeaderCell>
+            <Table.HeaderCell label="Failed for good">Failed for good</Table.HeaderCell>
+            <Table.HeaderCell label="Actions">Actions</Table.HeaderCell>
           </Table.Row>
         </Table.Header>
         <Table.Body>

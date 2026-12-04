@@ -1,12 +1,12 @@
 /** Revert for plugins: what puts a plugin back, and which plugins it writes. */
 import { afterEach, describe, expect, test } from 'bun:test';
 
-import { revertPlugins, runningChoices } from './plugin-revert.ts';
 import {
   installFakePluginHost,
   snapshotOf,
   type FakePluginHost,
-} from './plugins-host.test-support.ts';
+} from '~/src/lib/plugins-host.test-support.ts';
+import { revertPlugins, runningChoices } from './plugin-revert.ts';
 
 let host: FakePluginHost | undefined;
 afterEach(() => host?.restore());

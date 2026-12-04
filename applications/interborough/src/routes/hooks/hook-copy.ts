@@ -1,4 +1,4 @@
-import { RETRY_LABEL } from '../../app/copy/views.ts';
+import { RETRY_LABEL } from '~/src/application/copy/views.ts';
 
 /**
  * The words the hooks pages (`/hooks`, `/hooks/new`, `/hooks/:hook`) use outside the view states,
@@ -109,8 +109,6 @@ export const HOOKS_COPY = {
     },
     /** Why the switches and New hook are off while the list on screen is old. */
     refreshOff: 'Off until Interborough answers.',
-    /** The visible row line while its On switch is held under retained data. */
-    refreshRowReason: 'The On switch is off until Interborough answers.',
     /** Why the header's "+" does nothing while the list could not be read at all. */
     newActionOffReason: 'New hook is off until Interborough answers.',
   },
@@ -267,6 +265,10 @@ export const HOOKS_COPY = {
       label: 'Event',
       placeholder: 'Pick an event',
       description: 'Choose an event to add. The hook runs for each one it lists.',
+      scopeMeta: {
+        systemWide: 'System-wide',
+        separator: ' / ',
+      },
       /** Why a hook that has no event yet cannot be saved. */
       required: 'Pick an event.',
       tooMany: 'Choose at most 64 events.',

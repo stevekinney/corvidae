@@ -40,19 +40,18 @@
   } from '@lostgradient/cinder';
   import { createQuery, useQueryClient } from '@tanstack/svelte-query';
   import type {
-    WeftClientActivity,
     HttpClient,
     WorkflowFinalizerStatus,
     WorkflowTimelineEntry,
   } from '@lostgradient/weft';
-  import type { WorkflowReadState as WorkflowState } from '../../../lib/client.ts';
+  import type { WorkflowReadState as WorkflowState } from '~/src/lib/client.ts';
   import { untrack } from 'svelte';
 
-  import { RETRY_LABEL } from '../../../app/copy/views.ts';
-  import { RUN_STEPS_COPY, RUN_DETAIL_COPY } from '../../../app/copy/runs.ts';
-  import { faultErrorStateAdvice } from '../../../lib/faults.ts';
-  import { routerSelectionLocationFor } from '../../../lib/router-selection-location.ts';
-  import { router } from '../../../lib/router.svelte.ts';
+  import { RETRY_LABEL } from '~/src/application/copy/views.ts';
+  import { RUN_STEPS_COPY, RUN_DETAIL_COPY } from '~/src/application/copy/runs.ts';
+  import { faultErrorStateAdvice } from '~/src/lib/faults.ts';
+  import { routerSelectionLocationFor } from '~/src/lib/router-selection-location.ts';
+  import { router } from '~/src/lib/router.svelte.ts';
   import LogLines from '../runs/log-lines.svelte';
   import {
     LOGS_OPERATION,
@@ -98,20 +97,23 @@
     getPrincipalStore,
     hasPrincipalStore,
     principalQueryScope,
-  } from '../../../lib/scopes.svelte.ts';
+  } from '~/src/lib/scopes.svelte.ts';
 
   interface TimelineTabProps {
     readonly client: {
       readonly operations: Pick<
         HttpClient['operations'],
-        typeof PENDING_ASYNC_ACTIVITY_OPERATION | 'weft.workflows.timeline.get'
+        | typeof PENDING_ASYNC_ACTIVITY_OPERATION
+        | 'weft.workflows.timeline.get'
+        | 'weft.activities.complete'
+        | 'weft.activities.fail'
       > &
         Partial<Pick<HttpClient['operations'], 'weft.tasks.get'>> &
         Partial<StreamChunksClient['operations']> &
         LogsClient['operations'];
-      readonly activity: Pick<WeftClientActivity, 'complete' | 'completeExceptionally'>;
     };
     readonly workflow: WorkflowState;
+    readonly documentWorkflow?: boolean | undefined;
     readonly liveObservations: WorkflowLiveObservations;
     /** `weft.workflows.finalizer.get` result, fetched once by `runs/run-engine.svelte.ts` and shared with the header badge — see `finalizer-strip.svelte`'s module doc. */
     readonly finalizerStatus: WorkflowFinalizerStatus | null | undefined;
@@ -124,6 +126,7 @@
   let {
     client,
     workflow,
+    documentWorkflow = false,
     liveObservations,
     finalizerStatus,
     canReadStreams = false,
@@ -481,6 +484,7 @@
         {#snippet detail(entry)}
           <StepDetail
             {entry}
+            documentWorkflowId={documentWorkflow ? workflow.id : undefined}
             bar={bars.get(entry.step)}
             open={openSteps.has(entry.step)}
             logs={linesUnder(entry.step)}

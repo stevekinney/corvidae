@@ -8,7 +8,7 @@
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { createRawSnippet, mount, tick, unmount } from 'svelte';
 
-import { setupHappyDom } from '@lostgradient/testing';
+import { setupHappyDom, stubPrototypeMethod } from '@lostgradient/testing';
 import { waitUntil } from '@lostgradient/testing/wait-until';
 import { COMPOSER_FOLD_WIDTH } from './composer-controls.ts';
 
@@ -33,21 +33,23 @@ class FakeResizeObserver {
 }
 const originalResizeObserver = globalThis.ResizeObserver;
 let composerWidth = 900;
-const originalRectangle = HTMLElement.prototype.getBoundingClientRect;
+let restoreRectangle = (): void => {};
 
 beforeEach(() => {
   observers.length = 0;
   globalThis.ResizeObserver = FakeResizeObserver as unknown as typeof ResizeObserver;
-  HTMLElement.prototype.getBoundingClientRect = function (): DOMRect {
-    return { width: composerWidth, height: 0 } as DOMRect;
-  };
+  restoreRectangle = stubPrototypeMethod(
+    HTMLElement.prototype,
+    'getBoundingClientRect',
+    () => ({ width: composerWidth, height: 0 }) as DOMRect,
+  );
 });
 
 afterEach(() => {
   cleanup();
   document.body.replaceChildren();
   globalThis.ResizeObserver = originalResizeObserver;
-  HTMLElement.prototype.getBoundingClientRect = originalRectangle;
+  restoreRectangle();
 });
 
 /** Tells every observer the composer is now `width` pixels wide. */

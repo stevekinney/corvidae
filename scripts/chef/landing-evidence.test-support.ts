@@ -127,7 +127,7 @@ export function jobsAnswer(
 }
 
 /**
- * `git diff --name-only <base>...<head>` with every status: the changed files the landing plan
+ * `git diff --name-only -z --no-renames <base>...<head>` with every status: the changed files the landing plan
  * reads. Only this exact form is answered, so a `--diff-filter` form gets no answer and a check
  * that used one would refuse.
  */
@@ -137,7 +137,9 @@ export function changedAnswer(
   paths: string[] = ['a.ts'],
 ): Record<string, RunnerResult> {
   return {
-    [`diff --name-only ${base}...${head}`]: reply(paths.map((path) => `${path}\n`).join('')),
+    [`diff --name-only -z --no-renames ${base}...${head}`]: reply(
+      paths.map((path) => `${path}\0`).join(''),
+    ),
   };
 }
 
@@ -161,10 +163,12 @@ export function greenLanding(inner: Runner): Runner {
       command[0] === 'git' &&
       command[1] === 'diff' &&
       command[2] === '--name-only' &&
-      command.length === 4 &&
-      command[3]?.includes('...')
+      command[3] === '-z' &&
+      command[4] === '--no-renames' &&
+      command.length === 6 &&
+      command[5]?.includes('...')
     )
-      return reply('a.ts\n');
+      return reply('a.ts\0');
     return inner(command, options);
   };
 }
@@ -184,4 +188,159 @@ export function greenLandingAnswers(
     [`rev-parse --verify ${base}^{commit}`]: reply(`${base}\n`),
     [`rev-list --reverse ${base}..${base}`]: reply(),
   };
+}
+
+export const COMPARISON_SPEC = 'applications/interborough/tests/e2e/schedules-list.spec.ts';
+export const COMPARISON_OTHER_SPEC = 'applications/interborough/tests/e2e/health-overview.spec.ts';
+export const COMPARISON_PANEL_SPEC =
+  'applications/interborough/tests/panels/pending-review.spec.ts';
+
+export const CAPTURE_PRODUCER = 'applications/interborough/scripts/design-review-capture.ts';
+
+export function mockCaptureInventory(specifications: string[]) {
+  return reply(`const SPECIFICATIONS = { responsive: 'tests/e2e/responsive.spec.ts' } as const;
+    const SHOWCASE_SPECIFICATIONS = ${JSON.stringify(
+      specifications.map((spec) => spec.replace('applications/interborough/', '')),
+    )};`);
+}
+
+/** The same scope and paired render receipts emitted by the comparison workflow. */
+export function captureScope(
+  base: string,
+  head: string,
+  paths: string[],
+  spec = COMPARISON_SPEC,
+  data = 'showcase',
+) {
+  const receipt = (sha: string) => ({
+    sha,
+    sourceMode: 'archive',
+    specification: spec,
+    scheme: 'light',
+    data,
+    chromiumRasterizationFlag: '--disable-gpu-rasterization',
+  });
+  return {
+    beforeSha: base,
+    afterSha: head,
+    changedInterfacePaths: paths.toSorted(),
+    selectedSpecifications: [spec],
+    fixtureComponentSlugs: [],
+    sourceMode: 'archive',
+    scheme: 'light',
+    data,
+    renders: { before: [receipt(base)], after: [receipt(head)] },
+  };
+}
+
+/** Git observations for an interface diff and a candidate with a concrete schedule witness. */
+export function comparisonAnswers(base: string, head: string, paths: string[]) {
+  const routes = 'applications/interborough/src/application/routes.ts';
+  const names = (paths: string[]) => reply(paths.map((path) => `${path}\0`).join(''));
+  const specs = [COMPARISON_SPEC, COMPARISON_OTHER_SPEC, COMPARISON_PANEL_SPEC];
+  return {
+    [`show ${base}:${CAPTURE_PRODUCER}`]: mockCaptureInventory(specs),
+    [`show ${head}:${CAPTURE_PRODUCER}`]: mockCaptureInventory(specs),
+    [`ls-tree -r --name-only -z ${base}`]: names(specs),
+    [`merge-base --is-ancestor ${base} ${head}`]: reply(),
+    [`merge-base --is-ancestor ${base} ${base}`]: reply(),
+    [`diff --name-only -z --no-renames ${base} ${head}`]: names(paths),
+    [`ls-tree -r --name-only -z ${head}`]: names([
+      ...new Set([
+        ...paths,
+        routes,
+        CAPTURE_PRODUCER,
+        COMPARISON_SPEC,
+        COMPARISON_OTHER_SPEC,
+        COMPARISON_PANEL_SPEC,
+      ]),
+    ]),
+    [`show ${head}:${routes}`]: reply(
+      "pattern: '/schedules', load: () => import('../routes/schedules/page.svelte'),",
+    ),
+    [`show ${head}:${COMPARISON_SPEC}`]: reply(
+      "captureForDesignReview(page, { route: '/schedules' })",
+    ),
+    [`show ${head}:${COMPARISON_OTHER_SPEC}`]: reply(
+      "captureForDesignReview(page, { route: '/health' })",
+    ),
+    [`show ${head}:${COMPARISON_PANEL_SPEC}`]: reply(
+      "captureForDesignReview(page, { route: '/reviews' })",
+    ),
+    ...Object.fromEntries(
+      paths.filter((path) => path !== routes).map((path) => [`show ${head}:${path}`, reply()]),
+    ),
+  };
+}
+
+export function unchangedReport(beforeSha: string, afterSha: string, viewport = 'schedule') {
+  return {
+    beforeSha,
+    afterSha,
+    counts: { unchanged: 1, changed: 0, added: 0, removed: 0, resized: 0 },
+    screens: [{ viewport, status: 'unchanged' }],
+  };
+}
+
+/** The `git cat-file --batch` answer that reads each fixture source at `revision`. */
+export function fixtureBatch(revision: string, sources: Record<string, string>) {
+  const entries = Object.entries(sources);
+  const input = entries.map(([path]) => `${revision}:${path}\n`).join('');
+  const stdout = entries
+    .map(([, source]) => `${'0'.repeat(40)} blob ${Buffer.byteLength(source)}\n${source}\n`)
+    .join('');
+  return { [`cat-file --batch${input}`]: reply(stdout) };
+}
+
+export const BUTTON_FIXTURE = 'components/cinder/src/components/button/button-fixtures.ts';
+export const ACCORDION_FIXTURE = 'components/cinder/src/components/accordion/accordion-fixtures.ts';
+export const VALID_FIXTURE = "export default [{ name: 'primary', props: { label: 'Café' } }];";
+
+/** One fixture render of the `button` component at `sha`, as `testing/browser-fixtures` records it. */
+function fixtureRender(sha: string, slug = 'button') {
+  return {
+    sha,
+    exitCode: 0,
+    shards: 6,
+    requestedScope: slug,
+    componentScope: slug,
+    imageCount: 1,
+    chromiumRasterizationFlag: '--disable-skia-runtime-opts',
+  };
+}
+
+/**
+ * A passing focused fixture comparison of the `button` fixture for a change to `path` between
+ * `base` and `head` (`landing-fixture-comparison.ts`): the report, and the Git answers that prove
+ * which fixtures each revision declares. A shared path (one no single fixture owns, such as a token
+ * set) also needs the review to name `button` as its witness (`fixtureWitnesses`).
+ */
+export function focusedFixtureEvidence(base: string, head: string, path: string) {
+  const slug = 'button';
+  const renders = { before: fixtureRender(base), after: fixtureRender(head) };
+  const report = {
+    ...unchangedReport(base, head, `${slug}/primary.png`),
+    repeatEvidence: { status: 'stable', renders, affected: [] },
+    screens: [{ viewport: `${slug}/primary.png`, status: 'unchanged', component: slug }],
+    scope: {
+      changedInterfacePaths: [path],
+      selectedSpecifications: [],
+      fixtureComponentSlugs: [slug],
+      armComponentSlugs: { before: [slug], after: [slug] },
+      renders: { before: fixtureRender(base), after: fixtureRender(head) },
+    },
+  };
+  const routes = 'applications/interborough/src/application/routes.ts';
+  const specs = [COMPARISON_SPEC, COMPARISON_OTHER_SPEC, COMPARISON_PANEL_SPEC];
+  const names = (paths: string[]) => reply(paths.map((entry) => `${entry}\0`).join(''));
+  const answers = {
+    [`merge-base ${base} ${head}`]: reply(base),
+    [`ls-tree -r --name-only -z ${base}`]: names([...specs, BUTTON_FIXTURE]),
+    [`ls-tree -r --name-only -z ${head}`]: names([
+      ...new Set([path, routes, ...specs, BUTTON_FIXTURE]),
+    ]),
+    ...fixtureBatch(base, { [BUTTON_FIXTURE]: VALID_FIXTURE }),
+    ...fixtureBatch(head, { [BUTTON_FIXTURE]: VALID_FIXTURE }),
+  };
+  return { report, answers, witnesses: { [path]: [slug] } };
 }

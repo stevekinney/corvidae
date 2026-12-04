@@ -114,13 +114,22 @@
 
   /* ---- block-end (::after) — the original recipe ---- */
 
+  .cinder-_scroll-fade {
+    /* Reset on each scroller so a nested scroller does not inherit its host's end padding. */
+    --_cinder-scroll-fade-end-padding: 0px;
+  }
+
   .cinder-_scroll-fade::after {
+    --_cinder-scroll-fade-block-end-size: calc(
+      var(--cinder-scroll-fade-size) + var(--_cinder-scroll-fade-end-padding)
+    );
+
     content: '';
     position: sticky;
-    inset-block-end: 0;
+    inset-block-end: calc(var(--_cinder-scroll-fade-end-padding) * -1);
     display: block;
-    block-size: var(--cinder-scroll-fade-size);
-    margin-block-start: calc(var(--cinder-scroll-fade-size) * -1);
+    block-size: var(--_cinder-scroll-fade-block-end-size);
+    margin-block-start: calc(var(--_cinder-scroll-fade-block-end-size) * -1);
     background: linear-gradient(to bottom, transparent, var(--_cinder-scroll-fade-color));
     pointer-events: none;
     opacity: 0;
@@ -220,7 +229,6 @@
   .cinder-_scroll-fade-inline-end::after {
     content: '';
     position: sticky;
-    inset-inline-end: 0;
     display: block;
     inline-size: var(--cinder-scroll-fade-size);
     margin-inline-start: calc(var(--cinder-scroll-fade-size) * -1);
@@ -229,12 +237,24 @@
     opacity: 0;
   }
 
-  /* Physical gradient direction: `:dir(rtl)` flips the PAINT direction only —
-   * `scroll(nearest inline)` is already direction-correct, and the sticky
-   * `inset-inline-end` positioning is already logical. Only the two-color-stop
-   * gradient itself needs a physical flip, since no engine supports a logical
-   * gradient direction (see the file doc comment). */
-  .cinder-_scroll-fade-inline-end:dir(rtl)::after {
+  .cinder-_scroll-fade-inline-end:where(
+      :not([dir='rtl'], [dir='rtl'] *),
+      [dir='rtl'] [dir='ltr'],
+      [dir='rtl'] [dir='ltr'] *
+    )::after {
+    right: 0;
+  }
+
+  .cinder-_scroll-fade-inline-end:where(
+      :is([dir='rtl'], [dir='rtl'] *):not([dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *)
+    )::after {
+    left: 0;
+  }
+
+  /* The gradient and sticky inset both follow the explicit inline direction. */
+  .cinder-_scroll-fade-inline-end:is([dir='rtl'], [dir='rtl'] *):where(
+      :not([dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *)
+    )::after {
     background: linear-gradient(to left, transparent, var(--_cinder-scroll-fade-color));
   }
 
@@ -274,7 +294,6 @@
   .cinder-_scroll-fade-inline-start::before {
     content: '';
     position: sticky;
-    inset-inline-start: 0;
     display: block;
     inline-size: var(--cinder-scroll-fade-size);
     margin-inline-end: calc(var(--cinder-scroll-fade-size) * -1);
@@ -283,7 +302,23 @@
     opacity: 0;
   }
 
-  .cinder-_scroll-fade-inline-start:dir(rtl)::before {
+  .cinder-_scroll-fade-inline-start:where(
+      :not([dir='rtl'], [dir='rtl'] *),
+      [dir='rtl'] [dir='ltr'],
+      [dir='rtl'] [dir='ltr'] *
+    )::before {
+    left: 0;
+  }
+
+  .cinder-_scroll-fade-inline-start:where(
+      :is([dir='rtl'], [dir='rtl'] *):not([dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *)
+    )::before {
+    right: 0;
+  }
+
+  .cinder-_scroll-fade-inline-start:is([dir='rtl'], [dir='rtl'] *):where(
+      :not([dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *)
+    )::before {
     background: linear-gradient(to right, transparent, var(--_cinder-scroll-fade-color));
   }
 

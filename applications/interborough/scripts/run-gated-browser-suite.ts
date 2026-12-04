@@ -14,12 +14,20 @@
  * Every argument is passed on to `playwright test`, so `--grep` narrows a run. The exit code is
  * Playwright's, so a failing case fails the batch. 2 means no free block of ports.
  */
-import { dirname, resolve } from 'node:path';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { withHostSlots, withMemoryAdmission } from '../../../scripts/host-slots.ts';
-import { portIsFree, underHostSlots } from './design-review-capture.ts';
-import { END_TO_END_PORT_COUNT, endToEndPortOverride } from './environment-configuration.ts';
+import { readSourceInfo, UNKNOWN_COMMIT } from '../src/host/build-info.ts';
+import { serveProblem } from '../src/host/supervisor.ts';
+import { buildApplication } from './build.ts';
+import { inProcessGroup, portIsFree } from './design-review-capture.ts';
+import {
+  END_TO_END_PORT_COUNT,
+  endToEndPortOverride,
+  usesOwnedHost,
+} from './environment-configuration.ts';
 
 const applicationDirectory = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -143,6 +151,31 @@ export function scanCollisionOutput(
 }
 
 async function runPlaywrightChild(argv: readonly string[]): Promise<number> {
+  if (argv.some((argument) => ['--list', '--help', '-h', '--version', '-V'].includes(argument))) {
+    return runPlaywright(argv);
+  }
+  // The capture that owns the host built this checkout and serves it, so this launch builds nothing.
+  if (usesOwnedHost()) return runPlaywright(argv);
+
+  const buildDirectory = await mkdtemp(join(tmpdir(), 'interborough-browser-build-'));
+  try {
+    const source = readSourceInfo(applicationDirectory);
+    if (source.commit === UNKNOWN_COMMIT) throw new Error('Cannot identify the browser checkout.');
+    const started = performance.now();
+    console.error(`[e2e build] preparing revision=${source.commit}`);
+    await buildApplication({ outdir: buildDirectory, source });
+    const problem = serveProblem(buildDirectory, applicationDirectory);
+    if (problem !== undefined) throw new Error(problem);
+    console.error(
+      `[e2e build] verified revision=${source.commit} ${Math.round(performance.now() - started)}ms`,
+    );
+    return await runPlaywright(argv, buildDirectory);
+  } finally {
+    await rm(buildDirectory, { recursive: true, force: true });
+  }
+}
+
+async function runPlaywright(argv: readonly string[], buildDirectory?: string): Promise<number> {
   const child = Bun.spawn(
     [
       'bun',
@@ -154,7 +187,13 @@ async function runPlaywrightChild(argv: readonly string[]): Promise<number> {
       '--project=chromium',
       ...argv,
     ],
-    { cwd: applicationDirectory, stdio: ['ignore', 'pipe', 'pipe'] },
+    {
+      cwd: applicationDirectory,
+      stdio: ['ignore', 'pipe', 'pipe'],
+      ...(buildDirectory === undefined
+        ? {}
+        : { env: { ...process.env, INTERBOROUGH_E2E_BUILD_DIRECTORY: buildDirectory } }),
+    },
   );
   let collision = false;
   const forward = async (stream: ReadableStream<Uint8Array>, target: NodeJS.WriteStream) => {
@@ -176,16 +215,10 @@ async function runPlaywrightChild(argv: readonly string[]): Promise<number> {
   return code !== 0 && collision ? 73 : code;
 }
 
-// The suite runs one Playwright worker (`playwright.config.ts`), so one browser at a time: one host
-// slot, taken whether this script runs under the host lock (`test:browser:interborough`) or
-// directly, as an agent runs one end-to-end spec, after the host is checked for memory.
+// The suite runs one Playwright worker (`playwright.config.ts`), so one browser at a time.
 if (import.meta.main) {
   process.exitCode =
     process.argv[2] === '--playwright-child'
       ? await runPlaywrightChild(process.argv.slice(3))
-      : await withMemoryAdmission(() =>
-          withHostSlots(1, (slots) =>
-            runGatedBrowserSuite(process.argv.slice(2), underHostSlots(hostEnvironment, slots)),
-          ),
-        );
+      : await runGatedBrowserSuite(process.argv.slice(2), inProcessGroup(hostEnvironment));
 }

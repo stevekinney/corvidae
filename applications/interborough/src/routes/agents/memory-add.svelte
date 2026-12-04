@@ -22,8 +22,8 @@
   import { Alert, Button, Modal, RadioGroup, Textarea } from '@lostgradient/cinder';
   import { createMutation, useQueryClient } from '@tanstack/svelte-query';
 
-  import { MEMORY_COPY } from '../../app/copy/memory.ts';
-  import { dismissToast, hasToastHost, showToast } from '../../app/toast-host.svelte';
+  import { MEMORY_COPY } from '~/src/application/copy/memory.ts';
+  import { dismissToast, hasToastHost, showToast } from '~/src/application/toast-host.svelte';
   import {
     forgetMemory,
     memoryFaultOf,
@@ -31,8 +31,8 @@
     type Memory,
     type MemoryFault,
     type MemoryKind,
-  } from '../../lib/memory-client.ts';
-  import { memoryListingsFilter } from '../../lib/query.ts';
+  } from '~/src/lib/memory-client.ts';
+  import { memoryListingsFilter } from '~/src/lib/query.ts';
   import { addRefusalWords } from './memory-presentation.ts';
 
   type Props = {
@@ -43,9 +43,11 @@
     onAdded: (memory: Memory) => void;
     /** Called once Undo forgot a memory this added, so the page can close its details. */
     onUndone: (id: string) => void;
+    /** A disabled plugin leaves existing memories readable but cannot add another. */
+    readOnly?: boolean;
   };
 
-  let { agentId, agentName, onAdded, onUndone }: Props = $props();
+  let { agentId, agentName, onAdded, onUndone, readOnly = false }: Props = $props();
 
   const words = MEMORY_COPY.add;
   const queryClient = useQueryClient();
@@ -79,7 +81,7 @@
     },
     onError: () => {
       heldNotRemoved = true;
-      open = true;
+      if (!readOnly) open = true;
     },
   }));
 
@@ -91,6 +93,7 @@
 
   /** Undo on the toast: forgets the memory that was just added, and says when it could not. */
   async function undoAdd(id: string): Promise<void> {
+    if (readOnly) return;
     try {
       const forgotten = await forgetMemory(agentId, id);
       if (forgotten.deletion !== 'completed') throw new Error('The memory was not removed.');
@@ -111,7 +114,7 @@
       if (result.outcome === 'held') {
         heldId = result.id;
         heldNotRemoved = false;
-        open = true;
+        if (!readOnly) open = true;
         return;
       }
       open = false;
@@ -133,19 +136,26 @@
     },
     onError: (error) => {
       failure = memoryFaultOf(error);
-      open = true;
+      if (!readOnly) open = true;
     },
   }));
 
   // Closing the dialog, by Cancel, Escape or the close button, forgets what it held back.
   $effect(() => {
-    if (!open && heldId !== undefined && !release.isPending && !remember.isPending) {
+    if (!readOnly && !open && heldId !== undefined && !release.isPending && !remember.isPending) {
       release.mutate(heldId);
     }
   });
 
+  // Availability can change while the form is open. Do not leave a formerly writable draft able
+  // to submit after the agent's plugin has been disabled.
+  $effect(() => {
+    if (readOnly) open = false;
+  });
+
   /** Opens the form, with any draft still in it and the last refusal gone. */
   export function ask(): void {
+    if (readOnly) return;
     if (!remember.isPending) failure = undefined;
     heldNotRemoved = false;
     attempted = false;
@@ -160,7 +170,7 @@
 
   function submit(event: SubmitEvent): void {
     event.preventDefault();
-    if (remember.isPending) return;
+    if (readOnly || remember.isPending) return;
     // Nothing written saves nothing: the field says what to write, and takes focus.
     if (draft.trim() === '') {
       attempted = true;
@@ -224,7 +234,7 @@
     {/if}
     <div class="ib-memory-add__actions">
       <Button variant="secondary" onclick={() => (open = false)}>{words.dialog.cancel}</Button>
-      <Button type="submit" variant="primary" disabled={remember.isPending}
+      <Button type="submit" variant="primary" mutating disabled={remember.isPending}
         >{failure === undefined ? words.dialog.submit : words.dialog.retry}</Button
       >
     </div>

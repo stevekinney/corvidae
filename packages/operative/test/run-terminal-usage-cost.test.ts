@@ -53,10 +53,8 @@ describe('RunResult terminal usage + costEstimate parity', () => {
   });
 
   it('an aborted run carries accumulated usage and a costEstimate', async () => {
-    // The signal aborts DURING the second generate call. `runStep` checks
-    // `signal.aborted` before accumulating that step's usage, so the abort
-    // result carries only the first step's usage — matching the loop's real
-    // short-circuit order, not a hand-picked total.
+    // The signal aborts DURING the second generate call. That response is discarded for the abort
+    // but was billed all the same (COR-3029, LOOP-1), so the abort result carries both steps' usage.
     const controller = new AbortController();
     let calls = 0;
     const result = await executeLoop({
@@ -66,7 +64,7 @@ describe('RunResult terminal usage + costEstimate parity', () => {
           return usageResponse('partial', { prompt: 200, completion: 20, total: 220 });
         }
         controller.abort('stop now');
-        return usageResponse('unreachable', { prompt: 999, completion: 999, total: 1998 });
+        return usageResponse('discarded', { prompt: 999, completion: 999, total: 1998 });
       },
       toolbox: createTestToolbox([]),
       conversation: new Conversation(),
@@ -75,10 +73,10 @@ describe('RunResult terminal usage + costEstimate parity', () => {
     });
 
     expect(result.finishReason).toBe('aborted');
-    expect(result.usage).toEqual({ prompt: 200, completion: 20, total: 220 });
+    expect(result.usage).toEqual({ prompt: 1199, completion: 1019, total: 2218 });
     expect(result.costEstimate).toBeDefined();
     expect(result.costEstimate!.totalCost).toBeCloseTo(
-      (200 / 1_000_000) * 2.5 + (20 / 1_000_000) * 10,
+      (1199 / 1_000_000) * 2.5 + (1019 / 1_000_000) * 10,
       10,
     );
   });

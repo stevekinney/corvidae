@@ -10,9 +10,12 @@ import { check } from './conformance.test-support.ts';
  * real jobs. A process that leaves the session with `setsid` is out of reach and stays `unknown`.
  */
 
+/** The interactive shell's prompt, which it prints once it is ready for a line. */
+export const PROMPT = '$ ';
+
 /** An interactive shell: it takes the terminal as its own and does job control, as a user's shell does. */
 const INTERACTIVE_SHELL = {
-  ...shellProfile('', [], { TERM: 'xterm', PS1: '$ ' }),
+  ...shellProfile('', [], { TERM: 'xterm', PS1: PROMPT }),
   argumentList: ['-i'],
 };
 
@@ -22,6 +25,11 @@ const backgroundAndStoppedJobs: CaseDefinition = {
   launch: () => ({ profile: INTERACTIVE_SHELL }),
   async run({ rig }) {
     await rig.client.handshake();
+    // Type only once the shell has prompted. Its first prompt otherwise races the first line's
+    // acknowledgement, so one path's story could open with output and the other's with the ack
+    // (`capabilities > output > operation-ack` against `capabilities > operation-ack > output`),
+    // and the parity cell failed with both paths correct.
+    await rig.client.waitForOutput(PROMPT);
     // The typed line is echoed with `$!` and `$$` unexpanded, so only the shell's own output matches.
     rig.client.sendResult(rig.client.endpoint.input('sleep 7919 & echo bg=$! shell=$$\n'));
     await rig.client.waitForOutput(/bg=\d+ shell=\d+/);

@@ -8,7 +8,7 @@
 import { waitUntil } from '@lostgradient/testing/wait-until';
 import { afterEach, describe, expect, test } from 'bun:test';
 
-import type { Fetcher } from '../../lib/bureau-client.ts';
+import type { Fetcher } from '~/src/lib/bureau-client.ts';
 import {
   ChatSessionRegistry,
   openChatSession,

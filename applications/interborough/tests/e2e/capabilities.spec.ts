@@ -9,7 +9,8 @@
  */
 import type { Page } from '@playwright/test';
 
-import { CAPABILITIES_COPY } from '../../src/app/copy/capabilities.ts';
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
+import { CAPABILITIES_COPY } from '~/src/application/copy/capabilities.ts';
 import { readCatalog } from './agent-support.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { expect, test } from './fixtures.ts';
@@ -31,7 +32,7 @@ test.describe('the Tools tab', () => {
   }) => {
     const { tools } = await readCatalog(request);
     expect(tools.length).toBeGreaterThan(0);
-    await page.setViewportSize({ width: 1280, height: 900 });
+    await resizeAndSettle(page, { width: 1280, height: 900 });
     await page.goto('/capabilities');
     await expect(area(page)).toHaveAttribute('data-state', 'ready');
     // The count rule: the list is the catalog's tools plus the lost ones (a failed source's or a
@@ -74,7 +75,7 @@ test.describe('the Tools tab', () => {
     }) => {
       const { tools } = await readCatalog(request);
       const tool = tools[0]!;
-      await page.setViewportSize({ width, height: 900 });
+      await resizeAndSettle(page, { width, height: 900 });
       await page.goto('/capabilities');
       await page.locator(`[data-tool-row="${tool.name}"]`).click();
       const detail = page.getByTestId('tool-detail');
@@ -106,7 +107,7 @@ test.describe('the Tools tab', () => {
 
   test('filters by name and says so when nothing matches', async ({ page, request }) => {
     const { tools } = await readCatalog(request);
-    await page.setViewportSize({ width: 1280, height: 900 });
+    await resizeAndSettle(page, { width: 1280, height: 900 });
     await page.goto('/capabilities');
     await expect(area(page)).toHaveAttribute('data-state', 'ready');
     // The catalog's tools and the lost ones, as the count rule of the first test says.
@@ -128,7 +129,7 @@ test.describe('the Skills tab', () => {
       page,
       checkA11y,
     }) => {
-      await page.setViewportSize({ width, height: 900 });
+      await resizeAndSettle(page, { width, height: 900 });
       await page.goto('/capabilities?tab=skills');
       await expect(area(page)).toHaveAttribute('data-state', 'ready');
       await expect(skillRows(page)).toHaveCount(Object.keys(E2E_SKILLS).length);
@@ -149,7 +150,7 @@ test.describe('the Skills tab', () => {
     page,
     checkA11y,
   }) => {
-    await page.setViewportSize({ width: 1280, height: 900 });
+    await resizeAndSettle(page, { width: 1280, height: 900 });
     await page.goto('/capabilities?tab=skills');
     await page.locator(`[data-skill-row="${E2E_SKILLS.deploy.name}"]`).click();
     const detail = page.getByTestId('skill-detail');
@@ -183,7 +184,7 @@ test.describe('the Skills tab', () => {
   test('opens the skill the address names, and Back from the Skills tab returns to Tools', async ({
     page,
   }) => {
-    await page.setViewportSize({ width: 1280, height: 900 });
+    await resizeAndSettle(page, { width: 1280, height: 900 });
     await page.goto(
       `/capabilities?tab=skills&skill=${encodeURIComponent(skillAddressKey(E2E_SKILLS.summarize))}`,
     );
@@ -198,7 +199,7 @@ test.describe('the Skills tab', () => {
 });
 
 test('G P opens the page, and the sidebar marks it current', async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 800 });
+  await resizeAndSettle(page, { width: 1280, height: 800 });
   await page.goto('/agents');
   await expect(page.getByRole('navigation', { name: 'Views' })).toBeVisible();
   await pressChord(page, 'p');
@@ -222,7 +223,7 @@ test.describe('the Connect tools page', () => {
       test(`keeps card and segmented choices reachable at ${width} pixels (rows 33e, 33s)`, async ({
         page,
       }) => {
-        await page.setViewportSize({ width, height: 900 });
+        await resizeAndSettle(page, { width, height: 900 });
         await page.goto('/capabilities/connect');
 
         const connectForm = form(page);
@@ -268,7 +269,7 @@ test.describe('the Connect tools page', () => {
       page,
       checkA11y,
     }) => {
-      await page.setViewportSize({ width, height: 900 });
+      await resizeAndSettle(page, { width, height: 900 });
       await page.goto('/capabilities/connect');
 
       // Rows 33a to 33d: the title is in the column, and the sections run in order above the footer.
@@ -293,7 +294,7 @@ test.describe('the Connect tools page', () => {
   test('MCP, Command: a one-line command under a warning, with Name and the footer (rows 33o, 33p, 33r)', async ({
     page,
   }) => {
-    await page.setViewportSize({ width: 1280, height: 900 });
+    await resizeAndSettle(page, { width: 1280, height: 900 });
     await page.goto('/capabilities/connect');
     await form(page).getByRole('radio', { name: connect.transport.stdio, exact: true }).click();
     await form(page)
@@ -340,7 +341,7 @@ test.describe('the Connect tools page', () => {
   test('OpenAPI spec: Name and Base URL from the spec, an API key, the read the test makes, and its operations (rows 33t to 33y, 34r)', async ({
     page,
   }) => {
-    await page.setViewportSize({ width: 1280, height: 900 });
+    await resizeAndSettle(page, { width: 1280, height: 900 });
     await page.goto('/capabilities/connect');
 
     await uploadSpec(page, 'payments-openapi.yaml', PAYMENTS_SPEC);
@@ -379,7 +380,7 @@ test.describe('the Connect tools page', () => {
   test('OpenAPI spec: a spec with no operationId, and a file that is not a spec, say what is wrong (rows 34u, 34v)', async ({
     page,
   }) => {
-    await page.setViewportSize({ width: 1280, height: 900 });
+    await resizeAndSettle(page, { width: 1280, height: 900 });
     await page.goto('/capabilities/connect');
 
     await uploadSpec(
@@ -410,7 +411,7 @@ test.describe('the Connect tools page', () => {
   test('leaving: an untouched form leaves at once, and a filled one asks first (row 35b)', async ({
     page,
   }) => {
-    await page.setViewportSize({ width: 1280, height: 900 });
+    await resizeAndSettle(page, { width: 1280, height: 900 });
     await page.goto('/capabilities/connect');
     await form(page).getByRole('button', { name: connect.actions.cancel, exact: true }).click();
     await expect(page).toHaveURL(/\/capabilities\?tab=sources(&source=[^&]+)?$/);
@@ -426,7 +427,7 @@ test.describe('the Connect tools page', () => {
   });
 
   test('Bearer token: a required masked Token under Sign in (row 34q)', async ({ page }) => {
-    await page.setViewportSize({ width: 1280, height: 900 });
+    await resizeAndSettle(page, { width: 1280, height: 900 });
     await page.goto('/capabilities/connect');
     await form(page).getByRole('radio', { name: connect.authentication.bearer }).check();
 

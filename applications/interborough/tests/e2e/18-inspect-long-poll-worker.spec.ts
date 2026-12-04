@@ -6,21 +6,23 @@
  */
 import type { Page } from '@playwright/test';
 
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
+import { assertedViewports } from './asserted-widths.ts';
 import { E2E_LONG_POLL_QUEUE } from './e2e-constants.ts';
 import { expect, test } from './fixtures.ts';
 
-const VIEWPORTS = [
+const VIEWPORTS = assertedViewports([
   { width: 375, height: 812 },
   { width: 768, height: 1024 },
   { width: 1280, height: 800 },
-] as const;
+] as const);
 
 async function openLongPollWorker(page: Page): Promise<void> {
   await page.goto('/health/workers?tab=queues');
   // A row names the worker's queue; the transport is among its technical details, behind Advanced.
   const row = page.locator('[data-worker-row]').filter({ hasText: E2E_LONG_POLL_QUEUE });
   await row.getByRole('link').click();
-  await expect(page.getByRole('heading', { name: 'Session' })).toBeVisible();
+  await expect(session(page).getByRole('heading', { name: 'Session', exact: true })).toBeVisible();
 }
 
 function session(page: Page) {
@@ -83,7 +85,7 @@ for (const theme of ['light', 'dark'] as const) {
       localStorage.setItem('weft-ui-theme', selectedTheme);
     }, theme);
     for (const viewport of VIEWPORTS) {
-      await page.setViewportSize(viewport);
+      await resizeAndSettle(page, viewport);
       await openLongPollWorker(page);
       await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
       const label = `long-poll worker (${theme}, ${viewport.width}px)`;

@@ -7,7 +7,7 @@
 import { faultToJsonRpcError } from '@lostgradient/backchannel/internals';
 import { describe, expect, test } from 'bun:test';
 
-import { API_SCOPES, type ApiScope } from '../lib/api-scopes.ts';
+import { API_SCOPES, type ApiScope } from '~/src/lib/api-scopes.ts';
 import { API_OPERATIONS } from './api-description.ts';
 import { localApiPrincipal, type ApiPrincipal } from './api-routes.ts';
 import {
@@ -60,6 +60,19 @@ describe('bureauScopeRefusal', () => {
           },
         },
       });
+    },
+  );
+
+  test.each(['bureau.agents.definitions.rename', 'bureau.agents.definitions.renameimpact'])(
+    'requires agents:write for %s',
+    async (method) => {
+      const refusal = await bureauScopeRefusal(jsonRpc(call(method)), lacking('agents:write'));
+      expect(await refusal?.json()).toMatchObject({
+        error: { data: { scope: 'agents:write', weftCode: 'Forbidden' } },
+      });
+      expect(
+        await bureauScopeRefusal(jsonRpc(call(method)), lacking('agents:read')),
+      ).toBeUndefined();
     },
   );
 
@@ -117,6 +130,28 @@ describe('bureauScopeRefusal', () => {
     expect(
       await bureauScopeRefusal(jsonRpc(call('bureau.checks.list')), lacking('hooks:write')),
     ).toBeUndefined();
+  });
+
+  test('requires agents:write to upload an agent reference document', async () => {
+    const upload = {
+      ...call('bureau.agents.definitions.addreference', 7),
+      params: {
+        id: 'tool-runner',
+        expectedHash: 'current-hash',
+        name: 'notes.txt',
+        content: 'Reference text',
+      },
+    };
+    const reader: ApiPrincipal = { subject: 'reader', scopes: new Set(['agents:read']) };
+    const refusal = await bureauScopeRefusal(jsonRpc(upload), reader);
+    expect(await refusal?.json()).toMatchObject({
+      id: 7,
+      error: { data: { scope: 'agents:write', weftCode: 'Forbidden', httpStatus: 403 } },
+    });
+    const writer: ApiPrincipal = { subject: 'writer', scopes: new Set(['agents:write']) };
+    const request = jsonRpc(upload);
+    expect(await bureauScopeRefusal(request, writer)).toBeUndefined();
+    expect(request.bodyUsed).toBe(false);
   });
 
   test('sends a method on, unread, to a session holding its scope', async () => {

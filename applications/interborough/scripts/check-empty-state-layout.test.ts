@@ -17,11 +17,12 @@ describe('empty state layout', () => {
     expect(findEmptyStates(`first line\n${source}`)).toHaveLength(1);
   });
 
-  test('accepts the component with its defaults, kind and a class, and unrelated words', () => {
+  test('accepts the component with its defaults, kind, page placement and a class, and unrelated words', () => {
     expect(
       findEmptyStates(
         [
           '<EmptyState kind="filtered" title="x" class="weft-view__empty" onclick={() => { size = 1; }} />',
+          '<EmptyState placement="page" title="x" />',
           '<EmptyState title="x"> {#snippet icon()}<Bot size={28} />{/snippet} </EmptyState>',
           '<p class="ib-empathy">x</p>',
           '<p>{emptyAction.label}</p>',

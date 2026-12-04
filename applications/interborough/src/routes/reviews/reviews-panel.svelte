@@ -18,35 +18,38 @@
 
   import {
     Button,
+    formatCompactAge,
+    formatDateTime,
+    Link,
     ListDetail,
     LoadMore,
-    RelativeTime,
     SelectableRow,
     StatusDot,
     type ApprovalResolution,
     type DataListGroup,
   } from '@lostgradient/cinder';
   import { Check } from '@lucide/svelte';
-  import { getReviewsHost } from '@lostgradient/bureau-client/reviews/svelte';
-  import { useToolApprovalActions } from '@lostgradient/bureau-client/reviews/ui';
-  import type { ApprovalOutcome } from '@lostgradient/bureau-client/reviews/ui';
-  import type { ReviewsOperationTypes } from '@lostgradient/bureau-client/reviews';
+  import { getReviewsHost } from '@lostgradient/bureau-sdk/reviews/svelte';
+  import { useToolApprovalActions } from '@lostgradient/bureau-sdk/reviews/ui';
+  import type { ApprovalOutcome } from '@lostgradient/bureau-sdk/reviews/ui';
+  import type { ReviewsOperationTypes } from '@lostgradient/bureau-sdk/reviews';
 
-  import { REVIEWS_COPY } from '../../app/copy/reviews.ts';
-  import ListPageEmpty from '../../app/list-page-empty.svelte';
-  import type { BureauHumanWait, BureauReview, ListedReview } from '../../lib/bureau-reviews.ts';
+  import { REVIEWS_COPY } from '~/src/application/copy/reviews.ts';
+  import ListPageEmpty from '~/src/application/list-page-empty.svelte';
+  import type { BureauHumanWait, BureauReview, ListedReview } from '~/src/lib/bureau-reviews.ts';
   import {
     calendarDay,
     clockTime,
     dateLine,
     viewerTimeZone,
     zoneLabel,
-  } from '../../lib/format/clock.ts';
-  import { agentLabel } from '../../lib/agent-label.ts';
-  import { useAgentDisplayName } from '../../lib/agent-display-name.svelte.ts';
-  import { routerSelectionLocationFor } from '../../lib/router-selection-location.ts';
-  import type { ScopeGate } from '../../lib/scopes.svelte.ts';
-  import { shortcuts } from '../../lib/shortcuts.ts';
+  } from '~/src/lib/format/clock.ts';
+  import { agentLabel } from '~/src/lib/agent-label.ts';
+  import { useAgentDisplayName } from '~/src/lib/agent-display-name.svelte.ts';
+  import { routerSelectionLocationFor } from '~/src/lib/router-selection-location.ts';
+  import { reviewsNavigation } from '~/src/lib/reviews-navigation.ts';
+  import type { ScopeGate } from '~/src/lib/scopes.svelte.ts';
+  import { shortcuts } from '~/src/lib/shortcuts.ts';
   import ApprovalPane from './approval-pane.svelte';
   import { pickChoice } from './choice-buttons.ts';
   import EngineReviewPane from './engine-review-pane.svelte';
@@ -70,6 +73,17 @@
     readonly decision: 'approve' | 'deny';
   }
 
+  let displayedAt = $state(Date.now());
+
+  onMount(() => {
+    const clock =
+      // poll-reason: clock
+      window.setInterval(() => {
+        displayedAt = Date.now();
+      }, 60_000);
+    return () => window.clearInterval(clock);
+  });
+
   interface ReviewsPanelProps {
     readonly mode: 'waiting' | 'done';
     readonly items: InboxItem[];
@@ -77,6 +91,10 @@
     readonly phase: 'loading' | 'failed' | 'ready';
     /** Another owner-visible waiting item is rendered above this panel. */
     readonly hasSupplementalWaiting?: boolean;
+    /** The existing Done route, when that list has already produced a past decision. */
+    readonly pastDecisionsHref?: string | undefined;
+    /** Routes an ordinary activation of the past-decisions link through the current Reviews navigation. */
+    readonly onSeePastDecisions?: ((event: MouseEvent) => void) | undefined;
     /** Whether a decision or an answer on one of the Bureau's reviews is being sent. */
     readonly resolving: boolean;
     /** Whether a decision on one of the workflow reviews is being sent. */
@@ -115,6 +133,8 @@
     items,
     phase,
     hasSupplementalWaiting = false,
+    pastDecisionsHref,
+    onSeePastDecisions,
     resolving,
     submitting,
     submitGate,
@@ -140,7 +160,7 @@
       : LIST_WIDTH;
 
   const zone = viewerTimeZone();
-  const selection = routerSelectionLocationFor('/reviews');
+  const selection = routerSelectionLocationFor('/reviews', reviewsNavigation());
   let selectedKey = $state<string | null>(null);
   let frameElement = $state<HTMLElement | undefined>();
   let detailElement = $state<HTMLElement | undefined>();
@@ -546,7 +566,15 @@
       kind="done"
       title={REVIEWS_COPY.allCaughtUp}
       description={REVIEWS_COPY.nothingWaiting}
-    />
+    >
+      {#snippet children()}
+        {#if pastDecisionsHref !== undefined}
+          <Link variant="more" href={pastDecisionsHref} onclick={onSeePastDecisions}
+            >{REVIEWS_COPY.pastDecisions}</Link
+          >
+        {/if}
+      {/snippet}
+    </ListPageEmpty>
   {:else}
     <ListPageEmpty
       view="reviews"
@@ -593,48 +621,64 @@
         {/snippet}
         {#snippet list(item, row)}
           <SelectableRow
+            layout="status"
             selected={row.selected}
             selectedState="current"
             onclick={row.open}
             data-review-row={item.key}
             data-kind={item.review.kind}
           >
-            {#snippet title()}<span class="ib-review-row__title">{reviewTitle(item.review)}</span
-              >{/snippet}
-            {#snippet description()}
-              {@const agent = agentOf(item.review)}
-              {@const line = reviewLineTwo(
-                item.review,
-                agent === undefined ? undefined : agentLabel(displayName(agent), undefined),
-              )}
-              <!-- The agent's name takes the ellipsis; the risk follows the time, never a cut name. -->
-              <span class="ib-review-row__kind">
-                <span class="ib-review-row__from"
-                  >{line.kind}{line.from === undefined ? '' : ` ${line.from}`}</span
-                >
-              </span>
-            {/snippet}
-            {#snippet meta()}
+            {#snippet status()}
               {#if mode === 'done'}
-                {@const decidedAt = item.review.resolution?.decidedAt ?? item.review.requestedAt}
                 <StatusDot
                   status={resolutionTone(item.review)}
                   label={resolutionWord(item.review, viewer)}
                 />
+              {:else}
+                <StatusDot word={REVIEWS_COPY.listLabel.waiting} />
+              {/if}
+            {/snippet}
+            {#snippet title()}<span class="ib-review-row__title">{reviewTitle(item.review)}</span
+              >{/snippet}
+            {#snippet description()}
+              {@const agent = agentOf(item.review)}
+              {@const agentName =
+                agent === undefined ? undefined : agentLabel(displayName(agent), undefined)}
+              {@const line = reviewLineTwo(item.review, undefined)}
+              <!-- The agent's name takes the ellipsis; the irreversible consequence stays separate. -->
+              <span class="ib-review-row__kind">
+                <span class="ib-review-row__from"
+                  >{line.kind}{agentName === undefined ? '' : ` ${agentName}`}</span
+                >
+              </span>
+            {/snippet}
+            {#snippet time()}
+              {#if mode === 'done'}
+                {@const decidedAt = item.review.resolution?.decidedAt ?? item.review.requestedAt}
                 <time datetime={new Date(decidedAt).toISOString()}
                   >{clockTime(decidedAt, zone)}</time
                 >
               {:else}
-                {@const risk = reviewLineTwo(item.review, undefined).risk}
-                <!-- "3 min ago, can't be undone" (rows 07c, 07f): on the line of the time, which is
-                   never cut short, so nothing sits between a cut name and the comma. -->
-                <span class="ib-review-row__when"
-                  ><RelativeTime date={item.review.requestedAt} />{#if risk !== undefined}<span
-                      class="ib-review-row__risk"
-                      data-testid="review-row-risk">, {risk}</span
-                    >{/if}</span
+                <time
+                  datetime={new Date(item.review.requestedAt).toISOString()}
+                  title={formatDateTime(item.review.requestedAt, {
+                    now: displayedAt,
+                    timeZone: zone,
+                  })}
+                  >{formatCompactAge(item.review.requestedAt, {
+                    now: displayedAt,
+                    timeZone: zone,
+                  })}</time
                 >
               {/if}
+            {/snippet}
+            {#snippet meta()}
+              {@const risk = reviewLineTwo(item.review, undefined).risk}
+              <span
+                class="ib-review-row__risk"
+                hidden={risk === undefined}
+                data-testid="review-row-risk">{risk === undefined ? '' : `, ${risk}`}</span
+              >
             {/snippet}
           </SelectableRow>
           {#if mode === 'done' && item.key === lastKey && onLoadMore !== undefined}

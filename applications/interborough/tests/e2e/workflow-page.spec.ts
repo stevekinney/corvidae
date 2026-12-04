@@ -12,8 +12,9 @@
 import type { Page } from '@playwright/test';
 import { rm, writeFile } from 'node:fs/promises';
 
-import { TASK_COPY } from '../../src/app/copy/tasks.ts';
-import { WORKFLOW_COPY } from '../../src/app/copy/workflows.ts';
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
+import { TASK_COPY } from '~/src/application/copy/tasks.ts';
+import { WORKFLOW_COPY } from '~/src/application/copy/workflows.ts';
 import { bureau } from './agent-support.ts';
 import { E2E_BUREAU_URL } from './e2e-constants.ts';
 import { expect, test } from './fixtures.ts';
@@ -68,7 +69,7 @@ test.describe('the Overview tab', () => {
         },
         outputSchema: { type: 'object', properties: { summary: { type: 'string' } } },
       });
-      await page.setViewportSize({ width, height: 900 });
+      await resizeAndSettle(page, { width, height: 900 });
       await page.goto(`/workflows/${id}`);
       await expect(area(page)).toHaveAttribute('data-state', 'ready');
       const root = detail(page);
@@ -97,7 +98,7 @@ test.describe('the Overview tab', () => {
       [1280, true],
       [375, false],
     ] as const) {
-      await page.setViewportSize({ width, height: 900 });
+      await resizeAndSettle(page, { width, height: 900 });
       await page.goto(`/workflows/${SEEDED_WORKFLOWS.digest}`);
       await expect(area(page)).toHaveAttribute('data-state', 'ready');
       const input = await detail(page).getByTestId('workflow-input-schema').boundingBox();
@@ -117,7 +118,7 @@ test.describe('the Code tab', () => {
       request,
       checkA11y,
     }) => {
-      await page.setViewportSize({ width, height: 900 });
+      await resizeAndSettle(page, { width, height: 900 });
       await page.goto(`/workflows/${SEEDED_WORKFLOWS.digest}`);
       await expect(area(page)).toHaveAttribute('data-state', 'ready');
       await openTab(detail(page), TABS.code);

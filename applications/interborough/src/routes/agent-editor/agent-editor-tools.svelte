@@ -15,15 +15,15 @@
    */
   import { Button, Select, Table } from '@lostgradient/cinder';
 
-  import { AGENT_EDITOR_COPY, AGENT_PAGE_COPY } from '../../app/copy/agents.ts';
-  import { TOOL_APPROVALS, type ToolApproval } from '../../lib/agent-definitions.ts';
+  import { AGENT_EDITOR_COPY, AGENT_PAGE_COPY } from '~/src/application/copy/agents.ts';
+  import { TOOL_APPROVALS, type ToolApproval } from '~/src/lib/agent-definitions.ts';
   import {
     defaultAsks,
     riskLabel,
     tierOf,
     toolHeading,
     toolSourceChip,
-  } from '../capabilities/capability-presentation.ts';
+  } from '~/src/routes/capabilities/capability-presentation.ts';
   import type { AgentEditorState } from './agent-editor-state.svelte.ts';
 
   interface Props {
@@ -69,9 +69,15 @@
     >
       <Table.Header>
         <Table.Row>
-          <Table.HeaderCell>{copy.newAgent.columns.tool}</Table.HeaderCell>
-          <Table.HeaderCell>{copy.newAgent.columns.risk}</Table.HeaderCell>
-          <Table.HeaderCell>{copy.newAgent.columns.asks}</Table.HeaderCell>
+          <Table.HeaderCell label={copy.newAgent.columns.tool}
+            >{copy.newAgent.columns.tool}</Table.HeaderCell
+          >
+          <Table.HeaderCell label={copy.newAgent.columns.risk}
+            >{copy.newAgent.columns.risk}</Table.HeaderCell
+          >
+          <Table.HeaderCell label={copy.newAgent.columns.asks}
+            >{copy.newAgent.columns.asks}</Table.HeaderCell
+          >
         </Table.Row>
       </Table.Header>
       <Table.Body>

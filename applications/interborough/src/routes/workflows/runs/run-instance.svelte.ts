@@ -10,14 +10,14 @@
  */
 import { createQuery } from '@tanstack/svelte-query';
 
-import type { WorkflowRunHistoryEvent } from '../../../lib/workflow-files.ts';
+import type { WorkflowRunHistoryEvent } from '~/src/lib/workflow-files.ts';
 import {
   getWorkflowFile,
   getWorkflowRevisionSummary,
   getWorkflowRunHistory,
   listWorkflowVersionLabels,
-} from '../../../lib/workflow-files.ts';
-import { isBuiltInWorkflow, workflowTypeName } from '../../../lib/workflow-type-name.ts';
+} from '~/src/lib/workflow-files.ts';
+import { isBuiltInWorkflow, workflowTypeName } from '~/src/lib/workflow-type-name.ts';
 import {
   instanceProgress,
   stepsOfVersion,
@@ -46,7 +46,10 @@ export class RunInstance {
   readonly #file;
   readonly #labels;
 
-  constructor(source: () => RunInstanceSource) {
+  constructor(
+    source: () => RunInstanceSource,
+    options: { readonly loadCurrentFile?: boolean } = {},
+  ) {
     this.#source = source;
     const asked = (): boolean => {
       const read = source();
@@ -86,7 +89,7 @@ export class RunInstance {
         queryKey: ['run-instance', 'file', read.type ?? ''] as const,
         queryFn: ({ signal }: { signal: AbortSignal }) =>
           getWorkflowFile(read.type ?? '', { signal }),
-        enabled: asked(),
+        enabled: options.loadCurrentFile !== false && asked(),
         retry: false,
       };
     });

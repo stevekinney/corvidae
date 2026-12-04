@@ -1,12 +1,14 @@
 {
-  "$schema": "../../../../../internal/component-tooling/src/schemas/component-meta.schema.json",
+  "$schema": "../../../../../packages/component-tooling/src/schemas/component-meta.schema.json",
   "category": "action",
   "status": "stable",
   "purpose": "Primary interactive control for triggering actions or rendering an anchor styled as a button via href.",
   "tags": ["action", "cta"],
   "useWhen": [
     "Triggering a discrete action such as submit, save, or delete.",
-    "Rendering a link that should look and behave like a button by passing href."
+    "Rendering a link that should look and behave like a button by passing href.",
+    "Marking the current item in a set with aria-current.",
+    "Using touchFace to draw the full 44px target on coarse pointers."
   ],
   "avoidWhen": [
     { "reason": "Toggling a binary on or off state — use toggle instead." },

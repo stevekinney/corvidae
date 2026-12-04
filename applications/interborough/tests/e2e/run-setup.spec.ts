@@ -7,10 +7,15 @@
 import type { Page } from '@playwright/test';
 import { rm } from 'node:fs/promises';
 
-import { WORKFLOW_COPY } from '../../src/app/copy/workflows.ts';
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
+import { WORKFLOW_COPY } from '~/src/application/copy/workflows.ts';
 import { bureau } from './agent-support.ts';
-import { captureForDesignReview } from './design-review-capture.ts';
-import { expect, test } from './fixtures.ts';
+import { assertedWidths } from './asserted-widths.ts';
+import {
+  captureForDesignReview,
+  captureForDesignReviewWithPhone,
+} from './design-review-capture.ts';
+import { expect, loggedFailedResponse, test } from './fixtures.ts';
 import { jsonEditor, replaceJsonEditorText } from './json-editor-support.ts';
 import { readBoxes } from './read-boxes.ts';
 import { expectEngineMissesForFileRuns } from './task-support.ts';
@@ -24,7 +29,9 @@ import {
 } from './workflow-support.ts';
 
 const COPY = WORKFLOW_COPY.runSetup;
-const WIDTHS = [375, 1280] as const;
+const SCHEDULE_CLEARED_SINCE =
+  'Cleared for the schedule: a fixed date would re-collect the same changes on every run.';
+const WIDTHS = assertedWidths([375, 1280] as const);
 const SOURCE = 'run-setup.spec.ts';
 const RELEASE_INPUT_PROPERTIES = {
   branch: {
@@ -33,7 +40,26 @@ const RELEASE_INPUT_PROPERTIES = {
     description: 'The branch to release from.',
     examples: ['such as main'],
   },
-  since: { type: 'string', title: 'Since', format: 'date' },
+  since: {
+    type: 'string',
+    title: 'Since',
+    format: 'date',
+    description:
+      'Only include changes merged after this date. Leave empty to start from the last release.',
+  },
+} as const;
+/** The shipped Release notes schema relies on generated field labels rather than schema titles. */
+const TITLELESS_RELEASE_INPUT_PROPERTIES = {
+  branch: {
+    type: 'string',
+    description: 'The branch to release from.',
+  },
+  since: {
+    type: 'string',
+    format: 'date',
+    description:
+      'Only include changes merged after this date. Leave empty to start from the last release.',
+  },
 } as const;
 
 const area = (page: Page) => page.locator('[data-view="workflows"]');
@@ -76,7 +102,11 @@ async function createWaiting(
 }
 
 /** A run setup with the typed fields the board shows, without an automatic trigger in the test. */
-async function createReleaseSetup(request: Parameters<typeof createWorkflowFile>[0], id: string) {
+async function createReleaseSetup(
+  request: Parameters<typeof createWorkflowFile>[0],
+  id: string,
+  properties: Record<string, unknown> = RELEASE_INPUT_PROPERTIES,
+) {
   created.add(id);
   await createWorkflowFile(request, id, {
     title: 'Release notes',
@@ -85,7 +115,7 @@ async function createReleaseSetup(request: Parameters<typeof createWorkflowFile>
     steps: [{ kind: 'await-signal', signal: `${id}-wait` }],
     inputSchema: {
       type: 'object',
-      properties: RELEASE_INPUT_PROPERTIES,
+      properties,
       required: ['branch'],
     },
   });
@@ -128,7 +158,7 @@ test.describe('the run setup page at /workflows/:workflow/run and its queued res
       });
     });
     for (const width of [320, ...WIDTHS]) {
-      await page.setViewportSize({ width, height: 900 });
+      await resizeAndSettle(page, { width, height: 900 });
       await page.goto(`/workflows/${id}/run`);
       await expect(area(page)).toHaveAttribute('data-state', 'ready');
       await expect(
@@ -149,6 +179,18 @@ test.describe('the run setup page at /workflows/:workflow/run and its queued res
         'Runs once, right away, on main since Oct 23.',
       );
       const options = setup(page).getByRole('region', { name: COPY.optionsRegion });
+      const choices = options.getByRole('group', { name: COPY.whenLabel });
+      await expect(choices.getByRole('radio', { name: 'Now', exact: true })).toBeChecked();
+      await expect(
+        choices.getByRole('radio', { name: 'On a schedule', exact: true }),
+      ).not.toBeChecked();
+      await expect(
+        choices.getByText('Starts as soon as you press Start run.', { exact: true }),
+      ).toBeVisible();
+      const since = setup(page).getByLabel(/^Since/);
+      await expect(since).toHaveAttribute('type', 'date');
+      await expect(since).toHaveValue('2026-10-23');
+      await expect(since).toHaveAccessibleDescription(RELEASE_INPUT_PROPERTIES.since.description);
       const timing = options.getByText(COPY.nowDescription, { exact: true });
       await expect(footer(page)).toBeInViewport({ ratio: 1 });
       await timing.scrollIntoViewIfNeeded();
@@ -240,7 +282,7 @@ test.describe('the run setup page at /workflows/:workflow/run and its queued res
         required: ['branch', 'since'],
       },
     });
-    await page.setViewportSize({ width: 1280, height: 900 });
+    await resizeAndSettle(page, { width: 1280, height: 900 });
     await page.goto(`/workflows/${id}/run`);
     await expect(setup(page).getByLabel(/^Branch/)).toHaveValue('main');
     await expect(setup(page).getByLabel(/^Since/)).toHaveValue('2026-10-23');
@@ -305,9 +347,15 @@ test.describe('the run setup page at /workflows/:workflow/run and its queued res
   }) => {
     const id = 'e2e-setup-refused-start';
     await createReleaseSetup(request, id);
+    const startInputs: unknown[] = [];
     await page.route('**/jsonrpc', async (route) => {
-      const body = route.request().postDataJSON() as { id?: unknown; method?: string };
+      const body = route.request().postDataJSON() as {
+        id?: unknown;
+        method?: string;
+        params?: { input?: unknown };
+      };
       if (body.method !== 'bureau.workflows.start') return route.fallback();
+      startInputs.push(body.params?.input);
       await route.fulfill({
         json: {
           jsonrpc: '2.0',
@@ -321,13 +369,20 @@ test.describe('the run setup page at /workflows/:workflow/run and its queued res
     await setup(page)
       .getByLabel(/^Branch/)
       .fill('main');
-    await setup(page)
-      .getByLabel(/^Since/)
-      .fill('2026-10-23');
+    const since = setup(page).getByLabel(/^Since/);
+    await since.fill('2026-10-23');
+    const calendarIcon = setup(page).locator('.cinder-input-group__date-icon svg');
+    const { iconBox } = await readBoxes(page, { iconBox: calendarIcon });
+    await page.mouse.click(iconBox.x + iconBox.width / 2, iconBox.y + iconBox.height / 2);
+    const openPicker = setup(page).locator('input[type="date"]:open');
+    await expect(openPicker).toHaveCount(1);
+    await page.keyboard.press('Escape');
+    await expect(openPicker).toHaveCount(0);
     await footer(page).getByRole('button', { name: COPY.startAction }).click();
     const failure = setup(page).getByTestId('run-setup-failure');
     await expect(failure).toContainText(COPY.startFailed);
     await expect(failure).toContainText(COPY.nothingStarted);
+    expect(startInputs).toEqual([{ branch: 'main', since: '2026-10-23' }]);
     await expect(setup(page).getByLabel(/^Branch/)).toHaveValue('main');
     await expect(setup(page).getByLabel(/^Since/)).toHaveValue('2026-10-23');
     await expect(footer(page).getByTestId('run-setup-summary')).toHaveText(
@@ -441,7 +496,7 @@ test.describe('the run setup page at /workflows/:workflow/run and its queued res
         })
         .toEqual({ max: 4, running: 4 });
       await createReleaseSetup(request, id);
-      await page.setViewportSize({ width: 1280, height: 900 });
+      await resizeAndSettle(page, { width: 1280, height: 900 });
       await page.goto(`/workflows/${id}/run`);
       await setup(page)
         .getByLabel(/^Branch/)
@@ -677,6 +732,91 @@ test.describe('reaching the page', () => {
 });
 
 test.describe('on a schedule at /workflows/:workflow/run', () => {
+  test('57p: clears Release notes’ optional fixed date before creating a schedule', async ({
+    page,
+    request,
+    pageErrors,
+  }) => {
+    const id = 'e2e-setup-schedule-clears-since';
+    await createReleaseSetup(request, id, TITLELESS_RELEASE_INPUT_PROPERTIES);
+    await page.goto(`/workflows/${id}/run`);
+    await expect(area(page)).toHaveAttribute('data-state', 'ready');
+    await setup(page)
+      .getByLabel(/^Branch/)
+      .fill('main');
+    const since = setup(page).getByLabel(/^Since/);
+    await since.fill('2026-10-23');
+    await setup(page).getByRole('radio', { name: COPY.schedule, exact: true }).click();
+
+    await expect(since).toHaveValue('');
+    // Chromium supplies the empty date control's visible mm/dd/yyyy affordance; the value is the
+    // durable assertion because native date controls do not expose that affordance as an attribute.
+    await expect(since).toHaveAttribute('type', 'date');
+    const scheduleDateDescription = `${TITLELESS_RELEASE_INPUT_PROPERTIES.since.description} ${SCHEDULE_CLEARED_SINCE}`;
+    await expect(since).toHaveAccessibleDescription(scheduleDateDescription);
+    await expect(setup(page).getByText(scheduleDateDescription, { exact: true })).toBeVisible();
+    await captureForDesignReviewWithPhone(page, {
+      route: '/workflows/:workflow/run',
+      state: '57p-on-a-schedule-cleared-since',
+      source: SOURCE,
+      ready: async (current) => {
+        const currentSetup = setup(current);
+        const currentSince = currentSetup.getByLabel(/^Since/);
+        const explanation = currentSetup.getByText(scheduleDateDescription, { exact: true });
+        await expect(currentSince).toHaveValue('');
+        await explanation.scrollIntoViewIfNeeded();
+        await expect(explanation).toBeInViewport({ ratio: 1 });
+        await expect(
+          footer(current).getByRole('button', { name: COPY.scheduleAction }),
+        ).toBeInViewport({
+          ratio: 1,
+        });
+      },
+    });
+    const scheduleResponse = page.waitForResponse(
+      (response) =>
+        response.url().endsWith('/v1/schedules') && response.request().method() === 'POST',
+    );
+    // The E2E console engine only registers its static fixture workflows; a Bureau-created file is
+    // readable by this page but not schedulable by that separate engine. Keep this one expected 400
+    // narrow and assert the request itself, rather than pretending a schedule was saved.
+    pageErrors.expect({
+      pattern: loggedFailedResponse(400, /\/v1\/schedules/),
+      reason: 'the E2E fixture engine has no registration for the Bureau-created workflow file',
+    });
+    await footer(page).getByRole('button', { name: COPY.scheduleAction }).click();
+    const response = await scheduleResponse;
+    const payload = response.request().postDataJSON() as Record<string, unknown>;
+    const observed = {
+      type: payload['type'],
+      input: payload['input'],
+      cronExpression: payload['cronExpression'],
+      timeZone: payload['timeZone'],
+      description: payload['description'],
+      overlap: payload['overlap'],
+      backfill: payload['backfill'],
+    };
+    const responseText = await response.text();
+    expect(
+      response.status(),
+      `schedule response: ${responseText}; request: ${JSON.stringify(observed)}`,
+    ).toBe(400);
+    expect(observed).toMatchObject({
+      type: id,
+      input: { branch: 'main' },
+      cronExpression: '0 9 * * *',
+      description: 'Release notes',
+      overlap: 'skip',
+      backfill: false,
+    });
+    expect(observed.input).toEqual({ branch: 'main' });
+    expect(JSON.parse(responseText)).toEqual({
+      error: `No workflow registered with name "${id}"`,
+      retryable: false,
+    });
+    await expect(setup(page).getByTestId('run-setup-failure')).toContainText(COPY.scheduleFailed);
+  });
+
   test('S67: gives the named start text when the caller cannot create schedules', async ({
     page,
   }) => {

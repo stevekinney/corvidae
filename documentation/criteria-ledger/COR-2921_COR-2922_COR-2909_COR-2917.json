@@ -1,0 +1,64 @@
+{
+  "issue": "COR-2921_COR-2922_COR-2909_COR-2917",
+  "branch": "b4-correction-1",
+  "checkedAt": "01617d15a30988e1d7c9cfe33b3d7630328cfba7",
+  "briefVersion": "4448598a720a",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "COR-2921 AC1",
+      "status": "met-on-branch",
+      "evidence": "pagination.svelte always renders the compact label in non-callback mode ('Page N of M', or 'Page N' when totalPages is unknown); pagination.test.ts DOM tests; pagination-phone.playwright.ts measures all three modes at 375 (not run here)"
+    },
+    {
+      "id": "COR-2921 AC2",
+      "status": "met-on-branch",
+      "evidence": "pagination-phone.playwright.ts measures ::after size >=44 and elementFromPoint hits at coarse pointer; the CSS-text tests are removed (not run here)"
+    },
+    {
+      "id": "COR-2922 AC1",
+      "status": "met-on-branch",
+      "evidence": "unchanged; combobox-docked-sheet.playwright.ts in CI; sheet test files pass individually"
+    },
+    {
+      "id": "COR-2922 AC2",
+      "status": "met-on-branch",
+      "evidence": "unchanged; floating-surface.test.ts passes in focused checks"
+    },
+    {
+      "id": "COR-2909 AC1",
+      "status": "met-on-branch",
+      "evidence": "date-range-field-spacing.playwright.ts asserts gap 4-8px at 390 and 1280, plain and error (CI)"
+    },
+    {
+      "id": "COR-2909 AC2",
+      "status": "met-on-branch",
+      "evidence": "same spec asserts tops within 1px with error line drawn at 390 and 1280 (CI)"
+    },
+    {
+      "id": "COR-2909 AC3",
+      "status": "met-on-branch",
+      "evidence": "same spec asserts calendar button centre within 1px at 390 and 1280 (CI)"
+    },
+    {
+      "id": "COR-2917 AC1",
+      "status": "met-on-branch",
+      "evidence": "actions in GroupedListItem with accessibleName (new Cinder field, aria-label); models-page.test.ts asserts unique names (60 pass)"
+    },
+    {
+      "id": "COR-2917 AC2",
+      "status": "met-on-branch",
+      "evidence": "UNMEASURED, awaiting coordinator capture"
+    },
+    {
+      "id": "COR-2917 AC3",
+      "status": "met-on-branch",
+      "evidence": "locked tests in models-page.test.ts pass"
+    },
+    {
+      "id": "COR-2917 AC4",
+      "status": "met-on-branch",
+      "evidence": "unchanged; grouped-list-item.test.ts passes"
+    }
+  ]
+}

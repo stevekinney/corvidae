@@ -5,8 +5,8 @@
 //
 // It runs no test gate, changes no working tree and never merges the default branch into the branch.
 // The worker ran its focused checks before pushing; the text guards (`bun run lint:guards`) run here
-// on the exact tree that is pushed, in a temporary worktree, and GitHub Actions' full suite on every
-// push to `main` is the backstop (AGENTS.md "Gate on local checks").
+// on the exact tree that is pushed, in a temporary worktree, and GitHub Actions' nightly full suite
+// on `main` is the backstop (AGENTS.md "Gate on local checks").
 //
 // The steps run in order and stop at the first failure, which is named:
 //   1. head       fetch `origin/<default>` and the branch; `origin/<branch>` must be exactly the head
@@ -39,7 +39,14 @@
 //                 code untested, and a change that adds nothing must not be held for it);
 //   5. merge      `git push origin <commit>:refs/heads/<default>`, where the commit is ONE squash
 //                 commit, `git commit-tree <tree> -p <base> -F <message file>`. A rejected push (the
-//                 default branch moved after the fetch) changes nothing; run it again;
+//                 default branch moved after the fetch) merges nothing: a fresh read that does not
+//                 find the commit on the default branch records it `provider-refused`, and a
+//                 relaunch attempts the same request again on the new base. A push whose response
+//                 was lost stays pending, and the relaunch confirms it if it landed, never pushing
+//                 it twice. A push that outlived its deadline is read back with `ls-remote`: the
+//                 candidate there is a landing; anything else (the old ref, another SHA, a failed
+//                 read) records `pending-unreconciled`, pushes nothing more, and the next run reads
+//                 `ls-remote` before it pushes (COR-2929);
 //   6. delete     the remote branch is deleted. A failure leaves `merged` true;
 //   7. usage      optional spend record, as `merge-gate.ts` appends it, with the column that holds a
 //                 pull request number there holding `branch:<name>` here.
@@ -68,11 +75,13 @@ import {
 } from './delivery-verification.ts';
 import { readExecutionSnapshot } from './execution-state.ts';
 import { fetchWithRetry } from './fetch-retry.ts';
+import { reconcileUnknownPush } from './land-queue.ts';
 import { validateLandingEvidence } from './landing-evidence.ts';
 import { mainCiComparisonWarning, mainCiHealth, mainCiWarning } from './main-ci.ts';
 import { withMergeLock } from './merge-gate.ts';
 import { acceptMovedMain, describeConflicts, mergeHeadOnto } from './moved-base.ts';
 import { defaultRunner, UsageError, type Runner } from './process-runner.ts';
+import { remoteGit } from './remote-git.ts';
 import { loadRepositoryConfig } from './repository-config.ts';
 import { revertCheck, RevertCheckError } from './revert-check.ts';
 import {
@@ -152,6 +161,20 @@ function guardsDetail(result: GuardsResult): string {
   return `${first.guard} failed on the merged tree: ${first.output}${others}`;
 }
 
+/**
+ * Fetches the default branch and reads whether `commit` is on it: `landed`, `absent` (Git's
+ * `--is-ancestor` exit 1), or `unread` when the fetch or the read failed in any other way.
+ */
+function landedOnDefault(
+  git: (...args: string[]) => ReturnType<Runner>,
+  defaultBranch: string,
+  commit: string,
+): 'landed' | 'absent' | 'unread' {
+  if (git('fetch', 'origin', defaultBranch).code !== 0) return 'unread';
+  const ancestry = git('merge-base', '--is-ancestor', commit, `origin/${defaultBranch}`).code;
+  return ancestry === 0 ? 'landed' : ancestry === 1 ? 'absent' : 'unread';
+}
+
 /** A branch name that is safe as a Git ref and cannot be read as an option. */
 const SAFE_BRANCH = /^[A-Za-z0-9][A-Za-z0-9._/-]*$/;
 
@@ -208,7 +231,7 @@ async function directMergeCore(
     failedStep: null,
     detail: null,
   };
-  const git = (...args: string[]) => runner(['git', ...args], { cwd: options.worktree });
+  const git = remoteGit(runner, options.worktree);
   const fail = (step: string, detail: string): DirectMergeReport => {
     report.failedStep = step;
     report.detail = detail;
@@ -313,7 +336,7 @@ async function directMergeCore(
   if (ciEvidenceProblem !== undefined) return fail('verification', ciEvidenceProblem);
   const landingProblem = await validateLandingEvidence(
     verification,
-    { route: 'branch', defaultBranch, integrationTree: tree },
+    { route: 'branch', defaultBranch, integrationTree: tree, incomingBase: base },
     {
       runner,
       ...(partial.verification?.ciProvider === undefined
@@ -375,12 +398,84 @@ async function directMergeCore(
     partial.verification,
   );
 
-  const pushed = git('push', 'origin', `${commit}:refs/heads/${defaultBranch}`);
-  if (pushed.code !== 0)
+  let pushed = git('push', 'origin', `${commit}:refs/heads/${defaultBranch}`);
+  // A push that outlived its deadline has an unknown outcome: read the remote's own answer with
+  // `ls-remote` before anything else is written, and treat a prepared commit already on the
+  // default branch as the success it was (COR-2929).
+  if (pushed.timedOut === true) {
+    const read = reconcileUnknownPush(runner, {
+      remote: 'origin',
+      ref: `refs/heads/${defaultBranch}`,
+      commit,
+      cwd: options.worktree,
+    });
+    if (read.state === 'landed') pushed = { code: 0, stdout: '', stderr: '' };
+    else {
+      // The ended client's push may still land server-side, so a read that does not show the
+      // candidate proves nothing: no refusal is recorded and nothing else is pushed. The record
+      // stays `unknown`, and the next run reads `ls-remote` before it pushes.
+      await recordDeliveryMergeObservation(
+        verification,
+        {
+          route: 'branch',
+          branch: options.branch,
+          reviewedHead: options.head,
+          base: attested.base,
+          integrationTree: attested.tree,
+          ...landed,
+          mergeCommit: commit,
+          state: 'pending-unreconciled',
+        },
+        'unknown',
+        partial.verification,
+      );
+      const seen =
+        read.state === 'absent'
+          ? read.sha === null
+            ? `origin/${defaultBranch} showed no ref`
+            : `origin/${defaultBranch} showed ${read.sha}`
+          : `origin/${defaultBranch} could not be read`;
+      return fail(
+        'merge',
+        `git push origin ${commit.slice(0, 12)}:refs/heads/${defaultBranch} timed out; ${seen} and the prepared commit is ${commit}. The push may still land, so no refusal was recorded and nothing more was pushed; the next run must reconcile first (it reads ls-remote before it pushes).`,
+      );
+    }
+  }
+  if (pushed.code !== 0) {
+    const pushFailure = `git push origin ${commit.slice(0, 12)}:refs/heads/${defaultBranch} did not confirm success (exit ${pushed.code}): ${firstLine(pushed.stderr)}.`;
+    // `main` only moves forward, so a prepared commit absent from a fresh read never landed: the
+    // provider refused it (usually because `main` moved after the fetch). Recording that makes a
+    // relaunch an ordinary fresh attempt; a commit that did land is left pending for the relaunch
+    // to confirm, never to push again.
+    if (landedOnDefault(git, defaultBranch, commit) === 'absent') {
+      await recordDeliveryMergeObservation(
+        verification,
+        {
+          route: 'branch',
+          branch: options.branch,
+          reviewedHead: options.head,
+          base: attested.base,
+          integrationTree: attested.tree,
+          ...landed,
+          mergeCommit: commit,
+          state: 'provider-refused',
+        },
+        'unresolved',
+        partial.verification,
+      );
+      const moved = git('rev-parse', `origin/${defaultBranch}`).stdout.trim() !== base;
+      return fail(
+        'merge',
+        moved
+          ? `${pushFailure} origin/${defaultBranch} moved and does not hold the prepared commit, so nothing was merged; relaunch the delivery to merge onto the new base.`
+          : `${pushFailure} origin/${defaultBranch} did not move and does not hold the prepared commit, so nothing was merged; remove the cause of the refusal before relaunching.`,
+      );
+    }
     return fail(
       'merge',
-      `git push origin ${commit.slice(0, 12)}:refs/heads/${defaultBranch} did not confirm success (exit ${pushed.code}): ${firstLine(pushed.stderr)}. Delivery must inspect this prepared commit before any further action.`,
+      `${pushFailure} Its outcome is unread; relaunch the delivery, which confirms the prepared commit if it landed and attempts again only if it did not.`,
     );
+  }
   report.merged = true;
   report.mergeCommit = commit;
 
@@ -492,7 +587,7 @@ async function recoverDirectMerge(
     };
   const receipt = operation.observed;
   const runner = partial.runner ?? defaultRunner;
-  const git = (...args: string[]) => runner(['git', ...args], { cwd: options.worktree });
+  const git = remoteGit(runner, options.worktree);
   const config = loadRepositoryConfig(options.configPath);
   const report: DirectMergeReport = {
     branch: options.branch,
@@ -503,21 +598,61 @@ async function recoverDirectMerge(
     failedStep: null,
     detail: null,
   };
-  const fetched = git('fetch', 'origin', config.defaultBranch);
   const commit = receipt.mergeCommit;
+  const unconfirmed = (detail: string): DirectMergeReport => ({
+    ...report,
+    failedStep: 'recovery',
+    detail,
+  });
+  if (commit === undefined)
+    return unconfirmed(
+      'the original direct merge names no prepared commit; it will not be attempted again.',
+    );
+  // A push that timed out and was never reconciled is read with `ls-remote` before anything else,
+  // and before any push; a read that fails settles nothing and leaves the record as it was.
   if (
-    commit === undefined ||
-    fetched.code !== 0 ||
-    git('merge-base', '--is-ancestor', commit, `origin/${config.defaultBranch}`).code !== 0 ||
+    receipt.state === 'pending-unreconciled' &&
+    reconcileUnknownPush(runner, {
+      remote: 'origin',
+      ref: `refs/heads/${config.defaultBranch}`,
+      commit,
+      cwd: options.worktree,
+    }).state === 'unread'
+  )
+    return unconfirmed(
+      `could not read origin/${config.defaultBranch} with ls-remote to reconcile the timed-out push of ${commit}; nothing changed and nothing was pushed, run the delivery again.`,
+    );
+  const onDefault = landedOnDefault(git, config.defaultBranch, commit);
+  if (onDefault === 'unread')
+    return unconfirmed(
+      `could not read origin/${config.defaultBranch} to settle the original direct merge; nothing changed, run the delivery again.`,
+    );
+  // `main` only moves forward: a pending or refused attempt whose commit is not on it never landed.
+  // Record the refusal on the same operation, then let the core attempt the same request afresh,
+  // with all of its checks, on the current base. A confirmed merge never falls through.
+  if (
+    onDefault === 'absent' &&
+    operation.outcome !== 'observed' &&
+    receipt.state !== 'confirmed-merge'
+  ) {
+    if (receipt.state === 'pending-provider-outcome' || receipt.state === 'pending-unreconciled')
+      await recordDeliveryMergeObservation(
+        verification,
+        { ...receipt, state: 'provider-refused' },
+        'unresolved',
+        partial.verification,
+      );
+    return undefined;
+  }
+  if (
+    onDefault !== 'landed' ||
     git('rev-parse', `${commit}^`).stdout.trim() !== (receipt.landedBase ?? receipt.base) ||
     git('rev-parse', `${commit}^{tree}`).stdout.trim() !==
       (receipt.landedTree ?? receipt.integrationTree)
   )
-    return {
-      ...report,
-      failedStep: 'recovery',
-      detail: 'the original direct merge remains unconfirmed; it will not be attempted again.',
-    };
+    return unconfirmed(
+      'the original direct merge remains unconfirmed; it will not be attempted again.',
+    );
   report.merged = true;
   await recordDeliveryMergeObservation(
     verification,

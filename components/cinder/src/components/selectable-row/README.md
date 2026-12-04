@@ -2,11 +2,15 @@
 
 Full-width row with a native button or link primary action and independent trailing controls.
 
+The row and its primary action are at least 44px tall on touch, including a condensed row with only a title.
+
 Use `SelectableRow` when activating the main row body opens or selects an item while Rename, menu, or external-link controls need their own Tab stops. The primary action contains the leading, title, description, and metadata regions; `trailingActions` renders beside it rather than inside it, so the resulting HTML never nests interactive elements.
 
 Trailing actions are always visible. `SelectableRow` never hides them until the row is hovered or focused, because a touch screen cannot hover and a keyboard user should not have to find the row first. When a row has more actions than fit beside its text, keep one visible control, such as a `Dropdown` with a `⋯` trigger, rather than revealing the actions on hover.
 
 Choose `ActionRow` when the entire row is one button and its trailing content is non-interactive. Choose `StackedListItem` when the row is static and only its title needs to link.
+
+Pass the `meta` snippet unconditionally. When it renders no text or elements, it takes no room. An empty element such as `<span></span>` still occupies the slot.
 
 ## Usage
 
@@ -65,6 +69,7 @@ Choose `ActionRow` when the entire row is one button and its trailing content is
 | `currentValue` | `"page"` \| `"step"` \| `"location"` \| `"date"` \| `"time"` \| `"true"` | no | `"true"` | `aria-current` value emitted for a selected link or a selected button using `selectedState="current"`. |
 | `density` | `"comfortable"` \| `"condensed"` | no | `"comfortable"` | Density token surfaced as `data-cinder-density`. |
 | `href` | `string` | no | — | Destination that renders the primary action as a native anchor. |
+| `layout` | `"default"` \| `"status"` | no | `"default"` | Visual arrangement of the primary content. `status` uses a compact two-line status-first grid. |
 | `rel` | `string` \| `null` | no | — | `rel` forwarded to the primary anchor and de-duplicated case-insensitively; `noopener noreferrer` is merged when `target="_blank"`. |
 | `selected` | `boolean` | no | `false` | Whether the primary action represents the selected or current row. |
 | `selectedState` | `"pressed"` \| `"current"` | no | `"pressed"` | Accessible state mapping for selected button rows. Links always use `aria-current`. |
@@ -74,7 +79,9 @@ Choose `ActionRow` when the entire row is one button and its trailing content is
 | `leading` | `(opaque)` | no | — | Leading visual such as an icon, avatar, marker, or status dot. Not expressible in JSON Schema; see the component types for the signature. |
 | `meta` | `(opaque)` | no | — | Tertiary metadata such as a timestamp, status, or compact badge. Not expressible in JSON Schema; see the component types for the signature. |
 | `onclick` | `(opaque)` | no | — | Called when the native primary button activates. Optional for submit and reset buttons. Not expressible in JSON Schema; see the component types for the signature. |
+| `status` | `(opaque)` | no | — | Status content in the fixed leading column of a `layout="status"` row. Not expressible in JSON Schema; see the component types for the signature. |
 | `target` | `(opaque)` | no | — | Browsing context for the primary anchor. `_blank` merges `noopener noreferrer` into `rel`. Not expressible in JSON Schema; see the component types for the signature. |
+| `time` | `(opaque)` | no | — | Timestamp or other short trailing text on the first line of a `layout="status"` row. Not expressible in JSON Schema; see the component types for the signature. |
 | `title` | `(opaque)` | yes | — | Primary row label. Required. Not expressible in JSON Schema; see the component types for the signature. |
 | `trailingActions` | `(opaque)` | no | — | Independent controls rendered as siblings after the primary action. Not expressible in JSON Schema; see the component types for the signature. |
 

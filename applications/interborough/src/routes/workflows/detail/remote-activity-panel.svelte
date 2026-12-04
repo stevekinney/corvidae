@@ -15,12 +15,15 @@
   import { createQuery } from '@tanstack/svelte-query';
   import Lock from '@lucide/svelte/icons/lock';
 
-  import { faultTitle, faultTreatment, treatmentErrorStateAdvice } from '../../../lib/faults.ts';
-  import { queryKeys } from '../../../lib/query.ts';
-  import { router } from '../../../lib/router.svelte.ts';
-  import { isForbidden, scopeReason } from '../../../lib/scopes.svelte.ts';
-  import { taskLedgerDeepLink } from '../../workers/provenance-filters.ts';
-  import { MalformedTaskLedgerError, parseTaskLedgerDetail } from '../../workers/workers-data.ts';
+  import { faultTitle, faultTreatment, treatmentErrorStateAdvice } from '~/src/lib/faults.ts';
+  import { queryKeys } from '~/src/lib/query.ts';
+  import { router } from '~/src/lib/router.svelte.ts';
+  import { isForbidden, scopeReason } from '~/src/lib/scopes.svelte.ts';
+  import { taskLedgerDeepLink } from '~/src/routes/workers/provenance-filters.ts';
+  import {
+    MalformedTaskLedgerError,
+    parseTaskLedgerDetail,
+  } from '~/src/routes/workers/workers-data.ts';
   import { remoteTaskFields, remoteTaskState } from './remote-task-view.ts';
 
   interface RemoteActivityPanelProps {
@@ -97,14 +100,7 @@
       variant="two-column"
       items={fields.map((field) => ({ term: field.term, definition: field.value }))}
     />
-    <a
-      class="weft-remote-task__link"
-      href={router.href(ledgerPath)}
-      onclick={(event) => {
-        event.preventDefault();
-        router.navigate(ledgerPath);
-      }}>Open the task ledger record</a
-    >
+    <a class="weft-remote-task__link" href={router.href(ledgerPath)}>Open the task ledger record</a>
   {/if}
 </section>
 

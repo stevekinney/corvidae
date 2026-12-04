@@ -14,25 +14,25 @@
   import { createQuery, useQueryClient } from '@tanstack/svelte-query';
   import { onDestroy, untrack } from 'svelte';
 
-  import { MODELS_COPY } from '../../../app/copy/models.ts';
-  import { RETRY_LABEL } from '../../../app/copy/views.ts';
-  import { SETTINGS_COPY } from '../../../app/copy/settings.ts';
-  import { HostRestartFlow } from '../../../app/restart/host-restart-flow.svelte.ts';
-  import { dismissToast, showToast } from '../../../app/toast-host.svelte';
+  import { MODELS_COPY } from '~/src/application/copy/models.ts';
+  import { RETRY_LABEL } from '~/src/application/copy/views.ts';
+  import { SETTINGS_COPY } from '~/src/application/copy/settings.ts';
+  import { HostRestartFlow } from '~/src/application/restart/host-restart-flow.svelte.ts';
+  import { dismissToast, showToast } from '~/src/application/toast-host.svelte';
   import {
     getSettings,
     updateSettings,
     type SettingKeyState,
     type SettingsSchema,
     type SettingsSnapshot,
-  } from '../../../lib/bureau-settings.ts';
-  import { getProviders, HostProviderError } from '../../../lib/host-providers.ts';
-  import { returnPathOf } from '../../../lib/provider-return.ts';
-  import { queryKeys } from '../../../lib/query.ts';
-  import { router } from '../../../lib/router.svelte.ts';
+  } from '~/src/lib/bureau-settings.ts';
+  import { getProviders, HostProviderError } from '~/src/lib/host-providers.ts';
+  import { returnPathOf } from '~/src/lib/provider-return.ts';
+  import { queryKeys } from '~/src/lib/query.ts';
+  import { router } from '~/src/lib/router.svelte.ts';
   import { policyOf } from '../model-policy-edit.ts';
   import { controlFor, inSection, MODEL_POLICY_KEY, type Control } from '../settings-controls.ts';
-  import { formSchemaOf, numbersCommitted } from '../settings-form-schema.ts';
+  import { numbersCommitted } from '../settings-form-schema.ts';
   import { SettingsAutosave } from '../settings-autosave.svelte.ts';
   import { SettingsForm } from '../settings-form.svelte.ts';
   import SettingsRestartNotice from '../settings-restart-notice.svelte';
@@ -78,15 +78,6 @@
     : null;
   const connected = $derived(providers.data?.providers.some((entry) => entry.connected) === true);
 
-  function goBack(event: MouseEvent): void {
-    if (returnPath === null) return;
-    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) {
-      return;
-    }
-    event.preventDefault();
-    router.navigate(returnPath);
-  }
-
   /** The provider whose Connect or Manage dialog is open. */
   let connecting = $state<string | null>(null);
 
@@ -121,13 +112,13 @@
   async function validate(key: string, value: unknown): Promise<string | undefined> {
     const node = schema[key];
     if (node === undefined) return undefined;
-    const result = await validateSchemaFormValue(formSchemaOf(key, node), value);
+    const result = await validateSchemaFormValue(node, value);
     return result.valid ? undefined : (result.issues[0]?.message ?? SETTINGS_COPY.invalidValue);
   }
 
   function committed(key: string, value: unknown): boolean {
     const node = schema[key];
-    return node === undefined || numbersCommitted(formSchemaOf(key, node), value);
+    return node === undefined || numbersCommitted(node, value);
   }
 
   const form = new SettingsForm(controls, (key) => stateOf(key).locked, validate, committed);
@@ -220,7 +211,6 @@
         variant={connected ? 'primary' : 'secondary'}
         size="sm"
         href={router.href(returnPath)}
-        onclick={goBack}
         label={MODELS_COPY.returnNotice.action}
       />
     </Alert>

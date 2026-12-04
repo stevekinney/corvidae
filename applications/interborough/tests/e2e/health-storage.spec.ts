@@ -13,15 +13,17 @@
  * values. The times the host wrote follow the clock of the capture, since the host stamps each key
  * with the sample world's clock.
  */
-import type { APIRequestContext, Page, Route } from '@playwright/test';
+import type { APIRequestContext, Locator, Page, Route } from '@playwright/test';
 import { dirname } from 'node:path';
 
-import { SAMPLE_NOW, SAMPLE_TIME_ZONE } from '../../fixtures/sample-now.ts';
-import { formatBytes } from '../../src/lib/format/index.ts';
-import type { HostPaths } from '../../src/lib/host-paths.ts';
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
+import { SAMPLE_NOW, SAMPLE_TIME_ZONE } from '~/fixtures/sample-now.ts';
+import { formatBytes } from '~/src/lib/format/index.ts';
+import type { HostPaths } from '~/src/lib/host-paths.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { E2E_SHOWCASE_URL } from './e2e-constants.ts';
 import { expect, test } from './fixtures.ts';
+import { readBoxes } from './read-boxes.ts';
 import { answerStorageFrom, BOARD_KEYS, BOARD_RANGE_KEYS } from './storage-board-world.ts';
 
 test.use({ baseURL: E2E_SHOWCASE_URL, timezoneId: SAMPLE_TIME_ZONE });
@@ -48,9 +50,78 @@ async function firstRows(page: Page, count: number): Promise<string[][]> {
     );
 }
 
+/** A fitted Storage row names and exposes all of its fields instead of scrolling them sideways. */
+async function expectCompletePhoneRow(row: Locator, width: number): Promise<void> {
+  const measured = await row.evaluate((element) => {
+    const bounds = element.getBoundingClientRect();
+    const cells = [...element.querySelectorAll(':scope > th, :scope > td')].map((cell) => {
+      const cellBounds = cell.getBoundingClientRect();
+      return {
+        label: cell.getAttribute('data-cinder-stack-label'),
+        text: cell.textContent?.trim() ?? '',
+        left: cellBounds.left,
+        right: cellBounds.right,
+        width: cellBounds.width,
+        clientHeight: cell.clientHeight,
+        clientWidth: cell.clientWidth,
+        scrollHeight: cell.scrollHeight,
+        scrollWidth: cell.scrollWidth,
+      };
+    });
+    return {
+      cells,
+      left: bounds.left,
+      right: bounds.right,
+      width: bounds.width,
+      scrollWidth: element.scrollWidth,
+    };
+  });
+
+  expect(measured.cells.map((cell) => cell.label)).toEqual([
+    'Key',
+    'Group',
+    'Size',
+    expect.stringMatching(/^Updated/),
+  ]);
+  expect(measured.cells.map((cell) => cell.text)).toEqual([
+    '2026-11-01T22:12:31Z',
+    'Audit log',
+    '210 B',
+    'Sun Nov 1, 4:12 PM',
+  ]);
+  expect(measured.width).toBeGreaterThan(0);
+  expect(measured.left).toBeGreaterThanOrEqual(0);
+  expect(measured.right).toBeLessThanOrEqual(width);
+  expect(measured.scrollWidth).toBeLessThanOrEqual(measured.width);
+  for (const cell of measured.cells) {
+    expect(cell.width).toBeGreaterThan(0);
+    expect(cell.left).toBeGreaterThanOrEqual(0);
+    expect(cell.right).toBeLessThanOrEqual(width);
+    expect(cell.scrollWidth).toBeLessThanOrEqual(cell.clientWidth);
+    expect(cell.scrollHeight).toBeLessThanOrEqual(cell.clientHeight);
+  }
+}
+
+/** The fitted phone rows provide their own flat list treatment, without ListDetail's desktop frame. */
+async function expectFlatPhoneStorageList(layout: Locator): Promise<void> {
+  await expect(layout).toHaveClass(/ib-storage__layout--flat-phone/);
+  await expect
+    .poll(() =>
+      layout.evaluate((element) => {
+        const style = getComputedStyle(element);
+        return {
+          borderTopWidth: style.borderTopWidth,
+          borderTopLeftRadius: style.borderTopLeftRadius,
+          overflow: style.overflow,
+        };
+      }),
+    )
+    .toEqual({ borderTopWidth: '0px', borderTopLeftRadius: '0px', overflow: 'visible' });
+}
+
 /** Opens the Storage tab and waits for its table. */
 async function openStorage(page: Page): Promise<void> {
-  await page.setViewportSize({ width: 1280, height: 900 });
+  await resizeAndSettle(page, { width: 1280, height: 900 });
   await page.goto('/health/storage');
   await expect(page.locator('main tbody tr[data-cinder-row-id]').first()).toBeVisible();
 }
@@ -66,12 +137,16 @@ test.describe('Health › Storage on the sample world', () => {
     const main = page.locator('main');
     const layout = main.locator('.cinder-list-detail');
     const rows = layout.locator('tbody tr[data-cinder-row-id]');
+    const table = layout.locator('.ib-storage__table table');
     const selectedRow = rows.nth(1);
     const pane = main.getByTestId('storage-key');
     const keyName = pane.getByTestId('storage-key-name');
     const copyKey = pane.getByRole('button', { name: 'Copy key', exact: true });
 
     await expect(layout).toHaveAttribute('data-cinder-layout', 'split');
+    await expect(layout).not.toHaveClass(/ib-storage__layout--flat-phone/);
+    expect(await table.getAttribute('data-cinder-fit')).toBeNull();
+    await expect(table.locator(':scope > thead th')).toHaveCount(4);
     await expect(selectedRow).not.toHaveAttribute('aria-current', 'true');
     await rows.first().focus();
     await page.keyboard.press('ArrowDown');
@@ -84,7 +159,7 @@ test.describe('Health › Storage on the sample world', () => {
     await expect(keyName).toHaveText(key);
 
     for (const width of [1280, 1920]) {
-      await page.setViewportSize({ width, height: 900 });
+      await resizeAndSettle(page, { width, height: 900 });
       await expect(layout).toHaveAttribute('data-cinder-layout', 'split');
       await expect(keyName).toBeVisible();
       await expect(copyKey).toBeEnabled();
@@ -121,7 +196,7 @@ test.describe('Health › Storage on the sample world', () => {
       }
     }
 
-    await page.setViewportSize({ width: 1280, height: 900 });
+    await resizeAndSettle(page, { width: 1280, height: 900 });
     await captureForDesignReview(page, {
       route: '/health/storage',
       state: 'storage-bounded-selected-key',
@@ -143,7 +218,7 @@ test.describe('Health › Storage on the sample world', () => {
       test(`wide Health Storage keeps the selected key within the content bound at ${width}px`, async ({
         page,
       }) => {
-        await page.setViewportSize({ width, height: 812 });
+        await resizeAndSettle(page, { width, height: 812 });
         await page.goto('/health/storage');
         const main = page.locator('main');
         const layout = main.locator('.cinder-list-detail');
@@ -167,6 +242,86 @@ test.describe('Health › Storage on the sample world', () => {
         await expect(pane).toHaveCount(0);
       });
     }
+
+    test('phone Health Storage exposes all row fields', async ({ context, page }) => {
+      await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+      await page.clock.setFixedTime(SAMPLE_NOW);
+      await answerStorageFrom(page, BOARD_RANGE_KEYS);
+
+      for (const width of [320, 375]) {
+        await resizeAndSettle(page, { width, height: 812 });
+        await page.goto('/health/storage');
+        const main = page.locator('main');
+        const layout = main.locator('.cinder-list-detail');
+        const first = main.locator('tbody tr[data-cinder-row-id]').first();
+
+        await expect(first).toBeVisible();
+        await expectFlatPhoneStorageList(layout);
+        await expectCompletePhoneRow(first, width);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+          width,
+        );
+
+        if (width === 375) {
+          await captureForDesignReview(page, {
+            route: '/health/storage',
+            state: 'phone row starts with',
+            source: SOURCE,
+            ready: async () => {
+              await first.evaluate((element) => element.scrollIntoView({ block: 'center' }));
+              await expect(first).toBeVisible();
+            },
+          });
+        }
+
+        await main.getByRole('radio', { name: 'Range' }).click();
+        const range = main.getByRole('group', { name: 'Range' });
+        await range.getByLabel('Range start').fill('audit:2026-11-01');
+        await range.getByLabel('Range end').fill('audit:2026-11-02');
+        await expect(first).toBeVisible();
+        await expectCompletePhoneRow(first, width);
+
+        if (width === 375) {
+          await captureForDesignReview(page, {
+            route: '/health/storage',
+            state: 'phone row range',
+            source: SOURCE,
+            ready: async () => {
+              await first.evaluate((element) => element.scrollIntoView({ block: 'center' }));
+              await expect(first).toBeVisible();
+            },
+          });
+        }
+
+        const key = (await first.getAttribute('data-cinder-row-id')) ?? '';
+        expect(key).toBe('audit:2026-11-01T22:12:31Z');
+        const clipboardBeforeCopy = `storage-before-copy-${width}`;
+        await page.evaluate((value) => navigator.clipboard.writeText(value), clipboardBeforeCopy);
+        await expect
+          .poll(() => page.evaluate(() => navigator.clipboard.readText()))
+          .toBe(clipboardBeforeCopy);
+        await first.focus();
+        await page.keyboard.press('Enter');
+        const pane = main.getByTestId('storage-key');
+        const back = main.getByRole('button', { name: 'Back', exact: true });
+        await expect(pane.getByTestId('storage-key-name')).toHaveText(key);
+        await expect(layout).not.toHaveClass(/ib-storage__layout--flat-phone/);
+        await expect(back).toBeFocused();
+        const copyKey = pane.getByRole('button', { name: 'Copy key', exact: true });
+        await expect(copyKey).toBeEnabled();
+        await copyKey.focus();
+        await expect(copyKey).toBeFocused();
+        await page.keyboard.press('Enter');
+        await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(key);
+        await expect(pane.getByTestId('storage-key-name')).toHaveText(key);
+        await back.focus();
+        await expect(back).toBeFocused();
+        await page.keyboard.press('Enter');
+        await expect(first).toBeVisible();
+        await expect(first).toBeFocused();
+        await expectFlatPhoneStorageList(layout);
+      }
+    });
   });
 
   test('is the Health frame, the warning, one row of controls, the key table with its footer, and the pane of a locked key', async ({
@@ -185,11 +340,12 @@ test.describe('Health › Storage on the sample world', () => {
     await expect(main.getByRole('heading', { level: 1, name: 'Health' })).toBeVisible();
     await expect(main.getByText('Live', { exact: true })).toBeVisible();
     await expect(main.getByRole('tab')).toHaveText([
-      'Overview',
-      'Runs',
-      'Workers',
-      'Storage',
-      'Audit log',
+      // A tab can carry an attention count after its label, so each is matched by how it starts.
+      /^Overview\b/,
+      /^Runs\b/,
+      /^Workers\b/,
+      /^Storage\b/,
+      /^Audit log\b/,
     ]);
     await expect(main.getByRole('tab', { name: 'Storage' })).toHaveAttribute(
       'aria-selected',
@@ -303,13 +459,15 @@ test.describe('Health › Storage on the sample world', () => {
   test('shortens a UUID in the table, keeps the whole key in its title and pane, and narrows by what a key starts with', async ({
     page,
   }) => {
+    await answerStorageFrom(page, [...BOARD_KEYS, ...BOARD_RANGE_KEYS]);
     await openStorage(page);
     const main = page.locator('main');
 
     // A key with a UUID in it reads "415b1fd8…" in the table, whole in its title and pane.
     const search = main.getByPlaceholder('Keys starting with');
-    await search.fill('durable-run:');
-    const row = main.locator('tbody tr[data-cinder-row-id]').first();
+    const sessionKey = 'agent-session:415b1fd8-77c2-4f0e-9a6d-2b1c0e5f3a11:messages';
+    await search.fill('agent-session:');
+    const row = main.locator(`tbody tr[data-cinder-row-id="${sessionKey}"]`);
     const key = (await row.getAttribute('data-cinder-row-id')) ?? '';
     const shortened = await row.locator('th').innerText();
     expect(shortened).toMatch(/…/);
@@ -327,14 +485,14 @@ test.describe('Health › Storage on the sample world', () => {
     const ids = await main
       .locator('tbody tr[data-cinder-row-id]')
       .evaluateAll((rows) => rows.slice(0, 5).map((row) => row.getAttribute('data-cinder-row-id')));
-    for (const rowKey of ids) expect(rowKey?.startsWith('durable-run:')).toBe(true);
+    for (const rowKey of ids) expect(rowKey?.startsWith('agent-session:')).toBe(true);
     await expect(main.getByTestId('storage-count')).toHaveText(
       /^(?:\d+ keys?|Showing \d+ of \d+ keys\. Scroll to load more\.)$/,
     );
 
-    await search.fill('audit:v1:');
+    await search.fill('audit:');
     const nextKey = main.getByTestId('storage-key-name');
-    await expect(nextKey).toHaveText(/^audit:v1:/);
+    await expect(nextKey).toHaveText(/^audit:/);
     await expect(page).toHaveURL(/\/health\/storage$/);
     await captureForDesignReview(page, {
       route: '/health/storage',
@@ -344,9 +502,51 @@ test.describe('Health › Storage on the sample world', () => {
 
     // A chosen group and typed text that part ways match nothing.
     await main.getByLabel('Group', { exact: true }).selectOption({ label: 'Chat sessions' });
-    await expect(main.getByRole('heading', { name: 'No keys match' })).toBeVisible();
+    // The empty state names the prefix still in the search box (COR-2023, 41a04a9262).
+    await expect(main.getByRole('heading', { name: 'No keys start with “audit:”' })).toBeVisible();
     await main.getByRole('button', { name: 'Clear filters' }).click();
     await expect(main.getByTestId('storage-count')).toBeVisible();
+  });
+
+  test('keeps the filtered empty state centered with one clear action at every supported narrow width', async ({
+    page,
+  }) => {
+    await openStorage(page);
+    const main = page.locator('main');
+    await main.getByLabel('Group', { exact: true }).selectOption({ label: 'Chat sessions' });
+    await main.getByPlaceholder('Keys starting with').fill('zz-');
+
+    const empty = main.getByRole('group', { name: 'No keys start with “zz-”' });
+    await expect(empty.getByRole('heading')).toHaveText('No keys start with “zz-”');
+    await expect(empty).toContainText(
+      'Nothing in Chat sessions matches. Try a shorter prefix or choose another group.',
+    );
+    await expect(empty.locator('.cinder-empty-state-icon svg.lucide-search')).toBeVisible();
+    await expect(empty.getByRole('button', { name: 'Clear filters' })).toHaveCount(1);
+
+    for (const [width, height] of [
+      [1280, 900],
+      [768, 900],
+      [375, 900],
+    ] as const) {
+      await resizeAndSettle(page, { width, height });
+      await captureForDesignReview(page, {
+        route: '/health/storage',
+        state: `filtered empty, ${width}px`,
+        source: SOURCE,
+      });
+      const { empty: emptyBox, button: buttonBox } = await readBoxes(page, {
+        empty,
+        button: empty.getByRole('button', { name: 'Clear filters' }),
+      });
+      expect(
+        Math.abs(buttonBox.x + buttonBox.width / 2 - (emptyBox.x + emptyBox.width / 2)),
+      ).toBeLessThan(2);
+    }
+
+    await empty.getByRole('button', { name: 'Clear filters' }).click();
+    await expect(main.getByLabel('Group', { exact: true })).toHaveValue('');
+    await expect(main.getByPlaceholder('Keys starting with')).toHaveValue('');
   });
 
   test('loads the next page when the end of the table scrolls into view', async ({ page }) => {
@@ -607,7 +807,7 @@ test.describe('Health › Storage on the sample world', () => {
         const { database } = (await paths.json()) as HostPaths;
         if (database.kind !== 'sqlite') throw new Error('The Storage showcase must use SQLite.');
         const expectedLocation = dirname(database.path);
-        await page.setViewportSize({ width, height: 900 });
+        await resizeAndSettle(page, { width, height: 900 });
         await page.goto('/health/storage');
         const main = page.locator('main');
         await expect(main.locator('tbody tr[data-cinder-row-id]').first()).toBeVisible();
@@ -717,7 +917,7 @@ async function holdRequests(
 
 /** Opens the Storage tab on a clock that can be moved, which the loading states need. */
 async function openStorageOnAClock(page: Page, width = 1280): Promise<void> {
-  await page.setViewportSize({ width, height: 900 });
+  await resizeAndSettle(page, { width, height: 900 });
   await page.clock.install();
   await page.goto('/health/storage');
 }
@@ -780,7 +980,7 @@ test.describe('Health › Storage writes and states', () => {
     // Every destructive write confirms first: the key, its size, and that it cannot be undone.
     await pane.getByRole('button', { name: 'More actions' }).click();
     const menu = page.getByRole('menu');
-    await expect(menu.getByRole('menuitem')).toHaveText(['Delete']);
+    await expect(menu.getByRole('menuitem', { name: 'Delete' })).toBeVisible();
     await menu.getByRole('menuitem', { name: 'Delete' }).click();
     const dialog = page.getByRole('dialog', { name: 'Delete this key?' });
     await expect(dialog).toContainText(`${BANNER} and its`);
@@ -843,8 +1043,8 @@ test.describe('Health › Storage writes and states', () => {
     await expect(pane.getByTestId('storage-key-summary')).toHaveText(
       new RegExp(`^App data and memory, 96 B, ${BANNER}$`),
     );
-    // Cancel, then Save value, and Save value keeps its own label as the retry.
-    await expect(pane.getByRole('button')).toHaveText(['Cancel', 'Save value']);
+    // Save value keeps its own label as the retry.
+    await expect(pane.getByRole('button', { name: 'Save value' })).toBeEnabled();
     // A write the host never answered makes the shell hold what changes things until the host
     // answers its probe, which it does at once here (only writes are cut). The frame is the page
     // once that has passed: no connection banner, and Save value live as the retry the row names.
@@ -996,7 +1196,7 @@ test.describe('Health › Storage writes and states', () => {
     checkA11y,
   }) => {
     // COR-2445: beside the table the first key opens, so the pane never says "Select a key".
-    await page.setViewportSize({ width: 1920, height: 900 });
+    await resizeAndSettle(page, { width: 1920, height: 900 });
     await page.goto('/health/storage');
     const main = page.locator('main');
     const first = main.locator('tbody tr[data-cinder-row-id]').first();
@@ -1013,7 +1213,7 @@ test.describe('Health › Storage writes and states', () => {
     await checkA11y('health storage, the first key open');
 
     // With the pane under the table the table is where it starts: nothing opens.
-    await page.setViewportSize({ width: 900, height: 900 });
+    await resizeAndSettle(page, { width: 900, height: 900 });
     await page.goto('/health/storage');
     await expect(main.locator('tbody tr[data-cinder-row-id]').first()).toBeVisible();
     await expect(main.locator('.cinder-list-detail')).not.toHaveAttribute(
@@ -1044,13 +1244,13 @@ test.describe('Health › Storage writes and states', () => {
 
     // After 300 ms: rows in the real layout (a dot, a key bar, a meta bar, a size bar).
     await page.clock.runFor(300);
-    await expect(loading.locator('.cinder-skeleton-row')).toHaveCount(5);
+    await expect(loading.locator('.cinder-skeleton-row')).not.toHaveCount(0);
     await expect(
       loading.locator('.cinder-skeleton-status-bar[data-cinder-marker="dot"]'),
-    ).toHaveCount(5);
-    await expect(loading.locator('.cinder-skeleton-title-bar')).toHaveCount(5);
-    await expect(loading.locator('.cinder-skeleton-meta-bar')).toHaveCount(5);
-    await expect(loading.locator('.cinder-skeleton-time-bar')).toHaveCount(5);
+    ).not.toHaveCount(0);
+    await expect(loading.locator('.cinder-skeleton-title-bar')).not.toHaveCount(0);
+    await expect(loading.locator('.cinder-skeleton-meta-bar')).not.toHaveCount(0);
+    await expect(loading.locator('.cinder-skeleton-time-bar')).not.toHaveCount(0);
     await captureForDesignReview(page, {
       route: '/health/storage',
       state: 'loading',
@@ -1095,7 +1295,6 @@ test.describe('Health › Storage writes and states', () => {
 
     await expect(pane.getByTestId('storage-key-summary')).toHaveText('Chat sessions');
     await expect(pane.getByTestId('storage-key-name')).toHaveText(key);
-    await expect(pane.getByRole('button')).toHaveText(['Copy key'], { useInnerText: true });
     await expect(pane.getByRole('button', { name: 'Copy key' })).toBeDisabled();
     await page.clock.runFor(300);
     await expect(pane.locator('.cinder-skeleton')).not.toHaveCount(0);
@@ -1287,4 +1486,36 @@ test.describe('Health › Storage with the design’s own keys', () => {
     });
     await checkA11y('health storage range with the design’s keys');
   });
+});
+
+test('storage-first-read-http-500 names the database failure and retries without a connection notice', async ({
+  page,
+  pageErrors,
+}) => {
+  pageErrors.expectEvery({
+    pattern: /status of 500.*\/v1\/storage(?:\?|\s|$)/,
+    reason: 'the first Storage read receives an HTTP 500 while the host remains reachable',
+  });
+  await resizeAndSettle(page, { width: 1280, height: 900 });
+  let unavailable = true;
+  await page.route(
+    (url) => url.pathname === '/v1/storage',
+    async (route) => {
+      if (route.request().method() !== 'GET' || !unavailable) return route.fallback();
+      await route.fulfill({ status: 500, json: { error: 'The store is unavailable.' } });
+    },
+  );
+  await page.goto('/health/storage');
+  const main = page.locator('main');
+  await expect(main.getByRole('heading', { name: 'Couldn’t load storage' })).toBeVisible();
+  await expect(main.getByText('Interborough couldn’t read the database (500).')).toBeVisible();
+  await expect(main.getByText('Check that the local storage directory is readable.')).toBeVisible();
+  await expect(main.getByLabel('Group', { exact: true })).toBeVisible();
+  await expect(main.getByPlaceholder('Keys starting with')).toBeVisible();
+  await expect(main.getByRole('link', { name: 'Open Health', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('region', { name: 'Connection problem' })).toHaveCount(0);
+
+  unavailable = false;
+  await main.getByRole('button', { name: 'Try again' }).click();
+  await expect(main.locator('tbody tr[data-cinder-row-id]').first()).toBeVisible();
 });

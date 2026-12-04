@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ComponentProps } from 'svelte';
 
+import { declarationsFor } from '@lostgradient/component-tooling/test/css.ts';
 import { requiredInstance, setupHappyDom } from '@lostgradient/testing';
 
 // setupHappyDom() MUST run before any `@testing-library/svelte` import. testing-library
@@ -718,7 +719,7 @@ describe('Toggle — standalone and label position', () => {
 });
 
 // happy-dom cannot measure layout, so the rendered sizes are asserted in
-// `scripts/browser-fixtures/tests/toggle-size.playwright.ts`. These cases read the stylesheet and
+// `testing/browser-fixtures/tests/toggle-size.playwright.ts`. These cases read the stylesheet and
 // assert only the values that hold whatever mechanism draws the track inside the hit area.
 describe('Toggle — size contract in the stylesheet (COR-1552)', () => {
   const css = readFileSync(join(import.meta.dirname, 'toggle.css'), 'utf8');
@@ -768,13 +769,18 @@ describe('Toggle — size contract in the stylesheet (COR-1552)', () => {
     );
     expect(css).toMatch(/padding-inline-start:\s*var\(--_cinder-toggle-pad-inline-start\);/);
     expect(css).toMatch(/padding-inline-end:\s*var\(--_cinder-toggle-pad-inline-end\);/);
-    expect(css).toMatch(
-      /inset-inline-start:\s*calc\(var\(--_cinder-toggle-pad-inline-start\) \+ 0\.125rem\);/,
-    );
+    expect(css).toMatch(/left:\s*calc\(var\(--_cinder-toggle-pad-inline-start\) \+ 0\.125rem\);/);
   });
 });
 
 describe('Toggle description placement', () => {
+  test('leaves one small spacing step between the label and its stacked description', () => {
+    const css = readFileSync(join(import.meta.dirname, 'toggle.css'), 'utf8');
+    expect(declarationsFor(css, '.cinder-toggle-field__text').get('gap')).toBe(
+      'var(--cinder-space-1)',
+    );
+  });
+
   test('stacks a description under the label, with the switch beside both, when it is `below`', () => {
     const { container } = render(Toggle, {
       props: {

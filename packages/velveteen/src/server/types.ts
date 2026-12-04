@@ -84,7 +84,23 @@ export type ServerRegistry = RuntimeRegistry & {
     options: { props: RootProps },
   ): { body: string; head: string };
 };
-export type FetchHandler = (request: Request) => Response | Promise<Response>;
+/** How a request reached a mounted handler. */
+export type FetchArrival = {
+  /**
+   * `true` when the request arrived on one of the mount's declared root paths with its public URL
+   * unchanged; `false` when it arrived under the mount's application-relative path with the prefix
+   * stripped.
+   */
+  root: boolean;
+};
+/**
+ * Serves a request for a mount. The optional second argument says how the request arrived, so one
+ * service shared between a mount and root paths can tell the two apart. A handler may ignore it.
+ */
+export type FetchHandler = (
+  request: Request,
+  arrival?: FetchArrival,
+) => Response | Promise<Response>;
 /** A host-owned source for the public assets named in a production manifest. */
 export type AssetSource = {
   get(
@@ -106,20 +122,22 @@ export type FetchServiceGroup = {
   start: (this: void, basePath: string) => FetchService | Promise<FetchService>;
 };
 export type ApplicationOptions = {
-  mounts?: Readonly<
-    Record<
-      string,
-      (() => FetchService | Promise<FetchService>) | FetchServiceGroup
-    >
-  >;
+  mounts?:
+    | Readonly<
+        Record<
+          string,
+          (() => FetchService | Promise<FetchService>) | FetchServiceGroup
+        >
+      >
+    | undefined;
   prerendering?: boolean;
   remotes?: RemoteDefinitions;
   remoteForms?: RemoteForms;
   generation: ProductionGeneration;
-  registry?: ServerRegistry;
+  registry?: ServerRegistry | undefined;
   assets?: AssetSource;
-  hooks?: ServerHooks;
-  template?: string;
+  hooks?: ServerHooks | undefined;
+  template?: string | undefined;
   platform?: unknown;
   getClientAddress?: (request: Request) => string;
   filterSerializedResponseHeaders?: (name: string, value: string) => boolean;

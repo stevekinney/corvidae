@@ -12,17 +12,26 @@ type Transaction = {
 };
 type Session = { subjectId: string; workspaceId: string; expires: number; consentBinding: string };
 
+/** Why a verified sign-in produced no session: no account for the identity, or no membership. */
+export type SignInRefusal = 'account' | 'membership';
+
 export type BrowserSignInOptions = {
   publicOrigin: string;
   storage: Storage;
   workspaceId: string;
   cookieName: string;
-  provider: Promise<client.Configuration> | (() => Promise<client.Configuration>);
+  provider: Promise<client.Configuration> | (() => Promise<client.Configuration>) | GithubProvider;
   resolveAccount: (identity: Identity) => Promise<string | null>;
   resolveMembership: (identity: {
     subjectId: string;
     workspaceId: string;
   }) => Promise<Membership | null>;
+  /**
+   * Builds the response for an identity that `resolveAccount` or `resolveMembership` refused.
+   * The transaction cookie is cleared on the result and no session is created. Every other
+   * failure keeps the generic 400.
+   */
+  onRefused?: (request: Request, reason: SignInRefusal) => Response | Promise<Response>;
 };
 
 /** Discover a trusted OIDC issuer and require ID token signature verification. */
@@ -47,6 +56,73 @@ export function oidc(options: {
         ...(fetch === undefined ? {} : { [client.customFetch]: fetch }),
       },
     );
+}
+
+const githubBrand = Symbol('github');
+const githubIssuer = 'https://github.com';
+const githubUserUrl = 'https://api.github.com/user';
+const githubUserAgent = 'lostgradient-credentials';
+
+/** A GitHub OAuth app registration, created by `github()`. */
+export type GithubProvider = {
+  readonly [githubBrand]: {
+    clientId: string;
+    clientSecret: string;
+    fetch: client.CustomFetch | undefined;
+  };
+};
+
+/**
+ * Sign in with a GitHub OAuth app. GitHub issues no ID token, so the account is the numeric user
+ * ID from `GET /user`, reported with the issuer `https://github.com`. Email is never read.
+ */
+export function github(options: {
+  clientId: string;
+  clientSecret: string;
+  fetch?: client.CustomFetch;
+}): GithubProvider {
+  return {
+    [githubBrand]: {
+      clientId: options.clientId,
+      clientSecret: options.clientSecret,
+      fetch: options.fetch,
+    },
+  };
+}
+
+const isGithub = (provider: BrowserSignInOptions['provider']): provider is GithubProvider =>
+  typeof provider === 'object' && provider !== null && githubBrand in provider;
+
+function githubConfiguration(registration: GithubProvider[typeof githubBrand]) {
+  const configuration = new client.Configuration(
+    {
+      issuer: githubIssuer,
+      authorization_endpoint: 'https://github.com/login/oauth/authorize',
+      token_endpoint: 'https://github.com/login/oauth/access_token',
+    },
+    registration.clientId,
+    { client_secret: registration.clientSecret },
+    client.ClientSecretPost(registration.clientSecret),
+  );
+  if (registration.fetch) configuration[client.customFetch] = registration.fetch;
+  return configuration;
+}
+
+async function githubIdentity(configuration: client.Configuration, accessToken: string) {
+  const response = await client.fetchProtectedResource(
+    configuration,
+    accessToken,
+    new URL(githubUserUrl),
+    'GET',
+    null,
+    new Headers({ accept: 'application/vnd.github+json', 'user-agent': githubUserAgent }),
+  );
+  if (!response.ok) throw new Error('Invalid identity');
+  const user = (await response.json()) as { id?: unknown } | null;
+  const id = user?.id;
+  if (typeof id !== 'number' || !Number.isSafeInteger(id) || id <= 0)
+    throw new Error('Invalid identity');
+  return { issuer: githubIssuer, subject: String(id) };
 }
 
 const encoder = new TextEncoder();
@@ -86,12 +162,17 @@ export function createBrowserSignIn(options: BrowserSignInOptions) {
   if (!options.storage.capabilities().conditionalBatch || !options.storage.conditionalBatch)
     throw new TypeError('Atomic conditional storage is required');
   const secure = origin.protocol === 'https:';
+  const githubRegistration = isGithub(options.provider) ? options.provider[githubBrand] : undefined;
   let configuredProvider: Promise<client.Configuration> | undefined;
   const provider = () =>
     (configuredProvider ??= Promise.resolve(
-      typeof options.provider === 'function' ? options.provider() : options.provider,
+      githubRegistration
+        ? githubConfiguration(githubRegistration)
+        : typeof options.provider === 'function'
+          ? options.provider()
+          : (options.provider as Promise<client.Configuration>),
     ).then((configuration) => {
-      client.enableNonRepudiationChecks(configuration);
+      if (!githubRegistration) client.enableNonRepudiationChecks(configuration);
       return configuration;
     }));
   const prefix = `browser-sign-in:${options.cookieName}:`;
@@ -170,14 +251,25 @@ export function createBrowserSignIn(options: BrowserSignInOptions) {
     const configuration = await provider();
     const url = client.buildAuthorizationUrl(configuration, {
       redirect_uri: new URL('/auth/callback', origin).href,
-      scope: 'openid',
       response_type: 'code',
       state,
-      nonce,
+      ...(githubRegistration ? {} : { scope: 'openid', nonce }),
       code_challenge: await client.calculatePKCECodeChallenge(verifier),
       code_challenge_method: 'S256',
     });
     return redirect(url.href, [header(transactionCookie(state), binding, 600, secure)]);
+  }
+
+  async function refuse(request: Request, state: string, reason: SignInRefusal) {
+    if (!options.onRefused) throw new Error('No membership');
+    const custom = await options.onRefused(request, reason);
+    const headers = new Headers(custom.headers);
+    headers.append('set-cookie', header(transactionCookie(state), '', 0, secure));
+    return new Response(custom.body, {
+      status: custom.status,
+      statusText: custom.statusText,
+      headers,
+    });
   }
 
   async function callback(request: Request) {
@@ -206,23 +298,33 @@ export function createBrowserSignIn(options: BrowserSignInOptions) {
       const configuration = await provider();
       const result = await client.authorizationCodeGrant(configuration, url, {
         expectedState: state,
-        expectedNonce: transaction.nonce,
         pkceCodeVerifier: transaction.verifier,
+        ...(githubRegistration ? {} : { expectedNonce: transaction.nonce }),
       });
-      const claims = result.claims();
-      if (
-        !claims ||
-        typeof claims.sub !== 'string' ||
-        !claims.sub ||
-        typeof claims.iss !== 'string'
-      )
-        throw new Error('Invalid identity');
-      const subjectId = await options.resolveAccount({ issuer: claims.iss, subject: claims.sub });
-      const membership =
-        subjectId &&
-        (await options.resolveMembership({ subjectId, workspaceId: options.workspaceId }));
-      if (!subjectId || !membership || membership.workspaceId !== options.workspaceId)
-        throw new Error('No membership');
+      let identity: Identity;
+      if (githubRegistration) {
+        if (typeof result.access_token !== 'string' || !result.access_token)
+          throw new Error('Invalid identity');
+        identity = await githubIdentity(configuration, result.access_token);
+      } else {
+        const claims = result.claims();
+        if (
+          !claims ||
+          typeof claims.sub !== 'string' ||
+          !claims.sub ||
+          typeof claims.iss !== 'string'
+        )
+          throw new Error('Invalid identity');
+        identity = { issuer: claims.iss, subject: claims.sub };
+      }
+      const subjectId = await options.resolveAccount(identity);
+      if (!subjectId) return await refuse(request, state, 'account');
+      const membership = await options.resolveMembership({
+        subjectId,
+        workspaceId: options.workspaceId,
+      });
+      if (!membership || membership.workspaceId !== options.workspaceId)
+        return await refuse(request, state, 'membership');
       const credential = token();
       const session: Session = {
         subjectId,
@@ -281,13 +383,21 @@ export function createBrowserSignIn(options: BrowserSignInOptions) {
       const resolved = await resolveSession(request);
       return resolved?.session.consentBinding ?? null;
     },
-    oauthIdentity: (
+    oauthIdentity: <Principal extends { delegableScopes: string[] }>(
       store: { usesStorage(storage: Storage): boolean },
       principalForGrant: (identity: {
         subject: string;
         tenant: string;
-      }) => Promise<{ delegableScopes: string[] } | null>,
+      }) => Promise<Principal | null>,
+      identityOptions: {
+        /**
+         * The tenant of the session that belongs to `account`, the account `resolveAccount`
+         * returned. Without it, every session's tenant is the configured `workspaceId`.
+         */
+        tenantFor?: (account: string) => string | Promise<string>;
+      } = {},
     ) => {
+      const tenantFor = identityOptions.tenantFor;
       if (!options.storage.capabilities().conditionalBatchDeadline)
         throw new TypeError('Browser consent requires transaction deadline support');
       if (!store.usesStorage(options.storage))
@@ -302,7 +412,9 @@ export function createBrowserSignIn(options: BrowserSignInOptions) {
           if (!resolved) return null;
           return {
             subject: resolved.session.subjectId,
-            tenant: resolved.session.workspaceId,
+            tenant: tenantFor
+              ? await tenantFor(resolved.session.subjectId)
+              : resolved.session.workspaceId,
             binding: resolved.session.consentBinding,
             sessionCondition: {
               key: resolved.key,

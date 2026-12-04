@@ -30,13 +30,13 @@ afterEach(() => {
   nodes = [];
 });
 
-/** The 320 by 640 layout: transcript 52 to 487, the rail row 123 to 175 and the card 180 to 425. */
+/** The 320 by 640 layout: transcript 52 to 487, the step's row 123 to 175 and the card 180 to 425. */
 function layout(): { transcript: HTMLElement; card: HTMLElement } {
   const transcript = document.createElement('div');
   const message = document.createElement('article');
   message.setAttribute('data-message-id', 'm1');
   const label = document.createElement('button');
-  label.className = 'cinder-tool-call-rail__row';
+  label.className = 'chat-tool-call-row';
   const card = document.createElement('div');
   message.append(label, card);
   transcript.append(message);
@@ -164,5 +164,53 @@ describe('placing the approval again when the header grows', () => {
     setHeader(transcript, 59);
     // The line moved up to 123; the row stands at 123 already, so nothing moves.
     expect(approvalPlacementShift(transcript, card)).toBe(0);
+  });
+});
+
+describe('createApprovalPlacement, holding the transcript', () => {
+  test('holds the transcript from its first placement until the person scrolls it', () => {
+    const transcript = document.createElement('div');
+    document.body.append(transcript);
+    const said: string[] = [];
+    const placement = createApprovalPlacement(
+      () => {},
+      () => {
+        said.push('hold');
+        return () => said.push('let go');
+      },
+    );
+    placement.placed(transcript);
+    placement.placed(transcript);
+    expect(said).toEqual(['hold']);
+    transcript.dispatchEvent(new window.Event('wheel'));
+    expect(said).toEqual(['hold', 'let go']);
+    placement.release();
+    expect(said).toEqual(['hold', 'let go']);
+    transcript.remove();
+  });
+
+  test('the hold is given what places the approval again, which places it only while the placement is in force', () => {
+    const transcript = document.createElement('div');
+    document.body.append(transcript);
+    let placements = 0;
+    let placeAgain: (() => void) | undefined;
+    const placement = createApprovalPlacement(
+      () => (placements += 1),
+      (_held, again) => {
+        placeAgain = again;
+        return () => {};
+      },
+    );
+    placement.placed(transcript);
+    expect(placeAgain).toBeInstanceOf(Function);
+    // Chat's pin saw a row above the card change size, with no change to the transcript's box or
+    // to the header: the approval is placed again.
+    placeAgain?.();
+    expect(placements).toBe(1);
+    // The person scrolls: the placement is over, and a call that comes late places nothing.
+    transcript.dispatchEvent(new window.Event('wheel'));
+    placeAgain?.();
+    expect(placements).toBe(1);
+    transcript.remove();
   });
 });

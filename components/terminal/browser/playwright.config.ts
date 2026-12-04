@@ -1,7 +1,7 @@
 import { packageSuiteConfiguration } from '@lostgradient/testing/browser/playwright-configuration';
 import { devices } from '@playwright/test';
 
-// The terminal proof runs in all three engines; the baselines belong to Chromium alone. The
+// The terminal proof runs in all three engines; screenshot captures run in Chromium alone. The
 // Firefox and WebKit projects run only through `test:browser:engines`, outside every gate.
 export default packageSuiteConfiguration({
   root: import.meta.dirname,

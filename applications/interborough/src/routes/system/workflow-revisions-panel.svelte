@@ -53,12 +53,12 @@
   import { TriangleAlert } from '@lucide/svelte';
   import { createMutation, createQuery, useQueryClient } from '@tanstack/svelte-query';
 
-  import { HttpClientError } from '@lostgradient/weft';
+  import { HttpClientError } from '@lostgradient/weft/client';
 
-  import { getClient } from '../../lib/client.ts';
-  import { truncateId } from '../../lib/format/index.ts';
-  import { queryKeys } from '../../lib/query.ts';
-  import { getPrincipalStore, scopeGate } from '../../lib/scopes.svelte.ts';
+  import { getClient } from '~/src/lib/client.ts';
+  import { truncateId } from '~/src/lib/format/index.ts';
+  import { queryKeys } from '~/src/lib/query.ts';
+  import { getPrincipalStore, scopeGate } from '~/src/lib/scopes.svelte.ts';
   import ActivationOutcomeBanner from './activation-outcome-banner.svelte';
   import {
     describeActivationOutcome,

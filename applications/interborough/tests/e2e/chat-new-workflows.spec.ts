@@ -11,12 +11,13 @@
  */
 import type { Locator, Page } from '@playwright/test';
 
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import {
   CREATED_WORKFLOW,
   WORKFLOW_CREATED_ASK,
   WORKFLOW_CREATED_REPLY,
-} from '../../fixtures/chat-states.ts';
-import { SAMPLE_NOW, SAMPLE_TIME_ZONE } from '../../fixtures/sample-now.ts';
+} from '~/fixtures/chat-states.ts';
+import { SAMPLE_NOW, SAMPLE_TIME_ZONE } from '~/fixtures/sample-now.ts';
 import {
   connectProvider,
   connectProviderWithModels,
@@ -36,7 +37,7 @@ const REFUND_ASK = 'Please refund order 4471, it arrived damaged.';
 /** Opens `path` at 1440 pixels on the sample clock, once New chat holds its greeting. */
 async function open(page: Page, path: string): Promise<void> {
   await page.clock.setFixedTime(SAMPLE_NOW);
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await resizeAndSettle(page, { width: 1440, height: 900 });
   await page.goto(path);
   await expect(page.getByTestId('new-chat-welcome').or(blockedRow(page)).first()).toBeVisible();
 }
@@ -108,9 +109,11 @@ test.describe('Choosing an agent (23s)', () => {
     await openAgentList(page);
     const options = page.getByRole('option');
     await expect(options.first()).toBeVisible();
-    await expect(options.filter({ hasText: 'Tool runner' })).toContainText(
-      'Looks an order up, then asks for approval to refund it.',
-    );
+    const availableToolRunner = options.filter({
+      hasText: 'Looks an order up, then asks for approval to refund it.',
+    });
+    await expect(availableToolRunner).toHaveCount(1);
+    await expect(availableToolRunner).not.toHaveAttribute('aria-disabled', 'true');
     await captureForDesignReview(page, {
       route: '/chats/new',
       state: 'choosing an agent',
@@ -285,7 +288,7 @@ test.describe('New chat from Workflows with no provider (COR-2285 V4)', () => {
     page,
   }) => {
     await page.clock.setFixedTime(SAMPLE_NOW);
-    await page.setViewportSize({ width: 1440, height: 900 });
+    await resizeAndSettle(page, { width: 1440, height: 900 });
     await page.goto('/chats/new?from=workflows');
     await expectShell(page);
 
@@ -351,7 +354,12 @@ test.describe('New chat from Workflows when no agent can create workflows (24i)'
     await expect(blockedRow(page)).toBeVisible();
 
     await openAgentList(page);
-    await page.getByRole('option', { name: /Tool runner/ }).click();
+    const availableToolRunner = page.getByRole('option').filter({
+      hasText: 'Looks an order up, then asks for approval to refund it.',
+    });
+    await expect(availableToolRunner).toHaveCount(1);
+    await expect(availableToolRunner).not.toHaveAttribute('aria-disabled', 'true');
+    await availableToolRunner.click();
 
     await expect(blockedRow(page)).toHaveCount(0);
     await expect(greeting(page)).toHaveText('What should Tool runner do?');
@@ -399,20 +407,24 @@ test.describe('After the agent created it (24k, 24m)', () => {
     await connectProvider(page);
     await openStatesChat(page, request, 'workflow-created');
 
-    const row = page
-      .locator('.cinder-tool-call-rail__row[data-cinder-linked]')
-      .filter({ hasText: 'Create workflow' });
-    await expect(row).toBeVisible();
-    await expect(row).toContainText(CREATED_WORKFLOW.name);
-    await expect(row).toContainText('0.8s');
-    const link = row.getByRole('link', { name: `→ ${CREATED_WORKFLOW.name}` });
+    const item = page
+      .locator('.chat-tool-call-item')
+      .filter({ has: page.getByRole('link', { name: CREATED_WORKFLOW.name }) });
+    await expect(item).toBeVisible();
+    await expect(item).toContainText(CREATED_WORKFLOW.name);
+    // A one-step group says its time once, on its header line, not again on the row.
+    const group = page.locator('.chat-tool-call-timeline').filter({ has: item });
+    await expect(group.locator('.chat-tool-call-toggle')).toContainText('0.8s');
+    await expect(group.getByText('0.8s')).toHaveCount(1);
+    await expect(item).not.toContainText('0.8s');
+    const link = item.getByRole('link', { name: CREATED_WORKFLOW.name });
     await expect(link).toHaveAttribute('href', `/workflows/${CREATED_WORKFLOW.id}`);
     await expect(page.getByRole('region', { name: 'Chat conversation' })).toContainText(
       WORKFLOW_CREATED_REPLY,
     );
-    // A click on the link goes to the page, and a click anywhere else on the row opens the call.
-    await row.locator('.cinder-tool-call-rail__hit').click({ position: { x: 12, y: 8 } });
-    await expect(page.locator('.ib-chat-panel')).toBeVisible();
+    // A click on the row opens the call in place, and a click on the link goes to the page.
+    await item.locator('.chat-tool-call-row').click();
+    await expect(item.locator('.chat-tool-call-row')).toHaveAttribute('aria-expanded', 'true');
     await expect(page).toHaveURL(/\/chats\/sample-chat-workflow-created$/);
     await link.click();
     await expect(page).toHaveURL(new RegExp(`/workflows/${CREATED_WORKFLOW.id}$`));

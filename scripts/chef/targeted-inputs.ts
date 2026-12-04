@@ -2,16 +2,21 @@ import { parseComponentFilter } from '../../testing/testing/src/helpers/componen
 import type { Runner } from './process-runner.ts';
 import type { EvidenceContext, EvidencePlan } from './verification-plan.ts';
 
-const FIXTURE_SPEC = /^scripts\/browser-fixtures\/tests\/[\w.-]+\.playwright\.ts$/;
+const FIXTURE_SPEC = /^testing\/browser-fixtures\/tests\/[\w.-]+\.playwright\.ts$/;
 const E2E_SPEC = /^tests\/e2e\/[\w.-]+\.spec\.ts$/;
 /**
- * Every workspace the root `package.json` lists: the globbed folders and the two named ones under
+ * Every workspace the root `package.json` lists: the globbed folders and the one named one under
  * `scripts/`. The unit job enters any of them with `cd <workspace> && bun test`; a test keeps this
  * equal to the manifest's `workspaces`.
  */
 export const WORKSPACE =
-  /^(?:(?:applications|components|packages|plugins|testing|internal)\/[\w.-]+|scripts\/(?:browser-fixtures|groom))$/;
+  /^(?:(?:applications|components|packages|plugins|testing|configuration)\/[\w.-]+|scripts\/groom)$/;
 const SAFE_PATH = /^[\w@./-]+$/;
+/** The workspace a path inside a workspace folder belongs to, from the root. */
+const OWNED_BY_WORKSPACE =
+  /^((?:(?:applications|components|packages|plugins|testing|configuration)\/[\w.-]+|scripts\/groom))\//;
+/** The one workspace whose tests the root lane also runs (the root `test:self` lists them). */
+const ROOT_RUN_WORKSPACE = 'scripts/groom';
 /**
  * The most characters the `unit_lanes` input takes in one dispatch. GitHub caps all of a dispatch's
  * inputs at 65,535 characters together, and the e2e and fixture inputs of a Cinder change take about
@@ -70,6 +75,14 @@ export interface TargetedInputs {
 }
 
 export interface TargetedDependencies {
+  preflight?: (input: {
+    root: string;
+    base: string;
+    head: string;
+    branch: string;
+    repository: string;
+    request: string;
+  }) => void;
   runner: Runner;
   /** Whether a path exists, from the repository root. */
   exists: (path: string) => boolean;
@@ -145,16 +158,17 @@ export function validateInputs(
   dependencies: TargetedDependencies,
 ): string[] {
   const problems: string[] = [];
-  const known = dependencies.knownSlugs();
-  try {
-    parseComponentFilter(inputs.fixtureComponents.join(','), known);
-  } catch (error) {
-    problems.push(error instanceof Error ? error.message : String(error));
+  if (inputs.fixtureComponents.length > 0) {
+    try {
+      parseComponentFilter(inputs.fixtureComponents.join(','), dependencies.knownSlugs());
+    } catch (error) {
+      problems.push(error instanceof Error ? error.message : String(error));
+    }
   }
   for (const spec of inputs.fixtureSpecs)
     if (!FIXTURE_SPEC.test(spec) || !dependencies.exists(spec))
       problems.push(
-        `Fixture spec '${spec}' must be an existing scripts/browser-fixtures/tests/<name>.playwright.ts.`,
+        `Fixture spec '${spec}' must be an existing testing/browser-fixtures/tests/<name>.playwright.ts.`,
       );
   for (const spec of inputs.e2eSpecs)
     if (!E2E_SPEC.test(spec) || !dependencies.exists(`applications/interborough/${spec}`))
@@ -178,9 +192,17 @@ export function validateInputs(
       continue;
     }
     if (lane.paths.length === 0) problems.push('A unit workspace needs at least one --unit-path.');
-    for (const path of lane.paths)
+    for (const path of lane.paths) {
       if (!SAFE_PATH.test(path) || !dependencies.exists(at(path)))
         problems.push(`Unit path '${path}' does not exist in ${lane.workspace}.`);
+      // The root lane runs `bun scripts/bun-test.ts` from the repository root, without the
+      // workspace's conditions or bunfig, so a test of another workspace fails there.
+      const owner = root ? OWNED_BY_WORKSPACE.exec(path.replace(/^\.\//, ''))?.[1] : undefined;
+      if (owner !== undefined && owner !== ROOT_RUN_WORKSPACE)
+        problems.push(
+          `Unit path '${path}' belongs to the workspace '${owner}': dispatch it as a '${owner}' lane, not the root lane '.'.`,
+        );
+    }
     if (
       lane.config !== '' &&
       (root || !SAFE_PATH.test(lane.config) || !dependencies.exists(at(lane.config)))

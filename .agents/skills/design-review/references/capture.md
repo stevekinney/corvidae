@@ -1,14 +1,19 @@
 # Capture
 
-Run every command from `applications/interborough` in the checkout or worktree under review, after `bun install --frozen-lockfile`.
+Start with the [hosted scoped comparison](#scoped-comparisons) for merge evidence. The scheduled `main.yml` run covers the full nightly browser suites. Use [GitHub Actions](#on-github-actions) or a Sprite for broad captures.
 
-## The command
+## Local capture
+
+For a quick capture of one named specification, run this from `applications/interborough` in the checkout under review after `bun install --frozen-lockfile`. Choose a pattern that matches one specification filename.
 
 ```sh
-bun scripts/design-review-capture.ts [--out <dir>] [--scheme light|dark|both] [--data showcase|stress|both] [--specs all|responsive|states] [--grep <pattern>] [--shard <index>/<count>]
+bun scripts/design-review-capture.ts --grep '<named spec>'
 ```
 
+The flags below also apply to captures on a Sprite.
+
 - `--shard` captures one shard of the specifications the other flags chose (whole files, planned by weight in `scripts/design-review-shards.ts`), for the workflow's matrix; a local run never needs it. A shard the filter does not reach exits 0 with nothing captured.
+- A lost host or browser stops a broad capture, which exits 1 and names it. `cases.json` lists every selected case as passed, failed, skipped, lost to the infrastructure or never started. To finish it, run the same arguments on the same clean commit with `--resume <that capture>` and a new `--out`: finished cases whose files are intact are copied, the rest run on a fresh host, and a product failure stays failed. Another revision, scheme, data, selection or `--expect` file is refused. A case that needs state an earlier case of its file left on the host can fail when resumed alone; capture that file again in full.
 - Every capture at 1280 is repeated at 1920 by 1080 (`tests/e2e/design-review-capture.ts`), as every phone capture is repeated at 320 by 640, so no specification lists 1920 itself.
 - Files are named `<spec>--<world>--<route>--<tab>--<state>--<width>--<scheme>.png`, where the world is `sample-world`, `stress`, `first-run`, `plugin-pages` or `e2e-host` (the main end-to-end host, as the view states read it). A capture that resolves to a name another capture of its process already wrote fails its test, and the merge fails on a file two captures claim.
 
@@ -18,7 +23,7 @@ bun scripts/design-review-capture.ts [--out <dir>] [--scheme light|dark|both] [-
 - `--specs responsive` captures the stress-seeded pages on every tab and `--specs states` captures the view states. It narrows the stress data, so on its own it means `--data stress`, and it is refused with `--data showcase`.
 - `--expect <expected.json>` holds the run to the states an issue's design rows declare: `bun scripts/design-review-rows.ts --manifest <rows.resolved.json> --out <expected.json>` writes the plan (route, state, theme and width, widest first, 1920 included). Each planned capture that `manifest.jsonl` does not show is named on standard error, `summary.json` records `coverage`, and the run exits 1; `bun scripts/chef/design-rounds.ts dispatch` counts a round only when the coverage is complete. The specifications must capture at the plan's widths, so a plan with 1920 fails until a specification does.
 - The plan (version 2) also carries each declared state's physical viewport witnesses. With `--expect`, the capture first runs each witness's specification alone with its literal title, escaped and anchored, as the `--grep`, in the profile's theme; a title that selects no test or more than one fails. The test asserts each named target (a `data-testid`, or `role:<role>:<exact name>`) is wholly inside the viewport before it screenshots, scrolling the outlet first only when the profile says `outlet`. The witness runs write into the capture's `witnesses/` directory, cleared first, so a broad run's frame of the same slug or an earlier run's frame can never stand in for one. Coverage then requires an actual `witnesses/screens/*.png` viewport frame, not a `.full.png`, from a run that selected exactly one test and passed, recording that witness for the declared source, world, state, width and theme, and `viewport-witnesses.json` lists each row and profile with its frame. With `scrolling: outlet` the test scrolls once, to the first target, and every target must then sit in that one frame. `--narrow` runs only the witnesses and skips the broad schemes; its coverage expects no broad captures, so `design-rounds.ts dispatch` refuses it as a round.
-- `--grep` is Playwright's title filter. Responsive tests are titled by route pattern (`/agents/:agent fits at…`), and view-state tests by view name (`agents is empty at 375 pixels…`), so `--grep 'agents'` takes both for the agent pages. Playwright matches the full title, which begins with the file name, so never anchor a pattern with `^`; a filter that matches nothing exits 1 with no captures.
+- `--grep` is Playwright's title filter. Responsive tests are titled by route pattern (`/agents/:agent fits at…`), and view-state tests by view name (`agents is empty at 375 pixels…`), so a broader hosted filter such as `--grep 'agents'` takes both for the agent pages. Playwright matches the full title, which begins with the file name, so never anchor a pattern with `^`; a filter that matches nothing exits 1 with no captures.
 
 The capture refuses (exit 2) when the end-to-end port, 7399 unless `INTERBOROUGH_E2E_PORT` says another, is already taken, because Playwright would otherwise reuse whatever server holds it, which on a shared host can be another checkout's build. Set `INTERBOROUGH_E2E_PORT` to a free port with six free after it, at least seven away from any other session's.
 
@@ -26,7 +31,7 @@ Exit 0 means at least one capture was written, 1 means none was, and 2 means bad
 
 ## On GitHub Actions
 
-When the host is loaded (the capture times out waiting for its web server), dispatch `.github/workflows/design-review-capture.yml` from the branch under review instead. It runs the same command in the Playwright image the end-to-end job uses, so fonts are Linux's. An unfiltered capture is about a thousand tests per scheme, more than one runner has time for, so each scheme runs as six shards in parallel, each uploads its own artifact for a day, and a last job merges them (`scripts/design-review-merge.ts`) into one directory and uploads it for three days:
+For a hosted capture, dispatch `.github/workflows/design-review-capture.yml` from the branch under review. It runs the same command in the Playwright image the end-to-end job uses, so fonts are Linux's. An unfiltered capture is about a thousand tests per scheme, more than one runner has time for, so each scheme runs as six shards in parallel, each uploads its own artifact for a day, and a last job merges them (`scripts/design-review-merge.ts`) into one directory and uploads it for three days:
 
 ```sh
 gh workflow run design-review-capture.yml --ref <branch> -f grep='/agents' -f scheme=dark -f data=showcase
@@ -36,6 +41,40 @@ gh run download <run id> -n design-review-capture-<run id> -D tmp/design-review/
 ```
 
 The inputs are `grep` (empty by default: no `--grep`), `scheme` and `data` (both `both` by default). The artifact is named `design-review-capture-<run id>`, and holds the screenshots, one `manifest.jsonl`, one `summary.json` and the geometry report, which covers every shard. The merge job's conclusion is the run's verdict: it fails when a planned shard is missing, nothing was captured, two captures share a file, or a screen exists in one scheme and not the other. A specification that fails its own assertion keeps its captures and shows as `clean: false` in `summary.json`, which does not fail the merge. Dispatching by name needs the workflow file on `main`.
+
+### A named capture with declared coverage
+
+For a case that exists only on the candidate, or that the merge base fails, declare what the capture must show: add `-f specification=<name.spec.ts> -f case='<exact title>' -f data=<showcase or stress> -f ref=<sha>` and `-f expectation=<JSON>` naming `version` 1, the same specification, case and data, the `schemes`, the `widths` and each state's `route`, `state` and `tab` when it has one. The run renders an archive of that revision. `summary.json` then holds `coverage`, complete only for a clean run with every declared screen captured once. `bun scripts/chef/design-rounds.ts dispatch --branch <branch> --capture <directory> --head <sha>` accepts it for that revision alone. It does not replace a comparison where one is required.
+
+## Scoped comparisons
+
+Use the hosted comparison for diff-based implementation review and landing. Pass the exact candidate commit and name one specification for the changed interface paths. Keep the emitted `scope.json` with its own `diff-report.json`.
+
+```sh
+gh workflow run design-review-compare.yml --ref <branch> -f ref=<sha> -f specification=<name.spec.ts> -f scheme=light -f data=showcase
+gh run download <run id> -n design-review-compare-<run id> -D <comparison directory>
+bun scripts/chef/design-rounds.ts dispatch --branch <branch> --diff <comparison directory> --head <sha>
+```
+
+One job follows the captures. It merges both revisions, publishes them as `design-review-capture-<run id>-base` and `-head`, and compares them as `design-review-compare-<run id>`; the called capture workflow merges nothing for a pair.
+
+A comparison with no changed interface path is a control: any pixel difference fails it, unless a change is declared as below. When an intended change to the showcase data (a fixture and its assertions) should change the screens, add `-f intent=expected-fixture-change` with `data=showcase`. The changed screens are then published for independent review, and a run with no changed screen, or with an added, removed or resized one, still fails. The declaration is enforced the same way when the candidate also changed an interface path. A same-revision control cannot declare a change. `scope.json`, `diff-report.json` and `review-input.json` each record the `comparisonIntent`.
+
+Wait for a passing run before downloading. Give the reviewer `review-input.json` and only the images printed by the dispatcher. For `changed`, open the three crops. For `added` or `removed`, open the available after or before image. For `resized`, open both whole images. When `autoPass: true` produces `AUTO_PASS: no screen changed; dispatch no reviewer`, skip the dispatch and spend no round. Separate design-row, viewport-witness and independent release checks use their own evidence.
+
+For changes under `components/*/src`, also collect the [focused fixture comparison](#focused-fixture-comparisons). Review and record any fixture differences even when this Interborough comparison auto-passes.
+
+For the narrow second round, run the hosted comparison again at the corrected head with the same specification, scheme, and data. Keep its comparison against `main` for landing. Compare the two runs' head captures for the reviewer. Check each `capture-source.json` for its exact head and matching specification, scheme, data, source mode, and Chromium rasterization flag.
+
+```sh
+gh run download <first run id> -n design-review-capture-<first run id>-head -D <first capture>
+gh run download <corrected run id> -n design-review-capture-<corrected run id>-head -D <corrected capture>
+bun scripts/chef/design-capture-diff.ts --before <first capture> --after <corrected capture> --before-sha <first head> --after-sha <corrected head> --out <narrow comparison>
+bun scripts/chef/design-capture-diff.ts crop --before <first capture> --after <corrected capture> --before-sha <first head> --after-sha <corrected head> --out <narrow comparison> --report <narrow comparison>/diff-report.json
+bun scripts/chef/design-rounds.ts dispatch --branch <branch> --diff <narrow comparison> --head <corrected head>
+```
+
+Run broad capture comparisons off-host. The dispatcher requires the narrow comparison's `beforeSha` to match the first reviewed head. Send the narrow manifest and named images, including any screens the correction brought back to their appearance on `main`.
 
 ## The two data sets
 
@@ -48,10 +87,10 @@ The same showcase content loads into a running development host with `bun run de
 
 | Source | Pages | States | Widths |
 | --- | --- | --- | --- |
-| `tests/e2e/00-showcase.spec.ts` | every route in `src/app/routes.ts` except redirects, plus named variants (a chat with a waiting approval, a failed run, an attachment; an agent's tabs; a run that failed, was cancelled, is running; a review open; a paused schedule; a failed hook) | ready with believable content | 375, 768, 1280 |
+| `tests/e2e/00-showcase.spec.ts` | every route in `src/application/routes.ts` except redirects, plus named variants (a chat with a waiting approval, a failed run, an attachment; an agent's tabs; a run that failed, was cancelled, is running; a review open; a paused schedule; a failed hook) | ready with believable content | 375, 768, 1280 |
 | `tests/e2e/shell-chrome.spec.ts` | the shell on its own: the 190px sidebar, the collapsed rail with its tooltip, the rail's overlay, the phone and touch-tablet drawer, a back button, 320 pixels and 200% text | each named state | 375 to 1280, and 320 |
 | `tests/e2e/shell-search.spec.ts` | the search palette: with nothing typed, for "refund", and as a phone's bottom sheet | each named state | 375 and 1280 |
-| `tests/e2e/responsive.spec.ts` | every route in `src/app/routes.ts` except redirects, plus named variants (pickers open, a review open, a tab chosen) | ready with the stress data, then each tab the page offers | 375, 768, 1280 |
+| `tests/e2e/responsive.spec.ts` | every route in `src/application/routes.ts` except redirects, plus named variants (pickers open, a review open, a tab chosen) | ready with the stress data, then each tab the page offers | 375, 768, 1280 |
 | `tests/e2e/15-view-states.spec.ts` | each view's index route (`PATHS` in the spec) | loading, empty (when the view can be empty), error, forbidden, ready | 375, 1280 |
 | the same | `/health` | refused reads, locked reads, waiting on the engine | 375, 1280 |
 | the same | an unknown address | not found | 375, 1280 |
@@ -105,8 +144,21 @@ Tell the reviewer about these, and do not let a sweep claim coverage it lacks:
 - A component gallery captured full-bleed, with no application shell around it, cannot show transcript width, page gutters or how far an action sits from the content at desktop width. Rows about those are judged on the consuming page's capture (Interborough's chat routes for Cinder Chat): route them there when the rows are written, or the reviewer can only answer `unverified`.
 - Hover and focus states are not captured. Focus rings matter to the owner, so a change to them is shown with hand-taken captures.
 
+## Focused fixture comparisons
+
+Use `visual-diff.yml` for changes under `components/*/src`. Select the affected fixture component slugs from the evidence plan for the exact candidate. Keep the selection focused for shared paths and record the named fixture witnesses. The workflow uses the same component selection on the candidate and its merge base with `main`.
+
+```sh
+gh workflow run visual-diff.yml --ref <branch> -f ref=<sha> -f components=<affected-slugs>
+gh run download <run id> -n visual-diff-<run id> -D <fixture comparison directory>
+```
+
+Give the reviewer the fixture artifact's `diff-report.json` alongside `review-input.json` and the changed fixture images. Use the three crops for changed images, the available whole image for additions and removals, and both whole images for resizes. The report identifies the head, base, changed paths, fixture selection and both render receipts. Both render receipts identify the Chromium setting used to run Skia's baseline rendering path. For each shared path that needs a witness, record its selected fixture slugs under `fixtureWitnesses` and bind the independent review to the exact report with `fixtureReportDigest`.
+
+Pass the report to `design-verdict.ts record` with `--fixture-diff` and its screen verdicts with `--fixture-screens`. An unchanged report uses an empty fixture verdicts file. Follow the example in the [test lanes guide](../../../../documentation/repository/test-lanes-and-checks.md#focused-fixture-comparisons) alongside the Interborough record. Complete the separate independent release review before landing.
+
 ## A one-page look
 
-For a quick check while iterating, start `bun run dev -- --showcase` and use Chrome (load the `claude-in-chrome` skill) to open the page at 375 and 1280 pixels and screenshot it. The showcase host keeps its state in `tmp/interborough-showcase` in the repository (or in `INTERBOROUGH_SHOWCASE_HOME`, when that is set; it ignores `INTERBOROUGH_HOME`), never in the real `~/.interborough`. It turns the demo plugin on, so the scripted agents (`demo:assistant`, `demo:tool-runner`, `demo:request-human-input`) answer chats, and it connects a stub model provider with two models, so the model picker has a choice; no real provider key is used. Once it listens, it fills itself with the showcase content and prints one line saying what it created; a second start against the same home creates nothing. Delete `tmp/interborough-showcase` to start over. It is still not a substitute for the capture before an implementation review, because a host you have clicked around in holds whatever state you left behind.
+For a quick check while iterating, start `bun run dev -- --showcase` and use Chrome to inspect the page at 375 and 1280 pixels. The showcase host keeps its state in `tmp/interborough-showcase` in the repository (or in `INTERBOROUGH_SHOWCASE_HOME`, when that is set; it ignores `INTERBOROUGH_HOME`), never in the real `~/.interborough`. It turns the demo plugin on, so the scripted agents (`demo:assistant`, `demo:tool-runner`, `demo:request-human-input`) answer chats, and it connects a stub model provider with two models, so the model picker has a choice; no real provider key is used. Once it listens, it fills itself with the showcase content and prints one line saying what it created; a second start against the same home creates nothing. Delete `tmp/interborough-showcase` to start over. It is still not a substitute for the capture before an implementation review, because a host you have clicked around in holds whatever state you left behind.
 
 A plain `bun run dev` holds the real home's data, or none.

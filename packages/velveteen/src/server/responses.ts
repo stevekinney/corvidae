@@ -7,9 +7,11 @@ import { encodePayload, escapeJson } from "../data/codec.ts";
 import type { Transport } from "../data/custom-transport.ts";
 
 type ResponseOptions = {
-  signal?: AbortSignal;
-  onError?: (error: unknown) => { message: string; [key: string]: unknown };
-  transport?: Transport;
+  signal?: AbortSignal | undefined;
+  onError?:
+    | ((error: unknown) => { message: string; [key: string]: unknown })
+    | undefined;
+  transport?: Transport | undefined;
 };
 
 const encoder = new TextEncoder();
@@ -54,19 +56,22 @@ export function dataResponse(
 type DocumentOptions = ResponseOptions & {
   payload: PagePayload;
   rendered: { body: string; head: string };
-  template?: string;
+  template?: string | undefined;
   registryUrl: string;
 };
 
 const attribute = (value: string) =>
   value.replaceAll("&", "&amp;").replaceAll('"', "&quot;");
 
+const defaultTemplate =
+  '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">%sveltekit.head%</head><body>%sveltekit.body%</body></html>';
+
 /** Assemble an HTML document while keeping all data frames inert. */
 export function documentResponse(options: DocumentOptions): Response {
   const {
     payload,
     rendered,
-    template = "<!doctype html><html><head>%sveltekit.head%</head><body>%sveltekit.body%</body></html>",
+    template = defaultTemplate,
     registryUrl,
     signal,
     onError,
@@ -83,12 +88,20 @@ export function documentResponse(options: DocumentOptions): Response {
     ? `<script id="${dataElementId}" type="application/json">${escapeJson(encoded!.initial)}</script>`
     : "";
   const bootstrap = csr
-    ? `<script type="module" async>import {start} from ${escapeJson(registryUrl)}; await start({target:document.getElementById("app"),appid:"app"});</script>`
+    ? `<script type="module" async data-velveteen-start>import {start} from ${escapeJson(registryUrl)}; await start({target:document.getElementById("app"),appid:"app"});</script>`
     : "";
   const body = `<div id="app">${rendered.body}</div>${initial}${bootstrap}`;
-  const document = template
-    .replace("%sveltekit.head%", `${rendered.head}${styles}`)
-    .replace("%sveltekit.body%", body);
+  // One pass with a replacer function: page content is inserted as written, so a `$` pattern or a
+  // placeholder inside it is never expanded.
+  const unfilled = new Map([
+    ["%sveltekit.head%", `${rendered.head}${styles}`],
+    ["%sveltekit.body%", body],
+  ]);
+  const document = template.replace(/%sveltekit\.(?:head|body)%/g, (name) => {
+    const content = unfilled.get(name);
+    unfilled.delete(name);
+    return content ?? name;
+  });
   if (!csr)
     return new Response(document, {
       status: payload.status,

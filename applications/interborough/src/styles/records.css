@@ -7,13 +7,32 @@
   min-width: 0;
 }
 
-/* Keep the heading, filters, and rows on the same measure as the Workflows records list. */
+/* Lists use the 60rem measure at the leading gutter by default. The outlet's end padding
+ * holds the rest of the available space so the header and every row share the measure. */
 .weft-shell-outlet[data-width='list'] {
   --weft-outlet-list-width: 60rem;
   padding-inline-end: max(
     var(--weft-outlet-gutter),
     calc(100% - var(--weft-outlet-list-width) - var(--weft-outlet-gutter))
   );
+}
+
+/* These lists and run details share the Checks desktop cap, including their headers. */
+@media (min-width: 90rem) {
+  .weft-shell-outlet:has(
+    .ib-records:is([data-page='checks'], [data-page='goals'], [data-page='runs']),
+    .ib-run
+  ) {
+    padding-inline-end: max(
+      var(--weft-outlet-gutter),
+      calc(100% - var(--cinder-content-width) - var(--weft-outlet-gutter))
+    );
+  }
+}
+
+/* Keep names and right-aligned row facts within the view’s readable measure. */
+.ib-records__bounded-list {
+  max-inline-size: var(--weft-outlet-list-width, 60rem);
 }
 
 /* Count, filters, primary action: one row that wraps instead of widening the page. */

@@ -151,6 +151,21 @@ describe('ListDetail', () => {
     ).toBe(false);
   });
 
+  test('flushList marks the root without changing the default', () => {
+    const flush = render(ListDetailFixture, {
+      props: { selectionLocation: memoryLocation(), flushList: true },
+    });
+    expect(
+      flush.container.querySelector('.cinder-list-detail')?.hasAttribute('data-cinder-flush-list'),
+    ).toBe(true);
+    flush.unmount();
+
+    const padded = render(ListDetailFixture, { props: { selectionLocation: memoryLocation() } });
+    expect(
+      padded.container.querySelector('.cinder-list-detail')?.hasAttribute('data-cinder-flush-list'),
+    ).toBe(false);
+  });
+
   test('renders the list empty state and a custom empty detail title', () => {
     const { getByText } = render(ListDetailFixture, {
       props: { items: [], selectionLocation: memoryLocation(), emptyTitle: 'Pick a chat' },
@@ -933,7 +948,9 @@ describe('ListDetail', () => {
       const rule = declarationsFor(css, '.cinder-list-detail__toggle');
       expect(rule.get('position')).toBe('absolute');
       expect(rule.get('inset-block-start')).toBe('var(--cinder-space-3-5)');
-      expect(rule.get('inset-inline-start')).toBe('var(--cinder-space-2)');
+      expect(css).toMatch(
+        /\.cinder-list-detail__toggle:where[^{}]*\{\s*left: var\(--cinder-space-2\);/,
+      );
       // While the list shows: against the divider, inside the list pane, centred on its length.
       const handle = declarationsFor(
         css,
@@ -942,9 +959,35 @@ describe('ListDetail', () => {
       expect(handle.get('inset-block-start')).toBe(
         'calc(50% - var(--cinder-button-height-sm) / 2)',
       );
-      expect(handle.get('inset-inline-start')?.replace(/\s+/g, ' ')).toBe(
-        'calc( var(--_cinder-list-detail-list-width, 0px) - var(--cinder-button-height-sm) - var(--cinder-space-1) )',
+      expect(css).toMatch(
+        /\.cinder-list-detail:not\(\[data-cinder-list-collapsed\]\)\s+\.cinder-list-detail__toggle:where[^{}]*\{\s*left: calc\(\s*var\(--_cinder-list-detail-list-width, 0px\) - var\(--cinder-button-height-sm\) -\s*var\(--cinder-space-1\)\s*\);/,
       );
+      // The handle floats over the list's rows at the divider, with a mouse or a finger alike. The
+      // pane itself is never padded (its search, segments and heading bands keep their width); the
+      // list names how far a row's text keeps from its end, and only a row reads it. The name is set
+      // only where the handle is drawn beside the list: the side-by-side layout with a toggle.
+      // It is set only while the handle is drawn, at every list width: always with a finger, and
+      // with a pointer that hovers only under the condition that shows the handle.
+      const svelte = await Bun.file(new URL('./list-detail.svelte', import.meta.url)).text();
+      expect(svelte).toContain("data-cinder-handle-inset={handleInset ? '' : undefined}");
+      expect(svelte).toMatch(
+        /const handleInset = \$derived\(toggleShown && !below && !collapsed\);/,
+      );
+      expect(svelte).not.toContain('HANDLE_INSET_MINIMUM_LIST_WIDTH');
+      const touchInset = css.match(
+        /@media not \(hover: hover\) \{\s*\.cinder-list-detail\[data-cinder-handle-inset\] \.cinder-list-detail__rows \{([^}]*)\}/,
+      );
+      expect(touchInset?.[1]?.replace(/\s+/g, ' ')).toContain(
+        '--_cinder-list-detail-handle-inset: calc( var(--cinder-button-height-sm) + var(--cinder-space-1) * 2 - var(--cinder-space-3) );',
+      );
+      expect(touchInset?.[1]).not.toContain('padding');
+      // With a hovering pointer the room is reserved only under the hover and focus condition that
+      // draws the handle: nothing outside that media block sets the name.
+      const hoverBlock = css.slice(css.indexOf('@media (hover: hover) {'));
+      expect(hoverBlock.replace(/\s+/g, ' ')).toMatch(
+        /\.cinder-list-detail\[data-cinder-handle-inset\] \.cinder-list-detail__split:has\( \.cinder-list-detail__list:hover, \.cinder-resizable-panels__handle:hover, \.cinder-list-detail__toggle:hover, \.cinder-list-detail__toggle:focus-within \) \.cinder-list-detail__rows \{ --_cinder-list-detail-handle-inset:/,
+      );
+      expect(css.match(/--_cinder-list-detail-handle-inset:/g)?.length).toBe(2);
       // Shown on hover and focus where the pointer hovers; a touch screen always shows it.
       expect(css).toMatch(
         /@media \(hover: hover\)[\s\S]*\.cinder-list-detail__toggle:focus-within/,
@@ -1056,9 +1099,11 @@ describe('ListDetail', () => {
     const css = stripCinderComponentsLayer(
       await Bun.file(new URL('./list-detail.css', import.meta.url)).text(),
     );
-    expect(css).toMatch(
-      /\.cinder-list-detail__row \{[^}]*--cinder-selectable-row-padding-inline: var\(--cinder-space-2\);[^}]*margin: 0;[^}]*padding: var\(--cinder-space-0-5\) var\(--cinder-space-2\);/,
-    );
+    const header = css.match(/\.cinder-list-detail__header \{[^}]*\}/)?.[0];
+    const row = css.match(/\.cinder-list-detail__row \{[^}]*\}/)?.[0];
+    expect(header).toContain('padding: var(--cinder-space-4);');
+    expect(row).toContain('margin: 0;');
+    expect(row).toContain('padding: var(--cinder-space-0-5) var(--cinder-space-2);');
     expect(css).toMatch(
       /\.cinder-list-detail__row:not\(\.cinder-list-detail__row \+ \.cinder-list-detail__row\) \{\s*padding-block-start: var\(--cinder-space-2\);/,
     );
@@ -1168,6 +1213,13 @@ describe('ListDetail', () => {
   });
 
   describe('loading', () => {
+    test('caps a detail placeholder at a readable measure', async () => {
+      const css = await Bun.file(new URL('./list-detail.css', import.meta.url)).text();
+      expect(
+        declarationsFor(css, '.cinder-list-detail__loading-detail').get('max-inline-size'),
+      ).toBe('40rem');
+    });
+
     test('shows nothing for 300 ms, then five placeholder rows and a detail block, announced', () => {
       jest.useFakeTimers();
       try {

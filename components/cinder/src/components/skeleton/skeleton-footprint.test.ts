@@ -14,15 +14,16 @@ async function sheet(path: string): Promise<string> {
 }
 
 const skeleton = await sheet('./skeleton.css');
+const table = await sheet('../table/table.css');
 const stackedListItem = await sheet('../stacked-list-item/stacked-list-item.css');
 const dataList = await sheet('../data-list/data-list.css');
+const groupLabel = await sheet('../../styles/components/_group-label.css');
 const groupedListItem = await sheet('../grouped-list-item/grouped-list-item.css');
 const formField = await sheet('../form-field/form-field.css');
 const formSection = await sheet('../form-section/form-section.css');
 const input = await sheet('../input/input.css');
 const card = await sheet('../card/card.css');
 const feed = await sheet('../feed/feed.css');
-const tokens = await sheet('../../styles/tokens-base.css');
 const foundation = await sheet('../../styles/foundation.css');
 
 /** A loaded status-first list draws no border of its own: not the list, and not a row. */
@@ -56,10 +57,34 @@ function declared(css: string, selector: string, property: string): string {
   return value!.replace(/\s+/g, ' ').replace(/\(\s/g, '(').replace(/\s\)/g, ')').trim();
 }
 
-/** One line of text in the type a rule sets: its size times its leading. */
-function lineOf(css: string, selector: string): string {
-  return `calc(${declared(css, selector, 'font-size')} * ${declared(css, selector, 'line-height')})`;
-}
+test('table rows inherit Table cell padding, line height, and selection sizing', async () => {
+  expect(skeleton).toContain("@import '../table/table.css';");
+  const source = await sheet('./skeleton.svelte');
+  expect(source).toContain('<Table fit {selectable}');
+  expect(source).toContain('<TableRow selectionDisabled>');
+  expect(source).toContain('<TableCell align=');
+
+  // The data line inherits its leading from the cell. Only the painted bar is out of flow.
+  expect(declared(skeleton, '.cinder-skeleton-table-line', 'display')).toBe('inline-block');
+  expect(declared(skeleton, '.cinder-skeleton-table-bar', 'position')).toBe('absolute');
+  parse(skeleton).walkRules((candidate) => {
+    if (!/\.cinder-(?:table|skeleton-table-line)/.test(candidate.selector)) return;
+    candidate.walkDecls((declaration) => {
+      expect(
+        /^(?:padding(?:-|$)|line-height$|font(?:-|$)|(?:min-|max-)?(?:height|block-size)$)/.test(
+          declaration.prop,
+        ),
+        candidate.selector + ' must inherit ' + declaration.prop,
+      ).toBe(false);
+    });
+  });
+  expect(declared(table, '.cinder-table__cell', 'padding-block')).toBeDefined();
+  expect(declared(table, '.cinder-table', 'font-size')).toBeDefined();
+  expect(declared(foundation, ':where(html)', 'line-height')).toBeDefined();
+  const selection = '.cinder-table[data-cinder-selectable] .cinder-table__cell--selection';
+  expect(declared(table, selection, 'width')).toBeDefined();
+  expect(declared(table, selection, 'padding-inline')).toBeDefined();
+});
 
 const LOADED_ROW =
   ".cinder-stacked-list-item.cinder-stacked-list-item--lines:not([data-cinder-density='condensed'])";
@@ -118,7 +143,9 @@ describe('the list placeholder is as tall as a two-line StackedListItem', () => 
         '.cinder-stacked-list-item--lines.cinder-stacked-list-item--status-column > .cinder-stacked-list-item__layout',
         '--_cinder-status-track',
       ),
-    ).toBe('calc(var(--_cinder-status-width, 8rem) + var(--cinder-space-3))');
+    ).toBe(
+      'calc(var(--cinder-stacked-list-item-status-track, var(--_cinder-status-width, 8rem)) + var(--cinder-space-3))',
+    );
   });
 
   test('the margin the page gives a loaded row is given to the placeholder row too', () => {
@@ -139,9 +166,9 @@ describe('the list placeholder is as tall as a two-line StackedListItem', () => 
       `${declared(skeleton, '.cinder-skeleton-day-band', 'padding-block')} ${declared(skeleton, '.cinder-skeleton-day-band', 'padding-inline')}`,
     ).toBe(declared(dataList, header, 'padding'));
     expect(declared(skeleton, '.cinder-skeleton-day-band', 'border-block-end')).toBe(
-      declared(dataList, header, 'border-block-end'),
+      declared(groupLabel, '.cinder-group-label--ruled', 'border-block-end'),
     );
-    const line = lineOf(dataList, header).replace(/^calc\(|\)$/g, '');
+    const line = `${declared(groupLabel, '.cinder-group-label', 'font-size')} * ${declared(dataList, header, 'line-height')}`;
     expect(declared(skeleton, '.cinder-skeleton-day-bar', 'margin-block')).toBe(
       `calc((${line} - 0.625rem) / 2)`,
     );
@@ -198,7 +225,7 @@ describe('the form placeholder is as tall as the fields it stands for', () => {
     );
   });
 
-  test('fields are a form gap apart and the last one has none after it', () => {
+  test('fields are a form gap apart and the last one has none after it', async () => {
     expect(declared(formSection, '.cinder-form-section__grid', 'gap')).toBe(
       'var(--cinder-form-section-gap, 1rem)',
     );
@@ -208,7 +235,7 @@ describe('the form placeholder is as tall as the fields it stands for', () => {
         ?.replace(/\s+/g, ' '),
     ).toBe('calc(var(--cinder-space-4) - var(--cinder-space-1-5))');
     // The form's default gap is 1rem, which is --cinder-space-4.
-    expect(tokens).toMatch(/--cinder-space-4: 1rem;/);
+    expect(await sheet('../../styles/tokens-base.css')).toMatch(/--cinder-space-4: 1rem;/);
     expect(
       rule(skeleton, `${lines} > .cinder-skeleton-field-control:last-child`).get(
         'margin-block-end',

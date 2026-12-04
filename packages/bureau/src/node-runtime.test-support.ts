@@ -9,7 +9,7 @@ import {
   createS3ObjectOperations,
   createSigV4Presigner,
   type SigV4PresignerOptions,
-} from '@lostgradient/object-store';
+} from '@lostgradient/hoard';
 import { createAgent } from '@lostgradient/operative';
 import { MemoryStorage } from '@lostgradient/storage';
 

@@ -40,33 +40,33 @@
 
   import { createMutation, createQuery, useQueryClient } from '@tanstack/svelte-query';
 
-  import { usePageLabel } from '../../app/breadcrumbs.svelte.ts';
-  import { RETRY_LABEL } from '../../app/copy/views.ts';
-  import { SCHEDULE_COPY } from '../../app/copy/schedules.ts';
-  import { getConnection } from '../../app/connection.svelte.ts';
-  import { getFleetEventSource } from '../../app/engine-status.svelte.ts';
-  import NotFoundState from '../../app/not-found-state.svelte';
-  import { showFault, showToast } from '../../app/toast-host.svelte';
-  import { agentLabel } from '../../lib/agent-label.ts';
-  import { agentPath } from '../../lib/agent-paths.ts';
-  import { getClient } from '../../lib/client.ts';
-  import { faultErrorStateAdvice, faultTreatment } from '../../lib/faults.ts';
-  import { followLinks } from '../../lib/follow-links.ts';
-  import IdentifierText from '../../lib/identifier-text.svelte';
+  import { usePageLabel } from '~/src/application/breadcrumbs.svelte.ts';
+  import { RETRY_LABEL } from '~/src/application/copy/views.ts';
+  import { SCHEDULE_COPY } from '~/src/application/copy/schedules.ts';
+  import { getConnection } from '~/src/application/connection.svelte.ts';
+  import { getFleetEventSource } from '~/src/application/engine-status.svelte.ts';
+  import NotFoundState from '~/src/application/not-found-state.svelte';
+  import { showFault, showToast } from '~/src/application/toast-host.svelte';
+  import { agentLabel } from '~/src/lib/agent-label.ts';
+  import { agentPath } from '~/src/lib/agent-paths.ts';
+  import { getClient } from '~/src/lib/client.ts';
+  import { faultErrorStateAdvice, faultTreatment } from '~/src/lib/faults.ts';
+  import { workflowRelativePath } from '~/src/lib/host-paths.ts';
+  import IdentifierText from '~/src/lib/identifier-text.svelte';
   import {
     router,
     scheduleDetailPath,
     scheduleEditPath,
     workflowDetailPath,
-  } from '../../lib/router.svelte.ts';
-  import { AGENT_RUN_TYPE, kindOf } from '../../lib/schedule-kinds.ts';
-  import { getPrincipalStore, principalQueryScope, scopeGate } from '../../lib/scopes.svelte.ts';
-  import { getWorkflowFile, resumeWorkflowFile } from '../../lib/workflow-files.ts';
+  } from '~/src/lib/router.svelte.ts';
+  import { AGENT_RUN_TYPE, kindOf } from '~/src/lib/schedule-kinds.ts';
+  import { getPrincipalStore, principalQueryScope, scopeGate } from '~/src/lib/scopes.svelte.ts';
+  import { getWorkflowFile, resumeWorkflowFile } from '~/src/lib/workflow-files.ts';
   import {
     internalWorkflowsPath,
     workflowEditPath,
     workflowTypePath,
-  } from '../../lib/workflow-type-paths.ts';
+  } from '~/src/lib/workflow-type-paths.ts';
   import FaultBanner from './fault-banner.svelte';
   import { OVERLAY_FAILURE } from './overlay-failure.ts';
   import { useScheduleOverlay } from './overlay-query.svelte.ts';
@@ -246,12 +246,7 @@
   }
 </script>
 
-<section
-  class="ib-records ib-schedule"
-  aria-label={SCHEDULE_COPY.title}
-  data-page="schedule"
-  {@attach followLinks}
->
+<section class="ib-records ib-schedule" aria-label={SCHEDULE_COPY.title} data-page="schedule">
   {#if readGate.disabled}
     <EmptyState kind="first-use" title={copy.locked.title} description={readGate.title ?? ''}>
       {#snippet action()}
@@ -276,7 +271,8 @@
     <NotFoundState
       title={copy.notFound.title}
       description={copy.notFound.description}
-      view="schedules"
+      back={copy.notFound.back}
+      search={false}
     />
   {:else}
     {@const allowed = actionsOf(target)}
@@ -290,6 +286,18 @@
     {@const going = row.statusKey === 'active' ? goingRun : undefined}
     {@const statusWord = going === undefined ? row.statusWord : 'Running'}
     {@const workflowPaused = row.status === 'paused' && file?.paused === true}
+    {@const fileDefinition =
+      fileDefined && kind.kind === 'workflow-file'
+        ? `${copy.definedIn} ${workflowRelativePath(kind.file.id)}`
+        : undefined}
+    {@const switchDescription =
+      fileDefinition === undefined
+        ? workflowPaused
+          ? copy.pausedWorkflowSwitch(row.workflowLabel)
+          : undefined
+        : workflowPaused
+          ? `${fileDefinition} ${copy.pausedWorkflowSwitch(row.workflowLabel)}`
+          : fileDefinition}
     {@const writable = !writeGate.disabled && !actions.busy}
     {@const agentNames = fileDefined ? [] : row.agentIds}
     {@const problems = new Map(
@@ -323,14 +331,14 @@
             label={copy.onSwitch}
             nameDetail={copy.onSwitchName(name)}
             checked={row.status === 'active'}
-            disabled={writeGate.disabled || actions.busy}
+            disabled={!fileDefined && (writeGate.disabled || actions.busy)}
             readonly={!switchWritable}
-            {...workflowPaused
-              ? {
-                  description: copy.pausedWorkflowSwitch(row.workflowLabel),
+            {...switchDescription === undefined
+              ? {}
+              : {
+                  description: switchDescription,
                   descriptionVisible: false,
-                }
-              : {}}
+                }}
             onValueChangeRequest={() => {
               if (schedule.status === 'paused') actions.resume.mutate(target);
               else actions.pause.mutate(target);

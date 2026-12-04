@@ -34,10 +34,11 @@
    */
   import { Badge, ConfirmDialog, Progress } from '@lostgradient/cinder';
   import { onMount, tick, type Snippet } from 'svelte';
-  import { HttpClientError, type BulkOperationDryRunResult } from '@lostgradient/weft';
+  import { HttpClientError } from '@lostgradient/weft/client';
+  import type { BulkOperationDryRunResult } from '@lostgradient/weft';
 
-  import { BULK_DIALOG_COPY } from '../../../app/copy/bulk-dialog.ts';
-  import { faultTreatment } from '../../../lib/faults.ts';
+  import { BULK_DIALOG_COPY } from '~/src/application/copy/bulk-dialog.ts';
+  import { faultTreatment } from '~/src/lib/faults.ts';
   import { confirmPhrase, filterSummaryChip } from './bulk-preview-format.ts';
   import type { BulkCommitSummary } from './bulk-result-summary.ts';
 

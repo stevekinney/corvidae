@@ -53,46 +53,58 @@
   import {
     Alert,
     Button,
+    Combobox,
     CodeLocation,
     ConfirmDialog,
     CopyButton,
+    Input,
     PageHeader,
     Skeleton,
     Tooltip,
   } from '@lostgradient/cinder';
-  import { HttpClientError } from '@lostgradient/weft';
+  import { HttpClientError } from '@lostgradient/weft/client';
   import { createMutation, createQuery, useQueryClient } from '@tanstack/svelte-query';
 
-  import { usePageLabel } from '../../app/breadcrumbs.svelte.ts';
+  import { usePageLabel } from '~/src/application/breadcrumbs.svelte.ts';
   import {
     AGENT_EDITOR_COPY,
     AGENT_PAGE_COPY,
     droppedBehaviorWords,
-  } from '../../app/copy/agents.ts';
-  import { RETRY_LABEL } from '../../app/copy/views.ts';
+  } from '~/src/application/copy/agents.ts';
+  import { RETRY_LABEL } from '~/src/application/copy/views.ts';
   import {
     agentFaultOf,
+    addAgentReference,
+    AGENT_IDENTIFIER_MAX_LENGTH,
+    AGENT_IDENTIFIER_PATTERN,
     createAgent,
     deleteAgent,
     getAgentCatalog,
     getAgentDefinition,
+    getAgentRenameImpact,
     hasAvailableModel,
     listAgentVersions,
+    renameAgent,
     updateAgent,
     type AgentCatalog,
     type AgentFault,
-  } from '../../lib/agent-definitions.ts';
-  import { agentPath } from '../../lib/agent-paths.ts';
-  import { shortcuts } from '../../lib/shortcuts.ts';
-  import { getSettings } from '../../lib/bureau-settings.ts';
-  import { agentFilePath, agentRelativePath, getHostPaths } from '../../lib/host-paths.ts';
-  import { getProviders } from '../../lib/host-providers.ts';
-  import { keyedByOccurrence } from '../../lib/list-keys.ts';
-  import { queryKeys } from '../../lib/query.ts';
-  import { LeaveGuard, router } from '../../lib/router.svelte.ts';
+  } from '~/src/lib/agent-definitions.ts';
+  import { agentPath } from '~/src/lib/agent-paths.ts';
+  import { shortcuts } from '~/src/lib/shortcuts.ts';
+  import { getSettings } from '~/src/lib/bureau-settings.ts';
+  import { agentFilePath, agentRelativePath, getHostPaths } from '~/src/lib/host-paths.ts';
+  import { getProviders } from '~/src/lib/host-providers.ts';
+  import { keyedByOccurrence } from '~/src/lib/list-keys.ts';
+  import { queryKeys } from '~/src/lib/query.ts';
+  import { LeaveGuard, router } from '~/src/lib/router.svelte.ts';
   import { restrictionsOf } from './agent-editor-models.ts';
-  import { MODEL_POLICY_KEY } from '../settings/settings-controls.ts';
-  import { AgentEditorState, type ModelContext } from './agent-editor-state.svelte.ts';
+  import { MODEL_POLICY_KEY } from '~/src/routes/settings/settings-controls.ts';
+  import { dependentsLine } from '~/src/routes/agents/agent-settings.ts';
+  import {
+    AgentEditorState,
+    RESERVED_IDENTIFIER,
+    type ModelContext,
+  } from './agent-editor-state.svelte.ts';
   import { copyIdentifierOf, copySeedOf } from './agent-copy.ts';
   import AgentEditorForm from './agent-editor-form.svelte';
   import AgentEditorLoading from './agent-editor-loading.svelte';
@@ -104,7 +116,7 @@
     tryPlacementOf,
   } from './agent-try-session.svelte.ts';
   import { SAVE_TIMEOUT_MS } from './agent-editor-save.ts';
-  import AgentDeleteDialog from '../agents/agent-delete-dialog.svelte';
+  import AgentDeleteDialog from '~/src/routes/agents/agent-delete-dialog.svelte';
 
   interface Props {
     /** The identifier of the agent to edit; absent on `/agents/new`. */
@@ -114,6 +126,10 @@
   let { id }: Props = $props();
 
   const copy = AGENT_EDITOR_COPY;
+  /** The cold New-agent Model control's loading label (row 42u). */
+  const MODEL_LOADING_LABEL = 'Loading models';
+  /** Cinder's standard delayed recovery affordance for a read that has not returned. */
+  const MODEL_STILL_LOADING_MILLISECONDS = 10_000;
   const queryClient = useQueryClient();
 
   // One page belongs to one agent: the outlet mounts a new page when the path changes.
@@ -149,6 +165,11 @@
     queryFn: ({ signal }) => getAgentDefinition(agentId ?? '', { signal }),
     enabled: agentId !== undefined,
   }));
+  // The frame admitted this route before constructing the editor. Read its separately seeded
+  // display name once without observing or configuring the frame or mutable detail queries.
+  const frameDisplayName = untrack(() =>
+    queryClient.getQueryData<string>(queryKeys.agents.displayName(agentId ?? '')),
+  );
 
   const source = createQuery(() => ({
     ...stable,
@@ -212,6 +233,10 @@
   /** A save had no answer within {@link SAVE_TIMEOUT_MS}, so the page stopped waiting (row 14x). */
   let timedOut = $state(false);
   let confirmingDelete = $state(false);
+  let confirmingRename = $state(false);
+  let renameTo = $state('');
+  let renameError = $state<string | undefined>();
+  let stagedIdentifier = $state<string | null>(null);
   let deleteError = $state<string | undefined>();
   let trying = $state(false);
   // Where Try it is drawn: beside the form at desktop width, else a sheet the header opens.
@@ -229,8 +254,66 @@
   /** A new agent with no copy to fill it: the form that can be built before the catalog has loaded. */
   const freshAgent = agentId === undefined && copiedFrom === null;
 
+  /** The candidate under review, distinct from the accepted ID staged for the next Save. */
+  const renameCandidate = $derived(renameTo.trim());
+  const renameCandidateValid = $derived(
+    renameCandidate !== '' &&
+      renameCandidate !== RESERVED_IDENTIFIER &&
+      renameCandidate.length <= AGENT_IDENTIFIER_MAX_LENGTH &&
+      AGENT_IDENTIFIER_PATTERN.test(renameCandidate),
+  );
+  const renameNeedsImpact = $derived(
+    renameCandidateValid && renameCandidate !== editor?.identifier,
+  );
+  let activeRenamePreview: readonly ['agents', 'rename-impact', string, string] | undefined;
+  // The preview is keyed by both IDs. A new candidate receives no prior candidate's cached impact,
+  // and the query signal aborts its read when it closes or the candidate changes.
+  const renameImpact = createQuery(() => ({
+    queryKey: ['agents', 'rename-impact', agentId ?? '', renameCandidate],
+    queryFn: ({ signal }) => getAgentRenameImpact(agentId ?? '', renameCandidate, { signal }),
+    enabled: confirmingRename && agentId !== undefined && renameNeedsImpact,
+    staleTime: 0,
+    gcTime: 0,
+    retry: false,
+  }));
+  $effect(() => {
+    const next =
+      confirmingRename && renameNeedsImpact
+        ? (['agents', 'rename-impact', agentId ?? '', renameCandidate] as const)
+        : undefined;
+    const previous = activeRenamePreview;
+    if (previous !== undefined && previous.join('\u0000') !== next?.join('\u0000')) {
+      void queryClient.cancelQueries({ queryKey: previous });
+      queryClient.removeQueries({ queryKey: previous });
+    }
+    activeRenamePreview = next;
+  });
+  const renameImpactReady = $derived(
+    renameNeedsImpact &&
+      renameImpact.data !== undefined &&
+      !renameImpact.isFetching &&
+      !renameImpact.isError,
+  );
+  const renameIsBlocked = $derived(
+    renameImpactReady && (renameImpact.data?.blocked.length ?? 0) > 0,
+  );
+  const renameCanStage = $derived(
+    renameCandidateValid &&
+      (renameCandidate === editor?.identifier || (renameImpactReady && !renameIsBlocked)),
+  );
+  const renameImpactDescription = $derived.by(() => {
+    if (!renameCandidateValid) return copy.newAgent.identifierHint;
+    if (renameCandidate === editor?.identifier) return copy.edit.pendingIdDescription;
+    if (renameImpact.isError) return copy.edit.renameImpact.unavailable;
+    if (!renameImpactReady) return copy.edit.renameImpact.loading;
+    const rewritten = dependentsLine(renameImpact.data?.rewrites);
+    return rewritten === ''
+      ? copy.edit.renameImpact.noRewrites
+      : copy.edit.renameImpact.rewrites(rewritten);
+  });
+
   // Leaving a form that differs from what it was built with asks first (rows 42o, 42p).
-  const leaveGuard = new LeaveGuard(() => editor?.changed === true);
+  const leaveGuard = new LeaveGuard(() => editor?.changed === true || stagedIdentifier !== null);
   $effect(() => leaveGuard.attach());
 
   // Builds the form once, when everything it is filled from has arrived. A reload builds it again.
@@ -288,7 +371,7 @@
   const relativePath = $derived(agentRelativePath(invalidAgent?.id ?? editor?.identifier ?? ''));
 
   /** The agent's name as its file says it now, not as it is being typed. */
-  const savedName = $derived(detail.data?.name ?? agentId ?? '');
+  const savedName = $derived(detail.data?.name ?? frameDisplayName ?? agentId ?? '');
 
   // The top bar's trail reads "Agents, Tool runner, Edit" once the agent is read (row 41q).
   usePageLabel(() => ({
@@ -370,9 +453,17 @@
       const request = new AbortController();
       saveRequest = request;
       const options = { signal: request.signal };
-      return form.mode === 'create'
-        ? createAgent(form.identifier, form.toDefinition(), options)
-        : updateAgent(form.identifier, form.hash ?? '', form.toDefinition(), options);
+      if (form.mode === 'create') return createAgent(form.identifier, form.toDefinition(), options);
+      if (stagedIdentifier !== null && stagedIdentifier !== form.identifier) {
+        return renameAgent(
+          form.identifier,
+          stagedIdentifier,
+          form.hash ?? '',
+          options,
+          form.toDefinition(),
+        ).then((result) => ({ id: result.to }));
+      }
+      return updateAgent(form.identifier, form.hash ?? '', form.toDefinition(), options);
     },
     onMutate: () => {
       failure = null;
@@ -422,9 +513,64 @@
     },
   }));
 
+  const referenceUpload = createMutation(() => ({
+    mutationFn: async (file: File) => {
+      const subject = editor;
+      const savedAgentId = subject?.identifier;
+      const expectedHash = subject?.hash;
+      if (subject?.mode !== 'edit' || savedAgentId === undefined || expectedHash == null) {
+        throw new Error('This agent must be saved before adding a document.');
+      }
+      if (file.name.toLowerCase().endsWith('.pdf'))
+        throw new Error('PDF files cannot be reference documents.');
+      if (file.size > 64 * 1024) {
+        throw new Error('A reference document may be at most 65536 bytes.');
+      }
+      let content: string;
+      try {
+        content = new TextDecoder('utf-8', { fatal: true }).decode(await file.arrayBuffer());
+      } catch {
+        throw new Error('A reference document must be valid UTF-8 text.');
+      }
+      const result = await addAgentReference(savedAgentId, expectedHash, file.name, content);
+      return { subject, result };
+    },
+    onSuccess: ({ subject, result }) => {
+      if (editor === subject) subject.addReference(result.path, result.hash);
+      wasWritten();
+    },
+    onError: (error) => {
+      failure = {
+        title: copy.saveFailed,
+        message: error instanceof Error ? error.message : String(error),
+      };
+    },
+  }));
+
+  /** Stages a syntactically valid saved ID. Nothing is persisted until the ordinary Save. */
+  function stageRename(): void {
+    const candidate = renameTo.trim();
+    if (candidate === RESERVED_IDENTIFIER) {
+      renameError = copy.identifierReserved;
+      return;
+    }
+    if (
+      candidate === '' ||
+      candidate.length > AGENT_IDENTIFIER_MAX_LENGTH ||
+      !AGENT_IDENTIFIER_PATTERN.test(candidate)
+    ) {
+      renameError = copy.identifierInvalid;
+      return;
+    }
+    if (!renameCanStage) return;
+    stagedIdentifier = candidate === editor?.identifier ? null : candidate;
+    renameError = undefined;
+    confirmingRename = false;
+  }
+
   /** A save is in flight and the page is still waiting for it: Save shows its loading state. */
   const saving = $derived(save.isPending && !timedOut);
-  const busy = $derived(saving || removal.isPending);
+  const busy = $derived(saving || removal.isPending || referenceUpload.isPending);
 
   /**
    * The line under the heading of a saved agent (rows 41q, 43k): what a save makes, and, while one
@@ -722,6 +868,22 @@
     />
   {:else if loading && agentId !== undefined}
     <AgentEditorLoading onCancel={cancel} />
+  {:else if loading && freshAgent && catalog.isPending}
+    <!-- The first thing a new agent needs is its model. Keep that named control in place while its
+         catalog is read, rather than replacing it with a generic page skeleton (row 42u). -->
+    <div class="weft-agent-editor__model-loading">
+      <Combobox
+        id="agent-model"
+        label={copy.modelLabel}
+        description={copy.modelDescription}
+        options={[]}
+        presentation="picker"
+        loading
+        loadingLabel={MODEL_LOADING_LABEL}
+        stillLoadingAfter={MODEL_STILL_LOADING_MILLISECONDS}
+        onCancel={cancel}
+      />
+    </div>
   {:else if loading}
     <div role="status" aria-busy="true" aria-label={heading}>
       <Skeleton height="1.5rem" width="40%" />
@@ -770,11 +932,20 @@
               deleteError = undefined;
               confirmingDelete = true;
             }}
+            onChangeId={() => {
+              if (editor === undefined) return;
+              renameTo = stagedIdentifier ?? editor.identifier;
+              renameError = undefined;
+              confirmingRename = true;
+            }}
+            pendingIdentifier={stagedIdentifier ?? undefined}
             retryingModels={catalog.isFetching}
             onRetryModels={() => void catalog.refetch()}
             savedRevision={latestVersion?.revision}
             {savedName}
             referenceSizes={detail.data?.referenceSizes ?? null}
+            uploadingReference={referenceUpload.isPending}
+            onAddReference={(file) => referenceUpload.mutate(file)}
           />
         {/key}
       </div>
@@ -797,6 +968,37 @@
   error={deleteError}
   onConfirm={confirmDelete}
 />
+
+<ConfirmDialog
+  bind:open={confirmingRename}
+  title={copy.edit.changeIdTitle(savedName)}
+  description={copy.edit.changeIdDescription}
+  confirmLabel={copy.edit.changeIdAction}
+  confirmEnabled={renameCanStage}
+  closeOnConfirm={false}
+  onConfirm={stageRename}
+>
+  {#snippet options()}
+    <Input
+      id="agent-new-identifier"
+      label={copy.edit.newIdLabel}
+      description={copy.newAgent.identifierHint}
+      variant="code"
+      required
+      {...renameError === undefined ? {} : { error: renameError }}
+      bind:value={renameTo}
+    />
+    <p data-testid="agent-rename-impact">{renameImpactDescription}</p>
+    {#if renameIsBlocked}
+      <p>{copy.edit.renameImpact.blocked}</p>
+      <ul data-testid="agent-rename-blocked">
+        {#each renameImpact.data?.blocked ?? [] as blocked (blocked.code)}
+          <li>{blocked.message}</li>
+        {/each}
+      </ul>
+    {/if}
+  {/snippet}
+</ConfirmDialog>
 
 <!-- Asked before a form that differs from what was saved is left (rows 42o, 42p). -->
 <ConfirmDialog
@@ -834,6 +1036,11 @@
 
   .weft-agent-editor__form {
     min-inline-size: 0;
+  }
+
+  /* The loading control keeps the same reading width as the settled form (row 42u). */
+  .weft-agent-editor__model-loading {
+    max-inline-size: 48rem;
   }
 
   .weft-agent-editor__path {

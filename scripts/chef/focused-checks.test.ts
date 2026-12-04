@@ -1,19 +1,25 @@
 import { describe, expect, test } from 'bun:test';
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { rejectionOf } from '../../testing/testing/src/helpers/promise-outcome.ts';
 import type { Manifest } from '../affected-tests-manifest.ts';
+import { computedPathSpecs, computedPathTests } from '../computed-path-tests.ts';
 import {
   broaderObligations,
   diffSize,
-  directCommand,
   directManifest,
   directTests,
   FILE_LIMIT,
   FIXTURE_SPEC_LIMIT,
-  FIXTURE_SPECS_COMMAND,
-  FIXTURE_SUITE_COMMAND,
   fixtureSpecAdvice,
   launchesBrowser,
   LINE_LIMIT,
@@ -29,13 +35,28 @@ import {
   type FocusedDependencies,
   type WorkspaceReference,
 } from './focused-checks.ts';
+import { isolatedReceiptProblems } from './isolated-receipt.ts';
 import type { Runner } from './process-runner.ts';
+
+test('design review documents scoped CI merge evidence, nightly suites and one named local capture', () => {
+  const root = new URL('../../.agents/skills/design-review/', import.meta.url);
+  for (const file of ['SKILL.md', 'references/capture.md']) {
+    const documentation = readFileSync(new URL(file, root), 'utf8');
+    expect(documentation).toContain('hosted scoped comparison');
+    expect(documentation).toContain('scheduled `main.yml`');
+    expect(documentation).toContain("bun scripts/design-review-capture.ts --grep '<named spec>'");
+  }
+  const capture = readFileSync(new URL('references/capture.md', root), 'utf8');
+  expect(capture).toContain(
+    'gh workflow run design-review-compare.yml --ref <branch> -f ref=<sha> -f specification=<name.spec.ts>',
+  );
+});
 
 const workspaces: WorkspaceReference[] = [
   { name: '@lostgradient/weft', directory: 'packages/weft' },
   { name: '@lostgradient/operative', directory: 'packages/operative' },
   { name: '@lostgradient/testing', directory: 'testing/testing' },
-  { name: '@lostgradient/browser-fixtures', directory: 'scripts/browser-fixtures' },
+  { name: '@lostgradient/browser-fixtures', directory: 'testing/browser-fixtures' },
 ];
 
 const planInput = (changed: string[]) => ({
@@ -50,7 +71,7 @@ const names = (changed: string[]) => planSteps(planInput(changed)).map((step) =>
 describe('workspaceOf', () => {
   test('picks the owning workspace and nothing for root or unrelated files', () => {
     expect(workspaceOf('packages/weft/src/a.ts', workspaces)?.name).toBe('@lostgradient/weft');
-    expect(workspaceOf('scripts/browser-fixtures/x.ts', workspaces)?.name).toBe(
+    expect(workspaceOf('testing/browser-fixtures/x.ts', workspaces)?.name).toBe(
       '@lostgradient/browser-fixtures',
     );
     expect(workspaceOf('scripts/chef/a.ts', workspaces)).toBeUndefined();
@@ -87,16 +108,10 @@ describe('planSteps', () => {
         'packages/weft/a.ts',
         'packages/weft/b.ts',
         'packages/operative/a.ts',
-        'scripts/browser-fixtures/a.ts',
+        'testing/browser-fixtures/a.ts',
       ]),
     ).find((step) => step.name === 'turbo');
     expect(turbo?.command).toEqual([
-      'env',
-      'CORVIDAE_TEST_POOL_WAIT_SECONDS=300',
-      'bun',
-      'scripts/host-slots.ts',
-      '--slots=2',
-      '--',
       'bunx',
       'turbo',
       'run',
@@ -109,21 +124,11 @@ describe('planSteps', () => {
     ]);
   });
 
-  test('the root type-check takes a host slot with the pool wait bound', () => {
+  test('the root type-check runs directly', () => {
     const step = planSteps(planInput(['scripts/chef/a.ts'])).find(
       (candidate) => candidate.name === 'typecheck:root',
     );
-    expect(step?.command).toEqual([
-      'env',
-      'CORVIDAE_TEST_POOL_WAIT_SECONDS=300',
-      'bun',
-      'scripts/host-slots.ts',
-      '--slots=1',
-      '--',
-      'bun',
-      'run',
-      'typecheck:root',
-    ]);
+    expect(step?.command).toEqual(['bun', 'run', 'typecheck:root']);
   });
 
   test('prettier takes only files that exist, and is skipped when none do', () => {
@@ -146,7 +151,6 @@ describe('planSteps', () => {
         command: [
           'env',
           'CORVIDAE_TEST_SELECTION=dig',
-          'CORVIDAE_TEST_POOL_WAIT_SECONDS=300',
           'bunx',
           'turbo',
           'run',
@@ -159,7 +163,6 @@ describe('planSteps', () => {
         command: [
           'env',
           'CORVIDAE_TEST_SELECTION=dig',
-          'CORVIDAE_TEST_POOL_WAIT_SECONDS=300',
           'bunx',
           'turbo',
           'run',
@@ -253,14 +256,196 @@ describe('direct test selection', () => {
     expect(directTests(['AGENTS.md'], (path) => path !== 'AGENTS.md', scriptTests)).toEqual([]);
   });
 
+  test('a change selects the fast-lane tests that read it by a computed path, never the isolated ones', () => {
+    const testPaths = [
+      'components/cinder/src/api-contract.test.ts',
+      'components/cinder/src/convention.slow.test.ts',
+      'packages/weft/src/a.test.ts',
+    ];
+    const exists = present(
+      'components/cinder/src/components/data-list/data-list.types.ts',
+      ...testPaths,
+    );
+    expect(
+      directTests(
+        ['components/cinder/src/components/data-list/data-list.types.ts'],
+        exists,
+        new Map(),
+        testPaths,
+      ),
+    ).toEqual(['components/cinder/src/api-contract.test.ts']);
+    expect(directTests(['packages/weft/src/b.ts'], exists, new Map(), testPaths)).toEqual([]);
+    // A listed test that is gone selects nothing.
+    expect(
+      directTests(
+        ['components/cinder/src/index.ts'],
+        present('components/cinder/src/index.ts', 'components/cinder/src/convention.slow.test.ts'),
+        new Map(),
+        testPaths,
+      ),
+    ).toEqual([]);
+  });
+
+  // Each change that turned `main` red on 2026-11-28 and 2026-11-29 with the focused checks green,
+  // and the test it broke: the focused checks now run that test.
+  test.each([
+    [
+      'components/cinder/src/components/form-section/form-section.types.ts',
+      'components/cinder/src/api-contract.test.ts',
+    ],
+    [
+      'components/cinder/src/components/empty-state/empty-state.meta.json',
+      'components/cinder/src/manifest.test.ts',
+    ],
+    [
+      'components/cinder/src/components/stacked-list-item/stacked-list-item.css',
+      'components/cinder/src/components/skeleton/skeleton-footprint.test.ts',
+    ],
+    [
+      'components/cinder/src/tokens/sets/semantic.tokens.json',
+      'applications/interborough/tests/source-styles.test.ts',
+    ],
+    [
+      'components/cinder/src/tokens/themes/light.tokens.json',
+      'applications/playground/src/shell-app/theme-color-editors.test.ts',
+    ],
+    [
+      'applications/interborough/tests/e2e/31-reviews.spec.ts',
+      'applications/interborough/scripts/design-review-capture.test.ts',
+    ],
+    [
+      'components/cinder/src/components/quota-meter/quota-meter.examples.json',
+      'packages/component-tooling/scripts/lib/metadata-files.test.ts',
+    ],
+    ['package.json', 'scripts/chef/text-guards.test.ts'],
+    ['package.json', 'scripts/owner-rules.test.ts'],
+    [
+      'applications/interborough/src/routes/agents/agent-detail.svelte',
+      'applications/interborough/src/routes/agents/agent-pages.test.ts',
+    ],
+    [
+      'applications/interborough/src/routes/agents/agent-hooks.svelte',
+      'applications/interborough/src/routes/agents/agent-tabs.test.ts',
+    ],
+    [
+      'applications/interborough/src/routes/agent-editor/agent-editor-state.svelte.ts',
+      'applications/interborough/src/routes/agent-editor/agent-editor-new-form.test.ts',
+    ],
+    [
+      'applications/interborough/src/routes/agent-editor/agent-editor-models.ts',
+      'applications/interborough/src/routes/agent-editor/agent-editor-model-field.test.ts',
+    ],
+    [
+      'applications/interborough/src/routes/agent-editor/agent-editor-state.svelte.ts',
+      'applications/interborough/src/routes/agent-editor/agent-try-drawer.test.ts',
+    ],
+  ])('a change to %s runs %s', (changed, broken) => {
+    const root = join(import.meta.dir, '../..');
+    const exists = (path: string) => existsSync(join(root, path));
+    expect(exists(broken), broken).toBe(true);
+    expect(directTests([changed], exists, new Map(), [broken])).toContain(broken);
+  });
+
+  describe('the Bureau operation contract (COR-2928)', () => {
+    const root = join(import.meta.dir, '../..');
+    const exists = (path: string) => existsSync(join(root, path));
+    const bureau = 'packages/bureau/src/http';
+    const host = 'applications/interborough/src/host';
+    const contractTests = [
+      `${bureau}/wire-golden.test.ts`,
+      `${bureau}/operation-descriptions.test.ts`,
+      `${bureau}/bureau-handler-authorization.test.ts`,
+      `${bureau}/workspace-privacy.test.ts`,
+      `${host}/scope-gate.test.ts`,
+      `${host}/scope-classification.test.ts`,
+    ];
+    const select = (changed: string[]) => directTests(changed, exists, new Map(), contractTests);
+
+    test.each([
+      // COR-2428: the new `addreference` operation and the `modelClass` field both live here.
+      `${bureau}/management/agent-definitions-operations.ts`,
+      `${bureau}/management/management-schemas.ts`,
+      `${bureau}/create-bureau-handler.ts`,
+      `${bureau}/workspace-projection-fields.json`,
+      'packages/bureau/src/bureau-events-operation.ts',
+    ])(
+      'a change to %s selects the wire, description, authorization, privacy and host scope tests',
+      (changed) => {
+        for (const path of contractTests) expect(exists(path), path).toBe(true);
+        expect(select([changed])).toEqual(expect.arrayContaining(contractTests));
+      },
+    );
+
+    test('names why each is selected, with the command that regenerates a stale golden', () => {
+      const reasons = computedPathTests(
+        [`${bureau}/management/agent-definitions-operations.ts`],
+        contractTests,
+      ).map((selection) => selection.reason);
+      expect(reasons.length).toBe(contractTests.length);
+      expect(reasons.join('\n')).toContain('bun scripts/update-wire-golden.ts');
+    });
+
+    test('the specification lookup reads a pattern rule, and a Bureau change arms it without throwing', () => {
+      expect(() =>
+        computedPathSpecs([`${bureau}/management/agent-definitions-operations.ts`], () => true),
+      ).not.toThrow();
+    });
+
+    test('a Bureau change outside the operation contract leaves the group out', () => {
+      for (const changed of [
+        'packages/bureau/src/agent-catalog.ts',
+        `${bureau}/management/agent-definitions-operations.test.ts`,
+        `${bureau}/management/agent-definitions-fixtures.test-support.ts`,
+      ])
+        expect(
+          select([changed]).filter((path) => contractTests.includes(path)),
+          changed,
+        ).toEqual([]);
+    });
+  });
+
+  test('a rendered Agent route change selects the neighboring Agent route tests, and an unrelated route none (COR-2926)', () => {
+    const root = join(import.meta.dir, '../..');
+    const exists = (path: string) => existsSync(join(root, path));
+    const routes = 'applications/interborough/src/routes';
+    const testPaths = [
+      `${routes}/agents/agent-pages.test.ts`,
+      `${routes}/agents/agent-tabs.test.ts`,
+      `${routes}/agent-editor/agent-editor-new-form.test.ts`,
+      `${routes}/agent-editor/agent-editor-model-field.test.ts`,
+      `${routes}/agent-editor/agent-editor-tool-picker.test.ts`,
+      `${routes}/agent-editor/agent-try-drawer.test.ts`,
+    ];
+    for (const path of testPaths) expect(exists(path), path).toBe(true);
+    const select = (changed: string[]) => directTests(changed, exists, new Map(), testPaths);
+    // The COR-2427 header and Hooks tab changes, which left both tests unrun and red on main.
+    expect(select([`${routes}/agents/agent-hooks.svelte`])).toEqual([
+      `${routes}/agents/agent-pages.test.ts`,
+      `${routes}/agents/agent-tabs.test.ts`,
+    ]);
+    // Initial model selection reaches the create, picker and Try before save witnesses.
+    expect(select([`${routes}/agent-editor/agent-editor-state.svelte.ts`])).toEqual(
+      expect.arrayContaining([
+        `${routes}/agent-editor/agent-editor-new-form.test.ts`,
+        `${routes}/agent-editor/agent-editor-model-field.test.ts`,
+        `${routes}/agent-editor/agent-editor-tool-picker.test.ts`,
+        `${routes}/agent-editor/agent-try-drawer.test.ts`,
+      ]),
+    );
+    // Siblings aside, an unrelated route selects none of the Agent group.
+    for (const changed of [
+      `${routes}/schedules/schedule-list.svelte`,
+      `${routes}/agent-editor/agent-editor-copy.ts`,
+    ])
+      expect(select([changed]).filter((path) => testPaths.includes(path))).toEqual([]);
+  });
+
   test('the repository document tests are picked up when a governed document changes', () => {
     const tests = readScriptTests(join(import.meta.dir, '../..'));
     const selected = directTests(['AGENTS.md'], () => true, tests);
     for (const name of [
       'scripts/process-docs-budget.test.ts',
-      'scripts/process-docs-moved-rules.test.ts',
       'scripts/process-docs-references.test.ts',
-      'scripts/chef/brief.test.ts',
     ])
       expect(selected, name).toContain(name);
   });
@@ -292,7 +477,7 @@ describe('direct test selection', () => {
   test('root tests stay root-relative, isolated ones are noted, browser fixtures are left to CI', () => {
     const manifest = directManifest(
       [
-        'scripts/browser-fixtures/scripts/z.test.ts',
+        'testing/browser-fixtures/scripts/z.test.ts',
         'scripts/chef/a.integration.test.ts',
         'scripts/chef/a.test.ts',
       ],
@@ -306,7 +491,7 @@ describe('direct test selection', () => {
       },
     });
     expect(
-      directManifest(['scripts/browser-fixtures/scripts/z.test.ts'], workspaces),
+      directManifest(['testing/browser-fixtures/scripts/z.test.ts'], workspaces),
     ).toBeUndefined();
   });
 });
@@ -336,9 +521,9 @@ describe('fixture spec advice', () => {
   test('names the specs whose file or source names a changed Cinder component, without the sweep', () => {
     const advice = fixtureSpecAdvice([cinder('citation')], specs);
     expect(advice).toContain(
-      `${FIXTURE_SPECS_COMMAND} chat-harness.playwright.ts citation.playwright.ts\``,
+      'bun scripts/chef/targeted-run.ts --fixture-spec testing/browser-fixtures/tests/chat-harness.playwright.ts --fixture-spec testing/browser-fixtures/tests/citation.playwright.ts',
     );
-    expect(advice).toContain('workers never run a browser on the host');
+    expect(advice).not.toContain('playwright test');
   });
 
   test('matches a file name on whole words, so butt is not button', () => {
@@ -351,43 +536,55 @@ describe('fixture spec advice', () => {
   test('names a Chat change by the specs with chat in their file name', () => {
     const advice = fixtureSpecAdvice(['components/chat/src/lib/components/chat/chat.css'], specs);
     expect(advice).toContain(
-      `${FIXTURE_SPECS_COMMAND} chat-claim-sources.playwright.ts chat-harness.playwright.ts\``,
+      '--fixture-spec testing/browser-fixtures/tests/chat-claim-sources.playwright.ts --fixture-spec testing/browser-fixtures/tests/chat-harness.playwright.ts',
     );
   });
 
   test('names an Editor change by its component directory', () => {
     const changed = ['components/editor/src/lib/components/markdown-editor/toolbar.svelte'];
     expect(fixtureSpecAdvice(changed, specs)).toContain(
-      `${FIXTURE_SPECS_COMMAND} markdown-editor-toolbar.playwright.ts\``,
+      '--fixture-spec testing/browser-fixtures/tests/markdown-editor-toolbar.playwright.ts',
     );
   });
 
-  test('asks for the whole suite when Cinder styles, tokens or shared code change', () => {
+  test('scopes shared Cinder styles, tokens and code to affected fixture slugs in CI', () => {
     for (const path of ['styles/foundation.css', 'tokens/space.ts', '_internal/frame.svelte']) {
       const advice = fixtureSpecAdvice(
         [`components/cinder/src/${path}`, cinder('citation')],
         specs,
       );
-      expect(advice).toContain(`\`${FIXTURE_SUITE_COMMAND}\``);
-      expect(advice).not.toContain(FIXTURE_SPECS_COMMAND);
+      expect(advice).toContain(
+        'bun scripts/chef/targeted-run.ts --fixture-components <affected-slug>[,<affected-slug>...]',
+      );
+      expect(advice).toContain('comma-separated affected fixture slugs');
+      expect(advice).toContain('scheduled `main.yml`');
+      expect(advice).not.toContain('--fixture-spec');
+      expect(advice).not.toContain('playwright test');
     }
   });
 
-  test('asks for the whole suite above the limit, and when no spec names the change', () => {
+  test('names affected Cinder slugs when the selected specs exceed the limit', () => {
     const many = new Map(
       Array.from({ length: FIXTURE_SPEC_LIMIT + 1 }, (_, index) => [
         `card-${index}.playwright.ts`,
         '',
       ]),
     );
-    expect(fixtureSpecAdvice([cinder('card')], many)).toContain(
-      `which ${FIXTURE_SPEC_LIMIT + 1} fixture specs name`,
-    );
+    const advice = fixtureSpecAdvice([cinder('card')], many);
+    expect(advice).toContain(`which ${FIXTURE_SPEC_LIMIT + 1} fixture specs name`);
+    expect(advice).toContain('bun scripts/chef/targeted-run.ts --fixture-components card`');
+    expect(advice).not.toContain('playwright test');
     const atLimit = new Map([...many].slice(0, FIXTURE_SPEC_LIMIT));
-    expect(fixtureSpecAdvice([cinder('card')], atLimit)).toContain(FIXTURE_SPECS_COMMAND);
-    const none = fixtureSpecAdvice(['components/chat/src/lib/a.svelte'], new Map());
-    expect(none).toContain('which no fixture spec names');
-    expect(none).toContain(FIXTURE_SUITE_COMMAND);
+    expect(fixtureSpecAdvice([cinder('card')], atLimit)).toContain(
+      '--fixture-spec testing/browser-fixtures/tests/card-0.playwright.ts',
+    );
+  });
+
+  test('gives a component scope template when no spec names the change', () => {
+    const advice = fixtureSpecAdvice(['components/chat/src/lib/a.svelte'], new Map());
+    expect(advice).toContain('which no fixture spec names');
+    expect(advice).toContain('--fixture-components <affected-slug>[,<affected-slug>...]');
+    expect(advice).not.toContain('playwright test');
   });
 });
 
@@ -405,7 +602,15 @@ describe('size warnings', () => {
 });
 
 /** A runner answering git and the selection from a table; nothing starts a process. */
-function fakeRunner(options: { changed?: string[]; untracked?: string[]; numstat?: string } = {}): {
+function fakeRunner(
+  options: {
+    changed?: string[];
+    untracked?: string[];
+    numstat?: string;
+    head?: string;
+    dirty?: boolean;
+  } = {},
+): {
   runner: Runner;
   calls: string[][];
 } {
@@ -422,6 +627,8 @@ function fakeRunner(options: { changed?: string[]; untracked?: string[]; numstat
         options.numstat ?? (options.changed ?? []).map((path) => `1\t0\t${path}`).join('\n'),
       );
     if (text === 'git rev-parse --show-toplevel') return ok('/repo\n');
+    if (text === 'git rev-parse HEAD') return ok(`${options.head ?? 'c'.repeat(40)}\n`);
+    if (text === 'git status --porcelain') return ok(options.dirty === true ? ' M a.ts\n' : '');
     return { code: 1, stdout: '', stderr: `unexpected ${text}` };
   };
   return { runner, calls };
@@ -448,12 +655,312 @@ function dependencies(
     workspaces: () => workspaces,
     fixtureSpecs: () => new Map(),
     scriptTests: () => new Map(),
+    testPaths: () => [],
     log: () => {},
+    // The fake root `/repo` has no `tmp/`; the saved-result tests below use the real writer.
+    saved: { begin: () => {}, complete: () => {} },
   };
 }
 
 describe('runChecks', () => {
   const options = { base: 'origin/main', json: false, dryRun: false };
+
+  test('leaves routine PR root lint to hosted CI and keeps direct tests', async () => {
+    const { runner } = fakeRunner({ changed: ['packages/weft/src/a.ts'] });
+    const deps = dependencies(runner);
+    const result = await runChecks('/repo', { ...options, pullRequest: true }, deps);
+    expect(result.code).toBe(0);
+    expect(deps.executed).toEqual([
+      expect.stringContaining('prettier --check'),
+      expect.stringContaining('turbo run lint typecheck'),
+      expect.stringContaining('turbo run test'),
+    ]);
+    expect(result.output).toContain('pending broader obligation: lint:root on the pull request');
+  });
+
+  describe('the delivery receipt for a directly edited isolated test (COR-2918)', () => {
+    const head = 'c'.repeat(40);
+    const slow = 'packages/weft/src/a.slow.test.ts';
+    const integration = 'scripts/chef/a.integration.test.ts';
+    const receiptOf = async (
+      changed: string[],
+      exitCodes: Record<string, number> = {},
+      extra: Parameters<typeof fakeRunner>[0] = {},
+      flags: Partial<{ dryRun: boolean; noTests: boolean }> = {},
+    ) => {
+      const { runner } = fakeRunner({ changed, ...extra });
+      const deps = {
+        ...dependencies(runner, exitCodes),
+        exists: () => true,
+        testPaths: () => changed,
+      };
+      const result = await runChecks('/repo', { ...options, json: true, ...flags }, deps);
+      return { result, parsed: JSON.parse(result.output), deps };
+    };
+
+    test('an edited slow test and an edited integration test are named with their stages and exits', async () => {
+      const { parsed, result } = await receiptOf([slow, integration]);
+      expect(result.code).toBe(0);
+      expect(parsed.receipt).toMatchObject({
+        commit: head,
+        clean: true,
+        isolatedTests: [
+          { path: slow, stage: 'tests:isolated' },
+          { path: integration, stage: 'tests:root:isolated' },
+        ],
+        stages: [
+          { name: 'tests:isolated', exitCode: 0 },
+          { name: 'tests:root:isolated', exitCode: 0 },
+        ],
+      });
+      expect(isolatedReceiptProblems(parsed.receipt, head)).toEqual([]);
+    });
+
+    test('a failing isolated stage cannot read as a passing receipt', async () => {
+      const { parsed, result } = await receiptOf([slow], { 'test:slow': 1 });
+      expect(result.code).toBe(1);
+      expect(isolatedReceiptProblems(parsed.receipt, head)).toEqual([
+        `${slow}: tests:isolated exited 1`,
+      ]);
+    });
+
+    test('a dry run, --no-tests, a dirty tree and another commit all fail the receipt, each for its own reason', async () => {
+      const dry = await receiptOf([slow], {}, {}, { dryRun: true });
+      expect(dry.parsed.receipt.stages).toEqual([{ name: 'tests:isolated', exitCode: null }]);
+      expect(isolatedReceiptProblems(dry.parsed.receipt, head)).toEqual([
+        `${slow}: tests:isolated has no exit code (planned, not run)`,
+      ]);
+      const skipped = await receiptOf([slow], {}, {}, { noTests: true });
+      expect(skipped.parsed.receipt.isolatedTests).toEqual([
+        { path: slow, stage: 'tests:isolated' },
+      ]);
+      expect(skipped.parsed.receipt.stages).toEqual([]);
+      expect(isolatedReceiptProblems(skipped.parsed.receipt, head)).toEqual([
+        `${slow}: no tests:isolated result in the receipt`,
+      ]);
+      const dirty = await receiptOf([slow], {}, { dirty: true });
+      expect(dirty.parsed.receipt.clean).toBe(false);
+      expect(isolatedReceiptProblems(dirty.parsed.receipt, head)).toEqual([
+        `${slow}: the working tree was not clean at ${head}`,
+      ]);
+      const { parsed } = await receiptOf([slow]);
+      expect(isolatedReceiptProblems(parsed.receipt, 'd'.repeat(40))).toEqual([
+        `${slow}: the receipt is for ${head}, not ${'d'.repeat(40)}`,
+      ]);
+    });
+
+    test('the COR-2427 conformance test routes through the planner to the isolated stage', async () => {
+      const conformance = 'packages/bureau/src/http/ag-ui-conformance.slow.test.ts';
+      const { runner } = fakeRunner({ changed: [conformance] });
+      const result = await runChecks(
+        '/repo',
+        { ...options, json: true },
+        {
+          ...dependencies(runner),
+          exists: () => true,
+          testPaths: () => [conformance],
+          workspaces: () => [
+            ...workspaces,
+            { name: '@lostgradient/bureau', directory: 'packages/bureau' },
+          ],
+        },
+      );
+      const { receipt } = JSON.parse(result.output);
+      expect(receipt.isolatedTests).toEqual([{ path: conformance, stage: 'tests:isolated' }]);
+      expect(isolatedReceiptProblems(receipt, head)).toEqual([]);
+    });
+
+    test('an unreadable commit gives a receipt that vouches for nothing', async () => {
+      const { runner } = fakeRunner({ changed: [slow] });
+      const unreadable: Runner = (command, runOptions) =>
+        command.join(' ') === 'git rev-parse HEAD'
+          ? { code: 128, stdout: '', stderr: 'fatal' }
+          : runner(command, runOptions);
+      const result = await runChecks(
+        '/repo',
+        { ...options, json: true },
+        { ...dependencies(unreadable), exists: () => true, testPaths: () => [slow] },
+      );
+      const { receipt } = JSON.parse(result.output);
+      expect(receipt.commit).toBe('');
+      expect(isolatedReceiptProblems(receipt, head)).not.toEqual([]);
+    });
+
+    test('an ordinary change lists no isolated test and plans the same steps as before', async () => {
+      const { parsed, deps } = await receiptOf(['packages/weft/src/b.test.ts']);
+      expect(parsed.receipt.isolatedTests).toEqual([]);
+      expect(parsed.receipt.stages).toEqual([]);
+      expect(deps.executed.some((command) => command.includes('test:slow'))).toBe(false);
+      expect(isolatedReceiptProblems(parsed.receipt, head)).toEqual([]);
+    });
+
+    test('the text result names each isolated test at the commit with its stage outcome', async () => {
+      const { runner } = fakeRunner({ changed: [slow] });
+      const result = await runChecks('/repo', options, {
+        ...dependencies(runner),
+        exists: () => true,
+        testPaths: () => [slow],
+      });
+      expect(result.output).toContain(
+        `focused-checks: 1 isolated test(s) at ${head}: ${slow} (tests:isolated: exit 0)`,
+      );
+    });
+
+    describe('the commit and tree are read before any step runs', () => {
+      /** A runner whose HEAD and tree state follow `state`, which a step can change mid-run. */
+      const driftingRun = async (drift: (state: { head: string; dirty: boolean }) => void) => {
+        const state = { head: head, dirty: false };
+        const { runner: base } = fakeRunner({ changed: [slow] });
+        const runner: Runner = (command) => {
+          const text = command.join(' ');
+          if (text === 'git rev-parse HEAD')
+            return { code: 0, stdout: `${state.head}\n`, stderr: '' };
+          if (text === 'git status --porcelain')
+            return { code: 0, stdout: state.dirty ? ' M a.ts\n' : '', stderr: '' };
+          return base(command);
+        };
+        let ran = 0;
+        const deps = {
+          ...dependencies(runner),
+          exists: () => true,
+          testPaths: () => [slow],
+          // Every step passes; the first one is where the checkout drifts.
+          execute: () => {
+            ran += 1;
+            if (ran === 1) drift(state);
+            return 0;
+          },
+        };
+        const result = await runChecks('/repo', { ...options, json: true }, deps);
+        return JSON.parse(result.output);
+      };
+
+      test('a HEAD that moves mid-run leaves a receipt that vouches for no commit', async () => {
+        const parsed = await driftingRun((state) => {
+          state.head = 'd'.repeat(40);
+        });
+        expect(parsed.receipt.commit).toBe('');
+        expect(parsed.receipt.clean).toBe(false);
+        expect(isolatedReceiptProblems(parsed.receipt, head)).not.toEqual([]);
+        expect(isolatedReceiptProblems(parsed.receipt, 'd'.repeat(40))).not.toEqual([]);
+      });
+
+      test('a tree that turns dirty mid-run is not reported clean', async () => {
+        const parsed = await driftingRun((state) => {
+          state.dirty = true;
+        });
+        expect(parsed.receipt.clean).toBe(false);
+        expect(isolatedReceiptProblems(parsed.receipt, head)).not.toEqual([]);
+      });
+
+      test('a checkout that holds still keeps the commit it started at', async () => {
+        const parsed = await driftingRun(() => {});
+        expect(parsed.receipt.commit).toBe(head);
+        expect(parsed.receipt.clean).toBe(true);
+        expect(isolatedReceiptProblems(parsed.receipt, head)).toEqual([]);
+      });
+    });
+
+    describe('an isolated test no test:slow invocation admits is not receipted as passed', () => {
+      const interborough = {
+        name: '@lostgradient/interborough',
+        directory: 'applications/interborough',
+      };
+      const unadmitted = 'applications/interborough/tests/e2e/connect-host.integration.test.ts';
+      const admitted = 'applications/interborough/src/host/connect-host.integration.test.ts';
+      const packageText = readFileSync(
+        join(import.meta.dir, '../../applications/interborough/package.json'),
+        'utf8',
+      );
+      const run = async (changed: string[]) => {
+        const { runner } = fakeRunner({ changed });
+        const deps = {
+          ...dependencies(runner),
+          exists: () => true,
+          testPaths: () => changed,
+          workspaces: () => [...workspaces, interborough],
+          readText: (path: string) =>
+            path === 'applications/interborough/package.json' ? packageText : 'a\nb\n',
+        };
+        const result = await runChecks('/repo', { ...options, json: true }, deps);
+        return JSON.parse(result.output);
+      };
+
+      test('Interborough lanes admit neither invocation for a tests/e2e integration test', async () => {
+        const parsed = await run([unadmitted]);
+        expect(parsed.receipt.isolatedTests).toEqual([
+          { path: unadmitted, stage: 'tests:isolated', admitted: false },
+        ]);
+        const problems = isolatedReceiptProblems(parsed.receipt, head);
+        expect(problems).toHaveLength(1);
+        expect(problems[0]).toContain(unadmitted);
+        expect(problems[0]).toContain('no test:slow invocation');
+        expect(parsed.warnings.join('\n')).toContain(unadmitted);
+      });
+
+      test('a test one invocation admits is receipted and passes', async () => {
+        const parsed = await run([admitted]);
+        expect(parsed.receipt.isolatedTests).toEqual([
+          { path: admitted, stage: 'tests:isolated', admitted: true },
+        ]);
+        expect(isolatedReceiptProblems(parsed.receipt, head)).toEqual([]);
+      });
+
+      test('a workspace whose package.json cannot be read is not judged', async () => {
+        const { runner } = fakeRunner({ changed: [slow] });
+        const result = await runChecks(
+          '/repo',
+          { ...options, json: true },
+          { ...dependencies(runner), exists: () => true, testPaths: () => [slow] },
+        );
+        const [entry] = JSON.parse(result.output).receipt.isolatedTests;
+        expect(entry).toEqual({ path: slow, stage: 'tests:isolated' });
+      });
+    });
+  });
+
+  test('names the selected direct tests, and the first-run browser spec an editor change needs (COR-2926)', async () => {
+    const editor = 'applications/interborough/src/routes/agent-editor/agent-editor-state.svelte.ts';
+    const { runner } = fakeRunner({ changed: [editor] });
+    const withPaths = {
+      ...dependencies(runner),
+      testPaths: () => [
+        'applications/interborough/src/routes/agent-editor/agent-editor-new-form.test.ts',
+      ],
+    };
+    const result = await runChecks('/repo', options, withPaths);
+    expect(result.output).toMatch(
+      /\d+ direct test\(s\) selected: .*agent-editor-new-form\.test\.ts/u,
+    );
+    expect(result.output).toContain(
+      'pending broader obligation: applications/interborough/tests/e2e/first-run.spec.ts is related browser evidence',
+    );
+    const jsonResult = await runChecks('/repo', { ...options, json: true }, withPaths);
+    const json = JSON.parse(jsonResult.output);
+    expect(json.directTests).toContain(
+      'applications/interborough/src/routes/agent-editor/agent-editor-new-form.test.ts',
+    );
+  });
+
+  test('keeps root Markdown edits focused on the pull request route', () => {
+    const changed = ['README.md', 'MIGRATION.md', 'AGENTS.md'];
+    expect(
+      planSteps({ ...planInput(changed), pullRequest: true }).map((step) => step.name),
+    ).toEqual(['prettier']);
+    expect(names(changed)).toEqual(['prettier', 'lint:root', 'typecheck:root']);
+  });
+
+  test('keeps local root lint for CI and root tooling changes even on the PR route', () => {
+    for (const path of [
+      'scripts/chef/a.ts',
+      '.github/workflows/pull-request.yml',
+      'configuration/typescript/base.json',
+    ]) {
+      expect(
+        planSteps({ ...planInput([path]), pullRequest: true }).map((step) => step.name),
+      ).toContain('lint:root');
+    }
+  });
 
   test('runs every step, keeps going after a failure and names the failed ones', async () => {
     const { runner } = fakeRunner({ changed: ['scripts/chef/a.ts'] });
@@ -465,57 +972,6 @@ describe('runChecks', () => {
       'focused-checks: 2 passed, 2 failed (lint:root, typecheck:root)',
     );
     expect(result.output).toContain('pending broader obligation');
-  });
-
-  test('keeps a pool-admission result pending and never calls it passed', async () => {
-    const { runner } = fakeRunner({ changed: ['scripts/chef/a.ts'] });
-    const deps = dependencies(runner, { 'lint:root': 75 });
-    const result = await runChecks('/repo', { ...options, json: true }, deps);
-    expect(result.code).toBe(1);
-    const output = JSON.parse(result.output) as { ok: boolean; steps: unknown[] };
-    expect(output.ok).toBe(false);
-    const pending = output.steps.find(
-      (step): step is { name: string; command: string; exitCode: number; pending?: boolean } =>
-        typeof step === 'object' &&
-        step !== null &&
-        (step as { name?: unknown }).name === 'lint:root',
-    );
-    expect(pending).toBeDefined();
-    expect(pending).toMatchObject({ name: 'lint:root', exitCode: 75, pending: true });
-    expect(pending?.command).toBe('bun run lint:root');
-  });
-
-  // The P-COR-128 trial: "0 failed, N pending" was read as a failure and sent to a correction that
-  // demanded a failing test for a defect that did not exist. A pending step prints the command that
-  // runs it directly, without the pool-wait bound, so its stage is run instead of corrected.
-  test('names the direct command of a pending step, without the pool-wait bound', async () => {
-    const { runner } = fakeRunner({ changed: ['scripts/chef/a.ts'] });
-    const deps = dependencies(runner, { typecheck: 75 });
-    const result = await runChecks('/repo', options, deps);
-    expect(result.code).toBe(1);
-    expect(result.output).toContain('0 failed, 1 pending (typecheck:root)');
-    const line = result.output
-      .split('\n')
-      .find((each) => each.startsWith('focused-checks: typecheck:root: pending'));
-    expect(line).toBe(
-      'focused-checks: typecheck:root: pending (pool busy); run it directly: bun scripts/host-slots.ts --slots=1 -- bun run typecheck:root',
-    );
-    const structured = await runChecks(
-      '/repo',
-      { ...options, json: true },
-      dependencies(runner, { typecheck: 75 }),
-    );
-    const json = JSON.parse(structured.output) as { steps: { name: string; direct?: string }[] };
-    expect(json.steps.find((step) => step.name === 'typecheck:root')?.direct).toBe(
-      'bun scripts/host-slots.ts --slots=1 -- bun run typecheck:root',
-    );
-    expect(directCommand(['env', 'CORVIDAE_TEST_POOL_WAIT_SECONDS=300', 'bun', 'x'])).toEqual([
-      'bun',
-      'x',
-    ]);
-    expect(
-      directCommand(['env', 'SELECTION=d', 'CORVIDAE_TEST_POOL_WAIT_SECONDS=300', 'bunx', 'turbo']),
-    ).toEqual(['env', 'SELECTION=d', 'bunx', 'turbo']);
   });
 
   test('reports a step ended by a signal as killed, with exit code 3 and not as failed', async () => {
@@ -590,7 +1046,7 @@ describe('runChecks', () => {
     const result = await runChecks('/repo', options, deps);
     expect(written[0]?.workspaces['testing/testing']?.files).toEqual(['src/c.slow.test.ts']);
     expect(deps.executed.at(-1)).toBe(
-      'env CORVIDAE_TEST_SELECTION=digest CORVIDAE_TEST_POOL_WAIT_SECONDS=300 bunx turbo run test:slow --filter=@lostgradient/testing --concurrency=1',
+      'env CORVIDAE_TEST_SELECTION=digest bunx turbo run test:slow --filter=@lostgradient/testing --concurrency=1',
     );
     expect(result.output).toContain(
       'testing/testing/src/probe.integration.test.ts launch a browser',
@@ -632,7 +1088,7 @@ describe('runChecks', () => {
     expect(calls[0]).toEqual(['git', 'merge-base', 'origin/main', 'HEAD']);
     expect(deps.executed.some((command) => command.includes('affected-tests'))).toBe(false);
     expect(deps.executed.at(-1)).toBe(
-      'env CORVIDAE_TEST_SELECTION=digest CORVIDAE_TEST_POOL_WAIT_SECONDS=300 bunx turbo run test:slow --filter=@lostgradient/weft --concurrency=1',
+      'env CORVIDAE_TEST_SELECTION=digest bunx turbo run test:slow --filter=@lostgradient/weft --concurrency=1',
     );
   });
 
@@ -650,6 +1106,26 @@ describe('runChecks', () => {
     expect(result.code).toBe(0);
     expect(result.output).toContain('lint:root: bun run lint:root');
     expect(result.output).toContain('dry run, 4 steps planned');
+  });
+
+  test('--no-tests keeps format, lint and type-check and plans no test lane', async () => {
+    const { runner } = fakeRunner({ changed: ['scripts/chef/a.ts', 'packages/weft/src/b.ts'] });
+    const withTests = dependencies(runner);
+    const full = await run(['--dry-run'], withTests, '/repo');
+    expect(full.output).toContain('tests:root:');
+    const deps = dependencies(runner);
+    let written = 0;
+    deps.writeSelection = () => {
+      written += 1;
+      return 'digest';
+    };
+    const result = await run(['--dry-run', '--no-tests'], deps, '/repo');
+    expect(result.code).toBe(0);
+    for (const name of ['prettier:', 'lint:root:', 'typecheck:root:', 'turbo:'])
+      expect(result.output).toContain(name);
+    expect(result.output).not.toMatch(/^ {2}tests/mu);
+    expect(result.output).toContain('dry run, 4 steps planned');
+    expect(written).toBe(0);
   });
 
   test('--json reports ok, steps and warnings; an oversized diff warns without failing', async () => {
@@ -689,7 +1165,12 @@ describe('runChecks', () => {
     };
     const result = await runChecks('/repo', { ...options, json: true }, deps);
     const parsed = JSON.parse(result.output);
-    expect(parsed.warnings).toEqual([expect.stringContaining('citation.playwright.ts')]);
+    expect(parsed.warnings).toEqual([
+      expect.stringContaining(
+        'bun scripts/chef/targeted-run.ts --fixture-spec testing/browser-fixtures/tests/citation.playwright.ts',
+      ),
+    ]);
+    expect(result.output).not.toContain('playwright test');
     expect(deps.executed.some((command) => command.includes('playwright test'))).toBe(false);
     expect(result.code).toBe(0);
   });
@@ -708,6 +1189,50 @@ describe('run', () => {
     expect(await rejectionOf(run(['--nope'], { runner }, '/repo'))).toBeInstanceOf(UsageError);
     expect(await rejectionOf(run(['extra'], { runner }, '/repo'))).toBeInstanceOf(UsageError);
     expect(await rejectionOf(run(['--base'], { runner }, '/repo'))).toBeInstanceOf(UsageError);
+  });
+
+  test('--check-receipt reads a saved result against the delivered commit and fails a missing stage (COR-2918)', async () => {
+    const head = 'c'.repeat(40);
+    const directory = mkdtempSync(join(tmpdir(), 'focused-receipt-'));
+    try {
+      const saved = (stages: object[]) => {
+        const file = join(directory, `${stages.length}.json`);
+        writeFileSync(
+          file,
+          JSON.stringify({
+            receipt: {
+              commit: head,
+              clean: true,
+              isolatedTests: [
+                { path: 'packages/weft/src/a.slow.test.ts', stage: 'tests:isolated' },
+              ],
+              stages,
+            },
+          }),
+        );
+        return file;
+      };
+      const passing = await run(
+        ['--check-receipt', saved([{ name: 'tests:isolated', exitCode: 0 }]), '--head', head],
+        {},
+        '/repo',
+      );
+      expect(passing.code).toBe(0);
+      const missing = await run(['--check-receipt', saved([]), '--head', head], {}, '/repo');
+      expect(missing.code).toBe(1);
+      expect(missing.output).toContain('no tests:isolated result');
+      const unreadable = await run(
+        ['--check-receipt', join(directory, 'absent.json'), '--head', head],
+        {},
+        '/repo',
+      );
+      expect(unreadable.code).toBe(1);
+      expect(await rejectionOf(run(['--check-receipt', saved([])], {}, '/repo'))).toBeInstanceOf(
+        UsageError,
+      );
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
   });
 
   test('passes --base through and resolves the checkout from Git when no root is given', async () => {
@@ -733,5 +1258,133 @@ describe('prettierReadable', () => {
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
+  });
+});
+
+describe('the saved result (COR-2972)', () => {
+  const head = 'c'.repeat(40);
+  const withRoot = async (action: (root: string) => Promise<void>) => {
+    const root = mkdtempSync(join(tmpdir(), 'focused-saved-'));
+    try {
+      await action(root);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  };
+  const realSaving = (runner: Runner, exitCodes: Record<string, number> = {}) => {
+    const { saved: _fake, ...rest } = dependencies(runner, exitCodes);
+    return rest;
+  };
+
+  test('a passing run is saved for its commit and looked up as passed, with stdout discarded', async () => {
+    await withRoot(async (root) => {
+      const { runner } = fakeRunner({ changed: ['packages/weft/src/a.ts'] });
+      const result = await runChecks(
+        root,
+        { base: 'origin/main', json: false, dryRun: false },
+        realSaving(runner),
+      );
+      expect(result.code).toBe(0);
+      const looked = await run(['--saved-result', '--head', head], {}, root);
+      expect(looked.code).toBe(0);
+      expect(looked.output).toContain('passed');
+      const saved = JSON.parse(
+        readFileSync(join(root, 'tmp/chef/focused-checks', `${head}.json`), 'utf8'),
+      );
+      expect(saved).toMatchObject({ ok: true, code: 0, clean: true, commit: head, checkout: root });
+      expect(existsSync(join(root, 'tmp/chef/focused-checks', `${head}.running.json`))).toBe(false);
+    });
+  });
+
+  test('a run that fails after passing an earlier stage is saved as failed, naming the stage', async () => {
+    await withRoot(async (root) => {
+      const { runner } = fakeRunner({ changed: ['packages/weft/src/a.ts'] });
+      const result = await runChecks(
+        root,
+        { base: 'origin/main', json: false, dryRun: false },
+        realSaving(runner, { 'turbo run lint typecheck': 1 }),
+      );
+      expect(result.code).toBe(1);
+      const saved = JSON.parse(
+        readFileSync(join(root, 'tmp/chef/focused-checks', `${head}.json`), 'utf8'),
+      );
+      expect(saved.ok).toBe(false);
+      expect(saved.steps[0]).toMatchObject({ name: 'prettier', exitCode: 0 });
+      const looked = await run(['--saved-result', '--head', head], {}, root);
+      expect(looked.code).toBe(1);
+      expect(looked.output).toContain('failed');
+      expect(looked.output).toContain('turbo');
+    });
+  });
+
+  test('a dry run saves nothing, and a passing run on a dirty tree vouches for nothing', async () => {
+    await withRoot(async (root) => {
+      const clean = fakeRunner({ changed: ['packages/weft/src/a.ts'] }).runner;
+      await runChecks(root, { base: 'origin/main', json: false, dryRun: true }, realSaving(clean));
+      expect(existsSync(join(root, 'tmp'))).toBe(false);
+      const dirty = fakeRunner({ changed: ['packages/weft/src/a.ts'], dirty: true }).runner;
+      await runChecks(root, { base: 'origin/main', json: false, dryRun: false }, realSaving(dirty));
+      const looked = await run(['--saved-result', '--head', head], {}, root);
+      expect(looked.code).toBe(1);
+      expect(looked.output).toContain('not clean');
+    });
+  });
+
+  test('a checkout that moves during the run still ends the attempt, saved as vouching for nothing', async () => {
+    await withRoot(async (root) => {
+      const inner = fakeRunner({ changed: ['packages/weft/src/a.ts'] }).runner;
+      let reads = 0;
+      const moving: Runner = (command, options) =>
+        command.join(' ') === 'git rev-parse HEAD' && reads++ > 0
+          ? { code: 0, stdout: `${'d'.repeat(40)}\n`, stderr: '' }
+          : inner(command, options);
+      await runChecks(
+        root,
+        { base: 'origin/main', json: false, dryRun: false },
+        realSaving(moving),
+      );
+      expect(existsSync(join(root, 'tmp/chef/focused-checks', `${head}.running.json`))).toBe(false);
+      const looked = await run(['--saved-result', '--head', head], {}, root);
+      expect(looked.code).toBe(1);
+      expect(looked.output).toContain('not clean');
+    });
+  });
+
+  test('--json output keeps its shape when a result is saved', async () => {
+    await withRoot(async (root) => {
+      const { runner } = fakeRunner({ changed: ['packages/weft/src/a.ts'] });
+      const result = await runChecks(
+        root,
+        { base: 'origin/main', json: true, dryRun: false },
+        realSaving(runner),
+      );
+      expect(Object.keys(JSON.parse(result.output)).toSorted()).toEqual([
+        'broaderObligations',
+        'directTests',
+        'ok',
+        'receipt',
+        'steps',
+        'warnings',
+      ]);
+    });
+  });
+
+  test('a run that cannot save still returns its result and says so', async () => {
+    const { runner } = fakeRunner({ changed: ['packages/weft/src/a.ts'] });
+    const lines: string[] = [];
+    const failing = () => {
+      throw new Error('read-only');
+    };
+    const result = await runChecks(
+      '/repo',
+      { base: 'origin/main', json: false, dryRun: false },
+      {
+        ...dependencies(runner),
+        log: (line) => lines.push(line),
+        saved: { begin: failing, complete: failing },
+      },
+    );
+    expect(result.code).toBe(0);
+    expect(lines.filter((line) => line.includes('could not save the result'))).toHaveLength(2);
   });
 });

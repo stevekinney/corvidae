@@ -6,12 +6,14 @@
  */
 import type { Page } from '@playwright/test';
 
-import { AUDIT_COPY } from '../../src/app/copy/audit.ts';
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
+import { AUDIT_COPY } from '~/src/application/copy/audit.ts';
+import { assertedWidths } from './asserted-widths.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { expect, test } from './fixtures.ts';
 import { readBoxes } from './read-boxes.ts';
 
-const WIDTHS = [375, 1280] as const;
+const WIDTHS = assertedWidths([375, 1280] as const);
 
 const events = (page: Page) => page.locator('tbody tr[data-cinder-row-id]');
 
@@ -20,7 +22,7 @@ for (const width of WIDTHS) {
     page,
     checkA11y,
   }) => {
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     await page.goto('/health/audit');
     await expect(page.locator('[data-view="audit"]')).toHaveAttribute('data-state', 'ready');
     await expect(page.getByRole('region', { name: AUDIT_COPY.caption })).toBeVisible();
@@ -71,7 +73,7 @@ test.describe('/health/audit compact controls on touch', () => {
     test(`keeps compact faces with 44px interactive regions at ${String(width)}px`, async ({
       page,
     }) => {
-      await page.setViewportSize({ width, height: width === 320 ? 640 : 667 });
+      await resizeAndSettle(page, { width, height: width === 320 ? 640 : 667 });
       await page.goto('/health/audit');
       await expect(events(page).first()).toBeVisible();
       for (const label of [
@@ -121,7 +123,14 @@ test.describe('/health/audit compact controls on touch', () => {
         navigation: page.locator('nav.weft-shell-tab-bar'),
       });
       expect(firstEvent.y).toBeGreaterThanOrEqual(0);
-      expect(firstEvent.y + firstEvent.height).toBeLessThanOrEqual(navigation.y);
+      // COR-2023 (Keep Audit event rows readable on phones) wraps a stacked row's values whole, so at
+      // 320 the first event is a 116px card and its end can fall behind the tab bar. What the test
+      // owes is that the first event is in view without scrolling: its top, and the 44px a finger
+      // needs to open it, are above the tab bar.
+      expect(
+        firstEvent.y + Math.min(firstEvent.height, 44),
+        JSON.stringify({ firstEvent, navigation }),
+      ).toBeLessThanOrEqual(navigation.y);
       expect(
         await events(page)
           .first()
@@ -134,7 +143,11 @@ test.describe('/health/audit compact controls on touch', () => {
             const left = Math.max(box.left, clip.left, 0);
             const right = Math.min(box.right, clip.right, innerWidth);
             if (right <= left) return false;
-            const hit = document.elementFromPoint((left + right) / 2, box.top + box.height / 2);
+            // At 320px the tab bar may cover the rest of this row. Target the visible 44px band.
+            const hit = document.elementFromPoint(
+              (left + right) / 2,
+              box.top + Math.min(box.height, 44) / 2,
+            );
             return hit !== null && row.contains(hit);
           }),
       ).toBe(true);
@@ -181,7 +194,7 @@ test.describe('/health/audit compact controls on touch', () => {
 });
 
 test('/health/audit keeps a readable desktop measure', async ({ page }) => {
-  await page.setViewportSize({ width: 1920, height: 1080 });
+  await resizeAndSettle(page, { width: 1920, height: 1080 });
   await page.goto('/health/audit');
   await expect(events(page).first()).toBeVisible();
   await events(page).first().click();

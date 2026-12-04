@@ -23,8 +23,8 @@ RUN ln -s ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
 # and `g++` are node-gyp's toolchain: on linux/arm64, `better-sqlite3` and
 # `msgpackr-extract` find no prebuilt binary for the Node version Bun 1.4.4 reports, and
 # their install scripts fall back to compiling, which fails `bun install` without it.
-# `lsof` is what `scripts/chef/leftovers.ts` uses to find processes still running inside a
-# worktree; without it every worktree reads as unchecked in the container.
+# `lsof` is what Interborough's `worktree-instances` integration test uses to find the process
+# listening on a port. Chef's process checks read `/proc` and need no external binary.
 # `sudo` lets the `onCreateCommand` hand the root-owned `node_modules` volume to `bun`.
 RUN mkdir -p /etc/postgresql-common \
   && echo 'create_main_cluster = false' > /etc/postgresql-common/createcluster.conf \
@@ -56,6 +56,11 @@ ENV TURBO_CACHE_DIR=/home/bun/.cache/turbo
 # at a time fits; an explicit `--concurrency` flag, such as the root `test` script's, still
 # wins over this.
 ENV TURBO_CONCURRENCY=1
+
+# The routed root stages (`validate`, `test:slow`, `harden`, Interborough's browser suite) run on a
+# Fly.io Sprite by default (`scripts/sprite-lane.ts --route`); this container has no `sprite`
+# command line and exists to run them itself.
+ENV CORVIDAE_RUN_LOCALLY=1
 
 # `initdb` refuses to run as root, so the container works as the image's `bun` user.
 # A bind-mounted checkout is owned by the host's uid, which Git would otherwise reject

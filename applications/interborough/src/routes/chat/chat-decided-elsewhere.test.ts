@@ -7,11 +7,11 @@
 import { cleanup, render } from '@testing-library/svelte';
 import { afterEach, describe, expect, jest, test } from 'bun:test';
 
-import { taskFixture, toolApprovalFixture } from '../../lib/bureau-fixtures.test-support.ts';
-import { settle, until } from '../../lib/fake-timers.test-support.ts';
+import { taskFixture, toolApprovalFixture } from '~/src/lib/bureau-fixtures.test-support.ts';
+import { settle, until } from '~/src/lib/fake-timers.test-support.ts';
+import QueryPage from '~/src/lib/query-page.test-harness.svelte';
+import { bureau, CONTEXT, landAt } from '~/src/lib/route-component.test-support.ts';
 import ChatConversation from './chat-conversation.svelte';
-import { bureau, CONTEXT, landAt } from './pages.test-support.ts';
-import QueryPage from './query-page.test-harness.svelte';
 
 let restore: (() => void) | undefined;
 afterEach(() => {
@@ -142,7 +142,7 @@ async function decidedAway(thread: readonly unknown[]) {
   jest.useFakeTimers();
   const view = mount();
   await until(() =>
-    expect(view.container.querySelector('[data-approval-decision]')).not.toBeNull(),
+    expect(view.container.querySelector('[data-chat-approval-open]')).not.toBeNull(),
   );
   decided = thread;
   jest.advanceTimersByTime(3_000);
@@ -156,22 +156,38 @@ describe('an approval decided on another page', () => {
       decidedThread(APPROVED, { refunded: 4200 }),
     );
 
-    await until(() => expect(container.querySelector('[data-approval-decision]')).toBeNull());
+    await until(() => expect(container.querySelector('[data-chat-approval-open]')).toBeNull());
     const row = container.querySelector('.cinder-approval-card--decision');
-    expect(row?.querySelector('h4')?.textContent).toContain('Refund order 4471 for $42.00?');
+    // The receipt names the action that was approved, as its facts say it.
+    expect(row?.querySelector('h4')?.textContent).toContain('Issue refund');
     expect(
       row?.querySelector('.cinder-approval-card__settled-note')?.textContent?.replace(/\s+/g, ' '),
     ).toMatch(/^\s*Approved by you in Reviews, 4:46 PM\s*$/);
     expect(queryByRole('button', { name: 'Deny' })).toBeNull();
     expect(queryByRole('button', { name: 'Approve' })).toBeNull();
-    // The rail row speaks for the same decision in its own words.
-    expect(container.querySelector('.cinder-tool-call-rail__item')?.textContent).toMatch(
-      /Approved by you in Reviews \d{1,2}:\d{2} [AP]M/,
-    );
+    // The timeline's step is the call the receipt is for, settled with it.
+    expect(container.querySelector('.chat-tool-call-item')).not.toBeNull();
     const live = getByTestId('chat-decision-announcement');
     expect(live.getAttribute('role')).toBe('status');
     expect(live.getAttribute('aria-live')).toBe('polite');
     expect(live.textContent?.trim()).toBe('Approved in Reviews. Refund order 4471 for $42.00.');
+  });
+
+  test('Approvals.dc.html A5: the receipt names where it was decided, and Reviews is a link to that review', async () => {
+    const { container } = await decidedAway(
+      decidedThread({ ...APPROVED, decisionSurface: 'reviews' }, { refunded: 4200 }),
+    );
+
+    await until(() => expect(container.querySelector('[data-chat-approval-open]')).toBeNull());
+    const receipt = container.querySelector('.cinder-approval-card--decision')!;
+    expect(
+      receipt
+        .querySelector('.cinder-approval-card__settled-note')
+        ?.textContent?.replace(/\s+/g, ' '),
+    ).toMatch(/Approved by you in Reviews, \d{1,2}:\d{2} [AP]M/);
+    const link = receipt.querySelector<HTMLAnchorElement>('a[href]');
+    expect(link?.textContent?.trim()).toBe('Reviews');
+    expect(link?.getAttribute('href')).toContain('/reviews?tab=done&review=');
   });
 
   test('says a refusal the same way, with the note the agent was given as the reason', async () => {
@@ -192,9 +208,15 @@ describe('an approval decided on another page', () => {
     );
     const row = container.querySelector('.cinder-approval-card--decision');
     expect(row?.textContent).toContain('Denied by you in Reviews');
-    expect(row?.querySelector('.cinder-approval-card__decision-note')?.textContent).toContain(
+    // The reason is quoted once, in the body, not behind Details.
+    expect(row?.querySelector('.cinder-approval-card__decision-quote')?.textContent).toContain(
       'Check the carrier’s claim first.',
     );
+    const result = row?.querySelector<HTMLElement>('.cinder-approval-card__result');
+    expect(result?.textContent).toContain(
+      'No refund issued because approval stopped this call before execution.',
+    );
+    expect(result?.closest('[hidden]')).toBeNull();
   });
 
   test('is still one receipt, with Reviews a link, when the page mounts again on a phone (CI run 44323536625)', async () => {
@@ -223,7 +245,7 @@ describe('an approval decided on another page', () => {
     expect(card?.querySelector('a[href]')?.getAttribute('href')).toContain(
       `/reviews?tab=done&review=${encodeURIComponent('bureau:approval:native-1:call-refund')}`,
     );
-    expect(narrow.container.querySelector('[data-approval-decision]')).toBeNull();
+    expect(narrow.container.querySelector('[data-chat-approval-open]')).toBeNull();
   });
 
   test('announces nothing when the thread carries no record that a person decided it', async () => {
@@ -233,7 +255,7 @@ describe('an approval decided on another page', () => {
       ),
     );
 
-    await until(() => expect(container.querySelector('[data-approval-decision]')).toBeNull());
+    await until(() => expect(container.querySelector('[data-chat-approval-open]')).toBeNull());
     expect(getByTestId('chat-decision-announcement').textContent?.trim()).toBe('');
     expect(container.querySelector('.cinder-approval-card--decision')).toBeNull();
   });
@@ -296,13 +318,13 @@ describe('the run a decision on another page continues the chat with (design row
     landAt('/chats/session-1');
     jest.useFakeTimers();
     const { container, getByTestId } = mount();
-    await until(() => expect(container.querySelector('[data-approval-decision]')).not.toBeNull());
+    await until(() => expect(container.querySelector('[data-chat-approval-open]')).not.toBeNull());
 
     // Reviews decides it, and the read the decision causes comes before the continuation starts.
     decided = true;
     jest.advanceTimersByTime(3_000);
     await settle(20);
-    await until(() => expect(container.querySelector('[data-approval-decision]')).toBeNull());
+    await until(() => expect(container.querySelector('[data-chat-approval-open]')).toBeNull());
     expect(container.querySelector('button[aria-label="Stop generating"]')).toBeNull();
 
     // The continuation starts: the next read of the chat's runs finds it, and the page joins it.
@@ -334,10 +356,10 @@ describe('the run a decision on another page continues the chat with (design row
     expect(container.querySelector('.cinder-approval-card__settled-note')?.textContent).toContain(
       'Approved by you in Reviews',
     );
-    // While the continuation goes, the rail row reads as that run (18i).
-    const railRow = () => container.querySelector('.cinder-tool-call-rail__item');
-    expect(railRow()?.getAttribute('data-cinder-status')).toBe('running');
-    expect(railRow()?.textContent).toMatch(/in Reviews \d{1,2}:\d{2} [AP]M, running…/);
+    // While the continuation goes, the step reads as approved and resuming: the run goes on.
+    const railRow = () => container.querySelector('.chat-tool-call-item');
+    expect(railRow()?.getAttribute('data-cinder-tool-call-status')).toBe('approved');
+    expect(railRow()?.textContent).toContain('Approved, resuming');
 
     // The continuation stops. The decision is no longer running, even though the chat as last read
     // still says a run is going: "running…" belongs to the run the decision continued, not the page.
@@ -348,9 +370,10 @@ describe('the run a decision on another page continues the chat with (design row
     );
     continuation?.close();
     await settle(20);
-    await until(() => expect(railRow()?.getAttribute('data-cinder-status')).toBe('approved'));
-    expect(railRow()?.textContent).not.toContain('running…');
-    expect(railRow()?.textContent).toMatch(/Approved by you in Reviews \d{1,2}:\d{2} [AP]M/);
+    await until(() =>
+      expect(railRow()?.getAttribute('data-cinder-tool-call-status')).toBe('succeeded'),
+    );
+    expect(railRow()?.textContent).not.toContain('resuming');
   });
 });
 
@@ -474,15 +497,15 @@ describe('a continuation that stops before the chat could join it (design row 18
     jest.useFakeTimers();
     const view = mount();
     await until(() =>
-      expect(view.container.querySelector('[data-approval-decision]')).not.toBeNull(),
+      expect(view.container.querySelector('[data-chat-approval-open]')).not.toBeNull(),
     );
 
     decided = true;
     jest.advanceTimersByTime(3_000);
     await settle(20);
-    await until(() => expect(view.container.querySelector('[data-approval-decision]')).toBeNull());
-    const railRow = () => view.container.querySelector('.cinder-tool-call-rail__item');
-    expect(railRow()?.textContent).toContain('running…');
+    await until(() => expect(view.container.querySelector('[data-chat-approval-open]')).toBeNull());
+    const railRow = () => view.container.querySelector('.chat-tool-call-item');
+    expect(railRow()?.textContent).toContain('Approved, resuming');
 
     // The continuation ran and stopped between two reads of the chat's runs.
     ran = true;
@@ -495,8 +518,10 @@ describe('a continuation that stops before the chat could join it (design row 18
     const { container, railRow } = await continuedAndStopped('finished');
 
     await until(() => expect(container.textContent).toContain('Refund issued for order 4471.'));
-    await until(() => expect(railRow()?.getAttribute('data-cinder-status')).toBe('approved'));
-    expect(railRow()?.textContent).not.toContain('running…');
+    await until(() =>
+      expect(railRow()?.getAttribute('data-cinder-tool-call-status')).toBe('succeeded'),
+    );
+    expect(railRow()?.textContent).not.toContain('resuming');
     // The chat never joined a run, so Send keeps its place.
     expect(container.querySelector('button[aria-label="Stop generating"]')).toBeNull();
   });
@@ -505,8 +530,8 @@ describe('a continuation that stops before the chat could join it (design row 18
     const { container, railRow } = await continuedAndStopped('parked');
 
     await until(() => expect(container.textContent).toContain('Refund issued for order 4471.'));
-    await until(() => expect(container.querySelector('[data-approval-decision]')).not.toBeNull());
+    await until(() => expect(container.querySelector('[data-chat-approval-open]')).not.toBeNull());
     expect(container.textContent).toContain('Email the customer about order 4471?');
-    expect(railRow()?.textContent).not.toContain('running…');
+    expect(railRow()?.textContent).not.toContain('resuming');
   });
 });

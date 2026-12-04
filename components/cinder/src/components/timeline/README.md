@@ -4,6 +4,8 @@ Timestamp-first event rail for workflow events, audit logs, run histories, and g
 
 See the [chronological display boundary decision](https://github.com/stevekinney/cinder/blob/main/docs/decisions/chronological-display-boundaries.md) for the distinction between Timeline, RunStepTimeline, and Feed.
 
+The headings follow Cinder’s [group label pattern](../../../documentation/interface-guide.md#group-labels).
+
 ## Usage
 
 ```svelte
@@ -34,6 +36,66 @@ See the [chronological display boundary decision](https://github.com/stevekinney
     {entry.title}
   {/snippet}
 </Timeline>
+```
+
+### Long titles and identifiers
+
+An event's header is one line: the time keeps its width and sits beside the title, and the title wraps inside its own column, so a long title or an identifier never drops the time onto a line of its own. Set `titleMonospace` on an entry whose title is an identifier (a workflow id, a run id) to draw it in the monospace family; left out, the title is set as usual. The `list` variant, the `now` row and the band rows keep their own layout.
+
+```svelte
+<script lang="ts">
+  import { Timeline } from '@lostgradient/cinder';
+  import type { TimelineEntry } from '@lostgradient/cinder';
+
+  const entries: TimelineEntry[] = [
+    {
+      id: 'started',
+      datetime: '2026-05-23T13:00:00Z',
+      timestamp: '8:00 AM',
+      title: 'checkout-fulfilment-2026-05-23-warehouse-eu-west-1-attempt-3',
+      titleMonospace: true,
+    },
+    {
+      id: 'done',
+      datetime: '2026-05-23T13:05:00Z',
+      timestamp: '8:05 AM',
+      title: 'Done',
+      tone: 'success',
+    },
+  ];
+</script>
+
+<Timeline {entries} label="Workflow chain" />
+```
+
+### Entries with no time
+
+An event with no time passes `timestamp: ''` (and `datetime: ''`): no `<time>` cell is drawn, so the title leads the header with no gap before it. Both props stay required strings; an empty or whitespace-only `timestamp` is the explicit "no time". A `timestamp` with an empty `datetime` still draws the time. This covers `event` entries only; `now`, `separator`, `band` and `run` entries draw their own markup.
+
+```svelte
+<script lang="ts">
+  import { Timeline } from '@lostgradient/cinder';
+  import type { TimelineEntry } from '@lostgradient/cinder';
+
+  const entries: TimelineEntry[] = [
+    {
+      id: 'activity',
+      datetime: '',
+      timestamp: '',
+      title: 'Activity charge-card failed',
+      tone: 'error',
+    },
+    {
+      id: 'workflow',
+      datetime: '',
+      timestamp: '',
+      title: 'Workflow checkout failed',
+      tone: 'error',
+    },
+  ];
+</script>
+
+<Timeline {entries} label="Failure layers" />
 ```
 
 ### Upcoming and past runs, around Now
@@ -95,7 +157,7 @@ Marker snippets are decorative. Do not place focusable or interactive content in
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
 | `class` | `string` | no | — | Additional class names merged with `.cinder-timeline`. |
-| `entries` | ({ collapseLabel?: `string`; datetime: `string`; detail?: `string`; duration?: `string`; expanded?: `boolean`; expandLabel?: `string`; groupLabel?: `string`; href?: `string`; id: `string`; kind?: `"event"` \| `"now"` \| `"separator"` \| `"band"` \| `"run"`; plain?: `boolean`; status?: `"Waiting on you"` \| `"Running"` \| `"Waiting"` \| `"Waiting for a signal"` \| `"Scheduled"` \| `"Done"` \| `"Done, refund not issued"` \| `"Check not met"` \| `"Approved"` \| `"Denied"` \| `"Sent back"` \| `"Expired"` \| `"Failed"` \| `"Failed for good"` \| `"Gave up"` \| `"Can't load"` \| `"Can't find workflow"` \| `"Not loaded"` \| `"Canceled"` \| `"Stopped"` \| `"Paused"` \| `"Off"` \| `"Active"` \| `"Missed runs"` \| `"Available"` \| `"Unavailable"` \| `"Disabled"` \| `"Set"` \| `"Missing"` \| `"Needs setup"` \| `"Needs attention"` \| `"Needs sign-in"` \| `"Ended"` \| `"Delivered"` \| `"Retrying"` \| `"Connected"` \| `"Draining"` \| `"Disconnected"` \| `"Listening"` \| `"Ready"` \| `"Standby"` \| `"Waiting for a secret"` \| `"Live"` \| `"Reconnecting…"` \| `"Check met"` \| `"Couldn't check"` \| `"No verdict"` \| `"Blocked"` \| `"Warned"` \| `"Sanitized"` \| `"Redacted"` \| `"Tripped"` \| `"Flagged"` \| `"Warning"` \| `"Critical"`; struck?: `boolean`; timestamp: `string`; title: `string`; tone?: `"info"` \| `"success"` \| `"warning"` \| `"error"` \| `"pending"` })[] | yes | — | Timeline entries rendered in source order. |
+| `entries` | ({ collapseLabel?: `string`; datetime: `string`; detail?: `string`; duration?: `string`; expanded?: `boolean`; expandLabel?: `string`; groupLabel?: `string`; href?: `string`; id: `string`; kind?: `"event"` \| `"now"` \| `"separator"` \| `"band"` \| `"run"`; plain?: `boolean`; status?: `"Waiting on you"` \| `"Running"` \| `"Waiting"` \| `"Waiting for a signal"` \| `"Scheduled"` \| `"Done"` \| `"Done, refund not issued"` \| `"Check not met"` \| `"Approved"` \| `"Denied"` \| `"Sent back"` \| `"Expired"` \| `"Failed"` \| `"Failed for good"` \| `"Gave up"` \| `"Can't load"` \| `"Can't find workflow"` \| `"Not loaded"` \| `"Canceled"` \| `"Stopped"` \| `"Paused"` \| `"Off"` \| `"Active"` \| `"Missed runs"` \| `"Available"` \| `"Unavailable"` \| `"Disabled"` \| `"Set"` \| `"Missing"` \| `"Needs setup"` \| `"Needs attention"` \| `"Needs sign-in"` \| `"Ended"` \| `"Delivered"` \| `"Retrying"` \| `"Connected"` \| `"Draining"` \| `"Disconnected"` \| `"Listening"` \| `"Ready"` \| `"Standby"` \| `"Waiting for a secret"` \| `"Live"` \| `"Reconnecting…"` \| `"Check met"` \| `"Couldn't check"` \| `"No verdict"` \| `"Blocked"` \| `"Warned"` \| `"Sanitized"` \| `"Redacted"` \| `"Tripped"` \| `"Flagged"` \| `"Warning"` \| `"Critical"`; struck?: `boolean`; timestamp: `string`; title: `string`; titleMonospace?: `boolean`; tone?: `"info"` \| `"success"` \| `"warning"` \| `"error"` \| `"pending"` })[] | yes | — | Timeline entries rendered in source order. |
 | `gapThresholdMinutes` | `number` | no | — | Hide the following connector when adjacent valid timestamps exceed this gap (in minutes). |
 | `groupBy` | `"none"` \| `"day"` \| `"week"` | no | `"none"` | Optional adjacent UTC day/week grouping mode. |
 | `groupHeaderLevel` | `1` \| `2` \| `3` \| `4` \| `5` \| `6` | no | `3` | Heading level applied to rendered group headers. |

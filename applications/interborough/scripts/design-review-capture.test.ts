@@ -10,16 +10,20 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { rejectionOf } from '@lostgradient/testing';
+import { throwingRejectionOf } from '@lostgradient/testing/promise-outcome';
 import {
   captureForDesignReview,
   DESIGN_REVIEW_PHONE,
   designReviewSlug,
   designReviewWorld,
+  drawnColorScheme,
   nextFrame,
+  ownsCapturePass,
   proveWitnessFrame,
+  settleForCapture,
   withPointerCleanup,
-} from '../tests/e2e/design-review-capture.ts';
-import { E2E_FIRST_RUN_PORT, E2E_PORT, E2E_SHOWCASE_PORT } from '../tests/e2e/e2e-constants.ts';
+} from '~/tests/e2e/design-review-capture.ts';
+import { E2E_FIRST_RUN_PORT, E2E_PORT, E2E_SHOWCASE_PORT } from '~/tests/e2e/e2e-constants.ts';
 import {
   captureCount,
   captureDesignReview,
@@ -29,13 +33,13 @@ import {
   parseArguments,
   portIsFree,
   probeSocketHandlers,
-  REVIEW_WIDTH_ORDER,
   routesMissingFromTitles,
   SHOWCASE_SPECIFICATION_PATHS,
   specificationsThatRanNothing,
   writeReviewOrder,
   type CaptureEnvironment,
 } from './design-review-capture.ts';
+import { REVIEW_WIDTH_ORDER } from './design-review-rows.ts';
 import { endToEndPort } from './environment-configuration.ts';
 
 const NOW = new Date('2026-11-02T08:30:00.000Z');
@@ -81,88 +85,7 @@ describe('parseArguments', () => {
     if (typeof options === 'string') throw new Error(options);
     expect(options.schemes).toEqual(['light', 'dark']);
     expect(options.specifications).toEqual([
-      'tests/e2e/00-showcase.spec.ts',
-      'tests/e2e/shell-chrome.spec.ts',
-      'tests/e2e/shell-search.spec.ts',
-      'tests/e2e/shell-states.spec.ts',
-      'tests/e2e/schedules-list.spec.ts',
-      'tests/e2e/schedules-states.spec.ts',
-      'tests/e2e/schedules-new.spec.ts',
-      'tests/e2e/schedules-edit.spec.ts',
-      'tests/e2e/schedules-detail.spec.ts',
-      'tests/e2e/health-overview.spec.ts',
-      'tests/e2e/health-states.spec.ts',
-      'tests/e2e/health-workers-states.spec.ts',
-      'tests/e2e/13-verify-worker-contracts.spec.ts',
-      'tests/e2e/06-explore-task-ledger.spec.ts',
-      'tests/e2e/health-storage.spec.ts',
-      'tests/e2e/health-audit.spec.ts',
-      'tests/e2e/health-audit-states.spec.ts',
-      'tests/e2e/27-audit.spec.ts',
-      'tests/e2e/restart.spec.ts',
-      'tests/e2e/settings-general.spec.ts',
-      'tests/e2e/settings-allowed-models.spec.ts',
-      'tests/e2e/settings-models.spec.ts',
-      'tests/e2e/settings-a2a.spec.ts',
-      'tests/e2e/settings-mcp.spec.ts',
-      'tests/e2e/settings-plugins.spec.ts',
-      'tests/e2e/settings-data-and-retention.spec.ts',
-      'tests/e2e/api-reference.spec.ts',
-      'tests/e2e/first-run.spec.ts',
-      'tests/e2e/home.spec.ts',
-      'tests/e2e/home-activity.spec.ts',
-      'tests/e2e/chat-list.spec.ts',
-      'tests/e2e/chat-page.spec.ts',
-      'tests/e2e/chat-sharing.spec.ts',
-      'tests/e2e/27-agent-memory.spec.ts',
-      'tests/e2e/27-agent-memory-share.spec.ts',
-      'tests/e2e/chat-responsive.spec.ts',
-      'tests/e2e/chat-tool-call-turn.spec.ts',
-      'tests/e2e/chat-states.spec.ts',
-      'tests/e2e/chat-approval-wide.spec.ts',
-      'tests/e2e/chat-new.spec.ts',
-      'tests/e2e/chat-new-states.spec.ts',
-      'tests/e2e/chat-new-workflows.spec.ts',
-      'tests/e2e/workflows-list-states.spec.ts',
-      'tests/e2e/workflow-detail-states.spec.ts',
-      'tests/e2e/agent-duplicate.spec.ts',
-      'tests/e2e/agent-editor.spec.ts',
-      'tests/e2e/agent-plugin-editing.spec.ts',
-      'tests/e2e/plugin-page.spec.ts',
-      'tests/e2e/chat-availability.spec.ts',
-      'tests/e2e/chat-archive.spec.ts',
-      'tests/e2e/workflow-builder-cards.spec.ts',
-      'tests/e2e/workflow-builder-states.spec.ts',
-      'tests/e2e/run-setup.spec.ts',
-      'tests/e2e/runs-states.spec.ts',
-      'tests/e2e/runs-failure-filters.spec.ts',
-      'tests/e2e/run-page-states.spec.ts',
-      'tests/e2e/run-page-live-states.spec.ts',
-      'tests/e2e/run-failure-explanation.spec.ts',
-      'tests/e2e/failure-explanation-chat.spec.ts',
-      'tests/e2e/run-explain-further.spec.ts',
-      'tests/e2e/run-cost-states.spec.ts',
-      'tests/e2e/run-attention-states.spec.ts',
-      'tests/e2e/goal-page-states.spec.ts',
-      'tests/e2e/checks-states.spec.ts',
-      'tests/e2e/capabilities-states.spec.ts',
-      'tests/e2e/goals-list-states.spec.ts',
-      'tests/e2e/list-empty-states.spec.ts',
-      // The view states are a showcase specification too, run once where first listed.
-      'tests/e2e/15-view-states.spec.ts',
-      'tests/e2e/agents-reviews-design-states.spec.ts',
-      'tests/e2e/31-reviews.spec.ts',
-      'tests/e2e/hooks.spec.ts',
-      'tests/e2e/hooks-states.spec.ts',
-      'tests/e2e/fault-remediation.spec.ts',
-      'tests/e2e/confirm-dialog-states.spec.ts',
-      'tests/panels/schedule-editor-states.spec.ts',
-      'tests/panels/pending-review.spec.ts',
-      'tests/e2e/fork-comparison-states.spec.ts',
-      'tests/panels/run-comparison-states.spec.ts',
-      'tests/panels/failure-explanation-states.spec.ts',
-      'tests/panels/run-timeline-states.spec.ts',
-      'tests/e2e/copy-and-inline-markdown-states.spec.ts',
+      ...SHOWCASE_SPECIFICATION_PATHS,
       'tests/e2e/responsive.spec.ts',
     ]);
     expect(options.grep).toBeUndefined();
@@ -187,89 +110,7 @@ describe('parseArguments', () => {
       if (typeof options === 'string') throw new Error(options);
       return options.specifications;
     };
-    expect(specificationsOf(['--data', 'showcase'])).toEqual([
-      'tests/e2e/00-showcase.spec.ts',
-      'tests/e2e/shell-chrome.spec.ts',
-      'tests/e2e/shell-search.spec.ts',
-      'tests/e2e/shell-states.spec.ts',
-      'tests/e2e/schedules-list.spec.ts',
-      'tests/e2e/schedules-states.spec.ts',
-      'tests/e2e/schedules-new.spec.ts',
-      'tests/e2e/schedules-edit.spec.ts',
-      'tests/e2e/schedules-detail.spec.ts',
-      'tests/e2e/health-overview.spec.ts',
-      'tests/e2e/health-states.spec.ts',
-      'tests/e2e/health-workers-states.spec.ts',
-      'tests/e2e/13-verify-worker-contracts.spec.ts',
-      'tests/e2e/06-explore-task-ledger.spec.ts',
-      'tests/e2e/health-storage.spec.ts',
-      'tests/e2e/health-audit.spec.ts',
-      'tests/e2e/health-audit-states.spec.ts',
-      'tests/e2e/27-audit.spec.ts',
-      'tests/e2e/restart.spec.ts',
-      'tests/e2e/settings-general.spec.ts',
-      'tests/e2e/settings-allowed-models.spec.ts',
-      'tests/e2e/settings-models.spec.ts',
-      'tests/e2e/settings-a2a.spec.ts',
-      'tests/e2e/settings-mcp.spec.ts',
-      'tests/e2e/settings-plugins.spec.ts',
-      'tests/e2e/settings-data-and-retention.spec.ts',
-      'tests/e2e/api-reference.spec.ts',
-      'tests/e2e/first-run.spec.ts',
-      'tests/e2e/home.spec.ts',
-      'tests/e2e/home-activity.spec.ts',
-      'tests/e2e/chat-list.spec.ts',
-      'tests/e2e/chat-page.spec.ts',
-      'tests/e2e/chat-sharing.spec.ts',
-      'tests/e2e/27-agent-memory.spec.ts',
-      'tests/e2e/27-agent-memory-share.spec.ts',
-      'tests/e2e/chat-responsive.spec.ts',
-      'tests/e2e/chat-tool-call-turn.spec.ts',
-      'tests/e2e/chat-states.spec.ts',
-      'tests/e2e/chat-approval-wide.spec.ts',
-      'tests/e2e/chat-new.spec.ts',
-      'tests/e2e/chat-new-states.spec.ts',
-      'tests/e2e/chat-new-workflows.spec.ts',
-      'tests/e2e/workflows-list-states.spec.ts',
-      'tests/e2e/workflow-detail-states.spec.ts',
-      'tests/e2e/agent-duplicate.spec.ts',
-      'tests/e2e/agent-editor.spec.ts',
-      'tests/e2e/agent-plugin-editing.spec.ts',
-      'tests/e2e/plugin-page.spec.ts',
-      'tests/e2e/chat-availability.spec.ts',
-      'tests/e2e/chat-archive.spec.ts',
-      'tests/e2e/workflow-builder-cards.spec.ts',
-      'tests/e2e/workflow-builder-states.spec.ts',
-      'tests/e2e/run-setup.spec.ts',
-      'tests/e2e/runs-states.spec.ts',
-      'tests/e2e/runs-failure-filters.spec.ts',
-      'tests/e2e/run-page-states.spec.ts',
-      'tests/e2e/run-page-live-states.spec.ts',
-      'tests/e2e/run-failure-explanation.spec.ts',
-      'tests/e2e/failure-explanation-chat.spec.ts',
-      'tests/e2e/run-explain-further.spec.ts',
-      'tests/e2e/run-cost-states.spec.ts',
-      'tests/e2e/run-attention-states.spec.ts',
-      'tests/e2e/goal-page-states.spec.ts',
-      'tests/e2e/checks-states.spec.ts',
-      'tests/e2e/capabilities-states.spec.ts',
-      'tests/e2e/goals-list-states.spec.ts',
-      'tests/e2e/list-empty-states.spec.ts',
-      'tests/e2e/15-view-states.spec.ts',
-      'tests/e2e/agents-reviews-design-states.spec.ts',
-      'tests/e2e/31-reviews.spec.ts',
-      'tests/e2e/hooks.spec.ts',
-      'tests/e2e/hooks-states.spec.ts',
-      'tests/e2e/fault-remediation.spec.ts',
-      'tests/e2e/confirm-dialog-states.spec.ts',
-      'tests/panels/schedule-editor-states.spec.ts',
-      'tests/panels/pending-review.spec.ts',
-      'tests/e2e/fork-comparison-states.spec.ts',
-      'tests/panels/run-comparison-states.spec.ts',
-      'tests/panels/failure-explanation-states.spec.ts',
-      'tests/panels/run-timeline-states.spec.ts',
-      'tests/e2e/copy-and-inline-markdown-states.spec.ts',
-    ]);
+    expect(specificationsOf(['--data', 'showcase'])).toEqual(SHOWCASE_SPECIFICATION_PATHS);
     expect(specificationsOf(['--data', 'stress'])).toEqual([
       'tests/e2e/responsive.spec.ts',
       'tests/e2e/15-view-states.spec.ts',
@@ -279,87 +120,7 @@ describe('parseArguments', () => {
       'tests/e2e/15-view-states.spec.ts',
     ]);
     expect(specificationsOf(['--specs', 'responsive', '--data', 'both'])).toEqual([
-      'tests/e2e/00-showcase.spec.ts',
-      'tests/e2e/shell-chrome.spec.ts',
-      'tests/e2e/shell-search.spec.ts',
-      'tests/e2e/shell-states.spec.ts',
-      'tests/e2e/schedules-list.spec.ts',
-      'tests/e2e/schedules-states.spec.ts',
-      'tests/e2e/schedules-new.spec.ts',
-      'tests/e2e/schedules-edit.spec.ts',
-      'tests/e2e/schedules-detail.spec.ts',
-      'tests/e2e/health-overview.spec.ts',
-      'tests/e2e/health-states.spec.ts',
-      'tests/e2e/health-workers-states.spec.ts',
-      'tests/e2e/13-verify-worker-contracts.spec.ts',
-      'tests/e2e/06-explore-task-ledger.spec.ts',
-      'tests/e2e/health-storage.spec.ts',
-      'tests/e2e/health-audit.spec.ts',
-      'tests/e2e/health-audit-states.spec.ts',
-      'tests/e2e/27-audit.spec.ts',
-      'tests/e2e/restart.spec.ts',
-      'tests/e2e/settings-general.spec.ts',
-      'tests/e2e/settings-allowed-models.spec.ts',
-      'tests/e2e/settings-models.spec.ts',
-      'tests/e2e/settings-a2a.spec.ts',
-      'tests/e2e/settings-mcp.spec.ts',
-      'tests/e2e/settings-plugins.spec.ts',
-      'tests/e2e/settings-data-and-retention.spec.ts',
-      'tests/e2e/api-reference.spec.ts',
-      'tests/e2e/first-run.spec.ts',
-      'tests/e2e/home.spec.ts',
-      'tests/e2e/home-activity.spec.ts',
-      'tests/e2e/chat-list.spec.ts',
-      'tests/e2e/chat-page.spec.ts',
-      'tests/e2e/chat-sharing.spec.ts',
-      'tests/e2e/27-agent-memory.spec.ts',
-      'tests/e2e/27-agent-memory-share.spec.ts',
-      'tests/e2e/chat-responsive.spec.ts',
-      'tests/e2e/chat-tool-call-turn.spec.ts',
-      'tests/e2e/chat-states.spec.ts',
-      'tests/e2e/chat-approval-wide.spec.ts',
-      'tests/e2e/chat-new.spec.ts',
-      'tests/e2e/chat-new-states.spec.ts',
-      'tests/e2e/chat-new-workflows.spec.ts',
-      'tests/e2e/workflows-list-states.spec.ts',
-      'tests/e2e/workflow-detail-states.spec.ts',
-      'tests/e2e/agent-duplicate.spec.ts',
-      'tests/e2e/agent-editor.spec.ts',
-      'tests/e2e/agent-plugin-editing.spec.ts',
-      'tests/e2e/plugin-page.spec.ts',
-      'tests/e2e/chat-availability.spec.ts',
-      'tests/e2e/chat-archive.spec.ts',
-      'tests/e2e/workflow-builder-cards.spec.ts',
-      'tests/e2e/workflow-builder-states.spec.ts',
-      'tests/e2e/run-setup.spec.ts',
-      'tests/e2e/runs-states.spec.ts',
-      'tests/e2e/runs-failure-filters.spec.ts',
-      'tests/e2e/run-page-states.spec.ts',
-      'tests/e2e/run-page-live-states.spec.ts',
-      'tests/e2e/run-failure-explanation.spec.ts',
-      'tests/e2e/failure-explanation-chat.spec.ts',
-      'tests/e2e/run-explain-further.spec.ts',
-      'tests/e2e/run-cost-states.spec.ts',
-      'tests/e2e/run-attention-states.spec.ts',
-      'tests/e2e/goal-page-states.spec.ts',
-      'tests/e2e/checks-states.spec.ts',
-      'tests/e2e/capabilities-states.spec.ts',
-      'tests/e2e/goals-list-states.spec.ts',
-      'tests/e2e/list-empty-states.spec.ts',
-      'tests/e2e/15-view-states.spec.ts',
-      'tests/e2e/agents-reviews-design-states.spec.ts',
-      'tests/e2e/31-reviews.spec.ts',
-      'tests/e2e/hooks.spec.ts',
-      'tests/e2e/hooks-states.spec.ts',
-      'tests/e2e/fault-remediation.spec.ts',
-      'tests/e2e/confirm-dialog-states.spec.ts',
-      'tests/panels/schedule-editor-states.spec.ts',
-      'tests/panels/pending-review.spec.ts',
-      'tests/e2e/fork-comparison-states.spec.ts',
-      'tests/panels/run-comparison-states.spec.ts',
-      'tests/panels/failure-explanation-states.spec.ts',
-      'tests/panels/run-timeline-states.spec.ts',
-      'tests/e2e/copy-and-inline-markdown-states.spec.ts',
+      ...SHOWCASE_SPECIFICATION_PATHS,
       'tests/e2e/responsive.spec.ts',
     ]);
     // `--specs` alone keeps meaning what it always meant: one of the stress specifications.
@@ -388,64 +149,8 @@ describe('parseArguments', () => {
   });
 });
 
-/**
- * The showcase specifications whose titles do not yet name every route they capture, so a route
- * filter can skip their captures. This list only shrinks: a specification leaves it once its
- * titles name its routes, and none may join it.
- */
-const TITLES_WITHOUT_ROUTES: readonly string[] = [
-  'tests/e2e/shell-chrome.spec.ts',
-  'tests/e2e/shell-search.spec.ts',
-  'tests/e2e/schedules-list.spec.ts',
-  'tests/e2e/schedules-states.spec.ts',
-  'tests/e2e/schedules-edit.spec.ts',
-  'tests/e2e/schedules-detail.spec.ts',
-  'tests/e2e/health-overview.spec.ts',
-  'tests/e2e/health-states.spec.ts',
-  'tests/e2e/health-workers-states.spec.ts',
-  'tests/e2e/health-storage.spec.ts',
-  'tests/e2e/health-audit.spec.ts',
-  'tests/e2e/health-audit-states.spec.ts',
-  'tests/e2e/settings-allowed-models.spec.ts',
-  'tests/e2e/first-run.spec.ts',
-  'tests/e2e/home.spec.ts',
-  'tests/e2e/chat-list.spec.ts',
-  'tests/e2e/chat-page.spec.ts',
-  'tests/e2e/chat-responsive.spec.ts',
-  'tests/e2e/chat-tool-call-turn.spec.ts',
-  'tests/e2e/chat-states.spec.ts',
-  'tests/e2e/chat-new.spec.ts',
-  'tests/e2e/chat-new-states.spec.ts',
-  'tests/e2e/chat-new-workflows.spec.ts',
-  'tests/e2e/agent-duplicate.spec.ts',
-  'tests/e2e/agent-plugin-editing.spec.ts',
-  'tests/e2e/chat-availability.spec.ts',
-  'tests/e2e/chat-archive.spec.ts',
-  'tests/e2e/workflow-builder-cards.spec.ts',
-];
-
 describe('the showcase specifications’ titles', () => {
-  const applicationDirectory = join(import.meta.dir, '..');
-
-  test('name, in the test or the describe around it, every route the test captures', async () => {
-    const missing: string[] = [];
-    for (const specification of SHOWCASE_SPECIFICATION_PATHS) {
-      if (TITLES_WITHOUT_ROUTES.includes(specification)) continue;
-      const source = await readFile(join(applicationDirectory, specification), 'utf8');
-      for (const { title, route } of routesMissingFromTitles(source)) {
-        missing.push(`${specification}: "${title}" captures ${route}`);
-      }
-    }
-    expect(missing).toEqual([]);
-  });
-
-  test('the allowance only shrinks: every specification on it still misses a route', async () => {
-    for (const specification of TITLES_WITHOUT_ROUTES) {
-      const source = await readFile(join(applicationDirectory, specification), 'utf8');
-      expect(routesMissingFromTitles(source).length, specification).toBeGreaterThan(0);
-    }
-  });
-
+  // The scan over every real specification runs from `scripts/check-capture-titles.ts`.
   test('find a capture whose route neither its test nor its describe names', () => {
     const source = [
       "test.describe('/runs at 375 pixels', () => {",
@@ -625,7 +330,8 @@ describe('captureForDesignReview readiness', () => {
         events.push('screenshot');
       },
       url: () => 'http://127.0.0.1/ready',
-      evaluate: async () => ({ viewport: { width: 1280, height: 900 } }),
+      // `now` and `expected` are the answer `resizeAndSettle` waits on: a page already settled.
+      evaluate: async () => ({ viewport: { width: 1280, height: 900 }, now: 0, expected: 0 }),
       locator() {
         return {
           evaluate: async () => 1,
@@ -702,6 +408,18 @@ describe('capture file names', () => {
     expect(new Set(names).size).toBe(names.length);
   });
 
+  test('name the scheme the page draws, not the one the run was started with', () => {
+    // A specification that sets its own scheme (`test.use({ colorScheme: 'dark' })`) under a light
+    // run drew a dark page and named it light, so its light and dark cases wrote one name.
+    expect(drawnColorScheme({ dataTheme: null, prefersDark: true }, 'light')).toBe('dark');
+    expect(drawnColorScheme({ dataTheme: null, prefersDark: false }, 'dark')).toBe('light');
+    // An application theme chosen in the page wins over the system's.
+    expect(drawnColorScheme({ dataTheme: 'dark', prefersDark: false }, 'light')).toBe('dark');
+    expect(drawnColorScheme({ dataTheme: 'light', prefersDark: true }, 'dark')).toBe('light');
+    // Nothing read: the run's own scheme.
+    expect(drawnColorScheme(undefined, 'dark')).toBe('dark');
+  });
+
   test('read the world from the host that served the page', () => {
     expect(designReviewWorld(`http://127.0.0.1:${E2E_SHOWCASE_PORT}/runs`, 'x.spec.ts')).toBe(
       'sample-world',
@@ -741,7 +459,7 @@ describe('capture file names', () => {
       async setViewportSize() {},
       async screenshot() {},
       url: () => `http://127.0.0.1:${E2E_PORT}/runs`,
-      evaluate: async () => ({ viewport: { width: 768, height: 900 } }),
+      evaluate: async () => ({ viewport: { width: 768, height: 900 }, now: 0, expected: 0 }),
       locator: () => ({ count: async () => 0, evaluate: async () => 0 }),
     };
 
@@ -1042,27 +760,70 @@ describe('captureDesignReview', () => {
     expect(calls.commands).toHaveLength(1);
   });
 
-  test('exits 0 for a shard of a filtered run that captured nothing, and records it', async () => {
-    const { environment } = standIn({ exitCodes: [1] });
-    expect(
-      await captureDesignReview(
+  // A shard holding neither the schedules specifications nor the templated view states, so a filter
+  // for the schedules reaches none of its tests.
+  const shardWithoutTheFilter = [1, 2, 3, 4, 5, 6].find((index) => {
+    const options = parseArguments(['--shard', `${index}/6`]);
+    return (
+      typeof options !== 'string' &&
+      !options.specifications.some(
+        (specification) =>
+          /schedules-(detail|list|states)\.spec/.test(specification) ||
+          specification.includes('15-view-states.spec.ts'),
+      )
+    );
+  });
+
+  test.each([
+    [
+      {
+        suites: [],
+        errors: [{ message: 'Error: No tests found.\nMake sure the filter matches.' }],
+      },
+      0,
+    ],
+    [undefined, 1],
+    [{ suites: [], errors: [{ message: 'Error: Browser startup failed.' }] }, 1],
+  ] as const)(
+    'classifies a filtered shard with no screenshots from its Playwright report',
+    async (report, exitCode) => {
+      const { calls, environment } = standIn({ exitCodes: [1] });
+      // A startup failure may leave no new report. Never classify it from a previous run.
+      if (report === undefined) {
+        await writeFile(
+          join(directory, 'playwright-light.json'),
+          JSON.stringify({ suites: [], errors: [{ message: 'Error: No tests found.' }] }),
+        );
+      }
+      const result = await captureDesignReview(
         [
           '--out',
           directory,
           '--scheme',
           'light',
           '--shard',
-          '1/6',
+          `${shardWithoutTheFilter}/6`,
           '--grep',
-          'nothing-has-this-title',
+          "the sample world's four schedules",
         ],
-        environment,
-      ),
-    ).toBe(0);
-    const summary = JSON.parse(await readFile(join(directory, 'summary.json'), 'utf8'));
-    expect(summary.captures).toBe(0);
-    expect(summary.shard).toEqual({ index: 1, count: 6 });
-  });
+        {
+          ...environment,
+          async run(command, variables) {
+            const path = variables['PLAYWRIGHT_JSON_OUTPUT_NAME'];
+            if (report !== undefined && path !== undefined)
+              await writeFile(path, JSON.stringify(report));
+            return environment.run(command, variables);
+          },
+        },
+      );
+      expect(calls.commands).toHaveLength(1);
+      expect(result).toBe(exitCode);
+      const summary = JSON.parse(await readFile(join(directory, 'summary.json'), 'utf8'));
+      expect(summary.captures).toBe(0);
+      expect(summary.shard).toEqual({ index: shardWithoutTheFilter, count: 6 });
+      expect(summary.clean).toBe(exitCode === 0);
+    },
+  );
 
   test('still exits 1 for a whole run, or an unfiltered shard, that captured nothing', async () => {
     const { environment } = standIn({ exitCodes: [1, 1] });
@@ -1102,17 +863,16 @@ describe('captureDesignReview', () => {
     ]);
     expect(calls.commands[0]?.command).toEqual([
       'bun',
-      '--bun',
-      'playwright',
-      'test',
-      '--config',
-      'playwright.config.ts',
-      '--reporter=list,json',
+      'scripts/run-gated-browser-suite.ts',
+      '--playwright-child',
+      '--reporter=list,json,./scripts/design-review-case-reporter.ts',
       'tests/e2e/15-view-states.spec.ts',
       '--grep',
       'agents',
     ]);
-    expect(calls.out).toContain('design review: capturing in light: bun --bun playwright test');
+    expect(calls.out).toContain(
+      'design review: capturing in light: bun scripts/run-gated-browser-suite.ts --playwright-child',
+    );
     expect(calls.out).toContain(`design review: 3 captures in ${out}\n`);
     const summary = JSON.parse(await readFile(join(out, 'summary.json'), 'utf8'));
     expect(summary).toEqual({
@@ -1574,6 +1334,341 @@ describe('captureDesignReview', () => {
         }
       });
 
+      describe('the owned host and its live fixtures (COR-2910)', () => {
+        const fixture = {
+          check: 'agent-definition-source',
+          world: 'e2e-host',
+          subject: 'writer',
+          expected: 'file',
+        } as const;
+        const dark = { ...witness, name: 'phone-dark', theme: 'dark' };
+
+        async function planOf(witnesses: readonly Record<string, unknown>[]): Promise<string> {
+          const path = join(directory, 'expected.json');
+          await writeFile(
+            path,
+            JSON.stringify({
+              version: 2,
+              issue: 'COR-9',
+              captures: [expectation(375)],
+              witnesses,
+            }),
+          );
+          return path;
+        }
+
+        /** A host that answers `/api/agents` with one agent of the given source, and counts its life. */
+        function ownedHost(source: 'code' | 'file') {
+          const life = { started: 0, stopped: 0, restarted: 0, reads: [] as string[] };
+          const environment = {
+            async ownHost() {
+              life.started += 1;
+              return {
+                variables: { INTERBOROUGH_E2E_OWNED_HOST: '1', INTERBOROUGH_E2E_PORT: '7777' },
+                async fetchJson(world: string, path: string) {
+                  life.reads.push(`${world} ${path}`);
+                  return { agents: [{ agent: 'writer', kind: source }] };
+                },
+                async restart() {
+                  life.restarted += 1;
+                },
+                async stop() {
+                  life.stopped += 1;
+                },
+              };
+            },
+          };
+          return { life, environment };
+        }
+
+        const passing = (run: ReturnType<typeof witnessRun>, host: ReturnType<typeof ownedHost>) =>
+          ({ ...run.environment, ...host.environment }) as CaptureEnvironment;
+
+        test('a registered case on the wrong fixture fails by name before any case launches', async () => {
+          const run = witnessRun({ manifest: witnessLine('screens/first-run.png') });
+          const host = ownedHost('code');
+          const out = join(directory, 'capture');
+          const plan = await planOf([
+            { ...witness, fixture },
+            { ...dark, fixture },
+          ]);
+          expect(
+            await captureDesignReview(
+              ['--out', out, '--narrow', '--expect', plan],
+              passing(run, host),
+            ),
+          ).toBe(1);
+          expect(run.commands).toEqual([]);
+          expect(run.err()).toContain(
+            'design review: fixture check failed: agent-definition-source for "writer" on the e2e-host host expected file but observed code\n',
+          );
+          // Both witnesses declared one check, so the host is read once.
+          expect(host.life.reads).toEqual(['e2e-host /api/agents']);
+          expect(host.life).toMatchObject({ started: 1, stopped: 1 });
+          const summary = JSON.parse(await readFile(join(out, 'summary.json'), 'utf8'));
+          expect(summary.fixtureFailures).toEqual([
+            'agent-definition-source for "writer" on the e2e-host host expected file but observed code',
+          ]);
+          expect(summary.clean).toBe(false);
+          expect(summary.coverage.missingWitnesses).toHaveLength(2);
+        });
+
+        test('names an absent agent and an unreachable host without exposing a value', async () => {
+          const run = witnessRun({ manifest: witnessLine('screens/first-run.png') });
+          const life = { stopped: 0 };
+          const unreachable = {
+            async ownHost() {
+              return {
+                variables: {},
+                async fetchJson(): Promise<unknown> {
+                  throw new Error('connect ECONNREFUSED sk-secret-key');
+                },
+                async restart() {},
+                async stop() {
+                  life.stopped += 1;
+                },
+              };
+            },
+          };
+          const out = join(directory, 'capture');
+          expect(
+            await captureDesignReview(
+              ['--out', out, '--narrow', '--expect', await planOf([{ ...witness, fixture }])],
+              { ...run.environment, ...unreachable },
+            ),
+          ).toBe(1);
+          expect(run.err()).toContain('expected file but observed unreachable');
+          expect(run.err()).not.toContain('sk-secret-key');
+          expect(run.commands).toEqual([]);
+          expect(life.stopped).toBe(1);
+        });
+
+        test('a failing first case starts no further theme or width, and its receipt keeps the case and error', async () => {
+          const run = witnessRun({ manifest: witnessLine('screens/first-run.png') });
+          const host = ownedHost('file');
+          const failing: CaptureEnvironment = {
+            ...passing(run, host),
+            run: async (command, variables) => {
+              await run.environment.run(command, variables);
+              return 1;
+            },
+          };
+          const out = join(directory, 'capture');
+          expect(
+            await captureDesignReview(
+              ['--out', out, '--narrow', '--expect', await planOf([witness, dark])],
+              failing,
+            ),
+          ).toBe(1);
+          expect(run.commands).toHaveLength(1);
+          expect(run.commands[0]?.variables['INTERBOROUGH_DESIGN_REVIEW_COLOR_SCHEME']).toBe(
+            'light',
+          );
+          expect(host.life).toMatchObject({ started: 1, stopped: 1 });
+          const summary = JSON.parse(await readFile(join(out, 'summary.json'), 'utf8'));
+          expect(summary.stoppedAt).toMatchObject({
+            row: '12a',
+            name: 'phone-light',
+            theme: 'light',
+            title: witness.title,
+            specification: witness.specification,
+          });
+          expect(summary.stoppedAt.error).toContain('failed its test (exit 1)');
+          expect(summary.runs).toHaveLength(1);
+          expect(summary.coverage.missingWitnesses).toHaveLength(2);
+        });
+
+        test('a failing first case also skips the other cases selected in the same theme', async () => {
+          const run = witnessRun({ manifest: witnessLine('screens/first-run.png') });
+          const host = ownedHost('file');
+          const failing: CaptureEnvironment = {
+            ...passing(run, host),
+            run: async (command, variables) => {
+              await run.environment.run(command, variables);
+              return 1;
+            },
+          };
+          const sameTheme = {
+            ...witness,
+            row: '12b',
+            name: 'tablet-light',
+            width: 768,
+            title: 'chromium e2e/first-run.spec.ts Home (/) on a tablet (12b) is two columns',
+          };
+          const out = join(directory, 'capture');
+          expect(
+            await captureDesignReview(
+              ['--out', out, '--narrow', '--expect', await planOf([witness, sameTheme, dark])],
+              failing,
+            ),
+          ).toBe(1);
+          expect(run.commands).toHaveLength(1);
+          expect(host.life).toMatchObject({ started: 1, stopped: 1 });
+          const summary = JSON.parse(await readFile(join(out, 'summary.json'), 'utf8'));
+          expect(summary.stoppedAt).toMatchObject({ row: '12a', name: 'phone-light' });
+          expect(summary.coverage.missingWitnesses).toHaveLength(3);
+        });
+
+        test('a passing first case runs once on the owned host, then the rest of the conditions use that host', async () => {
+          const run = witnessRun({
+            manifest: [
+              witnessLine('screens/first-run.png'),
+              JSON.stringify({
+                ...JSON.parse(witnessLine('screens/first-run-dark.png', ['12a:phone-dark'])),
+                colorScheme: 'dark',
+              }),
+            ].join('\n'),
+            frames: ['screens/first-run.png', 'screens/first-run-dark.png'],
+          });
+          const host = ownedHost('file');
+          const out = join(directory, 'capture');
+          expect(
+            await captureDesignReview(
+              [
+                '--out',
+                out,
+                '--narrow',
+                '--expect',
+                await planOf([
+                  { ...witness, fixture },
+                  { ...dark, fixture },
+                ]),
+              ],
+              passing(run, host),
+            ),
+          ).toBe(0);
+          // One launch per condition: the first case is not repeated, and no condition is skipped.
+          expect(
+            run.commands.map((call) => call.variables['INTERBOROUGH_DESIGN_REVIEW_COLOR_SCHEME']),
+          ).toEqual(['light', 'dark']);
+          for (const call of run.commands) {
+            expect(call.variables['INTERBOROUGH_E2E_OWNED_HOST']).toBe('1');
+            expect(call.variables['INTERBOROUGH_E2E_PORT']).toBe('7777');
+          }
+          // One host for the whole run, read once for the one declared check, then released.
+          expect(host.life).toMatchObject({ started: 1, stopped: 1, restarted: 1 });
+          expect(host.life.reads).toEqual(['e2e-host /api/agents']);
+          const summary = JSON.parse(await readFile(join(out, 'summary.json'), 'utf8'));
+          expect(summary.clean).toBe(true);
+          expect(summary.runs).toHaveLength(2);
+          expect(summary).not.toHaveProperty('stoppedAt');
+          expect(summary).not.toHaveProperty('fixtureFailures');
+        });
+
+        test('restores the host between witness groups, so one case never inherits another case’s state', async () => {
+          // A case that connects a provider and starts a chat (first-run.spec.ts) leaves the host
+          // changed; the next group must start from a host as fresh as a newly started one.
+          const events: string[] = [];
+          const run = witnessRun({
+            manifest: [
+              witnessLine('screens/first-run.png'),
+              JSON.stringify({
+                ...JSON.parse(witnessLine('screens/first-run-dark.png', ['12a:phone-dark'])),
+                colorScheme: 'dark',
+              }),
+            ].join('\n'),
+            frames: ['screens/first-run.png', 'screens/first-run-dark.png'],
+          });
+          const host = ownedHost('file');
+          const ownHost = host.environment.ownHost;
+          const recording: CaptureEnvironment = {
+            ...run.environment,
+            async run(command, variables) {
+              events.push(`run ${variables['INTERBOROUGH_DESIGN_REVIEW_COLOR_SCHEME']}`);
+              return run.environment.run(command, variables);
+            },
+            async ownHost() {
+              const owned = await ownHost();
+              return {
+                ...owned,
+                async restart() {
+                  events.push('restart');
+                },
+              };
+            },
+          };
+          expect(
+            await captureDesignReview(
+              [
+                '--out',
+                join(directory, 'capture'),
+                '--narrow',
+                '--expect',
+                await planOf([
+                  { ...witness, fixture },
+                  { ...dark, fixture },
+                ]),
+              ],
+              recording,
+            ),
+          ).toBe(0);
+          // The first group runs on the host as started; every later group follows a restart.
+          expect(events).toEqual(['run light', 'restart', 'run dark']);
+        });
+
+        test('releases the host when a launch throws, and a broad run never owns one', async () => {
+          const run = witnessRun({ manifest: witnessLine('screens/first-run.png') });
+          const host = ownedHost('file');
+          const throwing: CaptureEnvironment = {
+            ...passing(run, host),
+            run: () => Promise.reject(new Error('the launcher crashed')),
+          };
+          expect(
+            await throwingRejectionOf(
+              captureDesignReview(
+                [
+                  '--out',
+                  join(directory, 'crash'),
+                  '--narrow',
+                  '--expect',
+                  await planOf([witness]),
+                ],
+                throwing,
+              ),
+            ),
+          ).toThrow('the launcher crashed');
+          expect(host.life).toMatchObject({ started: 1, stopped: 1 });
+
+          const broadHost = ownedHost('file');
+          await captureDesignReview(
+            [
+              '--out',
+              join(directory, 'broad'),
+              '--scheme',
+              'light',
+              '--expect',
+              await planOf([witness]),
+            ],
+            passing(witnessRun({ manifest: witnessLine('screens/first-run.png') }), broadHost),
+          );
+          expect(broadHost.life.started).toBe(0);
+        });
+
+        test('a broad run with a failing witness still runs every group and every scheme', async () => {
+          const run = witnessRun({ manifest: witnessLine('screens/first-run.png') });
+          const failing: CaptureEnvironment = {
+            ...run.environment,
+            run: async (command, variables) => {
+              await run.environment.run(command, variables);
+              return variables['INTERBOROUGH_VIEWPORT_WITNESSES'] === undefined ? 0 : 1;
+            },
+          };
+          await captureDesignReview(
+            [
+              '--out',
+              join(directory, 'broad-failing'),
+              '--scheme',
+              'light',
+              '--expect',
+              await planOf([witness, dark]),
+            ],
+            failing,
+          );
+          // Two witness groups, then the light broad capture.
+          expect(run.commands).toHaveLength(3);
+        });
+      });
+
       test('refuses --narrow without a plan', async () => {
         const { calls, environment } = standIn({});
         expect(await captureDesignReview(['--narrow'], environment)).toBe(2);
@@ -1638,6 +1733,121 @@ describe('hostEnvironment', () => {
     } finally {
       await rm(directory, { recursive: true, force: true });
     }
+  });
+});
+
+// COR-2952: the same revision, captured twice, differed from itself because a capture photographed
+// the page as soon as its specification's assertions held, before the page's data had arrived.
+describe('settling a page before it is photographed', () => {
+  type Look = {
+    layout?: number;
+    skeletons?: number;
+    fontsLoaded?: boolean;
+    imagesPending?: number;
+  };
+
+  /** A page that answers each look from `looks` in turn, then keeps answering the last one. */
+  function pageShowing(looks: readonly Look[]) {
+    let taken = 0;
+    return {
+      get looksTaken() {
+        return taken;
+      },
+      async evaluate(work: () => unknown) {
+        if (String(work).includes('ResizeObserver')) return undefined;
+        const look = looks[Math.min(taken, looks.length - 1)];
+        taken += 1;
+        return look;
+      },
+    };
+  }
+  const settled: Look = { layout: 7, skeletons: 0, fontsLoaded: true, imagesPending: 0 };
+  const capture = { route: '/agents/:agent', state: 'access', source: 'x.spec.ts' };
+
+  test('waits out a loading page until its placeholders are gone and its layout holds still', async () => {
+    const page = pageShowing([
+      { ...settled, skeletons: 3 },
+      { ...settled, skeletons: 1, layout: 8 },
+      // The table arrives: the layout changes once more before it holds.
+      { ...settled, layout: 9 },
+      settled,
+      settled,
+      settled,
+    ]);
+    await settleForCapture(page as never, capture);
+    expect(page.looksTaken).toBe(6);
+  });
+
+  test('waits out a dialog that is still opening, and a font or image still arriving', async () => {
+    const page = pageShowing([
+      { ...settled, layout: 1 },
+      { ...settled, layout: 2 },
+      { ...settled, layout: 3, fontsLoaded: false },
+      { ...settled, layout: 3, imagesPending: 1 },
+      { ...settled, layout: 3 },
+      { ...settled, layout: 3 },
+      { ...settled, layout: 3 },
+    ]);
+    await settleForCapture(page as never, { ...capture, state: 'delete confirmation' });
+    expect(page.looksTaken).toBe(7);
+  });
+
+  test('does not wait out the placeholders of a state that is a loading one', async () => {
+    const page = pageShowing([{ ...settled, skeletons: 4 }]);
+    await settleForCapture(page as never, { ...capture, state: 'list loading' });
+    expect(page.looksTaken).toBe(3);
+  });
+});
+
+// COR-2943: a specification that loops over both themes ran in both hosted scheme passes, and each
+// pass published the other pass's explicitly themed screens under the same file names.
+describe('explicitly themed cases and the capture pass', () => {
+  const specificationsDirectory = join(import.meta.dir, '..', 'tests', 'e2e');
+
+  function withScheme(scheme: string | undefined, run: () => void): void {
+    const previous = process.env['INTERBOROUGH_DESIGN_REVIEW_COLOR_SCHEME'];
+    if (scheme === undefined) delete process.env['INTERBOROUGH_DESIGN_REVIEW_COLOR_SCHEME'];
+    else process.env['INTERBOROUGH_DESIGN_REVIEW_COLOR_SCHEME'] = scheme;
+    try {
+      run();
+    } finally {
+      if (previous === undefined) delete process.env['INTERBOROUGH_DESIGN_REVIEW_COLOR_SCHEME'];
+      else process.env['INTERBOROUGH_DESIGN_REVIEW_COLOR_SCHEME'] = previous;
+    }
+  }
+
+  test('a case owns the screens of the pass whose scheme is its theme, and only that one', () => {
+    withScheme('light', () => {
+      expect([ownsCapturePass('light'), ownsCapturePass('dark')]).toEqual([true, false]);
+    });
+    withScheme('dark', () => {
+      expect([ownsCapturePass('light'), ownsCapturePass('dark')]).toEqual([false, true]);
+    });
+    // An unset scheme is the light pass, as the capture names its screens.
+    withScheme(undefined, () => {
+      expect([ownsCapturePass('light'), ownsCapturePass('dark')]).toEqual([true, false]);
+    });
+  });
+
+  test('a specification that loops over both themes names no state by its theme and guards its capture', async () => {
+    const problems: string[] = [];
+    for await (const name of new Bun.Glob('*.spec.ts').scan(specificationsDirectory)) {
+      const whole = await readFile(join(specificationsDirectory, name), 'utf8');
+      const loopsOverThemes = /for \(const (\w+) of \['light', 'dark'\]/.exec(whole);
+      if (loopsOverThemes === null) continue;
+      // Only what the loop contains and follows: a helper above it captures in every pass by design.
+      const source = whole.slice(loopsOverThemes.index);
+      if (!source.includes('captureForDesignReview(')) continue;
+      const variable = loopsOverThemes[1] ?? 'theme';
+      // A state named by its theme is a different identity in each pass, so the pair never lines up.
+      for (const line of source.split('\n')) {
+        if (/^\s*(state|tab):/.test(line) && line.includes(`\${${variable}}`))
+          problems.push(`${name}: ${line.trim()} names its state by the theme`);
+      }
+      if (!source.includes('ownsCapturePass(') && !source.includes('designReviewColorScheme()'))
+        problems.push(`${name} loops over both themes and captures in both capture passes`);
+    }
+    expect(problems).toEqual([]);
   });
 });
 

@@ -18,15 +18,14 @@
   import { GroupedList, GroupedListItem, Skeleton } from '@lostgradient/cinder';
   import { createQuery } from '@tanstack/svelte-query';
 
-  import { HOME_COPY } from '../../app/copy/home.ts';
-  import { listBureauSchedules } from '../../lib/bureau-schedules.ts';
-  import { queryKeys } from '../../lib/query.ts';
-  import { router } from '../../lib/router.svelte.ts';
-  import { listIsClear } from '../../lib/worth-showing.ts';
+  import { HOME_COPY } from '~/src/application/copy/home.ts';
+  import { listBureauSchedules } from '~/src/lib/bureau-schedules.ts';
+  import { queryKeys } from '~/src/lib/query.ts';
+  import { router } from '~/src/lib/router.svelte.ts';
+  import { listIsClear } from '~/src/lib/worth-showing.ts';
   import { useMinuteClock } from './home-clock.svelte.ts';
   import HomeCard from './home-card.svelte';
   import HomeCardError from './home-card-error.svelte';
-  import { openInApplication } from './home-navigation.ts';
   import { useAgentList, useAttentionItems } from './home-queries.svelte.ts';
   import { attentionRows } from './home-rows.ts';
 
@@ -70,11 +69,7 @@
     {:else if items.data === undefined}
       <Skeleton variant="grouped" rows={3} action />
     {:else}
-      <GroupedList
-        class="ib-home-column-list ib-home-column-fill"
-        data-home-column-list
-        aria-label={copy.listLabel}
-      >
+      <GroupedList class="ib-home-column-list" data-home-column-list aria-label={copy.listLabel}>
         {#each rows as row (row.key)}
           <GroupedListItem
             data-attention={row.key}
@@ -82,7 +77,6 @@
               {
                 label: row.action.label,
                 href: router.href(row.action.href),
-                onclick: (event) => openInApplication(event, row.action.href),
               },
             ]}
           >

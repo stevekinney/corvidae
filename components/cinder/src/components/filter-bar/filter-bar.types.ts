@@ -122,7 +122,7 @@ export type FacetDefinition = SelectFacet | ChoiceFacet | ToggleFacet | CustomFa
 
 /** An applied filter entry: a facet key paired with its current value and display label. */
 export type AppliedFilter = {
-  /** The facet key this filter belongs to. */
+  /** The key of the facet this filter belongs to. A filter with no matching facet draws its own row in the narrow Filter menu. */
   key: string;
   /** The current value of the filter. For a multiple choice facet it is the values joined by a comma. */
   value: string;
@@ -158,74 +158,108 @@ export type FilterSegment = {
 export type FilterBarLayout = 'wide' | 'search-folded' | 'medium' | 'narrow';
 
 /**
+ * The segments and the name that goes with them. A bar that draws segments names them, because
+ * what they choose differs by page ("Status", "Show", "Kind") and no default is right for all of
+ * them. Any array, an empty one and a loading skeleton's placeholders included, needs the label.
+ */
+type FilterBarSegmentProps =
+  | {
+      /**
+       * Segments drawn first in the row ("All 19", "Waiting on you 2"). The first is the default.
+       * Below the wide layout they collapse to one select reading "Show: All 19", the prefix being
+       * `segmentsLabel`.
+       */
+      segments: readonly FilterSegment[];
+      /**
+       * Accessible name of the segments and the prefix before the value in the collapsed select.
+       * Required whenever `segments` is passed; it has no default.
+       */
+      segmentsLabel: string;
+    }
+  | {
+      segments?: undefined;
+      segmentsLabel?: undefined;
+    };
+
+/**
  * Props for the FilterBar component.
  *
  * A single-row filtering toolbar: status segments, facets drawn as selects or chips, and a search
  * field. It never wraps, and it collapses by width instead.
  */
-export type FilterBarProps = Omit<HTMLAttributes<HTMLDivElement>, 'class' | 'children'> & {
-  /** Accessible label for the filter toolbar region. Required for screen readers. */
-  'aria-label'?: string;
-  /**
-   * Status segments drawn first in the row ("All 19", "Waiting on you 2"). The first is the
-   * default. Below the wide layout they collapse to one select reading "Status: All 19".
-   */
-  segments?: readonly FilterSegment[];
-  /** The chosen segment's value. Defaults to the first segment. */
-  segmentValue?: string;
-  /** Accessible name of the segments and the prefix before the value in the collapsed select. Defaults to `Status`. */
-  segmentsLabel?: string;
-  /** Current text search query. When provided, the search field is controlled. */
-  searchQuery?: string;
-  /** Whether to render the search field. Defaults to `true`. */
-  searchVisible?: boolean;
-  /** Placeholder text shown in the search field. */
-  searchPlaceholder?: string;
-  /** Accessible label for the search input. Defaults to 'Search'. */
-  searchAriaLabel?: string;
-  /**
-   * Which end of the row the search field sits at. A bar with segments or chips puts it at the
-   * `end`; a bar of selects alone puts it at the `start`.
-   */
-  searchPosition?: 'start' | 'end';
-  /**
-   * Facet definitions rendered as filter controls. Each entry is a select, a choice, a toggle
-   * or a custom snippet-driven facet.
-   */
-  facets?: readonly FacetDefinition[];
-  /**
-   * The facets that have a value. A select facet reads its value here, a choice facet draws a
-   * tinted chip for its entry, and a toggle facet is on while it has an entry. Controlled by
-   * the consumer; each entry is a key/value/label triple.
-   */
-  appliedFilters?: readonly AppliedFilter[];
-  /**
-   * The keys of the choice and toggle facets, least used first, in the order their chips move into
-   * a Filter menu when the medium form cannot hold them. A chip with an applied filter never moves,
-   * so a filter that is on stays visible and removable; the bar folds to `narrow` only once every
-   * unapplied chip has moved. Facets left out fold after those named, from the end of the list.
-   */
-  foldOrder?: readonly string[];
-  /**
-   * Force a layout. By default the bar follows the viewport (phone under 640px, tablet under
-   * 1024px) and narrows further when its own width cannot hold the wider form.
-   */
-  layout?: 'auto' | FilterBarLayout;
-  /** When true, all filter controls and chips are disabled. */
-  disabled?: boolean;
-  /** Additional CSS classes applied to the root element. */
-  class?: string;
-  /** Fires when a segment is chosen. */
-  onSegmentChange?: (value: string) => void;
-  /** Fires when the search query changes. */
-  onSearchChange?: (query: string) => void;
-  /**
-   * Fires when a select, single choice, toggle or custom facet changes, with the facet key and
-   * the new value. A cleared facet reports an empty string.
-   */
-  onFacetChange?: (key: string, value: string) => void;
-  /** Fires when a multiple choice facet changes, with the facet key and every chosen value. */
-  onFacetValuesChange?: (key: string, values: readonly string[]) => void;
-  /** Fires when an applied filter chip is removed. */
-  onFilterRemove?: (key: string) => void;
-};
+export type FilterBarProps = Omit<HTMLAttributes<HTMLDivElement>, 'class' | 'children'> &
+  FilterBarSegmentProps & {
+    /** Accessible label for the filter toolbar region. Required for screen readers. */
+    'aria-label'?: string;
+    /** Visible label for the Filter menu button, such as "Add filter". Blank or whitespace-only values use the default: "Filter" in the narrow form and an icon-only button named "Filter" in the medium form. */
+    menuLabel?: string;
+    /** The chosen segment's value. Defaults to the first segment. */
+    segmentValue?: string;
+    /** Current text search query. When provided, the search field is controlled. */
+    searchQuery?: string;
+    /** Whether to render the search field. Defaults to `true`. */
+    searchVisible?: boolean;
+    /** Placeholder text shown in the search field. */
+    searchPlaceholder?: string;
+    /** Accessible label for the search input. Defaults to 'Search'. */
+    searchAriaLabel?: string;
+    /**
+     * Which end of the row the search field sits at. A bar with segments or chips puts it at the
+     * `end`; a bar of selects alone puts it at the `start`.
+     */
+    searchPosition?: 'start' | 'end';
+    /**
+     * Facet definitions rendered as filter controls. Each entry is a select, a choice, a toggle
+     * or a custom snippet-driven facet.
+     */
+    facets?: readonly FacetDefinition[];
+    /**
+     * The facets that have a value. A select facet reads its value here, a choice facet draws a
+     * tinted chip for its entry, and a toggle facet is on while it has an entry. Controlled by
+     * the consumer; each entry is a key/value/label triple.
+     */
+    appliedFilters?: readonly AppliedFilter[];
+    /**
+     * Where the applied filters are drawn in the row. `trailing` (the default) is design row 53i of
+     * the agreed canvas: the chips still waiting for a value come first, then each applied choice
+     * chip, so a facet's place does not depend on whether it has a value. `leading` reads in the
+     * order a person built the query: every applied filter drawn as a chip (an applied choice or
+     * toggle chip, an applied filter no facet draws, an applied `menuOnly` facet) first, in the
+     * order of `appliedFilters`; then the add chips still waiting for a value (choice and toggle),
+     * in `facets` order; then the select and custom facets, in `facets` order. A select or custom
+     * facet keeps its value on its own control, so it is not an applied chip. The Filter menu
+     * button keeps its place. In the narrow Filter menu, leading lists applied filters in
+     * `appliedFilters` order, then unused facets in `facets` order, then Search. Carried on the root as
+     * `data-cinder-applied-placement` only when `leading`.
+     */
+    appliedPlacement?: 'trailing' | 'leading';
+    /**
+     * The keys of the choice and toggle facets, least used first, in the order their chips move into
+     * a Filter menu when the medium form cannot hold them. A chip with an applied filter never moves,
+     * so a filter that is on stays visible and removable; the bar folds to `narrow` only once every
+     * unapplied chip has moved. Facets left out fold after those named, from the end of the list.
+     */
+    foldOrder?: readonly string[];
+    /**
+     * Force a layout. By default the bar follows the viewport (phone under 640px, tablet under
+     * 1024px) and narrows further when its own width cannot hold the wider form.
+     */
+    layout?: 'auto' | FilterBarLayout;
+    /** When true, all filter controls and chips are disabled. */
+    disabled?: boolean;
+    /** Additional CSS classes applied to the root element. */
+    class?: string;
+    /** Fires when a segment is chosen. */
+    onSegmentChange?: (value: string) => void;
+    /** Fires when the search query changes. */
+    onSearchChange?: (query: string) => void;
+    /**
+     * Fires when a select, single choice, toggle or custom facet changes, with the facet key and
+     * the new value. A cleared facet reports an empty string.
+     */
+    onFacetChange?: (key: string, value: string) => void;
+    /** Fires when a multiple choice facet changes, with the facet key and every chosen value. */
+    onFacetValuesChange?: (key: string, values: readonly string[]) => void;
+    /** Fires when an applied filter chip is removed. */
+    onFilterRemove?: (key: string) => void;
+  };

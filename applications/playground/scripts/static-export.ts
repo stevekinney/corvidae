@@ -507,6 +507,10 @@ export async function runStaticExport(
   // asset crawler cannot discover it. Materialize it explicitly and fail the
   // build if a shared social card ever disappears.
   await render('/social.png', context);
+  // The media players' examples name these from script, which the crawler cannot see either.
+  for (const mediaPath of ['/media/briefing.mp3', '/media/intro.mp4', '/media/intro.jpg']) {
+    await render(mediaPath, context);
+  }
 
   const sitemap = sitemapXml(baseUrl, canonicalRoutes);
   assertSitemapMatchesRoutes(sitemap, baseUrl, canonicalRoutes);

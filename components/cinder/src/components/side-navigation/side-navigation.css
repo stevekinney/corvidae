@@ -39,9 +39,9 @@
   .cinder-side-navigation__brand {
     display: flex;
     align-items: center;
+    min-block-size: max(var(--cinder-shell-header-height), var(--_cinder-painted-height-md));
     min-inline-size: 0;
     padding-inline: var(--cinder-space-2);
-    padding-block-end: var(--cinder-space-2);
   }
 
   .cinder-side-navigation__brand > * {
@@ -53,6 +53,10 @@
     padding-block-end: var(--cinder-space-3);
   }
 
+  .cinder-side-navigation__brand + .cinder-side-navigation__primary-action {
+    padding-block-start: var(--cinder-space-2);
+  }
+
   .cinder-side-navigation__primary-action > :is(a, button) {
     display: flex;
     align-items: center;
@@ -61,7 +65,10 @@
     gap: var(--cinder-space-2);
     min-block-size: max(2rem, var(--cinder-list-row-min-height));
     padding-block: 0;
-    padding-inline: var(--cinder-space-2);
+    /* The trailing shortcut needs more breathing room than the leading plus and label group.
+     * Keep the leading row alignment while making the key inset at least 1.5 times the compact
+     * face's vertical room. Logical sides preserve that proportion in RTL. */
+    padding-inline: var(--cinder-space-2) var(--cinder-space-3);
     border: 1px solid var(--cinder-border);
     border-radius: var(--cinder-radius-sm);
     background: var(--cinder-surface-raised);

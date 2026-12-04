@@ -28,8 +28,8 @@
   } from '@lostgradient/cinder';
   import { RefreshCw, Trash2 } from '@lucide/svelte';
 
-  import { router, workflowDetailPath } from '../../lib/router.svelte.ts';
-  import type { ScopeGate } from '../../lib/scopes.svelte.ts';
+  import { router, workflowDetailPath } from '~/src/lib/router.svelte.ts';
+  import type { ScopeGate } from '~/src/lib/scopes.svelte.ts';
   import { queueTaskRows, type QueueTaskRow } from './queue-task-rows.ts';
   import type { QueueTask, QueueTaskTab } from './queue-tasks-data.ts';
   import { WORKER_COPY } from './worker-copy.ts';
@@ -118,15 +118,6 @@
         ...(disabled && reason !== undefined ? { disabledReason: reason } : {}),
       },
     ];
-  }
-
-  /** Opens a run in place, and leaves a modified click to the browser. */
-  function openRun(event: MouseEvent, id: string): void {
-    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) {
-      return;
-    }
-    event.preventDefault();
-    router.navigate(workflowDetailPath(id));
   }
 </script>
 
@@ -226,11 +217,7 @@
               <code class="ib-worker-tasks__name" title={row.id}>{row.name}</code>
               {#if row.run !== undefined}
                 {copy.forThe}
-                <Link
-                  href={router.href(workflowDetailPath(row.run.id))}
-                  onclick={(event: MouseEvent) =>
-                    row.run !== undefined && openRun(event, row.run.id)}>{row.run.label}</Link
-                >
+                <Link href={router.href(workflowDetailPath(row.run.id))}>{row.run.label}</Link>
               {/if}
             </span>
           {/snippet}

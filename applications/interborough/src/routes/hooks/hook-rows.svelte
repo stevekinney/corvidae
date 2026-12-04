@@ -23,17 +23,17 @@
   } from '@lostgradient/cinder';
   import { createMutation, createQuery, useQueryClient } from '@tanstack/svelte-query';
 
-  import { STALE_COPY } from '../../app/copy/views.ts';
-  import { showFault } from '../../app/toast-host.svelte';
-  import { agentFaultOf } from '../../lib/agent-definitions.ts';
-  import { updateHook, type ListedHook } from '../../lib/bureau-hooks.ts';
-  import { listContributedKinds } from '../../lib/bureau-plugin-kinds.ts';
-  import { faultTreatment } from '../../lib/faults.ts';
-  import { followLinks } from '../../lib/follow-links.ts';
-  import { getPlugins } from '../../lib/host-plugins.ts';
-  import { hookPath } from '../../lib/identifier-paths.ts';
-  import { queryKeys } from '../../lib/query.ts';
-  import { router } from '../../lib/router.svelte.ts';
+  import { STALE_COPY } from '~/src/application/copy/views.ts';
+  import { showFault } from '~/src/application/toast-host.svelte';
+  import { agentFaultOf } from '~/src/lib/agent-definitions.ts';
+  import { updateHook, type ListedHook } from '~/src/lib/bureau-hooks.ts';
+  import { listContributedKinds } from '~/src/lib/bureau-plugin-kinds.ts';
+  import { faultTreatment } from '~/src/lib/faults.ts';
+  import { getPlugins } from '~/src/lib/host-plugins.ts';
+  import { hookPath } from '~/src/lib/identifier-paths.ts';
+  import { keyedByOccurrence } from '~/src/lib/list-keys.ts';
+  import { queryKeys } from '~/src/lib/query.ts';
+  import { router } from '~/src/lib/router.svelte.ts';
   import { HOOKS_COPY } from './hook-copy.ts';
   import {
     failingFirst,
@@ -48,11 +48,11 @@
   interface Props {
     /** The hooks to show, each with its newest delivery. */
     hooks: readonly ListedHook[];
-    /** The visible third row line while StaleRegion holds each row's On switch. */
-    heldReason?: string | undefined;
+    /** Agent-scoped rows identify the event each hook observes. */
+    showEventCodes?: boolean;
   }
 
-  let { hooks, heldReason }: Props = $props();
+  let { hooks, showEventCodes = false }: Props = $props();
 
   const queryClient = useQueryClient();
 
@@ -124,10 +124,6 @@
   >
 {/snippet}
 
-{#snippet heldReasonDetail()}
-  <span data-testid="hook-held-reason">{heldReason}</span>
-{/snippet}
-
 {#if staleHook !== null}
   <Alert variant="warning" dismissible onDismiss={() => (staleHook = null)}>
     <p class="ib-hooks__alert-title">{STALE_COPY.title(staleHook)}</p>
@@ -135,7 +131,7 @@
   </Alert>
 {/if}
 
-<div {@attach followLinks}>
+<div>
   <DataList
     items={[...ordered]}
     key={(hook) => hook.id}
@@ -157,7 +153,6 @@
         {...delivered === undefined ? {} : { time: delivered }}
         metaTooltip={whole.line}
         wrapMeta
-        {...heldReason === undefined ? {} : { detail: heldReasonDetail }}
         data-hook={hook.id}
         data-enabled={hook.enabled ? 'true' : 'false'}
       >
@@ -170,7 +165,17 @@
         {/snippet}
         {#snippet title()}{text.title}{/snippet}
         {#snippet meta()}
-          {#if text.line !== ''}<span class="ib-hooks__line">{text.line}</span>{/if}
+          {#if text.line !== ''}
+            <span class="ib-hooks__line">
+              {#if showEventCodes}
+                {#each keyedByOccurrence(hook.events, (event) => event) as { key, item: event }, index (key)}
+                  {#if index > 0},
+                  {/if}<code class="ib-hooks__event">{event}</code>
+                {/each}
+                {hook.events.length > 0 ? ': ' : ''}
+              {/if}{text.line}
+            </span>
+          {/if}
         {/snippet}
         {#snippet trailing()}
           {#snippet theSwitch()}
@@ -228,5 +233,9 @@
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
     line-clamp: 2;
+  }
+
+  .ib-hooks__event {
+    font-family: var(--cinder-font-mono);
   }
 </style>

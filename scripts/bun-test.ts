@@ -1,6 +1,6 @@
 /**
- * Runs `bun test` with the repository's per-test deadline and the arguments given, holding one
- * slot of the host-wide test slot pool per worker (`scripts/bun-test-pool.ts`).
+ * Runs `bun test` with the repository's per-test deadline and the arguments given
+ * (`scripts/run-bun-test.ts`).
  *
  * Every blocking lane that does not write a JUnit report (`test:slow`, `test:coverage`, a focused
  * sub-lane) starts `bun test` through this wrapper, because the deadline has no other dependable
@@ -10,7 +10,7 @@
  * Usage: `bun <path>/scripts/bun-test.ts <bun test arguments>`
  */
 
-import { runPooledBunTest } from './bun-test-pool.ts';
+import { runBunTest } from './run-bun-test.ts';
 import { TEST_TIMEOUT_ARGUMENT } from './test-deadlines.ts';
 
 /** The argument list `bun test` receives: the deadline first, then the caller's own. */
@@ -19,5 +19,5 @@ export function bunTestArguments(argumentsList: readonly string[]): string[] {
 }
 
 if (import.meta.main) {
-  process.exitCode = await runPooledBunTest({ bunTestArguments: Bun.argv.slice(2) });
+  process.exitCode = await runBunTest({ bunTestArguments: Bun.argv.slice(2) });
 }

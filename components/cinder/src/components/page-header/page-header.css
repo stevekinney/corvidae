@@ -87,9 +87,16 @@
     row-gap: var(--cinder-space-1);
   }
 
+  /* One line ends at the box's edge, not at a break opportunity: a line clamp breaks the line at its
+     last hyphen or space that fits and puts the ellipsis there, so a title such as
+     `Explain run run-39-9fa4dea5-0196-…` stopped about 150px short of the actions. `nowrap` with
+     `text-overflow` fills the whole inline size before the ellipsis. */
   .cinder-page-header[data-cinder-title-lines='1'] .cinder-page-header__title {
-    -webkit-line-clamp: 1;
-    line-clamp: 1;
+    display: block;
+    -webkit-line-clamp: none;
+    line-clamp: none;
+    white-space: nowrap;
+    text-overflow: ellipsis;
   }
 
   .cinder-page-header__status {
@@ -274,6 +281,8 @@
 
   .cinder-page-header__description {
     min-width: 0;
+    /* A readable measure: a description never runs past about 70 characters, even at 1920. */
+    max-inline-size: 70ch;
     margin: 0;
     color: var(--cinder-text-muted);
     font-size: var(--cinder-text-sm);
@@ -583,7 +592,9 @@
       var(--_cinder-hero-night);
   }
 
-  .cinder-page-header[data-cinder-tone='night']:dir(rtl) {
+  .cinder-page-header[data-cinder-tone='night']:is([dir='rtl'], [dir='rtl'] *):where(
+      :not([dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *)
+    ) {
     --_cinder-hero-glow-at: 0% 0%;
   }
 
@@ -607,7 +618,9 @@
     mask-image: linear-gradient(to left, black, transparent 65%);
   }
 
-  .cinder-page-header__pattern:dir(rtl) {
+  .cinder-page-header__pattern:is([dir='rtl'], [dir='rtl'] *):where(
+      :not([dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *)
+    ) {
     -webkit-mask-image: linear-gradient(to right, black, transparent 65%);
     mask-image: linear-gradient(to right, black, transparent 65%);
   }
@@ -615,11 +628,24 @@
   .cinder-page-header__art {
     position: absolute;
     inset-block-end: calc(-1 * var(--cinder-space-6));
-    inset-inline-end: var(--cinder-space-6);
     inline-size: min(40cqi, 14rem);
     block-size: min(40cqi, 14rem);
     opacity: 0.08;
     line-height: 0;
+  }
+
+  .cinder-page-header__art:where(
+    :not([dir='rtl'], [dir='rtl'] *),
+    [dir='rtl'] [dir='ltr'],
+    [dir='rtl'] [dir='ltr'] *
+  ) {
+    right: var(--cinder-space-6);
+  }
+
+  .cinder-page-header__art:where(
+    :is([dir='rtl'], [dir='rtl'] *):not([dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *)
+  ) {
+    left: var(--cinder-space-6);
   }
 
   .cinder-page-header__art :where(svg) {

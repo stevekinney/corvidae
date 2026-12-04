@@ -4,6 +4,10 @@ import { readFileSync } from 'node:fs';
 import { tick } from 'svelte';
 import { SvelteSet } from 'svelte/reactivity';
 
+import {
+  atRuleDeclarationsFor,
+  declarationsFor,
+} from '@lostgradient/component-tooling/test/css.ts';
 import { setupHappyDom, trackTimers } from '@lostgradient/testing';
 import { waitUntil } from '@lostgradient/testing/wait-until';
 
@@ -1370,6 +1374,124 @@ describe('SegmentedControl — on a coarse pointer', () => {
     expect(coarse.slice(0, coarse.indexOf('{', coarse.indexOf('::after')))).toContain(
       '.cinder-segmented-control-option:not([data-cinder-selected])::after',
     );
+  });
+
+  test('the scroll box adds block-axis hit room only for horizontal controls under a coarse pointer', () => {
+    const selector = '.cinder-segmented-control-container';
+    const container = declarationsFor(css, selector);
+    expect(container.get('padding')).toBe('var(--_cinder-segmented-control-ring-room)');
+    expect(container.get('margin')).toBe('calc(-1 * var(--_cinder-segmented-control-ring-room))');
+    expect(container.has('padding-block')).toBe(false);
+    expect(container.has('margin-block')).toBe(false);
+
+    const horizontal = atRuleDeclarationsFor(
+      css,
+      'media',
+      '(any-pointer: coarse)',
+      `${selector}:not([data-cinder-overflowing]):has( > .cinder-segmented-control[data-cinder-orientation='horizontal'] )`,
+    );
+    expect(horizontal.get('padding-block')).toBe('var(--_cinder-segmented-control-hit-room)');
+    expect(horizontal.get('margin-block')).toBe(
+      'calc(-1 * var(--_cinder-segmented-control-hit-room))',
+    );
+  });
+});
+
+// ── Compact spacing (COR-2794) ──────────────────────────────────────────────
+
+describe('SegmentedControl — spacing', () => {
+  const css = readFileSync(new URL('./segmented-control.css', import.meta.url), 'utf8');
+  const tabs: readonly Option[] = [
+    { value: 'now', label: 'Now' },
+    { value: 'history', label: 'History' },
+  ];
+  const attachedHorizontal = (spacing: string, size: string) =>
+    `.cinder-segmented-control[data-cinder-spacing='${spacing}']:not( [data-cinder-detached] )[data-cinder-orientation='horizontal'][data-cinder-size='${size}'] .cinder-segmented-control-option`;
+
+  test('the default is carried as data-cinder-spacing="default"', () => {
+    const { container } = render(Fixture, {
+      props: { id: 'tabs', label: 'Tabs', options: tabs },
+    });
+    expect(
+      container.querySelector('.cinder-segmented-control')?.getAttribute('data-cinder-spacing'),
+    ).toBe('default');
+  });
+
+  test('spacing="compact" is carried as data-cinder-spacing="compact" on a radiogroup and a navigation', () => {
+    const radio = render(Fixture, {
+      props: { id: 'radio', label: 'Radio', options: tabs, spacing: 'compact' },
+    });
+    expect(
+      radio.container
+        .querySelector('.cinder-segmented-control')
+        ?.getAttribute('data-cinder-spacing'),
+    ).toBe('compact');
+    radio.unmount();
+    const navigation = render(Fixture, {
+      props: {
+        id: 'navigation',
+        label: 'Navigation',
+        variant: 'navigation',
+        density: 'toolbar',
+        spacing: 'compact',
+        options: [
+          { href: '/now', label: 'Now', current: true },
+          { href: '/history', label: 'History' },
+        ],
+      },
+    });
+    const root = navigation.container.querySelector('nav.cinder-segmented-control');
+    expect(root?.getAttribute('data-cinder-spacing')).toBe('compact');
+    expect(root?.getAttribute('data-cinder-density')).toBe('toolbar');
+  });
+
+  test('the default keeps 12px inline padding on attached horizontal sm and md options', () => {
+    const attached = (size: string) =>
+      `.cinder-segmented-control:not( [data-cinder-detached] )[data-cinder-orientation='horizontal'][data-cinder-size='${size}'] .cinder-segmented-control-option`;
+    for (const size of ['sm', 'md']) {
+      expect(declarationsFor(css, attached(size)).get('padding-inline')).toBe(
+        'var(--cinder-space-3, 0.75rem)',
+      );
+    }
+  });
+
+  test('compact pads --cinder-space-2 inline on attached horizontal sm and md options', () => {
+    for (const size of ['sm', 'md']) {
+      expect(declarationsFor(css, attachedHorizontal('compact', size)).get('padding-inline')).toBe(
+        'var(--cinder-space-2)',
+      );
+    }
+  });
+
+  test('compact leaves detached, vertical and lg options on their own padding', () => {
+    // Only the two attached horizontal sm and md rules name the spacing attribute, so no rule
+    // reaches a detached, vertical or lg option.
+    expect(css.match(/data-cinder-spacing/g)).toHaveLength(2);
+    expect(declarationsFor(css, attachedHorizontal('compact', 'lg')).size).toBe(0);
+  });
+});
+
+describe('SegmentedControl — disabled option face', () => {
+  const css = readFileSync(new URL('./segmented-control.css', import.meta.url), 'utf8');
+
+  test('only idle disabled options in horizontal radio and toggle controls use the disabled fill', () => {
+    const selector =
+      ".cinder-segmented-control:not([aria-disabled='true']):not([data-cinder-variant='tablist']):not( [data-cinder-variant='navigation'] )[data-cinder-orientation='horizontal'] .cinder-segmented-control-option:is(:disabled, [aria-disabled='true']):not( [data-cinder-selected] ):not([data-cinder-current]):not([data-cinder-pressed])";
+
+    expect(declarationsFor(css, selector).get('background')).toBe('var(--cinder-fill-disabled)');
+    expect(declarationsFor(css, '.cinder-segmented-control-option').get('background')).toBe(
+      'transparent',
+    );
+  });
+
+  test('individual and group-disabled options still use the disabled text token', () => {
+    for (const selector of [
+      '.cinder-segmented-control .cinder-segmented-control-option:disabled',
+      ".cinder-segmented-control .cinder-segmented-control-option[aria-disabled='true']",
+      ".cinder-segmented-control[aria-disabled='true'] .cinder-segmented-control-option",
+    ]) {
+      expect(declarationsFor(css, selector).get('color')).toBe('var(--cinder-text-disabled)');
+    }
   });
 });
 

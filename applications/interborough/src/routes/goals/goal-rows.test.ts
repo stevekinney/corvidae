@@ -5,8 +5,8 @@
  */
 import { describe, expect, test } from 'bun:test';
 
-import { goalAttemptFixture, goalFixture } from '../../lib/bureau-fixtures.test-support.ts';
-import { GOAL_STATUSES, type GoalStatus } from '../../lib/bureau-goals.ts';
+import { goalAttemptFixture, goalFixture } from '~/src/lib/bureau-fixtures.test-support.ts';
+import { GOAL_STATUSES, type GoalStatus } from '~/src/lib/bureau-goals.ts';
 import {
   GOAL_SEGMENTS,
   countGoalRows,

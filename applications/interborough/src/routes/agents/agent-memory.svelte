@@ -5,9 +5,10 @@
    * as Chats and Reviews), under the agent's header and tab bar. The open memory is in the address
    * (`?selected=`), so it can be linked and reloaded; choosing one replaces the address in place
    * (the tab stays mounted, with what was typed). The list's header holds Add a memory
-   * (`memory-add.svelte`) as a "+", a search that runs as you type, the three filters ("Kind: All",
-   * "Written by: Anyone" and "Status: In use") and Export, which is hidden until there is something
-   * to export. "Status: Quarantined" lists the memories taken out of use instead (the list operation's
+   * (`memory-add.svelte`) in the tab heading as a "+", alongside Export (hidden until there is
+   * something to export). The list header keeps the search that runs as you type and its three
+   * filters ("Kind: All", "Written by: Anyone" and "Status: In use"). "Status: Quarantined" lists
+   * the memories taken out of use instead (the list operation's
    * `state`), each opening in `memory-quarantined.svelte` with why it was held and the one action,
    * "Release from quarantine"; a quarantined memory is in no other list, so this is where it is
    * inspected, released or forgotten, and the notice after a quarantine links here. The tab's
@@ -34,22 +35,24 @@
     EmptyState,
     ListDetail,
     SearchField,
+    SectionHeading,
     Select,
     Skeleton,
+    StaleRegion,
     StackedListItem,
     Tooltip,
     type ListDetailSelectionChange,
   } from '@lostgradient/cinder';
   import { Brain, ChevronLeft, ChevronRight, Download, Plus, ShieldAlert } from '@lucide/svelte';
-  import { createInfiniteQuery, createQuery } from '@tanstack/svelte-query';
+  import { createInfiniteQuery, createQuery, useQueryClient } from '@tanstack/svelte-query';
 
-  import { AGENT_PAGE_COPY } from '../../app/copy/agents.ts';
-  import { MEMORY_COPY } from '../../app/copy/memory.ts';
-  import { RETRY_LABEL } from '../../app/copy/views.ts';
-  import { agentMemoryPath } from '../../lib/agent-paths.ts';
-  import { agentLabel } from '../../lib/agent-label.ts';
-  import { agentsListQuery } from '../../lib/agent-queries.ts';
-  import { combinePages } from '../../lib/combine-pages.ts';
+  import { AGENT_PAGE_COPY } from '~/src/application/copy/agents.ts';
+  import { MEMORY_COPY } from '~/src/application/copy/memory.ts';
+  import { RETRY_LABEL } from '~/src/application/copy/views.ts';
+  import { agentMemoryPath } from '~/src/lib/agent-paths.ts';
+  import { agentLabel } from '~/src/lib/agent-label.ts';
+  import { agentsListQuery } from '~/src/lib/agent-queries.ts';
+  import { combinePages } from '~/src/lib/combine-pages.ts';
   import {
     listMemories,
     memoryFaultOf,
@@ -57,10 +60,10 @@
     searchMemories,
     type Memory,
     type MemoryFault,
-  } from '../../lib/memory-client.ts';
-  import { queryKeys } from '../../lib/query.ts';
-  import { router } from '../../lib/router.svelte.ts';
-  import { getPrincipalStore, hasPrincipalStore } from '../../lib/scopes.svelte.ts';
+  } from '~/src/lib/memory-client.ts';
+  import { queryKeys } from '~/src/lib/query.ts';
+  import { router } from '~/src/lib/router.svelte.ts';
+  import { getPrincipalStore, hasPrincipalStore } from '~/src/lib/scopes.svelte.ts';
   import MemoryAdd from './memory-add.svelte';
   import MemoryChanges, { type ForgetOutcome } from './memory-changes.svelte';
   import MemoryDetail from './memory-detail.svelte';
@@ -79,11 +82,20 @@
 
   /** The most memories a search ranks: the server's own ceiling, so a match is rarely left out. */
   const SEARCH_LIMIT = 100;
+  /** A retained list gets one measured refresh attempt after the warning has been visible. */
+  const RETAINED_LIST_RETRY_MS = 8_000;
   /** The value of the address's `view` that names the quarantined memories. */
   const QUARANTINED_VIEW = 'quarantined';
   /** The one item of the entry's own list, which is not an item of the memory list. */
   const QUARANTINED_ENTRY = '__quarantined-memories__';
   const agentId = untrack(() => router.current.params['agent'] ?? '');
+  const queryClient = useQueryClient();
+  type Props = {
+    /** The display name the route is already showing; the direct test harness falls back to the list. */
+    agentName?: string;
+    readOnly?: boolean;
+  };
+  let { agentName: routeAgentName, readOnly = false }: Props = $props();
   // Only the trusted host directory knows whether another eligible owner exists; an absent answer
   // is not enough to invite a share that the Bureau may refuse.
   const principal = hasPrincipalStore() ? getPrincipalStore() : undefined;
@@ -136,7 +148,7 @@
 
   // What the agent is called where the page names it: "From Tool runner", "Tool runner reads this".
   const agents = createQuery(agentsListQuery);
-  const agentName = $derived(agentLabel(agentId, agents.data));
+  const agentName = $derived(routeAgentName ?? agentLabel(agentId, agents.data));
 
   const listing = createInfiniteQuery(
     () => ({
@@ -211,6 +223,73 @@
   const MORE_KEY = '__load-more__';
 
   const active = $derived(quarantinedView ? quarantinedListing : applied === '' ? listing : search);
+  // Infinite queries retain their old pages when a later page fails. Treat that failure as stale as
+  // well, so Load more and a search never replace known memory with a generic error state.
+  const activeFailed = $derived(
+    active.isError ||
+      (quarantinedView
+        ? quarantinedListing.isFetchNextPageError
+        : applied === '' && listing.isFetchNextPageError),
+  );
+  const activeFault = $derived(memoryFaultOf(active.error));
+  let retryingRetainedList = $state(false);
+  let retainedListRetryInSeconds = $state<number | undefined>(undefined);
+  /** The query identity that already received its one automatic retained-data retry. */
+  let retainedListRetryCycle = $state<string | undefined>(undefined);
+  let firstReadCanceled = $state(false);
+  const activeError = $derived(
+    firstReadCanceled
+      ? new Error('Memory list read was canceled.')
+      : activeFailed && !(quarantinedView && activeFault.kind === 'forbidden')
+        ? (active.error ?? new Error(MEMORY_COPY.listFailed))
+        : null,
+  );
+  // Once the initial list has arrived, a different scope owns only the results region. Keep the
+  // tab frame and its controls mounted while that request reads.
+  const framePending = $derived(
+    !firstReadCanceled && active.isPending && listing.data === undefined,
+  );
+  // A failed search has no result timestamp of its own. Its retained list is the data shown under
+  // the stale banner, so preserve that timestamp instead.
+  const activeUpdatedAt = $derived(active.dataUpdatedAt || listing.dataUpdatedAt);
+  const activeQueryIdentity = $derived(
+    quarantinedView ? 'quarantined' : applied === '' ? 'listing' : `search:${applied}`,
+  );
+  const canRetryRetainedList = $derived(activeFailed && activeUpdatedAt > 0);
+
+  /** Refetches the current Memory result without leaving a stale timer behind. */
+  function retryRetainedList(manual = false): void {
+    retryingRetainedList = true;
+    if (manual) retainedListRetryCycle = undefined;
+    void active.refetch().finally(() => {
+      retryingRetainedList = false;
+    });
+  }
+
+  // A refresh failure after data was read keeps that data on screen. Each active query gets one
+  // scheduled retry. The clock stops as soon as that read begins, succeeds or the tab changes.
+  $effect(() => {
+    const identity = activeQueryIdentity;
+    if (!canRetryRetainedList || retryingRetainedList) {
+      retainedListRetryInSeconds = undefined;
+      if (!canRetryRetainedList) retainedListRetryCycle = undefined;
+      return;
+    }
+    if (retainedListRetryCycle === identity) return;
+    retainedListRetryCycle = identity;
+    const retryAt = Date.now() + RETAINED_LIST_RETRY_MS;
+    retainedListRetryInSeconds = Math.ceil(RETAINED_LIST_RETRY_MS / 1_000);
+    // poll-reason: clock
+    const clock = setInterval(() => {
+      retainedListRetryInSeconds = Math.max(0, Math.ceil((retryAt - Date.now()) / 1_000));
+    }, 1_000);
+    // poll-reason: timer
+    const retry = setTimeout(() => retryRetainedList(), RETAINED_LIST_RETRY_MS);
+    return () => {
+      clearInterval(clock);
+      clearTimeout(retry);
+    };
+  });
   /** Every memory the list or the search holds, before the kind filter, less those just forgotten. */
   const base = $derived.by<MemoryRowData[]>(() => held.filter((row) => !hidden.has(row.id)));
   const held = $derived.by<MemoryRowData[]>(() => {
@@ -347,6 +426,18 @@
     writerFilter = 'all';
   }
 
+  /** Stops the first Memory read and prevents its abandoned result from replacing the recovery state. */
+  function cancelFirstRead(): void {
+    firstReadCanceled = true;
+    void queryClient.cancelQueries({ queryKey: queryKeys.memory.all(agentId) });
+  }
+
+  /** Restarts a first read after it was canceled or failed. */
+  function readAgain(): void {
+    firstReadCanceled = false;
+    retryRetainedList(true);
+  }
+
   /** The tab's address in the quarantined view or out of it, with the memory `id` open when one is named. */
   function viewPath(into: boolean, id?: string): string {
     return agentMemoryPath(agentId, id, into ? QUARANTINED_VIEW : undefined);
@@ -478,217 +569,288 @@
 <AgentTabState
   tab={AGENT_PAGE_COPY.tabs.memory}
   shape="rows"
-  pending={listing.isPending}
-  error={listing.data === undefined ? listing.error : null}
-  updatedAt={listing.dataUpdatedAt}
-  onRetry={() => void listing.refetch()}
+  pending={false}
+  error={activeError}
+  updatedAt={activeUpdatedAt}
+  onRetry={readAgain}
+  staleTitle={MEMORY_COPY.refreshFailed.title}
+  staleSubject={MEMORY_COPY.refreshFailed.subject}
+  staleConsequence={MEMORY_COPY.refreshFailed.consequence}
+  retryInSeconds={retainedListRetryInSeconds}
+  staleRetryLabel={MEMORY_COPY.refreshFailed.retry}
+  forbiddenDescription={!quarantinedView &&
+  applied === '' &&
+  listing.data === undefined &&
+  memoryFaultOf(listing.error).kind === 'forbidden'
+    ? MEMORY_COPY.readForbidden
+    : undefined}
+  forbidden={activeFault.kind === 'forbidden'}
 >
-  <div class="ib-memory" data-agent={agentId} bind:this={pane}>
-    {#if notice !== undefined}
-      <Alert variant="success" dismissible onDismiss={() => (notice = undefined)}>
-        <p class="ib-memory__alert-title">{MEMORY_COPY.correct.saved.title}</p>
-        <p class="ib-memory__alert-body">{MEMORY_COPY.correct.saved.description}</p>
-      </Alert>
-    {/if}
+  <!-- The detail-wide stale region describes generic Agent controls. Memory mutations need the
+       narrower consequence that says precisely which writes wait for this list to refresh. -->
+  <StaleRegion stale={canRetryRetainedList} reason={MEMORY_COPY.refreshFailed.consequence}>
+    <div class="ib-memory" data-agent={agentId} bind:this={pane}>
+      {#if notice !== undefined}
+        <Alert variant="success" dismissible onDismiss={() => (notice = undefined)}>
+          <p class="ib-memory__alert-title">{MEMORY_COPY.correct.saved.title}</p>
+          <p class="ib-memory__alert-body">{MEMORY_COPY.correct.saved.description}</p>
+        </Alert>
+      {/if}
 
-    {#if refused !== undefined}
-      {@const failure = refused}
-      {@const words = refusalWords(refused.fault)}
-      <Alert variant="danger" dismissible onDismiss={() => (refused = undefined)}>
-        <p class="ib-memory__alert-title" data-correction-refusal={refused.fault.kind}>
-          {MEMORY_COPY.correct.notSaved.title}
-        </p>
-        <p class="ib-memory__alert-body">{words.title}</p>
-        {#if words.description !== ''}
-          <p class="ib-memory__alert-body">{words.description}</p>
-        {/if}
-        <p class="ib-memory__alert-body">{MEMORY_COPY.correct.notSaved.draftLabel}</p>
-        <blockquote class="ib-memory__draft" data-correction-draft>{refused.content}</blockquote>
-        {#if selectedId !== refused.id}
-          <Button
-            variant="secondary"
-            size="sm"
-            onclick={() => editAgain(failure)}
-            label={MEMORY_COPY.correct.notSaved.editAgain}
-          />
-        {/if}
-      </Alert>
-    {/if}
-
-    {#if quarantinedView && quarantinedListing.isError && memoryFaultOf(quarantinedListing.error).kind === 'forbidden'}
-      <!-- Viewing the quarantined takes the permission releasing them does: say so, not "none". -->
-      <Alert variant="danger" data-quarantined-forbidden>
-        <p class="ib-memory__alert-title">{MEMORY_COPY.quarantinedView.forbiddenTitle}</p>
-        <p class="ib-memory__alert-body">{MEMORY_COPY.govern.refusal.forbidden.description}</p>
-      </Alert>
-    {:else if active.isError && (applied !== '' || listing.data !== undefined)}
-      <Alert variant="danger">
-        <p class="ib-memory__alert-title">{MEMORY_COPY.listFailed}</p>
-        <Button variant="secondary" size="sm" onclick={() => void active.refetch()}
-          >{RETRY_LABEL}</Button
-        >
-      </Alert>
-    {/if}
-
-    <MemoryChanges
-      bind:this={changes}
-      {agentId}
-      bind:outcome
-      {holds}
-      {hidden}
-      bind:forgetPending
-      onForgotten={forgotten}
-    />
-    <MemoryGovernance
-      bind:this={governance}
-      {agentId}
-      {holds}
-      bind:pending={governancePending}
-      bind:exporting
-      bind:releasing
-      bind:releaseFault
-      onQuarantined={closed}
-      onReleased={(id) => void released(id)}
-      onSeeQuarantined={() => void switchView(undefined, true)}
-    />
-    <MemoryAdd bind:this={adding} {agentId} {agentName} onAdded={added} onUndone={closed} />
-
-    <!-- A filter that hides the search hits is not "no match": the hits are there. -->
-    {#snippet emptiness()}
-      {#if active.isPending}
-        <div role="status" aria-busy="true" aria-label={MEMORY_COPY.loading}>
-          <Skeleton height="1.5rem" width="50%" />
-          <Skeleton height="6rem" />
-        </div>
-      {:else if active.isError}
-        <!-- The fault is reported above the list, so this is not read as an empty agent. -->
-      {:else if quarantinedView && base.length === 0}
-        <EmptyState
-          kind="first-use"
-          headingLevel={2}
-          title={MEMORY_COPY.quarantinedView.empty.title}
-          description={MEMORY_COPY.quarantinedView.empty.description}
-        >
-          {#snippet action()}
+      {#if refused !== undefined}
+        {@const failure = refused}
+        {@const words = refusalWords(refused.fault)}
+        <Alert variant="danger" dismissible onDismiss={() => (refused = undefined)}>
+          <p class="ib-memory__alert-title" data-correction-refusal={refused.fault.kind}>
+            {MEMORY_COPY.correct.notSaved.title}
+          </p>
+          <p class="ib-memory__alert-body">{words.title}</p>
+          {#if words.description !== ''}
+            <p class="ib-memory__alert-body">{words.description}</p>
+          {/if}
+          <p class="ib-memory__alert-body">{MEMORY_COPY.correct.notSaved.draftLabel}</p>
+          <blockquote class="ib-memory__draft" data-correction-draft>{refused.content}</blockquote>
+          {#if selectedId !== refused.id}
             <Button
               variant="secondary"
-              href={router.href(viewPath(false))}
-              onclick={(event: MouseEvent) => void switchView(event, false)}
-              label={MEMORY_COPY.quarantinedView.empty.back}
+              size="sm"
+              onclick={() => editAgain(failure)}
+              label={MEMORY_COPY.correct.notSaved.editAgain}
             />
-          {/snippet}
-        </EmptyState>
-      {:else if narrowed && (applied === '' || base.length > 0)}
-        <EmptyState
-          kind="filtered"
-          headingLevel={2}
-          title={MEMORY_COPY.noFiltered.title}
-          description={MEMORY_COPY.noFiltered.description}
-          clearFiltersLabel={MEMORY_COPY.clearMatch}
-          onClearFilters={clearAll}
-        />
-      {:else if applied !== ''}
-        <EmptyState
-          kind="filtered"
-          headingLevel={2}
-          title={MEMORY_COPY.noMatch.title(applied)}
-          description={MEMORY_COPY.noMatch.description}
-          clearFiltersLabel={MEMORY_COPY.clearMatch}
-          onClearFilters={clearAll}
-        />
-      {:else}
-        <EmptyState
-          kind="first-use"
-          headingLevel={2}
-          title={MEMORY_COPY.nothing.title}
-          description={MEMORY_COPY.nothing.description}
-        >
-          {#snippet icon()}<Brain aria-hidden="true" />{/snippet}
-          {#snippet action()}
+          {/if}
+        </Alert>
+      {/if}
+
+      {#if quarantinedView && quarantinedListing.isError && memoryFaultOf(quarantinedListing.error).kind === 'forbidden'}
+        <!-- Viewing the quarantined takes the permission releasing them does: say so, not "none". -->
+        <Alert variant="danger" data-quarantined-forbidden>
+          <p class="ib-memory__alert-title">{MEMORY_COPY.quarantinedView.forbiddenTitle}</p>
+          <p class="ib-memory__alert-body">{MEMORY_COPY.govern.refusal.forbidden.description}</p>
+        </Alert>
+      {:else if activeFailed && activeError === null && (applied !== '' || listing.data !== undefined)}
+        <Alert variant="danger">
+          <p class="ib-memory__alert-title">{MEMORY_COPY.listFailed}</p>
+          <Button variant="secondary" size="sm" onclick={() => void active.refetch()}
+            >{RETRY_LABEL}</Button
+          >
+        </Alert>
+      {/if}
+
+      <MemoryChanges
+        bind:this={changes}
+        {agentId}
+        bind:outcome
+        {holds}
+        {hidden}
+        bind:forgetPending
+        {readOnly}
+        onForgotten={forgotten}
+      />
+      <MemoryGovernance
+        bind:this={governance}
+        {agentId}
+        {holds}
+        bind:pending={governancePending}
+        bind:exporting
+        bind:releasing
+        bind:releaseFault
+        {readOnly}
+        onQuarantined={closed}
+        onReleased={(id) => void released(id)}
+        onSeeQuarantined={() => void switchView(undefined, true)}
+      />
+      <MemoryAdd
+        bind:this={adding}
+        {agentId}
+        {agentName}
+        {readOnly}
+        onAdded={added}
+        onUndone={closed}
+      />
+
+      <SectionHeading
+        level={2}
+        title={MEMORY_COPY.heading.title(agentName)}
+        description={MEMORY_COPY.heading.description}
+      >
+        {#snippet actions()}
+          {#if loaded > 0 && !quarantinedView}
             <Button
               data-changes
-              variant="primary"
-              onclick={() => adding?.ask()}
-              label={MEMORY_COPY.add.action}
-            />
-          {/snippet}
-        </EmptyState>
-      {/if}
-    {/snippet}
+              variant="secondary"
+              size="sm"
+              disabled={governancePending}
+              onclick={() => governance?.exportAll()}
+            >
+              {#snippet leadingIcon()}<Download aria-hidden="true" size={14} />{/snippet}
+              {exporting ? MEMORY_COPY.govern.export.exporting : MEMORY_COPY.govern.export.action}
+            </Button>
+          {/if}
+          {#if !firstUse && !quarantinedView}
+            <Tooltip text={MEMORY_COPY.add.action}>
+              <Button
+                data-changes
+                mutating
+                variant="secondary"
+                size="sm"
+                iconOnly
+                aria-label={MEMORY_COPY.add.action}
+                aria-disabled={readOnly ? 'true' : undefined}
+                aria-describedby={readOnly ? 'agent-memory-unavailable-reason' : undefined}
+                onclick={() => {
+                  if (!readOnly) adding?.ask();
+                }}
+              >
+                <Plus aria-hidden="true" size={16} />
+              </Button>
+            </Tooltip>
+          {/if}
+        {/snippet}
+      </SectionHeading>
 
-    <!-- The way to the quarantined memories is the list's footer, not one of its rows, so an empty
+      <!-- A filter that hides the search hits is not "no match": the hits are there. -->
+      {#snippet emptiness()}
+        {#if active.isPending}
+          <div role="status" aria-busy="true" aria-label={MEMORY_COPY.loading}>
+            <Skeleton height="1.5rem" width="50%" />
+            <Skeleton height="6rem" />
+          </div>
+        {:else if activeFailed}
+          <!-- The fault is reported above the list, so this is not read as an empty agent. -->
+        {:else if quarantinedView && base.length === 0}
+          <EmptyState
+            kind="first-use"
+            headingLevel={2}
+            title={MEMORY_COPY.quarantinedView.empty.title}
+            description={MEMORY_COPY.quarantinedView.empty.description}
+          >
+            {#snippet action()}
+              <Button
+                variant="secondary"
+                href={router.href(viewPath(false))}
+                onclick={(event: MouseEvent) => void switchView(event, false)}
+                label={MEMORY_COPY.quarantinedView.empty.back}
+              />
+            {/snippet}
+          </EmptyState>
+        {:else if narrowed && (applied === '' || base.length > 0)}
+          <EmptyState
+            kind="filtered"
+            headingLevel={2}
+            title={MEMORY_COPY.noFiltered.title}
+            description={MEMORY_COPY.noFiltered.description}
+            clearFiltersLabel={MEMORY_COPY.clearMatch}
+            onClearFilters={clearAll}
+          />
+        {:else if applied !== ''}
+          <EmptyState
+            kind="filtered"
+            headingLevel={2}
+            title={MEMORY_COPY.noMatch.title(applied)}
+            description={MEMORY_COPY.noMatch.description}
+            clearFiltersLabel={MEMORY_COPY.clearMatch}
+            onClearFilters={clearAll}
+          />
+        {:else}
+          <EmptyState
+            kind="first-use"
+            headingLevel={2}
+            title={MEMORY_COPY.nothing.title}
+            description={readOnly
+              ? MEMORY_COPY.nothing.readOnlyDescription
+              : MEMORY_COPY.nothing.description}
+          >
+            {#snippet icon()}<Brain aria-hidden="true" />{/snippet}
+            {#snippet action()}
+              {#if !readOnly}
+                <Button
+                  data-changes
+                  mutating
+                  variant="primary"
+                  onclick={() => adding?.ask()}
+                  label={MEMORY_COPY.add.action}
+                />
+              {/if}
+            {/snippet}
+          </EmptyState>
+        {/if}
+      {/snippet}
+
+      <!-- The way to the quarantined memories is the list's footer, not one of its rows, so an empty
          list still says it is empty above it, J and K never land on it, and it is not selectable.
          It is drawn only while one is quarantined and the caller may view it. Cinder's row draws the
          link, so its click is read where it lands, as Chats' archived row's is. -->
-    {#snippet quarantinedEntry()}
-      <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-      <div
-        class="ib-memory__entry"
-        data-memory-quarantined-entry
-        onclick={(event) => {
-          if (event.target instanceof Element && event.target.closest('a[href]') !== null) {
-            void switchView(event, true);
-          }
-        }}
-      >
-        <DataList
-          items={[QUARANTINED_ENTRY]}
-          key={(entry: string) => entry}
-          aria-label={MEMORY_COPY.quarantinedView.title}
+      {#snippet quarantinedEntry()}
+        <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+        <div
+          class="ib-memory__entry"
+          data-memory-quarantined-entry
+          onclick={(event) => {
+            if (event.target instanceof Element && event.target.closest('a[href]') !== null) {
+              void switchView(event, true);
+            }
+          }}
         >
-          {#snippet children()}
-            <StackedListItem href={router.href(viewPath(true))} trailingGlyph>
-              {#snippet leading()}<ShieldAlert aria-hidden="true" size={16} />{/snippet}
-              {#snippet title()}{MEMORY_COPY.quarantinedView.title}{/snippet}
-              {#snippet trailing()}<ChevronRight aria-hidden="true" size={16} />{/snippet}
-            </StackedListItem>
-          {/snippet}
-        </DataList>
-      </div>
-    {/snippet}
+          <DataList
+            items={[QUARANTINED_ENTRY]}
+            key={(entry: string) => entry}
+            aria-label={MEMORY_COPY.quarantinedView.title}
+          >
+            {#snippet children()}
+              <StackedListItem href={router.href(viewPath(true))} trailingGlyph>
+                {#snippet leading()}<ShieldAlert aria-hidden="true" size={16} />{/snippet}
+                {#snippet title()}{MEMORY_COPY.quarantinedView.title}{/snippet}
+                {#snippet trailing()}<ChevronRight aria-hidden="true" size={16} />{/snippet}
+              </StackedListItem>
+            {/snippet}
+          </DataList>
+        </div>
+      {/snippet}
 
-    <div class="ib-memory__frame" data-shortcut-region="list-detail">
-      <ListDetail
-        {items}
-        {...showEntry ? { listFooter: quarantinedEntry } : {}}
-        key={(row: ListRow) => row.id}
-        label={MEMORY_COPY.listLabel}
-        detailLabel={MEMORY_COPY.detail.heading}
-        backLabel={quarantinedView
-          ? MEMORY_COPY.quarantinedView.detailBackLabel
-          : MEMORY_COPY.backToList}
-        emptyTitle={MEMORY_COPY.nothingOpen.title}
-        emptyDescription={MEMORY_COPY.nothingOpen.description}
-        selectedKey={selectedId}
-        onSelectedKeyChange={open}
-        openFirst={onMemory}
-        selectionParameter={null}
-        storageKey="interborough-memory"
-      >
-        {#snippet header()}
-          {#if quarantinedView}
-            <!-- The quarantined view's way back to the memories, above its title, as Chats' archived view has. -->
-            <div class="ib-memory__back-row">
-              <Tooltip text={MEMORY_COPY.quarantinedView.backLabel}>
-                <Button
-                  data-memory-view-back
-                  href={router.href(viewPath(false))}
-                  variant="ghost"
-                  size="sm"
-                  aria-label={MEMORY_COPY.quarantinedView.backLabel}
-                  onclick={(event: MouseEvent) => void switchView(event, false)}
-                >
-                  <ChevronLeft aria-hidden="true" size={16} />
-                  {MEMORY_COPY.quarantinedView.back}
-                </Button>
-              </Tooltip>
-            </div>
-            <h2 class="ib-memory__view-title" data-memory-view-title>
-              {MEMORY_COPY.quarantinedView.title}
-            </h2>
-          {/if}
-          {#if showControls}
-            <div class="ib-memory__search-row">
+      <div class="ib-memory__frame" data-shortcut-region="list-detail">
+        <ListDetail
+          {items}
+          loading={framePending}
+          loadingLabel={MEMORY_COPY.loading}
+          onLoadingCancel={cancelFirstRead}
+          {...showEntry ? { listFooter: quarantinedEntry } : {}}
+          key={(row: ListRow) => row.id}
+          label={MEMORY_COPY.listLabel}
+          detailLabel={MEMORY_COPY.detail.heading}
+          backLabel={quarantinedView
+            ? MEMORY_COPY.quarantinedView.detailBackLabel
+            : MEMORY_COPY.backToList}
+          emptyTitle={MEMORY_COPY.nothingOpen.title}
+          emptyDescription={MEMORY_COPY.nothingOpen.description}
+          selectedKey={selectedId}
+          onSelectedKeyChange={open}
+          openFirst={onMemory}
+          selectionParameter={null}
+          storageKey="interborough-memory"
+        >
+          {#snippet header()}
+            {#if quarantinedView}
+              <!-- The quarantined view's way back to the memories, above its title, as Chats' archived view has. -->
+              <div class="ib-memory__back-row">
+                <Tooltip text={MEMORY_COPY.quarantinedView.backLabel}>
+                  <Button
+                    data-memory-view-back
+                    href={router.href(viewPath(false))}
+                    variant="ghost"
+                    size="sm"
+                    aria-label={MEMORY_COPY.quarantinedView.backLabel}
+                    onclick={(event: MouseEvent) => void switchView(event, false)}
+                  >
+                    <ChevronLeft aria-hidden="true" size={16} />
+                    {MEMORY_COPY.quarantinedView.back}
+                  </Button>
+                </Tooltip>
+              </div>
+              <h2 class="ib-memory__view-title" data-memory-view-title>
+                {MEMORY_COPY.quarantinedView.title}
+              </h2>
+            {/if}
+            {#if showControls}
               <div class="ib-memory__search">
                 <SearchField
                   id="ib-memory-search"
@@ -698,142 +860,117 @@
                   onClear={() => (typed = '')}
                 />
               </div>
-              {#if !firstUse && !quarantinedView}
+              <div class={['ib-memory__filters', { 'ib-memory__filters-pending': framePending }]}>
+                <Select
+                  id="ib-memory-kind"
+                  aria-label={MEMORY_COPY.filter.kindLabel}
+                  size="sm"
+                  options={kindOptions}
+                  value={kindFilter}
+                  onchange={(event) => (kindFilter = kindNamed(event.currentTarget.value))}
+                />
+                <Select
+                  id="ib-memory-writer"
+                  aria-label={MEMORY_COPY.filter.writerLabel}
+                  size="sm"
+                  options={writerOptions}
+                  value={writerFilter}
+                  onchange={(event) => (writerFilter = writerNamed(event.currentTarget.value))}
+                />
+              </div>
+            {/if}
+            {#if pinned.length > 0 && shown.length === 0}
+              <div data-testid="memory-pinned-status">{@render emptiness()}</div>
+            {/if}
+            {#if applied !== '' && base.length > 0 && !quarantinedView}
+              <p class="ib-memory__count" role="status" data-testid="memory-match-count">
+                {MEMORY_COPY.matchCount(base.length, total, searchFilled)}
+              </p>
+            {/if}
+            {#if narrowed && base.length > 0}
+              <p class="ib-memory__count" data-testid="memory-kind-note">
+                {MEMORY_COPY.filter.note(shown.length, base.length, hasMore)}
+              </p>
+            {/if}
+          {/snippet}
+          {#snippet list(row, context)}
+            {#if row.kind === 'more'}
+              {@const paging = quarantinedView ? quarantinedListing : listing}
+              <div class="ib-memory__more">
                 <Button
-                  data-changes
                   variant="secondary"
                   size="sm"
-                  iconOnly
-                  title={MEMORY_COPY.add.action}
-                  aria-label={MEMORY_COPY.add.action}
-                  onclick={() => adding?.ask()}
-                >
-                  <Plus aria-hidden="true" size={16} />
-                </Button>
-              {/if}
-            </div>
-            <div class="ib-memory__filters">
-              <Select
-                id="ib-memory-kind"
-                aria-label={MEMORY_COPY.filter.kindLabel}
-                size="sm"
-                options={kindOptions}
-                value={kindFilter}
-                onchange={(event) => (kindFilter = kindNamed(event.currentTarget.value))}
-              />
-              <Select
-                id="ib-memory-writer"
-                aria-label={MEMORY_COPY.filter.writerLabel}
-                size="sm"
-                options={writerOptions}
-                value={writerFilter}
-                onchange={(event) => (writerFilter = writerNamed(event.currentTarget.value))}
-              />
-            </div>
-          {/if}
-          {#if loaded > 0 && !quarantinedView}
-            <div>
-              <Button
-                data-changes
-                variant="ghost"
-                size="sm"
-                disabled={governancePending}
-                onclick={() => governance?.exportAll()}
-              >
-                {#snippet leadingIcon()}<Download aria-hidden="true" size={14} />{/snippet}
-                {exporting ? MEMORY_COPY.govern.export.exporting : MEMORY_COPY.govern.export.action}
-              </Button>
-            </div>
-          {/if}
-          {#if pinned.length > 0 && shown.length === 0}
-            <div data-testid="memory-pinned-status">{@render emptiness()}</div>
-          {/if}
-          {#if applied !== '' && base.length > 0 && !quarantinedView}
-            <p class="ib-memory__count" role="status" data-testid="memory-match-count">
-              {MEMORY_COPY.matchCount(base.length, total, searchFilled)}
-            </p>
-          {/if}
-          {#if narrowed && base.length > 0}
-            <p class="ib-memory__count" data-testid="memory-kind-note">
-              {MEMORY_COPY.filter.note(shown.length, base.length, hasMore)}
-            </p>
-          {/if}
-        {/snippet}
-        {#snippet list(row, context)}
-          {#if row.kind === 'more'}
-            {@const paging = quarantinedView ? quarantinedListing : listing}
-            <div class="ib-memory__more">
-              <Button
-                variant="secondary"
-                size="sm"
-                disabled={paging.isFetchingNextPage}
-                onclick={() => void paging.fetchNextPage()}
-                label={MEMORY_COPY.loadMore}
-              />
-            </div>
-          {:else}
-            <MemoryRow
-              {agentId}
-              {agentName}
-              id={row.id}
-              memory={row.memory}
-              query={applied}
-              score={row.score}
-              pinned={row.pinned}
-              quarantined={quarantinedView}
-              unavailable={quarantinedView &&
-                row.memory === undefined &&
-                quarantinedListing.data !== undefined}
-              selected={context.selected}
-              onOpen={context.open}
-            />
-          {/if}
-        {/snippet}
-        {#snippet listEmpty()}
-          {@render emptiness()}
-        {/snippet}
-        {#snippet detail(row)}
-          {#key row.id}
-            {#if quarantinedView}
-              <MemoryQuarantined
-                id={row.id}
-                {agentName}
-                memory={row.kind === 'memory' ? row.memory : undefined}
-                missing={quarantinedListing.data === undefined
-                  ? undefined
-                  : quarantinedListing.hasNextPage
-                    ? 'unread'
-                    : 'absent'}
-                {governancePending}
-                releasing={releasing === row.id}
-                fault={releaseFault?.id === row.id ? releaseFault.fault : undefined}
-                onRelease={(memory) => governance?.releaseMemory(memory)}
-                onForget={(memory) => changes?.askToForget(memory)}
-              />
+                  disabled={paging.isFetchingNextPage}
+                  onclick={() => void paging.fetchNextPage()}
+                  label={MEMORY_COPY.loadMore}
+                />
+              </div>
             {:else}
-              <MemoryDetail
+              <MemoryRow
                 {agentId}
                 {agentName}
                 id={row.id}
-                hold={holds.get(row.id)}
-                {forgetPending}
-                {governancePending}
-                onOpen={open}
-                onForget={(memory) => changes?.askToForget(memory)}
-                onCorrected={corrected}
-                onCorrectionFailed={correctionFailed}
-                resume={resume?.id === row.id ? resume.content : undefined}
-                {sharingAvailable}
-                onShare={(memory) => governance?.askToShare(memory)}
-                onHold={(id, change) => governance?.changeHold(id, change)}
-                onQuarantine={(memory) => governance?.askToQuarantine(memory)}
+                memory={row.memory}
+                query={applied}
+                score={row.score}
+                pinned={row.pinned}
+                quarantined={quarantinedView}
+                unavailable={quarantinedView &&
+                  row.memory === undefined &&
+                  quarantinedListing.data !== undefined}
+                selected={context.selected}
+                onOpen={context.open}
               />
             {/if}
-          {/key}
-        {/snippet}
-      </ListDetail>
+          {/snippet}
+          {#snippet listEmpty()}
+            {@render emptiness()}
+          {/snippet}
+          {#snippet detail(row)}
+            {#key row.id}
+              {#if quarantinedView}
+                <MemoryQuarantined
+                  id={row.id}
+                  {agentName}
+                  memory={row.kind === 'memory' ? row.memory : undefined}
+                  missing={quarantinedListing.data === undefined
+                    ? undefined
+                    : quarantinedListing.hasNextPage
+                      ? 'unread'
+                      : 'absent'}
+                  {governancePending}
+                  releasing={releasing === row.id}
+                  fault={releaseFault?.id === row.id ? releaseFault.fault : undefined}
+                  {readOnly}
+                  onRelease={(memory) => governance?.releaseMemory(memory)}
+                  onForget={(memory) => changes?.askToForget(memory)}
+                />
+              {:else}
+                <MemoryDetail
+                  {agentId}
+                  {agentName}
+                  id={row.id}
+                  hold={holds.get(row.id)}
+                  {forgetPending}
+                  {governancePending}
+                  onOpen={open}
+                  onForget={(memory) => changes?.askToForget(memory)}
+                  onCorrected={corrected}
+                  onCorrectionFailed={correctionFailed}
+                  resume={resume?.id === row.id ? resume.content : undefined}
+                  {sharingAvailable}
+                  {readOnly}
+                  onShare={(memory) => governance?.askToShare(memory)}
+                  onHold={(id, change) => governance?.changeHold(id, change)}
+                  onQuarantine={(memory) => governance?.askToQuarantine(memory)}
+                />
+              {/if}
+            {/key}
+          {/snippet}
+        </ListDetail>
+      </div>
     </div>
-  </div>
+  </StaleRegion>
 </AgentTabState>
 
 <style>
@@ -865,15 +1002,7 @@
     font-weight: 600;
   }
 
-  /* The search takes the row, with the "+" that adds a memory at its end. */
-  .ib-memory__search-row {
-    display: flex;
-    gap: var(--cinder-space-2);
-    align-items: center;
-  }
-
   .ib-memory__search {
-    flex: 1;
     min-inline-size: 0;
   }
 
@@ -887,6 +1016,15 @@
   .ib-memory__filters > :global(*) {
     flex: 1 1 8rem;
     min-inline-size: 0;
+  }
+
+  /* Until the first read answers, filters have nothing to filter. At the smallest phone width,
+     letting their two full touch targets stack would hide the feedback they are waiting on. Search
+     remains available, and the normal controls return unchanged when the list has loaded. */
+  @media (max-width: 20rem) {
+    .ib-memory__filters-pending {
+      display: none;
+    }
   }
 
   .ib-memory__count {

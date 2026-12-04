@@ -1,8 +1,14 @@
 {
-  "$schema": "../../../../../internal/component-tooling/src/schemas/examples.schema.json",
+  "$schema": "../../../../../packages/component-tooling/src/schemas/examples.schema.json",
   "component": "drawer",
   "import": "@lostgradient/cinder",
   "examples": [
+    {
+      "id": "review-details",
+      "title": "Review details beside a master list",
+      "description": "The default surface=\"inset\" suits a region of the page. Use surface=\"default\" for a non-modal detail panel beside a master list. Modal drawers ignore surface. With closeButtonVisible={false}, the custom header supplies the close button, and fitContent keeps the footer next to the short body.",
+      "code": "<script lang=\"ts\">\n  import { Button, Drawer } from '@lostgradient/cinder';\n\n  let open = $state(false);\n</script>\n\n<Button label=\"Review order\" onclick={() => (open = true)} />\n\n<Drawer\n  bind:open\n  title=\"Order details\"\n  ariaLabelledby=\"order-details-title\"\n  modal={false}\n  surface=\"default\"\n  closeButtonVisible={false}\n  fitContent\n>\n  {#snippet header()}\n    <h2 id=\"order-details-title\">Order details</h2>\n    <Button label=\"Close order details\" onclick={() => (open = false)} />\n  {/snippet}\n\n  <p>The order is ready to review.</p>\n\n  {#snippet footer()}\n    <Button label=\"Done\" onclick={() => (open = false)} />\n  {/snippet}\n</Drawer>\n"
+    },
     {
       "id": "basic",
       "title": "Basic drawer",
@@ -26,6 +32,12 @@
       "title": "Overflowing drawer",
       "description": "A side drawer with a scrollable body.",
       "code": "<script lang=\"ts\">\n  import { Button } from '@lostgradient/cinder';\n  import { Checkbox } from '@lostgradient/cinder';\n  import { Drawer } from '@lostgradient/cinder';\n\n  let open = $state(false);\n  let triggerRef: HTMLElement | null = $state(null);\n\n  // Prefix IDs with an example namespace so they don't collide if multiple\n  // examples are mounted on the same page.\n  const filters = Array.from({ length: 30 }, (_, index) => ({\n    id: `drawer-overflowing-filter-${index + 1}`,\n    label: `Filter group ${index + 1}`,\n  }));\n</script>\n\n<Button\n  label=\"Open drawer\"\n  onclick={(event) => {\n    triggerRef = event.currentTarget as HTMLElement;\n    open = true;\n  }}\n/>\n\n<Drawer bind:open title=\"Filters\" {triggerRef}>\n  <div style=\"display: grid; gap: 0.75rem;\">\n    {#each filters as filter (filter.id)}\n      <Checkbox id={filter.id} label={filter.label} />\n    {/each}\n  </div>\n\n  {#snippet footer()}\n    <Button variant=\"secondary\" label=\"Cancel\" onclick={() => (open = false)} />\n    <Button label=\"Apply\" onclick={() => (open = false)} />\n  {/snippet}\n</Drawer>\n"
+    },
+    {
+      "id": "title-snippet",
+      "title": "Title with an identifier",
+      "description": "The title snippet emits phrasing content. Pass titleText as the plain-text title.",
+      "code": "<script lang=\"ts\">\n  import { Button, Drawer } from '@lostgradient/cinder';\n\n  let open = $state(false);\n</script>\n\n<Button label=\"Open event\" onclick={() => (open = true)} />\n<Drawer bind:open titleText=\"Event 12\">\n  {#snippet title()}Event <code>12</code>{/snippet}\n  <p>The activity task completed.</p>\n</Drawer>\n"
     }
   ]
 }

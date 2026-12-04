@@ -7,9 +7,10 @@
  */
 import type { Locator, Page } from '@playwright/test';
 
-import { SAMPLE_NOW, SAMPLE_TIME_ZONE } from '../../fixtures/sample-now.ts';
-import { SETTINGS_COPY } from '../../src/app/copy/settings.ts';
-import { PALETTE_COPY } from '../../src/app/copy/shell.ts';
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
+import { SAMPLE_NOW, SAMPLE_TIME_ZONE } from '~/fixtures/sample-now.ts';
+import { SETTINGS_COPY } from '~/src/application/copy/settings.ts';
+import { PALETTE_COPY } from '~/src/application/copy/shell.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { E2E_SHOWCASE_URL } from './e2e-constants.ts';
 import { expect, test } from './fixtures.ts';
@@ -73,7 +74,7 @@ async function listIssueRefundInCatalog(page: Page): Promise<void> {
 /** Opens `path` at desktop width and waits until the shell has the counts the sample world gives it. */
 async function open(page: Page, path: string): Promise<void> {
   await page.clock.setFixedTime(SAMPLE_NOW);
-  await page.setViewportSize({ width: 1280, height: 900 });
+  await resizeAndSettle(page, { width: 1280, height: 900 });
   await page.goto(path);
   await expect(page.getByRole('link', { name: 'Reviews, 2 need you' })).toBeAttached();
 }
@@ -130,7 +131,7 @@ for (const width of [320, 375, 1280, 1920] as const) {
   test(`global search keeps titles and end actions readable at ${width}px`, async ({ page }) => {
     const phone = width < 640;
     await open(page, '/');
-    await page.setViewportSize({ width, height: phone ? 640 : width === 1280 ? 900 : 1080 });
+    await resizeAndSettle(page, { width, height: phone ? 640 : width === 1280 ? 900 : 1080 });
     if (phone) {
       await page
         .getByRole('banner')
@@ -416,9 +417,69 @@ test.describe('the search palette on the sample world', () => {
     await expect(page.locator('textarea').first()).toHaveValue('refund');
   });
 
+  for (const width of [320, 375]) {
+    test(`a populated phone search reaches its final action at ${width}px (05d)`, async ({
+      page,
+    }) => {
+      await page.clock.setFixedTime(SAMPLE_NOW);
+      await resizeAndSettle(page, { width, height: 640 });
+      await page.goto('/');
+      await page
+        .getByRole('banner')
+        .getByRole('button', { name: /^Search everything/ })
+        .click();
+      await expect(palette(page)).toBeVisible();
+      await expectWaitingListed(page);
+      await search(page).fill('refund');
+      const action = palette(page).getByRole('option', { name: 'New chat about refund' });
+      await expect(action).toBeAttached();
+      await expect(palette(page).getByRole('group', { name: 'Runs', exact: true })).toBeVisible();
+      const list = palette(page).getByRole('listbox');
+      await list.evaluate((element) => {
+        element.scrollTop = 0;
+      });
+      await captureForDesignReview(page, {
+        route: '/',
+        state: 'phone search refund',
+        source: SOURCE,
+        ready: async () => {
+          await list.evaluate((element) => {
+            element.scrollTop = 0;
+          });
+        },
+      });
+
+      await search(page).focus();
+      await search(page).press('End');
+      await expect(action).toHaveAttribute('aria-selected', 'true');
+      await expect(search(page)).toHaveAttribute(
+        'aria-activedescendant',
+        (await action.getAttribute('id')) ?? '',
+      );
+      await expect(action).toBeInViewport({ ratio: 1 });
+      expect(
+        await action.evaluate((element) => {
+          const item = element.getBoundingClientRect();
+          const container = element.closest('[role="listbox"]')!.getBoundingClientRect();
+          return item.top >= container.top && item.bottom <= container.bottom;
+        }),
+      ).toBe(true);
+      await captureForDesignReview(page, {
+        route: '/',
+        state: 'phone search refund end of list',
+        source: SOURCE,
+        ready: async () => {
+          await list.evaluate((element) => {
+            element.scrollTop = element.scrollHeight;
+          });
+        },
+      });
+    });
+  }
+
   test('a phone gets the same rows as a bottom sheet with no esc hint (05d)', async ({ page }) => {
     await page.clock.setFixedTime(SAMPLE_NOW);
-    await page.setViewportSize({ width: 375, height: 812 });
+    await resizeAndSettle(page, { width: 375, height: 812 });
     await page.goto('/');
     await expect(page.getByRole('banner')).toBeVisible();
     await page

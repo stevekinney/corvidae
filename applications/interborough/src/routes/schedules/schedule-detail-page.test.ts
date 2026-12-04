@@ -9,9 +9,9 @@ import { cleanup, fireEvent, render, waitFor, within } from '@testing-library/sv
 import { afterEach, describe, expect, test } from 'bun:test';
 import { Window } from 'happy-dom';
 
-import { breadcrumbTrail } from '../../app/breadcrumbs.svelte.ts';
-import ToastHost from '../../app/toast-host.svelte';
-import { router } from '../../lib/router.svelte.ts';
+import { breadcrumbTrail } from '~/src/application/breadcrumbs.svelte.ts';
+import ToastHost from '~/src/application/toast-host.svelte';
+import { router } from '~/src/lib/router.svelte.ts';
 import {
   codeDefinition,
   emptyWorld,
@@ -24,7 +24,7 @@ import {
   workflowFaults,
   type WorkflowStub,
   type World,
-} from '../../lib/workflow-world.test-support.ts';
+} from '~/src/lib/workflow-world.test-support.ts';
 import IndexHarness from './index-test-harness.test-harness.svelte';
 
 let stub: WorkflowStub | undefined;
@@ -249,7 +249,7 @@ describe('a schedule whose workflow is paused', () => {
 });
 
 describe('a schedule that a file defines', () => {
-  test('offers Open file and Run now only, with a switch that only shows its state', async () => {
+  test('offers Open file and Run now only, with a focusable read-only switch described by its file', async () => {
     const { findByRole, queryByRole } = open(`/schedules/${DIGEST}`);
 
     const open_ = await findByRole('link', { name: 'Open file' });
@@ -259,6 +259,11 @@ describe('a schedule that a file defines', () => {
     expect(queryByRole('button', { name: 'More actions' })).toBeNull();
     const toggle = await findByRole('switch', { name: 'Active, Release notes digest schedule' });
     expect(toggle.getAttribute('aria-readonly')).toBe('true');
+    expect(toggle.hasAttribute('disabled')).toBe(false);
+    toggle.focus();
+    expect(document.activeElement).toBe(toggle);
+    const description = document.getElementById(toggle.getAttribute('aria-describedby') ?? '');
+    expect(description?.textContent).toBe('Defined in workflows/digest.json');
   });
 });
 

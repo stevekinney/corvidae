@@ -23,6 +23,7 @@
     separator = '/',
     label = 'Breadcrumb',
     collapseBelow = PHONE_VIEWPORT_BREAKPOINT,
+    phoneLayout = 'inline',
     backLabel = 'Back to {label}',
     maxVisible,
     overflowLabel = 'Show earlier pages',
@@ -112,6 +113,7 @@
   class={classNames('cinder-breadcrumbs', className)}
   aria-label={label}
   data-cinder-phone-below={phoneBelow}
+  data-cinder-phone-layout={phoneLayout}
   bind:clientWidth={trailWidth}
 >
   {#if phoneFormCss !== undefined}
@@ -125,8 +127,24 @@
       aria-label={backName}
     >
       <ChevronLeft class="cinder-breadcrumbs__back-icon" aria-hidden="true" />
-      <span class="cinder-breadcrumbs__back-label">{parent.label}</span>
+      <span
+        class="cinder-breadcrumbs__back-label"
+        class:cinder-breadcrumbs__monospace={parent.monospace}
+      >
+        {parent.label}
+      </span>
     </a>
+    <!-- The inline phone form separates the back link and the current page as the full trail does. -->
+    <span
+      class="cinder-breadcrumbs__separator cinder-breadcrumbs__back-separator"
+      aria-hidden="true"
+    >
+      {#if typeof separator === 'string'}
+        {separator}
+      {:else}
+        {@render separator()}
+      {/if}
+    </span>
   {/if}
   <ol class="cinder-breadcrumbs__list">
     <!--
@@ -156,6 +174,7 @@
               <li>
                 <a
                   class="cinder-breadcrumbs__overflow-link"
+                  class:cinder-breadcrumbs__monospace={hidden.monospace}
                   href={hidden.href}
                   onclick={(event) => {
                     overflowOpen = false;
@@ -186,6 +205,7 @@
             bind:this={triggerElement}
             aria-current="page"
             class="cinder-breadcrumbs__current cinder-breadcrumbs__trigger"
+            class:cinder-breadcrumbs__monospace={item.monospace}
             onclick={() => (popoverOpen = !popoverOpen)}
           >
             <span class="cinder-breadcrumbs__trigger-label">{item.label}</span>
@@ -198,16 +218,33 @@
             focusManagement="preserve"
           >
             {#if item.popover === true}
-              <p class="cinder-breadcrumbs__popover-text">{item.label}</p>
+              <p
+                class="cinder-breadcrumbs__popover-text"
+                class:cinder-breadcrumbs__monospace={item.monospace}
+              >
+                {item.label}
+              </p>
             {:else}
               {@render item.popover()}
             {/if}
           </Popover>
         {:else if isLast}
           <!-- Current page: rendered as plain text, not a link. -->
-          <span aria-current="page" class="cinder-breadcrumbs__current">{item.label}</span>
+          <span
+            aria-current="page"
+            class="cinder-breadcrumbs__current"
+            class:cinder-breadcrumbs__monospace={item.monospace}
+          >
+            {item.label}
+          </span>
         {:else}
-          <a class="cinder-breadcrumbs__link" href={item.href}>{item.label}</a>
+          <a
+            class="cinder-breadcrumbs__link"
+            class:cinder-breadcrumbs__monospace={item.monospace}
+            href={item.href}
+          >
+            <span class="cinder-breadcrumbs__link-label">{item.label}</span>
+          </a>
           <span class="cinder-breadcrumbs__separator" aria-hidden="true">
             {#if typeof separator === 'string'}
               {separator}

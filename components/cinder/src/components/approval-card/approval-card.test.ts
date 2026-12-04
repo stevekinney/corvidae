@@ -1305,6 +1305,13 @@ function squash(text: string | null | undefined): string {
   return (text ?? '').replace(/\s+/g, ' ').trim();
 }
 
+/** The closed disclosure remains in the DOM but is intentionally outside the accessibility tree. */
+function inputGroup(container: HTMLElement): HTMLElement {
+  const input = container.querySelector<HTMLElement>('.cinder-approval-card__input-list');
+  if (input === null) throw new Error('Expected an approval Input disclosure.');
+  return input;
+}
+
 describe('ApprovalCard card layout anatomy', () => {
   test('reads the title, the command, the files, then the decision, with arguments and Details closed', async () => {
     const { container, getByRole } = render(ApprovalCard, { ...approvalCardProps() });
@@ -1429,10 +1436,10 @@ describe('ApprovalCard card layout anatomy', () => {
 
 describe('ApprovalCard row layout', () => {
   // COR-2438: the owner's approval of a read-only tool with no arguments, from "Smoke tester",
-  // read "Discover agents bureau__discover-agents", then Reads, Approval from Smoke tester and
-  // 12 min ago with a middle dot between each, over "Input  Text Empty".
+  // reads its human name, identifier, risk, source and age, without punctuation used as a separator
+  // or an invented empty Input group.
   for (const argsPreview of [{}, '', undefined]) {
-    test(`a call with no arguments (${JSON.stringify(argsPreview) ?? 'undefined'}) draws no Input, no dot and no raw identifier`, () => {
+    test(`a call with no arguments (${JSON.stringify(argsPreview) ?? 'undefined'}) draws no Input or dot and retains its identifier`, () => {
       const { container, queryByRole } = render(ApprovalCard, {
         props: approvalCardProps({
           layout: 'row',
@@ -1449,10 +1456,10 @@ describe('ApprovalCard row layout', () => {
       const text = container.textContent ?? '';
       expect(text).not.toContain(String.fromCodePoint(0xb7));
       expect(text).not.toContain('Empty');
-      expect(text).not.toContain('bureau__discover-agents');
-      expect(container.querySelector('code')).toBeNull();
+      expect(text).toContain('bureau__discover-agents');
+      expect(container.querySelector('code')?.textContent).toBe('bureau__discover-agents');
       expect(squash(container.querySelector('.cinder-approval-card__line')?.textContent)).toBe(
-        'Discover agents Reads Approval from Smoke tester 12 min ago',
+        'Discover agents bureau__discover-agents Reads Approval from Smoke tester 12 min ago',
       );
     });
   }
@@ -1475,7 +1482,7 @@ describe('ApprovalCard row layout', () => {
     ]);
   });
 
-  test('renders the shared approval row: question, irreversible marker, command, Input, note, Deny and Approve', () => {
+  test('renders the shared approval row: question, irreversible marker, command, closed Input, note, Deny and Approve', async () => {
     const { container, getByRole, queryByRole } = render(ApprovalCard, {
       props: refundRow({
         operation: {
@@ -1496,14 +1503,25 @@ describe('ApprovalCard row layout', () => {
       squash(container.querySelector('.cinder-approval-card__irreversible')?.textContent),
     ).toBe("Can't be undone");
     expect(squash(container.querySelector('.cinder-approval-card__line')?.textContent)).toBe(
-      'Issue refund Approval from Tool runner 4 min ago',
+      'Issue refund issue-refund Dangerous Approval from Tool runner 4 min ago',
     );
     expect(container.querySelector('.cinder-approval-card__consequence')?.textContent).toBe(
       'Sends $42.00 back to the original card',
     );
-    // The input is in the open: one pair per line, in a group named Input, with no disclosure.
-    expect(container.querySelector('.cinder-approval-card__input-toggle')).toBeNull();
-    const input = getByRole('group', { name: 'Input' });
+    // Input begins closed, then opens to the same short, labelled facts the person signs off on.
+    const inputToggle = getByRole('button', { name: 'Input' });
+    const inputId = inputToggle.getAttribute('aria-controls');
+    if (inputId === null) throw new Error('Input disclosure must name its controlled group.');
+    const input = container.querySelector<HTMLElement>(`[id="${inputId}"]`);
+    if (input === null) throw new Error('Input disclosure must control its input group.');
+
+    expect(inputToggle.getAttribute('aria-expanded')).toBe('false');
+    expect(input.id).toBe(inputId);
+    expect(input.hasAttribute('hidden')).toBe(true);
+    await fireEvent.click(inputToggle);
+    expect(inputToggle.getAttribute('aria-expanded')).toBe('true');
+    expect(input.hidden).toBe(false);
+    expect(getByRole('group', { name: 'Input' })).toBe(input);
     expect(
       [...input.querySelectorAll('.cinder-description-list__row')].map((row) =>
         squash(row.textContent),
@@ -1566,7 +1584,7 @@ describe('ApprovalCard row layout', () => {
   });
 
   test('keeps the row input when a command preview has additional values', () => {
-    const { container, getByRole } = render(ApprovalCard, {
+    const { container } = render(ApprovalCard, {
       props: refundRow({
         operation: {
           kind: 'command',
@@ -1578,17 +1596,21 @@ describe('ApprovalCard row layout', () => {
 
     expect(container.querySelector('.cinder-approval-card__command')).not.toBeNull();
     expect(
-      [
-        ...getByRole('group', { name: 'Input' }).querySelectorAll('.cinder-description-list__row'),
-      ].map((row) => squash(row.textContent)),
+      [...inputGroup(container).querySelectorAll('.cinder-description-list__row')].map((row) =>
+        squash(row.textContent),
+      ),
     ).toEqual(['Command refund-order --id 4471', 'Order ID 4471']);
   });
 
-  test('writes the identifier small and keeps the irreversible marker in the title', () => {
+  test('writes the identifier and risk in the row while keeping the irreversible marker in the title', () => {
     const { container } = render(ApprovalCard, { props: refundRow() });
 
-    // The row carries no separate tool-id line: the identifier repeats the label.
-    expect(container.querySelector('.cinder-approval-card__tool-identifier')).toBeNull();
+    expect(container.querySelector('.cinder-approval-card__tool-identifier')?.textContent).toBe(
+      'issue-refund',
+    );
+    expect(container.querySelector('.cinder-approval-card__risk-word')?.textContent).toBe(
+      'Dangerous',
+    );
     expect(container.querySelector('.cinder-approval-card__irreversible')?.textContent).toBe(
       "Can't be undone",
     );
@@ -1608,7 +1630,7 @@ describe('ApprovalCard row layout', () => {
     });
 
     expect(squash(container.querySelector('.cinder-approval-card__line')?.textContent)).toBe(
-      'Dangerous Approval from the agent 2 min ago',
+      'issue-refund Dangerous Approval from the agent 2 min ago',
     );
     expect(container.querySelector('.cinder-approval-card__undone')).toBeNull();
     expect(container.querySelector('.cinder-approval-card__tool-label')).toBeNull();
@@ -1669,8 +1691,8 @@ describe('ApprovalCard row layout', () => {
     ]);
   });
 
-  test('shows the input in the open as label and value rows, with no disclosure', () => {
-    const { container, getByRole } = render(ApprovalCard, {
+  test('keeps Input as a closed disclosure of label and value rows', () => {
+    const { container } = render(ApprovalCard, {
       props: refundRow({
         id: 'refund-row',
         operation: {
@@ -1680,7 +1702,7 @@ describe('ApprovalCard row layout', () => {
         },
       }),
     });
-    const input = getByRole('group', { name: 'Input' });
+    const input = inputGroup(container);
 
     expect(input.id).toBe('refund-row-input');
     expect(input.closest('button')).toBeNull();
@@ -1708,7 +1730,7 @@ describe('ApprovalCard row layout', () => {
   });
 
   test('a long, multi-line or structured value takes the whole row of the grid', () => {
-    const { getByRole } = render(ApprovalCard, {
+    const { container } = render(ApprovalCard, {
       props: refundRow({
         operation: {
           kind: 'other',
@@ -1721,9 +1743,7 @@ describe('ApprovalCard row layout', () => {
         },
       }),
     });
-    const rows = [
-      ...getByRole('group', { name: 'Input' }).querySelectorAll('.cinder-description-list__row'),
-    ];
+    const rows = [...inputGroup(container).querySelectorAll('.cinder-description-list__row')];
 
     expect(rows.map((row) => row.hasAttribute('data-cinder-wide'))).toEqual([
       false,
@@ -1734,7 +1754,7 @@ describe('ApprovalCard row layout', () => {
   });
 
   test('writes a nested value whole, in the code font, with a secret inside it masked', () => {
-    const { getByRole } = render(ApprovalCard, {
+    const { container } = render(ApprovalCard, {
       props: refundRow({
         operation: {
           kind: 'other',
@@ -1742,7 +1762,7 @@ describe('ApprovalCard row layout', () => {
         },
       }),
     });
-    const values = [...getByRole('group', { name: 'Input' }).querySelectorAll<HTMLElement>('dd')];
+    const values = [...inputGroup(container).querySelectorAll<HTMLElement>('dd')];
 
     const code = values[0]?.querySelector('.cinder-description-list__code');
     expect(code?.tagName).toBe('CODE');
@@ -1754,10 +1774,11 @@ describe('ApprovalCard row layout', () => {
     const argsPreview = Object.fromEntries(
       Array.from({ length: 9 }, (_, index) => [`field${index + 1}`, `value ${index + 1}`]),
     );
-    const { getByRole } = render(ApprovalCard, {
+    const { container, getByRole } = render(ApprovalCard, {
       props: refundRow({ id: 'long-row', operation: { kind: 'other', argsPreview } }),
     });
-    const input = getByRole('group', { name: 'Input' });
+    const input = inputGroup(container);
+    await fireEvent.click(getByRole('button', { name: 'Input' }));
     const toggle = getByRole('button', { name: 'Show all 9' });
     const rest = requiredInstance(input.querySelector('#long-row-input-rest'), HTMLElement);
 
@@ -1800,13 +1821,11 @@ describe('ApprovalCard row layout', () => {
   });
 
   test('writes a preview that is not an object as one Value row', () => {
-    const { getByRole } = render(ApprovalCard, {
+    const { container } = render(ApprovalCard, {
       props: refundRow({ operation: { kind: 'other', argsPreview: 'refund order 4471' } }),
     });
 
-    expect(squash(getByRole('group', { name: 'Input' }).textContent)).toBe(
-      'Value refund order 4471',
-    );
+    expect(squash(inputGroup(container).textContent)).toBe('Value refund order 4471');
   });
 
   test('shows no Allow checkbox unless the tool offers one', () => {
@@ -1955,11 +1974,11 @@ describe('ApprovalCard row layout', () => {
 
     const primary = (view: typeof first, name: RegExp | string): HTMLButtonElement =>
       requiredInstance(
-        Array.from(view.container.querySelectorAll('button')).find((button) =>
-          name instanceof RegExp
-            ? name.test(button.textContent ?? '')
-            : button.textContent?.trim() === name,
-        ),
+        Array.from(view.container.querySelectorAll('button')).find((button) => {
+          // The armed button's words are "Press again"; its accessible name is the whole sentence.
+          const named = button.getAttribute('aria-label') ?? button.textContent ?? '';
+          return name instanceof RegExp ? name.test(named) : named.trim() === name;
+        }),
         HTMLButtonElement,
       );
 
@@ -1979,7 +1998,7 @@ describe('ApprovalCard row layout', () => {
 
   test('holds Deny and Approve while the reason is given, with aria-disabled, and names it on both', async () => {
     const onResolve = mock((_resolution: unknown) => undefined);
-    const { getByRole, getByText } = render(ApprovalCard, {
+    const { container, getByRole, getByText } = render(ApprovalCard, {
       props: refundRow({
         onResolve,
         disabledReason: 'Approving is off until Interborough is reachable',
@@ -2000,7 +2019,7 @@ describe('ApprovalCard row layout', () => {
     }
     expect(onResolve).not.toHaveBeenCalled();
     expect(getByRole('button', { name: 'Add note' })).not.toBeNull();
-    expect(getByRole('group', { name: 'Input' })).not.toBeNull();
+    expect(inputGroup(container)).not.toBeNull();
   });
 
   test('an unavailable approval shows the neutral word, its input and the reason, with no decision buttons', () => {
@@ -2022,7 +2041,7 @@ describe('ApprovalCard row layout', () => {
       'Unavailable',
     );
     expect(squash(container.querySelector('.cinder-approval-card__line')?.textContent)).toBe(
-      'Publish notes Changes things Approval from Release helper 12 min ago',
+      'Publish notes publish-notes Changes things Approval from Release helper 12 min ago',
     );
     // The input is the waiting card's grid, at the content edge, with no "Input" word.
     expect(
@@ -2035,7 +2054,8 @@ describe('ApprovalCard row layout', () => {
         "Release helper is unavailable, so this can't be answered now. It returns when the Demo plugin is enabled.",
       ),
     ).not.toBeNull();
-    expect(queryByRole('button')).toBeNull();
+    expect(queryByRole('button', { name: 'Deny' })).toBeNull();
+    expect(queryByRole('button', { name: 'Approve' })).toBeNull();
     expect(
       container.querySelector('.cinder-approval-card')?.getAttribute('data-cinder-state'),
     ).toBe('unavailable');
@@ -2087,7 +2107,8 @@ describe('ApprovalCard row layout', () => {
     expect(
       input.compareDocumentPosition(unavailableReason) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
-    expect(queryByRole('button')).toBeNull();
+    expect(queryByRole('button', { name: 'Deny' })).toBeNull();
+    expect(queryByRole('button', { name: 'Approve' })).toBeNull();
   });
 
   test('the decision layout omits a review control when its host supplies no delegate', () => {
@@ -2114,7 +2135,7 @@ describe('ApprovalCard row layout', () => {
     );
     expect(queryByRole('button', { name: 'Approve' })).toBeNull();
     expect(queryByRole('button', { name: 'Deny' })).toBeNull();
-    expect(queryByRole('button', { name: /^Input/ })).toBeNull();
+    expect(queryByRole('button', { name: 'Input' })).not.toBeNull();
     expect(container.querySelector('.cinder-status-dot')).toBeNull();
     expect(container.querySelector('.cinder-approval-card__consequence')).toBeNull();
   });
@@ -2152,6 +2173,38 @@ describe('ApprovalCard row layout', () => {
     expect(
       decided.container.querySelector('.cinder-approval-card__line')?.textContent,
     ).not.toContain('min ago');
+  });
+});
+
+describe('ApprovalCard decision risk', () => {
+  test('shows a reversible pending action’s muted risk once, without adding it to the settled receipt', () => {
+    const pending = render(ApprovalCard, {
+      props: refundRow({
+        layout: 'decision',
+        tool: { name: 'issue-refund', label: 'Issue refund', risk: 'medium', irreversible: false },
+      }),
+    });
+
+    expect(
+      squash(pending.container.querySelector('.cinder-approval-card__decision-risk')?.textContent),
+    ).toBe('Changes things');
+    expect(pending.container.querySelectorAll('.cinder-approval-card__risk-word')).toHaveLength(1);
+
+    const settled = render(ApprovalCard, {
+      props: refundRow({
+        layout: 'decision',
+        state: 'approved',
+        tool: { name: 'issue-refund', label: 'Issue refund', risk: 'medium', irreversible: false },
+      }),
+    });
+
+    expect(settled.container.querySelector('.cinder-approval-card__decision-risk')).toBeNull();
+
+    const irreversible = render(ApprovalCard, {
+      props: refundRow({ layout: 'decision' }),
+    });
+
+    expect(irreversible.container.querySelector('.cinder-approval-card__decision-risk')).toBeNull();
   });
 });
 
@@ -2253,8 +2306,8 @@ describe('ApprovalCard answers in flight, failed and read-only', () => {
       expect(glyph?.querySelector('svg')?.classList.contains('lucide-ban')).toBe(true);
     });
 
-    test('a row decided here keeps its tool line, its input in the waiting card’s grid and the dot', () => {
-      const { container, getByRole } = render(ApprovalCard, {
+    test('a row decided here keeps its tool line, its closed Input disclosure and the dot', () => {
+      const { container } = render(ApprovalCard, {
         props: refundRow({
           state: 'approved',
           decidedBy: 'you',
@@ -2262,10 +2315,12 @@ describe('ApprovalCard answers in flight, failed and read-only', () => {
         }),
       });
       expect(container.querySelector('.cinder-approval-card__line')).not.toBeNull();
-      // One pattern for the input: the same grid as a waiting card, no "Input" word, no indent.
-      const input = getByRole('group', { name: 'Input' });
+      // The settled row retains the same closed disclosure as a waiting card.
+      const input = inputGroup(container);
       expect(input.querySelector('dl')?.getAttribute('data-cinder-variant')).toBe('grid');
-      expect(container.querySelector('.cinder-approval-card__input-word')).toBeNull();
+      expect(container.querySelector('.cinder-approval-card__input-word')?.textContent).toBe(
+        'Input',
+      );
       expect(container.querySelector('.cinder-approval-card__decided-input')).toBeNull();
       expect(container.querySelector('.cinder-approval-card__outcome-dot')).not.toBeNull();
       expect(container.querySelector('.cinder-approval-card__decided-glyph')).toBeNull();
@@ -2472,10 +2527,12 @@ describe('ApprovalCard answers in flight, failed and read-only', () => {
         const { container, getByRole } = render(ApprovalCard, {
           props: refundRow({ layout, inputLabel: 'Runs with' }),
         });
-        // The row's input is rows in the open, a group the label names; the card and the detail
-        // page write the label on their arguments block.
-        if (layout === 'row') expect(getByRole('group', { name: 'Runs with' })).not.toBeNull();
-        else expect(container.textContent).toContain('Runs with');
+        // The row's Input disclosure is closed but retains the label on its controlled group; the
+        // card and the detail page write the label on their arguments block.
+        if (layout === 'row') {
+          expect(getByRole('button', { name: 'Runs with' })).not.toBeNull();
+          expect(inputGroup(container).getAttribute('aria-label')).toBe('Runs with');
+        } else expect(container.textContent).toContain('Runs with');
       });
 
       test('a context slot writes its line above the question', () => {
@@ -2682,14 +2739,14 @@ describe('ApprovalCard outcome', () => {
   });
 
   test('keeps the input on a decided row, in the waiting card’s grid', () => {
-    const { getByRole } = render(ApprovalCard, {
+    const { container } = render(ApprovalCard, {
       props: refundRow({ state: 'approved', decidedBy: 'you', inputLabel: 'Input' }),
     });
 
     expect(
-      [
-        ...getByRole('group', { name: 'Input' }).querySelectorAll('.cinder-description-list__row'),
-      ].map((row) => squash(row.textContent)),
+      [...inputGroup(container).querySelectorAll('.cinder-description-list__row')].map((row) =>
+        squash(row.textContent),
+      ),
     ).toEqual(['Order ID 4471', 'Amount $42.00', 'Reason Arrived damaged']);
   });
 
@@ -2740,19 +2797,19 @@ describe('ApprovalCard line wrapping', () => {
     expect(css).not.toContain('time-separator');
   });
 
-  test('keeps each piece of the facts line whole with the comma that follows it', () => {
+  test('keeps each fact on the row whole without punctuation separators', () => {
     const { container } = render(ApprovalCard, {
       props: refundRow({ tool: { name: 'issue-refund', risk: 'high', irreversible: false } }),
     });
 
     expect(squash(container.querySelector('.cinder-approval-card__line-facts')?.textContent)).toBe(
-      'Dangerous',
+      'issue-refund Dangerous',
     );
     expect(
       [
         ...container.querySelectorAll('.cinder-approval-card__line .cinder-approval-card__keep'),
       ].map((piece) => squash(piece.textContent)),
-    ).toEqual(['Dangerous']);
+    ).toEqual(['issue-refund', 'Dangerous']);
     expect(container.querySelector('.cinder-approval-card__line time')?.textContent).toBe(
       '4 min ago',
     );
@@ -2772,11 +2829,11 @@ describe('ApprovalCard view', () => {
 
   test('the row and decision layouts show their input as rows, so view does not apply there', () => {
     for (const layout of ['row', 'decision'] as const) {
-      const { container, getByRole } = render(ApprovalCard, {
+      const { container } = render(ApprovalCard, {
         props: refundRow({ layout, view: 'json' }),
       });
       expect(container.querySelector('.cinder-payload-inspector')).toBeNull();
-      expect(getByRole('group', { name: 'Input' })).not.toBeNull();
+      expect(inputGroup(container)).not.toBeNull();
       cleanup();
     }
   });
@@ -2802,7 +2859,7 @@ describe('ApprovalCard source line', () => {
     );
     // No comma ends the tool line: the source that follows is told apart by a space.
     expect(squash(container.querySelector('.cinder-approval-card__line-tool')?.textContent)).toBe(
-      'Issue refund',
+      'Issue refund issue-refund Dangerous',
     );
   });
 

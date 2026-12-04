@@ -1,7 +1,7 @@
 /// <reference lib="dom" />
 import { afterAll, afterEach, describe, expect, test } from 'bun:test';
 
-import { setupHappyDom } from '@lostgradient/testing';
+import { setupHappyDom, stubPrototypeMethod } from '@lostgradient/testing';
 import { quietFor } from '@lostgradient/testing/wait-until';
 import type { ChatAdapterErrorEvent } from './adapter/chat-adapter.ts';
 import type { ConversationHistory, Message, MessageRole } from './conversation-model.ts';
@@ -232,7 +232,11 @@ describe('Chat virtualization', () => {
     const input = container.querySelector<HTMLInputElement>('.chat-search-input')!;
     await fireEvent.input(input, { target: { value: 'Message 20' } });
 
-    await waitFor(() => expect(container.querySelector('#message-message-20')).not.toBeNull());
+    await waitFor(() =>
+      expect(
+        container.querySelector('.chat-navigation-row[data-message-id="message-20"]'),
+      ).not.toBeNull(),
+    );
     await waitFor(() => expect(timeline.scrollTop).toBeGreaterThan(0));
   });
 
@@ -251,7 +255,11 @@ describe('Chat virtualization', () => {
     await waitFor(() => expect(container.textContent).toContain('Message 79'));
     timeline.scrollTop = 0;
     await fireEvent.scroll(timeline);
-    await waitFor(() => expect(container.querySelector('#message-message-0')).not.toBeNull());
+    await waitFor(() =>
+      expect(
+        container.querySelector('.chat-navigation-row[data-message-id="message-0"]'),
+      ).not.toBeNull(),
+    );
     const renderedMessages = [...container.querySelectorAll<HTMLElement>('.chat-message')];
     const lastRenderedMessage = renderedMessages[renderedMessages.length - 1]!;
     const lastRenderedId = lastRenderedMessage.id;
@@ -272,25 +280,33 @@ describe('Chat virtualization', () => {
 
     await waitForVirtualizedTimeline(container);
     await waitFor(() => expect(container.textContent).toContain('Message 19'));
-    const existingRow = container.querySelector<HTMLElement>('#message-message-19');
+    const existingRow = container.querySelector<HTMLElement>(
+      '.chat-navigation-row[data-message-id="message-19"]',
+    );
     expect(existingRow).not.toBeNull();
 
     conversation = appendMessage(conversation, 'assistant', 'message-20', 'Message 20');
     await rerender(virtualizedProps(conversation));
 
     await waitFor(() => expect(container.textContent).toContain('Message 20'));
-    expect(container.querySelector('#message-message-19')).toBe(existingRow);
+    expect(container.querySelector('.chat-navigation-row[data-message-id="message-19"]')).toBe(
+      existingRow,
+    );
   });
 
   test('appending at the virtualized bottom corrects scroll after row measurement expands', async () => {
     const originalGetBoundingClientRect = HTMLElement.prototype.getBoundingClientRect;
-    HTMLElement.prototype.getBoundingClientRect = function getVirtualRowRect() {
-      if (this instanceof HTMLElement && this.classList.contains('chat-virtual-row')) {
-        const height = this.textContent?.includes('Message 20') ? 120 : 20;
-        return new DOMRect(0, 0, 100, height);
-      }
-      return originalGetBoundingClientRect.call(this);
-    };
+    const restoreGetBoundingClientRect = stubPrototypeMethod(
+      HTMLElement.prototype,
+      'getBoundingClientRect',
+      function getVirtualRowRect(this: HTMLElement) {
+        if (this instanceof HTMLElement && this.classList.contains('chat-virtual-row')) {
+          const height = this.textContent?.includes('Message 20') ? 120 : 20;
+          return new DOMRect(0, 0, 100, height);
+        }
+        return originalGetBoundingClientRect.call(this);
+      },
+    );
 
     try {
       let conversation = longConversation(20);
@@ -309,7 +325,7 @@ describe('Chat virtualization', () => {
       await waitFor(() => expect(container.textContent).toContain('Message 20'));
       await waitFor(() => expect(timeline.scrollTop).toBeGreaterThan(340));
     } finally {
-      HTMLElement.prototype.getBoundingClientRect = originalGetBoundingClientRect;
+      restoreGetBoundingClientRect();
     }
   });
 
@@ -705,7 +721,7 @@ describe('Chat history pagination', () => {
 
     await waitFor(() => expect(container.textContent).toContain('Message 9'));
     const originalFirstMessageRow = container
-      .querySelector('#message-message-0')
+      .querySelector('.chat-navigation-row[data-message-id="message-0"]')
       ?.closest<HTMLElement>('.chat-virtual-row');
     await waitFor(() =>
       expect(originalFirstMessageRow?.style.transform).not.toBe(

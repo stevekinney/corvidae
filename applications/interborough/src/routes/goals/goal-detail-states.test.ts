@@ -9,15 +9,15 @@ import { cleanup, fireEvent, render, waitFor, within } from '@testing-library/sv
 import { afterEach, describe, expect, jest, test } from 'bun:test';
 import { flushSync } from 'svelte';
 
-import { ConnectionMonitor } from '../../app/connection.svelte.ts';
-import { GOALS_COPY } from '../../app/copy/goals.ts';
-import { RETRY_LABEL } from '../../app/copy/views.ts';
-import { goalAttemptFixture, goalFixture } from '../../lib/bureau-fixtures.test-support.ts';
-import type { Goal } from '../../lib/bureau-goals.ts';
-import { installBureauStub, type BureauStub } from '../../lib/bureau-stub.test-support.ts';
-import { installFetchImplementation } from '../../lib/live-source/fetch.test-support.ts';
-import { landAt } from '../chat/pages.test-support.ts';
-import QueryPage from '../chat/query-page.test-harness.svelte';
+import { ConnectionMonitor } from '~/src/application/connection.svelte.ts';
+import { GOALS_COPY } from '~/src/application/copy/goals.ts';
+import { RETRY_LABEL } from '~/src/application/copy/views.ts';
+import { goalAttemptFixture, goalFixture } from '~/src/lib/bureau-fixtures.test-support.ts';
+import type { Goal } from '~/src/lib/bureau-goals.ts';
+import { installBureauStub, type BureauStub } from '~/src/lib/bureau-stub.test-support.ts';
+import { installFetchImplementation } from '~/src/lib/live-source/fetch.test-support.ts';
+import QueryPage from '~/src/lib/query-page.test-harness.svelte';
+import { landAt } from '~/src/lib/route-component.test-support.ts';
 import GoalDetail from './goal-detail.svelte';
 
 const copy = GOALS_COPY.detail;
@@ -128,7 +128,7 @@ describe('a goal’s page while Interborough does not answer (row 68w)', () => {
     ],
   });
 
-  test('turns only Edit and Stop goal off, says why beside them, and keeps the goal on screen', async () => {
+  test('turns only Edit and Stop goal off, explains why under them, and keeps the goal on screen', async () => {
     const { container, findByRole } = openWith(working);
     await findByRole('heading', { level: 1, name: 'Summarize open refunds' });
     const view = within(container);
@@ -137,13 +137,16 @@ describe('a goal’s page while Interborough does not answer (row 68w)', () => {
     connection?.reportUnreachable();
 
     const reason = await view.findByTestId('goal-offline-reason');
+    const banner = await view.findByRole('region', { name: 'Connection problem' });
+    expect(banner.textContent).toContain('Can’t reach the Interborough server');
+    expect(within(banner).getByRole('button', { name: RETRY_LABEL })).not.toBeNull();
     expect(reason.textContent?.trim()).toBe(copy.offlineReason);
-    const edit = view.getByText(copy.editAction).closest('a');
-    const stop = view.getByText(copy.stopAction).closest('button');
-    expect(edit?.getAttribute('aria-disabled')).toBe('true');
-    expect(stop?.getAttribute('aria-disabled')).toBe('true');
-    expect(edit?.getAttribute('aria-describedby')).toContain(reason.id);
-    expect(stop?.getAttribute('aria-describedby')).toContain(reason.id);
+    const edit = view.getByRole('button', { name: copy.editAction });
+    const stop = view.getByRole('button', { name: copy.stopAction });
+    expect(edit.hasAttribute('disabled')).toBe(true);
+    expect(stop.hasAttribute('disabled')).toBe(true);
+    expect(edit.getAttribute('aria-describedby')).toContain(reason.id);
+    expect(stop.getAttribute('aria-describedby')).toContain(reason.id);
     // The attempts stay as they were read.
     expect(container.querySelectorAll('[data-attempt]').length).toBe(2);
     expect(view.getByTestId('goal-attempts-heading').textContent).toContain('2 of 5');
@@ -165,9 +168,46 @@ describe('a goal’s page while Interborough does not answer (row 68w)', () => {
     const again = view.getByText(copy.startAgainAction).closest('a');
     expect(again?.getAttribute('aria-disabled')).toBeNull();
     await waitFor(() =>
-      expect(view.getByText(copy.editAction).closest('a')?.getAttribute('aria-disabled')).toBe(
-        'true',
+      expect(view.getByRole('button', { name: copy.editAction }).hasAttribute('disabled')).toBe(
+        true,
       ),
     );
+  });
+});
+
+describe('a working goal’s stop confirmation (row 67z)', () => {
+  test('labels the destructive dialog dismissal Keep running and leaves the goal untouched', async () => {
+    const working = goalFixture('goal-1', {
+      identity: { name: 'Summarize open refunds', version: '1' },
+      status: 'evaluating',
+      bounds: { ...goalFixture('x').bounds, maximumAttempts: 5 },
+      usage: { attempts: 2, steps: 2, tokens: 2, costUsd: null, durationMs: 1 },
+      attempts: [
+        goalAttemptFixture('run-1', { attemptIndex: 0, status: 'failed' }),
+        goalAttemptFixture('run-2', { attemptIndex: 1, status: 'evaluating' }),
+      ],
+    });
+    stub = installBureauStub({
+      'bureau.goals.get': () => working,
+      'bureau.agents.list': () => ({ agents: [] }),
+    });
+    landAt('/goals/goal-1');
+    const { container, findByRole } = render(QueryPage, {
+      props: { page: GoalDetail, principal: PRINCIPAL },
+    } as never);
+    const view = within(container);
+    await findByRole('heading', { level: 1, name: 'Summarize open refunds' });
+
+    await fireEvent.click(view.getByRole('button', { name: copy.stopAction }));
+    const dialog = await view.findByRole('dialog', {
+      name: copy.stop.title('Summarize open refunds'),
+    });
+    expect(dialog.textContent).toContain(copy.stop.checking(2));
+    expect(within(dialog).getByRole('button', { name: copy.stop.keepRunning })).not.toBeNull();
+    expect(within(dialog).getByRole('button', { name: copy.stopAction })).not.toBeNull();
+
+    await fireEvent.click(within(dialog).getByRole('button', { name: copy.stop.keepRunning }));
+    expect(view.queryByRole('dialog')).toBeNull();
+    expect(stub.callsTo('bureau.goals.cancel')).toEqual([]);
   });
 });

@@ -30,7 +30,11 @@
   aria-labelledby={headingId}
 >
   <div class="cinder-approval-group__surface">
-    <svelte:element this={`h${headingLevel}`} id={headingId} class="cinder-approval-group__heading">
+    <svelte:element
+      this={`h${headingLevel}`}
+      id={headingId}
+      class="cinder-approval-group__heading cinder-group-label"
+    >
       {heading}
     </svelte:element>
     <div class="cinder-approval-group__rows">

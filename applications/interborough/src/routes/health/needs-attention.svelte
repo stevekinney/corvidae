@@ -33,9 +33,9 @@
   } from '@lucide/svelte';
   import type { Component } from 'svelte';
 
-  import QuietLine from '../../lib/quiet-line.svelte';
-  import { router } from '../../lib/router.svelte.ts';
-  import { listIsClear } from '../../lib/worth-showing.ts';
+  import QuietLine from '~/src/lib/quiet-line.svelte';
+  import { router } from '~/src/lib/router.svelte.ts';
+  import { listIsClear } from '~/src/lib/worth-showing.ts';
   import type { AttentionGlyph, AttentionRow } from './attention-rows.ts';
   import { HEALTH_ATTENTION_COPY as copy } from './health-copy.ts';
 
@@ -64,20 +64,11 @@
     overspending: CircleDollarSign,
   };
 
-  /** Opens `path` in place, and leaves a modified click to the browser. */
-  function open(event: MouseEvent, path: string): void {
-    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) {
-      return;
-    }
-    event.preventDefault();
-    router.navigate(path);
-  }
-
   function actionsOf(row: AttentionRow): StackedListItemAction[] {
     return row.actions.map((action) => ({
       label: action.label,
       href: router.href(action.href),
-      onclick: (event: MouseEvent) => open(event, action.href),
+      changes: action.changes === true,
     }));
   }
 </script>

@@ -17,6 +17,8 @@
     ToolApprovalReceiptRecord,
   } from '../utilities/types.ts';
   import type { ChatTurnLabels } from './turn-labels.ts';
+  import type { TurnCommandAnswer, TurnCommandKind, TurnCommands } from './turn-commands.ts';
+  import { commandApplies } from './turn-commands.ts';
   import type { ChatTurnState } from './turn-state.ts';
   import type { ChatLabels } from '../chat-labels.ts';
 
@@ -117,7 +119,19 @@
      * Regenerate action is drawn, because only the host knows how to write the answer again.
      * Regenerating rewrites the answer: the tool results and approvals that came before it stay.
      */
-    onRegenerate?: ((messageId: string) => void | Promise<void>) | undefined;
+    onRegenerate?: ((messageId: string) => TurnCommandAnswer) | undefined;
+    /**
+     * The commands of this conversation's turns, which run a turn's Continue, Discard, Retry and
+     * Regenerate: one at a time per turn, with its controls busy and its failure said on the turn.
+     * Without it, each control calls its callback directly.
+     */
+    turnCommands?: TurnCommands | undefined;
+    /**
+     * The message is the anchor of a turn the run only called tools in, which has no assistant
+     * message of its own: it draws the turn's outcome and nothing else, with no line of time or
+     * actions, and reads as a turn that wrote no answer.
+     */
+    turnAnchor?: boolean;
     /** Disables the Quote action, for example when no more quotes fit. */
     quoteDisabled?: boolean;
     /** The id of an element that explains why Quote is disabled. */
@@ -217,11 +231,11 @@
     /** Host-overridable message action labels. */
     labels?: Partial<ChatLabels> | undefined;
     /** Called with this message's id when the person chooses Continue on a stopped turn. Continue shows only when this is set. */
-    onContinueTurn?: ((messageId: string) => void) | undefined;
+    onContinueTurn?: ((messageId: string) => TurnCommandAnswer) | undefined;
     /** Called with this message's id when the person chooses Discard on a stopped turn. Discard shows only when this is set; the host removes the turn. */
-    onDiscardTurn?: ((messageId: string) => void) | undefined;
+    onDiscardTurn?: ((messageId: string) => TurnCommandAnswer) | undefined;
     /** Called with this message's id when the person chooses Retry on a failed turn or Try again on an empty one. Each shows only when this is set. */
-    onRetryTurn?: ((messageId: string) => void) | undefined;
+    onRetryTurn?: ((messageId: string) => TurnCommandAnswer) | undefined;
     /** Called with a failed tool call's id when the person chooses Retry this step under it. The button shows only when this is set. */
     onRetryStep?: ((toolCallId: string) => void) | undefined;
     /** Says a sentence to a screen reader through the container's announcer, outside the transcript's log. */
@@ -300,6 +314,8 @@
     onEdit,
     onQuote,
     onRegenerate,
+    turnCommands,
+    turnAnchor = false,
     quoteDisabled = false,
     quoteDisabledDescriptionId,
     oneditingchange,
@@ -364,6 +380,33 @@
       turnState?.kind !== 'failed',
   );
   const turnWords = $derived(resolveTurnLabels(turnLabels));
+  // The commands of this turn (COR-2725): one at a time, its controls busy while it runs, and a
+  // command that did not go through said once under the turn. A turn that moves to a state the
+  // command no longer fits drops it.
+  // What is drawn is read against the state the turn is in now, so a command the turn has left
+  // is never drawn, not even for the frame before the ledger catches up.
+  const pendingCommand = $derived.by(() => {
+    const command = turnCommands?.pending(message.id);
+    return command !== undefined && commandApplies(command, turn.kind) ? command : undefined;
+  });
+  const failedCommand = $derived.by(() => {
+    const command = turnCommands?.failure(message.id);
+    return command !== undefined && commandApplies(command, turn.kind) ? command : undefined;
+  });
+  $effect(() => {
+    turnCommands?.reconcile(message.id, turn);
+  });
+  function pressTurn(
+    command: TurnCommandKind,
+    host: ((messageId: string) => TurnCommandAnswer) | undefined,
+  ): void {
+    if (host === undefined) return;
+    if (turnCommands === undefined) {
+      void host(message.id);
+      return;
+    }
+    void turnCommands.run(command, message.id, turn, () => host(message.id));
+  }
   const messageLabels = $derived(resolveChatLabels(labels));
   // Text arrives with a caret only in a state that draws one: a reconnecting turn's partial text
   // stops where it is, muted, until the stream comes back.
@@ -390,8 +433,7 @@
   );
 
   function regenerateMessage(): void {
-    // The click only hands over the message id; the host reports its own failures.
-    void onRegenerate?.(message.id);
+    pressTurn('regenerate', onRegenerate);
   }
 
   function selectionInside(elements: readonly Element[]): string | undefined {
@@ -606,7 +648,7 @@
   // through deriveMessageParts + the parts renderer below.
   const textContent = $derived(getMessageText(message));
   // A turn that said only what it was doing wrote no answer, so its notice does not claim one.
-  const withoutAnswer = $derived(narration && message.role === 'assistant');
+  const withoutAnswer = $derived((narration || turnAnchor) && message.role === 'assistant');
   // Text that already ends where a sentence ends (a closing quote, bracket or Markdown mark may
   // follow) shows no ellipsis after it: "first. …" says the stop twice.
   const endsInTerminalPunctuation = $derived(/[.!?…。！？][\s"'”’)\]*_`~]*$/u.test(textContent));
@@ -838,7 +880,8 @@
   });
 
   // Accessibility IDs
-  const messageId = $derived(idPrefix ? `${idPrefix}-message` : `message-${message.id}`);
+  const instanceId = $props.id();
+  const messageId = $derived(`${idPrefix || instanceId}-message`);
   const roleId = $derived(`${messageId}-role`);
   const retryNoteId = $derived(`${messageId}-retry-note`);
 
@@ -1004,6 +1047,7 @@
         class="chat-message-action-button chat-message-regenerate-button"
         onclick={regenerateMessage}
         disabled={!regenerateAvailable}
+        aria-busy={pendingCommand === 'regenerate' ? 'true' : undefined}
         aria-label={transcript ? messageLabels.regenerate : messageLabels.regenerateResponse}
       >
         <RefreshCw class="cinder-icon-xs" aria-hidden="true" />
@@ -1023,7 +1067,10 @@
         size="sm"
         variant="secondary"
         aria-describedby={`${messageId}-discard-description`}
-        onclick={() => onDiscardTurn(message.id)}>{turnWords.discard}</Button
+        loading={pendingCommand === 'discard'}
+        loadingWidth="grow"
+        disabled={pendingCommand !== undefined && pendingCommand !== 'discard'}
+        onclick={() => pressTurn('discard', onDiscardTurn)}>{turnWords.discard}</Button
       >
       <span id={`${messageId}-discard-description`} class="cinder-sr-only"
         >{turnWords.discardDescription}</span
@@ -1036,7 +1083,10 @@
         size="sm"
         variant="primary"
         aria-describedby={`${messageId}-continue-description`}
-        onclick={() => onContinueTurn(message.id)}>{turnWords.continue}</Button
+        loading={pendingCommand === 'continue'}
+        loadingWidth="grow"
+        disabled={pendingCommand !== undefined && pendingCommand !== 'continue'}
+        onclick={() => pressTurn('continue', onContinueTurn)}>{turnWords.continue}</Button
       >
       <span id={`${messageId}-continue-description`} class="cinder-sr-only"
         >{turnWords.continueDescription}</span
@@ -1074,7 +1124,7 @@
         {#snippet icon()}<CircleAlert aria-hidden="true" />{/snippet}
         <p class="chat-turn-text chat-turn-failure-body" dir="auto">
           {turn.cause}
-          {turn.keeps ?? turnWords.retryKeeps}
+          {turn.keeps ?? (withoutAnswer ? turnWords.retryKeepsBeforeAnswer : turnWords.retryKeeps)}
         </p>
       </Callout>
     </div>
@@ -1099,8 +1149,22 @@
   <RetryButton
     class="chat-turn-action"
     label={turn.kind === 'empty' ? turnWords.tryAgain : turnWords.retry}
-    onclick={() => onRetryTurn?.(message.id)}
+    loading={pendingCommand === 'retry'}
+    onclick={() => pressTurn('retry', onRetryTurn)}
   />
+{/snippet}
+
+<!-- A command that did not go through says so once, under the turn it was pressed on. -->
+{#snippet commandFailure()}
+  {#if failedCommand !== undefined}
+    <!-- The line takes the wrapper's direction, as the actions it reports on do, so it ends on their
+         edge. Its words are an isolate that reads in its own direction (`dir="auto"`): setting
+         `dir="auto"` on the line itself turned its inline end to the other side for right-to-left
+         copy, away from the actions. -->
+    <p class="chat-turn-command-failure" role="alert">
+      <bdi dir="auto">{turnWords.commandFailed(failedCommand, withoutAnswer)}</bdi>
+    </p>
+  {/if}
 {/snippet}
 
 {#snippet failedTurnAction()}
@@ -1126,7 +1190,9 @@
   data-ends-in-punctuation={endsInTerminalPunctuation ? '' : undefined}
   data-section={section === 'whole' ? undefined : section}
   data-turn-state={turn.kind === 'complete' ? undefined : turn.kind}
-  data-role={message.role}
+  data-role={turnAnchor ? undefined : message.role}
+  data-turn-anchor={turnAnchor ? '' : undefined}
+  data-command-failed={failedCommand === undefined ? undefined : ''}
   data-message-direction={messageDirection}
   data-hidden={message.hidden || undefined}
   data-failed={isFailed || undefined}
@@ -1311,6 +1377,7 @@
 
   {#if !isEditing && section !== 'body'}
     {@render turnOutcome()}
+    {@render commandFailure()}
   {/if}
 
   {#if transcript && section !== 'body'}
@@ -1318,7 +1385,7 @@
          line under it yet: no time, Copy or Quote until it ends. A stopped or failed turn has its
          line again, and so does an empty one, which carries its time there. Narration that does not
          ask the person anything is not an answer, so it has no line unless it has sources. -->
-    {#if !isEditing && !systemRow && turnPresentation.line && (!bareNarration || shownSources)}
+    {#if !isEditing && !systemRow && !turnAnchor && turnPresentation.line && (!bareNarration || shownSources)}
       {@render transcriptLine()}
     {/if}
     {#if noteParts.length > 0}
@@ -1490,7 +1557,12 @@
       var(--cinder-radius-lg);
   }
 
-  .chat-message-wrapper[data-role='assistant'] {
+  /* The anchor of a turn that ends on its steps carries no role, so no reply rule reached it. In the
+   * bubble presentation (ChatMessage is exported) it is sized as a reply is, from this rule. In the
+   * transcript presentation its width comes from the rule below that lifts the base `max-width`
+   * caps (`.chat-message-wrapper[data-presentation='transcript'][data-role='assistant'], …`). */
+  .chat-message-wrapper[data-role='assistant'],
+  .chat-message-wrapper[data-turn-anchor] {
     margin-inline-end: auto;
     inline-size: min(100%, var(--cinder-chat-message-max-width, 48rem));
   }
@@ -2165,7 +2237,8 @@
     gap: var(--_cinder-chat-line-gap, var(--cinder-space-1));
   }
 
-  .chat-message-wrapper[data-presentation='transcript'][data-role='assistant'] {
+  .chat-message-wrapper[data-presentation='transcript'][data-role='assistant'],
+  .chat-message-wrapper[data-presentation='transcript'][data-turn-anchor] {
     inline-size: 100%;
     max-inline-size: 100%;
   }
@@ -2225,6 +2298,20 @@
     line-height: normal;
   }
 
+  /* The line is stacked above what it is pulled up against (z-index 1) and its box is the full
+   * width of the column, so on a touch screen it answered every tap in the strip where it meets
+   * the reach of a control above it, such as the Details line under an approval receipt. Only its
+   * own contents (the time, the actions) take taps; the strip between them lets them through. */
+  @media (any-pointer: coarse) {
+    .chat-message-line {
+      pointer-events: none;
+    }
+
+    .chat-message-line > :global(*) {
+      pointer-events: auto;
+    }
+  }
+
   /* The glyph is 10px beside the 12px time (owner decision, 2026-11-13): its drawn shape is then
    * the height of the digits, about 9px, and sits between their top and their baseline, the way a
    * symbol sits in a line of text. The action keeps its full coarse-pointer hit cell. */
@@ -2241,6 +2328,23 @@
    * (the 10px glyph sits 7px inside it), and its hit area extends outward with it. */
   .chat-message-wrapper[data-role='user'] .chat-message-line-actions {
     margin-inline-end: calc((0.625rem - 1.5rem) / 2);
+  }
+
+  /* A trailing action with words (a host's Branch) ends at its words, not at a glyph inset inside
+   * a 24px box, so it has no overhang: with it the action ran 7px past the bubble's edge, and past
+   * the column the bubble and the cards under it share. An icon-only action keeps the overhang. */
+  .chat-message-wrapper[data-role='user']
+    .chat-message-line-actions:has(
+      > :global(
+        .chat-message-action-button:last-child:not(
+            .chat-message-copy,
+            .chat-message-quote-button,
+            .chat-message-regenerate-button,
+            [data-cinder-icon-only]
+          )
+      )
+    ) {
+    margin-inline-end: 0;
   }
 
   /* The time sits the same distance under an assistant's last text line as under a user's bubble
@@ -2577,6 +2681,36 @@
     text-align: start;
   }
 
+  /* A reconnecting turn's anchor draws nothing of its own (the connection notice stands by the
+   * composer): it takes no room until a command on it did not go through. */
+  .chat-message-wrapper[data-turn-anchor][data-turn-state='reconnecting']:not(
+      [data-command-failed]
+    ) {
+    display: none;
+  }
+
+  /* One line under the turn when a command did not go through: danger text, no box of its own. It
+   * stands under the actions it reports on, ending on the same inline edge they end on, at every
+   * width: on a phone too, where it used to start at the leading edge and read as a page notice.
+   * A line that wraps aligns its text to that edge, and a right-to-left page mirrors it. */
+  .chat-turn-command-failure {
+    margin: var(--cinder-space-2) 0 0;
+    font-size: var(--_cinder-chat-text-sm, var(--cinder-text-sm));
+    color: var(--cinder-status-danger-text);
+    text-align: end;
+    overflow-wrap: anywhere;
+  }
+
+  /* An anchor has no line of time under its outcome, which a reply-carried outcome's line gives it
+   * (the row gap and the line's own height): the anchor keeps the same distance from what follows,
+   * so a message the person typed after the steps does not read as part of the row. */
+  .chat-message-wrapper[data-presentation='transcript'][data-turn-anchor] {
+    padding-block-end: calc(
+      var(--_cinder-chat-line-gap, var(--cinder-space-1)) +
+        var(--_cinder-chat-line-block-size, var(--cinder-space-6))
+    );
+  }
+
   /* Keep the stopped notice's text and controls off the card border while preserving the compact
    * neutral surface; the Callout itself remains responsible for its semantic tone. */
   .chat-turn-row {
@@ -2586,11 +2720,17 @@
     gap: var(--cinder-space-2) var(--cinder-space-3);
   }
 
+  /* The pill stays at the inline start and Discard and Continue sit at the inline end; where the
+   * row wraps, the actions wrap below the pill and stay at the inline end. */
   .chat-turn-stopped-row {
-    display: inline-flex;
+    display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: var(--cinder-space-2);
+  }
+
+  .chat-turn-stopped-row .chat-turn-actions {
+    margin-inline-start: auto;
   }
 
   .chat-turn-text {
@@ -2655,6 +2795,11 @@
 
   .chat-turn-empty-row .chat-turn-text {
     flex: 1 1 12rem;
+  }
+
+  /* Try again stays at the row's inline end when the row wraps. */
+  .chat-turn-empty-row :global(.chat-turn-action) {
+    margin-inline-start: auto;
   }
 
   .chat-turn-failure-body {

@@ -15,30 +15,32 @@
    */
   import { Alert, Button, FilterBar, PageHeader, type FilterSegment } from '@lostgradient/cinder';
   import { createQuery, useQueryClient } from '@tanstack/svelte-query';
-  import type { ApprovalOutcome } from '@lostgradient/bureau-client/reviews/ui';
-  import type { ReviewsOperationTypes } from '@lostgradient/bureau-client/reviews';
-  import { getReviewsHost, useBureauReviewsList } from '@lostgradient/bureau-client/reviews/svelte';
+  import type { ApprovalOutcome } from '@lostgradient/bureau-sdk/reviews/ui';
+  import type { ReviewsOperationTypes } from '@lostgradient/bureau-sdk/reviews';
+  import { getReviewsHost, useBureauReviewsList } from '@lostgradient/bureau-sdk/reviews/svelte';
   import { activateResource } from '@lostgradient/backchannel-svelte';
-  import { HttpClientError } from '@lostgradient/weft';
+  import { HttpClientError } from '@lostgradient/weft/client';
   import { onMount } from 'svelte';
-  import { useBureauEventsLive, useFleetEventsLive } from '../../app/live-polling.svelte.ts';
-  import { invalidateReviewQueries } from '../../lib/review-queries.ts';
-  import { queryKeys } from '../../lib/query.ts';
+  import {
+    useBureauEventsLive,
+    useFleetEventsLive,
+  } from '~/src/application/live-polling.svelte.ts';
+  import { invalidateReviewQueries } from '~/src/lib/review-queries.ts';
 
-  import { REVIEWS_COPY } from '../../app/copy/reviews.ts';
+  import { REVIEWS_COPY } from '~/src/application/copy/reviews.ts';
   import {
     isReviewNoLongerWaiting,
     listChatAccessRequests,
     resolveChatAccessRequest,
     type BureauHumanWait,
-  } from '../../lib/bureau-reviews.ts';
-  import { answerRefusalIssues, taskAnswerText } from '../../lib/bureau-tasks.ts';
-  import { getClient } from '../../lib/client.ts';
-  import { combinePages } from '../../lib/combine-pages.ts';
-  import { faultTreatment } from '../../lib/faults.ts';
-  import { createPendingCommandKey } from '../../lib/pending-command-key.ts';
-  import { router } from '../../lib/router.svelte.ts';
-  import { getPrincipalStore, scopeGate } from '../../lib/scopes.svelte.ts';
+  } from '~/src/lib/bureau-reviews.ts';
+  import { answerRefusalIssues, taskAnswerText } from '~/src/lib/bureau-tasks.ts';
+  import { getClient } from '~/src/lib/client.ts';
+  import { combinePages } from '~/src/lib/combine-pages.ts';
+  import { faultTreatment } from '~/src/lib/faults.ts';
+  import { createPendingCommandKey } from '~/src/lib/pending-command-key.ts';
+  import { reviewsNavigation } from '~/src/lib/reviews-navigation.ts';
+  import { getPrincipalStore, principalQueryScope, scopeGate } from '~/src/lib/scopes.svelte.ts';
   import QueryFaultBanner from './query-fault-banner.svelte';
   import type { ReviewDecisionSubmission } from './review-decision-form.svelte';
   import { doneItems, inboxKey, waitingItems } from './review-items.ts';
@@ -47,9 +49,11 @@
     answerHumanWaitMutation,
     refreshObservedReviews,
     submitReviewDecisionMutation,
+    waitingReviewsQueryKey,
   } from './reviews-data.ts';
   import ReviewsPanel from './reviews-panel.svelte';
 
+  const router = reviewsNavigation();
   const TABS = ['waiting', 'done'] as const;
   type ReviewsTab = (typeof TABS)[number];
 
@@ -67,9 +71,25 @@
     router.navigate(next === 'waiting' ? router.pathname : `${router.pathname}?tab=${next}`);
   }
 
+  /** Lets ordinary link activation use the same address transition as the segmented control. */
+  function showPastDecisions(event: MouseEvent): void {
+    if (
+      event.defaultPrevented ||
+      event.button !== 0 ||
+      event.metaKey ||
+      event.ctrlKey ||
+      event.shiftKey ||
+      event.altKey
+    )
+      return;
+    event.preventDefault();
+    writeTab('done');
+  }
+
   const client = getClient();
   const queryClient = useQueryClient();
   const principalStore = getPrincipalStore();
+  const pendingScope = $derived(JSON.stringify(principalQueryScope(principalStore.principal)));
   const submitGate = $derived(scopeGate(principalStore, ['reviews:write']));
   /** Who the caller is, so what they decided reads "by you". */
   const viewer = $derived(principalStore.principal?.subject ?? undefined);
@@ -77,18 +97,24 @@
   const host = getReviewsHost();
   const waitingRead = useBureauReviewsList(host, () => ({ status: 'pending', limit: 100 }));
   const doneRead = useBureauReviewsList(host, () => ({ status: 'resolved', limit: 25 }));
+  const waitingOpening = host.opening.get(JSON.stringify({ status: 'pending', limit: 100 }));
+  const doneOpening = host.opening.get(JSON.stringify({ status: 'resolved', limit: 25 }));
+  const waitingData = $derived(
+    waitingRead.data ?? (waitingRead.isInitialLoading ? waitingOpening : undefined),
+  );
+  const doneData = $derived(doneRead.data ?? (doneRead.isInitialLoading ? doneOpening : undefined));
   const bureauLive = useBureauEventsLive();
   const fleetLive = useFleetEventsLive();
   let loadingMore = $state(false);
   let pendingPageError = $state<unknown>();
   const waitingQuery = {
     get data() {
-      return waitingRead.data?.nextPageToken === null ? waitingRead.data.reviews : undefined;
+      return waitingData?.nextPageToken === null ? waitingData.reviews : undefined;
     },
     get isPending() {
       return (
-        waitingRead.isInitialLoading ||
-        (waitingRead.data !== undefined && waitingRead.data.nextPageToken !== null)
+        (waitingData === undefined && waitingRead.isInitialLoading) ||
+        (waitingData !== undefined && waitingData.nextPageToken !== null)
       );
     },
     get isError() {
@@ -108,10 +134,10 @@
   };
   const doneQuery = {
     get data() {
-      return doneRead.data === undefined ? undefined : { pages: [doneRead.data] };
+      return doneData === undefined ? undefined : { pages: [doneData] };
     },
     get isPending() {
-      return doneRead.isInitialLoading;
+      return doneData === undefined && doneRead.isInitialLoading;
     },
     get isError() {
       return doneRead.initialError != null || doneRead.refreshError != null;
@@ -120,7 +146,7 @@
       return doneRead.initialError ?? doneRead.refreshError;
     },
     get hasNextPage() {
-      return doneRead.data?.nextPageToken != null;
+      return doneData?.nextPageToken != null;
     },
     get isFetchingNextPage() {
       return loadingMore;
@@ -144,9 +170,13 @@
   });
   $effect(() => {
     const reviews = waitingQuery.data;
-    if (reviews !== undefined)
-      queryClient.setQueryData(queryKeys.reviews.inbox('pending'), reviews);
+    // The provider is keyed by this scope. A prior subtree's paged result must never seed the
+    // current caller, while an opening seed for this subtree remains immediately shareable.
+    if (host.scope === pendingScope && reviews !== undefined) {
+      queryClient.setQueryData(waitingReviewsQueryKey(principalStore.principal), reviews);
+    }
   });
+  let forwardingApprovalInvalidation = false;
   onMount(() => {
     // poll-reason: fallback
     const timer = setInterval(() => {
@@ -156,7 +186,8 @@
       if (
         event.type === 'updated' &&
         event.action.type === 'invalidate' &&
-        event.query.queryKey[0] === 'reviews'
+        event.query.queryKey[0] === 'reviews' &&
+        !forwardingApprovalInvalidation
       ) {
         host.invalidate(['bureau.reviews.list']);
       }
@@ -183,7 +214,7 @@
   // The opaque durable id identifies the exact pending request shown in this row.
   const chatRequestKey = (requestId: string) => requestId;
   async function resolveChatRequest(
-    request: import('../../lib/bureau-reviews.ts').ChatAccessRequest,
+    request: import('~/src/lib/bureau-reviews.ts').ChatAccessRequest,
     decision: 'grant' | 'deny',
   ): Promise<void> {
     if (resolvingChatRequest !== undefined) return;
@@ -208,6 +239,12 @@
         (review) => inboxKey(review),
       ),
     ),
+  );
+  /** The recovery link appears only after the already-read Done list has a decision to recover. */
+  const pastDecisionsHref = $derived(
+    !doneQuery.isPending && !doneQuery.isError && doneQuery.data !== undefined && done.length > 0
+      ? router.href(`${router.pathname}?tab=done`)
+      : undefined,
   );
 
   function phaseOf(query: {
@@ -303,11 +340,20 @@
     decision: 'approve' | 'deny',
     error: unknown,
   ): void {
-    void invalidateReviewQueries(queryClient);
+    // The generated approval action invalidates its own reads, including after uncertain
+    // reconciliation. Keep the legacy and task caches current without forwarding that same
+    // local decision back into the generated cache a second time.
+    forwardingApprovalInvalidation = result !== 'failed';
+    try {
+      void invalidateReviewQueries(queryClient);
+    } finally {
+      forwardingApprovalInvalidation = false;
+    }
     outcome = undefined;
     notice = undefined;
     if (result === 'outcome-not-written') notice = REVIEWS_COPY.outcomeNotWritten;
     else if (receipt?.remembered === false) notice = REVIEWS_COPY.notRemembered;
+    // A conflicting decision reports before its separate read-back can invalidate the list.
     else if (result === 'already-resolved') gone({ source: 'bureau', id: seen.id });
     else if (result === 'round-changed')
       outcome = { reviewId: seen.id, tone: 'warning', ...REVIEWS_COPY.roundChanged };
@@ -425,6 +471,7 @@
       aria-label={REVIEWS_COPY.tabsLabel}
       searchVisible={false}
       {segments}
+      segmentsLabel={REVIEWS_COPY.statusLabel}
       segmentValue={activeTab}
       onSegmentChange={writeTab}
     />
@@ -458,6 +505,8 @@
         items={waiting}
         phase={phaseOf(waitingQuery)}
         hasSupplementalWaiting={(chatRequests.data?.length ?? 0) > 0}
+        {pastDecisionsHref}
+        onSeePastDecisions={showPastDecisions}
         {resolving}
         submitting={decisionMutation.isPending}
         {submitGate}

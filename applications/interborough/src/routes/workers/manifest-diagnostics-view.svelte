@@ -1,8 +1,8 @@
 <script lang="ts">
   import { Badge, EmptyState, Skeleton, Table } from '@lostgradient/cinder';
 
-  import { keyedByOccurrence } from '../../lib/list-keys.ts';
-  import { formatRelativeTime, truncateId } from '../../lib/format/index.ts';
+  import { keyedByOccurrence } from '~/src/lib/list-keys.ts';
+  import { formatRelativeTime, truncateId } from '~/src/lib/format/index.ts';
   import PanelFault from './panel-fault.svelte';
   import {
     compareDeploymentManifests,
@@ -99,11 +99,11 @@
       <Table caption="Recent worker admission rejections" scrollable>
         <Table.Header>
           <Table.Row>
-            <Table.HeaderCell>Reason</Table.HeaderCell>
-            <Table.HeaderCell>Worker</Table.HeaderCell>
-            <Table.HeaderCell>Queue</Table.HeaderCell>
-            <Table.HeaderCell>Deployment / build</Table.HeaderCell>
-            <Table.HeaderCell>Rejected</Table.HeaderCell>
+            <Table.HeaderCell label="Reason">Reason</Table.HeaderCell>
+            <Table.HeaderCell label="Worker">Worker</Table.HeaderCell>
+            <Table.HeaderCell label="Queue">Queue</Table.HeaderCell>
+            <Table.HeaderCell label="Deployment / build">Deployment / build</Table.HeaderCell>
+            <Table.HeaderCell label="Rejected">Rejected</Table.HeaderCell>
           </Table.Row>
         </Table.Header>
         <Table.Body>

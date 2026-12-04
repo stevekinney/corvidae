@@ -3,7 +3,12 @@ import { afterEach, describe, expect, mock, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { createRawSnippet, tick } from 'svelte';
 
-import { requiredInstance, requiredValue, setupHappyDom } from '@lostgradient/testing';
+import {
+  requiredInstance,
+  requiredValue,
+  setupHappyDom,
+  stubPrototypeMethod,
+} from '@lostgradient/testing';
 import { SortableController, reorder } from '../../utilities/sortable-controller.svelte.ts';
 
 setupHappyDom();
@@ -1171,35 +1176,36 @@ const ROW_HEIGHT = 40;
 
 function installOrderedRowGeometry(): () => void {
   const original = HTMLElement.prototype.getBoundingClientRect;
-  HTMLElement.prototype.getBoundingClientRect = function (this: HTMLElement): DOMRect {
-    if (this.hasAttribute('data-sortable-row')) {
-      const parent = this.parentElement;
-      const siblingRows = parent
-        ? Array.from(parent.children).filter((child) => child.hasAttribute('data-sortable-row'))
-        : [];
-      const index = siblingRows.indexOf(this);
-      if (index >= 0) {
-        const top = index * ROW_HEIGHT;
-        return {
-          top,
-          bottom: top + ROW_HEIGHT,
-          left: 0,
-          right: 200,
-          width: 200,
-          height: ROW_HEIGHT,
-          x: 0,
-          y: top,
-          toJSON() {
-            return this;
-          },
-        };
+  return stubPrototypeMethod(
+    HTMLElement.prototype,
+    'getBoundingClientRect',
+    function (this: HTMLElement): DOMRect {
+      if (this.hasAttribute('data-sortable-row')) {
+        const parent = this.parentElement;
+        const siblingRows = parent
+          ? Array.from(parent.children).filter((child) => child.hasAttribute('data-sortable-row'))
+          : [];
+        const index = siblingRows.indexOf(this);
+        if (index >= 0) {
+          const top = index * ROW_HEIGHT;
+          return {
+            top,
+            bottom: top + ROW_HEIGHT,
+            left: 0,
+            right: 200,
+            width: 200,
+            height: ROW_HEIGHT,
+            x: 0,
+            y: top,
+            toJSON() {
+              return this;
+            },
+          };
+        }
       }
-    }
-    return original.call(this);
-  };
-  return () => {
-    HTMLElement.prototype.getBoundingClientRect = original;
-  };
+      return original.call(this);
+    },
+  );
 }
 
 describe('SortableList multi-position pointer drag', () => {

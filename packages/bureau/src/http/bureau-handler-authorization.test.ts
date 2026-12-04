@@ -126,6 +126,8 @@ const WORKFLOW_PARAMETERS = {
  */
 const AGENT_DEFINITION_PARAMETERS = {
   expectedHash: 'x',
+  // An identifier change names the target it reserves beside its source agent.
+  to: 'renamed-agent',
   // `bureau.agents.versions.restore` names the version to restore beside the agent.
   revision: 1,
   definition: { model: 'nobody/none', instructions: '' },
@@ -260,6 +262,9 @@ function definitionParameters(operation: CatalogOperation) {
   if (operation.name.startsWith('bureau.goals.')) return GOAL_PARAMETERS;
   if (operation.name.startsWith('bureau.deployments.')) return DEPLOYMENT_PARAMETERS;
   if (operation.name.startsWith('bureau.hooks.')) return HOOK_PARAMETERS;
+  if (operation.name === 'bureau.agents.definitions.addreference') {
+    return { expectedHash: 'x', name: 'reference.txt', content: 'reference text' };
+  }
   // COR-2424: a retry names the step to run again, so the call reaches its own check.
   if (operation.name === 'bureau.workflows.runs.retry') return { step: 1 };
   return operation.name.startsWith('bureau.agents.')

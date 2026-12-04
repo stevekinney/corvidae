@@ -10,12 +10,12 @@
   import { Skeleton } from '@lostgradient/cinder';
   import { createQuery } from '@tanstack/svelte-query';
 
-  import { MEMORY_COPY } from '../../app/copy/memory.ts';
-  import { getContext } from '../../lib/bureau-client.ts';
-  import { chatSessionPath } from '../../lib/identifier-paths.ts';
-  import { memoryFaultOf } from '../../lib/memory-client.ts';
-  import { queryKeys } from '../../lib/query.ts';
-  import { router } from '../../lib/router.svelte.ts';
+  import { MEMORY_COPY } from '~/src/application/copy/memory.ts';
+  import { getContext } from '~/src/lib/bureau-client.ts';
+  import { chatSessionPath } from '~/src/lib/identifier-paths.ts';
+  import { memoryFaultOf } from '~/src/lib/memory-client.ts';
+  import { queryKeys } from '~/src/lib/query.ts';
+  import { router } from '~/src/lib/router.svelte.ts';
 
   type Props = {
     /** The chat that produced the memory, or `null` for a memory no chat is on record for. */
@@ -45,15 +45,6 @@
           chat.data.title === null || chat.data.title === '' ? copy.untitled : chat.data.title,
         ),
   );
-
-  /** Follows a link inside the app's router, unless the click asks for a new tab or window. */
-  function follow(event: MouseEvent): void {
-    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) {
-      return;
-    }
-    event.preventDefault();
-    router.navigate(path);
-  }
 </script>
 
 {#if sessionId === null}
@@ -63,7 +54,7 @@
 {:else if deleted}
   <span class="ib-memory-came-from__muted" data-came-from="deleted">{copy.deleted}</span>
 {:else}
-  <a href={router.href(path)} onclick={follow} data-came-from="chat">{label}</a>
+  <a href={router.href(path)} data-came-from="chat">{label}</a>
 {/if}
 
 <style>

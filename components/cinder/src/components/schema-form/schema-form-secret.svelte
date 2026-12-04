@@ -19,6 +19,8 @@
     label: string;
     /** Whether the label is drawn; a setting row draws its own, so its key choice keeps this one for assistive technology. */
     labelVisible?: boolean;
+    /** Use the setting row label to name the key picker. */
+    useRowLabel?: boolean;
     /** The field's own description, shown with the help. */
     description?: string | undefined;
     error?: string | undefined;
@@ -35,6 +37,7 @@
     id,
     label,
     labelVisible = true,
+    useRowLabel = false,
     description,
     error,
     required,
@@ -106,7 +109,7 @@
   {:else}
     <Select
       {id}
-      {label}
+      {...useRowLabel ? {} : { label: label }}
       {labelVisible}
       {required}
       presentation="listbox"

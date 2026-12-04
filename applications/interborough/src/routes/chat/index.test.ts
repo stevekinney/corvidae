@@ -5,16 +5,16 @@
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/svelte';
 import { afterEach, describe, expect, jest, test } from 'bun:test';
 
-import { breadcrumbTrail } from '../../app/breadcrumbs.svelte.ts';
-import { ConnectionMonitor } from '../../app/connection.svelte.ts';
-import { CHAT_COPY } from '../../app/copy/chat.ts';
-import { VIEW_COPY } from '../../app/copy/view-pages.ts';
-import { settle, until } from '../../lib/fake-timers.test-support.ts';
-import { chatSessionPath } from '../../lib/identifier-paths.ts';
-import { router } from '../../lib/router.svelte.ts';
+import { breadcrumbTrail } from '~/src/application/breadcrumbs.svelte.ts';
+import { ConnectionMonitor } from '~/src/application/connection.svelte.ts';
+import { CHAT_COPY } from '~/src/application/copy/chat.ts';
+import { VIEW_COPY } from '~/src/application/copy/view-pages.ts';
+import { settle, until } from '~/src/lib/fake-timers.test-support.ts';
+import { chatSessionPath } from '~/src/lib/identifier-paths.ts';
+import QueryPage from '~/src/lib/query-page.test-harness.svelte';
+import { bureau, CONTEXT, landAt } from '~/src/lib/route-component.test-support.ts';
+import { router } from '~/src/lib/router.svelte.ts';
 import Chats from './chats.svelte';
-import { bureau, CONTEXT, landAt } from './pages.test-support.ts';
-import QueryPage from './query-page.test-harness.svelte';
 
 let restore: (() => void) | undefined;
 afterEach(() => {
@@ -67,6 +67,34 @@ describe('a session whose page could not read it', () => {
 
     await findByRole('heading', { level: 1, name: VIEW_COPY.chat.notFound?.title ?? '' });
     expect(container.querySelector('[aria-busy="true"]')).toBeNull();
+  });
+
+  test('draws only the not-found state: no heading row, no conversation and no composer, and says why with a way on (19u)', async () => {
+    contextAnswering(() =>
+      Response.json(
+        {
+          jsonrpc: '2.0',
+          id: 1,
+          error: { code: -32004, message: 'NotFound', data: { httpStatus: 404 } },
+        },
+        { status: 404 },
+      ),
+    );
+    landAt('/chats/no-such-chat-415b1fd8');
+
+    const { findByRole, getByRole, getAllByRole, getByText, container, queryByRole } = mount();
+
+    await findByRole('heading', { level: 1, name: VIEW_COPY.chat.notFound?.title ?? '' });
+    expect(container.querySelector('[data-testid="chat-header"]')).toBeNull();
+    expect(container.querySelector('.weft-chat-surface')).toBeNull();
+    expect(queryByRole('textbox')).toBeNull();
+    expect(getByText('It may have been deleted, or the link is wrong.')).not.toBeNull();
+    expect(getAllByRole('link', { name: 'New chat' }).at(-1)?.classList).toContain(
+      'button-variant-primary',
+    );
+    const back = getByRole('link', { name: 'Back to chats' });
+    expect(back.classList).toContain('button-variant-secondary');
+    expect(back.getAttribute('href')).toMatch(/\/chats$/);
   });
 
   test('is the forbidden page when the Bureau refuses the person the chat', async () => {

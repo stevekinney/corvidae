@@ -10,17 +10,23 @@ import { EventType } from '@ag-ui/core';
 import { projectDescriptor, type BackendDescriptor } from '@lostgradient/operative';
 import { afterEach, describe, expect, it } from 'bun:test';
 
+import { MemoryStorage } from '@lostgradient/storage';
+import { rejectionOf } from '@lostgradient/testing/promise-outcome';
+import { createMemoryAssetStorage } from '../../assets/storage';
 import { createBureau } from '../../create-bureau.ts';
+import { runTask } from '../../test';
 import {
   agentFileText,
   KNOWN_MODEL,
   OTHER_MODEL,
 } from '../../testing/agent-file-fixtures.test-support.ts';
-import { typesOf, readAgUiStream } from '../ag-ui-stream.test-support.ts';
+import { createVendorCatalog } from '../../testing/vendor-catalog.test-support';
+import { versionedPlugin } from '../../testing/versioned-plugin-agent.test-support.ts';
 import { runAgentInput, startRequest } from '../ag-ui-fixtures.test-support.ts';
+import { readAgUiStream, typesOf } from '../ag-ui-stream.test-support.ts';
 import { BUREAU_SCOPES } from '../bureau-scopes.ts';
 import { BUREAU_HANDLER_OPERATIONS, createBureauHandler } from '../create-bureau-handler.ts';
-import { bureauAgentDefinitionsOperations } from './agent-definitions-operations.ts';
+import type { WorkspaceMembershipOptions } from '../workspace-principal.ts';
 import {
   callAs,
   DEFINITION,
@@ -29,22 +35,20 @@ import {
   ownerPath,
   seed,
   serve,
+  serveWithExclusiveRename,
 } from './agent-definitions-fixtures.test-support.ts';
+import { bureauAgentDefinitionsOperations } from './agent-definitions-operations.ts';
 import { rpc } from './management-fixtures.test-support.ts';
-import type { WorkspaceMembershipOptions } from '../workspace-principal.ts';
-import { createMemoryAssetStorage } from '../../assets/storage';
-import { runTask } from '../../test';
-import { MemoryStorage } from '@lostgradient/storage';
-import { createVendorCatalog } from '../../testing/vendor-catalog.test-support';
-import { rejectionOf } from '@lostgradient/testing/promise-outcome';
 
 afterEach(disposeServed);
 
 describe('the operations list', () => {
-  it('serves the eleven agent definition operations, with their scopes registered', () => {
+  it('serves the thirteen agent definition operations, with their scopes registered', () => {
     expect(bureauAgentDefinitionsOperations.map((operation) => operation.name)).toEqual([
       'bureau.agents.definitions.create',
       'bureau.agents.definitions.update',
+      'bureau.agents.definitions.addreference',
+      'bureau.agents.definitions.rename',
       'bureau.agents.definitions.delete',
       'bureau.agents.definitions.duplicate',
       'bureau.agents.definitions.get',
@@ -60,6 +64,29 @@ describe('the operations list', () => {
     for (const operation of bureauAgentDefinitionsOperations) {
       expect(BUREAU_HANDLER_OPERATIONS).toContain(operation);
     }
+  });
+});
+
+describe('unavailable plugin agent visibility (COR-2023)', () => {
+  it('keeps a hidden disabled plugin agent hidden in the definitions listing', async () => {
+    const served = await serve({
+      overrides: {
+        plugins: [
+          versionedPlugin({
+            version: '1.0.0',
+            visibility: 'hidden',
+            generate: async () => ({ content: 'echoed', toolCalls: [] }),
+          }),
+        ],
+        pluginConfiguration: { p: { enabled: false } },
+      },
+    });
+    await served.bureau.plugins.ready();
+
+    const listed = await callAs(served.owner, 'bureau.agents.definitions.list', {});
+    const hidden = listOf(listed, 'agents').find((agent) => agent['id'] === 'p:echo');
+
+    expect(hidden).toMatchObject({ state: 'unavailable', visibility: 'hidden' });
   });
 });
 
@@ -126,6 +153,23 @@ const CALLS: readonly Call[] = [
     denial: 'not-found',
   },
   {
+    method: 'bureau.agents.definitions.addreference',
+    params: (hash) => ({
+      id: 'researcher',
+      expectedHash: hash,
+      name: 'guide.txt',
+      content: 'Shared guide',
+    }),
+    scope: 'write',
+    denial: 'not-found',
+  },
+  {
+    method: 'bureau.agents.definitions.rename',
+    params: (hash) => ({ id: 'researcher', to: 'renamed-researcher', expectedHash: hash }),
+    scope: 'write',
+    denial: 'not-found',
+  },
+  {
     method: 'bureau.agents.definitions.delete',
     params: (hash) => ({ id: 'researcher', expectedHash: hash }),
     scope: 'write',
@@ -147,8 +191,11 @@ describe('the owner predicate, with several principals', () => {
 
   for (const call of CALLS) {
     describe(call.method, () => {
+      const serveOperation =
+        call.method === 'bureau.agents.definitions.rename' ? serveWithExclusiveRename : serve;
+
       it('answers a caller who owns nothing and holds no scope as if no such agent existed, and changes nothing', async () => {
-        const served = await serve();
+        const served = await serveOperation();
         const hash = await seed(served);
         const before = await readFile(ownerPath(served), 'utf8');
         const response = await rpc(served.keyed, call.method, call.params(hash), 'alice-key');
@@ -171,7 +218,7 @@ describe('the owner predicate, with several principals', () => {
       });
 
       it(`is served to the operator scope for ${call.scope}, and not to the other scope`, async () => {
-        const served = await serve();
+        const served = await serveOperation();
         const hash = await seed(served);
         const allowedKey = call.scope === 'read' ? 'agents-reader-key' : 'agents-writer-key';
         const deniedKey = call.scope === 'read' ? 'agents-writer-key' : 'agents-reader-key';
@@ -187,7 +234,7 @@ describe('the owner predicate, with several principals', () => {
       });
 
       it('is served to the owner of the deployment’s agents with no scope at all', async () => {
-        const served = await serve();
+        const served = await serveOperation();
         const hash = await seed(served);
         const response = await callAs(served.owner, call.method, call.params(hash));
         expect(response.error).toBeUndefined();
@@ -195,7 +242,7 @@ describe('the owner predicate, with several principals', () => {
       });
 
       it('is served to an operator who holds every Bureau scope', async () => {
-        const served = await serve();
+        const served = await serveOperation();
         const hash = await seed(served);
         const response = await rpc(served.keyed, call.method, call.params(hash), 'operator-key');
         expect(response.error).toBeUndefined();
@@ -345,6 +392,7 @@ describe('results', () => {
       problem: { code: 'unknown-model' },
     });
     expect(listOf(all, 'agents')[0]).toMatchObject({ hash: null, problem: null });
+    expect(listOf(all, 'agents')[0]).not.toHaveProperty('visibility');
 
     const first = await callAs(served.owner, 'bureau.agents.definitions.list', { limit: 3 });
     expect(listOf(first, 'agents').length).toBe(3);
@@ -1028,6 +1076,7 @@ describe('bureau.agents.catalog', () => {
     return [
       {
         ...first,
+        modelClass: 'Balanced',
         pricing: {
           inputPerMillionTokens: 3,
           outputPerMillionTokens: 15,
@@ -1051,6 +1100,7 @@ describe('bureau.agents.catalog', () => {
     const held = served.bureau.models.catalog().descriptors;
     expect(held.some((row) => row.pricing !== undefined)).toBe(true);
     expect(held.some((row) => row.endpointAmbiguous === true)).toBe(true);
+    expect(held.some((row) => row.modelClass === 'Balanced')).toBe(true);
     expect(held.some((row) => row.lifecycle === 'retired')).toBe(true);
 
     const response = await rpc(served.keyed, 'bureau.agents.catalog', {}, 'agents-reader-key');
@@ -1060,6 +1110,7 @@ describe('bureau.agents.catalog', () => {
       entries.map((entry) => `${String(entry.provider)}/${String(entry.model)}`).toSorted();
     expect(pairs(models as never)).toEqual(pairs(held));
     expect(models.length).toBe(held.length);
+    expect(models).toContainEqual(expect.objectContaining({ modelClass: 'Balanced' }));
     for (const model of models) {
       expect(Object.hasOwn(model, 'pricing')).toBe(false);
       expect(Object.hasOwn(model, 'endpointAmbiguous')).toBe(false);

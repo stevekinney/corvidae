@@ -1,4 +1,5 @@
 export { default as ChatDateSeparator } from './chat-date-separator.svelte';
+export { default as ChatMessageAssets } from './chat-message-assets.svelte';
 export { default as ChatMessage } from './chat-message.svelte';
 export { default as ImageLightbox } from './image-lightbox.svelte';
 export { default as MessageAttachments } from './message-attachments.svelte';

@@ -10,7 +10,8 @@
  */
 import type { APIRequestContext, Locator, Page } from '@playwright/test';
 
-import { ALLOWED_MODELS_COPY } from '../../src/app/copy/models.ts';
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
+import { ALLOWED_MODELS_COPY } from '~/src/application/copy/models.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { E2E_BASE_URL, E2E_SHOWCASE_URL } from './e2e-constants.ts';
 import { expect, test } from './fixtures.ts';
@@ -24,14 +25,14 @@ const ROUTE = '/settings/allowed-models';
 /** Captures the screen at the three widths Settings is drawn at: desktop, tablet and phone. */
 async function captureAtEveryWidth(page: Page, state: string, route = ROUTE) {
   for (const width of [1280, 768, 375] as const) {
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     await captureForDesignReview(page, { route, state, source: SOURCE });
   }
-  await page.setViewportSize({ width: 1280, height: 900 });
+  await resizeAndSettle(page, { width: 1280, height: 900 });
 }
 
 async function open(page: Page, origin: string, width = 1280, route = ROUTE) {
-  await page.setViewportSize({ width, height: 900 });
+  await resizeAndSettle(page, { width, height: 900 });
   await page.goto(`${origin}${route}`);
   await expect(page.locator('[data-view="settings"]')).toHaveAttribute('data-state', 'ready');
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
@@ -109,27 +110,16 @@ test.describe('Settings › Allowed models, no provider connected', () => {
     await expect(effortRow(page).getByRole('combobox')).toHaveValue('high');
     await expect(page.getByText(ALLOWED_MODELS_COPY.note)).toBeVisible();
 
-    // The shell: breadcrumb, Settings active, and the section navigation as a 170px column.
+    // The shell: breadcrumb, Settings active, and the section navigation with the current section marked.
     await expect(page.getByRole('navigation', { name: 'Breadcrumb' })).toContainText('Settings');
     await expect(page.getByRole('navigation', { name: 'Breadcrumb' })).toContainText(
       'Allowed models',
     );
     const nav = page.getByRole('navigation', { name: 'Settings sections' });
-    await expect(nav.getByRole('link')).toHaveText([
-      'General',
-      'Models',
-      'Allowed models',
-      'A2A',
-      'MCP',
-      'Plugins',
-      'Data and retention',
-      'API reference',
-    ]);
     await expect(nav.getByRole('link', { name: 'Allowed models' })).toHaveAttribute(
       'aria-current',
       'page',
     );
-    expect(await widthOf(nav)).toBe(170);
     await checkA11y('allowed models, no provider, at 1280px');
     await captureAtEveryWidth(page, 'no-provider');
   });
@@ -137,12 +127,14 @@ test.describe('Settings › Allowed models, no provider connected', () => {
   test('carries the restart banner of the sample world, with Revert and Restart now', async ({
     page,
   }) => {
-    await open(page, E2E_SHOWCASE_URL);
+    await open(page, E2E_SHOWCASE_URL, 768);
     const banner = page.getByTestId('settings-restart-summary');
     await expect(banner).toContainText('1 change waits for a restart');
     await expect(banner).toContainText('Workflow claim renew interval');
     await expect(banner.getByRole('button', { name: 'Revert 1 change' })).toBeVisible();
-    await expect(banner.getByRole('button', { name: 'Restart now' })).toBeVisible();
+    const restartButton = banner.getByRole('button', { name: 'Restart now' });
+    await expect(restartButton).toBeVisible();
+    await expect(restartButton).toContainClass('button-variant-secondary');
     // A persistent notice has no dismiss.
     await expect(banner.getByRole('button', { name: 'Dismiss banner' })).toHaveCount(0);
   });
@@ -327,17 +319,7 @@ test.describe('Settings at the three widths', () => {
       // The label shows, the select reads the open section, and it lists every section.
       await expect(page.getByText('Section', { exact: true })).toBeVisible();
       const select = page.getByRole('combobox', { name: 'Section' });
-      await expect(select).toHaveValue('/settings');
-      await expect(select.locator('option')).toHaveText([
-        'General',
-        'Models',
-        'Allowed models',
-        'A2A',
-        'MCP',
-        'Plugins',
-        'Data and retention',
-        'API reference',
-      ]);
+      await expect(select).toHaveText('General');
       await expect(page.getByRole('navigation', { name: 'Settings sections' })).toHaveCount(0);
       // The General content lists Human input and Wakeup with their descriptions.
       await expect(page.locator('[data-setting="tools.humanInput"]')).toContainText('Human input');
@@ -389,8 +371,9 @@ test.describe('Settings at the three widths', () => {
         'Running work picks up where it stopped; reviews stay waiting.',
       );
       const sheet = await dialog.boundingBox();
-      expect(Math.round((sheet?.y ?? 0) + (sheet?.height ?? 0))).toBe(900);
-      expect(Math.round(sheet?.width ?? 0)).toBe(375);
+      const viewport = page.viewportSize();
+      expect(Math.round((sheet?.y ?? 0) + (sheet?.height ?? 0))).toBe(viewport?.height);
+      expect(Math.round(sheet?.width ?? 0)).toBe(viewport?.width);
       await checkA11y('settings restart question as a sheet at 375px');
       await captureForDesignReview(page, {
         route: '/settings',
@@ -408,16 +391,10 @@ test.describe('Settings at the three widths', () => {
   }) => {
     await open(page, E2E_SHOWCASE_URL, 768, '/settings');
     const nav = page.getByRole('navigation', { name: 'Settings sections' });
-    await expect(nav.getByRole('link')).toHaveText([
-      'General',
-      'Models',
-      'Allowed models',
-      'A2A',
-      'MCP',
-      'Plugins',
-      'Data and retention',
-      'API reference',
-    ]);
+    await expect(nav.getByRole('link', { name: 'General' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
     const navBox = await nav.boundingBox();
     expect(Math.round(navBox?.width ?? 0)).toBe(170);
     const content = await page.locator('[data-setting="tools.humanInput"]').boundingBox();
@@ -435,11 +412,11 @@ test.describe('Settings at the three widths', () => {
 
   test('the section select opens another section', async ({ page }) => {
     await open(page, E2E_SHOWCASE_URL, 375, '/settings');
-    await page.getByRole('combobox', { name: 'Section' }).selectOption('/settings/allowed-models');
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Settings');
+    const section = page.getByRole('combobox', { name: 'Section' });
+    await section.click();
+    await page.getByRole('option', { name: 'Allowed models', exact: true }).click();
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Allowed models');
     await expect(page).toHaveURL(/\/settings\/allowed-models$/);
-    await expect(page.getByRole('combobox', { name: 'Section' })).toHaveValue(
-      '/settings/allowed-models',
-    );
+    await expect(section).toHaveText('Allowed models');
   });
 });

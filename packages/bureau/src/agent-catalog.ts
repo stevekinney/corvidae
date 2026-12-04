@@ -26,6 +26,7 @@ import {
 import type { Tool } from 'armorer';
 
 import { AgentFileError, type AgentFileDefinitionInput } from './agent-file';
+import type { AgentIdRenameRecord } from './agent-id-rename-store';
 import { agentSkillNames } from './agent-skills';
 import { type AgentModels, describeAgentModels } from './agent-models';
 import { modelPolicyDenialOf, type BureauModelPolicyOptions } from './model-policy';
@@ -39,7 +40,11 @@ import type {
   AgentToolDescription,
   AgentUnavailability,
 } from './agent-file-catalog';
-import type { AgentFileWriter, AgentFileWriteResult } from './agent-file-writer';
+import type {
+  AgentFileWriter,
+  AgentFileWriteResult,
+  AgentReferenceDocument,
+} from './agent-file-writer';
 import { isOfferedCatalogRow } from './models/create-models';
 import type { AgentVersionRecord } from './agent-version-store';
 import type { AgentDefinitionPin } from './agent-definition-pin';
@@ -356,6 +361,21 @@ export interface BureauAgentCatalog<D extends AgentDefinitions> {
   update: AgentFileWriter['update'];
   /** Delete an agent file. */
   delete: AgentFileWriter['delete'];
+  /** Publish and retire the two conditional source steps of a saved-ID change. */
+  publishRenameTarget: AgentFileWriter['publishRenameTarget'];
+  retireRenameSource: AgentFileWriter['retireRenameSource'];
+  /** Whether this host owns the local admission recovery required to rename saved IDs. */
+  readonly supportsSavedAgentRename: boolean;
+  /** Change a saved file agent's durable identifier and its live references. */
+  rename(
+    from: string,
+    to: string,
+    options: {
+      readonly expectedHash: string;
+      readonly definition?: AgentFileDefinitionInput | undefined;
+      readonly referenceDocuments?: readonly AgentReferenceDocument[] | undefined;
+    },
+  ): Promise<AgentIdRenameRecord>;
   /**
    * COR-1873 — copy a plugin's read-only agent (`plugin:name`) into the owner's source as
    * `name.md`, with its tools unversioned. Fails with `AgentFileConflictError` when that file exists.
@@ -378,6 +398,8 @@ export interface BureauAgentCatalog<D extends AgentDefinitions> {
     id: string,
     options?: Parameters<AgentFileWriter['duplicate']>[1],
   ) => Promise<AgentDuplicateResult>;
+  /** Creates a text reference document beside a saved agent and adds it to its definition. */
+  addReference: AgentFileWriter['addReference'];
 }
 
 /** A behavior of a code agent that an agent file cannot state, so a copy of the agent loses it (COR-2231). */
@@ -407,6 +429,8 @@ export interface UnavailableCodeAgent {
   readonly plugin: string;
   /** The agent, read only for what it states about itself and never run. */
   readonly agent: AnyRunnableAgent;
+  /** `hidden` keeps this disabled plugin agent out of Chat's picker as it was while running. */
+  readonly visibility?: 'hidden' | undefined;
   /** Why it cannot run. */
   readonly unavailable: AgentUnavailability;
 }
@@ -444,6 +468,17 @@ export interface CreateAgentCatalogOptions {
   readonly selectorAvailable?: boolean;
   /** The agents loaded from `BureauOptions.agentSource` (COR-1524). */
   readonly files?: AgentFileCatalog | undefined;
+  readonly supportsSavedAgentRename?: boolean | undefined;
+  /** The Bureau-owned coordinator for a saved file-agent identifier change. */
+  readonly rename?:
+    | ((
+        from: string,
+        to: string,
+        expectedHash: string,
+        definition?: AgentFileDefinitionInput,
+        referenceDocuments?: readonly AgentReferenceDocument[],
+      ) => Promise<AgentIdRenameRecord>)
+    | undefined;
   /** Where file agents' run snapshots live. */
   readonly snapshots?: AgentSnapshotStore | undefined;
   /**
@@ -584,6 +619,7 @@ export function createAgentCatalog<D extends AgentDefinitions>(
     definitionRevision: readGenerationProfile(entry.agent).revision,
     plugin: entry.plugin,
     unavailable: entry.unavailable,
+    ...(entry.visibility === 'hidden' ? { visibility: 'hidden' as const } : {}),
   });
   /** A plugin's code agent (`plugin:name`), running or disabled, which `duplicate` copies from. */
   const pluginCodeAgent = (id: string): AnyRunnableAgent | undefined => {
@@ -865,7 +901,29 @@ export function createAgentCatalog<D extends AgentDefinitions>(
       requireFiles().create(id, definition, writeOptions),
     update: async (id, definition, writeOptions) =>
       requireFiles().update(id, definition, writeOptions),
+    addReference: async (id, name, content, writeOptions) =>
+      requireFiles().addReference(id, name, content, writeOptions),
     delete: async (id, writeOptions) => requireFiles().delete(id, writeOptions),
+    publishRenameTarget: async (from, to, renameOptions) =>
+      requireFiles().publishRenameTarget(from, to, renameOptions),
+    retireRenameSource: async (id, renameOptions) =>
+      requireFiles().retireRenameSource(id, renameOptions),
+    supportsSavedAgentRename: files !== undefined && options?.supportsSavedAgentRename === true,
+    rename: async (from, to, renameOptions) => {
+      const rename = options?.rename;
+      if (rename === undefined)
+        throw new AgentFileError(
+          'agent-directory-not-configured',
+          'This Bureau has no saved-agent identifier change coordinator.',
+        );
+      return rename(
+        from,
+        to,
+        renameOptions.expectedHash,
+        renameOptions.definition,
+        renameOptions.referenceDocuments,
+      );
+    },
     duplicate: async (id, writeOptions) => {
       const agent = pluginCodeAgent(id);
       if (agent === undefined) {

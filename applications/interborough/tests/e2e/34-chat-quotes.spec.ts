@@ -7,13 +7,15 @@
  */
 import type { Page } from '@playwright/test';
 
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
+import { assertedViewports } from './asserted-widths.ts';
 import { newThreadId, runToEnd } from './chat-support.ts';
 import { expect, test } from './fixtures.ts';
 
-const VIEWPORTS = [
+const VIEWPORTS = assertedViewports([
   { width: 375, height: 812 },
   { width: 1280, height: 800 },
-] as const;
+] as const);
 
 const FIRST_QUESTION = 'The first item is alpha.';
 const SECOND_QUESTION = 'The second item is bravo.';
@@ -59,7 +61,7 @@ for (const viewport of VIEWPORTS) {
     request,
     checkA11y,
   }) => {
-    await page.setViewportSize(viewport);
+    await resizeAndSettle(page, viewport);
     const threadId = newThreadId('quote');
     await runToEnd(request, 'demo:echo', threadId, FIRST_QUESTION);
     await runToEnd(request, 'demo:echo', threadId, SECOND_QUESTION);

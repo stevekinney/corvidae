@@ -934,11 +934,15 @@ describe('ChatAdapter — command equivalence', () => {
     const api = instance as unknown as ChatImperative;
 
     try {
-      expect(container.querySelector('#message-message-59')).toBeNull();
+      expect(
+        container.querySelector('.chat-navigation-row[data-message-id="message-59"]'),
+      ).toBeNull();
 
       api.beginStreaming('message-59');
       flushSync();
-      expect(container.querySelector('#message-message-59')).not.toBeNull();
+      expect(
+        container.querySelector('.chat-navigation-row[data-message-id="message-59"]'),
+      ).not.toBeNull();
 
       api.pushToken('offscreen stream');
       for (const frame of frames.splice(0)) frame(performance.now());
@@ -1796,7 +1800,7 @@ describe('ChatAdapter — subscribe lifecycle', () => {
 
       // The streamed tokens were accumulated and flushed into the message body —
       // proving onStreamBegin/onTokenPush actually drive the imperative buffer.
-      const streamed = container.querySelector('#message-a1');
+      const streamed = container.querySelector('.chat-navigation-row[data-message-id="a1"]');
       expect(streamed?.textContent).toContain('Hello');
 
       // onStreamEnd clears the buffer; the message keeps its own (empty) content.

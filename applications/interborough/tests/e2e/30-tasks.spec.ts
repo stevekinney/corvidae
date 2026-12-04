@@ -9,13 +9,15 @@
  */
 import type { BrowserContext, Page } from '@playwright/test';
 
-import { TASK_COPY } from '../../src/app/copy/tasks.ts';
-import { taskCursorKey } from '../../src/routes/workflows/runs/task-follower.svelte.ts';
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
+import { TASK_COPY } from '~/src/application/copy/tasks.ts';
+import { taskCursorKey } from '~/src/routes/workflows/runs/task-follower.svelte.ts';
+import { assertedWidths } from './asserted-widths.ts';
 import { expectWaiting, newThreadId, releaseBarrier, runToEnd, startRun } from './chat-support.ts';
-import { expect, goOffline, test, type PageErrorLog } from './fixtures.ts';
+import { expect, goOffline, loggedFailedResponse, test, type PageErrorLog } from './fixtures.ts';
 import { bureauCall, expectEngineMissesForRuns, taskOfSession } from './task-support.ts';
 
-const WIDTHS = [375, 1280] as const;
+const WIDTHS = assertedWidths([375, 1280] as const);
 const ASSISTANT_REPLY = 'Hello from the assistant.';
 const HUMAN_INPUT_THANKS = 'Thanks, the release will go to the environment you named.';
 
@@ -168,6 +170,7 @@ test.describe('the runs of a chat', () => {
   test('narrow by what started them, and the retired Tasks addresses are not routes', async ({
     page,
     request,
+    pageErrors,
   }) => {
     const threadId = newThreadId('runs-list');
     await runToEnd(request, 'demo:assistant', threadId, 'Say hello');
@@ -178,10 +181,17 @@ test.describe('the runs of a chat', () => {
     await expect(page.locator('[data-run^="goal-"]')).toHaveCount(0);
 
     // Pre-release, an old address has no redirect: `/tasks` is no route, and the outlet says so.
-    await page.goto('/tasks');
+    pageErrors.expect({
+      pattern: loggedFailedResponse(404, /\/tasks(?:\/[^/:]+)?(?=$|:\d+\))/),
+      reason: 'The two retired document addresses each return a native not-found response.',
+      count: 2,
+    });
+    const retiredList = await page.goto('/tasks');
+    expect(retiredList?.status()).toBe(404);
     await expect(page).toHaveURL(/\/tasks$/);
     await expect(page.locator('[data-run]')).toHaveCount(0);
-    await page.goto(`/tasks/${task.id}`);
+    const retiredDetail = await page.goto(`/tasks/${task.id}`);
+    expect(retiredDetail?.status()).toBe(404);
     await expect(page).toHaveURL(new RegExp(`/tasks/${task.id}$`));
     await expect(page.locator('[data-run]')).toHaveCount(0);
     await expect(
@@ -366,7 +376,7 @@ for (const width of WIDTHS) {
     request,
     checkA11y,
   }) => {
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     const threadId = newThreadId('tasks-width');
     await runToEnd(request, 'demo:request-human-input', threadId, 'Release it');
     const task = await taskOfSession(request, threadId);

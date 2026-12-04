@@ -8,11 +8,11 @@ import { afterEach, describe, expect, spyOn, test } from 'bun:test';
 
 import { quietFor } from '@lostgradient/testing/wait-until';
 
-import { toolApprovalFixture } from '../../lib/bureau-fixtures.test-support.ts';
+import { toolApprovalFixture } from '~/src/lib/bureau-fixtures.test-support.ts';
+import QueryPage from '~/src/lib/query-page.test-harness.svelte';
+import { bureau, CONTEXT, landAt, loadedComposer } from '~/src/lib/route-component.test-support.ts';
 import ChatConversation from './chat-conversation.svelte';
 import ChatPage from './chat-page.test-harness.svelte';
-import { bureau, CONTEXT, landAt, loadedComposer } from './pages.test-support.ts';
-import QueryPage from './query-page.test-harness.svelte';
 
 let restore: (() => void) | undefined;
 afterEach(() => {
@@ -118,7 +118,9 @@ describe('a chat that opens on an approval', () => {
     expect(document.activeElement).toBe(search);
     releaseAttach(sse(PARKED));
 
-    await waitFor(() => expect(container.querySelector('[data-approval-decision]')).not.toBeNull());
+    await waitFor(() =>
+      expect(container.querySelector('[data-chat-approval-open]')).not.toBeNull(),
+    );
     expect(document.activeElement).toBe(search);
   });
 
@@ -144,7 +146,7 @@ describe('a chat that opens on an approval', () => {
       releaseAttach(sse(PARKED));
 
       const approval = await waitFor(() => {
-        const found = container.querySelector<HTMLElement>('[data-approval-decision]');
+        const found = container.querySelector<HTMLElement>('[data-chat-approval-open]');
         if (found === null) throw new Error('The approval did not render.');
         if (document.activeElement !== found) throw new Error('The approval has not taken focus.');
         return found;
@@ -170,7 +172,7 @@ describe('a chat that opens on an approval', () => {
     // The row is drawn again when the joined run's state arrives, so the focus is read on the row
     // that is on the page once it settles, not on the first one drawn.
     const row = await waitFor(() => {
-      const found = container.querySelector<HTMLElement>('[data-approval-decision]');
+      const found = container.querySelector<HTMLElement>('[data-chat-approval-open]');
       if (found === null) throw new Error('The approval did not render.');
       if (document.activeElement !== found) throw new Error('The approval has not taken focus.');
       return found;
@@ -196,7 +198,7 @@ describe('a chat that opens on an approval', () => {
     const { container } = mount();
 
     await waitFor(() => {
-      const found = container.querySelector<HTMLElement>('[data-approval-decision]');
+      const found = container.querySelector<HTMLElement>('[data-chat-approval-open]');
       if (found === null || document.activeElement !== found) throw new Error('Not focused yet.');
     });
     // Chat parks focus on its transcript when the row that held it is removed.
@@ -205,7 +207,7 @@ describe('a chat that opens on an approval', () => {
     expect(document.activeElement).toBe(transcript);
 
     await waitFor(() => {
-      const found = container.querySelector<HTMLElement>('[data-approval-decision]');
+      const found = container.querySelector<HTMLElement>('[data-chat-approval-open]');
       if (found === null || document.activeElement !== found) {
         throw new Error('The approval has not taken focus back from the transcript.');
       }
@@ -218,7 +220,7 @@ describe('a chat that opens on an approval', () => {
     const { container } = mount();
 
     await waitFor(() => {
-      const found = container.querySelector<HTMLElement>('[data-approval-decision]');
+      const found = container.querySelector<HTMLElement>('[data-chat-approval-open]');
       if (found === null || document.activeElement !== found) throw new Error('Not focused yet.');
     });
     const box = container.querySelector<HTMLTextAreaElement>('textarea')!;
@@ -233,7 +235,7 @@ describe('a chat that opens on an approval', () => {
     const { container } = mount();
 
     const row = await waitFor(() => {
-      const found = container.querySelector<HTMLElement>('[data-approval-decision]');
+      const found = container.querySelector<HTMLElement>('[data-chat-approval-open]');
       if (found === null) throw new Error('The approval did not render.');
       return found;
     });
@@ -250,8 +252,8 @@ describe('a chat that opens on an approval', () => {
 
     await findByRole('heading', { level: 1 });
     await waitFor(() => expect(container.querySelector('textarea')).not.toBeNull());
-    expect(container.querySelector('[data-approval-decision]')).toBeNull();
-    expect(document.activeElement?.hasAttribute('data-approval-decision')).toBe(false);
+    expect(container.querySelector('[data-chat-approval-open]')).toBeNull();
+    expect(document.activeElement?.hasAttribute('data-chat-approval-open')).toBe(false);
   });
 
   test('never takes focus for an approval that arrives while the person is in the conversation', async () => {
@@ -296,7 +298,7 @@ describe('a chat that opens on an approval', () => {
     await fireEvent.input(box, { target: { value: 'Refund it' } });
     await fireEvent.keyDown(box, { key: 'Enter' });
     const row = await waitFor(() => {
-      const found = container.querySelector<HTMLElement>('[data-approval-decision]');
+      const found = container.querySelector<HTMLElement>('[data-chat-approval-open]');
       if (found === null) throw new Error('The approval did not render.');
       return found;
     });

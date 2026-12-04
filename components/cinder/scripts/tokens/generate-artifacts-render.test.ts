@@ -8,7 +8,7 @@
  * None of these fixtures touch the real corpus under `src/tokens/`, so a fix
  * here can never change what `tokens:generate` emits for the committed
  * files (documentation/tokens.md's real $description text has no newline in it --
- * see `completeness.test.ts`'s sibling `registry.test.ts`/`generate.test.ts`
+ * see `completeness.slow.test.ts`'s sibling `registry.test.ts`/`generate.test.ts`
  * files for the equivalent "this fixture is synthetic" note).
  */
 

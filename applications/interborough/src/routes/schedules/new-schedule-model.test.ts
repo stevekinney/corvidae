@@ -5,9 +5,9 @@
  */
 import { describe, expect, test } from 'bun:test';
 
-import { SCHEDULE_COPY } from '../../app/copy/schedules.ts';
-import { AGENT_RUN_TYPE } from '../../lib/schedule-kinds.ts';
-import type { CatalogRow } from '../../lib/workflow-catalog.ts';
+import { SCHEDULE_COPY } from '~/src/application/copy/schedules.ts';
+import { AGENT_RUN_TYPE } from '~/src/lib/schedule-kinds.ts';
+import type { CatalogRow } from '~/src/lib/workflow-catalog.ts';
 import {
   agentScheduleInput,
   defaultNameOf,
@@ -195,9 +195,20 @@ describe('the name a schedule starts with', () => {
   test('is the workflow’s name, the agent’s for a chat, and nothing before a workflow is chosen', () => {
     expect(defaultNameOf(emptyDraft(), '')).toBe('');
     expect(defaultNameOf(chatDraft(), 'Chat with an agent')).toBe('Assistant');
-    expect(defaultNameOf({ workflowType: 'release-notes', agentName: '' }, 'Release notes')).toBe(
+    expect(defaultNameOf({ ...emptyDraft(), workflowType: 'release-notes' }, 'Release notes')).toBe(
       'Release notes',
     );
+  });
+
+  test('adds the chosen interval to a workflow name and keeps the agent name for chat', () => {
+    const cadence = {
+      every: { count: 2, unit: 'hours' as const },
+      timeZone: 'UTC',
+    };
+    expect(
+      defaultNameOf({ ...emptyDraft(), workflowType: 'release-notes', cadence }, 'Release notes'),
+    ).toBe('Release notes every 2 hours');
+    expect(defaultNameOf(chatDraft({ cadence }), 'Chat with an agent')).toBe('Assistant');
   });
 });
 

@@ -57,9 +57,11 @@ jobs:
             test "$GITHUB_REF_PROTECTED" = true
             test "$source_sha" = "$GITHUB_SHA"
           fi
-          printf 'source_sha=%s\n' "$source_sha" >> "$GITHUB_OUTPUT"
-          printf 'version=%s\n' "$VERSION" >> "$GITHUB_OUTPUT"
-          printf 'tag=v%s\n' "$VERSION" >> "$GITHUB_OUTPUT"
+          {
+            printf 'source_sha=%s\n' "$source_sha"
+            printf 'version=%s\n' "$VERSION"
+            printf 'tag=v%s\n' "$VERSION"
+          } >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ steps.release-inputs.outputs.source_sha }}
@@ -106,14 +108,23 @@ jobs:
           path: ${{ runner.temp }}/interborough-evidence
           if-no-files-found: ignore
 
+  visual-nightly-release-evidence:
+    name: Visual nightly release evidence
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.publish && github.ref == 'refs/heads/main' && github.ref_protected }}
+    permissions:
+      contents: read
+      actions: read
+    uses: ./.github/workflows/visual-nightly-release.yml
+
   release:
     name: Publish tested GitHub Release assets
     if: ${{ github.event_name == 'workflow_dispatch' && inputs.publish && github.ref == 'refs/heads/main' && github.ref_protected }}
-    needs: package
+    needs: [package, visual-nightly-release-evidence]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
       contents: write
+      actions: read
     env:
       GH_TOKEN: ${{ github.token }}
       SOURCE_SHA: ${{ needs.package.outputs.source_sha }}
@@ -130,6 +141,28 @@ jobs:
         run: |
           cd "$RUNNER_TEMP/interborough-release"
           shasum -a 256 -c "interborough-$VERSION-darwin-arm64.tar.gz.sha256"
+      # Nothing releases on a red nightly (owner decision, 2026-11-29). Checked here, after packaging
+      # and any environment approval and right before the irreversible step, so a nightly that turns
+      # red while this run waits still stops it. `nightly.ts` needs no installed dependencies.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: nightly-gate
+          sparse-checkout: |
+            package.json
+            scripts
+            testing/browser-fixtures/scripts
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: nightly-gate/package.json
+      - name: Recheck visual nightly release evidence
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bun nightly-gate/scripts/chef/visual-nightly-release.ts "$GITHUB_REPOSITORY" "$GITHUB_SHA"
+      - name: Refuse to publish while the newest nightly is red
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bun nightly-gate/scripts/chef/nightly.ts gate --repository "$GITHUB_REPOSITORY"
       - name: Pin the release tag to the tested source
         run: |
           if ! tag_source="$(gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" \

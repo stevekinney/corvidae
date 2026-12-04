@@ -15,10 +15,10 @@
  * while it is on. Only a node nothing else reads (an array or a bare `null`) falls to the JSON
  * editor, which can edit any value.
  */
-import { A2A_COPY } from '../../app/copy/a2a.ts';
-import { COST_COPY } from '../../app/copy/cost.ts';
-import { DATA_RETENTION_COPY } from '../../app/copy/settings.ts';
-import type { SchemaNode } from '../../lib/bureau-settings.ts';
+import { A2A_COPY } from '~/src/application/copy/a2a.ts';
+import { COST_COPY } from '~/src/application/copy/cost.ts';
+import { DATA_RETENTION_COPY } from '~/src/application/copy/settings.ts';
+import type { SchemaNode } from '~/src/lib/bureau-settings.ts';
 
 /**
  * What a select of rows offers: the agent catalog's models, the rows that can answer decisions (the
@@ -110,6 +110,22 @@ function unionControl(branches: readonly SchemaNode[]): Control {
     if (branches.some((branch) => typeof branch.const === 'string')) return { kind: 'form' };
   }
   return { kind: 'json' };
+}
+
+/**
+ * The words a setting that is one of a few words or an object (`retention.checkpoints`: `keep-all`
+ * or `{ keepLast }`) is chosen between, or `undefined` for any other node. The row draws the choice
+ * in its own control column, and the form below it draws the object's fields.
+ */
+export function wordOrObjectOf(node: SchemaNode): string | undefined {
+  const branches = node.anyOf;
+  if (branches?.length !== 2) return undefined;
+  const objects = branches.filter(isObjectNode);
+  const words = branches.filter((branch) => typeof branch.const === 'string');
+  const [word] = words;
+  return objects.length === 1 && words.length === 1 && typeof word?.const === 'string'
+    ? word.const
+    : undefined;
 }
 
 /** The control of the setting `key`, whose schema node is `node`. */
@@ -327,9 +343,4 @@ export function optionLabel(value: string): string {
       .toLowerCase()
       .trim(),
   );
-}
-
-/** Whether a property of an object-valued setting is a duration, which every setting takes in milliseconds. */
-export function isDuration(name: string): boolean {
-  return name === 'olderThan' || name.endsWith('Milliseconds');
 }

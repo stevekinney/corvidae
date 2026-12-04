@@ -8,7 +8,7 @@ import { fireEvent, render } from '@testing-library/svelte';
 import { beforeEach, describe, expect, test } from 'bun:test';
 import { Window } from 'happy-dom';
 
-import { router } from '../../lib/router.svelte.ts';
+import { router } from '~/src/lib/router.svelte.ts';
 import SettingsSectionNav from './settings-section-nav.svelte';
 import { SETTINGS_SECTIONS } from './settings-sections.ts';
 
@@ -31,6 +31,8 @@ describe('the section navigation', () => {
       'Allowed models',
       'A2A',
       'MCP',
+      'API keys',
+      'Connected apps',
       'Plugins',
       'Data and retention',
       'API reference',
@@ -44,6 +46,8 @@ describe('the section navigation', () => {
       '/settings/allowed-models',
       '/settings/a2a',
       '/settings/mcp',
+      '/settings/api-keys',
+      '/settings/connected-apps',
       '/settings/plugins',
       '/settings/data-and-retention',
       '/settings/api-reference',
@@ -62,23 +66,38 @@ describe('the section navigation', () => {
     try {
       const { getByRole, queryByRole } = render(SettingsSectionNav);
       expect(queryByRole('navigation')).toBeNull();
-      const select = getByRole('combobox', { name: 'Section' }) as HTMLSelectElement;
+      const select = getByRole('combobox', { name: 'Section' });
       // The label shows above the select (boards ResponsiveAndDark, "Phone", rows 06s and 06t).
       const label = document.querySelector<HTMLElement>('label[for="weft-settings-section"]');
       expect(label?.textContent?.trim()).toBe('Section');
       expect(label?.className).not.toContain('visually-hidden');
-      expect(select.value).toBe('/settings/data-and-retention');
-      expect([...select.options].map((option) => option.textContent?.trim())).toEqual([
+      expect(select.textContent?.trim()).toBe('Data and retention');
+      await fireEvent.click(select);
+      // Happy DOM does not position the portal. Chromium verifies that it becomes accessible.
+      expect(select.getAttribute('aria-expanded')).toBe('true');
+      const listbox = getByRole('listbox', { hidden: true });
+      expect(select.getAttribute('aria-controls')).toBe(listbox.id);
+      const ownedIds = listbox.getAttribute('aria-owns')?.trim().split(/\s+/) ?? [];
+      const options = ownedIds.map((id) => {
+        const option = document.getElementById(id);
+        if (option?.getAttribute('role') !== 'option') throw new Error(`Expected option ${id}`);
+        return option;
+      });
+      expect(options.map((option) => option.textContent?.trim())).toEqual([
         'General',
         'Models',
         'Allowed models',
         'A2A',
         'MCP',
+        'API keys',
+        'Connected apps',
         'Plugins',
         'Data and retention',
         'API reference',
       ]);
-      await fireEvent.change(select, { target: { value: '/settings/a2a' } });
+      const a2aOption = options.find((option) => option.textContent?.trim() === 'A2A');
+      if (!a2aOption) throw new Error('Expected the A2A option');
+      await fireEvent.click(a2aOption);
       expect(router.pathname).toBe('/settings/a2a');
     } finally {
       window.happyDOM.setViewport({ width: 1024, height: 768 });

@@ -43,20 +43,20 @@
   import { createQuery } from '@tanstack/svelte-query';
   import { tick, untrack, type Snippet } from 'svelte';
 
-  import { WORKFLOW_COPY } from '../../app/copy/workflows.ts';
-  import { agentLabel } from '../../lib/agent-label.ts';
-  import { readScheduleAttention } from '../../lib/bureau-attention.ts';
-  import { listAgents } from '../../lib/bureau-client.ts';
-  import { listContributedKinds } from '../../lib/bureau-plugin-kinds.ts';
-  import { readWorkflowCatalog, type WorkflowCatalog } from '../../lib/bureau-workflow-catalog.ts';
-  import ContributedConfigurationForm from '../../lib/contributed-configuration-form.svelte';
-  import { phoneViewport } from '../../lib/phone-viewport.svelte.ts';
-  import { queryKeys } from '../../lib/query.ts';
-  import { router } from '../../lib/router.svelte.ts';
-  import { workflowTypePath } from '../../lib/workflow-type-paths.ts';
-  import { browserTimeZone } from '../schedules/cadence.ts';
-  import { loadModelAgents } from '../schedules/schedule-row-context.ts';
-  import ScheduleWhen from '../schedules/schedule-when.svelte';
+  import { WORKFLOW_COPY } from '~/src/application/copy/workflows.ts';
+  import { agentLabel } from '~/src/lib/agent-label.ts';
+  import { readScheduleAttention } from '~/src/lib/bureau-attention.ts';
+  import { listAgents } from '~/src/lib/bureau-client.ts';
+  import { listContributedKinds } from '~/src/lib/bureau-plugin-kinds.ts';
+  import { readWorkflowCatalog, type WorkflowCatalog } from '~/src/lib/bureau-workflow-catalog.ts';
+  import ContributedConfigurationForm from '~/src/lib/contributed-configuration-form.svelte';
+  import { phoneViewport } from '~/src/lib/phone-viewport.svelte.ts';
+  import { queryKeys } from '~/src/lib/query.ts';
+  import { router } from '~/src/lib/router.svelte.ts';
+  import { workflowTypePath } from '~/src/lib/workflow-type-paths.ts';
+  import { browserTimeZone } from '~/src/routes/schedules/cadence.ts';
+  import { loadModelAgents } from '~/src/routes/schedules/schedule-row-context.ts';
+  import ScheduleWhen from '~/src/routes/schedules/schedule-when.svelte';
   import { ROOT_ADDRESS } from './workflow-builder-addresses.ts';
   import {
     provideBuilderHost,
@@ -614,21 +614,12 @@
     write(setSchema(text, key, record));
     return next;
   }
-
-  /** Follows a link inside the page without reloading it. */
-  function go(event: MouseEvent, path: string): void {
-    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) {
-      return;
-    }
-    event.preventDefault();
-    router.navigate(path);
-  }
 </script>
 
 {#snippet schemaSection(key: SchemaKey, heading: string, description: string, empty: string)}
   {@const schema = schemaFor(key)}
-  <!-- One column, the fields table alone: Field, Type, Description, Required and each row's
-       actions in the section's full width, with no editor chrome around them (row 65s). -->
+  {@const schemaViews = mode === 'create' && !readOnly}
+  <!-- New workflow offers both schema views (row 64p). Edit keeps the fields table alone (row 65s). -->
   <FormSection {heading} {description} columns={1}>
     {#if schema.kind === 'unreadable'}
       <p class="weft-workflow-builder__note">{copy.schemaUnreadable}</p>
@@ -652,7 +643,8 @@
     {:else}
       <JsonSchemaEditor
         id={`workflow-builder-${key}`}
-        variant="fields"
+        {...schemaViews ? { label: heading } : {}}
+        variant={schemaViews ? 'fields-with-json' : 'fields'}
         schema={shownSchema(schema)}
         readonly={locked}
         onValueChangeRequest={(event) => changeSchema(key, event.schema)}
@@ -766,9 +758,7 @@
                 role="alert"
                 data-testid="workflow-builder-id-taken"
               >
-                {idProblem.message.slice(0, at)}<a
-                  href={router.href(takenPath)}
-                  onclick={(event) => go(event, takenPath)}>{takenLink}</a
+                {idProblem.message.slice(0, at)}<a href={router.href(takenPath)}>{takenLink}</a
                 >{idProblem.message.slice(at + takenLink.length)}
               </p>
             {/if}

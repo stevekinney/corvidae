@@ -10,13 +10,13 @@
  */
 import { createMutation, useQueryClient } from '@tanstack/svelte-query';
 
-import { SCHEDULE_COPY } from '../../app/copy/schedules.ts';
-import { showFault } from '../../app/toast-host.svelte';
-import { agentFaultOf } from '../../lib/agent-definitions.ts';
-import type { RunNowOutcome } from '../../lib/bureau-schedules.ts';
-import { getClient } from '../../lib/client.ts';
-import { faultTreatment } from '../../lib/faults.ts';
-import { isApplyFailure } from '../../lib/workflow-files.ts';
+import { SCHEDULE_COPY } from '~/src/application/copy/schedules.ts';
+import { showFault } from '~/src/application/toast-host.svelte';
+import { agentFaultOf } from '~/src/lib/agent-definitions.ts';
+import type { RunNowOutcome } from '~/src/lib/bureau-schedules.ts';
+import { getClient } from '~/src/lib/client.ts';
+import { faultTreatment } from '~/src/lib/faults.ts';
+import { isApplyFailure } from '~/src/lib/workflow-files.ts';
 import {
   cancelTarget,
   pauseTarget,

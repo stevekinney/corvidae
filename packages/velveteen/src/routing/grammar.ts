@@ -2,16 +2,24 @@ import type { RouteParam } from "./manifest-types.ts";
 
 /** A route diagnostic identifies the physical source and the offending path segment. */
 export class RouteDiagnostic extends Error {
+  readonly sourcePath: string;
+  readonly routeId: string;
+  readonly segment: string;
+  readonly segmentIndex: number;
   constructor(
-    readonly sourcePath: string,
-    readonly routeId: string,
-    readonly segment: string,
-    readonly segmentIndex: number,
+    sourcePath: string,
+    routeId: string,
+    segment: string,
+    segmentIndex: number,
     message: string,
   ) {
     super(
       `${sourcePath}: route ${routeId}, segment ${segmentIndex + 1} (${segment}): ${message}`,
     );
+    this.sourcePath = sourcePath;
+    this.routeId = routeId;
+    this.segment = segment;
+    this.segmentIndex = segmentIndex;
     this.name = "RouteDiagnostic";
   }
 }
@@ -86,7 +94,12 @@ export function parseRoute(
       const rest = !!full[3];
       if (optional && previousRest)
         fail("Optional parameter cannot immediately follow a rest parameter");
-      add(full[1] || full[3], optional, rest, full[2] || full[4], true);
+      const fullName = full[1] || full[3];
+      if (fullName === undefined) {
+        fail("Invalid or unsupported parameter syntax");
+        continue;
+      }
+      add(fullName, optional, rest, full[2] || full[4], true);
       sources.push(
         optional ? "(?:/([^/]+))?" : rest ? "(?:/([^]*))?" : "(?:/([^/]+?))",
       );
@@ -103,9 +116,18 @@ export function parseRoute(
       source += escape(literal);
       cursor = token.index + token[0].length;
 
-      const sequence = escapeSequence.exec(token[1]);
+      const tokenBody = token[1];
+      if (tokenBody === undefined) {
+        fail("Invalid or unsupported parameter syntax");
+        continue;
+      }
+      const sequence = escapeSequence.exec(tokenBody);
       if (sequence) {
         const [, type, code] = sequence;
+        if (code === undefined) {
+          fail("Invalid route escape sequence");
+          continue;
+        }
         const valid =
           type === "x"
             ? /^[0-9a-f]{2}$/.test(code)
@@ -117,7 +139,7 @@ export function parseRoute(
         continue;
       }
 
-      const parameter = /^(\.\.\.)?([\w-]+)(?:=([\w-]+))?$/.exec(token[1]);
+      const parameter = /^(\.\.\.)?([\w-]+)(?:=([\w-]+))?$/.exec(tokenBody);
       if (!parameter) {
         fail("Invalid or unsupported parameter syntax");
         continue;
@@ -125,6 +147,10 @@ export function parseRoute(
       if (previousParameter && !literal)
         fail("Adjacent parameters require a static separator");
       const [, restMarker, name, matcher] = parameter;
+      if (name === undefined) {
+        fail("Invalid or unsupported parameter syntax");
+        continue;
+      }
       const rest = !!restMarker;
       source += rest ? "([^]*?)" : "([^/]+?)";
       add(name, false, rest, matcher, rest && token.index === 0);

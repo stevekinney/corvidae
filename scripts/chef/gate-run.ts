@@ -25,12 +25,15 @@
 // and a commit with no `(#123)` suffix is named by its short hash.
 //
 // `control` runs a command alternately in a candidate and a base tree and compares how often each
-// fails, which tells a shared or pre-existing failure from one the candidate introduced.
+// fails, which tells a shared or pre-existing failure from one the candidate introduced. Each row
+// names the failing tests it saw (Bun `(fail)` lines and Playwright failure headings, at most ten).
+// Keep its `--json` result in a file (`... --json > <file>`): `delivery-request.ts prepare
+// --shared-failure "<job>=<file>"` reads it as the evidence that the base fails the same way.
 //
 // When many unrelated tests time out together (`read` counts the timeouts and, from
 // `starvedTimeoutCount` of them, says so), the host was starved, not the change broken: rerun only
 // the failed tests, alone at low workers (`--workers=1`, or one file at a time), once the host is
-// quiet (`bun scripts/bun-test-pool.ts status` shows its memory). A pass there is decisive; a
+// quiet. A pass there is decisive; a
 // second full run or `control` repeats the starvation and proves nothing (COR-2404).
 //
 // Exit codes: `read` 0 only when the log holds exit code 0; `triage` 1 when any failed task maps
@@ -52,7 +55,11 @@ import {
 
 export { UsageError };
 
-const failedTestLimit = 10;
+/** How many failing test names `read` and each `control` row keep. */
+export const failedTestLimit = 10;
+
+/** A Playwright failure heading, `  1) [chromium] › tests/e2e/x.spec.ts:69:3 › title`. */
+const playwrightFailure = /^\s*\d+\) \[[\w-]+\] › (.+?)\s*$/;
 
 /** `clean` is `undefined` when the status could not be read: unknown is never clean. */
 export interface TreeState {
@@ -143,6 +150,8 @@ export function readGateLog(text: string): GateLogSummary {
         .trim();
       if (name !== '') failedTests.push(name);
     }
+    const playwright = playwrightFailure.exec(line)?.[1];
+    if (playwright !== undefined) failedTests.push(playwright);
     if (line.includes('over budget')) overBudget += 1;
     if (timeoutPattern.test(line)) timedOut += 1;
   }
@@ -204,7 +213,7 @@ export function renderGateSummary(summary: GateLogSummary): string {
   }
   if (summary.timedOut >= starvedTimeoutCount) {
     lines.push(
-      `timeouts: ${summary.timedOut}; if the tests are unrelated, the host was starved: rerun only the failed tests, alone at low workers on a quiet host (\`bun scripts/bun-test-pool.ts status\` shows its memory), not a second full run or \`control\`; a pass there is decisive`,
+      `timeouts: ${summary.timedOut}; if the tests are unrelated, the host was starved: rerun only the failed tests, alone at low workers on a quiet host, not a second full run or \`control\`; a pass there is decisive`,
     );
   }
   lines.push(`over budget: ${summary.overBudget}`);
@@ -267,7 +276,7 @@ export function workspaceDirectories(repository: string): Map<string, string> {
         .filter((entry) => entry.isDirectory())
         .map((entry) => `${parent}/${entry.name}`);
     }),
-    'scripts/browser-fixtures',
+    'testing/browser-fixtures',
   ];
   const byName = new Map<string, string>();
   for (const directory of directories.toSorted()) {

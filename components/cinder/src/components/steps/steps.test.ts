@@ -23,6 +23,22 @@ const defaultSteps = [
 ];
 
 describe('Steps', () => {
+  test.each([undefined, 'Could not confirm'])(
+    'prefixes the unknown step with visually hidden text (unknownLabel: %s)',
+    (unknownLabel) => {
+      const { container } = render(Steps, {
+        steps: [{ id: 'update', label: 'Apply update', state: 'unknown', href: '#update' }],
+        variant: 'status',
+        ...(unknownLabel === undefined ? {} : { unknownLabel }),
+      });
+      const prefix = unknownLabel ?? 'Outcome unknown';
+      const body = container.querySelector('.cinder-steps__body');
+      expect(body?.querySelector('.cinder-steps__sr-only')?.textContent).toBe(prefix);
+      expect(body?.textContent?.replace(/\s+/g, ' ').trim()).toBe(`${prefix} Apply update`);
+      expect(container.querySelector('[aria-current]')).toBeNull();
+    },
+  );
+
   test('browser/Svelte export renders completed, current, and upcoming items without SVG initialization errors', () => {
     const { container } = render(ExportedSteps, {
       steps: [
@@ -489,8 +505,8 @@ describe('Steps — horizontal layout geometry (CSS contract)', () => {
     );
     expect(body).toMatch(/position:\s*absolute;/);
     // Starts at this marker's center (50%) and runs one full item-width to the
-    // next center (100%). Logical inset keeps it correct under RTL.
-    expect(body).toMatch(/inset-inline-start:\s*50%;/);
+    // next center (100%). The logical margin follows the inline start under RTL.
+    expect(body).toMatch(/margin-inline-start:\s*50%;/);
     expect(body).toMatch(/width:\s*100%;/);
     // Painted as a thin line behind the markers.
     expect(body).toMatch(/z-index:\s*0;/);
@@ -653,7 +669,7 @@ describe('Steps — narrow horizontal fallback (CSS contract)', () => {
     expect(start, '@container cinder-steps (max-width: 32rem) not found in CSS').toBeGreaterThan(
       -1,
     );
-    // The container query is the last block in the file; take everything after it.
+    // Take everything from the stacked fallback on.
     return stepsCss.slice(start);
   })();
 
@@ -684,7 +700,7 @@ describe('Steps — narrow horizontal fallback (CSS contract)', () => {
     );
     // Undo the wide layout's absolute positioning…
     expect(body).toMatch(/position:\s*static;/);
-    expect(body).toMatch(/inset-inline-start:\s*auto;/);
+    expect(body).toMatch(/inset-inline:\s*auto;/);
     // …and place it as a vertical line in grid row 2 below the marker.
     expect(body).toMatch(/grid-row:\s*2;/);
     expect(body).toMatch(/width:\s*1px;/);

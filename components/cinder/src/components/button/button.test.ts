@@ -1,3 +1,7 @@
+import {
+  atRuleDeclarationsFor,
+  declarationsFor,
+} from '@lostgradient/component-tooling/test/css.ts';
 import { setupHappyDom } from '@lostgradient/testing';
 import { afterEach, describe, expect, mock, test } from 'bun:test';
 setupHappyDom();
@@ -56,6 +60,29 @@ describe('Button rendering', () => {
     const { container } = render(Button, { props: { label: 'Save', size: 'sm' } });
     const button = container.querySelector('button');
     expect(button?.getAttribute('data-cinder-hit-target')).toBe('44');
+  });
+
+  test.each([
+    [undefined, false],
+    [false, false],
+    [true, true],
+  ] as const)('exposes the touch face when touchFace is %s', (touchFace, expected) => {
+    const props = touchFace === undefined ? { label: 'Read' } : { label: 'Read', touchFace };
+    const { getByRole } = render(Button, { props });
+    expect(getByRole('button', { name: 'Read' }).hasAttribute('data-cinder-touch-face')).toBe(
+      expected,
+    );
+  });
+
+  test('sets the opted-in face dimensions only in the coarse-pointer rule', async () => {
+    const css = await Bun.file(new URL('./button.css', import.meta.url)).text();
+    const selector = ".cinder-button[data-cinder-hit-target='44'][data-cinder-touch-face]";
+    const declarations = declarationsFor(css, selector);
+    expect(declarations.get('min-block-size')).toBe('var(--cinder-touch-target-min)');
+    expect(declarations.get('min-inline-size')).toBe('var(--cinder-touch-target-min)');
+    expect(atRuleDeclarationsFor(css, 'media', '(any-pointer: coarse)', selector)).toEqual(
+      declarations,
+    );
   });
 
   test('supports the ghost-danger variant', () => {
@@ -371,6 +398,33 @@ describe('Button loading state', () => {
     const { container, rerender } = render(Button, { props: { label: 'Save', fullWidth: true } });
     await rerender({ label: 'Save', fullWidth: true, loading: true });
     expect(container.querySelector('button')!.style.inlineSize).toBe('');
+  });
+
+  test('a button that grows while it loads holds no width, and says so for its styles', async () => {
+    const descriptor = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetWidth');
+    Object.defineProperty(HTMLElement.prototype, 'offsetWidth', {
+      configurable: true,
+      get: () => 96,
+    });
+    try {
+      const { container, rerender } = render(Button, {
+        props: { label: 'Continue', loadingWidth: 'grow' },
+      });
+      await rerender({ label: 'Continue', loadingWidth: 'grow', loading: true });
+      const button = container.querySelector('button')!;
+      expect(button.style.inlineSize).toBe('');
+      expect(button.hasAttribute('data-cinder-loading-grows')).toBe(true);
+      expect(button.getAttribute('aria-busy')).toBe('true');
+      await rerender({ label: 'Continue', loadingWidth: 'grow', loading: false });
+      expect(button.hasAttribute('data-cinder-loading-grows')).toBe(false);
+      // The default still holds the width it had at rest.
+      await rerender({ label: 'Continue', loadingWidth: 'hold', loading: true });
+      expect(button.style.inlineSize).toBe('96px');
+      expect(button.hasAttribute('data-cinder-loading-grows')).toBe(false);
+    } finally {
+      if (descriptor) Object.defineProperty(HTMLElement.prototype, 'offsetWidth', descriptor);
+      else delete (HTMLElement.prototype as { offsetWidth?: number }).offsetWidth;
+    }
   });
 });
 

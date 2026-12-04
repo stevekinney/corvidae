@@ -8,13 +8,22 @@
    * and where its file is are the header's lines, so the page never repeats them below. A type
    * Interborough runs itself says so here instead.
    */
-  import { Alert, Badge, EmptyState, SchemaView, SectionHeading } from '@lostgradient/cinder';
+  import {
+    Alert,
+    Badge,
+    CodeBlock,
+    DisclosureTrigger,
+    EmptyState,
+    SchemaView,
+    SectionHeading,
+  } from '@lostgradient/cinder';
 
-  import { WORKFLOW_COPY } from '../../app/copy/workflows.ts';
-  import { agentLabel } from '../../lib/agent-label.ts';
-  import { formatRelativeTime } from '../../lib/format/index.ts';
-  import { router, scheduleDetailPath } from '../../lib/router.svelte.ts';
+  import { WORKFLOW_COPY } from '~/src/application/copy/workflows.ts';
+  import { agentLabel } from '~/src/lib/agent-label.ts';
+  import { formatRelativeTime } from '~/src/lib/format/index.ts';
+  import { router, scheduleDetailPath } from '~/src/lib/router.svelte.ts';
   import { stepRows, type WorkflowStepSource } from './workflow-page-presentation.ts';
+  import { WORKFLOW_OVERVIEW_COPY } from './workflow-overview-copy.ts';
   import WorkflowDetails from './workflow-details.svelte';
   import WorkflowSteps from './workflow-steps.svelte';
   import {
@@ -75,32 +84,59 @@
       : stepRows(sources, (identifier) => agentLabel(identifier, undefined)),
   );
 
+  type SchemaKind = 'input' | 'output';
+
+  let rawSchemaOpen = $state<Record<SchemaKind, boolean>>({ input: false, output: false });
+
   /** A schema the view can list: a JSON Schema object. Anything else is "declares no schema". */
-  function declares(schema: unknown): boolean {
+  function declares(schema: unknown): schema is object {
     return typeof schema === 'object' && schema !== null;
   }
 
-  function go(event: MouseEvent, target: string): void {
-    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) {
-      return;
-    }
-    event.preventDefault();
-    router.navigate(target);
+  function schemaRawPanelId(kind: SchemaKind): string {
+    return `workflow-${kind}-schema-raw`;
+  }
+
+  function serializeSchema(schema: object): string {
+    return JSON.stringify(schema, null, 2) ?? '';
   }
 </script>
 
-{#snippet schemaSection(label: string, schema: unknown, testId: string)}
+{#snippet schemaSection(kind: SchemaKind, label: string, schema: unknown, testId: string)}
   <section class="ib-workflow__section" aria-label={label}>
-    <SectionHeading level={2} title={label} />
     {#if declares(schema)}
+      <SectionHeading level={2} title={label}>
+        {#snippet actions()}
+          <DisclosureTrigger
+            open={rawSchemaOpen[kind]}
+            controls={schemaRawPanelId(kind)}
+            aria-label={WORKFLOW_OVERVIEW_COPY.viewSchemaLabel(label)}
+            onclick={() => (rawSchemaOpen[kind] = !rawSchemaOpen[kind])}
+            >{copy.page.schemaRawLabel}</DisclosureTrigger
+          >
+        {/snippet}
+      </SectionHeading>
       <SchemaView
         {schema}
         {label}
-        rawLabel={copy.page.schemaRawLabel}
+        raw="none"
         emptyLabel={copy.page.overview.noSchema}
         data-testid={testId}
       />
+      <div id={schemaRawPanelId(kind)} hidden={!rawSchemaOpen[kind]} data-testid={`${testId}-raw`}>
+        {#if rawSchemaOpen[kind]}
+          <CodeBlock
+            code={serializeSchema(schema)}
+            language="json"
+            copyable
+            copyLabel={WORKFLOW_OVERVIEW_COPY.copySchemaLabel(label)}
+            lineNumbers
+            wrap
+          />
+        {/if}
+      </div>
     {:else}
+      <SectionHeading level={2} title={label} />
       <p class="ib-workflow__muted" data-testid={testId}>{copy.page.overview.noSchema}</p>
     {/if}
   </section>
@@ -130,8 +166,14 @@
 
   {#if showSchemas}
     <div class="ib-workflow__schemas" data-testid="workflow-schemas">
-      {@render schemaSection(copy.page.overview.inputLabel, inputSchema, 'workflow-input-schema')}
       {@render schemaSection(
+        'input',
+        copy.page.overview.inputLabel,
+        inputSchema,
+        'workflow-input-schema',
+      )}
+      {@render schemaSection(
+        'output',
         copy.page.overview.outputLabel,
         outputSchema,
         'workflow-output-schema',
@@ -147,10 +189,7 @@
       <ul class="ib-workflow__list">
         {#each schedules as schedule (schedule.id)}
           <li data-schedule={schedule.id} data-status={schedule.status}>
-            <a
-              href={router.href(scheduleDetailPath(schedule.id))}
-              onclick={(event) => go(event, scheduleDetailPath(schedule.id))}>{schedule.id}</a
-            >
+            <a href={router.href(scheduleDetailPath(schedule.id))}>{schedule.id}</a>
             <span>{scheduleLabel(schedule)}</span>
             <Badge variant={schedule.status === 'active' ? 'success' : 'neutral'} size="sm"
               >{schedule.status === 'active'

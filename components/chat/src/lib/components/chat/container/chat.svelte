@@ -15,7 +15,6 @@
     onatbottombindingchange?: (value: boolean) => void;
     onunreadcountbindingchange?: (value: number) => void;
     onNewMessageIndicatorVisibleBindingChange?: (value: boolean) => void;
-    onHostQuestionDockedBindingChange?: (value: boolean) => void;
   };
 
   export type { ChatAnnounceLevel, ChatProps };
@@ -53,6 +52,7 @@
     focusIsInside,
     revealTopShift,
   } from './attention-reveal.ts';
+  import { keepCommandFailureInView } from './command-failure-reveal.ts';
   import { useChatScrollState } from './use-chat-scroll-state.svelte.ts';
   import { useChatUnreadState } from './use-chat-unread-state.svelte.ts';
   import { useChatKeyboardNav } from './use-chat-keyboard-nav.svelte.ts';
@@ -72,6 +72,7 @@
     approvalPlacementShift,
     approvalRowVisible,
     focusPendingApproval,
+    holdApprovalPlacement,
     PENDING_APPROVAL_CARD_SELECTOR,
     pendingApprovalCard,
     withLapsedApprovals,
@@ -79,6 +80,8 @@
   import ChatJumpControls from './chat-jump-controls.svelte';
   import { classifyQuestion } from '../question/question-kind.ts';
   import { provideQuestionStore, QuestionStore } from '../question/question-store.svelte.ts';
+  import { provideToolCallHost } from '../message/tool-call-host.ts';
+  import NotePart from '../message/parts/note-part.svelte';
   import ChatConnectionNotice from './chat-connection-notice.svelte';
   import ChatQuestionDock from '../question/chat-question-dock.svelte';
   import ChatHistoryTrigger from './chat-history-trigger.svelte';
@@ -100,6 +103,8 @@
   import ToolCallTimeline from '../message/tool-call-timeline.svelte';
   import type { BodyMessagePart } from '../message/chat-message-parts.ts';
   import { resolveMessageTurnState } from '../message/turn-state.ts';
+  import { TurnCommands } from '../message/turn-commands.ts';
+  import { isTurnOutcomeAnchor, toolEndedTurnAnchor } from '../message/turn-outcome.ts';
   import { resolveChatLabels } from '../chat-labels.ts';
   import {
     ApprovalGroup,
@@ -138,11 +143,9 @@
     atBottom = $bindable(true),
     unreadCount = $bindable(0),
     newMessageIndicatorVisible = $bindable(false),
-    hostQuestionDocked = $bindable(false),
     onatbottombindingchange,
     onunreadcountbindingchange,
     onNewMessageIndicatorVisibleBindingChange,
-    onHostQuestionDockedBindingChange,
     class: className,
     surfaceMode = 'default',
     scrollFadeVisible = false,
@@ -181,7 +184,8 @@
     composerMarkdownStyling = true,
     composerStatus,
     availability,
-    questionDock,
+    hostQuestions,
+    hostQuestion,
     questionPlacement = 'inline',
     questionLabels,
     empty,
@@ -194,6 +198,9 @@
     messageActions,
     messageStatus,
     row,
+    keepToolCallGroups = false,
+    toolCallOwnContent,
+    toolCallHost,
     messagePart,
     markdownNode,
     onRollback,
@@ -230,11 +237,13 @@
     onContinueTurn,
     onDiscardTurn,
     onRetryTurn,
+    turnCommands: hostTurnCommands,
     onRetryStep,
     onApprovalRequestAgain,
     style,
     onLoadHistory,
     onStopGenerating,
+    onStopParkedApproval,
     onJumpToLatest,
     onScrollStateChange,
     onUnreadIndicatorChange,
@@ -340,9 +349,8 @@
   // block and a tool-call card discloses each independently.
   function remeasureRow(messageId: string): void {
     if (!isVirtualized || !viewport) return;
-    // Find the message row DOM node via the stable id and re-measure it so
-    // the virtualizer updates the row's height after the disclosure transitions.
-    const rowNode = viewport.querySelector<HTMLElement>(`#message-${CSS.escape(messageId)}`);
+    // Remeasure the message so the virtualizer tracks its height after disclosure.
+    const rowNode = renderedMessageById(messageId);
     if (rowNode) {
       chatVirtualizer.measureElementNode(rowNode);
     }
@@ -442,7 +450,12 @@
   $effect.pre(() => {
     if (conversation.id === questionsConversationId) return;
     questionsConversationId = conversation.id;
-    untrack(() => questions.reset());
+    untrack(() => {
+      questions.reset();
+      // What the box holds, and the files waiting in it, were typed for the conversation just left.
+      // A host that keeps a draft per conversation puts the right one back itself.
+      inputRef?.clear();
+    });
   });
 
   // ==========================================================================
@@ -452,6 +465,8 @@
   const scrollState = useChatScrollState({
     getBottomThreshold: () => bottomThreshold,
     getJumpThreshold: () => jumpThreshold,
+    // Jump to latest is not offered while the transcript rests where the page keeps it.
+    getResting: () => autoScroll.resting(),
     onScrollStateChange: handleScrollStateChange,
     onReachBottom: () => {
       // The sentinel fires when the user reaches the bottom via
@@ -500,6 +515,9 @@
           : questionPlacement,
   );
   provideQuestionStore(questions);
+  // The host's facts about its calls and approvals reach every timeline and card beneath, by
+  // context, whether a call is drawn in a group or on a row of its own (COR-2723).
+  provideToolCallHost(() => toolCallHost);
 
   // The first open question that is docked takes the composer's place; Reply in chat puts
   // it back in its row and gives the composer back.
@@ -520,19 +538,38 @@
   const dockedTotal = $derived(dockRound.length);
   // A host-owned question docks behind any Chat-owned question and only while the composer stays
   // present. Tell the host before DOM work so it retains the inline row whenever the dock is absent.
-  const hostDocksQuestion = $derived(
-    questionDock !== undefined &&
-      dockedQuestion === undefined &&
+  // Each host question is placed once: the first dockable one the person has not sent back to the
+  // transcript takes the dock, and every other one, or all of them while the composer is replaced,
+  // is drawn at the end of the transcript.
+  let hostRepliedInChat = $state<readonly string[]>([]);
+  const hostQuestionList = $derived(hostQuestion === undefined ? [] : (hostQuestions ?? []));
+  const hostDockAvailable = $derived(
+    dockedQuestion === undefined &&
       composerStatus?.kind !== 'blocked' &&
       !isComposerNoticeStatus(composerStatus) &&
       !availabilityReplacesComposer(availability),
   );
+  const dockedHostQuestion = $derived(
+    hostDockAvailable
+      ? hostQuestionList.find(
+          (question) => question.dockable === true && !hostRepliedInChat.includes(question.id),
+        )
+      : undefined,
+  );
+  const hostDocksQuestion = $derived(dockedHostQuestion !== undefined);
+  const inlineHostQuestions = $derived(
+    hostQuestionList.filter((question) => question.id !== dockedHostQuestion?.id),
+  );
+  // A question that is no longer asked is forgotten, so one asked again under the same id docks.
   $effect.pre(() => {
-    const docked = hostDocksQuestion;
-    if (untrack(() => hostQuestionDocked) === docked) return;
-    hostQuestionDocked = docked;
-    onHostQuestionDockedBindingChange?.(docked);
+    const asked = new Set(hostQuestionList.map((question) => question.id));
+    const kept = untrack(() => hostRepliedInChat).filter((questionId) => asked.has(questionId));
+    if (kept.length !== untrack(() => hostRepliedInChat).length) hostRepliedInChat = kept;
   });
+  function replyInChatToHostQuestion(questionId: string): void {
+    hostRepliedInChat = [...hostRepliedInChat, questionId];
+    void tick().then(() => inputRef?.focus());
+  }
 
   // Once every question of the round is answered the dock has nothing to ask: the round ends, so a
   // question asked later starts a new one.
@@ -689,8 +726,12 @@
     // Only a host that draws rows or parts itself sees every tool call as its own row: the group
     // does not pass through `row` or `messagePart`. Actions, status, reasoning, steps and the
     // expansion callback leave grouping on (COR-2289).
+    // A host that wraps rows can keep the group with `keepToolCallGroups` (COR-2723): its `row`
+    // then sees every other row, and the calls it names in `toolCallOwnContent` keep their own.
     getUngroupAllToolCalls: () =>
-      Boolean(row || messagePart || searchState.isOpen || rollbackMessageId),
+      Boolean(
+        (row && !keepToolCallGroups) || messagePart || searchState.isOpen || rollbackMessageId,
+      ),
     // A settled turn's narration folds into its step group on the transcript presentation, and only
     // when the message draws nothing but its text: the group draws the text and nothing else.
     getCanFoldNarration: () =>
@@ -711,6 +752,17 @@
               resolveMessageTurnState(message, messageTurnState)?.kind ?? '',
             )
         : undefined,
+    // A turn the run only called tools in has no assistant message: its stop, failure or empty
+    // answer is drawn after its steps, on the anchor Chat makes for the turn (COR-2725).
+    getTurnEndOutcome: () =>
+      variant === 'transcript'
+        ? (anchor) =>
+            // A reconnecting anchor draws no notice of its own (the connection notice stands by the
+            // composer), but is mounted so a Retry now that did not go through is said on it.
+            ['stopped', 'failed', 'empty', 'reconnecting'].includes(
+              resolveMessageTurnState(anchor, messageTurnState)?.kind ?? '',
+            )
+        : undefined,
   });
 
   /**
@@ -724,7 +776,8 @@
       const reasoning = resolveMessageReasoning(message, messageReasoning);
       return (reasoning !== undefined && reasoning !== '') ||
         resolveMessageSteps(message, messageSteps) !== undefined ||
-        (messageActions !== undefined && artifactForToolCallMessage(message) !== undefined)
+        (messageActions !== undefined && artifactForToolCallMessage(message) !== undefined) ||
+        toolCallOwnContent?.(message) === true
         ? [callId]
         : [];
     });
@@ -1329,6 +1382,7 @@
     getHistoryLifecycle: () => historyLifecycle,
     getHistoryRestoration: () => getHistoryRestoration(),
     getIsEditing: () => commandActions.isEditing,
+    getStartSideRestAllowed: () => !(scrollFadeVisible && surfaceMode === 'default'),
   });
 
   // ==========================================================================
@@ -1436,10 +1490,42 @@
       return;
     }
 
-    scrollState.jumpToLatest(viewport, () => {
-      unreadState.markAllAsRead();
-      onJumpToLatest?.();
-    });
+    scrollState.jumpToLatest(
+      viewport,
+      () => {
+        unreadState.markAllAsRead();
+        onJumpToLatest?.();
+      },
+      // The jump rests where every other rest does (`useChatAutoScroll`), so a reply that streams
+      // after it moves the transcript on, never back. The rest is read for the box the jump lands
+      // in: the scroll state hides Jump to latest at the press, so the band the control floats in
+      // is on its way back to the transcript, and what is left of it is taken off (`jumpBandRoom`).
+      () =>
+        viewport === null
+          ? 0
+          : Math.max(autoScroll.restingTop(viewport) - jumpBandRoom(viewport), 0),
+      // Where the jump has landed is where the page rests the transcript, whatever was heard on
+      // the way, and whatever arrives before the landing's own scroll is heard.
+      () => autoScroll.pageScrolled(),
+    );
+    // The jump is the page's own scroll, whatever was pressed to ask for it.
+    autoScroll.pageScrolled();
+  }
+
+  /**
+   * The room `scroller` still gives up to the band Jump to latest floats in
+   * (`.chat-container[data-jump-visible] > .chat-timeline`): its end margin as it is laid out
+   * now. The control is hidden at the press of a jump, so the transcript has that room back where
+   * the jump lands and rests that much nearer its start. It is read from the layout and not from
+   * whether the control shows, so the jump is aimed by what is laid out when it is aimed. Chat's
+   * own stylesheet takes the band back in the frame the control goes (the transcript's box never
+   * transitions), so this is 0 there; a host whose styles hold the margin a moment longer is
+   * still aimed right. A jump aimed at the rest of the shorter box landed the band's height past
+   * the rest, and the first chunk of a reply then brought the transcript back.
+   */
+  function jumpBandRoom(scroller: HTMLElement): number {
+    const room = Number.parseFloat(getComputedStyle(scroller).marginBottom);
+    return Number.isFinite(room) ? room : 0;
   }
 
   /**
@@ -1624,7 +1710,46 @@
   const resolvedComposerStatus = $derived<ChatComposerStatus | undefined>(composerStatus);
   // A dropped stream is about the connection, so its notice stands by the composer and not under
   // the partial reply: the latest assistant turn the host reports as reconnecting supplies it.
+  // What the person pressed on a turn's recovery controls (COR-2725): one command per turn at a
+  // time, tied to the conversation it was pressed in, so an answer that arrives after another
+  // conversation is shown, or after the turn moved on, changes nothing.
+  // A host that outlives this Chat (a route that is drawn again at another width, a session kept
+  // while its page is left) passes its own ledger, so a command under way and a refusal said on a
+  // turn survive the Chat being made again; the host then owns the ledger's scope and its end.
+  const ownTurnCommands = untrack(() =>
+    hostTurnCommands === undefined ? new TurnCommands(id) : undefined,
+  );
+  const turnCommands = $derived(hostTurnCommands ?? ownTurnCommands!);
+  $effect.pre(() => {
+    ownTurnCommands?.setScope(id);
+  });
+  $effect(() => () => ownTurnCommands?.dispose());
+  // What was said or held on an outcome anchor ends with its outcome: when the anchor's outcome
+  // goes (not when its row is merely drawn again, as a resize does), the next outcome on the same
+  // anchor starts clean.
+  const outcomeAnchorId = $derived.by(() => {
+    const anchor = toolEndedTurnAnchor(messages);
+    if (anchor === undefined) return undefined;
+    const kind = resolveMessageTurnState(anchor, messageTurnState)?.kind;
+    return kind === 'stopped' || kind === 'failed' || kind === 'empty' || kind === 'reconnecting'
+      ? anchor.id
+      : undefined;
+  });
+  let drawnOutcomeAnchorId: string | undefined;
+  $effect(() => {
+    const current = outcomeAnchorId;
+    if (drawnOutcomeAnchorId !== undefined && drawnOutcomeAnchorId !== current) {
+      turnCommands.release(drawnOutcomeAnchorId);
+    }
+    drawnOutcomeAnchorId = current;
+  });
   const reconnectingTurn = $derived.by(() => {
+    const anchor = toolEndedTurnAnchor(messages);
+    const anchorState =
+      anchor === undefined ? undefined : resolveMessageTurnState(anchor, messageTurnState);
+    if (anchor !== undefined && anchorState?.kind === 'reconnecting') {
+      return { messageId: anchor.id, state: anchorState };
+    }
     for (let index = messages.length - 1; index >= 0; index -= 1) {
       const message = messages[index];
       if (message === undefined || message.role !== 'assistant') continue;
@@ -1697,6 +1822,12 @@
     approvalWait.waiting &&
       composerStatus?.kind !== 'blocked' &&
       !isComposerNoticeStatus(composerStatus),
+  );
+  // A host may stop a run parked on an approval without misrepresenting it as a stream. The
+  // capability is deliberately scoped to a current, unresolved approval: lapsed and decided
+  // approvals retain the ordinary composer, as do hosts that omit the callback.
+  const composerStopping = $derived(
+    composerSending || (approvalWaiting && onStopParkedApproval !== undefined),
   );
   let approvalFullyVisible = $state(false);
   // Whether the waiting approval's arrival placement has settled; the reminder is drawn only from
@@ -1811,11 +1942,30 @@
   // The placement runs again whenever the transcript, the card or the fonts change its layout,
   // until a pass moves nothing, and never on a timer; it stops when the person scrolls, wheels,
   // touches or presses a key there, or when focus is inside the card.
+  //
+  // While it has a card to place, it holds the transcript (`holdApprovalPlacement`): it is the one
+  // thing that rests it, and the pin to the last row (`useChatAutoScroll`) stands aside, so the
+  // card is never carried past its place and brought back from the other side. The pin watches the
+  // transcript's box and the box of every row, and says so as one changes (`placeNow`): the card is
+  // placed again there, in the frame the layout changed and before that frame is painted. A pass
+  // that waited for the next animation frame left one frame, and under a page clock that owns
+  // animation frames any number of them, with the rows settled and the card where the rows before
+  // them had left it. Only the scroll is made there: what is drawn from the placement (the
+  // reminder, Jump to latest) is still settled by the pass in the next animation frame, so nothing
+  // an observer of the layout is told changes the layout it is being told about.
   $effect(() => {
     const scroller = viewport;
     const messageId = approvalWait.messageId;
     approvalArrivalSettled = false;
     if (scroller === null || !approvalWaiting || messageId === undefined) return undefined;
+    let letGo: (() => void) | undefined;
+    const hold = (): void => {
+      letGo ??= holdApprovalPlacement(scroller, placeNow);
+    };
+    const unhold = (): void => {
+      letGo?.();
+      letGo = undefined;
+    };
     let released = false;
     let frame = 0;
     let observedCard: HTMLElement | null = null;
@@ -1830,8 +1980,12 @@
       const card = pendingApprovalCard(containerRef, messageId);
       const actionRow = card === null ? null : approvalActionRow(card);
       // Nothing drawn to place (a row not yet mounted, or a card with no decision row): the
-      // reminder follows what is in view.
-      if (card === null || actionRow === null) return settled();
+      // reminder follows what is in view, and the transcript's own pin rests it meanwhile.
+      if (card === null || actionRow === null) {
+        unhold();
+        return settled();
+      }
+      hold();
       if (card !== observedCard) {
         if (observedCard !== null) resizes?.unobserve(observedCard);
         observedCard = card;
@@ -1848,10 +2002,9 @@
       // A layout not yet measured (zero-sized boxes) says nothing about where the card stands, so
       // the reminder stays available; the resize that measures it places the card.
       if (cardBox.height <= 0 || viewportBox.bottom - viewportBox.top <= 0) return settled();
-      // A card that fits rests at the end the transcript pins itself to, so the pin and this
-      // placement agree on one position whichever runs last. The card and the row that labels it
-      // are one unit, and the box starts below the header overlay, so the end is chosen only while
-      // the unit's top still clears the overlay there.
+      // The card and the row that labels it are one unit, and the box starts below the header
+      // overlay. A unit that fits rests in one place from wherever the transcript stood: its top on
+      // the header's line, or the transcript's end where that comes first (`approvalPlacementShift`).
       const shift = approvalPlacementShift(scroller, card) ?? 0;
       if (shift === 0) {
         movedFrom = undefined;
@@ -1871,8 +2024,48 @@
     const schedule = (): void => {
       if (frame === 0) frame = requestAnimationFrame(settle);
     };
+    // The layout changed under the placement (the pin saw the transcript's box or a row's change,
+    // or a message arrive): the card is placed now, in this frame, by the same rule and under the
+    // same conditions as a pass (`settle`), which then looks once more. Where the card stood
+    // before the placement's last scroll says nothing about the new layout.
+    const placeNow = (): void => {
+      movedFrom = undefined;
+      const card = released ? null : pendingApprovalCard(containerRef, messageId);
+      if (
+        card !== null &&
+        approvalActionRow(card) !== null &&
+        !focusIsInside(card, scroller.ownerDocument.activeElement)
+      ) {
+        scroller.scrollTop += approvalPlacementShift(scroller, card) ?? 0;
+        // Where the placement leaves the transcript, whether or not it had to move it: a scroll
+        // heard from here (its own, the browser's as the box changed, a host's placement by the
+        // same rule) is not the person moving away, so Jump to latest stays hidden.
+        attentionLiftedTop = scroller.scrollTop;
+      }
+      schedule();
+    };
+    // Jump to latest is hidden from the moment there is a card to place, and not from the first
+    // pass, an animation frame later: until that pass the control showed for a transcript placed
+    // far from its end, and its band shrank the transcript under the card. It is said where no
+    // observer of the layout is running: here, as the placement starts, and when the card is
+    // drawn (a mutation, which the browser reports before it lays the card out). Never in
+    // `placeNow`, which runs in an observer's callback.
+    const lift = (): void => {
+      if (released) return;
+      const card = pendingApprovalCard(
+        untrack(() => containerRef),
+        messageId,
+      );
+      if (card === null || approvalActionRow(card) === null) return;
+      if (focusIsInside(card, scroller.ownerDocument.activeElement)) return;
+      attentionLifted = true;
+      attentionLiftedTop = scroller.scrollTop;
+    };
+    hold();
+    lift();
     const release = (): void => {
       released = true;
+      unhold();
       settled();
     };
     const inputs = ['wheel', 'touchstart', 'pointerdown', 'keydown'] as const;
@@ -1880,7 +2073,10 @@
     const resizes =
       typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(schedule);
     resizes?.observe(scroller);
-    const changes = new MutationObserver(schedule);
+    const changes = new MutationObserver(() => {
+      lift();
+      schedule();
+    });
     changes.observe(scroller, { childList: true, subtree: true });
     // Web fonts change every line's height once they load; place the card again then.
     let disposed = false;
@@ -1891,6 +2087,7 @@
     schedule();
     return () => {
       disposed = true;
+      unhold();
       if (frame !== 0) cancelAnimationFrame(frame);
       resizes?.disconnect();
       changes.disconnect();
@@ -1999,6 +2196,15 @@
     };
   });
 
+  // A command that did not go through is said once, under the controls it was pressed on, and the
+  // transcript keeps that line in view while it is said, however the page is resized meanwhile.
+  const refusalsSaid = $derived(turnCommands.failed().join('\n'));
+  $effect(() => {
+    const scroller = viewport;
+    if (scroller === null || refusalsSaid === '') return undefined;
+    return keepCommandFailureInView(scroller);
+  });
+
   // Follow-ups typed while a run works wait in the Up next drawer, on this page, until the run
   // finishes; only Send now instead hands them to the run as live input (owner decision, COR-2289).
   const followUps = useChatFollowUpQueue({
@@ -2006,11 +2212,15 @@
     isRunActive: () => composerSending || approvalWaiting,
     isSendNowAvailable: () => composerStatus?.kind !== 'offline',
     getRunOutcome: () => {
+      const anchor = toolEndedTurnAnchor(messages);
       const latestAssistant = messages.findLast((message) => message.role === 'assistant');
       const outcome =
-        latestAssistant === undefined
+        (anchor === undefined
           ? undefined
-          : resolveMessageTurnState(latestAssistant, messageTurnState)?.kind;
+          : resolveMessageTurnState(anchor, messageTurnState)?.kind) ??
+        (latestAssistant === undefined
+          ? undefined
+          : resolveMessageTurnState(latestAssistant, messageTurnState)?.kind);
       return outcome === 'stopped' || outcome === 'failed' ? outcome : undefined;
     },
     getConversationIdentity: () => conversationId,
@@ -2034,7 +2244,11 @@
   /** Stopping the run sets the waiting follow-ups aside, so they are not sent behind it. */
   function stopGenerating(): void {
     followUps.discard('stopped');
-    handleStopGenerating();
+    if (composerSending) {
+      handleStopGenerating();
+      return;
+    }
+    void onStopParkedApproval?.();
   }
 
   /** Puts follow-ups back in the composer: their words after the draft, their files attached. */
@@ -2124,11 +2338,6 @@
     keyboardNav.handleKeyDown(event, viewport);
   }
 
-  function messageIdFromElement(element: HTMLElement): string | null {
-    if (!element.id.startsWith('message-')) return null;
-    return element.id.slice('message-'.length);
-  }
-
   function isRenderedNavigationRow(element: HTMLElement): boolean {
     if (!element.matches('.chat-navigation-row')) return false;
     const owningMessage = element.closest('.chat-message');
@@ -2143,7 +2352,11 @@
   }
 
   function renderedMessageById(messageId: string): HTMLElement | null {
-    return viewport?.querySelector<HTMLElement>(`#message-${CSS.escape(messageId)}`) ?? null;
+    return (
+      viewport?.querySelector<HTMLElement>(
+        `.chat-navigation-row[data-message-id="${CSS.escape(messageId)}"]`,
+      ) ?? null
+    );
   }
 
   function firstVisibleRenderedMessage(): { messageId: string; viewportOffset: number } | null {
@@ -2151,7 +2364,7 @@
 
     const viewportRect = viewport.getBoundingClientRect();
     for (const message of renderedNavigationRows()) {
-      const messageId = messageIdFromElement(message);
+      const messageId = message.dataset['messageId'];
       if (!messageId) continue;
 
       const rect = message.getBoundingClientRect();
@@ -2193,7 +2406,7 @@
       document.activeElement instanceof HTMLElement ? document.activeElement : null;
     if (!activeElement || !isRenderedNavigationRow(activeElement)) return false;
 
-    const currentMessageId = messageIdFromElement(activeElement);
+    const currentMessageId = activeElement.dataset['messageId'];
     if (!currentMessageId) return false;
 
     const currentIndex = findRenderRowIndexByMessageId(renderRows, currentMessageId);
@@ -2244,7 +2457,7 @@
       }
     }
 
-    const messageElement = viewport.querySelector<HTMLElement>(`#message-${CSS.escape(messageId)}`);
+    const messageElement = renderedMessageById(messageId);
     if (messageElement) {
       messageElement.scrollIntoView({ behavior: 'auto', block: 'nearest' });
     }
@@ -2620,7 +2833,10 @@
         streamingState.messageId === null &&
         message.id === lastMessageId &&
         message.role === 'assistant' &&
-        isStreamingMessage(message) &&
+        // A message marked as streaming, or one the host says is streaming: a turn picked up
+        // again (Continue, Retry now) keeps its text and is written on without a streaming marker.
+        (isStreamingMessage(message) ||
+          resolveMessageTurnState(message, messageTurnState)?.kind === 'streaming') &&
         getMessageText(message).trim().length > 0}
       {@const isPresentingStreamingMessage =
         (isImperativeStreamingMessage && streamingState.content.trim().length > 0) ||
@@ -2686,6 +2902,8 @@
           onEdit={allowEditing && canEdit ? handleEdit : undefined}
           onQuote={allowQuote ? handleQuote : undefined}
           onRegenerate={message.id === lastAssistantMessageId ? onRegenerate : undefined}
+          {turnCommands}
+          turnAnchor={isTurnOutcomeAnchor(message)}
           quoteDisabled={quotes.isFull}
           quoteDisabledDescriptionId={quotes.isFull ? quoteLimitNoteId : undefined}
           oneditingchange={(editing) => handleEditingChange(message.id, editing)}
@@ -2853,6 +3071,19 @@
           {#each inputMessages.filter((message) => !approvalIds.has(message.id)) as inputMessage (inputMessage.id)}
             {@render renderMessageRow({ type: 'message', message: inputMessage }, true)}
           {/each}
+          <!-- A group stands in for its rows, so the lines a run left on them (what it will continue
+               at, a child run, why an earlier attempt stopped) are shown with it. A turn that draws
+               its own stop, the pill or the alert, leaves a stop line out, as a message does. -->
+          {#each renderRow.messages as groupedMessage (groupedMessage.id)}
+            {@const turnDrawsItsStop = ['stopped', 'failed'].includes(
+              resolveMessageTurnState(groupedMessage, messageTurnState)?.kind ?? '',
+            )}
+            {#each resolveMessageNotes(groupedMessage) ?? [] as groupedNote (groupedNote.id)}
+              {#if !(turnDrawsItsStop && groupedNote.kind === 'stopped')}
+                <NotePart note={groupedNote} action={noteAction} />
+              {/if}
+            {/each}
+          {/each}
         </div>
         {#if artifacts.length > 0}
           <div class="chat-artifact-actions" role="group" aria-label="Artifact actions">
@@ -2879,27 +3110,31 @@
         <ChatConnectionNotice
           turn={reconnecting.state}
           {turnLabels}
+          busy={turnCommands.pending(reconnecting.messageId) === 'reconnect'}
           onRetry={onRetryConnection === undefined
             ? undefined
-            : () => onRetryConnection(reconnecting.messageId)}
+            : () =>
+                void turnCommands.run('reconnect', reconnecting.messageId, reconnecting.state, () =>
+                  onRetryConnection(reconnecting.messageId),
+                )}
         />
       {/if}
     {/snippet}
 
     {#snippet emptyPromptButtons()}
-      <div class="chat-empty-prompts" role="group" aria-label="Suggested prompts">
-        {#each emptyPrompts ?? [] as prompt, index (index)}
-          <Button
-            type="button"
-            class="chat-empty-prompt"
-            size="sm"
-            variant="secondary"
-            onclick={() => handlePromptClick(prompt)}
-          >
-            {prompt}
-          </Button>
-        {/each}
-      </div>
+      <!-- The buttons sit in EmptyState's own action group (named by `actionsLabel`), which wraps
+           and starts at the title's edge: Chat draws no group, padding or alignment of its own. -->
+      {#each emptyPrompts ?? [] as prompt, index (index)}
+        <Button
+          type="button"
+          class="chat-empty-prompt"
+          size="sm"
+          variant="secondary"
+          onclick={() => handlePromptClick(prompt)}
+        >
+          {prompt}
+        </Button>
+      {/each}
     {/snippet}
 
     {#key timelineResetIdentity}
@@ -2957,10 +3192,13 @@
             <div class="chat-empty" role="status">
               <EmptyState
                 kind="first-use"
+                placement="page"
                 headingLevel={2}
                 title={emptyTitle}
                 {...emptyDescription === undefined ? {} : { description: emptyDescription }}
-                {...emptyPrompts && emptyPrompts.length > 0 ? { action: emptyPromptButtons } : {}}
+                {...emptyPrompts && emptyPrompts.length > 0
+                  ? { action: emptyPromptButtons, actionsLabel: 'Suggested prompts' }
+                  : {}}
               >
                 {#snippet icon()}
                   <MessageSquare />
@@ -3003,9 +3241,17 @@
           participantCount={participantTypingCount}
         />
 
-        {#if trailing}
+        {#if trailing || hostQuestion}
           <div class="chat-trailing">
-            {@render trailing()}
+            {#if trailing}
+              {@render trailing()}
+            {/if}
+            {#each inlineHostQuestions as question (question.id)}
+              {@render hostQuestion?.(question, {
+                docked: false,
+                replyInChat: () => replyInChatToHostQuestion(question.id),
+              })}
+            {/each}
           </div>
         {/if}
 
@@ -3097,9 +3343,15 @@
             onNavigate={moveDock}
             labels={questionDockLabels}
           />
-        {:else if hostDocksQuestion && questionDock !== undefined}
+        {:else if dockedHostQuestion !== undefined}
           <div class="chat-host-question-dock" data-chat-question-dock="host">
-            {@render questionDock()}
+            <!-- Each question mounts fresh, as the keyed inline list does. -->
+            {#key dockedHostQuestion.id}
+              {@render hostQuestion?.(dockedHostQuestion, {
+                docked: true,
+                replyInChat: () => replyInChatToHostQuestion(dockedHostQuestion.id),
+              })}
+            {/key}
           </div>
         {/if}
         <ChatInput
@@ -3119,7 +3371,7 @@
           paused={disabled}
           {pausedReason}
           sendDisabledReason={composerSendDisabledReason}
-          sending={composerSending}
+          sending={composerStopping}
           starting={composerStarting ?? composerWaitsForHistory}
           clearOnSubmit={clearComposerOnSubmit}
           allowFollowUp={followUpsEnabled && !composerCompact}
@@ -3131,7 +3383,7 @@
           markdownStyling={composerMarkdownStyling}
           status={resolvedComposerStatus ?? availabilityComposerStatus}
           {allowAttachments}
-          onstop={composerSending ? stopGenerating : undefined}
+          onstop={composerStopping ? stopGenerating : undefined}
           {onComposerInput}
           {oncomposerkeydown}
           {oncomposerselectionchange}
@@ -3320,7 +3572,15 @@
     flex: 1;
     overflow-y: auto;
     scroll-padding-block: var(--cinder-space-2);
+    /* What is scrolled to rests clear of the fading end edge too. */
+    scroll-padding-block-end: calc(var(--cinder-space-2) + var(--_chat-timeline-clear-end, 0px));
     padding: var(--cinder-chat-timeline-padding) var(--cinder-chat-reading-inline-padding);
+    /* Where the end edge fades (`.chat-timeline-mask-fade`), the last row rests that far above the
+     * transcript's end too, so its actions are never dimmed at rest, at its true end or at the
+     * smallest scroll that clears it (`useChatAutoScroll`); 0 where nothing fades. */
+    padding-block-end: calc(
+      var(--cinder-chat-timeline-padding) + var(--_chat-timeline-clear-end, 0px)
+    );
     /* A header the host lays over the top of the transcript (so the transcript scrolls under it)
      * names its height here: the first row starts clear of it, and a row scrolled to rests
      * under it, never behind it. 0 when nothing is laid over. */
@@ -3369,7 +3629,7 @@
     content: attr(data-label);
     position: absolute;
     inset-block-start: 0;
-    inset-inline-start: 0;
+    inset-inline: 0;
     display: inline-flex;
     align-items: center;
     box-sizing: border-box;
@@ -3379,7 +3639,8 @@
     padding: var(--cinder-space-1) var(--cinder-space-2);
     overflow: hidden;
     color: var(--cinder-accent-text);
-    background: color-mix(in oklch, var(--cinder-accent-solid), transparent 88%);
+    /* The accent tint sits on the surface, never on nothing, so the pill reads over the rows it floats above. */
+    background: color-mix(in oklch, var(--cinder-accent-solid) 12%, var(--cinder-surface));
     border: 1px solid var(--cinder-accent-solid);
     border-radius: var(--cinder-radius-full);
     font-size: var(--cinder-text-xs);
@@ -3434,6 +3695,19 @@
     transition-property: none;
   }
 
+  /* For the same reason, neither does the transcript's own box, nor a step row whose spacing
+   * depends on what follows it. Both are sizes the transcript is rested by. Under reduced motion
+   * the band Jump to latest floats in was still laid out for a frame after the control had gone,
+   * and a collapsed step row took its spacing above an answer (below) a frame or two after the
+   * answer's first chunk was drawn: the transcript was rested for the row as it had been, then
+   * again for the row as it is, and a reply that had just started streaming stepped back by the
+   * difference (COR-2725). None of the three has a transition of its own to lose. */
+  .chat-timeline,
+  .chat-tool-call-group > :global(.chat-tool-call-timeline),
+  .chat-tool-call-group > :global(.chat-tool-call-timeline) :global(.chat-tool-call-toggle) {
+    transition-property: none;
+  }
+
   /* The shared transcript ground separates assistant bubbles (--cinder-surface)
    * from the page-level background. Light mode keeps the inset well. Dark mode
    * drops to the canvas (COR-2287): code headers, table headers and the Sources
@@ -3464,6 +3738,16 @@
     align-self: center;
   }
 
+  /* The bounded measure above is already the column the transcript and the composer stand on, so
+   * the loading skeleton and the slow notice add no inline padding of their own beyond a phone's
+   * (below 481px they take the whole width and the narrow padding, as the composer does): their
+   * first letters stand on the column's edge, not one more inset in (V2, COR-2728). */
+  @container (min-width: 481px) {
+    .chat-container[data-surface-mode='default'] > :global(.chat-availability) {
+      padding-inline: 0;
+    }
+  }
+
   /* Scroll-fade color must match the background set immediately above — the
    * fade is an opaque overlay, never a mask (see @lostgradient/cinder's
    * _scroll-fade.css). Scoped to the same [data-surface-mode='default']
@@ -3479,9 +3763,13 @@
    * at stake: the timeline paints nothing of its own, so the faded content shows the host's own
    * background behind it, whatever that is. An edge fades only while there is content past it (the
    * `data-cinder-overflows` attributes `overflowFadeEdges` sets), so a transcript at its end never
-   * dims its last message (COR-2327). */
+   * dims its last message (COR-2327). Short of its true end the fade is drawn, so the transcript
+   * rests with its last row above it: `useChatAutoScroll` rests it at the smallest scroll that
+   * clears the last row, when a message arrives and whenever its box or a row changes size (a
+   * notice in the composer, a keyboard, a smaller window, a panel that sizes itself late). */
   .chat-timeline-mask-fade {
     --_chat-timeline-fade-size: var(--cinder-space-6);
+    --_chat-timeline-clear-end: var(--_chat-timeline-fade-size);
     /* The start edge is the transcript's top edge as the person sees it: with a header laid over the
      * transcript (`--cinder-chat-overlay-inset-start`) that is the header's bottom edge, where a
      * scrolled message would otherwise meet the header in a flat line, and the fade begins there.
@@ -3594,15 +3882,6 @@
     gap: var(--cinder-space-4);
     text-align: center;
     color: var(--cinder-text-muted);
-  }
-
-  .chat-empty-prompts {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--cinder-space-2);
-    justify-content: center;
-    max-width: 36rem;
-    padding: 0 var(--cinder-space-4);
   }
 
   /* Unread Divider */
@@ -3997,6 +4276,9 @@
       padding: var(--cinder-chat-narrow-padding);
       padding-block-start: calc(
         var(--cinder-chat-narrow-padding) + var(--_cinder-chat-overlay-inset-start)
+      );
+      padding-block-end: calc(
+        var(--cinder-chat-narrow-padding) + var(--_chat-timeline-clear-end, 0px)
       );
       --_cinder-chat-row-gap: var(--cinder-chat-narrow-gap);
     }

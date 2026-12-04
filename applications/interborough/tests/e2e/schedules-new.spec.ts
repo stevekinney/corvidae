@@ -12,7 +12,9 @@
  */
 import type { APIResponse, Page, Route } from '@playwright/test';
 
-import { SAMPLE_NOW, SAMPLE_TIME_ZONE } from '../../fixtures/sample-now.ts';
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
+import { SAMPLE_NOW, SAMPLE_TIME_ZONE } from '~/fixtures/sample-now.ts';
+import { assertedWidths } from './asserted-widths.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { E2E_SHOWCASE_URL } from './e2e-constants.ts';
 import { expect, loggedFailedResponse, test } from './fixtures.ts';
@@ -21,13 +23,53 @@ import { jsonEditor } from './json-editor-support.ts';
 test.use({ baseURL: E2E_SHOWCASE_URL, timezoneId: SAMPLE_TIME_ZONE });
 
 const SOURCE = 'schedules-new.spec.ts';
-const WIDTHS = [1280, 768, 375] as const;
+const WIDTHS = assertedWidths([1280, 768, 375] as const);
 const ROUTE = '/schedules/new';
 
 const workflowField = (page: Page) => page.getByRole('combobox', { name: /^Workflow/ });
 const createButton = (page: Page) => page.getByRole('button', { name: /^Create schedule$/ });
 const cancelLink = (page: Page) => page.getByRole('link', { name: 'Cancel' });
 const footer = (page: Page) => page.getByTestId('new-schedule-summary');
+
+test.describe('New Schedule Workflow picker on touch', () => {
+  test.use({ viewport: { width: 375, height: 900 }, hasTouch: true, isMobile: true });
+
+  test('preserves the standard placeholder and docked panel geometry', async ({ page }) => {
+    await page.goto(ROUTE);
+    const trigger = workflowField(page);
+    await expect(trigger).toContainText('Pick a workflow');
+    await expect(trigger).not.toHaveAttribute('aria-busy', 'true');
+    await page.evaluate(() => document.fonts.ready.then(() => undefined));
+    const offset = await trigger.evaluate((field) => {
+      const placeholder = field.querySelector('.cinder-combobox__trigger-value');
+      const chevron = field.parentElement?.querySelector('.cinder-combobox__chevron');
+      if (!placeholder || !chevron) throw new Error('Missing Workflow picker parts');
+      const range = document.createRange();
+      range.selectNodeContents(placeholder);
+      const text = range.getBoundingClientRect();
+      const arrow = chevron.getBoundingClientRect();
+      return (text.top + text.bottom - arrow.top - arrow.bottom) / 2;
+    });
+    // The touch control still pins a known -7.5px text offset (a Backlog defect); the docked
+    // panel spans the viewport (COR-2922).
+    expect(Math.abs(offset + 7.5)).toBeLessThanOrEqual(1);
+    await trigger.tap();
+    await expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    const listId = await trigger.getAttribute('aria-controls');
+    if (!listId) throw new Error('Missing associated Workflow listbox');
+    const list = page.locator(`[id=${JSON.stringify(listId)}]`);
+    await expect(list.getByRole('option').first()).toBeVisible();
+    const panel = page.locator('.cinder-combobox__panel').filter({ has: list });
+    await expect(panel).toHaveAttribute('data-cinder-sheet', 'docked');
+    const edges = await panel.evaluate((element) => {
+      const box = element.getBoundingClientRect();
+      return { left: box.left, right: box.right, width: box.width, viewport: window.innerWidth };
+    });
+    expect(Math.abs(edges.left)).toBeLessThanOrEqual(1);
+    expect(Math.abs(edges.right - edges.viewport)).toBeLessThanOrEqual(1);
+    expect(Math.abs(edges.width - edges.viewport)).toBeLessThanOrEqual(1);
+  });
+});
 
 /** Opens the Workflow picker once it has stopped loading. */
 async function openWorkflowPicker(page: Page): Promise<void> {
@@ -55,7 +97,7 @@ for (const width of WIDTHS) {
     page,
     checkA11y,
   }) => {
-    await page.setViewportSize({ width, height: 1000 });
+    await resizeAndSettle(page, { width, height: 1000 });
     await page.goto(ROUTE);
     const main = page.locator('main');
 
@@ -118,7 +160,7 @@ for (const width of [1280, 375] as const) {
     page,
     checkA11y,
   }) => {
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     await page.goto(ROUTE);
     await openWorkflowPicker(page);
 
@@ -147,7 +189,7 @@ for (const width of WIDTHS) {
     page,
     checkA11y,
   }) => {
-    await page.setViewportSize({ width, height: 1000 });
+    await resizeAndSettle(page, { width, height: 1000 });
     await page.goto(ROUTE);
     const main = page.locator('main');
     await choose(page, /Chat with an agent/);
@@ -182,7 +224,7 @@ test('a model agent with no provider connected says it will not run, with a link
   page,
   checkA11y,
 }) => {
-  await page.setViewportSize({ width: 1280, height: 1000 });
+  await resizeAndSettle(page, { width: 1280, height: 1000 });
   await page.goto(ROUTE);
   const main = page.locator('main');
   await choose(page, /Chat with an agent/);
@@ -220,7 +262,7 @@ test('a name another schedule has is said at the field with a link to it, with n
   page,
   checkA11y,
 }) => {
-  await page.setViewportSize({ width: 1280, height: 1000 });
+  await resizeAndSettle(page, { width: 1280, height: 1000 });
   await page.goto(ROUTE);
   const main = page.locator('main');
   await choose(page, /Chat with an agent/);
@@ -246,7 +288,7 @@ test('a name another schedule has is said at the field with a link to it, with n
 });
 
 test('leaving after typing asks first, with Keep editing focused', async ({ page, checkA11y }) => {
-  await page.setViewportSize({ width: 1280, height: 900 });
+  await resizeAndSettle(page, { width: 1280, height: 900 });
   await page.goto(ROUTE);
   await choose(page, /Chat with an agent/);
   await cancelLink(page).click();
@@ -273,7 +315,7 @@ test('a workflow with input draws its fields from its schema under an Input sect
   page,
   checkA11y,
 }) => {
-  await page.setViewportSize({ width: 1280, height: 1000 });
+  await resizeAndSettle(page, { width: 1280, height: 1000 });
   await page.goto(ROUTE);
   const main = page.locator('main');
   await choose(page, /Release notes/);
@@ -291,7 +333,7 @@ test('the workflow list is waited for in the field and the footer, with Cancel l
   page,
   checkA11y,
 }) => {
-  await page.setViewportSize({ width: 1280, height: 900 });
+  await resizeAndSettle(page, { width: 1280, height: 900 });
   let release!: () => void;
   const held = new Promise<void>((resolve) => {
     release = resolve;
@@ -322,7 +364,7 @@ test('a failed workflow list keeps the field a combobox, with the error in its l
   checkA11y,
   pageErrors,
 }) => {
-  await page.setViewportSize({ width: 1280, height: 900 });
+  await resizeAndSettle(page, { width: 1280, height: 900 });
   pageErrors.expectEvery({
     pattern: loggedFailedResponse(500, /\/jsonrpc/),
     reason: 'the test answers the engine’s workflow definitions with a 500',
@@ -353,7 +395,7 @@ test('a workflow’s input fields are waited for with placeholders and the foote
   page,
   checkA11y,
 }) => {
-  await page.setViewportSize({ width: 1280, height: 900 });
+  await resizeAndSettle(page, { width: 1280, height: 900 });
   let release!: () => void;
   const held = new Promise<void>((resolve) => {
     release = resolve;
@@ -498,7 +540,7 @@ test('a workflow whose schema takes no input says so in one line, with no fields
   page,
   checkA11y,
 }) => {
-  await page.setViewportSize({ width: 1280, height: 900 });
+  await resizeAndSettle(page, { width: 1280, height: 900 });
   // The sample world gives Release notes a branch and a date (its schedule feeds them), so the
   // frame's no-input workflow is the same workflow described as taking none.
   await describeWorkflow(page, 'release-notes', {
@@ -521,7 +563,7 @@ test('Triage inbox draws Folder, Messages and Limit and a switch from its input 
   page,
   checkA11y,
 }) => {
-  await page.setViewportSize({ width: 1280, height: 1000 });
+  await resizeAndSettle(page, { width: 1280, height: 1000 });
   await describeWorkflow(page, 'triage-inbox', TRIAGE_INPUT_SCHEMA);
   await page.goto(ROUTE);
   const main = page.locator('main');
@@ -545,7 +587,7 @@ test('Order refund draws its Line items as a JSON editor with its validity line 
   page,
   checkA11y,
 }) => {
-  await page.setViewportSize({ width: 1280, height: 1100 });
+  await resizeAndSettle(page, { width: 1280, height: 1100 });
   // The sample world's Order refund cannot load, so the picker holds it off; the frame is the same
   // workflow with its file mended.
   await describeWorkflow(page, 'order-refund', REFUND_INPUT_SCHEMA);
@@ -568,7 +610,7 @@ test('Weekdays at 9:00 AM reads back in words and lists Tue, Wed and Thu as the 
   page,
   checkA11y,
 }) => {
-  await page.setViewportSize({ width: 1280, height: 1100 });
+  await resizeAndSettle(page, { width: 1280, height: 1100 });
   // The next runs count from the sample world's Monday, Nov 2, whatever day the run is on.
   await page.clock.setFixedTime(SAMPLE_NOW);
   await page.goto(ROUTE);
@@ -594,11 +636,84 @@ test('Weekdays at 9:00 AM reads back in words and lists Tue, Wed and Thu as the 
   await checkA11y('new schedule, weekdays');
 });
 
+for (const width of [1280, 375]) {
+  test(`the captioned two-hour schedule at ${width} pixels`, async ({ page, checkA11y }) => {
+    await resizeAndSettle(page, { width, height: 1000 });
+    await page.clock.setFixedTime(SAMPLE_NOW);
+    await page.goto(ROUTE);
+    await choose(page, /^Release notes/);
+    const main = page.locator('main');
+    const repeats = main.getByLabel('Repeats', { exact: true });
+    const name = main.getByLabel(/^Name/);
+    await repeats.selectOption('interval');
+    const every = main.getByLabel('Every', { exact: true });
+    await every.fill('2');
+    await every.blur();
+    await expect(main.getByLabel('Unit', { exact: true })).toHaveValue('hours');
+    await expect(main.getByLabel('At', { exact: true })).toHaveCount(0);
+    await expect(main.getByRole('combobox', { name: /^Time zone/ })).toHaveCount(0);
+    await expect(main.locator('.cinder-schedule-builder__summary-text')).toHaveText(
+      'Every 2 hours.',
+    );
+    const preview = main.getByRole('list', { name: 'Next runs, counting from when you create it' });
+    await expect(preview.getByRole('listitem')).toHaveText([
+      '2 hours after you create it',
+      '4 hours after',
+      '6 hours after',
+    ]);
+    await expect(name).toHaveValue('Release notes every 2 hours');
+    await expect(footer(page)).toHaveText('Creates a schedule that starts Release notes.');
+    await captureForDesignReview(page, {
+      route: ROUTE,
+      state: 'captioned two hours',
+      source: SOURCE,
+    });
+    await checkA11y('captioned two-hour schedule');
+
+    await repeats.selectOption('daily');
+    await expect(name).toHaveValue('Release notes');
+    await repeats.selectOption('interval');
+    await name.fill('My digest');
+    await every.fill('3');
+    await every.blur();
+    await expect(preview.getByRole('listitem').first()).toHaveText('3 hours after you create it');
+    await expect(name).toHaveValue('My digest');
+  });
+
+  test(`the captioned Pacific monthly schedule at ${width} pixels`, async ({ page, checkA11y }) => {
+    await resizeAndSettle(page, { width, height: 1000 });
+    await page.clock.setFixedTime(SAMPLE_NOW);
+    await page.goto(ROUTE);
+    await choose(page, /^Triage inbox/);
+    const main = page.locator('main');
+    await main.getByLabel('Repeats', { exact: true }).selectOption({ label: 'Monthly on a day' });
+    await main.getByRole('combobox', { name: /^Time zone/ }).click();
+    await page.getByPlaceholder('Search time zones').fill('Los Angeles');
+    await page.getByRole('option', { name: /Los Angeles/ }).click();
+    await main.getByLabel(/^Name/).fill('Inbox check, Pacific');
+    await expect(main.locator('.cinder-schedule-builder__summary-text')).toHaveText(
+      'Monthly on the 1st at 9:00 AM Pacific time.',
+    );
+    await expect(main.locator('.cinder-schedule-builder__preview-item')).toHaveText([
+      'Tue Dec 1, 11:00 AM (9:00 AM Pacific)',
+      'Fri Jan 1, 11:00 AM (9:00 AM Pacific)',
+      'Mon Feb 1, 11:00 AM (9:00 AM Pacific)',
+    ]);
+    await expect(footer(page)).toHaveText('Creates a schedule that starts Triage inbox.');
+    await captureForDesignReview(page, {
+      route: ROUTE,
+      state: 'captioned Pacific monthly',
+      source: SOURCE,
+    });
+    await checkA11y('captioned Pacific monthly schedule');
+  });
+}
+
 test('at a phone width an interval hides At and Time zone and its preview names no zone, and a cron error sits muted under its field (06j)', async ({
   page,
   checkA11y,
 }) => {
-  await page.setViewportSize({ width: 375, height: 1000 });
+  await resizeAndSettle(page, { width: 375, height: 1000 });
   await page.goto(ROUTE);
   const main = page.locator('main');
   await choose(page, /Chat with an agent/);

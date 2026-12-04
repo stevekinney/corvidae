@@ -28,6 +28,7 @@
 
   .cinder-selectable-row__primary {
     display: grid;
+    min-block-size: var(--cinder-list-row-min-height);
     min-inline-size: 0;
     grid-template-columns: minmax(0, 1fr);
     grid-template-areas: 'body';
@@ -49,6 +50,97 @@
     grid-template-areas: 'leading body';
     gap: var(--cinder-selectable-row-leading-gap, var(--cinder-space-3));
     align-items: center;
+  }
+
+  /* The status layout is still one native primary action. It only changes how its four content
+     regions share two lines: a fixed status column, title and time above the description. */
+  .cinder-selectable-row--status-layout .cinder-selectable-row__primary {
+    grid-template-columns: var(--cinder-selectable-row-status-width, 8rem) minmax(0, 1fr) auto;
+    grid-template-areas:
+      'status title time'
+      'status description description'
+      'status meta meta';
+    column-gap: var(--cinder-selectable-row-leading-gap, var(--cinder-space-3));
+    row-gap: var(--cinder-selectable-row-content-gap, var(--cinder-space-1));
+    align-items: start;
+  }
+
+  .cinder-selectable-row--status-layout {
+    container: cinder-selectable-row / inline-size;
+  }
+
+  .cinder-selectable-row__status {
+    grid-area: status;
+    align-self: start;
+  }
+
+  .cinder-selectable-row--status-layout .cinder-selectable-row__status--has-leading {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--cinder-selectable-row-leading-gap, var(--cinder-space-3));
+  }
+
+  .cinder-selectable-row--status-layout .cinder-selectable-row__title {
+    grid-area: title;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow: hidden;
+    overflow-wrap: normal;
+    word-break: normal;
+    font-weight: var(--cinder-font-semibold);
+  }
+
+  .cinder-selectable-row--status-layout .cinder-selectable-row__time {
+    grid-area: time;
+    color: var(--cinder-text-muted);
+    font-size: var(--cinder-text-sm);
+    text-align: end;
+    white-space: nowrap;
+  }
+
+  .cinder-selectable-row--status-layout .cinder-selectable-row__description {
+    grid-area: description;
+  }
+
+  .cinder-selectable-row--status-layout .cinder-selectable-row__meta {
+    grid-area: meta;
+  }
+
+  .cinder-selectable-row--status-layout .cinder-selectable-row__meta:has(> [hidden]:only-child) {
+    display: none;
+  }
+
+  /* ListDetail already tells Cinder when its one-pane phone presentation is active. Keeping the
+     compact grid here means consumers do not reach into the SelectableRow implementation. */
+  .cinder-list-detail[data-cinder-layout='stacked']
+    .cinder-selectable-row--status-layout
+    .cinder-selectable-row__primary {
+    grid-template-columns: max-content minmax(0, 1fr) auto;
+    grid-template-areas:
+      'title title time'
+      'status description description'
+      'status meta meta';
+  }
+
+  .cinder-list-detail[data-cinder-layout='stacked']
+    .cinder-selectable-row--status-layout
+    .cinder-selectable-row__status
+    .cinder-status-dot {
+    white-space: nowrap;
+  }
+
+  /* A person can narrow a split pane below the page's phone breakpoint. Use the same compact
+     reading order there rather than compressing a title to a few letters. */
+  @container cinder-selectable-row (inline-size < 21rem) {
+    .cinder-selectable-row--status-layout .cinder-selectable-row__primary {
+      grid-template-columns: max-content minmax(0, 1fr) auto;
+      grid-template-areas:
+        'title title time'
+        'status description description'
+        'status meta meta';
+    }
   }
 
   @media (hover: hover) {
@@ -121,13 +213,31 @@
     font-size: var(--cinder-text-xs);
   }
 
+  .cinder-selectable-row__meta:empty {
+    display: none;
+  }
+
   .cinder-selectable-row__trailing-actions {
     display: flex;
     align-items: center;
     gap: var(--cinder-selectable-row-trailing-actions-gap, var(--cinder-space-2));
     align-self: center;
     padding-block: 0;
-    padding-inline-end: var(--cinder-selectable-row-padding-inline, var(--cinder-space-4));
+    padding-inline-end: calc(
+      var(--cinder-selectable-row-padding-inline, var(--cinder-space-4)) +
+        var(--_cinder-list-detail-handle-inset, 0px)
+    );
+  }
+
+  /* Beside a ListDetail's Hide handle, which floats over the rows at the divider, the row keeps its
+     text that far from its end (`--_cinder-list-detail-handle-inset`); with trailing actions they
+     carry it (above). Unset, there is no inset. */
+  .cinder-selectable-row:not(.cinder-selectable-row--has-trailing-actions)
+    > .cinder-selectable-row__primary {
+    padding-inline-end: calc(
+      var(--cinder-selectable-row-padding-inline, var(--cinder-space-4)) +
+        var(--_cinder-list-detail-handle-inset, 0px)
+    );
   }
 
   @media (forced-colors: active) {

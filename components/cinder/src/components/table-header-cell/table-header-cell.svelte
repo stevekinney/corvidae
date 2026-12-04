@@ -11,6 +11,7 @@
   import { getTableContext, tryGetTableRowColumnsContext } from '../table/table.context.ts';
   import { columnOf, spanOf } from '../table/table-column.ts';
   import { classNames } from '../../utilities/class-names.ts';
+  import { devWarn } from '../../utilities/dev-warn.ts';
 
   let {
     column,
@@ -18,6 +19,9 @@
     scope = 'col',
     align = 'left',
     sizing,
+    hideBelow,
+    showOnly,
+    label,
     class: className,
     children,
     actions,
@@ -26,23 +30,77 @@
 
   const table = getTableContext();
 
-  // The column's `sizing` reaches the body cells under this header through the table. It is
-  // declared as the cell is created, before the body cells are, so the server's HTML carries it;
-  // after mount the cell keeps it current at its DOM position.
+  // The label reaches the server's HTML of every stacked cell under this header, so an untyped
+  // caller that leaves it out fails here rather than shipping a stacked table with no labels.
+  if (typeof untrack(() => label) !== 'string') {
+    throw new Error(
+      'Table.HeaderCell requires a label: the column name as text, or "" for a column with no name.',
+    );
+  }
+
+  // A stacked `fit` table sorts from a control above its rows, whose row the server renders only
+  // for a `sortable` table; without it the row arrives after hydration and pushes the rows down.
+  if (untrack(() => sortable && !!column && table.fit === true && table.sortable !== true)) {
+    devWarn(
+      '[cinder/Table.HeaderCell] A sortable header cell in a `fit` Table needs `sortable` on the Table, so the first paint holds the place of its stacked sort control.',
+    );
+  }
+
+  // Register column presentation before the body renders, then keep it current at the DOM position.
   const owner = {};
   const rowColumns = tryGetTableRowColumnsContext();
   // Claimed once, as the cell is created; later moves are read from the DOM.
   let columnPosition = $state(untrack(() => rowColumns?.claimColumn(spanOf(rest.colspan)) ?? -1));
+  const columnHideBelow = $derived(spanOf(rest.colspan) === 1 ? hideBelow : undefined);
+  const columnShowOnly = $derived(spanOf(rest.colspan) === 1 ? showOnly : undefined);
+  const presentation = $derived(
+    sizing === undefined && columnHideBelow === undefined && columnShowOnly === undefined
+      ? undefined
+      : { sizing, hideBelow: columnHideBelow, showOnly: columnShowOnly },
+  );
   untrack(() => {
-    if (sizing !== undefined) table.setColumnSizing?.(columnPosition, sizing, owner);
+    if (presentation !== undefined)
+      table.setColumnPresentation?.(columnPosition, presentation, owner);
+    if (label !== undefined) table.setColumnLabel?.(columnPosition, label, owner);
   });
   $effect(() => {
     const position = columnPosition;
-    const value = sizing;
-    table.setColumnSizing?.(position, value, owner);
-    return () => table.setColumnSizing?.(position, undefined, owner);
+    table.setColumnPresentation?.(position, presentation, owner);
+    return () => table.setColumnPresentation?.(position, undefined, owner);
   });
-  // Re-read whenever the row's cells change, so a keyed column that moves takes its sizing along.
+  // The column's label reaches its body cells the same way, so a stacked cell prints it from the
+  // server's HTML on (COR-2771).
+  $effect(() => {
+    const position = columnPosition;
+    const value = label;
+    table.setColumnLabel?.(position, value, owner);
+    return () => table.setColumnLabel?.(position, undefined, owner);
+  });
+  // A sortable column offers itself to the stacked sort control the same way: as the cell is
+  // created, so the control's options are in place before its first effect runs.
+  untrack(() => {
+    if (sortable && column) table.setSortColumn?.(columnPosition, column, label, owner);
+  });
+  $effect(() => {
+    const position = columnPosition;
+    const key = sortable && column ? column : undefined;
+    const name = label;
+    table.setSortColumn?.(position, key, name, owner);
+    return () => table.setSortColumn?.(position, undefined, name, owner);
+  });
+  // The position claimed at creation can be short of the DOM's, when the row holds a cell that
+  // claims none (DataTable's selection cell). Once the cell knows its DOM position, the entries it
+  // wrote at the claimed one are withdrawn, or they would be read as another column's.
+  const claimedPosition = untrack(() => columnPosition);
+  $effect(() => {
+    if (columnPosition === claimedPosition) return;
+    untrack(() => {
+      table.setColumnPresentation?.(claimedPosition, undefined, owner);
+      table.setColumnLabel?.(claimedPosition, undefined, owner);
+      table.setSortColumn?.(claimedPosition, undefined, label, owner);
+    });
+  });
+  // Re-read whenever the row's cells change, so a keyed column that moves takes its settings along.
   const placeColumn: Attachment<HTMLTableCellElement> = (cell) => {
     void rowColumns?.version;
     columnPosition = columnOf(cell);
@@ -77,13 +135,18 @@
   }
 </script>
 
+<!-- A `fit` table's parts carry their table roles in the server's HTML (COR-2771). -->
 <th
   {...rest}
+  {...table.fit === true ? { role: 'columnheader' } : {}}
   {scope}
   class={classNames('cinder-table__header-cell', className)}
   data-cinder-align={align}
   data-cinder-sortable={isSortable || undefined}
   data-cinder-sizing={sizing}
+  data-cinder-hide-below={columnHideBelow}
+  data-cinder-show-only={columnShowOnly}
+  data-cinder-label={label}
   aria-sort={ariaSort}
   {@attach placeColumn}
 >

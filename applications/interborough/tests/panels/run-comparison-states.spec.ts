@@ -22,12 +22,13 @@ import { runComparison } from '@lostgradient/plugin-inspectors';
 import type { McpUiHostContext, McpUiResourceCsp } from '@modelcontextprotocol/ext-apps/app-bridge';
 import { expect, test, type FrameLocator, type Page } from '@playwright/test';
 
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import {
   designReviewCaptureDirectory,
   designReviewColorScheme,
-} from '../../scripts/environment-configuration.ts';
-import { buildPanelPage } from '../../src/host/panel-build.ts';
-import { MCP_APP_UI_META } from '../../src/host/panel-mounts.ts';
+} from '~/scripts/environment-configuration.ts';
+import { buildPanelPage } from '~/src/host/panel-build.ts';
+import { MCP_APP_UI_META } from '~/src/host/panel-mounts.ts';
 import { captureForDesignReview, nextFrame } from '../e2e/design-review-capture.ts';
 import { CHANGED_LEAF_ROW } from './diff-rows.ts';
 import { hostContextFor, SCHEMES, type Scheme } from './host-theme.ts';
@@ -208,7 +209,7 @@ async function captureState(
 ): Promise<void> {
   if (designReviewCaptureDirectory() === undefined) return;
   for (const size of SIZES) {
-    await page.setViewportSize(size);
+    await resizeAndSettle(page, size);
     await captureForDesignReview(page, {
       route: ROUTE,
       state,

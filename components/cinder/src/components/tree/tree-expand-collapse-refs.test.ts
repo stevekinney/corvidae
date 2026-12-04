@@ -3,7 +3,7 @@ import { afterEach, describe, expect, test } from 'bun:test';
 import type { Snippet } from 'svelte';
 import { createRawSnippet, mount, tick, unmount } from 'svelte';
 
-import { setupHappyDom } from '@lostgradient/testing';
+import { setupHappyDom, stubPrototypeMethod } from '@lostgradient/testing';
 import type { TreeItemProps } from '../tree-item/tree-item.types.ts';
 import type { TreeRef } from './tree.types.ts';
 
@@ -78,11 +78,14 @@ describe('Tree expand/collapse contracts', () => {
   test('TreeRef focuses registered items, expands to registered items, and scrolls rows', async () => {
     let treeRef: TreeRef | undefined;
     const captured = { expandedIds: ['projects'] as string[] };
-    const originalScrollIntoView = HTMLElement.prototype.scrollIntoView;
     let scrolledId = '';
-    HTMLElement.prototype.scrollIntoView = function scrollIntoView() {
-      scrolledId = this.dataset['cinderTreeItemId'] ?? '';
-    };
+    const restoreScrollIntoView = stubPrototypeMethod(
+      HTMLElement.prototype,
+      'scrollIntoView',
+      function scrollIntoView(this: HTMLElement) {
+        scrolledId = this.dataset['cinderTreeItemId'] ?? '';
+      },
+    );
 
     try {
       const initialRef: TreeRef | undefined = undefined;
@@ -131,7 +134,7 @@ describe('Tree expand/collapse contracts', () => {
       treeRef?.scrollToRow('missing');
       expect(scrolledId).toBe('apollo');
     } finally {
-      HTMLElement.prototype.scrollIntoView = originalScrollIntoView;
+      restoreScrollIntoView();
     }
   });
 

@@ -141,11 +141,23 @@ export type ButtonProps = SharedHtmlAttributes &
     /** Expand to container width. */
     fullWidth?: boolean;
     /**
+     * Draw the button face at least 44px tall and wide on coarse pointers. Compact buttons ignore it.
+     * @default false
+     */
+    touchFace?: boolean;
+    /**
      * Show a spinner and make the button inert while work is in flight. The button gets
      * `aria-disabled` and `aria-busy` (not the native `disabled`, so it keeps focus), keeps its
      * label, ignores further presses, and holds the width it had at rest.
      */
     loading?: boolean;
+    /**
+     * What the button's width does while `loading`. `hold` (default) keeps the width it had at rest
+     * and fits the spinner into its padding, so nothing around it moves. `grow` lets the box take
+     * the spinner and its words at their normal padding, for a button in a row with room to spare
+     * (an action beside a line of text), where the squeezed padding would read as cramped.
+     */
+    loadingWidth?: 'hold' | 'grow';
     /**
      * Text a polite, visually hidden status announces while `loading` (for example `Saving…`).
      * The status node is rendered beside the button, so it never joins the button's accessible
@@ -217,11 +229,22 @@ export interface ButtonSchemaProps {
    */
   fullWidth?: boolean;
   /**
+   * Draw the button face at least 44px tall and wide on coarse pointers. Compact buttons ignore it.
+   * @default false
+   */
+  touchFace?: boolean;
+  /**
    * Show a spinner and make the button inert (`aria-disabled`, still focusable) while work is
    * in flight; the label stays and the width holds.
    * @default false
    */
   loading?: boolean;
+  /**
+   * What the width does while `loading`: `hold` (default) keeps the resting width, `grow` takes the
+   * spinner at the normal padding.
+   * @default 'hold'
+   */
+  loadingWidth?: 'hold' | 'grow';
   /**
    * Text a polite, visually hidden status announces while `loading`, rendered beside the button.
    */

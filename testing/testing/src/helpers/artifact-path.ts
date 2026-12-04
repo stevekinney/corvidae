@@ -1,6 +1,6 @@
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import type { Theme, ViewportName } from './manifest.ts';
+import type { ManifestFixtureEntry, Theme, ViewportName } from './manifest.ts';
 
 /**
  * Uniquely identifies a single captured artifact (screenshot, snapshot, axe report)
@@ -21,6 +21,26 @@ export type ArtifactKey = {
   /** Fixture name. */
   fixture: string;
 };
+
+/** Plan the images that one fixture sweep case writes, without opening a browser. */
+export function fixtureSweepCapturePlan(
+  key: ArtifactKey,
+  fixture: Pick<ManifestFixtureEntry, 'interact'>,
+) {
+  const isMobileTabsKeyboardFixture =
+    key.slug === 'tabs' && key.viewport === 'mobile' && key.fixture === 'keyboard-next';
+  const interactionSteps: NonNullable<ManifestFixtureEntry['interact']> =
+    isMobileTabsKeyboardFixture
+      ? [
+          { action: 'click', target: { role: 'combobox', name: 'Tab' } },
+          { action: 'press', target: { role: 'combobox', name: 'Tab' }, key: 'ArrowDown' },
+          { action: 'press', target: { role: 'combobox', name: 'Tab' }, key: 'Enter' },
+        ]
+      : (fixture.interact ?? []);
+  const restingKey =
+    interactionSteps.length === 0 ? key : { ...key, fixture: `${key.fixture}-resting` };
+  return { restingKey, interactionSteps, isMobileTabsKeyboardFixture };
+}
 
 /** Resolves to the root of the `@lostgradient/testing` package (the directory containing `src/`). */
 function packageRoot(): string {

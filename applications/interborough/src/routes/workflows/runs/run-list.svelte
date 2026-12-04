@@ -1,10 +1,9 @@
 <script lang="ts">
   /**
    * `/runs`: what the agents have done, newest first, in the words of a task (`run-rows.ts`). The
-   * header says what the page is, with Start run as its secondary "+". Under it, one filter bar that
-   * never wraps: the status segments, each with its count (All, Waiting on you, Running, Done,
-   * Failed, Canceled), the Started by and Agent chips, and Search runs. The filters are the
-   * address's, so a filtered list can be shared. Then one list: status-first two-line rows
+   * header says what the page is, with Start run as its secondary "+". Under it, one filter bar
+   * with status counts, facets and Search runs. The address holds the filters so a filtered list
+   * can be shared. Then one list: status-first two-line rows
    * (`run-list-row.svelte`) under day bands that name the zone their times are in, ten at a time
    * with "Showing 10 of 20" and Load more, and the runs a schedule missed as one collapsed row last
    * among the runs of the day the misses were logged (`missed-runs-row.svelte`).
@@ -19,15 +18,16 @@
    * own table of workflows is the Health area's; it is not here.
    *
    * The page keeps its header in every state, so it draws its own (`ownsStatesOnPatterns` in
-   * `app/views.ts`): nothing yet is an empty state that is the page, with no filter bar and a
+   * `application/views.ts`): nothing yet is an empty state that is the page, with no filter bar and a
    * primary Start run beside a secondary Chat with an agent; filters that match nothing keep the
    * bar, every count at 0, over a Clear filters state that names the agent; a read in progress
    * shows placeholders after 300 ms (`run-list-states.svelte`), and once it is slow, a Cancel that
    * leaves "Loading canceled" and Try again; a read that failed with nothing to show is the full
-   * error state with the header's "+" muted. A server that does not answer is the shell's banner,
-   * with the list on screen at full contrast and the header's "+" held by the stale region.
+   * error state with the header's "+" muted. A connection notice in the page column leaves the
+   * list at full contrast, with the header's "+" held by the stale region.
    */
   import {
+    Banner,
     Button,
     DataList,
     EmptyState,
@@ -35,6 +35,8 @@
     FilterBar,
     LoadMore,
     PageHeader,
+    Segment,
+    SegmentedControl,
     StaleRegion,
     type AppliedFilter,
     type FacetDefinition,
@@ -42,30 +44,36 @@
   } from '@lostgradient/cinder';
   import { createQuery, keepPreviousData, useQueryClient } from '@tanstack/svelte-query';
   import { untrack } from 'svelte';
+  import { MediaQuery } from 'svelte/reactivity';
 
-  import { getConnection } from '../../../app/connection.svelte.ts';
-  import ListPageEmpty from '../../../app/list-page-empty.svelte';
-  import { CONNECTION_COPY, RETRY_LABEL } from '../../../app/copy/views.ts';
-  import { RUN_ATTENTION_COPY } from '../../../app/copy/run-attention.ts';
-  import { TASK_COPY } from '../../../app/copy/tasks.ts';
-  import { useBureauEventsLive } from '../../../app/live-polling.svelte.ts';
-  import { agentLabel as agentLabelOf } from '../../../lib/agent-label.ts';
-  import { readScheduleAttention } from '../../../lib/bureau-attention.ts';
-  import { listAgents, listAllContexts } from '../../../lib/bureau-client.ts';
-  import { faultErrorStateAdvice } from '../../../lib/faults.ts';
-  import { listAllGoals } from '../../../lib/bureau-goals.ts';
-  import { listAllTasks, listAllTasksNeedingAttention } from '../../../lib/bureau-tasks.ts';
-  import { followLinks } from '../../../lib/follow-links.ts';
-  import { viewerTimeZone } from '../../../lib/format/clock.ts';
-  import { phoneViewport } from '../../../lib/phone-viewport.svelte.ts';
-  import { usePluginTitle } from '../../../lib/plugin-title.svelte.ts';
-  import { workflowTypeName } from '../../../lib/workflow-type-name.ts';
-  import { queryKeys } from '../../../lib/query.ts';
-  import { router } from '../../../lib/router.svelte.ts';
-  import { getPrincipalStore } from '../../../lib/scopes.svelte.ts';
-  import { HOME_CLOCK_MILLISECONDS } from '../../home/home-clock.svelte.ts';
-  import { REVIEW_POLL_MILLISECONDS } from '../../reviews/reviews-data.ts';
-  import { loadModelAgents } from '../../schedules/schedule-row-context.ts';
+  import {
+    CONNECTION_MAX_ATTEMPTS,
+    CONNECTION_RETRY_LABEL,
+    connectionBannerPreset,
+    getConnection,
+  } from '~/src/application/connection.svelte.ts';
+  import ListPageEmpty from '~/src/application/list-page-empty.svelte';
+  import { CONNECTION_COPY, RETRY_LABEL } from '~/src/application/copy/views.ts';
+  import { RUN_ATTENTION_COPY } from '~/src/application/copy/run-attention.ts';
+  import { TASK_COPY } from '~/src/application/copy/tasks.ts';
+  import { useBureauEventsLive } from '~/src/application/live-polling.svelte.ts';
+  import { restartActivity } from '~/src/application/restart/host-restart-flow.svelte.ts';
+  import { agentLabel as agentLabelOf } from '~/src/lib/agent-label.ts';
+  import { readScheduleAttention } from '~/src/lib/bureau-attention.ts';
+  import { listAgents, listAllContexts } from '~/src/lib/bureau-client.ts';
+  import { faultErrorStateAdvice } from '~/src/lib/faults.ts';
+  import { listAllGoals } from '~/src/lib/bureau-goals.ts';
+  import { listAllTasks, listAllTasksNeedingAttention } from '~/src/lib/bureau-tasks.ts';
+  import { viewerTimeZone } from '~/src/lib/format/clock.ts';
+  import { phoneViewport } from '~/src/lib/phone-viewport.svelte.ts';
+  import { usePluginTitle } from '~/src/lib/plugin-title.svelte.ts';
+  import { workflowTypeName } from '~/src/lib/workflow-type-name.ts';
+  import { queryKeys } from '~/src/lib/query.ts';
+  import { router } from '~/src/lib/router.svelte.ts';
+  import { getPrincipalStore } from '~/src/lib/scopes.svelte.ts';
+  import { HOME_CLOCK_MILLISECONDS } from '~/src/routes/home/home-clock.svelte.ts';
+  import { REVIEW_POLL_MILLISECONDS } from '~/src/routes/reviews/reviews-data.ts';
+  import { loadModelAgents } from '~/src/routes/schedules/schedule-row-context.ts';
   import MissedRunsRow from './missed-runs-row.svelte';
   import { readRunSchedules } from './missed-runs.ts';
   import RunListRow from './run-list-row.svelte';
@@ -110,11 +118,16 @@
   );
   const queryClient = useQueryClient();
   const connection = getConnection();
+  const wideDesktop = new MediaQuery('(min-width: 90rem)', false);
+  $effect(() => {
+    if (!wideDesktop.current) return;
+    return connection.claimBanner();
+  });
   // A run only the workflow engine holds opens on the engine's page, for a caller who may read it.
   const engineReadable = $derived(getPrincipalStore().hasScope('workflows:read'));
 
   // The queries below follow `bureau.events`: a run by `run.*` and `action`, a goal by `goal.*`,
-  // a chat by `session.*` (`app/bureau-event-queries.ts`). Each asks again on a timer only while the
+  // a chat by `session.*` (`application/bureau-event-queries.ts`). Each asks again on a timer only while the
   // feed is not live, read in the option getter so the timer returns when the feed is lost.
   const bureauLive = useBureauEventsLive();
   /** Whether the list still holds an engine-only instance waiting for an execution slot. */
@@ -385,10 +398,7 @@
       key: 'attention',
       label: RUN_ATTENTION_COPY.filter,
       tone: 'warning',
-      // In the Filter menu, never in the row (as the retrying filter): a tablet row holds the
-      // segments and the applied chips, and the row's folding (row 52x) stays what it was. While
-      // it is on, the row shows it as a removable chip.
-      menuOnly: true,
+      menuOnly: !wideDesktop.current,
       ...(loading ? {} : { count: attentionCount }),
     },
     {
@@ -415,16 +425,17 @@
       multiple: false,
       options: agentNames.map((name) => ({ value: name, label: filterLabelOf(agentLabel(name)) })),
     },
-    // The two failure filters live in the Filter menu, never in the row: a row that holds the
-    // segments and the three chips has no room for them (COR-2535), and the row's folding, which the
-    // other filters' rows depend on, stays what it was. While one is on, the row shows it as a
-    // chip, "Failed at step: charge-card", which removes it.
-    { type: 'toggle', key: 'retrying', label: TASK_COPY.retryingLabel, menuOnly: true },
+    {
+      type: 'toggle',
+      key: 'retrying',
+      label: TASK_COPY.retryingLabel,
+      menuOnly: !wideDesktop.current,
+    },
     {
       type: 'custom',
       key: 'failedStep',
       label: TASK_COPY.failedStepLabel,
-      menuOnly: true,
+      menuOnly: !wideDesktop.current,
       control: failedStepControl,
     },
   ]);
@@ -476,14 +487,6 @@
   function search(query: string): void {
     typed = query;
     change({ q: query });
-  }
-
-  function open(event: MouseEvent, path: string): void {
-    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) {
-      return;
-    }
-    event.preventDefault();
-    router.navigate(path);
   }
 
   // A list built from what could be read would pass a missing goal or chat off as none: the runs
@@ -564,9 +567,26 @@
 {/snippet}
 
 {#snippet bar()}
+  {#if wideDesktop.current}
+    <div class="ib-runs__desktop-status">
+      <SegmentedControl
+        id="runs-status"
+        label={TASK_COPY.statusLabel}
+        value={filter.status ?? 'all'}
+        onValueChange={(value) => change({ status: value === 'all' ? '' : value })}
+      >
+        {#each segments as segment (segment.value)}
+          <Segment value={segment.value} count={segment.count} disabled={segment.disabled}>
+            {segment.label}
+          </Segment>
+        {/each}
+      </SegmentedControl>
+    </div>
+  {/if}
   <FilterBar
+    layout={wideDesktop.current ? 'wide' : 'auto'}
     aria-label={TASK_COPY.filtersLabel}
-    {segments}
+    segments={wideDesktop.current ? [] : segments}
     segmentValue={filter.status ?? 'all'}
     segmentsLabel={TASK_COPY.statusLabel}
     {facets}
@@ -585,21 +605,31 @@
 {/snippet}
 
 <section class="ib-runs ib-records" aria-label={TASK_COPY.listHeading} data-page="runs">
-  <!-- While the server gives no answer the shell draws its banner above the page; this region is
-       how the header's "+" and the first-use state's Start run join the controls it holds. -->
+  {#if wideDesktop.current && connection.unreachable && !connection.shownInPlace && !restartActivity.active}
+    <Banner
+      preset={connectionBannerPreset(connection)}
+      retryLabel={CONNECTION_RETRY_LABEL}
+      dataUpdatedAt={connection.lastHealthyAt}
+      retryInSeconds={connection.retryInSeconds}
+      attempt={connection.browserOffline || connection.attempt === 0
+        ? undefined
+        : connection.attempt}
+      maxAttempts={CONNECTION_MAX_ATTEMPTS}
+      onRetry={() => void connection.retryNow()}
+    />
+  {/if}
   <StaleRegion stale={connection.unreachable} reason={CONNECTION_COPY.changesOff}>
     <!-- Starting a run needs no list, so the "+" stays live while the list loads (row 14m). Under a
          full error state it is drawn muted (inert, with its reason as its description), so Try again
          is the one strong action (row 53b). -->
     <PageHeader
       title={TASK_COPY.listHeading}
-      description={TASK_COPY.list.description}
+      {...phoneViewport.current ? {} : { description: TASK_COPY.list.description }}
       headingLevel={1}
       error={failed}
       createAction={{
         label: TASK_COPY.startRun,
         href: router.href(START_RUN_PATH),
-        onclick: (event: MouseEvent) => open(event, START_RUN_PATH),
         ...(failed ? { inertReason: TASK_COPY.list.loadFailed.startOffReason } : {}),
       }}
     />
@@ -622,7 +652,6 @@
           <Button
             variant="secondary"
             href={router.href(TASK_COPY.list.loadFailed.healthPath)}
-            onclick={(event) => open(event, TASK_COPY.list.loadFailed.healthPath)}
             label={TASK_COPY.list.loadFailed.checkHealth}
           />
         {/snippet}
@@ -644,13 +673,11 @@
         create={{
           label: TASK_COPY.startRun,
           href: router.href(START_RUN_PATH),
-          onclick: (event) => open(event, START_RUN_PATH),
         }}
         secondary={[
           {
             label: TASK_COPY.empty.chatAction,
             href: router.href(TASK_COPY.empty.chatPath),
-            onclick: (event) => open(event, TASK_COPY.empty.chatPath),
           },
         ]}
       />
@@ -665,7 +692,7 @@
           onClearFilters={clearFilters}
         />
       {:else}
-        <div class="ib-runs__list" {@attach followLinks}>
+        <div class="ib-runs__list">
           <DataList
             items={entries}
             key={(entry: RunListEntry) => entry.key}
@@ -694,6 +721,7 @@
           {#if shownRuns < rows.length}
             <LoadMore
               hasMore
+              disabled={connection.unreachable}
               loadedCount={shownRuns}
               totalCount={rows.length}
               buttonLabel={TASK_COPY.loadMore}
@@ -707,3 +735,17 @@
     {/if}
   </StaleRegion>
 </section>
+
+<style>
+  @media (width < 640px) {
+    /* A populated list needs its tighter row rhythm. First use stays on the shared list-page
+       rhythm, so its EmptyState begins 16px below the header like every other list. */
+    .ib-runs:has(.ib-runs__list) {
+      gap: var(--cinder-space-2);
+    }
+  }
+
+  .ib-runs__desktop-status {
+    margin-block-end: var(--cinder-space-2);
+  }
+</style>

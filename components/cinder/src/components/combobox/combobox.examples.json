@@ -1,12 +1,12 @@
 {
-  "$schema": "../../../../../internal/component-tooling/src/schemas/examples.schema.json",
+  "$schema": "../../../../../packages/component-tooling/src/schemas/examples.schema.json",
   "component": "combobox",
   "import": "@lostgradient/cinder",
   "examples": [
     {
       "id": "basic",
       "title": "Basic combobox",
-      "description": "Type to filter; the list is filtered with a case-insensitive substring match.",
+      "description": "Type to filter with a case-insensitive substring match. Option rows are at least 44px under a coarse pointer.",
       "code": "<script lang=\"ts\">\n  import { Combobox } from '@lostgradient/cinder';\n\n  const fruits = [\n    { value: 'apple', label: 'Apple' },\n    { value: 'apricot', label: 'Apricot' },\n    { value: 'banana', label: 'Banana' },\n    { value: 'blackberry', label: 'Blackberry' },\n    { value: 'cherry', label: 'Cherry' },\n    { value: 'grape', label: 'Grape' },\n    { value: 'mango', label: 'Mango' },\n    { value: 'peach', label: 'Peach' },\n    { value: 'pineapple', label: 'Pineapple' },\n    { value: 'raspberry', label: 'Raspberry' },\n  ];\n\n  let selected = $state('');\n</script>\n\n<Combobox\n  id=\"fruit\"\n  label=\"Favorite fruit\"\n  placeholder=\"Start typing…\"\n  options={fruits}\n  bind:value={selected}\n/>\n"
     },
     {
@@ -42,13 +42,13 @@
     {
       "id": "event-picker",
       "title": "Event picker with code and meta",
-      "description": "A raw identifier beside the name, what the event narrows by at the trailing edge, a check before the text, and the match count beside the search field.",
+      "description": "An option's code adds a separate identifier beside its label. Use monospace when every option label is itself an identifier.",
       "code": "<script lang=\"ts\">\n  import { Combobox } from '@lostgradient/cinder';\n\n  const events = [\n    { value: 'run.error', label: 'A run fails', code: 'run.error', meta: 'any workflow', group: 'Runs' },\n    { value: 'review.requested', label: 'A review is requested', code: 'review.requested', meta: 'any agent', group: 'Reviews' },\n    { value: 'goal.failed', label: 'A goal fails', code: 'goal.failed', meta: 'any agent', group: 'Goals' },\n    { value: 'schedule.missed', label: 'A schedule misses a run', code: 'schedule.missed', meta: 'any schedule', group: 'Schedules' },\n  ];\n</script>\n\n<Combobox\n  id=\"event-picker\"\n  label=\"Event\"\n  presentation=\"picker\"\n  placeholder=\"Pick an event\"\n  searchPlaceholder=\"Search events\"\n  options={events}\n  selectedIndicator=\"start\"\n  matchCountVisible\n  value=\"run.error\"\n>\n  {#snippet footer(context)}\n    Showing {context.matchCount} of {context.totalCount} events.\n  {/snippet}\n</Combobox>\n"
     },
     {
       "id": "loading-and-error",
       "title": "Loading and a failed load",
-      "description": "While loading the field stays a combobox and shows its loading label; after the threshold Skeleton's status line offers Cancel. A failed load shows its message and a retry above the options that did load.",
+      "description": "While loading the field stays a combobox and shows its loading label; after the threshold Skeleton's status line offers Cancel. A failed load shows its message and a retry. It draws a divider when visible options or empty-state text follow it. A footer draws its own divider.",
       "code": "<script lang=\"ts\">\n  import { Combobox } from '@lostgradient/cinder';\n</script>\n\n<Combobox\n  id=\"workflow-loading\"\n  label=\"Workflow\"\n  required\n  options={[]}\n  loading\n  loadingLabel=\"Loading workflows…\"\n  stillLoadingAfter={10000}\n  onCancel={() => {}}\n/>\n\n<Combobox\n  id=\"workflow-failed\"\n  label=\"Workflow\"\n  required\n  presentation=\"picker\"\n  placeholder=\"Pick a workflow\"\n  options={[{ value: 'chat', label: 'Chat with an agent', suffix: 'built in' }]}\n  loadError={{\n    title: 'Couldn’t load workflows.',\n    description: 'Interborough didn’t answer. Chat with an agent is built in and still works.',\n  }}\n  onRetry={() => {}}\n/>\n"
     }
   ]

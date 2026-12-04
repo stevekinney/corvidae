@@ -9,7 +9,9 @@
  */
 import type { Page } from '@playwright/test';
 
-import { SAMPLE_TIME_ZONE } from '../../fixtures/sample-now.ts';
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
+import { SAMPLE_NOW, SAMPLE_TIME_ZONE } from '~/fixtures/sample-now.ts';
+import { assertedWidths } from './asserted-widths.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { E2E_SHOWCASE_URL } from './e2e-constants.ts';
 import { expect, test } from './fixtures.ts';
@@ -17,7 +19,7 @@ import { expect, test } from './fixtures.ts';
 test.use({ baseURL: E2E_SHOWCASE_URL, timezoneId: SAMPLE_TIME_ZONE });
 
 const SOURCE = 'schedules-edit.spec.ts';
-const WIDTHS = [1280, 768, 375] as const;
+const WIDTHS = assertedWidths([1280, 768, 375] as const);
 
 /** The address of a schedule's page, read from its link in the list. */
 async function addressOf(page: Page, name: string): Promise<string> {
@@ -32,7 +34,8 @@ for (const width of WIDTHS) {
     page,
     checkA11y,
   }) => {
-    await page.setViewportSize({ width, height: 1000 });
+    await resizeAndSettle(page, { width, height: 1000 });
+    await page.clock.setFixedTime(SAMPLE_NOW);
     const address = `${await addressOf(page, 'Daily summary')}/edit`;
     await page.goto(address);
     const main = page.locator('main');
@@ -53,6 +56,13 @@ for (const width of WIDTHS) {
     );
     await expect(main.getByLabel(/^Name/)).toHaveValue('Daily summary');
     await expect(main.getByLabel('Repeats')).toBeFocused();
+    const when = main.getByTestId('schedule-when');
+    await expect(when.getByText('Every day at 9:00 AM UTC.', { exact: true })).toBeVisible();
+    await expect(when.getByRole('listitem')).toHaveText([
+      'Tue Nov 3, 3:00 AM (9:00 AM UTC)',
+      'Wed Nov 4, 3:00 AM (9:00 AM UTC)',
+      'Thu Nov 5, 3:00 AM (9:00 AM UTC)',
+    ]);
     await expect(main.getByTestId('new-schedule-summary')).toHaveText(
       'Saves changes to Daily summary.',
     );
@@ -73,7 +83,7 @@ test('Edit Weekly cleanup keeps the old workflow name marked, says it was delete
   page,
   checkA11y,
 }) => {
-  await page.setViewportSize({ width: 1280, height: 900 });
+  await resizeAndSettle(page, { width: 1280, height: 900 });
   const address = await addressOf(page, 'Inbox triage');
   const id = decodeURIComponent(address.split('/').at(-1) ?? '');
   // The engine's read of the schedule answers as one whose workflow was deleted.

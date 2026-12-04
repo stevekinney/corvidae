@@ -13,7 +13,8 @@
  */
 import type { Page, Route } from '@playwright/test';
 
-import { SAMPLE_TIME_ZONE } from '../../fixtures/sample-now.ts';
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
+import { SAMPLE_TIME_ZONE } from '~/fixtures/sample-now.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { E2E_SHOWCASE_URL } from './e2e-constants.ts';
 import { expect, test } from './fixtures.ts';
@@ -44,7 +45,7 @@ for (const width of WIDTHS) {
   test(`the sample world's four schedules, missed runs first, with the reason and the cadence as the design says, at ${width} pixels`, async ({
     page,
   }) => {
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     await page.goto('/schedules');
     await listed(page, 4);
     const main = page.locator('main');
@@ -75,6 +76,15 @@ for (const width of WIDTHS) {
 
     const refund = words.nth(phone ? 3 : 1);
     await expect(refund).toContainText('can’t load');
+    const release = words.filter({ hasText: 'Release notes digest' });
+    const releaseMetadata = release.locator('.cinder-stacked-list-item__meta');
+    await expect(releaseMetadata).toHaveCSS('white-space', 'nowrap');
+    await expect(releaseMetadata).toHaveCSS('text-overflow', 'ellipsis');
+    if (!phone) await expect(releaseMetadata).toContainText('Last run Oct 30, failed');
+    const visibleMetadata = await releaseMetadata.innerText();
+    expect(await release.getAttribute('title')).toBe(
+      `Release notes digest\n${phone ? 'Active ' : ''}${visibleMetadata}`,
+    );
     if (width >= 640) {
       await expect(refund).toContainText(/Due .+, won’t start/);
       await expect(refund).not.toContainText('provider');
@@ -103,7 +113,7 @@ test('the schedule list uses the content width at 1920 pixels and keeps its 1280
   page,
 }) => {
   for (const width of [1920, 1280] as const) {
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     await page.goto('/schedules');
     await listed(page, 4);
     const geometry = await page.locator('[data-page="schedules"]').evaluate((section) => {
@@ -148,6 +158,96 @@ function bureauRequest(route: Route): { method: string; params: Record<string, u
     params?: Record<string, unknown>;
   };
   return { method: body.method ?? '', params: body.params ?? {} };
+}
+
+const RELEASE_RUN_STATES = [
+  { state: 'running', engineStatus: 'running', label: 'Running step 2 of 4', tone: 'info' },
+  { state: 'external signal', engineStatus: 'suspended', label: 'Waiting', tone: 'pending' },
+  { state: 'human review', engineStatus: 'suspended', label: 'Waiting on you', tone: 'warning' },
+] as const;
+
+for (const scenario of RELEASE_RUN_STATES) {
+  for (const width of WIDTHS) {
+    test(`Release notes schedule run state ${scenario.state} at ${width} pixels (71a)`, async ({
+      page,
+    }) => {
+      await resizeAndSettle(page, { width, height: 900 });
+      const releaseRun = Promise.withResolvers<string>();
+      let runId: string | undefined;
+      await page.route('**/jsonrpc', async (route) => {
+        const { method, params } = bureauRequest(route);
+        if (method !== 'weft.workflows.list' || params['scheduleId'] === undefined) {
+          await route.fallback();
+          return;
+        }
+        await changed(route, (body) => {
+          const result = body['result'] as Record<string, unknown>;
+          const items = result['items'] as Record<string, unknown>[];
+          const run = items.find((item) => item['type'] === 'release-notes');
+          if (run === undefined) return;
+          runId = String(run['id']);
+          releaseRun.resolve(runId);
+          run['status'] = scenario.engineStatus;
+        });
+      });
+      await page.route('**/jsonrpc', async (route) => {
+        const { method, params } = bureauRequest(route);
+        if (method !== 'weft.workflows.get' || params['workflowId'] !== runId) {
+          await route.fallback();
+          return;
+        }
+        await changed(route, (body) => {
+          const result = body['result'] as Record<string, unknown>;
+          result['status'] = scenario.engineStatus;
+          result['waitingForSignals'] = scenario.state === 'running' ? [] : ['notes-approved'];
+        });
+      });
+      await page.route('**/jsonrpc', async (route) => {
+        const { method, params } = bureauRequest(route);
+        if (method === 'bureau.workflows.runs.history' && params['runId'] === runId) {
+          await changed(route, (body) => {
+            const result = body['result'] as Record<string, unknown>;
+            result['events'] = [
+              {
+                type: 'file-workflow:step-started',
+                step: '1',
+                summary: '',
+                timestamp: '2026-10-30T16:00:00Z',
+              },
+            ];
+          });
+        } else if (method === 'bureau.reviews.list' && scenario.state === 'human review') {
+          const id = await releaseRun.promise;
+          await changed(route, (body) => {
+            const result = body['result'] as { reviews: Record<string, unknown>[] };
+            const review = result.reviews[0];
+            if (review === undefined) throw new Error('The sample review inbox is empty');
+            review['runId'] = id;
+          });
+        } else {
+          await route.fallback();
+        }
+      });
+      await page.goto('/schedules');
+      await listed(page, 4);
+      const row = page
+        .locator('main li[data-schedule]')
+        .filter({ hasText: 'Release notes digest' });
+      await expect(row).toHaveAttribute('data-status-word', 'Active');
+      await expect(row.getByTestId('schedule-next')).toHaveText('Next Fri Nov 6, 11:00 AM');
+      const status = row.getByTestId('schedule-last-fire').getByRole('img');
+      await expect(status).toHaveText(scenario.label);
+      await expect(status).toHaveAttribute('data-cinder-status', scenario.tone);
+      if (width >= 640) {
+        await expect(row).toHaveAttribute('title', new RegExp(`${scenario.label}$`));
+      }
+      await captureForDesignReview(page, {
+        route: '/schedules',
+        state: `last run ${scenario.state}`,
+        source: SOURCE,
+      });
+    });
+  }
 }
 
 const CLEANUP = 'weekly-cleanup';
@@ -215,7 +315,7 @@ for (const width of WIDTHS) {
   test(`a schedule whose workflow was deleted is Can't find workflow in red with no next run, beside counts that are the frame's own, at ${width} pixels`, async ({
     page,
   }) => {
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     await drawRowStatesOutsideTheSampleWorld(page);
     await page.goto('/schedules');
     await listed(page, 5);

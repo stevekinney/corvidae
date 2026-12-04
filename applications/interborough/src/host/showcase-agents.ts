@@ -43,17 +43,17 @@ import {
 
 /**
  * The identifiers of the six built-in agents, in the order the sample world lists them, which is
- * the order a new chat offers them in. Workflow author is built from the Bureau's own tools, which
- * exist only once the Bureau does, so the Bureau lists it after the agents built up front; Echo and
- * Model switcher are registered the same way, after it, to keep this order.
+ * the order a new chat offers them in. The three Bureau-tool agents have no sample activity, so
+ * their registration order makes their stable last-activity tie readable as Model switcher,
+ * Workflow author and Echo.
  */
 export const SHOWCASE_AGENT_IDENTIFIERS = [
   'assistant',
   'tool-runner',
   'request-human-input',
+  'model-switcher',
   'workflow-author',
   'echo',
-  'model-switcher',
 ] as const;
 
 /** The identifier of one of the six built-in agents of {@link SHOWCASE_AGENT_IDENTIFIERS}. */
@@ -69,8 +69,14 @@ export const SHOWCASE_SCRIPTED_AGENTS = ['assistant', 'echo'] as const;
  */
 export const SHOWCASE_APPROVAL_SECRET = 'showcase-approval-secret-7c41d2';
 
-/** What Assistant says to every message. */
+/** What Assistant says by default. */
 export const SHOWCASE_ASSISTANT_REPLY = 'Hello! How can I help?';
+
+/** The scripted Assistant response for the Daily summary schedule in the sample world. */
+const SHOWCASE_DAILY_SUMMARY = {
+  prompt: 'Summarize yesterday’s chats and open reviews.',
+  reply: 'Yesterday there were no chats and no open reviews. Nothing is waiting on you.',
+} as const;
 
 /** What Echo says when the conversation holds no user message with text to repeat. */
 export const SHOWCASE_ECHO_NOTHING_TO_REPEAT = 'There was no message to repeat.';
@@ -133,12 +139,19 @@ export const SHOWCASE_ORDERS: Readonly<
       readonly shipped?: string;
       /** What the order is flagged for, when something is (the refund chat's order 4471). */
       readonly flagged?: string;
+      /** The full-refund window that makes the sample's damaged order eligible. */
+      readonly refundWindowDays?: number;
     }
   >
 > = {
   '4398': { totalCents: 2725, delivered: 'Oct 28' },
   '4468': { totalCents: 1800, shipped: 'Oct 27', delivered: 'Oct 29' },
-  '4471': { totalCents: 4200, delivered: 'Monday', flagged: 'damaged' },
+  '4471': {
+    totalCents: 4200,
+    delivered: 'Monday',
+    flagged: 'damaged',
+    refundWindowDays: 30,
+  },
   '4472': { totalCents: 1850, delivered: 'Oct 30' },
 };
 
@@ -399,7 +412,7 @@ export function showcaseToolRunnerGenerate(pacing: ShowcasePacing = {}): Generat
           { orderId, cents: order?.totalCents ?? 0, reason: SHOWCASE_REFUND_REASON },
           refundId,
         ),
-        content: order === undefined ? '' : toolRunnerRefundAsk(orderId, order.totalCents),
+        content: order === undefined ? '' : toolRunnerRefundAsk(orderId, order),
       };
     }
     await pace('lookup');
@@ -485,15 +498,16 @@ export function showcaseModelSwitcherGenerate(): GenerateFunction {
 }
 
 /**
- * Assistant's script: it says {@link SHOWCASE_ASSISTANT_REPLY} to every message, once `pacing` has
- * let it ({@link ShowcasePacing.assistant}).
+ * Assistant's script answers the Daily summary prompt or gives its default greeting after pacing.
  */
 export function showcaseAssistantGenerate(pacing: ShowcasePacing = {}): GenerateFunction {
   const scripted = createScriptedGenerate(repeatedReply(SHOWCASE_ASSISTANT_REPLY));
+  const dailySummary = createScriptedGenerate(repeatedReply(SHOWCASE_DAILY_SUMMARY.reply));
   return async (request) => {
     const last = request.conversation.getMessages().findLast((message) => message.role === 'user');
-    await pacing.assistant?.({ request: textOf(last?.content), signal: request.signal });
-    return scripted(request);
+    const prompt = textOf(last?.content);
+    await pacing.assistant?.({ request: prompt, signal: request.signal });
+    return (prompt === SHOWCASE_DAILY_SUMMARY.prompt ? dailySummary : scripted)(request);
   };
 }
 
@@ -694,15 +708,6 @@ export function showcaseBuiltInAgents(
     },
     // Listed after the agents above, in this order (`SHOWCASE_AGENT_IDENTIFIERS`).
     withBureauTools: {
-      'workflow-author': (tools) => showcaseWorkflowAuthor(tools, scripts['workflow-author']),
-      echo: () =>
-        createAgent({
-          name: 'echo',
-          description: 'Repeats the last message it was sent.',
-          examples: ['Hello echo, say this back'],
-          generate: scripts.echo,
-          stopWhen: stopWhen.noToolCalls(),
-        }),
       'model-switcher': () =>
         createAgent({
           name: 'model-switcher',
@@ -710,6 +715,15 @@ export function showcaseBuiltInAgents(
           examples: ['Which model are you?'],
           generate: scripts['model-switcher'],
           allowedCandidates: SHOWCASE_MODEL_SWITCHER_MODELS,
+          stopWhen: stopWhen.noToolCalls(),
+        }),
+      'workflow-author': (tools) => showcaseWorkflowAuthor(tools, scripts['workflow-author']),
+      echo: () =>
+        createAgent({
+          name: 'echo',
+          description: 'Repeats the last message it was sent.',
+          examples: ['Hello echo, say this back'],
+          generate: scripts.echo,
           stopWhen: stopWhen.noToolCalls(),
         }),
     },

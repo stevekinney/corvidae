@@ -8,26 +8,38 @@
   import { Select, SideNavigation } from '@lostgradient/cinder';
   import { MediaQuery } from 'svelte/reactivity';
 
-  import { SETTINGS_COPY, SETTINGS_SECTION_COPY } from '../../app/copy/settings.ts';
-  import { router } from '../../lib/router.svelte.ts';
+  import { usePageLeaf } from '~/src/application/breadcrumbs.svelte.ts';
+  import { SETTINGS_COPY, SETTINGS_SECTION_COPY } from '~/src/application/copy/settings.ts';
+  import { router } from '~/src/lib/router.svelte.ts';
   import { SETTINGS_SECTIONS } from './settings-sections.ts';
 
   /** Whether the column fits beside the content: 640px and wider. */
   const wide = new MediaQuery('(min-width: 40rem)', true);
 
-  function open(event: MouseEvent, path: string): void {
-    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) {
-      return;
-    }
-    event.preventDefault();
-    router.navigate(path);
+  let { documentPath }: { documentPath?: string | undefined } = $props();
+
+  function documentRoute(path: string): boolean {
+    return (
+      documentPath !== undefined ||
+      ['/settings/api-keys', '/settings/connected-apps'].includes(path)
+    );
   }
 
+  function select(path: string): void {
+    if (documentRoute(path)) window.location.assign(path);
+    else router.navigate(path);
+  }
+
+  const pathname = $derived(documentPath ?? router.pathname);
   const current = $derived(
-    SETTINGS_SECTIONS.find((section) => section.path === router.pathname)?.path ??
+    SETTINGS_SECTIONS.find((section) => section.path === pathname)?.path ??
       SETTINGS_SECTIONS[0]?.path ??
       '/settings',
   );
+  usePageLeaf(() => ({
+    path: pathname,
+    label: !wide.current && current === pathname ? null : undefined,
+  }));
 </script>
 
 {#if wide.current}
@@ -35,8 +47,8 @@
     {#each SETTINGS_SECTIONS as section (section.path)}
       <SideNavigation.Item
         href={router.href(section.path)}
-        active={router.pathname === section.path}
-        onclick={(event: MouseEvent) => open(event, section.path)}
+        active={pathname === section.path}
+        data-velveteen-reload={documentRoute(section.path) ? '' : undefined}
         >{section.label}</SideNavigation.Item
       >
     {/each}
@@ -45,10 +57,12 @@
   <div class="weft-settings-section-select">
     <Select
       id="weft-settings-section"
+      presentation="listbox"
+      data-cinder-compact-touch=""
       label={SETTINGS_COPY.sectionSelect}
       value={current}
       options={SETTINGS_SECTIONS.map((section) => ({ value: section.path, label: section.label }))}
-      onchange={(event) => router.navigate(event.currentTarget.value)}
+      onValueChange={select}
     />
   </div>
 {/if}
@@ -56,5 +70,12 @@
 <style>
   .weft-settings-section-select {
     min-inline-size: 0;
+  }
+
+  @media (any-pointer: coarse) {
+    .weft-settings-section-select {
+      /* Leave room for the tap area above the sticky restart notice's cover. */
+      padding-block-end: var(--cinder-space-2);
+    }
   }
 </style>

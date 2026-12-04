@@ -116,7 +116,9 @@ export function describeDecidedAction(
 ): string {
   const target = facts.find((fact) => fact.label.trim().toLowerCase() === 'target')?.value.trim();
   const hasTarget = target !== undefined && target !== '';
-  if (approveLabel === undefined && !hasTarget) return question;
+  // One settled form for every receipt: the action, and its subject when it has one, with no
+  // question mark, since nothing is asked any more.
+  if (approveLabel === undefined && !hasTarget) return question.replace(/[?？]\s*$/u, '').trimEnd();
   const action =
     approveLabel ?? tool.label ?? humanizeIdentifier(tool.name, { casing: 'sentence' });
   return hasTarget ? `${action}, ${target}` : action;
@@ -453,4 +455,15 @@ export function describeDecisionTime(decided: Date, now?: Date | number): string
   if (day === 'Today') return `${time} today`;
   if (day === 'Yesterday') return `${time} yesterday`;
   return `${time} on ${day}`;
+}
+
+/**
+ * What an armed irreversible primary draws: "Press again to" and the verb of the action's own
+ * words ("Press again to refund" for "Refund $42.00"), never the amount or the rest of the
+ * sentence, which the button's name and the card already say. A first word that is no verb is
+ * still the action's own first word.
+ */
+export function armedFaceOf(primaryLabel: string): string {
+  const verb = (primaryLabel.trim().split(/\s+/u)[0] ?? '').replace(/[^\p{L}\p{N}]+$/u, '');
+  return verb === '' ? 'Press again' : `Press again to ${verb.toLowerCase()}`;
 }

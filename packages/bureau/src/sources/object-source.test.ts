@@ -9,7 +9,7 @@ import {
   createS3ObjectOperations,
   createSigV4Presigner,
   type S3ObjectStoreOperations,
-} from '@lostgradient/object-store';
+} from '@lostgradient/hoard';
 import { createS3TestServer, type S3TestServer } from '@lostgradient/testing/s3-server';
 import { rejectionOf } from '@lostgradient/testing/promise-outcome';
 import { waitUntil } from '@lostgradient/testing/wait-until';
@@ -524,6 +524,77 @@ describe('conditional writes and deletes', () => {
       expect(deleted).toBeInstanceOf(TypeError);
     }
     expect(calls.puts + calls.reads.length).toBe(0);
+  });
+});
+
+describe('sibling object write receipts', () => {
+  it('recovers a same-name upload after a post-PUT read failure without deleting a replacement', async () => {
+    const { make, real, server } = setup();
+    let failNextRead = false;
+    let armReadFailure = true;
+    let ignoreRemoveCondition = false;
+    let removes = 0;
+    const source = make({
+      put: async (key, bytes, condition) => {
+        const result = await real.put(key, bytes, condition);
+        if (result.outcome === 'written' && armReadFailure) {
+          armReadFailure = false;
+          failNextRead = true;
+        }
+        return result;
+      },
+      read: async (key) => {
+        if (failNextRead) {
+          failNextRead = false;
+          throw new Error('post-PUT read failed');
+        }
+        return real.read(key);
+      },
+      remove: async (key, etag) => {
+        removes += 1;
+        return ignoreRemoveCondition ? 'removed' : real.remove(key, etag);
+      },
+    }) as AgentSource;
+    const path = 'references/helper/guide.md';
+    const key = `${PREFIX}${path}`;
+    const first = await source.writeSibling?.(path, encoder.encode('Guide'));
+
+    expect(first).toBeDefined();
+    expect(await rejectionOf(source.readSibling(path, { limit: 10 }))).toBeInstanceOf(Error);
+    await first?.rollback();
+    expect(await real.read(key)).toBeUndefined();
+
+    const second = await source.writeSibling?.(path, encoder.encode('Guide'));
+    expect(second).toBeDefined();
+    server.put(key, 'Replacement');
+    ignoreRemoveCondition = true;
+    await second?.rollback();
+
+    expect(removes).toBe(1);
+    const replacement = await real.read(key);
+    expect(new TextDecoder().decode(replacement?.bytes)).toBe('Replacement');
+  });
+
+  it('never deletes a successful write when the store did not return its ETag', async () => {
+    const { make, real } = setup();
+    let removes = 0;
+    const source = make({
+      put: async (key, bytes, condition) => {
+        const result = await real.put(key, bytes, condition);
+        return result.outcome === 'refused' ? result : { outcome: 'written' };
+      },
+      remove: async () => {
+        removes += 1;
+        return 'removed';
+      },
+    }) as AgentSource;
+    const path = 'references/helper/guide.md';
+    const receipt = await source.writeSibling?.(path, encoder.encode('Guide'));
+
+    await receipt?.rollback();
+
+    expect(removes).toBe(0);
+    expect(await real.read(`${PREFIX}${path}`)).toMatchObject({ bytes: encoder.encode('Guide') });
   });
 });
 

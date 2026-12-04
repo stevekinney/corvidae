@@ -1,14 +1,14 @@
 /**
  * Unit tests for `playground-server.ts` route handlers.
  *
- * Uses handleRequest directly (no live server) for route-level coverage.
- * The triggerReload / SSE integration path is covered by validate-playground.ts.
+ * Uses handleRequest directly (no live server) for route-level coverage,
+ * including the `/events` stream and the records `triggerReload` writes to it.
  *
- * Tests that hit /bundle/button/primary.js and /example-src/button/primary rely
- * on src/examples/button/primary.example.svelte existing. A
+ * Tests that hit /example-src/button/primary rely on
+ * src/examples/button/primary.example.svelte existing. A
  * beforeAll guard asserts this up front so failures are diagnosable.
  *
- * PRECONDITION: none beyond `bun install`. The /bundle/* and /page-bundle/*
+ * PRECONDITION: none beyond `bun install`. The /page-bundle/*
  * "build artifact" tests bundle the playground FROM SOURCE, and every
  * workspace package it imports (`@lostgradient/cinder`, `chat`, `editor`,
  * `markdown`) exposes its own `src/index.ts` as its single export, so no
@@ -19,12 +19,12 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'bun:test
 import { rm, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 
-import { throwingRejectionOf } from '@lostgradient/testing';
-import type { ComponentManifest } from './analyze.ts';
+import { resolveFixtureFilePath, throwingRejectionOf } from '@lostgradient/testing';
 import {
   createBuildGcCoordinator,
   createSettledBuildCollector,
   fixtureArtifactByPath,
+  formatBuildLogs,
 } from './build-artifacts-shared.ts';
 import { isComponentDocumentationPayload } from './component-documentation-reference.ts';
 import { CINDER_COMPONENT_SOURCE } from './component-sources.ts';
@@ -43,14 +43,13 @@ import {
   reclaimExpiredFixtureLeases,
   retainFixtureEntry,
 } from './fixture-bundle.ts';
-import { loadFixtureFile, resolveFixtureFilePath } from './fixture-loader.ts';
+import { loadFixtureFile } from './fixture-loader.ts';
 import {
   PORT,
   analyzeComponentDefinitions,
   createSharedDisposer,
   eagerPrebuildComponents,
   handleRequest,
-  mapWithConcurrencyLimitInBatches,
   mergeGeneratedSchemaMetadata,
   readGeneratedComponentSchema,
   releaseEagerPrebuildMemory,
@@ -65,7 +64,6 @@ import { jsonForScriptTag } from './render-shell.ts';
 import { advertiseLiveReload, triggerReload } from './sse-broadcast.ts';
 import {
   fallbackToLastGood,
-  formatBuildLogs,
   isPageServerRenderers,
   isShellServerRendererModule,
   loadPageServerRenderer,
@@ -76,6 +74,7 @@ import {
   type PageServerRendererLoadResult,
   type PageServerRenderers,
 } from './ssr-renderer.ts';
+import type { ComponentManifest } from './types.ts';
 
 describe('eagerPrebuildComponents', () => {
   const components = ['avatar', 'button', 'image'];
@@ -123,48 +122,6 @@ describe('releaseIncrementalPrebuildMemory', () => {
     releaseIncrementalPrebuildMemory(48, collectGarbage);
 
     expect(calls).toEqual([true, true]);
-  });
-
-  it('runs collection callbacks only after every build in a batch has settled', async () => {
-    let activeBuilds = 0;
-    let maximumActiveBuilds = 0;
-    const collectionStates: Array<{ activeBuilds: number; completedItems: number }> = [];
-
-    const results = await mapWithConcurrencyLimitInBatches(
-      [1, 2, 3, 4, 5, 6, 7],
-      2,
-      3,
-      async (value) => {
-        activeBuilds += 1;
-        maximumActiveBuilds = Math.max(maximumActiveBuilds, activeBuilds);
-        await Promise.resolve();
-        activeBuilds -= 1;
-        return value * 2;
-      },
-      (completedItems) => collectionStates.push({ activeBuilds, completedItems }),
-    );
-
-    expect(maximumActiveBuilds).toBe(2);
-    expect(collectionStates).toEqual([
-      { activeBuilds: 0, completedItems: 3 },
-      { activeBuilds: 0, completedItems: 6 },
-      { activeBuilds: 0, completedItems: 7 },
-    ]);
-    expect(results.map((result) => result.status)).toEqual(Array(7).fill('fulfilled'));
-  });
-
-  it('rejects invalid concurrency and batch arguments deterministically', async () => {
-    const task = async (value: number): Promise<number> => value;
-    const afterBatch = (): void => {};
-    expect(
-      await throwingRejectionOf(mapWithConcurrencyLimitInBatches([], 0, 1, task, afterBatch)),
-    ).toThrow('concurrencyLimit must be a positive integer; received 0');
-    expect(
-      await throwingRejectionOf(mapWithConcurrencyLimitInBatches([], 1, 0, task, afterBatch)),
-    ).toThrow('batchSize must be a positive integer; received 0');
-    expect(
-      await throwingRejectionOf(mapWithConcurrencyLimitInBatches([], 1.5, 1, task, afterBatch)),
-    ).toThrow('concurrencyLimit must be a positive integer; received 1.5');
   });
 });
 
@@ -1048,8 +1005,8 @@ describe('/page-bundle/:name.js', () => {
   });
 });
 
-// Code-split chunks. Both bundle families (page-bundle and per-scenario
-// bundle) emit dynamic-import URLs through publicPath: '/page-bundle/'.
+// Code-split chunks. A page bundle emits its dynamic-import URLs through
+// publicPath: '/page-bundle/'.
 // Entry artifacts and async chunks share that flat namespace; chunks are
 // content-hashed (`<name>-<hash>.js`) so they never collide with the
 // unhashed entry URL `<name>.js` the iframe asks for.
@@ -1113,9 +1070,8 @@ describe('chunks under /page-bundle/<filename>.js', () => {
 // HTTP caching contract for the bundle routes. Content-hashed chunk URLs are
 // immutable (the hash changes when the bytes change), so they get a one-year
 // immutable Cache-Control. The bare, unhashed entry URLs the browser requests
-// directly (`/page-bundle/<component>.js`, `/shell-bundle/shell.js`,
-// `/bundle/<name>/<scenario>.js`) point at whatever the latest build produced
-// and must never be cached.
+// directly (`/page-bundle/<component>.js`, `/shell-bundle/shell.js`) point at
+// whatever the latest build produced and must never be cached.
 describe('Cache-Control headers on bundle routes', () => {
   const IMMUTABLE = 'public, max-age=31536000, immutable';
   const NO_STORE = 'no-store';
@@ -1128,14 +1084,6 @@ describe('Cache-Control headers on bundle routes', () => {
 
   it('serves the shell-bundle entry URL with no-store', async () => {
     const response = await handleRequest(req('/shell-bundle/shell.js'));
-    expect(response.status).toBe(200);
-    expect(response.headers.get('Cache-Control')).toBe(NO_STORE);
-  });
-
-  it('serves the bare scenario bundle entry URL with no-store', async () => {
-    const response = await handleRequest(
-      req(`/bundle/${FIXTURE_COMPONENT}/${FIXTURE_SCENARIO}.js`),
-    );
     expect(response.status).toBe(200);
     expect(response.headers.get('Cache-Control')).toBe(NO_STORE);
   });
@@ -1272,34 +1220,6 @@ describe('stable entry URLs evaluate the hashed entry once', () => {
   });
 });
 
-describe('/bundle/:name/:scenario.js', () => {
-  it('returns 404 for a nonexistent example', async () => {
-    const response = await handleRequest(req('/bundle/button/nonexistent.js'));
-    expect(response.status).toBe(404);
-  });
-
-  it('returns 404 for segments with uppercase (blocked by isSafeSegment)', async () => {
-    const response = await handleRequest(req('/bundle/Button/primary.js'));
-    expect(response.status).toBe(404);
-  });
-
-  it('returns 200 application/javascript for a known example', async () => {
-    const response = await handleRequest(
-      req(`/bundle/${FIXTURE_COMPONENT}/${FIXTURE_SCENARIO}.js`),
-    );
-    expect(response.status).toBe(200);
-    expect(response.headers.get('Content-Type')).toBe('application/javascript');
-  });
-
-  it('returns the same bundle on repeated requests (cache hit)', async () => {
-    const r1 = await handleRequest(req(`/bundle/${FIXTURE_COMPONENT}/${FIXTURE_SCENARIO}.js`));
-    const r2 = await handleRequest(req(`/bundle/${FIXTURE_COMPONENT}/${FIXTURE_SCENARIO}.js`));
-    expect(r1.status).toBe(200);
-    expect(r2.status).toBe(200);
-    expect(await r1.text()).toBe(await r2.text());
-  });
-});
-
 describe('/example-src/:name/:scenario', () => {
   it('returns 200 text/plain for a known example', async () => {
     const response = await handleRequest(
@@ -1431,7 +1351,7 @@ describe('isSafeSegment (via route behavior)', () => {
   it('rejects segments with uppercase letters', async () => {
     const r1 = await handleRequest(req('/c/Button'));
     expect(r1.status).toBe(404);
-    const r2 = await handleRequest(req('/bundle/Button/primary.js'));
+    const r2 = await handleRequest(req('/page-bundle/Button.js'));
     expect(r2.status).toBe(404);
   });
 
@@ -2154,28 +2074,6 @@ describe('/api/documentation/:name', () => {
   });
 });
 
-describe('/bundle/:name/controls.js (route retired)', () => {
-  // The Try-it controls bundle was removed alongside the controls panel —
-  // playground pages show only static authored scenarios. No route handles
-  // `controls.js`; the request falls through to the generic scenario
-  // bundler, which 404s because there is no `controls.example.svelte` file.
-
-  it('returns 404 — no scenario bundle by that name', async () => {
-    const response = await handleRequest(req('/bundle/button/controls.js'));
-    expect(response.status).toBe(404);
-  });
-
-  it('returns 404 for an unknown component', async () => {
-    const response = await handleRequest(req('/bundle/does-not-exist/controls.js'));
-    expect(response.status).toBe(404);
-  });
-
-  it('returns 404 for unsafe segment (uppercase)', async () => {
-    const response = await handleRequest(req('/bundle/Button/controls.js'));
-    expect(response.status).toBe(404);
-  });
-});
-
 describe('/page/:name server-rendering surfaces', () => {
   /*
    * `/page/<name>` has three rendering surfaces and they must not blur together.
@@ -2313,11 +2211,9 @@ describe('warmPageServerRenderer', () => {
   /**
    * `startServer`'s warmup prepared only the SHELL renderer, so `/ping` reported
    * ready while `page-server-entry.ts` was still uncompiled and the first
-   * `GET /page/:name` paid a full uncached `Bun.build()`. `validate-playground.ts`
-   * crawls every route under a fixed 5s timeout with no warmup and no retry, so
-   * the alphabetically-first component absorbed that compile and intermittently
-   * blew the budget — turning main red after a merge, since that crawl runs only
-   * on main and never on pull requests.
+   * `GET /page/:name` paid a full uncached `Bun.build()`. A client that requests a
+   * page as soon as the server reports ready, under a fixed request timeout with no
+   * retry, had its first page absorb that compile and intermittently time out.
    */
   it('compiles the page server renderer so the first request does not pay for it', async () => {
     let loadCalls = 0;
@@ -2439,5 +2335,22 @@ describe('warmPageServerRenderer', () => {
 
     expect(await warmup).toBeUndefined();
     expect(resetCalls).toBe(1);
+  });
+});
+
+// The players' examples pointed at example.com, which the site's own Content-Security-Policy blocks.
+describe('example media', () => {
+  it.each([
+    ['audio-player', 'audio/mpeg'],
+    ['video-player', 'video/mp4'],
+  ])('serves the file the %s example plays, from this origin', async (name, contentType) => {
+    const source = await Bun.file(
+      new URL(`./examples/${name}/basic.example.svelte`, import.meta.url),
+    ).text();
+    const src = /\ssrc="(\/media\/[^"]+)"/.exec(source)?.[1];
+    expect(src).toBeDefined();
+    const response = await handleRequest(req(src!));
+    expect(response.status).toBe(200);
+    expect(response.headers.get('Content-Type')).toStartWith(contentType);
   });
 });

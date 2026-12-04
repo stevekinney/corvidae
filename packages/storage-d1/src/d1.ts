@@ -15,8 +15,8 @@ import {
   buildSqliteKeyRangeQuery,
 } from '@lostgradient/storage/sql';
 
-const KEY_VALUE_TABLE = 'storage_d1_kv';
-const EXPECTATION_GUARD_TABLE = 'storage_d1_expectation_guard';
+import { EXPECTATION_GUARD_TABLE, KEY_VALUE_TABLE, migrations } from './migrations.ts';
+
 const EXPECTATION_FAILURE = 'CHECK constraint failed: value = 0';
 // D1 accepts at most 100 bound parameters in one statement. A present-value
 // expectation needs a key and a value binding; an absence expectation needs
@@ -46,27 +46,32 @@ export type D1Database = {
 };
 
 /**
- * Create the durable tables D1Storage owns. It is safe to run on every Worker start.
+ * Create the durable tables D1Storage owns by running every exported migration. It is safe to run on every Worker start.
  *
  * `storage_d1_kv` is the persisted key/value format. `storage_d1_expectation_guard` has a
  * constraint which lets a failed compare-and-set abort the surrounding D1 transaction before
  * any write runs; it intentionally remains empty.
  */
 export async function migrate(database: D1Database): Promise<void> {
-  await database.exec(
-    `CREATE TABLE IF NOT EXISTS ${KEY_VALUE_TABLE} (key TEXT PRIMARY KEY, value BLOB NOT NULL) WITHOUT ROWID`,
-  );
-  await database.exec(
-    `CREATE TABLE IF NOT EXISTS ${EXPECTATION_GUARD_TABLE} (value INTEGER NOT NULL CHECK (value = 0))`,
-  );
+  for (const migration of migrations) {
+    for (const statement of migration.statements) await database.exec(statement);
+  }
 }
+
+/** Options for a D1Storage view. */
+export type D1StorageOptions = {
+  /** The clock a conditional batch deadline is checked against, in milliseconds since the epoch. Defaults to `Date.now`. */
+  now?: () => number;
+};
 
 /** A non-owning Storage view over a D1 primary binding. */
 export class D1Storage implements Storage {
   readonly #database: D1Database;
+  readonly #now: () => number;
 
-  constructor(database: D1Database) {
+  constructor(database: D1Database, options: D1StorageOptions = {}) {
     this.#database = database;
+    this.#now = options.now ?? Date.now;
   }
 
   capabilities(): StorageCapabilities {
@@ -76,6 +81,7 @@ export class D1Storage implements Storage {
       scanConsistency: 'snapshot',
       atomicBatch: true,
       conditionalBatch: true,
+      conditionalBatchDeadline: true,
       boundedRangeDelete: true,
     };
   }
@@ -163,15 +169,21 @@ export class D1Storage implements Storage {
   async conditionalBatch(
     conditions: ConditionalBatchCondition[],
     operations: BatchOperation[],
+    deadline?: number,
   ): Promise<boolean> {
     assertStorageBatchOperationCount('conditionalBatch conditions', conditions.length);
     assertStorageBatchOperationCount('conditionalBatch operations', operations.length);
+
+    // Fast path: a batch that already starts at or after the deadline by the Worker's clock is
+    // refused without a round trip. The guard statement below is what enforces the deadline.
+    if (deadline !== undefined && this.#now() >= deadline) return false;
 
     const expectations = this.#expectationStatements(conditions);
     try {
       await this.#database.batch([
         ...expectations,
         ...operations.map((operation) => this.#operationStatement(operation)),
+        ...(deadline === undefined ? [] : [this.#deadlineStatement(deadline)]),
       ]);
       return true;
     } catch (error) {
@@ -191,6 +203,19 @@ export class D1Storage implements Storage {
     return this.#database
       .prepare(`DELETE FROM ${KEY_VALUE_TABLE} WHERE key = ?`)
       .bind(operation.key);
+  }
+
+  /**
+   * D1 has no transaction timer, so the deadline is a guard statement at the end of the same atomic
+   * batch, evaluated by D1's own clock. It reuses the expectation guard table: once the deadline has
+   * passed it inserts a row that violates the CHECK constraint, which rolls back every statement.
+   */
+  #deadlineStatement(deadline: number): D1PreparedStatement {
+    return this.#database
+      .prepare(
+        `INSERT INTO ${EXPECTATION_GUARD_TABLE} (value) SELECT 1 WHERE unixepoch('subsec') * 1000 >= ?`,
+      )
+      .bind(deadline);
   }
 
   #expectationStatements(conditions: ConditionalBatchCondition[]): D1PreparedStatement[] {

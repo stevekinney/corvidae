@@ -2,13 +2,13 @@
  * Durable, single-host authority for Chef coordinators.
  *
  * This is deliberately local fencing, not a distributed lock. A provider marker is inspected
- * before a grant, while the per-resource host lock serializes only local state replacement.
+ * before a grant, while the per-resource directory lock serializes only local state replacement.
  */
 import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { processStartTime } from '../../packages/process-lease/src/index.ts';
-import { acquireHostLock } from '../run-exclusively.ts';
+import { acquireDirectoryLock } from '../directory-lock.ts';
 
 // P04 binds persisted operations to provider identities; prior snapshots cannot prove that tuple.
 export const executionStateVersion = 2 as const;
@@ -37,6 +37,8 @@ export interface RemoteOperation {
   observed?: unknown;
   nextAction: 'perform' | 'inspect-provider' | 'closeout';
   approval?: ApprovedDeliveryBinding;
+  /** Superseded delivery approvals remain auditable; the current approval is the only live one. */
+  approvalHistory?: ApprovedDeliveryBinding[];
   closeout?: DeliveryCloseout;
 }
 
@@ -67,6 +69,14 @@ export interface ApprovedDeliveryBinding {
   integrationTree: string;
   route: string;
   action: string;
+  /** Fresh provider facts an explicit same-run rerun approval binds, never caller-supplied names. */
+  providerEvidence?: {
+    runId: number;
+    attempt: number;
+    jobId: number;
+    jobName: string;
+    environment: string;
+  }[];
 }
 
 export interface ExecutionSnapshot {
@@ -176,6 +186,19 @@ function assertOperation(value: unknown, operationId: string, statePath: string)
     throw new ExecutionStateError(`${statePath} has malformed operation state for ${operationId}.`);
   assertAuthority(value['authority'], statePath);
   if (Object.hasOwn(value, 'approval')) assertDeliveryApproval(value['approval'], statePath);
+  if (
+    Object.hasOwn(value, 'approvalHistory') &&
+    (!Array.isArray(value['approvalHistory']) ||
+      value['approvalHistory'].some((approval) => {
+        try {
+          assertDeliveryApproval(approval, statePath);
+          return false;
+        } catch {
+          return true;
+        }
+      }))
+  )
+    throw new ExecutionStateError(`${statePath} has malformed delivery approval history.`);
   if (Object.hasOwn(value, 'closeout')) assertDeliveryCloseout(value['closeout'], statePath);
 }
 
@@ -265,6 +288,30 @@ function assertDeliveryApproval(value: unknown, statePath: string): void {
     const text = value[field];
     if (!Object.hasOwn(value, field) || typeof text !== 'string' || text.trim() === '')
       throw invalid();
+  }
+  if (Object.hasOwn(value, 'providerEvidence')) {
+    const records = value['providerEvidence'];
+    if (!Array.isArray(records) || records.length === 0) throw invalid();
+    const identities = new Set<string>();
+    for (const record of records) {
+      if (
+        !plainRecord(record) ||
+        !Number.isSafeInteger(record['runId']) ||
+        Number(record['runId']) < 1 ||
+        !Number.isSafeInteger(record['attempt']) ||
+        Number(record['attempt']) < 1 ||
+        !Number.isSafeInteger(record['jobId']) ||
+        Number(record['jobId']) < 1 ||
+        typeof record['jobName'] !== 'string' ||
+        record['jobName'].trim() === '' ||
+        typeof record['environment'] !== 'string' ||
+        record['environment'].trim() === ''
+      )
+        throw invalid();
+      const identity = [record['runId'], record['attempt'], record['jobId']].join(':');
+      if (identities.has(identity)) throw invalid();
+      identities.add(identity);
+    }
   }
 }
 
@@ -376,7 +423,7 @@ export async function withProviderTransitionLock<T>(
 ): Promise<T> {
   mkdirSync(store.lockDirectory, { recursive: true });
   const pidStartedAt = processStartTime(process.pid);
-  const lock = await acquireHostLock({
+  const lock = await acquireDirectoryLock({
     lockDirectory: providerTransitionLockPath(store, resource),
     holder: {
       pid: process.pid,
@@ -401,7 +448,7 @@ async function underResourceLock<T>(
 ): Promise<T> {
   mkdirSync(store.lockDirectory, { recursive: true });
   const pidStartedAt = processStartTime(process.pid);
-  const lock = await acquireHostLock({
+  const lock = await acquireDirectoryLock({
     lockDirectory: lockPath(store),
     holder: {
       pid: process.pid,
@@ -478,7 +525,7 @@ export async function acquireDispatchWithinTransition(
   request: Omit<Authority, 'generation'>,
   provider?: ProviderClaimReader,
 ): Promise<{ granted: true; authority: Authority } | { granted: false; reason: string }> {
-  // Provider I/O deliberately occurs before the local lock: a slow provider cannot hold the host lock.
+  // Provider I/O deliberately occurs before the local lock: a slow provider cannot hold the directory lock.
   const remote = await provider?.inspectClaim(request.resource);
   if (remote?.live === true) return { granted: false, reason: `held remotely by ${remote.holder}` };
   return underResourceLock(store, request.resource, () => {
@@ -614,6 +661,11 @@ export async function registerDeliveryApproval(
   authority: Authority,
   operationId: string,
   approval: ApprovedDeliveryBinding,
+  /**
+   * The request digest of the approval this one replaces, before any provider outcome: a red run
+   * is accepted as shared with `main` only after its first approval (`shared-failures.ts`).
+   */
+  replaces?: string,
 ): Promise<void> {
   const approved = structuredClone(approval);
   const originalAuthority = { ...authority };
@@ -627,8 +679,15 @@ export async function registerDeliveryApproval(
       operation.action !== approved.action
     )
       throw new ExecutionStateError(`Operation ${operationId} does not match its approved action.`);
-    if (operation.approval !== undefined)
+    if (
+      operation.approval !== undefined &&
+      (replaces === undefined ||
+        operation.approval.requestDigest !== replaces ||
+        operation.outcome !== 'intent')
+    )
       throw new ExecutionStateError(`Operation ${operationId} already has delivery approval.`);
+    if (operation.approval !== undefined)
+      operation.approvalHistory = [...(operation.approvalHistory ?? []), operation.approval];
     operation.approval = approved;
   });
 }

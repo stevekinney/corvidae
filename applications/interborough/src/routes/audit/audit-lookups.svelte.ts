@@ -12,15 +12,15 @@
  */
 import { createQueries, createQuery } from '@tanstack/svelte-query';
 
-import { getAgentCatalog } from '../../lib/agent-definitions.ts';
-import { agentLabel } from '../../lib/agent-label.ts';
-import type { AuditRecord } from '../../lib/bureau-audit.ts';
-import { getContext, listAgents } from '../../lib/bureau-client.ts';
-import { getBureauReview, type BureauToolApproval } from '../../lib/bureau-reviews.ts';
-import { listBureauSchedules } from '../../lib/bureau-schedules.ts';
-import type { CatalogOperations } from '../../lib/generated/bureau-operation-client.generated.ts';
-import { getMemory } from '../../lib/memory-client.ts';
-import { queryKeys } from '../../lib/query.ts';
+import type { CatalogOperations } from '@lostgradient/bureau-sdk';
+import { getAgentCatalog } from '~/src/lib/agent-definitions.ts';
+import { agentLabel } from '~/src/lib/agent-label.ts';
+import type { AuditRecord } from '~/src/lib/bureau-audit.ts';
+import { getContext, listAgents } from '~/src/lib/bureau-client.ts';
+import { getBureauReview, type BureauToolApproval } from '~/src/lib/bureau-reviews.ts';
+import { listBureauSchedules } from '~/src/lib/bureau-schedules.ts';
+import { getMemory } from '~/src/lib/memory-client.ts';
+import { queryKeys } from '~/src/lib/query.ts';
 import { lookupRequestsFor, type AuditLookups, type AuditTool } from './audit-events.ts';
 
 /** How many lookups of single things the page has in flight at once. */

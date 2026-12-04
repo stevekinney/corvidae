@@ -198,6 +198,11 @@ describe('LineagePanel compare with source (COR-2538)', () => {
       expect(getByRole('button', { name: 'Compare with source' })).not.toBeNull(),
     );
     expect(asked).toEqual([]);
+    // Closed, the row says what the fork is of and offers the comparison collapsed.
+    expect(getByText(/Forked from/)).not.toBeNull();
+    expect(getByRole('button', { name: 'Compare with source' }).getAttribute('aria-expanded')).toBe(
+      'false',
+    );
 
     await fireEvent.click(getByRole('button', { name: 'Compare with source' }));
 

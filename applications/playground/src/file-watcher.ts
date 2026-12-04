@@ -7,8 +7,6 @@ import {
   evictPageArtifacts,
   fixtureBuildPromiseByKey,
   pageBuildPromiseByKey,
-  scenarioArtifactByPath,
-  scenarioBuildPromiseByKey,
 } from './build-artifacts-shared.ts';
 import { COMPONENT_SOURCES, resetComponentExportNames } from './component-sources.ts';
 import { invalidateDiscoveryCache } from './discover.ts';
@@ -22,7 +20,6 @@ import {
   incrementRebuildGeneration,
   setShellStale,
 } from './rebuild-generation.ts';
-import { bundleEntryByKey } from './scenario-bundle.ts';
 import { resetShellBuildPromise } from './shell-bundle.ts';
 import { triggerReload } from './sse-broadcast.ts';
 import { resetPageServerRendererPromise, resetShellRendererWarmupState } from './ssr-renderer.ts';
@@ -126,7 +123,7 @@ export async function waitForPendingRebuild(): Promise<number> {
  *
  * Clearing a cache Map is O(1); the actual compile is deferred entirely to
  * the existing per-route lazy build-and-cache fallback (`buildPageBundle`,
- * `buildShellBundle`, `buildBundle`) the next time a request actually needs
+ * `buildShellBundle`, `buildFixtureBundle`) the next time a request actually needs
  * that artifact — the same mechanism already used today when a brand-new
  * component is added after server start, or an eager pre-build failed.
  *
@@ -153,14 +150,10 @@ export function invalidateCachesForChange(scope: ChangeScope): void {
   // change.
   resetProject();
 
-  // Scenario and fixture builds are lazy (per-example / per-fixture) and were
-  // never part of the eager sweep. Clear them unconditionally on every
-  // invalidation tier — rebuilding one example or fixture on next request is
-  // cheap regardless of what changed.
-  bundleEntryByKey.clear();
-  scenarioArtifactByPath.clear();
+  // Fixture builds are lazy (per-fixture) and were never part of the eager
+  // sweep. Clear them unconditionally on every invalidation tier — rebuilding
+  // one fixture on next request is cheap regardless of what changed.
   clearFixtureBundleCaches();
-  fixtureBuildPromiseByKey.clear();
   // Also clear the in-flight dedup slot, not just the resolved-artifact
   // caches above. A build already in flight when this invalidation fires
   // keeps running (it'll skip publishing its entry pointer once it notices
@@ -171,7 +164,7 @@ export function invalidateCachesForChange(scope: ChangeScope): void {
   // as if it were fresh. Clearing the slot here — before `triggerReload`
   // fires the event that causes the browser to re-request — guarantees any
   // post-invalidation request starts a genuinely new build instead.
-  scenarioBuildPromiseByKey.clear();
+  fixtureBuildPromiseByKey.clear();
   // The theme builder bundles import both the shell sources and the examples, so every
   // tier of change can affect them. Rebuilding is lazy, on the next request.
   invalidateThemeBuilderBundles();
@@ -203,7 +196,7 @@ export function invalidateCachesForChange(scope: ChangeScope): void {
   // See `isShellStale`/`setShellStale`'s doc comments for why this marks
   // staleness rather than clearing `shellEntryByName`/`shellArtifactByPath`
   // outright. Still clear the in-flight dedup slot for the same reason as
-  // `scenarioBuildPromiseByKey` above — a post-invalidation request must not
+  // `fixtureBuildPromiseByKey` above — a post-invalidation request must not
   // join a pre-edit build.
   setShellStale(true);
   resetShellBuildPromise();
@@ -361,11 +354,10 @@ export function startWatcher(watchPath: typeof watch = watch): FSWatcher[] {
 
     // Examples directory: an edit to `<name>/<scenario>.example.svelte` can
     // only ever affect that one component's page bundle, so the scope is
-    // precisely the touched component name (the first path segment). Other
-    // files can also live directly under `examples/` (e.g.
-    // `featured-examples.ts`, a shared test-data registry) — those aren't
-    // scoped to one component, so they fall back to 'components' scope
-    // rather than being silently treated as a bogus per-component name.
+    // precisely the touched component name (the first path segment). A file
+    // directly under `examples/` isn't scoped to one component, so it falls
+    // back to 'components' scope rather than being silently treated as a bogus
+    // per-component name.
     const examplesPath = join(PLAYGROUND_ROOT, 'src', 'examples');
     created.push(
       watchPath(examplesPath, { recursive: true }, (_event, filename) => {

@@ -6,6 +6,7 @@
  */
 import type { APIRequestContext, Page, Route } from '@playwright/test';
 
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import {
   contextOf,
   messagesOf,
@@ -13,10 +14,11 @@ import {
   tasksOf,
   threadOf,
   type StatesChat,
-} from '../../fixtures/chat-states.ts';
-import { SAMPLE_NOW } from '../../fixtures/sample-now.ts';
-import { SAMPLE_WORLD_THREADS } from '../../fixtures/sample-world-records.ts';
+} from '~/fixtures/chat-states.ts';
+import { SAMPLE_NOW } from '~/fixtures/sample-now.ts';
+import { SAMPLE_WORLD_THREADS } from '~/fixtures/sample-world-records.ts';
 import { E2E_SHOWCASE_URL } from './e2e-constants.ts';
+import { expandToolCalls } from './expand-tool-calls.ts';
 import { expect } from './fixtures.ts';
 
 /** Answers the host's provider list as it would with a key in place. */
@@ -104,7 +106,7 @@ export async function open(
   now: string | number = SAMPLE_NOW,
 ): Promise<void> {
   await page.clock.setFixedTime(now);
-  await page.setViewportSize({ width: 1280, height: 900 });
+  await resizeAndSettle(page, { width: 1280, height: 900 });
   await page.goto(path);
 }
 
@@ -120,6 +122,11 @@ export async function openStatesChat(
   now: string | number = SAMPLE_NOW,
   /** Fields of the chat's record to answer differently, such as the Bureau's `activity`. */
   contextOverrides: Record<string, unknown> = {},
+  /**
+   * A state with only a grouped approval has no ordinary tool timeline to open. Callers opt out
+   * only when their assertions prove that grouped shape.
+   */
+  openToolCalls = true,
 ): Promise<{ readonly failedRunId?: string }> {
   const read = await request.post(`${E2E_SHOWCASE_URL}/bureau/jsonrpc`, {
     data: {
@@ -194,5 +201,9 @@ export async function openStatesChat(
   );
   await open(page, `/chats/${thread}`, now);
   await expect(page.locator('[data-view="chat"]')).toHaveAttribute('data-state', 'ready');
+  // A turn's steps are drawn once their group is open; the board's frames read them open.
+  if (openToolCalls && JSON.stringify(messagesOf(chat)).includes('"toolCalls"')) {
+    await expandToolCalls(page);
+  }
   return explanationRunId === undefined ? {} : { failedRunId: explanationRunId };
 }

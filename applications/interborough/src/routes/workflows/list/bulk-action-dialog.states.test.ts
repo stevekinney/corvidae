@@ -1,4 +1,4 @@
-import { requireElement } from '../../../../tests/dom.test-support.ts';
+import { requireElement } from '~/tests/dom.test-support.ts';
 
 import { fireEvent, render, waitFor } from '@testing-library/svelte';
 import { describe, expect, test } from 'bun:test';
@@ -7,8 +7,8 @@ import { createRawSnippet } from 'svelte';
 import type { BulkOperationDryRunResult } from '@lostgradient/weft';
 import { HttpClientError } from '@lostgradient/weft';
 
-import { BULK_DIALOG_COPY } from '../../../app/copy/bulk-dialog.ts';
-import { BULK_PURGE_COPY } from '../../../app/copy/bulk-purge.ts';
+import { BULK_DIALOG_COPY } from '~/src/application/copy/bulk-dialog.ts';
+import { BULK_PURGE_COPY } from '~/src/application/copy/bulk-purge.ts';
 import BulkActionDialog from './bulk-action-dialog.svelte';
 import BulkPurgeDialog from './bulk-purge-dialog.svelte';
 import type { BulkCommitSummary } from './bulk-result-summary.ts';
@@ -125,6 +125,7 @@ describe('the footer is present in every phase', () => {
     await waitFor(() => {
       expect(view.getByText(/keeps running on the server/)).not.toBeNull();
     });
+    expect(view.getByRole('progressbar')).not.toBeNull();
     expect(footerCount()).toBe(1);
     expect(footerNames()).toEqual(['Cancel', 'Signal 47 workflows']);
     expect(
@@ -580,5 +581,35 @@ describe('the parameters phase', () => {
         requireElement(view.getByRole('button', { name: 'Continue' }), HTMLButtonElement).disabled,
       ).toBe(false);
     });
+  });
+});
+
+describe('the result phase', () => {
+  test('says how many of the matched workflows it did, and lists each one it could not, with why', async () => {
+    const view = render(BulkActionDialog, {
+      props: {
+        title: 'Bulk cancel',
+        verb: 'cancel',
+        runDryRun: async () => preview(),
+        runCommit: async () => ({
+          headline: 'Canceled 45 of 47 workflows',
+          errors: [
+            { id: 'wf-4', error: 'The workflow had already finished.' },
+            { id: 'wf-12', error: 'The workflow was cancelled by someone else first.' },
+          ],
+        }),
+        onClose: () => {},
+      },
+    });
+
+    await typeAndConfirm(view, ACTION_PHRASE, 'cancel 47 workflows', 'Cancel 47 workflows');
+
+    await waitFor(() => {
+      expect(view.getByText('Canceled 45 of 47 workflows')).not.toBeNull();
+    });
+    const dialog = document.querySelector<HTMLElement>('[role="dialog"]');
+    expect(dialog?.querySelectorAll('li')).toHaveLength(2);
+    expect(dialog?.textContent).toContain('The workflow had already finished.');
+    expect(dialog?.textContent).toContain('The workflow was cancelled by someone else first.');
   });
 });

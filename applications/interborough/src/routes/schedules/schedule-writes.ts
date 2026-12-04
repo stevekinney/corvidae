@@ -5,12 +5,8 @@
  * `bureau.workflows.pause` and `resume` with the hash of the file the caller read, and any other
  * through the engine, which has no stale check.
  */
-import {
-  HttpClientError,
-  isWeftFault,
-  type HttpClient,
-  type ScheduleSummary,
-} from '@lostgradient/weft';
+import type { HttpClient, ScheduleSummary } from '@lostgradient/weft';
+import { HttpClientError, isWeftFault } from '@lostgradient/weft/client';
 
 import {
   cancelAgentSchedule,
@@ -23,13 +19,13 @@ import {
   unskipAgentSchedule,
   type MissedFire,
   type RunNowOutcome,
-} from '../../lib/bureau-schedules.ts';
-import { AGENT_RUN_TYPE, type ScheduleKind } from '../../lib/schedule-kinds.ts';
+} from '~/src/lib/bureau-schedules.ts';
+import { AGENT_RUN_TYPE, type ScheduleKind } from '~/src/lib/schedule-kinds.ts';
 import {
   pauseWorkflowFile,
   resumeWorkflowFile,
   startWorkflowFile,
-} from '../../lib/workflow-files.ts';
+} from '~/src/lib/workflow-files.ts';
 import { triggerInput } from './schedule-detail-model.ts';
 import {
   cancelSchedule,

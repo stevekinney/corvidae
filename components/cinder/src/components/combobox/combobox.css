@@ -115,6 +115,12 @@
     color: var(--cinder-text-muted);
   }
 
+  .cinder-combobox[data-cinder-monospace] .cinder-combobox__trigger-value[data-cinder-placeholder] {
+    /* Center the code face inside the full-height picker value. */
+    align-content: center;
+    font-family: var(--cinder-font-mono);
+  }
+
   .cinder-combobox__trigger-description {
     min-inline-size: 0;
     overflow: hidden;
@@ -206,10 +212,11 @@
     max-block-size: min(28rem, calc(100vh - var(--cinder-space-8)));
   }
 
-  /* Docked sheet: the sheet's own 90dvh cap would let a long list fill the sheet, so it keeps
-     the same cap, and 90dvh stays the upper bound. The sheet's border is the top edge alone and
-     its bottom padding clears the safe area. */
+  /* Keep the anchored panel's inline cap and clear the docked sheet's bottom safe area. */
   .cinder-combobox__panel.cinder-popover[data-cinder-sheet='docked'] {
+    /* The anchored panel's inline cap would otherwise outrank the sheet's `max-width: none` and
+       stop the sheet 16px short of the right edge (COR-2922). */
+    max-inline-size: none;
     padding-block-end: max(var(--cinder-space-1), env(safe-area-inset-bottom));
   }
 
@@ -263,8 +270,12 @@
     flex-direction: column;
     align-items: flex-start;
     gap: var(--cinder-space-2);
-    margin-block-end: var(--cinder-space-1);
     padding: var(--cinder-space-2);
+  }
+
+  .cinder-combobox__load-error:has(~ .cinder-combobox__listbox:not([hidden])),
+  .cinder-combobox__load-error:has(~ .cinder-combobox__empty) {
+    margin-block-end: var(--cinder-space-1);
     border-block-end: 1px solid var(--cinder-border-muted);
   }
 
@@ -287,6 +298,15 @@
   }
 
   /* Content under the options that stays put while they scroll: "No match? Create one". */
+  /* The line under a list the cap shortened: how many are shown, and how to see the rest. */
+  .cinder-combobox__cap-note {
+    flex: none;
+    padding: var(--cinder-space-2) var(--cinder-space-2) var(--cinder-space-1);
+    font-size: var(--cinder-text-xs);
+    line-height: var(--cinder-leading-snug);
+    color: var(--cinder-text-muted);
+  }
+
   .cinder-combobox__footer {
     flex: none;
     margin-block-start: var(--cinder-space-1);
@@ -313,13 +333,17 @@
     display: none;
   }
 
-  /* Geometry, padding, active fill, keyboard cursor ring, and disabled state
-   come from the shared `cinder-_option-row` primitive on the markup — only
-   the component-specific typography and pointer affordance live here. */
+  /* The shared row primitive supplies padding, centering, and interaction states. */
   .cinder-combobox__option {
     cursor: pointer;
     font-size: var(--cinder-text-sm);
     color: var(--cinder-text-default);
+  }
+
+  @media (any-pointer: coarse) {
+    .cinder-combobox__option {
+      min-block-size: var(--cinder-touch-target-min);
+    }
   }
 
   .cinder-combobox__option-avatar {
@@ -352,6 +376,17 @@
     min-inline-size: 0;
     line-height: inherit;
     overflow-wrap: anywhere;
+  }
+
+  .cinder-combobox[data-cinder-monospace] input.cinder-combobox__input,
+  .cinder-combobox[data-cinder-monospace] input.cinder-combobox__input::placeholder,
+  .cinder-combobox[data-cinder-monospace] .cinder-combobox__trigger-value,
+  .cinder-combobox__content[data-cinder-monospace] .cinder-combobox__option-label {
+    font-family: var(--cinder-font-mono);
+  }
+
+  .cinder-combobox__content[data-cinder-monospace] .cinder-combobox__option-suffix {
+    font-family: var(--cinder-font-sans);
   }
 
   /* On a line of its own, an identifier longer than the panel is wide shrinks and wraps anywhere
@@ -401,9 +436,14 @@
     line-height: var(--cinder-leading-normal);
   }
 
+  .cinder-combobox__option:has(.cinder-combobox__option-description)
+    .cinder-combobox__option-label {
+    font-weight: var(--cinder-font-semibold);
+  }
+
   /* The chosen option: the accent tint and a check, the same current-item look the sidebar uses.
      The keyboard cursor keeps its inset ring on top. */
-  .cinder-_option-row.cinder-combobox__option[aria-selected='true'] {
+  .cinder-combobox__listbox .cinder-combobox__option[aria-selected='true'] {
     background: var(--cinder-accent-background);
   }
 

@@ -103,8 +103,12 @@
     grid-column: 2;
     grid-row: 1;
     min-width: 0;
-    /* A line of words stays readable: the message never runs wider than 68 characters. */
-    max-inline-size: 68ch;
+    /* A line of words stays readable: the message never runs wider than the owner's ninety-character
+     * measure, and it wraps so that its last line is never a lone word (the owner chose `pretty`
+     * over `balance`, 2026-11-29), so a wrapped banner reads as deliberate. The actions stay at the
+     * band's trailing edge in their own grid track. */
+    max-inline-size: 90ch;
+    text-wrap: pretty;
   }
 
   /* A glyph at the start, beside the first line of the message, not centred on a two-line message.
@@ -176,6 +180,31 @@
   .cinder-banner__actions button,
   .cinder-banner__actions a {
     white-space: nowrap;
+  }
+
+  .cinder-banner__message {
+    display: contents;
+  }
+
+  /* When actions sit beside the message, center the text and its glyph as one group. The glyph
+   * stays beside the first line when the message wraps. Subgrid shares the icon and text columns
+   * with the outer banner so narrow actions still align with the text. */
+  @supports (grid-template-columns: subgrid) {
+    .cinder-banner__message {
+      display: grid;
+      grid-template-columns: subgrid;
+      grid-column: 1 / 3;
+      grid-row: 1;
+    }
+
+    @container cinder-banner (min-width: 35rem) {
+      .cinder-banner:has(> .cinder-banner__actions):not(
+          :has(> .cinder-banner__actions[data-cinder-stacked='true'])
+        )
+        > .cinder-banner__message {
+        align-self: center;
+      }
+    }
   }
 
   /* Below 560px of the banner's own width, the actions drop under the message in its column, in a
@@ -302,13 +331,15 @@
  * exceeding the 0.02 ΔL threshold. See documentation/css-audit/status-triple-equivalence.md.
  * ---------------------------------------- */
 
-  /* Neutral is a notice, not a status, so it takes the neutral tokens instead of the status-surface
-   * recipe, which tints from a status hue. */
+  /* Neutral is a notice, not a status, so it tints from the accent hue rather than a status hue,
+   * through the same recipe as every tone: one edge treatment (the border painted in the fill)
+   * for all of them. The neutral tokens drew a visible grey border no other tone had, and a grey
+   * fill a point off the page that read as faded in light (2026-11-28 review). */
   .cinder-banner[data-cinder-variant='neutral'] {
     --_cinder-banner-ring: var(--cinder-ring-color);
-    border-color: var(--cinder-status-neutral-border);
-    background: var(--cinder-status-neutral-background);
-    color: var(--cinder-status-neutral-text);
+    --_cinder-status-base: var(--cinder-accent-solid);
+    --_cinder-status-fg-chroma-light: 0.08;
+    --_cinder-status-fg-chroma-dark: 0.06;
   }
 
   .cinder-banner[data-cinder-variant='info'] {
@@ -381,7 +412,9 @@
     color: var(--cinder-text-default);
   }
 
-  .cinder-banner[data-cinder-variant='feature']:dir(rtl) {
+  .cinder-banner[data-cinder-variant='feature']:is([dir='rtl'], [dir='rtl'] *):where(
+      :not([dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *)
+    ) {
     --_cinder-banner-glow-at: 0% 50%;
   }
 

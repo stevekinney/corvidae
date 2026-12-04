@@ -208,14 +208,54 @@
   <RefreshCw size={14} aria-hidden="true" />
 {/snippet}
 
+{#snippet message()}
+  {#if isFeature && art}
+    <span class="cinder-banner__art" aria-hidden="true">{@render art()}</span>
+  {:else if icon || presetConfiguration?.glyph || resolvedVariant === 'success'}
+    <span class="cinder-banner__icon" aria-hidden="true">
+      {#if icon}
+        {@render icon()}
+      {:else if presetConfiguration?.glyph === 'offline'}
+        <WifiOff size={16} aria-hidden="true" />
+      {:else if presetConfiguration?.glyph === 'connection'}
+        <Unplug size={16} aria-hidden="true" />
+      {:else}
+        <CircleCheck size={16} aria-hidden="true" />
+      {/if}
+    </span>
+  {/if}
+
+  <div class="cinder-banner__content">
+    {#if resolvedTitle}
+      <strong
+        id={isFeature ? titleId : undefined}
+        class="cinder-banner__title"
+        data-cinder-title-layout={resolvedTitleLayout}>{resolvedTitle}</strong
+      >{' '}
+    {/if}
+    {#if generated}
+      <span class="cinder-banner__text">{generated.text}</span>
+    {:else if children && resolvedTitle}
+      <span class="cinder-banner__text">{@render children()}</span>
+    {:else if children}
+      {@render children()}
+    {/if}
+    {#if showsStaleNotice && dataUpdatedAt !== undefined}
+      <span class="cinder-banner__stale"
+        >{staleDataLabel} <RelativeTime date={dataUpdatedAt} /></span
+      >
+    {/if}
+  </div>
+{/snippet}
+
 {#if visible}
   <div
     bind:this={rootElement}
     {...restWithoutLiveRegion}
     class={classNames(
       'cinder-banner',
-      resolvedVariant !== 'neutral' && !isFeature && 'cinder-_status-surface',
-      resolvedVariant !== 'neutral' && !isFeature && 'cinder-_status-surface-border',
+      !isFeature && 'cinder-_status-surface',
+      !isFeature && 'cinder-_status-surface-border',
       className,
     )}
     data-cinder-variant={resolvedVariant}
@@ -225,43 +265,11 @@
     aria-label={ariaLabel}
     aria-labelledby={ariaLabelledBy}
   >
-    {#if isFeature && art}
-      <span class="cinder-banner__art" aria-hidden="true">{@render art()}</span>
-    {:else if icon || presetConfiguration?.glyph || resolvedVariant === 'success'}
-      <span class="cinder-banner__icon" aria-hidden="true">
-        {#if icon}
-          {@render icon()}
-        {:else if presetConfiguration?.glyph === 'offline'}
-          <WifiOff size={16} aria-hidden="true" />
-        {:else if presetConfiguration?.glyph === 'connection'}
-          <Unplug size={16} aria-hidden="true" />
-        {:else}
-          <CircleCheck size={16} aria-hidden="true" />
-        {/if}
-      </span>
+    {#if isFeature}
+      {@render message()}
+    {:else}
+      <div class="cinder-banner__message">{@render message()}</div>
     {/if}
-
-    <div class="cinder-banner__content">
-      {#if resolvedTitle}
-        <strong
-          id={isFeature ? titleId : undefined}
-          class="cinder-banner__title"
-          data-cinder-title-layout={resolvedTitleLayout}>{resolvedTitle}</strong
-        >{' '}
-      {/if}
-      {#if generated}
-        <span class="cinder-banner__text">{generated.text}</span>
-      {:else if children && resolvedTitle}
-        <span class="cinder-banner__text">{@render children()}</span>
-      {:else if children}
-        {@render children()}
-      {/if}
-      {#if showsStaleNotice && dataUpdatedAt !== undefined}
-        <span class="cinder-banner__stale"
-          >{staleDataLabel} <RelativeTime date={dataUpdatedAt} /></span
-        >
-      {/if}
-    </div>
 
     {#if hasActions}
       <div class="cinder-banner__actions" data-cinder-stacked={stackActions ? 'true' : undefined}>

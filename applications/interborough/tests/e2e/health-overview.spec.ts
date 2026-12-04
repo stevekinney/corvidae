@@ -5,7 +5,7 @@
  * The Overview is read at 1280, 768 and 375 pixels: the frame (the heading, the line that names the
  * storage backend, the Live indicator, the tabs with no Diagnostics among them), the four
  * counts, Needs attention with the sample world's three problems, Recent activity, the metric
- * cards, and Advanced collapsed at the foot, and then expanded the way an "Open Diagnostics" link
+ * cards, and Advanced collapsed at the foot, and then expanded through its Overview deep link
  * opens it. A fresh installation has no storage rule, so its list has no storage row (row 76i's
  * captioned state), which the first-run host draws.
  *
@@ -14,7 +14,9 @@
  */
 import type { Page } from '@playwright/test';
 
-import { SAMPLE_NOW, SAMPLE_TIME_ZONE } from '../../fixtures/sample-now.ts';
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
+import { SAMPLE_NOW, SAMPLE_TIME_ZONE } from '~/fixtures/sample-now.ts';
+import { assertedWidths } from './asserted-widths.ts';
 import { answerRecentActivityAsDesigned } from './board-activity-world.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { E2E_BASE_URL, E2E_FIRST_RUN_URL, E2E_SHOWCASE_URL } from './e2e-constants.ts';
@@ -24,7 +26,7 @@ import { readBoxes } from './read-boxes.ts';
 import { expectTabOpen } from './workflow-support.ts';
 
 const SOURCE = 'health-overview.spec.ts';
-const WIDTHS = [1280, 768, 375] as const;
+const WIDTHS = assertedWidths([1280, 768, 375] as const, { phone: true });
 // The clock for a time today, and the day for one that is not: the browser's clock is the real one unless a capture fixes it.
 const WHEN = /^(\d{1,2}:\d{2} (AM|PM)|[A-Z][a-z]{2} \d{1,2})$/;
 
@@ -42,15 +44,149 @@ async function settled(page: Page): Promise<void> {
   ).toBeVisible();
 }
 
+async function showAdvanced(page: Page): Promise<void> {
+  const section = page.getByTestId('advanced-diagnostics');
+  await section.evaluate((element) => {
+    const outlet = element.closest('main.weft-shell-outlet');
+    if (!(outlet instanceof HTMLElement)) throw new Error('Health outlet is missing');
+    outlet.scrollTop +=
+      element.getBoundingClientRect().top - outlet.getBoundingClientRect().top - 12;
+  });
+  for (const name of ['metrics', 'alerts', 'checks']) {
+    await expect(section.locator(`[data-section="${name}"]`)).toBeInViewport();
+  }
+}
+
 test.describe('the sample world', () => {
   test.use({ baseURL: E2E_SHOWCASE_URL, timezoneId: SAMPLE_TIME_ZONE });
+
+  for (const width of [320, 375]) {
+    test(`COR-2736 phone attention action fits at ${width}px`, async ({ page }) => {
+      await resizeAndSettle(page, { width, height: 640 });
+      await page.goto('/health');
+      await settled(page);
+      const attention = page.getByTestId('needs-attention');
+      const heading = attention.getByRole('heading', { name: 'Needs attention' });
+      const action = attention.getByRole('link', { name: 'Connect a provider' });
+      await expect(heading).toBeInViewport();
+      await expect(action).toBeInViewport();
+      const actionBox = await action.boundingBox();
+      expect(actionBox!.y + actionBox!.height).toBeLessThanOrEqual(640);
+      if (width === 375) {
+        await captureForDesignReview(page, {
+          route: '/health',
+          state: 'phone initial viewport 640',
+          source: SOURCE,
+          ready: async (currentPage) => {
+            await currentPage.locator('main.weft-shell-outlet').evaluate((outlet) => {
+              outlet.scrollTop = 0;
+            });
+            await expect(currentPage.getByTestId('needs-attention')).toBeVisible();
+          },
+        });
+      }
+      await action.focus();
+      await expect(action).toBeFocused();
+      await expect(page.getByTestId('health-counts').locator('.cinder-statistic')).toHaveCount(2);
+    });
+  }
+
+  test('COR-2736 captures storage details and expanded Advanced', async ({ page }) => {
+    await resizeAndSettle(page, { width: 1280, height: 900 });
+    await page.goto('/health');
+    await settled(page);
+    const details = page.getByRole('button', { name: 'Storage details' });
+    await details.focus();
+    await page.keyboard.press('Enter');
+    await expect(details).toHaveAttribute('aria-expanded', 'true');
+    await captureForDesignReview(page, {
+      route: '/health',
+      state: 'storage details expanded',
+      source: SOURCE,
+    });
+    await page.keyboard.press('Escape');
+    await expect(details).toBeFocused();
+    const advanced = page.getByTestId('advanced-diagnostics');
+    const disclosure = advanced.locator('button[aria-expanded]');
+    await disclosure.focus();
+    await page.keyboard.press('Enter');
+    await expect(disclosure).toHaveAttribute('aria-expanded', 'true');
+    await expect(advanced.locator('[data-section="checks"]')).toContainText('3 need attention');
+    await expect(page.getByTestId('needs-attention').locator('li')).toHaveCount(3);
+    await showAdvanced(page);
+    await captureForDesignReview(page, {
+      route: '/health',
+      state: 'advanced expanded',
+      source: SOURCE,
+      ready: showAdvanced,
+    });
+    await page.getByTestId('needs-attention').getByRole('link', { name: 'View storage' }).click();
+    await expect(page).toHaveURL(/\/health\/storage/);
+    const storageReady = async (currentPage: Page) => {
+      await currentPage.locator('main.weft-shell-outlet').evaluate((outlet) => {
+        outlet.scrollTop = 0;
+      });
+      await expect(currentPage.getByTestId('storage-warning')).toBeVisible();
+      await expect(currentPage.locator('main tbody tr[data-cinder-row-id]').first()).toBeVisible();
+    };
+    await storageReady(page);
+    await captureForDesignReview(page, {
+      route: '/health/storage',
+      state: 'storage alert destination',
+      source: SOURCE,
+      ready: storageReady,
+    });
+  });
+
+  test('COR-2736 captures phone Health section selector', async ({ page }) => {
+    await resizeAndSettle(page, { width: 375, height: 900 });
+    await page.goto('/health');
+    await settled(page);
+    const section = page.getByRole('combobox', { name: 'Section' });
+    await section.focus();
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('option', { name: 'Overview' })).toBeVisible();
+    await captureForDesignReview(page, {
+      route: '/health',
+      state: 'section selector open',
+      source: SOURCE,
+    });
+    await page.keyboard.press('Escape');
+    await expect(section).toBeFocused();
+  });
+
+  test('desktop content width contains overview actions and activity times without constraining the frame', async ({
+    page,
+  }) => {
+    await resizeAndSettle(page, { width: 1920, height: 900 });
+    await page.goto('/health');
+    await settled(page);
+    const overview = page.locator('.ib-health-overview');
+    const { bounds, frame, action, time } = await readBoxes(page, {
+      bounds: overview,
+      frame: page.locator('.ib-health-frame'),
+      action: page.getByTestId('needs-attention').getByRole('link', { name: 'Connect a provider' }),
+      time: page.locator('[data-activity] .ib-recent-activity__time').first(),
+    });
+    const maximum = await overview.evaluate((element) =>
+      Number.parseFloat(getComputedStyle(element).maxInlineSize),
+    );
+    expect(bounds.width).toBeLessThanOrEqual(maximum);
+    expect(frame.width).toBeGreaterThan(bounds.width);
+    for (const box of [action, time]) {
+      expect(box.x + box.width).toBeLessThanOrEqual(bounds.x + bounds.width + 1);
+    }
+    await page.goto('/health/storage');
+    await expect(page.locator('.ib-health-frame')).toHaveAttribute('data-tab', 'storage');
+    expect((await page.locator('.ib-health-frame').boundingBox())!.width).toBeGreaterThan(maximum);
+  });
 
   for (const width of WIDTHS) {
     test(`the Overview is the frame, the counts, Needs attention, Recent activity, three cards and Advanced, at ${width} pixels`, async ({
       page,
       checkA11y,
     }) => {
-      await page.setViewportSize({ width, height: 900 });
+      await resizeAndSettle(page, { width, height: 900 });
       // Recent activity lists the runs and events the board draws (`board-activity-world.ts`); the
       // rest of the sample world's trail follows them in the Audit log's own specification.
       await answerRecentActivityAsDesigned(page);
@@ -215,7 +351,7 @@ test.describe('the sample world', () => {
         'aria-expanded',
         'false',
       );
-      await expect(advanced.getByText('Open metrics ›')).toBeHidden();
+      await expect(advanced.getByRole('link', { name: 'Open metrics', exact: true })).toBeHidden();
 
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
         true,
@@ -229,7 +365,7 @@ test.describe('the sample world', () => {
     test.describe(`engine run link at ${String(width)}px`, () => {
       test.use({ hasTouch: width === 375, isMobile: width === 375 });
       test(`engine runs in Health at ${width} pixels`, async ({ page, checkA11y }) => {
-        await page.setViewportSize({ width, height: 900 });
+        await resizeAndSettle(page, { width, height: 900 });
         // The showcase host owns Health's board data but has no engine run rows. The seeded engine
         // host carries the real order-processing run this screen must make usable.
         await page.goto(`${E2E_BASE_URL}/workflows/order-processing?tab=runs`);
@@ -301,11 +437,69 @@ test.describe('the sample world', () => {
     });
   }
 
-  test('Advanced opened by an Open Diagnostics link shows Metrics, Alerts and Checks, each with a link', async ({
+  test('Health Advanced keeps actions beside the corresponding label', async ({ page }) => {
+    for (const width of [1280, 1920]) {
+      await resizeAndSettle(page, { width, height: 900 });
+      await page.goto('/health');
+      await settled(page);
+      const advanced = page.getByTestId('advanced-diagnostics');
+      const disclosure = advanced.locator('button[aria-expanded]');
+      await disclosure.focus();
+      await page.keyboard.press('Enter');
+      await expect(disclosure).toHaveAttribute('aria-expanded', 'true');
+      await expect(disclosure).toBeFocused();
+      await showAdvanced(page);
+
+      for (const row of await advanced.locator('[data-section]').all()) {
+        const action = row.locator('.ib-advanced__link');
+        await expect(action).toHaveAttribute('data-cinder-link');
+        await expect(action).toHaveAttribute('data-variant', 'more');
+        // Chromium can round the measured hit area down by one layout unit.
+        expect(await touchHeight(action)).toBeGreaterThanOrEqual(24 - 1 / 64);
+        const geometry = await row.evaluate((element) => {
+          const text = element.querySelector('.ib-advanced__text');
+          const action = element.querySelector('.ib-advanced__link');
+          if (!(text instanceof HTMLElement) || !(action instanceof HTMLElement)) {
+            throw new Error('Advanced row is missing its text or action.');
+          }
+          const textBox = text.getBoundingClientRect();
+          const actionBox = action.getBoundingClientRect();
+          const measure = document.createElement('div');
+          measure.style.width = 'var(--cinder-space-6)';
+          element.append(measure);
+          const maxGap = measure.getBoundingClientRect().width;
+          measure.remove();
+          return {
+            gap: actionBox.left - textBox.right,
+            maxGap,
+            overlapsTextLine: actionBox.top < textBox.bottom && actionBox.bottom > textBox.top,
+          };
+        });
+        expect(geometry.overlapsTextLine).toBe(true);
+        expect(geometry.gap).toBeLessThanOrEqual(geometry.maxGap);
+      }
+
+      if (width === 1280) {
+        await captureForDesignReview(page, {
+          route: '/health',
+          state: 'advanced actions beside labels',
+          source: SOURCE,
+          ready: showAdvanced,
+        });
+      }
+
+      await disclosure.focus();
+      await page.keyboard.press('Enter');
+      await expect(disclosure).toHaveAttribute('aria-expanded', 'false');
+      await expect(disclosure).toBeFocused();
+    }
+  });
+
+  test('the Overview deep link opens Advanced with Metrics, Alerts and Checks, each with a link', async ({
     page,
     checkA11y,
   }) => {
-    await page.setViewportSize({ width: 1280, height: 900 });
+    await resizeAndSettle(page, { width: 1280, height: 900 });
     await page.goto('/health?advanced=open');
     await settled(page);
     const advanced = page.getByTestId('advanced-diagnostics');
@@ -318,26 +512,29 @@ test.describe('the sample world', () => {
     await expect(advanced.locator('[data-section="metrics"]')).toContainText(
       'Storage use, runs started, time to finish; each opens its chart.',
     );
-    await expect(advanced.getByText('Open metrics ›')).toBeVisible();
+    await expect(advanced.getByRole('link', { name: 'Open metrics', exact: true })).toBeVisible();
     await expect(advanced.locator('[data-section="alerts"]')).toContainText(
       /storage\.size, firing since \d{1,2}:\d{2} (AM|PM), 1 rule/,
     );
-    await expect(advanced.getByText('Open alerts ›')).toBeVisible();
+    await expect(advanced.getByRole('link', { name: 'Open alerts', exact: true })).toBeVisible();
     // Checks says the same three problems Needs attention does.
     await expect(advanced.locator('[data-section="checks"]')).toContainText(
       '3 need attention, Storage, Schedules, Providers',
     );
     await expect(advanced.locator('[data-section="checks"]')).not.toContainText('Plugins');
-    await expect(advanced.getByText('Open system checks ›')).toBeVisible();
+    await expect(
+      advanced.getByRole('link', { name: 'Open system checks', exact: true }),
+    ).toBeVisible();
     await captureForDesignReview(page, {
       route: '/health',
-      state: 'advanced-expanded',
+      state: 'advanced from Overview deep link',
       source: SOURCE,
+      ready: showAdvanced,
     });
     await checkA11y('health, Advanced expanded');
 
     // A link opens its panel under the row, and the address says which.
-    await advanced.getByText('Open alerts ›').click();
+    await advanced.getByRole('link', { name: 'Open alerts', exact: true }).click();
     await expect(page).toHaveURL(/\/health\?advanced=alerts$/);
     await expect(advanced.getByRole('listitem', { name: 'Alerts detail' })).toBeVisible();
   });
@@ -345,7 +542,18 @@ test.describe('the sample world', () => {
   test.describe('on a touch phone', () => {
     test.use({ viewport: { width: 375, height: 900 }, hasTouch: true, isMobile: true });
 
-    test('the Storage tab stays selected after responsive tab measurement, warns without inventing a capacity, and scrolls its table inside its own box', async ({
+    test('Advanced actions keep Cinder’s coarse-pointer hit area', async ({ page }) => {
+      await page.goto('/health?advanced=open');
+      await settled(page);
+      const advanced = page.getByTestId('advanced-diagnostics');
+      await showAdvanced(page);
+      for (const action of await advanced.locator('.ib-advanced__link').all()) {
+        await expect(action).toHaveAttribute('data-variant', 'more');
+        expect(await touchHeight(action)).toBeGreaterThanOrEqual(44);
+      }
+    });
+
+    test('the Storage tab stays selected after responsive tab measurement, warns without inventing a capacity, and fits its table in its own box', async ({
       page,
       checkA11y,
     }) => {
@@ -382,7 +590,7 @@ test.describe('the sample world', () => {
         expect(Math.max(...heights)).toBeGreaterThanOrEqual(44);
       }
 
-      // 06p: the columns, the absolute times, and the table in its own box with no sideways page scroll.
+      // 06p: the columns, the absolute times, and the table fitting its own box with no sideways page scroll.
       await expect(main.locator('.cinder-data-table thead th')).toHaveText([
         'Key',
         'Group',
@@ -392,17 +600,18 @@ test.describe('the sample world', () => {
       await expect(main.locator('.cinder-data-table tbody tr td:nth-child(4)').first()).toHaveText(
         /^(Today|Yesterday|[A-Z][a-z]{2} [A-Z][a-z]{2} \d{1,2}), \d{1,2}:\d{2} (AM|PM)$/,
       );
-      // The table's own box is the bordered box of Cinder's list and detail, which the table fills edge to edge.
+      // The fitted phone table (COR-2809, 5ec81a7318) is a flat list of rows that fit their own
+      // box: it never scrolls sideways, and ListDetail's desktop frame is dropped around it.
       const scroller = main.locator('.cinder-table-scroll');
       await expect(scroller).toBeVisible();
       const overflowing = await scroller.evaluate(
         (element) => element.scrollWidth > element.clientWidth,
       );
-      expect(overflowing).toBe(true);
+      expect(overflowing).toBe(false);
       const box = await main
         .locator('.cinder-list-detail')
         .evaluate((element) => getComputedStyle(element).borderTopWidth);
-      expect(box).not.toBe('0px');
+      expect(box).toBe('0px');
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
         true,
       );
@@ -419,17 +628,18 @@ test.describe('the sample world', () => {
     page,
     checkA11y,
   }) => {
-    await page.setViewportSize({ width: 768, height: 900 });
+    await resizeAndSettle(page, { width: 768, height: 900 });
     await page.goto('/health/storage');
     const main = page.locator('main');
 
     // 06q: the tab bar, without a Diagnostics tab.
     await expect(main.getByRole('tab')).toHaveText([
-      'Overview',
-      'Runs',
-      'Workers',
-      'Storage',
-      'Audit log',
+      // A tab can carry an attention count after its label, so each is matched by how it starts.
+      /^Overview\b/,
+      /^Runs\b/,
+      /^Workers\b/,
+      /^Storage\b/,
+      /^Audit log\b/,
     ]);
     await expect(main.getByRole('tab', { name: 'Storage' })).toHaveAttribute(
       'aria-selected',
@@ -485,7 +695,7 @@ test.describe('a fresh installation', () => {
     page,
     checkA11y,
   }) => {
-    await page.setViewportSize({ width: 1280, height: 900 });
+    await resizeAndSettle(page, { width: 1280, height: 900 });
     await page.goto('/health');
     const main = page.locator('main');
     const attention = main

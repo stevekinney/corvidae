@@ -53,11 +53,15 @@ export async function createServerAssetPlugin(
     const path = await realpath(resolve(inputRoot, source)).catch(
       () => undefined,
     );
-    if (!path) throw new Error(`Missing browser asset input ${source}`);
+    // Browser plugins can emit files from their own Bun namespace. They have no source on disk
+    // for the server resolver, which runs without those browser plugins.
+    if (!path && !/^[a-z][a-z0-9+.-]*:/iu.test(source))
+      throw new Error(`Missing browser asset input ${source}`);
     return path;
   };
   for (const source of sources) {
     const sourcePath = await canonicalSource(source);
+    if (!sourcePath) continue;
     const bytes = await Bun.file(sourcePath)
       .arrayBuffer()
       .then((value) => Buffer.from(value));
@@ -69,11 +73,12 @@ export async function createServerAssetPlugin(
       basename(asset.path).startsWith(`${basename(source, extname(source))}-`),
     );
     const matches = named.length ? named : candidates;
-    if (matches.length !== 1)
+    const [match] = matches;
+    if (matches.length !== 1 || match === undefined)
       throw new Error(
         `${matches.length ? "Ambiguous" : "Missing"} browser asset correspondence for ${source}`,
       );
-    const output = matches[0].path;
+    const output = match.path;
     const outputRelative = relative(
       resolve(options.browserDirectory),
       resolve(output),

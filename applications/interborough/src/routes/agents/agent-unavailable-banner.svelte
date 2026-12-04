@@ -9,17 +9,15 @@
    */
   import { untrack } from 'svelte';
 
-  import { Banner, Button, ConfirmDialog } from '@lostgradient/cinder';
+  import { Banner, Button } from '@lostgradient/cinder';
   import { useQueryClient } from '@tanstack/svelte-query';
 
-  import { AGENT_PAGE_COPY } from '../../app/copy/agents.ts';
-  import { CHAT_COPY } from '../../app/copy/chat.ts';
-  import RestartDialog from '../../app/restart/restart-dialog.svelte';
-  import { queryKeys } from '../../lib/query.ts';
-  import { RestartFlow } from '../settings/plugins/restart-flow.svelte.ts';
+  import { AGENT_PAGE_COPY } from '~/src/application/copy/agents.ts';
+  import { queryKeys } from '~/src/lib/query.ts';
+  import AgentListEnable from './agent-list-enable.svelte';
 
   interface Props {
-    /** The agent's identifier, `plugin:name`. */
+    /** The agent's identifier, accepted for the detail page's stable banner contract. */
     id: string;
     /** The agent's name as a person reads it. */
     name: string;
@@ -29,23 +27,18 @@
     pluginTitle: string;
   }
 
-  let { id, name, plugin, pluginTitle }: Props = $props();
+  let { id: _id, name, plugin, pluginTitle }: Props = $props();
 
   const copy = AGENT_PAGE_COPY.unavailable;
-  const confirmCopy = CHAT_COPY.composer.enableDialog;
   const queryClient = useQueryClient();
-  const restart = new RestartFlow();
   let confirming = $state(false);
 
-  // Once the host answers again the plugin is on, so the agent is available and the page reads it again.
-  $effect(() => {
-    if (restart.phase !== 'back') return;
+  function refreshDetail(): void {
     untrack(() => {
-      void queryClient.invalidateQueries({ queryKey: queryKeys.agents.definition(id) });
-      void queryClient.invalidateQueries({ queryKey: queryKeys.agents.list() });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.agents.definition(_id) });
       void queryClient.invalidateQueries({ queryKey: queryKeys.hostPlugins() });
     });
-  });
+  }
 </script>
 
 <Banner
@@ -60,19 +53,15 @@
       data-changes
       variant="secondary"
       size="sm"
-      disabled={restart.running}
       onclick={() => (confirming = true)}
       label={copy.enable}
     />
   {/snippet}
 </Banner>
 
-<ConfirmDialog
+<AgentListEnable
   bind:open={confirming}
-  title={confirmCopy.title(pluginTitle)}
-  description={confirmCopy.description}
-  confirmLabel={confirmCopy.confirm}
-  onConfirm={() =>
-    void restart.run([{ name: plugin, enabled: true }], false, { changes: [pluginTitle] })}
+  plugins={[{ name: plugin, title: pluginTitle }]}
+  agents={[name]}
+  onApplied={refreshDetail}
 />
-<RestartDialog flow={restart} />

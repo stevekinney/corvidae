@@ -7,11 +7,9 @@
  */
 
 import {
-  absoluteDocumentationUrl,
   documentationMetadataTags,
   escapeHtml,
   FAVICON_HREF,
-  normalizedBaseUrl,
   PRE_PAINT_THEME_SCRIPT,
   type DocumentationPageMetadata,
 } from './render-shell.ts';
@@ -19,18 +17,14 @@ import {
 export const THEME_BUILDER_PATH = '/theme-builder';
 export const THEME_PREVIEW_PATH = '/theme-builder/preview';
 
-export const THEME_BUILDER_METADATA: DocumentationPageMetadata = {
+const THEME_BUILDER_METADATA: DocumentationPageMetadata = {
   canonicalPath: THEME_BUILDER_PATH,
   title: 'Theme builder — Cinder',
   description:
     'Build a Cinder theme: browse every design token, edit it, and preview the result across light, dark, and reduced-motion contexts.',
 };
 
-export const THEME_PREVIEW_TITLE = 'Theme preview — Cinder';
-
-export function themeBuilderCanonicalUrl(baseUrl: string): string {
-  return absoluteDocumentationUrl(normalizedBaseUrl(baseUrl), THEME_BUILDER_PATH);
-}
+const THEME_PREVIEW_TITLE = 'Theme preview — Cinder';
 
 const BASE_STYLES = `
       *, *::before, *::after { box-sizing: border-box; }

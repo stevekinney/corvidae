@@ -7,15 +7,15 @@ import { cleanup, fireEvent, render, waitFor } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { Window } from 'happy-dom';
 
-import { TASK_COPY } from '../../app/copy/tasks.ts';
-import { WORKFLOW_COPY } from '../../app/copy/workflows.ts';
-import { router } from '../../lib/router.svelte.ts';
-import { AUTHORIZATION_SCOPES } from '../../lib/scopes.svelte.ts';
+import { TASK_COPY } from '~/src/application/copy/tasks.ts';
+import { WORKFLOW_COPY } from '~/src/application/copy/workflows.ts';
+import { router } from '~/src/lib/router.svelte.ts';
+import { AUTHORIZATION_SCOPES } from '~/src/lib/scopes.svelte.ts';
 import {
   forbiddenVisibleText,
   PATH_ALLOWED_SELECTOR,
   visibleTextOutsideCopyControls,
-} from '../../lib/visible-text-rules.ts';
+} from '~/src/lib/visible-text-rules.ts';
 import {
   codeDefinition,
   emptyWorld,
@@ -28,7 +28,7 @@ import {
   workflowFaults,
   type WorkflowStub,
   type World,
-} from '../../lib/workflow-world.test-support.ts';
+} from '~/src/lib/workflow-world.test-support.ts';
 import RouteOutletHarness from './area-harness.test-harness.svelte';
 
 let stub: WorkflowStub | undefined;
@@ -354,17 +354,17 @@ describe('the tab in the address', () => {
     const entries = window.history.length;
 
     // Two steps back is the Runs entry; the Code entry sits between it and the address of no tab.
-    router.back();
+    window.history.back();
     await waitFor(() => expect(router.search.get('tab')).toBe('code'));
     await waitFor(() => expect(testId(container, 'workflow-code')).not.toBeNull());
-    router.back();
+    window.history.back();
     await waitFor(() => expect(router.search.get('tab')).toBe('runs'));
     await waitFor(() => expect(testId(container, 'workflow-recent-runs')).not.toBeNull());
     // Each entry was only read: none was replaced and none was added.
     expect(window.history.length).toBe(entries);
-    router.forward();
+    window.history.forward();
     await waitFor(() => expect(router.search.get('tab')).toBe('code'));
-    router.forward();
+    window.history.forward();
     await waitFor(() => expect(router.search.has('tab')).toBe(false));
     await waitFor(() => expect(testId(container, 'workflow-overview')).not.toBeNull());
   });

@@ -8,6 +8,9 @@
 @layer cinder.components {
   .cinder-kanban-board {
     display: block;
+    /* Contains the absolutely positioned screen reader text in the columns, which would otherwise
+       escape this scroller and widen the document. */
+    position: relative;
     overflow-x: auto;
     padding-block-end: var(--cinder-space-2);
     background:

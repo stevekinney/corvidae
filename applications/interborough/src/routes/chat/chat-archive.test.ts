@@ -9,9 +9,10 @@
 import { cleanup, fireEvent, waitFor, within } from '@testing-library/svelte';
 import { afterEach, describe, expect, test } from 'bun:test';
 
-import { CHAT_COPY } from '../../app/copy/chat.ts';
-import { toolApprovalFixture } from '../../lib/bureau-fixtures.test-support.ts';
-import { StubFault } from '../../lib/bureau-stub.test-support.ts';
+import { CHAT_COPY } from '~/src/application/copy/chat.ts';
+import { toolApprovalFixture } from '~/src/lib/bureau-fixtures.test-support.ts';
+import { StubFault } from '~/src/lib/bureau-stub.test-support.ts';
+import { CONTEXT } from '~/src/lib/route-component.test-support.ts';
 import {
   callsTo,
   describedBy,
@@ -22,7 +23,6 @@ import {
   TURNS,
   type Mounted,
 } from './chat-more-menu.test-support.ts';
-import { CONTEXT } from './pages.test-support.ts';
 
 afterEach(() => {
   cleanup();
@@ -204,7 +204,7 @@ describe('the More menu', () => {
     );
     const view = mount();
     await waitFor(() =>
-      expect(view.container.querySelector('[data-approval-decision]')).not.toBeNull(),
+      expect(view.container.querySelector('[data-chat-approval-open]')).not.toBeNull(),
     );
 
     await fireEvent.click(await view.findByRole('button', { name: MORE.label }));

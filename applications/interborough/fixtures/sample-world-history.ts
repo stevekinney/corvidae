@@ -30,12 +30,12 @@
  */
 
 import { waitUntil } from '@lostgradient/testing/wait-until';
-import { StorageSizeReportedEvent } from '@lostgradient/weft';
+import { StorageSizeReportedEvent, UpstreamHttpError } from '@lostgradient/weft';
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
-import { WORKFLOW_DIRECTORY_NAME } from '../src/host/host.ts';
-import { SHOWCASE_GOAL_CHECKS } from '../src/host/showcase-agents.ts';
+import { WORKFLOW_DIRECTORY_NAME } from '~/src/host/host.ts';
+import { SHOWCASE_GOAL_CHECKS } from '~/src/host/showcase-agents.ts';
 import { GITHUB_SOURCE_ID } from './github-stub-mcp.ts';
 import {
   bureauCall,
@@ -542,7 +542,7 @@ async function releaseNotesFails(context: SessionContext): Promise<void> {
       if (request.startsWith('Find the most recent release')) runtime.advance(1000);
       if (request.startsWith('Collect the changes merged')) {
         runtime.advance(2000);
-        throw new Error(RELEASE_NOTES_FAILURE);
+        throw new UpstreamHttpError({ source: 'github', status: 503 }, RELEASE_NOTES_FAILURE);
       }
     },
   };

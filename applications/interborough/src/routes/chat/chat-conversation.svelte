@@ -57,38 +57,57 @@
     Stack,
     ToolCallPanel,
     VisuallyHidden,
+    type ApprovalOperation,
     type ApprovalResolution,
   } from '@lostgradient/cinder';
   import {
     approvalPlacementShift,
     Chat,
     CHAT_OVERLAY_INSET_START_PROPERTY,
-    ChatNote,
+    ChatBranchAction,
+    ChatComposerSettings,
+    ChatContextMeter,
+    ChatMessageAssets,
     ChatQuestion,
     classifyQuestion,
     createConversationHistory,
+    DEFAULT_TURN_LABELS,
+    downloadTranscript,
+    hasTranscriptText,
+    holdApprovalPlacement,
     McpApp,
-    resolveMessageNotes,
+    resolveTurnOutcome,
+    turnStateOf as turnStateFromOutcome,
+    type ChatApprovalDetails,
     type ChatAvailability,
     type ChatRowContext,
+    type ChatToolApprovalResolution,
+    type ChatTurnLabels,
     type ChatTurnState,
     type QuestionKind,
     type MessageNoteInfo,
     type Message,
+    type ToolApprovalAppearance,
+    type ToolCall,
+    type ToolCallHost,
+    type ToolCallHostFacts,
+    type ToolCallPair,
+    type ToolCallPresentation,
+    type ToolResult,
   } from '@lostgradient/chat';
-  import { parseStepRowIdentifier } from '@lostgradient/operative';
-  import { CircleHelp, GitBranch, Workflow } from '@lucide/svelte';
+  import { parseStepRowIdentifier } from '@lostgradient/operative/message-identifiers';
+  import { ChevronDown, CircleHelp, Workflow } from '@lucide/svelte';
   import { createQuery, useQueryClient } from '@tanstack/svelte-query';
 
-  import { useChatReadiness } from '../../app/chat-readiness.svelte.ts';
-  import { CHAT_COPY } from '../../app/copy/chat.ts';
-  import { CHAT_READINESS_PATHS } from '../../app/first-run.ts';
-  import { REVIEWS_COPY } from '../../app/copy/reviews.ts';
-  import { usePageDetails, usePageLabel } from '../../app/breadcrumbs.svelte.ts';
-  import { showToast } from '../../app/toast-host.svelte';
-  import { getConnection } from '../../app/connection.svelte.ts';
-  import { useBureauEventsLive } from '../../app/live-polling.svelte.ts';
-  import { browserWorkspaceStorage } from '../../app/workspace-lifetime.ts';
+  import { useChatReadiness } from '~/src/application/chat-readiness.svelte.ts';
+  import { CHAT_COPY } from '~/src/application/copy/chat.ts';
+  import { CHAT_READINESS_PATHS } from '~/src/application/first-run.ts';
+  import { REVIEWS_COPY } from '~/src/application/copy/reviews.ts';
+  import { usePageDetails, usePageLabel } from '~/src/application/breadcrumbs.svelte.ts';
+  import { showToast } from '~/src/application/toast-host.svelte';
+  import { getConnection } from '~/src/application/connection.svelte.ts';
+  import { useBureauEventsLive } from '~/src/application/live-polling.svelte.ts';
+  import { browserWorkspaceStorage } from '~/src/application/workspace-lifetime.ts';
   import {
     forkContext,
     forkRefusalReason,
@@ -100,61 +119,58 @@
     wireCodeOf,
     type Effort,
     type PermissionMode,
-  } from '../../lib/bureau-client.ts';
+  } from '~/src/lib/bureau-client.ts';
   import {
     attachmentSettings,
     chatAttachmentErrorMessage,
     createAttachmentUpload,
-  } from '../../lib/chat-attachments.ts';
-  import { enableAgent, getAgentCatalog, getAgentDefinition } from '../../lib/agent-definitions.ts';
-  import { agentLabel } from '../../lib/agent-label.ts';
-  import { agentPath } from '../../lib/agent-paths.ts';
-  import { getPlugins } from '../../lib/host-plugins.ts';
-  import { getProviders } from '../../lib/host-providers.ts';
-  import { answerUndoMilliseconds } from '../../lib/answer-undo.ts';
-  import { uploadAsset } from '../../lib/bureau-assets.ts';
-  import { shortDate } from '../../lib/format/clock.ts';
-  import { chatSessionPath } from '../../lib/identifier-paths.ts';
-  import { NEW_CHAT_FROM_WORKFLOWS } from '../../lib/new-chat-address.ts';
-  import { createPendingCommandKey } from '../../lib/pending-command-key.ts';
-  import { isRunning, listTasks, type TaskView } from '../../lib/bureau-tasks.ts';
-  import { queryKeys } from '../../lib/query.ts';
-  import { readMcpHostContext } from '../../lib/mcp-host-context.ts';
+  } from '~/src/lib/chat-attachments.ts';
+  import {
+    enableAgent,
+    getAgentCatalog,
+    getAgentDefinition,
+    listAgentDefinitions,
+  } from '~/src/lib/agent-definitions.ts';
+  import { agentLabel } from '~/src/lib/agent-label.ts';
+  import { agentPath } from '~/src/lib/agent-paths.ts';
+  import { chatCodeHighlighter } from '~/src/lib/code-highlighter.ts';
+  import { getPlugins } from '~/src/lib/host-plugins.ts';
+  import { getProviders } from '~/src/lib/host-providers.ts';
+  import { answerUndoMilliseconds } from '~/src/lib/answer-undo.ts';
+  import { uploadAsset } from '~/src/lib/bureau-assets.ts';
+  import { shortDate } from '~/src/lib/format/clock.ts';
+  import { chatSessionPath } from '~/src/lib/identifier-paths.ts';
+  import { NEW_CHAT_FROM_WORKFLOWS } from '~/src/lib/new-chat-address.ts';
+  import { createPendingCommandKey } from '~/src/lib/pending-command-key.ts';
+  import { isRunning, listTasks, type TaskView } from '~/src/lib/bureau-tasks.ts';
+  import { queryKeys } from '~/src/lib/query.ts';
+  import { readMcpHostContext } from '~/src/lib/mcp-host-context.ts';
   import {
     chatToolsOf,
     getPanels,
     loadPluginApp,
     pluginToolCaller,
-  } from '../../lib/host-panels.ts';
+  } from '~/src/lib/host-panels.ts';
   import {
     approvalQuestion,
     declaredSummary,
     policyReasonOf,
     reasonSaysAlways,
-  } from '../../lib/tool-text.ts';
-  import { getBureauReview, listBureauReviews } from '../../lib/bureau-reviews.ts';
-  import InlineMarkdown from '../../lib/inline-markdown.svelte';
-  import { invalidateReviewQueries } from '../../lib/review-queries.ts';
-  import { getPrincipalStore, hasPrincipalStore } from '../../lib/scopes.svelte.ts';
-  import { failureExplanationPath, router } from '../../lib/router.svelte.ts';
-  import { shortcuts } from '../../lib/shortcuts.ts';
-  import { downloadText } from '../audit/audit-export.ts';
-  import { useMinuteClock } from '../home/home-clock.svelte.ts';
+  } from '~/src/lib/tool-text.ts';
+  import { getBureauReview, listBureauReviews } from '~/src/lib/bureau-reviews.ts';
+  import InlineMarkdown from '~/src/lib/inline-markdown.svelte';
+  import { invalidateReviewQueries } from '~/src/lib/review-queries.ts';
+  import { getPrincipalStore, hasPrincipalStore } from '~/src/lib/scopes.svelte.ts';
+  import { failureExplanationPath, router } from '~/src/lib/router.svelte.ts';
+  import { shortcuts } from '~/src/lib/shortcuts.ts';
+  import { useMinuteClock } from '~/src/routes/home/home-clock.svelte.ts';
   import { modelInUse } from './agent-model.ts';
   import { createApprovalPlacement } from './approval-placement.ts';
   import BranchOrigin from './branch-origin.svelte';
-  import ChatApproval from './chat-approval.svelte';
   import { branchPointIds } from './branch-points.ts';
-  import { choiceButtons, pickChoice } from '../reviews/choice-buttons.ts';
-  import { inboxKey } from '../reviews/review-items.ts';
+  import { choiceButtons, pickChoice } from '~/src/routes/reviews/choice-buttons.ts';
+  import { inboxKey } from '~/src/routes/reviews/review-items.ts';
   import { setChatArchived } from './chat-archive.ts';
-  import ChatAssets from './chat-assets.svelte';
-  import {
-    CHAT_EXPORT_TYPE,
-    chatExportFilename,
-    chatMarkdown,
-    hasExportableText,
-  } from './chat-export.ts';
   import ChatDetails from './chat-details.svelte';
   import { approvalHoldsChat } from './chat-waiting.ts';
   import { panelResultText } from './tool-call-panel-result.ts';
@@ -162,20 +178,23 @@
   import { examplePrompts } from './new-chat.ts';
   import { takeFirstMessage } from './new-chat-handoff.ts';
   import AgentSelect from './agent-select.svelte';
-  import ComposerSettings from './composer-settings.svelte';
-  import ContextMeter from './context-meter.svelte';
+  import { CONTEXT_METER_LABELS, contextReportOf } from './context-report.ts';
   import SettingSelect from './setting-select.svelte';
-  import RestartDialog from '../../app/restart/restart-dialog.svelte';
-  import { RestartFlow } from '../settings/plugins/restart-flow.svelte.ts';
+  import RestartDialog from '~/src/application/restart/restart-dialog.svelte';
+  import { RestartFlow } from '~/src/application/restart/restart-flow.svelte.ts';
   import { withTypedAnswers } from './answer-rows.ts';
-  import { assetsOf, hasContent, withoutAssetParts } from './chat-assets.ts';
+  import { assetsOf, hasContent, messageAssetsOf, withoutAssetParts } from './chat-assets.ts';
   import { chatSessions, openChatSession } from './chat-session-registry.svelte.ts';
   import type { GrantNotLoosened, HumanRequest } from './run-wiring.ts';
   import { decidedKey, SeenReviews } from './decided-elsewhere.ts';
-  import type { DecisionContext } from './approval-decision-words.ts';
+  import {
+    continuesAfterDecision,
+    decidedPlace,
+    deniedApprovalOutcome,
+    type DecisionContext,
+  } from './approval-decision-words.ts';
   import { editForkPoint, lastBranchPoint } from './edit-fork.ts';
   import { composerStatusOf } from './composer-state.ts';
-  import { lastAssistantId, lastTurnStop, turnStateOf, withoutStopLine } from './turn-states.ts';
   import { draftTime, forgetChatDraft, readChatDraft, writeChatDraft } from './chat-drafts.ts';
   import { changeSetting, type SteerNotices } from './steer-change.ts';
   import ModelPicker from './model-picker.svelte';
@@ -186,19 +205,28 @@
   import ReplyDetails from './reply-details.svelte';
   import { replyModelLabel, replyModelOf } from './reply-model.ts';
   import { replyStepOf } from './reply-details.ts';
+  import ChatApprovalDeck from './chat-approval-deck.svelte';
   import {
     formatCallDuration,
-    lastTurnStart,
     railCall,
+    lastTurnStart,
     toolGroups,
     approvalLapsed,
     toolDisplayName,
     toolInfoByName,
     type ToolCallEntry,
   } from './tool-activity.ts';
+  import {
+    approvalIrreversible,
+    approvalNaming,
+    approvalReason,
+    describeToolCall,
+    toolCallFacts,
+    withoutNamedFacts,
+  } from './tool-call-host-facts.ts';
   import { stoppedRunIdOf } from './event-notes.ts';
   import { failedStopNoteId, withEndedLine, withStopLine } from './stop-line.ts';
-  import ToolCalls from './tool-calls.svelte';
+  import { settledStatusWord } from './session-groups.ts';
   import { lapsedChats } from './lapsed-chats.svelte.ts';
   import SessionTasks from './session-tasks.svelte';
 
@@ -350,6 +378,14 @@
         else forgetDraft();
         return adapter.sendMessage(...input);
       },
+      // The words of a call on Chat's timeline, and what an approval adds to its action: Chat draws
+      // both, and the page says what it knows (COR-2723).
+      describeToolCall: (call: ToolCall, result?: ToolResult) => describeCall(call, result),
+      describeApproval: (call: { id: string; name: string }) => describeAsked(call.id),
+      // A decision sent from the card is bookkept here: the page watches which approvals it
+      // decided itself, and what came of the send.
+      resolveToolApproval: (toolCallId: string, resolution: ApprovalResolution) =>
+        resolveApproval(toolCallId, resolution),
     };
   });
 
@@ -372,6 +408,22 @@
       queryFn: ({ signal }) => listAgents({ signal }),
     }),
     undefined,
+  );
+  // `bureau.agents.list` deliberately omits the code agents of disabled plugins because no chat
+  // can start with them. The definitions list is the matching source for the picker’s disabled
+  // “Unavailable” group. A caller without access receives an empty list, rather than an invented
+  // unavailable state.
+  const agentDefinitions = createQuery(
+    () => ({
+      queryKey: queryKeys.agents.definitions(),
+      queryFn: ({ signal }) => listAgentDefinitions({ signal }),
+      enabled: choosing,
+      retry: false,
+    }),
+    undefined,
+  );
+  const unavailableAgents = $derived(
+    (agentDefinitions.data ?? []).filter((entry) => entry.state === 'unavailable'),
   );
   // What the selected agent's model lets a person attach. An agent the Bureau has not listed yet,
   // or one that names no model, takes no attachment.
@@ -572,7 +624,7 @@
     () => ({
       queryKey: queryKeys.hostPlugins(),
       queryFn: ({ signal }) => getPlugins({ signal }),
-      enabled: agentUnavailable,
+      enabled: agentUnavailable || unavailableAgents.length > 0,
       retry: false,
     }),
     undefined,
@@ -583,8 +635,31 @@
       /^Plugin (.+) is disabled$/.exec(definition.data?.unavailable?.message ?? '')?.[1] ??
       pluginName,
   );
+  // A locked host cannot apply the footer’s action. Keep the unavailable rows readable, but do
+  // not offer an action which the existing restart flow cannot perform.
+  const mayEnableUnavailablePlugin = $derived(
+    plugins.data !== undefined && plugins.data.lockReason === undefined,
+  );
   const restart = new RestartFlow();
   let confirmingEnable = $state(false);
+  let pluginToEnable = $state<string | undefined>(undefined);
+  const enablingPlugin = $derived(pluginToEnable ?? pluginName);
+  const enablingPluginTitle = $derived(
+    plugins.data?.plugins.find((entry) => entry.descriptor.name === enablingPlugin)?.descriptor
+      .title ??
+      (enablingPlugin === pluginName ? pluginTitle : agentLabel(enablingPlugin, undefined)),
+  );
+  /** Keeps the existing selected-agent recovery action available while plugin settings load. */
+  function openCurrentPluginEnable(): void {
+    pluginToEnable = pluginName;
+    confirmingEnable = true;
+  }
+  /** The picker footer names a new action, so it appears only once its target can be changed. */
+  function openUnavailablePluginEnable(plugin: string): void {
+    if (!mayEnableUnavailablePlugin) return;
+    pluginToEnable = plugin;
+    confirmingEnable = true;
+  }
   // Once the host answers again the plugin is on, so the agent is available and the chat reads the
   // host again.
   $effect(() => {
@@ -598,6 +673,9 @@
 
   // The settings share one revision, so while one is being changed the others wait for it.
   let steering = $state(false);
+  // Whether a new chat's list of other agents is cut off by the end of the scroll box (the phone
+  // says so in a band above the composer; `new-chat-choices.svelte` measures it).
+  let moreAgents = $state(false);
   // When the change the person made takes effect, as the line under the composer says it: which
   // setting, which value, and from when, which depends on whether a run is going.
   let appliesNote = $state<string | undefined>(undefined);
@@ -673,7 +751,7 @@
         ? {
             agent: unavailableName,
             plugin: pluginTitle,
-            enable: () => (confirmingEnable = true),
+            enable: openCurrentPluginEnable,
           }
         : undefined,
       disabledAgent: agentDisabled
@@ -688,6 +766,7 @@
       connectHref: router.href('/settings/models'),
       newChatHref: router.href('/chats/new'),
       reconnectAttempt: session.reconnectAttempt,
+      reconnectOnTurn: reconnectOnTurn(),
       restoredDraft:
         restoredDraftAt === undefined
           ? undefined
@@ -922,13 +1001,6 @@
     return owner !== null && owner !== principal.subject ? SETTINGS.notYours : undefined;
   });
 
-  function openAgent(event: MouseEvent, name: string): void {
-    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0)
-      return;
-    event.preventDefault();
-    router.navigate(agentPath(name));
-  }
-
   let route = $state<HTMLElement | undefined>();
   let head = $state<HTMLElement | undefined>();
   /** The header band's height on the route, for `.weft-chat-alerts` in `chat.css`. */
@@ -1012,15 +1084,25 @@
   let placedApprovalRow: HTMLElement | undefined;
   const approvalPlacement = createApprovalPlacement(() => {
     if (placedApprovalRow?.isConnected) bringApprovalIntoView(placedApprovalRow);
-  });
+  }, holdApprovalPlacement);
   onDestroy(() => approvalPlacement.release());
+
+  // A command that answers after the person left this chat says nothing: its toast would land over
+  // the chat they went to (COR-2725).
+  let left = false;
+  onDestroy(() => {
+    left = true;
+  });
+  function warnUnlessLeft(text: string): void {
+    if (!left) showToast(text, { variant: 'warning', duration: 0 });
+  }
 
   /** Scrolls the first approval's row into view and focuses it, once it is drawn. */
   async function focusApproval(): Promise<void> {
     let approvalOwnedFocus = false;
     for (let frame = 0; frame < ARRIVAL_FRAMES; frame += 1) {
       await tick();
-      const row = route?.querySelector<HTMLElement>('[data-approval-decision]');
+      const row = route?.querySelector<HTMLElement>('[data-chat-approval-open]');
       if (row !== null && row !== undefined) {
         // The row is drawn again when its state or deadline arrives with the joined run, which
         // drops the focus it held. Chat then parks the focus on the transcript (its scroller holds
@@ -1135,7 +1217,7 @@
   }
 
   // Chat lays out the conversation without the Bureau's files in it; they are shown under their
-  // rows (`chat-assets.svelte`). An answer to a question is shown as it was typed (`answer-rows.ts`).
+  // rows (`ChatMessageAssets`). An answer to a question is shown as it was typed (`answer-rows.ts`).
   // The status line under a reply that stopped is worded here, from what the run was in the middle
   // of, so it is drawn on the row it belongs to (`withStopLine`). A chat the server stopped when it
   // restarted says so under what arrived, in place of the plain line the canceled run left
@@ -1148,10 +1230,35 @@
       ),
     ),
   );
-  // Chat owns the terminal turn presentation, so its source stop line is removed only for the
-  // last settled turn. Earlier failures keep their recorded note in the transcript.
-  const lastStop = $derived(session.streaming ? undefined : lastTurnStop(lined));
-  const shown = $derived(withoutStopLine(lined, lastStop));
+  let reconnectNow = $state(Date.now());
+  $effect(() => {
+    if (session.reconnectSchedule === undefined) return;
+    reconnectNow = Date.now();
+    // The reconnect countdown is a local display that advances once per second.
+    // poll-reason: clock
+    const timer = setInterval(() => (reconnectNow = Date.now()), 1000);
+    return () => clearInterval(timer);
+  });
+  // Chat owns the last turn's outcome (a dropped stream, a stop, a failure partway, no answer at
+  // all) and removes the stop line it draws as that state. The page supplies only what the Bureau
+  // says: whether a run is going, the retry its stream waits on, and whether something else (an
+  // approval, a question, a failure shown above) holds the turn. Earlier failures keep their
+  // recorded note in the transcript.
+  const outcome = $derived(
+    resolveTurnOutcome(lined, {
+      running: session.streaming,
+      reconnect: session.reconnectSchedule,
+      now: reconnectNow,
+      holding: turnHeld(),
+    }),
+  );
+  const lastStop = $derived(outcome.stop);
+  const shown = $derived(outcome.conversation);
+  // A dropped run says it once, on its turn: with the retry and its countdown. The composer does not
+  // count the attempts again and the failure the drop left does not stand above the chat.
+  function reconnectOnTurn(): boolean {
+    return outcome.assistantId !== undefined && outcome.state?.kind === 'reconnecting';
+  }
   const currentTurnMessageIds = $derived(new Set(shown.ids.slice(lastTurnStart(shown))));
   const failedTurnExplanation = $derived.by(() => {
     if (readOnly || lastStop?.state.kind !== 'failed') return undefined;
@@ -1164,72 +1271,79 @@
         };
   });
 
-  // The status line Retry is offered beside: the last turn's, when its run failed. A failed attempt
-  // of an earlier turn keeps its line (row 20b) with nothing beside it, since Retry runs the last
-  // turn again.
+  // The status line Retry is offered beside: the last turn's, when its run failed before it made a
+  // single step, so the turn is the person's message alone and Chat has no turn to draw the outcome
+  // on. Every other last turn's stop is Chat's (`outcome`). A failed attempt of an earlier turn
+  // keeps its line (row 20b) with nothing beside it, since Retry runs the last turn again.
   const retryNoteId = $derived(readOnly ? undefined : failedStopNoteId(shown));
-  const lastAssistant = $derived(lastAssistantId(shown));
-  let reconnectNow = $state(Date.now());
-  $effect(() => {
-    if (session.reconnectSchedule === undefined) return;
-    reconnectNow = Date.now();
-    // The reconnect countdown is a local display that advances once per second.
-    // poll-reason: clock
-    const timer = setInterval(() => (reconnectNow = Date.now()), 1000);
-    return () => clearInterval(timer);
-  });
   function turnState(message: Message): ChatTurnState | undefined {
-    const state = turnStateOf(message, {
-      reconnect: session.reconnectSchedule,
-      lastAssistantId: lastAssistant,
-      now: reconnectNow,
-      stop: lastStop?.state,
-    });
+    const state = turnStateFromOutcome(outcome, message);
     return state?.kind === 'failed' && failedTurnExplanation !== undefined
       ? { ...state, explanationLink: failedTurnExplanation }
       : state;
   }
 
   const discardableRun = $derived(
-    !readOnly && lastStop?.state.kind === 'stopped' && lastAssistant !== undefined
-      ? replyStepOf(lastAssistant)?.runId
+    !readOnly && lastStop?.state.kind === 'stopped' && outcome.rowId !== undefined
+      ? parseStepRowIdentifier(outcome.rowId)?.runId
       : undefined,
   );
-  async function discardTurn(): Promise<void> {
-    if (discardableRun === undefined) return;
-    if (!(await session.discardTurn(discardableRun))) {
-      showToast(CHAT_COPY.discardTurn.failed, { variant: 'danger', duration: 0 });
-    }
+  // Discard and Continue answer Chat whether the Bureau took them: Chat holds the turn's controls
+  // while one runs, says a refusal once on the turn in these words, and ignores an answer that
+  // arrives after this chat was left.
+  async function discardTurn(): Promise<boolean> {
+    return discardableRun !== undefined && (await session.discardTurn(discardableRun));
   }
-  async function resumeTurn(): Promise<void> {
-    if (discardableRun === undefined) return;
-    if (!(await session.resumeTurn(discardableRun))) {
-      showToast(CHAT_COPY.resumeTurn.failed, { variant: 'danger', duration: 0 });
-    }
+  async function resumeTurn(): Promise<boolean> {
+    return discardableRun !== undefined && (await session.resumeTurn(discardableRun));
   }
+  const turnLabels: Partial<ChatTurnLabels> = {
+    commandFailed: (command, beforeAnswer) =>
+      command === 'discard'
+        ? beforeAnswer
+          ? CHAT_COPY.discardTurn.failedBeforeAnswer
+          : CHAT_COPY.discardTurn.failed
+        : command === 'continue'
+          ? beforeAnswer
+            ? CHAT_COPY.resumeTurn.failedBeforeAnswer
+            : CHAT_COPY.resumeTurn.failed
+          : DEFAULT_TURN_LABELS.commandFailed(command, beforeAnswer),
+  };
 
   // The messages that offer a branch. A run that is going, or that the page is still reading, has
   // not finished its last message.
   const branchPoints = $derived(
     branchPointIds(session.conversation, session.streaming || session.attaching),
   );
-  /** A link in a line under a message (a memory record, a child run) opens its page inside the app. */
-  function openNoteLink(event: MouseEvent): void {
-    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) {
-      return;
-    }
-    const link =
-      event.target instanceof Element ? event.target.closest('a[data-chat-note-link]') : null;
-    const href = link?.getAttribute('href');
-    if (href === null || href === undefined) return;
-    event.preventDefault();
-    router.navigate(href);
-  }
   const retryCommands = createPendingCommandKey();
 
   /** Replaces the latest completed answer through the host-owned Bureau operation. */
   function regenerateAnswer(messageId: string): Promise<void> {
     return session.regenerateAnswer(messageId);
+  }
+
+  /** Where an approval decided in Reviews can be read: its review, in the Done tab. */
+  function reviewHrefOf(callId: string): string | undefined {
+    const reviewId = entriesByCall.get(callId)?.reviewId;
+    return reviewId === undefined
+      ? undefined
+      : router.href(
+          `/reviews?tab=done&review=${encodeURIComponent(inboxKey({ source: 'bureau', id: reviewId }))}`,
+        );
+  }
+
+  /** Ask again on an expired approval of the call. */
+  function askAgainOf(callId: string): void {
+    const entry = entriesByCall.get(callId);
+    if (entry !== undefined) void askAgain(entry);
+  }
+
+  /** Retry this step on a failed call, of the turn it is in. */
+  function retryStepOf(callId: string): void {
+    const group = [...activity.groups.values()].find((candidate) =>
+      candidate.entries.some((entry) => entry.callId === callId),
+    );
+    if (group !== undefined) void retryFailedStep(group.entries, callId);
   }
 
   /** Replays the exact interrupted turn only when its approval deadline has elapsed. */
@@ -1270,10 +1384,7 @@
         notices: SETTINGS.permissionNotices,
       });
       if (!result.applied) {
-        showToast(result.notice ?? SETTINGS.permissionNotices.notChanged, {
-          variant: 'warning',
-          duration: 0,
-        });
+        warnUnlessLeft(result.notice ?? SETTINGS.permissionNotices.notChanged);
         return;
       }
       const onChanges = SETTINGS.permissionOptions.find((entry) => entry.value === 'on-changes');
@@ -1283,16 +1394,45 @@
   }
 
   /**
+   * The ordinary message a failed step asks the agent to handle. It deliberately identifies only
+   * the call a person can see, never its arguments: the agent still decides how to retry under
+   * the chat's current approval rules.
+   */
+  function failedStepRetryMessage(entry: ToolCallEntry, position: number, total: number): string {
+    const details = toolInfo.get(entry.name);
+    const name = toolDisplayName(entry.name, details?.title);
+    return `Retry only failed step ${String(position + 1)} of ${String(total)}: ${name}. Keep completed work and follow the current approval rules.`;
+  }
+
+  /**
+   * The retry message is available only for a failed call in the current final tool turn. Both
+   * the rail and the selected-call panel ask this question before exposing their action; the
+   * action itself fences the same group again after a permission change.
+   */
+  function retryMessageForFailedStep(
+    entries: readonly ToolCallEntry[],
+    callId: string,
+  ): string | undefined {
+    if (readOnly || !session.canRetryTurn || session.streaming) return undefined;
+    const finalGroup = [...activity.groups.values()]
+      .filter((group) => group.messageIds.some((id) => currentTurnMessageIds.has(id)))
+      .at(-1);
+    if (finalGroup?.entries !== entries) return undefined;
+    const position = entries.findIndex((entry) => entry.callId === callId);
+    const entry = entries[position];
+    if (entry === undefined || entry.state !== 'failed') return undefined;
+    return failedStepRetryMessage(entry, position, entries.length);
+  }
+
+  /**
    * Sends a new, ordinary chat request for one failed call in the final tool turn. This is not a
    * resume: the selected call is fenced to the current final turn before its human-readable
    * ordinal and tool name are sent as a normal request under its current permission and approval
    * rules.
    */
   async function retryFailedStep(entries: readonly ToolCallEntry[], callId: string): Promise<void> {
-    const finalGroup = [...activity.groups.values()]
-      .filter((group) => group.messageIds.some((id) => currentTurnMessageIds.has(id)))
-      .at(-1);
-    if (finalGroup?.entries !== entries) return;
+    const retryMessage = retryMessageForFailedStep(entries, callId);
+    if (retryMessage === undefined) return;
     const position = entries.findIndex((entry) => entry.callId === callId);
     const entry = entries[position];
     if (entry === undefined || entry.state !== 'failed') return;
@@ -1317,10 +1457,7 @@
         notices: SETTINGS.permissionNotices,
       });
       if (!result.applied) {
-        showToast(result.notice ?? SETTINGS.permissionNotices.notChanged, {
-          variant: 'warning',
-          duration: 0,
-        });
+        warnUnlessLeft(result.notice ?? SETTINGS.permissionNotices.notChanged);
         return;
       }
       const onChanges = SETTINGS.permissionOptions.find((option) => option.value === 'on-changes');
@@ -1345,10 +1482,7 @@
     // draft. Recheck the ordinary-send authority at this final fence: another turn may have begun
     // while a changing tool's permission reset was pending.
     if (!session.canRetryTurn || session.streaming) return;
-    const name = toolDisplayName(entry.name, details?.title);
-    await session.send(
-      `Retry only failed step ${String(position + 1)} of ${String(entries.length)}: ${name}. Keep completed work and follow the current approval rules.`,
-    );
+    await session.send(retryMessage);
   }
 
   let branching = $state(false);
@@ -1423,11 +1557,7 @@
   /** Saves the conversation as a Markdown file. */
   function exportChat(): void {
     try {
-      downloadText(
-        chatMarkdown({ title: displayTitle, agent, conversation: shown }),
-        chatExportFilename(displayTitle),
-        CHAT_EXPORT_TYPE,
-      );
+      downloadTranscript({ title: displayTitle, agent, conversation: shown });
     } catch {
       showToast(CHAT_COPY.more.exportFault, { variant: 'danger', duration: 0 });
     }
@@ -1505,26 +1635,35 @@
   });
 
   // Choice questions can occupy Chat's composer dock. A text question remains in its transcript
-  // row because its answer belongs in the composer. Chat confirms the dock before this host hides
-  // the inline row, preventing both a duplicate and a missing question.
+  // row because its answer belongs in the composer. Chat places each question exactly once, in the
+  // dock or in the transcript (`hostQuestions`); this page says which may dock and draws them.
   const DOCKED_QUESTION_KINDS: ReadonlySet<QuestionKind> = new Set([
     'choice',
     'choice-other',
     'boolean',
     'multiple',
   ]);
-  let repliedInChat = $state<string | undefined>();
-  let hostQuestionDocked = $state(false);
-  const dockedRequest = $derived(
-    session.streaming || sentRequest !== undefined
-      ? undefined
-      : shownRequests.find(
-          (request) =>
-            request.interruptId !== repliedInChat &&
-            request.schema !== undefined &&
-            DOCKED_QUESTION_KINDS.has(classifyQuestion(request.schema as never)),
-        ),
+  const hostQuestions = $derived(
+    shownRequests.map((request) => ({
+      id: request.interruptId,
+      dockable:
+        !session.streaming &&
+        sentRequest === undefined &&
+        request.schema !== undefined &&
+        DOCKED_QUESTION_KINDS.has(classifyQuestion(request.schema as never)),
+    })),
   );
+
+  /** How many files the rows before `messageId` carry, so each tile names its own position. */
+  function filesBefore(messageId: string): number {
+    let count = 0;
+    for (const id of session.conversation.ids) {
+      if (id === messageId) break;
+      const earlier = session.conversation.messages[id];
+      if (earlier !== undefined) count += assetsOf(earlier).length;
+    }
+    return count;
+  }
 
   async function uploadQuestionFile(file: File, signal: AbortSignal): Promise<string> {
     const asset = await uploadAsset(file, { signal });
@@ -1706,31 +1845,19 @@
   // message that never got an answer is marked "Not sent".
   const failureShownInTranscript = $derived(
     retryNoteId !== undefined ||
+      reconnectOnTurn() ||
       (session.failureWasTransport &&
         Object.values(session.conversation.messages).some(
           (row) => row.metadata['_deliveryStatus'] === 'failed',
         )),
   );
-  // The last row the transcript draws: a row that only carries a call's answer is drawn under the
-  // call's own row, so it does not count, and a turn that ends on a call ends on the call's row.
-  const lastRowId = $derived(
-    shown.ids.findLast((rowId) => {
-      const row = shown.messages[rowId];
-      return row?.hidden === false && row.toolResult === undefined;
-    }),
-  );
-  /** Whether a group of calls is the end of a turn that finished with no reply, so its rail closes with the run's end state. */
-  function endsTheTurn(group: {
-    readonly entries: readonly { readonly state: string }[];
-    readonly messageIds: readonly string[];
-  }): boolean {
+  // Something other than the stream holds the last turn, so it has not finished: a run the Bureau
+  // still reports going, an approval or a question waiting, or a failure shown above the chat.
+  // A function, read inside the derived values that decide the outcome, which come before the
+  // approvals and questions it reads.
+  function turnHeld(): boolean {
     return (
-      !runGoing &&
-      approvals.length === 0 &&
-      shownRequests.length === 0 &&
-      session.failure === undefined &&
-      group.messageIds.at(-1) === lastRowId &&
-      group.entries.every((entry) => entry.state === 'done' || entry.state === 'denied')
+      runGoing || approvals.length > 0 || shownRequests.length > 0 || session.failure !== undefined
     );
   }
   // The Bureau's time, which a running call's duration counts to. It moves only while a call runs,
@@ -1810,6 +1937,191 @@
         .map((entry) => entry.callId),
     ),
   );
+  /** Every call of the transcript as the page reads it, by id: what Chat's one timeline and card are told (COR-2723). */
+  const entriesByCall = $derived(
+    new Map(
+      [...activity.groups.values()].flatMap((group) =>
+        group.entries.map((entry) => [entry.callId, displayEntry(entry)] as const),
+      ),
+    ),
+  );
+  /** The call's sentence on the timeline, in the tense the call is in. */
+  function describeCall(call: ToolCall, result?: ToolResult): ToolCallPresentation {
+    const entry = entriesByCall.get(call.id);
+    return describeToolCall(
+      call,
+      result,
+      entry,
+      toolInfo,
+      entry !== undefined && continuesAfterDecision(entry, decisionContext),
+    );
+  }
+  /** What the page knows of an approval that its action does not carry: whether it can be undone, and why the agent asks. */
+  function describeAsked(callId: string): ChatApprovalDetails | undefined {
+    const disclosure = approvalsByCall.get(callId)?.action as ApprovalDisclosure | undefined;
+    // An action the Bureau marks irreversible and whose arguments name its amount is named on the
+    // primary and its facts listed; any other keeps plain Approve and the input rows.
+    const entry = entriesByCall.get(callId);
+    const irreversible = approvalIrreversible(disclosure?.irreversible, entry);
+    const named = approvalNaming(entry);
+    // The agent's own reason in its arguments is why it asks, when the Bureau recorded none.
+    const why = disclosure?.why ?? (named.facts.length === 0 ? undefined : approvalReason(entry));
+    return {
+      ...(irreversible === undefined ? {} : { irreversible }),
+      ...(why === undefined ? {} : { why }),
+      // The facts a person weighs the action by (Tool, Target, Amount), and, for one that cannot be
+      // undone, its own name on the primary.
+      ...(named.approveLabel === undefined || irreversible !== true
+        ? {}
+        : { approveLabel: named.approveLabel }),
+      ...(named.facts.length === 0 ? {} : { facts: named.facts }),
+    };
+  }
+  /** What the page knows of one call beyond its messages: where the page reads it differently, the clock its time ran on, and where its answer lives. */
+  function factsOf(callId: string): ToolCallHostFacts | undefined {
+    const entry = entriesByCall.get(callId);
+    if (entry === undefined) return undefined;
+    const group =
+      entry.state === 'failed'
+        ? [...activity.groups.values()].find((candidate) =>
+            candidate.entries.some((candidateEntry) => candidateEntry.callId === callId),
+          )
+        : undefined;
+    return toolCallFacts(entry, {
+      decisions: decisionContext,
+      opensPanel:
+        chatToolPanelFor(entry) !== undefined && structuredResultText(entry) !== undefined,
+      startedAt: session.callStarts.get(callId),
+      retryable:
+        group !== undefined && retryMessageForFailedStep(group.entries, callId) !== undefined,
+    });
+  }
+  /** What the page sets on an approval's card: who asked, why nobody can answer it, the grant it offers, and what is true of the connection. */
+  function approvalAppearanceOf(callId: string): ToolApprovalAppearance | undefined {
+    const entry = entriesByCall.get(callId);
+    const asked = approvalsByCall.get(callId);
+    if (entry === undefined && asked === undefined) return undefined;
+    const disclosure = asked?.action as ApprovalDisclosure | undefined;
+    const unavailableReason = agentUnavailable
+      ? CHAT_COPY.approval.unavailable(unavailableName, pluginTitle)
+      : entry?.lapsed === true
+        ? CHAT_COPY.approval.lapsed
+        : undefined;
+    // A decision made on another page while this one was open is a receipt that names the place.
+    const decidedIn = entry === undefined ? undefined : decidedPlace(entry, decisionContext);
+    const decidedInHref = reviewHrefOf(callId);
+    // What the call was given is read in the open, whatever else the action says of the operation.
+    const askedOperation = asked?.action?.operation;
+    const operation = (
+      entry === undefined
+        ? undefined
+        : {
+            ...(askedOperation ?? { kind: 'other' }),
+            // What the card lists as facts (the order, the amount in dollars) and as why is not
+            // also read as raw input.
+            argsPreview: withoutNamedFacts(
+              (askedOperation as { argsPreview?: unknown } | undefined)?.argsPreview ??
+                entry.arguments,
+              describeAsked(callId)?.facts !== undefined,
+            ),
+          }
+    ) as ApprovalOperation | undefined;
+    const denialOutcome = entry === undefined ? undefined : deniedApprovalOutcome(entry);
+    return {
+      source: agentShown,
+      // The tool's name for a person, in the card's own words ("Allow Update ticket for …").
+      ...(entry?.title === undefined ? {} : { toolLabel: entry.title }),
+      // A reader who may not decide sees no card, whether it waits or was decided.
+      ...(readOnly ? { hidden: true } : {}),
+      ...(operation === undefined ? {} : { operation }),
+      ...(decidedIn === undefined
+        ? {}
+        : { decidedIn, ...(decidedInHref === undefined ? {} : { decidedInHref }) }),
+      ...(asked?.question === undefined ? {} : { question: asked.question }),
+      ...(asked?.requestedAt === undefined ? {} : { requestedAt: asked.requestedAt }),
+      ...(disclosure?.consequence === undefined ? {} : { consequence: disclosure.consequence }),
+      // A denied, known refund has a durable action plus approval outcome, so its receipt can say
+      // that no refund was issued. A generic refusal has no equally trustworthy effect to claim.
+      ...(denialOutcome === undefined ? {} : { result: denialOutcome }),
+      ...(entry?.approvalExpiresAt === undefined
+        ? {}
+        : { expiresAt: new Date(entry.approvalExpiresAt).toISOString() }),
+      ...(unavailableReason === undefined
+        ? {
+            ...(asked?.alwaysAsks === true
+              ? {}
+              : { rememberScope: CHAT_COPY.approval.rememberScope }),
+            ...(connection.unreachable ? { disabledReason: CHAT_COPY.approval.unreachable } : {}),
+            ...(noProvider && availability?.kind !== 'unconfigured'
+              ? { footnote: CHAT_COPY.approval.continuesOnProvider(agentShown) }
+              : {}),
+            ...(deciding || session.streaming ? { resolving: decidingAs ?? 'approve' } : {}),
+          }
+        : { unavailable: true, unavailableReason }),
+    };
+  }
+  /** The page's facts for Chat's timeline and approval cards, and the plugin panel under a finished call. */
+  // The call whose panel is open beside the conversation, with where it falls in its turn. A call
+  // that is gone (the page moved to another chat, or the turn was read again without it) has none.
+  let selectedCallId = $state<string | undefined>();
+  const selectedCall = $derived.by(() => {
+    if (selectedCallId === undefined) return undefined;
+    for (const group of activity.groups.values()) {
+      const index = group.entries.findIndex((entry) => entry.callId === selectedCallId);
+      const entry = group.entries[index];
+      if (entry !== undefined) {
+        const retryMessage = retryMessageForFailedStep(group.entries, entry.callId);
+        return {
+          entry: displayEntry(entry),
+          number: index + 1,
+          total: group.entries.length,
+          retryMessage,
+          retry: () => void retryFailedStep(group.entries, entry.callId),
+        };
+      }
+    }
+    return undefined;
+  });
+  const selectedCallRetry = $derived.by(() => {
+    const selected = selectedCall;
+    if (selected?.retryMessage === undefined) return undefined;
+    return { retryMessage: selected.retryMessage, onRetry: selected.retry };
+  });
+  function inspectCall(callId: string): void {
+    selectedCallId = selectedCallId === callId ? undefined : callId;
+  }
+  // Closing the panel hands focus back to the row that opened it.
+  async function focusCallRow(callId: string): Promise<void> {
+    await tick();
+    for (const row of route?.querySelectorAll<HTMLElement>('[data-cinder-tool-call-row]') ?? []) {
+      if (row.dataset['cinderToolCallRow'] === callId) {
+        row.focus();
+        return;
+      }
+    }
+  }
+  function closeCallPanel(): void {
+    const callId = selectedCallId;
+    selectedCallId = undefined;
+    if (callId !== undefined) void focusCallRow(callId);
+  }
+  const toolCallHost = $derived<ToolCallHost>({
+    facts: factsOf,
+    // A failed call, and a call with a plugin panel, open in the call's panel beside the
+    // conversation; the page keeps the times to the tenth of a second.
+    onInspect: inspectCall,
+    inspectedId: selectedCallId,
+    formatDuration: formatCallDuration,
+    // The page is read by people: no connector slugs, statuses as badges, each fact said once.
+    restrained: true,
+    decisionReview: reviewInDeck,
+    // The time a turn's calls were under way: calls that ran together count once (row 21q).
+    groupDuration: (callIds) =>
+      [...activity.groups.values()].find((group) => group.entries[0]?.callId === callIds[0])
+        ?.durationMilliseconds,
+    approval: approvalAppearanceOf,
+    panel: resultPanel,
+  });
   const parkedOnLapsed = $derived(
     lapsedCalls.size > 0 &&
       !approvalWaits &&
@@ -1828,6 +2140,8 @@
       untrack(() => lapsedChats.delete(sessionId));
     }
   });
+  /** Whether the chat's latest run stopped without failing, as the runs say; `undefined` until read. */
+  let latestRunStopped = $state<boolean | undefined>();
   const chatStatus = $derived.by(() => {
     if (choosing || Object.keys(session.conversation.messages).length === 0) return undefined;
     if (endedByRestart) return CHAT_COPY.status.ended;
@@ -1835,16 +2149,22 @@
     if (runGoing && !parkedOnLapsed) return CHAT_COPY.status.running;
     // `shown` intentionally removes the canonical stopped/failed line once its richer outcome
     // row owns it. Keep the title state attached to that durable stop, not that filtered view.
-    if (lastStop?.state.kind === 'failed' || retryNoteId !== undefined)
-      return CHAT_COPY.status.failed;
-    return CHAT_COPY.status.done;
+    // The same word the chat list says for the same run (`settledStatusWord`), from the same fact:
+    // whether the latest run stopped (`chatsWithStoppedRun`), not whether this page still draws an
+    // outcome row for it: Discard removes the row and the run stays stopped. Until the runs are
+    // read, the stopped turn the page draws stands in.
+    return settledStatusWord({
+      failed: lastStop?.state.kind === 'failed' || retryNoteId !== undefined,
+      ended: false,
+      stopped: latestRunStopped ?? lastStop?.state.kind === 'stopped',
+    });
   });
   /** The Badge tone of each status word beside the title. */
   function chatStatusTone(word: string): 'warning' | 'info' | 'danger' | 'neutral' | 'success' {
     if (word === CHAT_COPY.status.waiting) return 'warning';
     if (word === CHAT_COPY.status.running) return 'info';
     if (word === CHAT_COPY.status.failed) return 'danger';
-    if (word === CHAT_COPY.status.ended) return 'neutral';
+    if (word === CHAT_COPY.status.ended || word === CHAT_COPY.status.stopped) return 'neutral';
     return 'success';
   }
   // What holds Archive back in the More menu, in the order and the words of the status: the
@@ -1855,21 +2175,6 @@
     if (runGoing) return 'running';
     return undefined;
   });
-  // The call whose panel is open, with where it falls in its turn. A call that is gone (the page
-  // moved to another chat, or the turn was read again without it) has no panel.
-  let selectedCallId = $state<string | undefined>();
-  const selectedCall = $derived.by(() => {
-    if (selectedCallId === undefined) return undefined;
-    for (const group of activity.groups.values()) {
-      const index = group.entries.findIndex(
-        (entry) => (displayEntry(entry).railId ?? entry.callId) === selectedCallId,
-      );
-      const entry = group.entries[index];
-      if (entry !== undefined) return { entry, number: index + 1, total: group.entries.length };
-    }
-    return undefined;
-  });
-
   $effect(() => {
     // Re-read the canonical review when the pending-review poll changes status or round.
     void pendingReviews.data;
@@ -1970,24 +2275,6 @@
       }
     };
   });
-  function selectCall(callId: string): void {
-    selectedCallId = selectedCallId === callId ? undefined : callId;
-  }
-  // Closing the panel hands focus back to the row that opened it.
-  async function focusCallRow(callId: string): Promise<void> {
-    await tick();
-    for (const row of route?.querySelectorAll<HTMLElement>('[data-cinder-tool-call-row]') ?? []) {
-      if (row.dataset['cinderToolCallRow'] === callId) {
-        row.focus();
-        return;
-      }
-    }
-  }
-  function closeCallPanel(): void {
-    const callId = selectedCallId;
-    selectedCallId = undefined;
-    if (callId !== undefined) void focusCallRow(callId);
-  }
   const callRunning = $derived(
     [...activity.groups.values()].some((group) =>
       group.entries.some((entry) => entry.state === 'running'),
@@ -2319,13 +2606,13 @@
   async function resolveApproval(
     toolCallId: string,
     resolution: ApprovalResolution,
-  ): Promise<void> {
+  ): Promise<ChatToolApprovalResolution | void> {
     deciding = true;
     decidingAs = resolution.decision === 'deny' ? 'deny' : 'approve';
     decidedHere.add(toolCallId);
     ownDecisionUnread = true;
     try {
-      await session.controller.adapter.resolveToolApproval?.(toolCallId, resolution);
+      return await session.controller.adapter.resolveToolApproval?.(toolCallId, resolution);
     } catch {
       // The controller reported it, and the approval is still pending for another try, or nothing
       // waits on it any more and the chat is read again: so is its record, whose activity says
@@ -2335,6 +2622,7 @@
         lapsedChats.add(sessionId);
       }
       void queryClient.invalidateQueries({ queryKey: queryKeys.contexts.detail(sessionId) });
+      return 'pending';
     } finally {
       deciding = false;
       // Whether it took effect or not, the approval is not what `/reviews` last listed, so the
@@ -2387,6 +2675,52 @@
   });
 </script>
 
+{#snippet reviewInDeck(
+  callId: string,
+  commit: (decision: 'approve' | 'deny') => void,
+  disabled: boolean,
+)}
+  <!-- "Review in deck" at the inline end of Chat's approval card, which sends what it confirms. -->
+  {@const entry = entriesByCall.get(callId)}
+  {@const asked = approvalsByCall.get(callId)}
+  {#if entry !== undefined}
+    <ChatApprovalDeck
+      {entry}
+      question={asked?.question ?? ''}
+      source={agentShown}
+      irreversible={(asked?.action as ApprovalDisclosure | undefined)?.irreversible ??
+        entry.tier === 'dangerous'}
+      {commit}
+      {disabled}
+    />
+  {/if}
+{/snippet}
+
+{#snippet resultPanel(pair: ToolCallPair)}
+  <!-- A plugin's panel under the finished call it is placed on, with the page's own callbacks to
+       load the plugin's app and to call its tools. -->
+  {@const entry = entriesByCall.get(pair.call.id)}
+  {@const panel = entry === undefined ? undefined : chatToolPanelFor(entry)}
+  {@const resultText = entry === undefined ? undefined : structuredResultText(entry)}
+  {#if entry !== undefined && panel !== undefined && entry.state === 'done' && resultText !== undefined}
+    {@const loadResource = () => loadPluginApp(panel.plugin, panel.app)}
+    {@const onToolCall = pluginToolCaller(panel.plugin, panel.app)}
+    <McpApp
+      resourceUri={panel.uri}
+      title={panel.title}
+      {loadResource}
+      {onToolCall}
+      hostContext={mcpHostContext}
+      maxHeight={560}
+      toolInput={{ arguments: entry.arguments as Record<string, unknown> }}
+      toolResult={{
+        content: [],
+        structuredContent: resultText,
+      }}
+    />
+  {/if}
+{/snippet}
+
 {#snippet details()}
   {#if context.data?.parentContextId}
     <BranchOrigin parentId={context.data.parentContextId} />
@@ -2401,7 +2735,6 @@
     {agent}
     agentLabel={agentLabel(agent, agents.data)}
     agentHref={router.href(agentPath(agent))}
-    onOpenAgent={(event) => openAgent(event, agent)}
     startedAt={context.data === undefined ? null : epochOf(context.data.createdAt)}
     lastActiveAt={context.data === undefined ? null : epochOf(context.data.updatedAt)}
     now={clock()}
@@ -2438,7 +2771,7 @@
       {runGoing}
       branchTarget={lastBranchTarget}
       {branching}
-      canExport={hasExportableText(shown)}
+      canExport={hasTranscriptText(shown)}
       archived={archivedAt !== null}
       {archiveBlock}
       onBranch={(messageId) => void branchThrough(messageId)}
@@ -2492,11 +2825,15 @@
       {/if}
       <!-- The transcript already explains the current failed reply; older failed notes remain
            ordinary history, so their run summaries can still appear here. -->
-      {#if !choosing && !endedByRestart && retryNoteId === undefined && lastStop?.state.kind !== 'failed'}
+      {#if !choosing && !endedByRestart}
         <SessionTasks
           {sessionId}
           streaming={session.streaming}
           headerSaysWaiting={chatStatus === CHAT_COPY.status.waiting}
+          hidden={retryNoteId !== undefined ||
+            lastStop !== undefined ||
+            chatStatus === CHAT_COPY.status.stopped}
+          bind:latestRunStopped
         />
       {/if}
     </div>
@@ -2593,11 +2930,6 @@
               href={router.href(CHAT_READINESS_PATHS[chatMissing])}
               variant="primary"
               size="sm"
-              onclick={(event: MouseEvent) => {
-                if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-                event.preventDefault();
-                router.navigate(CHAT_READINESS_PATHS[chatMissing]);
-              }}
             >
               {CHAT_COPY.readiness[chatMissing].action}
             </Button>
@@ -2606,11 +2938,11 @@
       </div>
     {:else}
       <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-      <div class="weft-chat-surface" onclick={openNoteLink}>
+      <div class="weft-chat-surface">
         <Chat
           bind:this={chat}
-          bind:hostQuestionDocked
           id={`chat-${sessionId}`}
+          codeHighlighter={chatCodeHighlighter}
           conversation={choosing ? unstartedConversation : shown}
           adapter={chatAdapter}
           {...mayRegenerate ? { onRegenerate: regenerateAnswer } : {}}
@@ -2623,6 +2955,13 @@
           streaming={session.streaming && !choosing}
           trailingAskPending={!session.streaming && session.humanRequests.length > 0}
           lapsedApprovals={lapsedCalls}
+          keepToolCallGroups
+          toolCallOwnContent={(row) => assetsOf(row).length > 0}
+          {toolCallHost}
+          currentPrincipal={context.data?.owner ?? undefined}
+          approvalReceiptHref={reviewHrefOf}
+          {...readOnly ? {} : { onApprovalRequestAgain: askAgainOf }}
+          {...readOnly ? {} : { onRetryStep: retryStepOf }}
           surfaceMode="transparent"
           scrollFadeVisible
           variant="transcript"
@@ -2643,17 +2982,24 @@
           composerStatus={sharedComposerStatus ?? composerStatus}
           onComposerInput={rememberDraft}
           messageTurnState={turnState}
-          {...!readOnly ? { onRetryConnection: () => void session.reconnect() } : {}}
-          {...!readOnly && session.canRetryTurn ? { onRetryTurn: () => void retryTurn() } : {}}
-          {...!readOnly && discardableRun !== undefined && session.discarding === undefined
-            ? { onDiscardTurn: () => void discardTurn() }
+          {turnLabels}
+          turnCommands={session.turnCommands}
+          {...!readOnly
+            ? {
+                // A reconnect that finds no run to join has still done what was asked.
+                onRetryConnection: async () => {
+                  await session.reconnect();
+                },
+              }
             : {}}
-          {...!readOnly && discardableRun !== undefined && session.resuming === undefined
-            ? { onContinueTurn: () => void resumeTurn() }
-            : {}}
-          questionDock={dockedRequest === undefined ? undefined : hostQuestionDock}
+          {...!readOnly && session.canRetryTurn ? { onRetryTurn: retryTurn } : {}}
+          {...!readOnly && discardableRun !== undefined ? { onDiscardTurn: discardTurn } : {}}
+          {...!readOnly && discardableRun !== undefined ? { onContinueTurn: resumeTurn } : {}}
+          {hostQuestions}
           composerHeader={choosing && agent !== '' ? newChatHeader : undefined}
-          composerLead={choosing && (fromWorkflows || agent === '') ? newChatLead : undefined}
+          composerLead={choosing && (fromWorkflows || agent === '' || (phone.current && moreAgents))
+            ? newChatLead
+            : undefined}
           composerFooter={!choosing
             ? undefined
             : startFailure !== undefined
@@ -2679,23 +3025,38 @@
           maxFileSize={settings?.maxFileSize}
           formatAttachmentError={chatAttachmentErrorMessage}
         >
-          {#snippet trailing()}
-            {#each shownRequests as request (request.interruptId)}
-              {#if request.interruptId !== dockedRequest?.interruptId || !hostQuestionDocked}
-                {@render questionBlock(request, false)}
+          {#snippet hostQuestion(placed, placement)}
+            {@const request = shownRequests.find((entry) => entry.interruptId === placed.id)}
+            {#if request !== undefined}
+              {@render questionBlock(request, placement.docked)}
+              {#if placement.docked}
+                <div class="weft-chat-question__dock-actions">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    disabled={answerHeld}
+                    title={answerHeld
+                      ? 'Reply in chat is available after Undo expires.'
+                      : undefined}
+                    onclick={placement.replyInChat}>{CHAT_COPY.replyInChat}</Button
+                  >
+                </div>
               {/if}
-            {/each}
+            {/if}
           {/snippet}
           {#snippet composerControls({ folded })}
-            {#if folded}
-              <ComposerSettings>{@render settingControls()}</ComposerSettings>
-            {:else}
-              {@render settingControls()}
-            {/if}
+            <ChatComposerSettings {folded}>{@render settingControls()}</ChatComposerSettings>
           {/snippet}
           {#snippet composerActions()}
             {#if !choosing && usesModel}
-              <ContextMeter report={contextWindow.data} failed={contextWindow.isError} />
+              <ChatContextMeter
+                report={contextWindow.data === undefined
+                  ? undefined
+                  : contextReportOf(contextWindow.data)}
+                failed={contextWindow.isError}
+                labels={CONTEXT_METER_LABELS}
+              />
             {/if}
           {/snippet}
           {#snippet messageActions({ message })}
@@ -2713,21 +3074,16 @@
               />
             {/if}
             {#if !readOnly && branchAt !== undefined}
-              <Button
+              <ChatBranchAction
                 data-changes
-                type="button"
-                class="chat-message-action-button"
-                size="xs"
-                variant="ghost"
-                aria-label={message.role === 'user'
+                messageId={branchAt.messageId}
+                label={CHAT_COPY.branch.short}
+                ariaLabel={message.role === 'user'
                   ? CHAT_COPY.branch.before
                   : CHAT_COPY.branch.action}
                 disabled={branching}
-                onclick={() => void branchThrough(branchAt.messageId)}
-              >
-                <GitBranch class="cinder-icon-xs" />
-                {CHAT_COPY.branch.short}
-              </Button>
+                onBranch={(messageId) => void branchThrough(messageId)}
+              />
             {/if}
           {/snippet}
           {#snippet noteAction(note: MessageNoteInfo)}
@@ -2739,7 +3095,6 @@
                 {#if note.kind === 'stopped' && note.failed === true}
                   {@const failedRunId = stoppedRunIdOf(note.id)}
                   {#if failedRunId !== undefined}
-                    <!-- `data-chat-note-link` opens it inside the app (`openNoteLink`). -->
                     <Link
                       color="inherit"
                       underline="always"
@@ -2766,145 +3121,21 @@
             {/if}
           {/snippet}
           {#snippet row({ message }, renderDefault)}
-            {@const group = activity.groups.get(message.id)}
             {@const assets = assetsOf(session.conversation.messages[message.id] ?? message)}
-            {#if group !== undefined}
-              <!-- ToolCalls is never keyed on its entries' states: a remount on each step would drop the
-              focus on the row a person is using and the panel's return target. -->
-              <ToolCalls
-                id={`tools-${message.id}`}
-                entries={group.entries.map(displayEntry)}
-                decided={decisionContext}
-                selectedId={selectedCallId}
-                onSelect={selectCall}
-                {...!readOnly &&
-                session.canRetryTurn &&
-                group.messageIds.some((id) => currentTurnMessageIds.has(id))
-                  ? { onRetryStep: (callId: string) => void retryFailedStep(group.entries, callId) }
-                  : {}}
-                opensPanel={(entry) =>
-                  chatToolPanelFor(entry) !== undefined &&
-                  structuredResultText(entry) !== undefined}
-                endLabel={endsTheTurn(group) ? CHAT_COPY.tools.runFinishedNoReply : undefined}
-                duration={group.durationMilliseconds === undefined
-                  ? undefined
-                  : formatCallDuration(group.durationMilliseconds)}
-              >
-                {#snippet decision(entry)}
-                  {@const asked = approvalsByCall.get(entry.callId)}
-                  {@const askedAction = asked?.action as ApprovalDisclosure | undefined}
-                  {@const expired =
-                    entry.state === 'expired' ||
-                    (entry.approvalExpiresAt !== undefined &&
-                      session.clock.now() >= entry.approvalExpiresAt)}
-                  {#if !readOnly && (entry.decision !== undefined || asked !== undefined)}
-                    {#key `${entry.state}:${entry.approvalExpiresAt ?? ''}`}
-                      <ChatApproval
-                        id={`tools-${message.id}-${entry.callId}`}
-                        {entry}
-                        question={asked?.question ?? ''}
-                        source={agentShown}
-                        unavailableReason={agentUnavailable
-                          ? CHAT_COPY.approval.unavailable(unavailableName, pluginTitle)
-                          : entry.lapsed === true
-                            ? CHAT_COPY.approval.lapsed
-                            : undefined}
-                        providerNote={noProvider && availability?.kind !== 'unconfigured'
-                          ? CHAT_COPY.approval.continuesOnProvider(agentShown)
-                          : undefined}
-                        requestedAt={asked?.requestedAt}
-                        alwaysAsks={asked?.alwaysAsks}
-                        irreversible={askedAction?.irreversible}
-                        consequence={askedAction?.consequence}
-                        why={askedAction?.why}
-                        decidedInHref={entry.reviewId === undefined
-                          ? undefined
-                          : router.href(
-                              `/reviews?tab=done&review=${encodeURIComponent(inboxKey({ source: 'bureau', id: entry.reviewId }))}`,
-                            )}
-                        {...asked?.action?.expiresAt === undefined
-                          ? {}
-                          : { expiresAt: asked.action.expiresAt }}
-                        {...entry.approvalExpiresAt === undefined
-                          ? {}
-                          : { expiresAt: new Date(entry.approvalExpiresAt).toISOString() }}
-                        context={decisionContext}
-                        unreachable={connection.unreachable}
-                        onAskAgain={expired ? () => void askAgain(entry) : undefined}
-                        resolving={deciding || session.streaming
-                          ? (decidingAs ?? 'approve')
-                          : undefined}
-                        onResolve={(resolution) => void resolveApproval(entry.callId, resolution)}
-                      />
-                    {/key}
-                  {/if}
-                {/snippet}
-                {#snippet mcpApp(entry)}
-                  {@const panel = chatToolPanelFor(entry)}
-                  {@const resultText = structuredResultText(entry)}
-                  {#if panel !== undefined && entry.state === 'done' && resultText !== undefined}
-                    {@const loadResource = () => loadPluginApp(panel.plugin, panel.app)}
-                    {@const onToolCall = pluginToolCaller(panel.plugin, panel.app)}
-                    <McpApp
-                      resourceUri={panel.uri}
-                      title={panel.title}
-                      {loadResource}
-                      {onToolCall}
-                      hostContext={mcpHostContext}
-                      maxHeight={560}
-                      toolInput={{ arguments: entry.arguments as Record<string, unknown> }}
-                      toolResult={{
-                        content: [],
-                        structuredContent: resultText,
-                      }}
-                    />
-                  {/if}
-                {/snippet}
-              </ToolCalls>
-              <!-- A group stands in for its rows, so the lines a run left on them are shown with it. -->
-              {#each group.messageIds as rowId (rowId)}
-                {@const held = shown.messages[rowId]}
-                {@const notes = held === undefined ? [] : (resolveMessageNotes(held) ?? [])}
-                {#each notes as note (note.id)}
-                  <ChatNote
-                    {note}
-                    action={note.kind === 'stopped' &&
-                    (note.id === retryNoteId || note.failed === true)
-                      ? noteAction
-                      : undefined}
-                  />
-                {/each}
-              {/each}
-            {:else if !activity.absorbed.has(message.id) && (assets.length === 0 || hasContent(message))}
-              <!-- A message of only files has no bubble to show. A row with no file is Chat's own. A
-               later call of a run of tool rows is shown with the first (`tool-activity.ts`). -->
+            {#if assets.length === 0 || hasContent(message)}
+              <!-- A message of only files has no bubble to show. A row with no file is Chat's own;
+               Chat draws the calls of a turn in one group, with their approvals. -->
               {@render renderDefault()}
             {/if}
-            <ChatAssets {assets} role={message.role === 'user' ? 'user' : 'assistant'} />
-          {/snippet}
-          {#snippet messagePart(part, renderDefault)}
-            {#if part.type !== 'tool-approval'}
-              {@render renderDefault(part)}
-            {/if}
+            <ChatMessageAssets
+              assets={messageAssetsOf(assets)}
+              firstPosition={filesBefore(message.id) + 1}
+              role={message.role === 'user' ? 'user' : 'assistant'}
+              labels={CHAT_COPY.assets}
+            />
           {/snippet}
         </Chat>
       </div>
-      {#snippet hostQuestionDock()}
-        {#if dockedRequest !== undefined}
-          {@render questionBlock(dockedRequest, true)}
-          <div class="weft-chat-question__dock-actions">
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              disabled={answerHeld}
-              title={answerHeld ? 'Reply in chat is available after Undo expires.' : undefined}
-              onclick={() => (repliedInChat = dockedRequest?.interruptId)}
-              >{CHAT_COPY.replyInChat}</Button
-            >
-          </div>
-        {/if}
-      {/snippet}
       {#snippet questionBlock(request: HumanRequest, docked: boolean)}
         <div
           class="weft-chat-question"
@@ -3036,6 +3267,7 @@
         blocked={composerStatus?.kind === 'blocked'}
         onChoose={chooseAgent}
         onExample={fillComposer}
+        onMoreChange={(more) => (moreAgents = more)}
       />
     {/snippet}
 
@@ -3063,32 +3295,56 @@
         {#if agent === ''}
           <AgentSelect
             agents={agents.data ?? []}
+            {unavailableAgents}
             value={undefined}
             providerConnected={providers.data?.providers.some((provider) => provider.connected)}
+            {...mayEnableUnavailablePlugin ? { onEnablePlugin: openUnavailablePluginEnable } : {}}
             onChange={chooseAgent}
           />
         {/if}
       </div>
+      <!-- The list of agents continues past the end of the scroll box: said in a band of its own
+           above the composer, outside the box, so it covers none of the choices. -->
+      {#if phone.current && moreAgents}
+        <div class="ib-new-chat-more">
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            onclick={() =>
+              document
+                .querySelector<HTMLElement>(
+                  '[data-testid="other-agents"] [data-agent]:last-of-type',
+                )
+                ?.scrollIntoView({ block: 'nearest' })}
+          >
+            {#snippet leadingIcon()}<ChevronDown aria-hidden="true" />{/snippet}
+            {CHAT_COPY.newChatWelcome.moreAgents}
+          </Button>
+        </div>
+      {/if}
     {/snippet}
 
     <!-- The agent a new chat is with, at the top of the composer. -->
     {#snippet newChatHeader()}
       <AgentSelect
         agents={agents.data ?? []}
+        {unavailableAgents}
         value={agent}
         providerConnected={providers.data?.providers.some((provider) => provider.connected)}
         disabled={startingFirstMessage}
+        {...mayEnableUnavailablePlugin ? { onEnablePlugin: openUnavailablePluginEnable } : {}}
         onChange={chooseAgent}
       />
     {/snippet}
     <ConfirmDialog
       bind:open={confirmingEnable}
-      title={CHAT_COPY.composer.enableDialog.title(pluginTitle)}
+      title={CHAT_COPY.composer.enableDialog.title(enablingPluginTitle)}
       description={CHAT_COPY.composer.enableDialog.description}
       confirmLabel={CHAT_COPY.composer.enableDialog.confirm}
       onConfirm={() =>
-        void restart.run([{ name: pluginName, enabled: true }], false, {
-          changes: [pluginTitle],
+        void restart.run([{ name: enablingPlugin, enabled: true }], false, {
+          changes: [enablingPluginTitle],
         })}
     />
     <RestartDialog flow={restart} failedOnly />
@@ -3111,6 +3367,7 @@
       error={call.state !== 'failed'
         ? undefined
         : (call.failure ?? (call.summary === '' ? undefined : { message: call.summary }))}
+      {...selectedCallRetry ?? {}}
       onClose={closeCallPanel}
     />
   {/if}

@@ -18,6 +18,15 @@ export function requiresFreshServer(): boolean {
   return Boolean(process.env['INTERBOROUGH_E2E_FRESH_SERVER']);
 }
 
+/**
+ * Whether a design-review capture already runs the end-to-end host this launch should use
+ * (`INTERBOROUGH_E2E_OWNED_HOST`, set by `scripts/design-review-owned-host.ts`). Playwright then
+ * starts no server and the gated launcher builds nothing: the owner built this checkout and serves it.
+ */
+export function usesOwnedHost(): boolean {
+  return Boolean(process.env['INTERBOROUGH_E2E_OWNED_HOST']);
+}
+
 /** How many consecutive ports the end-to-end suite holds, starting at `endToEndPort()`. */
 export const END_TO_END_PORT_COUNT = 9;
 
@@ -113,4 +122,32 @@ export function viewportWitnessesJson(): unknown[] {
 export function expectedReleaseSourceSha(): string | undefined {
   const value = process.env['CORVIDAE_EXPECTED_RELEASE_SHA'];
   return value === undefined || value === '' ? undefined : value;
+}
+
+/** A copy of the process environment, for a child that runs with what its parent was given. */
+export function inheritedEnvironment(): Record<string, string | undefined> {
+  return { ...process.env };
+}
+
+/**
+ * What the hosted capture workflow asks the selection planner to plan, from `CAPTURE_SPECIFICATION`,
+ * `CAPTURE_CASE`, `CAPTURE_SCHEME` and `CAPTURE_DATA`; each reads as its default when unset.
+ */
+export function captureSelectionRequest(): {
+  specification: string;
+  caseTitle: string;
+  scheme: string;
+  data: string;
+} {
+  return {
+    specification: process.env['CAPTURE_SPECIFICATION'] ?? '',
+    caseTitle: process.env['CAPTURE_CASE'] ?? '',
+    scheme: process.env['CAPTURE_SCHEME'] ?? 'both',
+    data: process.env['CAPTURE_DATA'] ?? 'both',
+  };
+}
+
+/** The file a GitHub Actions step appends its outputs to, or `undefined` outside one. */
+export function githubOutputPath(): string | undefined {
+  return process.env['GITHUB_OUTPUT'];
 }

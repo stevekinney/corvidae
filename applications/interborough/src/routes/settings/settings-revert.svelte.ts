@@ -12,12 +12,12 @@
  */
 import { SvelteSet } from 'svelte/reactivity';
 
-import { SETTINGS_COPY } from '../../app/copy/settings.ts';
+import { SETTINGS_COPY } from '~/src/application/copy/settings.ts';
 import {
   settingsFaultOf,
   type SettingsSnapshot,
   type SettingsUpdateReceipt,
-} from '../../lib/bureau-settings.ts';
+} from '~/src/lib/bureau-settings.ts';
 import type { SettingsForm } from './settings-form.svelte.ts';
 
 /** What Revert and Undo need from the page. */

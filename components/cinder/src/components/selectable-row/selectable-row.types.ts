@@ -9,6 +9,8 @@ import type {
 export type SelectableRowDensity = 'comfortable' | 'condensed';
 export type SelectableRowSelectedState = 'pressed' | 'current';
 export type SelectableRowCurrentValue = 'page' | 'step' | 'location' | 'date' | 'time' | 'true';
+/** A standard row, or the two-line status-first list treatment. */
+export type SelectableRowLayout = 'default' | 'status';
 
 // COR-239: keyof Props became too complex for TypeScript to represent (TS2590) once a consumer
 // type-checked this published declaration under `skipLibCheck: false` — the button/anchor split
@@ -64,6 +66,12 @@ type SelectableRowDiscriminant =
 export type SelectableRowProps = SharedHtmlAttributes &
   DataAttributes &
   PadUnion<SelectableRowDiscriminant> & {
+    /**
+     * Visual arrangement of the primary content. `status` puts status, title, time, and
+     * description into a compact two-line grid while retaining the same native primary action.
+     * @default "default"
+     */
+    layout?: SelectableRowLayout;
     /** Density token surfaced as `data-cinder-density`. @default "comfortable" */
     density?: SelectableRowDensity;
     /** Holds the description to two lines with an ellipsis, so a long one does not make the row grow. Set `false` to show the whole description. @default true */
@@ -76,6 +84,10 @@ export type SelectableRowProps = SharedHtmlAttributes &
     title: Snippet;
     /** Secondary description below the title. */
     description?: Snippet;
+    /** Status content in the fixed leading column of a `layout="status"` row. */
+    status?: Snippet;
+    /** Timestamp or other short trailing text on the first line of a `layout="status"` row. */
+    time?: Snippet;
     /** Tertiary metadata such as a timestamp, status, or compact badge. */
     meta?: Snippet;
     /** Independent controls rendered as siblings after the primary action. */
@@ -88,6 +100,8 @@ export type SelectableRowProps = SharedHtmlAttributes &
 
 /** Cinder-specific props used by the schema generator. */
 export interface SelectableRowSchemaProps {
+  /** Visual arrangement of the primary content. `status` uses a compact two-line status-first grid. @default "default" */
+  layout?: SelectableRowLayout;
   /** Density token surfaced as `data-cinder-density`. @default "comfortable" */
   density?: SelectableRowDensity;
   /** Holds the description to two lines with an ellipsis, so a long one does not make the row grow. Set `false` to show the whole description. @default true */
@@ -112,6 +126,10 @@ export interface SelectableRowSchemaProps {
   title: Snippet;
   /** Secondary description below the title. */
   description?: Snippet;
+  /** Status content in the fixed leading column of a `layout="status"` row. */
+  status?: Snippet;
+  /** Timestamp or other short trailing text on the first line of a `layout="status"` row. */
+  time?: Snippet;
   /** Tertiary metadata such as a timestamp, status, or compact badge. */
   meta?: Snippet;
   /** Independent controls rendered as siblings after the primary action. */

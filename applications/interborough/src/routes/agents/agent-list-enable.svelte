@@ -18,15 +18,15 @@
   import { createQuery, useQueryClient } from '@tanstack/svelte-query';
   import { onDestroy, untrack } from 'svelte';
 
-  import { AGENTS_COPY } from '../../app/copy/agents.ts';
-  import { RESTART_COPY } from '../../app/copy/restart.ts';
-  import RestartDialog from '../../app/restart/restart-dialog.svelte';
-  import { router } from '../../lib/router.svelte.ts';
-  import { listBureauReviews } from '../../lib/bureau-reviews.ts';
-  import { listRunningTasks } from '../../lib/bureau-tasks.ts';
-  import { queryKeys } from '../../lib/query.ts';
-  import type { RestartRefusal } from '../../app/restart/host-restart-flow.svelte.ts';
-  import { RestartFlow } from '../settings/plugins/restart-flow.svelte.ts';
+  import { AGENTS_COPY } from '~/src/application/copy/agents.ts';
+  import { RESTART_COPY } from '~/src/application/copy/restart.ts';
+  import RestartDialog from '~/src/application/restart/restart-dialog.svelte';
+  import { router } from '~/src/lib/router.svelte.ts';
+  import { listRunningTasks } from '~/src/lib/bureau-tasks.ts';
+  import { queryKeys } from '~/src/lib/query.ts';
+  import type { RestartRefusal } from '~/src/application/restart/host-restart-flow.svelte.ts';
+  import { usePendingReviewsCount } from '~/src/routes/reviews/pending-reviews-count.svelte.ts';
+  import { RestartFlow } from '~/src/application/restart/restart-flow.svelte.ts';
 
   interface Props {
     /** Whether the question is showing. Bindable: the page opens it, and the dialog closes it. */
@@ -35,9 +35,11 @@
     plugins: readonly { readonly name: string; readonly title: string }[];
     /** The held-back agents the restart brings back, as a person reads their names. */
     agents: readonly string[];
+    /** Re-reads a caller's adjacent agent detail after its plugin became available. */
+    onApplied?: () => void;
   }
 
-  let { open = $bindable(false), plugins, agents }: Props = $props();
+  let { open = $bindable(false), plugins, agents, onApplied }: Props = $props();
 
   const queryClient = useQueryClient();
   const flow = new RestartFlow();
@@ -54,17 +56,9 @@
     }),
     undefined,
   );
-  const reviews = createQuery(
-    () => ({
-      queryKey: queryKeys.bureauReviews.list(),
-      queryFn: ({ signal }) => listBureauReviews({ signal }),
-      enabled: open,
-      retry: false,
-    }),
-    undefined,
-  );
+  const reviews = usePendingReviewsCount();
   const running = $derived(runningTasks.data?.length ?? 0);
-  const waiting = $derived(reviews.data?.length ?? 0);
+  const waiting = $derived(reviews.count() ?? 0);
 
   // The runs going now come first when there are any; the note never says that nothing is running.
   const work = $derived(
@@ -81,6 +75,11 @@
     readonly agents: readonly string[];
   }>({ plugins: [], agents: [] });
   const PLUGINS_PATH = '/settings/plugins';
+
+  function refreshAgents(): void {
+    void queryClient.invalidateQueries({ queryKey: queryKeys.agents.list() });
+    onApplied?.();
+  }
 
   /** Why the plugin could not be enabled, or `undefined` while nothing has refused. */
   const failure = $derived.by(() => {
@@ -128,7 +127,7 @@
       // The host applied every write at once: nothing restarts, so the question has nothing to wait for.
       if (phase === 'idle' && flow.saved) {
         open = false;
-        void queryClient.invalidateQueries();
+        refreshAgents();
       }
     });
     if (phase === 'saving' || phase === 'idle') return;
@@ -140,10 +139,11 @@
   // The host started again: what the rest of the application kept is from the host that stopped.
   $effect(() => {
     if (flow.phase !== 'back') return;
-    untrack(() => void queryClient.invalidateQueries());
+    untrack(refreshAgents);
   });
 
   function confirm(): void {
+    if (flow.running || flow.phase === 'unconfirmed' || flow.phase === 'back') return;
     notRestarted = undefined;
     applied = { plugins: titles, agents: [...agents] };
     void flow.run(
@@ -154,12 +154,16 @@
   }
 
   function openPlugins(event: MouseEvent): void {
-    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) {
+    if (
+      event.defaultPrevented ||
+      event.metaKey ||
+      event.ctrlKey ||
+      event.shiftKey ||
+      event.altKey ||
+      event.button !== 0
+    )
       return;
-    }
-    event.preventDefault();
     open = false;
-    router.navigate(PLUGINS_PATH);
   }
 </script>
 

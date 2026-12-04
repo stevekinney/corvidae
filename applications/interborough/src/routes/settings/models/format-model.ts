@@ -1,5 +1,5 @@
 /** How the Models page words a provider, and a model's size and price. */
-import { ALLOWED_MODELS_COPY, MODELS_COPY } from '../../../app/copy/models.ts';
+import { ALLOWED_MODELS_COPY, MODELS_COPY } from '~/src/application/copy/models.ts';
 
 const COMPACT = new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 });
 
@@ -66,8 +66,36 @@ const ACRONYMS: ReadonlySet<string> = new Set(['gpt']);
  * A model's name as a person says it, from the identifier the catalog lists: `claude-sonnet-5-5`
  * reads "Claude Sonnet 5.5". Words are capitalized, a version split across hyphens is joined with a
  * point, and a part that is neither a word nor a short number (a date, `4o`) is left as it is.
+ * An aggregator's identifier names its vendor before a `/` (`anthropic/claude-sonnet-4.5`), which
+ * {@link modelVendorName} says apart, so only the part after the last `/` is formatted here, and a
+ * `:free` tag after it is the word "free".
  */
 export function modelDisplayName(model: string): string {
+  const name = model.slice(model.lastIndexOf('/') + 1);
+  const [base = '', ...tags] = name.split(':');
+  const words = [formatModelWords(base), ...tags.filter((tag) => tag !== '')];
+  return words.join(' ');
+}
+
+/** A vendor's own spelling for a name that is not just capitalized words. */
+const VENDOR_NAMES: Readonly<Record<string, string>> = { openai: 'OpenAI', 'x-ai': 'xAI' };
+
+/**
+ * The vendor an aggregator's model identifier names before its last `/`, as words: `anthropic`
+ * reads "Anthropic" and `meta-llama` reads "Meta Llama". `undefined` for an identifier with no `/`.
+ */
+export function modelVendorName(model: string): string | undefined {
+  const slash = model.lastIndexOf('/');
+  if (slash <= 0) return undefined;
+  const vendor = model.slice(0, slash);
+  if (Object.hasOwn(VENDOR_NAMES, vendor)) return VENDOR_NAMES[vendor];
+  return vendor
+    .split(/[-/]/)
+    .map((word) => `${word.slice(0, 1).toUpperCase()}${word.slice(1)}`)
+    .join(' ');
+}
+
+function formatModelWords(model: string): string {
   const parts: string[] = [];
   for (const part of model.split('-')) {
     const previous = parts.at(-1);
@@ -108,7 +136,18 @@ const KEY_PAGES: Readonly<Record<string, string>> = {
   anthropic: 'https://console.anthropic.com/settings/keys',
   openai: 'https://platform.openai.com/api-keys',
   gemini: 'https://aistudio.google.com/app/apikey',
+  openrouter: 'https://openrouter.ai/settings/keys',
 };
+
+/** Where a person adds credits to an account, for the providers that refuse a call for want of them. */
+const CREDITS_PAGES: Readonly<Record<string, string>> = {
+  openrouter: 'https://openrouter.ai/settings/credits',
+};
+
+/** The page where a person adds credits for `provider`, or `undefined` for one with no such page. */
+export function providerCreditsPage(provider: string): string | undefined {
+  return Object.hasOwn(CREDITS_PAGES, provider) ? CREDITS_PAGES[provider] : undefined;
+}
 
 /** The page where a person creates an API key for `provider`, or `undefined` for one the page has no address for. */
 export function providerKeyPage(provider: string): string | undefined {
@@ -120,6 +159,7 @@ const KEY_PREFIXES: Readonly<Record<string, string>> = {
   anthropic: 'sk-ant-',
   openai: 'sk-',
   gemini: 'AIza',
+  openrouter: 'sk-or-',
 };
 
 /**

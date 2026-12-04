@@ -20,7 +20,35 @@ Compact segmented selector for a small fixed set of options, including bindable 
 
 A SegmentedControl is as wide as its options and no wider: it never stretches to fill a grid cell or a column, and its options never wrap onto a second line. When its options do not fit the room it has, a horizontal control falls back to a stacked radio list, one full-width option per row, so no option is clipped mid-word; it is the attached row again once the room fits them. A `density="toolbar"` control never stacks: a toolbar is one row and owns its own overflow. The arrow keys reach every option in both forms. `fullWidth` is the one explicit opt-in that spans the container.
 
-The selected (or pressed) segment is a raised pill with a 1px ring in the control tier (`--cinder-border-control`), so the selection clears 3:1 against the track in both themes; the `segmented-control:selected-indicator:*` contrast pairings hold it there. The control's height is a Button's painted height for its size at every pointer: a coarse pointer does not draw it 44px tall, and each horizontal option reaches the 44px touch target through a hit area that takes no layout space. A stacked control's rows keep a list row's minimum.
+The selected (or pressed) segment is a raised pill with a 1px ring in the control tier (`--cinder-border-control`), so the selection clears 3:1 against the track in both themes; the `segmented-control:selected-indicator:*` contrast pairings hold it there. A horizontal control follows the painted height of a Button of the same size. Under a coarse pointer, each horizontal option's 44px hit area stays inside the scroll box and takes no layout space. The selected tab in a tablist draws its indicator in place of the extended hit area. A stacked control's rows keep a list row's minimum.
+
+## Compact spacing
+
+An attached horizontal option pads 12px inline at `sm` and `md`, which keeps a label off the separator between options. `spacing="compact"` pads `--cinder-space-2` (8px) instead, so a few short labels fit one row on a phone, such as the six tabs of a run page in a `variant="navigation"` control with `density="toolbar"`. It is an explicit prop and never something the control decides from its width, so a page can predict where its labels sit. Detached, vertical and `lg` options keep their own padding, and the resolved value is carried as `data-cinder-spacing` (`default` or `compact`). Compact only narrows the padding: a control still scrolls sideways when its options do not fit even at 8px.
+
+```svelte
+<script lang="ts">
+  import { Segment, SegmentedControl } from '@lostgradient/cinder';
+</script>
+
+<SegmentedControl
+  id="run-tabs"
+  label="Run sections"
+  variant="navigation"
+  density="toolbar"
+  spacing="compact"
+>
+  <Segment href="#now" current>Now</Segment>
+  <Segment href="#history">History</Segment>
+  <Segment href="#failure">Failure</Segment>
+</SegmentedControl>
+```
+
+## Disabled options
+
+Keep an unavailable choice visible when people need to know it exists. Add a note or use `aria-describedby` to explain why it is unavailable.
+
+In attached and detached horizontal controls, an idle disabled option pairs disabled text with a flat `--cinder-fill-disabled` background. A selected disabled option keeps its raised pill. A disabled tab or navigation option uses disabled text on a transparent background.
 
 ## Overflow to a Select
 
@@ -77,6 +105,7 @@ A `Segment` takes a `count`, drawn after its label in a muted, tabular figure ("
 | `selectionMode` | `"single"` \| `"multiple"` | no | — | Selection mode. `"single"` allows exactly one segment to be selected at a time; `"multiple"` allows any number of segments to be selected simultaneously. Default `"single"`. |
 | `selectionRequired` | `boolean` | no | `true` | When true, clicking the already-selected option is a no-op. When false, clicking the selected option clears value to undefined. |
 | `size` | `"sm"` \| `"md"` \| `"lg"` | no | — | Requested visual size of the control. Defaults to `"md"`. The control's outer height is the shared `--cinder-control-height-*` step for the size (`sm` 28px, `md` 32px, `lg` 40px), the same as a Button or Input of that size. The resolved size is reflected as `data-cinder-size` on the root; when `density="toolbar"` is set, the resolved size is forced to `"sm"` and any explicit `size` value is ignored. `size="md"` option text uses `--cinder-text-sm`; `size="sm"` and `density="toolbar"` use `--cinder-text-xs`; `size="lg"` uses `--cinder-text-sm`. |
+| `spacing` | `"default"` \| `"compact"` | no | `"default"` | Inline padding of each option in an attached horizontal control (COR-2794). `default` keeps `--cinder-space-3` (12px) at `sm` and `md`, which holds a label off the separator between options. `compact` pads `--cinder-space-2` (8px) so a few short labels, such as six tabs, fit one row on a phone. It is an explicit prop, never something the control decides from its width, so a page can predict where its labels sit. Detached, vertical and `lg` options keep their own padding; the resolved value is reflected as `data-cinder-spacing` on the root. |
 | `variant` | `"radiogroup"` \| `"tablist"` \| `"navigation"` | no | — | ARIA interaction pattern. Use `navigation` for route-backed links. |
 | `children` | `(opaque)` | yes | — | Child `<Segment>` elements. Not expressible in JSON Schema; see the component types for the signature. |
 | `errorAction` | `(opaque)` | no | — | Rendered after the error message inside the same live region, such as a quiet "Try again". Not expressible in JSON Schema; see the component types for the signature. |

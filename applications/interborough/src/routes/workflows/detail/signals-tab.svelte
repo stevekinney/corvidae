@@ -10,16 +10,16 @@
   import { Badge, Button, Input, JsonEditor, Skeleton, Tooltip } from '@lostgradient/cinder';
   import { createMutation, createQuery, useQueryClient } from '@tanstack/svelte-query';
   import type { HttpClient } from '@lostgradient/weft';
-  import type { WorkflowReadState as WorkflowState } from '../../../lib/client.ts';
+  import type { WorkflowReadState as WorkflowState } from '~/src/lib/client.ts';
   import { Radio } from '@lucide/svelte';
 
-  import { formatRelativeTime } from '../../../lib/format/index.ts';
+  import { formatRelativeTime } from '~/src/lib/format/index.ts';
   import {
     getPrincipalStore,
     hasPrincipalStore,
     principalQueryScope,
     type ScopeGate,
-  } from '../../../lib/scopes.svelte.ts';
+  } from '~/src/lib/scopes.svelte.ts';
   import {
     fetchWorkflowTimeline,
     signalHistoryFromTimeline,
@@ -27,8 +27,11 @@
   } from './workflow-timeline-data.ts';
 
   interface SignalsTabProps {
-    readonly client: Pick<HttpClient, 'signal'> & {
-      readonly operations: Pick<HttpClient['operations'], 'weft.workflows.timeline.get'>;
+    readonly client: {
+      readonly operations: Pick<
+        HttpClient['operations'],
+        'weft.workflows.timeline.get' | 'weft.workflows.signal'
+      >;
     };
     readonly workflow: WorkflowState;
     /** Whether the principal holds `signals:write`, which `weft.workflows.signal` requires; open when omitted. */
@@ -60,7 +63,11 @@
 
   const sendSignalMutation = createMutation(() => ({
     mutationFn: async ({ name, payload }: { name: string; payload: unknown }) =>
-      client.signal(workflow.id, name, payload),
+      client.operations['weft.workflows.signal']({
+        workflowId: workflow.id,
+        signalName: name,
+        ...(payload === undefined ? {} : { payload }),
+      }),
     onSuccess: () => {
       signalName = '';
       payloadText = '';

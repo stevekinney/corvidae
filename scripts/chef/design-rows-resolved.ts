@@ -34,11 +34,12 @@ export const DEFAULT_THEMES: readonly ('light' | 'dark')[] = ['light', 'dark'];
 /** The widest a phone is: a row's widths hold at least one at or under it. */
 export const PHONE_WIDTH_MAXIMUM = 480;
 
-/** First-run and empty are kinds of their own, so a row cannot cover them by accident. */
+/** First-run and empty are distinct. Many shows at least 100 of the items the route lists. */
 export const STATE_KINDS = [
   'ready',
   'loading',
   'empty',
+  'many',
   'first-run',
   'error',
   'forbidden',
@@ -46,6 +47,9 @@ export const STATE_KINDS = [
 ] as const;
 
 export type StateKind = (typeof STATE_KINDS)[number];
+
+const REQUIRED_ROUTE_STATE_KINDS = ['loading', 'empty', 'error', 'many'] as const;
+type RequiredRouteStateKind = (typeof REQUIRED_ROUTE_STATE_KINDS)[number];
 
 /** One named physical viewport a state must prove before its broad review can begin. */
 export interface ViewportWitnessProfile {
@@ -76,16 +80,19 @@ interface ViewportWitness {
   readonly title: string;
   /** Fixture world recorded by the capture manifest. */
   readonly world: string;
+  /** The live host state this witness needs; a narrow capture observes it before launching a case. */
+  readonly fixture?: FixtureCheck;
   readonly profiles: readonly ViewportWitnessProfile[];
 }
 
-/** One capture a row needs: the route pattern and the state name the capture writes. */
-export interface ResolvedState {
+/** One state a row covers, identified by route pattern and state name. */
+export type ResolvedState = {
   readonly route: string;
   readonly state: string;
-  readonly kind: StateKind;
-  readonly witness: ViewportWitness;
-}
+} & (
+  | { readonly kind: Exclude<StateKind, 'many'>; readonly witness: ViewportWitness }
+  | { readonly kind: 'many'; readonly witness?: never }
+);
 
 export interface ResolvedRow {
   readonly id: string;
@@ -114,6 +121,12 @@ export interface ResolvedRows {
   readonly rows: readonly ResolvedRow[];
   readonly checked: readonly ResolvedCheck[];
   readonly conflicts: readonly ResolvedConflict[];
+  /** Why a required state does not apply to a declared route. */
+  readonly waivers?: readonly {
+    readonly route: string;
+    readonly kind: RequiredRouteStateKind;
+    readonly reason: string;
+  }[];
 }
 
 /** What a file is held to: the issue it is for, its design rows and its literal criteria. */
@@ -157,7 +170,11 @@ function widthProblems(id: string, widths: unknown): string[] {
   return problems;
 }
 
-function stateProblems(id: string, states: unknown): string[] {
+function stateProblems(
+  id: string,
+  states: unknown,
+  kindsByRoute: Map<string, Set<unknown>>,
+): string[] {
   if (!Array.isArray(states) || states.length === 0) return [`row ${id} declares no states`];
   const problems: string[] = [];
   for (const [index, entry] of states.entries()) {
@@ -168,10 +185,17 @@ function stateProblems(id: string, states: unknown): string[] {
       const route = state['route'];
       if (!nonEmpty(route) || !route.startsWith('/'))
         problems.push(`${label} needs a route that starts with /`);
+      else {
+        const kinds = kindsByRoute.get(route) ?? new Set<unknown>();
+        kinds.add(state['kind']);
+        kindsByRoute.set(route, kinds);
+      }
       if (!nonEmpty(state['state'])) problems.push(`${label} needs a state name`);
       if (!(STATE_KINDS as readonly unknown[]).includes(state['kind']))
         problems.push(`${label} kind must be one of ${STATE_KINDS.join(', ')}`);
-      problems.push(...witnessProblems(label, state['witness']));
+      if (state['kind'] !== 'many') problems.push(...witnessProblems(label, state['witness']));
+      else if (Object.hasOwn(state, 'witness'))
+        problems.push(`${label} must omit its viewport witness for kind many`);
     }
   }
   return problems;
@@ -188,6 +212,38 @@ export const WITNESS_WORLDS = [
   'stress',
   'e2e-host',
 ] as const;
+
+/** The fixture worlds a check can observe, and where each one's host listens relative to the first port. */
+export const FIXTURE_WORLD_OFFSETS = { 'e2e-host': 0, 'sample-world': 6 } as const;
+
+export type FixtureWorld = keyof typeof FIXTURE_WORLD_OFFSETS;
+
+/** What a witness declares about the host it runs on. */
+export type FixtureCheck =
+  | {
+      readonly check: 'agent-definition-source';
+      readonly world: FixtureWorld;
+      readonly subject: string;
+      readonly expected: 'code' | 'file';
+    }
+  | {
+      readonly check: 'connected-provider';
+      readonly world: FixtureWorld;
+      readonly subject: string;
+      readonly expected: 'connected' | 'disconnected';
+    };
+
+/** Whether a value is a declared fixture check, as a hand-edited manifest might hold one. */
+export function isFixtureCheck(value: unknown): value is FixtureCheck {
+  if (record(value) === undefined) return false;
+  const { check, world, subject, expected } = value as Record<string, unknown>;
+  if (!Object.hasOwn(FIXTURE_WORLD_OFFSETS, String(world))) return false;
+  if (typeof subject !== 'string' || !/^[a-z0-9][a-z0-9:_.-]*$/i.test(subject)) return false;
+  if (check === 'agent-definition-source') return expected === 'code' || expected === 'file';
+  if (check === 'connected-provider')
+    return expected === 'connected' || expected === 'disconnected';
+  return false;
+}
 
 /** The directory Playwright runs from; a witness's specification is passed relative to it. */
 export const WITNESS_APPLICATION_DIRECTORY = 'applications/interborough/';
@@ -215,6 +271,10 @@ function witnessProblems(label: string, value: unknown): string[] {
     problems.push(`${label} witness needs one literal full title`);
   if (!(WITNESS_WORLDS as readonly unknown[]).includes(witness['world']))
     problems.push(`${label} witness world must be one of ${WITNESS_WORLDS.join(', ')}`);
+  if (witness['fixture'] !== undefined && !isFixtureCheck(witness['fixture']))
+    problems.push(
+      `${label} witness fixture must be an agent-definition-source or connected-provider check on the e2e-host or sample-world host`,
+    );
   const profiles = witness['profiles'];
   if (!Array.isArray(profiles) || profiles.length === 0) {
     problems.push(`${label} witness needs at least one viewport profile`);
@@ -255,10 +315,11 @@ function witnessProblems(label: string, value: unknown): string[] {
   return problems;
 }
 
-function rowProblems(value: unknown, expected: ResolvedExpectation): string[] {
+function rowProblems(value: unknown, expected: ResolvedExpectation, waivers: unknown): string[] {
   const entries = Array.isArray(value) ? value : [];
   const problems: string[] = [];
   const seen = new Set<string>();
+  const kindsByRoute = new Map<string, Set<unknown>>();
   for (const entry of entries) {
     const row = record(entry);
     const id = row?.['id'];
@@ -270,7 +331,7 @@ function rowProblems(value: unknown, expected: ResolvedExpectation): string[] {
     seen.add(id);
     if (!expected.rowIds.includes(id)) problems.push(`row ${id} is not a row of ${expected.issue}`);
     if (!nonEmpty(row['board'])) problems.push(`row ${id} needs a board`);
-    problems.push(...stateProblems(id, row['states']));
+    problems.push(...stateProblems(id, row['states'], kindsByRoute));
     if (row['widths'] !== undefined) problems.push(...widthProblems(id, row['widths']));
     const themes = row['themes'];
     if (
@@ -283,6 +344,44 @@ function rowProblems(value: unknown, expected: ResolvedExpectation): string[] {
   }
   for (const id of expected.rowIds)
     if (!seen.has(id)) problems.push(`row ${id} has no entry; declare its states`);
+  return [...problems, ...routeProblems(kindsByRoute, waivers)];
+}
+
+function routeProblems(
+  kindsByRoute: ReadonlyMap<string, Set<unknown>>,
+  waivers: unknown,
+): string[] {
+  const missing = new Map<string, Set<RequiredRouteStateKind>>();
+  for (const [route, kinds] of kindsByRoute) {
+    const missingKinds = REQUIRED_ROUTE_STATE_KINDS.filter(
+      (kind) => !kinds.has(kind) && (kind !== 'many' || kinds.has('empty')),
+    );
+    missing.set(route, new Set(missingKinds));
+  }
+  const problems: string[] = [];
+  if (waivers !== undefined && !Array.isArray(waivers)) problems.push('waivers must be an array');
+  for (const [index, entry] of (Array.isArray(waivers) ? waivers : []).entries()) {
+    const waiver = record(entry);
+    if (waiver === undefined) {
+      problems.push(`waiver ${index + 1} is not an object`);
+      continue;
+    }
+    const { route, kind, reason } = waiver;
+    const label =
+      typeof route === 'string' && typeof kind === 'string'
+        ? `waiver for route ${route}, kind ${kind}`
+        : `waiver ${index + 1}`;
+    const missingKinds = typeof route === 'string' ? missing.get(route) : undefined;
+    const knownKind = STATE_KINDS.find((candidate) => candidate === kind);
+    const requiredKind = REQUIRED_ROUTE_STATE_KINDS.find((candidate) => candidate === kind);
+    if (missingKinds === undefined) problems.push(`${label} names an undeclared route`);
+    if (knownKind === undefined) problems.push(`${label} names an unknown state kind`);
+    else if (requiredKind === undefined) problems.push(`${label} names a non-required state kind`);
+    if (!nonEmpty(reason)) problems.push(`${label} needs a reason`);
+    else if (requiredKind !== undefined) missingKinds?.delete(requiredKind);
+  }
+  for (const [route, kinds] of missing)
+    for (const kind of kinds) problems.push(`route ${route} is missing state kind ${kind}`);
   return problems;
 }
 
@@ -345,7 +444,7 @@ export function validateResolved(value: unknown, expected: ResolvedExpectation):
   if (file['issue'] !== expected.issue)
     problems.push(`rows.resolved.json is for ${String(file['issue'])}, not ${expected.issue}`);
   problems.push(
-    ...rowProblems(file['rows'], expected),
+    ...rowProblems(file['rows'], expected, file['waivers']),
     ...conflictProblems(file['conflicts'], expected),
     ...checkProblems(file['checked'], file['conflicts'], expected),
   );

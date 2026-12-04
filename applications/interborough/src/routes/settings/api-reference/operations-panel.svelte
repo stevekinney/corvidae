@@ -21,10 +21,10 @@
   import { createQuery, useQueryClient } from '@tanstack/svelte-query';
   import { SvelteSet } from 'svelte/reactivity';
 
-  import { API_REFERENCE_COPY } from '../../../app/copy/api-reference.ts';
-  import { codeHighlighter } from '../../../lib/code-highlighter.ts';
-  import { getClient } from '../../../lib/client.ts';
-  import { fetchDiscoveryDocument } from '../../system/discovery-client.ts';
+  import { API_REFERENCE_COPY } from '~/src/application/copy/api-reference.ts';
+  import { codeHighlighter } from '~/src/lib/code-highlighter.ts';
+  import { getClient } from '~/src/lib/client.ts';
+  import { fetchDiscoveryDocument } from '~/src/routes/system/discovery-client.ts';
   import {
     buildApiOperations,
     operationGroups,
@@ -121,14 +121,15 @@
       <Table caption={copy.caption} scrollable={false}>
         <Table.Header>
           <Table.Row>
-            <Table.HeaderCell>{copy.columns.method}</Table.HeaderCell>
-            <Table.HeaderCell>{copy.columns.path}</Table.HeaderCell>
-            <Table.HeaderCell class="ib-api-operations__wide"
+            <Table.HeaderCell label={copy.columns.method}>{copy.columns.method}</Table.HeaderCell>
+            <Table.HeaderCell label={copy.columns.path}>{copy.columns.path}</Table.HeaderCell>
+            <Table.HeaderCell label={copy.columns.summary} class="ib-api-operations__wide"
               >{copy.columns.summary}</Table.HeaderCell
             >
-            <Table.HeaderCell class="ib-api-operations__wide">{copy.columns.scope}</Table.HeaderCell
+            <Table.HeaderCell label={copy.columns.scope} class="ib-api-operations__wide"
+              >{copy.columns.scope}</Table.HeaderCell
             >
-            <Table.HeaderCell
+            <Table.HeaderCell label={copy.columns.details}
               ><VisuallyHidden>{copy.columns.details}</VisuallyHidden></Table.HeaderCell
             >
           </Table.Row>

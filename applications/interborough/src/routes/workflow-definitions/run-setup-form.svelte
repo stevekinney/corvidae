@@ -33,27 +33,27 @@
   import { createMutation, createQuery, useQueryClient } from '@tanstack/svelte-query';
   import { tick, untrack, type Snippet } from 'svelte';
 
-  import { RETRY_LABEL } from '../../app/copy/views.ts';
-  import { WORKFLOW_COPY } from '../../app/copy/workflows.ts';
-  import { agentFaultOf } from '../../lib/agent-definitions.ts';
-  import { bureauClient } from '../../lib/bureau-api.ts';
-  import { getClient } from '../../lib/client.ts';
-  import { isNetworkFailure } from '../../lib/faults.ts';
-  import { queryKeys } from '../../lib/query.ts';
-  import { router, scheduleDetailPath, workflowRunPath } from '../../lib/router.svelte.ts';
-  import { getPrincipalStore, scopeGate } from '../../lib/scopes.svelte.ts';
-  import { startingSchedules } from '../../lib/workflow-catalog.ts';
-  import { startWorkflowFile } from '../../lib/workflow-files.ts';
-  import { workflowTypePath } from '../../lib/workflow-type-paths.ts';
+  import { RETRY_LABEL } from '~/src/application/copy/views.ts';
+  import { WORKFLOW_COPY } from '~/src/application/copy/workflows.ts';
+  import { agentFaultOf } from '~/src/lib/agent-definitions.ts';
+  import { bureauClient } from '~/src/lib/bureau-api.ts';
+  import { getClient } from '~/src/lib/client.ts';
+  import { isNetworkFailure } from '~/src/lib/faults.ts';
+  import { queryKeys } from '~/src/lib/query.ts';
+  import { router, scheduleDetailPath, workflowRunPath } from '~/src/lib/router.svelte.ts';
+  import { getPrincipalStore, scopeGate } from '~/src/lib/scopes.svelte.ts';
+  import { startingSchedules } from '~/src/lib/workflow-catalog.ts';
+  import { startWorkflowFile } from '~/src/lib/workflow-files.ts';
+  import { workflowTypePath } from '~/src/lib/workflow-type-paths.ts';
   import {
     browserTimeZone,
     scheduleValueTimeZone,
     scheduleValueToWireSpec,
-  } from '../schedules/cadence.ts';
-  import { MAX_NAME_LENGTH, takenNameOf } from '../schedules/new-schedule-model.ts';
-  import { createSchedule, fetchScheduleList } from '../schedules/schedule-queries.ts';
-  import { cadenceText } from '../schedules/schedule-cadence-text.ts';
-  import ScheduleWhen from '../schedules/schedule-when.svelte';
+  } from '~/src/routes/schedules/cadence.ts';
+  import { MAX_NAME_LENGTH, takenNameOf } from '~/src/routes/schedules/new-schedule-model.ts';
+  import { createSchedule, fetchScheduleList } from '~/src/routes/schedules/schedule-queries.ts';
+  import { cadenceText } from '~/src/routes/schedules/schedule-cadence-text.ts';
+  import ScheduleWhen from '~/src/routes/schedules/schedule-when.svelte';
   import {
     actionOffReason,
     inputIssuesOf,
@@ -134,6 +134,55 @@
   const when = $derived<'now' | 'schedule'>(
     !nowOnly && whenChoice === 'schedule' ? 'schedule' : 'now',
   );
+
+  const RELEASE_SINCE_DESCRIPTION =
+    'Only include changes merged after this date. Leave empty to start from the last release.';
+  const RELEASE_BRANCH_DESCRIPTION = 'The branch to release from.';
+  const RELEASE_SCHEDULE_CLEARED_SINCE =
+    'Cleared for the schedule: a fixed date would re-collect the same changes on every run.';
+
+  function isRecord(value: unknown): value is Record<string, unknown> {
+    return typeof value === 'object' && value !== null && !Array.isArray(value);
+  }
+
+  /**
+   * This is the optional Release notes date in the shipped showcase contract, not a general
+   * instruction to reinterpret a user-authored `since` field. A required date and any other
+   * schema retain their value and wording when a schedule is selected.
+   */
+  function releaseScheduleSchema(inputSchema: unknown): Record<string, unknown> | undefined {
+    if (!isRecord(inputSchema)) return undefined;
+    const properties = inputSchema['properties'];
+    const required = inputSchema['required'];
+    if (!isRecord(properties) || (Array.isArray(required) && required.includes('since')))
+      return undefined;
+    const branch = properties['branch'];
+    const since = properties['since'];
+    if (
+      !isRecord(branch) ||
+      branch['type'] !== 'string' ||
+      branch['description'] !== RELEASE_BRANCH_DESCRIPTION ||
+      !isRecord(since) ||
+      since['type'] !== 'string' ||
+      since['format'] !== 'date' ||
+      since['description'] !== RELEASE_SINCE_DESCRIPTION
+    ) {
+      return undefined;
+    }
+    return {
+      ...inputSchema,
+      properties: {
+        ...properties,
+        since: {
+          ...since,
+          description: `${RELEASE_SINCE_DESCRIPTION} ${RELEASE_SCHEDULE_CLEARED_SINCE}`,
+        },
+      },
+    };
+  }
+
+  const scheduleReleaseSchema = $derived(releaseScheduleSchema(schema));
+  const inputSchema = $derived(when === 'schedule' ? (scheduleReleaseSchema ?? schema) : schema);
   let cadence = $state<ScheduleValue>({ cron: '0 9 * * *', timeZone: browserTimeZone() });
   let overlap = $state('skip');
   let catchUp = $state(false);
@@ -180,6 +229,23 @@
 
   /** The input, which the footer asks for and the Bureau's or the engine's refusal goes back to. */
   let inputField = $state<ReturnType<typeof WorkflowInput<Choice>>>();
+  /**
+   * A Cinder SchemaForm seeds only when its schema key changes. This capture handler clears the
+   * known optional date before the radio's own change handler selects Schedule and gives the form
+   * its schedule-specific schema, so that remount seeds the cleared draft rather than the old date.
+   */
+  function clearReleaseDateBeforeSchedule(event: Event): void {
+    const control = event.target;
+    if (
+      !(control instanceof HTMLInputElement) ||
+      control.name !== 'run-setup-when' ||
+      control.value !== 'schedule' ||
+      scheduleReleaseSchema === undefined
+    ) {
+      return;
+    }
+    inputField?.omitOptionalField('since');
+  }
   async function openJsonEscape(): Promise<void> {
     jsonEscapeOpen = true;
     await tick();
@@ -252,13 +318,14 @@
         const started = await startWorkflowFile(type, variables.input, variables.idempotencyKey);
         return { kind: 'run', runId: started.runId };
       }
-      const handle =
-        variables.idempotencyKey === undefined
-          ? await client.start(type, variables.input)
-          : await client.start(type, variables.input, {
-              idempotencyKey: variables.idempotencyKey,
-            });
-      return { kind: 'run', runId: handle.id };
+      const started = await client.operations['weft.workflows.start']({
+        type,
+        input: variables.input,
+        ...(variables.idempotencyKey === undefined
+          ? {}
+          : { idempotencyKey: variables.idempotencyKey }),
+      });
+      return { kind: 'run', runId: started.id };
     },
     onMutate: () => {
       failure = null;
@@ -492,14 +559,6 @@
     inputField?.request(choice);
   }
 
-  function openLink(event: MouseEvent, path: string): void {
-    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) {
-      return;
-    }
-    event.preventDefault();
-    router.navigate(path);
-  }
-
   function cancel(): void {
     router.navigate(workflowTypePath(type));
   }
@@ -509,7 +568,12 @@
   {@render notice?.()}
 
   <!-- While a start is in flight nothing in the form can be changed: what was sent is what shows. -->
-  <div class="ib-run-setup__fields" inert={starting} data-testid="run-setup-fields">
+  <div
+    class="ib-run-setup__fields"
+    inert={starting}
+    data-testid="run-setup-fields"
+    onchangecapture={clearReleaseDateBeforeSchedule}
+  >
     {#if when === 'schedule'}
       <p class="ib-run-setup__lead" data-testid="run-setup-input-lead-schedule">
         {copy.scheduleInputLead}
@@ -554,7 +618,7 @@
       {#if inputMode === 'ready' && !noInput && (!fallback || jsonEscapeOpen)}
         <WorkflowInput
           bind:this={inputField}
-          {schema}
+          schema={inputSchema}
           composed
           rawOnly={fallback}
           locked={starting}
@@ -601,10 +665,8 @@
           {/if}
           {#each startedBy as line (line.id)}
             <p class="ib-run-setup__line" data-testid="run-setup-started-by">
-              {copy.alsoStartedBy.before}<a
-                href={router.href(line.href)}
-                onclick={(event) => openLink(event, line.href)}>{line.label}</a
-              >{copy.alsoStartedBy.after}{line.paused
+              {copy.alsoStartedBy.before}<a href={router.href(line.href)}>{line.label}</a>{copy
+                .alsoStartedBy.after}{line.paused
                 ? copy.alsoStartedBy.paused
                 : line.note === null
                   ? copy.alsoStartedBy.bare
@@ -665,9 +727,7 @@
       {#if failure.check !== undefined}
         {@const check = failure.check}
         <p class="ib-run-setup__alert-message">
-          <a href={router.href(check.path)} onclick={(event) => openLink(event, check.path)}
-            >{check.label}</a
-          >
+          <a href={router.href(check.path)}>{check.label}</a>
         </p>
       {/if}
     </Alert>
@@ -710,6 +770,13 @@
     min-block-size: 0;
     overflow-y: auto;
     padding-block-end: var(--cinder-space-2);
+  }
+
+  /* On desktop, keep a short setup's action with its final field; long forms can still shrink and scroll. */
+  @media (min-width: 64rem) {
+    .ib-run-setup__body {
+      flex-grow: 0;
+    }
   }
 
   .ib-run-setup__lead {

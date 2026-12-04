@@ -7,8 +7,8 @@
    */
   import { Alert } from '@lostgradient/cinder';
 
-  import { TASK_COPY } from '../../../app/copy/tasks.ts';
-  import type { TaskCancelAnswer, TaskCancelReceipt, TaskView } from '../../../lib/bureau-tasks.ts';
+  import { TASK_COPY } from '~/src/application/copy/tasks.ts';
+  import type { TaskCancelAnswer, TaskCancelReceipt, TaskView } from '~/src/lib/bureau-tasks.ts';
 
   interface RunCancelNoteProps {
     task: TaskView;

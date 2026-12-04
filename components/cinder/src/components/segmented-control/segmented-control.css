@@ -67,11 +67,24 @@
   .cinder-segmented-control[data-cinder-measuring] {
     position: absolute;
     inset-block-start: 0;
-    inset-inline-start: 0;
     block-size: 0;
     overflow: hidden;
     visibility: hidden;
     pointer-events: none;
+  }
+
+  .cinder-segmented-control[data-cinder-measuring]:where(
+      :not([dir='rtl'], [dir='rtl'] *),
+      [dir='rtl'] [dir='ltr'],
+      [dir='rtl'] [dir='ltr'] *
+    ) {
+    left: 0;
+  }
+
+  .cinder-segmented-control[data-cinder-measuring]:where(
+      :is([dir='rtl'], [dir='rtl'] *):not([dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *)
+    ) {
+    right: 0;
   }
 
   .cinder-segmented-control-container:has([data-cinder-full-width]) {
@@ -278,10 +291,23 @@
     .cinder-segmented-control-option:not(:first-child)::before {
     content: '';
     position: absolute;
-    inset-inline-start: 0;
     block-size: 60%;
     border-inline-start: 1px solid var(--cinder-border-muted);
     transition: opacity var(--cinder-duration-fast) var(--cinder-ease-standard);
+  }
+  .cinder-segmented-control:not([data-cinder-detached])
+    .cinder-segmented-control-option:not(:first-child):where(
+      :not([dir='rtl'], [dir='rtl'] *),
+      [dir='rtl'] [dir='ltr'],
+      [dir='rtl'] [dir='ltr'] *
+    )::before {
+    left: 0;
+  }
+  .cinder-segmented-control:not([data-cinder-detached])
+    .cinder-segmented-control-option:not(:first-child):where(
+      :is([dir='rtl'], [dir='rtl'] *):not([dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *)
+    )::before {
+    right: 0;
   }
 
   .cinder-segmented-control:not([data-cinder-detached])
@@ -304,12 +330,27 @@
 
   .cinder-segmented-control[data-cinder-orientation='vertical']
     .cinder-segmented-control-option:not(:first-child)::before {
-    inset-inline-start: unset;
     inset-block-start: 0;
     inline-size: 60%;
     block-size: auto;
     border-inline-start: none;
     border-block-start: 1px solid var(--cinder-border-muted);
+  }
+
+  .cinder-segmented-control[data-cinder-orientation='vertical']
+    .cinder-segmented-control-option:not(:first-child):where(
+      :not([dir='rtl'], [dir='rtl'] *),
+      [dir='rtl'] [dir='ltr'],
+      [dir='rtl'] [dir='ltr'] *
+    )::before {
+    left: unset;
+  }
+
+  .cinder-segmented-control[data-cinder-orientation='vertical']
+    .cinder-segmented-control-option:not(:first-child):where(
+      :is([dir='rtl'], [dir='rtl'] *):not([dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *)
+    )::before {
+    right: unset;
   }
 
   /* ── Size variants ──────────────────────────────────────────────────────── */
@@ -372,6 +413,20 @@
      selected tab of a tablist draws its indicator in this pseudo-element, and needs no larger
      target: it is already chosen. */
   @media (any-pointer: coarse) {
+    /* The scroll box clips the hit area on the block axis even when the strip fits. Reserve
+       enough room for the smallest option (the sm painted height minus the 2px track frame).
+       The negative margin cancels the extra padding in layout. */
+    .cinder-segmented-control-container:not([data-cinder-overflowing]):has(
+        > .cinder-segmented-control[data-cinder-orientation='horizontal']
+      ) {
+      --_cinder-segmented-control-hit-room: max(
+        var(--_cinder-segmented-control-ring-room),
+        calc((var(--cinder-touch-target-min) - (var(--_cinder-painted-height-sm) - 2px)) / 2)
+      );
+      padding-block: var(--_cinder-segmented-control-hit-room);
+      margin-block: calc(-1 * var(--_cinder-segmented-control-hit-room));
+    }
+
     .cinder-segmented-control[data-cinder-orientation='horizontal']:not(
         [data-cinder-variant='tablist']
       )
@@ -422,6 +477,20 @@
     )[data-cinder-orientation='horizontal'][data-cinder-size='md']
     .cinder-segmented-control-option {
     padding-inline: var(--cinder-space-3, 0.75rem);
+  }
+
+  /* COR-2794: `spacing="compact"` trades that 12px for --cinder-space-2 (8px) on the same attached
+     horizontal sm/md options, so a handful of short labels (six tabs on a phone) fit one row. One
+     more attribute than the rule above, so it wins by specificity, not by order. */
+  .cinder-segmented-control[data-cinder-spacing='compact']:not(
+      [data-cinder-detached]
+    )[data-cinder-orientation='horizontal'][data-cinder-size='sm']
+    .cinder-segmented-control-option,
+  .cinder-segmented-control[data-cinder-spacing='compact']:not(
+      [data-cinder-detached]
+    )[data-cinder-orientation='horizontal'][data-cinder-size='md']
+    .cinder-segmented-control-option {
+    padding-inline: var(--cinder-space-2);
   }
 
   /* ── Hover ──────────────────────────────────────────────────────────────── */
@@ -675,10 +744,25 @@
   /* Vertical tablist indicator: inline-start edge, spanning the block axis. */
   .cinder-segmented-control[data-cinder-selection-mode='single'][data-cinder-variant='tablist'][data-cinder-orientation='vertical']
     .cinder-segmented-control-option[data-cinder-selected]::after {
-    inset-inline: 0 auto;
     inset-block: 0;
     inline-size: 2px;
     block-size: auto;
+  }
+  .cinder-segmented-control[data-cinder-selection-mode='single'][data-cinder-variant='tablist'][data-cinder-orientation='vertical']
+    .cinder-segmented-control-option[data-cinder-selected]:where(
+      :not([dir='rtl'], [dir='rtl'] *),
+      [dir='rtl'] [dir='ltr'],
+      [dir='rtl'] [dir='ltr'] *
+    )::after {
+    left: 0;
+    right: auto;
+  }
+  .cinder-segmented-control[data-cinder-selection-mode='single'][data-cinder-variant='tablist'][data-cinder-orientation='vertical']
+    .cinder-segmented-control-option[data-cinder-selected]:where(
+      :is([dir='rtl'], [dir='rtl'] *):not([dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *)
+    )::after {
+    right: 0;
+    left: auto;
   }
 
   /* ── Disabled text, last ────────────────────────────────────────────────── */
@@ -690,6 +774,16 @@
   .cinder-segmented-control .cinder-segmented-control-option[aria-disabled='true'],
   .cinder-segmented-control[aria-disabled='true'] .cinder-segmented-control-option {
     color: var(--cinder-text-disabled);
+  }
+
+  /* A flat face distinguishes an unavailable idle choice on touch screens, too. */
+  .cinder-segmented-control:not([aria-disabled='true']):not([data-cinder-variant='tablist']):not(
+      [data-cinder-variant='navigation']
+    )[data-cinder-orientation='horizontal']
+    .cinder-segmented-control-option:is(:disabled, [aria-disabled='true']):not(
+      [data-cinder-selected]
+    ):not([data-cinder-current]):not([data-cinder-pressed]) {
+    background: var(--cinder-fill-disabled);
   }
 
   /* A disabled control reads as disabled at a glance (s2#15): the inset track loses its fill for

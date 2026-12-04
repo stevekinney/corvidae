@@ -4,6 +4,8 @@ A semantic list container (`<ul role="list">`) for a homogeneous collection of r
 
 Reach for DataList when you have a vertical list of like records. For key–value metadata about a single entity use [`DescriptionList`](../description-list/README.md); for tabular rows and columns use [`Table`](../table/README.md).
 
+The headings follow Cinder’s [group label pattern](../../../documentation/interface-guide.md#group-labels).
+
 ## Usage
 
 ```svelte
@@ -34,7 +36,7 @@ A list-level `density` is inherited by every `StackedListItem` row that does not
 
 ## Day groups
 
-Pass `groupBy` to put consecutive rows under a header band: it returns `{ key, label, detail }` for an item, and consecutive items with one key share a header (`Today, Monday, Nov 2`, with `Central time` at the right). Each group is a nested list named by its header, so a screen reader announces the day. Pass items already sorted; they are not reordered.
+Pass `groupBy` to put consecutive rows under a group header: it returns `{ key, label, detail }` for an item, and consecutive items with one key share a header (`Today, Monday, Nov 2`, with `Central time` at the right). Each group is a nested list named by its header, so a screen reader announces the day. Pass items already sorted; they are not reordered.
 
 ```svelte
 <DataList
@@ -53,7 +55,11 @@ Pass `groupBy` to put consecutive rows under a header band: it returns `{ key, l
 </DataList>
 ```
 
-`statusColumn` keeps the 128px status column for rows that have no status, so titles line up down the whole list.
+`statusColumn` keeps the 128px status column for rows that have no status, so titles line up down the whole list. A status word is never cut: one longer than the column wraps onto a second line inside it, with a 12px gap before the title.
+
+A quiet hairline separates the rows of a list, inset to the row's text. The last row of a list, or of a group, draws none, so rows are separated only between each other. Timeline items and Skeleton rows, which also use StackedListItem, draw none.
+
+`statusTrack` widens that status column for every two-line row in a list when its status words carry a qualifier. For example, a goal's "Running, checking the result" uses `statusTrack="12rem"` so it remains separate from the row title; omit it to retain Cinder's 128px default.
 
 `trailingTrack` does the same for the trailing column of two-line rows: a list whose rows carry a figure in `trailing` (a cost, a count) passes the width of its widest figure (`trailingTrack="9rem"`), so the track is one width in every row, with a trailing region or without, and the times before it end at one edge. `trailingAlign="baseline"` holds a figure on the first line's baseline; `trailingAlign="line"` centers a control in the title's first-line box on desktop. Pass them only at the widths where rows keep their trailing column; omitted, each row sizes the column by its own content.
 
@@ -78,11 +84,12 @@ The list wraps unbroken values (an identifier) anywhere by default, and `Stacked
 | `class` | `string` | no | — | Additional class merged onto the `.cinder-data-list` root element. |
 | `density` | `"comfortable"` \| `"condensed"` | no | — | List-level density inherited by StackedListItem rows that do not set their own `density` prop. Omit to let each row use its own default. A per-row `density` always overrides this list-level value. Note: when passing a variable that may be `undefined`, spread conditionally because `exactOptionalPropertyTypes` is enabled: `{...(density ? { density } : {})}` |
 | `statusColumn` | `boolean` | no | — | Keep the status column's width for every row that has no `status` (a workflow, an agent with nothing to report), so titles line up down the whole list. A row's own `statusColumn` wins. |
+| `statusTrack` | `string` | no | — | The width of the leading status column in every two-line StackedListItem row in the list (a CSS length, such as `12rem`). Use this only when a list's status words carry a qualifier that needs more room than Cinder's normal status column; titles remain aligned across the list. |
 | `trailingAlign` | `"center"` \| `"baseline"` \| `"line"` | no | — | Where a two-line row's trailing region sits against the row's lines: `center` (the default) centers it on both lines, `baseline` holds a figure on the first baseline, and `line` centers a control within the title's first line. |
 | `trailingTrack` | `string` | no | — | The width of the trailing column of every two-line StackedListItem row in the list (a CSS length, such as `9rem`): the width of the widest figure a row carries in `trailing` (a cost, a count). The track is then one width in every row, with a trailing region or without, so the times before it end at one edge. Omit it and each row sizes the track by its own content. Pass it only at the widths where rows keep their trailing column. |
 | `children` | `(opaque)` | yes | — | Row renderer. MUST render an `<li>` (the list root is a `<ul role="list">`). StackedListItem is the recommended row — it renders an `<li>` with leading/title/description/meta/trailing slots. Not expressible in JSON Schema; see the component types for the signature. |
 | `empty` | `(opaque)` | no | — | Rendered when `items` is empty. The component automatically wraps the snippet output in `<li class="cinder-data-list-empty">`. **Do NOT wrap in an `<li>` yourself** — the component provides the `<li>` wrapper automatically. Pass only inner content (e.g. a `<p>`, a `<div>`, or plain text). Contrast with `children`, which must render an `<li>`. Not expressible in JSON Schema; see the component types for the signature. |
-| `groupBy` | `(opaque)` | no | — | Group consecutive items under a header band, newest group first as the items arrive. Each group is a nested list named by its header, so a screen reader announces the day. Items are not reordered; pass them already sorted. Not expressible in JSON Schema; see the component types for the signature. |
+| `groupBy` | `(opaque)` | no | — | Group consecutive items under a group header, newest group first as the items arrive. Each group is a nested list named by its header, so a screen reader announces the day. Items are not reordered; pass them already sorted. Not expressible in JSON Schema; see the component types for the signature. |
 | `insertionAnnouncement` | `(opaque)` | no | — | Announce rows inserted while the list is on screen. Called with the number of new rows; the returned text (`1 new run`) is spoken politely through a live region that is also drawn as a status strip above the first group. The first render announces nothing. Rows inserted above the viewport do not move what the reader is looking at. Not expressible in JSON Schema; see the component types for the signature. |
 | `items` | `(opaque)` | yes | — | The records to render. Each is passed to `children`. Not expressible in JSON Schema; see the component types for the signature. |
 | `key` | `(opaque)` | yes | — | Key extractor for stable DOM reconciliation. Svelte uses this to identify each row when the list is reordered, filtered, or updated. Without a key, rows are matched by index and the wrong row instances may receive updated props, causing O(n) churn and incorrect rendering. `svelte <DataList {items} key={(m) => m.id}> ` Not expressible in JSON Schema; see the component types for the signature. |

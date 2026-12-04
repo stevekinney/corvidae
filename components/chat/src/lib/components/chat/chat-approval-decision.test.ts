@@ -9,7 +9,7 @@
 import { afterAll, afterEach, describe, expect, test } from 'bun:test';
 import { tick } from 'svelte';
 
-import { setupHappyDom } from '@lostgradient/testing';
+import { setupHappyDom, stubPrototypeMethod } from '@lostgradient/testing';
 import { waitUntil } from '@lostgradient/testing/wait-until';
 import type { ChatAdapter } from './adapter/chat-adapter.ts';
 import {
@@ -41,12 +41,15 @@ class TestIntersectionObserver {
 const originalIntersectionObserver = globalThis.IntersectionObserver;
 globalThis.IntersectionObserver =
   TestIntersectionObserver as unknown as typeof IntersectionObserver;
-const originalScrollIntoView = HTMLElement.prototype.scrollIntoView;
-HTMLElement.prototype.scrollIntoView = () => undefined;
+const restoreScrollIntoView = stubPrototypeMethod(
+  HTMLElement.prototype,
+  'scrollIntoView',
+  () => undefined,
+);
 afterAll(() => {
   globalThis.ResizeObserver = originalResizeObserver;
   globalThis.IntersectionObserver = originalIntersectionObserver;
-  HTMLElement.prototype.scrollIntoView = originalScrollIntoView;
+  restoreScrollIntoView();
 });
 
 const { render, fireEvent, cleanup, getByRole, queryByRole } =
@@ -145,6 +148,26 @@ const refundDetails: ChatAdapter['describeApproval'] = () => ({
 });
 
 describe('Chat step summary beside an approval card', () => {
+  test('gives a tool timeline and its approval message distinct DOM IDs', () => {
+    const conversation = approvalConversation('shared-tool-message');
+    const views = ['chat-first', 'chat-second'].map((id) =>
+      render(Chat, { id, conversation, adapter: resolvingAdapter }),
+    );
+    const ids = views.flatMap(({ container }) => {
+      const timeline = container.querySelector('.chat-tool-call-timeline');
+      const article = container.querySelector('article[data-message-role="tool-call"]');
+      expect(timeline).not.toBeNull();
+      expect(article).not.toBeNull();
+      return [
+        timeline!.id,
+        article!.id,
+        ...Array.from(timeline!.querySelectorAll('[id]'), (element) => element.id),
+      ];
+    });
+    expect(ids.every(Boolean)).toBe(true);
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+
   test('the step row leaves the waiting words to the card that owns the state', () => {
     const { container } = render(Chat, {
       id: 'chat-summary-owned',
@@ -172,11 +195,15 @@ describe('Chat composer drawer for a waiting approval', () => {
 
   test('does not draw an unnecessary drawer when the measured card fits the transcript viewport', () => {
     const originalGetBoundingClientRect = HTMLElement.prototype.getBoundingClientRect;
-    HTMLElement.prototype.getBoundingClientRect = function getBoundingClientRect() {
-      if (this.matches('.chat-timeline')) return measuredBox(0, 600);
-      if (this.matches('.cinder-approval-card')) return measuredBox(120, 420, 16, 304);
-      return originalGetBoundingClientRect.call(this);
-    };
+    const restoreGetBoundingClientRect = stubPrototypeMethod(
+      HTMLElement.prototype,
+      'getBoundingClientRect',
+      function getBoundingClientRect(this: HTMLElement) {
+        if (this.matches('.chat-timeline')) return measuredBox(0, 600);
+        if (this.matches('.cinder-approval-card')) return measuredBox(120, 420, 16, 304);
+        return originalGetBoundingClientRect.call(this);
+      },
+    );
     try {
       const { container } = render(Chat, {
         id: 'chat-drawer-fitting-card',
@@ -185,7 +212,7 @@ describe('Chat composer drawer for a waiting approval', () => {
 
       expect(drawerOf(container)).toBeNull();
     } finally {
-      HTMLElement.prototype.getBoundingClientRect = originalGetBoundingClientRect;
+      restoreGetBoundingClientRect();
     }
   });
 
@@ -224,7 +251,8 @@ describe('Chat composer drawer for a waiting approval', () => {
     const source = await Bun.file(
       new URL('./container/chat-approval-drawer.svelte', import.meta.url),
     ).text();
-    const narrow = /@container \(inline-size < 30rem\) \{([\s\S]*?)\n {2}\}\n/u.exec(source)?.[1];
+    // Only a 320px phone's column is narrow enough; a 375 phone reads the whole name.
+    const narrow = /@container \(inline-size < 20rem\) \{([\s\S]*?)\n {2}\}\n/u.exec(source)?.[1];
     expect(narrow).toMatch(/\.chat-approval-drawer-action-full \{\s*display: none;/u);
     expect(narrow).toMatch(/\.chat-approval-drawer-action-short \{\s*display: inline;/u);
   });
@@ -243,14 +271,18 @@ describe('Chat composer drawer for a waiting approval', () => {
 
   test('draws no reminder while the card top is clipped but its action row is in view', async () => {
     const originalGetBoundingClientRect = HTMLElement.prototype.getBoundingClientRect;
-    HTMLElement.prototype.getBoundingClientRect = function getBoundingClientRect() {
-      if (this.matches('.chat-timeline')) return measuredBox(0, 600);
-      if (this.matches('.cinder-approval-card')) return measuredBox(-60, 420, 16, 304);
-      if (this.matches(ACTION_ROW)) {
-        return measuredBox(370, 410, 16, 304);
-      }
-      return originalGetBoundingClientRect.call(this);
-    };
+    const restoreGetBoundingClientRect = stubPrototypeMethod(
+      HTMLElement.prototype,
+      'getBoundingClientRect',
+      function getBoundingClientRect(this: HTMLElement) {
+        if (this.matches('.chat-timeline')) return measuredBox(0, 600);
+        if (this.matches('.cinder-approval-card')) return measuredBox(-60, 420, 16, 304);
+        if (this.matches(ACTION_ROW)) {
+          return measuredBox(370, 410, 16, 304);
+        }
+        return originalGetBoundingClientRect.call(this);
+      },
+    );
     try {
       const { container } = render(Chat, {
         id: 'chat-drawer-clipped-top',
@@ -262,21 +294,25 @@ describe('Chat composer drawer for a waiting approval', () => {
       expect(container.querySelector(ACTION_ROW)).not.toBeNull();
       expect(drawerOf(container)).toBeNull();
     } finally {
-      HTMLElement.prototype.getBoundingClientRect = originalGetBoundingClientRect;
+      restoreGetBoundingClientRect();
     }
   });
 
   test('scrolls the transcript when the approval arrives so the action row clears the bottom', async () => {
     const originalGetBoundingClientRect = HTMLElement.prototype.getBoundingClientRect;
     let scrolled = 0;
-    HTMLElement.prototype.getBoundingClientRect = function getBoundingClientRect() {
-      if (this.matches('.chat-timeline')) return measuredBox(0, 600);
-      if (this.matches('.cinder-approval-card')) return measuredBox(330, 700, 16, 304);
-      if (this.matches(ACTION_ROW)) {
-        return measuredBox(650 - scrolled, 690 - scrolled, 16, 304);
-      }
-      return originalGetBoundingClientRect.call(this);
-    };
+    const restoreGetBoundingClientRect = stubPrototypeMethod(
+      HTMLElement.prototype,
+      'getBoundingClientRect',
+      function getBoundingClientRect(this: HTMLElement) {
+        if (this.matches('.chat-timeline')) return measuredBox(0, 600);
+        if (this.matches('.cinder-approval-card')) return measuredBox(330, 700, 16, 304);
+        if (this.matches(ACTION_ROW)) {
+          return measuredBox(650 - scrolled, 690 - scrolled, 16, 304);
+        }
+        return originalGetBoundingClientRect.call(this);
+      },
+    );
     try {
       const { container } = render(Chat, {
         id: 'chat-drawer-arrival-scroll',
@@ -291,7 +327,7 @@ describe('Chat composer drawer for a waiting approval', () => {
       scrolled = timeline.scrollTop - before;
       expect(scrolled).toBeGreaterThan(0);
     } finally {
-      HTMLElement.prototype.getBoundingClientRect = originalGetBoundingClientRect;
+      restoreGetBoundingClientRect();
     }
   });
 
@@ -510,10 +546,8 @@ describe('Chat approval decision surface', () => {
     const labels = Array.from(card.querySelectorAll('.cinder-approval-card__fact dt'), (term) =>
       term.textContent?.trim(),
     );
-    expect(labels).toEqual(['Target', 'Amount', 'Command']);
-    expect(card.querySelector('.cinder-approval-card__fact dt')?.textContent?.trim()).not.toBe(
-      'Tool',
-    );
+    // The card lists the tool first, then the host's facts and the command (M6, COR-2728).
+    expect(labels).toEqual(['Tool', 'Target', 'Amount', 'Command']);
     expect(
       Array.from(card.querySelectorAll('.cinder-approval-card__fact dd')).some((value) =>
         value.textContent?.includes('refund --order 4471'),
@@ -771,9 +805,11 @@ describe('the reminder follows the decision row, not its own presence', () => {
   const REMINDER_HEIGHT = 48;
   const originalRect = HTMLElement.prototype.getBoundingClientRect;
   let rowTop = 0;
+  let restoreLayout = (): void => {};
 
   afterEach(() => {
-    HTMLElement.prototype.getBoundingClientRect = originalRect;
+    restoreLayout();
+    restoreLayout = () => {};
   });
 
   /** Lays the page out by hand: the transcript loses the reminder's room while the reminder shows. */
@@ -789,18 +825,23 @@ describe('the reminder follows the decision row, not its own presence', () => {
       y: top,
       toJSON: () => ({}),
     });
-    HTMLElement.prototype.getBoundingClientRect = function (this: HTMLElement): DOMRect {
-      if (this.matches('[data-chat-approval-drawer]')) return box(0, REMINDER_HEIGHT);
-      if (this.classList.contains('chat-timeline')) {
-        const shown = container.querySelector('[data-chat-approval-drawer]') !== null;
-        return box(0, 400 - (shown ? REMINDER_HEIGHT : 0));
-      }
-      if (this.matches('.cinder-approval-card__row-actions, .cinder-approval-card__action-row')) {
-        return box(rowTop, rowTop + 44);
-      }
-      if (this.matches('.cinder-approval-card')) return box(rowTop - 80, rowTop + 60);
-      return originalRect.call(this);
-    };
+    restoreLayout();
+    restoreLayout = stubPrototypeMethod(
+      HTMLElement.prototype,
+      'getBoundingClientRect',
+      function (this: HTMLElement): DOMRect {
+        if (this.matches('[data-chat-approval-drawer]')) return box(0, REMINDER_HEIGHT);
+        if (this.classList.contains('chat-timeline')) {
+          const shown = container.querySelector('[data-chat-approval-drawer]') !== null;
+          return box(0, 400 - (shown ? REMINDER_HEIGHT : 0));
+        }
+        if (this.matches('.cinder-approval-card__row-actions, .cinder-approval-card__action-row')) {
+          return box(rowTop, rowTop + 44);
+        }
+        if (this.matches('.cinder-approval-card')) return box(rowTop - 80, rowTop + 60);
+        return originalRect.call(this);
+      },
+    );
     return container.querySelector<HTMLElement>('.chat-timeline')!;
   }
 
@@ -864,16 +905,19 @@ describe('the reminder follows the decision row, not its own presence', () => {
       conversation: approvalConversation('reminder-phone'),
       adapter: resolvingAdapter,
     });
-    const originalCard = HTMLElement.prototype.getBoundingClientRect;
     const scroller = layOut(container);
     const laidOut = HTMLElement.prototype.getBoundingClientRect;
     // The card starts 170 above the row and ends at 392.
-    HTMLElement.prototype.getBoundingClientRect = function (this: HTMLElement): DOMRect {
-      if (this.matches('.cinder-approval-card')) {
-        return new DOMRect(0, rowTop - 170, 300, 392 - (rowTop - 170));
-      }
-      return laidOut.call(this);
-    };
+    const restoreCard = stubPrototypeMethod(
+      HTMLElement.prototype,
+      'getBoundingClientRect',
+      function (this: HTMLElement): DOMRect {
+        if (this.matches('.cinder-approval-card')) {
+          return new DOMRect(0, rowTop - 170, 300, 392 - (rowTop - 170));
+        }
+        return laidOut.call(this);
+      },
+    );
     try {
       await arrivalFrame();
       await scrollTo(scroller, 200);
@@ -881,7 +925,7 @@ describe('the reminder follows the decision row, not its own presence', () => {
       await scrollTo(scroller, 200);
       expect(drawerOf(container)).toBeNull();
     } finally {
-      HTMLElement.prototype.getBoundingClientRect = originalCard;
+      restoreCard();
     }
   });
 

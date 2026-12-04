@@ -359,13 +359,124 @@ export function discoverAgentsMessages(): Record<string, unknown>[] {
   ];
 }
 
+/** The thread identifiers of the chats the design review's missing states are drawn in (COR-2723). */
+export const REVERSIBLE_WITH_WHY_THREAD = 'sample-chat-ticket-reversible';
+export const TWO_APPROVALS_THREAD = 'sample-chat-two-approvals';
+export const RUNNING_STEP_THREAD = 'sample-chat-running-step';
+
+/** What the person asked in each of those chats, which is its title. */
+export const REVERSIBLE_WITH_WHY_ASK = 'Mark ticket 8812 as resolved.';
+export const TWO_APPROVALS_ASK = 'Refund orders 4471 and 4472, both arrived damaged.';
+export const RUNNING_STEP_ASK = 'Look up order 4471 and tell me what happened to it.';
+
+/** One approval the agent waits on: its call, the question, and what the Bureau recorded with it. */
+function waitingApproval(
+  runId: string,
+  step: number,
+  at: number,
+  call: {
+    readonly id: string;
+    readonly tool: string;
+    readonly arguments: Record<string, unknown>;
+    readonly question: string;
+    readonly irreversible: boolean;
+    readonly why?: string;
+  },
+): Record<string, unknown>[] {
+  const requirement = `Tool "${call.tool}" requires approval (mode: always).`;
+  return [
+    {
+      id: `${runId}:step:${String(step)}`,
+      role: 'assistant',
+      metadata: { ...stamp(at - 20), 'bureau:replyModel': REPLY_MODEL },
+      toolCalls: [
+        {
+          id: call.id,
+          type: 'function',
+          function: { name: call.tool, arguments: JSON.stringify(call.arguments) },
+          metadata: stamp(at - 20),
+        },
+      ],
+    },
+    {
+      id: `${runId}:step:${String(step)}:result:${call.id}`,
+      role: 'tool',
+      toolCallId: call.id,
+      content: requirement,
+      metadata: {
+        ...stamp(at),
+        'conversationalist:toolResult': {
+          outcome: 'action_required',
+          action: {
+            type: 'approval',
+            message: call.question,
+            risk: 'medium',
+            irreversible: call.irreversible,
+            ...(call.why === undefined ? {} : { why: call.why }),
+            operation: { argsPreview: call.arguments, kind: 'other' },
+            policyVersion: 'policy:1',
+            idempotencyKey: `approval:${call.id}`,
+          },
+          content: requirement,
+        },
+      },
+    },
+  ];
+}
+
+/** Frame A2: an approval the agent can take back, with the reason it gives for asking. */
+export function reversibleWithWhyMessages(): Record<string, unknown>[] {
+  return [
+    userMessage('user-states-ticket', REVERSIBLE_WITH_WHY_ASK, ASKED),
+    ...waitingApproval('run-states-ticket', 0, ASKED + 4000, {
+      id: 'states-update-ticket',
+      tool: 'update-ticket',
+      arguments: { ticket: '8812', status: 'resolved' },
+      question: 'Mark ticket 8812 as resolved?',
+      irreversible: false,
+      why: 'The customer confirmed the replacement arrived, so the ticket has nothing left open.',
+    }),
+  ];
+}
+
+/** Frame A3: two approvals waiting in one run. */
+export function twoApprovalsMessages(): Record<string, unknown>[] {
+  return [
+    userMessage('user-states-two', TWO_APPROVALS_ASK, ASKED),
+    ...waitingApproval('run-states-two', 0, ASKED + 4000, {
+      id: 'states-refund-4471',
+      tool: 'issue-refund',
+      arguments: { orderId: '4471', cents: 4200 },
+      question: 'Refund order 4471 for $42.00?',
+      irreversible: true,
+    }),
+    ...waitingApproval('run-states-two', 1, ASKED + 4100, {
+      id: 'states-refund-4472',
+      tool: 'issue-refund',
+      arguments: { orderId: '4472', cents: 1850 },
+      question: 'Refund order 4472 for $18.50?',
+      irreversible: true,
+    }),
+  ];
+}
+
+/** Frame R1: a call the run is still making, with no answer yet. */
+export function runningStepMessages(): Record<string, unknown>[] {
+  const [callMessage] = stepOf(0, 'run-states-running', LOOKUP_4471);
+  // The step's first row is the call; its second is the answer, which a running call has not got.
+  return [userMessage('user-states-running', RUNNING_STEP_ASK, ASKED), callMessage ?? {}];
+}
+
 /** Which of the board's chats a record is for. */
 export type StatesChat =
   | 'failed-partway'
   | 'ended-on-tool-call'
   | 'held-by-plugin'
   | 'workflow-created'
-  | 'discover-agents';
+  | 'discover-agents'
+  | 'reversible-with-why'
+  | 'two-approvals'
+  | 'running-step';
 
 /** The thread identifier of `chat`. */
 export function threadOf(chat: StatesChat): string {
@@ -380,6 +491,12 @@ export function threadOf(chat: StatesChat): string {
       return WORKFLOW_CREATED_THREAD;
     case 'discover-agents':
       return DISCOVER_AGENTS_THREAD;
+    case 'reversible-with-why':
+      return REVERSIBLE_WITH_WHY_THREAD;
+    case 'two-approvals':
+      return TWO_APPROVALS_THREAD;
+    case 'running-step':
+      return RUNNING_STEP_THREAD;
   }
 }
 
@@ -396,6 +513,12 @@ export function messagesOf(chat: StatesChat): Record<string, unknown>[] {
       return workflowCreatedMessages();
     case 'discover-agents':
       return discoverAgentsMessages();
+    case 'reversible-with-why':
+      return reversibleWithWhyMessages();
+    case 'two-approvals':
+      return twoApprovalsMessages();
+    case 'running-step':
+      return runningStepMessages();
   }
 }
 
@@ -412,6 +535,12 @@ function previewOf(chat: StatesChat): string {
       return WORKFLOW_CREATED_REPLY;
     case 'discover-agents':
       return DISCOVER_AGENTS_ASK;
+    case 'reversible-with-why':
+      return REVERSIBLE_WITH_WHY_ASK;
+    case 'two-approvals':
+      return TWO_APPROVALS_ASK;
+    case 'running-step':
+      return RUNNING_STEP_ASK;
   }
 }
 
@@ -446,16 +575,29 @@ export function contextOf(
   const created = chat === 'workflow-created';
   const discover = chat === 'discover-agents';
   const startedAt = held || discover ? Date.parse('2026-11-02T16:34:00.000Z') : ASKED;
+  // The review's frames each ask their own thing, which is the chat's title.
+  const reviewAsk =
+    chat === 'reversible-with-why'
+      ? REVERSIBLE_WITH_WHY_ASK
+      : chat === 'two-approvals'
+        ? TWO_APPROVALS_ASK
+        : chat === 'running-step'
+          ? RUNNING_STEP_ASK
+          : undefined;
+  const waitingOnYou =
+    held || discover || chat === 'reversible-with-why' || chat === 'two-approvals';
   return {
     ...kind,
     id: threadOf(chat),
-    title: held
-      ? HELD_BY_PLUGIN_TITLE
-      : created
-        ? WORKFLOW_CREATED_ASK
-        : discover
-          ? DISCOVER_AGENTS_ASK
-          : REFUND_TITLE,
+    title:
+      reviewAsk ??
+      (held
+        ? HELD_BY_PLUGIN_TITLE
+        : created
+          ? WORKFLOW_CREATED_ASK
+          : discover
+            ? DISCOVER_AGENTS_ASK
+            : REFUND_TITLE),
     ...(held ? { agentName: HELD_BY_PLUGIN_AGENT } : {}),
     ...(created ? { agentName: 'workflow-author' } : {}),
     ...(discover ? { agentName: DISCOVER_AGENTS_AGENT, permissionMode: 'always' } : {}),
@@ -463,7 +605,7 @@ export function contextOf(
     messageCount: messages.length,
     createdAt: iso(startedAt),
     updatedAt: iso(startedAt + 5000),
-    activity: held || discover ? 'awaiting-input' : 'idle',
+    activity: waitingOnYou ? 'awaiting-input' : chat === 'running-step' ? 'running' : 'idle',
     endReason: null,
     archivedAt: null,
   };
@@ -537,6 +679,9 @@ export function tasksOf(chat: StatesChat): Record<string, unknown>[] {
       ];
     case 'held-by-plugin':
     case 'discover-agents':
+    case 'reversible-with-why':
+    case 'two-approvals':
+    case 'running-step':
       return [];
   }
 }

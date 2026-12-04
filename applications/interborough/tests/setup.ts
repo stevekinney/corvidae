@@ -30,7 +30,7 @@ import { Window } from 'happy-dom';
 
 import { configureAsyncUtilityDeadline, sveltePlugin } from '@lostgradient/testing';
 
-import { setAnswerUndoMilliseconds } from '../src/lib/answer-undo.ts';
+import { setAnswerUndoMilliseconds } from '~/src/lib/answer-undo.ts';
 
 declare module 'bun:test' {
   interface Matchers<T = unknown> extends TestingLibraryMatchers<
@@ -124,7 +124,10 @@ function stubWebAnimationsApi(happyWindow: Window): void {
 
 function setupHappyDom(): void {
   if (happyDomInstalled) return;
-  const happyWindow = new Window();
+  // Start at the address the `afterEach` below returns to. happy-dom's default `about:blank` has an
+  // origin of `null`, where `history.pushState` throws a `SecurityError`, so a file whose first test
+  // navigates passed only after another file's `afterEach` had set the address, and failed alone.
+  const happyWindow = new Window({ url: 'http://localhost/' });
   const target = globalThis as Global;
 
   for (const key of Object.getOwnPropertyNames(happyWindow)) {
@@ -149,6 +152,35 @@ function setupHappyDom(): void {
 // files race to dynamically import the same module at module-init).
 setupHappyDom();
 
+/** The longest an element's `outerHTML` may be when a failing assertion prints it. */
+const DOM_NODE_FORMAT_LIMIT = 200;
+
+/**
+ * A failing assertion about a DOM node (`expect(element).toBeNull()`, the usual first poll of a
+ * `waitFor`) makes Bun print the node, and printing a happy-dom node walks the whole window it
+ * belongs to: a bare `<div>` produced a 3.9 MB message, and a rendered Svelte view blocked the
+ * process for 39 seconds and grew it by gigabytes before Bun reached the `waitFor` retry. A UI shard
+ * that hit this on a slow runner went silent and took the runner with it (COR-2781). Bun prints an
+ * object through its `nodejs.util.inspect.custom` method when it has one, so every node gets a
+ * short description: the start of its markup, or its type for a node that has none.
+ */
+function describeDomNodesBriefly(): void {
+  const proto = (globalThis as Global & { Node?: { prototype: object } }).Node?.prototype;
+  if (proto === undefined) return;
+  Object.defineProperty(proto, Symbol.for('nodejs.util.inspect.custom'), {
+    configurable: true,
+    value(this: { nodeName?: string; outerHTML?: unknown }): string {
+      const markup =
+        typeof this.outerHTML === 'string' ? this.outerHTML : `<${this.nodeName ?? 'node'}>`;
+      return markup.length > DOM_NODE_FORMAT_LIMIT
+        ? `${markup.slice(0, DOM_NODE_FORMAT_LIMIT)}\u2026 (${markup.length} characters)`
+        : markup;
+    },
+  });
+}
+
+describeDomNodesBriefly();
+
 // KaTeX, which Cinder loads, warns "doesn't work in quirks mode" the first time
 // it loads in a document without a doctype, and a test document has none.
 // Report standards mode so the warning (a console defect) never fires.
@@ -158,6 +190,9 @@ Object.defineProperty(globalThis.document, 'compatMode', {
 });
 
 await plugin(sveltePlugin());
+
+const { installDocumentNavigation } = await import('./document-navigation.test-support.svelte.ts');
+installDocumentNavigation();
 
 let cleanupRegistered = false;
 
@@ -169,6 +204,14 @@ async function registerGlobalCleanup(): Promise<void> {
 }
 
 await registerGlobalCleanup();
+
+// TanStack Query keeps a query that lost its last observer for five minutes, on a timer that holds
+// it and its data. No test run lasts that long, so every query stayed alive to the end and each UI
+// shard grew to gigabytes until the CI runner was lost. Its timers are tracked from here on, and
+// what a test leaves is cleared after Testing Library's cleanup above has unmounted it.
+const { clearQueryTimers, trackQueryTimers } = await import('./query-timers.ts');
+trackQueryTimers();
+afterEach(clearQueryTimers);
 
 // Testing Library's asynchronous utilities wait up to the hang guard, not one second.
 await configureAsyncUtilityDeadline();
@@ -198,7 +241,7 @@ afterEach(() => {
 // The chat pages' session registry is a module-scope singleton too (COR-2293 B2): a chat page a
 // test unmounts with a run still going is retained for a route return, which in a test run would
 // be the next test's page reusing this test's session and its stubs. Each test starts with none.
-const { chatSessions } = await import('../src/routes/chat/chat-session-registry.svelte.ts');
+const { chatSessions } = await import('~/src/routes/chat/chat-session-registry.svelte.ts');
 afterEach(() => {
   chatSessions.dispose();
 });

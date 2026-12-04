@@ -39,57 +39,59 @@ import {
  * @module agent-definitions-operations
  */
 
+import { defineOperation, type OperationFault, type Principal } from '@lostgradient/backchannel';
 import {
-  type BackendDescriptor,
   projectDescriptor,
   type AgentSkillDescriptor,
+  type BackendDescriptor,
 } from '@lostgradient/operative';
-import { defineOperation, type OperationFault, type Principal } from '@lostgradient/backchannel';
 import { z } from 'zod';
 
 import { DROPPED_CODE_AGENT_BEHAVIORS, type AgentDefinitions } from '../../agent-catalog.ts';
-import type { BureauAgents } from '../../bureau-types/tasks.ts';
-import { TOOL_APPROVAL_MODES } from '../../tool-approval.ts';
-import {
-  AGENT_IDENTIFIER_MAX_LENGTH,
-  agentAllowedSkillsSchema,
-  agentChildAgentsSchema,
-  agentDefaultEffortSchema,
-  agentCompactionSchema,
-  agentCostLimitSchema,
-  agentReferencesSchema,
-  agentContributionIdsSchema,
-  agentFileFromSchema,
-  agentGuardrailSelectionsSchema,
-  storedAgentGuardrailSelectionsSchema,
-  agentRetrySchema,
-  agentToolApprovalSchema,
-  agentToolLimitSchema,
-  agentSkillDescriptorSchema,
-  agentStepLimitSchema,
-  AgentFileConflictError,
-  AgentFileError,
-  checkModelsList,
-  type AgentCostLimit,
-  type AgentFileDefinition,
-  type AgentFileDefinitionInput,
-} from '../../agent-file.ts';
 import type {
   AgentCodeDefinition,
   AgentFileDetail,
   AgentListing,
 } from '../../agent-file-catalog.ts';
+import {
+  AGENT_IDENTIFIER_MAX_LENGTH,
+  agentAllowedSkillsSchema,
+  agentChildAgentsSchema,
+  agentCompactionSchema,
+  agentContributionIdsSchema,
+  agentCostLimitSchema,
+  agentDefaultEffortSchema,
+  AgentFileConflictError,
+  AgentFileError,
+  agentFileFromSchema,
+  agentGuardrailSelectionsSchema,
+  agentReferencesSchema,
+  agentRetrySchema,
+  agentSkillDescriptorSchema,
+  agentStepLimitSchema,
+  agentToolApprovalSchema,
+  agentToolLimitSchema,
+  checkModelsList,
+  storedAgentGuardrailSelectionsSchema,
+  type AgentCostLimit,
+  type AgentFileDefinition,
+  type AgentFileDefinitionInput,
+} from '../../agent-file.ts';
 import { auditTrailAgentOwnerId } from '../../audit-trail.ts';
-import { bureauFaultOf } from '../bureau-fault-policy.ts';
+import type { BureauAgents } from '../../bureau-types/tasks.ts';
+import { TOOL_APPROVAL_MODES } from '../../tool-approval.ts';
 import { mayAccessAgents } from '../agent-access.ts';
+import { bureauFaultOf } from '../bureau-fault-policy.ts';
 import type { BureauScope } from '../bureau-scopes.ts';
-import { type BureauOwnershipHost, ownerOfPrincipal } from '../owner-predicate.ts';
+import { ownerOfPrincipal, type BureauOwnershipHost } from '../owner-predicate.ts';
 import {
   agentOverridesOutputSchema,
   auditOverrideWrite,
   overrideVersionView,
 } from './agent-overrides-wire.ts';
 import { summarizeVersion } from './agent-version-summary.ts';
+import type { BureauDryRunHost } from './dry-run-references.ts';
+import { dryRunField, dryRunResult, orDryRun } from './dry-run.ts';
 import {
   DEFAULT_PAGE_LIMIT,
   pageFields,
@@ -97,8 +99,6 @@ import {
   unaryTransports as transports,
   unknownKeyPolicy,
 } from './management-schemas.ts';
-import { dryRunField, dryRunResult, orDryRun } from './dry-run.ts';
-import type { BureauDryRunHost } from './dry-run-references.ts';
 
 /** One entry of the audit trail, as the operations write it. */
 export interface AgentDefinitionAuditEntry {
@@ -150,6 +150,8 @@ export type BureauAgentDefinitionsOperationHost = BureauOwnershipHost & {
       | 'overrides'
       | 'create'
       | 'update'
+      | 'addReference'
+      | 'rename'
       | 'delete'
       | 'duplicate'
       | 'try'
@@ -203,6 +205,8 @@ const agentListingSchema = z.object({
   plugin: z.string().nullable(),
   /** Why an `unavailable` agent cannot run, such as `Plugin Demo is disabled`; `null` in every other state (COR-2009). */
   unavailable: z.object({ code: z.enum(['plugin-disabled']), message: z.string() }).nullable(),
+  /** `hidden` keeps a disabled plugin agent out of Chat's agent picker (COR-2233). */
+  visibility: z.enum(['hidden']).optional(),
 });
 
 const definitionOutputSchema = z.object({
@@ -420,6 +424,19 @@ function definitionOf(input: z.infer<typeof definitionInputSchema>): AgentFileDe
 
 const writeResultSchema = z.object({ id: z.string(), hash: z.string() });
 
+const referenceDocumentInputSchema = z
+  .object({
+    path: z.string().min(1),
+    text: z.string(),
+  })
+  .strict()
+  .describe('One UTF-8 reference document staged beside the agent file.');
+
+const referenceDocumentsInput = z
+  .array(referenceDocumentInputSchema)
+  .optional()
+  .describe('UTF-8 reference documents to publish only if this definition write succeeds.');
+
 /** COR-2231 — a duplicate also names what the copy loses; empty for a copy of a file agent. */
 const duplicateResultSchema = writeResultSchema.extend({
   dropped: z.array(z.enum(DROPPED_CODE_AGENT_BEHAVIORS)),
@@ -461,6 +478,7 @@ function listingView(host: BureauAgentDefinitionsOperationHost, listing: AgentLi
     problem: listing.problem === undefined ? null : problemView(listing.problem),
     plugin: listing.plugin ?? null,
     unavailable: listing.unavailable === undefined ? null : { ...listing.unavailable },
+    ...(listing.visibility === 'hidden' ? { visibility: 'hidden' as const } : {}),
   };
 }
 
@@ -573,7 +591,7 @@ export function requireAccess(
  * definition is code, its A2A opt-in is the allowlist's, and no file is read, written, or
  * removed on its behalf, whether or not a same-named file lies in the directory.
  */
-function requireWritableAgent(
+export function requireWritableAgent(
   host: BureauAgentDefinitionsOperationHost,
   principal: Principal,
   identifier: string,
@@ -776,6 +794,121 @@ const updateInput = z.object({
   definition: definitionInputSchema,
 });
 
+const addReferenceInput = z.object({
+  id: agentIdentifier,
+  expectedHash: hash,
+  name: z.string().min(1).max(255).describe('The file name of the reference document.'),
+  content: z.string().describe('The UTF-8 text of the document, up to 64 KiB.'),
+});
+const addReferenceResultSchema = writeResultSchema.extend({ path: z.string() });
+
+const renameInput = z.object({
+  id: agentIdentifier,
+  to: agentIdentifier,
+  expectedHash: hash,
+  /** The form Save payload, frozen into the durable identifier-change receipt. */
+  definition: definitionInputSchema.optional(),
+  referenceDocuments: referenceDocumentsInput.optional(),
+});
+const renameResultSchema = z.object({
+  from: z.string(),
+  to: z.string(),
+  sourceHash: z.string(),
+  phase: z.enum(['prepared', 'target-published', 'cutover']),
+});
+
+/** Changes a saved identifier and every supported durable reference to it. */
+const agentDefinitionsRenameOperation = defineOperation<
+  typeof renameInput,
+  typeof renameResultSchema,
+  BureauAgentDefinitionsOperationHost
+>({
+  name: 'bureau.agents.definitions.rename',
+  authorize: authorizeWorkspaceOperation('bureau.agents.definitions.rename'),
+  mcpExposable: false,
+  summary: 'Change a saved agent identifier',
+  description:
+    'Changes a saved file agent identifier if it still has expectedHash. Supplying definition saves those staged edits and reference documents in the same durable operation. Schedules, workflow agent references and agent-scoped hooks move to the new identifier from the caller perspective; retained schedule chats keep their existing chat. Code and plugin agents cannot be changed this way.',
+  destructive: true,
+  tags: ['Agents'],
+  inputSchema: renameInput,
+  outputSchema: renameResultSchema,
+  producibleFaults: [
+    'InvalidParams',
+    'NotFound',
+    'StaleRevision',
+    'Conflict',
+    'Unprocessable',
+    'UnsupportedCapability',
+  ],
+  access: { kind: 'authenticated' },
+  discoverable: true,
+  transports,
+  unknownKeyPolicy,
+  invoke: async ({ input, host, principal }) => {
+    const definitions = requireWritableAgent(host, principal, input.id);
+    try {
+      const result = await definitions.agents.rename(input.id, input.to, {
+        expectedHash: input.expectedHash,
+        ...(input.definition === undefined ? {} : { definition: definitionOf(input.definition) }),
+        ...(input.referenceDocuments === undefined
+          ? {}
+          : { referenceDocuments: input.referenceDocuments }),
+      });
+      const { from, to, sourceHash, phase } = result;
+      if (phase !== 'cutover') {
+        throw new Error('The saved agent identifier change did not complete.');
+      }
+      return { from, to, sourceHash, phase };
+    } catch (error) {
+      return faultOf(
+        bureauFaultOf(error, {
+          forms: { UNSUPPORTED_CAPABILITY: 'unsupported-capability' },
+          capability: 'saved-agent-rename',
+        }),
+        input.id,
+        input.expectedHash,
+      );
+    }
+  },
+});
+
+/** Adds one new UTF-8 text reference document beside an editable saved agent. */
+const agentDefinitionsAddReferenceOperation = defineOperation<
+  typeof addReferenceInput,
+  typeof addReferenceResultSchema,
+  BureauAgentDefinitionsOperationHost
+>({
+  name: 'bureau.agents.definitions.addreference',
+  authorize: authorizeWorkspaceOperation('bureau.agents.definitions.addreference'),
+  mcpExposable: false,
+  summary: 'Add an agent reference document',
+  description:
+    'Adds a UTF-8 text document up to 64 KiB beside an editable saved agent and records its reserved path in that agent’s definition. PDF files and a document with a name already used by that agent are refused. The caller sends the hash it read; a changed agent file is answered StaleRevision and is not replaced. Requires bureau.agents:write unless the caller owns the deployment’s agents.',
+  destructive: true,
+  tags: ['Agents'],
+  inputSchema: addReferenceInput,
+  outputSchema: addReferenceResultSchema,
+  producibleFaults: ['InvalidParams', 'NotFound', 'StaleRevision', 'Conflict', 'Unprocessable'],
+  access: { kind: 'authenticated' },
+  discoverable: true,
+  transports,
+  unknownKeyPolicy,
+  invoke: async ({ input, host, principal }) => {
+    const definitions = requireWritableAgent(host, principal, input.id);
+    try {
+      const result = await definitions.agents.addReference(input.id, input.name, input.content, {
+        expectedHash: input.expectedHash,
+        savedBy: ownerOfPrincipal(principal),
+      });
+      await audit(host, principal, 'agent.updated', result, input.expectedHash);
+      return result;
+    } catch (error) {
+      return faultOf(error, input.id, input.expectedHash);
+    }
+  },
+});
+
 export const agentDefinitionsUpdateOperation = defineOperation<
   typeof updateInput,
   typeof writeResultSchema,
@@ -971,7 +1104,7 @@ export const agentDefinitionsListOperation = defineOperation<
   mcpExposable: false,
   summary: 'List agent definitions',
   description:
-    'Lists every agent: the code-defined ones in definition order, then the code agents of disabled plugins as `unavailable` (each with its `plugin` and the `unavailable` reason, such as `Plugin Demo is disabled`), then the agent files by identifier, `ready` and `invalid` alike. Each file shows its `hash`, `state`, and `definitionRevision`. Pages with `limit` (1 to 100, default 50) and `offset`; `nextOffset` is `null` on the last page. A caller who does not own the deployment’s agents and lacks `bureau.agents:read` gets an empty page.',
+    'Lists every agent: the code-defined ones in definition order, then the code agents of disabled plugins as `unavailable` (each with its `plugin` and the `unavailable` reason, such as `Plugin Demo is disabled`), then the agent files by identifier, `ready` and `invalid` alike. A plugin agent whose `visibility` is `hidden` keeps that marker even while unavailable, so Chat does not offer it. Each file shows its `hash`, `state`, and `definitionRevision`. Pages with `limit` (1 to 100, default 50) and `offset`; `nextOffset` is `null` on the last page. A caller who does not own the deployment’s agents and lacks `bureau.agents:read` gets an empty page.',
   destructive: false,
   tags: ['Agents'],
   inputSchema: listInput,
@@ -1230,6 +1363,7 @@ const modelSchema = z.object({
   endpoint: z.string(),
   model: z.string(),
   aliases: z.array(z.object({ alias: z.string(), resolvesTo: z.string() })),
+  modelClass: z.string().optional(),
   lifecycle: z.enum(['preview', 'stable', 'deprecated', 'retired']),
   modalities: z.record(z.string(), modalitySupportSchema),
   mimeFamilies: z.array(z.string()),
@@ -1431,6 +1565,8 @@ export const agentsTryOperation = defineOperation<
 export const bureauAgentDefinitionsOperations = [
   agentDefinitionsCreateOperation,
   agentDefinitionsUpdateOperation,
+  agentDefinitionsAddReferenceOperation,
+  agentDefinitionsRenameOperation,
   agentDefinitionsDeleteOperation,
   agentDefinitionsDuplicateOperation,
   agentDefinitionsGetOperation,

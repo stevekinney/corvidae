@@ -456,14 +456,14 @@ describe('Text truncate="end"', () => {
     );
   });
 
-  test('renders the whole text on one cut line, focusable, with no native title', () => {
+  test('renders the whole text on one cut line, focusable, with no native title', async () => {
     const { container } = render(Text, { as: 'span', truncate: 'end', text: longName });
     const root = container.querySelector('.cinder-text');
     expect(root?.tagName).toBe('SPAN');
     expect(root?.getAttribute('data-cinder-truncate')).toBe('end');
     expect(root?.textContent).toBe(longName);
     expect(root?.hasAttribute('title')).toBe(false);
-    expect(root?.getAttribute('tabindex')).toBe('0');
+    await waitFor(() => expect(root?.getAttribute('tabindex')).toBe('0'));
   });
 
   test('opens the whole text in a tooltip on keyboard focus, or the title the caller set', async () => {

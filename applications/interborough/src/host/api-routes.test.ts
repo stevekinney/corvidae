@@ -7,7 +7,7 @@
 import { BureauError, WorkflowInputInvalidError } from '@lostgradient/bureau';
 import { afterEach, describe, expect, test } from 'bun:test';
 
-import { API_SCOPES, type ApiScope } from '../lib/api-scopes.ts';
+import { API_SCOPES, type ApiScope } from '~/src/lib/api-scopes.ts';
 import {
   apiRoutes,
   localApiPrincipal,

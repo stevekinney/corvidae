@@ -3,6 +3,7 @@
   import type { HttpClient } from '@lostgradient/weft';
 
   import type { QueryClient } from '@tanstack/svelte-query';
+  import type { AuthorizationScope } from '~/src/lib/scopes.svelte.ts';
 
   import ScheduleLastFire from './schedule-last-fire.svelte';
   import SchedulesTestHarness from './schedules-test-harness.test-harness.svelte';
@@ -13,6 +14,8 @@
     lastFireAt: number | undefined;
     phone?: boolean;
     summary?: boolean;
+    waitingRunIds?: ReadonlySet<string> | undefined;
+    scopes?: readonly AuthorizationScope[] | undefined;
     onQueryClient?: ((queryClient: QueryClient) => void) | undefined;
   }
 
@@ -22,12 +25,14 @@
     lastFireAt,
     phone = false,
     summary = false,
+    waitingRunIds,
+    scopes,
     onQueryClient,
   }: Props = $props();
 </script>
 
-<SchedulesTestHarness {client} {onQueryClient}>
+<SchedulesTestHarness {client} {onQueryClient} {scopes}>
   {#snippet children()}
-    <ScheduleLastFire {scheduleId} {lastFireAt} {phone} {summary} />
+    <ScheduleLastFire {scheduleId} {lastFireAt} {phone} {summary} {waitingRunIds} />
   {/snippet}
 </SchedulesTestHarness>

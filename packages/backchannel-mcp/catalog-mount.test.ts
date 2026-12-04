@@ -2,6 +2,7 @@ import { defineOperation, principalFromApiKey } from '@lostgradient/backchannel'
 import { mountCatalog } from '@lostgradient/backchannel-mcp/velveteen';
 import { externalOAuth, hostedOAuth, OAuthStore } from '@lostgradient/mcp/oauth';
 import { MemoryStorage } from '@lostgradient/storage';
+import { rejectionOf } from '@lostgradient/testing/promise-outcome';
 import { createApplication } from '@lostgradient/velveteen/server';
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 import { expect, test } from 'bun:test';
@@ -669,6 +670,556 @@ test('serves an external authority through public and internal requests', async 
       expect(renames).toBe(1);
       await editor.close();
     }
+  } finally {
+    await app.dispose();
+  }
+});
+
+const rootModePrincipal = principalFromApiKey({
+  subject: 'user',
+  scopes: ['equipment:read'],
+});
+const rootModeLookup = defineOperation({
+  name: 'equipment.lookup',
+  summary: 'Lookup',
+  destructive: false,
+  mcpExposable: true,
+  inputSchema: z.object({}),
+  outputSchema: z.object({ name: z.string() }),
+  access: { kind: 'scoped', scopes: { kind: 'allOf', scopes: ['equipment:read'] } },
+  transports: { http: false, jsonRpcHttp: true, jsonRpcWebSocket: false, jsonRpcStdio: false },
+  unknownKeyPolicy: { http: 'reject', jsonRpc: 'reject' },
+  invoke: async () => ({ name: 'Camera' }),
+});
+const rootModeApplication = async (
+  mcpPath: string | undefined,
+  authorization: Parameters<typeof mountCatalog>[0]['mcp']['authorization'] = externalOAuth({
+    issuer: 'https://login.example',
+    verifyAccessToken: async (token: string) => ({
+      issuer: 'https://login.example',
+      audience:
+        token === 'default'
+          ? 'https://equipment.example/app/api/mcp'
+          : 'https://equipment.example/mcp',
+      expiresAt: Date.now() + 60000,
+      subject: 'user',
+      scopes: ['equipment:read'],
+    }),
+    resolvePrincipal: async () => ({
+      principal: rootModePrincipal,
+      delegableScopes: ['equipment:read'],
+    }),
+  }),
+) => {
+  const routing = { version: 1, nodes: [], routes: [] };
+  return createApplication({
+    generation: {
+      directory: '.',
+      manifest: {
+        version: 1,
+        basePath: '/app',
+        routing,
+        client: { file: '', url: '', stylesheets: [], nodes: {} },
+        server: { file: '', nodes: {} },
+        routes: {},
+        assets: [],
+        outputs: [],
+      },
+    } as never,
+    registry: {
+      manifest: routing,
+      nodes: [],
+      Root: {},
+      render: () => ({ body: '', head: '' }),
+    } as never,
+    mounts: mountCatalog({
+      basePath: '/api',
+      publicOrigin: 'https://equipment.example',
+      operations: [rootModeLookup],
+      host: {},
+      authenticateApi: async () => ({ method: 'api-key', principal: rootModePrincipal }),
+      mcp: {
+        serverInfo: { name: 'equipment', version: '1' },
+        authorization,
+        ...(mcpPath === undefined ? {} : { path: mcpPath }),
+      },
+    }),
+  });
+};
+
+test('connects a Streamable HTTP client to the root MCP path with a matching audience', async () => {
+  const app = await rootModeApplication('/mcp');
+  try {
+    const transport = new StreamableHTTPClientTransport(new URL('https://equipment.example/mcp'), {
+      fetch: (url, init) => {
+        const incoming = new Request(url, init);
+        const headers = new Headers(incoming.headers);
+        headers.set('authorization', 'Bearer root');
+        return app.fetch(
+          new Request(incoming.url, {
+            method: incoming.method,
+            headers,
+            body: incoming.body,
+            signal: incoming.signal,
+            duplex: 'half',
+          } as RequestInit),
+        );
+      },
+    });
+    const client = new Client({ name: 'test', version: '1' });
+    await client.connect(transport);
+    const listing = await client.listTools();
+    expect(listing.tools.map((tool) => tool.name)).toEqual(['equipment.lookup']);
+    expect(
+      await client
+        .callTool({ name: 'equipment.lookup', arguments: {} })
+        .then((result) => result.structuredContent),
+    ).toEqual({ name: 'Camera' });
+    await client.close();
+  } finally {
+    await app.dispose();
+  }
+});
+
+test('challenges an unauthenticated root MCP request with the root metadata', async () => {
+  const app = await rootModeApplication('/mcp');
+  try {
+    const response = await app.fetch(
+      new Request('https://equipment.example/mcp', { method: 'POST' }),
+    );
+    expect(response.status).toBe(401);
+    expect(response.headers.get('www-authenticate')).toContain(
+      'resource_metadata="https://equipment.example/.well-known/oauth-protected-resource/mcp"',
+    );
+  } finally {
+    await app.dispose();
+  }
+});
+
+test('refuses a grant for the default audience at the root MCP path', async () => {
+  const app = await rootModeApplication('/mcp');
+  try {
+    const response = await app.fetch(
+      new Request('https://equipment.example/mcp', {
+        method: 'POST',
+        headers: {
+          authorization: 'Bearer default',
+          'content-type': 'application/json',
+        },
+        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' }),
+      }),
+    );
+    expect(response.status).toBe(401);
+  } finally {
+    await app.dispose();
+  }
+});
+
+test('keeps the JSON-RPC route working when MCP is served at the root', async () => {
+  const app = await rootModeApplication('/mcp');
+  try {
+    const response = await app.fetch(
+      new Request('https://equipment.example/app/api/jsonrpc', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'equipment.lookup', params: {} }),
+      }),
+    );
+    expect(await response.json().then((result) => result.result)).toEqual({ name: 'Camera' });
+  } finally {
+    await app.dispose();
+  }
+});
+
+test('keeps a catalog route that shares the root MCP path working under the mount', async () => {
+  // A prefix-stripped `/app/api/jsonrpc` reaches the mount as `/jsonrpc` with `root: false`, so a
+  // root path of `/jsonrpc` must not shadow the catalog's own JSON-RPC route.
+  const app = await rootModeApplication('/jsonrpc');
+  try {
+    const response = await app.fetch(
+      new Request('https://equipment.example/app/api/jsonrpc', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'equipment.lookup', params: {} }),
+      }),
+    );
+    expect(response.status).toBe(200);
+    expect(await response.json().then((result) => result.result)).toEqual({ name: 'Camera' });
+    const resource = await app.fetch(
+      new Request('https://equipment.example/jsonrpc', { method: 'POST' }),
+    );
+    expect(resource.status).toBe(401);
+  } finally {
+    await app.dispose();
+  }
+});
+
+test('serves the default MCP resource through createApplication when no path is given', async () => {
+  const app = await rootModeApplication(undefined);
+  try {
+    const metadata = await app
+      .fetch(
+        new Request('https://equipment.example/.well-known/oauth-protected-resource/app/api/mcp'),
+      )
+      .then((result) => result.json());
+    expect(metadata.resource).toBe('https://equipment.example/app/api/mcp');
+    const response = await app.fetch(
+      new Request('https://equipment.example/app/api/mcp', { method: 'POST' }),
+    );
+    expect(response.status).toBe(401);
+    expect(response.headers.get('www-authenticate')).toContain(
+      'resource_metadata="https://equipment.example/.well-known/oauth-protected-resource/app/api/mcp"',
+    );
+  } finally {
+    await app.dispose();
+  }
+});
+
+test('answers 404 at the default MCP path in root mode', async () => {
+  const app = await rootModeApplication('/mcp');
+  try {
+    for (const method of ['POST', 'GET'])
+      expect(
+        await app
+          .fetch(
+            new Request('https://equipment.example/app/api/mcp', {
+              method,
+              headers: { authorization: 'Bearer default' },
+            }),
+          )
+          .then((result) => result.status),
+      ).toBe(404);
+    expect(
+      await app
+        .fetch(
+          new Request('https://equipment.example/.well-known/oauth-protected-resource/app/api/mcp'),
+        )
+        .then((result) => result.status),
+    ).toBe(404);
+  } finally {
+    await app.dispose();
+  }
+});
+
+test.each(['/_remote', '/_assets'])(
+  'refuses the protected MCP path %s at start-up',
+  async (path) => {
+    expect(String(await rejectionOf(rootModeApplication(`/app${path}`)))).toContain(
+      'Protected mount path',
+    );
+  },
+);
+
+test('refuses an MCP path that overlaps the hosted issuer at start-up', async () => {
+  const failure = await rejectionOf(
+    rootModeApplication('/oauth/register', {
+      issuer: 'https://equipment.example',
+      verifyAccessToken: async () => null,
+      resolvePrincipal: async () => null,
+      handle: async () => new Response(),
+    }),
+  );
+  expect(String(failure)).toContain('Overlapping mount');
+});
+
+test('declares an application-enforced scope and checks it through the captured verifier', async () => {
+  using storage = new MemoryStorage();
+  let invocations = 0;
+  const principal = principalFromApiKey({
+    subject: 'user',
+    scopes: ['equipment:read', 'events:receive'],
+  });
+  const read = defineOperation({
+    name: 'equipment.lookup',
+    summary: 'Lookup',
+    destructive: false,
+    mcpExposable: true,
+    inputSchema: z.object({}),
+    outputSchema: z.object({ name: z.string() }),
+    access: { kind: 'scoped', scopes: { kind: 'allOf', scopes: ['equipment:read'] } },
+    transports: { http: false, jsonRpcHttp: true, jsonRpcWebSocket: false, jsonRpcStdio: false },
+    unknownKeyPolicy: { http: 'reject', jsonRpc: 'reject' },
+    invoke: async () => {
+      invocations++;
+      return { name: 'Camera' };
+    },
+  });
+  const authorization = hostedOAuth({
+    stores: new OAuthStore(storage),
+    defaultScopes: ['equipment:read'],
+    scopeDescriptions: { 'equipment:read': 'Read equipment' },
+    identity: {
+      session: async () => ({ subject: 'user', tenant: 'team', binding: 'session' }),
+      signIn: async () => new Response(null, { status: 401 }),
+      principalForGrant: async () => ({
+        principal,
+        delegableScopes: ['equipment:read', 'events:receive'],
+      }),
+    },
+  });
+  const routing = {
+    version: 1,
+    nodes: [
+      { id: '/', directory: '', parentId: null, params: [], page: { component: 'page.svelte' } },
+    ],
+    routes: [
+      {
+        id: '/',
+        pattern: '^/$',
+        params: [],
+        node: 0,
+        leaf: 0,
+        ancestors: [0],
+        layouts: [],
+        errors: [null],
+      },
+    ],
+  };
+  const catalog = mountCatalog({
+    basePath: '/api',
+    publicOrigin: 'https://equipment.example',
+    operations: [read],
+    host: {},
+    authenticateApi: async () => new Response(null, { status: 401 }),
+    mcp: {
+      serverInfo: { name: 'equipment', version: '1' },
+      authorization,
+      additionalScopes: { 'events:receive': 'Receive events' },
+    },
+  })['/api'];
+  let verifyAccessToken: ReturnType<typeof catalog.start>['verifyAccessToken'] | undefined;
+  const app = await createApplication({
+    generation: {
+      directory: '.',
+      manifest: {
+        version: 1,
+        basePath: '/app',
+        routing,
+        client: { file: '', url: '', stylesheets: [], nodes: {} },
+        server: { file: '', nodes: {} },
+        routes: {},
+        assets: [],
+        outputs: [],
+      },
+    } as never,
+    registry: {
+      manifest: routing,
+      nodes: [{ page: async () => ({ default: {} }) }],
+      Root: {},
+      render: () => ({ body: 'equipment page', head: '' }),
+    } as never,
+    mounts: {
+      '/api': {
+        rootPaths: catalog.rootPaths,
+        machineFormPaths: catalog.machineFormPaths,
+        start(base) {
+          const service = catalog.start(base);
+          verifyAccessToken = service.verifyAccessToken;
+          return service;
+        },
+      },
+    },
+  });
+  const request = (path: string, init?: RequestInit) =>
+    app.fetch(new Request(`https://equipment.example${path}`, init));
+  try {
+    const metadata = await request('/.well-known/oauth-protected-resource/app/api/mcp').then(
+      (result) => result.json(),
+    );
+    expect(metadata.scopes_supported).toEqual(['equipment:read', 'events:receive']);
+    const server = await request('/.well-known/oauth-authorization-server').then((result) =>
+      result.json(),
+    );
+    expect(server.scopes_supported).toEqual(['equipment:read', 'events:receive']);
+    const client = await request('/oauth/register', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        client_name: 'Test client',
+        redirect_uris: ['https://client.example/callback'],
+        token_endpoint_auth_method: 'none',
+      }),
+    }).then((result) => result.json());
+    const verifier = 'a'.repeat(43);
+    const query = new URLSearchParams({
+      client_id: client.client_id,
+      redirect_uri: 'https://client.example/callback',
+      response_type: 'code',
+      code_challenge: createHash('sha256').update(verifier).digest('base64url'),
+      code_challenge_method: 'S256',
+      resource: metadata.resource,
+      scope: 'events:receive',
+    });
+    const html = await request(`/oauth/authorize?${query}`).then((result) => result.text());
+    expect(html).toContain('Receive events');
+    const approved = await request('/oauth/authorize', {
+      method: 'POST',
+      headers: {
+        origin: 'https://equipment.example',
+        'content-type': 'application/x-www-form-urlencoded',
+      },
+      body: new URLSearchParams({
+        transaction: /name="transaction" value="([^"]+)"/.exec(html)![1],
+        csrf: /name="csrf" value="([^"]+)"/.exec(html)![1],
+        client_id: client.client_id,
+        decision: 'approve',
+      }),
+    });
+    const issued = await request('/oauth/token', {
+      method: 'POST',
+      headers: { 'content-type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({
+        grant_type: 'authorization_code',
+        client_id: client.client_id,
+        code: new URL(approved.headers.get('location')!).searchParams.get('code')!,
+        redirect_uri: 'https://client.example/callback',
+        code_verifier: verifier,
+        resource: metadata.resource,
+      }),
+    }).then((result) => result.json());
+    expect(issued.scope).toBe('events:receive');
+    const call = await request('/app/api/mcp', {
+      method: 'POST',
+      headers: {
+        authorization: `Bearer ${issued.access_token}`,
+        'content-type': 'application/json',
+        accept: 'application/json, text/event-stream',
+      },
+      body: JSON.stringify({
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'tools/call',
+        params: { name: 'equipment.lookup', arguments: {} },
+      }),
+    });
+    const refusal = await call.text();
+    expect(refusal).toContain('"isError":true');
+    expect(refusal).toContain('insufficient_scope');
+    expect(invocations).toBe(0);
+    const verified = await verifyAccessToken!(issued.access_token);
+    expect(verified?.scopes).toEqual(['events:receive']);
+  } finally {
+    await app.dispose();
+  }
+});
+
+test('signs a command-line client in with the device grant', async () => {
+  using storage = new MemoryStorage();
+  const principal = principalFromApiKey({ subject: 'user', scopes: ['events:receive'] });
+  const deviceGrant = 'urn:ietf:params:oauth:grant-type:device_code';
+  const authorization = hostedOAuth({
+    stores: new OAuthStore(storage),
+    defaultScopes: ['events:receive'],
+    scopeDescriptions: {},
+    deviceAuthorization: {
+      verificationUri: 'https://equipment.example/app/device',
+      permittedScopes: ['events:receive'],
+    },
+    identity: {
+      session: async () => ({ subject: 'user', tenant: 'team', binding: 'session' }),
+      signIn: async () => new Response(null, { status: 401 }),
+      principalForGrant: async () => ({ principal, delegableScopes: ['events:receive'] }),
+    },
+  });
+  const routing = {
+    version: 1,
+    nodes: [
+      { id: '/', directory: '', parentId: null, params: [], page: { component: 'page.svelte' } },
+    ],
+    routes: [
+      {
+        id: '/',
+        pattern: '^/$',
+        params: [],
+        node: 0,
+        leaf: 0,
+        ancestors: [0],
+        layouts: [],
+        errors: [null],
+      },
+    ],
+  };
+  const catalog = mountCatalog({
+    basePath: '/api',
+    publicOrigin: 'https://equipment.example',
+    operations: [],
+    host: {},
+    authenticateApi: async () => new Response(null, { status: 401 }),
+    mcp: {
+      serverInfo: { name: 'equipment', version: '1' },
+      authorization,
+      additionalScopes: { 'events:receive': 'Receive events' },
+    },
+  })['/api'];
+  let captured: ReturnType<typeof catalog.start> | undefined;
+  const app = await createApplication({
+    generation: {
+      directory: '.',
+      manifest: {
+        version: 1,
+        basePath: '/app',
+        routing,
+        client: { file: '', url: '', stylesheets: [], nodes: {} },
+        server: { file: '', nodes: {} },
+        routes: {},
+        assets: [],
+        outputs: [],
+      },
+    } as never,
+    registry: {
+      manifest: routing,
+      nodes: [{ page: async () => ({ default: {} }) }],
+      Root: {},
+      render: () => ({ body: 'equipment page', head: '' }),
+    } as never,
+    mounts: {
+      '/api': {
+        rootPaths: catalog.rootPaths,
+        machineFormPaths: catalog.machineFormPaths,
+        start(base) {
+          captured = catalog.start(base);
+          return captured;
+        },
+      },
+    },
+  });
+  const request = (path: string, init?: RequestInit) =>
+    app.fetch(new Request(`https://equipment.example${path}`, init));
+  // A command-line client sends no `Origin` header.
+  const form = (path: string, fields: Record<string, string>) =>
+    request(path, {
+      method: 'POST',
+      headers: { 'content-type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams(fields),
+    });
+  try {
+    const registration = await request('/oauth/register', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        client_name: 'Channel shim',
+        grant_types: [deviceGrant, 'refresh_token'],
+        token_endpoint_auth_method: 'none',
+      }),
+    });
+    expect(registration.status).toBe(201);
+    const client = await registration.json();
+    const issued = await form('/oauth/device_authorization', { client_id: client.client_id });
+    expect(issued.status).toBe(200);
+    const code = await issued.json();
+    expect(
+      await captured!.approveDeviceCode!(code.user_code, { subject: 'user', tenant: 'team' }),
+    ).toBe('approved');
+    const token = await form('/oauth/token', {
+      grant_type: deviceGrant,
+      client_id: client.client_id,
+      device_code: code.device_code,
+    });
+    expect(token.status).toBe(200);
+    const credentials = await token.json();
+    expect(credentials.scope).toBe('events:receive');
+    const verified = await captured!.verifyAccessToken(credentials.access_token);
+    expect(verified?.scopes).toEqual(['events:receive']);
   } finally {
     await app.dispose();
   }

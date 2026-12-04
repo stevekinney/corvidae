@@ -24,6 +24,7 @@
     "zod": "catalog:"
   },
   "devDependencies": {
+    "@lostgradient/workerd-testing": "workspace:*",
     "@anthropic-ai/sdk": "catalog:",
     "@google/genai": "catalog:",
     "@types/bun": "catalog:",

@@ -15,7 +15,7 @@ import type {
   ToolSourceStanding,
   ToolSourceTool,
   ToolSourceToolSettings,
-} from '../../lib/host-tool-sources.ts';
+} from '~/src/lib/host-tool-sources.ts';
 
 /** One request the stand-in answered. */
 export type SourceRequest = { method: string; path: string; body: unknown };

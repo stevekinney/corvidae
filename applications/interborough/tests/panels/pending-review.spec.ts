@@ -8,13 +8,14 @@ import { pendingReview } from '@lostgradient/plugin-inspectors';
 import type { McpUiHostContext, McpUiResourceCsp } from '@modelcontextprotocol/ext-apps/app-bridge';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import {
   designReviewCaptureDirectory,
   designReviewColorScheme,
-} from '../../scripts/environment-configuration.ts';
-import { buildPanelPage } from '../../src/host/panel-build.ts';
-import { MCP_APP_UI_META } from '../../src/host/panel-mounts.ts';
-import { startSignedInRefundFixture } from '../../src/host/server-integration/signed-in-refund.test-support.ts';
+} from '~/scripts/environment-configuration.ts';
+import { buildPanelPage } from '~/src/host/panel-build.ts';
+import { MCP_APP_UI_META } from '~/src/host/panel-mounts.ts';
+import { startSignedInRefundFixture } from '~/src/host/server-integration/signed-in-refund.test-support.ts';
 import { deleteChats, newThreadId, runToEnd } from '../e2e/chat-support.ts';
 import { captureForDesignReview, nextFrame } from '../e2e/design-review-capture.ts';
 import { E2E_BASE_URL } from '../e2e/e2e-constants.ts';
@@ -178,7 +179,7 @@ async function captureRefundState(page: Page, state: string, ready: () => Promis
       { width: 768, height: 900 },
       { width: 375, height: 812 },
     ]) {
-      await page.setViewportSize(size);
+      await resizeAndSettle(page, size);
       await captureForDesignReview(page, {
         route: '/reviews',
         state,
@@ -187,7 +188,7 @@ async function captureRefundState(page: Page, state: string, ready: () => Promis
       });
     }
   } finally {
-    await page.setViewportSize(viewport);
+    await resizeAndSettle(page, viewport);
   }
 }
 
@@ -322,7 +323,7 @@ test.describe('the pending-review MCP App', () => {
       const viewport = page.viewportSize();
       if (!viewport) throw new Error('A fixed viewport is required');
       try {
-        await page.setViewportSize({ width: 1920, height: 1080 });
+        await resizeAndSettle(page, { width: 1920, height: 1080 });
         const layout = page.locator('.ib-reviews__frame .cinder-list-detail');
         await expect(layout).toHaveAttribute('data-cinder-layout', 'split');
         const { frame } = await readBoxes(page, { frame: layout });
@@ -331,13 +332,13 @@ test.describe('the pending-review MCP App', () => {
           { width: 320, height: 640 },
           { width: 375, height: 812 },
         ]) {
-          await page.setViewportSize(size);
+          await resizeAndSettle(page, size);
           await expect(layout).toHaveAttribute('data-cinder-layout', 'stacked');
           await expect(detail).toBeVisible();
           await expect(detail).toContainText('Refund pending');
         }
       } finally {
-        await page.setViewportSize(viewport);
+        await resizeAndSettle(page, viewport);
       }
       await captureRefundState(page, 'approved refund pending', async () => {
         await expect(detail).toContainText('Refund pending');

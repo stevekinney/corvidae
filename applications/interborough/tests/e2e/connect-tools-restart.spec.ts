@@ -14,7 +14,8 @@
  */
 import type { APIRequestContext, Page } from '@playwright/test';
 
-import { CAPABILITIES_COPY } from '../../src/app/copy/capabilities.ts';
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
+import { CAPABILITIES_COPY } from '~/src/application/copy/capabilities.ts';
 import type { ConnectOrigins } from './connect-host.ts';
 import { E2E_BARRIER_URL, E2E_CONNECT_TOKEN, E2E_CONNECT_URL } from './e2e-constants.ts';
 import { expect, test } from './fixtures.ts';
@@ -80,7 +81,7 @@ async function bearer(page: Page, token: string): Promise<void> {
 }
 
 test('starts empty, and offers to connect a source', async ({ page, checkA11y }) => {
-  await page.setViewportSize({ width: 1280, height: 900 });
+  await resizeAndSettle(page, { width: 1280, height: 900 });
   await page.goto(SOURCES);
 
   await expect(page.getByText(copy.empty.title)).toBeVisible();
@@ -94,7 +95,7 @@ for (const width of [375, 1280] as const) {
     page,
     checkA11y,
   }) => {
-    await page.setViewportSize({ width, height: 800 });
+    await resizeAndSettle(page, { width, height: 800 });
     await openPage(page);
     // A page, not a dialog, under the breadcrumb "Capabilities › Connect tools" (rows 33a, 33b).
     await expect(page.getByRole('dialog')).toHaveCount(0);
@@ -123,7 +124,7 @@ test('says why a test failed, with no token and no address in the words', async 
   request,
 }) => {
   const origins = await originsOf(request);
-  await page.setViewportSize({ width: 1280, height: 900 });
+  await resizeAndSettle(page, { width: 1280, height: 900 });
   await openPage(page);
 
   // An address nothing listens on.
@@ -151,7 +152,7 @@ test('tests a server with its token, and lists the tools it offers before anythi
   request,
 }) => {
   const origins = await originsOf(request);
-  await page.setViewportSize({ width: 1280, height: 900 });
+  await resizeAndSettle(page, { width: 1280, height: 900 });
   await openPage(page);
   await fillMcp(page, 'notes', `${origins.bearerMcp}/`);
   await bearer(page, E2E_CONNECT_TOKEN);
@@ -172,7 +173,7 @@ test('connects an MCP server and an OpenAPI service, whose tools are listed at o
   request,
 }) => {
   const origins = await originsOf(request);
-  await page.setViewportSize({ width: 1280, height: 900 });
+  await resizeAndSettle(page, { width: 1280, height: 900 });
   await openPage(page);
   await fillMcp(page, 'notes', `${origins.bearerMcp}/`);
   await bearer(page, E2E_CONNECT_TOKEN);
@@ -220,7 +221,7 @@ test('connects an MCP server and an OpenAPI service, whose tools are listed at o
 
 test('connects an MCP server behind OAuth, and signing in completes', async ({ page, request }) => {
   const origins = await originsOf(request);
-  await page.setViewportSize({ width: 1280, height: 900 });
+  await resizeAndSettle(page, { width: 1280, height: 900 });
   await openPage(page);
   await fillMcp(page, 'ledger', `${origins.oauthMcp}/`);
   await form(page).getByRole('radio', { name: copy.connect.authentication.oauth }).check();
@@ -292,7 +293,7 @@ test('restarts the host, and the tools of every source it loaded are in Capabili
     pattern: new RegExp(`^console error: Failed to load resource: net::ERR_${connection}`),
     reason: 'Chromium logs each request that died while the host was stopped',
   });
-  await page.setViewportSize({ width: 1280, height: 900 });
+  await resizeAndSettle(page, { width: 1280, height: 900 });
   await page.goto(SOURCES);
   // The three sources are running, so nothing is saved and waiting, and the page offers no restart.
   await expect(page.getByTestId('sources-restart')).toHaveCount(0);

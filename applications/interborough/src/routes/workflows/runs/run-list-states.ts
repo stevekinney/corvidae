@@ -3,12 +3,12 @@
  * of a list the filters leave empty, and what a list that could not be read tells the person. Plain
  * functions (no rune, no component), so the page, its tests and the browser specs read one source.
  */
-import { HttpClientError } from '@lostgradient/weft';
+import { HttpClientError } from '@lostgradient/weft/client';
 
-import { RUN_ATTENTION_COPY } from '../../../app/copy/run-attention.ts';
-import { TASK_COPY } from '../../../app/copy/tasks.ts';
-import { faultAdvisingRetry, isNetworkFailure } from '../../../lib/faults.ts';
-import { workflowTypeName } from '../../../lib/workflow-type-name.ts';
+import { RUN_ATTENTION_COPY } from '~/src/application/copy/run-attention.ts';
+import { TASK_COPY } from '~/src/application/copy/tasks.ts';
+import { faultAdvisingRetry, isNetworkFailure } from '~/src/lib/faults.ts';
+import { workflowTypeName } from '~/src/lib/workflow-type-name.ts';
 import type { RunFilter } from './run-rows.ts';
 import { STARTED_BY_LABELS, type StartedBy } from './started-by.ts';
 

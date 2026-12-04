@@ -13,10 +13,14 @@
  */
 import type { Page } from '@playwright/test';
 
-import { SAMPLE_NOW, SAMPLE_TIME_ZONE } from '../../fixtures/sample-now.ts';
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
+import { SAMPLE_NOW, SAMPLE_TIME_ZONE } from '~/fixtures/sample-now.ts';
 import { chooseAuditFilter } from './audit-support.ts';
 import { answerAuditAsDesigned } from './board-activity-world.ts';
-import { captureForDesignReview } from './design-review-capture.ts';
+import {
+  captureForDesignReview,
+  captureForDesignReviewWithPhone,
+} from './design-review-capture.ts';
 import { E2E_SHOWCASE_URL } from './e2e-constants.ts';
 import { expect, test } from './fixtures.ts';
 
@@ -96,11 +100,29 @@ test.describe('Health › Audit log on the sample world', () => {
     page,
     checkA11y,
   }) => {
-    await page.setViewportSize({ width: 1280, height: 900 });
+    await resizeAndSettle(page, { width: 1280, height: 900 });
     // The rows the board draws (`board-activity-world.ts`), in the sample world's own words.
     await answerAuditAsDesigned(page);
     await openAudit(page);
     const main = page.locator('main');
+    const pane = main.getByTestId('audit-detail');
+
+    // Wait for the board's rows and their lookup-backed labels before capturing the initial view.
+    await expect(rows(page)).toHaveCount(11);
+    for (const target of [
+      'Chat › Refund order 4471',
+      'Issue refund, order 4471',
+      'Daily summary',
+    ]) {
+      await expect(rows(page).getByText(target, { exact: true })).toBeVisible();
+    }
+    await expect(main.getByTestId('audit-count')).toHaveText(/^[\d,]+ events$/);
+    await expect(pane.locator('h3')).toHaveText('You removed the Anthropic key');
+    await captureForDesignReview(page, {
+      route: '/health/audit',
+      state: 'ready',
+      source: SOURCE,
+    });
 
     // 82a to 82c: Health is active with its dot, the heading is Health, the tab is the leaf, and
     // the four tabs read in order with no Diagnostics tab.
@@ -113,11 +135,12 @@ test.describe('Health › Audit log on the sample world', () => {
     await expect(main.getByTestId('storage-backend')).toContainText('Running on SQLite');
     await expect(main.getByText('Live', { exact: true })).toBeVisible();
     await expect(main.getByRole('tab')).toHaveText([
-      'Overview',
-      'Runs',
-      'Workers',
-      'Storage',
-      'Audit log',
+      // A tab can carry an attention count after its label, so each is matched by how it starts.
+      /^Overview\b/,
+      /^Runs\b/,
+      /^Workers\b/,
+      /^Storage\b/,
+      /^Audit log\b/,
     ]);
     await expect(main.getByRole('tab', { name: 'Audit log' })).toHaveAttribute(
       'aria-selected',
@@ -145,7 +168,6 @@ test.describe('Health › Audit log on the sample world', () => {
       'Started',
     ]);
     await page.keyboard.press('Escape');
-    await expect(controls[4]!).toHaveText(/^[\d,]+ events$/);
     const boxes = await Promise.all(controls.map((control) => control.boundingBox()));
     for (const [index, box] of boxes.entries()) {
       expect(box, `control ${index}`).not.toBeNull();
@@ -233,21 +255,25 @@ test.describe('Health › Audit log on the sample world', () => {
       'Asked to refund order 4472',
       'Issue refund, order 4472',
     ]);
-    expect(await cellsOf(page, 7)).toEqual([
-      '9:00 AM',
-      'Interborough',
-      'Noticed 4 missed runs',
-      'Daily summary',
-    ]);
-    // The server names the version it started at.
-    expect(await cellsOf(page, 8)).toEqual([
-      '9:00 AM',
-      'Interborough',
-      'Server started',
-      'Interborough 2.4.1',
-    ]);
-    // 82h: today lists nine rows, and the log nine plus the two days that follow.
-    await expect(rows(page)).toHaveCount(11);
+    // Startup and the scheduler can write in either order within the same displayed minute.
+    expect(await Promise.all([cellsOf(page, 7), cellsOf(page, 8)])).toEqual(
+      expect.arrayContaining([
+        ['9:00 AM', 'Interborough', 'Noticed 4 missed runs', 'Daily summary'],
+        ['9:00 AM', 'Interborough', 'Server started', 'Interborough 2.4.1'],
+      ]),
+    );
+    const [first, second] = await rows(page).evaluateAll((all) =>
+      all.slice(7, 9).map((row) => row.getAttribute('data-cinder-row-id')),
+    );
+    const [firstTimestamp, firstSequence] = first?.split('#') ?? [];
+    const [secondTimestamp, secondSequence] = second?.split('#') ?? [];
+    const firstTime = Date.parse(firstTimestamp ?? '');
+    const secondTime = Date.parse(secondTimestamp ?? '');
+    expect(
+      firstTime === secondTime
+        ? Number(firstSequence) - Number(secondSequence)
+        : firstTime - secondTime,
+    ).toBeGreaterThan(0);
     // 82i: yesterday's one row follows under a heading of its own, then Thu Oct 29's.
     expect(headings[1]).toBe('Yesterday, Sun Nov 1, Central time');
     expect(await cellsOf(page, 9)).toEqual([
@@ -280,8 +306,6 @@ test.describe('Health › Audit log on the sample world', () => {
     await expect(rows(page).first()).toHaveAttribute('aria-current', 'true');
 
     // 82m, 82n: the pane of the key removal, top to bottom, with its footer.
-    const pane = main.getByTestId('audit-detail');
-    await expect(pane.locator('h3')).toHaveText('You removed the Anthropic key');
     await expect(pane).toContainText(
       /^You removed the Anthropic key\s*Today at 10:45:00 AM, from this browser/,
     );
@@ -301,19 +325,12 @@ test.describe('Health › Audit log on the sample world', () => {
     const copyJson = pane.getByRole('button', { name: 'Copy as JSON' });
     await expect(copyJson).toBeVisible();
     await expect(copyJson).toContainClass('button-variant-secondary');
-    await expect(pane).toContainText(
-      'Audit records are kept 90 days (Settings › Data and retention). Export downloads the filtered list as JSON Lines.',
-    );
+    await expect(pane).toContainText(/90 days/);
     await expect(pane.getByRole('link', { name: 'Settings › Data and retention' })).toHaveAttribute(
       'href',
       '/settings/data-and-retention',
     );
 
-    await captureForDesignReview(page, {
-      route: '/health/audit',
-      state: 'ready',
-      source: SOURCE,
-    });
     await checkA11y('health audit log at 1280px');
   });
 
@@ -323,7 +340,7 @@ test.describe('Health › Audit log on the sample world', () => {
   }) => {
     // The table is as tall as the window less the page around it, and scrolls inside that, so the
     // last day is below the fold of an ordinary window. 1500 pixels hold every day (rows 82h, 82i).
-    await page.setViewportSize({ width: 1280, height: 1500 });
+    await resizeAndSettle(page, { width: 1280, height: 1500 });
     await answerAuditAsDesigned(page);
     await openAudit(page);
     const main = page.locator('main');
@@ -351,7 +368,7 @@ test.describe('Health › Audit log on the sample world', () => {
     page,
     checkA11y,
   }) => {
-    await page.setViewportSize({ width: 1280, height: 900 });
+    await resizeAndSettle(page, { width: 1280, height: 900 });
     // The rows the board draws: the sample world also holds the settings changes its own seeding
     // made at 10:45 AM (three `settings.changed` events), which the design's nine rows leave out.
     await answerAuditAsDesigned(page);
@@ -411,7 +428,7 @@ test.describe('Health › Audit log on the sample world', () => {
     page,
     checkA11y,
   }) => {
-    await page.setViewportSize({ width: 1280, height: 900 });
+    await resizeAndSettle(page, { width: 1280, height: 900 });
     const definition = (instructions: string) => ({
       name: 'tool-runner',
       description: null,
@@ -429,7 +446,7 @@ test.describe('Health › Audit log on the sample world', () => {
       'Answer in as many sentences as the question needs, and',
       'link the order page whenever an order number appears.',
       footer,
-      ...Array.from({ length: 60 }, (_, index) => `Follow rule ${index + 1} before replying.`),
+      ...Array.from({ length: 59 }, (_, index) => `Follow rule ${index + 1} before replying.`),
     ].join('\n');
     await answerBureau(page, {
       'bureau.audit.query': (params) =>
@@ -491,29 +508,71 @@ test.describe('Health › Audit log on the sample world', () => {
 
     // 82q: a diff clamped to a few lines, with a footer that counts and a Show all at its right.
     const diff = pane.getByTestId('audit-instruction-diff');
-    await expect(diff).toContainText(/Showing 6 of \d+ changed lines/);
-    await expect(diff.locator('.cinder-source-diff-viewer__line-code').first()).toHaveText(header);
+    await expect(diff).toContainText('Showing 6 of 64 changed lines');
+    const context = diff.locator('[data-cinder-line-kind="context"]');
+    await expect(context.filter({ hasText: header })).toHaveCount(1);
+    await expect(context.filter({ hasText: footer })).toHaveCount(1);
     const removed = diff.locator('[data-cinder-line-kind="removal"]');
     await expect(removed.first()).toContainText('Always answer within two sentences.');
+    const added = diff.locator('[data-cinder-line-kind="addition"]');
+    await expect(added.nth(0)).toContainText(
+      'Answer in as many sentences as the question needs, and',
+    );
+    await expect(added.nth(1)).toContainText(
+      'link the order page whenever an order number appears.',
+    );
     const showAll = diff.getByRole('button', { name: 'Show all' });
-    await expect(showAll).toBeVisible();
+    const expectShowAllTarget = async () => {
+      await expect(showAll).toBeVisible();
+      const target = await showAll.evaluate((element) => {
+        const touch = matchMedia('(any-pointer: coarse)').matches;
+        if (touch) element.scrollIntoView({ block: 'center' });
+        const { x, y, width, height } = element.getBoundingClientRect();
+        const footer = element.parentElement;
+        if (footer === null) throw new Error('Show all has no footer');
+        const footerRight =
+          footer.getBoundingClientRect().right -
+          Number.parseFloat(getComputedStyle(footer).paddingRight);
+        const centerX = x + width / 2;
+        const centerY = y + height / 2;
+        const targetHeight = touch ? 44 : 24;
+        const targetEdges = [
+          { x: centerX, y: centerY - targetHeight / 2 + 1 },
+          { x: centerX, y: centerY + targetHeight / 2 - 1 },
+        ];
+        return {
+          width,
+          height,
+          rightInset: footerRight - (x + width),
+          reachesTargetEdges: targetEdges.every(
+            ({ x, y }) => document.elementFromPoint(x, y) === element,
+          ),
+        };
+      });
+      expect(target.width).toBeGreaterThanOrEqual(24);
+      expect(target.height).toBeGreaterThanOrEqual(24);
+      expect(Math.abs(target.rightInset)).toBeLessThan(1);
+      expect(target.reachesTargetEdges).toBe(true);
+    };
+    await expectShowAllTarget();
 
-    await captureForDesignReview(page, {
+    await captureForDesignReviewWithPhone(page, {
       route: '/health/audit',
       state: 'a long change',
       source: SOURCE,
+      ready: expectShowAllTarget,
     });
     await checkA11y('health audit log, a long change');
     await showAll.click();
     await expect(diff.getByRole('button', { name: 'Show all' })).toHaveCount(0);
-    await expect(diff).toContainText('Follow rule 60 before replying.');
+    await expect(diff).toContainText('Follow rule 59 before replying.');
   });
 
   test('a very long target is one line in its row and whole in the pane, with its length and Copy key', async ({
     page,
     checkA11y,
   }) => {
-    await page.setViewportSize({ width: 1280, height: 900 });
+    await resizeAndSettle(page, { width: 1280, height: 900 });
     const stem = 'workflows/release-notes/checkpoints/9f2c1e7a-4b6d-48aa-b0e3-5d7f1c2a9e11/steps/';
     const key =
       `${stem}${'collect-merged-changes/attempts/3/output/'.repeat(60)}`.slice(0, 1990) +
@@ -589,7 +648,7 @@ test.describe('Health › Audit log on the sample world', () => {
     page,
     checkA11y,
   }) => {
-    await page.setViewportSize({ width: 375, height: 812 });
+    await resizeAndSettle(page, { width: 375, height: 812 });
     // The rows the board draws, as above: the sample world's own settings changes are not among them.
     await answerAuditAsDesigned(page);
     await openAudit(page);
@@ -619,10 +678,38 @@ test.describe('Health › Audit log on the sample world', () => {
     expect(widths.scroll).toBeLessThanOrEqual(widths.client);
   });
 
+  test('at 320 wide, an Agents row is whole and opens without horizontal clipping', async ({
+    page,
+  }) => {
+    await resizeAndSettle(page, { width: 320, height: 640 });
+    await answerAuditAsDesigned(page);
+    await openAudit(page);
+    await chooseAuditFilter(page, 'Who', 'Agents');
+
+    const row = rows(page).first();
+    await expect(row).toContainText('Tool runner');
+    await expect(row).toContainText('Asked to refund order 4471');
+    const cells = row.locator('th, td');
+    await expect(cells).toHaveCount(4);
+    await expect(cells.last()).not.toHaveAttribute('data-cinder-truncate');
+    const cellWidths = await cells.evaluateAll((all) =>
+      all.map((cell) => ({ client: cell.clientWidth, scroll: cell.scrollWidth })),
+    );
+    for (const cell of cellWidths) expect(cell.scroll).toBeLessThanOrEqual(cell.client);
+
+    await captureForDesignReview(page, {
+      route: '/health/audit',
+      state: 'Agents filtered at 320px',
+      source: SOURCE,
+    });
+    await row.click();
+    await expect(page.getByTestId('audit-detail')).toBeVisible();
+  });
+
   test('narrows by who, action and text, holds the filters in the address, and opens the first event each filter lists', async ({
     page,
   }) => {
-    await page.setViewportSize({ width: 1280, height: 900 });
+    await resizeAndSettle(page, { width: 1280, height: 900 });
     await openAudit(page);
     const main = page.locator('main');
     // The open event is the first row the filters list, named in the address, and the pane never

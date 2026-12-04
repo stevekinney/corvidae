@@ -7,14 +7,16 @@
  */
 import type { Page } from '@playwright/test';
 
-import { CHAT_COPY } from '../../src/app/copy/chat.ts';
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
+import { CHAT_COPY } from '~/src/application/copy/chat.ts';
+import { assertedViewports } from './asserted-widths.ts';
 import { newThreadId, runToEnd } from './chat-support.ts';
 import { expect, test } from './fixtures.ts';
 
-const VIEWPORTS = [
+const VIEWPORTS = assertedViewports([
   { width: 375, height: 812 },
   { width: 1280, height: 800 },
-] as const;
+] as const);
 
 const COPY = CHAT_COPY.replyDetails;
 const ASSISTANT_ROW = '[data-message-role="assistant"]';
@@ -27,7 +29,7 @@ for (const viewport of VIEWPORTS) {
     request,
     checkA11y,
   }) => {
-    await page.setViewportSize(viewport);
+    await resizeAndSettle(page, viewport);
     const threadId = newThreadId('reply-details');
     await runToEnd(request, 'demo:assistant', threadId, 'Say hello');
     await page.goto(`/chats/${threadId}`);

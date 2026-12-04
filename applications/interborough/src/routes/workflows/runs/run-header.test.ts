@@ -6,10 +6,10 @@
 import { cleanup, fireEvent, render, within } from '@testing-library/svelte';
 import { afterEach, describe, expect, test } from 'bun:test';
 
-import ToastHost from '../../../app/toast-host.svelte';
-import { taskFixture } from '../../../lib/bureau-fixtures.test-support.ts';
-import { dayStamp } from '../../../lib/format/clock.ts';
-import { router } from '../../../lib/router.svelte.ts';
+import ToastHost from '~/src/application/toast-host.svelte';
+import { taskFixture } from '~/src/lib/bureau-fixtures.test-support.ts';
+import { dayStamp } from '~/src/lib/format/clock.ts';
+import { router } from '~/src/lib/router.svelte.ts';
 import type { WorkflowContextualAction } from '../detail/workflow-status.ts';
 import RunHeaderHarness from './run-header.test-harness.svelte';
 import { durationWords } from './run-rows.ts';

@@ -10,14 +10,14 @@
  */
 import { z } from 'zod';
 
-import { RUN_DETAIL_COPY } from '../../../app/copy/runs.ts';
-import { clockTime, clockTimeWithSeconds } from '../../../lib/format/clock.ts';
+import { RUN_DETAIL_COPY } from '~/src/application/copy/runs.ts';
+import { clockTime, clockTimeWithSeconds } from '~/src/lib/format/clock.ts';
 import {
   formatCallDuration,
   keyInput,
   recordedTiming,
   toolDisplayName,
-} from '../../chat/tool-activity.ts';
+} from '~/src/routes/chat/tool-activity.ts';
 import { toolCallsOfRun } from './run-tool-calls.ts';
 
 /** Where an entry stands: it happened, it is what the run is on now, or it is still to come. */
@@ -123,7 +123,13 @@ function offsetOf(at: number | undefined, startedAt: number): number | undefined
   return at === undefined || at < startedAt ? undefined : at - startedAt;
 }
 
-/** What happened in the run, in order. The first entry is always the start. */
+/**
+ * What happened in the run, in order. The first entry is always the start.
+ *
+ * Bureau persists the run's assistant and tool rows, including tool timings, but it does not
+ * persist a task-phase record for prose work such as drafting. This view therefore lists only
+ * recorded calls and terminal state. A cancellation must not create an inferred drafting entry.
+ */
 export function happenedOfRun(input: HappenedInput): HappenedEntry[] {
   const copy = RUN_DETAIL_COPY.happened;
   const { startedAt, waiting, over, zone } = input;

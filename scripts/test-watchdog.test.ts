@@ -2,15 +2,12 @@ import { describe, expect, test } from 'bun:test';
 
 import { HANG_GUARD_MILLISECONDS } from '../testing/testing/src/hang-guard.ts';
 import { waitUntil } from '../testing/testing/src/wait-until.ts';
-import type { ProcessEntry, ProcessTable } from './bun-test-pool.ts';
+import type { ProcessEntry, ProcessTable } from './process-table.ts';
 import { TEST_TIMEOUT_MILLISECONDS } from './test-deadlines.ts';
 import {
   advanceStalls,
-  defaultMemoryCeilingBytes,
   describeMemoryRunaway,
   describeStall,
-  memoryCeilingBytes,
-  memoryCeilingVariable,
   parseHeartbeat,
   parseLinuxProcessMemory,
   parseProcessorTime,
@@ -101,18 +98,6 @@ describe('sampleTree', () => {
     expect(sampleTree(10, table, () => undefined).processes.map((process) => process.pid)).toEqual([
       10, 11, 12,
     ]);
-  });
-});
-
-describe('memoryCeilingBytes', () => {
-  test('is the default unless the variable is a positive whole number of megabytes', () => {
-    expect(memoryCeilingBytes({})).toBe(defaultMemoryCeilingBytes);
-    expect(memoryCeilingBytes({ [memoryCeilingVariable]: '512' })).toBe(512 * 1024 ** 2);
-    for (const value of ['', '0', '-1', '1.5', 'lots']) {
-      expect(memoryCeilingBytes({ [memoryCeilingVariable]: value })).toBe(
-        defaultMemoryCeilingBytes,
-      );
-    }
   });
 });
 
@@ -257,7 +242,6 @@ describe('the lines a killed run prints', () => {
     expect(line).toContain('src/a.test.ts, src/b.test.ts');
     expect(line).toContain('runaway');
     expect(line).toContain('not a flake');
-    expect(line).toContain(memoryCeilingVariable);
     expect(line).not.toContain('\n');
   });
 

@@ -1,6 +1,7 @@
 import {
   openPostgresTestDatabase,
   requireOpenedPostgresTestDatabase,
+  trackPostgresPool,
 } from '@lostgradient/testing/postgres-server';
 import { afterAll, describe, expect, it, spyOn } from 'bun:test';
 import { EventEmitter } from 'node:events';
@@ -297,8 +298,8 @@ describe.skipIf(database === null)('PostgresStorage (live pg)', () => {
     await using storage = await createLivePostgresStorage();
     await storage.put('session', encode('active'));
     await storage.put('grant', encode('old'));
-    const pool = new Pool({ connectionString: live().url });
-    const locker = await pool.connect();
+    const pool = trackPostgresPool(new Pool({ connectionString: live().url }));
+    const locker = await pool.pool.connect();
     let pending: Promise<boolean> | undefined;
     try {
       await locker.query('BEGIN');
@@ -314,7 +315,7 @@ describe.skipIf(database === null)('PostgresStorage (live pg)', () => {
       );
       await waitUntil(
         async () => {
-          const result = await pool.query(
+          const result = await pool.pool.query(
             `SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND query LIKE $1) AS blocked`,
             [`INSERT INTO "%${LIVE_TABLE}%`],
           );
@@ -366,6 +367,29 @@ describe.skipIf(database === null)('PostgresStorage (live pg)', () => {
       } finally {
         emit.mockRestore();
       }
+    });
+
+    // The same race for a pool a suite opens beside the storage: an admin pool whose
+    // `end()` resolved with a socket still closing lost it to the cluster `afterAll` stops,
+    // and the 57P01 failed the slow lane as an unhandled error between tests. A raw
+    // `pool.end()` leaves `ended` short here; the tracked one waits for every socket.
+    it('ends a pool a suite opens itself only after its connections have closed', async () => {
+      const tracked = trackPostgresPool(new Pool({ connectionString: live().url }));
+      const connected = new Set<PoolClient>();
+      const ended = new Set<PoolClient>();
+      const errors: unknown[] = [];
+      tracked.pool.on('connect', (client) => {
+        connected.add(client);
+        client.once('end', () => ended.add(client));
+      });
+      tracked.pool.on('error', (error) => errors.push(error));
+      await Promise.all(Array.from({ length: 4 }, () => tracked.pool.query('SELECT 1')));
+      expect(connected.size).toBeGreaterThan(0);
+
+      await tracked.end();
+
+      expect(ended.size).toBe(connected.size);
+      expect(errors).toEqual([]);
     });
   });
 });

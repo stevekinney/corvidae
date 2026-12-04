@@ -22,10 +22,10 @@
   import { Button, CodeBlock, CopyableValue, EmptyState } from '@lostgradient/cinder';
   import { Plug } from '@lucide/svelte';
 
-  import { AGENT_EDITOR_COPY } from '../../app/copy/agents.ts';
-  import type { HostPaths } from '../../lib/host-paths.ts';
-  import { connectProviderPath } from '../../lib/provider-return.ts';
-  import { router } from '../../lib/router.svelte.ts';
+  import { AGENT_EDITOR_COPY } from '~/src/application/copy/agents.ts';
+  import type { HostPaths } from '~/src/lib/host-paths.ts';
+  import { connectProviderPath } from '~/src/lib/provider-return.ts';
+  import { router } from '~/src/lib/router.svelte.ts';
 
   interface Props {
     /** Where the host keeps its configuration and secrets, or `undefined` when it did not say. */
@@ -51,14 +51,6 @@
    */
   const canConnect = $derived(paths?.locked.providerKeys === undefined);
   const connectPath = $derived(connectProviderPath(router.pathname));
-
-  function connect(event: MouseEvent): void {
-    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) {
-      return;
-    }
-    event.preventDefault();
-    router.navigate(connectPath);
-  }
 
   /** The first provider the host offers, as the example plugin the snippet enables. */
   const snippet = $derived.by(() => {
@@ -94,7 +86,6 @@
   <Button
     variant="primary"
     href={router.href(connectPath)}
-    onclick={connect}
     data-testid="agent-connect-provider"
     label={copy.connectAction}
   />

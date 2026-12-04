@@ -310,7 +310,7 @@ describe('Badge truncate', () => {
     const label = badge?.querySelector('.cinder-badge__label') as HTMLElement;
     expect(label.textContent?.trim()).toBe(longTag);
     expect(label.hasAttribute('title')).toBe(false);
-    expect(label.getAttribute('tabindex')).toBe('0');
+    await waitFor(() => expect(label.getAttribute('tabindex')).toBe('0'));
   });
 
   test('opens the whole label in a tooltip on keyboard focus', async () => {

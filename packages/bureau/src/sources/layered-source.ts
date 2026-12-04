@@ -17,6 +17,7 @@ import {
   type DefinitionEntry,
   type DefinitionSource,
   type SiblingRead,
+  type SiblingWrite,
   SourceReadOnlyError,
   type WorkflowSource,
 } from './definition-source';
@@ -104,9 +105,11 @@ function layeredDefinitionSource<TSource extends DefinitionSource>(
     async write(id, bytes, options) {
       const first = writable(id);
       const target =
-        options.expectedHash === null || layers.owners.length === 1
+        layers.owners.length === 1
           ? first
-          : ((await ownerHolding(layers.owners, id)) ?? first);
+          : options.expectedHash === null && options.renameFrom !== undefined
+            ? ((await ownerHolding(layers.owners, options.renameFrom)) ?? first)
+            : ((await ownerHolding(layers.owners, id)) ?? first);
       return target.write(id, bytes, options);
     },
 
@@ -155,10 +158,32 @@ export function layeredAgentSource(sources: readonly AgentSource[]): AgentSource
     return holder.readSibling(path, options);
   }
 
+  async function writableSiblingOwner(
+    definitionId: string | undefined,
+  ): Promise<AgentSource | undefined> {
+    if (definitionId !== undefined && isNamespacedIdentifier(definitionId)) {
+      throw new SourceReadOnlyError(definitionId, namespaceOf(definitionId));
+    }
+    return definitionId === undefined || layers.owners.length === 1
+      ? layers.owners[0]
+      : ((await ownerHolding(layers.owners, definitionId)) ?? layers.owners[0]);
+  }
+  async function writeSibling(
+    path: string,
+    bytes: Uint8Array,
+    options?: { readonly definitionId?: string | undefined },
+  ): Promise<SiblingWrite> {
+    const target = await writableSiblingOwner(options?.definitionId);
+    if (target?.writeSibling === undefined) {
+      throw new SourceReadOnlyError(path, 'owner');
+    }
+    return await target.writeSibling(path, bytes, options);
+  }
   return {
     ...layeredDefinitionSource(layers),
     kind: 'agent',
     readSibling,
+    ...(layers.owners.length === 0 ? {} : { writeSibling }),
     ...(Object.keys(tools).length === 0 ? {} : { tools }),
     ...(polls.length === 0 ? {} : { referencePollMilliseconds: Math.min(...polls) }),
   };

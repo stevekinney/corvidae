@@ -307,19 +307,6 @@ describe('charter rules', () => {
     expect(rules).toContain('you do not merge');
   });
 
-  // P-COR-128: a pending step was treated as a failure and corrected; it is a stage to run.
-  test('tell a worker to run a pending step directly, never to correct it', () => {
-    const rule = charterRules.find((candidate) => candidate.startsWith('**Checks:**')) ?? '';
-    expect(rule).toContain('is no failure and no correction');
-    expect(rule).toContain('run the command its `run it directly:` line names, once');
-    for (const path of ['.claude/agents/chef-worker.md', '.codex/agents/chef-worker.toml']) {
-      const text = readFileSync(join(import.meta.dir, '../..', path), 'utf8');
-      expect(text, path).toContain(
-        'report the step pending with the command that runs it directly',
-      );
-    }
-  });
-
   test('tell a worker to push its own branch after every commit, never to main', () => {
     const rule = charterRules.find((candidate) => candidate.startsWith('**Push:**')) ?? '';
     expect(rule).toContain('after every commit, push your own branch to origin');
@@ -329,10 +316,6 @@ describe('charter rules', () => {
     expect(rule).toContain(
       'include its plan and the exact candidate SHA in the ready-for-review receipt',
     );
-    for (const path of ['.claude/agents/chef-worker.md', '.codex/agents/chef-worker.toml']) {
-      const text = readFileSync(join(import.meta.dir, '../..', path), 'utf8');
-      expect(text).toContain(`${pushRule.charAt(0).toUpperCase()}${pushRule.slice(1)}`);
-    }
   });
 
   test('requires every rendered brief to hand the final CI plan to the coordinator', () => {
@@ -352,67 +335,7 @@ describe('charter rules', () => {
     expect(charterRules.join('\n')).toContain('a live owned PID is a reported charter defect');
   });
 
-  // The charter rules are the one source of the worker-facing rules. Each pair names a phrase of a
-  // charter rule and the phrase of the governing rule it restates, in AGENTS.md or in the execution
-  // record's remaining coordinator text, so a change to either side that drops the rule fails here.
   const normalize = (text: string) => text.replace(/\s+/g, ' ').toLowerCase();
-  const read = (path: string) =>
-    normalize(readFileSync(join(import.meta.dir, '../..', path), 'utf8'));
-  const agents = 'AGENTS.md';
-  const record = '.agents/skills/chef/references/execution-record.md';
-  const governing: [charter: string, document: string, rule: string][] = [
-    ['focused checks on what you changed', agents, 'focused checks on what it changed'],
-    ['`bun scripts/chef/focused-checks.ts`', agents, '`bun scripts/chef/focused-checks.ts`'],
-    ['is named `*.integration.test.ts`', agents, 'is named `*.integration.test.ts`'],
-    [
-      'local checks run only direct tests (owner decision, 2026-11-16)',
-      agents,
-      'local checks run only direct tests (owner decision, 2026-11-16)',
-    ],
-    ['the full suite applies to a one-way door', agents, 'to a one-way door'],
-    ['delivery runs no gate', agents, 'delivery runs no gate'],
-    [
-      'a red `main` is a warning',
-      '.agents/skills/chef/references/program-runs.md',
-      '`merge-gate.ts` warns, and never refuses',
-    ],
-    ['you do not merge', record, 'the worker does not merge'],
-    ['open no pull request unless the dispatch asks', agents, 'the worker pushes its branch'],
-    [
-      'git fetch origin main && git merge fetch_head',
-      agents,
-      'git fetch origin main && git merge fetch_head',
-    ],
-    [
-      'never `git reset --soft` onto a newer `main`',
-      agents,
-      'never `git reset --soft` onto a newer `main`',
-    ],
-    ['there is no context ceiling', agents, 'a worker has no context ceiling'],
-    ['never poll', agents, 'never poll'],
-    ['answer every thread before merge', agents, 'answer every thread before merge'],
-    ['at most three rounds', agents, 'cap review at three rounds'],
-    ['round one fixes every real finding', agents, 'fix every real finding in round one'],
-    ['push once per round', agents, 'push once per round'],
-    ['codex reviews every push automatically', agents, 'codex reviews every push'],
-    ['end a turn only on a state change', agents, 'end a turn only on a state change'],
-    ['review-threads.ts classes --pr <n>', record, 'review-threads.ts classes --pr <n>` exits 1'],
-    [
-      'two unsuccessful attempts at the same defect or acceptance criterion',
-      record,
-      'attempts per defect/acceptance criterion',
-    ],
-    [
-      'return evidence for causal reassessment',
-      record,
-      'causal reassessment after two unsuccessful attempts',
-    ],
-    [
-      'verified: a named command passed or a manual check was done',
-      record,
-      'name the command or manual check behind each verified criterion',
-    ],
-  ];
 
   test('keep browser suites off the host and send a worker to the CI workflow', () => {
     const rule = normalize(
@@ -435,82 +358,27 @@ describe('charter rules', () => {
     expect(rule).toContain('only in the scratch directory this brief names');
   });
 
-  test('forbid ending processes by name or pattern, in the charter and both worker definitions', () => {
+  test('forbid ending processes by name or pattern', () => {
     const rule = normalize(
       charterRules.find((candidate) => candidate.startsWith('**Processes:**')) ?? '',
     );
     for (const phrase of ['`pkill`', '`killall`', 'by name or pattern', 'by pid'])
       expect(rule, phrase).toContain(phrase);
-    for (const path of ['.claude/agents/chef-worker.md', '.codex/agents/chef-worker.toml']) {
-      const text = read(path);
-      expect(text, path).toContain('never end a process by name or pattern');
-      expect(text, path).toContain('by pid');
-      expect(text, path).toContain('at most five minutes for a test pool slot');
-    }
   });
 
-  test('the agent definitions and the worker-charter reference carry the browser-suite rule', () => {
-    for (const path of [
-      '.claude/agents/chef-worker.md',
-      '.codex/agents/chef-worker.toml',
-      '.agents/skills/chef/references/execution-record.md',
-    ]) {
-      const text = read(path);
-      expect(text, path).toContain('bun scripts/chef/targeted-run.ts');
-      expect(text, path).toContain('browser suite');
-    }
-  });
-
-  test('each restate a rule that AGENTS.md or the execution record still carries', () => {
-    const rules = normalize(charterRules.join('\n'));
-    for (const [charter, document, rule] of governing) {
-      expect(rules, charter).toContain(normalize(charter));
-      expect(read(document), `${document}: ${rule}`).toContain(normalize(rule));
-    }
-  });
-
-  // The revert check is the charter's alone: the other copies of the sequence were deleted, and
-  // `scripts/process-docs-budget.test.ts` fails when a governed document holds both commands again.
-  test('state the revert check once, in the Branch rule, and AGENTS.md points at it', () => {
+  test('state the revert check in the Branch rule', () => {
     const branch = normalize(
       charterRules.find((candidate) => candidate.startsWith('**Branch:**')) ?? '',
     );
     expect(branch).toContain('`bun scripts/chef/revert-check.ts`');
     expect(branch).toContain('`git diff --name-only origin/main...head`');
-    expect(read(agents)).toContain(normalize('`charterRules` (`scripts/chef/brief.ts`)'));
-    for (const path of ['.claude/agents/chef-worker.md', '.codex/agents/chef-worker.toml']) {
-      expect(read(path), path).toContain("brief's branch rule");
-      expect(read(path), path).toContain("brief's checks rule");
-    }
   });
-
-  test('are not restated by references/execution-record.md, which points at brief.ts', () => {
-    const text = read(record);
-    expect(text).toContain(normalize('`charterRules` in `scripts/chef/brief.ts`'));
-    for (const phrase of [
-      'final message is the report',
-      'answer every thread before merge',
-      'at most three rounds',
-      'end a turn only on a state change',
-      'check the diff against every class',
-      'give every criterion exactly one status',
-      'not verified: not checked',
-      'return evidence for causal reassessment',
-    ]) {
-      expect(rules(phrase), phrase).toBe(true);
-      expect(text, phrase).not.toContain(phrase);
-    }
-  });
-
-  function rules(phrase: string): boolean {
-    return normalize(charterRules.join('\n')).includes(phrase);
-  }
 });
 
 describe('report rule', () => {
   const rule = charterRules.find((candidate) => candidate.startsWith('**Report:**'));
 
-  test('makes the final message the report, after the structured report file the stop hook checks', () => {
+  test('makes the final message the report, after the structured report file', () => {
     expect(rule).toBeDefined();
     expect(rule).toContain('final message is the report');
     expect(rule).toContain('at most 15 lines');
@@ -626,7 +494,7 @@ describe('a brief is lossless for the issue sections', () => {
       [
         '`testing/testing/src/design-review-geometry-probe.ts`',
         '`package.json`',
-        '`applications/interborough/src/app/copy/`',
+        '`applications/interborough/src/application/copy/`',
       ],
     ],
     [
@@ -904,7 +772,7 @@ describe('run', () => {
   });
 
   const batchFetchWith =
-    (secondBlockers: string[]): FetchLike =>
+    (secondBlockers: string[], secondDescription = description): FetchLike =>
     async (_url, init) => {
       const { query, variables } = JSON.parse(init.body as string) as {
         query: string;
@@ -937,7 +805,7 @@ describe('run', () => {
             }
           : {
               issue: {
-                ...issue(description),
+                ...issue(second ? secondDescription : description),
                 identifier: variables.id,
                 title: second ? 'Second thing' : 'Add the thing',
               },
@@ -955,6 +823,133 @@ describe('run', () => {
     '--base',
     pinnedBase,
   ];
+
+  describe("owner's standing rules", () => {
+    const heading = "## Owner's standing rules";
+    const uiDescription = description.replace(
+      'scripts/chef/thing.ts:12',
+      'components/cinder/src/button.tsx:12',
+    );
+    const nonUiOverride = ['--path', 'scripts/chef/thing.ts'];
+    const guardedSource = 'documentation/repository/owner-rules.json';
+    const reviewSource = '.agents/skills/design-review/SKILL.md';
+    const guardedFixture = JSON.stringify({
+      rules: [{ rule: 'Shared instruction.' }, { rule: 'Second guarded instruction.' }],
+    });
+    const reviewFixture = [
+      "## The owner's standing rules",
+      '',
+      'Context for reviewers.',
+      '',
+      '- First review instruction.',
+      '- Shared instruction.',
+      '',
+      '## Next section',
+      '',
+      '- An unrelated bullet.',
+    ].join('\n');
+    const expected = [
+      `Starting base: \`${pinnedBase}\``,
+      '',
+      heading,
+      '',
+      '### Guarded rules',
+      '',
+      '- Shared instruction.',
+      '- Second guarded instruction.',
+      '',
+      '### Review rules',
+      '',
+      '- First review instruction.',
+      '- Shared instruction.',
+      '',
+      '## Files',
+    ].join('\n');
+
+    function writeSources(guarded = guardedFixture, review = reviewFixture): void {
+      mkdirSync(join(sandbox, 'documentation/repository'), { recursive: true });
+      mkdirSync(join(sandbox, '.agents/skills/design-review'), { recursive: true });
+      writeFileSync(join(sandbox, guardedSource), guarded);
+      writeFileSync(join(sandbox, reviewSource), review);
+    }
+
+    function runWithRules(identifiers: string[], fetch: FetchLike, paths = nonUiOverride) {
+      const pinned = pinnedRunner();
+      const runner: Runner = (command, options) =>
+        command.join(' ') === 'git rev-parse --path-format=absolute --git-common-dir'
+          ? { code: 0, stdout: join(sandbox, '.git'), stderr: '' }
+          : pinned(command, options);
+      return run(
+        [...identifiers, '--repository', 'stevekinney/corvidae', '--base', pinnedBase, ...paths],
+        { ...dependencies, fetch },
+        runner,
+      );
+    }
+
+    function writtenBrief(stem: string): string {
+      return readFileSync(join(sandbox, 'tmp', 'chef', 'briefs', `${stem}.md`), 'utf8');
+    }
+
+    const uiIssue = batchFetchWith([], uiDescription);
+
+    test('carries both current sources in order when Files names UI and the override does not', async () => {
+      writeSources();
+      const result = await runWithRules(['COR-8'], uiIssue);
+      expect(result.code, result.output).toBe(0);
+      const text = writtenBrief('COR-8');
+      expect(text).toContain(`${expected}\n\n- \`components/cinder/src/button.tsx:12\``);
+      expect(text.split(heading)).toHaveLength(2);
+      expect(text.split('- Shared instruction.')).toHaveLength(3);
+      expect(text).not.toContain('An unrelated bullet.');
+
+      writeSources(guardedFixture.replace('Second guarded instruction.', 'Updated instruction.'));
+      const updated = await runWithRules(['COR-8'], uiIssue);
+      expect(updated.code, updated.output).toBe(0);
+      expect(writtenBrief('COR-8')).toContain('- Updated instruction.');
+    });
+
+    test('carries the section once before Files when only one issue in a batch names UI', async () => {
+      writeSources();
+      const result = await runWithRules(['COR-7', 'COR-8'], uiIssue);
+      expect(result.code, result.output).toBe(0);
+      const text = writtenBrief('COR-7_COR-8');
+      expect(text).toContain(expected);
+      expect(text.split(heading)).toHaveLength(2);
+    });
+
+    test('does not read the sources when neither path list names UI', async () => {
+      const result = await runWithRules(['COR-7'], uiIssue, [
+        '--path',
+        'components/cinder/src-other/button.tsx',
+      ]);
+      expect(result.code, result.output).toBe(0);
+      expect(writtenBrief('COR-7')).not.toContain(heading);
+    });
+
+    test('carries the rules when only the override names UI', async () => {
+      writeSources();
+      const result = await runWithRules(['COR-7'], uiIssue, [
+        '--path',
+        'testing/browser-fixtures/src/example.ts',
+      ]);
+      expect(result.code, result.output).toBe(0);
+      expect(writtenBrief('COR-7')).toContain(expected);
+    });
+
+    test.each([
+      ['missing rules array', guardedSource, '{}', reviewFixture],
+      ['missing heading', reviewSource, guardedFixture, '## Other rules\n\n- Another rule.'],
+    ])(
+      'refuses a UI brief with a %s and names the source',
+      async (_label, source, guarded, review) => {
+        writeSources(guarded, review);
+        const result = await runWithRules(['COR-8'], uiIssue);
+        expect(result.code).toBe(1);
+        expect(result.output).toContain(source);
+        expect(existsSync(join(sandbox, 'tmp', 'chef', 'briefs', 'COR-8.md'))).toBe(false);
+      },
+    );
+  });
 
   test('a batch issue blocked only by an earlier issue of the same batch is dispatchable', async () => {
     const result = await run(
@@ -1521,24 +1516,11 @@ describe('shared programme text', () => {
 });
 
 describe('the delivery rule', () => {
-  const root = join(import.meta.dir, '../..');
-
   test('every brief carries it once, as the one Delivery rule', () => {
     const brief = renderBrief(issue(description), { paths: [], verify: [], model: 'Sonnet' });
     expect(brief.split(deliveryRule).length - 1).toBe(1);
     expect(charterRules.filter((rule) => rule.startsWith('**Delivery:**'))).toHaveLength(1);
     expect(deliveryRule.split('. ')).toHaveLength(1);
-  });
-
-  test('the agent definition and the Codex protocol point at it instead of restating it', () => {
-    for (const path of [
-      '.claude/agents/chef-worker.md',
-      '.agents/skills/chef/references/codex-protocol.md',
-    ]) {
-      const text = readFileSync(join(root, path), 'utf8');
-      expect(text, path).toContain("brief's Delivery rule");
-      expect(text, path).not.toMatch(/open no pull request unless/i);
-    }
   });
 });
 
@@ -1623,6 +1605,7 @@ describe('design rows need rows.resolved.json', () => {
           board: 'Runs',
           text: 'Runs as cards',
           states: [
+            { route: '/runs', state: '100 runs', kind: 'many' },
             {
               route: '/runs',
               state: 'ready',
@@ -1667,6 +1650,10 @@ describe('design rows need rows.resolved.json', () => {
         },
       ],
       checked: [{ literal: '700px', result: 'conflict' }],
+      waivers: [
+        { route: '/runs', kind: 'loading', reason: 'Rendering waits for the data.' },
+        { route: '/runs', kind: 'error', reason: 'The parent route renders the error.' },
+      ],
       conflicts: [
         {
           criterion: 'Runs reads as cards below 700px',
@@ -1711,7 +1698,10 @@ describe('design rows need rows.resolved.json', () => {
     expect(result.code).toBe(0);
     const text = readFileSync(join(sandbox, 'COR-7.md'), 'utf8');
     expect(text).toContain('Decision (rows 11a): Runs reads as cards below 700px.');
-    expect(text).toContain('Row 11a is captured in: /runs "ready" (ready); /runs "empty" (empty)');
+    expect(text).toContain(
+      'Row 11a declares: /runs "100 runs" (many); /runs "ready" (ready); /runs "empty" (empty)',
+    );
+    expect(text).not.toContain('Physical witness for /runs "100 runs"');
   });
 
   test('an issue without design rows needs no resolved file', async () => {

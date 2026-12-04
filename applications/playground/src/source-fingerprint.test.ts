@@ -15,7 +15,6 @@ import { REPOSITORY_ROOT } from './playground-paths.ts';
 import {
   FINGERPRINT_SOURCE_DIRECTORIES,
   FINGERPRINT_SOURCE_FILES,
-  isFingerprintStale,
   newestFileMtimeMs,
   newestSourceMtimeMs,
 } from './source-fingerprint.ts';
@@ -271,7 +270,7 @@ describe('newestSourceMtimeMs', () => {
     // fingerprint too, or a running server with the old server code loaded
     // looks fresh.
     expect(FINGERPRINT_SOURCE_DIRECTORIES).toContain('components/cinder/scripts');
-    expect(FINGERPRINT_SOURCE_DIRECTORIES).toContain('internal/component-tooling/scripts');
+    expect(FINGERPRINT_SOURCE_DIRECTORIES).toContain('packages/component-tooling/scripts');
     expect(FINGERPRINT_SOURCE_DIRECTORIES).toContain('applications/playground/scripts');
   });
 
@@ -307,24 +306,5 @@ describe('newestSourceMtimeMs', () => {
     } finally {
       rmSync(repoRoot, { recursive: true, force: true });
     }
-  });
-});
-
-describe('isFingerprintStale', () => {
-  test('is not stale when the current source tree has no newer file', () => {
-    expect(isFingerprintStale({ startedAtMs: 0, newestSourceMtimeMs: 100 }, 100)).toBe(false);
-    expect(isFingerprintStale({ startedAtMs: 0, newestSourceMtimeMs: 100 }, 50)).toBe(false);
-  });
-
-  test('is stale when the current source tree has a file newer than the server saw at startup', () => {
-    expect(isFingerprintStale({ startedAtMs: 0, newestSourceMtimeMs: 100 }, 200)).toBe(true);
-  });
-
-  test('treats an unknown current mtime as not stale (nothing to compare against)', () => {
-    expect(isFingerprintStale({ startedAtMs: 0, newestSourceMtimeMs: 100 }, null)).toBe(false);
-  });
-
-  test('treats a server with no known startup mtime as stale when current source exists', () => {
-    expect(isFingerprintStale({ startedAtMs: 0, newestSourceMtimeMs: null }, 100)).toBe(true);
   });
 });

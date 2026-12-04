@@ -1,5 +1,5 @@
 {
-  "$schema": "../../../../../internal/component-tooling/src/schemas/examples.schema.json",
+  "$schema": "../../../../../packages/component-tooling/src/schemas/examples.schema.json",
   "component": "skeleton",
   "import": "@lostgradient/cinder",
   "examples": [
@@ -14,6 +14,12 @@
       "title": "Lines and card",
       "description": "lines stacks text bars; variant=\"card\" draws a heading bar and lines inside a card.",
       "code": "<script lang=\"ts\">\n  import { Skeleton } from '@lostgradient/cinder';\n</script>\n\n<div style=\"display: grid; gap: 1.5rem; max-inline-size: 24rem;\">\n  <Skeleton lines={4} />\n  <Skeleton variant=\"card\" lines={3} />\n</div>\n"
+    },
+    {
+      "id": "held-content",
+      "title": "Content held under a bar",
+      "description": "A single bar sizes to the hidden, inert holds snippet. A custom group adds no gap between its children, so the inner layout sets the spacing.",
+      "code": "<script lang=\"ts\">\n  import { Skeleton, Stack, Text } from '@lostgradient/cinder';\n</script>\n\n<Skeleton>\n  <Stack gap=\"var(--cinder-space-3)\">\n    <Skeleton>\n      {#snippet holds()}\n        <Text variant=\"caption\">Waiting for the next delivery attempt.</Text>\n      {/snippet}\n    </Skeleton>\n    <Skeleton width=\"8rem\" />\n  </Stack>\n</Skeleton>\n"
     },
     {
       "id": "loading-rules",
@@ -32,6 +38,12 @@
       "title": "List loading and slow loading",
       "description": "The list variant keeps each row’s status column reserved, then draws two text bars and a time bar, with no circle, so nothing shifts when the data arrives. The region is announced as \"Loading agents\" with no spinner. After the slow-loading time its own status line and a ghost Cancel take the first row’s place; it is not a banner.",
       "code": "<script lang=\"ts\">\n  import { Skeleton } from '@lostgradient/cinder';\n</script>\n\n<div class=\"example-preview-column\" style=\"gap: var(--cinder-space-6)\">\n  <Skeleton variant=\"list\" rows={3} dayBand label=\"Loading agents\" />\n  <Skeleton\n    variant=\"list\"\n    rows={3}\n    label=\"Loading agents\"\n    stillLoadingAfter={0}\n    stillLoadingLabel=\"Still loading agents. This is taking longer than usual.\"\n    onCancel={() => {}}\n  />\n</div>\n"
+    },
+    {
+      "id": "table-loading",
+      "title": "Table loading",
+      "description": "Placeholder rows use Table's column labels, selection column, and responsive layout.",
+      "code": "<script lang=\"ts\">\n  import { Skeleton } from '@lostgradient/cinder';\n</script>\n\n<Skeleton\n  variant=\"table\"\n  columns={[{ label: 'Namespace' }, { label: 'State' }, { label: 'Runs', align: 'end' }]}\n  rows={3}\n  selectable\n  label=\"Loading namespaces\"\n/>\n"
     }
   ]
 }

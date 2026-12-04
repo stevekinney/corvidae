@@ -1,6 +1,6 @@
 /**
  * The top bar's items share one centre line, and its single-line words are not clipped (COR-2438,
- * owner review 2026-11-19). On a plain title page (/chats, /agents) the title's words and the search
+ * owner review 2026-11-19). On a plain title page (/chats with no chat to open, /agents) the title's words and the search
  * field's words sit on one centre line, measured on the text's own line box; on an open chat the
  * breadcrumb select is as tall as the search field and centres with it and the bell. The search
  * field's words ("Search everything") are not cut: the label's line box holds the descender.
@@ -8,6 +8,8 @@
  */
 import type { Page } from '@playwright/test';
 
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
+import { settleTransitions } from '@lostgradient/testing/playwright/settle-transitions';
 import { openStatesChat } from './chat-states-support.ts';
 import { expect, test } from './fixtures.ts';
 
@@ -39,9 +41,20 @@ async function readTopbar(page: Page) {
         name: button.getAttribute('aria-label') ?? '',
         ...boxOf(button)!,
       }));
-    // Every clipping single-line box in the bar: its scroll height is not past its client height,
+    const brand = document.querySelector('.cinder-side-navigation__brand');
+    const primaryAction = brand?.nextElementSibling?.matches(
+      '.cinder-side-navigation__primary-action',
+    )
+      ? brand.nextElementSibling
+      : null;
+    const brandBox = brand?.getBoundingClientRect();
+    const actionBox = primaryAction?.getBoundingClientRect();
+    // Every clipping single-line box in the headers: its scroll height is not past its client height,
     // and its words' line box is inside it (a descender cut by `overflow: hidden` fails this).
-    const clipped = [...bar.querySelectorAll<HTMLElement>('*')]
+    const clipped = [
+      ...bar.querySelectorAll<HTMLElement>('*'),
+      ...(brand?.querySelectorAll<HTMLElement>('*') ?? []),
+    ]
       .filter((element) => {
         const style = getComputedStyle(element);
         const box = element.getBoundingClientRect();
@@ -80,7 +93,32 @@ async function readTopbar(page: Page) {
             ]
           : [];
       });
+    // At 1280px there is room for the complete brand, page title and search label at 200% text.
+    const truncatedLabels = [
+      plainTitle,
+      searchLabel,
+      brand?.querySelector('.weft-shell-sidebar__name'),
+    ].flatMap((label) =>
+      label && label.scrollWidth > label.clientWidth + 1 ? [label.textContent] : [],
+    );
+    const outsideHeaders = [bar, brand].flatMap((header) => {
+      if (!header) return [];
+      const bounds = header.getBoundingClientRect();
+      return [...header.querySelectorAll('button, a, .cinder-kbd')].flatMap((control) => {
+        const box = control.getBoundingClientRect();
+        if (box.width === 0 || box.height === 0) return [];
+        const outside =
+          box.top < bounds.top - 0.5 ||
+          box.bottom > bounds.bottom + 0.5 ||
+          box.left < bounds.left - 0.5 ||
+          box.right > bounds.right + 0.5;
+        return outside ? [control.getAttribute('aria-label') ?? control.className] : [];
+      });
+    });
     return {
+      bar: boxOf(bar),
+      brand: boxOf(brand),
+      actionGap: brandBox && actionBox ? actionBox.top - brandBox.bottom : undefined,
       search: boxOf(search),
       searchWords: textCentre(searchLabel),
       select: boxOf(select),
@@ -88,7 +126,107 @@ async function readTopbar(page: Page) {
       titleWords: textCentre(plainTitle),
       icons,
       clipped,
+      truncatedLabels,
+      outsideHeaders,
     };
+  });
+}
+
+/**
+ * Leaves no chat for /chats to open. Beside a list the latest chat opens once the list has loaded
+ * (COR-2445, `openFirst`), and the sample world holds chats, so /chats settles on an open chat whose
+ * current crumb is a button with its details popover, not a plain title. The first-use page is the
+ * one /chats whose title stays plain, and nothing opens on it, so the read cannot race the open.
+ */
+async function leaveNoChats(page: Page): Promise<void> {
+  await page.route('**/jsonrpc', async (route) => {
+    const body = JSON.parse(route.request().postData() ?? '{}') as {
+      method?: string;
+      id?: unknown;
+    };
+    if (body.method === 'bureau.contexts.list') {
+      await route.fulfill({
+        json: { jsonrpc: '2.0', id: body.id, result: { contexts: [], nextOffset: null } },
+      });
+    } else if (body.method === 'bureau.reviews.list') {
+      await route.fulfill({ json: { jsonrpc: '2.0', id: body.id, result: { reviews: [] } } });
+    } else {
+      await route.fallback();
+    }
+  });
+}
+
+for (const width of [1920, 1280, 1200]) {
+  for (const theme of ['light', 'dark']) {
+    for (const textSize of width === 1280 ? [100, 200] : [100]) {
+      test(`aligns the sidebar brand and top bar at ${width}px in ${theme} at ${textSize}% text`, async ({
+        page,
+      }) => {
+        await resizeAndSettle(page, { width, height: 900 });
+        await page.addInitScript((theme) => localStorage.setItem('weft-ui-theme', theme), theme);
+        await page.goto('/agents');
+        await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+        await expect(
+          page.locator('.weft-shell-topbar span.cinder-breadcrumbs__current'),
+        ).toHaveText('Agents');
+        await expect(page.locator('.cinder-side-navigation__brand')).toBeVisible();
+        await expect(page.getByRole('button', { name: 'Open navigation' })).toHaveCount(0);
+        if (textSize === 200) {
+          await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+        }
+        await page.evaluate(async () => {
+          await document.fonts.ready;
+        });
+        await settleTransitions(page);
+
+        const read = await readTopbar(page);
+        expect(read?.bar).toBeDefined();
+        expect(read?.brand).toBeDefined();
+        if (width === 1280) {
+          // The base brand and action wrappers abut. The former bottom padding was inside the brand.
+          expect(read?.actionGap).toBeDefined();
+          expect(Math.abs(read!.actionGap!)).toBeLessThanOrEqual(0.5);
+        }
+        expect(Math.abs(read!.brand!.centre - read!.bar!.centre)).toBeLessThanOrEqual(1);
+        if (textSize === 200) {
+          expect(read!.bar!.height).toBeGreaterThan(52);
+          expect(read!.clipped).toEqual([]);
+          expect(read!.truncatedLabels).toEqual([]);
+          expect(read!.outsideHeaders).toEqual([]);
+        }
+      });
+    }
+  }
+}
+
+for (const theme of ['light', 'dark']) {
+  test(`opens the tablet navigation drawer from the top bar at 768px in ${theme}`, async ({
+    page,
+  }) => {
+    await resizeAndSettle(page, { width: 768, height: 900 });
+    await page.addInitScript((theme) => localStorage.setItem('weft-ui-theme', theme), theme);
+    await page.goto('/agents');
+    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+
+    const topBar = page.locator('.weft-shell-topbar');
+    const menu = topBar.getByRole('button', { name: 'Open navigation' });
+    const drawer = page.locator('dialog.cinder-drawer[open]');
+    await expect(topBar).toBeVisible();
+    await expect(topBar.locator('span.cinder-breadcrumbs__current')).toHaveText('Agents');
+    await expect(page.locator('.cinder-side-navigation__brand')).toHaveCount(0);
+    await expect(menu).toHaveAttribute('aria-expanded', 'false');
+    await expect(drawer).toHaveCount(0);
+
+    await menu.click();
+    await expect(drawer).toBeVisible();
+    await expect(drawer.getByRole('link', { name: 'Agents', exact: true })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    await expect(page.locator('.cinder-side-navigation__brand')).toHaveCount(0);
+    await drawer.getByRole('button', { name: 'Close navigation' }).click();
+    await expect(drawer).toHaveCount(0);
+    await expect(menu).toHaveAttribute('aria-expanded', 'false');
   });
 }
 
@@ -97,9 +235,14 @@ for (const width of [1280, 1920]) {
     test(`centres a plain title's words on the search field's words on ${path}, at ${width} pixels`, async ({
       page,
     }) => {
-      await page.setViewportSize({ width, height: 900 });
+      if (path === '/chats') await leaveNoChats(page);
+      await resizeAndSettle(page, { width, height: 900 });
       await page.goto(path);
-      await expect(page.locator('.weft-shell-topbar .cinder-breadcrumbs__current')).toBeVisible();
+      // The page has settled when its own state is on screen and its title is the plain current crumb.
+      if (path === '/chats') await expect(page.getByTestId('chats-first-use')).toBeVisible();
+      await expect(
+        page.locator('.weft-shell-topbar span.cinder-breadcrumbs__current'),
+      ).toBeVisible();
       const read = await readTopbar(page);
       expect(read).toBeDefined();
       expect(read!.titleWords).toBeDefined();
@@ -117,7 +260,7 @@ for (const width of [1280, 1920]) {
     request,
   }) => {
     await openStatesChat(page, request, 'discover-agents');
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     await expect(page.locator('.weft-shell-topbar .cinder-breadcrumbs__trigger')).toBeVisible();
     const read = await readTopbar(page);
     expect(read).toBeDefined();

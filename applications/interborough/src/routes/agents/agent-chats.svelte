@@ -29,25 +29,25 @@
   import { MessageSquare } from '@lucide/svelte';
   import { createInfiniteQuery, createQuery } from '@tanstack/svelte-query';
 
-  import { AGENT_PAGE_COPY } from '../../app/copy/agents.ts';
-  import { CHAT_COPY } from '../../app/copy/chat.ts';
-  import { listContexts } from '../../lib/bureau-client.ts';
-  import { listBureauReviews } from '../../lib/bureau-reviews.ts';
-  import { combinePages } from '../../lib/combine-pages.ts';
-  import { clockTime, viewerTimeZone } from '../../lib/format/clock.ts';
-  import { followLinks } from '../../lib/follow-links.ts';
-  import { chatSessionPath } from '../../lib/identifier-paths.ts';
-  import { queryKeys } from '../../lib/query.ts';
-  import { chatsWithFailedRun, recentTasksQuery } from '../../lib/recent-tasks.ts';
-  import { router } from '../../lib/router.svelte.ts';
+  import { AGENT_PAGE_COPY } from '~/src/application/copy/agents.ts';
+  import { CHAT_COPY } from '~/src/application/copy/chat.ts';
+  import { listContexts } from '~/src/lib/bureau-client.ts';
+  import { listBureauReviews } from '~/src/lib/bureau-reviews.ts';
+  import { combinePages } from '~/src/lib/combine-pages.ts';
+  import { clockTime, viewerTimeZone } from '~/src/lib/format/clock.ts';
+  import { chatSessionPath } from '~/src/lib/identifier-paths.ts';
+  import { queryKeys } from '~/src/lib/query.ts';
+  import { chatsWithFailedRun, recentTasksQuery } from '~/src/lib/recent-tasks.ts';
+  import { router } from '~/src/lib/router.svelte.ts';
   import {
     chatDayGroup,
+    chatsWithStoppedRun,
     pendingQuestions,
     sessionRow,
     waitingChatIds,
     type SessionRow,
-  } from '../chat/session-groups.ts';
-  import { useMinuteClock } from '../home/home-clock.svelte.ts';
+  } from '~/src/routes/chat/session-groups.ts';
+  import { useMinuteClock } from '~/src/routes/home/home-clock.svelte.ts';
   import {
     CHAT_ORIGINS,
     CHAT_SORTS,
@@ -148,6 +148,7 @@
   // Waiting on you as the chat list and the chat itself say it (COR-2438).
   const waitingChats = $derived(new Set(waitingChatIds(reviews.data ?? [])));
   const failedChats = $derived(chatsWithFailedRun(tasks.data?.tasks ?? []));
+  const stoppedChats = $derived(chatsWithStoppedRun(tasks.data?.tasks ?? []));
   /**
    * The rows in the order the Bureau cut them, which is the order the person picked. A row's time
    * is the one the order is by (when it last changed, or when it was started), so the day bands,
@@ -157,7 +158,7 @@
     contexts.map((context): SessionRow => {
       const stamp = Date.parse(filters.sort === 'updated' ? context.updatedAt : context.createdAt);
       return {
-        ...sessionRow(context, questions, failedChats, waitingChats),
+        ...sessionRow(context, questions, failedChats, waitingChats, stoppedChats),
         updatedAt: Number.isNaN(stamp) ? null : stamp,
       };
     }),
@@ -267,10 +268,6 @@
                 {
                   label: CHAT_COPY.newChat,
                   href: router.href(newChatPath(id)),
-                  onclick: (event) => {
-                    event.preventDefault();
-                    router.navigate(newChatPath(id));
-                  },
                 },
               ]}
         >
@@ -278,7 +275,7 @@
         </EmptyState>
       {/if}
     {:else if rows.length > 0}
-      <div {@attach followLinks}>
+      <div>
         <DataList
           items={rows}
           key={(row: SessionRow) => row.id}

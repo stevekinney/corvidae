@@ -1,8 +1,17 @@
 import { expect } from 'bun:test';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { join } from 'node:path';
 
 import { rejectionOf } from '../../testing/testing/src/helpers/promise-outcome.ts';
+import { candidatePreflight, PREFLIGHT_DEADLINE_MILLISECONDS } from './candidate-preflight.ts';
 import type { CiEvidenceProvider, CiEvidenceRequest, CiEvidenceRun } from './ci-evidence.ts';
 import { branchRunner, MERGE_TREE } from './deliver.test-support.ts';
 import {
@@ -32,8 +41,10 @@ import {
   acquireDispatch,
   cancelDispatch,
   createExecutionStateStore,
+  readExecutionSnapshot,
   type ExecutionStateStore,
 } from './execution-state.ts';
+import { GitHubRateLimitError } from './github-rate-limit.ts';
 import {
   changedAnswer,
   greenLandingAnswers,
@@ -44,6 +55,7 @@ import {
 } from './landing-evidence.test-support.ts';
 import { validateLandingEvidence } from './landing-evidence.ts';
 import type { Runner, RunnerResult } from './process-runner.ts';
+import { REMOTE_GIT_DEADLINE_MILLISECONDS } from './remote-git.ts';
 import { createScenarios } from './scenario.test-support.ts';
 import { dispatchVerificationRun } from './targeted-run.ts';
 import {
@@ -104,6 +116,7 @@ function assignmentFor(identifier: string, criteria: string[]): Assignment {
 function answers(extra: Record<string, RunnerResult> = {}): Record<string, RunnerResult> {
   return {
     'rev-parse HEAD': reply(`${HEAD}\n`),
+    '-c core.fsmonitor=false status --porcelain': reply(),
     [`api repos/${REPOSITORY}/git/ref/heads/${BRANCH}`]: reply(
       JSON.stringify({ object: { sha: HEAD } }),
     ),
@@ -251,6 +264,7 @@ async function harness(
     wait: async (milliseconds) => {
       waits.push(milliseconds);
     },
+    preflight: () => {},
     dispatch: (ref, binding, cwd) => {
       const command = dispatchVerificationRun(
         () => reply('https://github.com/acme/widgets/actions/runs/4242\n'),
@@ -399,6 +413,7 @@ scenarios.describe('prepare', () => {
         BRANCH,
       ]);
       expect(Object.keys(inputs).toSorted()).toEqual([
+        'chef_candidate',
         'verification_base',
         'verification_plan',
         'verification_request',
@@ -415,6 +430,7 @@ scenarios.describe('prepare', () => {
       expect(inputs['verification_plan']).toBe(batchVerificationPlanDigest(request.members));
       expect(inputs['verification_plan']).toBe(identity?.verificationPlanDigest ?? '');
       expect(inputs['verification_base']).toBe(BASE);
+      expect(inputs['chef_candidate']).toBe(HEAD);
 
       // landing-evidence binds a run built only from those inputs, and nothing else.
       for (const route of ['branch', 'pull-request'] as const) {
@@ -477,8 +493,6 @@ scenarios.describe('prepare', () => {
           static: 'success',
           workspaces: 'success',
           tests: 'success',
-          'browser-selection': 'success',
-          browser: 'not-applicable',
         },
         receiptTestFiles: [observed],
         jobs: ['Evidence aggregate'],
@@ -568,7 +582,19 @@ scenarios.describe('prepare', () => {
         prepare({ ...setup.options, sourceCriteria: invalid }, setup.dependencies),
       );
       expect(String(invalidError)).toContain('--source-criteria must bind every accepted member');
+      const active = { state: 'pending' as const, id: automatic.id, attempt: automatic.attempt };
+      setup.dependencies.provider.findAutomaticPullRequestRuns = async () => [active];
+      const activeError = await rejectionOf(
+        prepare({ ...setup.options, waitMinutes: 0 }, setup.dependencies),
+      );
+      expect(String(activeError)).toContain('automatic pull-request run 77 is still active');
+      expect(setup.dispatched).toEqual([]);
+
+      let automaticReads = 0;
+      setup.dependencies.provider.findAutomaticPullRequestRuns = async () =>
+        automaticReads++ === 0 ? [active] : [automatic];
       const result = await setup.prepared();
+      expect(setup.waits).toEqual([10_000]);
       const request = readDeliveryRequest(result.file, result.digest);
       expect(result.dispatched).toBe(false);
       expect(setup.dispatched).toEqual([]);
@@ -892,6 +918,123 @@ scenarios.describe('prepare', () => {
     },
   );
 
+  // A rate limit ends the poll that met it: no further read, dispatch or approval (COR-3004).
+  scenarios.scenario('a rate limit while looking for the run stops the polling', async () => {
+    const limit = new GitHubRateLimitError(403, new Date(NOW));
+    let reads = 0;
+    const setup = await harness({
+      provider: {
+        findRuns: async () => {
+          reads += 1;
+          if (reads === 1) return [];
+          throw limit;
+        },
+      },
+    });
+    expect(await rejectionOf(setup.prepared())).toBe(limit);
+    expect(reads).toBe(2);
+    expect(setup.waits).toEqual([]);
+    expect(setup.dispatched).toHaveLength(1);
+    expect(
+      Object.values(readExecutionSnapshot(setup.state).operations).flatMap(
+        (operation) => operation.approval ?? [],
+      ),
+    ).toEqual([]);
+  });
+
+  scenarios.scenario('a rate limit on the pull request lookup dispatches nothing', async () => {
+    const limit = new GitHubRateLimitError(429, undefined);
+    const setup = await harness(
+      {
+        provider: {
+          findRuns: async () => [],
+          findAutomaticPullRequestRuns: async () => {
+            throw limit;
+          },
+        },
+      },
+      {
+        route: 'pull-request',
+        sourceCriteria: {
+          version: 1,
+          members: [
+            {
+              identifier: 'COR-1',
+              criteria: ['AC1', 'AC2'].map((criterionId) => ({
+                criterionId,
+                testFiles: ['scripts/one.test.ts'],
+              })),
+            },
+            {
+              identifier: 'COR-2',
+              criteria: [{ criterionId: 'AC1', testFiles: ['scripts/one.test.ts'] }],
+            },
+          ],
+        },
+      },
+    );
+    expect(await rejectionOf(setup.prepared())).toBe(limit);
+    expect(setup.dispatched).toEqual([]);
+  });
+
+  scenarios.scenario('failed preflight refuses dispatch without consuming the retry', async () => {
+    let failed = true;
+    const setup = await harness({
+      preflight: () => {
+        if (failed) throw new Error('lint failed');
+      },
+    });
+    expect(String(await rejectionOf(setup.prepared()))).toContain('lint failed');
+    expect(setup.dispatched).toHaveLength(0);
+    failed = false;
+    await setup.prepared();
+    expect(setup.dispatched).toHaveLength(1);
+  });
+
+  // The candidate check is the dispatch of the verification run: prepare spends it only after the
+  // preflight's reads of the remote answered. A stalled read ends the preflight at its deadline, so
+  // nothing is dispatched; the retry after the stall dispatches once (COR-2929).
+  scenarios.scenario(
+    'a preflight whose remote read timed out dispatches no candidate check, and the retry dispatches one',
+    async () => {
+      const stalled: Runner = (_command, options) => {
+        expect(options?.timeoutMilliseconds).toBe(PREFLIGHT_DEADLINE_MILLISECONDS);
+        return { code: 143, stdout: '', stderr: 'timed out\n', timedOut: true };
+      };
+      let recovered = false;
+      const setup = await harness({
+        preflight: (candidate) => {
+          if (recovered) return;
+          candidatePreflight({ ...candidate, runner: stalled, platform: 'linux' });
+        },
+      });
+      const message = String(await rejectionOf(setup.prepared()));
+      expect(message).toContain(`timed out after ${PREFLIGHT_DEADLINE_MILLISECONDS} ms`);
+      expect(message).toContain(HEAD);
+      expect(setup.dispatched).toHaveLength(0);
+      recovered = true;
+      await setup.prepared();
+      expect(setup.dispatched).toHaveLength(1);
+    },
+  );
+
+  scenarios.scenario('a worktree changed during preflight cannot dispatch', async () => {
+    const table = answers();
+    const setup = await harness(
+      {
+        preflight: () => {
+          table['-c core.fsmonitor=false status --porcelain'] = reply(' M changed.ts\n');
+        },
+      },
+      {},
+      table,
+    );
+    expect(String(await rejectionOf(setup.prepared()))).toContain(
+      'worktree changed during preflight',
+    );
+    expect(setup.dispatched).toHaveLength(0);
+  });
+
   scenarios.scenario(
     'plans from every changed path, deletions included, and hashes only the kept ones',
     async () => {
@@ -910,7 +1053,7 @@ scenarios.describe('prepare', () => {
         },
         {},
         answers({
-          [`diff --name-only ${BASE}...${HEAD}`]: reply('a.ts\ngone.ts\n'),
+          [`diff --name-only -z --no-renames ${BASE}...${HEAD}`]: reply('a.ts\0gone.ts\0'),
           [`diff --name-only --diff-filter=d ${BASE}...${HEAD}`]: reply('a.ts\n'),
         }),
       );
@@ -1049,10 +1192,9 @@ scenarios.describe('prepare', () => {
       );
       expect(String(gaveUp)).toContain('has no runner yet');
       expect(first.dispatched).toHaveLength(1);
-      // The issue is edited on Linear, so a fresh read would carry a new revision and a new request key.
+      // A changed criterion is accepted source material, so a fresh read must not reuse the run.
       let reads = 0;
-      const edited = assignmentFor('COR-1', ['AC1', 'AC2']);
-      edited.identity.revision = 'edited';
+      const edited = assignmentFor('COR-1', ['AC1', 'AC2', 'AC3']);
       edited.identity.digest = digest(
         JSON.stringify({ ...edited, identity: { ...edited.identity, digest: undefined } }),
       );
@@ -1069,6 +1211,40 @@ scenarios.describe('prepare', () => {
       expect(String(await retried)).toContain('accepted batch changed');
       expect(reads).toBe(1);
       expect(first.dispatched).toHaveLength(1);
+    },
+  );
+
+  scenarios.scenario(
+    'reuses one bound run when only a Linear progress comment changes the revision',
+    async () => {
+      const first = await harness(
+        { readJobs: () => [{ name: EVIDENCE_JOB, runner: '', startedAt: '' }] },
+        {},
+        answers(),
+        'progress-comment',
+      );
+      expect(String(await rejectionOf(first.prepared()))).toContain('has no runner yet');
+      const progressOnly = assignmentFor('COR-1', ['AC1', 'AC2']);
+      progressOnly.identity.revision = 'progress-comment';
+      progressOnly.identity.digest = digest(
+        JSON.stringify({
+          ...progressOnly,
+          identity: { ...progressOnly.identity, digest: undefined },
+        }),
+      );
+      const retried = await prepare(first.options, {
+        ...first.dependencies,
+        readAssignments: async () => ({
+          assignments: [progressOnly, assignmentFor('COR-2', ['AC1'])],
+          refusals: [],
+        }),
+        provider: { findRuns: async () => [{ state: 'pending', id: LANDING_RUN_ID, attempt: 1 }] },
+        readJobs: () => [{ name: EVIDENCE_JOB, runner: RUNNER_NAME, startedAt: 't' }],
+      });
+      expect(retried.dispatched).toBe(false);
+      expect(first.dispatched).toHaveLength(1);
+      const request = readDeliveryRequest(retried.file, retried.digest);
+      expect(request.members[0]?.assignment.identity.revision).toBe('fixture');
     },
   );
 
@@ -1096,6 +1272,49 @@ scenarios.describe('prepare', () => {
 });
 
 scenarios.describe('check', () => {
+  scenarios.scenario(
+    'a fetch that timed out refuses with the deadline and the head, and nothing runs after it (COR-2929)',
+    async () => {
+      const setup = await harness();
+      const result = await setup.prepared();
+      const table = answers({
+        'fetch origin main': { code: 143, stdout: '', stderr: 'timed out\n', timedOut: true },
+      });
+      const { runner, calls } = runnerOf(table);
+      const seen: (number | undefined)[] = [];
+      let verdictReads = 0;
+      const problems = await check(
+        { file: result.file, digest: result.digest, stateDirectory: setup.state.stateDirectory },
+        {
+          ...checkDependencies(setup, setup.dispatched[0] ?? [], table),
+          runner: (command, options) => {
+            if (command[1] === 'fetch') seen.push(options?.timeoutMilliseconds);
+            return runner(command, options);
+          },
+          readVerdicts: () => {
+            verdictReads += 1;
+            return undefined;
+          },
+        },
+      );
+      expect(seen).toEqual([REMOTE_GIT_DEADLINE_MILLISECONDS]);
+      expect(problems).toHaveLength(1);
+      expect(problems[0]).toContain(`timed out after ${REMOTE_GIT_DEADLINE_MILLISECONDS} ms`);
+      expect(problems[0]).toContain('git fetch origin main');
+      // Only the fetch ran: no head read, merge-tree, or landing check followed it.
+      expect(calls).toEqual(['fetch origin main']);
+      expect(verdictReads).toBe(0);
+      // The candidate check (the dispatch the request recorded) was spent once, before the stall,
+      // and neither the stalled nor a recovered check reads it again.
+      expect(setup.dispatched).toHaveLength(1);
+      await check(
+        { file: result.file, digest: result.digest, stateDirectory: setup.state.stateDirectory },
+        checkDependencies(setup, setup.dispatched[0] ?? []),
+      );
+      expect(setup.dispatched).toHaveLength(1);
+    },
+  );
+
   scenarios.scenario(
     'refuses a run no dispatch bound, naming each validator that refuses',
     async () => {
@@ -1380,6 +1599,135 @@ scenarios.describe('the command line and the workflow it binds', () => {
       ),
     ).toContain('--issue is required');
   });
+
+  scenarios.scenario(
+    'reapproves an explicit authenticated rerun through the command path',
+    async () => {
+      const setup = await harness();
+      const prepared = await setup.prepared();
+      const rerunTransport = {
+        ...transportFor(),
+        run: () => ({
+          repository: REPOSITORY,
+          revision: HEAD,
+          status: 'completed',
+          conclusion: 'success',
+          workflow: 'Main',
+          workflowPath: '.github/workflows/main.yml',
+          event: 'workflow_dispatch',
+          attempt: 2,
+        }),
+        job: () => ({
+          id: 9,
+          name: EVIDENCE_JOB,
+          status: 'completed',
+          conclusion: 'success',
+          runtime: 'GitHub Actions rerun',
+          inventory: [],
+          assertionPassed: null,
+        }),
+      };
+      const args = [
+        'reapprove-rerun',
+        '--file',
+        prepared.file,
+        '--digest',
+        prepared.digest,
+        '--attempt',
+        '2',
+        '--state-directory',
+        setup.state.stateDirectory,
+        '--json',
+      ];
+      const requestDirectory = join(sandbox, 'tmp/chef/requests');
+      const beforeProof = readdirSync(requestDirectory).toSorted();
+      const stateBeforeProof = readFileSync(setup.state.statePath, 'utf8');
+      const proof = await run([...args, '--proof'], {
+        reapprove: { state: setup.state, transport: rerunTransport },
+      });
+      expect(JSON.parse(proof.output)).toMatchObject({ proof: true, attempt: 2 });
+      expect(readdirSync(requestDirectory).toSorted()).toEqual(beforeProof);
+      expect(readFileSync(setup.state.statePath, 'utf8')).toBe(stateBeforeProof);
+      const refusedArgs = [...args];
+      refusedArgs[refusedArgs.indexOf('--attempt') + 1] = '3';
+      const refused = await rejectionOf(
+        run([...refusedArgs, '--proof'], {
+          reapprove: { state: setup.state, transport: rerunTransport },
+        }),
+      );
+      expect(String(refused)).toContain('not on requested attempt 3');
+      expect(readdirSync(requestDirectory).toSorted()).toEqual(beforeProof);
+      expect(readFileSync(setup.state.statePath, 'utf8')).toBe(stateBeforeProof);
+      const acceptedResults = await Promise.all(
+        Array.from({ length: 2 }, () =>
+          run(args, { reapprove: { state: setup.state, transport: rerunTransport } }),
+        ),
+      );
+      const accepted = acceptedResults[0];
+      const repeated = acceptedResults[1];
+      if (accepted === undefined || repeated === undefined)
+        throw new Error('concurrent reapproval did not return both results');
+      const replacement = JSON.parse(accepted.output) as { file: string; digest: string };
+      expect(repeated.output).toBe(accepted.output);
+      expect(readDeliveryRequest(replacement.file, replacement.digest).environment).toBe(
+        'GitHub Actions rerun',
+      );
+      expect(existsSync(replacement.file)).toBe(true);
+      expect(
+        readExecutionSnapshot(setup.state).operations[`delivery:${BRANCH}:${HEAD.slice(0, 12)}`]
+          ?.approvalHistory,
+      ).toHaveLength(1);
+      const rejectedSetup = await harness(
+        {
+          provider: {
+            async findRuns(identity) {
+              return [
+                landingRun(
+                  identity,
+                  { base: BASE, revision: HEAD, integrationTree: TREE },
+                  {
+                    requestKey: identity.requestKey,
+                    receiptRequestKey: identity.requestKey,
+                    verificationPlanDigest: identity.verificationPlanDigest,
+                    base: BASE,
+                    jobs: [EVIDENCE_JOB, 'Evidence aggregate'],
+                  },
+                ),
+              ];
+            },
+          },
+        },
+        {},
+        answers(),
+        'rejected-rerun-state',
+      );
+      const rejectedPrepared = await rejectedSetup.prepared();
+      const rejectedRequest = readDeliveryRequest(rejectedPrepared.file, rejectedPrepared.digest);
+      await cancelDispatch(rejectedSetup.state, rejectedRequest.authority);
+      const beforeRejectedApproval = readdirSync(requestDirectory).toSorted();
+      expect(
+        String(
+          await rejectionOf(
+            run(
+              [
+                'reapprove-rerun',
+                '--file',
+                rejectedPrepared.file,
+                '--digest',
+                rejectedPrepared.digest,
+                '--attempt',
+                '2',
+                '--state-directory',
+                rejectedSetup.state.stateDirectory,
+              ],
+              { reapprove: { state: rejectedSetup.state, transport: rerunTransport } },
+            ),
+          ),
+        ),
+      ).toContain('is cancelled');
+      expect(readdirSync(requestDirectory).toSorted()).toEqual(beforeRejectedApproval);
+    },
+  );
 });
 
 await scenarios.settled();

@@ -53,11 +53,11 @@
     CONNECTION_RETRY_LABEL,
     connectionBannerPreset,
     getConnection,
-  } from '../../app/connection.svelte.ts';
-  import { AGENT_EDITOR_COPY, AGENT_PAGE_COPY } from '../../app/copy/agents.ts';
-  import { CONNECTION_COPY, RETRY_LABEL } from '../../app/copy/views.ts';
-  import { restartActivity } from '../../app/restart/host-restart-flow.svelte.ts';
-  import { hasToastHost, showToast } from '../../app/toast-host.svelte';
+  } from '~/src/application/connection.svelte.ts';
+  import { AGENT_EDITOR_COPY, AGENT_PAGE_COPY } from '~/src/application/copy/agents.ts';
+  import { CONNECTION_COPY, RETRY_LABEL } from '~/src/application/copy/views.ts';
+  import { restartActivity } from '~/src/application/restart/host-restart-flow.svelte.ts';
+  import { hasToastHost, showToast } from '~/src/application/toast-host.svelte';
   import {
     agentFaultOf,
     getAgentCatalog,
@@ -65,13 +65,13 @@
     updateAgent,
     type AgentDetail,
     type AgentFault,
-  } from '../../lib/agent-definitions.ts';
-  import { agentTabPath, pluginOfAgent } from '../../lib/agent-paths.ts';
-  import { listGuardrails } from '../../lib/bureau-guardrails.ts';
-  import { queryKeys } from '../../lib/query.ts';
-  import { router } from '../../lib/router.svelte.ts';
-  import { LIMIT_BOUNDS } from '../agent-editor/agent-editor-state.svelte.ts';
-  import { humanizeName } from '../settings/plugins/plugin-presentation.ts';
+  } from '~/src/lib/agent-definitions.ts';
+  import { agentTabPath, pluginOfAgent } from '~/src/lib/agent-paths.ts';
+  import { listGuardrails } from '~/src/lib/bureau-guardrails.ts';
+  import { queryKeys } from '~/src/lib/query.ts';
+  import { router } from '~/src/lib/router.svelte.ts';
+  import { LIMIT_BOUNDS } from '~/src/routes/agent-editor/agent-editor-state.svelte.ts';
+  import { humanizeName } from '~/src/lib/plugin-presentation.ts';
   import AgentAccessGroupRow from './agent-access-group-row.svelte';
   import AgentAccessSkills from './agent-access-skills.svelte';
   import {
@@ -502,13 +502,17 @@
   >
     <Table.Header>
       <Table.Row>
-        <Table.HeaderCell class="ib-access-table__allow"
+        <Table.HeaderCell class="ib-access-table__allow" label={copy.columns.allow}
           ><VisuallyHidden>{copy.columns.allow}</VisuallyHidden></Table.HeaderCell
         >
-        <Table.HeaderCell>{copy.columns.tool}</Table.HeaderCell>
-        <Table.HeaderCell>{copy.columns.does}</Table.HeaderCell>
-        <Table.HeaderCell class="ib-access-table__risk">{copy.columns.risk}</Table.HeaderCell>
-        <Table.HeaderCell class="ib-access-table__asks">{copy.columns.asks}</Table.HeaderCell>
+        <Table.HeaderCell label={copy.columns.tool}>{copy.columns.tool}</Table.HeaderCell>
+        <Table.HeaderCell label={copy.columns.does}>{copy.columns.does}</Table.HeaderCell>
+        <Table.HeaderCell label={copy.columns.risk} class="ib-access-table__risk"
+          >{copy.columns.risk}</Table.HeaderCell
+        >
+        <Table.HeaderCell label={copy.columns.asks} class="ib-access-table__asks"
+          >{copy.columns.asks}</Table.HeaderCell
+        >
       </Table.Row>
     </Table.Header>
     {#each shown as group (group.key)}

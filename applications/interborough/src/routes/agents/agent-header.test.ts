@@ -7,7 +7,7 @@
 import { cleanup, fireEvent, render, waitFor, within } from '@testing-library/svelte';
 import { afterEach, describe, expect, test } from 'bun:test';
 
-import { AGENT_PAGE_COPY, AGENTS_COPY } from '../../app/copy/agents.ts';
+import { AGENT_PAGE_COPY } from '~/src/application/copy/agents.ts';
 import {
   catalogFixture,
   installBureauStub,
@@ -15,11 +15,11 @@ import {
   StubFault,
   type BureauHandler,
   type BureauStub,
-} from '../../lib/bureau-stub.test-support.ts';
-import { createQueryClient, queryKeys } from '../../lib/query.ts';
-import { router } from '../../lib/router.svelte.ts';
-import { AGENT, CONTEXT, landAt } from '../chat/pages.test-support.ts';
-import QueryPage from '../chat/query-page.test-harness.svelte';
+} from '~/src/lib/bureau-stub.test-support.ts';
+import QueryPage from '~/src/lib/query-page.test-harness.svelte';
+import { createQueryClient, queryKeys } from '~/src/lib/query.ts';
+import { AGENT, CONTEXT, landAt } from '~/src/lib/route-component.test-support.ts';
+import { router } from '~/src/lib/router.svelte.ts';
 import AgentDetail from './agent-detail.svelte';
 
 let stub: BureauStub | undefined;
@@ -210,14 +210,8 @@ describe('the skills the header names (sweep S65, COR-2429)', () => {
       .map((row) => row.getAttribute('data-skill'));
     expect(granted).toEqual(['cite', 'summarize']);
 
-    const facts = await findByTestId('agent-facts');
-    const named = await waitFor(() => {
-      const list = within(facts).getByRole('list', { name: AGENTS_COPY.skillsLabel });
-      const items = [...list.querySelectorAll('li')].map((item) => item.textContent?.trim());
-      expect(items).toHaveLength(granted.length);
-      return items;
-    });
-    expect(named).toEqual(['Cite', 'Summarize']);
+    // Access remains the detailed source. The header does not repeat its facts as chips.
+    expect(document.querySelector('[data-testid="agent-facts"]')).toBeNull();
   });
 });
 
@@ -416,9 +410,8 @@ describe('the page of an agent a disabled plugin ships', () => {
       await fireEvent.click(
         within(banner).getByRole('button', { name: AGENT_PAGE_COPY.unavailable.enable }),
       );
-      expect(
-        await findByRole('dialog', { name: 'Enable the Demo plugin and restart?' }),
-      ).not.toBeNull();
+      const dialog = await findByRole('dialog', { name: 'Enable Demo and restart?' });
+      expect(dialog.textContent).toContain('Release helper becomes available afterwards.');
     });
   }
 });

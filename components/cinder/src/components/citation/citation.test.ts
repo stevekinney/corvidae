@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 
-import { requiredInstance, setupHappyDom } from '@lostgradient/testing';
+import { requiredInstance, setupHappyDom, stubPrototypeMethod } from '@lostgradient/testing';
 
 // setupHappyDom() MUST run before any `@testing-library/svelte` import. testing-library
 // reads `globalThis.document` / `window` at module-init (top-level, not inside test bodies),
@@ -44,6 +44,34 @@ describe('Citation', () => {
     expect(marker?.textContent).toBe('content');
     expect(marker?.querySelector('.cinder-citation__marker-hit-target')).not.toBeNull();
     expect(element?.textContent).not.toContain('[0]');
+  });
+
+  test('a chip marker puts its label in a box that is cut inside the chip, with no brackets (M4)', () => {
+    const { container } = render(Citation, {
+      sources: numberedSources(2),
+      chip: true,
+      markerLabel: 'Sources (2)',
+      children: textSnippet('A very long source label that does not fit'),
+    });
+    const marker = container.querySelector('.cinder-citation__marker');
+    expect(marker?.getAttribute('data-cinder-chip')).toBe('');
+    const label = marker?.querySelector('.cinder-citation__chip-label');
+    expect(label?.textContent).toBe('A very long source label that does not fit');
+    expect(marker?.textContent).not.toContain('[');
+    const css = readFileSync(new URL('./citation.css', import.meta.url), 'utf8').replaceAll(
+      /\s+/g,
+      ' ',
+    );
+    expect(css).toMatch(
+      /\.cinder-citation__chip-label \{ min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; \}/,
+    );
+  });
+
+  test('without chip the marker is plain text, as before', () => {
+    const { container } = render(Citation, { sources: numberedSources(2) });
+    const marker = container.querySelector('.cinder-citation__marker');
+    expect(marker?.hasAttribute('data-cinder-chip')).toBe(false);
+    expect(marker?.textContent).toBe('[2]');
   });
 
   test('merges a custom class alongside cinder-citation', () => {
@@ -187,10 +215,13 @@ describe('Citation', () => {
 
   test('marks the cited row as current and scrolls it into view when the list opens', async () => {
     const scrolled: Element[] = [];
-    const original = Element.prototype.scrollIntoView;
-    Element.prototype.scrollIntoView = function (this: Element) {
-      scrolled.push(this);
-    };
+    const restoreScrollIntoView = stubPrototypeMethod(
+      Element.prototype,
+      'scrollIntoView',
+      function (this: Element) {
+        scrolled.push(this);
+      },
+    );
     try {
       const { container } = render(Citation, {
         sources: numberedSources(6),
@@ -211,7 +242,7 @@ describe('Citation', () => {
       await waitFor(() => expect(scrolled).toHaveLength(1));
       expect(scrolled[0]?.querySelector('.cinder-citation__title')?.textContent).toBe('Source 5');
     } finally {
-      Element.prototype.scrollIntoView = original;
+      restoreScrollIntoView();
     }
   });
 

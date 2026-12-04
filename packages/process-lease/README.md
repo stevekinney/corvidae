@@ -1,6 +1,6 @@
 # Process Lease
 
-`@lostgradient/process-lease` holds the process ownership primitives that both repository tooling and the Interborough supervisor use, on macOS and Linux under Bun. It has no scheduling policy: the host lock's queue, the test slots, memory admission and the Turborepo environment stay in the repository's root `scripts/`, which import this library.
+`@lostgradient/process-lease` holds the process ownership primitives that both repository tooling and the Interborough supervisor use, on macOS and Linux under Bun. It has no locking policy: the directory lock's waiting queue stays in the repository's root `scripts/`, which import this library.
 
 - Identity. `processStartTime` reads a process's start time as `ps` reports it, in the host's own time zone and the C locale, so a recycled pid is never mistaken for the process that held a lease. `processTableEnvironment` is the environment `ps` runs under, and `isProcessAlive`, `isSameProcess` and `isProcessGroupAlive` judge a recorded pid or group against it.
 - Owner records. A lock is a directory holding `owner.json`, installed whole by one rename. `readOwner`, `removeLock` and `recordProcessGroup` read, remove and extend it; `removeLock` moves aside only the lock whose token it names.

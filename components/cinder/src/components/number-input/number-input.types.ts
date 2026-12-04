@@ -28,6 +28,8 @@ export interface NumberInputSchemaProps {
   size?: 'sm' | 'md' | 'lg';
   /** The shared Input frame treatment. `filled` opts into the inset control surface. */
   appearance?: 'outlined' | 'filled';
+  /** Uses the shared quiet resting boundary for an outlined settings control. */
+  quietBorder?: InputProps['quietBorder'];
   /**
    * Reports each number as it is typed, not only when the field is left or Enter is pressed. Text
    * that is not a number yet (such as `-`) is not reported and does not mark the field invalid
@@ -104,6 +106,8 @@ export type NumberInputProps = Omit<
   size?: 'sm' | 'md' | 'lg';
   /** The shared Input frame treatment. `filled` opts into the inset control surface. */
   appearance?: InputProps['appearance'];
+  /** Uses the shared quiet resting boundary for an outlined settings control. */
+  quietBorder?: InputProps['quietBorder'];
   /**
    * Reports each number as it is typed, not only when the field is left or Enter is pressed. Text
    * that is not a number yet (such as `-`) is not reported and does not mark the field invalid

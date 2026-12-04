@@ -3,21 +3,21 @@
  * tier, default approval and source, and for a skill's trust and why it is unavailable. Every
  * answer is a function of an enumerated value, so a value this build does not know still reads.
  */
-import { AGENT_PAGE_COPY } from '../../app/copy/agents.ts';
-import { CAPABILITIES_COPY } from '../../app/copy/capabilities.ts';
-import type { AgentCatalog, ToolApproval } from '../../lib/agent-definitions.ts';
-import type { Skill } from '../../lib/bureau-skills.ts';
-import { waitedFor } from '../../lib/format/clock.ts';
-import type { PluginStanding } from '../../lib/host-plugins.ts';
+import { AGENT_PAGE_COPY } from '~/src/application/copy/agents.ts';
+import { CAPABILITIES_COPY } from '~/src/application/copy/capabilities.ts';
+import type { AgentCatalog, ToolApproval } from '~/src/lib/agent-definitions.ts';
+import type { Skill } from '~/src/lib/bureau-skills.ts';
+import { waitedFor } from '~/src/lib/format/clock.ts';
+import type { PluginStanding } from '~/src/lib/host-plugins.ts';
 import {
   isToolOn,
   type SourceToolApproval,
   type ToolSourceStanding,
   type ToolSourceTool,
-} from '../../lib/host-tool-sources.ts';
-import { API_KEY_CREDENTIAL, BEARER_CREDENTIAL } from '../../lib/tool-source-form.ts';
-import { standingOf, type ToolStanding } from '../../lib/tool-standing.ts';
-import { humanizeName } from '../settings/plugins/plugin-presentation.ts';
+} from '~/src/lib/host-tool-sources.ts';
+import { humanizeName } from '~/src/lib/plugin-presentation.ts';
+import { API_KEY_CREDENTIAL, BEARER_CREDENTIAL } from '~/src/lib/tool-source-form.ts';
+import { standingOf, type ToolStanding } from '~/src/lib/tool-standing.ts';
 
 /** One tool as the catalog lists it. */
 export type CatalogTool = AgentCatalog['tools'][number];
@@ -31,14 +31,6 @@ const SKILL = CAPABILITIES_COPY.skill;
 /** The tier a tool states, with `null` read as `unclassified`. */
 export function tierOf(tool: CatalogTool): ToolTier {
   return tool.tier ?? 'unclassified';
-}
-
-/** The badge variant that matches how much a tier can do. */
-export function tierVariant(tier: ToolTier): 'success' | 'warning' | 'danger' | 'neutral' {
-  if (tier === 'read-only') return 'success';
-  if (tier === 'mutating') return 'warning';
-  if (tier === 'dangerous') return 'danger';
-  return 'neutral';
 }
 
 /** The words for a tier. */

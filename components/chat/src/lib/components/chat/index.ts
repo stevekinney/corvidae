@@ -24,6 +24,8 @@ export type {
   ChatAnnounceLevel,
   ChatCapabilities,
   ChatCitationClaim,
+  ChatHostQuestion,
+  ChatHostQuestionPlacement,
   ChatProps,
   ChatRowContext,
   ChatRowOverride,
@@ -37,10 +39,25 @@ export {
   approvalTallerThanTranscript,
   approvalUnitBox,
   CHAT_OVERLAY_INSET_START_PROPERTY,
+  holdApprovalPlacement,
 } from './container/chat-approval-review.ts';
 export { default as ChatNote } from './message/parts/note-part.svelte';
+export type {
+  ToolApprovalAppearance,
+  ToolCallHost,
+  ToolCallHostFacts,
+} from './message/tool-call-host.ts';
+export { TurnCommands } from './message/turn-commands.ts';
+export type { TurnCommandAnswer, TurnCommandKind } from './message/turn-commands.ts';
 export { DEFAULT_TURN_LABELS } from './message/turn-labels.ts';
 export type { ChatTurnLabels } from './message/turn-labels.ts';
+export { resolveTurnOutcome, turnStateOf } from './message/turn-outcome.ts';
+export type {
+  TurnOutcome,
+  TurnOutcomeFacts,
+  TurnReconnectFacts,
+  TurnStop,
+} from './message/turn-outcome.ts';
 export { advanceTurnState, isChatTurnState, presentTurnState } from './message/turn-state.ts';
 export type {
   ChatTurnEvent,
@@ -231,9 +248,20 @@ export type {
 } from './input/index.ts';
 
 // Message
+export type { ChatMessageAssetsProps } from './message/chat-message-assets.svelte';
+export {
+  DEFAULT_CHAT_MESSAGE_ASSET_LABELS,
+  messageAssetKind,
+} from './message/chat-message-assets.ts';
+export type {
+  ChatMessageAsset,
+  ChatMessageAssetKind,
+  ChatMessageAssetLabels,
+} from './message/chat-message-assets.ts';
 export {
   ChatDateSeparator,
   ChatMessage,
+  ChatMessageAssets,
   MessageAttachments,
   MessageContent,
 } from './message/index.ts';
@@ -271,7 +299,43 @@ export type {
 } from './container/chat-availability.ts';
 
 // Export
-export { ConversationExportActions } from './export/index.ts';
+export {
+  ConversationExportActions,
+  DEFAULT_TRANSCRIPT_EXPORT_LABELS,
+  downloadTranscript,
+  hasTranscriptText,
+  TRANSCRIPT_EXPORT_TYPE,
+  transcriptFilename,
+  transcriptMarkdown,
+} from './export/index.ts';
+export type { TranscriptExportLabels } from './export/index.ts';
+
+// Usage: the context meter, the reply details and the optional Branch action
+export {
+  ChatBranchAction,
+  ChatContextMeter,
+  ChatReplyDetails,
+  DEFAULT_CONTEXT_METER_LABELS,
+  DEFAULT_REPLY_DETAILS_LABELS,
+  formatCompactTokens,
+  formatTokens,
+  isEmptyReplyDetails,
+  WINDOW_DANGER_FRACTION,
+  WINDOW_WARNING_FRACTION,
+  windowUse,
+} from './usage/index.ts';
+export type {
+  ChatBranchActionProps,
+  ChatContextCategory,
+  ChatContextMeterLabels,
+  ChatContextMeterProps,
+  ChatContextReport,
+  ChatReplyDetailsContent,
+  ChatReplyDetailsLabels,
+  ChatReplyDetailsProps,
+  ChatWindowTone,
+  ChatWindowUse,
+} from './usage/index.ts';
 
 // Artifact
 export { ArtifactPanel, ArtifactViewer, ChatArtifactLayout } from './artifact/index.ts';

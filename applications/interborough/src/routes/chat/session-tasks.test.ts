@@ -7,14 +7,14 @@ import { cleanup, fireEvent, render, waitFor } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { Window } from 'happy-dom';
 
-import { taskFixture } from '../../lib/bureau-fixtures.test-support.ts';
+import { taskFixture } from '~/src/lib/bureau-fixtures.test-support.ts';
 import {
   emptyBureauWorld,
   installBureauWorld,
   type BureauWorldStub,
-} from '../../lib/bureau-world.test-support.ts';
-import { router } from '../../lib/router.svelte.ts';
-import QueryPage from './query-page.test-harness.svelte';
+} from '~/src/lib/bureau-world.test-support.ts';
+import QueryPage from '~/src/lib/query-page.test-harness.svelte';
+import { router } from '~/src/lib/router.svelte.ts';
 import SessionTasks from './session-tasks.svelte';
 
 let stub: BureauWorldStub | undefined;
@@ -129,6 +129,20 @@ describe('the runs of a chat session', () => {
     const { container } = mount('session-1', [taskFixture({ id: 'run-1', status: 'canceled' })]);
     await waitFor(() => expect(sentence(container)?.textContent).toBe('Run canceled'));
     expect(sentence(container)?.getAttribute('href')).toBe('/runs/run-1');
+  });
+
+  test('say nothing of a canceled run the chat already says is stopped, and still read the runs', async () => {
+    stub = installBureauWorld(
+      emptyBureauWorld({ tasks: [taskFixture({ id: 'run-1', status: 'canceled' })] }),
+    );
+    const { container } = render(QueryPage, {
+      props: {
+        page: SessionTasks,
+        pageProps: { sessionId: 'session-1', streaming: false, hidden: true },
+      },
+    } as never);
+    await waitFor(() => expect(stub?.callsTo('bureau.tasks.list').length).toBe(1));
+    expect(container.querySelector('.weft-chat-strip')).toBeNull();
   });
 
   test('say nothing when the only run finished well', async () => {

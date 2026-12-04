@@ -4,9 +4,9 @@
 
   import { QueryClientProvider } from '@tanstack/svelte-query';
 
-  import type { TaskView } from '../../../lib/bureau-tasks.ts';
-  import { createQueryClient } from '../../../lib/query.ts';
-  import { AUTHORIZATION_SCOPES, providePrincipalStore } from '../../../lib/scopes.svelte.ts';
+  import type { TaskView } from '~/src/lib/bureau-tasks.ts';
+  import { createQueryClient } from '~/src/lib/query.ts';
+  import { AUTHORIZATION_SCOPES, providePrincipalStore } from '~/src/lib/scopes.svelte.ts';
   import RunActivity from './run-activity.svelte';
 
   interface HarnessProps {

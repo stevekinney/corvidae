@@ -22,16 +22,16 @@
   import { FormSection, Link, type SelectOption } from '@lostgradient/cinder';
   import { createQuery } from '@tanstack/svelte-query';
 
-  import { MODELS_COPY } from '../../../app/copy/models.ts';
-  import { SETTINGS_COPY } from '../../../app/copy/settings.ts';
-  import type { SchemaNode, SettingKeyState } from '../../../lib/bureau-settings.ts';
+  import { MODELS_COPY } from '~/src/application/copy/models.ts';
+  import { SETTINGS_COPY } from '~/src/application/copy/settings.ts';
+  import type { SchemaNode, SettingKeyState } from '~/src/lib/bureau-settings.ts';
   import {
     decisionRowName,
     listDecisionModels,
     type DecisionModelRow,
-  } from '../../../lib/bureau-decisions.ts';
-  import { queryKeys } from '../../../lib/query.ts';
-  import { router } from '../../../lib/router.svelte.ts';
+  } from '~/src/lib/bureau-decisions.ts';
+  import { queryKeys } from '~/src/lib/query.ts';
+  import { router } from '~/src/lib/router.svelte.ts';
   import SettingField from '../setting-field.svelte';
   import type { SettingsAutosave } from '../settings-autosave.svelte.ts';
   import type { Control } from '../settings-controls.ts';
@@ -235,20 +235,10 @@
         ? SETTINGS_COPY.notSet
         : SETTINGS_COPY.defaultOption(modelDisplayName(fallbackRow.model)),
   );
-
-  function openTypesafe(event: MouseEvent): void {
-    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) {
-      return;
-    }
-    event.preventDefault();
-    router.navigate(TYPESAFE_PATH);
-  }
 </script>
 
 {#snippet connectTypesafe()}
-  <Link href={router.href(TYPESAFE_PATH)} underline="always" onclick={openTypesafe}
-    >{copy.model.connect}</Link
-  >
+  <Link href={router.href(TYPESAFE_PATH)} underline="always">{copy.model.connect}</Link>
 {/snippet}
 
 {#snippet field(

@@ -11,15 +11,13 @@
   import { GroupedList, GroupedListItem, StatusDot } from '@lostgradient/cinder';
   import { createQuery } from '@tanstack/svelte-query';
 
-  import { HOME_COPY } from '../../app/copy/home.ts';
-  import type { TaskView } from '../../lib/bureau-tasks.ts';
-  import { listBureauSchedules } from '../../lib/bureau-schedules.ts';
-  import { followLinks } from '../../lib/follow-links.ts';
-  import { queryKeys } from '../../lib/query.ts';
-  import { router } from '../../lib/router.svelte.ts';
+  import { HOME_COPY } from '~/src/application/copy/home.ts';
+  import type { TaskView } from '~/src/lib/bureau-tasks.ts';
+  import { listBureauSchedules } from '~/src/lib/bureau-schedules.ts';
+  import { queryKeys } from '~/src/lib/query.ts';
+  import { router } from '~/src/lib/router.svelte.ts';
   import { useMinuteClock } from './home-clock.svelte.ts';
   import HomeCard from './home-card.svelte';
-  import { openInApplication } from './home-navigation.ts';
   import { useAgentList, useRecentChats } from './home-queries.svelte.ts';
   import { RUNNING_ROW_LIMIT, runningRows } from './home-rows.ts';
 
@@ -57,7 +55,7 @@
 </script>
 
 <HomeCard title={copy.title} link={{ label: copy.link, href: '/runs' }}>
-  <div {@attach followLinks}>
+  <div>
     <GroupedList aria-label={copy.listLabel}>
       {#each shown as row (row.key)}
         <GroupedListItem
@@ -66,7 +64,6 @@
             {
               label: copy.viewRun,
               href: router.href(row.href),
-              onclick: (event) => openInApplication(event, row.href),
             },
           ]}
         >

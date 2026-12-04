@@ -15,9 +15,8 @@
    */
   import { Badge, GroupedList, GroupedListItem } from '@lostgradient/cinder';
 
-  import { followLinks } from '../../lib/follow-links.ts';
-  import { rowTime } from '../../lib/format/clock.ts';
-  import { router } from '../../lib/router.svelte.ts';
+  import { rowTime } from '~/src/lib/format/clock.ts';
+  import { router } from '~/src/lib/router.svelte.ts';
   import type { ActivityFeed } from './home-activity-feed.svelte.ts';
   import { lineTwoText, tierWord } from './home-activity-rows.ts';
   import { useMinuteClock } from './home-clock.svelte.ts';
@@ -34,7 +33,7 @@
   const clock = useMinuteClock();
 </script>
 
-<div {@attach followLinks} {@attach feed.hold}>
+<div {@attach feed.hold}>
   <GroupedList aria-label={listLabel}>
     {#each feed.shown as entry (entry.key)}
       {@const Icon = entry.icon}

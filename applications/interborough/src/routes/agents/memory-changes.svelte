@@ -1,5 +1,5 @@
 <script lang="ts" module>
-  import type { ForgetResult } from '../../lib/memory-client.ts';
+  import type { ForgetResult } from '~/src/lib/memory-client.ts';
 
   /** What forgetting one memory answered: which memory, and the Bureau's deletion receipt. */
   export type ForgetOutcome = { readonly id: string; readonly result: ForgetResult };
@@ -27,15 +27,15 @@
   import { onDestroy } from 'svelte';
   import type { SvelteMap, SvelteSet } from 'svelte/reactivity';
 
-  import { MEMORY_COPY } from '../../app/copy/memory.ts';
-  import { dismissToast, hasToastHost, showToast } from '../../app/toast-host.svelte';
+  import { MEMORY_COPY } from '~/src/application/copy/memory.ts';
+  import { dismissToast, hasToastHost, showToast } from '~/src/application/toast-host.svelte';
   import {
     forgetMemory,
     memoryFaultOf,
     type Memory,
     type MemoryFault,
-  } from '../../lib/memory-client.ts';
-  import { memoryListingsFilter, queryKeys } from '../../lib/query.ts';
+  } from '~/src/lib/memory-client.ts';
+  import { memoryListingsFilter, queryKeys } from '~/src/lib/query.ts';
   import { excerpt, labelFor, refusalWords } from './memory-presentation.ts';
 
   type Props = {
@@ -54,6 +54,8 @@
     hidden: SvelteSet<string>;
     /** True while a forget is being saved, for the page to hold every Forget until it settles. */
     forgetPending?: boolean;
+    /** A disabled plugin leaves existing memories readable but cannot forget one. */
+    readOnly?: boolean;
     /** Called once a memory leaves the list, so the page can open the next one in its place. */
     onForgotten: (id: string) => void;
   };
@@ -64,6 +66,7 @@
     holds,
     hidden,
     forgetPending = $bindable(false),
+    readOnly = false,
     onForgotten,
   }: Props = $props();
 
@@ -131,7 +134,7 @@
    * it came to; once the page is gone, only a forget that did not complete says so, in a toast.
    */
   function send(entry: Waiting): void {
-    if (entry.undone || entry.sent) return;
+    if (readOnly || entry.undone || entry.sent) return;
     entry.sent = true;
     if (waiting === entry) waiting = undefined;
     if (!destroyed) {
@@ -160,7 +163,7 @@
    * so only the newest has an Undo. Nothing happens while a forget is being saved.
    */
   export function askToForget(memory: Pick<Memory, 'id' | 'content'>): void {
-    if (forget.isPending || waiting?.id === memory.id) return;
+    if (readOnly || forget.isPending || waiting?.id === memory.id) return;
     const before = waiting;
     if (before !== undefined) {
       if (before.toast !== undefined) dismissToast(before.toast);
@@ -198,7 +201,7 @@
   $effect(() => {
     const pageHidden = (): void => {
       const entry = waiting;
-      if (entry === undefined || entry.undone || entry.sent) return;
+      if (readOnly || entry === undefined || entry.undone || entry.sent) return;
       entry.sent = true;
       waiting = undefined;
       void forgetMemory(entry.agentId, entry.id, {
@@ -207,6 +210,17 @@
     };
     window.addEventListener('pagehide', pageHidden);
     return () => window.removeEventListener('pagehide', pageHidden);
+  });
+
+  // A plugin can be disabled while a Forget toast still offers Undo. Restore the row and remove
+  // the toast rather than letting its close callback send a newly forbidden mutation.
+  $effect(() => {
+    if (!readOnly || waiting === undefined) return;
+    const entry = waiting;
+    entry.undone = true;
+    waiting = undefined;
+    hidden.delete(entry.id);
+    if (entry.toast !== undefined) dismissToast(entry.toast);
   });
 
   // Leaving the page closes the toast, and the forget it held back is sent.

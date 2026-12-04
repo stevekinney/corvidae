@@ -15,33 +15,47 @@
 //      evidence identity binds it, or a `targeted-checks.yml` run whose run name carries the plan
 //      digest this check computes (`landing-plan.ts`); a plan that needs the full run (a one-way
 //      door or a whole-suite change) is covered only by a bound `main.yml` run;
-//   4. an interface path (`applications/interborough/src/{app,routes,views,styles}`,
-//      `components/*/src`) has a design verdict with no failing row (`design-verdict.ts`);
+//   4. an interface path (`applications/interborough/src/{application,routes,styles}`,
+//      `components/*/src`) has a design verdict with no failing row and no comparison veto
+//      (`design-verdict.ts`);
 //   5. a one-way door goes through a pull request.
 //
-// The plan is computed here, from `git diff --name-only <base>...<head>` with every status and the
+// The plan is computed here, from `git diff --name-only -z --no-renames <base>...<head>` with every status and the
 // rules this code carries. Nothing from the worker's checkout is executed: a head cannot rewrite
 // the gate that judges it.
 //
 // Every read fails closed: a `gh` or git failure, an unreadable answer or a missing dependency is a
 // refusal, never a pass.
 
-import { readFileSync } from 'node:fs';
+import { lstatSync, readFileSync } from 'node:fs';
 
 import { compare, readFailures, recentMainRuns } from './ci-compare.ts';
 import { createGitHubCiEvidenceProvider } from './ci-evidence-github.ts';
 import { ciEvidenceRequestKey, type CiEvidenceProvider } from './ci-evidence.ts';
 import { batchVerificationPlanDigest } from './delivery-completion.ts';
 import type { LoadedDeliveryVerification } from './delivery-verification.ts';
-import { designVerdictPath, failingVerdictRows } from './design-verdict.ts';
-import { changedPaths, landingPlan, type LandingPlan } from './landing-plan.ts';
+import { designStagingPath, designVerdictPath, failingVerdictRows } from './design-verdict.ts';
+import { GitHubRateLimitError } from './github-rate-limit.ts';
+import {
+  carriedComparisonProblem,
+  carryReceiptSuffix,
+  landingComparisonProblem,
+} from './landing-comparison.ts';
+import {
+  changedPaths,
+  interfacePaths,
+  isInterfacePath,
+  landingPlan,
+  type LandingPlan,
+} from './landing-plan.ts';
 import { defaultRunner, type Runner } from './process-runner.ts';
+import { sharedFailureProblem } from './shared-failures.ts';
 
 export interface LandingDependencies {
   /** Answers `gh` and `git` commands; the merge's own runner, so one fake serves a test. */
   runner: Runner;
   ciProvider?: Pick<CiEvidenceProvider, 'findRuns'>;
-  /** The text of a verdicts file, or `undefined` when there is none. */
+  /** The text of a design evidence file, or `undefined` when there is none. */
   readVerdicts?: (path: string) => string | undefined;
 }
 
@@ -50,19 +64,20 @@ export interface LandingRoute {
   defaultBranch: string;
   /** The tree the caller just derived for the candidate against its current base. */
   integrationTree?: string;
+  /** The actual incoming base, which can differ from the verification request's base. */
+  incomingBase?: string;
 }
 
 const FULL_WORKFLOW = '.github/workflows/main.yml';
 const PULL_REQUEST_WORKFLOW = '.github/workflows/pull-request.yml';
 const TARGETED_WORKFLOW = '.github/workflows/targeted-checks.yml';
-const FULL_RECEIPT_JOBS = [
-  'root',
-  'workspaces',
-  'tests',
-  'tests-slow',
-  'browser',
-  'test-durations',
-] as const;
+const FULL_RECEIPT_JOBS = ['root', 'workspaces', 'tests', 'test-durations'] as const;
+/**
+ * The nightly-only suites (owner decision, 2026-12-01): a delivery dispatch skips them unless it sets
+ * `heavy_suites`, and `main.yml` then records them as not applicable. Either answer completes a
+ * receipt; a failure never reaches one, because the evidence job refuses to write it.
+ */
+const NIGHTLY_ONLY_RECEIPT_JOBS = ['tests-slow', 'browser'] as const;
 
 /** The workflows whose runs on a head are judged. */
 export const landingWorkflows: ReadonlySet<string> = new Set([
@@ -71,17 +86,30 @@ export const landingWorkflows: ReadonlySet<string> = new Set([
   TARGETED_WORKFLOW,
 ]);
 
-const INTERFACE_PATH =
-  /^(?:applications\/interborough\/src\/(?:app|routes|views|styles)\/|components\/[^/]+\/src\/)/;
-const NOT_INTERFACE = /\.(?:test|test-support|spec|playwright|bench)\.[cm]?[jt]sx?$|\.md$/;
-
-/** The interface paths of a change: what needs a design verdict. */
-export function interfacePaths(changed: readonly string[]): string[] {
-  return changed.filter((path) => INTERFACE_PATH.test(path) && !NOT_INTERFACE.test(path));
-}
-
 /** The run name `targeted-checks.yml` takes from its `plan_digest` input. */
 export const targetedRunName = (digest: string): string => `targeted ${digest}`;
+
+function readComparison(
+  path: string,
+  staging: string,
+  read: NonNullable<LandingDependencies['readVerdicts']>,
+): { text: string | undefined; problem?: string } {
+  try {
+    if (lstatSync(staging, { throwIfNoEntry: false }) !== undefined)
+      return { text: undefined, problem: 'design evidence is being published for the head' };
+    let text: string | undefined;
+    try {
+      text = read(path);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+    }
+    if (lstatSync(staging, { throwIfNoEntry: false }) !== undefined)
+      return { text, problem: 'design evidence is being published for the head' };
+    return { text };
+  } catch {
+    return { text: undefined, problem: 'design comparison evidence could not be read' };
+  }
+}
 
 interface ListedRun {
   id: number;
@@ -156,12 +184,17 @@ function jobsProblem(
 interface BoundRuns {
   ids: ReadonlySet<number>;
   reusableFullIds: ReadonlySet<number>;
+  /** Bound red runs that the request's recorded shared failures cover completely. */
+  sharedIds: ReadonlySet<number>;
 }
 
 function hasCompleteFullReceipt(
   receiptJobs: Record<string, 'success' | 'not-applicable'>,
 ): boolean {
-  return FULL_RECEIPT_JOBS.every((name) => receiptJobs[name] === 'success');
+  return (
+    FULL_RECEIPT_JOBS.every((name) => receiptJobs[name] === 'success') &&
+    NIGHTLY_ONLY_RECEIPT_JOBS.every((name) => receiptJobs[name] !== undefined)
+  );
 }
 
 function allowsPullRequestDuplicateReuse(changed: readonly string[]): boolean {
@@ -183,6 +216,7 @@ async function checkDigests(
   const batch = batchVerificationPlanDigest(request.members);
   const ids = new Set<number>();
   const reusableFullIds = new Set<number>();
+  const sharedIds = new Set<number>();
   for (const identity of request.ciEvidence ?? []) {
     if (identity.requestKey !== ciEvidenceRequestKey(identity))
       return 'a CI evidence identity does not match its request key';
@@ -191,10 +225,30 @@ async function checkDigests(
     let observed;
     try {
       observed = await source.findRuns(identity);
-    } catch {
-      return `CI evidence for ${identity.workflowPath} could not be read`;
+    } catch (error) {
+      const why = error instanceof GitHubRateLimitError ? `: ${error.message}` : '';
+      return `CI evidence for ${identity.workflowPath} could not be read${why}`;
     }
     const run = observed[0];
+    // A red bound run covered by recorded shared failures is bound and covers the head, though it
+    // has no receipt: `validateDeliveryCiEvidence` checked its identity through the same finder.
+    if (
+      observed.length === 1 &&
+      run !== undefined &&
+      'state' in run &&
+      run.state === 'failed' &&
+      identity.workflowPath === FULL_WORKFLOW &&
+      request.sharedFailures !== undefined
+    ) {
+      const problem = sharedFailureProblem(run, request.sharedFailures);
+      if (problem !== undefined)
+        return `run ${run.id} is red and not covered by the recorded shared failures: ${problem}`;
+      if (!listed.some((entry) => entry.id === run.id && entry.path === identity.workflowPath))
+        return `run ${run.id} is not among the workflow runs on the head`;
+      ids.add(run.id);
+      sharedIds.add(run.id);
+      continue;
+    }
     if (observed.length !== 1 || run === undefined || 'state' in run)
       return `CI evidence for ${identity.workflowPath} is not one finished authenticated run`;
     const listedRun = listed.find((entry) => entry.id === run.id);
@@ -240,7 +294,7 @@ async function checkDigests(
     )
       reusableFullIds.add(run.id);
   }
-  return { ids, reusableFullIds };
+  return { ids, reusableFullIds, sharedIds };
 }
 
 function checkRuns(
@@ -276,6 +330,10 @@ function checkRuns(
       continue;
     }
     if (run.conclusion !== 'failure' && run.conclusion !== 'timed_out') continue;
+    if (bound.sharedIds.has(run.id)) {
+      covering.push(run);
+      continue;
+    }
     // A red run may stay beside a green covering run when `main` has all of its failures; it never
     // covers a head itself.
     try {
@@ -316,7 +374,7 @@ export async function validateLandingEvidence(
   if (elsewhere !== undefined)
     return `run ${elsewhere.id} is on ${elsewhere.head}, not the head ${request.revision}`;
 
-  let bound: BoundRuns = { ids: new Set(), reusableFullIds: new Set() };
+  let bound: BoundRuns = { ids: new Set(), reusableFullIds: new Set(), sharedIds: new Set() };
   if ((request.ciEvidence ?? []).length > 0) {
     const result = await checkDigests(
       verification,
@@ -351,10 +409,90 @@ export async function validateLandingEvidence(
 
   const interfaces = interfacePaths(plan.changed);
   if (interfaces.length > 0) {
-    const path = designVerdictPath(verification.state.stateDirectory, request.revision);
+    const { stateDirectory } = verification.state;
+    const read = dependencies.readVerdicts ?? ((file: string) => readFileSync(file, 'utf8'));
+    const readBytes: (file: string) => Buffer | undefined =
+      dependencies.readVerdicts === undefined
+        ? (file) => {
+            try {
+              return readFileSync(file);
+            } catch (error) {
+              if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+              return undefined;
+            }
+          }
+        : (file) => {
+            const contents = read(file);
+            return contents === undefined ? undefined : Buffer.from(contents);
+          };
+    // The evidence a head carries is its own, unless a carry receipt names an approved predecessor
+    // with the same capture inputs; that head's archived evidence is then verified, unmodified.
+    let evidenceHead = request.revision;
+    let evidenceInterfaces = interfaces;
+    const evidenceFiles = (head: string) => {
+      const verdictsPath = designVerdictPath(stateDirectory, head);
+      return {
+        path: verdictsPath,
+        staging: designStagingPath(stateDirectory, head),
+        comparisonPath: verdictsPath.replace(/\.verdicts$/, '.comparison.json'),
+      };
+    };
+    let { path, staging, comparisonPath } = evidenceFiles(evidenceHead);
+    let comparison = readComparison(comparisonPath, staging, read);
+    if (comparison.problem !== undefined) return comparison.problem;
+    if (comparison.text === undefined) {
+      const carry = readBytes(`${path.replace(/\.verdicts$/, '')}.${carryReceiptSuffix}`)?.toString(
+        'utf8',
+      );
+      if (carry === undefined)
+        return `${interfaces[0]} is an interface path and requires ${comparisonPath}`;
+      const carried = carriedComparisonProblem(carry, {
+        successor: request.revision,
+        worktree: request.worktree,
+        runner,
+        pathPrefix: (head) => evidenceFiles(head).path.replace(/\.verdicts$/, ''),
+        read: readBytes,
+      });
+      if ('problem' in carried) return carried.problem;
+      // The carry replaces the comparison only; verdicts the head itself recorded still count.
+      let ownText: string | undefined;
+      try {
+        ownText = read(path);
+      } catch {
+        ownText = undefined;
+      }
+      if (ownText !== undefined) {
+        const ownFailing = failingVerdictRows(ownText);
+        if (ownFailing.length > 0)
+          return `the design verdict has failing rows: ${ownFailing.join('; ')}`;
+      }
+      evidenceHead = carried.approvedHead;
+      ({ path, staging, comparisonPath } = evidenceFiles(evidenceHead));
+      const approvedChanges = changedPaths(runner, request.worktree, request.base, evidenceHead);
+      if (typeof approvedChanges === 'string') return approvedChanges;
+      evidenceInterfaces = interfacePaths(landingPlan(approvedChanges).changed);
+      comparison = readComparison(comparisonPath, staging, read);
+      if (comparison.problem !== undefined) return comparison.problem;
+      if (comparison.text === undefined)
+        return `the approved head ${evidenceHead} requires ${comparisonPath}`;
+    }
+    const integrationBase = route.incomingBase ?? request.base;
+    if (!/^[0-9a-f]{40}$/.test(integrationBase))
+      return 'the design comparison requires the integration base SHA';
+    const problem = landingComparisonProblem(comparison.text, {
+      head: evidenceHead,
+      base: integrationBase,
+      worktree: request.worktree,
+      pathPrefix: path.replace(/\.verdicts$/, ''),
+      interfacePaths: evidenceInterfaces,
+      isInterfacePath,
+      runner,
+      read: readBytes,
+    });
+    if (problem !== undefined) return problem;
     let text: string | undefined;
     try {
-      text = (dependencies.readVerdicts ?? ((file) => readFileSync(file, 'utf8')))(path);
+      text = read(path);
     } catch {
       text = undefined;
     }
@@ -362,6 +500,11 @@ export async function validateLandingEvidence(
       return `${interfaces[0]} is an interface path and ${path} records no design verdict for the head`;
     const failing = failingVerdictRows(text);
     if (failing.length > 0) return `the design verdict has failing rows: ${failing.join('; ')}`;
+    // A writer that finished during these reads may have replaced the comparison.
+    const current = readComparison(comparisonPath, staging, read);
+    if (current.problem !== undefined) return current.problem;
+    if (current.text !== comparison.text)
+      return 'the design comparison changed during verification';
   }
   return undefined;
 }

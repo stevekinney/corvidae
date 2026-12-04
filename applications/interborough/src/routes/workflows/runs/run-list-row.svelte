@@ -4,7 +4,7 @@
    * `StackedListItem`): the status word leads in its fixed column, then the title (two lines at
    * most, the whole title as its tooltip) and the time the run started on line one, and line two
    * says what kind of run it is, which agent ran it and how it went (`runLineTwo`). The whole row is
-   * one link to the run's page; the list around it follows the link in place (`followLinks`). A
+   * one link to the run's page; the document router follows its link. A
    * running row keeps its place: its duration follows `now`, and its word changes where it stands.
    */
   import {
@@ -14,14 +14,14 @@
     type StackedListItemPhoneWidth,
   } from '@lostgradient/cinder';
 
-  import { COST_COPY } from '../../../app/copy/cost.ts';
-  import { RUN_ATTENTION_COPY } from '../../../app/copy/run-attention.ts';
-  import { TASK_COPY } from '../../../app/copy/tasks.ts';
-  import { WORKFLOW_COPY } from '../../../app/copy/workflows.ts';
-  import { clockTime } from '../../../lib/format/clock.ts';
-  import { formatAttemptsCost } from '../../../lib/format/cost.ts';
-  import { phoneViewport } from '../../../lib/phone-viewport.svelte.ts';
-  import { router, workflowDetailPath } from '../../../lib/router.svelte.ts';
+  import { COST_COPY } from '~/src/application/copy/cost.ts';
+  import { RUN_ATTENTION_COPY } from '~/src/application/copy/run-attention.ts';
+  import { TASK_COPY } from '~/src/application/copy/tasks.ts';
+  import { WORKFLOW_COPY } from '~/src/application/copy/workflows.ts';
+  import { clockTime } from '~/src/lib/format/clock.ts';
+  import { formatAttemptsCost } from '~/src/lib/format/cost.ts';
+  import { phoneViewport } from '~/src/lib/phone-viewport.svelte.ts';
+  import { router, workflowDetailPath } from '~/src/lib/router.svelte.ts';
   import { runLineTwo, runStatusWord, type RunRow } from './run-rows.ts';
 
   interface Props {
@@ -166,6 +166,10 @@
     white-space: normal;
     overflow-wrap: anywhere;
     color: var(--cinder-text-muted);
+  }
+
+  .ib-run-list-cost:not(.ib-run-list-cost--line) {
+    inline-size: 100%;
   }
 
   .ib-run-list-cost--line {

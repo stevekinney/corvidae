@@ -1,7 +1,7 @@
 // --- Reclaiming an abandoned lock ----------------------------------------------------------------
 //
-// One guard serializes the reclaimers of a lock: the host lock's, each test slot's, the admission
-// lock of `scripts/host-sessions.ts`, and an owned process lease's. The guard is a directory beside
+// One guard serializes the reclaimers of a lock: a directory lock's (`scripts/directory-lock.ts`)
+// and an owned process lease's. The guard is a directory beside
 // the lock, taken by an exclusive `mkdir` as older checkouts take it, holding one token file per
 // reclaimer, named by its token and recording its process. Every removal names something only its
 // creator could name, or is an `rmdir`, which removes only an empty directory: a reclaimer removes
@@ -235,9 +235,8 @@ export type Reclaimer = {
  * behind the guard and the lock is read again under it. No holder can install a lock while an
  * abandoned one stands, and no other reclaimer can move it, so the lock judged under the guard is
  * the lock removed. Judging it before taking the guard would let a waiter acting on a stale
- * reading move aside a live lock another waiter had just installed. The admission lock of
- * `scripts/host-sessions.ts` calls it with its own process table; the host lock and the test slots
- * judge by `ps`, as this process.
+ * reading move aside a live lock another waiter had just installed. The directory lock of
+ * `scripts/directory-lock.ts` judges by `ps`, as this process.
  */
 export async function reclaimAbandonedAs(
   lockDirectory: string,

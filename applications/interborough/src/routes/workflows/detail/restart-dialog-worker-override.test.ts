@@ -8,7 +8,7 @@ import {
 } from '@lostgradient/weft';
 import { QueryClient } from '@tanstack/svelte-query';
 
-import { AUTHORIZATION_SCOPES, type Principal } from '../../../lib/scopes.svelte.ts';
+import { AUTHORIZATION_SCOPES, type Principal } from '~/src/lib/scopes.svelte.ts';
 import RestartDialogHarness from './restart-dialog.test-harness.svelte';
 
 const BINDING = {
@@ -97,10 +97,6 @@ function fakeClient(
   const fakes: Fakes = { previewCalls: [], spendCalls: [], plainCalls: 0 };
   const queue = [...(options.previews ?? [async () => ({ preview: preview() })])];
   const client = {
-    startOrSignal: async () => {
-      fakes.plainCalls += 1;
-      return { id: 'reconcile:installation-42', outcome: 'started' as const };
-    },
     operations: {
       'weft.workflows.active.get': async () => null,
       'weft.worker.startoverrides.preview': async (input: { workflowId: string }) => {
@@ -110,6 +106,10 @@ function fakeClient(
         return next();
       },
       'weft.workflows.startorsignal': async (input: Record<string, unknown>) => {
+        if (input['workerStartOverridePreview'] === undefined) {
+          fakes.plainCalls += 1;
+          return { id: 'reconcile:installation-42', outcome: 'started' as const };
+        }
         fakes.spendCalls.push(input);
         return (
           options.spend ??

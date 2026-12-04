@@ -2,10 +2,11 @@
  * What a reply’s details print (COR-1983): the plan reason and the context from the inspected step,
  * and the tokens from the run’s terminal event. A part without a source is left out.
  */
+import { isEmptyReplyDetails as isEmptyDetails } from '@lostgradient/chat';
 import { describe, expect, test } from 'bun:test';
 
-import type { TaskStep } from '../../lib/bureau-tasks.ts';
-import { isEmptyDetails, replyDetailsOf, replyStepOf, usageEntries } from './reply-details.ts';
+import type { TaskStep } from '~/src/lib/bureau-tasks.ts';
+import { replyDetailsOf, replyStepOf, usageEntries } from './reply-details.ts';
 
 const STEP: TaskStep = {
   step: 1,

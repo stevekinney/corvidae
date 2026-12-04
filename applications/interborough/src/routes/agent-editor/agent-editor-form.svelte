@@ -7,14 +7,13 @@
    * fields do not stretch across a wide window (S35).
    *
    * A saved agent's form owns identity and instructions only (rows 41s to 41w): Name (required),
-   * its identifier as one small monospaced line, Description, the Model as read-only text that
+   * its identifier as one small monospaced line with a Change action that stages a replacement until
+   * Save, Description, the Model as read-only text that
    * points to the Settings tab (`agent-editor-saved-model.svelte`), Instructions, the reference
    * documents the file reads (each with a remove button that takes effect with the next save),
    * and two read-only lines that point to the Access tab: the tools, and the guardrails with the
    * spend limit. The Access tab is where those are set (S31), each change there saving a version of
-   * its own. A demoted block at the foot holds the delete (row 41x). Its identifier cannot change
-   * here: the host has no operation that renames a saved agent, so the Change of row 41s, and the
-   * dialog it opens (rows 42z, 43a), wait for one.
+   * its own. A demoted block at the foot holds the delete (row 41x).
    *
    * A sticky bar at the foot holds what acts on the agent as a whole: the A2A switch, the save's
    * status ("Saving…" while it is in flight, rows 43j and 14w; "Not saved yet" on a new agent
@@ -29,29 +28,34 @@
    * A new agent's identifier is set from its name and shown once, small and monospaced, with a
    * Change that turns it into a field with a Reset back to the name's (rows 41e, 42x).
    *
-   * The form owns no requests. The page that renders it sends a save and a delete, and says whether
-   * one is in flight. The page does not render the form for a catalog with no model
+   * The form owns no requests. The page that renders it sends a save, rename or delete, and says
+   * whether one is in flight. The page does not render the form for a catalog with no model
    * (`agent-editor-no-provider.svelte`). The model is chosen in `agent-editor-model-field.svelte`,
    * and its default effort in `agent-editor-effort-field.svelte`.
    */
   import {
     Button,
     EmptyState,
+    FileUpload,
     FormActions,
     FormSection,
     Input,
-    Textarea,
     Toggle,
+    type FileUploadEntry,
   } from '@lostgradient/cinder';
+  import { MarkdownEditor } from '@lostgradient/editor';
   import { Check, X } from '@lucide/svelte';
+  import { createQuery } from '@tanstack/svelte-query';
+  import { tick } from 'svelte';
 
-  import { AGENT_EDITOR_COPY } from '../../app/copy/agents.ts';
-  import { agentTabPath } from '../../lib/agent-paths.ts';
-  import { keyedByOccurrence } from '../../lib/list-keys.ts';
-  import { router } from '../../lib/router.svelte.ts';
-  import { referenceSizeText } from '../agents/agent-presentation.ts';
+  import { AGENT_EDITOR_COPY } from '~/src/application/copy/agents.ts';
+  import { agentTabPath } from '~/src/lib/agent-paths.ts';
+  import { listGuardrails } from '~/src/lib/bureau-guardrails.ts';
+  import { keyedByOccurrence } from '~/src/lib/list-keys.ts';
+  import { queryKeys } from '~/src/lib/query.ts';
+  import { router } from '~/src/lib/router.svelte.ts';
+  import { referenceSizeText } from '~/src/routes/agents/agent-presentation.ts';
   import { AGENT_EDITOR_FORM_ID } from './agent-editor-form-id.ts';
-  import { followInApp } from './agent-editor-links.ts';
   import type { AgentEditorState } from './agent-editor-state.svelte.ts';
   import AgentEditorEffortField from './agent-editor-effort-field.svelte';
   import AgentEditorModelField from './agent-editor-model-field.svelte';
@@ -70,6 +74,10 @@
     onCancel: () => void;
     /** Asks to delete the agent. Only an agent that exists has the control. */
     onDelete: () => void;
+    /** Opens the confirmation that stages a saved identifier change. */
+    onChangeId: () => void;
+    /** The confirmed replacement ID that applies only when Save succeeds. */
+    pendingIdentifier?: string | undefined;
     /** The catalog is being read again after the model field's Try again (row 42v). */
     retryingModels?: boolean;
     /** Reads the catalog again, from the model field's Try again (row 42v). */
@@ -80,6 +88,9 @@
     savedName?: string;
     /** The size in bytes of each reference document, as the Bureau reports them (row 41t). */
     referenceSizes?: readonly { readonly path: string; readonly size: number }[] | null;
+    /** Uploads one document into the saved agent's reserved reference directory. */
+    onAddReference?: ((file: File) => void) | undefined;
+    uploadingReference?: boolean;
   }
 
   let {
@@ -89,11 +100,15 @@
     onSave,
     onCancel,
     onDelete,
+    onChangeId,
+    pendingIdentifier,
     retryingModels = false,
     onRetryModels,
     savedRevision,
     savedName = '',
     referenceSizes = null,
+    onAddReference,
+    uploadingReference = false,
   }: Props = $props();
 
   const copy = AGENT_EDITOR_COPY;
@@ -103,10 +118,43 @@
   const creating = $derived(editor.mode === 'create');
   const errors = $derived(editor.shownErrors);
   const accessPath = $derived(agentTabPath(editor.identifier, 'access'));
+  const installedGuardrails = createQuery(
+    () => ({
+      queryKey: queryKeys.guardrails.list(),
+      queryFn: ({ signal }) => listGuardrails({ signal }),
+      retry: false,
+      enabled: !creating,
+    }),
+    undefined,
+  );
+  let referencesSection = $state<HTMLElement | undefined>(undefined);
+  // The page owns accepted uploads and shows them as saved references. Keep only FileUpload's local
+  // rejection alerts, so it never renders a second, permanently pending row beside the real one.
+  let referenceUploadEntries = $state<FileUploadEntry[]>([]);
+
+  // The Instructions tab links here after the editor has mounted. A query survives the app router
+  // (which does not own hash fragments) and keeps this navigable on a reload.
+  $effect(() => {
+    if (router.search.get('section') !== 'references' || referencesSection === undefined) return;
+    void tick().then(() => {
+      referencesSection?.scrollIntoView({ block: 'start' });
+      referencesSection?.focus();
+      return undefined;
+    });
+  });
 
   /** The size of the reference document at `path` as its row says it, or `undefined` when the Bureau did not say. */
   function sizeOf(path: string): string | undefined {
     return referenceSizeText(referenceSizes?.find((entry) => entry.path === path)?.size);
+  }
+
+  /** The registry's readable name for a guardrail identifier. */
+  function guardrailName(identifier: string): string {
+    const name = identifier
+      .slice(identifier.indexOf(':') + 1)
+      .replaceAll(/[-_]+/g, ' ')
+      .trim();
+    return name === '' ? identifier : `${name.charAt(0).toUpperCase()}${name.slice(1)}`;
   }
 
   /** The spend limit as the guardrails line words it, or `null` when the form sets none. */
@@ -115,6 +163,19 @@
       ? null
       : copy.edit.guardrails.spendPerRun(editor.spendPerRun.trim()),
   );
+
+  /**
+   * The Access tab's registry is the source of the person-facing guardrail name. An old file can
+   * name a guardrail the current registry no longer offers, so retain that identifier verbatim.
+   */
+  const guardrailNames = $derived.by(() => {
+    const names = new Map<string, string>();
+    for (const guardrail of installedGuardrails.data ?? []) {
+      if (guardrail.family === 'memory' || names.has(guardrail.id)) continue;
+      names.set(guardrail.id, guardrailName(guardrail.id));
+    }
+    return editor.guardrailIds.map((id) => names.get(id) ?? id);
+  });
 
   function submit(event: SubmitEvent): void {
     event.preventDefault();
@@ -130,7 +191,8 @@
   novalidate
   onsubmit={submit}
 >
-  <FormSection heading={copy.sections.identity} columns={1}>
+  <!-- New-agent identity fields share the desktop row, leaving the longer form sections readable in the first viewport. -->
+  <FormSection heading={copy.sections.identity} columns={creating ? 2 : 1}>
     <Input
       id="agent-name"
       label={copy.nameLabel}
@@ -142,11 +204,21 @@
     />
 
     {#if !creating}
-      <!-- A saved agent's identifier, once, small and monospaced (row 41s); it cannot be changed here. -->
+      <!-- A saved agent's identifier is changed only by an explicit, staged rename. -->
       <p class="weft-agent-form__identifier" data-testid="agent-identifier">
         <span>{copy.edit.idLabel}</span>
         <code class="weft-agent-form__identifier-value">{editor.identifier}</code>
+        <Button type="button" variant="ghost-accent" size="sm" disabled={busy} onclick={onChangeId}
+          >{copy.edit.changeIdAction}</Button
+        >
       </p>
+      {#if pendingIdentifier !== undefined}
+        <p class="weft-agent-form__identifier" data-testid="agent-pending-identifier">
+          <span>{copy.edit.pendingIdLabel}</span>
+          <code class="weft-agent-form__identifier-value">{pendingIdentifier}</code>
+          <span>{copy.edit.pendingIdDescription}</span>
+        </p>
+      {/if}
     {:else if editor.identifierFollowsName}
       <p class="weft-agent-form__identifier" data-testid="agent-identifier">
         {#if editor.identifier !== ''}
@@ -199,8 +271,8 @@
     </div>
   </FormSection>
 
-  <!-- The section's title names each control below, so the control's own label is not shown twice. -->
-  <FormSection heading={copy.sections.model} columns={1}>
+  <!-- A new agent's model and default effort describe one choice and share the desktop row. -->
+  <FormSection heading={copy.sections.model} columns={creating ? 2 : 1}>
     {#if creating}
       <AgentEditorModelField
         {editor}
@@ -219,53 +291,83 @@
   <FormSection
     heading={copy.sections.instructions}
     meta={`${newCopy.instructionsFormat}, ${newCopy.wordCount(editor.instructionWords)}`}
+    metaAlign="end"
     columns={1}
   >
-    <Textarea
+    <MarkdownEditor
       id="agent-instructions"
-      aria-label={copy.instructionsLabel}
-      description={copy.instructionsDescription}
-      variant="code"
-      rows={8}
+      label={copy.instructionsLabel}
+      aria-describedby="agent-instructions-description"
+      mode="source"
+      modeToggleVisible={false}
+      toolbarEnabled={false}
+      sourceHighlighting
       readonly={saving}
       bind:value={editor.instructions}
     />
+    <p id="agent-instructions-description" class="weft-agent-form__note">
+      {copy.instructionsDescription}
+    </p>
   </FormSection>
 
   {#if !creating}
     <!-- Read with every chat. A document is taken off the list with the next save (row 41t). -->
-    <FormSection
-      heading={copy.edit.references.heading}
-      meta={copy.edit.references.note}
-      columns={1}
-    >
-      {#if editor.referencesKept.length === 0}
-        <p class="weft-agent-form__note" data-testid="agent-no-references">
-          {copy.edit.references.none}
-        </p>
-      {:else}
-        <ul class="weft-agent-form__references" data-testid="agent-references">
-          {#each keyedByOccurrence(editor.referencesKept, (path) => path) as { key, item: path } (key)}
-            {@const size = sizeOf(path)}
-            <li class="weft-agent-form__reference">
-              <code>{path}</code>
-              {#if size !== undefined}<span class="weft-agent-form__note">{size}</span>{/if}
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                iconOnly
-                aria-label={copy.edit.references.removeLabel(path)}
-                disabled={saving}
-                onclick={() => editor.removeReference(path)}
-              >
-                <X size={14} aria-hidden="true" />
-              </Button>
-            </li>
-          {/each}
-        </ul>
-      {/if}
-    </FormSection>
+    <div id="agent-reference-documents" tabindex="-1" bind:this={referencesSection}>
+      <FormSection
+        heading={copy.edit.references.heading}
+        meta={copy.edit.references.note}
+        columns={1}
+      >
+        {#if editor.referencesKept.length === 0}
+          <p class="weft-agent-form__note" data-testid="agent-no-references">
+            {copy.edit.references.none}
+          </p>
+        {:else}
+          <ul class="weft-agent-form__references" data-testid="agent-references">
+            {#each keyedByOccurrence(editor.referencesKept, (path) => path) as { key, item: path } (key)}
+              {@const size = sizeOf(path)}
+              <li class="weft-agent-form__reference">
+                <code>{path}</code>
+                {#if size !== undefined}<span class="weft-agent-form__note">{size}</span>{/if}
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  iconOnly
+                  aria-label={copy.edit.references.removeLabel(path)}
+                  disabled={saving}
+                  onclick={() => editor.removeReference(path)}
+                >
+                  <X size={14} aria-hidden="true" />
+                </Button>
+              </li>
+            {/each}
+          </ul>
+        {/if}
+        <FileUpload
+          id="agent-reference-upload"
+          variant="compact"
+          accept="text/plain,text/markdown,.txt,.md"
+          maxSize={64 * 1024}
+          maxFiles={1}
+          browseLabel={copy.edit.references.add}
+          description="or drop files here, text or Markdown, up to 64 KB"
+          disabled={saving || uploadingReference}
+          files={referenceUploadEntries}
+          onFilesAccepted={(files) => {
+            const file = files[0];
+            if (file !== undefined) onAddReference?.(file);
+          }}
+          onFilesChange={(entries) => {
+            referenceUploadEntries = entries.filter((entry) => entry.rejectionReason !== undefined);
+          }}
+          rejectionMessage={({ file, reason }) =>
+            reason === 'too-large'
+              ? `${file.name} is too large; documents can be up to 64 KB. Nothing was added.`
+              : `${file.name} must be text or Markdown. Nothing was added.`}
+        />
+      </FormSection>
+    </div>
   {/if}
 
   {#if creating && !editor.catalogMissing && editor.toolChoices.length === 0}
@@ -294,16 +396,13 @@
     <FormSection heading={copy.sections.tools} columns={1}>
       <p class="weft-agent-form__note" data-testid="agent-tools-summary">
         {copy.edit.tools.count(editor.chosenTools.length)}
-        {copy.edit.tools.changeLead}<a
-          href={router.href(accessPath)}
-          onclick={(event) => followInApp(event, accessPath)}>{copy.edit.tools.accessTab}</a
+        {copy.edit.tools.changeLead}<a href={router.href(accessPath)}>{copy.edit.tools.accessTab}</a
         >{copy.edit.tools.changeTail}
       </p>
       <p class="weft-agent-form__note" data-testid="agent-guardrails-summary">
-        {copy.edit.guardrails.summary(editor.guardrailIds, spendLimit)}
-        {copy.edit.guardrails.changeLead}<a
-          href={router.href(accessPath)}
-          onclick={(event) => followInApp(event, accessPath)}>{copy.edit.guardrails.accessTab}</a
+        {copy.edit.guardrails.summary(guardrailNames, spendLimit)}
+        {copy.edit.guardrails.changeLead}<a href={router.href(accessPath)}
+          >{copy.edit.guardrails.accessTab}</a
         >{copy.edit.guardrails.changeTail}
       </p>
     </FormSection>
@@ -334,6 +433,8 @@
           {newCopy.saving}
         {:else if creating}
           {copy.try.notSavedYet}
+        {:else if pendingIdentifier !== undefined}
+          {copy.edit.pendingSave(pendingIdentifier, savedRevision)}
         {:else if savedRevision !== undefined}
           <Check aria-hidden="true" size={14} color="var(--cinder-status-success-text)" />
           {copy.edit.saved(savedRevision)}

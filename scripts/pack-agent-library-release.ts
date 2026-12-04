@@ -8,6 +8,7 @@ import ts from 'typescript';
 import { z } from 'zod';
 import { catalog } from '../package.json';
 import { libraryManifests, releaseEntries } from './agent-library-release-entries.ts';
+import { importCinderComponentsByPath } from './cinder-component-imports.ts';
 
 const repository = resolve(import.meta.dir, '..');
 const { values } = parseArgs({
@@ -17,6 +18,16 @@ const { values } = parseArgs({
     'armorer-version': { type: 'string' },
     'conversationalist-version': { type: 'string' },
     'weft-version': { type: 'string' },
+    'storage-version': { type: 'string' },
+    'storage-postgres-version': { type: 'string' },
+    'credentials-version': { type: 'string' },
+    'hoard-version': { type: 'string' },
+    'operative-version': { type: 'string' },
+    'operative-openai-version': { type: 'string' },
+    'backchannel-version': { type: 'string' },
+    'backchannel-svelte-version': { type: 'string' },
+    'cinder-version': { type: 'string' },
+    'mcp-version': { type: 'string' },
     outdir: { type: 'string' },
   },
 });
@@ -24,11 +35,98 @@ const versionSchema = z
   .string()
   .refine((version) => !version.includes('+') && Bun.semver.satisfies(version, version));
 const library = z
-  .enum(['armorer', 'bungalow', 'conversationalist', 'operative'])
+  .enum([
+    'api-key-settings',
+    'armorer',
+    'backchannel',
+    'backchannel-mcp',
+    'backchannel-svelte',
+    'bungalow',
+    'connected-apps',
+    'conversationalist',
+    'credentials',
+    'cryptography',
+    'hoard',
+    'mcp',
+    'operative',
+    'operative-openai',
+    'operative-openrouter',
+    'storage',
+    'storage-cloudflare',
+    'storage-d1',
+    'storage-postgres',
+    'velveteen',
+    'workerd-testing',
+  ])
   .parse(values.package);
 const version = versionSchema.parse(values.version);
 const publicWorkspaceVersions = new Map<string, string>();
-if (library === 'conversationalist' || library === 'operative') {
+// Storage identity is shared across published packages, so its dependents take the published
+// version exactly and never inline it.
+if (
+  library === 'credentials' ||
+  library === 'mcp' ||
+  library === 'storage-cloudflare' ||
+  library === 'storage-d1' ||
+  library === 'storage-postgres'
+) {
+  publicWorkspaceVersions.set(
+    '@lostgradient/storage',
+    versionSchema.parse(values['storage-version']),
+  );
+}
+// Bungalow hands Hoard's object operations and presigners to its callers, so one copy of Hoard's
+// types is shared: Bungalow takes the published Hoard exactly and never inlines it.
+if (library === 'bungalow') {
+  publicWorkspaceVersions.set('@lostgradient/hoard', versionSchema.parse(values['hoard-version']));
+}
+// Backchannel, its bindings and its MCP mount form one chain: each takes the published version of
+// the package beneath it exactly, and never inlines it.
+// MCP's optional Storage Postgres peer is exact too: a different Storage Postgres release may pin
+// another Storage, which would install a second copy.
+if (library === 'mcp') {
+  publicWorkspaceVersions.set(
+    '@lostgradient/storage-postgres',
+    versionSchema.parse(values['storage-postgres-version']),
+  );
+}
+if (library === 'backchannel' || library === 'api-key-settings') {
+  publicWorkspaceVersions.set(
+    '@lostgradient/credentials',
+    versionSchema.parse(values['credentials-version']),
+  );
+}
+// The settings packages take the published Backchannel and its Svelte bindings exactly, and name
+// the published Cinder release as the floor of their optional Cinder peer range.
+if (library === 'api-key-settings' || library === 'connected-apps') {
+  publicWorkspaceVersions.set(
+    '@lostgradient/backchannel',
+    versionSchema.parse(values['backchannel-version']),
+  );
+  publicWorkspaceVersions.set(
+    '@lostgradient/backchannel-svelte',
+    versionSchema.parse(values['backchannel-svelte-version']),
+  );
+  publicWorkspaceVersions.set(
+    '@lostgradient/cinder',
+    '^' + versionSchema.parse(values['cinder-version']),
+  );
+}
+if (library === 'backchannel-svelte' || library === 'backchannel-mcp') {
+  publicWorkspaceVersions.set(
+    '@lostgradient/backchannel',
+    versionSchema.parse(values['backchannel-version']),
+  );
+}
+if (library === 'backchannel-mcp') {
+  publicWorkspaceVersions.set('@lostgradient/mcp', versionSchema.parse(values['mcp-version']));
+}
+if (
+  library === 'conversationalist' ||
+  library === 'operative' ||
+  library === 'operative-openai' ||
+  library === 'operative-openrouter'
+) {
   publicWorkspaceVersions.set('armorer', versionSchema.parse(values['armorer-version']));
 }
 if (library === 'operative') {
@@ -38,7 +136,26 @@ if (library === 'operative') {
   );
   publicWorkspaceVersions.set('@lostgradient/weft', versionSchema.parse(values['weft-version']));
 }
-const workspace = join(repository, 'packages', library);
+if (library === 'operative-openai' || library === 'operative-openrouter') {
+  publicWorkspaceVersions.set(
+    '@lostgradient/operative',
+    versionSchema.parse(values['operative-version']),
+  );
+  publicWorkspaceVersions.set(
+    'conversationalist',
+    versionSchema.parse(values['conversationalist-version']),
+  );
+}
+if (library === 'operative-openrouter') {
+  publicWorkspaceVersions.set(
+    '@lostgradient/operative-openai',
+    versionSchema.parse(values['operative-openai-version']),
+  );
+}
+// The testing helper lives under testing/ and emits its declarations to dist, not .types.
+const workspaceDirectory =
+  library === 'workerd-testing' ? 'testing/workerd' : 'packages/' + library;
+const workspace = join(repository, workspaceDirectory);
 const output = resolve(z.string().min(1).parse(values.outdir));
 const privateEntries = new Map([
   ...(library === 'operative'
@@ -55,7 +172,10 @@ const privateEntries = new Map([
     : []),
   ['@lostgradient/cryptography', join(repository, 'packages/cryptography/src/index.ts')],
   ['@lostgradient/lifecycle', join(repository, 'packages/lifecycle/src/index.ts')],
-  ['@lostgradient/mcp/http', join(repository, 'packages/mcp/src/http.ts')],
+  // The MCP mount depends on the published issuer package, so it never inlines its HTTP entry.
+  ...(library === 'backchannel-mcp'
+    ? []
+    : [['@lostgradient/mcp/http', join(repository, 'packages/mcp/src/http.ts')] as const]),
 ]);
 
 const privateOwners = new Set(
@@ -67,15 +187,42 @@ const publicSpecifiers = new Map(
   library === 'operative' ? [['@lostgradient/storage', '@lostgradient/weft/storage']] : [],
 );
 
+// A Svelte component entry names its component and its hand-written declaration.
+type ReleaseEntry = string | { types: string; svelte: string; default: string };
+const releaseEntryList = Object.entries(releaseEntries[library] as Record<string, ReleaseEntry>);
 const entries = new Map(
-  Object.entries(releaseEntries[library]).map(([key, entry]) => [key, resolve(workspace, entry)]),
+  releaseEntryList.map(([key, entry]) => [
+    key,
+    resolve(workspace, typeof entry === 'string' ? entry : entry.svelte),
+  ]),
+);
+const componentDeclarations = new Map(
+  releaseEntryList.flatMap(([, entry]) =>
+    typeof entry === 'string'
+      ? []
+      : [[resolve(workspace, entry.svelte), resolve(workspace, entry.types)] as const],
+  ),
 );
 const workspaceManifest = libraryManifests[library];
 const packageName = workspaceManifest.name;
+// The peer ranges a workspace declares are the ranges it publishes, and a peer the workspace marks
+// optional stays optional. A catalog version that is a bare number becomes a caret range.
+const manifestPeers: Record<string, string> =
+  'peerDependencies' in workspaceManifest ? workspaceManifest.peerDependencies : {};
+const manifestOptionalPeers = new Set(
+  Object.entries(
+    ('peerDependenciesMeta' in workspaceManifest
+      ? workspaceManifest.peerDependenciesMeta
+      : {}) as Record<string, { optional?: boolean }>,
+  )
+    .filter(([, meta]) => meta.optional === true)
+    .map(([name]) => name),
+);
 const declaredDependencies = new Map(
   Object.entries({
     ...workspaceManifest.devDependencies,
     ...('dependencies' in workspaceManifest ? workspaceManifest.dependencies : {}),
+    ...manifestPeers,
   }),
 );
 const externalDependencies = new Set<string>();
@@ -83,21 +230,29 @@ const pending = new Set(entries.values());
 const catalogVersions = new Map(Object.entries(catalog));
 
 function releasePath(source: string): string {
+  if (library === 'workerd-testing' && source.startsWith(join(workspace, 'src') + '/')) {
+    return join('dist', relative(join(workspace, 'src'), source)).replace(/\.ts$/, '');
+  }
   const [owner, sourceDirectory, ...parts] = relative(join(repository, 'packages'), source).split(
     '/',
   );
+  // A package's own `scripts/` directory holds sources an entry re-exports (Backchannel's client
+  // generator); they keep their directory so they cannot collide with `src/` files.
+  const ownScripts = sourceDirectory === 'scripts' && owner === library;
   if (
-    sourceDirectory !== 'src' ||
+    (sourceDirectory !== 'src' && !ownScripts) ||
     owner === undefined ||
     (owner !== library && !privateOwners.has(owner)) ||
-    !source.endsWith('.ts')
+    !(source.endsWith('.ts') || (source.endsWith('.svelte') && owner === library))
   ) {
     throw new Error(`Unexpected library source: ${source}`);
   }
-  return join('dist', ...(owner === library ? [] : ['internal', owner]), ...parts).replace(
-    /\.ts$/,
-    '',
-  );
+  return join(
+    'dist',
+    ...(owner === library ? [] : ['internal', owner]),
+    ...(ownScripts ? ['scripts'] : []),
+    ...parts,
+  ).replace(/\.ts$/, '');
 }
 
 function moduleReferences(file: ts.SourceFile): ts.StringLiteralLike[] {
@@ -112,6 +267,20 @@ function moduleReferences(file: ts.SourceFile): ts.StringLiteralLike[] {
       target = node.arguments[0];
       if (!target || !ts.isStringLiteralLike(target)) {
         throw new Error(`Nonliteral dynamic import in ${file.fileName}`);
+      }
+    }
+    // `new URL('./module.ts', import.meta.url)` names a module the package loads by path, such as
+    // the in-isolate files the workerd-testing runner hands to a bundler. Ship it and rewrite it
+    // like an import.
+    if (
+      ts.isNewExpression(node) &&
+      ts.isIdentifier(node.expression) &&
+      node.expression.text === 'URL' &&
+      node.arguments?.[1]?.getText() === 'import.meta.url'
+    ) {
+      const reference = node.arguments[0];
+      if (reference && ts.isStringLiteralLike(reference) && reference.text.startsWith('.')) {
+        result.push(reference);
       }
     }
     if (target && ts.isStringLiteralLike(target)) result.push(target);
@@ -131,7 +300,10 @@ function rewriteModules(code: string, source: string): string {
       : privateEntries.get(specifier);
     if (resolved !== undefined) {
       pending.add(resolved);
-      const path = relative(dirname(releasePath(source)), releasePath(resolved)) + '.js';
+      // A Svelte component ships as itself; every other module ships as JavaScript.
+      const path =
+        relative(dirname(releasePath(source)), releasePath(resolved)) +
+        (resolved.endsWith('.svelte') ? '' : '.js');
       target = path.startsWith('../') ? path : './' + path;
     } else if (
       !isBuiltin(specifier) &&
@@ -164,106 +336,251 @@ function dependencyVersion(name: string): string {
   return resolved;
 }
 
-const declarationBuild = await $`bun run --cwd ${workspace} types`.quiet().nothrow();
-process.stderr.write(declarationBuild.stdout);
-process.stderr.write(declarationBuild.stderr);
-if (declarationBuild.exitCode !== 0) process.exit(declarationBuild.exitCode);
-await mkdir(output, { recursive: true });
-const stage = await mkdtemp(join(tmpdir(), 'corvidae-agent-library-'));
-try {
-  for (const source of pending) {
-    const [owner, ...sourcePath] = relative(join(repository, 'packages'), source).split('/');
-    const declaration = join(repository, 'packages', owner ?? '', '.types', ...sourcePath).replace(
-      /\.ts$/,
-      '.d.ts',
+/**
+ * Velveteen publishes its TypeScript source. Its build bundles the framework's own client sources
+ * and Svelte root by path, and generates modules that import framework files by path, so a
+ * transpiled `dist` would lose the files it reads. Only test files stay out of the tarball.
+ */
+async function packSourceLibrary(): Promise<void> {
+  const stage = await mkdtemp(join(tmpdir(), 'corvidae-agent-library-'));
+  try {
+    const dependencies = Object.fromEntries(
+      Object.keys('dependencies' in workspaceManifest ? workspaceManifest.dependencies : {})
+        .toSorted()
+        .map((name) => [name, dependencyVersion(name)] as const),
     );
-    const base = join(stage, releasePath(source));
-    const runtime = ts.transpileModule(await Bun.file(source).text(), {
-      fileName: source,
-      compilerOptions: {
-        module: ts.ModuleKind.ESNext,
-        target: ts.ScriptTarget.ES2022,
-        verbatimModuleSyntax: true,
-      },
-    }).outputText;
-    await Bun.write(base + '.js', rewriteModules(runtime, source));
-    await Bun.write(base + '.d.ts', rewriteModules(await Bun.file(declaration).text(), source));
-  }
-  if (externalDependencies.has('js-yaml')) externalDependencies.add('@types/js-yaml');
-  const dependencyVersions = [...externalDependencies]
-    .toSorted()
-    .map((name) => [name, dependencyVersion(name)] as const);
-  const optionalPeer = library === 'armorer' ? '@openai/agents' : '@anthropic-ai/sdk';
-  const peerNames = new Set(['zod', '@opentelemetry/api', optionalPeer]);
-  const dependencies = Object.fromEntries(
-    dependencyVersions.filter(([name]) => !peerNames.has(name)),
-  );
-  const peerDependencies = Object.fromEntries(
-    dependencyVersions.filter(([name]) => peerNames.has(name)),
-  );
-  const nodeOnly = new Set(['./export', './markdown', './adapters/anthropic/sdk']);
-  const exports = Object.fromEntries(
-    [...entries].map(([key, source]) => {
-      const base = './' + releasePath(source);
-      return [
-        key,
+    const peerDependencies = Object.fromEntries(
+      Object.keys(manifestPeers)
+        .toSorted()
+        .map((name) => {
+          const range = dependencyVersion(name);
+          return [name, /^\d/.test(range) ? '^' + range : range] as const;
+        }),
+    );
+    const declared = new Set([...Object.keys(dependencies), ...Object.keys(peerDependencies)]);
+    const transpiler = new Bun.Transpiler({ loader: 'ts' });
+    const sourceDirectory = join(workspace, 'src');
+    const sources = new Bun.Glob('**/*').scan({ cwd: sourceDirectory, onlyFiles: true });
+    for await (const path of sources) {
+      if (/\.test(-d)?\.ts$/.test(path)) continue;
+      const source = join(sourceDirectory, path);
+      if (path.endsWith('.ts')) {
+        // Every bare import of a shipped module names a declared dependency or a builtin.
+        // The transpiler reads a module, and a command-line entry's `#!` line is not part of one.
+        const text = await Bun.file(source).text();
+        for (const { path: specifier } of transpiler.scanImports(text.replace(/^#!.*/, ''))) {
+          if (specifier.startsWith('.') || isBuiltin(specifier)) continue;
+          const name = specifier
+            .split('/')
+            .slice(0, specifier.startsWith('@') ? 2 : 1)
+            .join('/');
+          if (!declared.has(name)) throw new Error(`${path} imports undeclared package ${name}`);
+        }
+      }
+      await mkdir(dirname(join(stage, 'src', path)), { recursive: true });
+      await copyFile(source, join(stage, 'src', path));
+    }
+    await Bun.write(
+      join(stage, 'package.json'),
+      JSON.stringify(
         {
-          types: base + '.d.ts',
-          ...(library === 'conversationalist' && nodeOnly.has(key) ? { browser: null } : {}),
-          ...(library === 'operative' &&
-          (key === './decision-testing' || key === './provider-testing')
-            ? { bun: base + '.js' }
-            : { default: base + '.js' }),
+          name: packageName,
+          version,
+          description: workspaceManifest.description,
+          type: 'module',
+          license: 'MIT',
+          repository: {
+            type: 'git',
+            url: 'git+https://github.com/stevekinney/corvidae.git',
+            directory: workspaceDirectory,
+          },
+          // The build and development server use Bun's bundler and file APIs.
+          engines: { bun: '>=1.4.4' },
+          // `velveteen dev` is a shipped source file too.
+          ...('bin' in workspaceManifest ? { bin: workspaceManifest.bin } : {}),
+          exports: workspaceManifest.exports,
+          dependencies,
+          peerDependencies,
+          peerDependenciesMeta: Object.fromEntries(
+            [...manifestOptionalPeers].map((name) => [name, { optional: true }]),
+          ),
         },
-      ];
-    }),
-  );
-  await Bun.write(
-    join(stage, 'package.json'),
-    JSON.stringify(
-      {
-        name: packageName,
-        version,
-        description: workspaceManifest.description,
-        type: 'module',
-        license: 'MIT',
-        sideEffects: false,
-        repository: {
-          type: 'git',
-          url: 'git+https://github.com/stevekinney/corvidae.git',
-          directory: 'packages/' + library,
+        undefined,
+        2,
+      ),
+    );
+    await copyFile(join(repository, 'LICENSE'), join(stage, 'LICENSE'));
+    await copyFile(join(workspace, 'README.md'), join(stage, 'README.md'));
+    const receipt = await $`npm pack --ignore-scripts --json --pack-destination ${output}`
+      .cwd(stage)
+      .text();
+    process.stdout.write(receipt);
+  } finally {
+    await rm(stage, { recursive: true, force: true });
+  }
+}
+
+await mkdir(output, { recursive: true });
+if (library === 'velveteen') {
+  await packSourceLibrary();
+} else {
+  const declarationBuild = await $`bun run --cwd ${workspace} types`.quiet().nothrow();
+  process.stderr.write(declarationBuild.stdout);
+  process.stderr.write(declarationBuild.stderr);
+  if (declarationBuild.exitCode !== 0) process.exit(declarationBuild.exitCode);
+  const stage = await mkdtemp(join(tmpdir(), 'corvidae-agent-library-'));
+  try {
+    for (const source of pending) {
+      const [owner, ...sourcePath] = relative(join(repository, 'packages'), source).split('/');
+      const base = join(stage, releasePath(source));
+      if (source.endsWith('.svelte')) {
+        // Components keep their markup and TypeScript for the consumer's Svelte compiler; only the
+        // module specifiers in their scripts change.
+        const component = await Bun.file(source).text();
+        await Bun.write(
+          base,
+          component.replace(
+            /(<script\b[^>]*>)([\s\S]*?)(<\/script>)/g,
+            (_match, open: string, script: string, close: string) =>
+              open + rewriteModules(importCinderComponentsByPath(script), source) + close,
+          ),
+        );
+        const componentDeclaration = componentDeclarations.get(source);
+        if (componentDeclaration !== undefined) {
+          await Bun.write(
+            base + '.d.ts',
+            rewriteModules(await Bun.file(componentDeclaration).text(), source),
+          );
+        }
+        continue;
+      }
+      const declaration = (
+        library === 'workerd-testing'
+          ? join(workspace, 'dist', relative(join(workspace, 'src'), source))
+          : join(repository, 'packages', owner ?? '', '.types', ...sourcePath)
+      ).replace(/\.ts$/, '.d.ts');
+      const runtime = ts.transpileModule(await Bun.file(source).text(), {
+        fileName: source,
+        compilerOptions: {
+          module: ts.ModuleKind.ESNext,
+          target: ts.ScriptTarget.ES2022,
+          verbatimModuleSyntax: true,
         },
-        engines:
-          library === 'bungalow'
-            ? { node: '>=22', bun: '>=1.4.4' }
-            : { node: library === 'operative' ? '>=22.3' : '>=22', bun: '>=1.4.0' },
-        ...(library === 'bungalow' ? { os: ['darwin', 'linux'] } : {}),
-        exports,
-        dependencies,
-        peerDependencies,
-        ...(Object.hasOwn(peerDependencies, optionalPeer)
-          ? { peerDependenciesMeta: { [optionalPeer]: { optional: true } } }
-          : {}),
-      },
-      undefined,
-      2,
-    ),
-  );
-  await copyFile(join(repository, 'LICENSE'), join(stage, 'LICENSE'));
-  const readme = await Bun.file(join(workspace, 'README.md')).text();
-  await Bun.write(
-    join(stage, 'README.md'),
-    readme
-      .replace(
-        /^## Workspace usage\n\n[^\n]+/m,
-        '## Installation\n\n```sh\nnpm install ' + packageName + '\n```',
-      )
-      .replaceAll('(#workspace-usage)', '(#installation)'),
-  );
-  const receipt = await $`npm pack --ignore-scripts --json --pack-destination ${output}`
-    .cwd(stage)
-    .text();
-  process.stdout.write(receipt);
-} finally {
-  await rm(stage, { recursive: true, force: true });
+      }).outputText;
+      await Bun.write(base + '.js', rewriteModules(runtime, source));
+      await Bun.write(base + '.d.ts', rewriteModules(await Bun.file(declaration).text(), source));
+    }
+    if (externalDependencies.has('js-yaml')) externalDependencies.add('@types/js-yaml');
+    if (externalDependencies.has('pg')) externalDependencies.add('@types/pg');
+    // The settings packages reach the query client only through Backchannel's bindings, but a
+    // host that mounts them supplies it, so they publish the peers their workspace declares.
+    if (library === 'api-key-settings' || library === 'connected-apps') {
+      for (const name of Object.keys(manifestPeers)) externalDependencies.add(name);
+    }
+    const dependencyVersions = [...externalDependencies]
+      .toSorted()
+      .map((name) => [name, dependencyVersion(name)] as const);
+    const optionalPeer = library === 'armorer' ? '@openai/agents' : '@anthropic-ai/sdk';
+    const peerNames = new Set([
+      'zod',
+      '@opentelemetry/api',
+      optionalPeer,
+      ...Object.keys(manifestPeers),
+    ]);
+    const optionalPeerNames = new Set([optionalPeer, ...manifestOptionalPeers]);
+    const dependencies = Object.fromEntries(
+      dependencyVersions.filter(([name]) => !peerNames.has(name)),
+    );
+    const peerDependencies = Object.fromEntries(
+      dependencyVersions
+        .filter(([name]) => peerNames.has(name))
+        .map(([name, range]) => [
+          name,
+          Object.hasOwn(manifestPeers, name) &&
+          !publicWorkspaceVersions.has(name) &&
+          /^\d/.test(range)
+            ? '^' + range
+            : range,
+        ]),
+    );
+    const peerDependenciesMeta = Object.fromEntries(
+      Object.keys(peerDependencies)
+        .filter((name) => optionalPeerNames.has(name))
+        .map((name) => [name, { optional: true }]),
+    );
+    const nodeOnly = new Set(['./export', './markdown', './adapters/anthropic/sdk']);
+    const exports = Object.fromEntries(
+      [...entries].map(([key, source]) => {
+        const base = './' + releasePath(source);
+        if (source.endsWith('.svelte')) {
+          return [key, { types: base + '.d.ts', svelte: base, default: base }];
+        }
+        return [
+          key,
+          {
+            types: base + '.d.ts',
+            ...(library === 'conversationalist' && nodeOnly.has(key) ? { browser: null } : {}),
+            ...(library === 'operative' &&
+            (key === './decision-testing' || key === './provider-testing')
+              ? { bun: base + '.js' }
+              : { default: base + '.js' }),
+          },
+        ];
+      }),
+    );
+    await Bun.write(
+      join(stage, 'package.json'),
+      JSON.stringify(
+        {
+          name: packageName,
+          version,
+          description: workspaceManifest.description,
+          type: 'module',
+          license: 'MIT',
+          sideEffects: false,
+          repository: {
+            type: 'git',
+            url: 'git+https://github.com/stevekinney/corvidae.git',
+            directory: workspaceDirectory,
+          },
+          // The helper bundles with Bun.build, so only Bun runs a Worker through it.
+          // Cryptography's synchronous helpers read `node:crypto` through
+          // `process.getBuiltinModule`, which the Node 22 line has from 22.3.
+          engines:
+            library === 'bungalow'
+              ? { node: '>=22', bun: '>=1.4.4' }
+              : library === 'workerd-testing'
+                ? { bun: '>=1.4.0' }
+                : {
+                    node: library === 'cryptography' || library === 'operative' ? '>=22.3' : '>=22',
+                    bun: '>=1.4.0',
+                  },
+          ...(library === 'bungalow' ? { os: ['darwin', 'linux'] } : {}),
+          exports,
+          dependencies,
+          peerDependencies,
+          ...(Object.keys(peerDependenciesMeta).length > 0 ? { peerDependenciesMeta } : {}),
+        },
+        undefined,
+        2,
+      ),
+    );
+    await copyFile(join(repository, 'LICENSE'), join(stage, 'LICENSE'));
+    const readme = await Bun.file(join(workspace, 'README.md')).text();
+    await Bun.write(
+      join(stage, 'README.md'),
+      readme
+        .replace(
+          /^## Workspace usage\n\n[^\n]+/m,
+          '## Installation\n\n```sh\nnpm install ' + packageName + '\n```',
+        )
+        .replaceAll('(#workspace-usage)', '(#installation)'),
+    );
+    const receipt = await $`npm pack --ignore-scripts --json --pack-destination ${output}`
+      .cwd(stage)
+      .text();
+    process.stdout.write(receipt);
+  } finally {
+    await rm(stage, { recursive: true, force: true });
+  }
 }

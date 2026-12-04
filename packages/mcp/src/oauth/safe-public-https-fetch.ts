@@ -1,5 +1,6 @@
-import { lookup as defaultDnsLookup } from 'node:dns/promises';
+import { lookup as systemDnsLookup } from 'node:dns/promises';
 import { isIPv4, isIPv6 } from 'node:net';
+import { createDnsOverHttpsLookup } from './dns-over-https-lookup.ts';
 import { isAddressInCidr, withDeadline } from './security-utilities.ts';
 
 const defaultFetchTimeoutMilliseconds = 5_000;
@@ -47,12 +48,38 @@ export class ClientMetadataDocumentFetchError extends Error {
   }
 }
 
+/**
+ * A hostname lookup that returns the hostname's complete address set, as accepted by
+ * `clientMetadataDocumentFetch.lookupImpl`. The issuer validates every returned address, so an
+ * implementation must not omit any address it can resolve. `createDnsOverHttpsLookup()` returns
+ * this type.
+ */
 export type DnsLookupAllFunction = (
   hostname: string,
   options: { all: true; verbatim: true },
 ) => Promise<{ address: string; family: number }[]>;
 
-const lookupAll: DnsLookupAllFunction = (hostname, options) => defaultDnsLookup(hostname, options);
+const systemLookup: DnsLookupAllFunction = (hostname, options) =>
+  systemDnsLookup(hostname, options);
+
+const workersUserAgent = 'Cloudflare-Workers';
+
+/**
+ * Picks the lookup used when the caller supplies none: DNS over HTTPS under workerd, and the
+ * system resolver everywhere else. A caller's explicit `lookupImpl` never reaches this function.
+ *
+ * Workerd's own `node:dns/promises` is deliberately not used. As read in workerd 1.20260730.1,
+ * its `lookup(host, { all: true })` swallows a failed A or AAAA query
+ * (`.catch(() => ({ Answer: [] }))`), so a failed AAAA query silently hides a private IPv6
+ * address from the SSRF check, and it maps every `Answer[].data` to an address without checking
+ * the record type, so a CNAME target comes back as an "address". The DNS-over-HTTPS lookup
+ * rejects on any failed query and keeps only A and AAAA answers.
+ */
+function selectDefaultLookup(
+  userAgent: string | undefined = globalThis.navigator?.userAgent,
+): DnsLookupAllFunction {
+  return userAgent === workersUserAgent ? createDnsOverHttpsLookup() : systemLookup;
+}
 
 export type SafePublicHttpsFetchOptions = {
   fetchImpl?:
@@ -137,13 +164,19 @@ export async function safeFetchPublicHttpsUrl(
   if (url.protocol !== 'https:') throw new ClientMetadataDocumentFetchError('https_required');
   await assertHostnameIsPubliclyRoutable(
     stripIpv6Brackets(url.hostname),
-    options.lookupImpl ?? lookupAll,
+    options.lookupImpl ?? selectDefaultLookup(),
     options.dnsTimeoutMs ?? defaultFetchTimeoutMilliseconds,
   );
-  return (options.fetchImpl ?? fetch)(url, {
+  // workerd rejects `redirect: 'error'`, so fetch with `manual` and refuse any redirect ourselves.
+  const response = await (options.fetchImpl ?? fetch)(url, {
     method: 'GET',
-    redirect: 'error',
+    redirect: 'manual',
     ...(options.headers ? { headers: options.headers } : {}),
     signal: AbortSignal.timeout(options.fetchTimeoutMs ?? defaultFetchTimeoutMilliseconds),
   });
+  if (response.type === 'opaqueredirect' || (response.status >= 300 && response.status < 400)) {
+    await response.body?.cancel().catch(() => {});
+    throw new ClientMetadataDocumentFetchError('redirect_refused');
+  }
+  return response;
 }

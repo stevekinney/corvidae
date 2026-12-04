@@ -60,8 +60,10 @@
 
   .cinder-drawer[data-cinder-modal='false'] .cinder-drawer__body {
     --_cinder-scroll-fade-color: var(--cinder-surface-inset);
-    /* The panel is inset here, so a GroupedList's raised group shows and its labels keep its edge. */
+    /* The panel is inset here, so a GroupedList's raised group shows, keeps its page hairline, and
+       its labels keep its edge. */
     --_cinder-grouped-list-label-inset: 0;
+    --_cinder-grouped-list-group-edge: var(--_cinder-page-edge);
 
     background: transparent;
   }
@@ -70,6 +72,18 @@
     --_cinder-drawer-footer-fade-color: var(--cinder-surface-inset);
 
     background: transparent;
+  }
+
+  .cinder-drawer[data-cinder-modal='false'][data-cinder-surface='default'] .cinder-drawer__panel {
+    background: var(--cinder-surface);
+  }
+
+  .cinder-drawer[data-cinder-modal='false'][data-cinder-surface='default'] .cinder-drawer__body {
+    --_cinder-scroll-fade-color: var(--cinder-surface);
+  }
+
+  .cinder-drawer[data-cinder-modal='false'][data-cinder-surface='default'] .cinder-drawer__footer {
+    --_cinder-drawer-footer-fade-color: var(--cinder-surface);
   }
 
   /* Without this, the backdrop had no FROM state to transition from on open —
@@ -218,9 +232,7 @@
     align-items: center;
     justify-content: space-between;
     gap: var(--cinder-space-4);
-    /* 12px under the title plus the body's 12px above it: the title stays close to what it
-     * introduces with no rule, and has the same room above and below it when the rule is drawn.
-     * Unconditional, so it cannot change whether the body scrolls. */
+    /* 12px under the title plus the body's 12px above it keeps the title close to its content. */
     padding: var(--cinder-space-3) var(--cinder-space-5);
     /* The rule is drawn only while the body scrolls (below); a short confirmation has nothing to
      * separate from. The border keeps its width so the header does not move when it appears. */
@@ -232,6 +244,11 @@
      * the content that follows so that part of the area still takes the tap. */
     position: relative;
     z-index: 1;
+  }
+
+  .cinder-drawer__panel:is([data-cinder-placement='left'], [data-cinder-placement='right'])
+    > .cinder-drawer__header {
+    padding-block-start: var(--cinder-space-5);
   }
 
   .cinder-drawer__title {
@@ -323,8 +340,10 @@
     --_cinder-scroll-fade-color: var(--cinder-surface-raised);
     /* The body is the same raised surface as a GroupedList's group, so the group's edge is
      * invisible: its header, footer and more link take the rows' inset and line up with the row
-     * text (COR-2768). */
+     * text (COR-2768). The drawer is the surface here, not the page, so the group draws no page
+     * hairline either and stays invisible on the white light drawer (owner decision, 2026-11-28). */
     --_cinder-grouped-list-label-inset: var(--cinder-space-4);
+    --_cinder-grouped-list-group-edge: transparent;
 
     flex: 1;
     min-block-size: 0;
@@ -337,6 +356,18 @@
     overscroll-behavior: contain;
     scrollbar-gutter: auto;
     background: var(--cinder-surface-raised);
+  }
+
+  .cinder-drawer__body[data-cinder-fit-content] {
+    flex: 0 1 auto;
+  }
+
+  /* The sticky fade meets the footer after the body's end padding, so a partial row
+     cannot reappear below the gradient. */
+  .cinder-drawer[data-cinder-modal='false']
+    .cinder-drawer__panel:is([data-cinder-placement='left'], [data-cinder-placement='right'])
+    > .cinder-drawer__body.cinder-_scroll-fade {
+    --_cinder-scroll-fade-end-padding: var(--cinder-space-4);
   }
 
   /* Suppress the focus ring only for programmatic (open-effect) focus — the

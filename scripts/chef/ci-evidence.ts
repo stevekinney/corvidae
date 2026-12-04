@@ -4,9 +4,20 @@ import { join } from 'node:path';
 
 import { validateEvidence, type CollectedEvidence, type EvidenceExpectation } from './evidence.ts';
 import { withProviderTransitionLock, type ExecutionStateStore } from './execution-state.ts';
+import { GitHubRateLimitError } from './github-rate-limit.ts';
 import type { VerificationPlan } from './verification-plan.ts';
 
 export class CiEvidenceError extends Error {}
+
+/**
+ * A dispatch that failed before anything was sent, so the request stays dispatchable (COR-3004).
+ * A provider throws it only where it can prove that; any other failure may follow a send.
+ */
+export class CiDispatchNotSentError extends CiEvidenceError {
+  constructor(cause: unknown) {
+    super(cause instanceof Error ? cause.message : String(cause), { cause });
+  }
+}
 
 export interface CiEvidenceStore extends ExecutionStateStore {
   requestPath: string;
@@ -73,15 +84,29 @@ export interface AutomaticPullRequestEvidenceRequest {
 }
 
 export type CiEvidenceObservation =
-  CiEvidenceRun | { state: 'pending' | 'failed' | 'canceled'; id: number; attempt: number };
+  | CiEvidenceRun
+  | {
+      state: 'pending' | 'failed' | 'canceled';
+      id: number;
+      attempt: number;
+      /**
+       * A failed run's failed jobs (conclusion failure or timed out), when every other job of the
+       * attempt succeeded, was skipped or was cancelled; absent when the jobs could not be read or
+       * one was unfinished. `shared-failures.ts` judges whether recorded entries cover them.
+       */
+      failedJobs?: string[];
+      /** Jobs of the attempt that were cancelled: their outcome is unknown, so they cover nothing. */
+      unreadJobs?: string[];
+    };
 
 export interface CiEvidenceProvider {
   findRuns(request: CiEvidenceRequest): Promise<CiEvidenceObservation[]>;
-  /** Finds only authenticated, completed automatic pull-request receipts for this exact merge. */
+  /** Finds active attempts and authenticated receipts for this automatic pull-request merge. */
   findAutomaticPullRequestRuns?(
     request: AutomaticPullRequestEvidenceRequest,
-  ): Promise<CiEvidenceRun[]>;
+  ): Promise<CiEvidenceObservation[]>;
   dispatch(request: CiEvidenceRequest): Promise<void>;
+  preflight?(request: CiEvidenceRequest): Promise<void>;
 }
 
 interface StoredRequest {
@@ -237,6 +262,7 @@ export type CiEvidenceReconciliation =
 /**
  * Persist intent before dispatch. Once a request has been attempted, an absent or malformed
  * provider observation remains unresolved until an authenticated later read binds a single run.
+ * Only a `CiDispatchNotSentError` takes the attempt back.
  */
 export async function reconcileCiEvidenceRequest(
   store: CiEvidenceStore,
@@ -271,7 +297,9 @@ export async function reconcileCiEvidenceRequest(
     let observed: CiEvidenceObservation[];
     try {
       observed = await provider.findRuns(request);
-    } catch {
+    } catch (error) {
+      // A rate limit carries the retry time to the caller; the record stays as it is (COR-3004).
+      if (error instanceof GitHubRateLimitError) throw error;
       return previouslyObserved();
     }
     if (!Array.isArray(observed))
@@ -308,14 +336,19 @@ export async function reconcileCiEvidenceRequest(
       return { state: 'unresolved', requestKey: request.requestKey, runs: observed };
     }
     if (!record.dispatchAttempted && request.event === 'workflow_dispatch') {
+      await provider.preflight?.(request);
       record.dispatchAttempted = true;
       record.state = 'intent';
       writeRecord(store, request.requestKey, record);
       try {
         await provider.dispatch(request);
-      } catch {
-        record.state = 'unresolved';
+      } catch (error) {
+        const unsent = error instanceof CiDispatchNotSentError;
+        record.dispatchAttempted = !unsent;
+        record.state = unsent ? 'intent' : 'unresolved';
         writeRecord(store, request.requestKey, record);
+        const failure: unknown = unsent ? error.cause : error;
+        if (failure instanceof GitHubRateLimitError) throw failure;
         return { state: 'unresolved', requestKey: request.requestKey, runs: [] };
       }
     }

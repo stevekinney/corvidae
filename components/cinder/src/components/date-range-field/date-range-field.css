@@ -5,6 +5,13 @@
 @import '../popover/popover.css';
 
 @layer cinder.components {
+  @media (any-pointer: coarse) {
+    .cinder-popover__sheet-content.cinder-date-range-field__calendar-panel {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
   .cinder-date-range-field__time-controls {
     padding-top: var(--cinder-space-3);
     border-top: 1px solid var(--cinder-border-faint);
@@ -208,11 +215,14 @@
    * Description + error regions
    * ---------------------------------------- */
 
+  /* The row's description sits where a standalone field puts its own, 4 to 8px under the
+     controls (COR-2909): the field's column gap is wider than that, so the description takes
+     back the difference rather than leaving the gap to separate it from the row it describes. */
   .cinder-date-range-field__description {
     font-size: var(--cinder-text-xs);
     line-height: var(--cinder-leading-normal);
     color: var(--cinder-text-muted);
-    margin: 0;
+    margin: calc(var(--cinder-space-1-5) - var(--cinder-space-3)) 0 0;
   }
 
   .cinder-date-range-field__error {

@@ -8,21 +8,23 @@
  */
 import type { Page, Route } from '@playwright/test';
 
-import { tasksOf } from '../../fixtures/chat-states.ts';
-import {
-  SAMPLE_NOW,
-  SAMPLE_NOW_MILLISECONDS,
-  SAMPLE_TIME_ZONE,
-} from '../../fixtures/sample-now.ts';
-import { SAMPLE_WORLD_THREADS } from '../../fixtures/sample-world-records.ts';
-import { captureForDesignReview } from './design-review-capture.ts';
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
+import { tasksOf } from '~/fixtures/chat-states.ts';
+import { SAMPLE_NOW, SAMPLE_NOW_MILLISECONDS, SAMPLE_TIME_ZONE } from '~/fixtures/sample-now.ts';
+import { SAMPLE_WORLD_THREADS } from '~/fixtures/sample-world-records.ts';
+import { captureForDesignReview, ownsCapturePass } from './design-review-capture.ts';
 import { E2E_SHOWCASE_URL } from './e2e-constants.ts';
+import { expandToolCalls } from './expand-tool-calls.ts';
 import { expect, loggedFailedResponse, test } from './fixtures.ts';
 import { readBoxes } from './read-boxes.ts';
 
 test.use({ baseURL: E2E_SHOWCASE_URL, timezoneId: SAMPLE_TIME_ZONE });
 
 const SOURCE = 'chat-list.spec.ts';
+
+/** The capped preview the list renders for Tool runner's longer refund explanation. */
+const REFUND_LIST_PREVIEW =
+  'Order 4471 is $42.00, delivered Monday, and the carrier flagged it as damaged. It is inside the 30-day window, so I can';
 
 /**
  * The chats the sample world holds: the 4471 refund, the 4472 refund (a chat of its own), the
@@ -37,7 +39,7 @@ const DIVIDER_KEY = 'interborough-chats';
 /** Opens the chat list at `width` and waits until the chats are listed. */
 async function openChats(page: Page, width = 1280, path = '/chats'): Promise<void> {
   await page.clock.setFixedTime(SAMPLE_NOW);
-  await page.setViewportSize({ width, height: 900 });
+  await resizeAndSettle(page, { width, height: 900 });
   await page.goto(path);
   await expect(page.locator('[data-chat]')).toHaveCount(CHAT_COUNT);
 }
@@ -101,9 +103,7 @@ test.describe('the chat list on the sample world', () => {
     await expect(refund).toContainText('Waiting on you');
     // Line two is the agent's own last words, which is what it needs from you (16f); a chat that
     // waits on a question says the question instead.
-    await expect(refund).toContainText(
-      'I found order 4471 ($42.00). I need your approval to refund it.',
-    );
+    await expect(refund).toContainText(REFUND_LIST_PREVIEW);
     const release = row(page, 'Ship the release notes fix.');
     await expect(release).toContainText('9:46 AM');
     await expect(release).toContainText('Waiting on you');
@@ -263,7 +263,7 @@ test.describe('the chat list hidden beside an open chat (COR-2327 AC1)', () => {
     });
     expect(detailAfter).toBeGreaterThan(detailBefore + 150);
     // The capture is of the chat as it is, with its history in (COR-2327 B3): its waiting approval.
-    await expect(detail.locator('[data-approval-decision]')).toBeVisible();
+    await expect(detail.locator('[data-chat-approval-open]')).toBeVisible();
     await checkA11y('the chat list hidden beside an open chat');
     await captureForDesignReview(page, {
       route: '/chats/:chat',
@@ -290,7 +290,9 @@ test.describe('the chat list hidden beside an open chat (COR-2327 AC1)', () => {
     ).toBeVisible();
     const read = await page.evaluate(() => {
       const pane = document.querySelector('.cinder-list-detail__list');
-      const title = pane?.querySelector('.ib-chats__title h1, .ib-chats__title h2');
+      const title = pane?.querySelector(
+        '.cinder-chat-conversation-list-header__title h1, .cinder-chat-conversation-list-header__title h2',
+      );
       const search = pane?.querySelector('.cinder-search-field, input[type="search"]');
       const toggle = document.querySelector('.cinder-list-detail__list-toggle');
       if (!pane || !title || !search || !toggle) return undefined;
@@ -469,12 +471,20 @@ test.describe('the chat list at other widths', () => {
       /^Today, Monday, Nov 2\s*Central time$/,
     );
     await expect(row(page, 'Refund order 4471')).toContainText(
-      'Tool runner, I found order 4471 ($42.00). I need your approval to refund it.',
+      /Tool runner\W+Order 4471 is \$42\.00, delivered Monday/,
     );
     await expect(row(page, 'Ship the release notes fix.')).toContainText(
-      'Request human input, Which environment should the release go to?',
+      /Request human input\W+Which environment should the release go to\?/,
     );
-    await expect(row(page, 'Say hello')).toContainText('Assistant, Hello! How can I help?');
+    await expect(row(page, 'Say hello')).toContainText(/Assistant\W+Hello! How can I help\?/);
+    // The pane opens the first chat beside the list, and its history is read after the rows are
+    // drawn: the frame is the loaded conversation, never the placeholder that stands in for it.
+    const open = page.getByRole('region', { name: 'Open chat' });
+    await expect(open.locator('[data-chat-availability="loading"]')).toHaveCount(0);
+    await expandToolCalls(page);
+    await expect(
+      open.locator('.chat-tool-call-row').filter({ hasText: 'Issue refund' }),
+    ).toBeVisible();
     await captureForDesignReview(page, {
       route: '/chats',
       state: 'wide pane',
@@ -575,7 +585,7 @@ test.describe('the chat list at other widths', () => {
   test('the archived Chat list keeps search on desktop and no status selectors at either width', async ({
     page,
   }) => {
-    await page.setViewportSize({ width: 375, height: 900 });
+    await resizeAndSettle(page, { width: 375, height: 900 });
     await page.goto('/chats?view=archived');
     const archived = list(page);
     await expect(
@@ -583,7 +593,7 @@ test.describe('the chat list at other widths', () => {
     ).toBeVisible();
     await expect(archived.getByRole('searchbox', { name: 'Search chats' })).toHaveCount(0);
     await expect(archived.getByRole('radiogroup', { name: 'Status' })).toHaveCount(0);
-    await page.setViewportSize({ width: 1280, height: 900 });
+    await resizeAndSettle(page, { width: 1280, height: 900 });
     await expect(archived.getByRole('searchbox', { name: 'Search chats' })).toBeVisible();
     await expect(archived.getByRole('radiogroup', { name: 'Status' })).toHaveCount(0);
   });
@@ -594,7 +604,81 @@ test.describe('the chat list at other widths', () => {
     await expect(page.getByRole('region', { name: 'Open chat' })).toBeVisible();
     await expect(list(page)).toBeVisible();
     // The capture is of the chat as it is, with its history in (COR-2327 B3): its waiting approval.
-    await expect(page.locator('[data-approval-decision]')).toBeVisible();
+    await expect(page.locator('[data-chat-approval-open]')).toBeVisible();
+    // Branch on the person's message ends on the bubble's edge, the column the bubble and the
+    // approval card share, not 7px past it (COR-2725).
+    const branch = page.getByRole('button', { name: 'Branch before this message' });
+    await expect(branch).toBeVisible();
+    const placed = await readBoxes(page, {
+      branch,
+      bubble: page.locator('.chat-message-wrapper[data-role="user"] .chat-message').first(),
+    });
+    expect(placed.branch.x + placed.branch.width).toBeLessThanOrEqual(
+      placed.bubble.x + placed.bubble.width + 0.5,
+    );
+    // The step's answer takes the room the title, the tool and the time leave, so "$42.00,
+    // delivered Mon" is cut only by the row's own edge (COR-2723: Chat's one timeline).
+    const result = page.locator('.chat-tool-call-result', { hasText: '$42.00' }).first();
+    await expect(result).toBeAttached();
+    // The row times, the day heading's trailing label ("Central time") and the Archived chats
+    // chevron end on one edge, with the handle's inset applied to all three (COR-2725).
+    const edges = await page.evaluate(() => {
+      const right = (element: Element | null): number => {
+        if (element === null) return Number.NaN;
+        const range = document.createRange();
+        range.selectNodeContents(element);
+        return Math.max(...[...range.getClientRects()].map((rect) => rect.right));
+      };
+      const pane = document.querySelector('.cinder-list-detail__list')!;
+      return {
+        times: [...pane.querySelectorAll('[data-chat] time')].map(right),
+        labels: [...pane.querySelectorAll('.cinder-data-list-group__detail')].map(right),
+        chevron: right(
+          pane.querySelector(
+            '.cinder-chat-conversation-list__entry .cinder-stacked-list-item__trailing',
+          ),
+        ),
+      };
+    });
+    const shared = edges.times[0] ?? Number.NaN;
+    expect(edges.times.length).toBeGreaterThan(0);
+    // The Archived chats entry is there only when the world holds an archived chat.
+    const chevrons = Number.isNaN(edges.chevron) ? [] : [edges.chevron];
+    for (const edge of [...edges.times, ...edges.labels, ...chevrons]) {
+      expect(Math.abs(edge - shared), JSON.stringify(edges)).toBeLessThanOrEqual(1);
+    }
+    // No row's text sits under the Hide chats handle (a mouse here), so the Say hello time reads
+    // "4:12 PM" whole: every run of text in the list pane is clear of the handle's box.
+    const covered = await page.evaluate(() => {
+      const pane = document.querySelector('.cinder-list-detail__list');
+      const toggle = document.querySelector('.cinder-list-detail__toggle');
+      if (pane === null || toggle === null) return ['no list or handle'];
+      const handle = toggle.getBoundingClientRect();
+      const hits: string[] = [];
+      const walker = document.createTreeWalker(pane, NodeFilter.SHOW_TEXT);
+      for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
+        if ((node.textContent ?? '').trim() === '') continue;
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        // Text a box clips (a preview ending in an ellipsis) is seen only inside that box.
+        const box = node.parentElement!.getBoundingClientRect();
+        for (const rect of range.getClientRects()) {
+          const left = Math.max(rect.left, box.left);
+          const right = Math.min(rect.right, box.right);
+          if (
+            right > left &&
+            left < handle.right &&
+            right > handle.left &&
+            rect.top < handle.bottom &&
+            rect.bottom > handle.top
+          ) {
+            hits.push((node.textContent ?? '').trim());
+          }
+        }
+      }
+      return hits;
+    });
+    expect(covered).toEqual([]);
     await captureForDesignReview(page, {
       route: '/chats/:chat',
       state: 'list beside the chat',
@@ -640,7 +724,7 @@ test.describe('the states of the chat list', () => {
       }),
     );
     await page.clock.setFixedTime(SAMPLE_NOW);
-    await page.setViewportSize({ width: 1280, height: 900 });
+    await resizeAndSettle(page, { width: 1280, height: 900 });
     await page.goto('/chats');
     const state = page.getByTestId('chats-first-use');
     await expect(state.getByRole('heading', { level: 2, name: 'No chats yet' })).toBeVisible();
@@ -654,7 +738,7 @@ test.describe('the states of the chat list', () => {
     await expect(page.locator('main .cinder-empty-state')).toHaveCount(1);
     await expect(page.getByText('No chat open')).toHaveCount(0);
     await captureForDesignReview(page, { route: '/chats', state: 'first use', source: SOURCE });
-    await page.setViewportSize({ width: 375, height: 900 });
+    await resizeAndSettle(page, { width: 375, height: 900 });
     await expect(state.getByRole('heading', { name: 'No chats yet' })).toBeVisible();
     await expect(list(page).getByRole('searchbox')).toHaveCount(0);
     await expect(list(page).getByRole('radiogroup', { name: 'Status' })).toHaveCount(0);
@@ -716,7 +800,7 @@ test.describe('the states of the chat list', () => {
             }),
           );
           await page.clock.setFixedTime(SAMPLE_NOW);
-          await page.setViewportSize({ width, height: 900 });
+          await resizeAndSettle(page, { width, height: 900 });
           await page.goto('/chats');
 
           const state = page.getByTestId('chats-first-use');
@@ -732,11 +816,13 @@ test.describe('the states of the chat list', () => {
           await expect(list(page)).toHaveCount(0);
           await expect(page.locator('main .cinder-empty-state')).toHaveCount(1);
           await checkA11y(`chat first use with ${setup.name} at ${width}px (${theme})`);
-          await captureForDesignReview(page, {
-            route: '/chats',
-            state: `first use with ${setup.name} at ${width} (${theme})`,
-            source: SOURCE,
-          });
+          if (ownsCapturePass(theme)) {
+            await captureForDesignReview(page, {
+              route: '/chats',
+              state: `first use with ${setup.name} at ${width}`,
+              source: SOURCE,
+            });
+          }
         });
       }
     }
@@ -772,7 +858,7 @@ test.describe('the states of the chat list', () => {
       await gate;
       await route.fallback().catch(() => undefined);
     });
-    await page.setViewportSize({ width: 1280, height: 900 });
+    await resizeAndSettle(page, { width: 1280, height: 900 });
     await page.goto('/chats');
     const pane = list(page);
     await expect(pane.getByRole('heading', { level: 1, name: 'Chats' })).toBeVisible();
@@ -800,7 +886,7 @@ test.describe('the states of the chat list', () => {
       route.fulfill({ status: 500, json: { error: 'No.' } }),
     );
     await page.clock.setFixedTime(SAMPLE_NOW);
-    await page.setViewportSize({ width: 1280, height: 900 });
+    await resizeAndSettle(page, { width: 1280, height: 900 });
     await page.goto('/chats');
     const state = list(page).locator('.cinder-error-state');
     await expect(

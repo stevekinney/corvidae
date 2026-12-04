@@ -85,6 +85,7 @@ export const CONTRACT: Record<string, ComponentContract> = {
     kind: 'literal',
     props: {
       multiple: { optional: true, type_kind: 'TSBooleanKeyword', default: L(false) },
+      headingLevel: { optional: true, type_kind: 'TSTypeReference', default: L(3) },
       expandedIds: { optional: false, type_kind: 'TSArrayType', default: B([]) },
       class: { optional: true, type_kind: 'TSStringKeyword', default: L(undefined) },
     },
@@ -98,11 +99,13 @@ export const CONTRACT: Record<string, ComponentContract> = {
     props: {
       id: { optional: false, type_kind: 'TSStringKeyword', default: REQUIRED },
       title: { optional: false, type_kind: 'TSStringKeyword', default: REQUIRED },
+      headingLevel: { optional: true, type_kind: 'TSTypeReference', default: NO_DEFAULT },
       disabled: { optional: true, type_kind: 'TSBooleanKeyword', default: L(false) },
       style: { optional: true, type_kind: 'TSStringKeyword', default: NO_DEFAULT },
       class: { optional: true, type_kind: 'TSStringKeyword', default: L(undefined) },
     },
     snippets: {
+      meta: s0(true),
       children: s0(false),
     },
   },
@@ -183,8 +186,10 @@ export const CONTRACT: Record<string, ComponentContract> = {
       variant: { optional: true, type_kind: 'TSTypeReference', default: L('soft') },
       size: { optional: true, type_kind: 'TSTypeReference', default: L('md') },
       fullWidth: { optional: true, type_kind: 'TSBooleanKeyword', default: L(false) },
+      touchFace: { optional: true, type_kind: 'TSBooleanKeyword', default: L(false) },
       loading: { optional: true, type_kind: 'TSBooleanKeyword', default: L(false) },
       loadingStatus: { optional: true, type_kind: 'TSStringKeyword', default: NO_DEFAULT },
+      loadingWidth: { optional: true, type_kind: 'TSUnionType', default: L('hold') },
       mutating: { optional: true, type_kind: 'TSBooleanKeyword', default: L(false) },
       quiet: { optional: true, type_kind: 'TSBooleanKeyword', default: L(false) },
       flush: { optional: true, type_kind: 'TSBooleanKeyword', default: L(false) },
@@ -235,6 +240,7 @@ export const CONTRACT: Record<string, ComponentContract> = {
       key: { optional: false, type_kind: 'TSFunctionType', default: REQUIRED },
       density: { optional: true, type_kind: 'TSTypeReference', default: NO_DEFAULT },
       statusColumn: { optional: true, type_kind: 'TSBooleanKeyword', default: NO_DEFAULT },
+      statusTrack: { optional: true, type_kind: 'TSStringKeyword', default: NO_DEFAULT },
       trailingTrack: { optional: true, type_kind: 'TSStringKeyword', default: NO_DEFAULT },
       trailingAlign: { optional: true, type_kind: 'TSUnionType', default: NO_DEFAULT },
       groupBy: { optional: true, type_kind: 'TSFunctionType', default: NO_DEFAULT },
@@ -355,6 +361,7 @@ export const CONTRACT: Record<string, ComponentContract> = {
       description: { optional: true, type_kind: 'TSStringKeyword', default: NO_DEFAULT },
       headingLevel: { optional: true, type_kind: 'TSUnionType', default: L(3) },
       kind: { optional: true, type_kind: 'TSTypeReference', default: L('first-use') },
+      placement: { optional: true, type_kind: 'TSUnionType', default: L('content') },
       onClearFilters: { optional: true, type_kind: 'TSFunctionType', default: NO_DEFAULT },
       clearFiltersLabel: {
         optional: true,
@@ -362,6 +369,7 @@ export const CONTRACT: Record<string, ComponentContract> = {
         default: L('Clear filters'),
       },
       actions: { optional: true, type_kind: 'TSTypeOperator', default: L([]) },
+      actionsLabel: { optional: true, type_kind: 'TSStringKeyword', default: NO_DEFAULT },
       class: { optional: true, type_kind: 'TSStringKeyword', default: L(undefined) },
     },
     snippets: {
@@ -514,6 +522,7 @@ export const CONTRACT: Record<string, ComponentContract> = {
       optional: { optional: true, type_kind: 'TSBooleanKeyword', default: NO_DEFAULT },
       variant: { optional: true, type_kind: 'TSTypeReference', default: L('default') },
       appearance: { optional: true, type_kind: 'TSUnionType', default: NO_DEFAULT },
+      quietBorder: { optional: true, type_kind: 'TSBooleanKeyword', default: L(false) },
       inputAttachment: { optional: true, type_kind: 'TSTypeReference', default: NO_DEFAULT },
       size: { optional: true, type_kind: 'TSUnionType', default: L('md') },
       class: { optional: true, type_kind: 'TSStringKeyword', default: L(undefined) },
@@ -534,6 +543,7 @@ export const CONTRACT: Record<string, ComponentContract> = {
       variant: { optional: true, type_kind: 'TSTypeReference', default: L('inline') },
       external: { optional: true, type_kind: 'TSBooleanKeyword', default: L(false) },
       disabled: { optional: true, type_kind: 'TSBooleanKeyword', default: L(false) },
+      touchTarget: { optional: true, type_kind: 'TSBooleanKeyword', default: L(false) },
       target: { optional: true, type_kind: 'TSIndexedAccessType', default: NO_DEFAULT },
       rel: { optional: true, type_kind: 'TSIndexedAccessType', default: NO_DEFAULT },
       class: { optional: true, type_kind: 'TSStringKeyword', default: L(undefined) },
@@ -570,6 +580,7 @@ export const CONTRACT: Record<string, ComponentContract> = {
       defaultListWidth: { optional: true, type_kind: 'TSNumberKeyword', default: L(280) },
       maximumListWidth: { optional: true, type_kind: 'TSNumberKeyword', default: L(560) },
       flushDetail: { optional: true, type_kind: 'TSBooleanKeyword', default: B(false) },
+      flushList: { optional: true, type_kind: 'TSBooleanKeyword', default: B(false) },
       listCollapsible: { optional: true, type_kind: 'TSBooleanKeyword', default: L(false) },
       listCollapsed: { optional: true, type_kind: 'TSBooleanKeyword', default: B(false) },
       collapseListLabel: {
@@ -797,6 +808,7 @@ export const CONTRACT: Record<string, ComponentContract> = {
       size: { optional: true, type_kind: 'TSUnionType', default: L('md') },
       variant: { optional: true, type_kind: 'TSTypeReference', default: L('default') },
       appearance: { optional: true, type_kind: 'TSUnionType', default: NO_DEFAULT },
+      quietBorder: { optional: true, type_kind: 'TSBooleanKeyword', default: L(false) },
       tone: { optional: true, type_kind: 'TSTypeReference', default: L('default') },
       flush: { optional: true, type_kind: 'TSBooleanKeyword', default: L(false) },
       presentation: { optional: true, type_kind: 'TSTypeReference', default: L('native') },
@@ -823,6 +835,8 @@ export const CONTRACT: Record<string, ComponentContract> = {
       lines: { optional: true, type_kind: 'TSNumberKeyword', default: L(1) },
       variant: { optional: true, type_kind: 'TSTypeReference', default: L('row') },
       rows: { optional: true, type_kind: 'TSNumberKeyword', default: L(3) },
+      columns: { optional: true, type_kind: 'TSArrayType', default: L([]) },
+      selectable: { optional: true, type_kind: 'TSBooleanKeyword', default: L(false) },
       // COR-2329: a button block at the end of each `grouped` row.
       action: { optional: true, type_kind: 'TSBooleanKeyword', default: L(false) },
       // COR-2227: a `grouped` row's icon block and its trailing bar.
@@ -851,7 +865,7 @@ export const CONTRACT: Record<string, ComponentContract> = {
       holdsStatusLine: { optional: true, type_kind: 'TSBooleanKeyword', default: L(false) },
       statusMarker: { optional: true, type_kind: 'TSTypeReference', default: L('bar') },
     },
-    snippets: { children: s0(true) },
+    snippets: { children: s0(true), holds: s0(true) },
   },
 
   spotlight: {
@@ -895,6 +909,23 @@ export const CONTRACT: Record<string, ComponentContract> = {
     snippets: {
       children: s0(false),
     },
+  },
+
+  'table-header-cell': {
+    kind: 'intersection',
+    html_attrs: 'HTMLThAttributes',
+    props: {
+      column: { optional: true, type_kind: 'TSStringKeyword', default: NO_DEFAULT },
+      sortable: { optional: true, type_kind: 'TSBooleanKeyword', default: L(false) },
+      scope: { optional: true, type_kind: 'TSUnionType', default: L('col') },
+      align: { optional: true, type_kind: 'TSUnionType', default: L('left') },
+      sizing: { optional: true, type_kind: 'TSTypeReference', default: NO_DEFAULT },
+      hideBelow: { optional: true, type_kind: 'TSUnionType', default: NO_DEFAULT },
+      showOnly: { optional: true, type_kind: 'TSUnionType', default: NO_DEFAULT },
+      label: { optional: false, type_kind: 'TSStringKeyword', default: REQUIRED },
+      class: { optional: true, type_kind: 'TSStringKeyword', default: NO_DEFAULT },
+    },
+    snippets: { children: s0(false), actions: s0(true) },
   },
 
   textarea: {

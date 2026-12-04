@@ -155,6 +155,11 @@
   min-width: 0;
 }
 
+/* The Memory-only unavailable note is a separate block above its own heading and actions. */
+.ib-agent__memory-unavailable {
+  margin-block-end: var(--cinder-space-4);
+}
+
 .ib-agent__status,
 .ib-agent__reason {
   margin: 0;

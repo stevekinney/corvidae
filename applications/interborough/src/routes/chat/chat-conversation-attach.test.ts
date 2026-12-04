@@ -6,10 +6,10 @@
 import { cleanup, render } from '@testing-library/svelte';
 import { afterEach, expect, test } from 'bun:test';
 
-import { CHAT_COPY } from '../../app/copy/chat.ts';
+import { CHAT_COPY } from '~/src/application/copy/chat.ts';
+import QueryPage from '~/src/lib/query-page.test-harness.svelte';
+import { bureau, CONTEXT, landAt } from '~/src/lib/route-component.test-support.ts';
 import ChatConversation from './chat-conversation.svelte';
-import { bureau, CONTEXT, landAt } from './pages.test-support.ts';
-import QueryPage from './query-page.test-harness.svelte';
 
 let restore: (() => void) | undefined;
 afterEach(() => {
@@ -50,8 +50,8 @@ test('joins a run that finishes without asking, and leaves focus where the perso
   } as never);
 
   expect(await findByText(/Order 4471 is \$42\.00\./)).not.toBeNull();
-  expect(container.querySelector('[data-approval-decision]')).toBeNull();
-  expect(document.activeElement?.closest('[data-approval-decision]') ?? null).toBeNull();
+  expect(container.querySelector('[data-chat-approval-open]')).toBeNull();
+  expect(document.activeElement?.closest('[data-chat-approval-open]') ?? null).toBeNull();
 });
 
 test('a revoked shared projection replaces the read-only chat with its retry state and refreshes route access', async () => {

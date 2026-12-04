@@ -17,7 +17,7 @@
    * header stays, there is no filter row, and the state has New workflow, Ask an agent (a new chat
    * with an agent that can create workflows), and a small direct file-location hint. The header
    * keeps the separate Internal workflows affordance. The frame leaves that state to this page
-   * (`pageOwnsEmptyOn` in `app/views.ts`).
+   * (`pageOwnsEmptyOn` in `application/views.ts`).
    */
   import {
     Button,
@@ -27,42 +27,46 @@
     FilterBar,
     Link,
     PageHeader,
-    Skeleton,
     StaleRegion,
     Text,
+    type AppliedFilter,
+    type FacetDefinition,
   } from '@lostgradient/cinder';
-  import { Search } from '@lucide/svelte';
-  import { createQuery } from '@tanstack/svelte-query';
+  import { MessageCircle, Search } from '@lucide/svelte';
+  import { createQuery, useQueryClient } from '@tanstack/svelte-query';
   import { tick } from 'svelte';
 
-  import { getConnection } from '../../app/connection.svelte.ts';
-  import ListPageEmpty from '../../app/list-page-empty.svelte';
-  import { CONNECTION_COPY, RETRY_LABEL } from '../../app/copy/views.ts';
-  import { VIEW_COPY } from '../../app/copy/view-pages.ts';
-  import { WORKFLOW_COPY } from '../../app/copy/workflows.ts';
-  import { getClient } from '../../lib/client.ts';
-  import { faultErrorStateAdvice } from '../../lib/faults.ts';
-  import { followLinks } from '../../lib/follow-links.ts';
-  import { getProviders } from '../../lib/host-providers.ts';
-  import { newChatFromWorkflowsPath } from '../../lib/new-chat-address.ts';
-  import { queryKeys } from '../../lib/query.ts';
-  import { router } from '../../lib/router.svelte.ts';
+  import { CONNECTION_MAX_ATTEMPTS, getConnection } from '~/src/application/connection.svelte.ts';
+  import ListPageEmpty from '~/src/application/list-page-empty.svelte';
+  import { CONNECTION_COPY, RETRY_LABEL } from '~/src/application/copy/views.ts';
+  import { VIEW_COPY } from '~/src/application/copy/view-pages.ts';
+  import { WORKFLOW_COPY } from '~/src/application/copy/workflows.ts';
+  import { getClient } from '~/src/lib/client.ts';
+  import { faultErrorStateAdvice } from '~/src/lib/faults.ts';
+  import { getProviders } from '~/src/lib/host-providers.ts';
+  import { newChatFromWorkflowsPath } from '~/src/lib/new-chat-address.ts';
+  import { queryKeys } from '~/src/lib/query.ts';
+  import { router } from '~/src/lib/router.svelte.ts';
+  import { fetchScheduleList } from '~/src/routes/schedules/schedule-queries.ts';
   import {
     CATALOG_STALE_TIME_MS,
     loadCatalog,
     loadCodeActivity,
-  } from '../../lib/workflow-catalog.ts';
-  import { internalWorkflowsPath, workflowNewPath } from '../../lib/workflow-type-paths.ts';
+  } from '~/src/lib/workflow-catalog.ts';
+  import { internalWorkflowsPath, workflowNewPath } from '~/src/lib/workflow-type-paths.ts';
   import {
     inSegment,
     segmentCounts,
     sortListRows,
+    startsOnSchedule,
     workflowListRow,
     type ListSegment,
   } from './workflow-presentation.ts';
   import WorkflowRow from './workflow-row.svelte';
+  import WorkflowListLoading from './workflow-list-loading.svelte';
 
   const client = getClient();
+  const queryClient = useQueryClient();
   const connection = getConnection();
   const copy = WORKFLOW_COPY.list;
 
@@ -82,6 +86,24 @@
   );
 
   const rows = $derived(catalog.data ?? []);
+  // A query error replaces this page only before it has ever supplied rows. Once data exists,
+  // TanStack retains it, so the rows remain the truthful thing to show rather than an empty error.
+  const failedFirstLoad = $derived(catalog.isError && catalog.data === undefined);
+  const retryStatus = $derived(
+    connection.unreachable &&
+      !connection.browserOffline &&
+      connection.attempt > 0 &&
+      connection.retryInSeconds !== undefined
+      ? `Retrying in ${connection.retryInSeconds} s (attempt ${connection.attempt} of ${CONNECTION_MAX_ATTEMPTS}).`
+      : undefined,
+  );
+
+  // A full-page first-read fault is the account of an unreachable host. The shell banner describes
+  // retained data, which this page deliberately does not have.
+  $effect(() => {
+    connection.setShownInPlace(failedFirstLoad);
+    return () => connection.setShownInPlace(false);
+  });
   // The types Interborough runs itself are counted for the card, and are never rows of the list.
   const engineRows = $derived(rows.filter((row) => row.engine));
   const workflows = $derived(sortListRows(rows.filter((row) => !row.engine)));
@@ -100,6 +122,18 @@
       queryKey: queryKeys.workflowCatalog.activity(codeNames),
       queryFn: () => loadCodeActivity(client, codeNames),
       enabled: catalog.isSuccess && codeNames.length > 0,
+      retry: false,
+    }),
+    undefined,
+  );
+
+  // A schedule configured separately from a file is still a real way that workflow starts. This
+  // is the schedules area's shared list read, once for the entire list rather than once per row.
+  const schedules = createQuery(
+    () => ({
+      queryKey: queryKeys.schedules.list({}),
+      queryFn: ({ signal }: { signal: AbortSignal }) => fetchScheduleList(client, {}, { signal }),
+      enabled: catalog.isSuccess,
       retry: false,
     }),
     undefined,
@@ -135,16 +169,53 @@
 
   let segment = $state<ListSegment>('all');
   let search = $state('');
+  let starts = $state('');
+  let loadStopped = $state(false);
   let filterBar = $state<HTMLElement>();
-  const counts = $derived(segmentCounts(workflows));
+  const scheduledWorkflowTypes = $derived(
+    new Set((schedules.data?.items ?? []).map((schedule) => schedule.workflowType)),
+  );
+  const started = $derived(
+    starts === 'schedule'
+      ? workflows.filter((row) =>
+          startsOnSchedule(row, activity.data?.get(row.name), scheduledWorkflowTypes),
+        )
+      : workflows,
+  );
+  // Applied facets narrow the segment totals; text search only narrows the displayed rows.
+  const counts = $derived(segmentCounts(started));
   const segments = $derived([
-    { value: 'all', label: copy.segments.all, count: counts.all },
-    { value: 'paused', label: copy.segments.paused, count: counts.paused },
-    { value: 'problems', label: copy.segments.problems, count: counts.problems },
+    { value: 'all', label: copy.segments.all, ...(loadStopped ? {} : { count: counts.all }) },
+    {
+      value: 'paused',
+      label: copy.segments.paused,
+      ...(loadStopped ? {} : { count: counts.paused }),
+    },
+    {
+      value: 'problems',
+      label: copy.segments.problems,
+      ...(loadStopped ? {} : { count: counts.problems }),
+    },
   ]);
+  const facets = $derived<FacetDefinition[]>([
+    {
+      type: 'choice',
+      key: 'starts',
+      label: copy.startsLabel,
+      multiple: false,
+      options: [{ value: 'schedule', label: copy.startsOnSchedule }],
+    },
+  ]);
+  const appliedFilters = $derived<AppliedFilter[]>(
+    starts === 'schedule' ? [{ key: 'starts', value: starts, label: copy.startsLabel }] : [],
+  );
+  // A filtered empty result is a compact, recoverable state: its status select and the applied
+  // Starts chip stay together, including on phones, so the chip's remove control is not hidden in
+  // the Filter menu. Unfiltered lists retain Cinder's responsive automatic layout.
+  const filterLayout = $derived(appliedFilters.length > 0 ? 'medium' : 'auto');
   const visible = $derived.by(() => {
     const query = search.trim().toLocaleLowerCase();
-    return workflows
+    return started
       .filter(
         (row) =>
           inSegment(row, segment) &&
@@ -167,9 +238,30 @@
     segment = value === 'paused' || value === 'problems' ? value : 'all';
   }
 
+  function changeFacet(key: string, value: string): void {
+    if (key === 'starts') starts = value === 'schedule' ? value : '';
+  }
+
+  function removeFacet(key: string): void {
+    if (key === 'starts') starts = '';
+  }
+
+  /** Cancels the exact first-read query. The selected filters stay ready for retry. */
+  function stopLoading(): void {
+    if (!catalog.isPending || catalog.data !== undefined) return;
+    loadStopped = true;
+    void queryClient.cancelQueries({ queryKey: queryKeys.workflowCatalog.list() });
+  }
+
+  function readAgain(): void {
+    loadStopped = false;
+    void catalog.refetch();
+  }
+
   async function clearFilters(): Promise<void> {
     search = '';
     segment = 'all';
+    starts = '';
     await tick();
     const localSearch = filterBar?.querySelector<HTMLInputElement>('input[type="search"]');
     if (localSearch) {
@@ -184,15 +276,9 @@
       )
       ?.focus();
   }
-
-  function go(event: MouseEvent, path: string): void {
-    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) {
-      return;
-    }
-    event.preventDefault();
-    router.navigate(path);
-  }
 </script>
+
+{#snippet askAgentIcon()}<MessageCircle aria-hidden="true" />{/snippet}
 
 <section class="ib-workflows ib-records" aria-label={VIEW_COPY.workflows.label}>
   <!-- While the server gives no answer the shell holds every control that changes something; this
@@ -206,26 +292,68 @@
       title={VIEW_COPY.workflows.label}
       description={copy.subtitle}
       headingLevel={1}
-      error={catalog.isError && catalog.data === undefined}
+      error={failedFirstLoad}
       {...engineRows.length > 0 ? { actions: headerActions } : {}}
       createAction={{
         label: WORKFLOW_COPY.newAction,
         href: router.href(newPath),
-        onclick: (event) => go(event, newPath),
+        ...(failedFirstLoad
+          ? { inertReason: 'New workflow is off until Interborough answers.' }
+          : {}),
       }}
     />
 
-    {#if catalog.isError && catalog.data === undefined}
+    {#if failedFirstLoad}
       <ErrorState
-        bordered
         title={VIEW_COPY.workflows.error.title}
         description={VIEW_COPY.workflows.error.description}
         headingLevel={2}
         retryLabel={RETRY_LABEL}
+        {...retryStatus === undefined ? {} : { retryStatus }}
         {...faultErrorStateAdvice(catalog.error, () => void catalog.refetch())}
       />
+    {:else if loadStopped}
+      <div bind:this={filterBar}>
+        <FilterBar
+          aria-label={copy.segmentsLabel}
+          layout={filterLayout}
+          searchQuery={search}
+          searchPlaceholder={copy.searchPlaceholder}
+          searchAriaLabel={copy.searchLabel}
+          {segments}
+          segmentsLabel={copy.statusLabel}
+          segmentValue={segment}
+          {facets}
+          {appliedFilters}
+          onSegmentChange={chooseSegment}
+          onFacetChange={changeFacet}
+          onFilterRemove={removeFacet}
+          onSearchChange={(query) => (search = query)}
+        />
+      </div>
+      <ErrorState
+        bordered
+        tone="neutral"
+        headingLevel={2}
+        title={copy.loadStopped.title}
+        description={copy.loadStopped.description}
+        retryLabel={RETRY_LABEL}
+        retryVariant="secondary"
+        onRetry={readAgain}
+      />
     {:else if catalog.isPending}
-      <Skeleton variant="list" rows={5} label={VIEW_COPY.workflows.loading.title} />
+      <WorkflowListLoading
+        {segments}
+        segmentValue={segment}
+        {facets}
+        {appliedFilters}
+        searchQuery={search}
+        onSegmentChange={chooseSegment}
+        onFacetChange={changeFacet}
+        onFilterRemove={removeFacet}
+        onSearchChange={(query) => (search = query)}
+        onCancel={stopLoading}
+      />
     {:else if workflows.length === 0}
       <ListPageEmpty
         view="workflows"
@@ -234,13 +362,13 @@
         create={{
           label: WORKFLOW_COPY.newAction,
           href: router.href(newPath),
-          onclick: (event) => go(event, newPath),
         }}
         secondary={[
           {
             label: copy.empty.askAction,
             href: router.href(askPath),
-            onclick: (event) => go(event, askPath),
+            icon: askAgentIcon,
+            variant: 'ghost',
             ...(askUnavailable === undefined ? {} : { inertReason: askUnavailable }),
           },
         ]}
@@ -249,7 +377,7 @@
         {#if needsProvider}
           <Text class="ib-workflows__hint">
             {copy.empty.needsProvider}
-            <Link href={router.href(providersPath)} onclick={(event) => go(event, providersPath)}>
+            <Link href={router.href(providersPath)}>
               {copy.empty.connectProvider}
             </Link>
           </Text>
@@ -262,12 +390,18 @@
       <div bind:this={filterBar}>
         <FilterBar
           aria-label={copy.segmentsLabel}
+          layout={filterLayout}
           searchQuery={search}
           searchPlaceholder={copy.searchPlaceholder}
           searchAriaLabel={copy.searchLabel}
           {segments}
+          segmentsLabel={copy.statusLabel}
           segmentValue={segment}
+          {facets}
+          {appliedFilters}
           onSegmentChange={chooseSegment}
+          onFacetChange={changeFacet}
+          onFilterRemove={removeFacet}
           onSearchChange={(query) => (search = query)}
         />
       </div>
@@ -284,7 +418,7 @@
           {#snippet icon()}<Search aria-hidden="true" />{/snippet}
         </EmptyState>
       {:else}
-        <div {@attach followLinks}>
+        <div class="ib-records__bounded-list">
           <DataList
             items={visible}
             key={(item) => item.row.name}
@@ -307,7 +441,6 @@
   <Button
     variant="secondary"
     href={router.href(internalPath)}
-    onclick={(event) => go(event, internalPath)}
     data-testid="internal-workflows-action"
   >
     {copy.internalAction(engineRows.length)}

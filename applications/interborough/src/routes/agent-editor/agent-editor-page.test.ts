@@ -4,13 +4,14 @@
  * Every write names the `hash` the form was filled from, a save carries the A2A switch with the
  * rest of the definition, and `card` comes back as it was read.
  */
-import { focusManager } from '@tanstack/svelte-query';
+import { focusManager, type QueryClient } from '@tanstack/svelte-query';
 import { fireEvent, render, waitFor, within } from '@testing-library/svelte';
-import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
+import { afterEach, beforeEach, describe, expect, jest, test } from 'bun:test';
 import { Window } from 'happy-dom';
+import { flushSync, tick } from 'svelte';
 
-import { AGENT_EDITOR_COPY, AGENT_PAGE_COPY } from '../../app/copy/agents.ts';
-import type { AgentCatalog, AgentDetail } from '../../lib/agent-definitions.ts';
+import { AGENT_EDITOR_COPY, AGENT_PAGE_COPY } from '~/src/application/copy/agents.ts';
+import type { AgentCatalog, AgentDetail } from '~/src/lib/agent-definitions.ts';
 import {
   catalogFixture,
   faults,
@@ -25,13 +26,15 @@ import {
   StubFault,
   unkeyedModelFixtures,
   type BureauStub,
-} from '../../lib/bureau-stub.test-support.ts';
-import { router } from '../../lib/router.svelte.ts';
-import { shortcuts } from '../../lib/shortcuts.ts';
+} from '~/src/lib/bureau-stub.test-support.ts';
+import { queryKeys } from '~/src/lib/query.ts';
+import { router } from '~/src/lib/router.svelte.ts';
+import { shortcuts } from '~/src/lib/shortcuts.ts';
 import {
   chooseModel,
   openModelOptions,
   optionLabel,
+  shownModel,
 } from './agent-editor-model-support.test-support.ts';
 import Harness from './agent-editor-test-harness.test-harness.svelte';
 
@@ -44,6 +47,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  jest.useRealTimers();
   stub?.restore();
   stub = undefined;
 });
@@ -53,7 +57,7 @@ function bureau(
   options: {
     readonly agent?: AgentDetail;
     /** The catalog, or a function that answers with the catalog as it is at each read. */
-    readonly catalog?: AgentCatalog | (() => AgentCatalog);
+    readonly catalog?: AgentCatalog | (() => AgentCatalog | Promise<AgentCatalog>);
     readonly hostPaths?: string | null;
     readonly hostMode?: 'local' | 'remote';
     /** The saved versions, newest first. */
@@ -83,6 +87,14 @@ function bureau(
         hash: 'created',
       }),
       'bureau.agents.definitions.update': () => ({ id: agent.id, hash: 'hash-2' }),
+      'bureau.agents.definitions.rename': (params) => ({
+        to: String(params['to']),
+        hash: 'renamed',
+      }),
+      'bureau.agents.definitions.renameimpact': () => ({
+        rewrites: { schedules: [], workflows: [], hooks: [] },
+        blocked: [],
+      }),
       'bureau.agents.definitions.delete': () => ({ id: agent.id, hash: 'deleted' }),
       ...(options.modelPolicy === undefined
         ? {}
@@ -106,8 +118,13 @@ function bureau(
   return stub;
 }
 
-function mountEditor(id?: string) {
-  return render(Harness, { props: id === undefined ? {} : { id } } as never);
+function mountEditor(id?: string, onQueryClient?: (queryClient: QueryClient) => void) {
+  return render(Harness, {
+    props: {
+      ...(id === undefined ? {} : { id }),
+      ...(onQueryClient === undefined ? {} : { onQueryClient }),
+    },
+  } as never);
 }
 
 type EditorQueries = ReturnType<typeof mountEditor>;
@@ -171,6 +188,63 @@ describe('a new agent', () => {
     expect(
       getByRole('heading', { level: 1, name: AGENT_EDITOR_COPY.createHeading }),
     ).not.toBeNull();
+  });
+
+  test('keeps Model visible and inert while its catalog loads, then offers the loaded models', async () => {
+    const heldCatalog = Promise.withResolvers<AgentCatalog>();
+    const calls = bureau({ catalog: () => heldCatalog.promise });
+    let queryClient: QueryClient | undefined;
+    const view = mountEditor(undefined, (client) => (queryClient = client));
+
+    try {
+      await Promise.resolve();
+      expect(calls.callsTo('bureau.agents.catalog')).toHaveLength(1);
+      const model = view.getByRole('combobox', { name: AGENT_EDITOR_COPY.modelLabel });
+      expect(model).toHaveAttribute('aria-busy', 'true');
+      expect(model.textContent).toContain('Loading models');
+      expect(view.queryByRole('form')).toBeNull();
+      await fireEvent.click(model);
+      expect(view.queryByRole('listbox')).toBeNull();
+
+      if (queryClient === undefined) throw new Error('Expected the editor query client.');
+      queryClient.setQueryData(queryKeys.agents.catalog(), catalogFixture());
+      await tick();
+      expect(view.getByRole('form', { name: AGENT_EDITOR_COPY.formLabel })).not.toBeNull();
+      const loadedModel = view.getByRole('combobox', { name: AGENT_EDITOR_COPY.modelLabel });
+      expect(loadedModel.getAttribute('aria-busy')).toBeNull();
+      expect(await openModelOptions(loadedModel)).toHaveLength(2);
+    } finally {
+      heldCatalog.resolve(catalogFixture());
+    }
+  });
+
+  test('offers Cancel after a held catalog read and returns to Agents without an async error', async () => {
+    jest.useFakeTimers();
+    const heldCatalog = Promise.withResolvers<AgentCatalog>();
+    const calls = bureau({ catalog: () => heldCatalog.promise });
+    router.navigate('/agents/new', { replace: true });
+    const view = mountEditor();
+
+    try {
+      await Promise.resolve();
+      expect(calls.callsTo('bureau.agents.catalog')).toHaveLength(1);
+      expect(view.getByRole('combobox', { name: AGENT_EDITOR_COPY.modelLabel })).toHaveAttribute(
+        'aria-busy',
+        'true',
+      );
+      jest.advanceTimersByTime(9_999);
+      flushSync();
+      expect(view.queryByRole('button', { name: AGENT_EDITOR_COPY.cancelAction })).toBeNull();
+
+      jest.advanceTimersByTime(1);
+      flushSync();
+      await fireEvent.click(view.getByRole('button', { name: AGENT_EDITOR_COPY.cancelAction }));
+      expect(router.pathname).toBe('/agents');
+      expect(view.queryByRole('form')).toBeNull();
+    } finally {
+      heldCatalog.resolve(catalogFixture());
+      await tick();
+    }
   });
 
   test('shows where to add a provider, with this installation’s paths and no form, when the catalog holds no model', async () => {
@@ -437,6 +511,7 @@ describe('a new agent', () => {
     expect(identifier.value).toBe('helper');
 
     await type(getByRole('textbox', { name: /^Instructions/ }), 'Be careful.');
+    await chooseModel(await findByRole('combobox', { name: 'Model' }), 'Claude Sonnet 5');
     await openPicker(view);
     await fireEvent.click(getByRole('checkbox', { name: /lookup-order/ }));
     await closePicker(view);
@@ -488,7 +563,7 @@ describe('a new agent', () => {
     const name = await findByRole('textbox', { name: /^Name/ });
     const model = getByRole('combobox', { name: 'Model' });
     expect(name).toBeRequired();
-    expect(model).toHaveValue('');
+    expect(shownModel(model)).toBe('');
 
     await fireEvent.click(getByRole('button', { name: AGENT_EDITOR_COPY.createAction }));
     expect(await findByText(AGENT_EDITOR_COPY.newAgent.nameRequired)).not.toBeNull();
@@ -548,6 +623,7 @@ describe('a new agent', () => {
       const { findByRole, findByText, getByRole } = mountEditor();
       const name = await findByRole('textbox', { name: /^Name/ });
       await type(name, 'Tool runner');
+      await chooseModel(await findByRole('combobox', { name: 'Model' }), 'Claude Sonnet 5');
       const save = getByRole('button', { name: AGENT_EDITOR_COPY.createAction });
       await fireEvent.click(save);
 
@@ -578,6 +654,7 @@ describe('a new agent', () => {
       );
       const identifier = getByRole('textbox', { name: /^Identifier/ });
       await type(identifier, 'tool-runner');
+      await chooseModel(await findByRole('combobox', { name: 'Model' }), 'Claude Sonnet 5');
       await fireEvent.click(getByRole('button', { name: AGENT_EDITOR_COPY.createAction }));
 
       const message = AGENT_EDITOR_COPY.identifierTaken('tool-runner');
@@ -598,6 +675,7 @@ describe('a new agent', () => {
     });
     const { findByRole, getByRole, findByText } = mountEditor();
     await type(await findByRole('textbox', { name: /^Name/ }), 'Researcher');
+    await chooseModel(await findByRole('combobox', { name: 'Model' }), 'Claude Sonnet 5');
     await fireEvent.click(getByRole('button', { name: AGENT_EDITOR_COPY.createAction }));
 
     expect(await findByText('The model is not offered.')).not.toBeNull();
@@ -612,6 +690,7 @@ describe('a new agent', () => {
     });
     const { findByRole, getByRole, findByText } = mountEditor();
     await type(await findByRole('textbox', { name: /^Name/ }), 'Researcher');
+    await chooseModel(await findByRole('combobox', { name: 'Model' }), 'Claude Sonnet 5');
     await fireEvent.click(getByRole('button', { name: AGENT_EDITOR_COPY.createAction }));
     expect(await findByText('This installation does not let you change agents.')).not.toBeNull();
   });
@@ -767,6 +846,7 @@ describe('the default effort', () => {
     const calls = bureau({ catalog: catalog() });
     const { findByLabelText, findByRole, getByRole } = mountEditor();
     await type(await findByRole('textbox', { name: /^Name/ }), 'Researcher');
+    await chooseModel(await findByRole('combobox', { name: 'Model' }), 'Claude Sonnet 5');
     const select = await findByLabelText(AGENT_EDITOR_COPY.effort.label);
     expect(optionsOf(select)).toEqual(['None', 'Low', 'Medium', 'High']);
     expect((select as HTMLSelectElement).value).toBe('');
@@ -1191,6 +1271,44 @@ describe('the Save in the sticky bar', () => {
         AGENT_EDITOR_COPY.edit.saved(4),
       ),
     );
+  });
+
+  test('stages a saved ID without writing, then saves the staged ID and edited definition once', async () => {
+    const calls = bureau();
+    const { findByRole, getByRole, getByTestId } = mountEditor('researcher');
+    const instructions = await findByRole('textbox', { name: /^Instructions/ });
+    await type(instructions, 'Keep this edited form.');
+
+    await fireEvent.click(getByRole('button', { name: AGENT_EDITOR_COPY.edit.changeIdAction }));
+    const dialog = await findByRole('dialog', {
+      name: AGENT_EDITOR_COPY.edit.changeIdTitle('Researcher'),
+    });
+    await type(
+      within(dialog).getByRole('textbox', { name: AGENT_EDITOR_COPY.edit.newIdLabel }),
+      'investigator',
+    );
+    await waitFor(() =>
+      expect(calls.callsTo('bureau.agents.definitions.renameimpact')).toHaveLength(1),
+    );
+    await fireEvent.click(
+      within(dialog).getByRole('button', { name: AGENT_EDITOR_COPY.edit.changeIdAction }),
+    );
+
+    expect(calls.callsTo('bureau.agents.definitions.rename')).toHaveLength(0);
+    expect(calls.callsTo('bureau.agents.definitions.update')).toHaveLength(0);
+    expect(getByTestId('agent-pending-identifier').textContent).toContain('investigator');
+    expect(getByRole('textbox', { name: /^Instructions/ })).toHaveValue('Keep this edited form.');
+
+    await fireEvent.click(getByRole('button', { name: AGENT_EDITOR_COPY.saveAction }));
+    await waitFor(() => expect(calls.callsTo('bureau.agents.definitions.rename')).toHaveLength(1));
+    expect(calls.callsTo('bureau.agents.definitions.update')).toHaveLength(0);
+    expect(calls.callsTo('bureau.agents.definitions.rename')[0]?.params).toMatchObject({
+      id: 'researcher',
+      to: 'investigator',
+      expectedHash: 'hash-1',
+      definition: { instructions: 'Keep this edited form.' },
+    });
+    expect(router.pathname).toBe('/agents/investigator');
   });
 
   test('registers ⌘Enter, which saves from a field, and removes it when the page goes', async () => {

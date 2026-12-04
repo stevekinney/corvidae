@@ -109,6 +109,8 @@ test('COR-2605 requires a coordinator decision for standalone CI on the reviewed
       '--ref',
       ref,
       '-f',
+      'heavy_suites=true',
+      '-f',
       `chef_candidate=${candidate}`,
     ]);
   } finally {
@@ -132,8 +134,7 @@ for (const workflow of ['main', 'targeted-checks']) {
     const accepts = "inputs.chef_candidate == '' || inputs.chef_candidate == github.sha";
     const { 'stale-candidate': stale, evidence, ...verification } = parsed.jobs;
     if (workflow === 'main') {
-      // Bound delivery requires every provider job to succeed, so a conditional extra job
-      // would invalidate every green Main receipt. Reuse the existing evidence job.
+      // Bound delivery records the moved-revision refusal in the existing evidence job.
       expect(stale).toBeUndefined();
       expect(evidence?.steps?.[0]?.if).toContain(refusal);
       expect(evidence?.steps?.[0]?.run).toContain('exit 1');
@@ -146,7 +147,14 @@ for (const workflow of ['main', 'targeted-checks']) {
     }
     expect(Object.keys(verification).length).toBeGreaterThan(0);
     for (const [name, job] of Object.entries(verification)) {
-      expect(job.if, name).toContain(accepts);
+      if (workflow === 'main' && name === 'visual-fixture-nightly') {
+        // Nightly forms only: a dispatch that names a candidate never renders.
+        expect(job.if).toBe(
+          "${{ github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.chef_candidate == '')) }}",
+        );
+      } else {
+        expect(job.if, name).toContain(accepts);
+      }
     }
   });
 }

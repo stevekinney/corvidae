@@ -1,10 +1,11 @@
 {
-  "$schema": "../../../../../internal/component-tooling/src/schemas/component-meta.schema.json",
+  "$schema": "../../../../../packages/component-tooling/src/schemas/component-meta.schema.json",
   "category": "data-display",
   "status": "beta",
   "purpose": "Row of a grouped list with leading icon, avatar, thumbnail or control, a fixed lead column, title, subtitle, and trailing value, photo, chevron, action and text actions; the whole row is the link.",
   "tags": ["list", "row"],
   "useWhen": [
+    "Rows can pass trailing unconditionally because an empty snippet takes no room.",
     "Listing entities inside a grouped list, each with a leading glyph, a title and a secondary line.",
     "Linking each row to a detail view by passing href, which makes the whole row one link.",
     "Ending a row with the button that is its point, such as Review on an approval, which stays a button on a phone."

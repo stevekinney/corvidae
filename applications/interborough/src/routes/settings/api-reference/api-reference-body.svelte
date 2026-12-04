@@ -14,11 +14,11 @@
   import { useQueryClient } from '@tanstack/svelte-query';
   import { untrack } from 'svelte';
 
-  import { API_REFERENCE_COPY } from '../../../app/copy/api-reference.ts';
-  import type { SettingsSchema, SettingsSnapshot } from '../../../lib/bureau-settings.ts';
-  import { getClient } from '../../../lib/client.ts';
-  import { router } from '../../../lib/router.svelte.ts';
-  import { discoveryOrigin } from '../../system/discovery-client.ts';
+  import { API_REFERENCE_COPY } from '~/src/application/copy/api-reference.ts';
+  import type { SettingsSchema, SettingsSnapshot } from '~/src/lib/bureau-settings.ts';
+  import { getClient } from '~/src/lib/client.ts';
+  import { router } from '~/src/lib/router.svelte.ts';
+  import { discoveryOrigin } from '~/src/routes/system/discovery-client.ts';
   import SettingsRestartNotice from '../settings-restart-notice.svelte';
   import { SettingsSession } from '../settings-session.svelte.ts';
   import {
@@ -60,7 +60,7 @@
 
   function onTabChange(next: string): void {
     const group = API_REFERENCE_GROUPS.find((candidate) => candidate === next);
-    if (group !== undefined && group !== current) router.navigate(groupPath(group));
+    if (group !== undefined && group !== current) router.navigate(groupPath(group), { keep: true });
   }
 </script>
 

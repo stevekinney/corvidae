@@ -3,12 +3,12 @@
    * One related run as a link: what it is, how it stands, and a shortened ID that shows in full on
    * hover. A parent the engine no longer holds is named by its ID alone and links nowhere.
    */
-  import { RUN_RELATED_COPY } from '../../../app/copy/runs.ts';
-  import { truncateId } from '../../../lib/format/index.ts';
-  import { router, workflowDetailPath } from '../../../lib/router.svelte.ts';
-  import { workflowRunStatusWord } from '../../../lib/status.ts';
-  import StatusLabel from '../../../lib/status-label.svelte';
-  import type { RevisionActiveComparison } from '../../../lib/workflow-revision.ts';
+  import { RUN_RELATED_COPY } from '~/src/application/copy/runs.ts';
+  import { truncateId } from '~/src/lib/format/index.ts';
+  import { router, workflowDetailPath } from '~/src/lib/router.svelte.ts';
+  import { workflowRunStatusWord } from '~/src/lib/status.ts';
+  import StatusLabel from '~/src/lib/status-label.svelte';
+  import type { RevisionActiveComparison } from '~/src/lib/workflow-revision.ts';
   import RevisionComparisonBadge from '../revision-comparison-badge.svelte';
   import type { RelatedRun } from './run-related-data.ts';
 
@@ -22,15 +22,6 @@
 
   const word = $derived(run.status === undefined ? undefined : workflowRunStatusWord(run.status));
   const path = $derived(workflowDetailPath(run.id));
-
-  /** Opens the run in place, leaving a modified click to the browser. */
-  function open(event: MouseEvent): void {
-    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) {
-      return;
-    }
-    event.preventDefault();
-    router.navigate(path);
-  }
 </script>
 
 <span class="ib-related-run" data-related-run={run.id}>
@@ -40,8 +31,7 @@
     <a
       class="ib-related-run__type"
       href={router.href(path)}
-      aria-label={RUN_RELATED_COPY.openRun(run.type)}
-      onclick={open}>{run.type}</a
+      aria-label={RUN_RELATED_COPY.openRun(run.type)}>{run.type}</a
     >
   {/if}
   {#if word !== undefined}<StatusLabel {word} />{/if}

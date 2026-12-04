@@ -24,6 +24,7 @@ import {
   compileSveltePanelModule,
   panelBuildCodeDigest,
   resolveHostPanelPackage,
+  type SvelteCompiler,
 } from './panel-build.ts';
 
 const { fixture, build, cleanup } = panelBuildFixtures();
@@ -174,6 +175,31 @@ describe('the Svelte compile of a panel', () => {
     expect(compileSveltePanelModule(compiler, rune, '/fixture/counter.svelte.js')).toBe(
       compileSvelteRuneModuleForBun(rune, '/fixture/counter.svelte.js', 'client', false).contents,
     );
+  });
+
+  test('compiles a file once per compiler, and again when its source or its compiler changes (COR-2787)', () => {
+    const calls: string[] = [];
+    const counting = (): SvelteCompiler => ({
+      compile: (source, options) => {
+        calls.push(`component ${String(options['filename'])}`);
+        return { js: { code: `component(${source})` } };
+      },
+      compileModule: (source, options) => {
+        calls.push(`module ${String(options['filename'])}`);
+        return { js: { code: `module(${source})` } };
+      },
+    });
+    const compiler = counting();
+    const first = compileSveltePanelComponent(compiler, 'a', '/fixture/a.svelte');
+    expect(compileSveltePanelComponent(compiler, 'a', '/fixture/a.svelte')).toBe(first);
+    expect(compileSveltePanelModule(compiler, 'b', '/fixture/b.svelte.js')).toBe('module(b)');
+    expect(compileSveltePanelModule(compiler, 'b', '/fixture/b.svelte.js')).toBe('module(b)');
+    expect(calls).toEqual(['component /fixture/a.svelte', 'module /fixture/b.svelte.js']);
+    // An edited file, another path and another compiler are each compiled afresh.
+    expect(compileSveltePanelComponent(compiler, 'a2', '/fixture/a.svelte')).toBe('component(a2)');
+    compileSveltePanelComponent(compiler, 'a2', '/fixture/other.svelte');
+    compileSveltePanelComponent(counting(), 'a2', '/fixture/a.svelte');
+    expect(calls).toHaveLength(5);
   });
 
   test('injects the component styles into its script, so the page needs no stylesheet for them', async () => {

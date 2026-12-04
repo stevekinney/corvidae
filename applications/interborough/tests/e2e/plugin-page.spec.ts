@@ -15,9 +15,10 @@
  */
 import type { Locator, Page } from '@playwright/test';
 
-import { PLUGIN_PAGE_COPY } from '../../src/app/copy/plugin-pages.ts';
-import { NAVIGATION_COPY } from '../../src/app/copy/shell.ts';
-import { VIEW_COPY } from '../../src/app/copy/view-pages.ts';
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
+import { PLUGIN_PAGE_COPY } from '~/src/application/copy/plugin-pages.ts';
+import { NAVIGATION_COPY } from '~/src/application/copy/shell.ts';
+import { VIEW_COPY } from '~/src/application/copy/view-pages.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { E2E_PLUGIN_PAGES_URL } from './e2e-constants.ts';
 import { expect, loggedFailedResponse, test } from './fixtures.ts';
@@ -250,7 +251,7 @@ test.describe('/plugins/:plugin/*', () => {
   test('at 320 by 640 has a header no taller than 96 pixels above a panel that reaches the tab bar', async ({
     page,
   }) => {
-    await page.setViewportSize({ width: 320, height: 640 });
+    await resizeAndSettle(page, { width: 320, height: 640 });
     await page.goto('/plugins/e2e-reports/long-title');
     const region = pageRegion(page);
     await expect(region).toHaveAttribute('data-state', 'ready');

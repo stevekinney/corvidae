@@ -3,17 +3,15 @@
  * nothing the browser words itself: the server's sentence, the cause with its badge, the step, the
  * tries, the guardrails and the remediation, with the stack behind a disclosure.
  */
+import { stubPrototypeMethod } from '@lostgradient/testing';
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/svelte';
 import { afterEach, describe, expect, test } from 'bun:test';
 
-import {
-  explainAnswers,
-  FAILED_RUN_EXPLANATION,
-} from '../../../lib/bureau-fixtures.test-support.ts';
-import { StubFault } from '../../../lib/bureau-stub.test-support.ts';
-import { failureExplanationPath, router } from '../../../lib/router.svelte.ts';
-import { bureau, landAt } from '../../chat/pages.test-support.ts';
-import QueryPage from '../../chat/query-page.test-harness.svelte';
+import { explainAnswers, FAILED_RUN_EXPLANATION } from '~/src/lib/bureau-fixtures.test-support.ts';
+import { StubFault } from '~/src/lib/bureau-stub.test-support.ts';
+import QueryPage from '~/src/lib/query-page.test-harness.svelte';
+import { bureau, landAt } from '~/src/lib/route-component.test-support.ts';
+import { failureExplanationPath, router } from '~/src/lib/router.svelte.ts';
 import RunFailureExplanation from './run-failure-explanation.svelte';
 
 /** The section below a query client, as the Run page shows it. */
@@ -94,10 +92,13 @@ describe('a failed run’s explanation', () => {
 
   test('scrolls itself into view after a client-side navigation to its fragment, once it has mounted and again when its answer arrives', async () => {
     const scrolled: Element[] = [];
-    const original = window.HTMLElement.prototype.scrollIntoView;
-    window.HTMLElement.prototype.scrollIntoView = function (this: Element) {
-      scrolled.push(this);
-    };
+    const restoreScroll = stubPrototypeMethod(
+      window.HTMLElement.prototype,
+      'scrollIntoView',
+      function (this: Element) {
+        scrolled.push(this);
+      },
+    );
     try {
       restore = bureau(explainAnswers()).restore;
       // The link Chat draws navigates through the router, which never scrolls as a page load does.
@@ -112,16 +113,19 @@ describe('a failed run’s explanation', () => {
       await waitFor(() => expect(scrolled.length).toBeGreaterThan(before));
       expect(new Set(scrolled)).toEqual(new Set([region as Element]));
     } finally {
-      window.HTMLElement.prototype.scrollIntoView = original;
+      restoreScroll();
     }
   });
 
   test('does not scroll when the address names no fragment', async () => {
     const scrolled: Element[] = [];
-    const original = window.HTMLElement.prototype.scrollIntoView;
-    window.HTMLElement.prototype.scrollIntoView = function (this: Element) {
-      scrolled.push(this);
-    };
+    const restoreScroll = stubPrototypeMethod(
+      window.HTMLElement.prototype,
+      'scrollIntoView',
+      function (this: Element) {
+        scrolled.push(this);
+      },
+    );
     try {
       restore = bureau(explainAnswers()).restore;
       landAt('/runs/run-1');
@@ -130,7 +134,7 @@ describe('a failed run’s explanation', () => {
       await findByText(FAILED_RUN_EXPLANATION.summary);
       expect(scrolled).toEqual([]);
     } finally {
-      window.HTMLElement.prototype.scrollIntoView = original;
+      restoreScroll();
     }
   });
 
@@ -145,13 +149,18 @@ describe('a failed run’s explanation', () => {
 
   test('AC1: puts the stack behind a disclosure, and leaves it out when there is none', async () => {
     restore = bureau(explainAnswers()).restore;
-    const stack = 'Error: boom\n    at doThing (file.ts:1:1)';
+    const stack = 'Error: boom\n    at doThing (/Users/alice/project/file.ts:1:1)';
     const withStack = show({ runId: 'run-1', errorStack: stack });
     await withStack.findByText(FAILED_RUN_EXPLANATION.summary);
     // Cinder's Collapsible toggles through a transition happy-dom cannot drive: the trigger is the
     // disclosure, and the stack is never in the open text of the section.
     const trigger = withStack.getByRole('button', { name: 'Show the error details' });
     expect(trigger.getAttribute('aria-expanded')).toBe('false');
+    await fireEvent.click(trigger);
+    expect(part(withStack.container, 'stack')?.textContent).toContain(
+      'doThing ([path]/file.ts:1:1)',
+    );
+    expect(part(withStack.container, 'stack')?.textContent).not.toContain('/Users/alice');
     expect(part(withStack.container, 'summary')?.textContent).not.toContain('doThing');
     expect(part(withStack.container, 'remediation')?.textContent).not.toContain('doThing');
     withStack.unmount();

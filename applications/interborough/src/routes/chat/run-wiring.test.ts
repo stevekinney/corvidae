@@ -10,6 +10,7 @@ import type {
   ConversationHistory,
 } from '@lostgradient/chat';
 import {
+  ChatMessageAssets,
   appendMessages,
   appendToolCall,
   appendToolResult,
@@ -23,9 +24,8 @@ import { describe, expect, test } from 'bun:test';
 
 import { RESUME_ROUND_CHANGED_MESSAGE } from '@lostgradient/bureau';
 import { quietFor, waitUntil, yieldEventLoopTurn } from '@lostgradient/testing/wait-until';
-import type { Fetcher } from '../../lib/bureau-client.ts';
-import ChatAssets from './chat-assets.svelte';
-import { assetsOf } from './chat-assets.ts';
+import type { Fetcher } from '~/src/lib/bureau-client.ts';
+import { assetsOf, messageAssetsOf } from './chat-assets.ts';
 import { AG_UI_PATH, createChatRunWiring, openingTurn } from './run-wiring.ts';
 
 const THREAD = 'thread-1';
@@ -610,6 +610,28 @@ function waiting(init?: RequestInit): Response {
 }
 
 describe('a stop', () => {
+  test('keeps a parked approval’s native run available for its exact cancellation', async () => {
+    const conversation = appendUserMessage(empty(), 'Refund it');
+    const { wiring, sent } = wiringOver(
+      [
+        stream([started(), finished({ type: 'interrupt', interrupts: [INTERRUPT] })]),
+        new Response('{"runId":"native-1","status":"aborting"}'),
+        stream([{ type: 'RUN_ERROR', message: 'over', code: 'RUN_NOT_FOUND' }]),
+      ],
+      () => conversation,
+    );
+
+    await frames(wiring, conversation);
+
+    const accepted = await wiring.cancelDroppedRun();
+    expect(accepted).toBe(true);
+    expect(sent.map((entry) => `${entry.method} ${entry.url}`)).toEqual([
+      `POST ${AG_UI_PATH}/agents/assistant/run`,
+      `POST ${AG_UI_PATH}/runs/native-1/cancel`,
+      `GET ${AG_UI_PATH}/runs/native-1`,
+    ]);
+  });
+
   test('cancels the Bureau’s run by its own identifier and waits for the run to end', async () => {
     const conversation = appendUserMessage(empty(), 'Hello');
     const controller = new AbortController();
@@ -736,8 +758,11 @@ describe('the thread’s history', () => {
 
     const assets = assetsOf(history!.messages['u1']!);
     expect(assets).toEqual([{ assetId: 'asset-1', mediaType: 'image/png' }]);
-    const { container } = render(ChatAssets, { assets, role: 'user' });
-    expect(container.querySelector('.weft-chat-asset')?.getAttribute('data-kind')).toBe('image');
+    const { container } = render(ChatMessageAssets, {
+      assets: messageAssetsOf(assets),
+      role: 'user',
+    });
+    expect(container.querySelector('.chat-message-asset')?.getAttribute('data-kind')).toBe('image');
     expect(container.querySelector('img')?.getAttribute('src')).toBe(
       '/bureau/assets/asset-1/content',
     );

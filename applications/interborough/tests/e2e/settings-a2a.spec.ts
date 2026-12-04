@@ -9,7 +9,8 @@
  */
 import type { Page } from '@playwright/test';
 
-import { A2A_COPY } from '../../src/app/copy/a2a.ts';
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
+import { A2A_COPY } from '~/src/application/copy/a2a.ts';
 import { captureClock } from './capture-clock.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { E2E_SHOWCASE_PORT, E2E_SHOWCASE_URL } from './e2e-constants.ts';
@@ -23,14 +24,14 @@ const settingRow = (page: Page, key: string) => page.locator(`[data-setting="${k
 /** Captures the screen at the three widths Settings is drawn at: desktop, tablet and phone. */
 async function captureAtEveryWidth(page: Page, state: string) {
   for (const width of [1280, 768, 375] as const) {
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     await captureForDesignReview(page, { route: ROUTE, state, source: SOURCE });
   }
-  await page.setViewportSize({ width: 1280, height: 900 });
+  await resizeAndSettle(page, { width: 1280, height: 900 });
 }
 
 async function open(page: Page) {
-  await page.setViewportSize({ width: 1280, height: 900 });
+  await resizeAndSettle(page, { width: 1280, height: 900 });
   await page.goto(`${E2E_SHOWCASE_URL}${ROUTE}`);
   await expect(page.locator('[data-view="settings"]')).toHaveAttribute('data-state', 'ready');
   await expect(page.getByRole('heading', { level: 1, name: 'A2A' })).toBeVisible();
@@ -46,9 +47,9 @@ const AGENTS = [
   ['Assistant', true],
   ['Tool runner', true],
   ['Request human input', false],
+  ['Model switcher', false],
   ['Workflow author', false],
   ['Echo', false],
-  ['Model switcher', false],
   ['Release helper', false],
   ['Changelog writer', false],
 ] as const;
@@ -69,8 +70,6 @@ test.describe('Settings › A2A', () => {
       'aria-current',
       'page',
     );
-    const navigationBox = await nav.boundingBox();
-    expect(Math.round(navigationBox?.width ?? 0)).toBe(170);
     // The sample world's saved change that waits for a restart rides above every section.
     const banner = page.getByTestId('settings-restart-summary');
     await expect(banner).toContainText('1 change waits for a restart');
@@ -122,11 +121,11 @@ test.describe('Settings › A2A', () => {
     await checkA11y('settings a2a at 1280px');
     await captureAtEveryWidth(page, 'ready');
 
-    // Below 640px the navigation is a select under the heading Settings.
-    await page.setViewportSize({ width: 375, height: 900 });
-    await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible();
-    await expect(page.getByRole('combobox', { name: 'Section' })).toHaveValue('/settings/a2a');
-    await page.setViewportSize({ width: 1280, height: 900 });
+    // Below 640px the select displays the current section.
+    await resizeAndSettle(page, { width: 375, height: 900 });
+    await expect(page.getByRole('heading', { level: 1, name: 'A2A' })).toBeAttached();
+    await expect(page.getByRole('combobox', { name: 'Section' })).toHaveText('A2A');
+    await resizeAndSettle(page, { width: 1280, height: 900 });
   });
 
   test('sharing an agent saves it as the switch changes, and the row says Saved just now', async ({

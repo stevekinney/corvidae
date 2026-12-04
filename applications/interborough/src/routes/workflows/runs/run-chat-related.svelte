@@ -8,13 +8,13 @@
   import { Section } from '@lostgradient/cinder';
   import { createQuery } from '@tanstack/svelte-query';
 
-  import { RUN_DETAIL_COPY } from '../../../app/copy/runs.ts';
-  import { TASK_COPY } from '../../../app/copy/tasks.ts';
-  import { listAllTasks, type TaskView } from '../../../lib/bureau-tasks.ts';
-  import { rowTime } from '../../../lib/format/clock.ts';
-  import { router, workflowDetailPath } from '../../../lib/router.svelte.ts';
-  import StatusLabel from '../../../lib/status-label.svelte';
-  import { taskStatusWord } from '../../../lib/status.ts';
+  import { RUN_DETAIL_COPY } from '~/src/application/copy/runs.ts';
+  import { TASK_COPY } from '~/src/application/copy/tasks.ts';
+  import { listAllTasks, type TaskView } from '~/src/lib/bureau-tasks.ts';
+  import { rowTime } from '~/src/lib/format/clock.ts';
+  import { router, workflowDetailPath } from '~/src/lib/router.svelte.ts';
+  import StatusLabel from '~/src/lib/status-label.svelte';
+  import { taskStatusWord } from '~/src/lib/status.ts';
   import { otherRunsOfChat } from './run-chat-related.ts';
 
   interface RunChatRelatedProps {
@@ -39,15 +39,6 @@
   );
   const others = $derived(otherRunsOfChat(runId, tasks.data ?? []));
 
-  /** Opens a link in place, leaving a modified click to the browser. */
-  function open(event: MouseEvent, path: string): void {
-    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) {
-      return;
-    }
-    event.preventDefault();
-    router.navigate(path);
-  }
-
   function pathOf(task: TaskView): string {
     return workflowDetailPath(task.id);
   }
@@ -62,7 +53,7 @@
         {#each others as task (task.id)}
           {@const path = pathOf(task)}
           <li>
-            <a href={router.href(path)} onclick={(event) => open(event, path)}
+            <a href={router.href(path)}
               >{title === undefined || title === '' ? TASK_COPY.runTitle : title}</a
             >{TASK_COPY.list.separator}<StatusLabel word={taskStatusWord(task.status)} />{TASK_COPY
               .list.separator}{rowTime(Date.parse(task.createdAt), Date.now())}

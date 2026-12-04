@@ -941,10 +941,13 @@
       event.preventDefault();
       const element = document.getElementById(id);
       if (element === null) return;
-      const top = element.getBoundingClientRect().top + window.scrollY - (TOP_BAR_HEIGHT + 24);
+      // The section's `scroll-margin-block-start` keeps it clear of the sticky index.
       // `behavior: 'smooth'` is JS-driven, so the CSS reduced-motion rule does
       // not gate it — honor the preference explicitly with an instant jump.
-      window.scrollTo({ top, behavior: prefersReducedMotion() ? 'instant' : 'smooth' });
+      element.scrollIntoView({
+        block: 'start',
+        behavior: prefersReducedMotion() ? 'instant' : 'smooth',
+      });
     };
   }
 
@@ -1808,7 +1811,9 @@
                         <Table.Header>
                           <Table.Row>
                             {#each PROP_COLUMNS as column (column.key)}
-                              <Table.HeaderCell scope="col">{column.label}</Table.HeaderCell>
+                              <Table.HeaderCell label={column.label} scope="col"
+                                >{column.label}</Table.HeaderCell
+                              >
                             {/each}
                           </Table.Row>
                         </Table.Header>
@@ -1983,7 +1988,7 @@
                       {#each component.related as related (related)}
                         <a class="dx-rel" href={buildComponentHref(related)} target="_top">
                           <span class="dx-rel__top">
-                            <span class="dx-rel__name">{related}</span>
+                            <span class="dx-rel__name">{humanizeComponentName(related)}</span>
                             <ArrowUpRight
                               class="dx-rel__arrow"
                               size={16}
@@ -2123,7 +2128,7 @@
              document and bundle, so a documentation page imports none of it. -->
         <a class="dx-nav__action" href="/theme-builder">
           <SwatchBook size={16} strokeWidth={1.5} aria-hidden="true" />
-          Theme builder
+          <span class="dx-nav__action-label">Theme builder</span>
         </a>
         <!-- The two page actions live here, not in a top bar. The band they
              came from restated the sidebar brand, the hero eyebrow, and the
@@ -2392,21 +2397,79 @@
     margin-inline-start: 220px;
   }
 
-  /* Below the sidebar's breakpoint it becomes an off-canvas drawer, so the
-     documentation column takes the full width again. */
-  /* Narrow viewports: the nav becomes a normal block above the content rather
-     than a fixed column, so the documentation gets the full width. */
+  /* Narrow viewports: the nav becomes a bar fixed to the bottom edge, so the
+     documentation gets the full width and the nav stays in reach. It is last in
+     the document, so a static block would sit below the whole page. The search
+     palette lists every component, which is why the filter and list leave. */
   @media (max-width: 720px) {
     .dx-nav {
-      position: static;
+      inset-block: auto 0;
+      inset-inline: 0;
       width: auto;
-      max-height: 40vh;
+      flex-direction: row;
+      align-items: center;
+      gap: var(--cinder-space-2);
+      overflow: visible;
+      padding: var(--cinder-space-2) var(--cinder-space-3)
+        calc(var(--cinder-space-2) + env(safe-area-inset-bottom));
       border-inline-end: 0;
-      border-block-end: 1px solid var(--cinder-border);
+      border-block-start: 1px solid var(--cinder-border);
+    }
+
+    .dx-nav__brand {
+      padding: 0;
+    }
+
+    .dx-nav :global(.dx-nav__search) {
+      flex: 1;
+      min-width: 0;
+      padding: 0;
+    }
+
+    .dx-nav__filter,
+    .dx-nav__list {
+      display: none;
+    }
+
+    .dx-nav__action {
+      flex: none;
+      justify-content: center;
+      padding: var(--cinder-space-2);
+      border-block-start: 0;
+    }
+
+    /* The bar is for thumbs: each icon control is drawn at 2rem and reaches a 44px target
+       through an overlay that takes no layout space. */
+    .dx-nav__action,
+    .dx-nav .dx-iconbtn {
+      position: relative;
+    }
+
+    .dx-nav__action::after,
+    .dx-nav .dx-iconbtn::after {
+      content: '';
+      position: absolute;
+      inset: -0.375rem;
+    }
+
+    .dx-nav__action-label {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+
+    .dx-nav__footer {
+      gap: var(--cinder-space-3);
+      padding: 0;
+      border-block-start: 0;
     }
 
     .dx--with-sidebar {
       margin-inline-start: 0;
+      padding-block-end: calc(4rem + env(safe-area-inset-bottom));
     }
   }
 
@@ -2537,6 +2600,10 @@
     min-inline-size: 0;
     white-space: pre-wrap;
     overflow-wrap: anywhere;
+  }
+  /* The tooltip wraps the copy button, so the wrapper is the flex item: only the code gives way. */
+  .dx-import :global(.cinder-tooltip-wrapper) {
+    flex: none;
   }
   /* A real button affordance, not a bare icon hugging the code field's edge:
      a comfortable square hit target with its own raised surface, separated from
@@ -3000,7 +3067,7 @@
     gap: clamp(2.5rem, 4vw, 3.5rem);
   }
   .dx-section {
-    scroll-margin-block-start: calc(var(--dx-topbar-h) + 1.5rem);
+    scroll-margin-block-start: calc(var(--dx-topbar-h) + 4rem);
   }
   .dx-section__head {
     display: flex;
@@ -3059,7 +3126,7 @@
   .readme-content :global(h4[id]),
   .readme-content :global(h5[id]),
   .readme-content :global(h6[id]) {
-    scroll-margin-block-start: calc(var(--dx-topbar-h) + 1.5rem);
+    scroll-margin-block-start: calc(var(--dx-topbar-h) + 4rem);
   }
   /* Component README titles are removed in the documentation transform; keep
      this defensive rule for fixture and malformed-content paths. The landing
@@ -3490,7 +3557,7 @@
     gap: var(--cinder-space-6);
   }
   .dx-example {
-    scroll-margin-block-start: calc(var(--dx-topbar-h) + 1.5rem);
+    scroll-margin-block-start: calc(var(--dx-topbar-h) + 4rem);
   }
   .dx-example__head {
     display: flex;
@@ -3886,7 +3953,6 @@
   .dx-rel__name {
     font-weight: var(--cinder-font-semibold);
     color: var(--cinder-text-default);
-    font-family: var(--cinder-font-mono);
     font-size: var(--cinder-text-sm);
   }
   .dx-rel :global(.dx-rel__arrow) {

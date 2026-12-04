@@ -16,6 +16,8 @@ When `modal={false}`, Drawer renders an `<aside>` instead of a native dialog. Th
 | `header` only | A visually-hidden `<h2 class="cinder-sr-only">` rendered by the drawer |
 | `header` + `ariaLabelledby="some-id"` | The consumer-supplied id |
 
+A snippet `title` must emit phrasing content and requires `titleText`. The plain text names the default heading, supplies the text of the hidden heading when one is needed, and appears in the peek bar.
+
 **Consumer guideline**: If your custom `header` snippet renders its own visible heading, pass `ariaLabelledby` pointing to that heading's `id`. This ensures the accessible name matches what sighted users see and prevents a hidden duplicate being announced.
 
 ## Keyboard interactions
@@ -31,6 +33,12 @@ When `modal={false}`, Drawer renders an `<aside>` instead of a native dialog. Th
 | `Enter` / `Space` on the grabber or the peek bar | Step to the next larger detent; from the largest, the grabber wraps to the smallest |
 
 The native `<dialog showModal()>` plus the shared focus-trap attachment provide Tab containment for modal drawers. Non-modal drawers do not trap Tab, so focus can move between the drawer and the page.
+
+When a custom header sets `closeButtonVisible={false}`, give its close button an accessible name and make it keyboard operable. Escape and backdrop dismissal still work in a modal drawer.
+
+`fitContent` keeps footer actions next to short content. When long content scrolls, keep the body's keyboard focus ring visible so users can locate the region they can scroll.
+
+A non-modal side panel uses `surface="inset"` by default to mark it as a region of the page. Use `surface="default"` for a detail panel beside a master list. The surface choice changes the panel and fade colors. Modal drawers ignore the prop.
 
 ## Focus management
 

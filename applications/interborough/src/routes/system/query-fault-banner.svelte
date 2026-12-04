@@ -9,8 +9,8 @@
    * `fault-error-state.svelte` (a Cinder `ErrorState`) the boundary uses, so it shows the
    * fault's remediation and offers Retry only when the fault can be retried.
    */
-  import FaultErrorState from '../../app/fault-error-state.svelte';
-  import { faultTreatment } from '../../lib/faults.ts';
+  import FaultErrorState from '~/src/application/fault-error-state.svelte';
+  import { faultTreatment } from '~/src/lib/faults.ts';
 
   interface Props {
     error: unknown;

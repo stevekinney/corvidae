@@ -47,40 +47,62 @@ const CRITIQUE_SCHEMA = {
           states: {
             type: 'array',
             items: {
-              type: 'object',
-              properties: {
-                route: { type: 'string' },
-                state: { type: 'string' },
-                kind: {
-                  type: 'string',
-                  enum: ['ready', 'loading', 'empty', 'first-run', 'error', 'forbidden', 'other'],
-                },
-                witness: {
+              anyOf: [
+                {
                   type: 'object',
                   properties: {
-                    specification: { type: 'string' },
-                    title: { type: 'string' },
-                    world: { type: 'string' },
-                    profiles: {
-                      type: 'array',
-                      items: {
-                        type: 'object',
-                        properties: {
-                          name: { type: 'string' },
-                          width: { type: 'integer' },
-                          theme: { type: 'string', enum: ['light', 'dark'] },
-                          targets: { type: 'array', items: { type: 'string' } },
-                          visible: { type: 'string' },
-                          scrolling: { type: 'string', enum: ['none', 'outlet'] },
+                    route: { type: 'string' },
+                    state: { type: 'string' },
+                    kind: {
+                      type: 'string',
+                      enum: [
+                        'ready',
+                        'loading',
+                        'empty',
+                        'first-run',
+                        'error',
+                        'forbidden',
+                        'other',
+                      ],
+                    },
+                    witness: {
+                      type: 'object',
+                      properties: {
+                        specification: { type: 'string' },
+                        title: { type: 'string' },
+                        world: { type: 'string' },
+                        profiles: {
+                          type: 'array',
+                          items: {
+                            type: 'object',
+                            properties: {
+                              name: { type: 'string' },
+                              width: { type: 'integer' },
+                              theme: { type: 'string', enum: ['light', 'dark'] },
+                              targets: { type: 'array', items: { type: 'string' } },
+                              visible: { type: 'string' },
+                              scrolling: { type: 'string', enum: ['none', 'outlet'] },
+                            },
+                            required: ['name', 'width', 'theme', 'targets', 'visible', 'scrolling'],
+                          },
                         },
-                        required: ['name', 'width', 'theme', 'targets', 'visible', 'scrolling'],
                       },
+                      required: ['specification', 'title', 'world', 'profiles'],
                     },
                   },
-                  required: ['specification', 'title', 'world', 'profiles'],
+                  required: ['route', 'state', 'kind', 'witness'],
                 },
-              },
-              required: ['route', 'state', 'kind', 'witness'],
+                {
+                  type: 'object',
+                  properties: {
+                    route: { type: 'string' },
+                    state: { type: 'string' },
+                    kind: { type: 'string', enum: ['many'] },
+                  },
+                  required: ['route', 'state', 'kind'],
+                  additionalProperties: false,
+                },
+              ],
             },
           },
           widths: { type: 'array', items: { type: 'integer' } },
@@ -111,6 +133,18 @@ const CRITIQUE_SCHEMA = {
           reason: { type: 'string' },
         },
         required: ['criterion', 'rows', 'resolution', 'reason'],
+      },
+    },
+    waivers: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          route: { type: 'string' },
+          kind: { type: 'string', enum: ['loading', 'empty', 'error', 'many'] },
+          reason: { type: 'string' },
+        },
+        required: ['route', 'kind', 'reason'],
       },
     },
   },
@@ -277,6 +311,7 @@ const CLASS_NAMES = [
   'unsnapshotted-input',
   'spec-contradiction',
   'state-machine',
+  'vacuous-gate',
 ];
 
 const CLASSIFY_SCHEMA = {
@@ -302,16 +337,16 @@ const PIN_SCHEMA = {
 
 const TEST_FILE = /\.(test|spec)\.[cm]?[jt]sx?$/;
 
-// scripts/bun-test.ts exits 75 when the test pool is busy and 70 when the hang guard fires: neither
-// says anything about the test, so only exit 1 with a (fail) line under the pinned file counts.
-const NOT_A_RESULT = [70, 75];
+// scripts/bun-test.ts exits 70 when the hang guard fires: that says nothing about the test, so only
+// exit 1 with a (fail) line under the pinned file counts.
+const NOT_A_RESULT = [70];
 
 /** null when the pin ran and proved the test; else the reason it did not. */
 function pinProblem(pin, test) {
   if (pin.priorHead !== test.failsOn || pin.newHead !== test.passesOn)
     return 'regression test was proven at the wrong commits';
   if (NOT_A_RESULT.includes(pin.priorExitCode) || NOT_A_RESULT.includes(pin.newExitCode))
-    return `pin did not run: regression test exited ${pin.priorExitCode} then ${pin.newExitCode} (busy pool or hang guard)`;
+    return `pin did not run: regression test exited ${pin.priorExitCode} then ${pin.newExitCode} (hang guard)`;
   if (pin.priorExitCode === 0)
     return `regression test passes on the pre-fix head ${test.failsOn}, so it pins nothing`;
   const output = typeof pin.priorOutput === 'string' ? pin.priorOutput : '';
@@ -363,10 +398,11 @@ async function resolveRows(issue, steps, context) {
           : ' The coordinator supplied no design context file, so the issue text and any saved boards are all there is; say so in a deferral rather than guess a row.'
       }`,
       'This dispatch is a pre-build critique of rows, not a screenshot review: use Bash only for that command and for greps, and return the JSON the schema names instead of the findings formats.',
-      'For every row id: declare each state the row covers as a route (a route pattern from applications/interborough/src/app/routes.ts) and the exact state name a capture specification writes (grep the `state:` strings in applications/interborough/tests/e2e), with a kind. First-run and empty states are first-class: declare them whenever the row shows them. Leave widths and themes out unless the row narrows them; the default is 1920, 1280 and 375 in light and dark because the state specs capture only those. Name 768 in widths only for a ready state with data, which the showcase specs capture.',
-      'For every state, also name its physical viewport witness (COR-2574): the repository-relative Playwright specification that captures it (`applications/interborough/tests/e2e/<name>.spec.ts` or `applications/interborough/tests/panels/<name>.spec.ts`), the full project-qualified title of the one test that captures it, exactly as `cd applications/interborough && bun --bun playwright test --list <specification>` prints it with the ` › ` separators and the brackets around the project removed and words joined by single spaces (for example `chromium e2e/runs-states.spec.ts /runs ready at 375 pixels`), the fixture world the capture records, which is the host the spec opens the page on (`sample-world` for the showcase host the state specs use, `first-run`, `plugin-pages`, `stress` for `responsive.spec.ts`, otherwise `e2e-host`; `designReviewWorld` in `applications/interborough/tests/e2e/design-review-capture.ts` decides it), and at least one profile: a kebab-case name, a width the spec captures (a phone width for the narrow witness), a theme, the targets that must be wholly inside that viewport (stable `data-testid` values, or `role:<role>:<exact accessible name>`), what a reviewer should see in the frame including any intended scrolling, and `scrolling` (`outlet` when the test scrolls the targets into view, otherwise `none`). Name only specifications and titles the listing shows.',
+      'For every row id: declare each state the row covers as a route (a route pattern from applications/interborough/src/application/routes.ts) and the exact state name a capture specification writes (grep the `state:` strings in applications/interborough/tests/e2e), with a kind. First-run and empty states are first-class: declare them whenever the row shows them. Leave widths and themes out unless the row narrows them; the default is 1920, 1280 and 375 in light and dark because the state specs capture only those. Name 768 in widths only for a ready state with data, which the showcase specs capture.',
+      'Across the rows for each route, declare loading, empty and error and, when empty is declared, many (at least 100 listed items). First-run does not cover empty. For any required state that does not apply, record its route, kind and reason in waivers. Give many a descriptive name and leave its witness out because it has no capture yet.',
+      'For every captured state, also name its physical viewport witness (COR-2574): the repository-relative Playwright specification that captures it (`applications/interborough/tests/e2e/<name>.spec.ts` or `applications/interborough/tests/panels/<name>.spec.ts`), the full project-qualified title of the one test that captures it, exactly as `cd applications/interborough && bun --bun playwright test --list <specification>` prints it with the ` › ` separators and the brackets around the project removed and words joined by single spaces (for example `chromium e2e/runs-states.spec.ts /runs ready at 375 pixels`), the fixture world the capture records, which is the host the spec opens the page on (`sample-world` for the showcase host the state specs use, `first-run`, `plugin-pages`, `stress` for `responsive.spec.ts`, otherwise `e2e-host`; `designReviewWorld` in `applications/interborough/tests/e2e/design-review-capture.ts` decides it), and at least one profile: a kebab-case name, a width the spec captures (a phone width for the narrow witness), a theme, the targets that must be wholly inside that viewport (stable `data-testid` values, or `role:<role>:<exact accessible name>`), what a reviewer should see in the frame including any intended scrolling, and `scrolling` (`outlet` when the test scrolls the targets into view, otherwise `none`). Name only specifications and titles the listing shows.',
       'For every literal criterion in `literals`: say whether the rows are consistent with it or conflict with it (`checked`). Record each conflict, and each pair of rows that contradict each other, as a decision or a deferral with a reason, in `conflicts`. Never leave one open; when you cannot choose, defer it with the reason "owner decision needed".',
-      'Return rows (id, board, text, states with their witnesses, optional widths and themes), checked and conflicts.',
+      'Return rows (id, board, text, states with witnesses for captured states, optional widths and themes), checked, conflicts and any waivers.',
     ].join('\n'),
     {
       label: `critique ${issue}`,
@@ -425,14 +461,20 @@ function recordOverride(issue, run, override) {
   );
 }
 
-function runChecks(issue, worktree, branch, head) {
+function focusedChecksCommand(route) {
+  return route === 'pull-request'
+    ? 'bun scripts/chef/focused-checks.ts --pull-request'
+    : 'bun scripts/chef/focused-checks.ts';
+}
+
+function runChecks(issue, worktree, branch, head, route) {
   phase('check');
   log(`${issue}: re-running the focused checks at ${head}`);
   return agent(
     [
       `Run the focused checks of ${issue} on the branch head ${head}. Invoke no skills. Change nothing in the repository.`,
       `cd ${worktree}. Run \`git fetch origin ${branch}\`, then confirm \`git rev-parse HEAD\` and \`git rev-parse FETCH_HEAD\` both equal ${head}. If either differs, return exitCode 3, line "head mismatch" and the head you found.`,
-      'Otherwise run `bun scripts/chef/focused-checks.ts` once, with its output redirected to a file under tmp/ in that worktree, in the background if it runs long, and wait for it to exit. Never rerun it. Return exitCode (its exit code), line (the last non-empty line of that file), head, and pending: for every line of the file that starts `focused-checks: <step>: pending` and names a command after `run it directly: `, that command, verbatim (an empty array when there is none).',
+      `Otherwise run \`${focusedChecksCommand(route)}\` once, with its output redirected to a file under tmp/ in that worktree, in the background if it runs long, and wait for it to exit. Never rerun it. Return exitCode (its exit code), line (the last non-empty line of that file), head, and pending: for every line of the file that starts \`focused-checks: <step>: pending\` and names a command after \`run it directly: \`, that command, verbatim (an empty array when there is none).`,
       `Then, from the same worktree, run \`bun scripts/chef/report.ts check ${issue} --head ${head}\` once and read its JSON: return reportOk (its ok, false when it printed nothing) and reportProblems (its problems). It verifies that the worker's report exists, is valid, names the current brief version, lists every correction, was not recorded through the three-blocks escape, and is for this head.`,
     ].join('\n'),
     {
@@ -445,7 +487,7 @@ function runChecks(issue, worktree, branch, head) {
   );
 }
 
-/** Runs the stages the focused checks left pending, each once, without the pool-wait bound. */
+/** Runs the stages the focused checks left pending, each once. */
 function runPending(issue, worktree, branch, head, commands) {
   log(`${issue}: running ${commands.length} pending stage(s) directly at ${head}`);
   return agent(
@@ -465,12 +507,12 @@ function runPending(issue, worktree, branch, head, commands) {
   );
 }
 
-// A pending stage that runs and still is not admitted (or hits the hang guard) gave no verdict.
-const PENDING_NOT_RUN = [70, 75, 76];
+// A pending stage that hits the hang guard gave no verdict.
+const PENDING_NOT_RUN = [70];
 
 /**
- * Whether a pending stage gave no verdict: it was still not admitted, hit the hang guard, or a
- * signal ended it, either reported by name or as `run-exclusively.ts`'s 128 + signal number.
+ * Whether a pending stage gave no verdict: it hit the hang guard, or a signal ended it, either
+ * reported by name or as 128 + the signal number.
  */
 function gaveNoVerdict(result) {
   return (
@@ -558,9 +600,10 @@ function dispatchEvidence(issue, worktree, branch, head, reviewReference) {
     [
       `Dispatch the evidence run of ${issue}. Invoke no skills. Change nothing in the repository.`,
       `cd ${worktree}. Run \`git fetch origin main ${branch}\` and confirm \`git rev-parse HEAD\` equals ${head}; if it differs, return dispatched false and an error.`,
-      'First run `bun scripts/chef/targeted-run.ts --dry-run --json` and read ref, inputs, command and requiresFullRun (treat an absent requiresFullRun as false). If requiresFullRun is true, dispatch nothing: return dispatched false with those fields.',
+      `The worktree's local branch is not the pushed branch, so every targeted-run.ts command below names the pushed branch with --ref ${branch}.`,
+      `First run \`bun scripts/chef/targeted-run.ts --dry-run --json --ref ${branch}\` and read ref, inputs, command and requiresFullRun (treat an absent requiresFullRun as false). If requiresFullRun is true, dispatch nothing: return dispatched false with those fields.`,
       `The coordinator accepted the local review. Use git rev-parse --path-format=absolute --git-common-dir to find the main checkout (the parent of the common .git directory). Create tmp/chef/discretionary-ci there and use ${decisionName} in that directory as the absolute decisionFile.`,
-      `Record approval with bun scripts/chef/targeted-run.ts --approve <decisionFile> --head ${head} --review-ref <reference>, passing ${JSON.stringify(reviewReference)} as the literal review reference. Then run bun scripts/chef/targeted-run.ts --decision <decisionFile> --json once. Use the same ref and lane options for the plan, approval and dispatch.`,
+      `Record approval with bun scripts/chef/targeted-run.ts --approve <decisionFile> --head ${head} --review-ref <reference> --ref ${branch}, passing ${JSON.stringify(reviewReference)} as the literal review reference. Then run bun scripts/chef/targeted-run.ts --decision <decisionFile> --json --ref ${branch} once. Use the same ref and lane options for the plan, approval and dispatch.`,
       'Read the run ID from the dispatch receipt. If GitHub returned no ID or URL, list the targeted workflow runs for the exact ref and head, and accept only a single run created since the recorded decisionFile.attempt time. Read the chosen run again with gh run view <id> --json headSha. If its identity is uncertain, return dispatched false with the problem and decisionFile. Return dispatched true, runId, headSha, url, decisionFile, ref, inputs, command and requiresFullRun.',
     ].join('\n'),
     {
@@ -609,10 +652,10 @@ function compareRun(issue, runId) {
 
 /**
  * The acceptance review of every candidate: the read-only contract check. Its contract is the
- * issue's own sections of the brief; its range starts where the worker started (or at the default
- * branch for a coordinator-requested correction, which has no recorded start).
+ * issue's own sections of the brief. After a correction, reuse evidence from a reviewed ancestor
+ * when it covers the current contract. Otherwise review the full candidate from its starting base.
  */
-function review(issue, where, base, briefPath) {
+function review(issue, where, base, briefPath, previous) {
   phase('review');
   log(`${issue}: checking ${where.branch} at ${where.head} against its contract`);
   const contract =
@@ -623,7 +666,9 @@ function review(issue, where, base, briefPath) {
     [
       `Check branch ${where.branch} of ${issue} at head ${where.head} against its contract. cd ${where.worktree} and confirm \`git rev-parse HEAD\` is ${where.head}; change nothing.`,
       `The contract is the issue's own sections of the brief file ${contract}: its brief, criteria, decisions, out of scope, constraints, files, verification and delivery boundary. The charter rules and coordinator sections are not contract.`,
-      `The diff is \`git diff ${base}...${where.head}\`.`,
+      previous === undefined
+        ? `The diff is \`git diff ${base}...${where.head}\`.`
+        : `The last contract review was at ${previous.head}, with evidence at ${previous.evidencePath}. Run \`git merge-base --is-ancestor ${previous.head} ${where.head}\`. If it succeeds and the evidence is available for the same contract, review \`git diff ${previous.head}...${where.head}\` and the criteria the correction can affect. Recheck the earlier departures and carry forward any still-unverifiable criteria. If ancestry or earlier evidence cannot be verified, or the contract changed, review the full diff \`git diff ${base}...${where.head}\`. Earlier departures: ${JSON.stringify(previous.departures ?? [])}. Earlier unverifiable criteria: ${JSON.stringify(previous.unverifiable ?? [])}.`,
       'Return status conforms or departures, each departure as one line (the contract line and the diff location), each unverifiable criterion as one line, and evidencePath: the reference to cite for this check (the diff range and head).',
     ].join('\n'),
     { label: `review ${issue}`, phase: 'review', schema: VERDICT, agentType: 'stickler' },
@@ -634,7 +679,7 @@ function review(issue, where, base, briefPath) {
 // Opus for design-heavy interface work, Sonnet otherwise. Every other agent takes its model from
 // its frontmatter (the reviewer) or is the untyped Haiku shell agent.
 const INTERFACE_PATH =
-  /^(applications\/interborough\/src\/(app|routes|views|styles)\/|components\/[^/]+\/src\/)/;
+  /^(applications\/interborough\/src\/(application|routes|styles)\/|components\/[^/]+\/src\/)/;
 
 function chooseModel(issue, paths) {
   if (args && args.models && Object.hasOwn(args.models, issue) && args.models[issue] === 'opus')
@@ -667,7 +712,7 @@ function classify(issue, branch, findings, pullRequest) {
 }
 
 /** Every correction, point fix or class fix, from the branch path or a coordinator, is this step. */
-function correct(issue, where, findings, model, kind, classes, briefPath) {
+function correct(issue, where, findings, model, kind, classes, briefPath, route) {
   phase('correct');
   const classFix = kind === 'CLASS_FIX';
   log(`${issue}: ${kind} of ${findings.length} finding(s) at ${where.head}`);
@@ -682,7 +727,7 @@ function correct(issue, where, findings, model, kind, classes, briefPath) {
       classFix
         ? `These findings repeat a defect class already seen on this branch (${classes.join(', ')}), so a point fix is refused. Your criterion is a test that enumerates every entry point of that class (every route, every exported boundary, every hook it can reach), not the one instance, and fails today. Return entryPoints: the entry points that test covers.`
         : 'Fix the instance the findings name.',
-      `Write the regression test first and run it on ${where.head}: it must fail there. Then fix, run \`bun scripts/chef/focused-checks.ts\`, write your report again with \`bun scripts/chef/report.ts write ${issue} --file <json in your scratch directory> --brief-version <the Brief version: line of the brief as you read it>\` (list every correction you read in correctionsRead), commit the ledger, push the branch ${where.branch} once, and return the new head and regressionTest: path (the test file), failsOn (${where.head}) and passesOn (the new head). Never edit a test to make it pass. A hook refuses your stop without a valid report. ${NO_MERGE}`,
+      `Write the regression test first and run it on ${where.head}: it must fail there. Then fix, run \`${focusedChecksCommand(route)}\`, write your report again with \`bun scripts/chef/report.ts write ${issue} --file <json in your scratch directory> --brief-version <the Brief version: line of the brief as you read it>\` (list every correction you read in correctionsRead), commit the ledger, push the branch ${where.branch} once, and return the new head and regressionTest: path (the test file), failsOn (${where.head}) and passesOn (the new head). Never edit a test to make it pass. A hook refuses your stop without a valid report. ${NO_MERGE}`,
     ].join('\n'),
     {
       label: `${classFix ? 'class-fix' : 'correct'} ${issue}`,
@@ -698,7 +743,7 @@ function pinRegression(issue, where, regressionTest) {
   return agent(
     [
       `Prove the regression test ${regressionTest.path} of ${issue} fails before the fix and passes after it. Invoke no skills. Change nothing in the repository.`,
-      `cd ${where.worktree} and run \`git fetch origin ${where.branch}\`. Do this once for ${regressionTest.failsOn} and once for ${regressionTest.passesOn}: \`git worktree add --detach <a new path under tmp/> <sha>\`; in it run \`bun install --frozen-lockfile\`; for the pre-fix sha copy the test file from the new sha with \`git show ${regressionTest.passesOn}:${regressionTest.path}\`; run \`CORVIDAE_TEST_POOL_WAIT_SECONDS=300 bun scripts/bun-test.ts ${regressionTest.path}\` there, and record its exit code and \`git rev-parse HEAD\` there; then \`git worktree remove --force\` that path.`,
+      `cd ${where.worktree} and run \`git fetch origin ${where.branch}\`. Do this once for ${regressionTest.failsOn} and once for ${regressionTest.passesOn}: \`git worktree add --detach <a new path under tmp/> <sha>\`; in it run \`bun install --frozen-lockfile\`; for the pre-fix sha copy the test file from the new sha with \`git show ${regressionTest.passesOn}:${regressionTest.path}\`; run \`bun scripts/bun-test.ts ${regressionTest.path}\` there, and record its exit code and \`git rev-parse HEAD\` there; then \`git worktree remove --force\` that path.`,
       `Return priorExitCode and priorHead (the run at ${regressionTest.failsOn}), priorOutput (that run's output, verbatim: the file header line and every (fail) line) and newExitCode and newHead (the run at ${regressionTest.passesOn}). Report a setup failure as its real exit code; never turn it into 1.`,
     ].join('\n'),
     {
@@ -740,6 +785,7 @@ async function runCorrection(context, where, findings, key) {
     kind,
     repeated,
     context.briefPath,
+    context.route,
   );
   if (fixed === null) return stop('correction failed');
   record.fixed = fixed;
@@ -783,7 +829,7 @@ function evidenceRequest(issue, run, built, head, evidence, verdict, override, c
     startingBase: normalizeCommitSha(built.startingBase),
     revision: head,
     branch: built.branch,
-    ref: evidence.dispatch.ref,
+    ref: built.branch,
     ciRun: evidence.dispatch.runId,
     ciUrl: evidence.dispatch.url === undefined ? null : evidence.dispatch.url,
     inputs: evidence.dispatch.inputs === undefined ? null : evidence.dispatch.inputs,
@@ -1054,7 +1100,7 @@ async function verifyRound(context, head, round, key) {
     const evidence = {};
     steps[key] = evidence;
 
-    const checks = await runChecks(issue, built.worktree, built.branch, head);
+    const checks = await runChecks(issue, built.worktree, built.branch, head, context.route);
     if (checks === null) return judgment(issue, 'checks step failed', steps, where);
     evidence.checks = checks;
     if (checks.head !== head)
@@ -1077,11 +1123,17 @@ async function verifyRound(context, head, round, key) {
     let findings = unsettled === null ? verifyBlockers(evidence) : unsettled.findings;
 
     if (findings.length === 0) {
+      const previousRound = steps[`round${round - 1}`];
+      const previous =
+        previousRound?.review?.evidencePath?.trim() && previousRound.checks?.head
+          ? { ...previousRound.review, head: previousRound.checks.head }
+          : undefined;
       const verdict = await review(
         issue,
         where,
         normalizeCommitSha(built.startingBase) ?? 'origin/main',
         context.briefPath,
+        previous,
       );
       if (verdict === null) return judgment(issue, 'local review failed', steps, where);
       evidence.review = verdict;

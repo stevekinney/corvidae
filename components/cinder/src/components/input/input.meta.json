@@ -1,12 +1,12 @@
 {
-  "$schema": "../../../../../internal/component-tooling/src/schemas/component-meta.schema.json",
+  "$schema": "../../../../../packages/component-tooling/src/schemas/component-meta.schema.json",
   "category": "form",
   "status": "stable",
   "purpose": "Single-line text input with bound value, label, description, and error wiring for form-field accessibility.",
   "tags": ["form", "field"],
   "useWhen": [
     "Collecting a single line of free-form text such as a name, email, or URL.",
-    "Composing inside a form-field with leading or trailing adornments."
+    "Composing inside a form-field with leading or trailing adornments while keeping the input at least 44px tall on touch."
   ],
   "avoidWhen": [
     { "reason": "Collecting multi-line prose — use textarea instead." },

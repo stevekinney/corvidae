@@ -145,3 +145,87 @@ test('runs API keys and browser sign-in in workerd', async () => {
     );
   });
 });
+
+test('runs GitHub sign-in end to end in workerd without network access', async () => {
+  const challenges = new Map<string, string>();
+  const requests: string[] = [];
+  const tokenRequests: URLSearchParams[] = [];
+  const userId = 4242;
+  const outboundService = async (request: Request) => {
+    const url = new URL(request.url);
+    requests.push(`${url.origin}${url.pathname}`);
+    if (url.origin === 'https://github.com' && url.pathname === '/login/oauth/authorize') {
+      const code = crypto.randomUUID();
+      challenges.set(code, url.searchParams.get('code_challenge')!);
+      const callback = new URL(url.searchParams.get('redirect_uri')!);
+      callback.searchParams.set('code', code);
+      callback.searchParams.set('state', url.searchParams.get('state')!);
+      return Response.redirect(callback, 302);
+    }
+    if (url.origin === 'https://github.com' && url.pathname === '/login/oauth/access_token') {
+      const form = new URLSearchParams(await request.text());
+      tokenRequests.push(form);
+      const challenge = challenges.get(form.get('code') ?? '');
+      if (
+        !challenge ||
+        (await client.calculatePKCECodeChallenge(form.get('code_verifier') ?? '')) !== challenge
+      )
+        return Response.json({ error: 'bad_verification_code' });
+      return Response.json({ access_token: 'gho_workerd', token_type: 'bearer', scope: '' });
+    }
+    if (url.origin === 'https://api.github.com' && url.pathname === '/user')
+      return request.headers.get('authorization') === 'Bearer gho_workerd' &&
+        request.headers.get('user-agent')
+        ? Response.json({ id: userId, login: 'octocat' })
+        : new Response('Unauthorized', { status: 401 });
+    return new Response('Not Found', { status: 404 });
+  };
+
+  await withWorker({ entry, outboundService }, async ({ dispatchFetch }) => {
+    const github = { 'x-provider': 'github' };
+    const begin = async () => {
+      const signIn = await dispatchFetch(
+        'https://credentials.test/auth/sign-in?returnTo=/protected',
+        { headers: github, redirect: 'manual' },
+      );
+      expect(signIn.status, await signIn.text()).toBe(303);
+      const transactionCookie = signIn.headers.getSetCookie()[0].split(';', 1)[0];
+      const authorization = new URL(signIn.headers.get('location')!);
+      expect(`${authorization.origin}${authorization.pathname}`).toBe(
+        'https://github.com/login/oauth/authorize',
+      );
+      const issued = await outboundService(new Request(authorization));
+      expect(issued.status).toBe(302);
+      return { transactionCookie, callback: issued.headers.get('location')! };
+    };
+
+    const good = await begin();
+    expect(new URL(good.callback).pathname).toBe('/auth/callback');
+    const signedIn = await dispatchFetch(good.callback, {
+      headers: { ...github, cookie: good.transactionCookie },
+      redirect: 'manual',
+    });
+    expect(signedIn.status).toBe(303);
+    const sessionCookie = cookie(signedIn, 'credentials_github_session')!;
+    const authenticated = await dispatchFetch('https://credentials.test/protected', {
+      headers: { ...github, cookie: sessionCookie },
+    });
+    expect(authenticated.status).toBe(200);
+    expect(JSON.stringify(await authenticated.json())).not.toContain('gho_workerd');
+    expect(tokenRequests).toHaveLength(1);
+    expect(tokenRequests[0].get('client_secret')).toBe('github-secret');
+
+    const bad = await begin();
+    const form = new URL(bad.callback);
+    // Swap in a code issued for a different challenge so the stub rejects the verifier.
+    const other = await begin();
+    form.searchParams.set('code', new URL(other.callback).searchParams.get('code')!);
+    const failed = await dispatchFetch(form.href, {
+      headers: { ...github, cookie: bad.transactionCookie },
+      redirect: 'manual',
+    });
+    expect(failed.status).toBe(400);
+    expect(cookie(failed, 'credentials_github_session')).toBeUndefined();
+    expect(requests.every((request) => request.startsWith('https://'))).toBe(true);
+  });
+});

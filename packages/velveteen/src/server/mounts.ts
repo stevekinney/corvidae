@@ -1,5 +1,6 @@
 import type {
   ApplicationOptions,
+  FetchArrival,
   FetchService,
   ServerRegistry,
 } from "./types.ts";
@@ -8,8 +9,11 @@ type Mounted = {
   path: string;
   root: boolean;
   machineFormPaths: readonly string[];
-  fetch: (request: Request) => Response | Promise<Response>;
-  close?: () => void | Promise<void>;
+  fetch: (
+    request: Request,
+    arrival?: FetchArrival,
+  ) => Response | Promise<Response>;
+  close?: (() => void | Promise<void>) | undefined;
 };
 const contains = (parent: string, child: string) =>
   child === parent || child.startsWith(`${parent}/`);
@@ -88,11 +92,14 @@ export function validateMounts(
       const common = Math.min(segments.length, mountSegments.length);
       const overlaps = mountSegments
         .slice(0, common)
-        .every(
-          (segment, index) =>
-            encodeURIComponent(segments[index]) === segment ||
-            segments[index].includes("["),
-        );
+        .every((segment, index) => {
+          const routeSegment = segments[index];
+          return (
+            routeSegment !== undefined &&
+            (encodeURIComponent(routeSegment) === segment ||
+              routeSegment.includes("["))
+          );
+        });
       if (
         overlaps &&
         (segments.length >= mountSegments.length ||
@@ -152,7 +159,9 @@ export async function startMounts(
     for (const { key, path, root, machineFormPaths } of paths) {
       let service = services.get(key);
       if (!service) {
-        const declaration = options.mounts![key];
+        const declaration = options.mounts?.[key];
+        if (declaration === undefined)
+          throw new TypeError(`Unknown mount: ${key}`);
         service = await (typeof declaration === "function"
           ? declaration()
           : declaration.start(options.generation.manifest.basePath));
@@ -215,7 +224,7 @@ export function dispatchMount(
     try {
       return prefix.every(
         (segment, index) =>
-          !segment || canonicalSegment(rawSegments[index]) === segment,
+          !segment || canonicalSegment(rawSegments[index] ?? "") === segment,
       );
     } catch {
       return false;
@@ -237,5 +246,6 @@ export function dispatchMount(
       credentials: request.credentials,
       duplex: "half",
     } as RequestInit),
+    { root: mount.root },
   );
 }

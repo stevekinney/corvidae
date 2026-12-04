@@ -31,6 +31,12 @@
     grid-template-areas: 'body';
   }
 
+  /* Beside a ListDetail's Hide handle, which floats over the rows at the divider, the row keeps its
+     text that far from its end (`--_cinder-list-detail-handle-inset`); unset, there is no inset. */
+  .cinder-stacked-list-item > .cinder-stacked-list-item__layout {
+    padding-inline-end: var(--_cinder-list-detail-handle-inset, 0px);
+  }
+
   .cinder-stacked-list-item--has-leading .cinder-stacked-list-item__layout {
     grid-template-columns: auto 1fr;
     grid-template-areas: 'leading body';
@@ -291,7 +297,33 @@
   /* Reserved when the row has a status or the list keeps the column for rows with none. */
   .cinder-stacked-list-item--lines.cinder-stacked-list-item--status-column
     > .cinder-stacked-list-item__layout {
-    --_cinder-status-track: calc(var(--_cinder-status-width, 8rem) + var(--cinder-space-3));
+    --_cinder-status-track: calc(
+      var(--cinder-stacked-list-item-status-track, var(--_cinder-status-width, 8rem)) +
+        var(--cinder-space-3)
+    );
+  }
+
+  /* Keep an opted-in status on the first line while metadata wraps from the leading edge. */
+  @container cinder-stacked-list-item (max-width: 639.98px) {
+    .cinder-stacked-list-item--lines.cinder-stacked-list-item--status-leading-always:not(
+        [data-cinder-phone-width='viewport']
+      )
+      > .cinder-stacked-list-item__layout {
+      --_cinder-status-track: max-content;
+      grid-template-areas:
+        'status leading title time trailing'
+        'line line line line trailing'
+        '. . details details .';
+    }
+  }
+
+  .cinder-stacked-list-item--lines[data-cinder-phone-width='viewport'][data-cinder-phone].cinder-stacked-list-item--status-leading-always
+    > .cinder-stacked-list-item__layout {
+    --_cinder-status-track: max-content;
+    grid-template-areas:
+      'status leading title time trailing'
+      'line line line line trailing'
+      '. . details details .';
   }
 
   .cinder-stacked-list-item--lines
@@ -308,7 +340,7 @@
     min-inline-size: 0;
     padding-inline-end: var(--cinder-space-3);
     overflow: hidden;
-    white-space: nowrap;
+    white-space: normal;
   }
 
   /* The status word and the time sit on the baseline of the title's first line. Each cell opens
@@ -1081,6 +1113,7 @@
 
   /* The control is one word and a chevron: it never shrinks or breaks, whatever its cell does. */
   .cinder-stacked-list-item__disclosure {
+    --_cinder-disclosure-target: var(--cinder-space-6);
     position: relative;
     z-index: 1;
     flex: none;
@@ -1097,6 +1130,14 @@
     font: inherit;
     font-size: var(--cinder-text-xs);
     cursor: pointer;
+  }
+
+  /* Keep the painted label compact. Give both vertical edges a pixel for hit-test rounding. */
+  .cinder-stacked-list-item__disclosure::before {
+    content: '';
+    position: absolute;
+    inset-block: min(0px, calc((100% - var(--_cinder-disclosure-target)) / 2 - 1px));
+    inset-inline: min(0px, calc((100% - var(--_cinder-disclosure-target)) / 2));
   }
 
   .cinder-stacked-list-item__disclosure:focus-visible {
@@ -1202,18 +1243,9 @@
   }
 
   @media (any-pointer: coarse) {
-    /* The disclosure's painted word stays compact in a run/schedule row. Its hit region reaches
-       44px outside normal layout, like the compact actions menu below, so it neither widens nor
-       makes the row taller. */
     .cinder-stacked-list-item__disclosure {
+      --_cinder-disclosure-target: var(--cinder-touch-target-min);
       min-block-size: 0;
-    }
-
-    .cinder-stacked-list-item__disclosure::before {
-      content: '';
-      position: absolute;
-      inset-block: min(0px, calc((100% - var(--cinder-touch-target-min)) / 2));
-      inset-inline: min(0px, calc((100% - var(--cinder-touch-target-min)) / 2));
     }
 
     .cinder-stacked-list-item .cinder-stacked-list-item__actions-trigger::before {

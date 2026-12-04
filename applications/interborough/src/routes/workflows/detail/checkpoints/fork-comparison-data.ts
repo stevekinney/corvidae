@@ -15,14 +15,14 @@
 import type { HttpClient } from '@lostgradient/weft';
 import type { QueryKey } from '@tanstack/svelte-query';
 
-import { queryKeys } from '../../../../lib/query.ts';
+import { queryKeys } from '~/src/lib/query.ts';
 
 /** The one read the comparison needs off `client.operations`. */
 export interface ForkComparisonClient {
   readonly operations: Pick<HttpClient['operations'], 'weft.workflows.compare'>;
 }
 
-/** The one call the fork dialog's dry run needs off `client.operations`. */
+/** The generated operation used to preview and create a fork. */
 export interface ForkPreviewClient {
   readonly operations: Pick<HttpClient['operations'], 'weft.workflows.fork'>;
 }

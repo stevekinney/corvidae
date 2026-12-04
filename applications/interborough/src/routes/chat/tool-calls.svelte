@@ -13,9 +13,9 @@
 
   import { ToolCallRail } from '@lostgradient/cinder';
 
-  import { CHAT_COPY } from '../../app/copy/chat.ts';
+  import { CHAT_COPY } from '~/src/application/copy/chat.ts';
   import type { DecisionContext } from './approval-decision-words.ts';
-  import { argumentEntries, displayValue } from '../../lib/tool-text.ts';
+  import { argumentEntries, displayValue } from '~/src/lib/tool-text.ts';
   import { railCall, type ToolCallEntry } from './tool-activity.ts';
 
   interface ToolCallsProps {
@@ -25,8 +25,6 @@
     decision?: Snippet<[ToolCallEntry]>;
     /** Who the person is to this chat and which decisions were made on another page, for the words of a decided call. */
     decided?: DecisionContext;
-    /** The run's end state, on its own line after the last row, for a turn that ends on a tool call. */
-    endLabel?: string | undefined;
     /** How long the turn spent on its tools, formatted ("18s"), at the end of the summary line; left out when no call recorded its times. */
     duration?: string | undefined;
     /** An inline plugin panel for a completed tool call. */
@@ -49,7 +47,6 @@
     entries,
     decision,
     decided = {},
-    endLabel,
     duration,
     mcpApp,
     opensPanel,
@@ -97,6 +94,10 @@
     })),
   );
   const running = $derived(entries.some((entry) => entry.state === 'running'));
+  // A group is one contiguous run of this turn's tool rows. Cinder keeps failed and waiting rows
+  // outside its fold, so the explanation belongs only on the rail (three or more calls), not on
+  // one or two plain rows.
+  const footnote = $derived(calls.length >= 3 ? CHAT_COPY.tools.railFootnote : undefined);
 
   function toggleDetails(callId: string): void {
     const next = new Set(openDetails);
@@ -118,7 +119,7 @@
     {calls}
     {running}
     {duration}
-    {endLabel}
+    {footnote}
     label={CHAT_COPY.tools.railLabel}
     labels={{ retry: 'Retry this step' }}
     {selectedId}

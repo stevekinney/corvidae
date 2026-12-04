@@ -3,7 +3,7 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSy
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { defaultManifestLayout } from '../browser-fixtures/scripts/prepare-manifest.ts';
+import { defaultManifestLayout } from '../../testing/browser-fixtures/scripts/prepare-manifest.ts';
 
 import { MANIFEST_PATH, manifestSlugs } from './evidence-plan.ts';
 import { landingPlan } from './landing-plan.ts';
@@ -12,6 +12,7 @@ import {
   fitUnitLanes,
   inputsFromPlan,
   OVERSIZE_RULE,
+  validateInputs,
   WHOLE_SUITE_FILE_LIMIT,
   WORKSPACE,
   type TargetedDependencies,
@@ -38,7 +39,7 @@ function context(paths: string[] = []): EvidenceContext {
       const byWorkspace = new Map<string, string[]>();
       for (const file of changed) {
         const match =
-          /^((?:applications|components|packages|plugins|testing|internal)\/[\w.-]+)\/.+\.test\.ts$/.exec(
+          /^((?:applications|components|packages|plugins|testing|configuration)\/[\w.-]+)\/.+\.test\.ts$/.exec(
             file,
           );
         if (match?.[1] !== undefined)
@@ -70,6 +71,7 @@ function fake(
   changed: string[],
   existing: string[] = [],
   deleted: string[] = [],
+  renamedFrom: string[] = [],
 ): {
   dependencies: TargetedDependencies;
   calls: string[][];
@@ -80,7 +82,10 @@ function fake(
     if (command[1] === 'diff') {
       // `--diff-filter=d` leaves deleted files out, as git does.
       const listed = command.includes('--diff-filter=d') ? changed : [...changed, ...deleted];
-      return { code: 0, stdout: `${listed.join('\n')}\n`, stderr: '' };
+      const nullDelimited = command.includes('-z');
+      if (command.includes('--no-renames')) listed.push(...renamedFrom);
+      const delimiter = nullDelimited ? '\0' : '\n';
+      return { code: 0, stdout: `${listed.join(delimiter)}${delimiter}`, stderr: '' };
     }
     if (command[1] === 'rev-parse')
       return { code: 0, stdout: command.includes('--verify') ? head : 'chef/x\n', stderr: '' };
@@ -94,6 +99,7 @@ function fake(
       exists: (path) => existing.includes(path),
       knownSlugs: () => known,
       context: () => context(changed),
+      preflight: () => {},
     },
     calls,
   };
@@ -104,8 +110,8 @@ describe('deriveInputs', () => {
     const inputs = deriveInputs([
       'components/cinder/src/components/approval-card/approval-card.svelte',
       'components/cinder/src/components/not-fixtured/x.svelte',
-      'scripts/browser-fixtures/src/fixtures/terminal.svelte',
-      'scripts/browser-fixtures/tests/approval-card-input-rows.playwright.ts',
+      'testing/browser-fixtures/src/fixtures/terminal.svelte',
+      'testing/browser-fixtures/tests/approval-card-input-rows.playwright.ts',
       'applications/interborough/tests/e2e/chat-responsive.spec.ts',
       'components/cinder/src/components/approval-card/approval-card.test.ts',
       'components/cinder/src/components/table/table.test.ts',
@@ -114,7 +120,7 @@ describe('deriveInputs', () => {
     ]);
     expect(inputs).toEqual({
       fixtureComponents: ['approval-card', 'terminal'],
-      fixtureSpecs: ['scripts/browser-fixtures/tests/approval-card-input-rows.playwright.ts'],
+      fixtureSpecs: ['testing/browser-fixtures/tests/approval-card-input-rows.playwright.ts'],
       e2eSpecs: ['tests/e2e/chat-responsive.spec.ts'],
       unitLanes: [
         {
@@ -134,11 +140,11 @@ describe('deriveInputs', () => {
 describe('unit lanes', () => {
   test('an Interborough UI test runs under bunfig.ui.toml, a host test under the default', () => {
     expect(
-      deriveInputs(['applications/interborough/src/views/standalone-view.test.ts']).unitLanes,
+      deriveInputs(['applications/interborough/src/application/view-frame.test.ts']).unitLanes,
     ).toEqual([
       {
         workspace: 'applications/interborough',
-        paths: ['src/views/standalone-view.test.ts'],
+        paths: ['src/application/view-frame.test.ts'],
         config: './bunfig.ui.toml',
       },
     ]);
@@ -157,14 +163,14 @@ describe('unit lanes', () => {
     const { inputs, undispatchable } = inputsFromPlan(
       planOf([
         'applications/interborough/src/host/a.test.ts',
-        'applications/interborough/src/views/b.test.ts',
+        'applications/interborough/src/application/b.test.ts',
         'applications/interborough/src/routes/c.test.ts',
       ]),
     );
     expect(inputs.unitLanes).toEqual([
       {
         workspace: 'applications/interborough',
-        paths: ['src/routes/c.test.ts', 'src/views/b.test.ts'],
+        paths: ['src/application/b.test.ts', 'src/routes/c.test.ts'],
         config: './bunfig.ui.toml',
       },
       { workspace: 'applications/interborough', paths: ['src/host/a.test.ts'], config: '' },
@@ -280,6 +286,37 @@ describe('unit lanes', () => {
   });
 });
 
+describe('validateInputs unit lanes', () => {
+  const cinderPath = 'components/cinder/src/api-contract.test.ts';
+  const validate = (workspace: string, paths: string[]) =>
+    validateInputs(
+      {
+        fixtureComponents: [],
+        fixtureSpecs: [],
+        e2eSpecs: [],
+        unitLanes: [{ workspace, paths, config: '' }],
+      },
+      fake([], [...paths, 'components/cinder/package.json', `components/cinder/${paths[0]}`])
+        .dependencies,
+    );
+
+  test('a root lane path that lives in another workspace names the lane it belongs to', () => {
+    const problems = validate('.', [cinderPath]);
+    expect(problems).toHaveLength(1);
+    expect(problems[0]).toContain("belongs to the workspace 'components/cinder'");
+    expect(problems[0]).toContain("'components/cinder' lane");
+  });
+
+  test('root scripts tests and the groom tests the root runs stay valid on the root lane', () => {
+    expect(validate('.', ['scripts/chef/a.test.ts'])).toEqual([]);
+    expect(validate('.', ['scripts/groom/b.test.ts'])).toEqual([]);
+  });
+
+  test('the same path on its own workspace lane stays valid', () => {
+    expect(validate('components/cinder', ['src/api-contract.test.ts'])).toEqual([]);
+  });
+});
+
 describe('run', () => {
   test('a unit config without a unit workspace is refused, never checked as an absolute path', () => {
     const checked: string[] = [];
@@ -311,11 +348,11 @@ describe('run', () => {
 
   test('builds the command from the diff and passes only inputs that name something', () => {
     const { dependencies, calls } = fake([
-      'scripts/browser-fixtures/src/fixtures/description-list.svelte',
+      'testing/browser-fixtures/src/fixtures/description-list.svelte',
     ]);
     const result = run(['--dry-run'], dependencies);
     expect(result.output).toBe(
-      `'gh' 'workflow' 'run' 'targeted-checks.yml' '--ref' 'chef/x' '-f' 'plan_digest=${landingPlan(['scripts/browser-fixtures/src/fixtures/description-list.svelte']).digest}' '-f' 'fixture_components=description-list'\n# requires_full_run: false`,
+      `'gh' 'workflow' 'run' 'targeted-checks.yml' '--ref' 'chef/x' '-f' 'plan_digest=${landingPlan(['testing/browser-fixtures/src/fixtures/description-list.svelte']).digest}' '-f' 'fixture_components=description-list'\n# requires_full_run: false`,
     );
     expect(calls.some((call) => call[0] === 'gh')).toBe(false);
   });
@@ -323,14 +360,14 @@ describe('run', () => {
   test('a plan with root, Interborough and Cinder lanes dispatches all of them whole, with a digest', () => {
     const changed = [
       'scripts/chef/a.test.ts',
-      'applications/interborough/src/views/b.test.ts',
+      'applications/interborough/src/application/b.test.ts',
       'components/cinder/src/components/table/table.test.ts',
     ];
     const { dependencies } = fake(changed, [
       'scripts/chef/a.test.ts',
       'applications/interborough/package.json',
       'applications/interborough/./bunfig.ui.toml',
-      'applications/interborough/src/views/b.test.ts',
+      'applications/interborough/src/application/b.test.ts',
       'components/cinder/package.json',
       'components/cinder/src/components/table/table.test.ts',
     ]);
@@ -382,6 +419,39 @@ describe('run', () => {
     expect(parsed.command.join(' ')).not.toContain('plan_digest');
   });
 
+  test('an ordinary rename puts both paths in the automatic targeted plan digest', () => {
+    const destination = 'scripts/chef/new-name.ts';
+    const source = 'scripts/chef/old-name.ts';
+    const { dependencies, calls } = fake([destination], [], [], [source]);
+    const result = JSON.parse(run(['--dry-run', '--json'], dependencies).output);
+    expect(result.command).toContain(`plan_digest=${landingPlan([source, destination]).digest}`);
+    expect(calls).toContainEqual([
+      'git',
+      'diff',
+      '--name-only',
+      '-z',
+      '--no-renames',
+      'origin/main...HEAD',
+    ]);
+  });
+
+  test('a rename away from a protected golden dispatches the full workflow', () => {
+    const destination = 'scripts/chef/renamed-golden.json';
+    const source = 'packages/bureau/src/http/__fixtures__/wire-golden/local.openrpc.json';
+    const { dependencies } = fake([destination], [], [], [source]);
+    const result = JSON.parse(run(['--dry-run', '--json'], dependencies).output);
+    expect(result.command).toEqual([
+      'gh',
+      'workflow',
+      'run',
+      'main.yml',
+      '--ref',
+      'chef/x',
+      '-f',
+      'heavy_suites=true',
+    ]);
+  });
+
   test('a deleted protected golden dispatches the full workflow with no targeted digest', () => {
     const golden = 'packages/bureau/src/http/__fixtures__/wire-golden/local.openrpc.json';
     const { dependencies } = fake(['scripts/chef/a.ts'], [], [golden]);
@@ -393,6 +463,8 @@ describe('run', () => {
       'main.yml',
       '--ref',
       'chef/x',
+      '-f',
+      'heavy_suites=true',
     ]);
     expect(JSON.parse(command).command.join(' ')).not.toContain('plan_digest');
     expect(landingPlan(['scripts/chef/a.ts', golden]).digest).not.toBe(
@@ -426,9 +498,62 @@ describe('run', () => {
       'components/cinder/src/components/description-list/description-list.svelte',
     ]);
     const parsed = JSON.parse(run(['--dry-run', '--json'], dependencies).output);
-    expect(Object.keys(parsed).toSorted()).toEqual(['command', 'inputs', 'ref', 'requiresFullRun']);
+    expect(Object.keys(parsed).toSorted()).toEqual([
+      'command',
+      'inputs',
+      'missingCaptures',
+      'ref',
+      'requiresFullRun',
+      'visualComparisons',
+    ]);
     expect(parsed.ref).toBe('chef/x');
     expect(parsed.requiresFullRun).toBe(true);
+  });
+
+  test('reports a route no registered capture renders before any hosted comparison is requested (COR-2980)', () => {
+    const route = 'applications/interborough/src/routes/agent-editor/index.svelte';
+    const unregistered = 'applications/interborough/tests/e2e/24-define-agents.spec.ts';
+    const sources = new Map([
+      [
+        'applications/interborough/src/application/routes.ts',
+        `{
+  pattern: '/agents/new',
+  load: () => import('../routes/agent-editor/index.svelte'),
+},`,
+      ],
+      [unregistered, "captureForDesignReview(page, { route: '/agents/new' })"],
+      [
+        'applications/interborough/scripts/design-review-capture.ts',
+        "const SPECIFICATIONS = { responsive: 'tests/e2e/responsive.spec.ts' } as const;\nconst SHOWCASE_SPECIFICATIONS = ['tests/e2e/hooks.spec.ts'] as const;",
+      ],
+      [
+        'applications/interborough/tests/e2e/hooks.spec.ts',
+        "captureForDesignReview(page, { route: '/hooks' })",
+      ],
+    ]);
+    const { dependencies, calls } = fake([route], [unregistered]);
+    const result = run(['--dry-run', '--json'], {
+      ...dependencies,
+      context: () => ({
+        knownSlugs: known,
+        paths: new Set(sources.keys()),
+        read: (path) => sources.get(path),
+        selectUnitTests: () => [],
+      }),
+    });
+    const parsed = JSON.parse(result.output);
+    // The unregistered test is not planned as a hosted comparison; the gap is reported instead.
+    expect(parsed.visualComparisons).toEqual([]);
+    expect(parsed.missingCaptures).toEqual([
+      {
+        route: '/agents/new',
+        data: 'showcase',
+        paths: [route],
+        unregistered: ['tests/e2e/24-define-agents.spec.ts'],
+      },
+    ]);
+    expect(result.notes.join('\n')).toContain('no registered capture renders /agents/new');
+    expect(calls.filter((call) => call[0] === 'gh')).toEqual([]);
   });
 
   test('a plan that requires a full run dispatches main.yml, and says so in text and JSON', () => {
@@ -439,7 +564,16 @@ describe('run', () => {
     ]) {
       const { dependencies, calls } = fake(changed);
       const json = JSON.parse(run(['--dry-run', '--json'], dependencies).output);
-      expect(json.command).toEqual(['gh', 'workflow', 'run', 'main.yml', '--ref', 'chef/x']);
+      expect(json.command).toEqual([
+        'gh',
+        'workflow',
+        'run',
+        'main.yml',
+        '--ref',
+        'chef/x',
+        '-f',
+        'heavy_suites=true',
+      ]);
       expect(json.requiresFullRun).toBe(true);
       expect(json.inputs.fixtureComponents).toEqual([]);
       const text = run(['--dry-run'], fake(changed).dependencies).output;
@@ -542,7 +676,7 @@ describe('run', () => {
 
   test('a plan without requires_full_run still dispatches targeted-checks.yml', () => {
     const { dependencies } = fake([
-      'scripts/browser-fixtures/src/fixtures/description-list.svelte',
+      'testing/browser-fixtures/src/fixtures/description-list.svelte',
     ]);
     const json = JSON.parse(run(['--dry-run', '--json'], dependencies).output);
     expect(json.requiresFullRun).toBe(false);
@@ -598,6 +732,54 @@ describe('run', () => {
         `chef_candidate=${head}`,
       ],
     ]);
+    expect(calls).toContainEqual(['git', '-c', 'core.fsmonitor=false', 'status', '--porcelain']);
+  });
+
+  test('a failed required preflight does not dispatch', () => {
+    const { dependencies, calls } = fake([]);
+    dependencies.preflight = () => {
+      throw new Error('lint failed');
+    };
+    expect(() =>
+      run(
+        [
+          '--ref',
+          'b',
+          '--fixture-components',
+          'approval-card',
+          '--required-check',
+          'COR-2652:AC1',
+          '--head',
+          head,
+        ],
+        dependencies,
+      ),
+    ).toThrow('lint failed');
+    expect(calls.some((call) => call[0] === 'gh')).toBe(false);
+  });
+
+  test('passes the explicit candidate worktree to the required preflight', () => {
+    const { dependencies } = fake([]);
+    let root = '';
+    dependencies.preflight = (input) => {
+      root = input.root;
+    };
+    run(
+      [
+        '--worktree',
+        '/candidate-checkout',
+        '--ref',
+        'b',
+        '--fixture-components',
+        'approval-card',
+        '--required-check',
+        'COR-2652:AC1',
+        '--head',
+        head,
+      ],
+      dependencies,
+    );
+    expect(root).toBe('/candidate-checkout');
   });
 
   test('refuses an unknown slug with the valid ones, before any dispatch', () => {
@@ -700,16 +882,6 @@ describe('the workflow and the manifest', () => {
     );
   });
 
-  test('uses Bash in containers and captures manifest preparation failures', async () => {
-    const workflow = await Bun.file(
-      new URL('../../.github/workflows/targeted-checks.yml', import.meta.url),
-    ).text();
-    expect(workflow).toContain('defaults:\n  run:\n    shell: bash\n');
-    expect(workflow).toContain(
-      'bun scripts/chef/ci-replay.ts run -- bun scripts/browser-fixtures/scripts/prepare-manifest.ts',
-    );
-  });
-
   test('buildCommand names every input of targeted-checks.yml', async () => {
     const workflow = await Bun.file(
       new URL('../../.github/workflows/targeted-checks.yml', import.meta.url),
@@ -728,25 +900,10 @@ describe('the workflow and the manifest', () => {
       expect(workflow).toContain(`      ${argument.split('=')[0]}:`);
   });
 
-  test('the unit job runs every lane as a matrix, the root through bun-test.ts, with no single-lane input left', async () => {
+  test('the unit job no longer takes the retired single-lane inputs', async () => {
     const workflow = await Bun.file(
       new URL('../../.github/workflows/targeted-checks.yml', import.meta.url),
     ).text();
-    const job = workflow.slice(workflow.indexOf('\n  unit:\n'));
-    expect(job).toContain('lane: ${{ fromJSON(inputs.unit_lanes) }}');
-    expect(job).toContain('fail-fast: false');
-    expect(job).toContain(
-      'bun scripts/chef/ci-replay.ts run -- bash scripts/chef/targeted-unit.sh',
-    );
-    expect(job).toContain(
-      "bunx playwright install --with-deps chromium\n        if: ${{ matrix.lane.workspace == 'scripts/browser-fixtures' }}",
-    );
-    expect(job.indexOf('playwright install --with-deps chromium')).toBeLessThan(
-      job.indexOf('bash scripts/chef/targeted-unit.sh'),
-    );
-    const script = await Bun.file(new URL('./targeted-unit.sh', import.meta.url)).text();
-    expect(script).toContain('reporter=(--reporter=junit');
-    expect(script).toContain('bun scripts/bun-test.ts "${reporter[@]}" "${paths[@]}"');
     for (const retired of ['unit_workspace', 'unit_paths', 'unit_config'])
       expect(workflow).not.toContain(`      ${retired}:`);
   });

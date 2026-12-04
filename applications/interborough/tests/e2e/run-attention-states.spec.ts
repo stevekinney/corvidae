@@ -15,14 +15,16 @@
  */
 import type { Page, Route } from '@playwright/test';
 
-import { SAMPLE_NOW, SAMPLE_TIME_ZONE } from '../../fixtures/sample-now.ts';
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
+import { SAMPLE_NOW, SAMPLE_TIME_ZONE } from '~/fixtures/sample-now.ts';
 import {
   readSampleWorldRecords,
   type SampleWorldRecords,
-} from '../../fixtures/sample-world-records.ts';
-import { RUN_ATTENTION_COPY } from '../../src/app/copy/run-attention.ts';
-import type { TaskAttention } from '../../src/lib/bureau-tasks.ts';
-import { HEALTH_ATTENTION_COPY } from '../../src/routes/health/health-copy.ts';
+} from '~/fixtures/sample-world-records.ts';
+import { RUN_ATTENTION_COPY } from '~/src/application/copy/run-attention.ts';
+import type { TaskAttention } from '~/src/lib/bureau-tasks.ts';
+import { HEALTH_ATTENTION_COPY } from '~/src/routes/health/health-copy.ts';
+import { assertedWidths } from './asserted-widths.ts';
 import { isBureauCall } from './bureau-answer-support.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { E2E_SHOWCASE_URL } from './e2e-constants.ts';
@@ -30,7 +32,13 @@ import { expect, test } from './fixtures.ts';
 import { readBoxes } from './read-boxes.ts';
 
 const SOURCE = 'run-attention-states.spec.ts';
-const WIDTHS = [1280, 375] as const;
+/**
+ * Outside a design review's capture, each case asserts at 1280 (`responsive.spec.ts` owns layout at
+ * every width). The cases whose page behaves differently on a phone also run at 375: the Needs
+ * attention chip is folded into the Filter menu there, and a row's three badges wrap there.
+ */
+const WIDTHS = assertedWidths([1280, 375] as const);
+const PHONE_WIDTHS = assertedWidths([1280, 375] as const, { phone: true });
 
 type Json = Record<string, unknown>;
 
@@ -245,7 +253,7 @@ async function installRunsNeedingAttention(
 /** Opens `path` at the sample clock and `width`. */
 async function openAt(page: Page, path: string, width: number): Promise<void> {
   await page.clock.setFixedTime(SAMPLE_NOW);
-  await page.setViewportSize({ width, height: 900 });
+  await resizeAndSettle(page, { width, height: 900 });
   await page.goto(path);
 }
 
@@ -329,7 +337,9 @@ test.describe('/runs: badges and the Needs attention chip (COR-2528)', () => {
         source: SOURCE,
       });
     });
+  }
 
+  for (const width of PHONE_WIDTHS) {
     test(`a row in three states draws three badges and keeps its title, at ${String(width)} pixels`, async ({
       page,
     }) => {
@@ -400,11 +410,17 @@ test.describe('/runs: badges and the Needs attention chip (COR-2528)', () => {
           bar.getByRole('button', { name: new RegExp(`^${RUN_ATTENTION_COPY.filter}`) }),
         ).toHaveCount(0);
         await bar.getByRole('button', { name: 'Filter', exact: true }).click();
-        await page
-          .locator('.cinder-filter-bar__menu-row')
-          .filter({ hasText: RUN_ATTENTION_COPY.filter })
-          .click();
-        await page.locator('.cinder-filter-bar__menu input[type="checkbox"]').click();
+        // The menu row is the checkbox itself: it toggles the filter directly.
+        const menu = page.getByRole('dialog', { name: 'Filter', exact: true });
+        const attention = menu.getByRole('checkbox', {
+          name: new RegExp(`^${RUN_ATTENTION_COPY.filter}(?: \\d+)?$`),
+        });
+        const retrying = menu.getByRole('checkbox', { name: 'Retrying', exact: true });
+        await expect(retrying).toBeVisible();
+        await expect(retrying).not.toBeChecked();
+        await attention.check();
+        await expect(attention).toBeChecked();
+        await expect(retrying).not.toBeChecked();
         await expect(page).toHaveURL(/[?&]attention=1(&|$)/);
         // While it is on, the row shows it as a removable chip.
         await expect(

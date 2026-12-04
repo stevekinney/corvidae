@@ -17,16 +17,17 @@
    * restart with the page's own (which writes the switches it holds first), and `back` words the
    * banner after the restart.
    */
-  import { Banner, Button } from '@lostgradient/cinder';
+  import { Banner, Button, type ButtonVariant } from '@lostgradient/cinder';
   import { RotateCw, TriangleAlert } from '@lucide/svelte';
 
-  import { RESTART_COPY } from '../../app/copy/restart.ts';
-  import { SETTINGS_COPY } from '../../app/copy/settings.ts';
-  import type { HostRestartFlow } from '../../app/restart/host-restart-flow.svelte.ts';
-  import RestartBackBanner from '../../app/restart/restart-back-banner.svelte';
-  import RestartConfirmDialog from '../../app/restart/restart-confirm-dialog.svelte';
-  import RestartDialog from '../../app/restart/restart-dialog.svelte';
-  import type { SettingsSnapshot } from '../../lib/bureau-settings.ts';
+  import { RESTART_COPY } from '~/src/application/copy/restart.ts';
+  import { SETTINGS_COPY } from '~/src/application/copy/settings.ts';
+  import type { HostRestartFlow } from '~/src/application/restart/host-restart-flow.svelte.ts';
+  import RestartBackBanner from '~/src/application/restart/restart-back-banner.svelte';
+  import RestartConfirmDialog from '~/src/application/restart/restart-confirm-dialog.svelte';
+  import RestartDialog from '~/src/application/restart/restart-dialog.svelte';
+  import type { SettingsSnapshot } from '~/src/lib/bureau-settings.ts';
+  import { phoneViewport } from '~/src/lib/phone-viewport.svelte.ts';
   import { settingLabel } from './settings-controls.ts';
   import type { SettingsRevert } from './settings-revert.svelte.ts';
 
@@ -41,6 +42,10 @@
     revert: SettingsRevert;
     /** Whether a save is in flight, which holds Revert back so it does not race the save. */
     saving?: boolean;
+    /** The style of Restart now in the notice. */
+    restartVariant?: Extract<ButtonVariant, 'primary' | 'secondary'>;
+    /** Whether the pending notice starts collapsed on phones. */
+    collapseOnPhone?: boolean;
     /** Changes that are not settings, such as the plugins waiting for a restart, in the words a person reads them by. */
     extra?:
       | {
@@ -57,7 +62,18 @@
     back?: { readonly title: string; readonly text: string } | undefined;
   }
 
-  let { keys, snapshot, flow, revert, saving = false, extra, onRestart, back }: Props = $props();
+  let {
+    keys,
+    snapshot,
+    flow,
+    revert,
+    saving = false,
+    restartVariant = 'secondary',
+    collapseOnPhone = false,
+    extra,
+    onRestart,
+    back,
+  }: Props = $props();
 
   /** Every change that waits, in the words a person reads them by: the settings, then the rest. */
   const labels = $derived([...keys.map(settingLabel), ...(extra?.labels ?? [])]);
@@ -75,10 +91,48 @@
       : RESTART_COPY.refusal[flow.refusal],
   );
   const copy = SETTINGS_COPY.general.restartBanner;
+  const collapsedLayout = $derived(
+    collapseOnPhone &&
+      phoneViewport.current &&
+      flow.phase !== 'back' &&
+      flow.phase !== 'unconfirmed',
+  );
 </script>
 
+{#snippet message()}
+  {copy.detail(labels)}
+  {#if refusalWords !== ''}
+    <span data-testid="settings-restart-refused">{refusalWords}</span>
+  {/if}
+{/snippet}
+
+{#snippet actions()}
+  <Button
+    variant="secondary"
+    size="sm"
+    disabled={flow.running || busy || saving}
+    data-testid="settings-revert"
+    onclick={() => void revertAll()}
+  >
+    {copy.revert(labels.length)}
+  </Button>
+  <Button
+    variant={restartVariant}
+    size="sm"
+    disabled={flow.running || busy}
+    onclick={() => (confirming = true)}
+  >
+    {#snippet leadingIcon()}<RotateCw size={14} aria-hidden="true" />{/snippet}
+    {RESTART_COPY.confirm.confirm}
+  </Button>
+{/snippet}
+
 {#if flow.phase === 'back' || flow.phase === 'unconfirmed' || labels.length > 0}
-  <div class="weft-settings-restart" data-testid="settings-banner">
+  <div
+    class="weft-settings-restart"
+    data-compact={collapsedLayout ? '' : undefined}
+    data-testid="settings-banner"
+  >
     {#if flow.phase === 'back'}
       <RestartBackBanner
         title={back?.title ?? RESTART_COPY.back.title}
@@ -96,7 +150,13 @@
       >
         {RESTART_COPY.unconfirmed.description}
       </Banner>
-    {:else if labels.length > 0}
+    {:else if collapsedLayout}
+      <details class="weft-settings-restart__disclosure" data-testid="settings-restart-summary">
+        <summary>{copy.title(labels.length)}</summary>
+        <p>{@render message()}</p>
+        <div class="weft-settings-restart__actions">{@render actions()}</div>
+      </details>
+    {:else}
       <Banner
         variant="warning"
         sticky
@@ -104,32 +164,10 @@
         title={copy.title(labels.length)}
         titleLayout="stacked"
         data-testid="settings-restart-summary"
+        {actions}
       >
         {#snippet icon()}<TriangleAlert size={16} aria-hidden="true" />{/snippet}
-        {copy.detail(labels)}
-        {#if refusalWords !== ''}
-          <span data-testid="settings-restart-refused">{refusalWords}</span>
-        {/if}
-        {#snippet actions()}
-          <Button
-            variant="secondary"
-            size="sm"
-            disabled={flow.running || busy || saving}
-            data-testid="settings-revert"
-            onclick={() => void revertAll()}
-          >
-            {copy.revert(labels.length)}
-          </Button>
-          <Button
-            variant="secondary"
-            size="sm"
-            disabled={flow.running || busy}
-            onclick={() => (confirming = true)}
-          >
-            {#snippet leadingIcon()}<RotateCw size={14} aria-hidden="true" />{/snippet}
-            {RESTART_COPY.confirm.confirm}
-          </Button>
-        {/snippet}
+        {@render message()}
       </Banner>
     {/if}
   </div>
@@ -152,6 +190,55 @@
     /* A page that gives the notice a column of its own sets the frame's cap here; the others leave it open. */
     max-inline-size: var(--ib-settings-banner-measure, none);
     margin-block-end: var(--cinder-space-4);
+  }
+
+  @media (max-width: 39.99rem) {
+    .weft-settings-restart {
+      /* The sticky Banner covers space-4 above itself. Add the missing space-1 to the mobile
+         frame's space-3 row gap so the cover clears the Section selector at the top of the page. */
+      margin-block-start: var(--cinder-space-1);
+    }
+  }
+
+  .weft-settings-restart[data-compact] {
+    margin-block: 0;
+  }
+
+  .weft-settings-restart__disclosure {
+    padding-inline: var(--cinder-space-3);
+    border-radius: var(--cinder-radius-md);
+    color: var(--cinder-status-warning-text);
+    background: var(--cinder-status-warning-background);
+    font-size: var(--cinder-text-sm);
+    overflow-wrap: anywhere;
+  }
+
+  .weft-settings-restart__disclosure summary {
+    position: relative;
+    align-content: center;
+    min-block-size: var(--cinder-space-8);
+    cursor: pointer;
+    font-weight: var(--cinder-font-semibold);
+  }
+
+  @media (pointer: coarse) {
+    .weft-settings-restart__disclosure summary::after {
+      position: absolute;
+      inset-block: min(0px, calc((100% - var(--cinder-touch-target-min)) / 2));
+      inset-inline: 0;
+      content: '';
+    }
+  }
+
+  .weft-settings-restart__disclosure p {
+    margin: 0 0 var(--cinder-space-2);
+  }
+
+  .weft-settings-restart__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--cinder-space-2);
+    padding-block-end: var(--cinder-space-3);
   }
 
   /* On a phone the two buttons are compact, sized to their labels and side by side under the words,

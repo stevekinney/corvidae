@@ -43,12 +43,18 @@ function addUsage(accumulated: TokenUsage, incoming: TokenUsage | undefined): To
       ? (accumulated.cacheReadTokens ?? 0) + (incoming.cacheReadTokens ?? 0)
       : undefined;
 
+  const reportedCost =
+    accumulated.reportedCost !== undefined || incoming.reportedCost !== undefined
+      ? (accumulated.reportedCost ?? 0) + (incoming.reportedCost ?? 0)
+      : undefined;
+
   return {
     prompt: accumulated.prompt + incoming.prompt,
     completion: accumulated.completion + incoming.completion,
     total: accumulated.total + incoming.total,
     ...(cacheCreationTokens !== undefined ? { cacheCreationTokens } : {}),
     ...(cacheReadTokens !== undefined ? { cacheReadTokens } : {}),
+    ...(reportedCost !== undefined ? { reportedCost } : {}),
   };
 }
 

@@ -1,0 +1,24 @@
+{
+  "issue": "COR-2948",
+  "branch": "codex/cor-2948-not-found-keyboard-witness",
+  "checkedAt": "10a7cd88ff1ac907dfd35d9a4661856f232ee296",
+  "briefVersion": "81aea437bb7c",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "The witness asserts Search everything is focused after Escape hides the palette. It then sends Enter through the scoped Back to Home locator rather than relying on the global page keyboard target after that asynchronous close."
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "Back to Home receives Enter through its Playwright locator and the witness retains the Home URL assertion, preceding palette activation and accessible actions."
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "Only the E2E witness changed; its existing widths and deadlines remain. The targeted typecheck passed; the two-viewport hosted line-selector run is required to verify the correction."
+    }
+  ]
+}

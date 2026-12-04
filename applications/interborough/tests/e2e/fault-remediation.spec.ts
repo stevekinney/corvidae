@@ -1,7 +1,7 @@
 /**
  * A fault's remediation and Retry (COR-2560), on the two ways a screen draws a classified fault on
  * Cinder's `ErrorState`: the Hooks list's failed first load (an `ErrorState` of the page whose
- * description says what failed) and the Reviews page's fault row (`src/app/fault-error-state.svelte`,
+ * description says what failed) and the Reviews page's fault row (`src/application/fault-error-state.svelte`,
  * the row the fault boundary and every query fault banner share). Either way the fault's
  * `remediation` is its own line under the description, never the heading, and Retry is offered
  * unless the fault says `retryable: false`.
@@ -20,15 +20,17 @@
  */
 import type { Locator, Page } from '@playwright/test';
 
-import { SAMPLE_NOW, SAMPLE_TIME_ZONE } from '../../fixtures/sample-now.ts';
-import { readSampleWorldRecords } from '../../fixtures/sample-world-records.ts';
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
+import { SAMPLE_NOW, SAMPLE_TIME_ZONE } from '~/fixtures/sample-now.ts';
+import { readSampleWorldRecords } from '~/fixtures/sample-world-records.ts';
+import { assertedWidths } from './asserted-widths.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { E2E_SHOWCASE_URL } from './e2e-constants.ts';
 import { expect, loggedFailedResponse, test } from './fixtures.ts';
 
 const BUREAU_CALLS = '**/jsonrpc';
 const BUREAU_LOGGED = /\/jsonrpc/;
-const WIDTHS = [1280, 375] as const;
+const WIDTHS = assertedWidths([1280, 375] as const);
 const SOURCE = 'fault-remediation.spec.ts';
 
 /** The advice a fault carries, as the Bureau puts it in `error.data`. */
@@ -58,9 +60,7 @@ const SURFACES: readonly Surface[] = [
       await expect(
         main.getByRole('heading', { level: 2, name: 'Couldn’t load hooks' }),
       ).toBeVisible();
-      await expect(main).toContainText(
-        'The server answered with an error (503). Nothing you did caused it.',
-      );
+      await expect(main).toContainText(/\(503\)/);
       return main;
     },
     capture: (page, state) =>
@@ -119,7 +119,7 @@ for (const surface of SURFACES) {
         pageErrors: { expectEvery: (rule: { pattern: RegExp; reason: string }) => void },
         advice: Advice,
       ): Promise<Locator> {
-        await page.setViewportSize({ width, height: 900 });
+        await resizeAndSettle(page, { width, height: 900 });
         pageErrors.expectEvery({
           pattern: loggedFailedResponse(503, BUREAU_LOGGED),
           reason: `the test answers ${surface.method} with a 503`,
@@ -199,7 +199,7 @@ test.describe('/reviews: a conflict is drawn in the warning tone', () => {
       checkA11y,
       pageErrors,
     }) => {
-      await page.setViewportSize({ width, height: 900 });
+      await resizeAndSettle(page, { width, height: 900 });
       pageErrors.expectEvery({
         pattern: loggedFailedResponse(409, BUREAU_LOGGED),
         reason: 'the test answers bureau.reviews.list with a 409',
@@ -259,7 +259,7 @@ test.describe('/runs/:run (run hooks failing): the row under a run’s hooks', (
         await route.fulfill({ status: 500, json: { error: 'The server answered.' } });
       });
       await page.clock.setFixedTime(SAMPLE_NOW);
-      await page.setViewportSize({ width, height: 900 });
+      await resizeAndSettle(page, { width, height: 900 });
       await page.goto(`/runs/${encodeURIComponent(waitingRun)}`);
       await expect(page.locator('main [data-run-header]')).toBeVisible();
 

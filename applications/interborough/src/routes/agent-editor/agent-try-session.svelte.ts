@@ -20,10 +20,10 @@
 
 import type { ApprovalResolution } from '@lostgradient/cinder';
 
-import { AGENT_EDITOR_COPY } from '../../app/copy/agents.ts';
-import { agentFaultOf, tryAgent, type AgentDefinitionInput } from '../../lib/agent-definitions.ts';
-import { deleteContext, wireCodeOf, type Fetcher } from '../../lib/bureau-client.ts';
-import { ChatSessionState } from '../chat/chat-session.svelte.ts';
+import { AGENT_EDITOR_COPY } from '~/src/application/copy/agents.ts';
+import { agentFaultOf, tryAgent, type AgentDefinitionInput } from '~/src/lib/agent-definitions.ts';
+import { deleteContext, wireCodeOf, type Fetcher } from '~/src/lib/bureau-client.ts';
+import { ChatSessionState } from '~/src/routes/chat/chat-session.svelte.ts';
 
 /** Where the trial is: waiting for a first message, starting the chat, or in the chat. */
 export type TryPhase = 'idle' | 'starting' | 'chatting';
@@ -156,7 +156,7 @@ export class AgentTrySession {
    */
   async resolveApproval(toolCallId: string, resolution: ApprovalResolution): Promise<void> {
     const chat = this.chat;
-    if (chat === undefined || this.deciding !== undefined) return;
+    if (chat === undefined || this.deciding !== undefined || chat.stopping) return;
     this.deciding = resolution.decision === 'deny' ? 'deny' : 'approve';
     try {
       await chat.controller.adapter.resolveToolApproval?.(toolCallId, resolution);
@@ -165,6 +165,13 @@ export class AgentTrySession {
     } finally {
       if (this.chat === chat) this.deciding = undefined;
     }
+  }
+
+  /** Stops this trial's parked native run; a later approval cannot resume it. */
+  async stopParkedRun(chat: ChatSessionState): Promise<void> {
+    if (this.chat !== chat) return;
+    ++this.#generation;
+    await chat.stopParkedRun();
   }
 
   async #remove(contextId: string): Promise<void> {

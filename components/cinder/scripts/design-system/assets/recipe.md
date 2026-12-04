@@ -245,7 +245,7 @@ One rounded surface with separators that start at the text. A row with an `href`
   <p id="places-header" class="cinder-grouped-list__header">Starting soon</p>
   <ul class="cinder-grouped-list__group" aria-labelledby="places-header">
     <li
-      class="cinder-grouped-list-item cinder-grouped-list-item--linked cinder-grouped-list-item--timed"
+      class="cinder-grouped-list-item cinder-grouped-list-item--linked cinder-grouped-list-item--timed cinder-grouped-list-item--chevron"
     >
       <div class="cinder-grouped-list-item__content">
         <div

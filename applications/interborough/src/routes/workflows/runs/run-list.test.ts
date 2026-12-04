@@ -10,28 +10,28 @@ import { cleanup, fireEvent, render, waitFor, within } from '@testing-library/sv
 import { afterEach, describe, expect, test } from 'bun:test';
 import { flushSync } from 'svelte';
 
-import { RUN_ATTENTION_COPY } from '../../../app/copy/run-attention.ts';
-import { TASK_COPY } from '../../../app/copy/tasks.ts';
-import RouteOutletHarness from '../../../app/shell/route-outlet.test-harness.svelte';
-import { agentLabel } from '../../../lib/agent-label.ts';
+import { RUN_ATTENTION_COPY } from '~/src/application/copy/run-attention.ts';
+import { SIGNAL_WAIT_WORD, TASK_COPY } from '~/src/application/copy/tasks.ts';
+import RouteOutletHarness from '~/src/application/shell/route-outlet.test-harness.svelte';
+import { agentLabel } from '~/src/lib/agent-label.ts';
 import {
   contextFixture,
   goalAttemptFixture,
   goalFixture,
   taskFixture,
-} from '../../../lib/bureau-fixtures.test-support.ts';
-import type { BureauSchedule } from '../../../lib/bureau-schedules.ts';
-import { readyAgent, StubFault } from '../../../lib/bureau-stub.test-support.ts';
-import type { TaskView } from '../../../lib/bureau-tasks.ts';
+} from '~/src/lib/bureau-fixtures.test-support.ts';
+import type { BureauSchedule } from '~/src/lib/bureau-schedules.ts';
+import { readyAgent, StubFault } from '~/src/lib/bureau-stub.test-support.ts';
+import type { TaskView } from '~/src/lib/bureau-tasks.ts';
 import {
   emptyBureauWorld,
   installBureauWorld,
   type BureauWorldStub,
-} from '../../../lib/bureau-world.test-support.ts';
-import { router } from '../../../lib/router.svelte.ts';
-import { AUTHORIZATION_SCOPES, type AuthorizationScope } from '../../../lib/scopes.svelte.ts';
-import { STATUS_WORDS } from '../../../lib/status.ts';
-import { landAt } from '../../chat/pages.test-support.ts';
+} from '~/src/lib/bureau-world.test-support.ts';
+import { landAt } from '~/src/lib/route-component.test-support.ts';
+import { router } from '~/src/lib/router.svelte.ts';
+import { AUTHORIZATION_SCOPES, type AuthorizationScope } from '~/src/lib/scopes.svelte.ts';
+import { STATUS_WORDS } from '~/src/lib/status.ts';
 import { filterLabelOf } from './run-rows.ts';
 import { STARTED_BY_FILTER_LABELS, STARTED_BY_KINDS, STARTED_BY_LABELS } from './started-by.ts';
 
@@ -221,33 +221,31 @@ function lastTasksRequest(): Record<string, unknown> | undefined {
     .findLast((params) => params['limit'] === 100 && params['status'] === undefined);
 }
 
-/**
- * Opens the bar's Filter menu on the row named `label`, where the Retrying checkbox and the
- * Failed at step field are: neither has a control in the row, which holds the segments and chips.
- */
-async function openMenuRow(view: ReturnType<typeof open>, label: string): Promise<void> {
-  if (document.querySelector('.cinder-filter-bar__menu') === null) {
+/** The Filter menu is portalled outside the rendered route. */
+async function openFilterMenu(view: ReturnType<typeof open>): Promise<HTMLElement> {
+  const openMenu = document.querySelector<HTMLElement>('.cinder-filter-bar__menu');
+  if (openMenu === null) {
     await fireEvent.click(view.getByRole('button', { name: 'Filter' }));
     flushSync();
   }
-  const row = [
-    ...document.querySelectorAll<HTMLButtonElement>('.cinder-filter-bar__menu-row'),
-  ].find((candidate) => candidate.textContent?.includes(label));
-  if (row === undefined) throw new Error(`The Filter menu has no row for ${label}.`);
-  if (row.getAttribute('aria-expanded') !== 'true') await fireEvent.click(row);
-  flushSync();
+  const menu = openMenu ?? document.querySelector<HTMLElement>('.cinder-filter-bar__menu');
+  if (menu === null) throw new Error('The Filter menu did not open.');
+  return menu;
 }
 
-/**
- * The open Filter menu's controls, by selector: the menu is a popover outside the page's tree,
- * which a query by role does not reach. Only the open row's control is in the menu.
- */
-function menuCheckbox(): HTMLInputElement {
-  const found = document.querySelector<HTMLInputElement>(
-    '.cinder-filter-bar__menu input[type="checkbox"]',
-  );
-  if (found === null) throw new Error('The Filter menu holds no checkbox.');
-  return found;
+function failedStepMenuRow(menu: HTMLElement): Element {
+  const label = within(menu).getByText(new RegExp(`^${TASK_COPY.failedStepLabel}(?: |$)`), {
+    selector: '.cinder-filter-bar__menu-label',
+  });
+  const row = label.closest('button.cinder-filter-bar__menu-row');
+  if (row === null) throw new Error('The Filter menu has no Failed at step button.');
+  return row;
+}
+
+async function openFailedStepMenuRow(view: ReturnType<typeof open>): Promise<void> {
+  const row = failedStepMenuRow(await openFilterMenu(view));
+  if (row.getAttribute('aria-expanded') !== 'true') await fireEvent.click(row);
+  flushSync();
 }
 
 function menuField(): HTMLInputElement {
@@ -272,15 +270,21 @@ describe('the Retrying and Failed at step filters (COR-2535)', () => {
     for (const chip of [TASK_COPY.startedByLabel, TASK_COPY.workflowLabel, TASK_COPY.agentLabel]) {
       expect(view.getByRole('button', { name: chip })).not.toBeNull();
     }
-    await openMenuRow(view, TASK_COPY.retryingLabel);
-    const rows = [...document.querySelectorAll('.cinder-filter-bar__menu-label')].map(
-      (label) => label.textContent,
+    const menu = await openFilterMenu(view);
+    const controls = within(menu);
+    const attention = controls.getByLabelText(
+      new RegExp(`^${RUN_ATTENTION_COPY.filter}(?: \\d+)?$`),
     );
-    expect(rows).toEqual([
-      RUN_ATTENTION_COPY.filter,
-      TASK_COPY.retryingLabel,
-      TASK_COPY.failedStepLabel,
-    ]);
+    const retrying = controls.getByLabelText(TASK_COPY.retryingLabel);
+    const failedStep = failedStepMenuRow(menu);
+    expect(failedStep.getAttribute('aria-expanded')).toBe('false');
+    const sections = [...menu.querySelectorAll('.cinder-filter-bar__menu-section')];
+    expect(sections).toHaveLength(3);
+    expect(
+      [attention, retrying, failedStep].map((control) =>
+        control.closest('.cinder-filter-bar__menu-section'),
+      ),
+    ).toEqual(sections);
   });
 
   test('while one is on, the row shows it as a chip named with its value, and the chip removes it', async () => {
@@ -307,8 +311,8 @@ describe('the Retrying and Failed at step filters (COR-2535)', () => {
       stub?.callsTo('bureau.tasks.list').some((call) => call.params['status'] === 'failed'),
     ).toBe(false);
 
-    await openMenuRow(view, TASK_COPY.retryingLabel);
-    await fireEvent.click(menuCheckbox());
+    const menu = await openFilterMenu(view);
+    await fireEvent.click(within(menu).getByLabelText(TASK_COPY.retryingLabel));
     await waitFor(() => expect(router.search.get('retrying')).toBe('true'));
     await waitFor(() => expect(rowIds(view.container)).toEqual(['charge-retrying']));
     expect(lastTasksRequest()).toMatchObject({ retrying: true });
@@ -322,7 +326,7 @@ describe('the Retrying and Failed at step filters (COR-2535)', () => {
   test('Failed at step suggests the steps the runs failed at, and a chosen one narrows the read', async () => {
     const view = open('/runs', { tasks: failures });
     await waitFor(() => expect(rowIds(view.container)).toHaveLength(6));
-    await openMenuRow(view, TASK_COPY.failedStepLabel);
+    await openFailedStepMenuRow(view);
     const field = menuField();
     await fireEvent.focus(field);
     await fireEvent.input(field, { target: { value: 'c' } });
@@ -342,7 +346,7 @@ describe('the Retrying and Failed at step filters (COR-2535)', () => {
   test('a typed name is kept on Enter, never on each key, and emptying the field takes it out', async () => {
     const view = open('/runs', { tasks: failures });
     await waitFor(() => expect(rowIds(view.container)).toHaveLength(6));
-    await openMenuRow(view, TASK_COPY.failedStepLabel);
+    await openFailedStepMenuRow(view);
     const field = menuField();
     await fireEvent.input(field, { target: { value: 'mod' } });
     expect(router.search.get('failedStep')).toBeNull();
@@ -368,7 +372,7 @@ describe('the Retrying and Failed at step filters (COR-2535)', () => {
     expect(
       view.getByRole('button', { name: 'Remove filter: Failed at step: charge-card' }),
     ).not.toBeNull();
-    await openMenuRow(view, TASK_COPY.failedStepLabel);
+    await openFailedStepMenuRow(view);
     expect(menuField().value).toBe('charge-card');
     // The other filters of the address are applied with it: the agent has its chip.
     expect(view.getByRole('button', { name: 'Remove filter: Agent: Echo' })).not.toBeNull();
@@ -384,7 +388,7 @@ describe('the Retrying and Failed at step filters (COR-2535)', () => {
     expect(
       view.getByRole('button', { name: 'Remove filter: Failed at step: nothing-fails-here' }),
     ).not.toBeNull();
-    await openMenuRow(view, TASK_COPY.failedStepLabel);
+    await openFailedStepMenuRow(view);
     expect(menuField()).not.toBeNull();
     expect(view.queryByText(TASK_COPY.empty.title)).toBeNull();
   });
@@ -604,6 +608,57 @@ describe('a schedule’s run that is due', () => {
       expect(meta()).toMatch(
         /^Schedule, Order refund can’t load, no provider is connected, Tool runner, due /,
       ),
+    );
+  });
+
+  test('is named by its schedule, and the instances beside it read Running and Waiting for a signal (row 10h)', async () => {
+    const instance = (id: string, awaitingSignal: string | null) =>
+      taskFixture({
+        id,
+        contextId: id,
+        kind: 'catalog',
+        agentName: 'assistant',
+        status: 'working',
+        workflow: {
+          type: 'release-notes',
+          scheduleId: null,
+          scheduleName: null,
+          tick: null,
+          steps: { total: 4, at: 2 },
+          awaitingSignal,
+        },
+      });
+    const view = open('/runs', {
+      tasks: [
+        instance('row-states-running', null),
+        instance('row-states-waiting', 'notes-approved'),
+        taskFixture({
+          id: 'audit-run',
+          contextId: 'audit-session',
+          kind: 'schedule-fire',
+          agentName: 'tool-runner',
+          status: 'working',
+          origin: { kind: 'schedule', scheduleId: 'weekly-audit', fireId: 'fire-1' },
+          wakeAt: new Date(Date.now() + 3_600_000).toISOString(),
+        }),
+      ],
+      schedules: [{ ...DAILY_SUMMARY, id: 'weekly-audit', description: 'Weekly refund audit' }],
+    });
+
+    const row = (id: string) =>
+      waitFor(() => {
+        const found = view.container.querySelector<HTMLElement>(`[data-run="${id}"]`);
+        if (found === null) throw new Error(`${id} is not listed yet.`);
+        return found;
+      });
+    const running = await row('row-states-running');
+    const waiting = await row('row-states-waiting');
+    expect(running.getAttribute('data-status')).toBe('Running');
+    expect(waiting.getAttribute('data-status')).toBe(SIGNAL_WAIT_WORD);
+    const scheduled = await row('audit-run');
+    expect(scheduled.getAttribute('data-status')).toBe('Scheduled');
+    expect(scheduled.querySelector('.cinder-stacked-list-item__title')?.textContent?.trim()).toBe(
+      'Weekly refund audit',
     );
   });
 

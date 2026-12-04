@@ -69,9 +69,9 @@
 
   let {
     'aria-label': ariaLabel = 'Filters',
-    segments = [],
+    segments: segmentsProp,
     segmentValue,
-    segmentsLabel = 'Status',
+    segmentsLabel: segmentsLabelProp,
     searchQuery,
     searchVisible = true,
     searchPlaceholder = 'Search…',
@@ -79,7 +79,9 @@
     searchPosition,
     facets = [],
     appliedFilters = [],
+    appliedPlacement = 'trailing',
     foldOrder = [],
+    menuLabel,
     layout: forcedLayout = 'auto',
     disabled = false,
     class: className,
@@ -92,6 +94,23 @@
   }: FilterBarProps = $props();
 
   const searchId = $derived(`${generatedId}-search`);
+
+  const segments = $derived(segmentsProp ?? []);
+  // What the segments choose differs by page, so there is no default name. An untyped caller that
+  // passes segments without one fails here, on the server and the client alike, rather than
+  // naming them something wrong.
+  function requireSegmentsLabel(): string {
+    if (segmentsProp === undefined) return '';
+    const trimmed = segmentsLabelProp?.trim() ?? '';
+    if (trimmed === '') {
+      throw new Error('FilterBar requires a non-empty segmentsLabel when segments are passed.');
+    }
+    return trimmed;
+  }
+  // Checked once as the bar is created, so a bar with no segments to draw still refuses one that
+  // has no name, then again whenever the segments or the label change.
+  requireSegmentsLabel();
+  const segmentsLabel = $derived(requireSegmentsLabel());
 
   // Internal uncontrolled search value when searchQuery is not provided.
   let internalSearchQuery = $state('');
@@ -153,6 +172,7 @@
       ]),
       appliedFilters.map((filter) => [filter.key, filter.label, appliedValues(filter)]),
       foldOrder,
+      menuLabel,
       searchVisible,
       searchAtStart,
     ]),
@@ -182,6 +202,11 @@
   // fit is never seen; a change of `fitted` redraws and measures again, and the remembered needs
   // stop that at the form that fits.
   $effect(() => {
+    // The client has run the bar's layout: the server's wrapped first-paint form (filter-bar.css)
+    // gives way to the measured one. It is set on the element itself, ahead of the measurement
+    // below, because the measurement reads the row as it will stay drawn, and a template attribute
+    // would not reach the DOM until after this effect. It is never in server markup.
+    untrack(() => barElement)?.setAttribute('data-cinder-measured', '');
     void measureRequest;
     const drawn = form;
     const key = contentsKey;
@@ -331,6 +356,42 @@
     ...rowFacets.filter((facet) => facet.type === 'choice' && appliedFilterFor(facet.key)),
   ]);
 
+  // With `appliedPlacement="leading"` the row reads in the order the query was built: the applied
+  // filters first, in `appliedFilters` order, then the chips still waiting for a value, then the
+  // select and custom facets. One keyed list holds all of them, so a chip that gains a value moves
+  // to its place instead of remounting, and its open popover stays with it. The key of a facet is
+  // the same applied or not.
+  type LeadingItem =
+    | { id: string; kind: 'facet'; facet: FacetDefinition }
+    | { id: string; kind: 'filter'; filter: AppliedFilter };
+
+  const leadingItems = $derived.by((): LeadingItem[] => {
+    if (appliedPlacement !== 'leading') return [];
+    const inRow = rowFacets.filter((facet) => !foldedKeys.has(facet.key));
+    const isChip = (facet: FacetDefinition): boolean =>
+      facet.type === 'choice' || facet.type === 'toggle';
+    const applied: LeadingItem[] = [];
+    for (const filter of appliedFilters) {
+      const facet = inRow.find((candidate) => candidate.key === filter.key);
+      if (facet !== undefined) {
+        // A select or custom facet keeps its value on its own control: it is not an applied chip.
+        if (isChip(facet)) applied.push({ id: `facet:${facet.key}`, kind: 'facet', facet });
+      } else if (
+        !facets.some((candidate) => candidate.key === filter.key && !isMenuOnly(candidate))
+      ) {
+        // No facet draws it, or it is a menu-only facet's value: a chip of its own.
+        applied.push({ id: `filter:${filter.key}`, kind: 'filter', filter });
+      }
+    }
+    const waiting = inRow
+      .filter((facet) => isChip(facet) && appliedFilterFor(facet.key) === undefined)
+      .map((facet): LeadingItem => ({ id: `facet:${facet.key}`, kind: 'facet', facet }));
+    const controls = inRow
+      .filter((facet) => !isChip(facet))
+      .map((facet): LeadingItem => ({ id: `facet:${facet.key}`, kind: 'facet', facet }));
+    return [...applied, ...waiting, ...controls];
+  });
+
   function handleSegmentChange(next: string): void {
     if (segmentValue === undefined) internalSegment = next;
     onSegmentChange?.(next);
@@ -384,6 +445,9 @@
   }
 
   async function handleFilterRemove(key: string, origin?: HTMLElement | null): Promise<void> {
+    const rowButton = origin
+      ?.closest('.cinder-filter-bar__menu-section')
+      ?.querySelector<HTMLButtonElement>('button.cinder-filter-bar__menu-row');
     const removedIndex =
       origin === undefined || origin === null ? 0 : removeButtons().indexOf(origin);
     onFilterRemove?.(key);
@@ -392,7 +456,8 @@
     // filter no facet draws has nothing left to land on, so focus moves to the nearest control
     // instead of falling to the page.
     const addChip = document.getElementById(triggerId(key));
-    if (addChip !== null) addChip.focus();
+    if (rowButton?.isConnected && !rowButton.disabled) rowButton.focus();
+    else if (addChip !== null) addChip.focus();
     else fallbackFocusTarget(Math.max(removedIndex, 0))?.focus();
   }
 
@@ -408,6 +473,53 @@
   let menuOpen = $state(false);
   let menuSection: string | undefined = $state();
   let searchOpen = $state(false);
+  // A newly checked toggle returns to the bar. Keep its checkbox in this open menu so it
+  // can be unchecked in place, even if there are no chips left to fold.
+  let menuToggledKeys = $state<ReadonlySet<string>>(new Set());
+
+  function setMenuOpen(open: boolean): void {
+    menuOpen = open;
+    if (!open) menuToggledKeys = new Set();
+  }
+
+  async function changeMenuToggle(
+    facet: ToggleFacet,
+    checked: boolean,
+    whole: boolean,
+  ): Promise<void> {
+    const retained = !whole && !facet.menuOnly && menuToggledKeys.has(facet.key);
+    if (!whole && !facet.menuOnly) {
+      if (checked) menuToggledKeys = new Set([...menuToggledKeys, facet.key]);
+      else if (retained) {
+        menuToggledKeys = new Set([...menuToggledKeys].filter((key) => key !== facet.key));
+        // The applied toggle was in the row. Retry the currently drawn fold count so an older
+        // count does not fold it again before the fitter can measure the cleared row.
+        if (fitted.folded > form.folded) fitted = form;
+      }
+    }
+    onFacetChange?.(facet.key, checked ? 'true' : '');
+    if (checked || !retained) return;
+    await tick();
+    if (
+      layout === 'medium' &&
+      foldedKeys.size === 0 &&
+      menuOnlyFacets.length === 0 &&
+      menuToggledKeys.size === 0
+    ) {
+      setMenuOpen(false);
+    }
+  }
+
+  function menuItems(menuFacets: readonly FacetDefinition[], whole: boolean) {
+    if (!whole) return menuFacets;
+    if (appliedPlacement !== 'leading') return [...menuFacets, ...orphanFilters];
+
+    const byKey = new Map(menuFacets.map((facet) => [facet.key, facet]));
+    const applied = new Map(
+      appliedFilters.map((filter) => [filter.key, byKey.get(filter.key) ?? filter]),
+    );
+    return [...applied.values(), ...menuFacets.filter((facet) => !applied.has(facet.key))];
+  }
 
   const appliedCount = $derived(activeSummaries.length);
 
@@ -416,9 +528,10 @@
   }
 </script>
 
-{#snippet searchField(id: string)}
+{#snippet searchField(id: string, inRow: boolean = false)}
   <SearchField
     {id}
+    compactTouch={inRow}
     class="cinder-filter-bar__search"
     value={currentSearchQuery}
     placeholder={searchPlaceholder}
@@ -471,6 +584,7 @@
     id={triggerId(facet.key)}
     class="cinder-filter-bar__select"
     presentation="listbox"
+    data-cinder-compact-touch=""
     label={facet.label}
     labelVisible={false}
     valuePrefix={`${facet.label}:`}
@@ -509,25 +623,26 @@
   })}
 {/snippet}
 
-<!-- The Filter menu. The narrow form's holds every facet, the filters no facet draws and the
-     search (`whole`); the medium form's holds only the chips it folded, behind an icon button, so
-     the row keeps the room the chips gave up. -->
+<!-- The narrow menu includes all facets, unmatched filters and search. The other menu defaults to
+     an icon button to save room. -->
 {#snippet filterMenu(menuFacets: readonly FacetDefinition[], whole: boolean)}
-  <Popover bind:open={menuOpen} label="Filter" placement="bottom-start">
+  <Popover bind:open={() => menuOpen, setMenuOpen} label="Filter" placement="bottom-start">
     {#snippet trigger()}
-      {#if whole}
+      {@const visibleMenuLabel = menuLabel?.trim() ? menuLabel : undefined}
+      {#if whole || visibleMenuLabel !== undefined}
+        {@const label = visibleMenuLabel ?? 'Filter'}
         <Button
           type="button"
           variant="secondary"
           class="cinder-filter-bar__menu-button"
           {disabled}
-          aria-label={appliedCount === 0 ? 'Filter' : `Filter, ${appliedCount} applied`}
+          aria-label={appliedCount === 0 ? label : `${label}, ${appliedCount} applied`}
           aria-haspopup="dialog"
           aria-expanded={menuOpen}
-          onclick={() => (menuOpen = !menuOpen)}
+          onclick={() => setMenuOpen(!menuOpen)}
         >
           {#snippet leadingIcon()}<Funnel class="cinder-icon-xs" />{/snippet}
-          Filter
+          {label}
           {#if appliedCount > 0}
             <span class="cinder-filter-bar__menu-count" aria-hidden="true">{appliedCount}</span>
           {/if}
@@ -542,7 +657,7 @@
           aria-label="Filter"
           aria-haspopup="dialog"
           aria-expanded={menuOpen}
-          onclick={() => (menuOpen = !menuOpen)}
+          onclick={() => setMenuOpen(!menuOpen)}
         >
           <Funnel class="cinder-icon-xs" />
         </Button>
@@ -550,76 +665,83 @@
     {/snippet}
 
     <div id={`${generatedId}-menu`} class="cinder-filter-bar__menu">
-      {#each menuFacets as facet (facet.key)}
-        {@const summary = facetSummary(facet)}
-        {@const open = menuSection === facet.key}
-        {@const applied = appliedFilterFor(facet.key)}
+      {#each menuItems(menuFacets, whole) as item (item.key)}
         <div class="cinder-filter-bar__menu-section">
-          <button
-            type="button"
-            class="cinder-filter-bar__menu-row"
-            aria-expanded={open}
-            aria-controls={`${generatedId}-menu-${facet.key}`}
-            {disabled}
-            onclick={() => toggleSection(facet.key)}
-          >
-            <span class="cinder-filter-bar__menu-label">{facet.label}</span>
-            {#if summary !== ''}
-              <span class="cinder-filter-bar__menu-value">{summary}</span>
-            {/if}
-          </button>
-          {#if open}
-            <div id={`${generatedId}-menu-${facet.key}`} class="cinder-filter-bar__menu-body">
-              {#if facet.type === 'choice'}
-                <FilterBarOptions
-                  {facet}
-                  values={applied === undefined ? [] : appliedValues(applied)}
-                  titleId={`${generatedId}-menu-${facet.key}-title`}
-                  titleVisible={false}
-                  {disabled}
-                  onValuesChange={(values) => changeFacetValues(facet, values)}
-                  onValueChange={(value) => onFacetChange?.(facet.key, value)}
-                />
-              {:else if facet.type === 'select'}
-                <FilterBarOptions
-                  facet={asSingleChoice(facet)}
-                  values={[toControlValue(resolveFacetValue(facet.key))]}
-                  titleId={`${generatedId}-menu-${facet.key}-title`}
-                  titleVisible={false}
-                  {disabled}
-                  onValuesChange={() => {}}
-                  onValueChange={(value) => onFacetChange?.(facet.key, fromControlValue(value))}
-                />
-              {:else if facet.type === 'toggle'}
-                <Checkbox
-                  label={facet.count === undefined ? facet.label : `${facet.label} ${facet.count}`}
-                  checked={applied !== undefined}
-                  disabled={disabled || facet.disabled === true}
-                  onValueChange={(next) => onFacetChange?.(facet.key, next ? 'true' : '')}
-                />
-              {:else}
-                {@render customControl(facet)}
+          {#if !('type' in item)}
+            {@const summary = appliedValues(item).join(', ')}
+            <div class="cinder-filter-bar__menu-heading">
+              <div class="cinder-filter-bar__menu-row" data-cinder-static="">
+                <span class="cinder-filter-bar__menu-label">{item.label}</span>
+                <span class="cinder-filter-bar__menu-value">{summary}</span>
+              </div>
+              {@render menuRemove(item.key, item.label, summary)}
+            </div>
+          {:else if item.type === 'toggle'}
+            <div
+              class="cinder-filter-bar__menu-row cinder-filter-bar__menu-toggle"
+              data-cinder-static=""
+            >
+              <Checkbox
+                label={item.count === undefined ? item.label : `${item.label} ${item.count}`}
+                checked={appliedFilterFor(item.key) !== undefined}
+                disabled={disabled || item.disabled === true}
+                onValueChange={(next) => changeMenuToggle(item, next, whole)}
+              />
+            </div>
+          {:else}
+            {@const facet = item}
+            {@const summary = facetSummary(facet)}
+            {@const open = menuSection === facet.key}
+            {@const applied = appliedFilterFor(facet.key)}
+            <div class="cinder-filter-bar__menu-heading">
+              <button
+                type="button"
+                class="cinder-filter-bar__menu-row"
+                aria-expanded={open}
+                aria-controls={`${generatedId}-menu-${facet.key}`}
+                {disabled}
+                onclick={() => toggleSection(facet.key)}
+              >
+                <span class="cinder-filter-bar__menu-label">{facet.label}</span>
+                {#if summary !== ''}
+                  <span class="cinder-filter-bar__menu-value">{summary}</span>
+                {/if}
+              </button>
+              {#if applied !== undefined}
+                {@render menuRemove(facet.key, facet.label, summary)}
               {/if}
             </div>
+            {#if open}
+              <div id={`${generatedId}-menu-${facet.key}`} class="cinder-filter-bar__menu-body">
+                {#if facet.type === 'choice'}
+                  <FilterBarOptions
+                    {facet}
+                    values={applied === undefined ? [] : appliedValues(applied)}
+                    titleId={`${generatedId}-menu-${facet.key}-title`}
+                    titleVisible={false}
+                    {disabled}
+                    onValuesChange={(values) => changeFacetValues(facet, values)}
+                    onValueChange={(value) => onFacetChange?.(facet.key, value)}
+                    onRemove={facet.multiple === false && applied !== undefined
+                      ? (origin) => handleFilterRemove(facet.key, origin)
+                      : undefined}
+                  />
+                {:else if facet.type === 'select'}
+                  <FilterBarOptions
+                    facet={asSingleChoice(facet)}
+                    values={[toControlValue(resolveFacetValue(facet.key))]}
+                    titleId={`${generatedId}-menu-${facet.key}-title`}
+                    titleVisible={false}
+                    {disabled}
+                    onValuesChange={() => {}}
+                    onValueChange={(value) => onFacetChange?.(facet.key, fromControlValue(value))}
+                  />
+                {:else}
+                  {@render customControl(facet)}
+                {/if}
+              </div>
+            {/if}
           {/if}
-        </div>
-      {/each}
-      {#each whole ? orphanFilters : [] as filter (filter.key)}
-        {@const summary = appliedValues(filter).join(', ')}
-        <div class="cinder-filter-bar__menu-section">
-          <div class="cinder-filter-bar__menu-row" data-cinder-static="">
-            <span class="cinder-filter-bar__menu-label">{filter.label}</span>
-            <span class="cinder-filter-bar__menu-value">{summary}</span>
-            <button
-              type="button"
-              class="cinder-filter-bar__chip-remove"
-              {disabled}
-              aria-label={`Remove filter: ${filter.label}: ${summary}`}
-              onclick={(event) => handleFilterRemove(filter.key, event.currentTarget)}
-            >
-              <X class="cinder-icon-xs" aria-hidden="true" />
-            </button>
-          </div>
         </div>
       {/each}
       {#if whole && searchVisible}
@@ -648,6 +770,18 @@
   </Popover>
 {/snippet}
 
+{#snippet menuRemove(key: string, label: string, summary: string)}
+  <button
+    type="button"
+    class="cinder-filter-bar__chip-remove"
+    {disabled}
+    aria-label={`Remove filter: ${label}: ${summary}`}
+    onclick={(event) => handleFilterRemove(key, event.currentTarget)}
+  >
+    <X class="cinder-icon-xs" aria-hidden="true" />
+  </button>
+{/snippet}
+
 {#snippet searchButton()}
   <Popover bind:open={searchOpen} label={searchAriaLabel} placement="bottom-end">
     {#snippet trigger()}
@@ -672,38 +806,56 @@
   </Popover>
 {/snippet}
 
+{#snippet facetControl(facet: FacetDefinition)}
+  {#if facet.type === 'select'}
+    <div class="cinder-filter-bar__facet">{@render selectControl(facet)}</div>
+  {:else if facet.type === 'choice'}
+    <FilterBarFacetChip
+      {facet}
+      applied={appliedFilterFor(facet.key)}
+      triggerId={triggerId(facet.key)}
+      {disabled}
+      onValuesChange={(values) => changeFacetValues(facet, values)}
+      onValueChange={(value) => onFacetChange?.(facet.key, value)}
+      onRemove={(origin) => handleFilterRemove(facet.key, origin)}
+    />
+  {:else if facet.type === 'toggle'}
+    {@render toggleControl(facet)}
+  {:else}
+    <div class="cinder-filter-bar__facet">{@render customControl(facet)}</div>
+  {/if}
+{/snippet}
+
 {#snippet facetControls()}
-  {#if foldedKeys.size > 0 || menuOnlyFacets.length > 0}
+  {@const retainedKeys = layout === 'medium' ? menuToggledKeys : new Set<string>()}
+  {#if foldedKeys.size > 0 || menuOnlyFacets.length > 0 || retainedKeys.size > 0}
     {@render filterMenu(
-      [...facets.filter((facet) => foldedKeys.has(facet.key)), ...menuOnlyFacets],
+      [
+        ...rowFacets.filter((facet) => foldedKeys.has(facet.key) || retainedKeys.has(facet.key)),
+        ...menuOnlyFacets,
+      ],
       false,
     )}
   {/if}
-  {#each orderedFacets.filter((facet) => !foldedKeys.has(facet.key)) as facet (facet.key)}
-    {#if facet.type === 'select'}
-      <div class="cinder-filter-bar__facet">{@render selectControl(facet)}</div>
-    {:else if facet.type === 'choice'}
-      <FilterBarFacetChip
-        {facet}
-        applied={appliedFilterFor(facet.key)}
-        triggerId={triggerId(facet.key)}
-        {disabled}
-        onValuesChange={(values) => changeFacetValues(facet, values)}
-        onValueChange={(value) => onFacetChange?.(facet.key, value)}
-        onRemove={() => handleFilterRemove(facet.key)}
-      />
-    {:else if facet.type === 'toggle'}
-      {@render toggleControl(facet)}
-    {:else}
-      <div class="cinder-filter-bar__facet">{@render customControl(facet)}</div>
-    {/if}
-  {/each}
-  {#each orphanFilters as filter (filter.key)}
-    {@render appliedChip(filter)}
-  {/each}
-  {#each menuOnlyChips as filter (filter.key)}
-    {@render appliedChip(filter)}
-  {/each}
+  {#if appliedPlacement === 'leading'}
+    {#each leadingItems as item (item.id)}
+      {#if item.kind === 'filter'}
+        {@render appliedChip(item.filter)}
+      {:else}
+        {@render facetControl(item.facet)}
+      {/if}
+    {/each}
+  {:else}
+    {#each orderedFacets.filter((facet) => !foldedKeys.has(facet.key)) as facet (facet.key)}
+      {@render facetControl(facet)}
+    {/each}
+    {#each orphanFilters as filter (filter.key)}
+      {@render appliedChip(filter)}
+    {/each}
+    {#each menuOnlyChips as filter (filter.key)}
+      {@render appliedChip(filter)}
+    {/each}
+  {/if}
 {/snippet}
 
 <!-- A filter with no control in the row: removable, and named with its value ("Failed at step:
@@ -741,6 +893,7 @@
   data-cinder-layout={layout}
   data-cinder-folded={foldedKeys.size > 0 ? foldedKeys.size : undefined}
   data-cinder-collapsible={collapsible ? '' : undefined}
+  data-cinder-applied-placement={appliedPlacement === 'leading' ? 'leading' : undefined}
   data-cinder-search-position={searchAtStart ? 'start' : 'end'}
   data-disabled={disabled ? '' : undefined}
   {@attach measureWidth}
@@ -749,7 +902,7 @@
 >
   <div class="cinder-filter-bar__row" bind:this={rowElement}>
     {#if searchVisible && searchAtStart && layout === 'wide'}
-      {@render searchField(searchId)}
+      {@render searchField(searchId, true)}
     {/if}
 
     {#if segments.length > 0}
@@ -762,7 +915,7 @@
       {@render facetControls()}
       {#if searchVisible && !searchAtStart}
         {#if layout === 'wide'}
-          {@render searchField(searchId)}
+          {@render searchField(searchId, true)}
         {:else}
           {@render searchButton()}
         {/if}

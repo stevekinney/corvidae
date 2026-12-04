@@ -17,13 +17,23 @@
     min-block-size: 0;
   }
 
-  /* The panes are the content surface (white in light mode, the 18.5% surface in dark) against the
-     page canvas around them (owner, 2026-11-19: the list, the detail and the page read as one pale
-     grey). */
+  /* The panes are the content surface (white in light mode, the 18.5% surface in dark). On the white
+     light page they part from it by the page hairline; in dark by fill (COR-2697). */
   .cinder-list-detail__panels {
+    position: relative;
     flex: 1 1 auto;
     min-block-size: 0;
     background: var(--cinder-surface);
+  }
+
+  /* The page hairline, on an overlay that takes no layout in either theme. */
+  .cinder-list-detail__panels::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    border: var(--cinder-border-width) solid var(--_cinder-page-edge);
   }
 
   .cinder-list-detail__list,
@@ -48,6 +58,10 @@
     gap: var(--cinder-space-3);
     padding: var(--cinder-space-4);
     border-block-end: 1px solid var(--cinder-border-muted);
+  }
+
+  .cinder-list-detail[data-cinder-flush-list] .cinder-list-detail__header {
+    padding-inline: 0;
   }
 
   /* A ghost text button in the header draws at the compact height, but keeps the side padding of
@@ -77,7 +91,18 @@
     position: absolute;
     z-index: 1;
     inset-block-start: var(--cinder-space-3-5);
-    inset-inline-start: var(--cinder-space-2);
+  }
+  .cinder-list-detail__toggle:where(
+    :not([dir='rtl'], [dir='rtl'] *),
+    [dir='rtl'] [dir='ltr'],
+    [dir='rtl'] [dir='ltr'] *
+  ) {
+    left: var(--cinder-space-2);
+  }
+  .cinder-list-detail__toggle:where(
+    :is([dir='rtl'], [dir='rtl'] *):not([dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *)
+  ) {
+    right: var(--cinder-space-2);
   }
 
   /* While the list shows the toggle is a handle on the divider (COR-2438): inside the list pane,
@@ -87,7 +112,23 @@
    * over the rows it floats above. */
   .cinder-list-detail:not([data-cinder-list-collapsed]) .cinder-list-detail__toggle {
     inset-block-start: calc(50% - var(--cinder-button-height-sm) / 2);
-    inset-inline-start: calc(
+  }
+  .cinder-list-detail:not([data-cinder-list-collapsed])
+    .cinder-list-detail__toggle:where(
+      :not([dir='rtl'], [dir='rtl'] *),
+      [dir='rtl'] [dir='ltr'],
+      [dir='rtl'] [dir='ltr'] *
+    ) {
+    left: calc(
+      var(--_cinder-list-detail-list-width, 0px) - var(--cinder-button-height-sm) -
+        var(--cinder-space-1)
+    );
+  }
+  .cinder-list-detail:not([data-cinder-list-collapsed])
+    .cinder-list-detail__toggle:where(
+      :is([dir='rtl'], [dir='rtl'] *):not([dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *)
+    ) {
+    right: calc(
       var(--_cinder-list-detail-list-width, 0px) - var(--cinder-button-height-sm) -
         var(--cinder-space-1)
     );
@@ -101,12 +142,47 @@
       var(--_cinder-list-detail-list-height, 0px) - var(--cinder-button-height-sm) -
         var(--cinder-space-1)
     );
-    inset-inline-start: calc(50% - var(--cinder-button-height-sm) / 2);
+  }
+  .cinder-list-detail:not([data-cinder-list-collapsed])
+    .cinder-list-detail__below
+    > .cinder-list-detail__toggle:where(
+      :not([dir='rtl'], [dir='rtl'] *),
+      [dir='rtl'] [dir='ltr'],
+      [dir='rtl'] [dir='ltr'] *
+    ) {
+    left: calc(50% - var(--cinder-button-height-sm) / 2);
+  }
+  .cinder-list-detail:not([data-cinder-list-collapsed])
+    .cinder-list-detail__below
+    > .cinder-list-detail__toggle:where(
+      :is([dir='rtl'], [dir='rtl'] *):not([dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *)
+    ) {
+    right: calc(50% - var(--cinder-button-height-sm) / 2);
   }
 
   .cinder-list-detail:not([data-cinder-list-collapsed]) .cinder-list-detail__toggle .cinder-button {
     background: var(--cinder-surface-raised);
     box-shadow: var(--cinder-shadow-sm);
+  }
+
+  /* The handle floats over the list's rows at the divider. The pane is never padded for it: its
+   * search, segments and heading bands keep their whole width. The list instead names how far a row's
+   * text keeps from the row's end, the handle's width past a row's end padding, and a row that reads
+   * the name (`StackedListItem`, `SelectableRow`, `GroupedListItem`, `DataList` headings) keeps its
+   * text clear, so a time, a heading's label or a chevron is never under the handle. The name is set
+   * only while the handle is drawn, at every list width: with a pointer that hovers, while the list,
+   * the divider or the handle is hovered or the handle has focus; with a finger, always. Otherwise
+   * the rows keep their whole width. Only the side-by-side layout draws the handle beside the list,
+   * and the component marks the root `data-cinder-handle-inset` only there (the header's search and
+   * segments never read the name). */
+  @media not (hover: hover) {
+    .cinder-list-detail[data-cinder-handle-inset] .cinder-list-detail__rows {
+      /* Private, shared with the rows and heading bands this region holds: they read it, nothing
+         outside Cinder sets or reads it. */
+      --_cinder-list-detail-handle-inset: calc(
+        var(--cinder-button-height-sm) + var(--cinder-space-1) * 2 - var(--cinder-space-3)
+      );
+    }
   }
 
   /* With a pointer that hovers, the handle shows while the list, the divider or the handle itself
@@ -127,6 +203,20 @@
       )
       > .cinder-list-detail__toggle {
       opacity: 1;
+    }
+
+    /* The same condition that draws the handle reserves its room. */
+    .cinder-list-detail[data-cinder-handle-inset]
+      .cinder-list-detail__split:has(
+        .cinder-list-detail__list:hover,
+        .cinder-resizable-panels__handle:hover,
+        .cinder-list-detail__toggle:hover,
+        .cinder-list-detail__toggle:focus-within
+      )
+      .cinder-list-detail__rows {
+      --_cinder-list-detail-handle-inset: calc(
+        var(--cinder-button-height-sm) + var(--cinder-space-1) * 2 - var(--cinder-space-3)
+      );
     }
   }
 
@@ -183,12 +273,45 @@
    * The padding, not the global `li` margin, sets the pitch, so the first row under a heading
    * and the last above the next get the same space. */
   .cinder-list-detail__row {
-    /* Sets the row's own padding variable for this placement; not a theming API of ListDetail. */
-    /* @runtime-state */
-    --cinder-selectable-row-padding-inline: var(--cinder-space-2);
     margin: 0;
     padding: var(--cinder-space-0-5) var(--cinder-space-2);
     list-style: none;
+  }
+
+  .cinder-list-detail__row .cinder-selectable-row__primary {
+    padding-inline-start: var(--cinder-space-2);
+  }
+
+  .cinder-list-detail__row
+    .cinder-selectable-row:not(.cinder-selectable-row--has-trailing-actions)
+    > .cinder-selectable-row__primary {
+    padding-inline-end: calc(var(--cinder-space-2) + var(--_cinder-list-detail-handle-inset, 0px));
+  }
+
+  .cinder-list-detail__row
+    .cinder-selectable-row.cinder-selectable-row--has-trailing-actions
+    > .cinder-selectable-row__primary {
+    padding-inline-end: var(--cinder-space-2);
+  }
+
+  .cinder-list-detail__row .cinder-selectable-row__trailing-actions {
+    padding-inline-end: calc(var(--cinder-space-2) + var(--_cinder-list-detail-handle-inset, 0px));
+  }
+
+  .cinder-list-detail[data-cinder-flush-list] .cinder-list-detail__row {
+    padding-inline: 0;
+  }
+
+  .cinder-list-detail[data-cinder-flush-list]
+    .cinder-list-detail__row
+    .cinder-selectable-row__primary {
+    padding-inline: 0;
+  }
+
+  .cinder-list-detail[data-cinder-flush-list]
+    .cinder-list-detail__row
+    .cinder-selectable-row__trailing-actions {
+    padding-inline-end: 0;
   }
 
   .cinder-list-detail__row:not(.cinder-list-detail__row + .cinder-list-detail__row) {
@@ -250,6 +373,12 @@
     inline-size: 100%;
   }
 
+  /* A detail placeholder represents prose and field values, not a full-width data surface. Keep
+   * its bars to a readable measure when a wide detail pane has no content to constrain them yet. */
+  .cinder-list-detail__loading-detail {
+    max-inline-size: 40rem;
+  }
+
   /* One pane at a time: the pane follows the page, not a box of its own. The list and the open item
    * grow with their content and the page scrolls, so a phone never holds a second, inner scroll. */
   .cinder-list-detail:is([data-cinder-layout='stacked'], [data-cinder-layout='below']) {
@@ -304,7 +433,7 @@
     content: '';
     position: absolute;
     inset-block: 0;
-    inset-inline-start: 50%;
+    left: 50%;
     inline-size: 0;
     transform: translateX(-50%);
     border-inline-start: 1px solid var(--cinder-border-muted);

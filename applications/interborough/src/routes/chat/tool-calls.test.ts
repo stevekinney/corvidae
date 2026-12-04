@@ -254,15 +254,6 @@ describe('a turn’s tool calls', () => {
     expect(getAllByText(/^Result:/)).toHaveLength(1);
   });
 
-  test('a turn that ends on a tool call closes with the run’s end state', () => {
-    const { container } = render(Harness, {
-      props: { entries: [entry({ callId: 'c1' })], endLabel: 'Run finished, no reply' },
-    } as never);
-    expect(container.querySelector('.cinder-tool-call-rail__end')?.textContent).toContain(
-      'Run finished, no reply',
-    );
-  });
-
   test('three calls fold into a summary line, and an interrupted call is never folded away', () => {
     const entries = [
       ...Array.from({ length: 12 }, (_, index) =>
@@ -281,6 +272,31 @@ describe('a turn’s tool calls', () => {
       'Used 13 tools',
     );
     expect(rowOf(container, 'cut')).not.toBeNull();
+  });
+
+  test('a folded tool turn explains what stays visible and what its count covers', () => {
+    const { container } = render(Harness, {
+      props: {
+        entries: Array.from({ length: 3 }, (_, index) =>
+          entry({ callId: `d${String(index)}`, input: String(index) }),
+        ),
+      },
+    } as never);
+
+    expect(container.querySelector('.cinder-tool-call-rail__footnote')?.textContent).toBe(
+      'Failures and calls that need you stay visible wherever they fall. Counts reflect this turn only.',
+    );
+  });
+
+  test('one or two plain tool rows have no explanatory footnote', () => {
+    for (const entries of [
+      [entry({ callId: 'one' })],
+      [entry({ callId: 'one' }), entry({ callId: 'two' })],
+    ]) {
+      const { container, unmount } = render(Harness, { props: { entries } } as never);
+      expect(container.querySelector('.cinder-tool-call-rail__footnote')).toBeNull();
+      unmount();
+    }
   });
 
   test('a long turn’s summary line counts the failed and waiting calls and ends with how long the turn took (21q)', () => {

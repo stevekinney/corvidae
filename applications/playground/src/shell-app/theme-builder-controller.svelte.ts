@@ -51,7 +51,7 @@ const MESSAGES: Record<LibraryProblem, string> = {
   'in-trash': 'That theme is in Trash. Restore it first.',
 };
 
-export const DEFAULT_THEME_NAME = 'Cinder default';
+const DEFAULT_THEME_NAME = 'Cinder default';
 
 export class ThemeBuilderController extends ThemeBuilderCore {
   /** Unreadable stored records this tab has downloaded, which unlocks their permanent delete. */

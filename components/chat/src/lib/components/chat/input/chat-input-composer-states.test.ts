@@ -70,7 +70,12 @@ describe('empty and ready (C1, C2)', () => {
       /\.chat-input\s*\{[^}]*border: 1px solid transparent;[^}]*border-radius: var\(--_chat-input-radius\);[^}]*box-shadow: var\(--cinder-shadow-md\);/,
     );
     expect(source).toContain('--_chat-input-radius: calc(var(--cinder-radius-lg) * 2);');
-    expect(source).not.toMatch(/\.chat-input\[data-ready\]\s*\{/);
+    // C2 (COR-2724) replaces that for a ready draft only: the accent border and a ring of one and a
+    // half focus-ring widths, both from tokens.
+    const ready = /\.chat-input\[data-ready\]\s*\{([^}]*)\}/.exec(source)?.[1] ?? '';
+    expect(ready).toContain('border-color: var(--cinder-accent-solid);');
+    expect(ready).toContain('calc(var(--cinder-ring-width) * 1.5)');
+    expect(ready).toContain('0 0 0 var(--_chat-input-ready-ring) var(--_chat-input-ready-tint)');
     expect(source).toMatch(
       /:global\(\.chat-input-send:disabled\)\s*\{[^}]*background: transparent;/,
     );
@@ -97,7 +102,7 @@ describe('empty and ready (C1, C2)', () => {
 });
 
 describe('the run toolbar (C4)', () => {
-  test('a working run keeps visible progress compact and exposes duration accessibly', () => {
+  test('a working run shows Running and its clock while Stop shows (C4)', () => {
     const { container } = render(ChatInput, {
       id: 'state-running',
       placeholder: 'Message the agent',
@@ -107,7 +112,8 @@ describe('the run toolbar (C4)', () => {
     });
 
     const running = container.querySelector('[data-chat-running]')!;
-    expect(running.classList.contains('cinder-sr-only')).toBe(true);
+    expect(running.classList.contains('chat-input-running')).toBe(true);
+    expect(running.classList.contains('cinder-sr-only')).toBe(false);
     expect(running.textContent?.replace(/\s+/gu, ' ').trim()).toBe('Running 0:00');
 
     const stop = container.querySelector<HTMLButtonElement>(
@@ -119,6 +125,87 @@ describe('the run toolbar (C4)', () => {
     expect(stop.querySelector('svg')).not.toBeNull();
 
     expect(editorOf(container).placeholder).toBe('Add another follow-up…');
+  });
+
+  test('a running single-row or compact composer draws its clock where the layout draws something (C4, COR-2728)', async () => {
+    const source = await Bun.file(new URL('./chat-input.svelte', import.meta.url)).text();
+    const styles = (/<style>([\s\S]*)<\/style>/u.exec(source)?.[1] ?? '').replace(
+      /\/\*[\s\S]*?\*\//gu,
+      '',
+    );
+    // Every selector the authored styles give `display: none`, without Svelte's `:global()` wrappers.
+    const hidden = [...styles.matchAll(/([^{}]+)\{([^{}]*)\}/gu)]
+      .filter(([, , body]) => /(^|[;\s])display:\s*none\s*;/u.test(body ?? ''))
+      .flatMap(([, selectors]) => (selectors ?? '').split(','))
+      .map((selector) => selector.replace(/:global\(([^)]*)\)/gu, '$1').trim())
+      .filter(
+        (selector) => selector !== '' && !selector.startsWith('@') && !selector.startsWith('/'),
+      );
+    // The clock is drawn when it and every ancestor up to the composer escape those selectors.
+    const drawn = (element: Element): boolean => {
+      for (let node: Element | null = element; node !== null; node = node.parentElement) {
+        const current: Element = node;
+        const matches = (selector: string): boolean => {
+          try {
+            return current.matches(selector);
+          } catch {
+            return false; // a selector the test DOM cannot parse hides nothing here
+          }
+        };
+        if (hidden.some(matches)) return false;
+      }
+      return true;
+    };
+
+    for (const [name, props, shown] of [
+      ['single row', { allowAttachments: false }, true],
+      ['two row', {}, true],
+      ['compact', { compact: true }, false],
+    ] as const) {
+      const { container, unmount } = render(ChatInput, {
+        id: `state-running-${name.replace(' ', '-')}`,
+        placeholder: 'Message the agent',
+        sending: true,
+        allowFollowUp: true,
+        onstop: () => undefined,
+        ...props,
+      });
+      const running = container.querySelector('[data-chat-running]')!;
+      expect(drawn(running), name).toBe(shown);
+      // The matcher sees the rule that is the reason: a single-row composer draws no left group.
+      if (name === 'single row') {
+        expect(drawn(container.querySelector('.chat-input-footer-left')!)).toBe(false);
+      }
+      // Where it is drawn it stands in the right group, beside Stop.
+      if (shown) expect(running.parentElement?.className).toContain('chat-input-footer-right');
+      unmount();
+    }
+  });
+
+  test('in the narrowest composer the word Running goes from the eye and the clock stays, the word kept for assistive technology (C4, COR-2728)', async () => {
+    const { container } = render(ChatInput, {
+      id: 'state-running-narrow',
+      placeholder: 'Message the agent',
+      sending: true,
+      allowFollowUp: true,
+      onstop: () => undefined,
+    });
+    const running = container.querySelector('[data-chat-running]')!;
+    // The word and the clock are both in the live region's text, whatever the width draws.
+    expect(running.textContent?.replace(/\s+/gu, ' ').trim()).toBe('Running 0:00');
+    expect(running.getAttribute('aria-live')).toBe('polite');
+
+    const source = await Bun.file(new URL('./chat-input.svelte', import.meta.url)).text();
+    const styles = source.replace(/\/\*[\s\S]*?\*\//gu, '');
+    const narrow = /@container \(max-inline-size: 21\.99rem\) \{([\s\S]*?)\n {2}\}\n/u.exec(
+      styles,
+    )?.[1];
+    expect(narrow, 'a container rule for the narrowest composer').toBeDefined();
+    // Only the word is taken out of sight (visually hidden, not removed from the tree); the clock
+    // is untouched, so m:ss is drawn.
+    expect(narrow).toMatch(/\.chat-input-running-label \{[^}]*clip-path: inset\(50%\);/u);
+    expect(narrow).not.toContain('display: none');
+    expect(narrow).not.toContain('.chat-input-running-time');
   });
 
   test('a loading send keeps its accessible label while showing only the spinner', () => {
@@ -171,8 +258,9 @@ describe('the offline drawer (C5)', () => {
 
     const drawer = container.querySelector<HTMLElement>('[data-chat-composer-drawer="offline"]')!;
     expect(drawer.textContent).toContain(
-      "You're offline. Your draft is saved here, and Send comes back when you reconnect.",
+      'Your draft is saved here, and Send comes back when you reconnect.',
     );
+    expect(drawer.textContent).not.toMatch(/offline/i);
     // The drawer sits above the box, outside the text column.
     const form = container.querySelector('form.chat-input')!;
     expect(form.contains(drawer)).toBe(false);

@@ -10,10 +10,10 @@ import { cleanup, fireEvent, render, waitFor, within } from '@testing-library/sv
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { Window } from 'happy-dom';
 
-import { TASK_COPY } from '../../app/copy/tasks.ts';
-import { WORKFLOW_COPY } from '../../app/copy/workflows.ts';
-import { router } from '../../lib/router.svelte.ts';
-import { AUTHORIZATION_SCOPES } from '../../lib/scopes.svelte.ts';
+import { TASK_COPY } from '~/src/application/copy/tasks.ts';
+import { WORKFLOW_COPY } from '~/src/application/copy/workflows.ts';
+import { router } from '~/src/lib/router.svelte.ts';
+import { AUTHORIZATION_SCOPES } from '~/src/lib/scopes.svelte.ts';
 import {
   emptyWorld,
   installWorkflowWorld,
@@ -24,7 +24,7 @@ import {
   workflowFaults,
   type WorkflowStub,
   type World,
-} from '../../lib/workflow-world.test-support.ts';
+} from '~/src/lib/workflow-world.test-support.ts';
 import RouteOutletHarness from './area-harness.test-harness.svelte';
 import ToastAreaHarness from './toast-area-harness.test-harness.svelte';
 
@@ -165,6 +165,21 @@ describe('the Runs tab', () => {
     await waitFor(() => expect(rowIds(root)).toEqual(['waiting-1']));
     expect(segment(view, 'Waiting on you', 1)).not.toBeNull();
     expect(segment(view, 'Running', 0)).not.toBeNull();
+  });
+
+  test('counts a run parked on a signal under its own segment, shown only while one is (row 63o)', async () => {
+    const view = open('/workflows/digest', {
+      runs: [
+        runFixture('parked-1', 'digest', { status: 'suspended', awaitingSignal: 'notes-approved' }),
+      ],
+    });
+    const root = await ready(view.container);
+    await openTab(root, TABS.runs);
+    await waitFor(() => expect(rowIds(root)).toEqual(['parked-1']));
+
+    const runs = testId(root, 'workflow-recent-runs') as HTMLElement;
+    expect(runs.textContent).toContain('notes-approved');
+    expect(segment(view, WORKFLOW_COPY.page.runs.waitingSignalLabel, 1)).not.toBeNull();
   });
 
   test('keeps the empty state in the Runs tab, with a Start run hint and no filters', async () => {

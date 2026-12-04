@@ -7,7 +7,7 @@
 import { cleanup, render } from '@testing-library/svelte';
 import { afterEach, describe, expect, test } from 'bun:test';
 
-import { taskFixture } from '../../../lib/bureau-fixtures.test-support.ts';
+import { taskFixture } from '~/src/lib/bureau-fixtures.test-support.ts';
 import RunAttentionNote from './run-attention-note.svelte';
 import { runAttentionNotes } from './run-attention-note.ts';
 

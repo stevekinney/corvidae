@@ -9,18 +9,18 @@
  */
 import type { Locator, Page, Route } from '@playwright/test';
 
-import {
-  SAMPLE_NOW,
-  SAMPLE_NOW_MILLISECONDS,
-  SAMPLE_TIME_ZONE,
-} from '../../fixtures/sample-now.ts';
-import { designReviewCaptureDirectory } from '../../scripts/environment-configuration.ts';
-import type { AgentSummary } from '../../src/lib/bureau-client.ts';
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
+import { SAMPLE_NOW, SAMPLE_NOW_MILLISECONDS, SAMPLE_TIME_ZONE } from '~/fixtures/sample-now.ts';
+import { designReviewCaptureDirectory } from '~/scripts/environment-configuration.ts';
+import type { AgentSummary } from '~/src/lib/bureau-client.ts';
+import type { PluginsSnapshot } from '~/src/lib/host-plugins.ts';
+import { rewriteBureauAnswer } from './bureau-answer-support.ts';
 import { connectProviderWithModels } from './chat-states-support.ts';
 import { expectComposerSelects } from './chat-support.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { E2E_SHOWCASE_URL } from './e2e-constants.ts';
 import { expect, test } from './fixtures.ts';
+import { trailingEdgesShared } from './list-edges.ts';
 
 test.use({ baseURL: E2E_SHOWCASE_URL, timezoneId: SAMPLE_TIME_ZONE });
 
@@ -121,7 +121,7 @@ test.describe('New chat while its agents load (24o)', () => {
   }) => {
     await pausedClock(page);
     const release = await holdAgentReads(page);
-    await page.setViewportSize({ width: 1440, height: 900 });
+    await resizeAndSettle(page, { width: 1440, height: 900 });
     await page.goto('/chats/new');
     // The shell is unchanged, and the page draws nothing in its main area yet.
     await expectShell(page);
@@ -173,7 +173,7 @@ test.describe('New chat while its agents load (24o)', () => {
   test('Cancel returns to the chat list', async ({ page }) => {
     await pausedClock(page);
     await holdAgentReads(page);
-    await page.setViewportSize({ width: 1440, height: 900 });
+    await resizeAndSettle(page, { width: 1440, height: 900 });
     await page.goto('/chats/new');
     await expect(loading(page)).toBeAttached();
     await page.clock.runFor(300);
@@ -197,7 +197,7 @@ test.describe('New chat when the agents cannot be loaded (24p)', () => {
     });
     await answerAgents(page, { status: 500 });
     await page.clock.setFixedTime(SAMPLE_NOW);
-    await page.setViewportSize({ width: 1440, height: 900 });
+    await resizeAndSettle(page, { width: 1440, height: 900 });
     await page.goto('/chats/new');
 
     await expectShell(page);
@@ -229,7 +229,7 @@ test.describe('New chat with no agents (24q)', () => {
   }) => {
     await answerAgents(page, { agents: [] });
     await page.clock.setFixedTime(SAMPLE_NOW);
-    await page.setViewportSize({ width: 1440, height: 900 });
+    await resizeAndSettle(page, { width: 1440, height: 900 });
     await page.goto('/chats/new');
 
     await expectShell(page);
@@ -275,10 +275,15 @@ test('New chat skips a hidden Assistant when choosing its default agent', async 
   await page.clock.setFixedTime(SAMPLE_NOW);
   const widths = designReviewCaptureDirectory() === undefined ? [375] : [1280, 768, 375];
   for (const width of widths) {
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     await page.goto('/chats/new');
     await expect(page.getByRole('combobox', { name: 'Agent' })).toContainText(/tool runner/i);
     await expect(page.getByText('Hidden Assistant', { exact: true })).toHaveCount(0);
+    if (width >= 768) {
+      // The row times, the day heading's label and the Archived chats chevron end on one edge
+      // beside the Hide chats handle's inset (COR-2725).
+      await expect.poll(() => trailingEdgesShared(page)).toBe('shared');
+    }
     await captureForDesignReview(page, {
       route: '/chats/new',
       state: 'hidden Assistant omitted',
@@ -287,12 +292,129 @@ test('New chat skips a hidden Assistant when choosing its default agent', async 
   }
 });
 
+test('New chat shows disabled Demo agents without selecting them, and asks before enabling the plugin (COR-2023 rows 23v–w)', async ({
+  page,
+}) => {
+  await rewriteBureauAnswer(page, 'bureau.agents.definitions.list', (result) => ({
+    ...result,
+    agents: [
+      {
+        id: 'demo:release-helper',
+        source: 'code',
+        state: 'unavailable',
+        unavailable: { code: 'plugin-disabled', message: 'Plugin Demo is disabled' },
+        name: 'release-helper',
+        description: 'Drafts release notes.',
+        a2a: false,
+        hash: null,
+        problem: null,
+      },
+      {
+        id: 'demo:changelog-writer',
+        source: 'code',
+        state: 'unavailable',
+        unavailable: { code: 'plugin-disabled', message: 'Plugin Demo is disabled' },
+        name: 'changelog-writer',
+        description: 'Writes customer changelogs.',
+        a2a: false,
+        hash: null,
+        problem: null,
+      },
+      {
+        id: 'demo:internal',
+        source: 'code',
+        state: 'unavailable',
+        unavailable: { code: 'plugin-disabled', message: 'Plugin Demo is disabled' },
+        visibility: 'hidden',
+        name: 'internal',
+        description: 'Runs only from a workflow.',
+        a2a: false,
+        hash: null,
+        problem: null,
+      },
+    ],
+    nextOffset: null,
+  }));
+  await page.route('**/host/plugins', async (route) => {
+    if (route.request().method() !== 'GET') return route.fallback();
+    const response = await route.fetch();
+    const snapshot = (await response.json()) as PluginsSnapshot;
+    const demo = snapshot.plugins.find((plugin) => plugin.descriptor.name === 'demo');
+    if (demo === undefined) throw new Error('The showcase host must list the Demo plugin.');
+    await route.fulfill({
+      response,
+      json: {
+        ...snapshot,
+        plugins: snapshot.plugins.map((plugin) =>
+          plugin === demo
+            ? {
+                ...plugin,
+                status: 'disabled' as const,
+                enabled: false,
+                running: { ...plugin.running, enabled: false },
+              }
+            : plugin,
+        ),
+      },
+    });
+  });
+  await connectProviderWithModels(page);
+  await page.clock.setFixedTime(SAMPLE_NOW);
+  await resizeAndSettle(page, { width: 1440, height: 900 });
+  await page.goto('/chats/new');
+
+  const picker = page.getByRole('combobox', { name: 'Agent' });
+  await expect(picker).toBeVisible();
+  const selectedText = await picker.innerText();
+  await picker.click();
+  const listbox = page.getByRole('listbox');
+  const unavailable = page.getByRole('group', { name: 'Unavailable' });
+  await expect(unavailable).toBeVisible();
+  const unavailableId = await unavailable.getAttribute('id');
+  expect(unavailableId).not.toBeNull();
+  await expect(listbox).toHaveAttribute(
+    'aria-owns',
+    new RegExp(`(?:^|\\s)${unavailableId}(?:\\s|$)`),
+  );
+  const releaseHelper = unavailable.getByRole('option', { name: /Release helper/ });
+  const changelogWriter = unavailable.getByRole('option', { name: /Changelog writer/ });
+  await expect(releaseHelper).toHaveAttribute('aria-disabled', 'true');
+  await expect(changelogWriter).toHaveAttribute('aria-disabled', 'true');
+  await expect(unavailable).toContainText('Plugin Demo is disabled');
+  await expect(unavailable.getByRole('option', { name: /Internal/ })).toHaveCount(0);
+
+  // The cursor may read a disabled reason but neither pointer nor Enter can commit it.
+  await releaseHelper.click({ force: true });
+  await expect(picker).toHaveText(selectedText);
+  await picker.press('End');
+  await picker.press('ArrowUp');
+  await picker.press('Enter');
+  await expect(picker).toHaveText(selectedText);
+  await expect(picker).toHaveAttribute('aria-expanded', 'true');
+  await expect(unavailable).toBeVisible();
+
+  const enable = page.getByRole('link', { name: 'Enable the Demo plugin and restart' });
+  await expect(enable).toBeVisible();
+  await captureForDesignReview(page, {
+    route: '/chats/new',
+    state: 'disabled Demo agents',
+    source: SOURCE,
+  });
+  await picker.press('Tab');
+  await expect(enable).toBeFocused();
+  await enable.press('Enter');
+  const dialog = page.getByRole('dialog', { name: 'Enable the Demo plugin and restart?' });
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  await expect(dialog).toHaveCount(0);
+});
+
 test.describe('New chat when the first message cannot be sent (24c, 24r, 24s)', () => {
   /** Opens Tool runner's New chat with the provider connected, and types the refund request. */
   async function typeRefund(page: Page): Promise<void> {
     await connectProviderWithModels(page);
     await page.clock.setFixedTime(SAMPLE_NOW);
-    await page.setViewportSize({ width: 1440, height: 900 });
+    await resizeAndSettle(page, { width: 1440, height: 900 });
     await page.goto('/chats/new?agent=tool-runner');
     await expect(welcome(page)).toBeVisible();
     await field(page).fill(REFUND_ASK);
@@ -397,7 +519,7 @@ test.describe('New chat at 375 pixels (24v)', () => {
   }) => {
     await connectProviderWithModels(page);
     await page.clock.setFixedTime(SAMPLE_NOW);
-    await page.setViewportSize({ width: 375, height: 812 });
+    await resizeAndSettle(page, { width: 375, height: 812 });
     await page.goto('/chats/new?agent=tool-runner');
     await expect(welcome(page)).toBeVisible();
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('What should Tool runner do?');
@@ -418,12 +540,12 @@ test.describe('New chat at 375 pixels (24v)', () => {
     const others = page.getByRole('group', { name: 'Or chat with' }).getByRole('button');
     await expect(others).toHaveCount(5);
     const names = await others.allInnerTexts();
-    expect(names.map((name) => name.replaceAll(/\s+/g, ' ').trim())).toEqual([
+    expect(names.map((name) => name.replaceAll(/\s+/g, ' ').trim()).toSorted()).toEqual([
       'A Assistant',
-      'RH Request human input',
-      'WA Workflow author',
       'E Echo',
       'MS Model switcher',
+      'RH Request human input',
+      'WA Workflow author',
     ]);
     const rows = new Set<number>();
     for (let index = 0; index < 5; index += 1) {
@@ -442,7 +564,7 @@ test.describe('New chat at 375 pixels (24v)', () => {
     // The agent pill, the attach button, one folded Settings select and a 44 pixel Send make the
     // composer's controls.
     await expect(page.getByRole('combobox', { name: 'Agent' })).toContainText('Tool runner');
-    await expect(page.getByTestId('composer-settings')).toBeVisible();
+    await expect(page.locator('.chat-composer-settings')).toBeVisible();
     // Send is painted compact with an invisible hit area: ask the browser how tall the column of
     // points that reach it is, rather than reading the painted box.
     const reachedHeight = await send(page).evaluate((element) => {

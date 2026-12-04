@@ -3,8 +3,8 @@
  * process (its pid and the start time `ps` reports), the owner records and reclaim guards that
  * lock directories carry, and the owned process lease and process group built on them.
  *
- * Scheduling policy (the host lock's queue, test slots, memory admission, Turborepo defaults) is
- * not here; it stays in the repository's root `scripts/`, which consume this library.
+ * Locking policy (the directory lock's waiting queue) is not here; it stays in the repository's
+ * root `scripts/`, which consume this library.
  *
  * @module
  */

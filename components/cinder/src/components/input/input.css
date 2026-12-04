@@ -114,6 +114,13 @@
     border-radius: var(--cinder-radius-lg);
   }
 
+  /* An opt-in for dense settings only: this remains a 3:1 boundary against the raised control
+     and the immediately surrounding surface, but lets an outlined row field recede below the page's
+     ordinary outlined controls. State selectors below deliberately replace it. */
+  .cinder-input[data-cinder-quiet-border] {
+    border-color: var(--cinder-border-control-quiet);
+  }
+
   /* The comfortable density's filled field is 48px, the `lg` step, at the default `md` size.
      A `sm` field keeps its own height, and `lg` is already 48px. */
   .cinder-input:where([data-density='comfortable'] *):not(
@@ -143,14 +150,34 @@
   }
 
   .cinder-input[data-cinder-native-date] {
+    --_cinder-input-picker-width: max(var(--cinder-space-10), var(--_cinder-input-height));
+    position: relative;
     cursor: pointer;
   }
 
-  /* The browser still owns the native calendar. We hide the inconsistent WebKit
-   indicator while keeping its hit area inside the input, aligned under the
-   design-system calendar glyph. */
+  /* Keep the browser's picker target under the visible Cinder glyph. The
+   date segments end before this area, including at the larger touch height. */
   .cinder-input[data-cinder-native-date]::-webkit-calendar-picker-indicator {
+    position: absolute;
+    inset-block: 0;
+    inline-size: var(--_cinder-input-picker-width);
+    block-size: auto;
+    padding: 0;
+    margin: 0;
     opacity: 0;
+    cursor: pointer;
+  }
+  .cinder-input[data-cinder-native-date]:where(
+      :not([dir='rtl'], [dir='rtl'] *),
+      [dir='rtl'] [dir='ltr'],
+      [dir='rtl'] [dir='ltr'] *
+    )::-webkit-calendar-picker-indicator {
+    right: 0;
+  }
+  .cinder-input[data-cinder-native-date]:where(
+      :is([dir='rtl'], [dir='rtl'] *):not([dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *)
+    )::-webkit-calendar-picker-indicator {
+    left: 0;
   }
 
   /* Focus ring — same pattern as Button so the system is visually consistent. */
@@ -410,6 +437,10 @@
       box-shadow var(--cinder-duration-fast) var(--cinder-ease-standard);
   }
 
+  .cinder-input-group--quiet-border {
+    border-color: var(--cinder-border-control-quiet);
+  }
+
   /* Inner input: strip its own chrome, inherit the group's. `border-style`
      rather than the `border` shorthand: the shorthand would reset the input's
      computed border-color to `currentcolor`, and because the input is the
@@ -438,6 +469,15 @@
     clip-path: inset(0);
   }
 
+  @media (pointer: coarse) {
+    .cinder-input-group > .cinder-input {
+      /* Reach across the group's two block borders without changing its flex
+         layout or moving the chrome that the group paints. */
+      min-height: var(--_cinder-input-height);
+      margin-block: -1px;
+    }
+  }
+
   /* When an addon is present on a given side, the input trims its padding on
    that side; the addon container owns the visual inset. */
   .cinder-input-group--leading > .cinder-input {
@@ -448,7 +488,7 @@
   }
 
   .cinder-input-group--native-date > .cinder-input {
-    padding-inline-end: var(--cinder-space-10);
+    padding-inline-end: var(--_cinder-input-picker-width);
   }
 
   .cinder-input-group > .cinder-input:focus-visible {
@@ -572,10 +612,23 @@
   .cinder-input-group__date-icon {
     position: absolute;
     inset-block: 0;
-    inset-inline-end: var(--cinder-space-3);
     display: inline-flex;
     align-items: center;
     padding-inline: 0;
     pointer-events: none;
+  }
+
+  .cinder-input-group__date-icon:where(
+    :not([dir='rtl'], [dir='rtl'] *),
+    [dir='rtl'] [dir='ltr'],
+    [dir='rtl'] [dir='ltr'] *
+  ) {
+    right: var(--cinder-space-3);
+  }
+
+  .cinder-input-group__date-icon:where(
+    :is([dir='rtl'], [dir='rtl'] *):not([dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *)
+  ) {
+    left: var(--cinder-space-3);
   }
 }

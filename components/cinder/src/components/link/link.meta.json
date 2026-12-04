@@ -1,12 +1,18 @@
 {
-  "$schema": "../../../../../internal/component-tooling/src/schemas/component-meta.schema.json",
+  "$schema": "../../../../../packages/component-tooling/src/schemas/component-meta.schema.json",
   "category": "typography",
   "status": "beta",
   "purpose": "Inline text link with consistent focus ring and underline behavior.",
   "tags": ["typography", "link"],
-  "useWhen": ["Embedding a navigable link inside body text or prose content."],
+  "useWhen": [
+    "Embedding a navigable link inside body text or prose content.",
+    "Using touchTarget instead of padding a link that stands alone on one line in a table cell or description value.",
+    "Linking to the rest of a section with a more label that can include inline elements such as code."
+  ],
   "avoidWhen": [
-    { "reason": "Navigating between pages in a sidebar or nav bar — use NavigationItem." }
+    { "reason": "Navigating between pages in a sidebar or nav bar — use NavigationItem." },
+    { "reason": "Leave touchTarget off for links that can wrap in prose." },
+    { "reason": "Use Button variant=\"link\" for an action." }
   ],
   "related": ["navigation-item", "button", "breadcrumbs"]
 }

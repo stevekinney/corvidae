@@ -1,8 +1,9 @@
 /// <reference lib="dom" />
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { createRawSnippet, flushSync, tick } from 'svelte';
+import { expectSharedGroupLabelTypography } from '../../test/group-label-typography.test-support';
 
-import { requiredInstance, setupHappyDom } from '@lostgradient/testing';
+import { requiredInstance, setupHappyDom, stubPrototypeMethod } from '@lostgradient/testing';
 import { resetEscapeStack, resetScrollLock } from '../../_internal/overlay.ts';
 
 setupHappyDom();
@@ -259,11 +260,8 @@ describe('CommandPalette — backdrop click', () => {
       },
     });
     const dialog = requiredInstance(container.querySelector('dialog'), HTMLDialogElement);
-    // Simulate a click where target === dialog (backdrop area).
-    const event = new MouseEvent('click', { bubbles: true });
-    Object.defineProperty(event, 'target', { value: dialog });
-    dialog.dispatchEvent(event);
-    await tick();
+    await fireEvent.pointerDown(dialog);
+    await fireEvent.click(dialog);
     expect(openValue).toBe(false);
   });
 
@@ -480,6 +478,23 @@ describe('CommandPalette — keyboard routing with registered items', () => {
     expectActiveOption(container, 'Gamma');
   });
 
+  test('a new query moves a chosen highlight back to the first matching item', async () => {
+    const { container } = render(CommandPaletteFixture, {
+      props: { filters: true },
+    });
+    await settleCommandPalette();
+    const input = getInput(container);
+
+    await fireEvent.keyDown(input, { key: 'ArrowDown' });
+    await tick();
+    expectActiveOption(container, 'Gamma');
+
+    // Gamma still matches "a"; the highlight must not stay with it.
+    await fireEvent.input(input, { target: { value: 'a' } });
+    await settleCommandPalette();
+    expectActiveOption(container, 'Alpha');
+  });
+
   test('Home and End use the registered enabled item boundaries', async () => {
     const { container } = render(CommandPaletteFixture);
     await settleCommandPalette();
@@ -512,11 +527,14 @@ describe('CommandPalette — keyboard routing with registered items', () => {
   });
 
   test('active registered item is scrolled into view for keyboard navigation', async () => {
-    const originalScrollIntoView = Element.prototype.scrollIntoView;
     const calls: unknown[] = [];
-    Element.prototype.scrollIntoView = function (options?: ScrollIntoViewOptions | boolean) {
-      calls.push({ element: this, options });
-    };
+    const restoreScrollIntoView = stubPrototypeMethod(
+      Element.prototype,
+      'scrollIntoView',
+      function (this: Element, options?: ScrollIntoViewOptions | boolean) {
+        calls.push({ element: this, options });
+      },
+    );
 
     try {
       const { container } = render(CommandPaletteFixture);
@@ -533,7 +551,7 @@ describe('CommandPalette — keyboard routing with registered items', () => {
         'true',
       );
     } finally {
-      Element.prototype.scrollIntoView = originalScrollIntoView;
+      restoreScrollIntoView();
     }
   });
 });
@@ -1103,4 +1121,19 @@ describe('CommandPalette — consumer-owned filtering', () => {
     expect(options).toHaveLength(1);
     expect(options[0]?.textContent?.trim()).toBe('Open settings');
   });
+});
+
+test('the grouped palette example uses the shared label for each named group', async () => {
+  const { default: GroupedExample } =
+    await import('../../../../../applications/playground/src/examples/command-palette/grouped.example.svelte');
+  const { getByRole } = render(GroupedExample);
+  await fireEvent.click(getByRole('button', { name: 'Open palette' }));
+  const groups = getByRole('listbox').querySelectorAll('[role="group"]');
+  expect(groups).toHaveLength(2);
+  for (const group of groups) {
+    const heading = document.getElementById(group.getAttribute('aria-labelledby') ?? '');
+    expect(heading?.matches('.cinder-command-group__label.cinder-group-label')).toBe(true);
+  }
+  const css = await Bun.file(new URL('./command-palette.css', import.meta.url)).text();
+  expectSharedGroupLabelTypography(css, 'cinder-command-group__label');
 });

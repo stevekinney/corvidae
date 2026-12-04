@@ -5,13 +5,15 @@
  * turn after the failed attempt, which stays on record with its status line (row 20b), while the
  * interrupted tool goes back through its approval (row 20c).
  */
+import { quietFor } from '@lostgradient/testing/wait-until';
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/svelte';
 import { afterEach, describe, expect, test } from 'bun:test';
 
-import { router } from '../../lib/router.svelte.ts';
+import { bureau, CONTEXT, landAt } from '~/src/lib/route-component.test-support.ts';
+import { router } from '~/src/lib/router.svelte.ts';
+import ChatToasts from '~/src/lib/toast-page.test-harness.svelte';
 import ChatConversation from './chat-conversation.svelte';
-import ChatToasts from './chat-toasts.test-harness.svelte';
-import { bureau, CONTEXT, landAt } from './pages.test-support.ts';
+import SessionSwitch from './chat-session-switch.test-harness.svelte';
 
 let restore: (() => void) | undefined;
 afterEach(() => {
@@ -111,6 +113,8 @@ const REFUND_THEN_LOOKUP_THREAD: Served['thread'] = [
 type Served = {
   calls: { method: string; params: Record<string, unknown> }[];
   readonly started: string[];
+  /** Answers the held setting change as refused; set once the change is asked for. */
+  releaseSteer?: () => void;
   thread: {
     id: string;
     role: string;
@@ -129,7 +133,7 @@ function open(
   tier: 'read-only' | 'dangerous',
   options: {
     readonly permissionMode?: string;
-    readonly steer?: 'accepted' | 'rejected';
+    readonly steer?: 'accepted' | 'rejected' | 'held';
     readonly served?: Partial<Served>;
     readonly thread?: Served['thread'];
     readonly lookup?: boolean;
@@ -169,9 +173,14 @@ function open(
       'bureau.agents.catalog': () => catalog(tier, options.lookup === true),
       'bureau.contexts.forgetgrants': () => ({ forgotten: ['default:issue-refund@1.0.0'] }),
       'bureau.contexts.steer': () =>
-        options.steer === 'rejected'
-          ? { outcome: 'rejected', failure: { reason: 'policy-denied' } }
-          : { outcome: 'accepted' },
+        options.steer === 'held'
+          ? new Promise((resolve) => {
+              served.releaseSteer = () =>
+                resolve({ outcome: 'rejected', failure: { reason: 'policy-denied' } });
+            })
+          : options.steer === 'rejected'
+            ? { outcome: 'rejected', failure: { reason: 'policy-denied' } }
+            : { outcome: 'accepted' },
     },
     (url, init) => {
       if (url.endsWith('/messages')) {
@@ -209,7 +218,16 @@ function open(
   landAt('/chats/session-1');
   return {
     served,
-    view: mount({ sessionId: 'session-1', title: 'Refund', agentName: 'assistant' }),
+    view:
+      options.steer === 'held'
+        ? render(SessionSwitch, {
+            props: {
+              page: ChatConversation,
+              sessionId: 'session-1',
+              pageProps: { title: 'Refund', agentName: 'assistant' },
+            },
+          } as never)
+        : mount({ sessionId: 'session-1', title: 'Refund', agentName: 'assistant' }),
   };
 }
 
@@ -238,7 +256,7 @@ describe('a chat whose run failed on a call', () => {
     expect(line.textContent?.toLowerCase()).not.toContain('nothing was changed');
     await waitFor(() =>
       expect(
-        container.querySelector('.cinder-tool-call-rail__item[data-cinder-status="interrupted"]')
+        container.querySelector('.chat-tool-call-item[data-cinder-tool-call-status="interrupted"]')
           ?.textContent,
       ).toContain('Interrupted, may have run'),
     );
@@ -250,17 +268,18 @@ describe('a chat whose run failed on a call', () => {
 
     const link = await findByRole('link', { name: 'Why it failed' });
     expect(link.getAttribute('href')).toBe('/runs/task-1#failure-explanation');
-    // On the status line of the run that failed, beside its Retry.
-    expect(link.closest('.chat-note')?.textContent).toContain(
-      'The reply stopped while Issue refund was running',
-    );
-    expect(link.closest('.chat-note')?.querySelector('button')?.textContent).toContain('Retry');
-    // The link and Retry are one group with a Cinder space between them, never touching.
-    const retryButton = link.closest('.chat-note')?.querySelector('button');
-    const group = link.closest('.cinder-stack');
+    // On the failed turn's one alert (R5, COR-2725: a turn of only tool calls has no stop line of
+    // its own any more), beside its Retry.
+    const alert = link.closest('.chat-turn-outcome');
+    expect(alert?.getAttribute('data-kind')).toBe('failed');
+    expect(alert?.textContent).toContain('The reply stopped while Issue refund was running');
+    expect(alert?.querySelector('button')?.textContent).toContain('Retry');
+    expect(container.querySelector('.chat-note')).toBeNull();
+    // The link and Retry are one group, never touching.
+    const retryButton = alert?.querySelector('button');
+    const group = link.closest('.chat-turn-actions');
     expect(group).not.toBeNull();
     expect(group?.contains(retryButton ?? null)).toBe(true);
-    expect(group?.getAttribute('style') ?? '').toContain('var(--cinder-space-3)');
 
     // Clicked, it navigates inside the app, to the section's fragment: the Run page scrolls to it.
     await fireEvent.click(link);
@@ -285,7 +304,7 @@ describe('a chat whose run failed on a call', () => {
     expect(line.textContent).toContain('Issue refund didn’t finish and nothing was changed.');
     await waitFor(() =>
       expect(
-        container.querySelector('.cinder-tool-call-rail__item[data-cinder-status="interrupted"]')
+        container.querySelector('.chat-tool-call-item[data-cinder-tool-call-status="interrupted"]')
           ?.textContent,
       ).toContain('Interrupted, didn’t finish'),
     );
@@ -311,7 +330,7 @@ describe('a chat whose run failed on a call', () => {
     const line = await findByText(/The reply stopped while Issue refund was running/);
     expect(line.textContent).toContain('Issue refund may have run.');
     expect(
-      container.querySelectorAll('.cinder-tool-call-rail__item[data-cinder-status="interrupted"]')
+      container.querySelectorAll('.chat-tool-call-item[data-cinder-tool-call-status="interrupted"]')
         .length,
     ).toBe(1);
     const labels = [...container.querySelectorAll('button')].map((button) =>
@@ -374,6 +393,19 @@ describe('a chat whose run failed on a call', () => {
 
     await findByText('This chat cannot use that mode.');
     expect(served.calls.some((call) => call.method === 'bureau.contexts.forgetgrants')).toBe(false);
+    expect(served.started).toEqual([]);
+  });
+
+  test('a refusal of that setting that arrives after the person moved to another chat says nothing there (COR-2725)', async () => {
+    const { served, view } = open('dangerous', { permissionMode: 'allow-all', steer: 'held' });
+
+    await fireEvent.click(await view.findByRole('button', { name: 'Retry' }));
+    await waitFor(() => expect(served.releaseSteer).toBeDefined());
+    await view.rerender({ sessionId: 'session-2' } as never);
+    served.releaseSteer?.();
+    await quietFor(50);
+
+    expect(document.body.textContent).not.toContain('This chat cannot use that mode.');
     expect(served.started).toEqual([]);
   });
 });

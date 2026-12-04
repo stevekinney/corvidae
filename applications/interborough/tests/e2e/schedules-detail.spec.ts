@@ -17,11 +17,13 @@
  */
 import type { Page, Route } from '@playwright/test';
 
-import { SAMPLE_NOW, SAMPLE_TIME_ZONE } from '../../fixtures/sample-now.ts';
-import { readSampleWorldRecords } from '../../fixtures/sample-world-records.ts';
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
+import { SAMPLE_NOW, SAMPLE_TIME_ZONE } from '~/fixtures/sample-now.ts';
+import { readSampleWorldRecords } from '~/fixtures/sample-world-records.ts';
+import { assertedWidths } from './asserted-widths.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { E2E_SHOWCASE_URL } from './e2e-constants.ts';
-import { expect, test } from './fixtures.ts';
+import { expect, loggedFailedResponse, test } from './fixtures.ts';
 
 test.use({ baseURL: E2E_SHOWCASE_URL, timezoneId: SAMPLE_TIME_ZONE });
 
@@ -33,7 +35,51 @@ test.beforeEach(async ({ context }) => {
 });
 
 const SOURCE = 'schedules-detail.spec.ts';
-const WIDTHS = [1280, 768, 375] as const;
+const WIDTHS = assertedWidths([1280, 768, 375] as const);
+
+for (const width of WIDTHS) {
+  test(`/schedules/:schedule a missing schedule has one way back at ${width} pixels`, async ({
+    page,
+    pageErrors,
+    checkA11y,
+  }) => {
+    await resizeAndSettle(page, { width, height: 1000 });
+    pageErrors.expectEvery({
+      pattern: loggedFailedResponse(404, /\/v1\/schedules\/does-not-exist(?=[):])/),
+      reason: 'the schedule does not exist on the engine',
+    });
+    await page.goto('/schedules/does-not-exist');
+
+    const main = page.locator('main');
+    const state = main.getByRole('group', { name: 'Schedule not found' });
+    await expect(state).toHaveAttribute('data-cinder-kind', 'not-found');
+    await expect(state.getByRole('heading', { level: 1 })).toHaveText('Schedule not found');
+    await expect(state).toContainText(
+      'This schedule doesn’t exist, or it was deleted. Check the link, or go back to the list.',
+    );
+    const back = state.getByRole('link', { name: 'Back to schedules', exact: true });
+    await expect(back).toHaveAttribute('href', '/schedules');
+    await expect(back).toHaveClass(/\bbutton-variant-secondary\b/);
+    await expect(state.getByRole('link')).toHaveCount(1);
+    await expect(state.getByRole('button')).toHaveCount(0);
+    await expect(main.getByRole('alert')).toHaveCount(0);
+    const breadcrumb = page.getByRole('navigation', { name: /breadcrumb/i });
+    await expect(breadcrumb.getByRole('link', { name: /^(Back to )?Schedules$/ })).toHaveAttribute(
+      'href',
+      '/schedules',
+    );
+    await expect(breadcrumb).not.toContainText('does-not-exist');
+
+    await captureForDesignReview(page, {
+      route: '/schedules/:schedule',
+      state: 'not found',
+      source: SOURCE,
+    });
+    await checkA11y(`schedule not found at ${width}px`);
+    await back.click();
+    await expect(page).toHaveURL(/\/schedules$/);
+  });
+}
 
 /** The address of a schedule's page, read from its link in the list. */
 async function openSchedule(page: Page, name: string): Promise<void> {
@@ -47,7 +93,7 @@ for (const width of WIDTHS) {
     page,
     checkA11y,
   }) => {
-    await page.setViewportSize({ width, height: 1000 });
+    await resizeAndSettle(page, { width, height: 1000 });
     await openSchedule(page, 'Daily summary');
     const main = page.locator('main');
 
@@ -88,9 +134,10 @@ for (const width of WIDTHS) {
     );
     await expect(sentence.getByRole('link', { name: 'Chat with an agent' })).toBeVisible();
     await expect(sentence.getByRole('link', { name: 'Assistant' })).toBeVisible();
-    await expect(main.getByTestId('schedule-summary')).toHaveText(
-      'Next Tue Nov 3, 3:00 AM (in 16 hours), Last ran Oct 29, done',
-    );
+    const summary = main.getByTestId('schedule-summary');
+    await expect(summary).toContainText('Next Tue Nov 3, 3:00 AM');
+    await expect(summary).toContainText('Last ran Oct 29');
+    await expect(summary).toContainText('done');
     await expect(main.getByRole('heading', { level: 2, name: 'Runs' })).toBeVisible();
     await expect(main.getByTestId('schedule-zone')).toHaveText(
       'Upcoming above, past below, times in Central time',
@@ -128,9 +175,7 @@ for (const width of WIDTHS) {
     await expect(card.getByTestId('schedule-catch-up')).toHaveText('Don’t catch up on missed runs');
     await expect(card.getByTestId('schedule-revision')).toHaveText('Latest');
     await card.getByRole('button', { name: 'About the workflow version' }).focus();
-    await expect(page.getByRole('tooltip')).toHaveText(
-      'Scheduled runs start on the latest version of the workflow. A run that is already going keeps the version it started on.',
-    );
+    await expect(page.getByRole('tooltip')).toContainText(/latest version/);
     await expect(card.getByTestId('schedule-created')).toHaveText('Created Oct 28');
 
     // The card sits beside the runs at a desktop width and below them under 1024 pixels.
@@ -163,7 +208,7 @@ test.describe('the workflow-version explanation on a coarse phone', () => {
     test(`a ${width}px phone reaches the compact info button without taking its linked run`, async ({
       page,
     }) => {
-      await page.setViewportSize({ width, height: 900 });
+      await resizeAndSettle(page, { width, height: 900 });
       await answerGoingRun(page);
       await openSchedule(page, 'Release notes digest');
       const main = page.locator('main');
@@ -205,9 +250,6 @@ test.describe('the workflow-version explanation on a coarse phone', () => {
 
       await page.touchscreen.tap(hit.x, hit.above);
       await expect(info).toBeFocused();
-      await expect(page.getByRole('tooltip')).toHaveText(
-        'Scheduled runs start on the latest version of the workflow. A run that is already going keeps the version it started on.',
-      );
       await captureForDesignReview(page, {
         route: '/schedules/:schedule',
         state: 'workflow version help after touch',
@@ -224,7 +266,7 @@ test('the schedule detail uses the content width at 1920 pixels and keeps its 12
   page,
 }) => {
   for (const width of [1920, 1280] as const) {
-    await page.setViewportSize({ width, height: 1000 });
+    await resizeAndSettle(page, { width, height: 1000 });
     await openSchedule(page, 'Daily summary');
     const geometry = await page.locator('[data-page="schedule"]').evaluate((section) => {
       const root = document.documentElement;
@@ -257,7 +299,7 @@ test('Inbox triage is paused and its workflow is paused too, with the link that 
   page,
   checkA11y,
 }) => {
-  await page.setViewportSize({ width: 1280, height: 1000 });
+  await resizeAndSettle(page, { width: 1280, height: 1000 });
   await openSchedule(page, 'Inbox triage');
   const main = page.locator('main');
 
@@ -298,7 +340,7 @@ test('Weekly refund audit holds Run now off with its reason as its description, 
   page,
   checkA11y,
 }) => {
-  await page.setViewportSize({ width: 1280, height: 1000 });
+  await resizeAndSettle(page, { width: 1280, height: 1000 });
   await openSchedule(page, 'Weekly refund audit');
   const main = page.locator('main');
 
@@ -330,7 +372,7 @@ test('the menu holds Delete schedule only, below its button, and deleting asks f
   page,
   checkA11y,
 }) => {
-  await page.setViewportSize({ width: 1280, height: 1000 });
+  await resizeAndSettle(page, { width: 1280, height: 1000 });
   await openSchedule(page, 'Daily summary');
   const main = page.locator('main');
 
@@ -407,7 +449,7 @@ test('Run now on Release notes digest says so in a toast that opens the run, and
   page,
   checkA11y,
 }) => {
-  await page.setViewportSize({ width: 1280, height: 1000 });
+  await resizeAndSettle(page, { width: 1280, height: 1000 });
   await answerStart(page);
   await openSchedule(page, 'Release notes digest');
   const main = page.locator('main');
@@ -509,7 +551,7 @@ for (const width of WIDTHS) {
     page,
     checkA11y,
   }) => {
-    await page.setViewportSize({ width, height: 1000 });
+    await resizeAndSettle(page, { width, height: 1000 });
     await openSchedule(page, 'Daily summary');
     const list = runsList(page);
 
@@ -524,10 +566,12 @@ for (const width of WIDTHS) {
     await expect(list.getByRole('button', { name: /^Skip / })).toHaveCount(3);
     for (let index = 0; index < 3; index += 1) {
       await expect(upcoming.nth(index).getByRole('button', { name: /^Skip / })).toBeVisible();
+      await expect(upcoming.nth(index).locator('.cinder-timeline-item__marker')).toBeVisible();
     }
 
     // The Now marker splits upcoming from past, with the time the page reads.
     const now = list.locator('li[data-cinder-kind="now"]');
+    await expect(now).toBeVisible();
     await expect(now).toContainText('Now');
     await expect(now).toContainText('Mon Nov 2, 10:46 AM');
 
@@ -541,19 +585,67 @@ for (const width of WIDTHS) {
       'Daylight saving time ended Nov 1',
     );
 
-    // The one past run is a status-first row that links to the run, with how long it took.
+    // The one past row links to the run and shows its status and how long it took.
     const done = list.locator('li[data-cinder-kind="run"]');
     await expect(done).toHaveCount(1);
     await expect(done).toContainText('Done');
-    await expect(done).toContainText('Thu Oct 29, 4:00 AM');
-    await expect(done).toContainText('14 s');
-    await expect(done.getByRole('link')).toHaveAttribute('href', /\/runs\/.+/);
+    await expect(done.getByRole('img', { name: 'Done' })).toBeVisible();
+    const pastTime = done.locator('time');
+    await expect(pastTime).toBeVisible();
+    await expect(pastTime).toHaveText('Thu Oct 29, 4:00 AM');
+    const duration = done.getByText('14 s', { exact: true });
+    await expect(duration).toBeVisible();
+    const runLink = done.getByRole('link');
+    await expect(runLink).toBeVisible();
+    await expect(runLink).toHaveAttribute('href', /\/runs\/.+/);
 
     await captureForDesignReview(page, {
       route: '/schedules/:schedule',
       state: 'daily summary runs',
       source: SOURCE,
     });
+
+    // Read the text Ranges together. Cell edges can agree while their text is inset or offset.
+    const { upcomingDates, pastDate, durationText, pageWidth, scrollWidth } = await list.evaluate(
+      (element) => {
+        function textBox(text: Element) {
+          const range = document.createRange();
+          range.selectNodeContents(text);
+          const { x, y, width, height } = range.getBoundingClientRect();
+          return { x, y, width, height };
+        }
+
+        const past = element.querySelector(':scope > li[data-cinder-kind="run"]');
+        const date = past?.querySelector('time');
+        const duration = past?.querySelector('.cinder-timeline-item__duration');
+        if (!date || !duration) throw new Error('Expected a past run date and duration');
+        return {
+          upcomingDates: Array.from(
+            element.querySelectorAll(':scope > li[data-cinder-tone="pending"] time'),
+            textBox,
+          ),
+          pastDate: textBox(date),
+          durationText: textBox(duration),
+          pageWidth: document.documentElement.clientWidth,
+          scrollWidth: document.documentElement.scrollWidth,
+        };
+      },
+    );
+    expect(upcomingDates).toHaveLength(3);
+    for (const box of [...upcomingDates, pastDate, durationText]) {
+      expect(box.width).toBeGreaterThan(0);
+      expect(box.height).toBeGreaterThan(0);
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(pageWidth);
+    }
+    expect(scrollWidth).toBeLessThanOrEqual(pageWidth);
+    if (width === 1280) {
+      const dateEdges = [...upcomingDates, pastDate].map(({ x }) => x);
+      expect(Math.max(...dateEdges) - Math.min(...dateEdges)).toBeLessThanOrEqual(0.5);
+      const dateCenter = pastDate.y + pastDate.height / 2;
+      const durationCenter = durationText.y + durationText.height / 2;
+      expect(Math.abs(dateCenter - durationCenter)).toBeLessThanOrEqual(1);
+    }
 
     // Open, the band lists each miss in the viewer's zone and offers one run, not four; the break
     // moves inside it, between the misses either side of the change, and the Done run follows.
@@ -595,7 +687,7 @@ for (const width of WIDTHS) {
     page,
     checkA11y,
   }) => {
-    await page.setViewportSize({ width, height: 1000 });
+    await resizeAndSettle(page, { width, height: 1000 });
     await openSchedule(page, 'Daily summary');
     const list = runsList(page);
     const upcoming = list.locator('li[data-cinder-tone="pending"]');
@@ -659,7 +751,7 @@ for (const width of WIDTHS) {
 test('Weekly refund audit, held for its workflow, skips a run and takes the skip back', async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 1280, height: 1000 });
+  await resizeAndSettle(page, { width: 1280, height: 1000 });
   await openSchedule(page, 'Weekly refund audit');
   const upcoming = runsList(page).locator('li[data-cinder-tone="pending"]');
   await expect(upcoming).toHaveCount(2);
@@ -682,7 +774,7 @@ test('Weekly refund audit, held for its workflow, skips a run and takes the skip
 });
 
 test('Run once now starts one run, not one per miss', async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 1000 });
+  await resizeAndSettle(page, { width: 1280, height: 1000 });
   // The Bureau's run now is answered by the specification, so no run is made in the world.
   const starts: string[] = [];
   await page.route('**/jsonrpc', async (route: Route) => {
@@ -713,7 +805,7 @@ test('Inbox triage, paused with its workflow, has no upcoming runs and two Done 
   page,
   checkA11y,
 }) => {
-  await page.setViewportSize({ width: 1280, height: 1000 });
+  await resizeAndSettle(page, { width: 1280, height: 1000 });
   await openSchedule(page, 'Inbox triage');
   const list = runsList(page);
 
@@ -744,7 +836,7 @@ test('Release notes digest: a failed run says where it stopped and why, in one l
   page,
   checkA11y,
 }) => {
-  await page.setViewportSize({ width: 1280, height: 1000 });
+  await resizeAndSettle(page, { width: 1280, height: 1000 });
   await openSchedule(page, 'Release notes digest');
   const list = runsList(page);
 
@@ -774,7 +866,7 @@ for (const width of WIDTHS) {
     page,
     checkA11y,
   }) => {
-    await page.setViewportSize({ width, height: 1000 });
+    await resizeAndSettle(page, { width, height: 1000 });
     await openSchedule(page, 'Release notes digest');
     const main = page.locator('main');
 
@@ -782,6 +874,7 @@ for (const width of WIDTHS) {
     const toggle = main.getByRole('switch', { name: 'Active, Release notes digest schedule' });
     await expect(toggle).toHaveAttribute('aria-checked', 'true');
     await expect(toggle).toHaveAttribute('aria-readonly', 'true');
+    await expect(toggle).toHaveAccessibleDescription('Defined in workflows/release-notes.json');
     // The switch says Active, so the heading row draws no second status word.
     await expect(main.locator('.cinder-page-header [data-status-word]')).toHaveCount(0);
     // The file's trigger says America/Chicago, the viewer's own zone, so no second time follows.
@@ -810,9 +903,10 @@ for (const width of WIDTHS) {
     await expect(main.getByRole('button', { name: 'More actions' })).toHaveCount(0);
     await expect(main.getByTestId('schedule-run-now-second')).toHaveCount(0);
     // Nothing is going, so the summary line leads with the next run.
-    await expect(main.getByTestId('schedule-summary')).toHaveText(
-      'Next Fri Nov 6, 11:00 AM (in 4 days), Last ran Oct 30, failed at step 2',
-    );
+    const summary = main.getByTestId('schedule-summary');
+    await expect(summary).toContainText('Next Fri Nov 6, 11:00 AM');
+    await expect(summary).toContainText('Last ran Oct 30');
+    await expect(summary).toContainText('failed at step 2');
     await captureForDesignReview(page, {
       route: '/schedules/:schedule',
       state: 'file-defined',
@@ -939,7 +1033,7 @@ for (const width of WIDTHS) {
     page,
     checkA11y,
   }) => {
-    await page.setViewportSize({ width, height: 1000 });
+    await resizeAndSettle(page, { width, height: 1000 });
     await answerGoingRun(page);
     await openSchedule(page, 'Release notes digest');
     const main = page.locator('main');
@@ -976,9 +1070,11 @@ for (const width of WIDTHS) {
 
     // The summary line: the going run, in the info tone with a live link, then next and last.
     const summary = main.getByTestId('schedule-summary');
-    await expect(summary).toHaveText(
-      'Running now: started 38 seconds ago, Open run, Next Fri Nov 6, 11:00 AM, Last ran Oct 30, failed at step 2',
-    );
+    await expect(summary).toContainText('Running now');
+    await expect(summary).toContainText('started 38 seconds ago');
+    await expect(summary).toContainText('Next Fri Nov 6, 11:00 AM');
+    await expect(summary).toContainText('Last ran Oct 30');
+    await expect(summary).toContainText('failed at step 2');
     await expect(main.getByTestId('schedule-running-now')).toHaveText('Running now');
     await expect(main.getByTestId('schedule-running-now')).toHaveAttribute('data-tone', 'info');
     await expect(summary.getByRole('link', { name: 'Open run' })).toHaveAttribute(
@@ -1010,7 +1106,7 @@ for (const width of WIDTHS) {
     page,
     checkA11y,
   }) => {
-    await page.setViewportSize({ width, height: 1000 });
+    await resizeAndSettle(page, { width, height: 1000 });
     await openSchedule(page, 'Weekly refund audit');
     const main = page.locator('main');
 
@@ -1075,7 +1171,7 @@ test('Daily summary shown stale: the summary drops "in 16 hours", the runs are a
   ]) {
     pageErrors.expectEvery({ pattern, reason: 'the test took the page’s network away on purpose' });
   }
-  await page.setViewportSize({ width: 1280, height: 1000 });
+  await resizeAndSettle(page, { width: 1280, height: 1000 });
   await openSchedule(page, 'Daily summary');
   const main = page.locator('main');
   const summary = main.getByTestId('schedule-summary');

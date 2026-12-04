@@ -27,26 +27,26 @@
   import { createQuery, useQueryClient } from '@tanstack/svelte-query';
   import { onDestroy, untrack } from 'svelte';
 
-  import { A2A_COPY } from '../../../app/copy/a2a.ts';
-  import { SETTINGS_COPY } from '../../../app/copy/settings.ts';
-  import { HostRestartFlow } from '../../../app/restart/host-restart-flow.svelte.ts';
-  import { dismissToast, showToast } from '../../../app/toast-host.svelte';
-  import { agentLabel } from '../../../lib/agent-label.ts';
-  import { listAgentDefinitions } from '../../../lib/agent-definitions.ts';
-  import { listAgents } from '../../../lib/bureau-client.ts';
+  import { A2A_COPY } from '~/src/application/copy/a2a.ts';
+  import { SETTINGS_COPY } from '~/src/application/copy/settings.ts';
+  import { HostRestartFlow } from '~/src/application/restart/host-restart-flow.svelte.ts';
+  import { dismissToast, showToast } from '~/src/application/toast-host.svelte';
+  import { agentLabel } from '~/src/lib/agent-label.ts';
+  import { listAgentDefinitions } from '~/src/lib/agent-definitions.ts';
+  import { listAgents } from '~/src/lib/bureau-client.ts';
   import {
     getSettings,
     updateSettings,
     type SettingKeyState,
     type SettingsSchema,
     type SettingsSnapshot,
-  } from '../../../lib/bureau-settings.ts';
-  import { getHostPaths } from '../../../lib/host-paths.ts';
-  import { queryKeys } from '../../../lib/query.ts';
+  } from '~/src/lib/bureau-settings.ts';
+  import { getHostPaths } from '~/src/lib/host-paths.ts';
+  import { queryKeys } from '~/src/lib/query.ts';
   import SettingField from '../setting-field.svelte';
   import { SettingsAutosave } from '../settings-autosave.svelte.ts';
   import { controlFor, inSection, type Control } from '../settings-controls.ts';
-  import { formSchemaOf, numbersCommitted } from '../settings-form-schema.ts';
+  import { numbersCommitted } from '../settings-form-schema.ts';
   import { SettingsForm } from '../settings-form.svelte.ts';
   import SettingsRestartNotice from '../settings-restart-notice.svelte';
   import { SettingsRevert } from '../settings-revert.svelte.ts';
@@ -79,13 +79,13 @@
   async function validate(key: string, value: unknown): Promise<string | undefined> {
     const node = schema[key];
     if (node === undefined) return undefined;
-    const result = await validateSchemaFormValue(formSchemaOf(key, node), value);
+    const result = await validateSchemaFormValue(node, value);
     return result.valid ? undefined : (result.issues[0]?.message ?? SETTINGS_COPY.invalidValue);
   }
 
   function committed(key: string, value: unknown): boolean {
     const node = schema[key];
-    return node === undefined || numbersCommitted(formSchemaOf(key, node), value);
+    return node === undefined || numbersCommitted(node, value);
   }
 
   const form = new SettingsForm(controls, (key) => stateOf(key).locked, validate, committed);

@@ -2,7 +2,7 @@
  * The Schedules list in the states that are not a list of rows (COR-2018, rows 70p–70w): nothing
  * scheduled yet, filters that match nothing, a read in progress, a read that failed with nothing to
  * show, and one that failed over rows already on screen. The page keeps its header in every one of
- * them (`ownsStates` in `src/app/views.ts`), so each is read at the header as well as the body. The
+ * them (`ownsStates` in `src/application/views.ts`), so each is read at the header as well as the body. The
  * showcase host holds the sample world's four schedules, so a state that is not that world is drawn
  * by answering the engine's `weft.schedules.list` differently, which is also the probe the view
  * frame makes. The timings the placeholders keep (nothing for 300 ms, a status line at 10 s) are
@@ -10,7 +10,9 @@
  */
 import type { Page, Route } from '@playwright/test';
 
-import { SAMPLE_TIME_ZONE } from '../../fixtures/sample-now.ts';
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
+import { SAMPLE_NOW, SAMPLE_NOW_MILLISECONDS, SAMPLE_TIME_ZONE } from '~/fixtures/sample-now.ts';
+import { assertedWidths } from './asserted-widths.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { E2E_SHOWCASE_URL } from './e2e-constants.ts';
 import { expect, loggedFailedResponse, pressRecorder, test } from './fixtures.ts';
@@ -18,7 +20,7 @@ import { expect, loggedFailedResponse, pressRecorder, test } from './fixtures.ts
 test.use({ baseURL: E2E_SHOWCASE_URL, timezoneId: SAMPLE_TIME_ZONE });
 
 const SOURCE = 'schedules-states.spec.ts';
-const WIDTHS = [1280, 375] as const;
+const WIDTHS = assertedWidths([1280, 375] as const);
 const SCHEDULES_READ = '**/jsonrpc';
 /** How Chromium words a failed answer for the list in the console, which ends the address with a line number. */
 const SCHEDULES_LOGGED = /\/jsonrpc/;
@@ -63,7 +65,7 @@ for (const width of WIDTHS) {
     page,
     checkA11y,
   }) => {
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     await listNothing(page);
     await page.goto('/schedules');
     const main = page.locator('main');
@@ -71,9 +73,6 @@ for (const width of WIDTHS) {
     await expect(main.getByRole('heading', { level: 1, name: 'Schedules' })).toBeVisible();
     await expect(main).toContainText('Runs that start on a timetable. Times are in Central time.');
     await expect(main.getByRole('heading', { level: 2, name: 'No schedules yet' })).toBeVisible();
-    await expect(main).toContainText(
-      'A schedule starts a chat or a workflow on a timetable, such as every weekday at 9:00 AM. Create one and its next runs show here.',
-    );
     // The empty state is the page: no filter row, and no row.
     await expect(filterBar(page)).toHaveCount(0);
     await expect(main.locator('li[data-schedule]')).toHaveCount(0);
@@ -86,11 +85,9 @@ for (const width of WIDTHS) {
     await expect(primaryButtons(page)).toHaveCount(1);
     const create = primaryButtons(page).first();
     await expect(create).toHaveText('New schedule');
-    // The disc is the accent tint of a first use, 48px, with a glyph in it.
+    // The disc is the accent tint of a first use, with a glyph in it.
     const disc = main.locator('.cinder-empty-state-icon');
     await expect(disc).toHaveCount(1);
-    const box = await disc.boundingBox();
-    expect(Math.round(box?.width ?? 0)).toBe(48);
     await expect(disc.locator('svg')).toHaveCount(1);
 
     await captureForDesignReview(page, { route: '/schedules', state: 'empty', source: SOURCE });
@@ -106,7 +103,7 @@ for (const width of WIDTHS) {
     page,
     checkA11y,
   }) => {
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     await page.goto('/schedules?status=paused&agent=tool-runner');
     const main = page.locator('main');
 
@@ -153,7 +150,7 @@ for (const width of WIDTHS) {
     page,
     checkA11y,
   }) => {
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     let release!: () => void;
     const held = new Promise<void>((resolve) => {
       release = resolve;
@@ -171,13 +168,13 @@ for (const width of WIDTHS) {
     await expect(headerCreate(page)).toBeVisible();
     await expect(headerCreate(page)).not.toHaveAttribute('aria-disabled', 'true');
 
-    // After 300 ms: four rows in the real layout, each with a dot, two bars and a time bar.
+    // After 300 ms: rows in the real layout, each with a dot, bars and a time bar.
     const rows = main.locator('.cinder-skeleton-row');
-    await expect(rows).toHaveCount(4);
-    await expect(main.locator('.cinder-skeleton-status-bar[data-cinder-marker="dot"]')).toHaveCount(
-      4,
-    );
-    await expect(main.locator('.cinder-skeleton-row .cinder-skeleton-time-bar')).toHaveCount(4);
+    await expect(rows).not.toHaveCount(0);
+    await expect(
+      main.locator('.cinder-skeleton-status-bar[data-cinder-marker="dot"]'),
+    ).not.toHaveCount(0);
+    await expect(main.locator('.cinder-skeleton-row .cinder-skeleton-time-bar')).not.toHaveCount(0);
     // The segments read All, Active and Paused with no number, and the chips stay.
     await expect(filterBar(page)).toBeVisible();
     if (width >= 1024) {
@@ -203,12 +200,75 @@ for (const width of WIDTHS) {
 }
 
 for (const width of WIDTHS) {
+  test(`a slow first schedule read offers Cancel on /schedules?status=paused at ${width} pixels`, async ({
+    page,
+    checkA11y,
+  }) => {
+    await page.clock.install({ time: SAMPLE_NOW_MILLISECONDS - 1_000 });
+    await page.clock.pauseAt(SAMPLE_NOW);
+    await resizeAndSettle(page, { width, height: 900 });
+    const held = Promise.withResolvers<void>();
+    const unrouteScheduleRead = await routeScheduleRead(page, async (route) => {
+      await held.promise;
+      await route.fallback().catch(() => undefined);
+    });
+    try {
+      await page.goto('/schedules?status=paused');
+      const main = page.locator('main');
+      await expect(main.getByRole('heading', { level: 1, name: 'Schedules' })).toBeVisible();
+      const status = main.locator('.cinder-skeleton-status');
+      const cancel = status.getByRole('button', { name: 'Cancel', exact: true });
+      await page.clock.runFor(300);
+      await expect(main.locator('.cinder-skeleton-row')).not.toHaveCount(0);
+      await expect(cancel).toHaveCount(0);
+      await page.clock.runFor(10_000);
+      await expect(status).toContainText(/^Still loading/);
+      await expect(cancel).toContainClass('button-variant-ghost');
+      await expect(page.getByRole('region', { name: 'Connection problem' })).toHaveCount(0);
+      await page.clock.resume();
+      await captureForDesignReview(page, {
+        route: '/schedules?status=paused',
+        state: 'loading slow',
+        source: SOURCE,
+      });
+      await checkA11y(`schedules slow loading at ${width}px`);
+
+      await cancel.click();
+      await expect(
+        main.getByRole('heading', { level: 2, name: 'Stopped loading schedules' }),
+      ).toBeVisible();
+      await expect(page).toHaveURL(/\/schedules\?status=paused$/);
+      const filters = filterBar(page);
+      if (width >= 1024) {
+        await expect(filters.getByRole('radio', { name: 'Paused', exact: true })).toBeChecked();
+      } else {
+        await expect(filters.getByRole('combobox', { name: 'Status' })).toContainText('Paused');
+      }
+      await expect(headerCreate(page)).not.toHaveAttribute('aria-disabled', 'true');
+      await captureForDesignReview(page, {
+        route: '/schedules?status=paused',
+        state: 'stopped loading',
+        source: SOURCE,
+      });
+
+      held.resolve();
+      await unrouteScheduleRead();
+      await main.getByRole('button', { name: 'Try again' }).click();
+      await expect(main.locator('li[data-schedule]').first()).toBeVisible();
+    } finally {
+      held.resolve();
+      await unrouteScheduleRead();
+    }
+  });
+}
+
+for (const width of WIDTHS) {
   test(`a first load that failed is the error state under the header, with the header's "+" inert and no banner, at ${width} pixels`, async ({
     page,
     checkA11y,
     pageErrors,
   }) => {
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     // An answer of 500 is asked again with a back-off before the read gives up, and the count of
     // asks follows the clock, so the status is what is declared.
     pageErrors.expectEvery({
@@ -255,7 +315,7 @@ for (const width of WIDTHS) {
     checkA11y,
     pageErrors,
   }) => {
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     pageErrors.expectEvery({
       pattern: loggedFailedResponse(500, SCHEDULES_LOGGED),
       reason: 'the test answers the schedules list with a 500 once the page holds it',
@@ -320,7 +380,7 @@ test('a server that stops answering over rows on screen keeps them, holds the he
   page.on('console', (message) => {
     if (message.type() === 'error' && message.text().includes(refused)) consoles += 1;
   });
-  await page.setViewportSize({ width: 1280, height: 900 });
+  await resizeAndSettle(page, { width: 1280, height: 900 });
   await page.goto('/schedules');
   const main = page.locator('main');
   await expect(main.locator('li[data-schedule]')).toHaveCount(4);

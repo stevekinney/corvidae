@@ -24,9 +24,10 @@
  *
  */
 import { isFaultCode, type FaultCode } from '@lostgradient/backchannel';
-import { HttpClientError, type HttpClient } from '@lostgradient/weft';
+import type { HttpClient } from '@lostgradient/weft';
+import { HttpClientError } from '@lostgradient/weft/client';
 
-import { faultAdviceOf, type FaultAdvice } from '../../lib/faults.ts';
+import { faultAdviceOf, type FaultAdvice } from '~/src/lib/faults.ts';
 
 /** The slice of `HttpClient` this module needs — its resolved connection, never a typed operation. */
 export type StorageConnection = Pick<HttpClient, 'baseUrl' | 'headers'>;

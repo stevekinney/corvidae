@@ -8,16 +8,17 @@ import { fireEvent, render, waitFor, within } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, jest, test } from 'bun:test';
 import { Window } from 'happy-dom';
 
-import { AGENT_EDITOR_COPY } from '../../app/copy/agents.ts';
-import type { AgentCatalog } from '../../lib/agent-definitions.ts';
+import { AGENT_EDITOR_COPY } from '~/src/application/copy/agents.ts';
+import type { AgentCatalog } from '~/src/lib/agent-definitions.ts';
 import {
   catalogFixture,
   installBureauStub,
   StubFault,
   type BureauStub,
-} from '../../lib/bureau-stub.test-support.ts';
-import { until } from '../../lib/fake-timers.test-support.ts';
-import { router } from '../../lib/router.svelte.ts';
+} from '~/src/lib/bureau-stub.test-support.ts';
+import { until } from '~/src/lib/fake-timers.test-support.ts';
+import { router } from '~/src/lib/router.svelte.ts';
+import { chooseModel, shownModel } from './agent-editor-model-support.test-support.ts';
 import { SAVE_TIMEOUT_MS } from './agent-editor-save.ts';
 import Harness from './agent-editor-test-harness.test-harness.svelte';
 
@@ -111,16 +112,43 @@ describe('the New agent form', () => {
 
   test('describes a description, and counts the words of the instructions (rows 41f, 41i)', async () => {
     bureau();
-    const { findByRole, getByRole } = mountEditor();
+    const { container, findByRole, getByRole } = mountEditor();
     const description = await findByRole('textbox', { name: /^Description/ });
     expect(description).toHaveAccessibleDescription(
       expect.stringContaining(copy.descriptionDescription),
     );
 
-    await type(getByRole('textbox', { name: /^Instructions/ }), '## Role\nAnswer order questions.');
-    expect(document.body.textContent).toContain(
-      `${newCopy.instructionsFormat}, ${newCopy.wordCount(5)}`,
+    const instructions = getByRole('textbox', { name: /^Instructions/ });
+    expect(instructions).toHaveAccessibleDescription(copy.instructionsDescription);
+    await type(instructions, '## Role\nUse `lookup-order` before replying.');
+    expect(container.querySelector('[data-markdown-source-token="heading"]')?.textContent).toBe(
+      'Role',
     );
+    expect(container.querySelector('[data-markdown-source-token="code"]')?.textContent).toBe(
+      'lookup-order',
+    );
+    expect(document.body.textContent).toContain(
+      `${newCopy.instructionsFormat}, ${newCopy.wordCount(6)}`,
+    );
+    expect(
+      container.querySelector(
+        '.cinder-form-section[data-meta-align="end"] .cinder-form-section__meta',
+      )?.textContent,
+    ).toBe(`${newCopy.instructionsFormat}, ${newCopy.wordCount(6)}`);
+  });
+
+  test('uses Cinder’s responsive two-column identity and model compositions before instructions', async () => {
+    bureau();
+    const { findByRole } = mountEditor();
+    const identityHeading = await findByRole('heading', { name: copy.sections.identity });
+    const modelHeading = await findByRole('heading', { name: copy.sections.model });
+    const identity = identityHeading.closest('section');
+    const model = modelHeading.closest('section');
+
+    expect(identity).not.toBeNull();
+    expect(model).not.toBeNull();
+    expect(identity).toHaveAttribute('data-columns', '2');
+    expect(model).toHaveAttribute('data-columns', '2');
   });
 
   test('lists the chosen tools in one table, with risk in words and an Asks select at each tool’s default (rows 41k, 41l, 41m)', async () => {
@@ -166,6 +194,7 @@ describe('the New agent form', () => {
     await fireEvent.change(select('issue-refund'), { target: { value: 'blocked' } });
     await fireEvent.change(select('lookup-order'), { target: { value: 'always' } });
     await fireEvent.change(select('lookup-order'), { target: { value: 'never' } });
+    await chooseModel(getByRole('combobox', { name: 'Model' }), 'Claude Sonnet 5');
     await fireEvent.click(getByRole('button', { name: copy.createAction }));
 
     await waitFor(() => expect(router.pathname).toBe('/agents/order-helper'));
@@ -182,6 +211,7 @@ describe('the New agent form', () => {
     const { findByRole, getByRole } = mountEditor();
     const name = await findByRole('textbox', { name: /^Name/ });
     await type(name, 'Release helper');
+    await chooseModel(getByRole('combobox', { name: 'Model' }), 'Claude Sonnet 5');
     await fireEvent.click(getByRole('button', { name: copy.createAction }));
 
     const alert = await findByRole('alert');
@@ -205,6 +235,7 @@ describe('a save in flight (rows 43j, 14w)', () => {
     );
     const { findByRole, getByRole, getByTestId } = mountEditor();
     await type(await findByRole('textbox', { name: /^Name/ }), 'Release helper');
+    await chooseModel(getByRole('combobox', { name: 'Model' }), 'Claude Sonnet 5');
     const save = getByRole('button', { name: copy.createAction });
     await fireEvent.click(save);
 
@@ -234,6 +265,7 @@ describe('a save with no answer (row 14x)', () => {
     await until(() => expect(view.getByRole('textbox', { name: /^Name/ })).not.toBeNull());
     const name = view.getByRole('textbox', { name: /^Name/ });
     await type(name, 'Release helper');
+    await chooseModel(view.getByRole('combobox', { name: 'Model' }), 'Claude Sonnet 5');
     await fireEvent.click(view.getByRole('button', { name: copy.createAction }));
     await until(() =>
       expect(view.getByTestId('agent-save-status').textContent?.trim()).toBe(newCopy.saving),
@@ -268,8 +300,7 @@ describe('a catalog that does not load (row 42v)', () => {
     const failed = await findByTestId('agent-models-failed');
     expect(failed.textContent).toContain(newCopy.modelsFailed.title);
     expect(failed.textContent).toContain(newCopy.modelsFailed.description);
-    expect(getByRole('combobox', { name: 'Model' })).toHaveAttribute(
-      'placeholder',
+    expect(getByRole('combobox', { name: 'Model' }).textContent).toContain(
       newCopy.modelsFailed.placeholder,
     );
 
@@ -279,7 +310,7 @@ describe('a catalog that does not load (row 42v)', () => {
 
     await waitFor(() => expect(queryByTestId('agent-models-failed')?.outerHTML ?? null).toBeNull());
     expect(getByRole('textbox', { name: /^Name/ })).toHaveValue('Order helper');
-    expect(getByRole('combobox', { name: 'Model' })).toHaveValue('Claude Sonnet 5');
+    expect(shownModel(getByRole('combobox', { name: 'Model' }))).toBe('');
   });
 });
 

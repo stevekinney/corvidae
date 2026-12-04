@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 
 import { QueryClient } from '@tanstack/svelte-query';
 
-import type { FleetEventFrame } from '../../../lib/live-source/fleet-event-source.svelte.ts';
+import type { FleetEventFrame } from '~/src/lib/live-source/fleet-event-source.svelte.ts';
 import {
   WorkflowListLiveController,
   type WorkflowListLiveSource,

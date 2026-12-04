@@ -1,10 +1,14 @@
 import { mkdir, mkdtemp, realpath, rm } from "node:fs/promises";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import type { CompileCache } from "../compiler/index.ts";
 import { buildRouteManifest } from "../routing/index.ts";
 import { buildProductionGraph } from "./graph.ts";
 import { publishProductionGeneration } from "./publication.ts";
 import { normalizeBasePath } from "./paths.ts";
-import type { ProductionGeneration } from "./manifest-types.ts";
+import type {
+  ProductionGeneration,
+  ProductionGraphResult,
+} from "./manifest-types.ts";
 
 function contains(directory: string, file: string) {
   const path = relative(directory, file);
@@ -36,7 +40,25 @@ export async function buildProduction(options: {
   staticDirectory?: string;
   basePath?: string;
   mode?: "development" | "production";
+  /** Trusted application build plugins, applied only to browser inputs. */
+  browserPlugins?: readonly Bun.BunPlugin[];
+  /** Extra Bun export conditions for application browser inputs. */
+  browserConditions?: readonly string[];
+  /** Extra Bun export conditions for the server graph that renders those routes. */
+  serverConditions?: readonly string[];
+  /**
+   * Build the server half of a hot-updating session, as `velveteen dev` does. Components render
+   * the markup a hot-updating browser bundle hydrates, documents link no stylesheets because that
+   * bundle owns them, and unchanged sources are not compiled again. Never deploy such a build.
+   */
+  hotUpdates?: { compileCache: CompileCache };
+  /** Optionally observe the browser and server dependencies before publishing. */
+  onBuildMetadata?: (
+    metadata: ProductionGraphResult["metadata"],
+  ) => void | Promise<void>;
 }): Promise<ProductionGeneration> {
+  const onBuildMetadata = options.onBuildMetadata;
+  const browserConditions = [...(options.browserConditions ?? [])];
   const projectDirectory = await realpath(options.projectDirectory);
   const routesDirectory = await realpath(options.routesDirectory);
   const staticDirectory = options.staticDirectory
@@ -81,7 +103,12 @@ export async function buildProduction(options: {
       staticDirectory,
       basePath,
       transportModule,
+      browserPlugins: options.browserPlugins,
+      browserConditions,
+      serverConditions: [...(options.serverConditions ?? [])],
+      hotUpdates: options.hotUpdates,
     });
+    await onBuildMetadata?.(result.metadata);
     return await publishProductionGeneration({
       stagingDirectory,
       outputDirectory,

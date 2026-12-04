@@ -4,16 +4,17 @@
  * the one Settings control a narrow composer folds them into, and the formatting row. A chat started
  * from Workflows is `chat-conversation-from-workflows.test.ts`.
  */
+import { stubPrototypeMethod } from '@lostgradient/testing';
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 
-import { CHAT_COPY } from '../../app/copy/chat.ts';
-import type { ProvidersSnapshot } from '../../lib/host-providers.ts';
-import { createQueryClient } from '../../lib/query.ts';
+import { CHAT_COPY } from '~/src/application/copy/chat.ts';
+import type { ProvidersSnapshot } from '~/src/lib/host-providers.ts';
+import { chooseOption, optionDescriptions, optionLabels } from '~/src/lib/listbox.test-support.ts';
+import QueryPage from '~/src/lib/query-page.test-harness.svelte';
+import { createQueryClient } from '~/src/lib/query.ts';
+import { AGENT, bureau, CONTEXT, landAt } from '~/src/lib/route-component.test-support.ts';
 import ChatConversation from './chat-conversation.svelte';
-import { chooseOption, optionDescriptions, optionLabels } from './listbox.test-support.ts';
-import { AGENT, bureau, CONTEXT, landAt } from './pages.test-support.ts';
-import QueryPage from './query-page.test-harness.svelte';
 
 const SONNET = { provider: 'anthropic', model: 'claude-sonnet-5', displayName: 'Claude Sonnet 5' };
 const HAIKU = { provider: 'anthropic', model: 'claude-haiku-5', displayName: 'Claude Haiku 5' };
@@ -26,14 +27,18 @@ const RUNNER = {
 
 let restore: (() => void) | undefined;
 let composerWidth = 900;
-const originalRectangle = HTMLElement.prototype.getBoundingClientRect;
+let restoreRectangle = () => {};
 const originalResizeObserver = globalThis.ResizeObserver;
 
 beforeEach(() => {
   composerWidth = 900;
-  HTMLElement.prototype.getBoundingClientRect = function (): DOMRect {
-    return { width: composerWidth, height: 0 } as DOMRect;
-  };
+  restoreRectangle = stubPrototypeMethod(
+    HTMLElement.prototype,
+    'getBoundingClientRect',
+    function (): DOMRect {
+      return { width: composerWidth, height: 0 } as DOMRect;
+    },
+  );
   globalThis.ResizeObserver = class {
     observe(): void {}
     unobserve(): void {}
@@ -45,7 +50,8 @@ afterEach(() => {
   cleanup();
   restore?.();
   restore = undefined;
-  HTMLElement.prototype.getBoundingClientRect = originalRectangle;
+  restoreRectangle();
+  restoreRectangle = () => {};
   globalThis.ResizeObserver = originalResizeObserver;
 });
 
@@ -344,9 +350,9 @@ describe('a narrow composer', () => {
 
     await fireEvent.click(settings);
     await waitFor(() =>
-      expect(document.body.querySelector('[data-testid="composer-settings-panel"]')).not.toBeNull(),
+      expect(document.body.querySelector('.chat-composer-settings-fields')).not.toBeNull(),
     );
-    const panel = document.body.querySelector('[data-testid="composer-settings-panel"]')!;
+    const panel = document.body.querySelector('.chat-composer-settings-fields')!;
     expect(panel.querySelector('#weft-chat-model')).not.toBeNull();
     expect(panel.querySelector('#weft-chat-effort')).not.toBeNull();
     expect(panel.querySelector('#weft-chat-permission')).not.toBeNull();

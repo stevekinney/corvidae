@@ -47,6 +47,8 @@ function environment(
 const git = (command: readonly string[]) => {
   if (command.join(' ') === 'git rev-parse HEAD') return { code: 0, stdout: `${sha('c')}\n` };
   if (command.join(' ') === 'git rev-parse HEAD^') return { code: 0, stdout: `${sha('b')}\n` };
+  if (command.join(' ') === 'git rev-parse HEAD^1') return { code: 0, stdout: `${sha('b')}\n` };
+  if (command.join(' ') === 'git rev-parse HEAD^2') return { code: 0, stdout: `${sha('d')}\n` };
   if (command.join(' ') === 'git rev-parse HEAD^{tree}')
     return { code: 0, stdout: `${sha('f')}\n` };
   throw new Error(`unexpected command: ${command.join(' ')}`);
@@ -77,7 +79,7 @@ describe('createCiEvidenceWorkflowReceipt', () => {
     });
   });
 
-  test('uses the pull request payload for base and candidate while retaining the merge checkout', () => {
+  test('records the tested merge parent when the pull request event base is stale', () => {
     const reports = artifactFixture();
     mkdirSync(join(reports, 'test-output', 'junit'), { recursive: true });
     writeFileSync(
@@ -94,7 +96,7 @@ describe('createCiEvidenceWorkflowReceipt', () => {
         VERIFICATION_BASE: undefined,
         CI_EVIDENCE_TEST_REPORT_DIRECTORY: reports,
       }),
-      eventPayload: { pull_request: { base: { sha: sha('b') }, head: { sha: sha('d') } } },
+      eventPayload: { pull_request: { base: { sha: sha('9') }, head: { sha: sha('d') } } },
       git,
     });
     expect(receipt).toMatchObject({
@@ -109,6 +111,16 @@ describe('createCiEvidenceWorkflowReceipt', () => {
     expect(receipt.planDigest).toMatch(/^[0-9a-f]{64}$/);
     expect(receipt.requestKey).toBe('');
     expect(receipt.testFiles).toEqual(['scripts/chef/ci-evidence-workflow.test.ts']);
+  });
+
+  test('refuses a merge checkout whose second parent differs from the pull request head', () => {
+    expect(() =>
+      createCiEvidenceWorkflowReceipt({
+        environment: environment({ GITHUB_EVENT_NAME: 'pull_request' }),
+        eventPayload: { pull_request: { head: { sha: sha('e') } } },
+        git,
+      }),
+    ).toThrow('pull_request head differs from the checked merge parent');
   });
 
   test('keeps a passing skipped-only pull-request report non-adoptable', () => {
@@ -132,6 +144,64 @@ describe('createCiEvidenceWorkflowReceipt', () => {
       git,
     });
     expect(receipt.testFiles).toBeUndefined();
+  });
+
+  describe('the curated fixture reports that verify-curated-build.ts writes (COR-2969)', () => {
+    // The report names the file relative to the workspace it was written in.
+    const reported = 'fixtures/curated-highlighter/artifacts.test.ts';
+    const curated = `testing/browser-fixtures/${reported}`;
+    const receiptFor = (reports: string) =>
+      createCiEvidenceWorkflowReceipt({
+        environment: environment({
+          GITHUB_EVENT_NAME: 'pull_request',
+          GITHUB_WORKFLOW_REF:
+            'stevekinney/corvidae/.github/workflows/pull-request.yml@refs/pull/17/merge',
+          VERIFICATION_REQUEST: undefined,
+          VERIFICATION_PLAN: undefined,
+          VERIFICATION_BASE: undefined,
+          CI_EVIDENCE_TEST_REPORT_DIRECTORY: reports,
+        }),
+        eventPayload: { pull_request: { base: { sha: sha('b') }, head: { sha: sha('d') } } },
+        git,
+      });
+    const writeReports = (reports: string, body: (mode: string) => string) => {
+      const directory = join(reports, 'testing', 'browser-fixtures', 'test-output', 'junit');
+      mkdirSync(directory, { recursive: true });
+      for (const mode of ['development', 'production'])
+        writeFileSync(
+          join(directory, `curated-highlighter-${mode}.xml`),
+          `<testsuites><testsuite name="${reported}" file="${reported}">${body(mode)}</testsuite></testsuites>`,
+        );
+    };
+
+    test('lists the test on its repository path once both builds passed', () => {
+      const reports = artifactFixture();
+      writeReports(
+        reports,
+        () => `<testcase name="the browser instantiates Oniguruma" file="${reported}" />`,
+      );
+      expect(receiptFor(reports).testFiles).toEqual([curated]);
+    });
+
+    test('does not list a test whose builds were skipped', () => {
+      const reports = artifactFixture();
+      writeReports(
+        reports,
+        () =>
+          `<testcase name="the browser instantiates Oniguruma" file="${reported}"><skipped /></testcase>`,
+      );
+      expect(receiptFor(reports).testFiles).toBeUndefined();
+    });
+
+    test('refuses the receipt when a build failed', () => {
+      const reports = artifactFixture();
+      writeReports(
+        reports,
+        (mode) =>
+          `<testcase name="the browser instantiates Oniguruma" file="${reported}">${mode === 'production' ? '<failure />' : ''}</testcase>`,
+      );
+      expect(() => receiptFor(reports)).toThrow(CiEvidenceWorkflowError);
+    });
   });
 
   test('uses the push payload instead of manual dispatch values', () => {
@@ -218,7 +288,24 @@ describe('createCiEvidenceWorkflowReceipt', () => {
 
   test('aggregates run-scoped JUnit bundles on a later attempt without new uploads from every job', () => {
     const directory = artifactFixture();
-    const jobs = ['junit-root', ...Array.from({ length: 9 }, (_, index) => `junit-tests-${index}`)];
+    const names = [
+      'cinder',
+      'components',
+      'packages',
+      'applications, plugins, testing',
+      'interborough host',
+      'interborough ui 1',
+      'interborough ui 2',
+      'interborough ui 3',
+      'interborough ui 4',
+      'bureau',
+      'weft',
+    ];
+    const jobs = [
+      'junit-root',
+      'junit-root-browser-fixtures',
+      ...names.map((_, index) => `junit-tests-${index}`),
+    ];
     for (const job of jobs) {
       const bundle = join(directory, job);
       mkdirSync(bundle);
@@ -233,10 +320,7 @@ describe('createCiEvidenceWorkflowReceipt', () => {
     expect(receipt.reports).toEqual(
       Object.fromEntries(jobs.map((job) => [job, { reports: 1, testCases: 1 }])),
     );
-    const matrix = readFileSync(join(import.meta.dir, '../../.github/workflows/main.yml'), 'utf8')
-      .split('  tests:\n')[1]
-      ?.split('    env:\n')[0];
-    expect(matrix?.match(/^          - name:/gm)).toHaveLength(jobs.length - 1);
+    expect(new Set(jobs).size).toBe(jobs.length);
     const lastReport = join(directory, jobs.at(-1)!, 'fast.xml');
     for (const content of [
       null,
@@ -286,65 +370,87 @@ describe('CI evidence workflow producers', () => {
   const main = readFileSync(join(root, '.github/workflows/main.yml'), 'utf8');
   const pullRequest = readFileSync(join(root, '.github/workflows/pull-request.yml'), 'utf8');
 
-  test('a paused push records both slow jobs as inapplicable while a manual or scheduled run still requires them', () => {
-    expect(main).toContain("schedule:\n    - cron: '17 9 * * *'");
-    for (const name of ['tests-slow', 'browser']) {
-      const job = main.split(`\n  ${name}:\n`)[1]?.split(/\n  [a-z-]+:\n/)[0];
-      expect(job).toContain(
-        "if: ${{ (inputs.chef_candidate == '' || inputs.chef_candidate == github.sha) && (github.event_name == 'workflow_dispatch' || github.event_name == 'schedule' || vars.PAUSE_AUTOMATIC_SLOW_TESTS != 'true') }}",
-      );
+  test('a pull request runs the quick tier, plus only the Chef tests a Chef change reaches', () => {
+    expect(pullRequest).not.toContain('PAUSE_AUTOMATIC_SLOW_TESTS');
+    expect(pullRequest).not.toContain('uses: ./.github/workflows/browser-suites.yml');
+    expect(pullRequest).toContain(
+      'bun scripts/affected-tests.ts run --fast-only --isolated-chef --base',
+    );
+    expect(pullRequest).not.toMatch(/--isolated(?!-chef)/);
+  });
+
+  test('selects affected work using the first parent of the tested merge checkout', () => {
+    for (const [job, next, command] of [
+      ['workspaces', 'tests', 'turbo run lint typecheck --affected'],
+      [
+        'tests',
+        'evidence',
+        'affected-tests.ts run --fast-only --isolated-chef --base "$TURBO_SCM_BASE"',
+      ],
+    ] as const) {
+      const steps = pullRequest.split(`\n  ${job}:\n`)[1]?.split(`\n  ${next}:\n`)[0] ?? '';
+      const checkout = steps.indexOf('uses: actions/checkout@');
+      const pin = steps.indexOf('git rev-parse --verify HEAD^1');
+      expect(checkout).toBeGreaterThanOrEqual(0);
+      expect(pin).toBeGreaterThan(checkout);
+      expect(steps.indexOf(command)).toBeGreaterThan(pin);
+      expect(steps).toContain('TURBO_SCM_BASE=%s');
     }
-    // A scheduled run shares the push group and never cancels or is cancelled by one.
-    expect(main).toContain(
-      "group: ${{ github.event_name == 'workflow_dispatch' && format('main-dispatch-{0}', github.ref) || 'main' }}",
-    );
-    expect(main).toContain("cancel-in-progress: ${{ github.event_name == 'workflow_dispatch' }}");
-    expect(main).toContain(
-      `CI_EVIDENCE_NOT_APPLICABLE: \${{ github.event_name == 'push' && vars.PAUSE_AUTOMATIC_SLOW_TESTS == 'true' && '["tests-slow","browser"]' || '[]' }}`,
-    );
-    expect(pullRequest).toContain(
-      "TEST_LANES: ${{ vars.PAUSE_AUTOMATIC_SLOW_TESTS == 'true' && '--fast-only' || '--isolated' }}",
-    );
-    expect(pullRequest).toContain(
-      "id: select\n        if: ${{ vars.PAUSE_AUTOMATIC_SLOW_TESTS != 'true' }}",
-    );
+    expect(pullRequest).not.toContain('TURBO_SCM_BASE: origin/');
   });
 
-  test('installs the producer and preserves required job bundles across partial reruns', () => {
-    expect(main).toContain('bun scripts/chef/ci-evidence-workflow.ts ci-evidence-receipt.json');
-    expect(main).toContain('name: ci-evidence-receipt-${{ github.run_attempt }}');
-    expect(main).not.toContain('printf \'{"requestKey"');
-    expect(main).toContain('if-no-files-found: error');
-    expect(main).toContain('name: junit-root\n          overwrite: true');
-    expect(main).toContain(
-      'name: junit-tests-${{ strategy.job-index }}\n          overwrite: true',
-    );
-    expect(main.split('\n  evidence:')[1]).toContain('bun install --frozen-lockfile');
-    expect(main).toContain('pattern: junit-*');
-    expect(main).toContain('CI_EVIDENCE_ARTIFACT_DIRECTORY: ci-evidence-artifacts');
-    expect(main).toContain(
-      'CI_EVIDENCE_EXPECTED_JOBS: \'["root","workspaces","tests","tests-slow","browser","test-durations"]\'',
-    );
+  // COR-2983: the root fixtures moved to a job of their own, which Main's evidence must still gate.
+  test("a failed root browser fixture job refuses Main's receipt", () => {
+    const evidence = (
+      Bun.YAML.parse(main) as {
+        jobs: {
+          evidence: { needs: string[]; steps: { id?: string; env?: Record<string, string> }[] };
+        };
+      }
+    ).jobs.evidence;
+    const expectedJobs =
+      evidence.steps.find((step) => step.id === 'receipt')?.env?.['CI_EVIDENCE_EXPECTED_JOBS'] ??
+      '';
+    expect(JSON.parse(expectedJobs)).toEqual(evidence.needs);
+    expect(evidence.needs).toContain('root-browser-fixtures');
+    const receipt = (result: string) =>
+      createCiEvidenceWorkflowReceipt({
+        environment: environment({
+          CI_EVIDENCE_EXPECTED_JOBS: expectedJobs,
+          CI_EVIDENCE_NEEDS: JSON.stringify(
+            Object.fromEntries(
+              evidence.needs.map((job) => [
+                job,
+                { result: job === 'root-browser-fixtures' ? result : 'success' },
+              ]),
+            ),
+          ),
+        }),
+        eventPayload: {},
+        git,
+      });
+    expect(receipt('success').jobs['root-browser-fixtures']).toBe('success');
+    for (const result of ['failure', 'skipped', 'cancelled'])
+      expect(() => receipt(result)).toThrow('root-browser-fixtures did not succeed');
   });
 
-  test('produces independent pull-request evidence with explicit browser non-applicability', () => {
-    expect(pullRequest).toContain('name: Evidence aggregate');
-    expect(pullRequest.split('\n  evidence:')[1]).toContain('bun install --frozen-lockfile');
-    expect(pullRequest).toContain('name: ci-evidence-tests');
-    expect(pullRequest).toContain('CI_EVIDENCE_TEST_REPORT_DIRECTORY: ci-evidence-tests');
-    expect(pullRequest).toContain('CI_EVIDENCE_NEEDS: ${{ toJSON(needs) }}');
-    expect(pullRequest).toContain('CI_EVIDENCE_NOT_APPLICABLE:');
-    expect(pullRequest).toContain(
-      'CI_EVIDENCE_EXPECTED_JOBS: \'["static","workspaces","tests","browser-selection","browser"]\'',
-    );
-    expect(pullRequest).toContain('name: ci-evidence-receipt-${{ github.run_attempt }}');
+  test.each([
+    ['main', main],
+    ['pull request', pullRequest],
+  ])('only uploads a produced evidence receipt in %s', (_, workflow) => {
+    const evidence = workflow.split('\n  evidence:')[1];
+    expect(evidence).toMatch(/id: receipt\n/u);
+    const upload = evidence?.match(
+      /- uses: actions\/upload-artifact@[^\n]*\n\s*if:[^\n]*\n\s*with:\n\s*name: ci-evidence-receipt-[^\n]*\n\s*path: ci-evidence-receipt\.json\n\s*if-no-files-found: error/u,
+    )?.[0];
+    expect(upload).toContain("steps.receipt.outcome == 'success'");
   });
 });
 
 describe('validateJUnitArtifacts', () => {
   const expected = [
     'junit-root-2',
-    ...Array.from({ length: 9 }, (_, index) => `junit-tests-${index}-2`),
+    ...Array.from({ length: 11 }, (_, index) => `junit-tests-${index}-2`),
   ];
   const report = (body = '<testcase name="passes"/>') =>
     new TextEncoder().encode(`<testsuite>${body}</testsuite>`);

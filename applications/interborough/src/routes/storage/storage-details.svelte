@@ -12,14 +12,14 @@
   import { CopyableValue, DescriptionList, Link, Skeleton } from '@lostgradient/cinder';
   import { createQuery } from '@tanstack/svelte-query';
 
-  import { readAttention } from '../../lib/bureau-attention.ts';
-  import { formatBytes } from '../../lib/format/index.ts';
-  import { getHostStorageSummary } from '../../lib/host-storage.ts';
-  import type { HostPaths } from '../../lib/host-paths.ts';
-  import { queryKeys } from '../../lib/query.ts';
-  import { router } from '../../lib/router.svelte.ts';
-  import { HEALTH_FRAME_COPY } from '../health/health-copy.ts';
-  import { useStorageSizes } from '../health/storage-sizes.svelte.ts';
+  import { readAttention } from '~/src/lib/bureau-attention.ts';
+  import { formatBytes } from '~/src/lib/format/index.ts';
+  import { getHostStorageSummary } from '~/src/lib/host-storage.ts';
+  import type { HostPaths } from '~/src/lib/host-paths.ts';
+  import { queryKeys } from '~/src/lib/query.ts';
+  import { router } from '~/src/lib/router.svelte.ts';
+  import { HEALTH_FRAME_COPY } from '~/src/routes/health/health-copy.ts';
+  import { useStorageSizes } from '~/src/routes/health/storage-sizes.svelte.ts';
   import { latestStorageBytes } from './storage-size.ts';
   import { storageFacts } from './storage-location.ts';
 
@@ -79,14 +79,6 @@
     },
     { term: copy.writes, definition: copy.writesPerKey },
   ]);
-
-  function openSettings(event: MouseEvent): void {
-    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) {
-      return;
-    }
-    event.preventDefault();
-    router.navigate(copy.settingsPath);
-  }
 </script>
 
 {#snippet location()}
@@ -107,8 +99,7 @@
     <DescriptionList {items} />
   {/if}
   <p class="ib-storage-details__footer">
-    {copy.footerBefore}<Link href={router.href(copy.settingsPath)} onclick={openSettings}
-      >{copy.footerLink}</Link
+    {copy.footerBefore}<Link href={router.href(copy.settingsPath)}>{copy.footerLink}</Link
     >{copy.footerAfter}
   </p>
 </div>

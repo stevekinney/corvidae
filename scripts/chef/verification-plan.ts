@@ -1,10 +1,26 @@
 import { createHash } from 'node:crypto';
+import ts from 'typescript';
 import {
   dependencyClosure,
   reachesPlaygroundDeployment,
   readWorkspaces,
 } from '../../applications/playground/scripts/ignore-build.ts';
-import { computedPathTests } from '../computed-path-tests.ts';
+import { computedPathSpecs, computedPathTests } from '../computed-path-tests.ts';
+import { captureProducer, registeredCaptures, type CaptureData } from './capture-inventory.ts';
+
+const INTERFACE_PATH =
+  /^(?:applications\/interborough\/src\/(?:application|routes|styles)\/|components\/[^/]+\/src\/)/;
+const NOT_INTERFACE = /\.(?:test|test-support|spec|playwright|bench)\.[cm]?[jt]sx?$|\.md$/;
+
+/** Whether the path owns user interface behavior that requires review. */
+export function isInterfacePath(path: string): boolean {
+  return INTERFACE_PATH.test(path) && !NOT_INTERFACE.test(path);
+}
+
+/** The interface paths of a change: what needs a design verdict. */
+export function interfacePaths(changed: readonly string[]): string[] {
+  return changed.filter(isInterfacePath);
+}
 
 export const assignmentVersion = 1 as const;
 
@@ -147,7 +163,7 @@ export function classifyRisks(
     }
   }
   return {
-    'root-scripts': has(/^scripts\//),
+    'root-scripts': has(/^(?:scripts|testing\/browser-fixtures)\//),
     'shared-configuration': has(/(?:^|\/)(?:package\.json|turbo\.json|.*\.(?:json|ya?ml|toml))$/),
     'transitive-consumers': has(/^packages\/|^components\//),
     'dynamic-entrypoints': has(/^applications\/|(?:^|\/)bin\//),
@@ -300,6 +316,8 @@ export interface EvidenceContext {
   paths: ReadonlySet<string>;
   /** The text of a repository file, or undefined when it cannot be read. */
   read: (path: string) => string | undefined;
+  /** The same path as it existed at the comparison base, if available. */
+  readPrevious?: (path: string) => string | undefined;
   /** The unit-test selection for the changed paths, with consumers included. */
   selectUnitTests: (changed: readonly string[]) => readonly UnitSelection[];
 }
@@ -327,22 +345,54 @@ export interface EvidencePlan {
   fixture_specs: string[];
   /** Interborough end-to-end specs as `tests/e2e/<name>.spec.ts`. */
   e2e_specs: string[];
+  /** Visual comparisons, with the route or shared interface that selected each capture. */
+  visual_comparisons: VisualComparison[];
+  /** Routes the change requires compared that no registered hosted capture renders. */
+  missing_visual_captures: MissingCapture[];
   requires_full_run: boolean;
   full_run_rules: FullRunRule[];
+}
+
+export interface VisualComparison {
+  /** An Interborough e2e spec as `tests/e2e/<name>.spec.ts`. */
+  specification: string;
+  /** Why this capture is required; unlike e2e_specs, this is deliberately visual-only. */
+  reason: 'changed-capture' | 'route-consumer' | 'shared-interface';
+}
+
+/** A route a change requires compared that no registered hosted capture renders. */
+export interface MissingCapture {
+  /** The route table pattern. */
+  route: string;
+  /** The data a hosted comparison of it would select. */
+  data: CaptureData;
+  /** The changed files that require the route. */
+  paths: string[];
+  /** Specifications outside the hosted registry that capture or visit it, as `tests/…` paths. */
+  unregistered: string[];
+}
+
+export interface VisualEvidencePlan {
+  comparisons: VisualComparison[];
+  /** Interface paths requiring a reviewer to confirm the capture witnesses cover the change. */
+  review_paths: string[];
+  /** Required routes with no registered capture: coverage the coordinator must supply or defer. */
+  missing_captures: MissingCapture[];
 }
 
 const COMPONENT_DIRECTORIES = [
   /^components\/cinder\/src\/components\/([\w-]+)\//,
   /^components\/chat\/src\/lib\/components\/([\w-]+)\//,
-  /^scripts\/browser-fixtures\/src\/fixtures\/([\w-]+)\.svelte$/,
+  /^testing\/browser-fixtures\/src\/fixtures\/([\w-]+)\.svelte$/,
 ];
 
 const CINDER_SOURCE = 'components/cinder/src/';
-const FIXTURE_TESTS = 'scripts/browser-fixtures/tests/';
+const FIXTURE_TESTS = 'testing/browser-fixtures/tests/';
 const E2E_DIRECTORY = 'applications/interborough/tests/e2e/';
 const INTERBOROUGH_ROUTES = 'applications/interborough/src/routes/';
-const ROUTES_FILE = 'applications/interborough/src/app/routes.ts';
-const FIXTURE_SPEC_PATH = /^scripts\/browser-fixtures\/tests\/[\w.-]+\.playwright\.ts$/;
+const ROUTES_FILE = 'applications/interborough/src/application/routes.ts';
+const VIEWS_FILE = 'applications/interborough/src/application/views.ts';
+const FIXTURE_SPEC_PATH = /^testing\/browser-fixtures\/tests\/[\w.-]+\.playwright\.ts$/;
 const ISOLATED = /\.(?:slow|integration)\.test\.ts$/;
 /**
  * A Playwright specification. Every `*.spec.*` file in the repository is one (Interborough's
@@ -487,19 +537,182 @@ function fixtureSpecsFor(names: ReadonlySet<string>, context: EvidenceContext): 
 
 interface RouteEntry {
   pattern: string;
+  /** The `src/routes` folder an inline loader imports, or '' for a named one. */
   directory: string;
+  /** The `src/routes` folder a named loader imports, or '' for an inline one. */
+  namedDirectory: string;
+  view: string | undefined;
 }
 
 /** The route table's patterns with the `src/routes` folder each one loads from, when it names one. */
 function routeEntries(source: string): RouteEntry[] {
   const entries: RouteEntry[] = [];
+  const loaders = namedLoaderImports(
+    ts.createSourceFile(ROUTES_FILE, source, ts.ScriptTarget.Latest, true),
+  );
   for (const chunk of source.split(/^\s*pattern:\s*/m).slice(1)) {
     const pattern = /^['"`]([^'"`]+)['"`]/.exec(chunk)?.[1];
     if (pattern === undefined) continue;
     const entry = chunk.split(/^\s*\},?$/m)[0] ?? '';
-    entries.push({ pattern, directory: /routes\/([\w-]+)\//.exec(entry)?.[1] ?? '' });
+    const named = loaders.get(/\bload:\s*([\w$]+)\s*(?:,|$)/m.exec(entry)?.[1] ?? '');
+    entries.push({
+      pattern,
+      directory: /routes\/([\w-]+)\//.exec(entry)?.[1] ?? '',
+      namedDirectory: /routes\/([\w-]+)\//.exec(named ?? '')?.[1] ?? '',
+      view: /\bview:\s*['"`]([^'"`]+)['"`]/.exec(entry)?.[1],
+    });
   }
   return entries;
+}
+
+/** Whether a route renders sources of the folder, through an inline or a named loader. */
+const copyRouteOwner = (entry: RouteEntry, directory: string): boolean =>
+  entry.directory === directory || entry.namedDirectory === directory;
+
+function unwrappedExpression(expression: ts.Expression): ts.Expression {
+  if (ts.isAsExpression(expression) || ts.isSatisfiesExpression(expression))
+    return unwrappedExpression(expression.expression);
+  return ts.isParenthesizedExpression(expression)
+    ? unwrappedExpression(expression.expression)
+    : expression;
+}
+
+function objectPropertyName(property: ts.ObjectLiteralElementLike): string | undefined {
+  if (!ts.isPropertyAssignment(property)) return undefined;
+  if (ts.isIdentifier(property.name) || ts.isStringLiteral(property.name))
+    return property.name.text;
+  return undefined;
+}
+
+function viewDefinitions(source: string): Map<string, ts.ObjectLiteralExpression> | undefined {
+  const parsed = ts.createSourceFile(VIEWS_FILE, source, ts.ScriptTarget.Latest, true);
+  const declaration = parsed.statements
+    .filter(ts.isVariableStatement)
+    .flatMap((statement) => statement.declarationList.declarations)
+    .find((candidate) => ts.isIdentifier(candidate.name) && candidate.name.text === 'VIEWS');
+  if (declaration?.initializer === undefined) return undefined;
+  const initializer = unwrappedExpression(declaration.initializer);
+  if (!ts.isObjectLiteralExpression(initializer)) return undefined;
+  const definitions = new Map<string, ts.ObjectLiteralExpression>();
+  for (const property of initializer.properties) {
+    const name = objectPropertyName(property);
+    if (name === undefined || !ts.isPropertyAssignment(property)) return undefined;
+    const definition = unwrappedExpression(property.initializer);
+    if (!ts.isObjectLiteralExpression(definition) || definitions.has(name)) return undefined;
+    definitions.set(name, definition);
+  }
+  return definitions;
+}
+
+function definitionProperties(
+  definition: ts.ObjectLiteralExpression,
+): Map<string, ts.PropertyAssignment> | undefined {
+  const properties = new Map<string, ts.PropertyAssignment>();
+  for (const property of definition.properties) {
+    const name = objectPropertyName(property);
+    if (name === undefined || !ts.isPropertyAssignment(property) || properties.has(name))
+      return undefined;
+    properties.set(name, property);
+  }
+  return properties;
+}
+
+function staticStringArray(property: ts.PropertyAssignment | undefined): string[] | undefined {
+  if (property === undefined) return [];
+  const initializer = unwrappedExpression(property.initializer);
+  if (!ts.isArrayLiteralExpression(initializer)) return undefined;
+  const values: string[] = [];
+  for (const element of initializer.elements) {
+    if (!ts.isStringLiteral(element)) return undefined;
+    values.push(element.text);
+  }
+  return values;
+}
+
+/**
+ * The frame's route-owned loading declaration is the one app configuration change whose visual
+ * reach is mechanically knowable. Every other edit in `views.ts` remains a shared shell change.
+ */
+function changedPageLoadingRoutes(
+  before: string | undefined,
+  after: string | undefined,
+  routes: readonly RouteEntry[],
+): string[] | undefined {
+  if (before === undefined || after === undefined) return undefined;
+  const previous = viewDefinitions(before);
+  const current = viewDefinitions(after);
+  if (previous === undefined || current === undefined || previous.size !== current.size)
+    return undefined;
+
+  let changedView: string | undefined;
+  let changedPatterns: string[] | undefined;
+  for (const [view, previousDefinition] of previous) {
+    const currentDefinition = current.get(view);
+    if (currentDefinition === undefined) return undefined;
+    const previousProperties = definitionProperties(previousDefinition);
+    const currentProperties = definitionProperties(currentDefinition);
+    if (previousProperties === undefined || currentProperties === undefined) return undefined;
+    const propertyNames = new Set([...previousProperties.keys(), ...currentProperties.keys()]);
+    const changed = [...propertyNames].filter((name) => {
+      if (name === 'pageOwnsLoadingOn') return false;
+      return previousProperties.get(name)?.getText() !== currentProperties.get(name)?.getText();
+    });
+    if (changed.length > 0) return undefined;
+    const previousLoading = staticStringArray(previousProperties.get('pageOwnsLoadingOn'));
+    const currentLoading = staticStringArray(currentProperties.get('pageOwnsLoadingOn'));
+    if (previousLoading === undefined || currentLoading === undefined) return undefined;
+    if (previousLoading.join('\0') === currentLoading.join('\0')) continue;
+    if (changedView !== undefined) return undefined;
+    changedView = view;
+    changedPatterns = [...new Set([...previousLoading, ...currentLoading])];
+  }
+  if (changedView === undefined || changedPatterns === undefined || changedPatterns.length === 0)
+    return undefined;
+  const registered = new Set(
+    routes.filter((route) => route.view === changedView).map((route) => route.pattern),
+  );
+  return changedPatterns.every((pattern) => registered.has(pattern)) ? changedPatterns : undefined;
+}
+
+/** The `src/routes` path each named route loader (`const agentEditor = () => import(…)`) imports. */
+function namedLoaderImports(parsed: ts.SourceFile): Map<string, string> {
+  const loaders = new Map<string, string>();
+  for (const statement of parsed.statements) {
+    if (!ts.isVariableStatement(statement)) continue;
+    for (const declaration of statement.declarationList.declarations) {
+      if (
+        !ts.isIdentifier(declaration.name) ||
+        declaration.initializer === undefined ||
+        !ts.isArrowFunction(declaration.initializer)
+      )
+        continue;
+      const body = declaration.initializer.body;
+      if (!ts.isCallExpression(body) || body.expression.kind !== ts.SyntaxKind.ImportKeyword)
+        continue;
+      const [specifier] = body.arguments;
+      if (specifier === undefined || !ts.isStringLiteral(specifier)) continue;
+      const path = relativeImportPath(ROUTES_FILE, specifier.text);
+      if (path !== undefined) loaders.set(declaration.name.text, path);
+    }
+  }
+  return loaders;
+}
+
+function namedRouteLoaderPaths(source: string): Set<string> {
+  const parsed = ts.createSourceFile(ROUTES_FILE, source, ts.ScriptTarget.Latest, true);
+  const loaders = namedLoaderImports(parsed);
+  const paths = new Set<string>();
+  const visit = (node: ts.Node): void => {
+    if (ts.isPropertyAssignment(node) && ts.isIdentifier(node.name) && node.name.text === 'load') {
+      if (ts.isIdentifier(node.initializer)) {
+        const path = loaders.get(node.initializer.text);
+        if (path !== undefined) paths.add(path);
+      }
+    }
+    ts.forEachChild(node, visit);
+  };
+  ts.forEachChild(parsed, visit);
+  return paths;
 }
 
 /** A pattern's literal prefix: `/chats/:chat` is `/chats/`. */
@@ -552,6 +765,9 @@ function e2eSpecsFor(changed: readonly string[], context: EvidenceContext): stri
     return specs.map(specPath).toSorted();
   const selected = new Set<string>();
   for (const path of changed) if (specs.includes(path)) selected.add(specPath(path));
+  // A rule in `computed-path-tests.ts` can name a specification a change needs as related evidence.
+  for (const spec of computedPathSpecs(changed, (path) => specs.includes(path)))
+    selected.add(specPath(spec));
   const routesSource = context.read(ROUTES_FILE);
   const directories = new Set(
     changed
@@ -587,6 +803,470 @@ function e2eSpecsFor(changed: readonly string[], context: EvidenceContext): stri
   return [...selected].toSorted();
 }
 
+function capturedRoutes(source: string): string[] {
+  return [...source.matchAll(/route:\s*'(\/[^']*)'/g)].map((match) => match[1] ?? '');
+}
+
+function navigatedRoutes(source: string): string[] {
+  return [...source.matchAll(/(?:goto|visit)\(\s*'(\/[^']*)'/g)].map((match) => match[1] ?? '');
+}
+
+function routeMatches(pattern: string, route: string): boolean {
+  const pieces = pattern.split('/').filter(Boolean);
+  const expression = pieces
+    .map((piece) => {
+      const parameter = /^:([\w-]+)(\?)?$/.exec(piece);
+      if (parameter === null) return `/${escapedText(piece)}`;
+      return parameter[2] === '?' ? '(?:/[^/?]+)?' : '/[^/?]+';
+    })
+    .join('');
+  return new RegExp(`^${expression === '' ? '/' : expression}$`).test(route);
+}
+
+/**
+ * The specifications the hosted capture workflow can run, from its registry
+ * (`design-review-capture.ts`). A test that merely calls a capture helper is not one of them: the
+ * workflow rejects its name before any browser starts, so a comparison never names it.
+ */
+function visualCaptureSpecs(context: EvidenceContext): string[] {
+  return [...registeredCaptures(context.read(captureProducer), context.paths).keys()].toSorted();
+}
+
+/** Playwright specifications outside the registry that capture or visit a route: behavioral only. */
+function unregisteredRenderers(context: EvidenceContext, registered: readonly string[]): string[] {
+  return [...context.paths]
+    .filter(
+      (path) =>
+        /^applications\/interborough\/tests\/(?:e2e|panels)\/.+\.spec\.ts$/.test(path) &&
+        !registered.includes(path),
+    )
+    .toSorted();
+}
+
+/** A member path inside an exported copy object, such as `['toolPicker', 'title']`. */
+type CopyMember = readonly string[];
+
+/** The members one exported copy binding changed by literal text alone. */
+interface CopyChange {
+  binding: string;
+  members: CopyMember[];
+}
+
+const propertyName = (property: ts.ObjectLiteralElementLike): string | undefined =>
+  ts.isPropertyAssignment(property) &&
+  (ts.isIdentifier(property.name) || ts.isStringLiteral(property.name))
+    ? property.name.text
+    : undefined;
+
+/** Text-only values: a string, or an object or array of them. These carry no logic to re-run. */
+function isLiteralTree(node: ts.Expression): boolean {
+  if (ts.isStringLiteral(node)) return true;
+  if (ts.isObjectLiteralExpression(node))
+    return node.properties.every(
+      (property) =>
+        propertyName(property) !== undefined &&
+        ts.isPropertyAssignment(property) &&
+        isLiteralTree(property.initializer),
+    );
+  return ts.isArrayLiteralExpression(node) && node.elements.every(isLiteralTree);
+}
+
+const unwrapped = (node: ts.Expression): ts.Expression =>
+  ts.isAsExpression(node) || ts.isSatisfiesExpression(node) || ts.isParenthesizedExpression(node)
+    ? unwrapped(node.expression)
+    : node;
+
+function diffCopyObject(
+  before: ts.ObjectLiteralExpression,
+  after: ts.ObjectLiteralExpression,
+  path: CopyMember,
+  members: CopyMember[],
+): boolean {
+  const named = (node: ts.ObjectLiteralExpression) =>
+    node.properties.flatMap((property) => {
+      const name = propertyName(property);
+      return name !== undefined && ts.isPropertyAssignment(property)
+        ? [{ name, value: property.initializer }]
+        : [];
+    });
+  const opaque = (node: ts.ObjectLiteralExpression) =>
+    node.properties.filter((property) => propertyName(property) === undefined);
+  const previous = named(before);
+  const next = named(after);
+  const previousNames = previous.map(({ name }) => name);
+  const nextNames = next.map(({ name }) => name);
+  if (new Set(previousNames).size !== previousNames.length) return false;
+  if (new Set(nextNames).size !== nextNames.length) return false;
+  const [leftOpaque, rightOpaque] = [opaque(before), opaque(after)];
+  if (
+    leftOpaque.length !== rightOpaque.length ||
+    leftOpaque.some((property, index) => property.getText() !== rightOpaque[index]?.getText())
+  )
+    return false;
+  // A reordered object changes what iterating it reads, so the common keys keep their order.
+  const common = previousNames.filter((name) => nextNames.includes(name));
+  if (common.join('\0') !== nextNames.filter((name) => previousNames.includes(name)).join('\0'))
+    return false;
+  for (const { name, value } of previous) {
+    const counterpart = next.find((candidate) => candidate.name === name);
+    if (counterpart === undefined) {
+      if (!isLiteralTree(value)) return false;
+      members.push([...path, name]);
+    } else if (
+      !diffCopyValue(unwrapped(value), unwrapped(counterpart.value), [...path, name], members)
+    )
+      return false;
+  }
+  for (const { name, value } of next) {
+    if (previousNames.includes(name)) continue;
+    if (!isLiteralTree(value)) return false;
+    members.push([...path, name]);
+  }
+  return true;
+}
+
+/** Records each member whose literal text differs; false when anything else differs. */
+function diffCopyValue(
+  before: ts.Expression,
+  after: ts.Expression,
+  path: CopyMember,
+  members: CopyMember[],
+): boolean {
+  if (ts.isStringLiteral(before) && ts.isStringLiteral(after)) {
+    if (before.text !== after.text) members.push(path);
+    return true;
+  }
+  if (ts.isObjectLiteralExpression(before) && ts.isObjectLiteralExpression(after))
+    return diffCopyObject(before, after, path, members);
+  if (ts.isArrayLiteralExpression(before) && ts.isArrayLiteralExpression(after)) {
+    if (before.elements.length !== after.elements.length) return false;
+    return before.elements.every((element, index) =>
+      diffCopyValue(
+        unwrapped(element),
+        unwrapped(after.elements[index] ?? element),
+        [...path, String(index)],
+        members,
+      ),
+    );
+  }
+  return before.getText() === after.getText();
+}
+
+/**
+ * The members of a copy module that differ by literal text alone, or undefined when anything else
+ * (logic, structure, another statement) differs: only text can be narrowed through its consumers.
+ */
+function changedCopyMembers(
+  before: string | undefined,
+  after: string | undefined,
+): CopyChange[] | undefined {
+  if (before === undefined || after === undefined) return undefined;
+  const left = ts.createSourceFile('copy.ts', before, ts.ScriptTarget.Latest, true);
+  const right = ts.createSourceFile('copy.ts', after, ts.ScriptTarget.Latest, true);
+  if (left.statements.length !== right.statements.length) return undefined;
+  const changes: CopyChange[] = [];
+  for (const [index, statement] of left.statements.entries()) {
+    const counterpart = right.statements[index];
+    if (counterpart === undefined) return undefined;
+    if (statement.getText() === counterpart.getText()) continue;
+    if (!ts.isVariableStatement(statement) || !ts.isVariableStatement(counterpart))
+      return undefined;
+    const oldDeclaration = statement.declarationList.declarations[0];
+    const newDeclaration = counterpart.declarationList.declarations[0];
+    if (
+      statement.declarationList.declarations.length !== 1 ||
+      counterpart.declarationList.declarations.length !== 1 ||
+      oldDeclaration === undefined ||
+      newDeclaration === undefined ||
+      !ts.isIdentifier(oldDeclaration.name) ||
+      !ts.isIdentifier(newDeclaration.name) ||
+      oldDeclaration.name.text !== newDeclaration.name.text ||
+      oldDeclaration.initializer === undefined ||
+      newDeclaration.initializer === undefined
+    )
+      return undefined;
+    const oldValue = unwrapped(oldDeclaration.initializer);
+    const newValue = unwrapped(newDeclaration.initializer);
+    // Everything around the value (`export const X = {` ... `} as const;`) must be identical.
+    const around = (node: ts.Node, value: ts.Node) => [
+      node.getText().slice(0, value.getStart() - node.getStart()),
+      node.getText().slice(value.getEnd() - node.getStart()),
+    ];
+    if (around(statement, oldValue).join('\0') !== around(counterpart, newValue).join('\0'))
+      return undefined;
+    const members: CopyMember[] = [];
+    if (!diffCopyValue(oldValue, newValue, [], members)) return undefined;
+    if (members.length > 0) changes.push({ binding: oldDeclaration.name.text, members });
+  }
+  return changes.length > 0 ? changes : undefined;
+}
+
+/**
+ * The repository path a relative specifier, or the workspace-root alias (`~/`, the importing
+ * workspace's own tsconfig `paths`), names from `sourcePath`. A workspace sits two directories below
+ * the repository root.
+ */
+function relativeImportPath(sourcePath: string, specifier: string): string | undefined {
+  if (specifier.startsWith('~/')) {
+    return `${sourcePath.split('/').slice(0, 2).join('/')}/${specifier.slice(2)}`;
+  }
+  if (!specifier.startsWith('.')) return undefined;
+  const pieces = [...sourcePath.split('/').slice(0, -1), ...specifier.split('/')];
+  const resolved: string[] = [];
+  for (const piece of pieces) {
+    if (piece === '' || piece === '.') continue;
+    if (piece === '..') resolved.pop();
+    else resolved.push(piece);
+  }
+  return resolved.join('/');
+}
+
+interface CopyImports {
+  /** The local names that read each exported binding. */
+  locals: Map<string, string[]>;
+  ranges: { start: number; end: number }[];
+}
+
+/**
+ * What a source imports from one copy module: null when the import cannot be followed (a
+ * namespace, default or side-effect import), undefined when the source does not import the module.
+ */
+function copyImports(
+  source: string,
+  sourcePath: string,
+  copy: string,
+): CopyImports | null | undefined {
+  const target = `applications/interborough/src/application/copy/${copy}.ts`;
+  const parsed = ts.createSourceFile(sourcePath, source, ts.ScriptTarget.Latest, true);
+  let found: CopyImports | undefined;
+  for (const statement of parsed.statements) {
+    if (!ts.isImportDeclaration(statement) || !ts.isStringLiteral(statement.moduleSpecifier))
+      continue;
+    if (relativeImportPath(sourcePath, statement.moduleSpecifier.text) !== target) continue;
+    const clause = statement.importClause;
+    const bindings = clause?.namedBindings;
+    if (clause === undefined || clause.name !== undefined || bindings === undefined) return null;
+    if (!ts.isNamedImports(bindings)) return null;
+    found ??= { locals: new Map(), ranges: [] };
+    found.ranges.push({ start: statement.getFullStart(), end: statement.end });
+    for (const element of bindings.elements) {
+      const exported = (element.propertyName ?? element.name).text;
+      found.locals.set(exported, [...(found.locals.get(exported) ?? []), element.name.text]);
+    }
+  }
+  return found;
+}
+
+/** Whether a read of `chain` can reach a member: one path is a prefix of the other. */
+const chainReaches = (chain: readonly string[], member: CopyMember): boolean => {
+  const shared = Math.min(chain.length, member.length);
+  return chain.slice(0, shared).every((segment, index) => segment === member[index]);
+};
+
+/**
+ * Whether the text reads a changed member through `name`. Only statically named property reads of
+ * other members rule it out: the bare binding, an alias, a destructure or a computed key reads
+ * everything beneath the part of the path it names.
+ */
+function readsChangedMember(source: string, name: string, members: readonly CopyMember[]): boolean {
+  const reference = new RegExp(
+    `(?<![\\w$])(?<![^.]\\.)${escapedText(name)}(?![\\w$])((?:\\s*\\??\\.\\s*[\\w$]+|\\s*\\[\\s*(?:'[^']*'|"[^"]*")\\s*\\])*)`,
+    'g',
+  );
+  return [...source.matchAll(reference)].some((match) => {
+    const chain = [...(match[1] ?? '').matchAll(/[.[]\s*(?:'([^']*)'|"([^"]*)"|([\w$]+))/g)].map(
+      (segment) => segment[1] ?? segment[2] ?? segment[3] ?? '',
+    );
+    return members.some((member) => chainReaches(chain, member));
+  });
+}
+
+function usesChangedCopy(
+  source: string,
+  sourcePath: string,
+  copy: string,
+  changes: readonly CopyChange[] | undefined,
+): boolean {
+  const imports = copyImports(source, sourcePath, copy);
+  if (imports === undefined) return false;
+  if (changes === undefined || imports === null) return true;
+  let text = source;
+  for (const { start, end } of imports.ranges.toSorted((a, b) => b.start - a.start))
+    text = text.slice(0, start) + text.slice(end);
+  return changes.some(({ binding, members }) =>
+    (imports.locals.get(binding) ?? []).some((local) => readsChangedMember(text, local, members)),
+  );
+}
+
+/** Whether the copy module reads a changed member itself, as one object built from another does. */
+function copyReadsItself(source: string, changes: readonly CopyChange[]): boolean {
+  return changes.some(({ binding, members }) =>
+    readsChangedMember(
+      source.replace(new RegExp(`\\b${escapedText(binding)}\\b(?=\\s*(?::[^=]*)?=)`), ''),
+      binding,
+      members,
+    ),
+  );
+}
+
+/**
+ * The visual subset of a behavioral plan. Behavioral tests deliberately over-approximate a route's
+ * users (navigation, recovery and shell assertions); a before-and-after comparison instead follows
+ * a changed capture, the route it captures, or an actually shared UI surface. Unknown consumers are
+ * retained as an independent-review obligation rather than guessed into a broad visual sweep.
+ */
+export function computeVisualEvidencePlan(
+  changed: readonly string[],
+  context: EvidenceContext,
+): VisualEvidencePlan {
+  const captureSpecs = visualCaptureSpecs(context);
+  const specification = (path: string) => path.slice('applications/interborough/'.length);
+  const selected = new Map<string, VisualComparison['reason']>();
+  const reviewPaths = new Set(
+    changed.filter((path) => path.startsWith('components/') && isInterfacePath(path)),
+  );
+  const interboroughPaths = changed.filter((path) => path.startsWith('applications/interborough/'));
+  const whole = wholeSuiteMatches(interboroughPaths).some(({ rule }) =>
+    rule.includes('Interborough'),
+  );
+  const routesSource = context.read(ROUTES_FILE) ?? '';
+  const entries = routeEntries(routesSource);
+  const namedLoaders = namedRouteLoaderPaths(routesSource);
+  const viewLoadingRoutes = changed.includes(VIEWS_FILE)
+    ? changedPageLoadingRoutes(
+        context.readPrevious?.(VIEWS_FILE),
+        context.read(VIEWS_FILE),
+        entries,
+      )
+    : undefined;
+  const copyDirectories = new Map<string, string[]>();
+  const sharedShell = changed.some((path) => {
+    if (path === 'applications/interborough/src/styles/app.css') return true;
+    if (!path.startsWith('applications/interborough/src/application/') || TEST_FILE.test(path))
+      return false;
+    if (path === VIEWS_FILE && viewLoadingRoutes !== undefined) return false;
+    const copy = /^applications\/interborough\/src\/application\/copy\/([\w-]+)\.ts$/.exec(
+      path,
+    )?.[1];
+    if (copy === undefined) return true;
+
+    // Literal text narrows to the sources that read the changed members. Any other change reaches
+    // everything the module exports, so each importer counts and several routes are shared.
+    const changes = changedCopyMembers(context.readPrevious?.(path), context.read(path));
+    if (changes !== undefined && copyReadsItself(context.read(path) ?? '', changes)) return true;
+    const consumers = new Set<string>();
+    for (const source of context.paths) {
+      if (
+        source === path ||
+        !source.startsWith('applications/interborough/src/') ||
+        !/\.(?:svelte|ts)$/.test(source) ||
+        TEST_FILE.test(source) ||
+        !usesChangedCopy(context.read(source) ?? '', source, copy, changes)
+      )
+        continue;
+      if (!source.startsWith(INTERBOROUGH_ROUTES)) return true;
+      consumers.add(source.slice(INTERBOROUGH_ROUTES.length).split('/')[0] ?? '');
+      if (changes === undefined && consumers.size > 1) return true;
+    }
+    const directories = consumers.size > 0 ? [...consumers].toSorted() : [copy];
+    if (directories.some((name) => !entries.some((entry) => copyRouteOwner(entry, name))))
+      return true;
+    copyDirectories.set(path, directories);
+    return false;
+  });
+  if (whole || sharedShell) {
+    for (const path of captureSpecs) selected.set(specification(path), 'shared-interface');
+    return {
+      comparisons: [...selected].map(([path, reason]) => ({ specification: path, reason })),
+      review_paths: [...reviewPaths].toSorted(),
+      missing_captures: [],
+    };
+  }
+
+  const changedCaptures = changed.filter((path) => captureSpecs.includes(path));
+  for (const path of changedCaptures) selected.set(specification(path), 'changed-capture');
+  const ownedRoutes = changedCaptures.flatMap((path) => capturedRoutes(context.read(path) ?? ''));
+  const requiredPatterns = new Map<string, Set<string>>();
+  for (const path of changed) {
+    if (!path.startsWith('applications/interborough/src/') || TEST_FILE.test(path)) continue;
+    if (namedLoaders.has(path)) reviewPaths.add(path);
+    if (path === VIEWS_FILE && viewLoadingRoutes !== undefined) {
+      reviewPaths.add(path);
+      for (const pattern of viewLoadingRoutes) {
+        const files = requiredPatterns.get(pattern) ?? new Set<string>();
+        files.add(path);
+        requiredPatterns.set(pattern, files);
+      }
+      continue;
+    }
+    const copied = copyDirectories.get(path);
+    const directories = path.startsWith(INTERBOROUGH_ROUTES)
+      ? [path.slice(INTERBOROUGH_ROUTES.length).split('/')[0] ?? '']
+      : (copied ?? [
+          /^applications\/interborough\/src\/styles\/([\w-]+)\.css$/.exec(path)?.[1] ?? '',
+        ]);
+    // A route file edit reaches the routes that load it inline. Copy read by a folder's sources
+    // reaches every route that renders any of them, including through a named shared loader.
+    const patterns = entries
+      .filter((entry) =>
+        copied === undefined
+          ? directories.some((name) => name === entry.directory)
+          : directories.some((name) => copyRouteOwner(entry, name)),
+      )
+      .map((entry) => entry.pattern);
+    if (patterns.length === 0) reviewPaths.add(path);
+    for (const pattern of patterns) {
+      // An owner capture narrows only the route it actually renders, and a reviewer must still
+      // confirm that the changed behavior is visible there. Other routes retain their consumers.
+      if (ownedRoutes.some((route) => routeMatches(pattern, route))) {
+        reviewPaths.add(path);
+        continue;
+      }
+      const files = requiredPatterns.get(pattern) ?? new Set<string>();
+      files.add(path);
+      requiredPatterns.set(pattern, files);
+    }
+  }
+
+  const matchedPatterns = new Set<string>();
+  for (const path of captureSpecs) {
+    const routes = capturedRoutes(context.read(path) ?? '');
+    for (const pattern of requiredPatterns.keys()) {
+      if (!routes.some((route) => routeMatches(pattern, route))) continue;
+      matchedPatterns.add(pattern);
+      selected.set(specification(path), selected.get(specification(path)) ?? 'route-consumer');
+    }
+  }
+  // A route no registered capture renders cannot be compared on the hosted workflow. Report it with
+  // the behavioral specifications that do render it, and keep its files for an independent witness.
+  const renderers = unregisteredRenderers(context, captureSpecs);
+  const missing: MissingCapture[] = [];
+  for (const [pattern, files] of requiredPatterns) {
+    if (matchedPatterns.has(pattern)) continue;
+    for (const path of files) reviewPaths.add(path);
+    missing.push({
+      route: pattern,
+      data: 'showcase',
+      paths: [...files].toSorted(),
+      unregistered: renderers
+        .filter((path) => {
+          const source = context.read(path) ?? '';
+          return [...capturedRoutes(source), ...navigatedRoutes(source)].some((route) =>
+            routeMatches(pattern, route),
+          );
+        })
+        .map(specification),
+    });
+  }
+  return {
+    comparisons: [...selected]
+      .map(([path, reason]) => ({ specification: path, reason }))
+      .toSorted((left, right) => left.specification.localeCompare(right.specification)),
+    review_paths: [...reviewPaths].toSorted(),
+    missing_captures: missing.toSorted((left, right) => left.route.localeCompare(right.route)),
+  };
+}
+
 function unitTestsFor(changed: readonly string[], context: EvidenceContext): PlannedUnitTests[] {
   const byWorkspace = new Map<string, { paths: Set<string>; full: boolean }>();
   const lane = (directory: string) => {
@@ -614,31 +1294,46 @@ function unitTestsFor(changed: readonly string[], context: EvidenceContext): Pla
     .toSorted((a, b) => a.workspace.localeCompare(b.workspace));
 }
 
+function fixtureComponentNames(changed: readonly string[]): Set<string> {
+  const names = new Set<string>();
+  for (const path of changed)
+    for (const pattern of COMPONENT_DIRECTORIES) {
+      const slug = pattern.exec(path)?.[1];
+      if (slug !== undefined) names.add(slug);
+    }
+  return names;
+}
+
+/** Fixture slugs selected directly by changed paths, including in a mixed wildcard plan. */
+export function concreteFixtureSlugs(
+  changed: readonly string[],
+  knownSlugs: ReadonlySet<string>,
+): string[] {
+  return [...fixtureComponentNames(changed)].filter((slug) => knownSlugs.has(slug)).toSorted();
+}
+
 /** The evidence a diff requires, computed from its changed files. Pure. */
 export function computeEvidencePlan(
   changed: readonly string[],
   context: EvidenceContext,
 ): EvidencePlan {
-  const direct = new Set<string>();
-  const names = new Set<string>();
-  for (const path of changed)
-    for (const pattern of COMPONENT_DIRECTORIES) {
-      const slug = pattern.exec(path)?.[1];
-      if (slug === undefined) continue;
-      names.add(slug);
-      if (context.knownSlugs.has(slug)) direct.add(slug);
-    }
+  const names = fixtureComponentNames(changed);
   const tokenChange = changed.some((path) => TOKEN_PATH.test(path));
   const fixtureSpecs = new Set(fixtureSpecsFor(names, context));
   for (const path of changed) if (FIXTURE_SPEC_PATH.test(path)) fixtureSpecs.add(path);
   const matches = [...oneWayDoorMatches(changed), ...wholeSuiteMatches(changed)];
+  const visual = computeVisualEvidencePlan(changed, context);
   return {
     changed: [...changed],
     unit_tests: unitTestsFor(changed, context),
     root_checks: ['lint:root', 'typecheck:root'],
-    fixture_slugs: (tokenChange ? [...context.knownSlugs] : [...direct]).toSorted(),
+    fixture_slugs: tokenChange
+      ? [...context.knownSlugs].toSorted()
+      : [...names].filter((slug) => context.knownSlugs.has(slug)).toSorted(),
     fixture_specs: [...fixtureSpecs].toSorted(),
     e2e_specs: e2eSpecsFor(changed, context),
+    visual_comparisons: visual.comparisons,
+    missing_visual_captures: visual.missing_captures,
     requires_full_run: matches.length > 0,
     full_run_rules: matches,
   };

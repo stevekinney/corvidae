@@ -152,6 +152,18 @@
             "cssRecipe": "color-mix(in oklch, var(--cinder-border-ink), transparent 56%)"
           }
         }
+      },
+      "quiet": {
+        "$value": {
+          "colorSpace": "oklch",
+          "components": [1, 0, 0],
+          "alpha": 0.36
+        },
+        "$extensions": {
+          "com.lostgradient.cinder": {
+            "cssRecipe": "color-mix(in oklch, var(--cinder-border-ink), transparent 64%)"
+          }
+        }
       }
     },
     "contrast": {
@@ -290,11 +302,11 @@
       "$type": "color",
       "$value": {
         "colorSpace": "oklch",
-        "components": [0.2492, 0.03792, 265.6]
+        "components": [0.292, 0.028, 270]
       },
       "$extensions": {
         "com.lostgradient.cinder": {
-          "cssRecipe": "color-mix(in oklch, var(--cinder-accent-solid), var(--cinder-surface) 88%)"
+          "cssRecipe": "color-mix(in oklab, var(--cinder-accent-solid) 20%, oklch(from var(--cinder-surface) l 0 h))"
         }
       }
     },

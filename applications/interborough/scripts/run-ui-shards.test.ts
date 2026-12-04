@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -21,6 +21,7 @@ import {
   SHARD_COUNT,
   SHARD_SILENCE_LIMIT_MS,
   shardReportName,
+  startedFileOf,
   STOP_GRACE_MS,
   WATCH_INTERVAL_MS,
   type ShardProcess,
@@ -217,6 +218,7 @@ describe('runUiShards', () => {
     setup: ReturnType<typeof layout>,
     environment: Record<string, string | undefined>,
     exitCodes: readonly number[] = [],
+    extraArguments: readonly string[] = [],
   ) {
     const commands: string[][] = [];
     const environments: Record<string, string | undefined>[] = [];
@@ -231,7 +233,7 @@ describe('runUiShards', () => {
     const out: string[] = [];
     const err: string[] = [];
     const subscribed: string[] = [];
-    const exitCode = await runUiShards([...uiFlags, 'src'], {
+    const exitCode = await runUiShards([...uiFlags, 'src', ...extraArguments], {
       packageRoot: setup.packageDirectory,
       repositoryRoot: setup.repositoryRoot,
       environment,
@@ -287,6 +289,54 @@ describe('runUiShards', () => {
     expect(existsSync(join(setup.junit, 'ui.xml'))).toBe(false);
     expect(existsSync(join(setup.junit, 'ui-9.xml'))).toBe(false);
     expect(existsSync(join(setup.junit, 'fast.xml'))).toBe(true);
+  });
+
+  it('selects each original partition with its report and does not forward the option', async () => {
+    const setup = layout('run-individual', 13);
+    const all = await run(setup, {});
+    const individual = await Promise.all(
+      Array.from({ length: SHARD_COUNT }, (_, index) =>
+        run(setup, {}, [], [`--ui-shard=${index + 1}`]),
+      ),
+    );
+    for (const [index, result] of individual.entries()) {
+      const expected = all.commands[index];
+      if (expected === undefined) throw new Error(`Missing original shard ${index + 1}`);
+      expect(result.exitCode).toBe(0);
+      expect(result.commands).toEqual([expected]);
+      expect(result.commands[0]?.some((argument) => argument.startsWith('--ui-shard'))).toBe(false);
+    }
+    expectPartition(
+      individual.flatMap((result) =>
+        result.commands.map((command) => filesOf(command).map((file) => file.slice(2))),
+      ),
+      setup.files,
+    );
+  });
+
+  it('removes only the selected shard report when running one partition', async () => {
+    const setup = layout('selected-report', 8);
+    writeFileSync(join(setup.junit, 'ui-1.xml'), 'old 1');
+    writeFileSync(join(setup.junit, 'ui-2.xml'), 'old 2');
+    await run(setup, {}, [], ['--ui-shard=1']);
+    expect(existsSync(join(setup.junit, 'ui-1.xml'))).toBe(false);
+    expect(existsSync(join(setup.junit, 'ui-2.xml'))).toBe(true);
+  });
+
+  it('rejects invalid or duplicate shard options before starting a child', async () => {
+    const setup = layout('invalid-shard', 4);
+    for (const options of [
+      ['--ui-shard=0'],
+      ['--ui-shard=5'],
+      ['--ui-shard=1.0'],
+      ['--ui-shard'],
+      ['--ui-shard=1', '--ui-shard=2'],
+    ]) {
+      const result = await run(setup, {}, [], options);
+      expect(result.exitCode).toBe(1);
+      expect(result.commands).toEqual([]);
+      expect(result.err).toContain('--ui-shard must occur once');
+    }
   });
 
   it('starts no more shards than there are files and returns the first failing exit code', async () => {
@@ -510,5 +560,175 @@ describe('the hang watchdog', () => {
     setup.advance(SHARD_SILENCE_LIMIT_MS * 2);
     expect(setup.err.join('')).not.toContain('run-ui-shards:');
     expect(setup.out.join('')).toContain('exit 0');
+  });
+});
+
+describe('the progress recording', () => {
+  const recordingLine = (line: string) => JSON.parse(line) as Record<string, unknown>;
+
+  /** Two test files, so shards 1 and 2 each run one; shard 1 runs two when `files` is 3. */
+  function twoShardRun(name: string, extraArguments: string[], files = 2) {
+    const repositoryRoot = join(scratch, name);
+    const packageDirectory = join(repositoryRoot, 'applications/interborough');
+    for (let index = 0; index < files; index += 1) {
+      touch(packageDirectory, `src/lib/unit-${index}.test.ts`);
+    }
+    const commands: string[][] = [];
+    let clock = 0;
+    let check: () => void = () => undefined;
+    let free = 8 * 1024 ** 3;
+    const spawn: SpawnShard = (command) => {
+      commands.push(command);
+      const own = command.filter((token) => token.startsWith('./')).map((file) => file.slice(2));
+      const output = own.map((file) => `${file}:\n(pass) a test\n`).join('\n');
+      return fakeChild(0, '', output);
+    };
+    const run = runUiShards(['src', ...extraArguments], {
+      packageRoot: packageDirectory,
+      repositoryRoot,
+      environment: {},
+      spawn,
+      subscribe: () => undefined,
+      writeStandardOutput: () => undefined,
+      writeStandardError: () => undefined,
+      now: () => clock,
+      every: (_milliseconds, callback) => {
+        check = () => {
+          clock += 5000;
+          callback();
+        };
+        return () => undefined;
+      },
+      freeMemory: () => free,
+    });
+    return {
+      run,
+      commands,
+      packageDirectory,
+      sample: () => check(),
+      setFree: (bytes: number) => (free = bytes),
+    };
+  }
+
+  it('recognizes the line bun test prints when it starts a file', () => {
+    expect(startedFileOf('src/lib/a.test.ts:')).toBe('src/lib/a.test.ts');
+    expect(startedFileOf('./src/lib/a.spec.tsx:')).toBe('src/lib/a.spec.tsx');
+    expect(startedFileOf('(pass) src/lib/a.test.ts: a test')).toBeNull();
+    expect(startedFileOf('src/lib/not-a-test.ts:')).toBeNull();
+    expect(startedFileOf('src/lib/a.test.ts')).toBeNull();
+  });
+
+  it("records each shard's files started and finished, and memory samples, to the named file", async () => {
+    const path = join(scratch, 'recording-run', 'progress.ndjson');
+    mkdirSync(join(path, '..'), { recursive: true });
+    const setup = twoShardRun('recording-run', [`--progress-recording=${path}`], 3);
+    // The sample is taken while the watchdog runs, before the shards are read to their end.
+    setup.sample();
+    setup.setFree(900 * 1024 ** 2);
+    setup.sample();
+    expect(await setup.run).toBe(0);
+    const lines = readFileSync(path, 'utf8').trimEnd().split('\n').map(recordingLine);
+    expect(lines[0]).toEqual({ event: 'run-started', at: 0, files: 3, shards: 4 });
+    const samples = lines.filter((line) => line['event'] === 'sample');
+    expect(samples.map((sample) => sample['availableBytes'])).toEqual([
+      8 * 1024 ** 3,
+      900 * 1024 ** 2,
+    ]);
+    expect(samples[1]?.['at']).toBe(10_000);
+    const ofShard = (shard: number) =>
+      lines
+        .filter((line) => line['shard'] === shard)
+        .map((line) => `${String(line['event'])} ${String(line['file'] ?? line['exitCode'])}`);
+    expect(ofShard(1)).toEqual([
+      'file-started src/lib/unit-0.test.ts',
+      'file-finished src/lib/unit-0.test.ts',
+      'shard-exited 0',
+    ]);
+    expect(ofShard(2)).toEqual([
+      'file-started src/lib/unit-1.test.ts',
+      'file-finished src/lib/unit-1.test.ts',
+      'shard-exited 0',
+    ]);
+    // The option is the script's own, so it never reaches the shards.
+    for (const command of setup.commands) {
+      expect(command.some((token) => token.includes('--progress-recording'))).toBe(false);
+    }
+  });
+
+  it('records to nothing when the option is absent, and names a file when it is present', async () => {
+    const lines: string[] = [];
+    const repositoryRoot = join(scratch, 'recording-injected');
+    const packageDirectory = join(repositoryRoot, 'applications/interborough');
+    touch(packageDirectory, 'src/lib/only.test.ts');
+    const errors: string[] = [];
+    const dependencies = {
+      packageRoot: packageDirectory,
+      repositoryRoot,
+      environment: {},
+      spawn: (() => fakeChild(0, '', 'src/lib/only.test.ts:\n')) as SpawnShard,
+      subscribe: () => undefined,
+      writeStandardOutput: () => undefined,
+      writeStandardError: (text: string) => errors.push(text),
+      recordProgress: (line: string) => lines.push(line),
+    };
+    expect(await runUiShards(['src'], dependencies)).toBe(0);
+    expect(lines.map((line) => recordingLine(line)['event'])).toContain('file-started');
+    expect(await runUiShards(['src', '--progress-recording='], dependencies)).toBe(1);
+    expect(errors.join('')).toContain('--progress-recording must occur once and name a file');
+  });
+
+  it('keeps what it recorded when the run is stopped, and says so', async () => {
+    const path = join(scratch, 'recording-stopped.ndjson');
+    let killChild: () => void = () => undefined;
+    const child = {
+      stdout: new ReadableStream<Uint8Array>({
+        start(controller) {
+          controller.enqueue(new TextEncoder().encode('src/lib/only.test.ts:\n'));
+        },
+      }),
+      stderr: new ReadableStream<Uint8Array>(),
+      exited: new Promise<number>((resolve) => {
+        killChild = () => resolve(143);
+      }),
+      kill: () => killChild(),
+    };
+    const repositoryRoot = join(scratch, 'recording-stopped');
+    const packageDirectory = join(repositoryRoot, 'applications/interborough');
+    touch(packageDirectory, 'src/lib/only.test.ts');
+    let clock = 0;
+    let check: () => void = () => undefined;
+    const run = runUiShards(['src', `--progress-recording=${path}`], {
+      packageRoot: packageDirectory,
+      repositoryRoot,
+      environment: {},
+      spawn: () => child,
+      subscribe: () => undefined,
+      writeStandardOutput: () => undefined,
+      writeStandardError: () => undefined,
+      now: () => clock,
+      every: (_milliseconds, callback) => {
+        check = callback;
+        return () => undefined;
+      },
+      freeMemory: () => 8 * 1024 ** 3,
+    });
+    await waitUntil(() => existsSync(path), { message: 'the file start to be recorded' });
+    for (let passed = 0; passed < SHARD_SILENCE_LIMIT_MS; passed += WATCH_INTERVAL_MS) {
+      clock += WATCH_INTERVAL_MS;
+      check();
+    }
+    expect(await run).toBe(1);
+    const lines = readFileSync(path, 'utf8').trimEnd().split('\n').map(recordingLine);
+    expect(lines.at(-1)?.['event']).not.toBe('sample');
+    const stop = lines.find((line) => line['event'] === 'run-stopped');
+    expect(stop?.['reason']).toContain('ui shard 1 wrote nothing for 10 minutes');
+    const lastSample = lines.filter((line) => line['event'] === 'sample').at(-1);
+    expect(lastSample?.['shards']).toEqual([
+      {
+        shard: 1,
+        file: 'src/lib/only.test.ts',
+        silentMs: SHARD_SILENCE_LIMIT_MS,
+      },
+    ]);
   });
 });

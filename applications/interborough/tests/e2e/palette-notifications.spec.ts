@@ -7,16 +7,18 @@
  */
 import type { APIRequestContext, Page } from '@playwright/test';
 
-import { SETTINGS_COPY } from '../../src/app/copy/settings.ts';
-import { NOTIFICATION_COPY, PALETTE_COPY, SHORTCUT_COPY } from '../../src/app/copy/shell.ts';
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
+import { SETTINGS_COPY } from '~/src/application/copy/settings.ts';
+import { NOTIFICATION_COPY, PALETTE_COPY, SHORTCUT_COPY } from '~/src/application/copy/shell.ts';
 import { createAgentFile, readCatalog, removeAgent } from './agent-support.ts';
+import { assertedWidths } from './asserted-widths.ts';
 import { deleteChats, newThreadId, runToEnd } from './chat-support.ts';
 import { E2E_BASE_URL, E2E_FLEET_WORKER_ID } from './e2e-constants.ts';
 import { expect, loggedFailedResponse, test } from './fixtures.ts';
 import { expectReviewsSettled } from './review-support.ts';
 import { bureauCall } from './task-support.ts';
 
-const WIDTHS = [375, 768, 1280] as const;
+const WIDTHS = assertedWidths([375, 768, 1280] as const);
 
 /** A word no other case uses, so a search for it finds only what this specification seeded. */
 const MARKER = `palette${crypto.randomUUID().slice(0, 8)}`;
@@ -208,7 +210,7 @@ test.describe('⌘K over every kind of record', () => {
       await runToEnd(request, 'demo:echo', thread, 'hello');
       await bureauCall(request, 'bureau.contexts.rename', { contextId: thread, title: LONG_TITLE });
       try {
-        await page.setViewportSize({ width, height: 900 });
+        await resizeAndSettle(page, { width, height: 900 });
         await page.goto('/');
         await openPalette(page);
         await search(page).fill(MARKER);
@@ -280,7 +282,7 @@ test.describe('the ? map', () => {
 
   for (const width of WIDTHS) {
     test(`fits ${String(width)} pixels`, async ({ page }) => {
-      await page.setViewportSize({ width, height: 900 });
+      await resizeAndSettle(page, { width, height: 900 });
       await page.goto('/');
       await expect(page.getByRole('button', { name: /^Search everything/ })).toBeVisible();
       await page.keyboard.press('?');
@@ -439,7 +441,7 @@ test.describe('the bell keeps what is read in the Bureau', () => {
 
   for (const width of WIDTHS) {
     test(`the panel fits ${String(width)} pixels with a long title`, async ({ page }) => {
-      await page.setViewportSize({ width, height: 900 });
+      await resizeAndSettle(page, { width, height: 900 });
       await page.goto('/agents');
       await bell(page, /^Notifications/).click();
       await expect(page.locator('.weft-notification-panel__item').first()).toBeVisible();

@@ -1,0 +1,109 @@
+{
+  "issue": "COR-2726",
+  "branch": "chef/cor-2726-part2",
+  "checkedAt": "d7c6b8f4d54ae0f07beb7a0e288b6bdc17cdf81f",
+  "briefVersion": "0f64d446b6e7",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "chats.svelte draws its list pane with Chat's ChatConversationListHeader (title, New chat, search, status segments with counts, the archived view's way back) and the stacked ChatConversationList (day bands via groupBy, each row an href link, StatusDot word, time, agent on wide panes, load more, skeleton loading, ErrorState failing, host empty state for first use and no match, the Archived chats entry). Route tests: chats-shared-surfaces.test.ts (5), chats-list.test.ts, chats-archived.test.ts, chats.test.ts (45 pass); Chat tests: chat-conversation-list-stacked.test.ts (12), chat-conversation-list-header.test.ts (5). Conversation-level loading, first use, error, archived and revoked surfaces were already Chat's availability states on main (ChatUnavailable). DEFERRED IN PART, by standing decision: the open chat's PageHeader stays (status words are badges, and ChatConversationHeader's export copies raw JSON with tool payloads, against the privacy omissions); new-chat-loading.svelte stays a Cinder Skeleton around Chat's ChatInput. The list-detail layout, URL filters, grants and navigation stay the page's. Browser behavior not run here."
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "Chat now owns: ChatContextMeter (+ windowUse, formatTokens), ChatReplyDetails (cost line omitted for an unknown cost), ChatBranchAction (optional, host-passed), and transcriptMarkdown/transcriptFilename/downloadTranscript/hasTranscriptText. Formats compared: Chat's messagesToMarkdown writes every role with a bold label and ConversationExportActions copies raw JSON, so the route's titled Markdown with level-two speaker headings (no tool calls or results, hidden rows, system rows or file-only messages) moved into Chat byte-identical; transcript-export.test.ts pins the golden output, the privacy omissions and the comparison. Route pins: chat-more-menu.test.ts 'leaves out what the tools were given and returned' (argument and result secrets absent from the downloaded file), reply-details-cost.test.ts (no $0.00, `< $0.01`), chat-usage.test.ts 'prints no cost line for a run with none'. Sources were already Chat's (message-sources.svelte, chat-sources.test.ts); the route draws none of its own."
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "Removed from the route: chat-export.ts, context-meter.svelte, context-window.ts, their tests and the weft-context-*, weft-reply-details*, ib-chats__title, ib-chats__back-row and ib-chat-row__agent CSS; chats.svelte's DataList, StackedListItem, SearchField, SegmentedControl, LoadMore and archived-entry markup. Verified by route tests: search (chats-list.test.ts 'narrows the list by title, message or agent', archived search), paging (chats.test.ts 'asks for the next page by its offset when Load more is pressed', 'does not repeat a session the next page gives again'), selection (chats.test.ts 'opens a session when its row is pressed', 'opens the chat the address names'), branch (chat-conversation-branch.test.ts, chat-more-menu.test.ts Branch), mobile back (chats.test.ts 'shows one pane at a time on a narrow screen, and Back returns to the list'). A real browser run is the coordinator's."
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-main",
+      "evidence": "Main M1: chat-date-separator.test.ts. Unchanged by this part."
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-main",
+      "evidence": "Main M4: inline citations preserved on main; unchanged by this part."
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-main",
+      "evidence": "Main M5: chat-message-action-buttons.test.ts. The Branch action keeps the shared chat-message-action-button class."
+    },
+    {
+      "id": "AC7",
+      "status": "met-on-main",
+      "evidence": "V1: chat-empty-state.test.ts. Unchanged by this part."
+    },
+    {
+      "id": "AC8",
+      "status": "met-on-main",
+      "evidence": "V2: chat-availability.test.ts; the route draws it through ChatUnavailable. Unchanged by this part."
+    },
+    {
+      "id": "AC9",
+      "status": "met-on-main",
+      "evidence": "V3: chat-availability.test.ts. Unchanged by this part."
+    },
+    {
+      "id": "AC10",
+      "status": "met-on-main",
+      "evidence": "V4: chat-availability.test.ts. Unchanged by this part."
+    },
+    {
+      "id": "AC11",
+      "status": "met-on-main",
+      "evidence": "V5: chat-composer-notice.test.ts. Unchanged by this part."
+    },
+    {
+      "id": "AC12",
+      "status": "met-on-main",
+      "evidence": "V6: chat-composer-notice.test.ts. Unchanged by this part."
+    },
+    {
+      "id": "AC13",
+      "status": "met-on-main",
+      "evidence": "X1: Cinder code-block.test.ts. Unchanged by this part."
+    },
+    {
+      "id": "AC14",
+      "status": "met-on-main",
+      "evidence": "X2: message-content-open-fence.test.ts. Unchanged by this part."
+    },
+    {
+      "id": "AC15",
+      "status": "met-on-main",
+      "evidence": "X3: Cinder markdown-table-scroller.test.ts. Unchanged by this part."
+    },
+    {
+      "id": "AC16",
+      "status": "met-on-main",
+      "evidence": "X4: chat-message-direction.test.ts. Unchanged by this part."
+    },
+    {
+      "id": "AC17",
+      "status": "met-on-main",
+      "evidence": "X6: message-sources.test.ts and chat-sources.test.ts. Unchanged by this part."
+    },
+    {
+      "id": "AC18",
+      "status": "met-on-main",
+      "evidence": "T2: chat.test.ts surface-inset assertions. Dark 768 capture is the coordinator's."
+    },
+    {
+      "id": "AC19",
+      "status": "met-on-main",
+      "evidence": "Part 1, 35d3a72051 on main. Unchanged by this part."
+    },
+    {
+      "id": "AC20",
+      "status": "met-on-branch",
+      "evidence": "Pinned in Chat: chat-shared-surfaces-rules.test.ts (no physical properties in the new CSS so RTL mirrors, Cinder tokens only, no transition or animation of its own so reduced motion has nothing to turn off); accessible names pinned in chat-usage.test.ts (meter trigger aria-label, branch aria-label, loading status) and on the route (context-report.test.ts, chats-list.test.ts 'Search chats', 'Status' radiogroup, the Waiting on you status word); keyboard focus is Cinder's controls, with the row link a native anchor and the plain-click handler leaving modified clicks to the browser (chat-conversation-list-stacked.test.ts). Hooks the markup forced e2e edits for: .weft-context-meter to .cinder-chat-context-meter (chat-header, chat-responsive, chat-support), ib-chats__title and ib-chats__archived-entry to the Chat list classes (chat-list, list-edges), data-chats-archived-entry to data-cinder-conversation-entry (chat-archive); one new capture state in chat-page.spec.ts. NOT VERIFIED here: browser rendering, RTL, reduced motion and dark scheme on the real pages, the context-window capture's category count on the refund chat, and the design review."
+    }
+  ]
+}

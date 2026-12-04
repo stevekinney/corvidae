@@ -17,7 +17,7 @@ import type {
   WorkerDeploymentRouting,
   WorkerDeploymentVersionReport,
 } from '@lostgradient/weft';
-import { HttpClientError } from '@lostgradient/weft';
+import { HttpClientError } from '@lostgradient/weft/client';
 import {
   createMutation,
   createQuery,
@@ -25,8 +25,8 @@ import {
   type QueryClient,
 } from '@tanstack/svelte-query';
 
-import { useFleetEventsLive } from '../../app/live-polling.svelte.ts';
-import { queryKeys } from '../../lib/query.ts';
+import { useFleetEventsLive } from '~/src/application/live-polling.svelte.ts';
+import { queryKeys } from '~/src/lib/query.ts';
 import { invalidateWorkerSurfaceQueries } from './workers-data.ts';
 
 type DeploymentOperations = Pick<HttpClient, 'operations'>;

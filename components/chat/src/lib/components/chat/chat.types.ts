@@ -1,6 +1,7 @@
 import type {
   ApprovalResolution,
   CitationSource,
+  Highlighter,
   MarkdownNodeOverride,
 } from '@lostgradient/cinder';
 import type { Snippet } from 'svelte';
@@ -32,6 +33,8 @@ import type { ChatComposerControlsContext } from './input/composer-controls.ts';
 import type { ChatComposerToolbarContext } from './input/composer-markdown.ts';
 import type { ChatComposerStatus } from './input/composer-status.ts';
 import type { MessagePartOverride } from './message/chat-message-parts.ts';
+import type { ToolCallHost } from './message/tool-call-host.ts';
+import type { TurnCommandAnswer, TurnCommands } from './message/turn-commands.ts';
 import type { ChatTurnLabels } from './message/turn-labels.ts';
 import type { ChatTurnState } from './message/turn-state.ts';
 import type { ChatQuestionDockLabels } from './question/question-dock-labels.ts';
@@ -95,6 +98,25 @@ export type ChatRowContext = {
  * or replace a row while still delegating to the default when it chooses.
  */
 export type ChatRowOverride = Snippet<[context: ChatRowContext, renderDefault: Snippet]>;
+
+/** A question the host draws itself, such as the one a run parked on. */
+export interface ChatHostQuestion {
+  /** Stable identity of the question: the run's interrupt id. */
+  id: string;
+  /**
+   * Whether the question may take the composer's place. A question with choices can; one answered
+   * in the composer stays in the transcript. Default `false`.
+   */
+  dockable?: boolean | undefined;
+}
+
+/** Where Chat placed a {@link ChatHostQuestion}, and the way back to the transcript. */
+export interface ChatHostQuestionPlacement {
+  /** Whether the question is in the composer's place (`true`) or in the transcript (`false`). */
+  docked: boolean;
+  /** Gives the composer back and returns a docked question to the transcript. */
+  replyInChat: () => void;
+}
 
 /** One self-contained Markdown block with the sources for its claim. */
 export type ChatCitationClaim = {
@@ -267,17 +289,16 @@ export type ChatProps = Omit<HTMLAttributes<HTMLElement>, 'class' | 'onsubmit'> 
   /** Content drawn as the last item of the transcript, after the final message and the typing indicator, such as the question a run is waiting on. It scrolls with the messages and is not part of the conversation. */
   trailing?: Snippet;
   /**
-   * A host-owned question drawn in the composer's place after Chat's own docked questions. Bind
-   * {@link ChatProps.hostQuestionDocked} to keep its transcript row visible until this dock is
-   * actually available.
+   * The questions the host asks itself, such as the one a run parked on, in the order they are
+   * asked. Chat places each exactly once: a `dockable` one takes the composer's place (behind any
+   * question Chat draws itself) while the composer stays present, and every other one, or one while
+   * the composer is replaced, drawn in a blocked, unavailable or notice state, is drawn at the end
+   * of the transcript. The host draws their content with {@link ChatProps.hostQuestion}.
    */
-  questionDock?: Snippet | undefined;
-  /**
-   * Whether Chat currently draws {@link ChatProps.questionDock}. Chat sets this bindable value
-   * false whenever the composer is replaced, so the host can retain the inline question and show
-   * it exactly once.
-   */
-  hostQuestionDocked?: boolean;
+  hostQuestions?: readonly ChatHostQuestion[] | undefined;
+  /** Draws one of {@link ChatProps.hostQuestions} where Chat placed it. */
+  hostQuestion?:
+    Snippet<[question: ChatHostQuestion, placement: ChatHostQuestionPlacement]> | undefined;
   /** Set while the `trailing` content is a pending ask of the host's own, such as the question a run parked on. The assistant text directly before it is the agent talking to the person, so it keeps its full message line instead of drawing as bare narration. Chat sees an approval or question in its own messages without this. Default `false`. */
   trailingAskPending?: boolean | undefined;
   /** The tool call ids whose approval the host knows no run waits on any more, though their result still asks (the run stopped, or the approval was decided or expired elsewhere and the history has not caught up). Chat treats each as no longer waiting: the composer draws no approval reminder for it and Send does not read Queue. Default none. */
@@ -303,6 +324,27 @@ export type ChatProps = Omit<HTMLAttributes<HTMLElement>, 'class' | 'onsubmit'> 
    */
   row?: ChatRowOverride;
   /**
+   * Keeps Chat's group of contiguous tool calls, with its approvals, while {@link ChatProps.row} is
+   * set (COR-2723). `row` then sees every row but the calls Chat draws in a group, so a host that
+   * wraps rows keeps the one shared tool timeline and approval placement. Default `false`: with
+   * `row` set, each tool call keeps its own row.
+   */
+  keepToolCallGroups?: boolean | undefined;
+  /**
+   * Whether a tool call's message carries content the host draws itself in {@link ChatProps.row}
+   * (a file the step returned, say). Such a call keeps its own row, where `row` sees it, even with
+   * {@link ChatProps.keepToolCallGroups}.
+   */
+  toolCallOwnContent?: ((message: Message) => boolean) | undefined;
+  /**
+   * What the host knows of its tool calls and approvals beyond the messages (COR-2723): the status
+   * and words it reads a call at, the clock its durations ran on, where a call's answer lives, a
+   * panel under a finished call, and the card props it sets on an approval (why nobody can answer
+   * it, the grant it offers, the note under it). Chat's one timeline and approval card draw them,
+   * whether a call is in a group or on a row of its own.
+   */
+  toolCallHost?: ToolCallHost | undefined;
+  /**
    * Per-message-part override. Replaces the rendering of an individual body part
    * (markdown, tool call, tool result) while delegating the rest to the built-ins
    * via the `renderDefault` snippet it receives. Image parts are excluded — they
@@ -312,6 +354,15 @@ export type ChatProps = Omit<HTMLAttributes<HTMLElement>, 'class' | 'onsubmit'> 
   messagePart?: MessagePartOverride;
   /** Per-node override for fenced code blocks, tables, and Mermaid blocks inside markdown messages. */
   markdownNode?: MarkdownNodeOverride;
+  /**
+   * Highlights every code block in the transcript: Markdown fences, tool payloads and approval
+   * commands. Build one with Cinder's `shikiHighlighter` over the grammars and themes the
+   * application renders, so its bundle carries only those. Read when Chat mounts. Omit it and Chat
+   * highlights any language Shiki knows, which bundles every Shiki grammar and theme unless the
+   * build sets the `explicit-code-highlighter` condition; then a Chat without this prop draws plain
+   * code.
+   */
+  codeHighlighter?: Highlighter | undefined;
   viewportAttachment?: Attachment<HTMLElement>;
   /**
    * Participants who are currently typing. Out-of-band UI state — NOT stored on
@@ -365,7 +416,7 @@ export type ChatProps = Omit<HTMLAttributes<HTMLElement>, 'class' | 'onsubmit'> 
    * when this is set, because only the host knows how to write an answer again. Regenerating rewrites the answer itself: the tool results
    * and approvals earlier in the turn stay, and no tool runs again.
    */
-  onRegenerate?: (messageId: string) => void | Promise<void>;
+  onRegenerate?: (messageId: string) => TurnCommandAnswer;
   onEdit?: (event: { messageId: string; content: string }) => void;
   /**
    * Overrides Chat's built-in artifact panel. When supplied, Chat calls this
@@ -483,19 +534,41 @@ export type ChatProps = Omit<HTMLAttributes<HTMLElement>, 'class' | 'onsubmit'> 
   messageTurnState?: ((message: Message) => ChatTurnState | undefined) | undefined;
   /** The words of a turn's outcome and of the steps under it, any of which the host can replace. */
   turnLabels?: Partial<ChatTurnLabels> | undefined;
-  /** Called with a reconnecting turn's id when the person chooses Retry. Retry shows only when this is set. */
-  onRetryConnection?: ((messageId: string) => void) | undefined;
-  /** Called with a stopped turn's id when the person chooses Continue. Continue shows only when this is set. */
-  onContinueTurn?: ((messageId: string) => void) | undefined;
-  /** Called with a stopped turn's id when the person chooses Discard. Discard shows only when this is set; the host removes the turn from the conversation. */
-  onDiscardTurn?: ((messageId: string) => void) | undefined;
-  /** Called with a failed turn's id when the person chooses Retry, or an empty turn's when they choose Retry. Each shows only when this is set. */
-  onRetryTurn?: ((messageId: string) => void) | undefined;
+  /**
+   * Called with a reconnecting turn's id when the person chooses Retry now. It shows only when this
+   * is set. Like every turn command, it may return a promise: Chat runs one command per turn at a
+   * time, shows the control busy until the host answers, and says once under the turn that the
+   * command did not go through when the host returns or resolves `false` or throws.
+   */
+  onRetryConnection?: ((messageId: string) => TurnCommandAnswer) | undefined;
+  /** Called with a stopped turn's id when the person chooses Continue. Continue shows only when this is set. Runs as {@link ChatProps.onRetryConnection} does. */
+  onContinueTurn?: ((messageId: string) => TurnCommandAnswer) | undefined;
+  /** Called with a stopped turn's id when the person chooses Discard. Discard shows only when this is set; the host removes the turn from the conversation. Runs as {@link ChatProps.onRetryConnection} does. */
+  onDiscardTurn?: ((messageId: string) => TurnCommandAnswer) | undefined;
+  /** Called with a failed turn's id when the person chooses Retry, or an empty turn's when they choose Try again. Each shows only when this is set. Runs as {@link ChatProps.onRetryConnection} does. */
+  onRetryTurn?: ((messageId: string) => TurnCommandAnswer) | undefined;
+  /**
+   * The ledger of the commands pressed on this conversation's turns: which one is under way on a
+   * turn, and which one a turn said did not go through. Left out, Chat keeps its own, for as long
+   * as it is mounted. A host whose Chat is made again while a command runs (a page drawn again at
+   * another width, a conversation kept while its page is left) creates one `TurnCommands` per
+   * conversation and passes it on every mount, so the busy control and the refusal survive. The
+   * host ends its life with `dispose()`.
+   */
+  turnCommands?: TurnCommands | undefined;
   /** Called with a failed tool call's id when the person chooses Retry under it. The button shows only when this is set; Copy error always shows. */
   onRetryStep?: ((toolCallId: string) => void) | undefined;
   /** Called when the explicit history trigger is activated. The consumer prepends compatible messages into `conversation`. */
   onLoadHistory?: () => void | Promise<void>;
   onStopGenerating?: (event: ChatStopGeneratingEvent) => void;
+  /**
+   * Called when a run is parked on an unresolved approval and the host can stop that parked run.
+   * Chat shows the compact composer Stop control while the approval waits, without requiring the
+   * host to report that it is streaming. Omit this to retain the usual Queue behavior for drafts
+   * behind an approval. This is distinct from {@link onStopGenerating}, which stops an active or
+   * reconnecting stream and identifies its message.
+   */
+  onStopParkedApproval?: () => void | Promise<void>;
   onJumpToLatest?: () => void;
   onScrollStateChange?: (event: ChatScrollStateChangeEvent) => void;
   onUnreadIndicatorChange?: (event: ChatUnreadIndicatorChangeEvent) => void;

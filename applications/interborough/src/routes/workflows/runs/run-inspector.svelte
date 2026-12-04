@@ -8,7 +8,7 @@
    */
   import { Badge, DescriptionList, Section, type DescriptionListItem } from '@lostgradient/cinder';
 
-  import { RUN_DETAIL_COPY } from '../../../app/copy/runs.ts';
+  import { RUN_DETAIL_COPY } from '~/src/application/copy/runs.ts';
   import { runInspectorRows, type RunInspectorInput } from './run-inspector.ts';
 
   interface RunInspectorProps extends RunInspectorInput {

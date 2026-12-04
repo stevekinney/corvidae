@@ -9,7 +9,9 @@
  */
 import type { Page, Route } from '@playwright/test';
 
-import { CAPABILITIES_COPY } from '../../src/app/copy/capabilities.ts';
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
+import { CAPABILITIES_COPY } from '~/src/application/copy/capabilities.ts';
+import { assertedWidths } from './asserted-widths.ts';
 import {
   BLOCKED_AGENT_LIST,
   DELETE_BRANCH_TOOL,
@@ -36,9 +38,11 @@ import { readBoxes } from './read-boxes.ts';
 test.use({ baseURL: E2E_SHOWCASE_URL });
 
 const SOURCE = 'capabilities-states.spec.ts';
-const WIDTHS = [1280, 375] as const;
+const WIDTHS = assertedWidths([1280, 375] as const);
 const copy = CAPABILITIES_COPY;
 const signInCopy = copy.source.connect.authentication.signIn;
+const HOST_REQUESTS = /\/(v1|bureau|api)\/|\/jsonrpc$/;
+const REFUSED = 'net::ERR_CONNECTION_REFUSED';
 
 type Json = Record<string, unknown>;
 
@@ -113,7 +117,7 @@ async function githubIs(
 }
 
 async function open(page: Page, width: number, path: string): Promise<void> {
-  await page.setViewportSize({ width, height: 900 });
+  await resizeAndSettle(page, { width, height: 900 });
   await page.goto(path);
 }
 
@@ -188,6 +192,111 @@ for (const width of WIDTHS) {
         source: SOURCE,
       });
     }
+  });
+
+  test(`/capabilities/connect: a filled new connection confirms leaving and owns its unreachable warning (${width}px, 35a, 35e)`, async ({
+    page,
+    pageErrors,
+  }) => {
+    let failedRequests = 0;
+    let failedConsoles = 0;
+    page.on('requestfailed', (request) => {
+      if (request.failure()?.errorText === REFUSED) failedRequests += 1;
+    });
+    page.on('console', (message) => {
+      if (message.type() === 'error' && message.text().includes(REFUSED)) failedConsoles += 1;
+    });
+
+    const connect = copy.source.connect;
+    await open(page, width, '/capabilities/connect');
+    const form = page.getByTestId('connect-form');
+    await form.locator('#connect-url').fill('https://mcp.github.example/mcp');
+    await form.locator('#connect-name').fill('GitHub');
+
+    await form.getByRole('button', { name: connect.actions.cancel }).click();
+    const leave = page.getByRole('dialog', { name: connect.leave.title });
+    await expect(leave).toContainText(connect.leave.description);
+    await expect(leave.getByRole('button', { name: connect.leave.discard })).toHaveClass(
+      /button-variant-danger/,
+    );
+    await captureForDesignReview(page, {
+      route: '/capabilities/connect',
+      state: 'filled new connection, leave confirmation',
+      source: SOURCE,
+    });
+    await leave.getByRole('button', { name: connect.leave.keep }).click();
+
+    await page.route(HOST_REQUESTS, (route) => route.abort('connectionrefused'));
+    await page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')));
+
+    const warning = page.getByTestId('connect-unreachable');
+    await expect(warning).toHaveCount(1);
+    await expect(warning).toContainText(connect.unreachable.warning);
+    await expect(warning.getByRole('button', { name: connect.unreachable.retry })).toBeVisible();
+    await expect(warning.getByRole('button', { name: 'Dismiss banner' })).toHaveCount(0);
+    await expect(form.locator('#connect-url')).toBeEditable();
+    await expect(form.getByRole('button', { name: connect.probe.action })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
+    const connectButton = form.getByRole('button', { name: connect.actions.connect, exact: true });
+    await expect(connectButton).toContainClass('button-variant-primary');
+    await expect(connectButton).toHaveAttribute('aria-disabled', 'true');
+    await captureForDesignReview(page, {
+      route: '/capabilities/connect',
+      state: 'filled new connection, unreachable',
+      source: SOURCE,
+    });
+
+    await page.unroute(HOST_REQUESTS);
+    await warning.getByRole('button', { name: connect.unreachable.retry }).click();
+    await expect(warning).toHaveCount(0);
+    await expect(form.locator('#connect-url')).toHaveValue('https://mcp.github.example/mcp');
+    await expect(form.getByRole('button', { name: connect.probe.action })).not.toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
+
+    const reason = 'the test took the page’s network away on purpose';
+    if (failedRequests > 0) {
+      pageErrors.expect({
+        pattern: new RegExp(`^request failed: .* \\(${REFUSED}\\)$`),
+        reason,
+        count: failedRequests,
+      });
+    }
+    if (failedConsoles > 0) {
+      pageErrors.expect({
+        pattern: new RegExp(`^console error: .*${REFUSED}`),
+        reason,
+        count: failedConsoles,
+      });
+    }
+  });
+
+  test(`/capabilities: a tool missing from the catalog names the recovery and returns to Capabilities (30m) at ${width} pixels`, async ({
+    page,
+  }) => {
+    await open(page, width, '/capabilities?tool=no-such-tool');
+
+    const state = page.getByTestId('tool-not-found');
+    await expect(state.getByRole('heading')).toHaveText(copy.tool.page.notFound.title);
+    await expect(state).toContainText(copy.tool.page.notFound.description);
+    await expect(state.getByRole('link', { name: copy.tool.page.notFound.back })).toHaveCount(1);
+    await expect(state.getByRole('button')).toHaveCount(0);
+
+    const topbar = page.locator('header.weft-shell-topbar');
+    await expect(topbar).toContainText('Not found');
+    await expect(topbar).not.toContainText('no-such-tool');
+    await captureForDesignReview(page, {
+      route: '/capabilities',
+      state: 'tool not found',
+      source: SOURCE,
+    });
+
+    await state.getByRole('link', { name: copy.tool.page.notFound.back }).click();
+    await expect(page).toHaveURL(/\/capabilities$/);
+    await expect(page.locator('[data-tool-row]').first()).toBeVisible();
   });
 
   test.describe(`/capabilities lost tools and skills, at ${width} pixels`, () => {

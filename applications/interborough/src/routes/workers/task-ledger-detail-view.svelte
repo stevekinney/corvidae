@@ -1,8 +1,8 @@
 <script lang="ts">
   import { Alert, Badge, DescriptionList } from '@lostgradient/cinder';
 
-  import { formatDuration, formatRelativeTime, truncateId } from '../../lib/format/index.ts';
-  import { router, workflowDetailPath } from '../../lib/router.svelte.ts';
+  import { formatDuration, formatRelativeTime, truncateId } from '~/src/lib/format/index.ts';
+  import { router, workflowDetailPath } from '~/src/lib/router.svelte.ts';
   import TaskAttemptHistory from './task-attempt-history.svelte';
   import TaskLeasePanel from './task-lease-panel.svelte';
   import ContractFailureNotice from './contract-failure-notice.svelte';
@@ -136,13 +136,8 @@
 {#snippet workflowLink()}
   {#if task.workflowId !== undefined}
     {@const workflowPath = workflowDetailPath(task.workflowId)}
-    <a
-      href={router.href(workflowPath)}
-      aria-label={`Open workflow ${task.workflowId}`}
-      onclick={(event) => {
-        event.preventDefault();
-        router.navigate(workflowPath);
-      }}>{task.workflowId}</a
+    <a href={router.href(workflowPath)} aria-label={`Open workflow ${task.workflowId}`}
+      >{task.workflowId}</a
     >
   {/if}
 {/snippet}

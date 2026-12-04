@@ -1,0 +1,59 @@
+{
+  "issue": "COR-2924",
+  "branch": "claude/cor-2924-storage-d1-migrations",
+  "checkedAt": "418fa258ee07e3ab40d825f5c83413adde71bea5",
+  "briefVersion": "ae03fc5e38be",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "migrations.test.ts passes"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "migrations.test.ts passes"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "migrations.test.ts passes"
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "migrations.test.ts passes"
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "migrations.integration.test.ts exit 0"
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "migrations.integration.test.ts exit 0"
+    },
+    {
+      "id": "AC7",
+      "status": "met-on-branch",
+      "evidence": "index.test.ts and contract.integration.test.ts pass unedited, exit 0"
+    },
+    {
+      "id": "AC8",
+      "status": "met-on-branch",
+      "evidence": "check-documentation-code-blocks.ts exit 0"
+    },
+    {
+      "id": "AC9",
+      "status": "met-on-branch",
+      "evidence": "migrations.test.ts pin test passes"
+    },
+    {
+      "id": "AC10",
+      "status": "met-on-branch",
+      "evidence": "focused-checks exit 0"
+    }
+  ]
+}

@@ -6,11 +6,11 @@
  * `latestDelivery` in `hook-editor-presentation.ts`.
  */
 import { formatDate, type StatusDotWordLabel } from '@lostgradient/cinder';
-import { HttpClientError } from '@lostgradient/weft';
+import { HttpClientError } from '@lostgradient/weft/client';
 
-import { deliveryBody, type HookDelivery } from '../../lib/bureau-hooks.ts';
-import { isNetworkFailure } from '../../lib/faults.ts';
-import { clockTime, dayLabel } from '../health/health-times.ts';
+import { deliveryBody, type HookDelivery } from '~/src/lib/bureau-hooks.ts';
+import { isNetworkFailure } from '~/src/lib/faults.ts';
+import { clockTime, dayLabel } from '~/src/routes/health/health-times.ts';
 import { HOOKS_COPY } from './hook-copy.ts';
 import { statusAnswer, summaryOf } from './hook-editor-presentation.ts';
 import {

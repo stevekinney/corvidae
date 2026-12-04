@@ -14,10 +14,10 @@
   import { Collapsible } from '@lostgradient/cinder';
   import type { Snippet } from 'svelte';
 
-  import { AGENT_EDITOR_COPY } from '../../app/copy/agents.ts';
-  import type { AgentCatalog } from '../../lib/agent-definitions.ts';
-  import { toolLine } from '../../lib/tool-line.ts';
-  import type { ToolStanding } from '../../lib/tool-standing.ts';
+  import { AGENT_EDITOR_COPY } from '~/src/application/copy/agents.ts';
+  import type { AgentCatalog } from '~/src/lib/agent-definitions.ts';
+  import { toolLine } from '~/src/lib/tool-line.ts';
+  import type { ToolStanding } from '~/src/lib/tool-standing.ts';
 
   interface Props {
     tool: AgentCatalog['tools'][number];

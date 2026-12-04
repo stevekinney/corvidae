@@ -20,19 +20,19 @@ import type { HttpClient, WorkflowFinalizerStatus } from '@lostgradient/weft';
 import { createMutation, createQuery, useQueryClient } from '@tanstack/svelte-query';
 import { onDestroy } from 'svelte';
 
-import { fetchWorkflowState, getClient, type WorkflowReadState } from '../../../lib/client.ts';
-import { faultTreatment, type FaultTreatment } from '../../../lib/faults.ts';
-import { queryKeys } from '../../../lib/query.ts';
+import { fetchWorkflowState, getClient, type WorkflowReadState } from '~/src/lib/client.ts';
+import { faultTreatment, type FaultTreatment } from '~/src/lib/faults.ts';
+import { queryKeys } from '~/src/lib/query.ts';
 import {
   getPrincipalStore,
   principalQueryScope,
   scopeGate,
   type ScopeGate,
-} from '../../../lib/scopes.svelte.ts';
+} from '~/src/lib/scopes.svelte.ts';
 import {
   fetchActiveWorkflowRevision,
   type WorkflowCatalogActivePointerLike,
-} from '../../../lib/workflow-revision.ts';
+} from '~/src/lib/workflow-revision.ts';
 import { TickingClock } from '../detail/ticking-clock.svelte.ts';
 import { finalizerQueryKey, getFinalizerStatus } from '../detail/workflow-observability.ts';
 import {
@@ -141,15 +141,24 @@ export class RunEngine {
   async runQuery(name: string, inputText: string): Promise<unknown> {
     const trimmed = inputText.trim();
     const input = trimmed.length === 0 ? undefined : (JSON.parse(trimmed) as unknown);
-    return this.client.query(this.#id(), name, input);
+    const answer = await this.client.operations['weft.workflows.query']({
+      workflowId: this.#id(),
+      queryName: name,
+      ...(input === undefined ? {} : { input }),
+    });
+    if (answer === null || typeof answer !== 'object' || !('result' in answer)) {
+      throw new TypeError('The workflow query did not return a result.');
+    }
+    return answer.result;
   }
 }
 
 const ACTION_CALL: Readonly<
   Record<WorkflowContextualAction, (client: HttpClient, id: string) => Promise<unknown>>
 > = {
-  cancel: (client, id) => client.cancel(id),
-  suspend: (client, id) => client.suspend(id),
-  resume: (client, id) => client.resume(id),
-  'force-timeout': (client, id) => client.timeout(id),
+  cancel: (client, workflowId) => client.operations['weft.workflows.cancel']({ workflowId }),
+  suspend: (client, workflowId) => client.operations['weft.workflows.suspend']({ workflowId }),
+  resume: (client, workflowId) => client.operations['weft.workflows.resume']({ workflowId }),
+  'force-timeout': (client, workflowId) =>
+    client.operations['weft.workflows.timeout']({ workflowId }),
 };

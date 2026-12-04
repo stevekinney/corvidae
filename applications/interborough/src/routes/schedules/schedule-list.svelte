@@ -11,7 +11,7 @@
    * shared. A row is one link to the schedule, whose own page pauses, edits and deletes it, so the
    * rows carry no actions. The header's "+" makes a schedule, and is gated on `schedules:write`.
    *
-   * The page keeps its header in every state, so it draws its own (`ownsStates` in `app/views.ts`):
+   * The page keeps its header in every state, so it draws its own (`ownsStates` in `application/views.ts`):
    * nothing yet is an empty state that is the page, with no filter bar and the one primary "New
    * schedule"; filters that match nothing keep the filter bar over a "Clear filters" state; a read
    * in progress shows placeholders after 300 ms; a read that failed with nothing to show is a full
@@ -45,19 +45,19 @@
     CONNECTION_RETRY_LABEL,
     connectionBannerPreset,
     getConnection,
-  } from '../../app/connection.svelte.ts';
-  import { CONNECTION_COPY, RETRY_LABEL } from '../../app/copy/views.ts';
-  import { SCHEDULE_COPY } from '../../app/copy/schedules.ts';
-  import ListPageEmpty from '../../app/list-page-empty.svelte';
-  import { restartActivity } from '../../app/restart/host-restart-flow.svelte.ts';
-  import { agentLabel } from '../../lib/agent-label.ts';
-  import { getClient } from '../../lib/client.ts';
-  import { faultErrorStateAdvice } from '../../lib/faults.ts';
-  import { followLinks } from '../../lib/follow-links.ts';
-  import { phoneViewport } from '../../lib/phone-viewport.svelte.ts';
-  import { queryKeys } from '../../lib/query.ts';
-  import { router, scheduleCreatePath } from '../../lib/router.svelte.ts';
-  import { getPrincipalStore, principalQueryScope, scopeGate } from '../../lib/scopes.svelte.ts';
+  } from '~/src/application/connection.svelte.ts';
+  import { CONNECTION_COPY, RETRY_LABEL } from '~/src/application/copy/views.ts';
+  import { SCHEDULE_COPY } from '~/src/application/copy/schedules.ts';
+  import ListPageEmpty from '~/src/application/list-page-empty.svelte';
+  import { restartActivity } from '~/src/application/restart/host-restart-flow.svelte.ts';
+  import { agentLabel } from '~/src/lib/agent-label.ts';
+  import { getClient } from '~/src/lib/client.ts';
+  import { faultErrorStateAdvice } from '~/src/lib/faults.ts';
+  import { phoneViewport } from '~/src/lib/phone-viewport.svelte.ts';
+  import { queryKeys } from '~/src/lib/query.ts';
+  import { router, scheduleCreatePath } from '~/src/lib/router.svelte.ts';
+  import { getPrincipalStore, principalQueryScope, scopeGate } from '~/src/lib/scopes.svelte.ts';
+  import { waitingReviewsQuery } from '~/src/routes/reviews/reviews-data.ts';
   import FaultBanner from './fault-banner.svelte';
   import { OVERLAY_FAILURE } from './overlay-failure.ts';
   import { useScheduleOverlay } from './overlay-query.svelte.ts';
@@ -88,6 +88,14 @@
   const queryClient = useQueryClient();
   const principal = getPrincipalStore();
   const connection = getConnection();
+  const waitingReviews = waitingReviewsQuery({ enabled: () => principal.hasScope('reviews:read') });
+  const waitingRunIds = $derived.by(() => {
+    const ids = new Set<string>();
+    for (const review of waitingReviews.data ?? []) {
+      if (typeof review.runId === 'string') ids.add(review.runId);
+    }
+    return ids;
+  });
 
   const filters = $derived(filtersFromSearch(router.current.search));
   const phone = $derived(phoneViewport.current);
@@ -110,7 +118,9 @@
   // Every schedule is read once and narrowed here, because each segment carries a count of its own.
   const listQuery = createQuery(() => ({
     queryKey: [...queryKeys.schedules.list({}), principalQueryScope(principal.principal)],
-    queryFn: () => fetchScheduleList(client, {}),
+    // The generated client cannot recall an already-sent list request. Racing it with TanStack's
+    // signal still lets Cancel settle this query and prevents a late answer from replacing its retry.
+    queryFn: ({ signal }: { signal: AbortSignal }) => fetchScheduleList(client, {}, { signal }),
     enabled: !readGate.disabled,
     placeholderData: () => undefined,
   }));
@@ -118,13 +128,22 @@
   // A read that failed with nothing to show replaces the list; one that failed over schedules
   // already read leaves them in place under a banner, which counts down to the next try the way the
   // shell's does for a server that gives no answer.
+  let cancelled = $state(false);
   const failedFirstLoad = $derived(listQuery.isError && listQuery.data === undefined);
   const refetchFailed = $derived(listQuery.isRefetchError && listQuery.data !== undefined);
 
   /** Reads the list again, and the frame's own probe of it, so what the frame says follows. */
   function retry(): void {
+    cancelled = false;
     void listQuery.refetch();
     void queryClient.refetchQueries({ queryKey: queryKeys.view('schedules', null) });
+  }
+
+  /** Stops only the first list read, leaving any already loaded data available. */
+  function cancelLoading(): void {
+    if (!listQuery.isPending || listQuery.data !== undefined) return;
+    cancelled = true;
+    void queryClient.cancelQueries({ queryKey: queryKeys.schedules.list({}) });
   }
 
   // The tries after a failed refresh back off and count, as the connection's do (rows 70u, 15k).
@@ -232,9 +251,21 @@
   const visibleRows = $derived(narrowByView(facetRows, filters));
 
   const segments = $derived([
-    { value: 'all', label: SCHEDULE_COPY.segments.all, count: counts.all },
-    { value: 'active', label: SCHEDULE_COPY.segments.active, count: counts.active },
-    { value: 'paused', label: SCHEDULE_COPY.segments.paused, count: counts.paused },
+    {
+      value: 'all',
+      label: SCHEDULE_COPY.segments.all,
+      ...(cancelled ? {} : { count: counts.all }),
+    },
+    {
+      value: 'active',
+      label: SCHEDULE_COPY.segments.active,
+      ...(cancelled ? {} : { count: counts.active }),
+    },
+    {
+      value: 'paused',
+      label: SCHEDULE_COPY.segments.paused,
+      ...(cancelled ? {} : { count: counts.paused }),
+    },
   ]);
 
   const agentOptions = $derived(
@@ -263,7 +294,7 @@
       type: 'toggle',
       key: 'missed',
       label: SCHEDULE_COPY.missedRunsFilter,
-      count: counts.missed,
+      ...(cancelled ? {} : { count: counts.missed }),
       tone: 'warning',
     },
     {
@@ -322,6 +353,21 @@
   const zone = $derived(formatTimeZoneLabel(now, { style: 'long' }));
 </script>
 
+{#snippet listFilters()}
+  <FilterBar
+    aria-label={SCHEDULE_COPY.filtersLabel}
+    searchVisible={false}
+    {segments}
+    segmentsLabel={SCHEDULE_COPY.statusLabel}
+    segmentValue={filters.status}
+    {facets}
+    {appliedFilters}
+    onSegmentChange={(value) => setFilter('status', value as ScheduleSegment)}
+    onFacetChange={changeFacet}
+    onFilterRemove={(key) => setFilter(key, undefined)}
+  />
+{/snippet}
+
 <section class="ib-records" aria-label={SCHEDULE_COPY.title} data-page="schedules">
   <!-- While the server gives no answer the shell holds every control that changes something; this
        region is how the header's "+" (and the empty state's button) join them. -->
@@ -353,7 +399,18 @@
       />
     {/if}
 
-    {#if failedFirstLoad}
+    {#if cancelled}
+      {@render listFilters()}
+      <ErrorState
+        bordered
+        tone="neutral"
+        title={SCHEDULE_COPY.loadStopped.title}
+        description={SCHEDULE_COPY.loadStopped.description}
+        headingLevel={2}
+        retryLabel={RETRY_LABEL}
+        onRetry={retry}
+      />
+    {:else if failedFirstLoad}
       <ErrorState
         bordered
         title={SCHEDULE_COPY.loadFailed.title}
@@ -372,6 +429,7 @@
         onSegmentChange={(value) => setFilter('status', value as ScheduleSegment)}
         onFacetChange={changeFacet}
         onFilterRemove={(key) => setFilter(key, undefined)}
+        onCancel={cancelLoading}
       />
     {:else if nothingYet}
       <!-- The one list-page first use (owner report, 2026-11-19): unboxed, the Schedules icon, and
@@ -389,17 +447,7 @@
         }}
       />
     {:else}
-      <FilterBar
-        aria-label={SCHEDULE_COPY.filtersLabel}
-        searchVisible={false}
-        {segments}
-        segmentValue={filters.status}
-        {facets}
-        {appliedFilters}
-        onSegmentChange={(value) => setFilter('status', value as ScheduleSegment)}
-        onFacetChange={changeFacet}
-        onFilterRemove={(key) => setFilter(key, undefined)}
-      />
+      {@render listFilters()}
 
       {#if overlay.failed}
         <FaultBanner treatment={OVERLAY_FAILURE} onRetry={overlay.refetch} />
@@ -417,7 +465,7 @@
           {#snippet icon()}<Search aria-hidden="true" />{/snippet}
         </EmptyState>
       {:else}
-        <div {@attach followLinks}>
+        <div>
           <DataList
             items={visibleRows}
             key={rowKey}
@@ -425,7 +473,7 @@
             aria-label={SCHEDULE_COPY.rowsLabel}
           >
             {#snippet children(row)}
-              <ScheduleListRow {row} {phone} />
+              <ScheduleListRow {row} {phone} {waitingRunIds} />
             {/snippet}
           </DataList>
         </div>

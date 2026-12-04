@@ -15,15 +15,15 @@
  */
 import type { StatusDotWordLabel } from '@lostgradient/cinder';
 
-import { GOALS_COPY } from '../../app/copy/goals.ts';
-import { goalHasEnded, type Goal } from '../../lib/bureau-goals.ts';
-import type { BureauReview } from '../../lib/bureau-reviews.ts';
-import type { TaskView } from '../../lib/bureau-tasks.ts';
-import { checkText } from '../../lib/check-text.ts';
-import { clockTime } from '../../lib/format/clock.ts';
-import { goalPath } from '../../lib/identifier-paths.ts';
-import { reasonClause } from '../../lib/reason-clause.ts';
-import { durationWords, waitedWords } from '../workflows/runs/run-rows.ts';
+import { GOALS_COPY } from '~/src/application/copy/goals.ts';
+import { goalHasEnded, type Goal } from '~/src/lib/bureau-goals.ts';
+import type { BureauReview } from '~/src/lib/bureau-reviews.ts';
+import type { TaskView } from '~/src/lib/bureau-tasks.ts';
+import { checkText } from '~/src/lib/check-text.ts';
+import { clockTime } from '~/src/lib/format/clock.ts';
+import { goalPath } from '~/src/lib/identifier-paths.ts';
+import { reasonClause } from '~/src/lib/reason-clause.ts';
+import { durationWords, waitedWords } from '~/src/routes/workflows/runs/run-rows.ts';
 import { goalListWord } from './goal-rows.ts';
 
 const copy = GOALS_COPY.detail;
@@ -367,7 +367,8 @@ export function goalNote(
       text = copy.note.done(last === undefined ? made : last.attemptIndex + 1, allowed, when);
       break;
     case 'exhausted':
-      text = copy.note.gaveUp(made, allowed, when);
+      text = copy.note.gaveUp(made);
+      if (link !== undefined) text = `${text} ${copy.note.gaveUpNextSteps}`;
       break;
     case 'canceled':
       text = copy.note.stopped(made, allowed, when);
@@ -385,8 +386,8 @@ export function goalNote(
 export type GoalFact = {
   readonly term: string;
   readonly definition: string;
-  /** A muted line under the definition. */
-  readonly note?: string;
+  /** The exact validator behind the check, shown beneath its description. */
+  readonly validator?: Goal['validator'];
 };
 
 /**
@@ -409,8 +410,7 @@ export function goalFacts(
     {
       term: copy.checkFact,
       definition: checkText(goal.validator.name, goal.validatorConfiguration),
-      // The validator by the exact name and version it holds now, which the check's words stand for.
-      note: copy.validatorValue(goal.validator),
+      validator: goal.validator,
     },
     { term: copy.agentFact, definition: context.agent },
     { term: copy.limitFact, definition: copy.attemptLimit(goal.bounds.maximumAttempts) },

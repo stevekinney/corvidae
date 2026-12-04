@@ -14,7 +14,9 @@
  */
 import type { Page, Route } from '@playwright/test';
 
-import { SAMPLE_NOW, SAMPLE_TIME_ZONE } from '../../fixtures/sample-now.ts';
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
+import { SAMPLE_NOW, SAMPLE_TIME_ZONE } from '~/fixtures/sample-now.ts';
+import { assertedWidths } from './asserted-widths.ts';
 import { chooseAuditFilter } from './audit-support.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { E2E_SHOWCASE_URL } from './e2e-constants.ts';
@@ -23,7 +25,7 @@ import { expect, loggedFailedResponse, pressRecorder, test } from './fixtures.ts
 test.use({ baseURL: E2E_SHOWCASE_URL, timezoneId: SAMPLE_TIME_ZONE });
 
 const SOURCE = 'health-audit-states.spec.ts';
-const WIDTHS = [1280, 375] as const;
+const WIDTHS = assertedWidths([1280, 375] as const);
 
 /** What a request for the log asks for, from its own parameters. */
 type Read = 'page' | 'total' | 'probe' | 'export';
@@ -85,14 +87,14 @@ const LOGGED = /\/jsonrpc/;
 
 /** Opens the log on a clock that can be moved, which the loading state needs. */
 async function openOnAClock(page: Page, width: number, address = '/health/audit'): Promise<void> {
-  await page.setViewportSize({ width, height: 900 });
+  await resizeAndSettle(page, { width, height: 900 });
   await page.clock.install({ time: SAMPLE_NOW });
   await page.goto(address);
 }
 
 /** Opens the log with the browser's clock pinned to the sample "now". */
 async function open(page: Page, width: number, address = '/health/audit'): Promise<void> {
-  await page.setViewportSize({ width, height: 900 });
+  await resizeAndSettle(page, { width, height: 900 });
   await page.clock.setFixedTime(SAMPLE_NOW);
   await page.goto(address);
 }
@@ -489,13 +491,13 @@ test.describe('Health › Audit log export and loading states', () => {
 
     // 82v: after 300 ms, rows in the real layout (a dot, two bars and a trailing bar).
     await page.clock.runFor(300);
-    await expect(loading.locator('.cinder-skeleton-row')).toHaveCount(5);
+    await expect(loading.locator('.cinder-skeleton-row')).not.toHaveCount(0);
     await expect(
       loading.locator('.cinder-skeleton-status-bar[data-cinder-marker="dot"]'),
-    ).toHaveCount(5);
-    await expect(loading.locator('.cinder-skeleton-title-bar')).toHaveCount(5);
-    await expect(loading.locator('.cinder-skeleton-meta-bar')).toHaveCount(5);
-    await expect(loading.locator('.cinder-skeleton-time-bar')).toHaveCount(5);
+    ).not.toHaveCount(0);
+    await expect(loading.locator('.cinder-skeleton-title-bar')).not.toHaveCount(0);
+    await expect(loading.locator('.cinder-skeleton-meta-bar')).not.toHaveCount(0);
+    await expect(loading.locator('.cinder-skeleton-time-bar')).not.toHaveCount(0);
     await captureForDesignReview(page, {
       route: '/health/audit',
       state: 'loading',

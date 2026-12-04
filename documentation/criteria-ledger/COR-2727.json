@@ -1,0 +1,34 @@
+{
+  "issue": "COR-2727",
+  "branch": "chef/cor-2727",
+  "checkedAt": "d9e3e4191c26ab774bace870231eff2e20fcf959",
+  "briefVersion": "338733356679",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "components/chat/src/lib/session/session-controller-operative-run.test.ts runs Operative createActiveRun with createScriptedGenerate/createScriptedTool through createChatSessionController's public transport option"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "First test asserts streamed text order and call-lookup-1 id equality across the wire frames and the session's toolCall/toolResult rows; mutating the result callId made it fail"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "Stop test (user stopGenerating aborts the run via request.signal) and host-abort test (run.aborted notice) assert final transcript state; no action_required, approval or elicitation present"
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "Only in-process doubles; guard tests assert no shipped src/browser file imports @lostgradient/operative at runtime and that it is only a devDependency; armorer added as devDependency for createToolbox"
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "bun run --cwd components/chat test exit 0 (3442 pass); chat typecheck inside focused-checks passed with 0 errors"
+    }
+  ]
+}

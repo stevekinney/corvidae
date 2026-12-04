@@ -10,8 +10,8 @@ import { focusManager } from '@tanstack/svelte-query';
 import { cleanup, fireEvent, render, waitFor, within } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 
-import { STORAGE_COPY } from '../../app/copy/settings.ts';
-import ToastHost from '../../app/toast-host.svelte';
+import { STORAGE_COPY } from '~/src/application/copy/settings.ts';
+import ToastHost from '~/src/application/toast-host.svelte';
 import StorageRouteHarness from './storage-route-test-harness.test-harness.svelte';
 import { serveStorage } from './storage-server.test-support.ts';
 
@@ -88,7 +88,14 @@ describe('the gate', () => {
     // The heading's line still says where the installation runs, and the details open: they come
     // from the host, not from the storage the scope guards.
     expect(view.getByRole('button', { name: 'Storage details' })).not.toBeNull();
-    expect(server?.calls.filter((call) => call.method === 'POST')).toHaveLength(0);
+    expect(server?.calls.some((call) => call.body?.includes('weft.storage.capabilities'))).toBe(
+      false,
+    );
+    expect(
+      server?.calls.filter((call) =>
+        new URL(call.url, 'http://localhost').pathname.startsWith('/v1/storage'),
+      ),
+    ).toHaveLength(0);
   });
 });
 
@@ -187,9 +194,39 @@ describe('the key table', () => {
 
     // Text that is no key's start, and a case that is not ignored: nothing here starts with it.
     await fireEvent.input(field, { target: { value: 'NOTES' } });
-    await view.findByText(STORAGE_COPY.noMatches.title);
+    await view.findByRole('heading', { name: STORAGE_COPY.noMatches.title('NOTES', 'All groups') });
     await fireEvent.click(view.getByRole('button', { name: STORAGE_COPY.noMatches.clear }));
     await footerSays(view, '6 keys');
+  });
+
+  test('names the selected group and prefix when they leave the table empty, and clears both', async () => {
+    const view = await open({
+      keys: {
+        'agent-session:summary-index': 'summary',
+        'app:notes': 'plain text note',
+      },
+    });
+    await view.findByRole('table');
+    const groups = (await view.findByLabelText('Group')) as HTMLSelectElement;
+    await waitFor(() =>
+      expect([...groups.options].map((option) => option.value)).toContain('agent-session:'),
+    );
+    await fireEvent.change(groups, { target: { value: 'agent-session:' } });
+    await fireEvent.input(view.getByLabelText(STORAGE_COPY.searchLabel), {
+      target: { value: 'zz-' },
+    });
+
+    const empty = await view.findByRole('group', { name: 'No keys start with “zz-”' });
+    expect(within(empty).getByRole('heading')).toHaveTextContent('No keys start with “zz-”');
+    expect(
+      within(empty).getByText(STORAGE_COPY.noMatches.description('zz-', 'Chat sessions')),
+    ).not.toBeNull();
+    expect(empty.querySelector('.cinder-empty-state-icon svg.lucide-search')).not.toBeNull();
+    expect(empty.getAttribute('data-cinder-placement')).toBe('page');
+    await fireEvent.click(
+      within(empty).getByRole('button', { name: STORAGE_COPY.noMatches.clear }),
+    );
+    await footerSays(view, '2 keys');
   });
 
   test('a group and text that part ways match no key, and one that extends the other reads the longer', async () => {
@@ -203,7 +240,9 @@ describe('the key table', () => {
     const field = view.getByLabelText(STORAGE_COPY.searchLabel);
 
     await fireEvent.input(field, { target: { value: 'cache:' } });
-    await view.findByText(STORAGE_COPY.noMatches.title);
+    await view.findByRole('heading', {
+      name: STORAGE_COPY.noMatches.title('cache:', 'App data and memory'),
+    });
 
     await fireEvent.input(field, { target: { value: 'app:c' } });
     await footerSays(view, '1 key');
@@ -216,11 +255,16 @@ describe('the key table', () => {
     expect(view.queryByRole('button', { name: STORAGE_COPY.noMatches.clear })).toBeNull();
   });
 
-  test('a read that fails is an error with Try again, not an empty store', async () => {
+  test('an initial HTTP 500 has a truthful error state with the filters, retry, and no redundant notice', async () => {
     const view = await open({ scanStatus: 500 });
     await view.findByText(STORAGE_COPY.failed.title);
+    expect(view.getByText(STORAGE_COPY.failed.database(500))).not.toBeNull();
     expect(view.queryByText(STORAGE_COPY.empty.title)).toBeNull();
     expect(view.getByRole('button', { name: 'Try again' })).not.toBeNull();
+    expect(view.getByLabelText('Group')).not.toBeNull();
+    expect(view.getByPlaceholderText('Keys starting with')).not.toBeNull();
+    expect(view.queryByRole('region', { name: 'Connection problem' })).toBeNull();
+    expect(view.queryByRole('link', { name: /^Open Health$/ })).toBeNull();
   });
 
   test('marks no key with a lock in the table, which has no Managed column, and shows no Load more button', async () => {
@@ -940,21 +984,30 @@ describe('Delete', () => {
     await footerSays(view, '5 keys');
   });
 
-  test('leaves a key that changed after it was opened, and says so', async () => {
+  test('keeps a definite rejected delete open with its retry and preserves the key', async () => {
     const view = await open();
     const pane = within(await select(view, 'cache:rates'));
     await waitFor(() =>
       expect(pane.getByRole('button', { name: STORAGE_COPY.detail.moreActions })).not.toBeNull(),
     );
-    server?.store.set('cache:rates', new TextEncoder().encode('{"usd":2}'));
+    if (server) server.control.refuseWrites = true;
     await chooseDelete(view, pane);
     const dialog = await view.findByRole('dialog');
     await fireEvent.click(
       within(dialog).getByRole('button', { name: STORAGE_COPY.confirmDelete.confirm }),
     );
 
-    expect(await pane.findByText(STORAGE_COPY.detail.deleteFailed)).not.toBeNull();
-    expect(pane.getByText(STORAGE_COPY.detail.changedUnderYou)).not.toBeNull();
+    await waitFor(() =>
+      expect(within(dialog).getByRole('alert').textContent).toContain(
+        STORAGE_COPY.detail.deleteFailedTitle,
+      ),
+    );
+    const failure = within(dialog).getByRole('alert');
+    expect(failure.textContent).toContain(STORAGE_COPY.detail.deleteFailed);
+    expect(failure.textContent).toContain('Raw storage access requires storage:admin.');
+    expect(
+      within(dialog).getByRole('button', { name: STORAGE_COPY.confirmDelete.confirm }),
+    ).not.toBeNull();
     expect(server?.store.has('cache:rates')).toBe(true);
   });
 
@@ -975,7 +1028,16 @@ describe('Delete', () => {
       within(dialog).getByRole('button', { name: STORAGE_COPY.confirmDelete.confirm }),
     );
 
-    expect(await pane.findByText(STORAGE_COPY.detail.changedUnderYou)).not.toBeNull();
+    await waitFor(() =>
+      expect(within(dialog).getByRole('alert').textContent).toContain(
+        STORAGE_COPY.detail.deleteFailedTitle,
+      ),
+    );
+    const failure = within(dialog).getByRole('alert');
+    expect(failure.textContent).toContain(STORAGE_COPY.detail.changedUnderYou);
+    expect(
+      within(dialog).getByRole('button', { name: STORAGE_COPY.confirmDelete.confirm }),
+    ).not.toBeNull();
     expect(server?.store.has('cache:rates')).toBe(true);
   });
 
@@ -996,13 +1058,112 @@ describe('Delete', () => {
       within(dialog).getByRole('button', { name: STORAGE_COPY.confirmDelete.confirm }),
     );
 
-    expect(await pane.findByText(STORAGE_COPY.detail.capabilityUnknown)).not.toBeNull();
+    await waitFor(() =>
+      expect(within(dialog).getByRole('alert').textContent).toContain(
+        STORAGE_COPY.detail.deleteFailedTitle,
+      ),
+    );
+    const failure = within(dialog).getByRole('alert');
+    expect(failure.textContent).toContain(STORAGE_COPY.detail.capabilityUnknown);
     expect(server?.calls.some((call) => call.method === 'DELETE')).toBe(false);
     expect(conditionalBatchOf(server)).toBeUndefined();
     expect(server?.store.has('cache:rates')).toBe(true);
   });
 
-  test('a delete the server refuses is an error in the pane', async () => {
+  test('keeps an unanswered delete open without claiming the key was preserved', async () => {
+    const view = await open();
+    const pane = within(await select(view, 'cache:rates'));
+    if (server) server.control.writeNetworkError = new TypeError('Failed to fetch');
+    await chooseDelete(view, pane);
+    const dialog = await view.findByRole('dialog');
+    await fireEvent.click(
+      within(dialog).getByRole('button', { name: STORAGE_COPY.confirmDelete.confirm }),
+    );
+
+    await waitFor(() =>
+      expect(within(dialog).getByRole('alert').textContent).toContain(
+        'The server did not answer. Check that Interborough is running, then try again.',
+      ),
+    );
+    expect(within(dialog).getByRole('alert').textContent).not.toContain(
+      STORAGE_COPY.detail.deleteFailed,
+    );
+    expect(
+      within(dialog).getByRole('button', { name: STORAGE_COPY.confirmDelete.confirm }),
+    ).not.toBeNull();
+    expect(view.queryByText('Server unreachable')).toBeNull();
+  });
+
+  test('does not retry an unfenced delete after its committed reply was lost', async () => {
+    const view = await open({ conditionalBatch: false });
+    const pane = within(await select(view, 'cache:rates'));
+    if (server) server.control.loseWriteReply = true;
+    if (server) server.control.valueStatus = 500;
+    await chooseDelete(view, pane);
+    const dialog = await view.findByRole('dialog');
+    expect(dialog.textContent?.replaceAll(/\s+/g, ' ')).toContain(
+      `cache:rates${STORAGE_COPY.confirmDelete.afterKey('9 B', true)}`,
+    );
+    await fireEvent.click(
+      within(dialog).getByRole('button', { name: STORAGE_COPY.confirmDelete.confirm }),
+    );
+
+    await waitFor(() =>
+      expect(within(dialog).getByRole('alert').textContent).toContain(
+        STORAGE_COPY.detail.deleteUnconfirmedTitle,
+      ),
+    );
+    expect(server?.store.has('cache:rates')).toBe(false);
+    server?.store.set('cache:rates', new TextEncoder().encode('{"usd":22}'));
+    if (server) server.control.loseWriteReply = false;
+
+    expect(
+      within(dialog).queryByRole('button', { name: STORAGE_COPY.confirmDelete.confirm }),
+    ).toBeNull();
+    await fireEvent.click(within(dialog).getByRole('button', { name: STORAGE_COPY.detail.cancel }));
+    await waitFor(() => expect(view.queryByRole('dialog')?.outerHTML ?? null).toBeNull());
+    await waitFor(() => expect(view.getByText(STORAGE_COPY.detail.valueFailed)).not.toBeNull());
+    expect(view.queryByRole('button', { name: STORAGE_COPY.detail.moreActions })).toBeNull();
+    expect(server?.calls.filter((call) => call.method === 'DELETE')).toHaveLength(1);
+
+    if (server) server.control.valueStatus = undefined;
+    await fireEvent.click(view.getByRole('button', { name: STORAGE_COPY.detail.valueRetry }));
+    expect(await pane.findByText('22')).not.toBeNull();
+    await chooseDelete(view, pane);
+    const freshDialog = await view.findByRole('dialog');
+    expect(freshDialog.textContent?.replaceAll(/\s+/g, ' ')).toContain(
+      `cache:rates${STORAGE_COPY.confirmDelete.afterKey('10 B', true)}`,
+    );
+    expect(server?.store.has('cache:rates')).toBe(true);
+  });
+
+  test('retries an uncertain fenced delete with its original fence, never as a plain delete', async () => {
+    const view = await open();
+    const pane = within(await select(view, 'cache:rates'));
+    if (server) server.control.loseConditionalBatchReply = true;
+    await chooseDelete(view, pane);
+    const dialog = await view.findByRole('dialog');
+    await fireEvent.click(
+      within(dialog).getByRole('button', { name: STORAGE_COPY.confirmDelete.confirm }),
+    );
+    await waitFor(() => expect(server?.store.has('cache:rates')).toBe(false));
+    server?.store.set('cache:rates', new TextEncoder().encode('{"usd":22}'));
+    if (server) server.control.loseConditionalBatchReply = false;
+
+    await fireEvent.click(
+      within(dialog).getByRole('button', { name: STORAGE_COPY.confirmDelete.confirm }),
+    );
+    await waitFor(() =>
+      expect(within(dialog).getByRole('alert').textContent).toContain(
+        STORAGE_COPY.detail.changedUnderYou,
+      ),
+    );
+    expect(server?.calls.filter((call) => call.method === 'DELETE')).toHaveLength(0);
+    expect(server?.calls.filter((call) => call.url.endsWith('/conditional-batch'))).toHaveLength(2);
+    expect(server?.store.has('cache:rates')).toBe(true);
+  });
+
+  test('retries a failed delete with the original fence, then clears its error on success', async () => {
     const view = await open();
     const pane = within(await select(view, 'cache:rates'));
     await waitFor(() =>
@@ -1015,9 +1176,42 @@ describe('Delete', () => {
       within(dialog).getByRole('button', { name: STORAGE_COPY.confirmDelete.confirm }),
     );
 
-    expect(await pane.findByText(STORAGE_COPY.detail.deleteFailed)).not.toBeNull();
-    expect(pane.getByText('Raw storage access requires storage:admin.')).not.toBeNull();
+    await waitFor(() =>
+      expect(within(dialog).getByRole('alert').textContent).toContain(
+        STORAGE_COPY.detail.deleteFailedTitle,
+      ),
+    );
     expect(server?.store.has('cache:rates')).toBe(true);
+
+    if (server) server.control.refuseWrites = false;
+    await fireEvent.click(
+      within(dialog).getByRole('button', { name: STORAGE_COPY.confirmDelete.confirm }),
+    );
+    await waitFor(() => expect(server?.store.has('cache:rates')).toBe(false));
+    await waitFor(() => expect(view.queryByRole('dialog')?.outerHTML ?? null).toBeNull());
+  });
+
+  test('cancelling a failed delete clears its error before the next confirmation', async () => {
+    const view = await open();
+    const pane = within(await select(view, 'cache:rates'));
+    if (server) server.control.refuseWrites = true;
+    await chooseDelete(view, pane);
+    let dialog = await view.findByRole('dialog');
+    await fireEvent.click(
+      within(dialog).getByRole('button', { name: STORAGE_COPY.confirmDelete.confirm }),
+    );
+    await waitFor(() =>
+      expect(within(dialog).getByRole('alert').textContent).toContain(
+        STORAGE_COPY.detail.deleteFailedTitle,
+      ),
+    );
+    await fireEvent.click(within(dialog).getByRole('button', { name: STORAGE_COPY.detail.cancel }));
+    await waitFor(() => expect(view.queryByRole('dialog')?.outerHTML ?? null).toBeNull());
+
+    if (server) server.control.refuseWrites = false;
+    await chooseDelete(view, pane);
+    dialog = await view.findByRole('dialog');
+    await waitFor(() => expect(within(dialog).getByRole('alert').textContent).toBe(''));
   });
 
   test('a storage that cannot write conditionally takes a plain delete', async () => {
@@ -1062,7 +1256,7 @@ describe('Delete', () => {
       within(dialog).getByRole('button', { name: STORAGE_COPY.confirmDelete.confirm }),
     );
 
-    await view.findByText(STORAGE_COPY.noMatches.title);
+    await view.findByRole('heading', { name: STORAGE_COPY.noMatches.title('', 'cache:') });
     expect((view.getByLabelText('Group') as HTMLSelectElement).value).toBe('cache:');
     await fireEvent.click(view.getByRole('button', { name: STORAGE_COPY.noMatches.clear }));
     await footerSays(view, '5 keys');

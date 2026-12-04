@@ -1,0 +1,44 @@
+{
+  "issue": "COR-2839",
+  "branch": "chef/cor-2839",
+  "checkedAt": "0b808a78ca30e6284c838d2f80060a5978e9b2d0",
+  "briefVersion": "8b91d6f0d86c",
+  "status": "BLOCKED",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "libraryManifests, releaseEntries, the workflow package choices, the packer and the verifier include storage-cloudflare; the packed manifest depends on @lostgradient/storage at exactly the storage-version input (verified by packing 0.1.0 locally); the workflow declares 9 inputs"
+    },
+    {
+      "id": "AC2",
+      "status": "not-met",
+      "evidence": "Not verified: post-merge. The coordinator runs the publish:false workflow from merged main. Locally the packer, publint --strict, attw and the Node and Bun consumer verifier passed against a locally packed storage 0.1.0 tarball."
+    },
+    {
+      "id": "AC3",
+      "status": "not-met",
+      "evidence": "Not verified: post-merge registry step (npm stage publish by the coordinator)"
+    },
+    {
+      "id": "AC4",
+      "status": "not-met",
+      "evidence": "Not verified: post-merge registry step (owner adds the trusted publisher)"
+    },
+    {
+      "id": "AC5",
+      "status": "not-met",
+      "evidence": "Not verified: post-merge registry step (publish of 0.1.0 from protected main)"
+    },
+    {
+      "id": "AC6",
+      "status": "not-met",
+      "evidence": "Not verified: post-merge registry step (npm view of the published dependencies)"
+    },
+    {
+      "id": "AC7",
+      "status": "met-on-branch",
+      "evidence": "scripts/published-exports.json holds the storage-cloudflare exports map; workspace-layout.md lists storage-cloudflare after storage in the release order; the published-roots test covers it and passed"
+    }
+  ]
+}

@@ -18,6 +18,11 @@
     display: flex;
     flex-direction: column;
     min-inline-size: 0;
+    /* The one height every control in the row is painted at: a medium Button's, in any density
+     * and on any pointer. A coarse pointer raises `--cinder-control-height-*` to 44px, and the
+     * comfortable density lifts a medium Select to 48px; neither reaches the row. The 44px touch
+     * target is each control's hit area, which takes no layout space. */
+    --_cinder-filter-bar-control-height: var(--_cinder-painted-height-md);
   }
 
   /* The root is the last place focus can land when the control that held it was removed. */
@@ -47,6 +52,39 @@
     max-inline-size: 20rem;
   }
 
+  /* The first paint. The server has no viewport and measures nothing, so it draws the wide form;
+   * until the client sets `data-cinder-measured` (its layout effect has run) that form wraps, and
+   * the search field takes its own line when the row is full instead of shrinking to nothing, so
+   * the bar never overflows at any width. The status options wrap inside their group when they
+   * cannot fit on one line. A bar with the attribute keeps the one-row declarations above. */
+  .cinder-filter-bar:not([data-cinder-measured]) .cinder-filter-bar__row {
+    flex-wrap: wrap;
+  }
+
+  /* Keep the segmented control's focus-ring padding inside the unmeasured row. Its usual
+   * negative margins would otherwise let a full-width control extend past both edges. */
+  .cinder-filter-bar:not([data-cinder-measured])
+    .cinder-filter-bar__row
+    > .cinder-segmented-control-container {
+    margin-inline: 0;
+    max-inline-size: 100%;
+  }
+
+  .cinder-filter-bar:not([data-cinder-measured])
+    .cinder-filter-bar__row
+    > .cinder-segmented-control-container
+    .cinder-segmented-control {
+    flex-wrap: wrap;
+    max-inline-size: 100%;
+  }
+
+  .cinder-filter-bar:not([data-cinder-measured])
+    .cinder-filter-bar__row
+    > .cinder-filter-bar__search {
+    flex: 1 1 min(11rem, 100%);
+    min-inline-size: min(11rem, 100%);
+  }
+
   /* The icon button sits inside the popover's display-contents wrapper, so it is reached by
    * descent rather than as a direct child. */
   .cinder-filter-bar[data-cinder-search-position='end']
@@ -67,12 +105,41 @@
     min-inline-size: 11rem;
   }
 
+  /* Every Select the row draws, the segments' and the facets', is painted at the row's height. The
+   * density rule that lifts a medium Select to the `lg` step has fewer classes than this selector,
+   * so it loses on a fine pointer; a coarse pointer reaches the same height through the Select's
+   * own compact-touch rule, which also draws its 44px hit area. */
+  .cinder-filter-bar
+    .cinder-form-field
+    .cinder-select[data-cinder-presentation='listbox'].select-size-medium {
+    min-height: var(--_cinder-filter-bar-control-height);
+  }
+
   /* In the narrow form the select shares the row with the Filter button and takes the rest. It is
    * never narrower than its value (or its prefix, when that is wider): when the two do not fit
    * side by side, as at 200% text on a phone, the Filter button moves under the select instead of
    * the value being cut (WCAG 1.4.4). */
   .cinder-filter-bar[data-cinder-layout='narrow'] .cinder-filter-bar__row {
     flex-wrap: wrap;
+  }
+
+  /* A selected choice chip is deliberately kept in the medium form so its remove control remains
+   * available. On a narrow phone it cannot share a line with the status select, so it takes the
+   * next line instead of being clipped beyond the viewport. Unselected chips still fit beside the
+   * select; the search control remains available at the end of the wrapped line. */
+  @container cinder-filter-bar (max-inline-size: 24rem) {
+    .cinder-filter-bar[data-cinder-layout='medium'] .cinder-filter-bar__row {
+      flex-wrap: wrap;
+    }
+
+    /* A search field on its own first-paint line starts with the other controls. */
+    .cinder-filter-bar:not([data-cinder-measured])
+      .cinder-filter-bar__row
+      > .cinder-filter-bar__search {
+      flex-basis: 100%;
+      max-inline-size: 100%;
+      margin-inline-start: 0;
+    }
   }
 
   .cinder-filter-bar[data-cinder-layout='narrow']
@@ -138,7 +205,7 @@
     display: inline-flex;
     align-items: center;
     box-sizing: border-box;
-    min-block-size: var(--cinder-control-height-md);
+    min-block-size: var(--_cinder-filter-bar-control-height);
     border: 1px dashed var(--cinder-border-control);
     border-radius: var(--cinder-radius-full);
     background: transparent;
@@ -152,7 +219,8 @@
   }
 
   /* An applied facet is a tinted chip with a solid edge: the accent fill says it filters now. It
-   * is drawn after the chips still waiting for a value (the bar orders them). */
+   * is drawn after the chips still waiting for a value (the bar orders them), unless the bar asks for
+   * `appliedPlacement="leading"`, which draws the applied chips first. */
   .cinder-filter-bar__chip[data-cinder-applied] {
     border-style: solid;
     border-color: var(--cinder-accent-border);
@@ -177,16 +245,32 @@
   .cinder-filter-bar__chip-trigger {
     align-self: stretch;
     padding-inline: var(--cinder-space-3);
-    border-start-start-radius: var(--cinder-radius-full);
-    border-end-start-radius: var(--cinder-radius-full);
-    border-start-end-radius: var(--cinder-radius-full);
-    border-end-end-radius: var(--cinder-radius-full);
+    border-top-left-radius: var(--cinder-radius-full);
+    border-bottom-left-radius: var(--cinder-radius-full);
+    border-top-right-radius: var(--cinder-radius-full);
+    border-bottom-right-radius: var(--cinder-radius-full);
   }
 
   .cinder-filter-bar__chip[data-cinder-applied] .cinder-filter-bar__chip-trigger {
     padding-inline-end: var(--cinder-space-1);
-    border-start-end-radius: 0;
-    border-end-end-radius: 0;
+  }
+
+  .cinder-filter-bar__chip[data-cinder-applied]
+    .cinder-filter-bar__chip-trigger:where(
+      :not([dir='rtl'], [dir='rtl'] *),
+      [dir='rtl'] [dir='ltr'],
+      [dir='rtl'] [dir='ltr'] *
+    ) {
+    border-top-right-radius: 0;
+    border-bottom-right-radius: 0;
+  }
+
+  .cinder-filter-bar__chip[data-cinder-applied]
+    .cinder-filter-bar__chip-trigger:where(
+      :is([dir='rtl'], [dir='rtl'] *):not([dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *)
+    ) {
+    border-top-left-radius: 0;
+    border-bottom-left-radius: 0;
   }
 
   /* An applied filter with no facet has a label that is not a button. */
@@ -202,8 +286,62 @@
     align-self: stretch;
     justify-content: center;
     padding-inline: var(--cinder-space-2);
-    border-start-end-radius: var(--cinder-radius-full);
-    border-end-end-radius: var(--cinder-radius-full);
+  }
+
+  .cinder-filter-bar__chip-remove:where(
+    :not([dir='rtl'], [dir='rtl'] *),
+    [dir='rtl'] [dir='ltr'],
+    [dir='rtl'] [dir='ltr'] *
+  ) {
+    border-top-right-radius: var(--cinder-radius-full);
+    border-bottom-right-radius: var(--cinder-radius-full);
+  }
+
+  .cinder-filter-bar__chip-remove:where(
+    :is([dir='rtl'], [dir='rtl'] *):not([dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *)
+  ) {
+    border-top-left-radius: var(--cinder-radius-full);
+    border-bottom-left-radius: var(--cinder-radius-full);
+  }
+
+  /* Choice chips keep their compact painted face on touch. Their two independent actions still
+   * each reach the shared 44px contact floor through an invisible hit area, rather than making a
+   * dense filter row taller or letting the remove action become a narrow icon target. */
+  @media (any-pointer: coarse) {
+    .cinder-filter-bar__chip-trigger,
+    .cinder-filter-bar__chip-remove {
+      position: relative;
+    }
+
+    .cinder-filter-bar__chip-trigger::before,
+    .cinder-filter-bar__chip-remove::before {
+      content: '';
+      position: absolute;
+      inset-inline: 0;
+      inset-block: min(0px, calc((100% - var(--cinder-touch-target-min)) / 2));
+    }
+
+    /* The actions abut inside one chip. Grow them only toward their respective outer edges so
+     * the remove target cannot steal the visible trailing edge of the chip trigger. */
+    button.cinder-filter-bar__chip-trigger::before {
+      margin-inline-start: min(0px, calc(100% - var(--cinder-touch-target-min)));
+    }
+
+    button.cinder-filter-bar__chip-remove::before {
+      margin-inline-end: min(0px, calc(100% - var(--cinder-touch-target-min)));
+    }
+
+    /* The horizontal scroll container clips block overflow too. Give each option's
+     * touch area room past the painted strip without making the row taller. */
+    .cinder-filter-bar__row
+      .cinder-segmented-control-container:has(> .cinder-filter-bar__segments) {
+      --_cinder-filter-bar-segment-touch-room: max(
+        var(--_cinder-segmented-control-ring-room),
+        calc((var(--cinder-touch-target-min) - var(--_cinder-filter-bar-control-height) + 2px) / 2)
+      );
+      padding-block: var(--_cinder-filter-bar-segment-touch-room);
+      margin-block: calc(-1 * var(--_cinder-filter-bar-segment-touch-room));
+    }
   }
 
   @media (hover: hover) {
@@ -243,9 +381,10 @@
    * ---------------------------------------- */
 
   /* The chip's own toolbar density is 28px; the bar's controls are one height, so the toggle is
-   * lifted to it. The extra classes outrank the chip's density rule. */
+   * lifted to it. The extra classes outrank the chip's density rule, and the chip draws its own
+   * 44px hit area on a coarse pointer. */
   .cinder-filter-bar .cinder-chip.cinder-filter-bar__toggle {
-    min-block-size: var(--cinder-control-height-md);
+    min-block-size: var(--_cinder-filter-bar-control-height);
     padding-inline: var(--cinder-space-3);
     font-size: var(--cinder-text-sm);
   }
@@ -399,12 +538,30 @@
     border-block-start: 1px solid var(--cinder-border-muted);
   }
 
+  .cinder-filter-bar__menu-heading {
+    display: flex;
+  }
+
+  .cinder-filter-bar__menu-heading > .cinder-filter-bar__chip-remove {
+    flex: none;
+    border-radius: var(--cinder-radius-sm);
+  }
+
+  @media (any-pointer: coarse) {
+    .cinder-filter-bar__menu-heading > .cinder-filter-bar__chip-remove {
+      /* Reserve the target's width so its hit area stays inside the popover. The shared chip
+       * pseudo-element supplies any extra height without increasing the row height. */
+      min-inline-size: var(--cinder-touch-target-min);
+    }
+  }
+
   .cinder-filter-bar__menu-row {
     appearance: none;
     display: flex;
     align-items: center;
     gap: var(--cinder-space-2);
     inline-size: 100%;
+    min-inline-size: 0;
     min-block-size: var(--cinder-control-height-md);
     padding-inline: var(--cinder-space-2);
     border: none;
@@ -418,7 +575,7 @@
   }
 
   @media (hover: hover) {
-    .cinder-filter-bar__menu-row:hover:not(:disabled) {
+    button.cinder-filter-bar__menu-row:hover:not(:disabled) {
       background: var(--cinder-surface-hover);
     }
   }
@@ -430,6 +587,16 @@
 
   .cinder-filter-bar__menu-label {
     flex: 1 1 auto;
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .cinder-filter-bar__menu-row[data-cinder-static] {
+    cursor: default;
+  }
+
+  .cinder-filter-bar__menu-toggle > .cinder-checkbox-field {
+    flex: 1;
   }
 
   .cinder-filter-bar__menu-value {

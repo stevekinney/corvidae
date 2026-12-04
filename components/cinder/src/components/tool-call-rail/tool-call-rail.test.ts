@@ -253,6 +253,16 @@ describe('ToolCallRail rows', () => {
     expect(row.tagName).toBe('DIV');
   });
 
+  test('the input column is as wide as its content, up to its cap, so the result keeps the rest', () => {
+    // A fixed 7.25rem slot held "4471" and cut "$42.00, delivered Mon" to "$42.00, delive…".
+    const row = cssText.match(/\n {2}\.cinder-tool-call-rail__row \{[^}]*\}/)?.[0] ?? '';
+    // One width for the whole rail, measured from its widest input (a per-row fit-content gave each
+    // row its own edge): the rail root carries it, the cap is the fallback and the ceiling.
+    expect(row.replace(/\s+/g, ' ')).toContain(
+      'var( --cinder-tool-call-rail-input-width, min(var(--_cinder-tool-call-rail-input-fit, 7.25rem), 7.25rem) ) minmax(0, 1fr)',
+    );
+  });
+
   test('each status draws its own marker and words', () => {
     const calls: Call[] = [
       { id: 'run', name: 'A', input: '1', status: 'running', duration: '1.2s' },
@@ -384,9 +394,11 @@ describe('ToolCallRail rows', () => {
     await waitFor(() =>
       expect(describedBy(requiredInstance(first, HTMLElement))).toBe('lookup-order'),
     );
-    await waitFor(() =>
-      expect(describedBy(requiredInstance(second, HTMLElement))).toBe('Check inventory'),
-    );
+    // A row with no identifier has nothing new to say: a tooltip would only repeat the name on the row.
+    expect(requiredInstance(second, HTMLElement).hasAttribute('aria-describedby')).toBe(false);
+    expect(
+      Array.from(document.querySelectorAll('[role="tooltip"]')).map((node) => node.textContent),
+    ).toEqual(['lookup-order']);
 
     const tooltip = (row: HTMLElement): HTMLElement | null =>
       document.getElementById(row.getAttribute('aria-describedby') ?? '');

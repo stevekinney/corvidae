@@ -12,8 +12,8 @@
   import { McpApp } from '@lostgradient/chat';
   import { createQuery } from '@tanstack/svelte-query';
 
-  import { getPanels, loadPluginApp, pluginToolCaller } from '../../../lib/host-panels.ts';
-  import { queryKeys } from '../../../lib/query.ts';
+  import { getPanels, loadPluginApp, pluginToolCaller } from '~/src/lib/host-panels.ts';
+  import { queryKeys } from '~/src/lib/query.ts';
   import { panelHasSomethingToSay, type RunPanelRun } from './run-panel-scope.ts';
 
   /**

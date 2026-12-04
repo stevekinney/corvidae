@@ -9,8 +9,10 @@
  */
 import type { Page } from '@playwright/test';
 
-import { CHAT_COPY } from '../../src/app/copy/chat.ts';
-import { UPLOAD_CHUNK_BYTES } from '../../src/lib/bureau-assets.ts';
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
+import { CHAT_COPY } from '~/src/application/copy/chat.ts';
+import { UPLOAD_CHUNK_BYTES } from '~/src/lib/bureau-assets.ts';
+import { assertedViewports } from './asserted-widths.ts';
 import { hideModelPicker, newThreadId, revealSettings, runToEnd } from './chat-support.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { E2E_BASE_URL } from './e2e-constants.ts';
@@ -18,10 +20,10 @@ import { IMAGE_ECHO_AGENT_NAME } from './echo-agent.ts';
 import { expect, test } from './fixtures.ts';
 import { SINGLE_MODEL_AGENT_NAME } from './model-agents.ts';
 
-const VIEWPORTS = [
+const VIEWPORTS = assertedViewports([
   { width: 375, height: 812 },
   { width: 1280, height: 800 },
-] as const;
+] as const);
 
 const SONNET_LABEL = 'Claude Sonnet 5';
 const HAIKU_LABEL = 'Claude Haiku 4.5';
@@ -50,7 +52,7 @@ for (const viewport of VIEWPORTS) {
     request,
     checkA11y,
   }) => {
-    await page.setViewportSize(viewport);
+    await resizeAndSettle(page, viewport);
     await open(page, request, 'demo:model-switcher');
     // A composer too narrow for the three values in full folds them into one Settings control; open it.
     await revealSettings(page, [
@@ -93,15 +95,17 @@ for (const viewport of VIEWPORTS) {
     request,
     checkA11y,
   }) => {
-    await page.setViewportSize(viewport);
+    await resizeAndSettle(page, viewport);
     await open(page, request, 'demo:model-switcher');
 
     // One meter, by Send in the composer, reading a percentage (COR-2438); the header has none.
-    await expect(page.locator('[data-testid="chat-header"] .weft-context-meter')).toHaveCount(0);
-    const meter = page.locator('.chat-input-footer-right .weft-context-meter');
+    await expect(
+      page.locator('[data-testid="chat-header"] .cinder-chat-context-meter'),
+    ).toHaveCount(0);
+    const meter = page.locator('.chat-input-footer-right .cinder-chat-context-meter');
     await expect(meter).toBeVisible();
     await expect(meter).toHaveAttribute('aria-label', /^Context window: .* Opens the breakdown$/);
-    await expect(meter.locator('.weft-context-meter__reading')).toHaveText(/^\d+%$/);
+    await expect(meter.locator('.cinder-chat-context-meter__reading')).toHaveText(/^(?:\d+|<1)%$/);
 
     await meter.click();
     const panel = page.getByTestId('context-window');
@@ -195,7 +199,7 @@ for (const viewport of VIEWPORTS) {
     request,
     checkA11y,
   }) => {
-    await page.setViewportSize(viewport);
+    await resizeAndSettle(page, viewport);
     const threadId = await open(page, request, 'demo:model-switcher');
 
     await moreButton(page).click();
@@ -295,7 +299,7 @@ for (const width of [1280, 1920, 900, 768, 375]) {
     page,
     request,
   }) => {
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     const threadId = newThreadId('header-align');
     await runToEnd(
       request,
@@ -335,8 +339,12 @@ for (const width of [1280, 1920, 900, 768, 375]) {
     expect(Math.abs(measured.rule!.left)).toBeLessThanOrEqual(0.5);
     expect(Math.abs(measured.rule!.right)).toBeLessThanOrEqual(0.5);
     // 18d and 19: one meter, by Send, reading a percentage.
-    await expect(header(page).locator('.weft-context-meter, .weft-context-ring')).toHaveCount(0);
-    await expect(page.locator('.chat-input-footer-right .weft-context-meter')).toHaveCount(1);
+    await expect(
+      header(page).locator('.cinder-chat-context-meter, .weft-context-ring'),
+    ).toHaveCount(0);
+    await expect(page.locator('.chat-input-footer-right .cinder-chat-context-meter')).toHaveCount(
+      1,
+    );
     await expect(page.locator('.chat-input-hint')).toHaveCount(0);
     await captureForDesignReview(page, {
       route: '/chats/:chat',

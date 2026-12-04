@@ -11,6 +11,7 @@
    */
   import { Badge, Button, Collapsible, ErrorState, Stack, Text } from '@lostgradient/cinder';
   import { FailureExplanation } from '@lostgradient/plugin-inspectors/failure-explanation';
+  import { displayStack } from '~/src/lib/run-diagnostic-display.ts';
   import {
     buildExplanationModel,
     FAILURE_EXPLANATION_LABELS,
@@ -21,21 +22,21 @@
 
   import { Plug } from '@lucide/svelte';
 
-  import { CHAT_COPY } from '../../../app/copy/chat.ts';
-  import FaultErrorState from '../../../app/fault-error-state.svelte';
-  import { RUN_DETAIL_COPY, RUN_EXPLAIN_FURTHER_COPY } from '../../../app/copy/runs.ts';
-  import { CHAT_READINESS_PATHS, providerConnected } from '../../../app/first-run.ts';
+  import { CHAT_COPY } from '~/src/application/copy/chat.ts';
+  import FaultErrorState from '~/src/application/fault-error-state.svelte';
+  import { RUN_DETAIL_COPY, RUN_EXPLAIN_FURTHER_COPY } from '~/src/application/copy/runs.ts';
+  import { CHAT_READINESS_PATHS, providerConnected } from '~/src/application/first-run.ts';
   import {
     explainRunFailure,
     generateModelExplanation,
     readModelExplanation,
-  } from '../../../lib/bureau-tasks.ts';
-  import { faultTreatment } from '../../../lib/faults.ts';
-  import { sentenceTime } from '../../../lib/format/clock.ts';
-  import { formatCost } from '../../../lib/format/cost.ts';
-  import { getProviders } from '../../../lib/host-providers.ts';
-  import { queryKeys } from '../../../lib/query.ts';
-  import { FAILURE_EXPLANATION_ANCHOR, router } from '../../../lib/router.svelte.ts';
+  } from '~/src/lib/bureau-tasks.ts';
+  import { faultTreatment } from '~/src/lib/faults.ts';
+  import { sentenceTime } from '~/src/lib/format/clock.ts';
+  import { formatCost } from '~/src/lib/format/cost.ts';
+  import { getProviders } from '~/src/lib/host-providers.ts';
+  import { queryKeys } from '~/src/lib/query.ts';
+  import { FAILURE_EXPLANATION_ANCHOR, router } from '~/src/lib/router.svelte.ts';
   import { failureCategoryLabel, failureCategoryTone } from '../detail/failure-category.ts';
 
   interface RunFailureExplanationProps {
@@ -61,6 +62,27 @@
      * section, so no box is drawn inside a box.
      */
     framed?: boolean;
+  }
+
+  interface StackPart {
+    readonly text: string;
+    readonly isLocation: boolean;
+  }
+
+  const STACK_LOCATION = /[A-Za-z0-9_.-]+\.(?:[cm]?[jt]sx?):\d+:\d+/g;
+
+  /** Keeps each sanitized file and coordinate token whole while preserving every stack character. */
+  function stackParts(stack: string): StackPart[] {
+    const parts: StackPart[] = [];
+    let end = 0;
+    for (const match of stack.matchAll(STACK_LOCATION)) {
+      const index = match.index ?? 0;
+      if (index > end) parts.push({ text: stack.slice(end, index), isLocation: false });
+      parts.push({ text: match[0], isLocation: true });
+      end = index + match[0].length;
+    }
+    if (end < stack.length) parts.push({ text: stack.slice(end), isLocation: false });
+    return parts;
   }
 
   let {
@@ -109,6 +131,8 @@
     undefined,
   );
   const written = $derived(stored.data ?? undefined);
+  const safeStack = $derived(displayStack(errorStack ?? ''));
+  const safeStackParts = $derived(stackParts(safeStack));
   // The fault of the last ask, with the server's remediation; a new ask clears it.
   const askFault = $derived(ask.isError ? faultTreatment(ask.error) : undefined);
   // No provider is its own state, in Chat's words: the providers say none is connected, or the Bureau
@@ -121,14 +145,6 @@
   const connect = CHAT_COPY.readiness['needs-provider'];
   const connectPath = CHAT_READINESS_PATHS['needs-provider'];
 
-  /** Opens the page that connects a provider inside the application, unless a new tab was asked for. */
-  function goToProviders(event: MouseEvent): void {
-    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) {
-      return;
-    }
-    event.preventDefault();
-    router.navigate(connectPath);
-  }
   const paragraphs = $derived((written?.text ?? '').split(/\n{2,}/).filter((part) => part !== ''));
   const writtenCost = $derived(formatCost(written?.costUsd));
 
@@ -217,12 +233,7 @@
             <Plug />
           {/snippet}
           {#snippet secondaryAction()}
-            <Button
-              variant="secondary"
-              href={router.href(connectPath)}
-              label={connect.action}
-              onclick={goToProviders}
-            />
+            <Button variant="secondary" href={router.href(connectPath)} label={connect.action} />
           {/snippet}
         </ErrorState>
       {:else}
@@ -251,7 +262,30 @@
   {/if}
   {#if errorStack !== undefined && errorStack.length > 0}
     <Collapsible variant="flat" trigger={copy.inBlock.errorDetails}>
-      <pre class="weft-send-tab__result" data-explanation="stack">{errorStack}</pre>
+      <!-- svelte-ignore a11y_no_noninteractive_tabindex (The named stack scroll region requires keyboard focus.) -->
+      <pre
+        class="weft-send-tab__result ib-run-failure-explanation__stack"
+        data-explanation="stack"
+        role="region"
+        aria-label={copy.inBlock.errorDetails}
+        tabindex="0">{#each safeStackParts as part, index (index)}{#if part.isLocation}<wbr /><span
+              class="ib-run-failure-explanation__stack-location"
+              data-stack-location
+              data-testid="stack-location">{part.text}</span
+            >{:else}{part.text}{/if}{/each}</pre>
     </Collapsible>
   {/if}
 </div>
+
+<style>
+  /* Stack frame names and source locations remain readable units on narrow screens. Long frames
+     use this named region's existing horizontal scrolling instead of splitting mid-token. */
+  .ib-run-failure-explanation__stack {
+    overflow-wrap: normal;
+    word-break: normal;
+  }
+
+  .ib-run-failure-explanation__stack-location {
+    white-space: nowrap;
+  }
+</style>

@@ -37,6 +37,7 @@
     label,
     'aria-label': ariaLabel,
     placeholder,
+    monospace = false,
     filter,
     description,
     error,
@@ -138,6 +139,16 @@
       : matchedOptions.slice(0, maxVisibleOptions);
   });
   const optionSections = $derived(groupOptions(filteredOptions, groupOf).sections);
+  // A group's heading counts every match, not only the members the cap leaves visible.
+  const matchedGroupCounts = $derived(
+    new Map(
+      groupOptions(matchedOptions, groupOf).sections.map((section) => [
+        section.group,
+        section.members.length,
+      ]),
+    ),
+  );
+  const capped = $derived(matchedOptions.length > maxVisibleOptions);
   const selectedOption = $derived(
     value ? options.find((option) => option.value === value) : undefined,
   );
@@ -805,13 +816,13 @@
         {/each}
       {:else}
         <li role="presentation" class="cinder-_option-group">
-          <div role="presentation" class="cinder-_option-group__heading">
+          <div role="presentation" class="cinder-_option-group__heading cinder-group-label">
             <span id="{id}-group-{section.sectionIndex}" class="cinder-_option-group__label"
               >{section.group}</span
             >
             {#if groupCountVisible}
               <span class="cinder-_option-group__count" aria-hidden="true"
-                >{section.members.length}</span
+                >{matchedGroupCounts.get(section.group) ?? section.members.length}</span
               >
             {/if}
           </div>
@@ -835,6 +846,7 @@
   <div
     bind:this={contentElement}
     class="cinder-combobox__content"
+    data-cinder-monospace={monospace ? '' : undefined}
     data-cinder-presentation={presentation}
     onkeydown={handlePanelKeydown}
     onmousedown={handlePanelMousedown}
@@ -893,6 +905,11 @@
       -->
       <div class="cinder-combobox__empty" data-cinder-active>{noMatchText}</div>
     {/if}
+    {#if capped}
+      <div class="cinder-combobox__cap-note" data-testid="combobox-cap-note">
+        Showing {filteredOptions.length} of {matchedOptions.length}. Type to narrow.
+      </div>
+    {/if}
     {#if footer}
       <div bind:this={footerElement} class="cinder-combobox__footer">
         {@render footer(footerContext)}
@@ -937,8 +954,10 @@
               <code class="cinder-combobox__option-code">{selectedOption.code}</code>
             {/if}
           </span>
-          {#if selectedOption.description}
-            <span class="cinder-combobox__trigger-description">{selectedOption.description}</span>
+          {#if selectedOption.triggerDescription ?? selectedOption.description}
+            <span class="cinder-combobox__trigger-description"
+              >{selectedOption.triggerDescription ?? selectedOption.description}</span
+            >
           {/if}
         {:else}
           <span class="cinder-combobox__trigger-value" data-cinder-placeholder
@@ -1043,6 +1062,7 @@
   required={resolvedRequired}
   disabled={resolvedDisabled}
   class={classNames('cinder-combobox', className)}
+  data-cinder-monospace={monospace ? '' : undefined}
   labelClass="cinder-combobox__label"
   descriptionClass="cinder-combobox__description"
   errorClass="cinder-combobox__error"

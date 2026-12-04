@@ -8,10 +8,10 @@ import { fireEvent, render, waitFor, within } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { Window } from 'happy-dom';
 
-import { AGENT_EDITOR_COPY, AGENT_PAGE_COPY } from '../../app/copy/agents.ts';
-import { VIEW_COPY } from '../../app/copy/view-pages.ts';
-import { RETRY_LABEL } from '../../app/copy/views.ts';
-import RouteOutletHarness from '../../app/shell/route-outlet.test-harness.svelte';
+import { AGENT_EDITOR_COPY, AGENT_PAGE_COPY } from '~/src/application/copy/agents.ts';
+import { VIEW_COPY } from '~/src/application/copy/view-pages.ts';
+import { RETRY_LABEL } from '~/src/application/copy/views.ts';
+import RouteOutletHarness from '~/src/application/shell/route-outlet.test-harness.svelte';
 import {
   catalogFixture,
   faults,
@@ -19,9 +19,9 @@ import {
   readyAgent,
   StubFault,
   type BureauStub,
-} from '../../lib/bureau-stub.test-support.ts';
-import { router } from '../../lib/router.svelte.ts';
-import { AUTHORIZATION_SCOPES } from '../../lib/scopes.svelte.ts';
+} from '~/src/lib/bureau-stub.test-support.ts';
+import { router } from '~/src/lib/router.svelte.ts';
+import { AUTHORIZATION_SCOPES } from '~/src/lib/scopes.svelte.ts';
 
 let stub: BureauStub | undefined;
 
@@ -90,6 +90,44 @@ describe('the editor’s routes', () => {
         .callsTo('bureau.agents.definitions.get')
         .every((call) => call.params['id'] === 'researcher'),
     ).toBe(true);
+  });
+
+  test('/agents/:agent/edit keeps the frame-probed display name while its own definition read loads', async () => {
+    const base = readyAgent();
+    if (base.definition === null) throw new Error('expected fixture definition');
+    const toolRunner = {
+      ...base,
+      id: 'tool-runner',
+      name: 'Tool runner',
+      definition: { ...base.definition, name: 'Tool runner' },
+    };
+    let releasePageRead: () => void = () => undefined;
+    let pageReadStarted: () => void = () => undefined;
+    const pageReadHeld = new Promise<void>((resolve) => (releasePageRead = resolve));
+    const secondRead = new Promise<void>((resolve) => (pageReadStarted = resolve));
+    let reads = 0;
+    bureau(async () => {
+      reads += 1;
+      if (reads === 2) {
+        pageReadStarted();
+        await pageReadHeld;
+      }
+      return toolRunner;
+    });
+    landAt('/agents/tool-runner/edit');
+    const { container, findByRole, findByTestId, getByRole } = mountOutlet();
+
+    try {
+      await secondRead;
+      expect(getByRole('heading', { level: 1 }).textContent?.trim()).toBe('Edit Tool runner');
+      expect(await findByTestId('agent-loading')).not.toBeNull();
+      expect(frameOf(container).dataset['state']).toBe('ready');
+    } finally {
+      releasePageRead();
+    }
+
+    expect(reads).toBe(2);
+    expect(await findByRole('form', { name: AGENT_EDITOR_COPY.formLabel })).not.toBeNull();
   });
 });
 
@@ -192,6 +230,7 @@ describe('a file deleted on disk while the editor is open', () => {
     landAt('/agents/researcher/edit');
     const { container, findByRole, getByRole } = mountOutlet();
     await findByRole('heading', { level: 1, name: 'Edit Researcher' });
+    await findByRole('form', { name: AGENT_EDITOR_COPY.formLabel });
 
     // The file is gone: the write says so, and so does every read after it.
     calls.on('bureau.agents.definitions.update', () => {
@@ -213,6 +252,7 @@ describe('a file deleted on disk while the editor is open', () => {
     landAt('/agents/researcher/edit');
     const { container, findByRole, getByRole } = mountOutlet();
     await findByRole('heading', { level: 1, name: 'Edit Researcher' });
+    await findByRole('form', { name: AGENT_EDITOR_COPY.formLabel });
 
     calls.on('bureau.agents.definitions.delete', () => {
       throw faults.notFound('researcher');

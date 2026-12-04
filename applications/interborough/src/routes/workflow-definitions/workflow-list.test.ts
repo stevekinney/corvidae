@@ -13,13 +13,13 @@ import { cleanup, fireEvent, render, waitFor, within } from '@testing-library/sv
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { Window } from 'happy-dom';
 
-import { VIEW_COPY } from '../../app/copy/view-pages.ts';
-import { RETRY_LABEL } from '../../app/copy/views.ts';
-import { WORKFLOW_COPY } from '../../app/copy/workflows.ts';
-import { STUB_REMOTE_WORKFLOW_DIRECTORY } from '../../lib/bureau-stub.test-support.ts';
-import { queryKeys } from '../../lib/query.ts';
-import { router } from '../../lib/router.svelte.ts';
-import { AUTHORIZATION_SCOPES } from '../../lib/scopes.svelte.ts';
+import { VIEW_COPY } from '~/src/application/copy/view-pages.ts';
+import { RETRY_LABEL } from '~/src/application/copy/views.ts';
+import { WORKFLOW_COPY } from '~/src/application/copy/workflows.ts';
+import { STUB_REMOTE_WORKFLOW_DIRECTORY } from '~/src/lib/bureau-stub.test-support.ts';
+import { queryKeys } from '~/src/lib/query.ts';
+import { router } from '~/src/lib/router.svelte.ts';
+import { AUTHORIZATION_SCOPES } from '~/src/lib/scopes.svelte.ts';
 import {
   codeDefinition,
   emptyWorld,
@@ -32,7 +32,7 @@ import {
   STUB_WORKFLOW_DIRECTORY,
   type WorkflowStub,
   type World,
-} from '../../lib/workflow-world.test-support.ts';
+} from '~/src/lib/workflow-world.test-support.ts';
 import RouteOutletHarness from './area-harness.test-harness.svelte';
 
 let stub: WorkflowStub | undefined;
@@ -306,10 +306,15 @@ describe('the list of workflows', () => {
     await waitFor(() =>
       expect(testId(broken, 'workflow-last-run')?.textContent).toBe(WORKFLOW_COPY.list.neverRun),
     );
-    expect(partsOf(broken)).toEqual(['broken.json', 'The document is not a workflow.']);
+    expect(
+      [...(testId(broken, 'workflow-problem')?.parentElement?.children ?? [])].map((part) =>
+        part.textContent?.trim(),
+      ),
+    ).toEqual(['broken.json', 'The document is not a workflow.']);
     expect(testId(broken, 'workflow-problem')?.textContent).toContain(
       'The document is not a workflow.',
     );
+    expect(testId(broken, 'workflow-problem')?.closest('.ib-workflow-line')).toBeNull();
     expect(testId(broken, 'workflow-run-counts')).toBeNull();
     // A file that loaded has none of these.
     expect(testId(row(container, 'digest'), 'workflow-problem')).toBeNull();
@@ -357,11 +362,19 @@ describe('the list of workflows', () => {
     } as never);
     // The frame's probe failed and the page words it (`pageOwnsFailureOn`): the page takes that
     // answer instead of asking the failed load again, with retries, behind a skeleton.
-    await findByRole('heading', { level: 2, name: VIEW_COPY.workflows.error.title });
+    await findByRole('heading', { level: 2, name: "Couldn't load workflows" });
     expect(container.querySelector('[data-view="workflows"]')?.getAttribute('data-state')).toBe(
       'error',
     );
     expect(container.querySelector('[aria-busy="true"]')).toBeNull();
+    expect(container.querySelector('.cinder-filter-bar')).toBeNull();
+    expect(testId(container, 'internal-workflows-action')).toBeNull();
+    const create = await findByRole('link', { name: WORKFLOW_COPY.newAction });
+    expect(create.getAttribute('aria-disabled')).toBe('true');
+    expect(create.getAttribute('aria-describedby')).not.toBeNull();
+    expect(
+      document.getElementById(create.getAttribute('aria-describedby') ?? '')?.textContent,
+    ).toBe('New workflow is off until Interborough answers.');
     expect(stub.callsTo('bureau.workflows.list')).toHaveLength(1);
     await fireEvent.click(await findByRole('button', { name: RETRY_LABEL }));
     await waitFor(() => expect(stub?.callsTo('bureau.workflows.list')).toHaveLength(2));
@@ -573,7 +586,8 @@ describe('a host with no workflow of its own', () => {
     for (const maker of makers) expect(maker.getAttribute('href')).toBe('/workflows/new');
     const ask = await findByRole('link', { name: WORKFLOW_COPY.list.empty.askAction });
     await waitFor(() => expect(ask.getAttribute('href')).toBe('/chats/new?from=workflows'));
-    expect(ask.classList.contains('button-variant-secondary')).toBe(true);
+    expect(ask.classList.contains('button-variant-ghost')).toBe(true);
+    expect(ask.querySelector('svg')).not.toBeNull();
     // With no type of its own, the header has no Internal workflows affordance.
     expect(testId(container, 'internal-workflows-action')).toBeNull();
     expect(state?.querySelectorAll('.cinder-empty-state-action > a')).toHaveLength(2);

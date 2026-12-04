@@ -7,17 +7,26 @@
 
   import type { SkeletonProps } from './skeleton.types.ts';
   import Button from '../button/button.svelte';
+  import TableBody from '../table-body/table-body.svelte';
+  import TableCell from '../table-cell/table-cell.svelte';
+  import TableHeaderCell from '../table-header-cell/table-header-cell.svelte';
+  import TableHeader from '../table-header/table-header.svelte';
+  import TableRow from '../table-row/table-row.svelte';
+  import Table from '../table/table.svelte';
   import VisuallyHidden from '../visually-hidden/visually-hidden.svelte';
   import { classNames } from '../../utilities/class-names.ts';
 
   let {
     width,
     height,
+    holds,
     radius,
     class: className,
     lines = 1,
     variant = 'row',
     rows = 3,
+    columns = [],
+    selectable = false,
     action = false,
     leading = false,
     trailing = false,
@@ -105,7 +114,7 @@
     const whole = Math.trunc(Number(lines));
     return Number.isFinite(whole) ? Math.min(MAXIMUM_LINES, Math.max(1, whole)) : 1;
   });
-  const SHAPES = new Set(['card', 'list', 'grouped', 'form']);
+  const SHAPES = new Set(['card', 'list', 'grouped', 'form', 'table']);
   const shape = $derived(SHAPES.has(variant) ? variant : 'row');
   const rowCount = $derived.by(() => {
     const whole = Math.trunc(Number(rows));
@@ -178,6 +187,21 @@
   {/if}
 {/snippet}
 
+{#snippet singleBar(barClass: string | undefined)}
+  <div
+    class={classNames('cinder-skeleton', barClass)}
+    data-cinder-holds={holds ? '' : undefined}
+    aria-hidden="true"
+    {style}
+  >
+    {#if holds}
+      <div class="cinder-skeleton-held-content" aria-hidden="true" inert>
+        {@render holds()}
+      </div>
+    {/if}
+  </div>
+{/snippet}
+
 {#if shape === 'list' || shape === 'grouped'}
   <!-- The region is in the DOM from the first pass so its name is announced when the rows
        appear at the end of `delay`, not inserted together with its text. -->
@@ -243,7 +267,7 @@
         aria-hidden="true"
       >
         {#if dayBandLabel?.trim()}
-          <div class="cinder-skeleton-day-band" data-cinder-day-band-text="">
+          <div class="cinder-skeleton-day-band cinder-group-label" data-cinder-day-band-text="">
             <span class="cinder-skeleton-day-label">{dayBandLabel}</span>
             {#if dayBandDetail?.trim()}
               <span class="cinder-skeleton-day-detail">{dayBandDetail}</span>
@@ -323,12 +347,49 @@
       data-cinder-variant={children ? 'custom' : shape}
       aria-busy={children ? 'true' : undefined}
     >
-      {#if label}
+      {#if label && (shape !== 'table' || children)}
         <VisuallyHidden role="status">{label}</VisuallyHidden>
       {/if}
       {@render stillLoadingStatus()}
       {#if children}
         {@render children()}
+      {:else if shape === 'table'}
+        <div role="status" aria-label={label || 'Loading table'}>
+          <!-- Table's selection context is established when its rows mount. -->
+          {#key selectable}
+            <Table fit {selectable} scrollContainerProps={{ inert: true, tabindex: -1 }}>
+              <TableHeader allSelected={false} someSelected={false} onSelectAll={() => {}}>
+                <TableRow>
+                  {#each columns as column, index (index)}
+                    <TableHeaderCell
+                      label={column.label}
+                      align={column.align === 'end' ? 'right' : 'left'}
+                      >{column.label}</TableHeaderCell
+                    >
+                  {/each}
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {#each { length: rowCount } as _, row (row)}
+                  <TableRow selectionDisabled>
+                    {#each columns as column, index (index)}
+                      <TableCell align={column.align === 'end' ? 'right' : 'left'}>
+                        <span class="cinder-skeleton-table-line"
+                          >&#8203;<span
+                            class="cinder-skeleton cinder-skeleton-table-bar"
+                            aria-hidden="true"
+                          ></span></span
+                        >
+                      </TableCell>
+                    {/each}
+                  </TableRow>
+                {/each}
+              </TableBody>
+            </Table>
+          {/key}
+        </div>
+      {:else if shape === 'row' && lineCount === 1 && holds}
+        {@render singleBar(undefined)}
       {:else}
         <div class="cinder-skeleton-lines" aria-hidden="true">
           {#if shape === 'card'}
@@ -360,9 +421,9 @@
       style={height === undefined ? undefined : `block-size: ${height}`}
     >
       {@render statusHolder.line()}
-      <div class={classNames('cinder-skeleton', className)} aria-hidden="true" {style}></div>
+      {@render singleBar(className)}
     </div>
   {:else}
-    <div class={classNames('cinder-skeleton', className)} aria-hidden="true" {style}></div>
+    {@render singleBar(className)}
   {/if}
 {/if}

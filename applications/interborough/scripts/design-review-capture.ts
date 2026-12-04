@@ -24,7 +24,12 @@
  *
  *   bun scripts/design-review-capture.ts [--out <dir>] [--scheme light|dark|both]
  *     [--data showcase|stress|both] [--specs all|responsive|states] [--grep <pattern>]
- *     [--shard <index>/<count>] [--expect <expected-captures.json>] [--narrow]
+ *     [--shard <index>/<count>] [--expect <expected-captures.json>] [--narrow] [--resume <dir>]
+ *
+ * A broad capture accounts for every case in `cases.json` (`design-review-cases.ts`), and a lost
+ * host or browser stops it (`design-review-case-reporter.ts`). `--resume <earlier capture>` with a
+ * new `--out` and otherwise the same arguments, on the same clean commit, reuses each finished case
+ * whose files are intact and runs only the rest; product failures stay failed.
  *
  * `--shard` captures one shard of the specifications the other flags chose (`design-review-shards.ts`
  * plans them by weight, whole files each), so a runner takes a sixth of a sweep; the workflow runs
@@ -67,20 +72,41 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { ensureCinderGenerated } from '../../../components/cinder/scripts/ensure-cinder-generated.ts';
-import { WITNESS_APPLICATION_DIRECTORY } from '../../../scripts/chef/design-rows-resolved.ts';
-import { withHostSlots, withMemoryAdmission, type HostSlots } from '../../../scripts/host-slots.ts';
-import { runInProcessGroup } from '../../../scripts/run-exclusively.ts';
+import {
+  WITNESS_APPLICATION_DIRECTORY,
+  type FixtureWorld,
+} from '../../../scripts/chef/design-rows-resolved.ts';
+import { rootScriptEnvironment } from '../../../scripts/environment-configuration.ts';
+import { runInProcessGroup } from '../../../scripts/process-group.ts';
+import {
+  CASE_CAPTURES_FILE,
+  caseCounts,
+  CASES_FILE,
+  copyReused,
+  journalFile,
+  planResume,
+  recordScheme,
+  testList,
+  type CaptureCases,
+  type CaptureInputs,
+  type CaseRecord,
+  type InfrastructureFailure,
+  type ResumePlan,
+} from './design-review-cases.ts';
+import { distinctFixtureChecks, failedFixtureChecks } from './design-review-fixtures.ts';
 import { auditGeometry } from './design-review-geometry.ts';
 import {
   describeMissing,
   missingCaptures,
   missingViewportWitnesses,
   parseCaptureManifest,
+  reviewOrder,
   viewportWitnessProof,
   wideCaptureHint,
   type CapturedLine,
   type CaptureExpectation,
   type CaptureManifest,
+  type ReviewOrderEntry,
 } from './design-review-rows.ts';
 import { parseShard, planShards } from './design-review-shards.ts';
 import { endToEndPort } from './environment-configuration.ts';
@@ -159,6 +185,7 @@ const SHOWCASE_SPECIFICATIONS = [
   'tests/e2e/settings-models.spec.ts',
   'tests/e2e/settings-a2a.spec.ts',
   'tests/e2e/settings-mcp.spec.ts',
+  'tests/e2e/settings.spec.ts',
   'tests/e2e/settings-plugins.spec.ts',
   'tests/e2e/settings-data-and-retention.spec.ts',
   'tests/e2e/api-reference.spec.ts',
@@ -174,6 +201,8 @@ const SHOWCASE_SPECIFICATIONS = [
   'tests/e2e/chat-responsive.spec.ts',
   'tests/e2e/chat-tool-call-turn.spec.ts',
   'tests/e2e/chat-states.spec.ts',
+  // A run in progress, a restored draft, files in the composer and a broken image (COR-2724).
+  'tests/e2e/chat-composer-states.spec.ts',
   // The owner's Always approval with no arguments at three widths in both themes, and a refused
   // decision on one no longer waiting (COR-2438).
   'tests/e2e/chat-approval-wide.spec.ts',
@@ -268,6 +297,12 @@ const SHOWCASE_SPECIFICATIONS = [
   // and its toast, a chat title with Markdown, and a setting description with a code span.
   // `--grep copy-and-inline-markdown-states` selects it.
   'tests/e2e/copy-and-inline-markdown-states.spec.ts',
+  // The states a SchemaForm opens into when it is given a schema as published: a field that is
+  // also null (cleared, unset, a yes or no with Not set, a group with Set, a list with Clear), a
+  // union drawn as a flat choice, and a duration, on
+  // Settings General, Data and retention, run setup, a plugin's configuration and a workflow
+  // step's input (COR-2774). `--grep schema-form-states` selects it.
+  'tests/e2e/schema-form-states.spec.ts',
 ] as const;
 
 type Scheme = 'light' | 'dark';
@@ -284,6 +319,8 @@ interface Options {
   readonly expect?: string;
   /** Runs only literal row witnesses, before a broad review accepts their frames. */
   readonly narrow: boolean;
+  /** An earlier attempt of this capture, whose finished cases are reused. */
+  readonly resume?: string;
 }
 
 /** Reads the command line, or answers the usage error to print. */
@@ -301,6 +338,7 @@ export function parseArguments(argv: readonly string[], now = new Date()): Optio
   let grep: string | undefined;
   let shard: Options['shard'];
   let expectFile: string | undefined;
+  let resumeFrom: string | undefined;
   let narrow = false;
   for (let index = 0; index < argv.length; index += 1) {
     const flag = argv[index];
@@ -342,6 +380,9 @@ export function parseArguments(argv: readonly string[], now = new Date()): Optio
       case '--expect':
         expectFile = resolve(value);
         break;
+      case '--resume':
+        resumeFrom = resolve(value);
+        break;
       default:
         return `unknown flag ${flag ?? ''}`;
     }
@@ -352,6 +393,9 @@ export function parseArguments(argv: readonly string[], now = new Date()): Optio
   }
   // The narrow run is the expected plan's witnesses, so without a plan it would run nothing.
   if (narrow && expectFile === undefined) return '--narrow needs --expect <expected-captures.json>';
+  if (resumeFrom !== undefined && narrow) return '--resume continues a broad capture, not --narrow';
+  // The earlier attempt's receipts stay as they were: the resumed one writes beside them.
+  if (resumeFrom === out) return '--resume needs an --out other than the capture it resumes';
   // A specification both lists hold (the view states) runs once, where it is first listed.
   const specifications = [
     ...new Set([
@@ -370,6 +414,7 @@ export function parseArguments(argv: readonly string[], now = new Date()): Optio
     shard,
     narrow,
     ...(expectFile === undefined ? {} : { expect: expectFile }),
+    ...(resumeFrom === undefined ? {} : { resume: resumeFrom }),
   };
 }
 
@@ -508,36 +553,6 @@ export function portIsFree(port: number): boolean {
   }
 }
 
-/**
- * The order a review reads the captures in (owner, 2026-11-19): 1920 and 1280 first, then 768 and
- * 375, then any other width, each width in light then dark, and the routes in the order they were
- * captured within that. A width that is not listed comes last, widest first.
- */
-export const REVIEW_WIDTH_ORDER = [1920, 1280, 768, 375] as const;
-
-/** One capture, as far as the review order reads it. */
-export interface ReviewOrderEntry {
-  readonly width: number;
-  readonly colorScheme: 'light' | 'dark';
-}
-
-/** `entries` in the order a review reads them; the input is left as it is. */
-export function reviewOrder<Entry extends ReviewOrderEntry>(entries: readonly Entry[]): Entry[] {
-  const rank = (width: number): number => {
-    const at = (REVIEW_WIDTH_ORDER as readonly number[]).indexOf(width);
-    return at >= 0 ? at : REVIEW_WIDTH_ORDER.length + 10_000 - width;
-  };
-  return entries
-    .map((entry, index) => ({ entry, index }))
-    .toSorted(
-      (left, right) =>
-        rank(left.entry.width) - rank(right.entry.width) ||
-        Number(left.entry.colorScheme === 'dark') - Number(right.entry.colorScheme === 'dark') ||
-        left.index - right.index,
-    )
-    .map(({ entry }) => entry);
-}
-
 /** Writes `review-order.jsonl` beside the manifest: the manifest's lines in the order a review reads them. */
 export async function writeReviewOrder(out: string): Promise<number> {
   let text: string;
@@ -568,6 +583,24 @@ export async function captureCount(out: string): Promise<number> {
   }
 }
 
+/**
+ * The one host a narrow capture owns for its whole run: started once, observed before the first case
+ * launches, used by every case, and stopped when the run ends, so no case boots a host of its own.
+ */
+export interface OwnedHost {
+  /** Variables that make a case's launch use this host instead of starting another. */
+  readonly variables: Record<string, string>;
+  /** Reads JSON from a fixture world's host. */
+  readonly fetchJson: (world: FixtureWorld, path: string) => Promise<unknown>;
+  /**
+   * Replaces the host's server with a fresh one that serves the same build, so every fixture holds
+   * the state it was seeded with. A case can change a fixture (connecting a provider, creating an
+   * agent) and the host never undoes it, so each group after the first starts from a restart.
+   */
+  readonly restart: () => Promise<void>;
+  readonly stop: () => Promise<void>;
+}
+
 /** What a capture needs from the host it runs on, so a test can stand in for Playwright. */
 export interface CaptureEnvironment {
   readonly standardOutput: (text: string) => void;
@@ -575,6 +608,27 @@ export interface CaptureEnvironment {
   readonly portIsFree: (port: number) => boolean;
   /** Runs the capture command with the given environment variables added, answering its exit code. */
   readonly run: (command: readonly string[], variables: Record<string, string>) => Promise<number>;
+  /**
+   * Starts the host a narrow capture owns. Without it each case's launch starts its own, as a broad
+   * capture's does.
+   */
+  readonly ownHost?: () => Promise<OwnedHost>;
+  /**
+   * The checked-out revision and whether the tree matches it. Without it, or outside a checkout, a
+   * capture records no revision and nothing of it can be reused.
+   */
+  readonly sourceRevision?: () => { revision: string; clean: boolean };
+}
+
+/** The checkout's commit, or an empty revision where there is none (an archive of the source). */
+function checkedOutRevision(): { revision: string; clean: boolean } {
+  const git = (...command: string[]) =>
+    Bun.spawnSync(['git', ...command], { cwd: repositoryDirectory, stderr: 'ignore' });
+  const head = git('rev-parse', '--verify', 'HEAD');
+  const status = git('-c', 'core.fsmonitor=false', 'status', '--porcelain');
+  return head.exitCode === 0 && status.exitCode === 0
+    ? { revision: head.stdout.toString().trim(), clean: status.stdout.toString().trim() === '' }
+    : { revision: '', clean: false };
 }
 
 /** The host the command line runs on: the real port probe and a real child process. */
@@ -582,6 +636,7 @@ export const hostEnvironment: CaptureEnvironment = {
   standardOutput: process.stdout.write.bind(process.stdout),
   standardError: process.stderr.write.bind(process.stderr),
   portIsFree,
+  sourceRevision: checkedOutRevision,
   async run(command, variables) {
     const child = Bun.spawn([...command], {
       cwd: applicationDirectory,
@@ -590,7 +645,22 @@ export const hostEnvironment: CaptureEnvironment = {
     });
     return child.exited;
   },
+  // Loaded only by a narrow run: it builds the application, which a broad run never does here.
+  async ownHost() {
+    const { startOwnedHost } = await import('./design-review-owned-host.ts');
+    return startOwnedHost();
+  },
 };
+
+/** A case a run still owes: it holds nothing yet. */
+const unstarted = (record: CaseRecord): CaseRecord => ({
+  case: record.case,
+  file: record.file,
+  titles: record.titles,
+  outcome: 'unstarted',
+  screens: [],
+  artifacts: [],
+});
 
 /** Captures what the command line names and answers the exit code. */
 export async function captureDesignReview(
@@ -611,17 +681,60 @@ export async function captureDesignReview(
     }
     expected = read;
   }
+  // A plan with only uncaptured declarations has no Playwright work in either capture mode.
+  const declarationOnly = expected?.captures.length === 0 && expected.witnesses.length === 0;
   const port = endToEndPort();
-  if (!environment.portIsFree(port)) {
+  if (!declarationOnly && !environment.portIsFree(port)) {
     environment.standardError(
       `design review: port ${port} is already in use, and Playwright would capture whatever server holds it. Set INTERBOROUGH_E2E_PORT to a free port (it uses that one and the six after it) and run again.\n`,
     );
     return 2;
   }
+  const inputs: CaptureInputs = {
+    ...(environment.sourceRevision?.() ?? { revision: '', clean: false }),
+    data: argv.includes('--data') ? (argv[argv.lastIndexOf('--data') + 1] ?? '') : 'both',
+    schemes: options.schemes,
+    specifications: options.specifications,
+    grep: options.grep ?? null,
+    shard: options.shard ?? null,
+    expectation:
+      options.expect === undefined
+        ? null
+        : new Bun.CryptoHasher('sha256').update(await readFile(options.expect)).digest('hex'),
+  };
+  // Everything a resume could refuse is settled before anything is written or run.
+  let resume: ResumePlan | undefined;
+  const testLists = new Map<Scheme, string>();
+  if (options.resume !== undefined) {
+    const planned = await planResume(options.resume, inputs);
+    const problem =
+      typeof planned === 'string'
+        ? planned
+        : (await Bun.file(join(options.out, 'manifest.jsonl')).exists())
+          ? `${options.out} already holds a capture`
+          : undefined;
+    if (problem !== undefined || typeof planned === 'string') {
+      environment.standardError(`design review: cannot resume: ${problem ?? ''}\n`);
+      return 2;
+    }
+    resume = planned;
+    for (const scheme of options.schemes) {
+      const outstanding = resume.outstanding[scheme];
+      if (outstanding === undefined || outstanding.length === 0) continue;
+      const listed = testList(outstanding);
+      if ('unlisted' in listed) {
+        environment.standardError(
+          `design review: cannot resume: Playwright's test list cannot name "${listed.unlisted}"\n`,
+        );
+        return 2;
+      }
+      testLists.set(scheme, listed.list);
+    }
+  }
   await mkdir(options.out, { recursive: true });
   // A shard the filter does not reach has nothing to capture, which is not a failure: the merge
   // judges the whole run, and Playwright would exit 1 with "No tests found" for it.
-  if (options.shard !== undefined && !shardHasTests(options)) {
+  if (!declarationOnly && options.shard !== undefined && !shardHasTests(options)) {
     environment.standardOutput(
       `design review: shard ${options.shard.index}/${options.shard.count} holds no test the filter reaches\n`,
     );
@@ -631,79 +744,102 @@ export async function captureDesignReview(
     );
     return 0;
   }
-  const runs: { scheme: Scheme; exitCode: number; ranNothing: string[] }[] = [];
+  const runs: {
+    scheme: Scheme;
+    exitCode: number;
+    ranNothing: string[];
+    emptySelection?: true;
+  }[] = [];
   const failedWitnesses: CaptureManifest['witnesses'][number][] = [];
   // The witnesses capture into their own directory, run by run: a broad run's frame of the same
   // slug would otherwise overwrite the one the targets were checked against, and an earlier run's
   // frames left in a reused directory would vouch for this one.
   const witnessDirectory = join(options.out, WITNESS_DIRECTORY);
   await rm(witnessDirectory, { recursive: true, force: true });
-  if (expected !== undefined) {
-    await mkdir(witnessDirectory, { recursive: true });
-    const groups = Map.groupBy(
-      expected.witnesses,
-      (witness) => `${witness.specification}\0${witness.title}\0${witness.theme}`,
-    );
-    for (const [groupIndex, witnesses] of [...groups.values()].entries()) {
-      const witness = witnesses[0]!;
-      // One report per run, removed first, so a run that writes none is never judged by another's.
-      const report = join(options.out, `playwright-witness-${groupIndex + 1}.json`);
-      await rm(report, { force: true });
-      const command = [
-        'bun',
-        '--bun',
-        'playwright',
-        'test',
-        '--config',
-        'playwright.config.ts',
-        '--reporter=list,json',
-        // Playwright runs in the application directory; the manifest validated the prefix.
-        witness.specification.slice(WITNESS_APPLICATION_DIRECTORY.length),
-        '--grep',
-        `^${escapeTitleForGrep(witness.title)}$`,
-      ];
-      environment.standardOutput(
-        `design review: witnessing row ${witness.row} ${witness.name}: ${command.join(' ')}\n`,
-      );
-      const exitCode = await environment.run(command, {
-        INTERBOROUGH_DESIGN_REVIEW_CAPTURE: witnessDirectory,
-        INTERBOROUGH_DESIGN_REVIEW_COLOR_SCHEME: witness.theme,
-        INTERBOROUGH_VIEWPORT_WITNESSES: JSON.stringify(witnesses),
-        PLAYWRIGHT_JSON_OUTPUT_NAME: report,
-      });
-      // A witness counts only from a run that selected exactly its one test and passed: a frame
-      // another test wrote, or one taken before a failed assertion, proves nothing about this one.
-      const selected = selectedTestCount(await readReport(report), witness.specification);
-      if (selected !== 1) {
-        environment.standardError(
-          `design review: viewport witness row ${witness.row} ${witness.name} did not resolve exactly one test for ${witness.specification} title "${witness.title}" (it selected ${selected})\n`,
+  let stoppedAt: StoppedCase | undefined;
+  let fixtureFailures: string[] = [];
+  let owned: OwnedHost | undefined;
+  try {
+    if (expected !== undefined) {
+      await mkdir(witnessDirectory, { recursive: true });
+      // A narrow capture owns one host for all its cases and checks the live fixtures it declared
+      // there before any case launches: a registered case on the wrong fixture fails by name now,
+      // not after a hang guard per theme (COR-2910).
+      if (!declarationOnly && options.narrow && environment.ownHost !== undefined) {
+        owned = await environment.ownHost();
+        fixtureFailures = await failedFixtureChecks(
+          distinctFixtureChecks(expected.witnesses),
+          owned.fetchJson,
         );
-        failedWitnesses.push(...witnesses);
-        runs.push({ scheme: witness.theme, exitCode: 1, ranNothing: [] });
-      } else {
-        if (exitCode !== 0) {
-          environment.standardError(
-            `design review: viewport witness row ${witness.row} ${witness.name} failed its test (exit ${exitCode}) for ${witness.specification} title "${witness.title}"\n`,
-          );
-          failedWitnesses.push(...witnesses);
+        for (const failure of fixtureFailures) {
+          environment.standardError(`design review: fixture check failed: ${failure}\n`);
         }
-        runs.push({ scheme: witness.theme, exitCode, ranNothing: [] });
+        if (fixtureFailures.length > 0) {
+          failedWitnesses.push(...expected.witnesses);
+          runs.push({
+            scheme: expected.witnesses[0]?.theme ?? 'light',
+            exitCode: 1,
+            ranNothing: [],
+          });
+        }
+      }
+      if (fixtureFailures.length === 0) {
+        stoppedAt = await runWitnessGroups(
+          options,
+          expected,
+          environment,
+          witnessDirectory,
+          owned,
+          {
+            failedWitnesses,
+            runs,
+          },
+        );
       }
     }
+  } finally {
+    await owned?.stop();
   }
-  for (const scheme of options.narrow ? [] : options.schemes) {
+  const broadSchemes = options.narrow || declarationOnly ? [] : options.schemes;
+  if (broadSchemes.length > 0) {
+    await rm(join(options.out, CASE_CAPTURES_FILE), { force: true });
+    if (resume !== undefined && options.resume !== undefined)
+      await copyReused(options.resume, options.out, resume.reused);
+  }
+  const cases: Record<string, CaseRecord[]> = {};
+  const infrastructure: InfrastructureFailure[] = [];
+  for (const scheme of broadSchemes) {
+    const reused = resume?.reused[scheme] ?? [];
+    const outstanding = resume?.outstanding[scheme];
+    // A lost host stops the shard: what it had not started is recorded, for a fresh host.
+    if (infrastructure.length > 0) {
+      const listed = outstanding ?? Object.values(cases)[0] ?? [];
+      cases[scheme] = [
+        ...reused,
+        ...listed.map(({ reusedFrom: _reusedFrom, ...record }) => unstarted(record)),
+      ];
+      continue;
+    }
+    if (outstanding?.length === 0) {
+      cases[scheme] = reused;
+      runs.push({ scheme, exitCode: 0, ranNothing: [] });
+      continue;
+    }
     // The JSON report says how many tests each specification ran, so one that ran none is named.
     const report = join(options.out, `playwright-${scheme}.json`);
+    await rm(report, { force: true });
+    await rm(join(options.out, journalFile(scheme)), { force: true });
+    const list = testLists.get(scheme);
+    const listFile = join(options.out, `outstanding-${scheme}.txt`);
+    if (list !== undefined) await writeFile(listFile, list);
     const command = [
       'bun',
-      '--bun',
-      'playwright',
-      'test',
-      '--config',
-      'playwright.config.ts',
-      '--reporter=list,json',
+      'scripts/run-gated-browser-suite.ts',
+      '--playwright-child',
+      '--reporter=list,json,./scripts/design-review-case-reporter.ts',
       ...options.specifications,
       ...(options.grep === undefined ? [] : ['--grep', options.grep]),
+      ...(list === undefined ? [] : ['--test-list', listFile]),
     ];
     environment.standardOutput(`design review: capturing in ${scheme}: ${command.join(' ')}\n`);
     const exitCode = await environment.run(command, {
@@ -711,12 +847,29 @@ export async function captureDesignReview(
       INTERBOROUGH_DESIGN_REVIEW_COLOR_SCHEME: scheme,
       PLAYWRIGHT_JSON_OUTPUT_NAME: report,
     });
+    const accounted = await recordScheme(options.out, scheme);
+    infrastructure.push(...accounted.infrastructure);
+    const ran = new Set(accounted.records.map((record) => record.case));
+    cases[scheme] = [
+      ...reused,
+      ...accounted.records,
+      // A host that never started lists nothing, so what was outstanding still is.
+      ...(outstanding ?? []).filter((record) => !ran.has(record.case)).map(unstarted),
+    ];
+    // A resumed run is held only to the specifications it had cases left to run, and a stopped one
+    // to none: its report ends where the host did.
+    const expectedSpecifications =
+      outstanding === undefined
+        ? options.specifications
+        : options.specifications.filter((specification) =>
+            outstanding.some((record) => specification === `tests/${record.file}`),
+          );
     // A run that wrote no report (it never started) is judged by its exit code alone.
     const written = await readReport(report);
     const ranNothing =
-      written === undefined
+      written === undefined || accounted.infrastructure.length > 0
         ? []
-        : specificationsThatRanNothing(written, options.specifications, options.grep, (path) =>
+        : specificationsThatRanNothing(written, expectedSpecifications, options.grep, (path) =>
             readSourceOf(path),
           );
     for (const specification of ranNothing) {
@@ -724,10 +877,24 @@ export async function captureDesignReview(
         `design review: ${specification} ran no test in ${scheme}; its titles may not name the route the filter asks for\n`,
       );
     }
-    runs.push({ scheme, exitCode, ranNothing });
+    const reportError = written?.errors?.[0]?.message;
+    const emptySelection =
+      options.shard !== undefined &&
+      options.grep !== undefined &&
+      exitCode === 1 &&
+      ranNothing.length === 0 &&
+      Array.isArray(written?.suites) &&
+      written.suites.length === 0 &&
+      Array.isArray(written.errors) &&
+      written.errors.length === 1 &&
+      typeof reportError === 'string' &&
+      reportError.split(/\r?\n/, 1)[0] === 'Error: No tests found.';
+    runs.push({ scheme, exitCode, ranNothing, ...(emptySelection ? { emptySelection } : {}) });
   }
   // A narrow run's captures are its witness frames; a broad run's are the plan's.
-  const captures = await captureCount(options.narrow ? witnessDirectory : options.out);
+  const captures = declarationOnly
+    ? 0
+    : await captureCount(options.narrow ? witnessDirectory : options.out);
   await writeReviewOrder(options.out);
   const geometry = await auditGeometry(options.out);
   const ranNothing = runs.some((run) => run.ranNothing.length > 0);
@@ -737,6 +904,14 @@ export async function captureDesignReview(
     expected === undefined
       ? undefined
       : await coverageOf(options.out, expected, environment, !options.narrow, failedWitnesses);
+  if (broadSchemes.length > 0) {
+    const accounted: CaptureCases = { version: 1, inputs, schemes: cases, infrastructure };
+    await writeFile(join(options.out, CASES_FILE), `${JSON.stringify(accounted, null, 2)}\n`);
+  }
+  const counts = caseCounts(cases);
+  // Cases no run finished: a fresh host owes them.
+  const owed = counts['infrastructure']! + counts['interrupted']! + counts['unstarted']!;
+  const accountedFor = Object.values(cases).some((records) => records.length > 0);
   const summary = {
     out: options.out,
     captures,
@@ -744,7 +919,17 @@ export async function captureDesignReview(
     specifications: options.specifications,
     grep: options.grep ?? null,
     runs,
-    clean: runs.every((run) => run.exitCode === 0) && !ranNothing,
+    clean:
+      runs.every((run) => run.exitCode === 0 || run.emptySelection === true) &&
+      !ranNothing &&
+      owed === 0 &&
+      infrastructure.length === 0 &&
+      counts['failed'] === 0,
+    ...(accountedFor ? { cases: counts } : {}),
+    ...(infrastructure[0] === undefined ? {} : { infrastructure: infrastructure[0] }),
+    ...(options.resume === undefined ? {} : { resumedFrom: options.resume }),
+    ...(fixtureFailures.length === 0 ? {} : { fixtureFailures }),
+    ...(stoppedAt === undefined ? {} : { stoppedAt }),
     geometry,
     ...(coverage === undefined ? {} : { coverage }),
   };
@@ -757,12 +942,111 @@ export async function captureDesignReview(
   environment.standardOutput(
     `design review: ${captures} captures in ${options.out}${summary.clean ? '' : ' (a specification failed; see summary.json)'}\n`,
   );
-  if (captures > 0 && !ranNothing) return (coverage?.complete ?? true) ? 0 : 1;
-  // A shard of a filtered run may hold none of the tests the filter matches (Playwright says "No
-  // tests found" and exits 1). Its exit codes are in `summary.json`; whether the run captured
-  // anything at all is the merge's verdict.
-  if (options.shard !== undefined && options.grep !== undefined && captures === 0) return 0;
+  // Only a lost host or browser changes the exit: cases a product failure left unrun keep the
+  // capture's exit as it was, and its summary unclean.
+  if (infrastructure[0] !== undefined) {
+    environment.standardError(
+      `design review: lost the ${infrastructure[0].kind} in ${infrastructure[0].scheme}: ${infrastructure[0].message}. ${owed} case(s) need a fresh host: run this again with --resume ${options.out} and a new --out.\n`,
+    );
+    return 1;
+  }
+  if ((declarationOnly || captures > 0) && !ranNothing) return (coverage?.complete ?? true) ? 0 : 1;
+  // An empty selection is expected only when Playwright reported it. The merge still requires
+  // captures from the run as a whole.
+  if (runs.length > 0 && runs.every((run) => run.emptySelection === true)) return 0;
   return 1;
+}
+
+/** The first witness case a narrow run stopped at, with the error that stopped it. */
+interface StoppedCase {
+  row: string;
+  name: string;
+  specification: string;
+  title: string;
+  theme: Scheme;
+  error: string;
+}
+
+/**
+ * Runs each witness group (one specification, title and theme, so one Playwright launch) in order.
+ * A narrow run stops at the first group that fails and reports it, so a wrong case costs one launch
+ * and no further theme or width starts (COR-2910); a broad run's groups all run, as before. Every
+ * launch uses the owned host when the run has one.
+ */
+async function runWitnessGroups(
+  options: Options,
+  expected: CaptureManifest,
+  environment: CaptureEnvironment,
+  witnessDirectory: string,
+  owned: OwnedHost | undefined,
+  outcome: {
+    readonly failedWitnesses: CaptureManifest['witnesses'][number][];
+    readonly runs: { scheme: Scheme; exitCode: number; ranNothing: string[] }[];
+  },
+): Promise<StoppedCase | undefined> {
+  const groups = [
+    ...Map.groupBy(
+      expected.witnesses,
+      (witness) => `${witness.specification}\0${witness.title}\0${witness.theme}`,
+    ).values(),
+  ];
+  for (const [groupIndex, witnesses] of groups.entries()) {
+    const witness = witnesses[0]!;
+    // The first group runs on the host as started (its fixtures were just checked); each later one
+    // follows a restart, as it would have had a server of its own before the host was shared.
+    if (groupIndex > 0) await owned?.restart();
+    // One report per run, removed first, so a run that writes none is never judged by another's.
+    const report = join(options.out, `playwright-witness-${groupIndex + 1}.json`);
+    await rm(report, { force: true });
+    const command = [
+      'bun',
+      'scripts/run-gated-browser-suite.ts',
+      '--playwright-child',
+      '--reporter=list,json',
+      // Playwright runs in the application directory; the manifest validated the prefix.
+      witness.specification.slice(WITNESS_APPLICATION_DIRECTORY.length),
+      '--grep',
+      `^${escapeTitleForGrep(witness.title)}$`,
+    ];
+    environment.standardOutput(
+      `design review: witnessing row ${witness.row} ${witness.name}: ${command.join(' ')}\n`,
+    );
+    const exitCode = await environment.run(command, {
+      ...owned?.variables,
+      INTERBOROUGH_DESIGN_REVIEW_CAPTURE: witnessDirectory,
+      INTERBOROUGH_DESIGN_REVIEW_COLOR_SCHEME: witness.theme,
+      INTERBOROUGH_VIEWPORT_WITNESSES: JSON.stringify(witnesses),
+      PLAYWRIGHT_JSON_OUTPUT_NAME: report,
+    });
+    // A witness counts only from a run that selected exactly its one test and passed: a frame
+    // another test wrote, or one taken before a failed assertion, proves nothing about this one.
+    const selected = selectedTestCount(await readReport(report), witness.specification);
+    let error: string | undefined;
+    if (selected !== 1) {
+      error = `viewport witness row ${witness.row} ${witness.name} did not resolve exactly one test for ${witness.specification} title "${witness.title}" (it selected ${selected})`;
+      outcome.failedWitnesses.push(...witnesses);
+      outcome.runs.push({ scheme: witness.theme, exitCode: 1, ranNothing: [] });
+    } else {
+      if (exitCode !== 0) {
+        error = `viewport witness row ${witness.row} ${witness.name} failed its test (exit ${exitCode}) for ${witness.specification} title "${witness.title}"`;
+        outcome.failedWitnesses.push(...witnesses);
+      }
+      outcome.runs.push({ scheme: witness.theme, exitCode, ranNothing: [] });
+    }
+    if (error === undefined) continue;
+    environment.standardError(`design review: ${error}\n`);
+    if (!options.narrow) continue;
+    for (const skipped of groups.slice(groupIndex + 1)) outcome.failedWitnesses.push(...skipped);
+    return {
+      row: witness.row,
+      name: witness.name,
+      specification: witness.specification,
+      title: witness.title,
+      theme: witness.theme,
+      error,
+    };
+  }
+  return undefined;
 }
 
 /** Whether any listed specification has a test whose title path the filter matches (all do without one). */
@@ -785,7 +1069,7 @@ function shardHasTests(options: Options): boolean {
 }
 
 /** What a capture covered of the captures a manifest expects. */
-export interface Coverage {
+interface Coverage {
   readonly expected: number;
   readonly missing: readonly CaptureExpectation[];
   readonly missingWitnesses: CaptureManifest['witnesses'];
@@ -793,7 +1077,7 @@ export interface Coverage {
 }
 
 /** The subdirectory of a capture the viewport witness runs write their frames and manifest to. */
-export const WITNESS_DIRECTORY = 'witnesses';
+const WITNESS_DIRECTORY = 'witnesses';
 
 /** The lines of a directory's `manifest.jsonl`, none when it has none. */
 async function capturedLines(directory: string): Promise<CapturedLine[]> {
@@ -874,10 +1158,15 @@ async function coverageOf(
   };
 }
 
+interface CaptureReport {
+  readonly suites?: ReportSuite[];
+  readonly errors?: { readonly message?: unknown }[];
+}
+
 /** Playwright's JSON report, or `undefined` when the run wrote none. */
-async function readReport(path: string): Promise<{ suites?: ReportSuite[] } | undefined> {
+async function readReport(path: string): Promise<CaptureReport | undefined> {
   try {
-    return JSON.parse(await readFile(path, 'utf8')) as { suites?: ReportSuite[] };
+    return JSON.parse(await readFile(path, 'utf8')) as CaptureReport;
   } catch {
     return undefined;
   }
@@ -893,34 +1182,24 @@ function readSourceOf(specification: string): string {
 }
 
 /**
- * {@link hostEnvironment}, running its commands under the run's host slots: in a process group of
- * their own, recorded in the slots, with the slots' environment, so a Playwright run and the server
- * it starts hold the slots while they live and end with an orphaned run (`scripts/host-slots.ts`).
+ * {@link hostEnvironment}, running its commands in a process group of their own, so a Playwright
+ * run and the server it starts end together.
  */
-export function underHostSlots<Environment extends { run: CaptureEnvironment['run'] }>(
+export function inProcessGroup<Environment extends { run: CaptureEnvironment['run'] }>(
   environment: Environment,
-  slots: HostSlots,
 ): Environment {
   return {
     ...environment,
     run: (command, variables) =>
       runInProcessGroup(command, {
-        environment: { ...slots.environment, ...variables },
+        environment: { ...rootScriptEnvironment(), ...variables },
         cwd: applicationDirectory,
-        recordProcessGroup: slots.recordProcessGroup,
-        report: (line) => process.stderr.write(`${line}\n`),
       }),
   };
 }
 
-// The specifications run one Playwright worker, so one browser at a time: one host slot. The host
-// is checked for memory before the capture starts (`documentation/repository/host-admission.md`).
 if (import.meta.main) {
   // The capture builds Interborough, which imports Cinder's generated files.
   await ensureCinderGenerated();
-  process.exitCode = await withMemoryAdmission(() =>
-    withHostSlots(1, (slots) =>
-      captureDesignReview(undefined, underHostSlots(hostEnvironment, slots)),
-    ),
-  );
+  process.exitCode = await captureDesignReview(undefined, inProcessGroup(hostEnvironment));
 }

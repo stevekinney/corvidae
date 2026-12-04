@@ -2,6 +2,7 @@ import type { Snippet } from 'svelte';
 import type { HTMLAttributes } from 'svelte/elements';
 
 import type { DataListGroup } from '../data-list/data-list.types.ts';
+import type { TableCellProps } from '../table-cell/table-cell.types.ts';
 import type { TableColumnSizing, TableDensity, TableSort } from '../table/table.types.ts';
 
 /**
@@ -44,6 +45,8 @@ export type DataTableColumn<Row extends DataTableRow = DataTableRow> = {
    * first column automatically acts as the row header.
    */
   rowHeader?: boolean;
+  /** The weight of the column's body cells in the table form. */
+  weight?: TableCellProps['weight'];
   /**
    * When true, the column's body cells keep their text on one line and end it
    * with an ellipsis, with the full text in the cell's `title`. One very long
@@ -69,6 +72,10 @@ export type DataTableColumn<Row extends DataTableRow = DataTableRow> = {
    * columns of a `fit` table share its width equally.
    */
   sizing?: TableColumnSizing;
+  /** Hide the column in the table form below 40rem (`sm`), 56rem (`md`) or 72rem (`lg`) of its container. Stacked rows keep the field. */
+  hideBelow?: 'sm' | 'md' | 'lg';
+  /** Show the column in only this form, with its label in stacked rows. Leaves stack breakpoints unchanged. */
+  showOnly?: 'table' | 'stacked';
   /** The column's starting width in pixels, for a resizable table. */
   width?: number;
   /** The narrowest a resizable column can be dragged to, in pixels. */
@@ -179,6 +186,8 @@ export type DataTableProps<Row extends DataTableRow = DataTableRow> = Omit<
   stackBelow?: string | false;
   /** Fit the table to its container and use flat rows when it stacks. Defaults to false. */
   fit?: boolean;
+  /** Shows the column label above each stacked card title. @default false */
+  labelStackedTitle?: boolean;
   /**
    * Draws the content of every body cell, in place of the plain value, for cells that hold more
    * than text: a checkbox, a select, a name with its identifier beneath. Render

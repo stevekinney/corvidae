@@ -11,11 +11,13 @@
  */
 import type { Page } from '@playwright/test';
 
-import { SAMPLE_NOW, SAMPLE_TIME_ZONE } from '../../fixtures/sample-now.ts';
-import { readSampleWorldRecords } from '../../fixtures/sample-world-records.ts';
-import { CHAT_COPY } from '../../src/app/copy/chat.ts';
-import { COST_COPY } from '../../src/app/copy/cost.ts';
-import { RUN_PAGE_COPY } from '../../src/app/copy/runs.ts';
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
+import { SAMPLE_NOW, SAMPLE_TIME_ZONE } from '~/fixtures/sample-now.ts';
+import { readSampleWorldRecords } from '~/fixtures/sample-world-records.ts';
+import { designReviewCaptureDirectory } from '~/scripts/environment-configuration.ts';
+import { CHAT_COPY } from '~/src/application/copy/chat.ts';
+import { COST_COPY } from '~/src/application/copy/cost.ts';
+import { RUN_PAGE_COPY } from '~/src/application/copy/runs.ts';
 import { isBureauCall, rewriteBureauAnswer } from './bureau-answer-support.ts';
 import { untilChatLoaded } from './chat-support.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
@@ -24,6 +26,17 @@ import { expect, test } from './fixtures.ts';
 
 const SOURCE = 'run-cost-states.spec.ts';
 const WIDTHS = [1280, 375] as const;
+
+/**
+ * Where a cost is said is read in-process, with the same figures, by `run-detail-cost.test.ts` (the
+ * rail), `run-list-cost.test.ts` (the Cost column), `goal-list-row.test.ts` (a goal),
+ * `reply-details-cost.test.ts` (a reply's details) and `general-settings.test.ts` (the spend
+ * threshold). So the cases that only say which figure a place shows run only while the design review
+ * captures, at both widths. Every night the Runs list keeps its one case at 1280, where the cost
+ * column's track and baseline are laid out.
+ */
+const CAPTURING = designReviewCaptureDirectory() !== undefined;
+const LIST_WIDTHS: readonly (typeof WIDTHS)[number][] = CAPTURING ? WIDTHS : [1280];
 
 type Json = Record<string, unknown>;
 
@@ -40,7 +53,7 @@ function usage(totalTokens: number, costUsd: number | null): Json {
 /** Opens `path` at the sample clock and `width`. */
 async function openAt(page: Page, path: string, width: number): Promise<void> {
   await page.clock.setFixedTime(SAMPLE_NOW);
-  await page.setViewportSize({ width, height: 900 });
+  await resizeAndSettle(page, { width, height: 900 });
   await page.goto(path);
 }
 
@@ -81,32 +94,34 @@ const RUN_STATES = [
   { state: 'run with no usage', usage: null },
 ] as const;
 
-test.describe('/runs/:run: tokens and cost in the rail (COR-2525)', () => {
-  test.use({ baseURL: E2E_SHOWCASE_URL, timezoneId: SAMPLE_TIME_ZONE });
+if (CAPTURING) {
+  test.describe('/runs/:run: tokens and cost in the rail (COR-2525)', () => {
+    test.use({ baseURL: E2E_SHOWCASE_URL, timezoneId: SAMPLE_TIME_ZONE });
 
-  for (const width of WIDTHS) {
-    for (const run of RUN_STATES) {
-      test(`${run.state} at ${String(width)} pixels`, async ({ page }) => {
-        const world = await readSampleWorldRecords(E2E_SHOWCASE_URL);
-        await reportRunUsage(page, world.runs.done, run.usage);
-        await openAt(page, `/runs/${encodeURIComponent(world.runs.done)}`, width);
-        await expect(page.locator('[data-run-header] [data-status-word]')).toBeVisible();
+    for (const width of WIDTHS) {
+      for (const run of RUN_STATES) {
+        test(`${run.state} at ${String(width)} pixels`, async ({ page }) => {
+          const world = await readSampleWorldRecords(E2E_SHOWCASE_URL);
+          await reportRunUsage(page, world.runs.done, run.usage);
+          await openAt(page, `/runs/${encodeURIComponent(world.runs.done)}`, width);
+          await expect(page.locator('[data-run-header] [data-status-word]')).toBeVisible();
 
-        await expect(runRail(page)).toBeVisible();
-        if ('tokens' in run) await expect(railFact(page, 'Tokens')).toHaveText(run.tokens);
-        else await expect(railFact(page, 'Tokens')).toHaveCount(0);
-        if ('cost' in run) await expect(railFact(page, COST_COPY.label)).toHaveText(run.cost);
-        else await expect(railFact(page, COST_COPY.label)).toHaveCount(0);
-        await expect(page.getByText('$0.00')).toHaveCount(0);
-        await captureForDesignReview(page, {
-          route: '/runs/:run',
-          state: run.state,
-          source: SOURCE,
+          await expect(runRail(page)).toBeVisible();
+          if ('tokens' in run) await expect(railFact(page, 'Tokens')).toHaveText(run.tokens);
+          else await expect(railFact(page, 'Tokens')).toHaveCount(0);
+          if ('cost' in run) await expect(railFact(page, COST_COPY.label)).toHaveText(run.cost);
+          else await expect(railFact(page, COST_COPY.label)).toHaveCount(0);
+          await expect(page.getByText('$0.00')).toHaveCount(0);
+          await captureForDesignReview(page, {
+            route: '/runs/:run',
+            state: run.state,
+            source: SOURCE,
+          });
         });
-      });
+      }
     }
-  }
-});
+  });
+}
 
 /** A run as `bureau.tasks.list` answers it, with the `usage` the Bureau recorded. */
 function listedRun(id: string, createdAt: string, reported: Json | null, extra: Json = {}): Json {
@@ -169,7 +184,7 @@ async function listPricedRuns(page: Page): Promise<void> {
 test.describe('/runs: the Cost column (COR-2525)', () => {
   test.use({ baseURL: E2E_SHOWCASE_URL, timezoneId: SAMPLE_TIME_ZONE });
 
-  for (const width of WIDTHS) {
+  for (const width of LIST_WIDTHS) {
     test(`priced rows, an "At least" workflow instance and rows with no cost at ${String(width)} pixels`, async ({
       page,
     }) => {
@@ -228,87 +243,91 @@ function pricedAttempts(attempts: readonly Json[], costs: readonly (number | nul
   }));
 }
 
-test.describe('/goals: what a goal cost (COR-2525)', () => {
-  test.use({ baseURL: E2E_SHOWCASE_URL, timezoneId: SAMPLE_TIME_ZONE });
+if (CAPTURING) {
+  test.describe('/goals: what a goal cost (COR-2525)', () => {
+    test.use({ baseURL: E2E_SHOWCASE_URL, timezoneId: SAMPLE_TIME_ZONE });
 
-  for (const width of WIDTHS) {
-    test(`a full, a partial and no cost at ${String(width)} pixels`, async ({ page }) => {
-      const world = await readSampleWorldRecords(E2E_SHOWCASE_URL);
-      const costs = new Map<string, readonly (number | null)[]>([
-        [world.goals.sayHello, [1.25]],
-        [world.goals.summarizeRefunds, [4.5, null]],
-        [world.goals.draftReleaseNotes, [null]],
-      ]);
-      await rewriteBureauAnswer(page, 'bureau.goals.list', (result) => ({
-        ...result,
-        goals: ((result['goals'] as Json[] | undefined) ?? []).map((goal) => {
-          const priced = costs.get(String(goal['goalRunId']));
-          return priced === undefined
-            ? goal
-            : { ...goal, attempts: pricedAttempts((goal['attempts'] as Json[]) ?? [], priced) };
-        }),
-      }));
-      await openAt(page, '/goals', width);
+    for (const width of WIDTHS) {
+      test(`a full, a partial and no cost at ${String(width)} pixels`, async ({ page }) => {
+        const world = await readSampleWorldRecords(E2E_SHOWCASE_URL);
+        const costs = new Map<string, readonly (number | null)[]>([
+          [world.goals.sayHello, [1.25]],
+          [world.goals.summarizeRefunds, [4.5, null]],
+          [world.goals.draftReleaseNotes, [null]],
+        ]);
+        await rewriteBureauAnswer(page, 'bureau.goals.list', (result) => ({
+          ...result,
+          goals: ((result['goals'] as Json[] | undefined) ?? []).map((goal) => {
+            const priced = costs.get(String(goal['goalRunId']));
+            return priced === undefined
+              ? goal
+              : { ...goal, attempts: pricedAttempts((goal['attempts'] as Json[]) ?? [], priced) };
+          }),
+        }));
+        await openAt(page, '/goals', width);
 
-      const cost = (id: string) =>
-        page.locator(`main li[data-goal="${id}"]`).getByTestId('goal-cost');
-      await expect(cost(world.goals.sayHello)).toHaveText('$1.25');
-      await expect(cost(world.goals.summarizeRefunds)).toHaveText(COST_COPY.atLeast('$4.50'));
-      await expect(cost(world.goals.draftReleaseNotes)).toHaveCount(0);
-      await expect(page.getByText('$0.00')).toHaveCount(0);
-      await captureForDesignReview(page, {
-        route: '/goals',
-        state: 'full, partial and no cost',
-        source: SOURCE,
+        const cost = (id: string) =>
+          page.locator(`main li[data-goal="${id}"]`).getByTestId('goal-cost');
+        await expect(cost(world.goals.sayHello)).toHaveText('$1.25');
+        await expect(cost(world.goals.summarizeRefunds)).toHaveText(COST_COPY.atLeast('$4.50'));
+        await expect(cost(world.goals.draftReleaseNotes)).toHaveCount(0);
+        await expect(page.getByText('$0.00')).toHaveCount(0);
+        await captureForDesignReview(page, {
+          route: '/goals',
+          state: 'full, partial and no cost',
+          source: SOURCE,
+        });
       });
-    });
-  }
-});
+    }
+  });
+}
 
 // The run items of Health's Needs attention (stalled, looping, over the threshold) have rows now:
 // `run-attention-states.spec.ts` captures them (COR-2528).
 
 const THRESHOLD_KEY = 'runs.spendThresholdUsd';
 
-test.describe('/settings: the spend threshold (COR-2527)', () => {
-  test.use({ baseURL: E2E_SHOWCASE_URL, timezoneId: SAMPLE_TIME_ZONE });
+if (CAPTURING) {
+  test.describe('/settings: the spend threshold (COR-2527)', () => {
+    test.use({ baseURL: E2E_SHOWCASE_URL, timezoneId: SAMPLE_TIME_ZONE });
 
-  for (const width of WIDTHS) {
-    test(`a number field that refuses 0 and a negative amount, unset and refused, at ${String(width)} pixels`, async ({
-      page,
-    }) => {
-      await openAt(page, '/settings', width);
-      const advanced = page.getByRole('button', { name: 'Advanced', exact: true });
-      await expect(advanced).toHaveAttribute('aria-expanded', 'false');
-      await advanced.click();
-      await expect(advanced).toHaveAttribute('aria-expanded', 'true');
-      const row = page.locator(`[data-setting="${THRESHOLD_KEY}"]`);
-      await expect(row).toBeVisible();
-      await expect(row).toContainText(COST_COPY.threshold.label);
-      const field = row.getByRole('spinbutton');
-      await expect(field).toBeVisible();
-      await expect(row).toContainText(COST_COPY.threshold.unit);
-      await captureForDesignReview(page, {
-        route: '/settings',
-        state: 'spend threshold unset',
-        source: SOURCE,
-      });
+    for (const width of WIDTHS) {
+      test(`a number field that refuses 0 and a negative amount, unset and refused, at ${String(width)} pixels`, async ({
+        page,
+      }) => {
+        await openAt(page, '/settings', width);
+        const advanced = page.getByRole('button', { name: 'Advanced', exact: true });
+        await expect(advanced).toHaveAttribute('aria-expanded', 'false');
+        await advanced.click();
+        await expect(advanced).toHaveAttribute('aria-expanded', 'true');
+        const row = page.locator(`[data-setting="${THRESHOLD_KEY}"]`);
+        await expect(row).toBeVisible();
+        await expect(row).toContainText(COST_COPY.threshold.label);
+        const field = row.getByRole('spinbutton');
+        await expect(field).toBeVisible();
+        await expect(row).toContainText(COST_COPY.threshold.unit);
+        await captureForDesignReview(page, {
+          route: '/settings',
+          state: 'spend threshold unset',
+          source: SOURCE,
+        });
 
-      // Nothing is saved: the row only says why the amount is refused.
-      await field.fill('0');
-      await field.blur();
-      await expect(row).toContainText('Enter more than 0.');
-      await field.fill('-5');
-      await field.blur();
-      await expect(row).toContainText('Enter more than 0.');
-      await captureForDesignReview(page, {
-        route: '/settings',
-        state: 'spend threshold refused',
-        source: SOURCE,
+        // Nothing is saved: the row only says why the amount is refused.
+        await field.fill('0');
+        await field.blur();
+        await expect(row).toContainText('Enter more than 0.');
+        await field.fill('-5');
+        await field.blur();
+        await expect(row).toContainText('Enter more than 0.');
+        await captureForDesignReview(page, {
+          route: '/settings',
+          state: 'spend threshold refused',
+          source: SOURCE,
+        });
       });
-    });
-  }
-});
+    }
+  });
+}
 
 const REPLY_COPY = CHAT_COPY.replyDetails;
 
@@ -329,41 +348,43 @@ async function priceStreamedRuns(page: Page, costUsd: number | null): Promise<vo
   });
 }
 
-test.describe('/chats/:chat: the cost in a reply’s details (COR-2525)', () => {
-  const CASES = [
-    { state: 'reply details with a cost', cost: 12.3456, shown: '$12.35' },
-    { state: 'reply details with no cost', cost: null, shown: undefined },
-  ] as const;
+if (CAPTURING) {
+  test.describe('/chats/:chat: the cost in a reply’s details (COR-2525)', () => {
+    const CASES = [
+      { state: 'reply details with a cost', cost: 12.3456, shown: '$12.35' },
+      { state: 'reply details with no cost', cost: null, shown: undefined },
+    ] as const;
 
-  for (const width of WIDTHS) {
-    for (const reply of CASES) {
-      test(`${reply.state} at ${String(width)} pixels`, async ({ page }) => {
-        await priceStreamedRuns(page, reply.cost);
-        await page.setViewportSize({ width, height: 900 });
-        await page.goto('/chats/new?agent=demo:assistant');
-        await untilChatLoaded(page);
-        const composer = page.getByRole('textbox');
-        await composer.fill('Say hello');
-        await composer.press('Enter');
-        const assistant = page.locator('[data-message-role="assistant"]');
-        await expect(assistant).toHaveCount(1);
+    for (const width of WIDTHS) {
+      for (const reply of CASES) {
+        test(`${reply.state} at ${String(width)} pixels`, async ({ page }) => {
+          await priceStreamedRuns(page, reply.cost);
+          await resizeAndSettle(page, { width, height: 900 });
+          await page.goto('/chats/new?agent=demo:assistant');
+          await untilChatLoaded(page);
+          const composer = page.getByRole('textbox');
+          await composer.fill('Say hello');
+          await composer.press('Enter');
+          const assistant = page.locator('[data-message-role="assistant"]');
+          await expect(assistant).toHaveCount(1);
 
-        await assistant.first().hover();
-        await page.getByRole('button', { name: REPLY_COPY.action }).first().click();
-        const panel = page.getByTestId('reply-details');
-        await expect(panel).toBeVisible();
-        if (reply.shown === undefined) {
-          await expect(panel.getByTestId('reply-cost')).toHaveCount(0);
-        } else {
-          await expect(panel.getByTestId('reply-cost')).toHaveText(reply.shown);
-        }
-        await expect(panel).not.toContainText('$0.00');
-        await captureForDesignReview(page, {
-          route: '/chats/:chat',
-          state: reply.state,
-          source: SOURCE,
+          await assistant.first().hover();
+          await page.getByRole('button', { name: REPLY_COPY.action }).first().click();
+          const panel = page.getByTestId('reply-details');
+          await expect(panel).toBeVisible();
+          if (reply.shown === undefined) {
+            await expect(panel.getByTestId('reply-cost')).toHaveCount(0);
+          } else {
+            await expect(panel.getByTestId('reply-cost')).toHaveText(reply.shown);
+          }
+          await expect(panel).not.toContainText('$0.00');
+          await captureForDesignReview(page, {
+            route: '/chats/:chat',
+            state: reply.state,
+            source: SOURCE,
+          });
         });
-      });
+      }
     }
-  }
-});
+  });
+}

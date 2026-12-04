@@ -1,12 +1,13 @@
 {
-  "$schema": "../../../../../internal/component-tooling/src/schemas/component-meta.schema.json",
+  "$schema": "../../../../../packages/component-tooling/src/schemas/component-meta.schema.json",
   "category": "form",
   "status": "alpha",
   "purpose": "Multi-value dropdown with checkbox options, optional filtering, and count-summary trigger text.",
   "tags": ["form", "selection", "multiselect"],
   "useWhen": [
     "Selecting multiple values from a fixed option list while preserving compact form layout.",
-    "Showing many options in an anchored picker instead of a permanently-expanded checkbox group."
+    "Showing many options in an anchored picker instead of a permanently-expanded checkbox group.",
+    "Keeping options anchored to the field inside an open modal dialog, including a bottom sheet."
   ],
   "avoidWhen": [
     { "reason": "Selecting a single value from a short fixed list — use select instead." },

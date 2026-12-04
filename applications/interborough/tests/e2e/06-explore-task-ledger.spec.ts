@@ -6,6 +6,8 @@
  */
 import type { Locator, Page } from '@playwright/test';
 
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
+import { assertedViewports } from './asserted-widths.ts';
 import { captureClock } from './capture-clock.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import {
@@ -20,11 +22,11 @@ import { expect, test } from './fixtures.ts';
 
 const ISO_INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
 
-const VIEWPORTS = [
+const VIEWPORTS = assertedViewports([
   { width: 375, height: 812 },
   { width: 768, height: 1024 },
   { width: 1280, height: 800 },
-] as const;
+] as const);
 
 const EVIDENCE_TASKS = [
   E2E_LEASED_TASK_OPERATION_ID,
@@ -147,8 +149,8 @@ test('/health/workers (task ledger): an acknowledged cancellation is attributed 
   page,
   checkA11y,
 }) => {
-  for (const viewport of [VIEWPORTS[0], VIEWPORTS[2]]) {
-    await page.setViewportSize(viewport);
+  for (const viewport of VIEWPORTS.filter(({ width }) => width !== 768)) {
+    await resizeAndSettle(page, viewport);
     await openTask(page, E2E_CANCELLED_TASK_OPERATION_ID);
 
     const cancellation = region(page, 'Cancellation evidence');
@@ -182,7 +184,7 @@ for (const theme of ['light', 'dark'] as const) {
       localStorage.setItem('weft-ui-theme', selectedTheme);
     }, theme);
     for (const viewport of VIEWPORTS) {
-      await page.setViewportSize(viewport);
+      await resizeAndSettle(page, viewport);
       await openTask(page, E2E_TASK_OPERATION_ID);
 
       const label = `${E2E_TASK_OPERATION_ID} (${theme}, ${viewport.width}px)`;
@@ -214,7 +216,7 @@ for (const theme of ['light', 'dark'] as const) {
         localStorage.setItem('weft-ui-theme', selectedTheme);
       }, theme);
       for (const viewport of VIEWPORTS) {
-        await page.setViewportSize(viewport);
+        await resizeAndSettle(page, viewport);
         await openTask(page, operationId);
         await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
 

@@ -55,7 +55,7 @@ Passing `children` replaces the generated words and keeps everything else; with 
 
 ### Title, glyph, neutral tone and sticky
 
-`title` sets a bold lead. With a preset it runs inline as the first words of the sentence; on a plain banner it sits on its own line above the message, and `titleLayout` moves it either way. `icon` draws a decorative glyph at the start; a `success` banner leads with a check-circle unless `icon` draws another. `variant="neutral"` is a notice that is not a status, such as a setting the person chose. `sticky` keeps the banner at the top of its scroll container, and paints the page canvas over the 16px band above it, so rows scrolled under it do not show through the container's top padding.
+`title` sets a bold lead. With a preset it runs inline as the first words of the sentence; on a plain banner it sits on its own line above the message, and `titleLayout` moves it either way. `icon` draws a decorative glyph at the start; a `success` banner leads with a check-circle unless `icon` draws another. `variant="neutral"` is a notice that is not a status, such as a setting the person chose; it takes a soft tint of the accent hue, and like every tone its edge is painted in its own fill, so no tone draws a visible border. A banner is a full-width strip with square corners: a notice inside a page column that should read as a rounded surface is a [`Callout`](../callout/README.md). `sticky` keeps the banner at the top of its scroll container, and paints the page canvas over the 16px band above it, so rows scrolled under it do not show through the container's top padding.
 
 ```svelte
 <script lang="ts">
@@ -71,7 +71,7 @@ Passing `children` replaces the generated words and keeps everything else; with 
 </Banner>
 ```
 
-The actions sit at the inline end of the message's row, before the dismiss button, on one line and centred on the row. The banner reads its own width, not the viewport's: below 560px of it the actions drop under the message, in a row that wraps. The message is capped at 68 characters wide, and a button label never wraps. Below 640px, and on a touch pointer, each action is 44px tall. `stackActions` goes further below 640px: the actions take a row of their own, one above the next, each a full-width button, which is how a phone's restart notice offers Revert and Restart now.
+The actions sit at the inline end of the message's row, before the dismiss button, on one line and centred on the row. The banner reads its own width, not the viewport's: below 560px of it the actions drop under the message, in a row that wraps. A banner's message keeps the readable measure (90 characters wide at most) and wraps so that its last line is never a lone word (`text-wrap: pretty`), and its action stays at the band's trailing edge. A message of one line sits on the centre of the action beside it; a message of two lines is taller than the action, and the action centres on it. A button label never wraps. Below 640px, and on a touch pointer, each action is 44px tall. `stackActions` goes further below 640px: the actions take a row of their own, one above the next, each a full-width button, which is how a phone's restart notice offers Revert and Restart now.
 
 ### Feature
 

@@ -8,17 +8,18 @@
   import { RelativeTime, humanizeIdentifier } from '@lostgradient/cinder';
   import { createQuery } from '@tanstack/svelte-query';
 
-  import { REVIEWS_COPY } from '../../app/copy/reviews.ts';
-  import { agentLabel } from '../../lib/agent-label.ts';
-  import { useAgentDisplayName } from '../../lib/agent-display-name.svelte.ts';
-  import { agentPath } from '../../lib/agent-paths.ts';
-  import { getContext } from '../../lib/bureau-client.ts';
-  import type { ListedReview } from '../../lib/bureau-reviews.ts';
-  import { waitingFor } from '../../lib/format/clock.ts';
-  import { truncateId } from '../../lib/format/index.ts';
-  import { chatSessionPath } from '../../lib/identifier-paths.ts';
-  import { queryKeys } from '../../lib/query.ts';
-  import { router, workflowDetailPath } from '../../lib/router.svelte.ts';
+  import { REVIEWS_COPY } from '~/src/application/copy/reviews.ts';
+  import { agentLabel } from '~/src/lib/agent-label.ts';
+  import { useAgentDisplayName } from '~/src/lib/agent-display-name.svelte.ts';
+  import { agentPath } from '~/src/lib/agent-paths.ts';
+  import { getContext } from '~/src/lib/bureau-client.ts';
+  import type { ListedReview } from '~/src/lib/bureau-reviews.ts';
+  import { waitingFor } from '~/src/lib/format/clock.ts';
+  import { truncateId } from '~/src/lib/format/index.ts';
+  import { chatSessionPath } from '~/src/lib/identifier-paths.ts';
+  import { queryKeys } from '~/src/lib/query.ts';
+  import { workflowDetailPath } from '~/src/lib/router.svelte.ts';
+  import { reviewsNavigation } from '~/src/lib/reviews-navigation.ts';
 
   interface ReviewSourceProps {
     readonly review: ListedReview;
@@ -28,6 +29,7 @@
 
   let { review, waiting }: ReviewSourceProps = $props();
 
+  const router = reviewsNavigation();
   const displayName = useAgentDisplayName();
   const sessionId = $derived(review.kind === 'engine-review' ? undefined : review.sessionId);
 
@@ -47,7 +49,8 @@
   const runPath = $derived(workflowDetailPath(review.runId));
   const place = $derived.by(() => {
     if (review.kind === 'engine-review') {
-      return { path: runPath, label: truncateId(review.runId) };
+      // A run with no workflow name is known only by its id, which is set as an identifier.
+      return { path: runPath, label: truncateId(review.runId), identifier: true };
     }
     if (sessionId === undefined) return { path: runPath, label: REVIEWS_COPY.source.thisRun };
     return {
@@ -55,29 +58,16 @@
       label: chat.data?.title ?? REVIEWS_COPY.untitledChat,
     };
   });
-
-  /** Follows a link inside the app's router, unless the click asks for a new tab or window. */
-  function follow(event: MouseEvent, path: string): void {
-    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) {
-      return;
-    }
-    event.preventDefault();
-    router.navigate(path);
-  }
 </script>
 
 {#snippet when()}
   {#if waiting}
     <!-- How long it has waited, as a duration: "waiting 4 min" (rows 25f, 26o). -->
     {REVIEWS_COPY.source.waiting}
-    <a href={router.href(runPath)} onclick={(event) => follow(event, runPath)}
-      >{waitingFor(review.requestedAt, Date.now())}</a
-    >
+    <a href={router.href(runPath)}>{waitingFor(review.requestedAt, Date.now())}</a>
   {:else}
     {REVIEWS_COPY.source.askedAt}
-    <a href={router.href(runPath)} onclick={(event) => follow(event, runPath)}
-      ><RelativeTime date={review.requestedAt} /></a
-    >
+    <a href={router.href(runPath)}><RelativeTime date={review.requestedAt} /></a>
   {/if}
 {/snippet}
 
@@ -85,7 +75,7 @@
   <!-- COR-2426, row 25o: the workflow by its name, and the step that asked. -->
   <p class="ib-review-source" data-testid="review-source">
     {REVIEWS_COPY.source.askedBy}
-    <a href={router.href(runPath)} onclick={(event) => follow(event, runPath)}
+    <a href={router.href(runPath)}
       >{REVIEWS_COPY.source.workflowNamed(
         humanizeIdentifier(review.workflowName, { casing: 'sentence' }),
       )}</a
@@ -96,9 +86,7 @@
   <p class="ib-review-source" data-testid="review-source">
     {REVIEWS_COPY.source.askedBy}
     {#if agent !== undefined}
-      <a href={router.href(agentPath(agent))} onclick={(event) => follow(event, agentPath(agent))}
-        >{agentLabel(displayName(agent), undefined)}</a
-      >
+      <a href={router.href(agentPath(agent))}>{agentLabel(displayName(agent), undefined)}</a>
     {:else}
       <span
         >{review.kind === 'engine-review'
@@ -107,8 +95,9 @@
       >
     {/if}
     {REVIEWS_COPY.source.in}
-    <a href={router.href(place.path)} onclick={(event) => follow(event, place.path)}
-      >{place.label}</a
+    <a href={router.href(place.path)}
+      >{#if 'identifier' in place}<code class="ib-identifier">{place.label}</code
+        >{:else}{place.label}{/if}</a
     >,
     {@render when()}
   </p>

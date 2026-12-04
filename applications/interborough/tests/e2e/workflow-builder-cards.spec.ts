@@ -14,8 +14,9 @@
  */
 import type { Page, Route } from '@playwright/test';
 
-import { designReviewCaptureDirectory } from '../../scripts/environment-configuration.ts';
-import { WORKFLOW_COPY } from '../../src/app/copy/workflows.ts';
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
+import { designReviewCaptureDirectory } from '~/scripts/environment-configuration.ts';
+import { WORKFLOW_COPY } from '~/src/application/copy/workflows.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { expect, loggedFailedResponse, test } from './fixtures.ts';
 import { jsonEditor, replaceJsonEditorText } from './json-editor-support.ts';
@@ -130,7 +131,7 @@ async function refuseCatalog(page: Page): Promise<void> {
  */
 async function openWith(page: Page, document: unknown): Promise<void> {
   const size = page.viewportSize() ?? { width: 1280, height: 900 };
-  if (size.width < PHONE_BELOW) await page.setViewportSize({ width: 1280, height: size.height });
+  if (size.width < PHONE_BELOW) await resizeAndSettle(page, { width: 1280, height: size.height });
   await page.goto('/workflows/new');
   await expect(page.locator('[data-view="workflows"]')).toHaveAttribute('data-state', 'ready');
   const root = page.locator('[data-page="workflow-creator"]');
@@ -138,7 +139,7 @@ async function openWith(page: Page, document: unknown): Promise<void> {
   const json = await jsonEditor(root, WORKFLOW_COPY.creator.textLabel);
   await replaceJsonEditorText(json, JSON.stringify(document, null, 2));
   if (size.width < PHONE_BELOW) {
-    await page.setViewportSize(size);
+    await resizeAndSettle(page, size);
     await expect(root.locator('.cinder-page-header__description')).toHaveText(
       BUILDER.readOnlyOnScreen,
     );
@@ -149,7 +150,7 @@ async function openWith(page: Page, document: unknown): Promise<void> {
 for (const width of WIDTHS) {
   test.describe(`the workflow builder's step cards at ${width} pixels`, () => {
     test.beforeEach(async ({ page }) => {
-      await page.setViewportSize({ width, height: 900 });
+      await resizeAndSettle(page, { width, height: 900 });
     });
 
     test(`workflow builder cards: a step of every kind, from the catalog, at ${width} pixels`, async ({
@@ -225,7 +226,7 @@ test.describe('the workflow builder’s add menu', () => {
   test('workflow builder cards: the add menu lists the catalog by title, at 1280 pixels', async ({
     page,
   }) => {
-    await page.setViewportSize({ width: 1280, height: 900 });
+    await resizeAndSettle(page, { width: 1280, height: 900 });
     await openWith(page, EVERY_KIND);
     const root = page.locator('[data-page="workflow-creator"]');
     await root.locator('#workflow-builder-add').click();
@@ -296,7 +297,7 @@ const SLEEP_ONLY = {
 
 test.describe('the workflow builder’s nested and missing states', () => {
   test.beforeEach(async ({ page }) => {
-    await page.setViewportSize({ width: 1280, height: 900 });
+    await resizeAndSettle(page, { width: 1280, height: 900 });
   });
 
   test('workflow builder cards: two steps in one case draw a Move button inside the case, at 1280 pixels', async ({
@@ -445,7 +446,7 @@ test.describe('the workflow builder’s read-only step cards', () => {
   test('workflow builder cards: reset stays reachable on desktop and phone context stays in the heading', async ({
     page,
   }) => {
-    await page.setViewportSize({ width: 1280, height: 900 });
+    await resizeAndSettle(page, { width: 1280, height: 900 });
     await page.goto('/workflows/new');
     await expect(page.locator('[data-view="workflows"]')).toHaveAttribute('data-state', 'ready');
     const root = page.locator('[data-page="workflow-creator"]');
@@ -472,7 +473,7 @@ test.describe('the workflow builder’s read-only step cards', () => {
       Math.round(desktop.builder.x + desktop.builder.width),
     );
 
-    await page.setViewportSize({ width: 375, height: 900 });
+    await resizeAndSettle(page, { width: 375, height: 900 });
     await expect(root.locator('.cinder-page-header__description')).toHaveText(
       BUILDER.readOnlyOnScreen,
     );
@@ -487,7 +488,7 @@ test.describe('the workflow builder’s read-only step cards', () => {
   });
 
   test('workflow builder cards: read-only below 640 pixels, at 375 pixels', async ({ page }) => {
-    await page.setViewportSize({ width: 375, height: 900 });
+    await resizeAndSettle(page, { width: 375, height: 900 });
     await openWith(page, EVERY_KIND);
     const root = page.locator('[data-page="workflow-creator"]');
     await expect(root.locator('.weft-workflow-builder__body')).toHaveAttribute('inert', '');

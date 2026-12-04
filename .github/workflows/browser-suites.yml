@@ -1,21 +1,18 @@
-# The two Playwright browser suites (COR-2411), called by `main.yml` on every push to `main` and by
-# `pull-request.yml` when a pull request's changes reach them. A failing case fails the job.
+# The two Playwright browser suites (COR-2411), called by `main.yml` in its nightly run (and a Chef
+# candidate dispatch), never on a pull request or a push (owner decision, 2026-11-29: pre-1.0
+# software runs its heavy suites nightly). A failing case fails the job.
 #
-# The Chromium fixture suite (`scripts/browser-fixtures`) compares screenshots (`CINDER_VISUAL_DIFF=block`)
-# against the committed Linux baselines, which reproduce only on the renderer that wrote them: native
-# linux/arm64 in `mcr.microsoft.com/playwright:v<version>-jammy` (`scripts/browser-fixtures/visual-baselines.md`).
-# So its shards run in that image on an arm64 runner, where Playwright's own Chromium and the image's
-# fonts are the baseline renderer's; an x64 runner with `playwright install` rasterizes differently.
-# `scripts/browser-fixtures/scripts/browser-suites-workflow.test.ts` keeps the image tag equal to the Playwright that `bun.lock`
+# The Chromium fixture suite runs in native linux/arm64 in
+# `mcr.microsoft.com/playwright:v<version>-jammy`, where Playwright's Chromium and the image's
+# fonts agree. It saves screenshots for review; focused visual comparisons run separately against main.
+# `testing/browser-fixtures/scripts/browser-suites-workflow.test.ts` keeps the image tag equal to the Playwright that `bun.lock`
 # resolves. Interborough's end-to-end suite compares no screenshots, but its layout checks measure text,
 # and Cinder's font stack is the system's: a bare runner's default sans (DejaVu Sans) is wider than the
 # image's and cuts off text that fits on macOS (COR-2412). So it runs in the same image, on x64.
 #
 # Both shard jobs run through a Turborepo task (`//#ci:browser-fixtures`, `//#ci:browser-interborough`)
 # whose hash holds the shard, the image tag and every file the suite reads, so a shard whose inputs
-# did not change replays. The tasks call Playwright directly: the root `test:browser:*` scripts wrap
-# it in the shared development host's lock and slot pool (`scripts/run-exclusively.ts`,
-# `scripts/host-slots.ts`), which a runner does not need. The packages' own browser suites (COR-2080) run through `validate:batch` in the
+# did not change replays. The tasks call Playwright directly. The packages' own browser suites (COR-2080) run through `validate:batch` in the
 # `packages` job, under the `fixtures` input, which their changes reach as well.
 name: Browser suites
 
@@ -92,15 +89,17 @@ jobs:
       matrix:
         shard: [1, 2, 3, 4]
     env:
-      CINDER_VISUAL_DIFF: block
+      CINDER_VISUAL_DIFF: capture
+      CINDER_VISUAL_CAPTURE_DIRECTORY: testing/browser-fixtures/test-results/fixture-screenshots
       # The task's hash holds the shard and the image, so a shard replays only a run of the same
       # slice on the same renderer (`//#ci:browser-fixtures` in `turbo.json`).
       PLAYWRIGHT_BASE_IMAGE: mcr.microsoft.com/playwright:v1.63.0-jammy
       PLAYWRIGHT_SHARD: ${{ matrix.shard }}/4
     steps:
       # The image has neither Git (which `actions/checkout` needs for a repository rather than a
-      # tarball) nor `unzip` (which `setup-bun` needs).
-      - run: apt-get update && apt-get install -y --no-install-recommends git unzip
+      # tarball) nor `unzip` (which `setup-bun` needs), nor `make`, `g++` and `python3` (which `node-gyp`
+      # needs to build `better-sqlite3` when its prebuilt binary cannot be fetched).
+      - run: apt-get update && apt-get install -y --no-install-recommends git unzip make g++ python3
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
@@ -131,13 +130,22 @@ jobs:
           TURBO_ENV_MODE: strict
           CI_REPLAY_IMAGE: mcr.microsoft.com/playwright:v1.63.0-jammy
           CI_REPLAY_SELECTION: shard=${{ matrix.shard }}
+      # Keep the fixture captures on successful runs and retain available captures on failure.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        with:
+          name: fixture-captures-${{ matrix.shard }}
+          path: testing/browser-fixtures/test-results/fixture-screenshots/**/*.png
+          retention-days: 14
+          if-no-files-found: ignore
       # A failed report upload must not fail the suite's job.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ failure() }}
         continue-on-error: true
         with:
           name: playwright-fixtures-${{ matrix.shard }}
-          path: scripts/browser-fixtures/test-results/**/*-actual.png
+          path: testing/browser-fixtures/test-results/**/*-actual.png
           retention-days: 14
           if-no-files-found: ignore
       - name: Retain first-failure replay record
@@ -173,8 +181,7 @@ jobs:
   # The packages' own browser suites (COR-2080): the cached `test:browser` task of every package
   # `turbo.json` gives one (chat, editor and terminal, moved out of the fixture suite above), which
   # `validate:batch` runs.
-  # Same image, architecture and block mode as the fixture shards, since the terminal suite compares
-  # the baselines moved with it. A second, filtered run must come from the cache.
+  # Same image and architecture as the fixture shards. A second, filtered run must come from cache.
   packages:
     name: Package browser suites
     if: ${{ inputs.fixtures }}
@@ -183,11 +190,13 @@ jobs:
     container:
       image: mcr.microsoft.com/playwright:v1.63.0-jammy
     env:
-      CINDER_VISUAL_DIFF: block
+      CINDER_VISUAL_DIFF: capture
+      CINDER_VISUAL_CAPTURE_DIRECTORY: browser/test-results/fixture-screenshots
     steps:
       # The image has neither Git (which `actions/checkout` needs for a repository rather than a
-      # tarball) nor `unzip` (which `setup-bun` needs).
-      - run: apt-get update && apt-get install -y --no-install-recommends git unzip
+      # tarball) nor `unzip` (which `setup-bun` needs), nor `make`, `g++` and `python3` (which `node-gyp`
+      # needs to build `better-sqlite3` when its prebuilt binary cannot be fetched).
+      - run: apt-get update && apt-get install -y --no-install-recommends git unzip make g++ python3
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
@@ -214,6 +223,15 @@ jobs:
       - run: bun scripts/chef/ci-replay.ts run -- bunx turbo run test:browser --filter=@lostgradient/terminal
         env:
           CI_REPLAY_TOKEN: ${{ github.token }}
+      # Keep the Terminal captures on successful runs and retain available captures on failure.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        with:
+          name: terminal-captures
+          path: components/terminal/browser/test-results/fixture-screenshots/**/*.png
+          retention-days: 14
+          if-no-files-found: ignore
       # A failed report upload must not fail the suite's job.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ failure() }}
@@ -252,7 +270,7 @@ jobs:
           CI_REPLAY_IMAGE: mcr.microsoft.com/playwright:v1.63.0-jammy
 
   interborough:
-    name: Interborough end-to-end (${{ matrix.shard }}/6)
+    name: Interborough end-to-end (${{ matrix.shard }}/7)
     if: ${{ inputs.interborough }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
@@ -273,8 +291,14 @@ jobs:
           --health-retries 5
     strategy:
       fail-fast: false
+      # Playwright shards whole files by case count, not time, so a shard's length depends on which
+      # slow files fall into it. On 2026-11-29 the suite was 2,467 cases and about 167 minutes on one
+      # worker; at six shards `refund-approval-race.spec.ts` (13 cases, 8 minutes: two hosts started
+      # per case) and `responsive.spec.ts` (11 minutes) shared shard 4, which ran 37 minutes of tests
+      # and hit the 45-minute limit. Replaying Playwright's split over those per-file times puts the
+      # heaviest of seven shards at about 26 minutes; eight puts the two files together again (30).
       matrix:
-        shard: [1, 2, 3, 4, 5, 6]
+        shard: [1, 2, 3, 4, 5, 6, 7]
     # COR-2592 pilot: a trusted pull-request head and its bound full validation may share shard 1.
     # GitHub's `queue: max` retains every waiting consumer FIFO; the default single pending slot
     # would replace a waiting consumer when another eligible job arrives. A caller may still cancel
@@ -290,12 +314,13 @@ jobs:
     env:
       # The task's hash holds the shard and the image (`//#ci:browser-interborough` in `turbo.json`).
       PLAYWRIGHT_BASE_IMAGE: mcr.microsoft.com/playwright:v1.63.0-jammy
-      PLAYWRIGHT_SHARD: ${{ matrix.shard }}/6
+      PLAYWRIGHT_SHARD: ${{ matrix.shard }}/7
       WEFT_TEST_POSTGRES_URL: postgresql://corvidae:corvidae@postgres:5432/corvidae
     steps:
       # The image has neither Git (which `actions/checkout` needs for a repository rather than a
-      # tarball) nor `unzip` (which `setup-bun` needs).
-      - run: apt-get update && apt-get install -y --no-install-recommends git unzip
+      # tarball) nor `unzip` (which `setup-bun` needs), nor `make`, `g++` and `python3` (which `node-gyp`
+      # needs to build `better-sqlite3` when its prebuilt binary cannot be fetched).
+      - run: apt-get update && apt-get install -y --no-install-recommends git unzip make g++ python3
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
@@ -303,6 +328,10 @@ jobs:
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: package.json
+      - name: Verify Git checkout in the container
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          git -C "$GITHUB_WORKSPACE" rev-parse --verify HEAD
       - run: bun --version
       - run: bun scripts/chef/ci-replay.ts run -- bun install --frozen-lockfile
         env:

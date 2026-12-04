@@ -7,14 +7,14 @@
  * Each press is one request with an identifier of its own, so the Bureau answers a repeat of it as
  * the first and never runs the step twice; the button is held while the request is out.
  */
-import { HttpClientError } from '@lostgradient/weft';
+import { HttpClientError } from '@lostgradient/weft/client';
 import { createMutation, useQueryClient } from '@tanstack/svelte-query';
 
-import { RUN_DETAIL_COPY } from '../../../app/copy/runs.ts';
-import { showFault } from '../../../app/toast-host.svelte';
-import { faultTreatment } from '../../../lib/faults.ts';
-import { queryKeys } from '../../../lib/query.ts';
-import { retryWorkflowRun } from '../../../lib/workflow-files.ts';
+import { RUN_DETAIL_COPY } from '~/src/application/copy/runs.ts';
+import { showFault } from '~/src/application/toast-host.svelte';
+import { faultTreatment } from '~/src/lib/faults.ts';
+import { queryKeys } from '~/src/lib/query.ts';
+import { retryWorkflowRun } from '~/src/lib/workflow-files.ts';
 
 /** What the page knows of the run that decides whether it can be retried. */
 export interface RunRetrySource {

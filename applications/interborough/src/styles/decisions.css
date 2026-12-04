@@ -33,6 +33,32 @@
   color: var(--cinder-text-muted);
 }
 
+.ib-decision[data-tone='warning'] .ib-decision__mark {
+  color: var(--cinder-status-warning-text);
+}
+
+/* A host that supplies durable approval context keeps it with this one decision, not beside it. */
+.ib-decision[data-details] {
+  padding-block: var(--cinder-space-3);
+  border: 1px solid var(--cinder-border);
+  background: var(--cinder-surface-raised);
+  box-shadow: var(--cinder-shadow-sm);
+}
+
+.ib-decision__context {
+  font-size: var(--cinder-text-sm);
+  color: var(--cinder-text-muted);
+}
+
+.ib-decision__details {
+  flex: 1 0 100%;
+  min-width: 0;
+}
+
+.ib-decision__details > :is(p, code) {
+  margin: 0;
+}
+
 .ib-decision[data-kind='question'] {
   flex-direction: column;
   align-items: stretch;

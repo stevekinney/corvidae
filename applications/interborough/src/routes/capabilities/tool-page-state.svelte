@@ -9,11 +9,11 @@
    */
   import { Button, EmptyState, ErrorState, Skeleton } from '@lostgradient/cinder';
 
-  import { usePageLeaf } from '../../app/breadcrumbs.svelte.ts';
-  import { CAPABILITIES_COPY } from '../../app/copy/capabilities.ts';
-  import { NOT_FOUND_COPY, RETRY_LABEL } from '../../app/copy/views.ts';
-  import { faultErrorStateAdvice } from '../../lib/faults.ts';
-  import { router } from '../../lib/router.svelte.ts';
+  import { usePageLeaf } from '~/src/application/breadcrumbs.svelte.ts';
+  import { CAPABILITIES_COPY } from '~/src/application/copy/capabilities.ts';
+  import { NOT_FOUND_COPY, RETRY_LABEL } from '~/src/application/copy/views.ts';
+  import { faultErrorStateAdvice } from '~/src/lib/faults.ts';
+  import { router } from '~/src/lib/router.svelte.ts';
 
   interface Props {
     /** Which state to draw: the tool is loading, it failed to load, or it is not in the catalog. */
@@ -35,15 +35,6 @@
     path: CAPABILITIES_PATH,
     label: kind === 'not-found' ? NOT_FOUND_COPY.breadcrumb : undefined,
   }));
-
-  /** Goes back to the list, unless the person asked for a new tab or window. */
-  function back(event: MouseEvent): void {
-    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) {
-      return;
-    }
-    event.preventDefault();
-    router.navigate(CAPABILITIES_PATH);
-  }
 </script>
 
 {#if kind === 'loading'}
@@ -79,7 +70,6 @@
       <Button
         variant="secondary"
         href={router.href(CAPABILITIES_PATH)}
-        onclick={back}
         label={copy.notFound.back}
       />
     {/snippet}

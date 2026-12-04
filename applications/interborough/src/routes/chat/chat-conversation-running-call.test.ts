@@ -5,10 +5,10 @@
 import { cleanup, fireEvent, render } from '@testing-library/svelte';
 import { afterEach, expect, jest, test } from 'bun:test';
 
-import { settle, until } from '../../lib/fake-timers.test-support.ts';
+import { settle, until } from '~/src/lib/fake-timers.test-support.ts';
+import QueryPage from '~/src/lib/query-page.test-harness.svelte';
+import { bureau, CONTEXT, landAt, loadedComposer } from '~/src/lib/route-component.test-support.ts';
 import ChatConversation from './chat-conversation.svelte';
-import { bureau, CONTEXT, landAt, loadedComposer } from './pages.test-support.ts';
-import QueryPage from './query-page.test-harness.svelte';
 
 let restore: (() => void) | undefined;
 afterEach(() => {
@@ -63,17 +63,22 @@ test('a running call’s clock keeps counting while it has no answer', async () 
   const box = await loadedComposer(container);
   await fireEvent.input(box, { target: { value: 'Look up 4471' } });
   await fireEvent.keyDown(box, { key: 'Enter' });
+  // R1: the step under way reads in the group's header, in the present tense, with how long it has
+  // run, and that time moves on while the call has no answer.
   await until(() =>
-    expect(container.querySelector('[data-cinder-tool-call-row="call-slow"]')).not.toBeNull(),
+    expect(container.querySelector('.chat-tool-call-running')?.textContent).toContain(
+      'Using Lookup order 4471',
+    ),
   );
-  await fireEvent.click(
-    container.querySelector('[data-cinder-tool-call-row="call-slow"]') as HTMLElement,
+  await until(() =>
+    expect(container.querySelector('.chat-tool-call-summary [data-elapsed]')).not.toBeNull(),
   );
-  await until(() => expect(container.querySelector('.ib-chat-panel')).not.toBeNull());
-  const before = container.querySelector('.ib-chat-panel')?.textContent ?? '';
+  const before = container.querySelector('.chat-tool-call-summary [data-elapsed]')?.textContent;
 
   jest.advanceTimersByTime(5_000);
   await settle(4);
 
-  expect(container.querySelector('.ib-chat-panel')?.textContent).not.toBe(before);
+  expect(container.querySelector('.chat-tool-call-summary [data-elapsed]')?.textContent).not.toBe(
+    before,
+  );
 });

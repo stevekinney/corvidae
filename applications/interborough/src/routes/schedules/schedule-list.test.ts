@@ -10,9 +10,9 @@ import { cleanup, fireEvent, render, waitFor, within } from '@testing-library/sv
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { Window } from 'happy-dom';
 
-import { SCHEDULE_COPY } from '../../app/copy/schedules.ts';
-import { RETRY_LABEL } from '../../app/copy/views.ts';
-import { router } from '../../lib/router.svelte.ts';
+import { SCHEDULE_COPY } from '~/src/application/copy/schedules.ts';
+import { RETRY_LABEL } from '~/src/application/copy/views.ts';
+import { router } from '~/src/lib/router.svelte.ts';
 import {
   codeDefinition,
   emptyWorld,
@@ -23,7 +23,7 @@ import {
   sourceDefinition,
   type WorkflowStub,
   type World,
-} from '../../lib/workflow-world.test-support.ts';
+} from '~/src/lib/workflow-world.test-support.ts';
 import IndexHarness from './index-test-harness.test-harness.svelte';
 
 const DAY = 24 * 3_600_000;

@@ -15,10 +15,10 @@ import { cleanup, fireEvent, render, waitFor, within } from '@testing-library/sv
 import { afterEach, beforeEach, describe, expect, jest, test } from 'bun:test';
 import { Window } from 'happy-dom';
 
-import { SCHEDULE_COPY } from '../../app/copy/schedules.ts';
-import { contextFixture } from '../../lib/bureau-fixtures.test-support.ts';
-import { router } from '../../lib/router.svelte.ts';
-import { AUTHORIZATION_SCOPES, type AuthorizationScope } from '../../lib/scopes.svelte.ts';
+import { SCHEDULE_COPY } from '~/src/application/copy/schedules.ts';
+import { contextFixture } from '~/src/lib/bureau-fixtures.test-support.ts';
+import { router } from '~/src/lib/router.svelte.ts';
+import { AUTHORIZATION_SCOPES, type AuthorizationScope } from '~/src/lib/scopes.svelte.ts';
 import {
   codeDefinition,
   emptyWorld,
@@ -29,7 +29,7 @@ import {
   workflowFaults,
   type WorkflowStub,
   type World,
-} from '../../lib/workflow-world.test-support.ts';
+} from '~/src/lib/workflow-world.test-support.ts';
 import IndexHarness from './index-test-harness.test-harness.svelte';
 
 const COPY = SCHEDULE_COPY.create;
@@ -1014,6 +1014,25 @@ describe('creating', () => {
 });
 
 describe('leaving', () => {
+  test('keeps a dirty new schedule after Keep editing, then discards only on confirmation', async () => {
+    open();
+    await fillChat('Keep me');
+    await fireEvent.click(view().getByRole('link', { name: COPY.cancel }));
+
+    const dialog = await view().findByRole('dialog');
+    await fireEvent.click(within(dialog).getByRole('button', { name: COPY.discard.keep }));
+    expect(router.pathname).toBe('/schedules/new');
+    expect((field(/^Message/) as HTMLTextAreaElement).value).toBe('Keep me');
+
+    const beforeUnload = new window.Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(beforeUnload);
+    expect(beforeUnload.defaultPrevented).toBe(true);
+
+    await fireEvent.click(view().getByRole('link', { name: COPY.cancel }));
+    await discardAndLeave();
+    await waitFor(() => expect(router.pathname).toBe('/schedules'));
+  });
+
   test('after typing asks first, with Keep editing as the default, and leaves only when told to', async () => {
     open();
     await fillChat('Something');

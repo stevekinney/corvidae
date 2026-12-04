@@ -3,7 +3,7 @@ import {
   type ObjectPresigner,
   type ObjectStoreOperations,
   type S3ObjectStoreOperations,
-} from '@lostgradient/object-store';
+} from '@lostgradient/hoard';
 
 /** The portable object-store operations Bungalow exposes in remote mode. */
 export type BungalowObjectStore = ObjectStoreOperations;

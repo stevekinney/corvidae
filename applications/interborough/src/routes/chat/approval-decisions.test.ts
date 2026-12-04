@@ -6,7 +6,7 @@
 import type { ConversationHistory } from '@lostgradient/chat';
 import { describe, expect, test } from 'bun:test';
 
-import { decidedByLabel, decidedLine } from './approval-decision-words.ts';
+import { decidedLine, deniedApprovalOutcome } from './approval-decision-words.ts';
 import {
   APPROVAL_DECISION_METADATA_KEY,
   railCall,
@@ -199,14 +199,35 @@ describe('a call whose approval a person decided', () => {
     expect(call.decision).toBe('Denied by you 10:46 AM');
   });
 
+  test('states no refund only for the recorded refund action that approval stopped', () => {
+    const deniedRefund = entryDecided(
+      { ...APPROVED, decision: 'deny', asked: 'Refund order 4471 for $42.00' },
+      'error',
+      'Tool call denied.',
+    );
+    expect(deniedApprovalOutcome(deniedRefund)).toBe(
+      'No refund issued because approval stopped this call before execution.',
+    );
+    expect(deniedApprovalOutcome({ ...deniedRefund, name: 'lookup-order' })).toBeUndefined();
+    expect(deniedApprovalOutcome({ ...deniedRefund, title: 'Process refund' })).toBe(
+      'No refund issued because approval stopped this call before execution.',
+    );
+    expect(
+      deniedApprovalOutcome({
+        ...deniedRefund,
+        decision: { ...deniedRefund.decision!, asked: undefined },
+      }),
+    ).toBeUndefined();
+    expect(deniedApprovalOutcome(entryDecided(APPROVED))).toBeUndefined();
+  });
+
   test('names a decider that is not the chat’s person', () => {
     const entry = entryDecided({ ...APPROVED, decidedBy: 'api-key:ci' });
-    expect(decidedByLabel(entry.decision!, 'anonymous:local')).toBe('api-key:ci');
-    // A chat that has no owner of record names the principal too, since "you" would be a guess.
-    expect(decidedByLabel(entry.decision!, null)).toBe('api-key:ci');
     expect(decidedLine(entry, { owner: 'anonymous:local', zone: 'America/Chicago' })).toContain(
       'by api-key:ci',
     );
+    // A chat that has no owner of record names the principal too, since "you" would be a guess.
+    expect(decidedLine(entry, { owner: null, zone: 'America/Chicago' })).toContain('by api-key:ci');
   });
 
   test('says Reviews after a reload when the Bureau recorded the decision there (COR-2292)', () => {

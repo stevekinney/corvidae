@@ -63,6 +63,9 @@
   $effect(() => {
     // Track query so this re-runs on every query change.
     void query;
+    // A new query is a new list: drop a row the arrows or the pointer chose, so the highlight
+    // follows the first enabled option, including one that mounts later.
+    commandList.resetActiveItem();
     commandList.refreshRegistrationsReady();
   });
 
@@ -186,6 +189,7 @@
     aria-modal="true"
     oncancel={handleCancel}
     onclose={handleClose}
+    {@attach (element) => dialogState.trackBackdropPress(element)}
     onclick={handleBackdropClick}
     data-cinder-sheet={sheet ? 'docked' : undefined}
   >

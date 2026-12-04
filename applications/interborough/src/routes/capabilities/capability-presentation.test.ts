@@ -1,9 +1,9 @@
 import { describe, expect, test } from 'bun:test';
 
-import { AGENT_PAGE_COPY } from '../../app/copy/agents.ts';
-import { CAPABILITIES_COPY } from '../../app/copy/capabilities.ts';
-import type { Skill } from '../../lib/bureau-skills.ts';
-import type { ToolSourceStanding, ToolSourceTool } from '../../lib/host-tool-sources.ts';
+import { AGENT_PAGE_COPY } from '~/src/application/copy/agents.ts';
+import { CAPABILITIES_COPY } from '~/src/application/copy/capabilities.ts';
+import type { Skill } from '~/src/lib/bureau-skills.ts';
+import type { ToolSourceStanding, ToolSourceTool } from '~/src/lib/host-tool-sources.ts';
 import {
   asksLabel,
   asksTooltip,
@@ -40,7 +40,6 @@ import {
   sourceToolWaitsForRestart,
   tierLabel,
   tierOf,
-  tierVariant,
   toolGroup,
   toolHeading,
   toolRowSource,
@@ -86,19 +85,13 @@ describe('a tool’s tier', () => {
   test('reads a tool that declares none as unclassified, never as read-only', () => {
     expect(tierOf({ ...TOOL, tier: null })).toBe('unclassified');
     expect(tierLabel('unclassified')).toBe('Not classified');
-    expect(tierVariant('unclassified')).toBe('neutral');
   });
 
-  test('has words and a badge variant for each tier', () => {
-    expect(
-      (['read-only', 'mutating', 'dangerous'] as const).map((tier) => [
-        tierLabel(tier),
-        tierVariant(tier),
-      ]),
-    ).toEqual([
-      ['Reads only', 'success'],
-      ['Changes things', 'warning'],
-      ['Dangerous', 'danger'],
+  test('has words for each tier', () => {
+    expect((['read-only', 'mutating', 'dangerous'] as const).map(tierLabel)).toEqual([
+      'Reads only',
+      'Changes things',
+      'Dangerous',
     ]);
   });
 

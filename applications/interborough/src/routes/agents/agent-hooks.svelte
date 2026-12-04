@@ -8,18 +8,19 @@
    * with the switch worded Active. An agent with none shows the empty state naming it, whose New
    * hook is secondary too (board PageAgent, rows 38s, 38t and 39q; sweep S51).
    */
-  import { Alert, Button, EmptyState, Skeleton } from '@lostgradient/cinder';
+  import { Button, EmptyState } from '@lostgradient/cinder';
   import { Plus } from '@lucide/svelte';
   import { createQuery } from '@tanstack/svelte-query';
 
-  import { RETRY_LABEL } from '../../app/copy/views.ts';
-  import { listHooks } from '../../lib/bureau-hooks.ts';
-  import { classifyFault } from '../../lib/faults.ts';
-  import { queryKeys } from '../../lib/query.ts';
-  import { router } from '../../lib/router.svelte.ts';
-  import { HOOKS_COPY } from '../hooks/hook-copy.ts';
-  import HookRows from '../hooks/hook-rows.svelte';
-  import HooksUnavailable from '../hooks/hooks-unavailable.svelte';
+  import { AGENT_PAGE_COPY } from '~/src/application/copy/agents.ts';
+  import { listHooks } from '~/src/lib/bureau-hooks.ts';
+  import { classifyFault } from '~/src/lib/faults.ts';
+  import { queryKeys } from '~/src/lib/query.ts';
+  import { router } from '~/src/lib/router.svelte.ts';
+  import { HOOKS_COPY } from '~/src/routes/hooks/hook-copy.ts';
+  import HookRows from '~/src/routes/hooks/hook-rows.svelte';
+  import HooksUnavailable from '~/src/routes/hooks/hooks-unavailable.svelte';
+  import AgentTabState from './agent-tab-state.svelte';
 
   interface Props {
     /** The agent's identifier. */
@@ -42,54 +43,48 @@
     undefined,
   );
   const unavailable = $derived(
-    hooks.isError && classifyFault(hooks.error)?.kind === 'not-supported',
+    hooks.data === undefined &&
+      hooks.isError &&
+      classifyFault(hooks.error)?.kind === 'not-supported',
   );
   const newHookPath = $derived(`/hooks/new?agent=${encodeURIComponent(id)}`);
-
-  function go(event: MouseEvent): void {
-    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) {
-      return;
-    }
-    event.preventDefault();
-    router.navigate(newHookPath);
-  }
 </script>
 
 {#snippet newHook()}
-  <Button href={router.href(newHookPath)} variant="secondary" size="sm" onclick={go}>
+  <Button href={router.href(newHookPath)} variant="secondary" size="sm">
     {#snippet leadingIcon()}<Plus aria-hidden="true" size={14} />{/snippet}
     {HOOKS_COPY.newAction}
   </Button>
 {/snippet}
 
-<div class="ib-agent-hooks" data-testid="agent-hooks">
-  {#if unavailable}
-    <HooksUnavailable headingLevel={2} />
-  {:else if hooks.isError}
-    <Alert variant="danger">
-      <p class="ib-agent-hooks__failed">{copy.loadFailed}</p>
-      <Button variant="secondary" size="sm" onclick={() => void hooks.refetch()}
-        >{RETRY_LABEL}</Button
-      >
-    </Alert>
-  {:else if hooks.isPending}
-    <Skeleton height="4rem" />
-  {:else if hooks.data !== undefined && hooks.data.length === 0}
-    <EmptyState
-      kind="first-use"
-      title={copy.emptyTitle(name)}
-      description={copy.emptyDescription}
-      headingLevel={2}
-      action={newHook}
-    />
-  {:else if hooks.data !== undefined}
-    <div class="ib-agent-hooks__intro">
-      <p class="ib-agent-hooks__line">{copy.intro(name)}</p>
-      {@render newHook()}
-    </div>
-    <HookRows hooks={hooks.data} />
-  {/if}
-</div>
+<AgentTabState
+  tab={AGENT_PAGE_COPY.tabs.hooks}
+  shape="rows"
+  pending={hooks.isPending}
+  error={unavailable ? null : hooks.error}
+  updatedAt={hooks.dataUpdatedAt}
+  onRetry={() => void hooks.refetch()}
+>
+  <div class="ib-agent-hooks" data-testid="agent-hooks">
+    {#if unavailable}
+      <HooksUnavailable headingLevel={2} />
+    {:else if hooks.data !== undefined && hooks.data.length === 0}
+      <EmptyState
+        kind="first-use"
+        title={copy.emptyTitle(name)}
+        description={copy.emptyDescription}
+        headingLevel={2}
+        action={newHook}
+      />
+    {:else if hooks.data !== undefined}
+      <div class="ib-agent-hooks__intro">
+        <p class="ib-agent-hooks__line">{copy.intro(name)}</p>
+        {@render newHook()}
+      </div>
+      <HookRows hooks={hooks.data} showEventCodes />
+    {/if}
+  </div>
+</AgentTabState>
 
 <style>
   .ib-agent-hooks {
@@ -112,9 +107,5 @@
     margin: 0;
     color: var(--cinder-text-muted);
     font-size: var(--cinder-text-sm);
-  }
-
-  .ib-agent-hooks__failed {
-    margin: 0 0 8px;
   }
 </style>

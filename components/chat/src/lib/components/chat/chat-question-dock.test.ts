@@ -51,8 +51,6 @@ afterAll(() => {
 
 const { render, fireEvent, cleanup } = await import('@testing-library/svelte');
 const { default: Chat } = await import('./chat.svelte');
-const { default: HostQuestionDockHarness } =
-  await import('./host-question-dock-harness.test.svelte');
 
 afterEach(() => {
   cleanup();
@@ -260,8 +258,8 @@ describe('a docked question', () => {
     expect(dock).toContain('border: 1px solid var(--cinder-border);');
     expect(dock).toContain('border-radius: var(--cinder-radius-lg);');
     expect(dock).not.toContain('background:');
-    expect(dock).not.toContain('padding:');
-    expect(dock).not.toContain('padding:');
+    // The frame has an inner inset, so nothing stands on its border or its corners (P3, COR-2728).
+    expect(dock).toContain('padding: var(--cinder-space-3);');
     expect(source).toMatch(
       /\.chat-question-dock-body :global\(\.cinder-choice-grid-item\[data-cinder-variant='row'\]\)\s*\{[^}]*--_cinder-choice-card-min-block-size: 3.25rem;/,
     );
@@ -414,6 +412,27 @@ describe('a docked question', () => {
     await fireEvent.keyDown(first, { key: '2', ctrlKey: true });
     expect(radiosOf(container)[0]!.getAttribute('aria-checked')).toBe('true');
     expect(answers).toEqual([]);
+  });
+
+  test('is answered with the keyboard alone: a number key chooses, and submitting the form sends it (COR-2724)', async () => {
+    const answers: unknown[] = [];
+    const { container } = mountDocked('dock-keyboard-only', ENVIRONMENT, (_toolCallId, value) => {
+      answers.push(value);
+    });
+    await settle();
+    const answer = buttonNamed(container, 'Answer')!;
+    expect(answer.disabled).toBe(true);
+    expect(answer.type).toBe('submit');
+
+    await fireEvent.keyDown(radiosOf(container)[0]!, { key: '2' });
+    expect(answer.disabled).toBe(false);
+    expect(answers).toEqual([]);
+    // Enter in a form is its submit: the same event the Answer button raises.
+    sendDock(container);
+    await settle();
+
+    expect(answers).toEqual(['production']);
+    expect(dockOf(container)).toBeNull();
   });
 
   test('Something else opens a field, keeps Answer off until it has words, and sends them', async () => {
@@ -984,25 +1003,127 @@ describe('a composer that is replaced', () => {
 });
 
 describe('a host-owned docked question (COR-2437 AC6)', () => {
-  const hostQuestion = createRawSnippet(() => ({
-    render: () => '<fieldset data-host-question><legend>Which environment?</legend></fieldset>',
-  }));
+  // The host draws a question's content; Chat decides where it goes and tells it which.
+  const hostQuestion = createRawSnippet(
+    (
+      question: () => { id: string },
+      placement: () => { docked: boolean; replyInChat: () => void },
+    ) => ({
+      render: () =>
+        `<fieldset data-host-question="${question().id}" data-docked="${placement().docked}"><legend>Which environment?</legend><button type="button">Reply in chat</button></fieldset>`,
+      setup: (node: Element) => {
+        const button = node.querySelector('button');
+        const reply = () => placement().replyInChat();
+        button?.addEventListener('click', reply);
+        return () => button?.removeEventListener('click', reply);
+      },
+    }),
+  );
 
-  test('reports its live dock before the host removes the inline question', async () => {
-    const { container } = render(HostQuestionDockHarness, {
+  function hostQuestions(container: HTMLElement): string[] {
+    return [...container.querySelectorAll<HTMLElement>('[data-host-question]')].map(
+      (node) => `${node.dataset['hostQuestion']}:${node.dataset['docked']}`,
+    );
+  }
+
+  test('draws a dockable question once, in the composer’s place and not in the transcript', async () => {
+    const { container } = render(Chat, {
       id: 'host-question-live',
       conversation: appendUserMessage(
         createConversationHistory({ id: 'host-question-live' }),
         'Deploy',
       ),
-      questionDock: hostQuestion,
+      hostQuestions: [{ id: 'env', dockable: true }],
+      hostQuestion,
     });
     await settle();
 
-    expect(container.querySelector('[data-bound]')?.getAttribute('data-bound')).toBe('true');
+    expect(hostQuestions(container)).toEqual(['env:true']);
     expect(
       container.querySelector('[data-chat-question-dock="host"] [data-host-question]'),
     ).not.toBeNull();
+    expect(container.querySelector('.chat-trailing [data-host-question]')).toBeNull();
+  });
+
+  test('keeps the end-of-transcript space under the last row while no question is asked', async () => {
+    const { container } = render(Chat, {
+      id: 'host-question-none',
+      conversation: appendUserMessage(
+        createConversationHistory({ id: 'host-question-none' }),
+        'Hi',
+      ),
+      hostQuestions: [],
+      hostQuestion,
+    });
+    await settle();
+
+    expect(container.querySelector('.chat-timeline > .chat-trailing')).not.toBeNull();
+  });
+
+  test('keeps a question that is answered in the composer, and any behind the docked one, in the transcript', async () => {
+    const { container } = render(Chat, {
+      id: 'host-question-text',
+      conversation: appendUserMessage(
+        createConversationHistory({ id: 'host-question-text' }),
+        'Deploy',
+      ),
+      hostQuestions: [
+        { id: 'name' },
+        { id: 'env', dockable: true },
+        { id: 'region', dockable: true },
+      ],
+      hostQuestion,
+    });
+    await settle();
+
+    expect(hostQuestions(container).toSorted()).toEqual(['env:true', 'name:false', 'region:false']);
+    expect(container.querySelectorAll('.chat-trailing [data-host-question]')).toHaveLength(2);
+  });
+
+  test('Reply in chat gives the composer back and returns the question to its row, once', async () => {
+    const { container } = render(Chat, {
+      id: 'host-question-reply',
+      conversation: appendUserMessage(
+        createConversationHistory({ id: 'host-question-reply' }),
+        'Deploy',
+      ),
+      hostQuestions: [{ id: 'env', dockable: true }],
+      hostQuestion,
+    });
+    await settle();
+    expect(hostQuestions(container)).toEqual(['env:true']);
+
+    await fireEvent.click(container.querySelector('[data-chat-question-dock="host"] button')!);
+    await settle();
+
+    expect(hostQuestions(container)).toEqual(['env:false']);
+    expect(container.querySelector('[data-chat-question-dock="host"]')).toBeNull();
+    expect(composerShell(container)).not.toBeNull();
+  });
+
+  test('a question asked again under another id docks again, and a removed one is forgotten', async () => {
+    const view = render(Chat, {
+      id: 'host-question-next',
+      conversation: appendUserMessage(
+        createConversationHistory({ id: 'host-question-next' }),
+        'Deploy',
+      ),
+      hostQuestions: [{ id: 'first', dockable: true }],
+      hostQuestion,
+    });
+    await settle();
+    await fireEvent.click(view.container.querySelector('[data-chat-question-dock="host"] button')!);
+    await settle();
+    expect(hostQuestions(view.container)).toEqual(['first:false']);
+
+    await view.rerender({ hostQuestions: [{ id: 'second', dockable: true }] });
+    await settle();
+    expect(hostQuestions(view.container)).toEqual(['second:true']);
+
+    // A removed question is forgotten, so the same id asked again docks again, swapped in directly.
+    await view.rerender({ hostQuestions: [{ id: 'first', dockable: true }] });
+    await settle();
+    expect(hostQuestions(view.container)).toEqual(['first:true']);
   });
 
   test('keeps the host wrapper flat while preserving its bounded scroll region', async () => {
@@ -1017,19 +1138,20 @@ describe('a host-owned docked question (COR-2437 AC6)', () => {
     expect(dock).not.toContain('padding:');
   });
 
-  test('reports false when a blocked composer keeps the host question inline', async () => {
-    const { container } = render(HostQuestionDockHarness, {
+  test('keeps the host question in the transcript, once, while a blocked composer replaces the dock', async () => {
+    const { container } = render(Chat, {
       id: 'host-question-blocked',
       conversation: appendUserMessage(
         createConversationHistory({ id: 'host-question-blocked' }),
         'Deploy',
       ),
-      questionDock: hostQuestion,
+      hostQuestions: [{ id: 'env', dockable: true }],
+      hostQuestion,
       composerStatus: { kind: 'blocked', reason: 'Connect a model provider to chat' },
     });
     await settle();
 
-    expect(container.querySelector('[data-bound]')?.getAttribute('data-bound')).toBe('false');
+    expect(hostQuestions(container)).toEqual(['env:false']);
     expect(container.querySelector('[data-chat-question-dock="host"]')).toBeNull();
   });
 });

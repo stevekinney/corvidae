@@ -18,8 +18,8 @@
   } from '@lostgradient/cinder';
   import { untrack } from 'svelte';
 
-  import { WORKFLOW_COPY } from '../../app/copy/workflows.ts';
-  import ContributedConfigurationForm from '../../lib/contributed-configuration-form.svelte';
+  import { WORKFLOW_COPY } from '~/src/application/copy/workflows.ts';
+  import ContributedConfigurationForm from '~/src/lib/contributed-configuration-form.svelte';
   import { stepFieldId } from './workflow-builder-addresses.ts';
   import { useBuilderHost } from './workflow-builder-host.ts';
   import {

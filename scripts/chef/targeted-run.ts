@@ -21,7 +21,7 @@
 // `parseComponentFilter`.
 //
 // Usage:
-//   bun scripts/chef/targeted-run.ts [--ref <branch>] [--fixture-components a,b]
+//   bun scripts/chef/targeted-run.ts [--worktree <path>] [--ref <branch>] [--fixture-components a,b]
 //       [--fixture-spec <path>]... [--e2e-spec <path>]... [--unit-workspace <dir>]
 //       [--unit-path <path>]... [--unit-config <file>] [--dry-run] [--json]
 //       [--approve <file> --head <sha> --review-ref <reference> | --decision <file> |
@@ -46,20 +46,26 @@
 // With `--json` it prints
 // `{ ref, inputs, command, requiresFullRun }`; `requiresFullRun` is the plan's full-run flag
 // (one-way doors and whole-suite plans), computed the same way for explicit inputs. Exit codes: 0 dispatched (or printed), 2 invalid input,
-// with nothing dispatched.
+// with nothing dispatched; 1 a GitHub rate limit on the candidate preflight, with its retry time.
 
+import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { relative, resolve } from 'node:path';
 
+import { candidatePreflight } from './candidate-preflight.ts';
 import { bindCandidateDispatch } from './discretionary-ci-decision.ts';
+import { GitHubRateLimitError } from './github-rate-limit.ts';
+import { loadRepositoryConfig } from './repository-config.ts';
 
 import {
   changedFiles,
+  MANIFEST_PATH,
+  manifestSlugs,
   preparedSlugs,
   REPOSITORY_ROOT,
   repositoryContext,
 } from './evidence-plan.ts';
-import { landingPlan } from './landing-plan.ts';
+import { changedPaths, landingPlan } from './landing-plan.ts';
 import {
   defaultRunner,
   emitResult,
@@ -76,7 +82,13 @@ import {
   type UnitLane,
   validateInputs,
 } from './targeted-inputs.ts';
-import { computeEvidencePlan, oneWayDoorMatches, wholeSuiteMatches } from './verification-plan.ts';
+import {
+  computeEvidencePlan,
+  type MissingCapture,
+  oneWayDoorMatches,
+  type VisualComparison,
+  wholeSuiteMatches,
+} from './verification-plan.ts';
 
 export { UsageError };
 
@@ -108,6 +120,7 @@ export interface VerificationBinding {
   plan: string;
   /** The candidate's base commit. */
   base: string;
+  candidate?: string;
 }
 
 /** Why `binding` is not a well-formed one, or `undefined` when it is. */
@@ -116,15 +129,20 @@ function bindingProblem(binding: VerificationBinding): string | undefined {
     return '--verification-request must be a SHA-256 request key.';
   if (!/^[0-9a-f]{64}$/.test(binding.plan)) return '--verification-plan must be a SHA-256 digest.';
   if (!/^[0-9a-f]{40}$/.test(binding.base)) return '--verification-base must be a commit SHA.';
+  if (binding.candidate !== undefined && !/^[0-9a-f]{40}$/.test(binding.candidate))
+    return 'candidate must be a full commit SHA.';
   return undefined;
 }
 
 /**
  * The full sharded run. A plan that requires one dispatches this, never `targeted-checks.yml`. With
- * a binding it carries the three inputs a delivery request pins (`main.yml` `on.workflow_dispatch`).
+ * a binding it carries the three inputs a delivery request pins (`main.yml` `on.workflow_dispatch`)
+ * and leaves the nightly-only suites to the nightly (owner decision, 2026-12-01). Without one it is
+ * the run a one-way door or whole-suite plan asked for, so it sets `heavy_suites` and runs them.
  */
 export function buildFullRunCommand(ref: string, binding?: VerificationBinding): string[] {
   const command = ['gh', 'workflow', 'run', 'main.yml', '--ref', ref];
+  if (binding === undefined) command.push('-f', 'heavy_suites=true');
   if (binding !== undefined)
     command.push(
       '-f',
@@ -134,6 +152,7 @@ export function buildFullRunCommand(ref: string, binding?: VerificationBinding):
       '-f',
       `verification_base=${binding.base}`,
     );
+  if (binding?.candidate !== undefined) command.push('-f', `chef_candidate=${binding.candidate}`);
   return command;
 }
 
@@ -154,6 +173,8 @@ export function dispatchVerificationRun(
   if (!/^[\w./-]+$/.test(ref)) throw new UsageError(`'${ref}' is not a branch name.`);
   const command = buildFullRunCommand(ref, binding);
   if (options.dryRun === true) return { command, printed: '' };
+  if (binding.candidate === undefined)
+    throw new UsageError('A bound dispatch needs the exact candidate.');
   const result = runner(command, options.cwd === undefined ? undefined : { cwd: options.cwd });
   if (result.code !== 0)
     throw new UsageError(`gh workflow run failed: ${result.stderr.trim().split('\n')[0] ?? ''}`);
@@ -170,7 +191,11 @@ function emptyInputs(): TargetedInputs {
 }
 
 function git(runner: Runner, args: string[]): string {
-  const result = runner(['git', ...args]);
+  const result = runner([
+    'git',
+    ...(args[0] === 'status' ? ['-c', 'core.fsmonitor=false'] : []),
+    ...args,
+  ]);
   if (result.code !== 0)
     throw new UsageError(
       `git ${args[0] ?? ''} failed: ${result.stderr.trim().split('\n')[0] ?? ''}`,
@@ -178,18 +203,23 @@ function git(runner: Runner, args: string[]): string {
   return result.stdout.trim();
 }
 
-export function run(
-  argv: string[],
-  dependencies: TargetedDependencies = {
-    runner: defaultRunner,
-    exists: (path) => existsSync(resolve(REPOSITORY_ROOT, path)),
-    knownSlugs: () => preparedSlugs(defaultRunner),
-    context: (known) => repositoryContext(REPOSITORY_ROOT, known),
-  },
-): { code: number; output: string; notes: string[] } {
-  const parsed = parseOptions(argv, {
+/**
+ * The branch a run dispatches against when `--ref` is absent: the remote branch the current branch
+ * tracks, by its name on the remote, else the local name. A worker's local branch often tracks, or
+ * is pushed as, a differently named remote branch; the workflow only runs on a remote one.
+ */
+export function currentBranchRef(runner: Runner): string {
+  const local = git(runner, ['rev-parse', '--abbrev-ref', 'HEAD']);
+  const merge = runner(['git', 'config', '--get', `branch.${local}.merge`]);
+  const upstream = merge.code === 0 ? merge.stdout.trim().replace(/^refs\/heads\//, '') : '';
+  return upstream === '' ? local : upstream;
+}
+
+function targetedOptions(argv: string[]) {
+  return parseOptions(argv, {
     values: [
       'ref',
+      'worktree',
       'approve',
       'decision',
       'head',
@@ -205,8 +235,47 @@ export function run(
     repeated: ['fixture-spec', 'e2e-spec', 'unit-path'],
     flags: ['dry-run', 'json'],
   });
+}
+
+function localDependencies(worktree: string): TargetedDependencies {
+  return {
+    runner: (command, options) =>
+      defaultRunner(command, {
+        ...options,
+        cwd: command[0] === 'git' ? worktree : (options?.cwd ?? REPOSITORY_ROOT),
+      }),
+    exists: (path) => existsSync(resolve(worktree, path)),
+    knownSlugs: () => {
+      if (worktree !== REPOSITORY_ROOT) {
+        const manifest = resolve(worktree, relative(REPOSITORY_ROOT, MANIFEST_PATH));
+        if (!existsSync(manifest))
+          throw new UsageError(
+            'The candidate fixture manifest is missing. Run the worker’s focused checks first.',
+          );
+        return manifestSlugs(manifest);
+      }
+      return preparedSlugs((command, options) =>
+        defaultRunner(command, { ...options, cwd: REPOSITORY_ROOT }),
+      );
+    },
+    context: (known) => repositoryContext(worktree, known),
+  };
+}
+
+export function run(
+  argv: string[],
+  dependencies: TargetedDependencies,
+): { code: number; output: string; notes: string[] } {
+  return runTargeted(targetedOptions(argv), dependencies);
+}
+
+function runTargeted(
+  parsed: ReturnType<typeof targetedOptions>,
+  dependencies: TargetedDependencies,
+): { code: number; output: string; notes: string[] } {
   if (parsed.positionals.length > 0)
     throw new UsageError('targeted-run.ts takes options only; see its header.');
+  const worktree = resolve(parsed.values['worktree'] ?? process.cwd());
   const { runner } = dependencies;
   const dryRun = parsed.flags.has('dry-run');
   const approvalPath = parsed.values['approve'];
@@ -299,15 +368,24 @@ export function run(
     0;
   // A deleted file has nothing executable, but it still selects the delivery tier.
   const changed = changedFiles(runner, 'origin/main');
-  const allChanged = git(runner, ['diff', '--name-only', 'origin/main...HEAD'])
-    .split('\n')
-    .filter(Boolean);
+  const allChanged = changedPaths(runner, worktree, 'origin/main', 'HEAD');
+  if (typeof allChanged === 'string') throw new UsageError(allChanged);
   const notes: string[] = [];
   let inputs = explicit;
+  let visualComparisons: VisualComparison[] = [];
+  let missingCaptures: MissingCapture[] = [];
   let requiresFullRun = [...oneWayDoorMatches(allChanged), ...wholeSuiteMatches(allChanged)];
   let fullDispatch = false;
   if (!given) {
     const plan = computeEvidencePlan(changed, dependencies.context(dependencies.knownSlugs()));
+    visualComparisons = plan.visual_comparisons;
+    // A comparison needs a specification the hosted capture registry lists. Say so now, before any
+    // hosted comparison is requested, rather than after the workflow rejects the name.
+    missingCaptures = plan.missing_visual_captures;
+    for (const { route, data, unregistered } of missingCaptures)
+      notes.push(
+        `no registered capture renders ${route} (data ${data}): a hosted comparison cannot be planned for it; outside the registry: ${unregistered.join(' ') || 'none'}`,
+      );
     requiresFullRun = [...requiresFullRun, ...plan.full_run_rules];
     const mapped = inputsFromPlan(plan);
     // A plan that needs a one-way-door check, the whole Interborough suite or every fixture slug
@@ -332,19 +410,14 @@ export function run(
     if (explicitLane.config !== '' && explicitLane.workspace === '' && fullDispatch)
       notes.push('--unit-config is ignored: the plan dispatches the full run');
   }
-  const ref = parsed.values['ref'] ?? git(runner, ['rev-parse', '--abbrev-ref', 'HEAD']);
+  const ref = parsed.values['ref'] ?? currentBranchRef(runner);
   if (!/^[\w./-]+$/.test(ref)) throw new UsageError(`'${ref}' is not a branch name.`);
   const problems = validateInputs(inputs, dependencies);
   if (problems.length > 0) throw new UsageError(problems.join('\n'));
   // The digest names the diff with every status, deletions included, as landing reads it. Only a
   // plan dispatched whole carries one: an explicit selection names no plan, and a plan that does
   // not fit goes to the full run, so no targeted run ever covers a truncated plan.
-  const planDigest =
-    given || fullDispatch
-      ? ''
-      : landingPlan(
-          git(runner, ['diff', '--name-only', 'origin/main...HEAD']).split('\n').filter(Boolean),
-        ).digest;
+  const planDigest = given || fullDispatch ? '' : landingPlan(allChanged).digest;
   const planCommand = fullDispatch
     ? buildFullRunCommand(ref)
     : buildCommand(ref, inputs, planDigest);
@@ -384,6 +457,23 @@ export function run(
   const text = command.map(shellQuote).join(' ') + note + fullRun;
   if (approvalPath !== undefined) notes.push(`recorded coordinator decision: ${approvalPath}`);
   if (!dryRun && approvalPath === undefined) {
+    if (requiredCheck !== undefined) {
+      if (git(runner, ['status', '--porcelain']) !== '')
+        throw new UsageError('candidate worktree must be clean.');
+      (dependencies.preflight ?? candidatePreflight)({
+        root: worktree,
+        base: git(runner, ['rev-parse', 'origin/main']),
+        head: expectedHead ?? '',
+        branch: ref,
+        repository: loadRepositoryConfig().repository,
+        request: createHash('sha256').update(requiredCheck).digest('hex'),
+      });
+      if (
+        git(runner, ['rev-parse', '--verify', 'HEAD']) !== expectedHead ||
+        git(runner, ['status', '--porcelain']) !== ''
+      )
+        throw new UsageError('candidate worktree changed during preflight.');
+    }
     const result = runner(command);
     if (result.code !== 0)
       throw new UsageError(`gh workflow run failed: ${result.stderr.trim().split('\n')[0] ?? ''}`);
@@ -395,7 +485,14 @@ export function run(
   return {
     code: 0,
     output: parsed.flags.has('json')
-      ? JSON.stringify({ ref, inputs, command, requiresFullRun: requiresFullRun.length > 0 })
+      ? JSON.stringify({
+          ref,
+          inputs,
+          command,
+          requiresFullRun: requiresFullRun.length > 0,
+          visualComparisons,
+          missingCaptures,
+        })
       : text,
     notes,
   };
@@ -403,13 +500,17 @@ export function run(
 
 if (import.meta.main) {
   try {
-    const { code, output, notes } = run(Bun.argv.slice(2));
+    const argv = Bun.argv.slice(2);
+    const parsed = targetedOptions(argv);
+    const worktree = resolve(parsed.values['worktree'] ?? process.cwd());
+    const { code, output, notes } = runTargeted(parsed, localDependencies(worktree));
     for (const note of notes) process.stderr.write(`targeted-run: ${note}\n`);
-    emitResult(Bun.argv.slice(2), { code, output });
+    emitResult(argv, { code, output });
     process.exitCode = code;
   } catch (error) {
-    if (!(error instanceof UsageError)) throw error;
+    // The candidate preflight reads GitHub: a rate limit is a refusal, with its retry time.
+    if (!(error instanceof UsageError || error instanceof GitHubRateLimitError)) throw error;
     process.stderr.write(`${error.message}\n`);
-    process.exitCode = 2;
+    process.exitCode = error instanceof UsageError ? 2 : 1;
   }
 }

@@ -43,7 +43,9 @@ export type NavigationOptions = NonNullable<
   pop?: HistoryEntry;
   refresh?: boolean;
   invalidation?: Invalidation;
-  submission?: RequestInit;
+  submission?: RequestInit | undefined;
+  /** Observe the payload a submission commits; a redirect or superseded one commits none. */
+  committed?: ((payload: PagePayload) => void) | undefined;
 };
 export type Prepared = {
   payload: PagePayload;

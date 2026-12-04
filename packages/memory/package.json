@@ -25,6 +25,7 @@
     "@lostgradient/storage": "workspace:*"
   },
   "devDependencies": {
+    "@lostgradient/workerd-testing": "workspace:*",
     "@types/bun": "catalog:",
     "@lostgradient/testing": "workspace:*",
     "@lostgradient/typescript": "workspace:*",

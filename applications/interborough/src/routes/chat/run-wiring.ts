@@ -62,7 +62,7 @@ import {
   type ToolResult,
 } from '@lostgradient/chat';
 import type { ApprovalResolution } from '@lostgradient/cinder';
-import { HttpClientError } from '@lostgradient/weft';
+import { HttpClientError } from '@lostgradient/weft/client';
 import { agUiConversationAdapter, mergeAGUIMessages } from 'conversationalist';
 
 import {
@@ -70,10 +70,10 @@ import {
   ASSET_PART_EVENT_NAME,
   ASSET_PARTS_METADATA_KEY,
   type AssetPartReference,
-} from '../../lib/bureau-assets.ts';
-import { BUREAU_PATH, getThreadMessages, type Fetcher } from '../../lib/bureau-client.ts';
-import type { BureauClock } from '../../lib/bureau-clock.ts';
-import { getLastRun, getTask, listChildRuns, type TaskView } from '../../lib/bureau-tasks.ts';
+} from '~/src/lib/bureau-assets.ts';
+import { BUREAU_PATH, getThreadMessages, type Fetcher } from '~/src/lib/bureau-client.ts';
+import type { BureauClock } from '~/src/lib/bureau-clock.ts';
+import { getLastRun, getTask, listChildRuns, type TaskView } from '~/src/lib/bureau-tasks.ts';
 import { acknowledgeEvent, readEvents } from './ag-ui-events.ts';
 import {
   FOLLOW_UP_METADATA_KEY,
@@ -1296,7 +1296,11 @@ export function createChatRunWiring(options: ChatRunWiringOptions): ChatRunWirin
           (event['type'] === 'RUN_FINISHED' || event['type'] === 'RUN_ERROR')
         ) {
           options.onTerminal?.();
-          if (unendedRunId === nativeRunId) unendedRunId = undefined;
+          // An interrupted run is parked, not over: its next input resumes the same native run and
+          // Stop must still address that run while the transcript waits on an approval.
+          if (unendedRunId === nativeRunId && (interruptsOf(event)?.length ?? 0) === 0) {
+            unendedRunId = undefined;
+          }
           // A refusal before any run began ends no run.
           const at = event['timestamp'];
           if (nativeRunId !== undefined && typeof at === 'number' && Number.isFinite(at)) {

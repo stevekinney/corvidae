@@ -139,7 +139,12 @@ describe.each(['non-durable', 'durable'] as const)('a task’s cost, %s dispatch
     expectUsage(view.usage, { tokens: STEP, costUsd: STEP_COST });
   });
 
-  it('(c) records the cost of the steps a cancelled run completed', async () => {
+  it('(c) records the cost a cancelled run settled with', async () => {
+    // The held second step answers after the cancel, so its response was received and billed. A
+    // non-durable run reads that answer and counts it (COR-3029, H4). A durable run's engine cancels
+    // the workflow without waiting for the step, and settles from the steps it had committed, so the
+    // second response is missing from its figure.
+    const responsesCounted = dispatch === 'non-durable' ? 2 : 1;
     const model = heldSecondStep();
     const bureau = await start(
       dispatch,
@@ -154,7 +159,14 @@ describe.each(['non-durable', 'durable'] as const)('a task’s cost, %s dispatch
 
     const view = await settledTask(bureau, task.id);
     expect(view.status).toBe('canceled');
-    expectUsage(view.usage, { tokens: STEP, costUsd: STEP_COST });
+    expectUsage(view.usage, {
+      tokens: {
+        prompt: STEP.prompt * responsesCounted,
+        completion: STEP.completion * responsesCounted,
+        total: STEP.total * responsesCounted,
+      },
+      costUsd: STEP_COST * responsesCounted,
+    });
   });
 
   it('AC6: the record holds the cost so far between two steps', async () => {
@@ -217,3 +229,50 @@ describe.each(['non-durable', 'durable'] as const)('a task’s cost, %s dispatch
     expectUsage(view.usage, { tokens: STEP, costUsd: STEP_COST });
   });
 });
+
+/** COR-2859 — what a provider reports a request cost is the run's recorded cost, priced or not. */
+describe.each(['non-durable', 'durable'] as const)(
+  'a task’s reported cost, %s dispatch',
+  (dispatch) => {
+    /** Two steps that report $0.004 and then $0.006, the first asking for a tool. */
+    function reportingScript(): Script {
+      let generations = 0;
+      return () => {
+        generations += 1;
+        return generations === 1
+          ? { content: '', usage: { ...STEP, reportedCost: 0.004 }, toolCalls: TOOL_CALL }
+          : { content: 'Done.', usage: { ...STEP, reportedCost: 0.006 } };
+      };
+    }
+
+    it('AC10: records and returns the sum of the reported costs for a priced model', async () => {
+      const bureau = await start(
+        dispatch,
+        { model: KNOWN_MODEL, tools: '[lookup-order]' },
+        { 'claude-opus-5-5': reportingScript() },
+      );
+      const task = await bureau.tasks.start('helper', 'Go.');
+      await task.result();
+
+      const view = await settledTask(bureau, task.id);
+      expect(view.status).toBe('completed');
+      expect(view.usage?.costUsd).toBeCloseTo(0.01, 12);
+      expect(view.usage?.totalTokens).toBe(STEP.total * 2);
+    });
+
+    it('AC10: records and returns the sum of the reported costs for a model with no price', async () => {
+      const bureau = await start(
+        dispatch,
+        { model: 'openai/gpt-4.1', tools: '[lookup-order]' },
+        { 'gpt-4.1': reportingScript() },
+        CATALOG_WITHOUT_GPT_PRICE,
+      );
+      const task = await bureau.tasks.start('helper', 'Go.');
+      await task.result();
+
+      const view = await settledTask(bureau, task.id);
+      expect(view.status).toBe('completed');
+      expect(view.usage?.costUsd).toBeCloseTo(0.01, 12);
+    });
+  },
+);

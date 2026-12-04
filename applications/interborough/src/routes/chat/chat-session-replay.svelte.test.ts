@@ -13,7 +13,7 @@ import { afterEach, describe, expect, test } from 'bun:test';
 import { RESUME_ATTEMPT_FAILED_MESSAGES } from '@lostgradient/bureau';
 
 import { waitUntil } from '@lostgradient/testing/wait-until';
-import type { Fetcher } from '../../lib/bureau-client.ts';
+import type { Fetcher } from '~/src/lib/bureau-client.ts';
 import { withTypedAnswers } from './answer-rows.ts';
 import { ChatSessionState } from './chat-session.svelte.ts';
 

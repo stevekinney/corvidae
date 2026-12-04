@@ -85,7 +85,7 @@ const LAYOUT_RECIPE: PreviewRecipe = {
   snippetChildren: PLACEHOLDER_SNIPPET_CHILDREN,
 };
 
-export const PREVIEW_RECIPES: Readonly<Record<string, PreviewRecipe>> = {
+const PREVIEW_RECIPES: Readonly<Record<string, PreviewRecipe>> = {
   'floating-action': { props: { 'aria-label': 'Create item' } },
   meter: { props: { ariaLabel: 'Storage usage' } },
   'phone-input': { props: { id: 'playground-phone-input', label: 'Phone number' } },

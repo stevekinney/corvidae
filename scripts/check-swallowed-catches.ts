@@ -1,5 +1,5 @@
 /**
- * Keep the host lock code from swallowing errors it did not mean to (COR-2463).
+ * Keep the directory lock code from swallowing errors it did not mean to (COR-2463).
  *
  * Two review rounds on the lock reclaim races found the same class one instance at a time: a
  * `catch` that turned every failure (a permission error, a full disk) into "released", "gone" or
@@ -13,12 +13,7 @@ import { join } from 'node:path';
 
 const root = join(import.meta.dir, '..');
 
-export const LOCK_FILES = [
-  'scripts/run-exclusively.ts',
-  'scripts/host-sessions.ts',
-  'scripts/bun-test-pool.ts',
-  'scripts/host-slots.ts',
-];
+export const LOCK_FILES = ['scripts/directory-lock.ts'];
 
 /** The 1-based line of each `catch {` whose block does not open with a `//` comment. */
 export function unexplainedCatches(source: string): number[] {

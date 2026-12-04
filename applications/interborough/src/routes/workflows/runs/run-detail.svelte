@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { browserWorkspaceStorage } from '../../../app/workspace-lifetime.ts';
+  import { browserWorkspaceStorage } from '~/src/application/workspace-lifetime.ts';
 
   /**
    * `/runs/:run`: one run, as one page with one header and one status; only How it ran, the
@@ -27,48 +27,52 @@
    */
   import { onMount, untrack } from 'svelte';
 
-  import { ErrorState, Section, Skeleton } from '@lostgradient/cinder';
+  import { Button, ErrorState, Section, Skeleton } from '@lostgradient/cinder';
   import { createQuery, useQueryClient } from '@tanstack/svelte-query';
 
-  import { usePageLabel } from '../../../app/breadcrumbs.svelte.ts';
-  import { RETRY_LABEL } from '../../../app/copy/views.ts';
-  import { RUN_DETAIL_COPY } from '../../../app/copy/runs.ts';
-  import { TASK_COPY } from '../../../app/copy/tasks.ts';
-  import { answerUndoMilliseconds } from '../../../lib/answer-undo.ts';
-  import { useBureauEventsLive } from '../../../app/live-polling.svelte.ts';
-  import NotFoundState from '../../../app/not-found-state.svelte';
-  import { readScheduleAttention } from '../../../lib/bureau-attention.ts';
-  import { getContext, getThreadMessages } from '../../../lib/bureau-client.ts';
-  import { listAllGoals } from '../../../lib/bureau-goals.ts';
-  import { listBureauSchedules } from '../../../lib/bureau-schedules.ts';
+  import { usePageLabel } from '~/src/application/breadcrumbs.svelte.ts';
+  import { getConnection } from '~/src/application/connection.svelte.ts';
+  import { RETRY_LABEL } from '~/src/application/copy/views.ts';
+  import { RUN_DETAIL_COPY } from '~/src/application/copy/runs.ts';
+  import { TASK_COPY } from '~/src/application/copy/tasks.ts';
+  import { answerUndoMilliseconds } from '~/src/lib/answer-undo.ts';
+  import { useBureauEventsLive } from '~/src/application/live-polling.svelte.ts';
+  import NotFoundState from '~/src/application/not-found-state.svelte';
+  import { readScheduleAttention } from '~/src/lib/bureau-attention.ts';
+  import { getContext, getThreadMessages } from '~/src/lib/bureau-client.ts';
+  import { getAgentCatalog, hasAvailableModel } from '~/src/lib/agent-definitions.ts';
+  import { listAllGoals } from '~/src/lib/bureau-goals.ts';
+  import { listBureauSchedules } from '~/src/lib/bureau-schedules.ts';
+  import { phoneViewport } from '~/src/lib/phone-viewport.svelte.ts';
   import {
     getTask,
     isTerminalState,
     type TaskCleanup,
     type TaskView,
-  } from '../../../lib/bureau-tasks.ts';
+  } from '~/src/lib/bureau-tasks.ts';
   import {
     classifyFault,
     faultErrorStateAdvice,
     treatmentErrorStateAdvice,
-  } from '../../../lib/faults.ts';
-  import { chatSessionPath } from '../../../lib/identifier-paths.ts';
-  import { queryKeys } from '../../../lib/query.ts';
-  import { router } from '../../../lib/router.svelte.ts';
-  import { getPrincipalStore, principalQueryScope } from '../../../lib/scopes.svelte.ts';
+  } from '~/src/lib/faults.ts';
+  import { chatSessionPath } from '~/src/lib/identifier-paths.ts';
+  import { queryKeys } from '~/src/lib/query.ts';
+  import { router } from '~/src/lib/router.svelte.ts';
+  import { getPrincipalStore, principalQueryScope } from '~/src/lib/scopes.svelte.ts';
   import {
     attemptStatusWord,
     taskStatusWord,
     workflowRunStatusWord,
     type StatusWord,
-  } from '../../../lib/status.ts';
-  import { getWorkflowFileRun } from '../../../lib/workflow-files.ts';
+  } from '~/src/lib/status.ts';
+  import { getWorkflowFileRun } from '~/src/lib/workflow-files.ts';
   import {
     builtInWorkflowName,
     isBuiltInWorkflow,
     workflowTypeName,
-  } from '../../../lib/workflow-type-name.ts';
-  import { agentsOfSteps } from '../../schedules/schedule-row-model.ts';
+  } from '~/src/lib/workflow-type-name.ts';
+  import { workflowTypePath } from '~/src/lib/workflow-type-paths.ts';
+  import { agentsOfSteps } from '~/src/routes/schedules/schedule-row-model.ts';
   import '../detail/workflow-detail.css';
   import { isTerminalStatus } from '../detail/workflow-status.ts';
   import RestartDialog from '../detail/restart-dialog.svelte';
@@ -78,7 +82,7 @@
   import { RunAgain } from './run-again.svelte.ts';
   import { messageInOfRun } from './run-message-in.ts';
   import RunSendMessage from './run-send-message.svelte';
-  import { canSendMessage } from './run-send-message.ts';
+  import { canOpenLinkedChatComposerForApproval, canSendMessage } from './run-send-message.ts';
   import RunChange from './run-change.svelte';
   import RunDetails from './run-details.svelte';
   import RunEnginePanels from './run-engine-panels.svelte';
@@ -125,6 +129,9 @@
   const LOADING_DELAY_MILLISECONDS = 300;
   /** How long a read runs before the placeholders say it is taking longer than usual. */
   const STILL_LOADING_MILLISECONDS = 10_000;
+  /** Why this one route has no output for a canceled goal attempt. */
+  const CANCELED_GOAL_ATTEMPT_DESCRIPTION =
+    'This run was canceled before it finished, so there’s no reply to show.';
 
   interface RunDetailProps {
     runId: string;
@@ -133,6 +140,7 @@
   let { runId }: RunDetailProps = $props();
 
   const queryClient = useQueryClient();
+  const connection = getConnection();
   const principal = getPrincipalStore();
   // The workflow's own sections are the engine's, and the engine answers only a caller who may read it.
   const engineAllowed = $derived(principal.hasScope('workflows:read'));
@@ -225,6 +233,21 @@
       queryKey: queryKeys.contexts.detail(task.data?.contextId ?? ''),
       queryFn: ({ signal }) => getContext(task.data?.contextId ?? '', { signal }),
       enabled: task.data !== undefined && !goalTask,
+      retry: false,
+    }),
+    undefined,
+  );
+  // A waiting approval has no Run-page message operation. The linked Chat composer owns its
+  // queued follow-up behavior, so read its normal availability gate before offering that bridge.
+  const approvalMessageCatalog = createQuery(
+    () => ({
+      queryKey: queryKeys.agents.catalog(),
+      queryFn: ({ signal }) => getAgentCatalog({ signal }),
+      enabled:
+        task.data !== undefined &&
+        task.data.kind === 'chat' &&
+        task.data.status === 'input-required' &&
+        task.data.openWaits.some((wait) => wait.kind === 'tool-approval'),
       retry: false,
     }),
     undefined,
@@ -365,6 +388,10 @@
     },
   );
 
+  const canceledGoalAttempt = $derived(
+    summary?.status === 'Canceled' && (goalTask || attempt !== undefined),
+  );
+
   // The goal attempt the run is, as the status line says it: which attempt, and whether its agent
   // has finished and its result is being checked against the goal's check.
   const attemptLine = $derived(
@@ -392,15 +419,17 @@
         }),
   );
 
+  const fileRunType = $derived(
+    task.data !== undefined || attempt !== undefined
+      ? undefined
+      : (workflow?.type ?? record?.workflow),
+  );
   // An instance of a workflow file: how far it got, the steps of the version it ran and which
   // version that is, read from the Bureau (COR-2424). A run the Bureau has a task for, or a goal's
   // attempt, is not one, and reads nothing here.
   const instance = new RunInstance(() => ({
     runId: initialRunId,
-    type:
-      task.data !== undefined || attempt !== undefined
-        ? undefined
-        : (workflow?.type ?? record?.workflow),
+    type: fileRunType,
     ranVersion: workflow?.versionTuple.workflowVersion ?? record?.workflowVersion,
     updatedAt: summary?.updatedAt,
     allowed: engineAllowed,
@@ -464,6 +493,21 @@
         }
       : undefined;
   });
+  const approvalMessageChat = $derived(
+    phoneViewport.current &&
+      !connection.unreachable &&
+      !connection.browserOffline &&
+      !connection.stopped &&
+      task.data !== undefined &&
+      chat.isSuccess &&
+      canOpenLinkedChatComposerForApproval(
+        task.data,
+        chat.data.origin,
+        approvalMessageCatalog.data !== undefined && hasAvailableModel(approvalMessageCatalog.data),
+      )
+      ? chatSessionPath(task.data.contextId)
+      : undefined,
+  );
   // The session a goal's attempt or a schedule's fire ran in, which its header does not link (rows
   // 55f, 55j): the Details rail opens it, as the only place a goal's session is reached from, and
   // only while the Bureau still has it.
@@ -629,6 +673,14 @@
   // page while a navigation is under way.
   const crumbPath = untrack(() => router.pathname);
   usePageLabel(() => ({ path: crumbPath, label: displayTitle }));
+  usePageLabel(() => {
+    const { workflow: ancestor, run } = router.current.params;
+    // A run title can come from a chat, goal or schedule. The ancestor names the workflow file.
+    if (ancestor === undefined || run !== initialRunId || ancestor !== fileRunType) {
+      return { path: crumbPath, label: undefined };
+    }
+    return { path: workflowTypePath(ancestor), label: instance.name };
+  });
 
   // The page the header's second link opens: the goal an attempt belongs to, or the schedule.
   const ownerLink = $derived.by(() => {
@@ -821,8 +873,6 @@
     failure={instanceFailed ? (workflow?.error ?? record?.error ?? undefined) : undefined}
     triesTook={stepTries?.took}
     retryVersion={retryAction === undefined ? undefined : instance.version?.ran}
-    retry={retryAction}
-    runAgain={runAgainAction}
     onOpenStep={() => {
       howOverride = true;
       howTab = 'steps';
@@ -890,7 +940,11 @@
     />
   </article>
 {:else}
-  <article class="ib-run" aria-label={TASK_COPY.runTitle}>
+  <article
+    class="ib-run"
+    data-failed-run={instanceFailed ? '' : undefined}
+    aria-label={TASK_COPY.runTitle}
+  >
     {#if summary !== undefined}
       <RunHeader
         runId={initialRunId}
@@ -947,6 +1001,15 @@
         {#if task.data}
           <RunAttentionNote task={task.data} />
           <RunWaiting task={task.data} onAnswerHold={(held) => (answerHeld = held)} />
+          {#if approvalMessageChat !== undefined}
+            <Button
+              href={router.href(approvalMessageChat)}
+              variant="secondary"
+              fullWidth
+              label={RUN_DETAIL_COPY.sendMessage.field}
+              data-testid="run-message-chat"
+            />
+          {/if}
           <RunMessageBlocked task={task.data} />
         {/if}
         {#if summary !== undefined}
@@ -956,25 +1019,27 @@
           {#if task.data === undefined && instanceEntryList !== undefined && instanceFailed}
             {@render instanceHappened(instanceEntryList, summary.startedAt)}
           {/if}
-          <RunInputOutput
-            task={task.data}
-            threadId={goalTask ? attemptThreadId : undefined}
-            startedAt={summary.startedAt}
-            {answer}
-            answerTruncated={follower.artifact?.truncated === true}
-            followState={follower.state}
-            {workflow}
-            {record}
-            showRaw={false}
-            failureOnStep={instanceEntryList !== undefined && task.data === undefined}
-            failedAt={instanceFailed ? (progress?.at ?? undefined) : undefined}
-            onShowRaw={task.data !== undefined && (workflow !== undefined || record !== undefined)
-              ? () => {
-                  howOverride = true;
-                  howTab = 'raw';
-                }
-              : undefined}
-          />
+          {#if !canceledGoalAttempt}
+            <RunInputOutput
+              task={task.data}
+              threadId={goalTask ? attemptThreadId : undefined}
+              startedAt={summary.startedAt}
+              {answer}
+              answerTruncated={follower.artifact?.truncated === true}
+              followState={follower.state}
+              {workflow}
+              {record}
+              showRaw={false}
+              failureOnStep={instanceEntryList !== undefined && task.data === undefined}
+              failedAt={instanceFailed ? (progress?.at ?? undefined) : undefined}
+              onShowRaw={task.data !== undefined && (workflow !== undefined || record !== undefined)
+                ? () => {
+                    howOverride = true;
+                    howTab = 'raw';
+                  }
+                : undefined}
+            />
+          {/if}
           {#if task.data === undefined && instanceEntryList !== undefined && !instanceFailed}
             {@render instanceHappened(instanceEntryList, summary.startedAt)}
           {/if}
@@ -984,6 +1049,7 @@
               threadId={goalTask ? attemptThreadId : undefined}
               startedAt={summary.startedAt}
               events={taskEvents}
+              description={canceledGoalAttempt ? CANCELED_GOAL_ATTEMPT_DESCRIPTION : undefined}
             />
             <!-- Directly after What happened and before How it ran, at every width, so a settled
                  run's failed hooks are never inside the disclosure that is closed for it. -->
@@ -994,6 +1060,7 @@
           {#snippet stepsTab()}
             <RunActivity
               task={task.data}
+              documentWorkflow={record !== undefined}
               threadId={goalTask ? attemptThreadId : undefined}
               {taskEvents}
               note={activityNote}

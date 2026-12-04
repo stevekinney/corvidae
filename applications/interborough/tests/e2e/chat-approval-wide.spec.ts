@@ -10,16 +10,19 @@
  */
 import type { Page } from '@playwright/test';
 
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import {
   DISCOVER_AGENTS_ASK,
   DISCOVER_AGENTS_REASON,
   DISCOVER_AGENTS_THREAD,
-} from '../../fixtures/chat-states.ts';
-import { designReviewColorScheme } from '../../scripts/environment-configuration.ts';
-import { CHAT_COPY } from '../../src/app/copy/chat.ts';
+} from '~/fixtures/chat-states.ts';
+import { designReviewColorScheme } from '~/scripts/environment-configuration.ts';
+import { CHAT_COPY } from '~/src/application/copy/chat.ts';
 import { openStatesChat } from './chat-states-support.ts';
-import { captureForDesignReview } from './design-review-capture.ts';
+import { captureForDesignReview, ownsCapturePass } from './design-review-capture.ts';
+import { expandToolCalls } from './expand-tool-calls.ts';
 import { expect, test } from './fixtures.ts';
+import { trailingEdgesShared } from './list-edges.ts';
 import { readBoxes } from './read-boxes.ts';
 
 const SOURCE = 'tests/e2e/chat-approval-wide.spec.ts';
@@ -29,17 +32,18 @@ const MESSAGE_MEASURE = 768;
 
 const MIDDLE_DOT = String.fromCodePoint(0xb7);
 
-const card = (page: Page) => page.locator('.cinder-approval-card[data-approval-decision]');
+const card = (page: Page) => page.locator('.cinder-approval-card[data-chat-approval-open]');
 const toolRow = (page: Page) =>
-  page.locator('[data-cinder-tool-call-row]').filter({ hasText: /Discover agents/i });
+  page.locator('.chat-tool-call-row').filter({ hasText: /Discover agents/i });
 
-/** 10: the row's Waiting badge became a neutral "No longer waiting" Badge right after the name. */
-async function expectNoLongerWaitingBadge(page: Page): Promise<void> {
-  const badges = toolRow(page).locator('.cinder-tool-call-rail__name > .cinder-badge');
-  await expect(badges).toHaveCount(1);
-  await expect(badges).toHaveText(CHAT_COPY.tools.noLongerWaiting);
-  await expect(badges).toHaveAttribute('data-cinder-variant', 'neutral');
-  await expect(toolRow(page).locator('.cinder-tool-call-rail__result')).toHaveCount(0);
+/**
+ * 10: the step of an approval a stopped run left unanswered says so once, as its badge: "No longer
+ * waiting" (not "Expired", which is for a deadline that lapsed), and no Waiting word.
+ */
+async function expectNoLongerWaiting(page: Page): Promise<void> {
+  const row = toolRow(page);
+  await expect(row.locator('.chat-tool-call-status')).toHaveText(CHAT_COPY.tools.noLongerWaiting);
+  await expect(row).not.toContainText('Waiting');
 }
 
 async function openAt(
@@ -52,10 +56,12 @@ async function openAt(
     localStorage.setItem('weft-ui-theme', selected);
   }, theme);
   await openStatesChat(page, request, 'discover-agents');
-  await page.setViewportSize({ width, height: 900 });
+  await resizeAndSettle(page, { width, height: 900 });
   expect(page.viewportSize()).toEqual({ width, height: 900 });
   await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
   await expect(card(page)).toBeVisible();
+  // The card's group of steps is closed while the approval waits; a person opens it to read its step.
+  await expandToolCalls(page);
 }
 
 test.describe('the approval on a chat (/chats/:chat)', () => {
@@ -70,15 +76,14 @@ test.describe('the approval on a chat (/chats/:chat)', () => {
         const row = toolRow(page);
         await expect(row).toBeVisible();
 
-        const name = row.locator('.cinder-tool-call-rail__name-text');
-        const badge = row.locator('.cinder-tool-call-rail__name > .cinder-badge');
-        await expect(badge).toHaveText('Waiting on you');
-        await expect(badge).toHaveAttribute('data-cinder-variant', 'warning');
+        const label = row.locator('.chat-tool-call-label');
+        const badge = row.locator('.chat-tool-call-status');
+        await expect(badge).toHaveText('Waiting for approval');
         const {
           card: cardBox,
           surface,
           row: rowBox,
-          name: nameBox,
+          label: labelBox,
           badge: badgeBox,
           marker: markerBox,
           composer: composerBox,
@@ -86,13 +91,9 @@ test.describe('the approval on a chat (/chats/:chat)', () => {
           card: approval,
           surface: page.locator('.weft-chat-surface'),
           row,
-          name,
+          label,
           badge,
-          marker: page
-            .locator('li')
-            .filter({ has: row })
-            .locator('.cinder-tool-call-rail__marker')
-            .first(),
+          marker: row.locator('.chat-tool-call-status-icon').first(),
           composer: page.getByRole('form', { name: 'Chat message composer' }),
         });
 
@@ -105,16 +106,16 @@ test.describe('the approval on a chat (/chats/:chat)', () => {
           composerBox.x + composerBox.width + 0.5,
         );
 
-        // 2. The row's marker, where its visible row starts, and the card start at one inline
-        // edge; the row's own box reaches 6px further for a selected row's tint.
-        expect(Math.abs(markerBox.x - cardBox.x)).toBeLessThanOrEqual(1);
-        expect(rowBox.x).toBeLessThanOrEqual(cardBox.x);
+        // 2. The step is the group's child: its marker, where its visible row starts, stands one
+        // step (16px) in from the card's inline edge, the group header's own edge; the row's own
+        // box reaches no further out than that.
+        expect(Math.abs(markerBox.x - (cardBox.x + 16))).toBeLessThanOrEqual(1);
+        expect(rowBox.x).toBeLessThanOrEqual(markerBox.x);
 
-        // 3. Waiting on you is a warning Badge right after the tool's name.
-        expect(badgeBox.x).toBeGreaterThanOrEqual(nameBox.x + nameBox.width - 1);
-        expect(badgeBox.x - (nameBox.x + nameBox.width)).toBeLessThanOrEqual(12);
+        // 3. The step's status badge follows the sentence that names the tool, on the same line.
+        expect(badgeBox.x).toBeGreaterThanOrEqual(labelBox.x + labelBox.width - 1);
         expect(
-          Math.abs(badgeBox.y + badgeBox.height / 2 - (nameBox.y + nameBox.height / 2)),
+          Math.abs(badgeBox.y + badgeBox.height / 2 - (labelBox.y + labelBox.height / 2)),
         ).toBeLessThanOrEqual(2);
 
         // 4. No arguments, so no Input.
@@ -136,11 +137,17 @@ test.describe('the approval on a chat (/chats/:chat)', () => {
         // 8. The display name only, never the raw identifier.
         await expect(approval).not.toContainText('bureau__discover-agents');
         await expect(approval.locator('code')).toHaveCount(0);
-        await captureForDesignReview(page, {
-          route: '/chats/:chat',
-          state: `Always approval with no arguments (${theme})`,
-          source: SOURCE,
-        });
+
+        // 9. Beside the list, narrow as it is at 768, the day heading's label and the row times
+        // end on one edge (COR-2725).
+        if (width >= 768) await expect.poll(() => trailingEdgesShared(page)).toBe('shared');
+        if (ownsCapturePass(theme)) {
+          await captureForDesignReview(page, {
+            route: '/chats/:chat',
+            state: 'Always approval with no arguments',
+            source: SOURCE,
+          });
+        }
       });
     }
   }
@@ -178,7 +185,7 @@ test.describe('the approval on a chat (/chats/:chat)', () => {
     await expect(card(page)).toContainText(CHAT_COPY.approval.lapsed);
     await expect(card(page).getByRole('button', { name: 'Approve' })).toHaveCount(0);
     await expect(card(page).getByRole('button', { name: 'Deny' })).toHaveCount(0);
-    await expectNoLongerWaitingBadge(page);
+    await expectNoLongerWaiting(page);
 
     // 14. The list's row (which the segment counts read) and the header say what the card says.
     await expect(status).toBeVisible();
@@ -223,7 +230,7 @@ test('a page that loads the chat after its approval stopped waiting never shows 
   await expect(card(page)).toContainText(CHAT_COPY.approval.lapsed);
   await expect(card(page).getByRole('button', { name: 'Approve' })).toHaveCount(0);
   await expect(card(page).getByRole('button', { name: 'Deny' })).toHaveCount(0);
-  await expectNoLongerWaitingBadge(page);
+  await expectNoLongerWaiting(page);
 });
 
 // 13. The chat list is flush to the navigation rail and the top bar, with no frame of its own.

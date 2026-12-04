@@ -19,9 +19,10 @@
  */
 import type { Page } from '@playwright/test';
 
-import { designReviewCaptureDirectory } from '../../scripts/environment-configuration.ts';
-import { AGENT_EDITOR_COPY } from '../../src/app/copy/agents.ts';
-import { MODELS_COPY } from '../../src/app/copy/models.ts';
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
+import { designReviewCaptureDirectory } from '~/scripts/environment-configuration.ts';
+import { AGENT_EDITOR_COPY } from '~/src/application/copy/agents.ts';
+import { MODELS_COPY } from '~/src/application/copy/models.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { E2E_FIRST_RUN_URL } from './e2e-constants.ts';
 import { expect, test } from './fixtures.ts';
@@ -56,7 +57,7 @@ for (const width of FIRST_USE_WIDTHS) {
     page,
     checkA11y,
   }) => {
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     await page.goto('/chats/new');
 
     await expect(page.locator('[data-view="chat"]')).toHaveAttribute('data-state', 'empty');
@@ -109,7 +110,7 @@ for (const width of FIRST_USE_WIDTHS) {
 test('Home on a fresh installation shows the grouped sidebar with no Reviews count (14f)', async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 1280, height: 900 });
+  await resizeAndSettle(page, { width: 1280, height: 900 });
   await page.goto('/');
   const navigation = page.getByRole('navigation', { name: 'Views' });
   await expect(navigation.getByRole('link')).toHaveCount(13);
@@ -145,7 +146,7 @@ for (const width of [375, 1280] as const) {
     page,
     checkA11y,
   }) => {
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     await page.goto('/');
     await expect(homeChecklist(page)).toBeVisible();
     await expect(
@@ -198,18 +199,18 @@ for (const width of [375, 1280] as const) {
 test('Home’s step 3 waits on step 1 while no agent can answer (02a, 13g, 14c)', async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 1280, height: 900 });
+  await resizeAndSettle(page, { width: 1280, height: 900 });
   await page.goto('/');
   await expect(homeChecklist(page)).toHaveAttribute('data-chat-waits-on', 'needs-provider');
   await expect(homeSteps(page).nth(2).getByRole('button', { name: 'Start a chat' })).toBeDisabled();
 });
 
-for (const width of [1280, 375] as const) {
+for (const width of [1280, 375, 320] as const) {
   test(`a new agent with no provider reads top to bottom: the description, Connect a provider, the line under it, the steps by hand, at ${width} pixels (COR-2415)`, async ({
     page,
     checkA11y,
   }) => {
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     await page.goto('/agents/new');
     const state = page.getByTestId('agent-no-provider');
     await expect(state).toBeVisible();
@@ -232,15 +233,13 @@ for (const width of [1280, 375] as const) {
       const next = order[index + 1];
       if (next !== undefined) expect(next.y).toBeGreaterThanOrEqual(box.y + box.height - 1);
     }
-    // The text reads from the start edge. The action row spans the state and ends at its trailing
-    // edge, as every action row does, so the Connect button is the one piece that stands there.
+    // The content EmptyState places Connect and the setup steps at the same leading edge.
     for (const box of [blocked, byHand, steps]) {
       expect(Math.abs(box.x - description.x)).toBeLessThanOrEqual(24);
     }
     const actionRow = await boxOf(state.locator('.cinder-empty-state-action'));
-    expect(
-      Math.abs(actionRow.x + actionRow.width - (connect.x + connect.width)),
-    ).toBeLessThanOrEqual(2);
+    expect(Math.abs(connect.x - actionRow.x)).toBeLessThanOrEqual(2);
+    expect(Math.abs(connect.x - description.x)).toBeLessThanOrEqual(2);
     // The page never scrolls sideways.
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
       width,
@@ -257,7 +256,7 @@ for (const width of [1280, 375] as const) {
     page,
     checkA11y,
   }) => {
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     // The host's own answer, with its provider keys locked: the state is then the steps alone.
     await page.route('**/host/paths', async (route) => {
       const response = await route.fetch();
@@ -314,7 +313,7 @@ test('each step completes from its own signal, from connecting a provider to say
 
   // Home skips to step 2 once a provider holds a key (14e, 14j); with no agent yet, step 3 waits on
   // step 2.
-  await page.setViewportSize({ width: 1280, height: 900 });
+  await resizeAndSettle(page, { width: 1280, height: 900 });
   await page.goto('/');
   await expect(homeSteps(page).nth(0)).toContainText('Anthropic is connected.');
   await expect(
@@ -325,14 +324,14 @@ test('each step completes from its own signal, from connecting a provider to say
   await expect(page.getByTestId('home-start-chat')).toHaveCount(0);
   await expect(page.getByTestId('home-counts')).toHaveCount(0);
   for (const width of FIRST_USE_WIDTHS) {
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     await captureForDesignReview(page, {
       route: '/',
       state: 'first run, chat waits for an agent',
       source: 'first-run.spec.ts',
     });
   }
-  await page.setViewportSize({ width: 1280, height: 900 });
+  await resizeAndSettle(page, { width: 1280, height: 900 });
 
   // New chat has no agent to start with yet, and leads to the agent form.
   await page.goto('/chats/new');
@@ -343,6 +342,8 @@ test('each step completes from its own signal, from connecting a provider to say
   await page.getByRole('textbox', { name: /^Name/ }).fill(AGENT_NAME);
   await expect(page.getByTestId('agent-identifier')).toContainText(AGENT_IDENTIFIER);
   await page.getByRole('textbox', { name: /^Instructions/ }).fill('Answer in one short sentence.');
+  await page.getByRole('combobox', { name: 'Model' }).click();
+  await page.getByRole('option', { name: /^Claude Sonnet 5(?:,|$)/ }).click();
   await page.getByRole('button', { name: AGENT_EDITOR_COPY.createAction }).click();
   await expect(page).toHaveURL(new RegExp(`/agents/${AGENT_IDENTIFIER}$`));
 

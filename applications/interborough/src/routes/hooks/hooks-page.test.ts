@@ -10,18 +10,18 @@ import { focusManager } from '@tanstack/svelte-query';
 import { cleanup, fireEvent, render, waitFor, within } from '@testing-library/svelte';
 import { afterEach, describe, expect, test } from 'bun:test';
 
-import { chooseFilterOption } from '../../../tests/dom.test-support.ts';
-import { RETRY_LABEL } from '../../app/copy/views.ts';
-import RouteOutletHarness from '../../app/shell/route-outlet.test-harness.svelte';
-import { taskFixture } from '../../lib/bureau-fixtures.test-support.ts';
+import { RETRY_LABEL } from '~/src/application/copy/views.ts';
+import RouteOutletHarness from '~/src/application/shell/route-outlet.test-harness.svelte';
+import { taskFixture } from '~/src/lib/bureau-fixtures.test-support.ts';
 import {
   installBureauStub,
   StubFault,
   type BureauStub,
-} from '../../lib/bureau-stub.test-support.ts';
-import { router } from '../../lib/router.svelte.ts';
-import { AUTHORIZATION_SCOPES } from '../../lib/scopes.svelte.ts';
-import { AGENT, landAt } from '../chat/pages.test-support.ts';
+} from '~/src/lib/bureau-stub.test-support.ts';
+import { AGENT, landAt } from '~/src/lib/route-component.test-support.ts';
+import { router } from '~/src/lib/router.svelte.ts';
+import { AUTHORIZATION_SCOPES } from '~/src/lib/scopes.svelte.ts';
+import { chooseFilterOption } from '~/tests/dom.test-support.ts';
 import { HOOKS_COPY } from './hook-copy.ts';
 import { eventOptionLabel } from './hook-presentation.ts';
 
@@ -162,7 +162,6 @@ function open(
     holdRead?: boolean;
     /** The read of a hook's deliveries never answers, so only the delivery log is still loading. */
     holdDeliveries?: boolean;
-    /** Holds one hook update before it reaches the Bureau, to prove its answer after page leave. */
     holdUpdate?: Promise<void>;
   } = {},
 ) {
@@ -403,6 +402,7 @@ describe('the hooks list', () => {
     expect(lineTwo(view.container, 'broken')).toBe(
       'When a review is waiting or a schedule misses a run, send a webhook to example.com',
     );
+    expect(broken.queryByText('review.requested', { exact: true })).toBeNull();
     // A hook with no name is titled by its sentence.
     expect(
       within(row(view.container, 'quiet')!).getByRole('link', {
@@ -438,6 +438,26 @@ describe('the hooks list', () => {
       `${HOOKS_COPY.row.off}, `,
     );
     expect(within(quiet).queryByText(HOOKS_COPY.row.on)).toBeNull();
+  });
+
+  test('reads Can’t load for a start-workflow hook whose target the Bureau cannot load, with its sentence', async () => {
+    const { view } = open([
+      hook('cleanup', {
+        name: 'Start Weekly cleanup after a run fails',
+        events: ['run.error'],
+        action: { type: 'start-workflow', workflowId: 'weekly-cleanup' },
+        problems: [{ code: 'workflow-unavailable' }],
+      }),
+    ]);
+
+    await waitFor(() => expect(row(view.container, 'cleanup')).not.toBeNull());
+    const cleanup = row(view.container, 'cleanup')!;
+    await waitFor(() =>
+      expect(cleanup.querySelector('[data-status-word]')?.getAttribute('data-status-word')).toBe(
+        "Can't load",
+      ),
+    );
+    expect(cleanup.textContent).toContain('When a run fails, start the Weekly cleanup workflow');
   });
 
   test('labels each switch On, and names the hook’s sentence after it', async () => {
@@ -640,9 +660,6 @@ describe('the hooks list', () => {
     const toggle = within(row(view.container, 'alpha')!).getByRole('switch');
     expect(toggle.getAttribute('aria-disabled')).toBe('true');
     expect(toggle.getAttribute('aria-describedby')).not.toBeNull();
-    expect(within(row(view.container, 'alpha')!).getByTestId('hook-held-reason').textContent).toBe(
-      HOOKS_COPY.list.refreshRowReason,
-    );
     expect(
       view
         .getAllByRole('button', { name: HOOKS_COPY.newAction })

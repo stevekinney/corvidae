@@ -4,8 +4,13 @@ import { chmod, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { processEnvironment } from '../src/host/environment-configuration.ts';
+import { processEnvironment } from '~/src/host/environment-configuration.ts';
 
+// The retry decision itself is covered in-process by `run-gated-browser-suite.test.ts`. This file
+// covers what that cannot: a real child's output scanned for the collision marker, the 73 it maps
+// to, and the retry through the launcher's process group. `INTERBOROUGH_E2E_OWNED_HOST` makes the
+// child skip its application build, which the fake `bun` would never serve; the build was most of
+// this file's 82 seconds.
 const directory = await mkdtemp(join(tmpdir(), 'gated-browser-retry-'));
 const counter = join(directory, 'counter');
 const executable = join(directory, 'bun');
@@ -25,6 +30,7 @@ try {
         ...processEnvironment(),
         PATH: `${directory}:${processEnvironment()['PATH'] ?? ''}`,
         INTERBOROUGH_E2E_PORT: '',
+        INTERBOROUGH_E2E_OWNED_HOST: '1',
       },
     },
   );

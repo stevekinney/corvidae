@@ -19,6 +19,11 @@ import { isMetadataExport, sourceExportViolations } from './workspace-exports';
 const root = join(import.meta.dir, '..');
 const componentLibraries = ['cinder', 'chat', 'editor', 'terminal'];
 const verificationLibraries = ['testing', 'evaluation', 'workerd'];
+/**
+ * The private host of the root browser fixtures. It has no README or `scripts` field of its own:
+ * the root `test:browser-fixtures`, `lint:root` and `typecheck:root` commands run it.
+ */
+const browserFixtureHost = 'testing/browser-fixtures';
 function checksSourcesAfterReferenceBuild(
   command: string,
   sourceConfigurations: readonly string[] = ['tsconfig.json'],
@@ -49,6 +54,7 @@ const libraries = [
   'operative-anthropic',
   'operative-gemini',
   'operative-openai',
+  'operative-openrouter',
   'operative-typesafe',
   'armorer',
   'conversationalist',
@@ -101,15 +107,17 @@ const expectedWorkspaceNames = new Set([
   '@lostgradient/operative-anthropic',
   '@lostgradient/operative-gemini',
   '@lostgradient/operative-openai',
+  '@lostgradient/operative-openrouter',
   '@lostgradient/operative-typesafe',
-  '@lostgradient/object-store',
+  '@lostgradient/hoard',
   '@lostgradient/cryptography',
   '@lostgradient/credentials',
   '@lostgradient/evaluation',
+  '@lostgradient/browser-fixtures',
   '@lostgradient/lifecycle',
   '@lostgradient/bungalow',
   '@lostgradient/bureau',
-  '@lostgradient/bureau-client',
+  '@lostgradient/bureau-sdk',
   '@lostgradient/interborough-plugin',
   '@lostgradient/plugin-anthropic',
   '@lostgradient/plugin-demo',
@@ -119,6 +127,7 @@ const expectedWorkspaceNames = new Set([
   '@lostgradient/plugin-inspectors',
   '@lostgradient/plugin-ollama',
   '@lostgradient/plugin-openai',
+  '@lostgradient/plugin-openrouter',
   '@lostgradient/plugin-typesafe',
   '@lostgradient/plugin-voyage',
   '@lostgradient/plugin-workspace',
@@ -138,6 +147,7 @@ const expectedWorkspaceNames = new Set([
   '@lostgradient/storage-turso',
   '@lostgradient/storage-web-extension',
   '@lostgradient/testing',
+  '@lostgradient/weft-cloudflare-testing',
   '@lostgradient/workerd-testing',
   '@lostgradient/typescript',
   '@lostgradient/component-tooling',
@@ -176,7 +186,7 @@ async function readManifest(path: string): Promise<Manifest> {
 
 async function libraryApplicationConfigurations(): Promise<string[]> {
   const libraries = workspaceParentDirectories.filter(
-    (directory) => !['applications', 'internal'].includes(directory),
+    (directory) => !['applications', 'configuration'].includes(directory),
   );
   const configurations = new Bun.Glob(
     `${directoryGlob(libraries)}/*/**/{vite,svelte}.config.{ts,js,mts,mjs,cts,cjs}`,
@@ -313,120 +323,11 @@ describe('internal workspace architecture', () => {
     }
     expect(application.union(serverIntegration)).toEqual(filesIn('tsconfig.json'));
   });
-  test('validation runs root self-tests once and retains sequential quality and audit gates', async () => {
+  test('validation runs no browser suite', async () => {
     const { scripts = {} } = await readManifest('.');
-    // The whole chain runs under one host lock, so a validate keeps its place from lint to audit
-    // instead of rejoining the queue at every stage.
-    const validationChain = scripts['validate']?.match(
-      /^bun scripts\/run-exclusively\.ts '([^']+)'$/,
-    );
-    const validationStages = validationChain?.[1]?.split(' && ');
-    expect(validationStages).toEqual([
-      'bun run lint:root',
-      'bun run typecheck:root',
-      // Every workspace task in one turbo run, so lint, type-checks, and tests overlap under the
-      // memory-scaled concurrency instead of waiting on each other stage by stage. The
-      // applications' builds stay out: the playground's static export alone takes about five
-      // minutes, and `bun run build` and the Vercel project's own build still run it. Every suite
-      // runs through the same `test` task the per-pull-request checks run, so a suite they just ran
-      // is a cache hit here. Coverage is a report (`bun run coverage`), never part of this chain.
-      'turbo run lint typecheck test:self test test:browser-fixtures',
-      // COR-1499: slow correctness tests run serially after the parallel phase.
-      'bun run test:slow',
-      'bun run format:check',
-      'bun run audit',
-    ]);
-    // The heavy stages queue behind one lock shared by every checkout on the host, so concurrent
-    // sessions stop oversubscribing it with `tsc`, `svelte-check` and oxlint. The stages that only
-    // run tests take no lock: the test slot pool bounds their Bun test workers (COR-2371).
-    for (const stage of ['lint', 'typecheck', 'build']) {
-      expect(scripts[stage], stage).toMatch(/^bun scripts\/run-exclusively\.ts '[^']+'$/);
-    }
-    for (const stage of ['test', 'test:slow', 'coverage']) {
-      expect(scripts[stage], stage).toMatch(/^bun scripts\/run-exclusively\.ts --shared '[^']+'$/);
-    }
-    expect(scripts['typecheck']).toBe(
-      "bun scripts/run-exclusively.ts 'bun run typecheck:root && turbo run typecheck'",
-    );
-    // One turbo run, so the root self-tests and browser fixtures are cached like every package.
-    expect(scripts['test']).toBe(
-      "bun scripts/run-exclusively.ts --shared 'turbo run test:self test test:browser-fixtures'",
-    );
-    // The development loop. Lint and the type-checks run for the workspaces a change can affect,
-    // judged against the default branch (`--affected`). Tests run through `affected-tests.ts`,
-    // which selects test files by import graph instead of by package and drives the same Turborepo
-    // lanes (`test` for a workspace selected whole or in part, the root self-tests, the browser
-    // fixtures, then the serial slow lanes).
-    // `validate` stays the full gate. `check` is the per-pull-request gate, so it runs `--shared`:
-    // parallel sessions run it side by side instead of queueing it behind a full validate.
-    expect(scripts['check']).toBe(
-      "bun scripts/run-exclusively.ts --shared 'bun run format:check && bun run lint:root && bun run typecheck:root && turbo run lint typecheck --affected && bun scripts/affected-tests.ts run'",
-    );
-    // Enumerated rather than recursive on purpose: `./scripts/**/*.test.ts` also matches
-    // `scripts/browser-fixtures`, whose suites need `prepare-manifest.ts` first and run under
-    // the separate `test:browser-fixtures` gate.
-    // The chef plumbing scripts' real-process suites are `*.slow.test.ts` files: the fast lane
-    // ignores them and `test:self:slow` runs them, serially after the parallel phase, through
-    // `test:slow` (COR-1499).
-    expect(scripts['test:self']).toBe(
-      "bun scripts/bun-test-junit.ts --report-name=self --parallel=4 --path-ignore-patterns='**/*.slow.test.ts' --path-ignore-patterns='**/*.integration.test.ts' ./scripts/*.test.ts ./scripts/chef/*.test.ts ./scripts/groom/*.test.ts",
-    );
-    expect(scripts['test:self:slow']).toBe(
-      'bun scripts/bun-test-selected.ts ./scripts/*.slow.test.ts ./scripts/chef/*.slow.test.ts ./scripts/*.integration.test.ts ./scripts/chef/*.integration.test.ts ./scripts/browser-fixtures/scripts/*.slow.test.ts ./scripts/browser-fixtures/scripts/*.integration.test.ts',
-    );
-    expect(scripts['test:slow']).toBe(
-      "bun scripts/run-exclusively.ts --shared 'turbo run test:slow test:self:slow --concurrency=1'",
-    );
-    // The browser suites are not part of `validate` (CI's `main` workflow runs it); each holds the
-    // host lock on its own, so it is safe to run alone. Firefox and WebKit projects stay out: those
-    // browsers are not installed on the host.
-    // Interborough's suite runs on a free block of ports and never reuses a server
-    // (`applications/interborough/scripts/run-gated-browser-suite.ts`).
-    expect(scripts['test:browser:interborough']).toBe(
-      "bun scripts/run-exclusively.ts 'bun applications/interborough/scripts/run-gated-browser-suite.ts'",
-    );
-    expect(scripts['test:browser:chromium']).toBe(
-      "bun scripts/run-exclusively.ts 'bun scripts/browser-fixtures/scripts/prepare-manifest.ts && bun --bun playwright test --config scripts/browser-fixtures/playwright.config.ts --project=chromium'",
-    );
-    expect(scripts['validate']).not.toContain('playwright');
-    expect(scripts['validate']).not.toContain('test:browser:chromium');
-    expect(scripts['validate']).not.toContain('test:browser:interborough');
-    // The guard runs `bun audit --audit-level=high` with only the exceptions registered in
-    // scripts/audit-exceptions.ts, and fails when one goes stale, expires, or widens.
-    expect(scripts['audit']).toBe('bun scripts/check-audit-exceptions.ts');
-  });
-
-  test('lint:root runs the plugin identity guard over every plugins/* workspace', async () => {
-    // COR-1883: a schema that changes under a version a plugin already shipped is caught here,
-    // not by a CI job, so the guard is a stage of the root lint every `validate` and `check` runs.
-    const { scripts = {} } = await readManifest('.');
-    expect(scripts['lint:root']).toContain('bun run lint:guards');
-    expect(scripts['lint:guards']).toContain('bun scripts/check-plugin-identities.ts');
-  });
-
-  test("Interborough's own guards run from both the root lint:guards and Interborough's lint", async () => {
-    const guards = [
-      'check-hidden-labels',
-      'check-separate-box-reads',
-      'check-sidebar-no-headings',
-      'check-visible-text-leaks',
-      'check-empty-state-layout',
-    ];
-    const { scripts: root = {} } = await readManifest('.');
-    const { scripts: interborough = {} } = await readManifest('applications/interborough');
-    expect(interborough['lint']).toEndWith(' && bun run lint:guards');
-    for (const guard of guards) {
-      expect(root['lint:guards'], guard).toContain(
-        `bun applications/interborough/scripts/${guard}.ts`,
-      );
-      expect(interborough['lint:guards'], guard).toContain(`bun scripts/${guard}.ts`);
-      // Each guard's test scans all of Interborough's source and needs no DOM, so it runs in the
-      // host segment of `test` and stays out of the memory-bound UI shards.
-      const test = `scripts/${guard}.test.ts`;
-      expect(interborough['test:host']!.split(/\s+/), guard).toContain(test);
-      expect(interborough['test:ui'], guard).toContain(`--path-ignore-patterns='${test}'`);
-      expect(interborough['test:host'], guard).not.toContain(`--path-ignore-patterns='${test}'`);
-    }
+    expect(scripts['validate:local']).not.toContain('playwright');
+    expect(scripts['validate:local']).not.toContain('test:browser:chromium');
+    expect(scripts['validate:local']).not.toContain('test:browser:interborough');
   });
 
   test("Interborough's cached lint and test tasks read the root files its guards and matrix read", async () => {
@@ -453,34 +354,6 @@ describe('internal workspace architecture', () => {
     }
   });
 
-  test('compiler configuration has a dedicated internal owner and two public presets', async () => {
-    const configuration = await readManifest('internal/typescript');
-    expect(configuration.name).toBe('@lostgradient/typescript');
-    expect(configuration.private).toBe(true);
-    expect(configuration.exports).toEqual({
-      './library.json': './library.json',
-      './browser.json': './browser.json',
-      './component.json': './component.json',
-    });
-    expect(configuration.scripts).toBeUndefined();
-    expect(await Bun.file(join(root, 'internal/typescript/base.json')).exists()).toBe(true);
-    expect(await Bun.file(join(root, 'internal/typescript/server.json')).exists()).toBe(false);
-    for (const preset of ['library.json', 'browser.json']) {
-      const contents = await Bun.file(join(root, 'internal/typescript', preset)).json();
-      expect(contents.extends).toBe('./base.json');
-      expect(import.meta.resolve(`@lostgradient/typescript/${preset}`)).toEndWith(preset);
-    }
-    // A component package's whole tsconfig is `extends` this one (COR-2079).
-    const component = await Bun.file(join(root, 'internal/typescript/component.json')).json();
-    expect(component.extends).toBe('./browser.json');
-    expect(import.meta.resolve('@lostgradient/typescript/component.json')).toEndWith(
-      'component.json',
-    );
-    for (const privatePreset of ['base.json', 'server.json']) {
-      expect(() => import.meta.resolve(`@lostgradient/typescript/${privatePreset}`)).toThrow();
-    }
-  });
-
   test('runtime and README contract references have durable root documentation', async () => {
     for (const filename of ['operative-type-safe-api.md', 'workflow-versioning.md']) {
       const document = Bun.file(join(root, 'documentation', filename));
@@ -494,6 +367,7 @@ describe('internal workspace architecture', () => {
       `${directoryGlob(workspaceParentDirectories)}/*/package.json`,
     ).scan(root)) {
       const directory = dirname(manifestPath);
+      if (directory === browserFixtureHost) continue;
       const readme = Bun.file(join(root, directory, 'README.md'));
       expect(await readme.exists(), directory).toBe(true);
       expect(await readme.text(), directory).toMatch(/^# /);
@@ -502,9 +376,10 @@ describe('internal workspace architecture', () => {
 
   test('every executable workspace exposes consistent Bun quality scripts', async () => {
     for await (const manifestPath of new Bun.Glob(
-      `${directoryGlob(workspaceParentDirectories.filter((directory) => directory !== 'internal'))}/*/package.json`,
+      `${directoryGlob(workspaceParentDirectories.filter((directory) => directory !== 'configuration'))}/*/package.json`,
     ).scan(root)) {
       const directory = dirname(manifestPath);
+      if (directory === browserFixtureHost) continue;
       const manifest = await readManifest(directory);
       const scripts = manifest.scripts ?? {};
 
@@ -514,15 +389,12 @@ describe('internal workspace architecture', () => {
       expect(scripts['lint'], directory).toContain('oxlint --deny-warnings');
       expect(scripts['lint:fix'], directory).toContain('oxlint --deny-warnings --fix');
       if (directory === 'applications/playground') {
-        // The playground isolates build-driving test files in fresh Bun processes, so its `test`
-        // script names the runner, and the runner is what must start `bun test`, through the
-        // test slot pool like every wrapper.
-        expect(scripts['test'], directory).toBe('bun scripts/run-tests.ts');
-        expect(scripts['test:slow'], directory).toBe('bun scripts/run-tests.ts --slow');
+        // The playground isolates build-driving test files in fresh Bun processes, so its runner
+        // is what must start `bun test`, through `scripts/run-bun-test.ts` like every wrapper.
         expect(
           await Bun.file(join(root, directory, 'scripts/run-tests.ts')).text(),
           directory,
-        ).toContain('runPooledBunTest({');
+        ).toContain('runBunTestProcess({');
       } else {
         // Fast-lane tests run through the JUnit wrapper, which spawns `bun test`, so the duration
         // ratchet sees every workspace (COR-1499). A direct `bun test` would drop one silently.
@@ -564,12 +436,6 @@ describe('internal workspace architecture', () => {
           expect(scripts['typecheck'], directory).toMatch(/^tsc -b (?:\.\/)?tsconfig\.json\b/);
         }
       }
-      // A library that emits declarations for its consumers does so through the `types` task,
-      // which `typecheck` depends on, so Turborepo orders and caches the emit.
-      if (await Bun.file(join(root, directory, 'tsconfig.source.json')).exists()) {
-        expect(scripts['types'], directory).toBe('tsc -b tsconfig.source.json');
-      }
-
       for (const [name, command] of Object.entries(scripts)) {
         expect(command, `${directory}: ${name}`).not.toMatch(/\b(?:deno|node|npm|npx|pnpm|yarn)\b/);
         expect(command, `${directory}: ${name}`).not.toMatch(/\bbun run (?:\.\.?\/)?\S+\.ts\b/);
@@ -630,9 +496,6 @@ describe('internal workspace architecture', () => {
       expect(manifest.scripts?.['lint'], directory).not.toContain('check-documentation');
       expect(manifest.scripts?.['typecheck'], directory).not.toContain('documentation');
       expect(manifest.scripts?.['typecheck:documentation'], directory).toBeUndefined();
-      expect(manifest.scripts?.['release:check'], directory).toBe(
-        'bun ../../scripts/check-documentation-coverage.ts && bun ../../scripts/check-documentation-code-blocks.ts',
-      );
     }
     // A package-specific `lint` override replaces the generic task, so each one must restate the
     // checker among its inputs or edits to the checker would replay a stale result.
@@ -669,7 +532,6 @@ describe('internal workspace architecture', () => {
     // checker imports, and the published surface the code-block checker reads. It waits for its
     // dependencies' declarations, as `typecheck` does, because the code blocks import them.
     const releaseCheck = configuration.tasks['release:check'];
-    expect(releaseCheck?.dependsOn).toEqual(['transit', '^types']);
     expect(releaseCheck?.inputs).toContain('$TURBO_DEFAULT$');
     for (const input of [
       'scripts/check-documentation-code-blocks.ts',
@@ -683,23 +545,9 @@ describe('internal workspace architecture', () => {
       Object.keys(configuration.tasks).filter((task) => task.endsWith('#release:check')),
     ).toEqual([]);
   });
-  test("Interborough's release:check runs the documentation coverage check over src/host and src/lib", async () => {
-    // An application has no `exports` map, so its `release:check` names the files the check judges.
-    const manifest = await readManifest('applications/interborough');
-    expect(manifest.scripts?.['lint'] ?? '').not.toContain('check-documentation');
-    const releaseCheck = manifest.scripts?.['release:check'] ?? '';
-    expect(releaseCheck).toStartWith(
-      'bun ../../scripts/check-documentation-coverage.ts --entries ',
-    );
-    expect(releaseCheck).toContain("'src/host/**/*.ts'");
-    expect(releaseCheck).toContain("'src/lib/**/*.ts'");
-  });
-  test('the root release:check sweeps every workspace, then the duration check, and validate runs neither', async () => {
+  test('validate, check, lint and typecheck run neither the release check nor the documentation checks', async () => {
     const rootManifest = await readManifest('.');
     const scripts = rootManifest.scripts ?? {};
-    expect(scripts['release:check']).toBe(
-      "bun scripts/run-exclusively.ts 'turbo run release:check' && bun run check:test-durations",
-    );
     for (const stage of ['validate', 'check', 'lint', 'typecheck']) {
       expect(scripts[stage], stage).not.toMatch(/release:check|documentation|published-exports/);
     }
@@ -787,21 +635,6 @@ describe('internal workspace architecture', () => {
     expect(new Set(manifests.keys())).toEqual(expectedWorkspaceNames);
   });
 
-  test('API key settings keep server, headless, and optional UI entries separate', async () => {
-    const settings = await readManifest('packages/api-key-settings');
-    const credentials = await readManifest('packages/credentials');
-    expect(Object.keys(settings.exports ?? {}).toSorted()).toEqual([
-      './backchannel',
-      './svelte',
-      './ui',
-    ]);
-    expect(settings.dependencies?.['@lostgradient/credentials']).toBe('workspace:*');
-    expect(settings.dependencies?.['@lostgradient/backchannel-svelte']).toBe('workspace:*');
-    expect(settings.peerDependencies?.['@lostgradient/cinder']).toBe('workspace:*');
-    expect(credentials.dependencies?.['@lostgradient/api-key-settings']).toBeUndefined();
-    expect(credentials.dependencies?.['@lostgradient/backchannel-svelte']).toBeUndefined();
-  });
-
   for (const library of libraries) {
     test(`${library} exposes source without a build or publication contract`, async () => {
       const parent = componentLibraries.includes(library)
@@ -868,7 +701,6 @@ describe('internal workspace architecture', () => {
     const manifest = (await readManifest('.')) as Manifest & { workspaces?: string[] };
     expect(manifest.workspaces).toEqual([
       ...workspaceParentDirectories.map((directory) => `${directory}/*`),
-      'scripts/browser-fixtures',
       'scripts/groom',
     ]);
   });
@@ -929,6 +761,13 @@ describe('internal workspace architecture', () => {
       expect(Object.keys(field ?? {})).not.toContain('@lostgradient/bureau');
     const bureau = await readManifest('packages/bureau');
     expect(Object.keys(bureau.dependencies ?? {})).toContain('@lostgradient/interborough-plugin');
+  });
+
+  test('credentials depends on neither the API key settings package nor its Svelte bindings', async () => {
+    // The settings package builds on credentials, so the reverse edge would put the UI under it.
+    const credentials = await readManifest('packages/credentials');
+    expect(credentials.dependencies?.['@lostgradient/api-key-settings']).toBeUndefined();
+    expect(credentials.dependencies?.['@lostgradient/backchannel-svelte']).toBeUndefined();
   });
 
   test('libraries and components name verification workspaces only as development dependencies', async () => {

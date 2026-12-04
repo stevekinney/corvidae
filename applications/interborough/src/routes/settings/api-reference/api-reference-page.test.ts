@@ -8,12 +8,12 @@ import { HttpClient } from '@lostgradient/weft';
 import { cleanup, fireEvent, render, waitFor, within } from '@testing-library/svelte';
 import { afterEach, describe, expect, test } from 'bun:test';
 
-import { API_REFERENCE_COPY } from '../../../app/copy/api-reference.ts';
-import RouteOutletHarness from '../../../app/shell/route-outlet.test-harness.svelte';
-import { API_SCOPES } from '../../../lib/api-scopes.ts';
-import { STUB_A2A_DIRECTORY_URL, type BureauStub } from '../../../lib/bureau-stub.test-support.ts';
-import { AUTHORIZATION_SCOPES } from '../../../lib/scopes.svelte.ts';
-import { landAt } from '../../chat/pages.test-support.ts';
+import { API_REFERENCE_COPY } from '~/src/application/copy/api-reference.ts';
+import RouteOutletHarness from '~/src/application/shell/route-outlet.test-harness.svelte';
+import { API_SCOPES } from '~/src/lib/api-scopes.ts';
+import { STUB_A2A_DIRECTORY_URL, type BureauStub } from '~/src/lib/bureau-stub.test-support.ts';
+import { landAt } from '~/src/lib/route-component.test-support.ts';
+import { AUTHORIZATION_SCOPES } from '~/src/lib/scopes.svelte.ts';
 import { installSettingsBureau, servedSettings } from '../settings-fixtures.test-support.ts';
 import type { OpenApiDocumentLike } from './api-operations.ts';
 
@@ -167,7 +167,9 @@ describe('Settings › API reference', () => {
     expect(tabNamed(view, 'Operations').getAttribute('aria-selected')).toBe('true');
     expect(view.queryByRole('navigation', { name: 'API reference groups' })).toBeNull();
     // The one navigation of the page is the Settings section list.
-    expect(view.container.textContent).not.toContain('API keys');
+    const sections = view.getByRole('navigation', { name: 'Settings sections' });
+    expect(within(sections).getByRole('link', { name: 'API keys' })).not.toBeNull();
+    expect(within(tablist).queryByRole('tab', { name: 'API keys' })).toBeNull();
   });
 
   test('says where the API is under the heading, with a copy button for its address', async () => {

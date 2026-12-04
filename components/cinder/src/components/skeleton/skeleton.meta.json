@@ -1,12 +1,14 @@
 {
-  "$schema": "../../../../../internal/component-tooling/src/schemas/component-meta.schema.json",
+  "$schema": "../../../../../packages/component-tooling/src/schemas/component-meta.schema.json",
   "category": "feedback",
   "status": "stable",
-  "purpose": "Decorative placeholder that reserves layout space while real content loads, as a single block or a group of lines or a card, with optional delayed appearance and a \"Still loading\" status.",
+  "purpose": "Decorative placeholder for loading content. Reserves the shape of text, cards, and wide or stacked tables, with optional delayed appearance and a loading status.",
   "tags": ["feedback", "loading"],
   "useWhen": [
     "Reserving the rough shape of incoming content during an initial fetch to avoid layout shift.",
-    "Indicating progressive load of cards, rows, or media tiles where the final shape is known."
+    "Indicating progressive load of cards, table rows, or media tiles where the final shape is known.",
+    "Measuring a single bar from hidden, inert content supplied through holds.",
+    "Composing a custom group through children when the page controls the spacing. The group adds no gap."
   ],
   "avoidWhen": [
     {

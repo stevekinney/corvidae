@@ -9,12 +9,14 @@ import type { APIRequestContext, Page } from '@playwright/test';
 import { readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
-import { AGENT_EDITOR_COPY, AGENT_PAGE_COPY } from '../../src/app/copy/agents.ts';
-import { VIEW_COPY } from '../../src/app/copy/view-pages.ts';
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
+import { AGENT_EDITOR_COPY, AGENT_PAGE_COPY } from '~/src/application/copy/agents.ts';
+import { VIEW_COPY } from '~/src/application/copy/view-pages.ts';
+import { AGENT_EDITOR_TOOL_PICKER_COPY } from '~/src/routes/agent-editor/agent-editor-tool-picker-copy.ts';
 import {
   modelDisplayName,
   providerDisplayName,
-} from '../../src/routes/settings/models/format-model.ts';
+} from '~/src/routes/settings/models/format-model.ts';
 import {
   addTools,
   agentDirectory,
@@ -24,6 +26,7 @@ import {
   createAgentFile,
   faultCodeOf,
   listedStateOf,
+  newAgentModelField,
   openToolPicker,
   readAgent,
   readCatalog,
@@ -31,12 +34,12 @@ import {
   removeAgent,
   writeAgentFileAtomically,
 } from './agent-support.ts';
+import { assertedWidths } from './asserted-widths.ts';
 import { newThreadId, runToEnd } from './chat-support.ts';
-import { captureForDesignReview } from './design-review-capture.ts';
 import { E2E_FIRST_RUN_URL } from './e2e-constants.ts';
 import { expect, test } from './fixtures.ts';
 
-const WIDTHS = [375, 1280] as const;
+const WIDTHS = assertedWidths([375, 1280] as const);
 
 /** Identifiers this file's specs create, removed after each spec. */
 const created = new Set<string>();
@@ -98,13 +101,7 @@ test.describe('a new agent', () => {
     await makeAgent(request, 'e2e-child-agent-preserve', { children: ['demo:echo'] });
     await page.goto('/agents/e2e-child-agent-preserve/edit');
     await expect(editor(page)).toHaveAttribute('data-state', 'ready');
-    // The frame's `ready` is its probe; the capture is of the form the page builds after its own read.
     await expect(editor(page).locator('[data-editor="ready"]')).toBeVisible();
-    await captureForDesignReview(page, {
-      route: '/agents/:agent/edit',
-      state: 'ready',
-      source: '24-define-agents.spec.ts',
-    });
     await page.getByRole('button', { name: copy.saveAction }).click();
     await expect(page).toHaveURL(/\/agents\/e2e-child-agent-preserve$/);
 
@@ -121,7 +118,7 @@ test.describe('a new agent', () => {
       request,
       checkA11y,
     }) => {
-      await page.setViewportSize({ width, height: 900 });
+      await resizeAndSettle(page, { width, height: 900 });
       created.add('e2e-new-agent');
       await page.goto('/agents/new');
       await expect(editor(page)).toHaveAttribute('data-state', 'ready');
@@ -134,7 +131,7 @@ test.describe('a new agent', () => {
       const unavailable = catalog.models.filter((row) => row.availability === 'unavailable');
       expect(unavailable.length).toBeGreaterThan(0);
       expect(unkeyed.length).toBeGreaterThan(0);
-      const model = page.getByRole('combobox', { name: 'Model' });
+      const model = newAgentModelField(page);
       // The field holds the chosen model, and opening it as it stands lists every option.
       await model.click();
       const options = page.locator('.cinder-combobox__option-label');
@@ -156,15 +153,24 @@ test.describe('a new agent', () => {
       }
       await expect(options.first()).toHaveText('Claude Sonnet 5');
       await expect(page.locator('.cinder-_option-group__label').first()).toHaveText('Anthropic');
-      // The chosen model's abilities show under the field.
+      await page.getByRole('option', { name: /^Claude Sonnet 5/ }).click();
+      // The explicitly chosen model's abilities show under the field.
       await expect(page.getByTestId('agent-model-abilities')).toBeVisible();
-      await page.keyboard.press('Escape');
       // A new agent has no tool; the picker offers each tool the catalog lists, once. The count
       // sits beside the Tools title (row 41k).
       const toolsSection = page.getByRole('group', { name: /^Tools/ });
       await expect(toolsSection).toContainText(copy.newAgent.toolCount(0, catalog.tools.length));
       await expect(page.getByRole('checkbox')).toHaveCount(0);
       await openToolPicker(page);
+      const picker = page.getByRole('dialog', { name: AGENT_EDITOR_TOOL_PICKER_COPY.title });
+      await expect(
+        picker.getByRole('searchbox', { name: AGENT_EDITOR_TOOL_PICKER_COPY.searchLabel }),
+      ).toBeVisible();
+      await expect(picker).toContainText(
+        `${copy.newAgent.toolCount(0, catalog.tools.length)} tools chosen`,
+      );
+      await expect(picker.getByRole('button', { name: copy.cancelAction })).toBeVisible();
+      await expect(picker.getByRole('button', { name: copy.toolPicker.done })).toBeVisible();
       await expect(page.getByRole('checkbox')).toHaveCount(catalog.tools.length);
       await expect(
         page.getByRole('checkbox', { name: 'demo:lookup-order', exact: true }),
@@ -212,7 +218,7 @@ test.describe('a new agent', () => {
   test('shows every field, and a way to save, at 1280 by 812 without scrolling', async ({
     page,
   }) => {
-    await page.setViewportSize({ width: 1280, height: 812 });
+    await resizeAndSettle(page, { width: 1280, height: 812 });
     await page.goto('/agents/new');
     await expect(editor(page)).toHaveAttribute('data-state', 'ready');
     for (const field of [
@@ -244,7 +250,7 @@ test.describe('a new agent', () => {
       request,
       checkA11y,
     }) => {
-      await page.setViewportSize({ width, height: 900 });
+      await resizeAndSettle(page, { width, height: 900 });
       await page.goto('/agents/new');
       await expect(editor(page)).toHaveAttribute('data-state', 'ready');
       const catalog = await readCatalog(request);
@@ -287,26 +293,37 @@ test.describe('a new agent', () => {
     const catalog = await readCatalog(request);
     const asking = catalog.tools.filter((tool) => tool.defaultApproval === 'ask');
     const reading = catalog.tools.find((tool) => tool.defaultApproval === 'allow');
-    const bureauTools = catalog.tools.filter((tool) => tool.source === 'bureau');
+    const builtInTools = catalog.tools.filter(
+      (tool) => tool.source === 'bureau' || !tool.name.includes('__'),
+    );
+    const savedSourceTools = catalog.tools.filter(
+      (tool) => tool.source === 'host' && tool.name.includes('__'),
+    );
     expect(asking.length, 'a tool that asks first').toBeGreaterThan(0);
     expect(reading, 'a tool that runs without asking').toBeDefined();
-    expect(bureauTools.length, 'a tool Bureau adds').toBeGreaterThan(0);
+    expect(builtInTools.length, 'a built-in tool').toBeGreaterThan(0);
 
     await openToolPicker(page);
-    const picker = page.getByRole('dialog', { name: copy.toolPicker.title });
-    // Grouped by source: Bureau's tools sit together under their own heading.
-    await expect(picker.locator('fieldset[data-group="bureau"] [data-tool]')).toHaveCount(
-      bureauTools.length,
+    const picker = page.getByRole('dialog', { name: AGENT_EDITOR_TOOL_PICKER_COPY.title });
+    // Bureau's and the host's own tools form the Built in group. A named server stays separate.
+    await expect(picker.locator('fieldset[data-group="built-in"] [data-tool]')).toHaveCount(
+      builtInTools.length,
     );
+    for (const tool of savedSourceTools)
+      await expect(
+        picker.locator(`[data-group="saved:${tool.name.split('__')[0]}"]`),
+      ).toContainText(tool.name);
     // Every tool that asks first carries the marker, and no other tool does.
     await expect(picker.getByTestId('agent-tool-standing')).toHaveCount(asking.length);
 
     // Searching narrows the list to what matches, and says when nothing does.
-    const search = picker.getByRole('searchbox', { name: copy.toolPicker.searchLabel });
+    const search = picker.getByRole('searchbox', {
+      name: AGENT_EDITOR_TOOL_PICKER_COPY.searchLabel,
+    });
     await search.fill(reading?.name ?? '');
     await expect(picker.locator('fieldset [data-tool]')).toHaveCount(1);
     await expect(picker.getByTestId('agent-tool-matches')).toHaveText(
-      copy.toolPicker.resultCount(1),
+      `${copy.newAgent.toolCount(0, catalog.tools.length)} tools chosen`,
     );
     await search.fill('no tool is called this');
     await expect(
@@ -336,6 +353,8 @@ test.describe('a new agent', () => {
     await expect(toolsSection).toContainText(copy.newAgent.toolCount(1, catalog.tools.length));
     await page.getByRole('textbox', { name: /^Name/ }).fill('E2E Tool Picker');
     await page.getByRole('textbox', { name: /^Instructions/ }).fill('Use the one tool.');
+    await page.getByRole('combobox', { name: 'Model' }).click();
+    await page.getByRole('option', { name: /^Claude Sonnet 5/ }).click();
     await page.getByRole('button', { name: copy.createAction }).click();
     await expect(page).toHaveURL(/\/agents\/e2e-tool-picker$/);
     const saved = await readAgent(request, 'e2e-tool-picker');
@@ -366,6 +385,8 @@ test.describe('a new agent', () => {
     await makeAgent(request, 'e2e-taken');
     await page.goto('/agents/new');
     await page.getByRole('textbox', { name: /^Name/ }).fill('E2E Taken');
+    await page.getByRole('combobox', { name: 'Model' }).click();
+    await page.getByRole('option', { name: /^Claude Sonnet 5/ }).click();
     await page.getByRole('button', { name: copy.createAction, exact: true }).click();
 
     // The name set the identifier, so the name says it is taken (rows 42n, 14u).
@@ -401,7 +422,7 @@ test.describe('a new agent on a host with no model provider', () => {
       request,
       checkA11y,
     }) => {
-      await page.setViewportSize({ width, height: 900 });
+      await resizeAndSettle(page, { width, height: 900 });
       const catalog = await readCatalog(request);
       // No row is one an agent could run on: a provider with no key keeps its rows, `unavailable`.
       expect(catalog.models.filter((row) => row.availability !== 'unavailable')).toEqual([]);
@@ -451,7 +472,7 @@ test.describe('an agent that exists', () => {
       request,
       checkA11y,
     }) => {
-      await page.setViewportSize({ width, height: 900 });
+      await resizeAndSettle(page, { width, height: 900 });
       await makeAgent(request, 'e2e-edit');
       await page.goto('/agents/e2e-edit/edit');
       await expect(editor(page)).toHaveAttribute('data-state', 'ready');
@@ -531,10 +552,10 @@ test.describe('an agent that exists', () => {
     const afterOptIn = await readAgent(request, 'e2e-a2a');
     expect(afterOptIn.a2a).toBe(true);
     expect(afterOptIn.definition?.a2a).toBe(true);
-    // Its page offers a chat with it and carries no badge, and shows the file's own model and
-    // tools. Its versions are on the Settings tab, not in the header.
+    // Its page offers a chat with it and keeps its identifier in the header. A2A is an editor
+    // setting, not a badge or a fact on this page; versions stay on Settings.
     await expect(page.getByRole('link', { name: 'New chat' }).first()).toBeVisible();
-    await expect(page.getByTestId('agent-facts')).toContainText('Sonnet, Anthropic');
+    await expect(page.getByTestId('agent-header')).toContainText('e2e-a2a');
     await expect(page.getByTestId('agent-file-version')).toHaveCount(0);
 
     await page.goto('/agents/e2e-a2a/edit');
@@ -633,7 +654,7 @@ test.describe('the delete confirmation', () => {
       request,
       checkA11y,
     }) => {
-      await page.setViewportSize({ width, height: 900 });
+      await resizeAndSettle(page, { width, height: 900 });
       await makeAgent(request, 'e2e-dialog');
       await page.goto('/agents/e2e-dialog/edit');
       await page.getByRole('button', { name: copy.deleteAction }).click();
@@ -654,7 +675,7 @@ test.describe('a file that changed outside Interborough', () => {
       request,
       checkA11y,
     }) => {
-      await page.setViewportSize({ width, height: 900 });
+      await resizeAndSettle(page, { width, height: 900 });
       await makeAgent(request, 'e2e-stale');
       await page.goto('/agents/e2e-stale/edit');
       await page.getByRole('textbox', { name: /^Instructions/ }).fill('Typed in the browser.');
@@ -721,7 +742,7 @@ test.describe('a file that changed outside Interborough', () => {
       request,
       checkA11y,
     }) => {
-      await page.setViewportSize({ width, height: 900 });
+      await resizeAndSettle(page, { width, height: 900 });
       await makeAgent(request, 'e2e-gone');
       await page.goto('/agents/e2e-gone/edit');
       await expect(editor(page)).toHaveAttribute('data-state', 'ready');
@@ -783,7 +804,7 @@ test.describe('a file the Bureau cannot use', () => {
       request,
       checkA11y,
     }) => {
-      await page.setViewportSize({ width, height: 900 });
+      await resizeAndSettle(page, { width, height: 900 });
       const path = join(await agentDirectory(request), 'e2e-invalid.md');
       created.add('e2e-invalid');
       await writeAgentFileAtomically(
@@ -825,7 +846,7 @@ test.describe('the list of agents', () => {
       request,
       checkA11y,
     }) => {
-      await page.setViewportSize({ width, height: 900 });
+      await resizeAndSettle(page, { width, height: 900 });
       const path = join(await agentDirectory(request), 'e2e-invalid-listed.md');
       created.add('e2e-invalid-listed');
       await writeAgentFileAtomically(
@@ -903,7 +924,7 @@ test.describe('an agent that cannot be edited', () => {
       ['one defined in code', 'demo:assistant'],
     ] as const) {
       test(`is not found for ${label}, at ${width} pixels`, async ({ page, checkA11y }) => {
-        await page.setViewportSize({ width, height: 900 });
+        await resizeAndSettle(page, { width, height: 900 });
         await page.goto(`/agents/${id}/edit`);
         const notFound = VIEW_COPY['agent-editor'].notFound;
         await expect(editor(page)).toHaveAttribute('data-state', 'not-found');

@@ -28,13 +28,8 @@ export type TokenEditor = Component<TokenEditorProps>;
 const registered = new Map<string, TokenEditor>();
 
 /** Register an editor for a DTCG type; it replaces the generic field for those tokens. */
-export function registerTokenEditor(type: string, editor: TokenEditor): void {
+function registerTokenEditor(type: string, editor: TokenEditor): void {
   registered.set(type, editor);
-}
-
-/** True when a typed editor, not just the generic field, handles this DTCG type. */
-export function hasTypedEditor(type: string): boolean {
-  return registered.has(type);
 }
 
 export function editorForToken(row: CatalogueRow): TokenEditor {

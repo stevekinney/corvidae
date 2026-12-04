@@ -23,7 +23,7 @@ import {
   readPackageMeta,
 } from '@lostgradient/component-tooling/scripts/lib/component-meta.ts';
 
-export const COMPOUND_FAMILIES_MODULE = join(
+const COMPOUND_FAMILIES_MODULE = join(
   import.meta.dir,
   '..',
   'src',

@@ -8,7 +8,9 @@
 import type { Page } from '@playwright/test';
 
 import { MODEL_SWITCHER_MODELS } from '@lostgradient/plugin-demo';
-import { CHAT_COPY } from '../../src/app/copy/chat.ts';
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
+import { CHAT_COPY } from '~/src/application/copy/chat.ts';
+import { assertedViewports } from './asserted-widths.ts';
 import {
   conversation,
   expectWaiting,
@@ -22,10 +24,10 @@ import {
 import { E2E_BASE_URL } from './e2e-constants.ts';
 import { expect, test } from './fixtures.ts';
 
-const VIEWPORTS = [
+const VIEWPORTS = assertedViewports([
   { width: 375, height: 812 },
   { width: 1280, height: 800 },
-] as const;
+] as const);
 
 const [, HAIKU] = MODEL_SWITCHER_MODELS;
 const HAIKU_LABEL = 'Claude Haiku 4.5';
@@ -69,7 +71,7 @@ for (const viewport of VIEWPORTS) {
     request,
     checkA11y,
   }) => {
-    await page.setViewportSize(viewport);
+    await resizeAndSettle(page, viewport);
     const parentId = newThreadId('branch');
     await seedSession(request, parentId);
     await page.goto(`/chats/${parentId}`);

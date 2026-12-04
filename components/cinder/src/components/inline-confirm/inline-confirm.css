@@ -51,13 +51,14 @@
     flex-wrap: wrap;
     justify-content: flex-end;
     gap: var(--cinder-space-2);
-    /* On its own line the pair still ends at the trailing edge, the confirming action last. */
+    /* On its own line the pair still ends at the trailing edge: the quiet dismissing X, then the
+       confirming action last. */
     margin-inline-start: auto;
   }
 
   /* Confirmation words must remain readable inside a narrow in-flow strip. Button's default
    * label contract is single-line elsewhere; this local pair may reflow so a long destructive
-   * command never truncates or overlaps its Cancel target. */
+   * command never truncates or overlaps the dismissing X. */
   .cinder-inline-confirm__actions .cinder-button {
     max-inline-size: 100%;
     white-space: normal;
@@ -99,6 +100,15 @@
     white-space: normal;
     overflow-wrap: anywhere;
     text-align: center;
+  }
+  /* The other face's words, unseen, set the label's width so the button never changes size when it
+     is armed. Generated content is no part of the button's text or accessible name. */
+  .cinder-inline-confirm__two-press .cinder-button__label[data-cinder-reserve]::after {
+    content: attr(data-cinder-reserve);
+    display: block;
+    block-size: 0;
+    overflow: hidden;
+    visibility: hidden;
   }
   /* Armed (COR-2683): the button keeps its face (a destructive action is solid danger at rest) and
      gains a danger ring, drawn like a filled button's focus ring: a 2px page-coloured gap, then the

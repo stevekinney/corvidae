@@ -8,18 +8,18 @@ import { cleanup, render, waitFor } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { Window } from 'happy-dom';
 
-import { stubHostPaths } from '../../lib/bureau-stub.test-support.ts';
-import { createQueryClient } from '../../lib/query.ts';
-import { router } from '../../lib/router.svelte.ts';
+import { stubHostPaths } from '~/src/lib/bureau-stub.test-support.ts';
+import { createQueryClient } from '~/src/lib/query.ts';
+import { router } from '~/src/lib/router.svelte.ts';
 import {
   forbiddenVisibleText,
   PATH_ALLOWED_SELECTOR,
   visibleTextOutsideCopyControls,
-} from '../../lib/visible-text-rules.ts';
+} from '~/src/lib/visible-text-rules.ts';
+import { realClient, ScriptedFetch } from '~/src/lib/workers-route.test-support.ts';
 import { routeHappyPaths, worker } from './index-actions.test-support.ts';
 import WorkersRoute from './index.svelte';
 import WorkersRouteTestHarness from './workers-route-test-harness.test-harness.svelte';
-import { realClient, ScriptedFetch } from './workers-route-test-support.test-support.ts';
 
 const HOME = '/tmp/interborough-e2e-m21o32/home';
 

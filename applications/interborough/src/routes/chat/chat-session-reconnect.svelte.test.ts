@@ -1,9 +1,9 @@
 import { rejectionOf } from '@lostgradient/testing';
 import { waitUntil } from '@lostgradient/testing/wait-until';
 import { afterEach, expect, jest, spyOn, test } from 'bun:test';
-import { CHAT_COPY } from '../../app/copy/chat.ts';
-import type { Fetcher } from '../../lib/bureau-client.ts';
-import { settle } from '../../lib/fake-timers.test-support.ts';
+import { CHAT_COPY } from '~/src/application/copy/chat.ts';
+import type { Fetcher } from '~/src/lib/bureau-client.ts';
+import { settle } from '~/src/lib/fake-timers.test-support.ts';
 import { ChatSessionState } from './chat-session.svelte.ts';
 
 const sessions: ChatSessionState[] = [];
@@ -558,6 +558,24 @@ test('a manual reconnect starts the count over', async () => {
 
   await session.reconnect();
 
+  expect(session.reconnectAttempt).toBe(1);
+});
+
+test('Retry now pressed twice in a row is one read of the stream, not two (COR-2725)', async () => {
+  jest.useFakeTimers();
+  let reads = 0;
+  const session = open(async () => {
+    reads += 1;
+    throw new TypeError('offline');
+  });
+  await session.attach();
+  expect(reads).toBe(1);
+
+  const answers = await Promise.all([session.reconnect(), session.reconnect()]);
+
+  // The second press takes over from the first before it reads, so the Bureau is asked once.
+  expect(reads).toBe(2);
+  expect(answers).toEqual([false, false]);
   expect(session.reconnectAttempt).toBe(1);
 });
 

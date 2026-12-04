@@ -118,6 +118,7 @@ const CROSS_PRODUCER_NAMES: ReadonlySet<string> = new Set([
   'bureau.agents.models',
   'bureau.agents.references',
   'bureau.agents.try',
+  'bureau.agents.definitions.addreference',
   'bureau.agents.definitions.create',
   'bureau.agents.definitions.update',
   'bureau.agents.definitions.delete',
@@ -253,6 +254,10 @@ const SCHEMA_SAFE_OUTPUTS: Readonly<Record<string, string>> = {
     'The subscription response carries only its identifier and cursor; its separately inventoried event carries the private error (run event output schema).',
   'bureau.agents.definitions.duplicate':
     'The duplicate response contains the shared definition identifier and hash and the names of what the copy loses, not invocation state (agent definitions duplicate output schema).',
+  'bureau.agents.definitions.rename':
+    'The identifier-change receipt contains only source and target identifiers, source hash, and durable phase; it returns no agent definition, reference document, or run content (agent definitions rename output schema).',
+  'bureau.agents.definitions.renameimpact':
+    'The identifier-change preview contains only shared durable-reference identifiers, display labels, and fixed blocker metadata; it returns no agent definition, reference document, or run content (agent rename impact output schema).',
 };
 
 export const WORKSPACE_PROJECTION_CONFORMANCE = (() => {

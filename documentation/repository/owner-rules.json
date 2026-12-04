@@ -15,7 +15,7 @@
         "components/chat",
         "applications/playground",
         "applications/interborough",
-        "scripts/browser-fixtures/src"
+        "testing/browser-fixtures/src"
       ]
     },
     {
@@ -55,15 +55,27 @@
     },
     {
       "id": "one-empty-state-layout",
-      "rule": "Every empty state is Cinder's EmptyState in its one layout: no hand-rolled empty-state markup and no layout, size or align variant.",
-      "date": "2026-11-19",
-      "source": "Owner review of the live app, 2026-11-19, six different empty-state patterns (chef-sdlc-architecture-review-2026-11-19-corrections.md, sections 1 and 2)",
+      "rule": "Every empty state is Cinder's EmptyState. One inside content sits on the content's leading edge; only placement=\"page\", normally for a whole route or a dialog, centres. The approved filtered Goals and Health Storage states also use page placement to centre their message and recovery action. There is no layout, size or align variant.",
+      "date": "2026-11-25",
+      "source": "Owner decision 2026-11-25, Temporal UI empty-state review: start in content, centred on a full page",
       "guard": {
         "script": "applications/interborough/scripts/check-empty-state-layout.ts",
         "test": "applications/interborough/scripts/check-empty-state-layout.test.ts",
         "allowlist": "applications/interborough/scripts/empty-state-layout-allowlist.json"
       },
       "scans": ["applications/interborough/src"]
+    },
+    {
+      "id": "group-labels-carry-no-fill",
+      "rule": "A Cinder group label lets the surface show through. A sticky group label can match its scroll container's plain surface.",
+      "date": "2026-11-25",
+      "source": "Owner review of the Checks page at 375px (COR-2719)",
+      "guard": {
+        "script": "scripts/check-group-label-fill.ts",
+        "test": "scripts/check-group-label-fill.test.ts",
+        "allowlist": "scripts/group-label-fill-allowlist.json"
+      },
+      "scans": ["components/cinder/src"]
     },
     {
       "id": "spacing-from-the-scale",
@@ -98,6 +110,22 @@
         "script": "scripts/check-destructive-danger-variant.ts",
         "test": "scripts/check-destructive-danger-variant.test.ts",
         "allowlist": "scripts/destructive-danger-variant-allowlist.json"
+      },
+      "scans": [
+        "applications/interborough/src",
+        "components/chat/src",
+        "applications/playground/src"
+      ]
+    },
+    {
+      "id": "action-rows-hold-only-actions",
+      "rule": "An action row holds only actions. A descriptive Badge or caption Text belongs with the field it describes.",
+      "date": "2026-11-26",
+      "source": "Temporal UI Owner Rules, Menus and controls, and Exemplar Action Row Holds Field Metadata",
+      "guard": {
+        "script": "scripts/check-action-row-metadata.ts",
+        "test": "scripts/check-action-row-metadata.test.ts",
+        "allowlist": "scripts/action-row-metadata-allowlist.json"
       },
       "scans": [
         "applications/interborough/src",

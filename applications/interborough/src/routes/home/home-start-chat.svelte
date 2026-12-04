@@ -9,7 +9,7 @@
    * agent alone.
    *
    * While the server does not answer, what was typed stays, and the shell holds Send as it holds
-   * every submit button (`app/shell/changing-actions.ts`): `aria-disabled`, still focusable, with
+   * every submit button (`application/shell/changing-actions.ts`): `aria-disabled`, still focusable, with
    * the shell's reason as its title, so a keyboard user reaches the reason. The agent can still be
    * chosen, which changes nothing. When the agents cannot be read the card says so, with a Try
    * again.
@@ -18,14 +18,14 @@
   import { Button, EmptyState, Select, Textarea } from '@lostgradient/cinder';
   import { Send } from '@lucide/svelte';
 
-  import { CHAT_COPY } from '../../app/copy/chat.ts';
-  import { HOME_COPY } from '../../app/copy/home.ts';
-  import { CHAT_READINESS_PATHS, chatReadiness } from '../../app/first-run.ts';
-  import { getConnection } from '../../app/connection.svelte.ts';
-  import { agentLabel } from '../../lib/agent-label.ts';
-  import { router } from '../../lib/router.svelte.ts';
-  import { composerStatusOf } from '../chat/composer-state.ts';
-  import { handOffFirstMessage } from '../chat/new-chat-handoff.ts';
+  import { CHAT_COPY } from '~/src/application/copy/chat.ts';
+  import { HOME_COPY } from '~/src/application/copy/home.ts';
+  import { CHAT_READINESS_PATHS, chatReadiness } from '~/src/application/first-run.ts';
+  import { getConnection } from '~/src/application/connection.svelte.ts';
+  import { agentLabel } from '~/src/lib/agent-label.ts';
+  import { router } from '~/src/lib/router.svelte.ts';
+  import { composerStatusOf } from '~/src/routes/chat/composer-state.ts';
+  import { handOffFirstMessage } from '~/src/routes/chat/new-chat-handoff.ts';
   import HomeCard from './home-card.svelte';
   import HomeCardError from './home-card-error.svelte';
   import { useAgentList, useHostProviders } from './home-queries.svelte.ts';
@@ -115,16 +115,7 @@
         data-testid="home-start-chat-not-ready"
       >
         {#snippet action()}
-          <Button
-            href={router.href(CHAT_READINESS_PATHS[missing])}
-            variant="primary"
-            size="sm"
-            onclick={(event: MouseEvent) => {
-              if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-              event.preventDefault();
-              router.navigate(CHAT_READINESS_PATHS[missing]);
-            }}
-          >
+          <Button href={router.href(CHAT_READINESS_PATHS[missing])} variant="primary" size="sm">
             {CHAT_COPY.readiness[missing].action}
           </Button>
         {/snippet}

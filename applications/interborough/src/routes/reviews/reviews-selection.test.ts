@@ -4,21 +4,22 @@
  * takes focus into the open review without deciding it, the segments carry the counts, and the
  * states keep the header. The Bureau answers from a table (`bureau-world.test-support.ts`).
  */
+import { stubPrototypeMethod } from '@lostgradient/testing';
 import { HttpClient } from '@lostgradient/weft';
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/svelte';
 import { afterAll, afterEach, beforeEach, describe, expect, setSystemTime, test } from 'bun:test';
 import { Window } from 'happy-dom';
 
-import { REVIEWS_COPY } from '../../app/copy/reviews.ts';
-import { humanWaitFixture, toolApprovalFixture } from '../../lib/bureau-fixtures.test-support.ts';
+import { REVIEWS_COPY } from '~/src/application/copy/reviews.ts';
+import { humanWaitFixture, toolApprovalFixture } from '~/src/lib/bureau-fixtures.test-support.ts';
 import {
   emptyBureauWorld,
   installBureauWorld,
   type BureauWorld,
   type BureauWorldStub,
-} from '../../lib/bureau-world.test-support.ts';
-import { router } from '../../lib/router.svelte.ts';
-import { AUTHORIZATION_SCOPES } from '../../lib/scopes.svelte.ts';
+} from '~/src/lib/bureau-world.test-support.ts';
+import { router } from '~/src/lib/router.svelte.ts';
+import { AUTHORIZATION_SCOPES } from '~/src/lib/scopes.svelte.ts';
 import Harness from './reviews-shell.test-harness.svelte';
 
 // Every fixture is timed relative to now, so the clock is pinned to noon UTC before any fixture is
@@ -48,12 +49,13 @@ afterEach(() => {
 
 /** ListDetail measures its own width, and happy-dom has no layout, so the page is given one. */
 function measuredAt(width: number): void {
-  const measure = HTMLElement.prototype.getBoundingClientRect;
-  HTMLElement.prototype.getBoundingClientRect = () =>
-    ({ width, height: 800, x: 0, y: 0, top: 0, left: 0, right: width, bottom: 800 }) as DOMRect;
-  restoreMeasure = () => {
-    HTMLElement.prototype.getBoundingClientRect = measure;
-  };
+  restoreMeasure?.();
+  restoreMeasure = stubPrototypeMethod(
+    HTMLElement.prototype,
+    'getBoundingClientRect',
+    () =>
+      ({ width, height: 800, x: 0, y: 0, top: 0, left: 0, right: width, bottom: 800 }) as DOMRect,
+  );
 }
 
 function open(world: Partial<BureauWorld> = {}, address = '/reviews') {
@@ -93,6 +95,30 @@ function focusedRowKey(): string | null {
 }
 
 describe('arriving at the inbox', () => {
+  test('uses the shared two-line status row for waiting and completed reviews', async () => {
+    measuredAt(1200);
+    const decided = toolApprovalFixture({
+      id: 'approval:done-row:call-1',
+      status: 'approved',
+      resolution: { decision: 'approve', decidedBy: 'tester', decidedAt: Date.now() - 60_000 },
+    });
+    const waiting = open({ reviews: [APPROVAL] });
+    await waitFor(() => expect(rows(waiting.container)).toHaveLength(1));
+    const waitingRow = rows(waiting.container)[0]!;
+    expect(waitingRow.closest('.cinder-selectable-row--status-layout')).not.toBeNull();
+    expect(waitingRow.textContent).toContain('Waiting on you');
+    expect(waitingRow.querySelector('.cinder-selectable-row__time')?.textContent).toContain('min');
+    cleanup();
+    stub?.restore();
+
+    const done = open({ reviews: [decided] }, '/reviews?tab=done');
+    await waitFor(() => expect(rows(done.container)).toHaveLength(1));
+    const doneRow = rows(done.container)[0]!;
+    expect(doneRow.closest('.cinder-selectable-row--status-layout')).not.toBeNull();
+    expect(doneRow.textContent).toContain('Approved');
+    expect(doneRow.querySelector('.cinder-selectable-row__time time')).not.toBeNull();
+  });
+
   test('opens the oldest waiting review beside the list and writes it to the address', async () => {
     measuredAt(1200);
     const { container, findByRole } = open({ reviews: [QUESTION, APPROVAL] });

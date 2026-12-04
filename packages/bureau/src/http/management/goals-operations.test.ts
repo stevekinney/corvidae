@@ -205,7 +205,7 @@ describe('each goal operation, as the owner', () => {
     expect((listed.result!['goals'] as Array<Record<string, unknown>>)[0]).toMatchObject(named);
   });
 
-  it('returns the prompt and validator to the owner of a goal and to no one else (COR-2425)', async () => {
+  it('keeps goal prompts and attempt feedback private while authorized readers see the validator (COR-2425)', async () => {
     const opened = await serve();
     const gAlice = idOf(await createdBy(opened, 'alice-key', 'alice-goal'));
 
@@ -226,6 +226,7 @@ describe('each goal operation, as the owner', () => {
       expect(JSON.stringify(read), key).not.toContain(SECRET_PROMPT);
       for (const attempt of read.result!['attempts'] as Array<Record<string, unknown>>) {
         expect(attempt, key).not.toHaveProperty('feedback');
+        expect(attempt, key).not.toHaveProperty('reason');
       }
     }
     // A principal with no claim on the goal reads nothing at all.
@@ -633,6 +634,18 @@ describe('a validator configuration (COR-2117)', () => {
       validator: { name: 'contains-phrase', version: '1' },
       validatorConfiguration: { phrase: 'staging fix' },
     });
+    const reader = await rpc(
+      opened.handler,
+      'bureau.goals.get',
+      { goalRunId: idOf(accepted) },
+      'goals-reader-key',
+    );
+    expect(reader.result).toMatchObject({
+      validator: { name: 'contains-phrase', version: '1' },
+      validatorConfiguration: { phrase: 'staging fix' },
+    });
+    expect(reader.result).not.toHaveProperty('prompt');
+
     const plain = await create({ name: 'check', version: '1' }, 'plain');
     expect(plain.result?.['goal']).toMatchObject({ validatorConfiguration: null });
     const listed = await rpc(opened.handler, 'bureau.goals.list', {}, 'alice-key');

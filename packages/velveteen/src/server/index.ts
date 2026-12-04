@@ -11,6 +11,7 @@ import type {
 } from "../data/contract.ts";
 import { dataMediaType } from "../data/contract.ts";
 import { runUniversalLoads, resolveBranch } from "../data/loads.ts";
+import { registryNode } from "../data/registry-node.ts";
 import {
   createErrorPayload,
   error as httpError,
@@ -41,6 +42,7 @@ export type {
   RequestEvent,
   ServerHooks,
   ServerLoadEvent,
+  FetchArrival,
   FetchHandler,
   FetchService,
   FetchServiceGroup,
@@ -48,6 +50,9 @@ export type {
 export type { RequestTraceSpan } from "./tracing.ts";
 export { getRequestEvent } from "./context.ts";
 export { error, redirect } from "../data/errors.ts";
+export { fail } from "../actions/server.ts";
+export type { ActionFailure } from "../actions/server.ts";
+export type { ActionData } from "../data/contract.ts";
 
 type ServerHandle = NonNullable<ServerHooks["handle"]>;
 const adoptMounts = Symbol("adopt mounts");
@@ -82,6 +87,7 @@ export function sequence(...handlers: ServerHandle[]): ServerHandle {
       current: RequestEvent,
     ): Promise<Response> => {
       const handle = handlers[index];
+      if (handle === undefined) throw new RangeError("Unknown handler");
       return requestContext.run(current, () =>
         handle({
           event: current,
@@ -175,7 +181,7 @@ async function createGeneration(
     const contentType = request.headers
       .get("content-type")
       ?.split(";")[0]
-      .trim()
+      ?.trim()
       .toLowerCase();
     const machineForm =
       request.method === "POST" &&
@@ -245,6 +251,17 @@ async function createGeneration(
     const reroutedEvents = new WeakSet<RequestEvent>();
     let page: ResolvedPage | undefined;
     const isData = dataRequest(request);
+    // Without a `handleError` hook this is the only trace an unexpected failure leaves.
+    const logUnhandled = (cause: unknown) => {
+      if (cause !== controller.signal.reason && !getControl(cause))
+        console.error("Unhandled server error", cause);
+    };
+    const deferredError = hooks?.handleError
+      ? undefined
+      : (cause: unknown) => {
+          logUnhandled(cause);
+          return { message: "Internal Error" };
+        };
     const publicError = async (
       cause: unknown,
       event: RequestEvent,
@@ -252,6 +269,7 @@ async function createGeneration(
       const control = getControl(cause);
       if (control?.kind === "error")
         return { status: control.status, error: control.error };
+      if (!hooks?.handleError) logUnhandled(cause);
       try {
         const reported = await hooks?.handleError?.({
           event,
@@ -263,7 +281,13 @@ async function createGeneration(
           status: 500,
           error: reported ?? { message: "Internal Error" },
         };
-      } catch {
+      } catch (hookFailure) {
+        console.error(
+          "handleError failed",
+          hookFailure,
+          "while handling",
+          cause,
+        );
         return { status: 500, error: { message: "Internal Error" } };
       }
     };
@@ -272,6 +296,7 @@ async function createGeneration(
         return dataResponse(payload, {
           signal: controller.signal,
           transport: registry.transport,
+          onError: deferredError,
         });
       if (!htmlRequest(request))
         return new Response("Not Acceptable", { status: 406 });
@@ -305,6 +330,7 @@ async function createGeneration(
         registryUrl: generation.manifest.client.url,
         transport: registry.transport,
         signal: controller.signal,
+        onError: deferredError,
       });
     };
     const failed = async (
@@ -452,7 +478,7 @@ async function createGeneration(
             !["GET", "HEAD"].includes(request.method) ||
             (!isData && !htmlRequest(request)))
         ) {
-          const module = await registry.nodes[route.node].endpoint!();
+          const module = await registryNode(registry, route.node).endpoint!();
           const methods = Object.keys(module).filter((name) =>
             /^(GET|HEAD|POST|PUT|PATCH|DELETE|OPTIONS)$/.test(name),
           );
@@ -495,7 +521,10 @@ async function createGeneration(
           const action = async () => {
             if (hasRemoteForm)
               return runRemoteForm(options.remoteForms ?? {}, event);
-            const module = await registry.nodes[route.leaf!].pageServer?.();
+            const module = await registryNode(
+              registry,
+              route.leaf!,
+            ).pageServer?.();
             return runAction(module?.actions, event);
           };
           const result = await (trace ? trace.action(event, action) : action());

@@ -74,7 +74,7 @@ function assertNoGeneratedMarkers(text: string, field: string, cssProperty: stri
  * Every `DOC_SECTIONS` cssProperty must resolve to a real corpus token, must
  * not be listed twice, and every registry token must appear in EXACTLY one
  * section -- the same "documents exactly the tokens declared" completeness
- * guarantee `tokens-doc-drift.test.ts` enforced against `tokens-base.css`
+ * guarantee `tokens-doc-drift.slow.test.ts` enforced against `tokens-base.css`
  * before this stage, now enforced at generate time against the registry.
  */
 export function validateDocSections(registry: TokenRegistry): void {
@@ -156,13 +156,13 @@ function toCodeSpan(content: string): string {
  * `foo\\|bar`: GFM's left-to-right backslash pairing reads the two leading
  * backslashes as one escaped backslash, leaving the `|` unescaped after all --
  * a malformed row (see this file's git history for the CIN-470 fix, and
- * `tokens-doc-drift.test.ts`'s `extractDocTokens`, which decodes the inverse
+ * `tokens-doc-drift.slow.test.ts`'s `extractDocTokens`, which decodes the inverse
  * of exactly this).
  *
  * Naively conditioning on "escape only when the existing run is already odd"
  * is not the fix: `foo|bar` (0 backslashes) and `foo\|bar` (1 backslash) would
  * both then encode to the identical cell text `foo\|bar`, which no decoder can
- * un-collapse back to two different originals -- and `tokens-doc-drift.test.ts`
+ * un-collapse back to two different originals -- and `tokens-doc-drift.slow.test.ts`
  * must decode ANY corpus value back to itself, not just the ones the corpus
  * happens to contain today. So the run of backslashes immediately preceding
  * each `|` is DOUBLED first (protecting every backslash that was already

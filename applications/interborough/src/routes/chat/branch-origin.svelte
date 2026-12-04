@@ -8,12 +8,12 @@
    */
   import { createQuery } from '@tanstack/svelte-query';
 
-  import { CHAT_COPY } from '../../app/copy/chat.ts';
-  import { getContext } from '../../lib/bureau-client.ts';
-  import { classifyFault } from '../../lib/faults.ts';
-  import { chatSessionPath } from '../../lib/identifier-paths.ts';
-  import { queryKeys } from '../../lib/query.ts';
-  import { router } from '../../lib/router.svelte.ts';
+  import { CHAT_COPY } from '~/src/application/copy/chat.ts';
+  import { getContext } from '~/src/lib/bureau-client.ts';
+  import { classifyFault } from '~/src/lib/faults.ts';
+  import { chatSessionPath } from '~/src/lib/identifier-paths.ts';
+  import { queryKeys } from '~/src/lib/query.ts';
+  import { router } from '~/src/lib/router.svelte.ts';
 
   interface BranchOriginProps {
     /** The session this one was branched from. */
@@ -32,14 +32,6 @@
   );
   const deleted = $derived(parent.isError && classifyFault(parent.error)?.kind === 'not-found');
   const path = $derived(chatSessionPath(parentId));
-
-  function open(event: MouseEvent): void {
-    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) {
-      return;
-    }
-    event.preventDefault();
-    router.navigate(path);
-  }
 </script>
 
 <span class="weft-chat-header__origin">
@@ -47,7 +39,7 @@
   {#if deleted}
     {CHAT_COPY.branch.parentDeleted}
   {:else}
-    <a class="weft-chat-header__origin-link" href={router.href(path)} onclick={open}
+    <a class="weft-chat-header__origin-link" href={router.href(path)}
       >{parent.data?.title ?? CHAT_COPY.untitled}</a
     >
   {/if}

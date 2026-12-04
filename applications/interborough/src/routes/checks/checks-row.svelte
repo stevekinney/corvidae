@@ -1,18 +1,16 @@
 <script lang="ts">
   /**
-   * One result on `/checks`, as the status-first two-line row every list shares (Cinder's
-   * `StackedListItem`): the outcome's status word leads in its fixed column, then the check in words
-   * (two lines at most, the whole name as its tooltip) and the time it was decided on line one, and
-   * line two says what kind of result it is, which agent it judged, a scorer's score and the check's
-   * version (`checkLineTwo`). The whole row is one link, to the goal when it has one and to the run
-   * otherwise; the list around it follows the link in place (`followLinks`). The outcome is said once,
-   * by the `StatusDot` alone; no badge, tint or second word repeats it, and no raw id is shown.
+   * One result on `/checks`, using Cinder's `StackedListItem`. The title and trailing time share the first
+   * line. The status leads in a fixed column on desktop and starts the metadata line on phones.
+   * The metadata says what kind of result it is, which agent it judged, a scorer's score and the
+   * check's version (`checkLineTwo`). The whole row is one link, to the goal when it has one and
+   * otherwise to the run. `StatusDot` shows the outcome once.
    */
   import { StackedListItem, StatusDot } from '@lostgradient/cinder';
 
-  import type { CheckRow } from '../../lib/bureau-checks.ts';
-  import { clockTime } from '../../lib/format/clock.ts';
-  import { router } from '../../lib/router.svelte.ts';
+  import type { CheckRow } from '~/src/lib/bureau-checks.ts';
+  import { clockTime } from '~/src/lib/format/clock.ts';
+  import { router } from '~/src/lib/router.svelte.ts';
   import { checkLineTwo, checkPath, checkTitle, checkWord } from './checks-rows.ts';
 
   interface Props {
@@ -38,11 +36,26 @@
   href={router.href(checkPath(row))}
   tooltip={name}
   metaTooltip={lineTwo}
+  wrapMeta
 >
   {#snippet status()}<StatusDot {word} />{/snippet}
-  {#snippet title()}{name}{/snippet}
+  {#snippet title()}
+    <span class="ib-checks-row__name">{name}</span>
+  {/snippet}
   {#snippet time()}
-    <time datetime={row.timestamp}>{clockTime(at, zone)}</time>
+    <time class="ib-checks-row__time" datetime={row.timestamp}>{clockTime(at, zone)}</time>
   {/snippet}
   {#snippet meta()}{lineTwo}{/snippet}
 </StackedListItem>
+
+<style>
+  .ib-checks-row__name {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    min-inline-size: 0;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+  }
+</style>

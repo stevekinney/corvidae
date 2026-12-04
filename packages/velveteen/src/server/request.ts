@@ -21,9 +21,9 @@ export function createEvent(
     cookie: ServerCookie;
     path: string;
     secure: boolean;
-    domain?: string;
-    expires?: Date;
-    expiresAt?: number;
+    domain?: string | undefined;
+    expires?: Date | undefined;
+    expiresAt?: number | undefined;
   };
   const cookieScopes = new Map<string, CookieScope>();
   const headers = new Headers();
@@ -238,7 +238,7 @@ export function createEvent(
               {
                 method,
                 headers: redirectedHeaders,
-                body,
+                ...(body === undefined ? {} : { body }),
                 credentials: target.credentials,
                 redirect: target.redirect,
                 signal: target.signal,

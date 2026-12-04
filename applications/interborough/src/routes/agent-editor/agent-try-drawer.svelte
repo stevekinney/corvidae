@@ -40,13 +40,14 @@
     type ConversationHistory,
   } from '@lostgradient/chat';
 
-  import { AGENT_EDITOR_COPY } from '../../app/copy/agents.ts';
-  import { CHAT_COPY } from '../../app/copy/chat.ts';
-  import { getConnection } from '../../app/connection.svelte.ts';
-  import { router } from '../../lib/router.svelte.ts';
-  import { approvalQuestion, declaredSummary } from '../../lib/tool-text.ts';
-  import { composerStatusOf } from '../chat/composer-state.ts';
-  import { toolDisplayName } from '../chat/tool-activity.ts';
+  import { AGENT_EDITOR_COPY } from '~/src/application/copy/agents.ts';
+  import { CHAT_COPY } from '~/src/application/copy/chat.ts';
+  import { getConnection } from '~/src/application/connection.svelte.ts';
+  import { chatCodeHighlighter } from '~/src/lib/code-highlighter.ts';
+  import { router } from '~/src/lib/router.svelte.ts';
+  import { approvalQuestion, declaredSummary } from '~/src/lib/tool-text.ts';
+  import { composerStatusOf } from '~/src/routes/chat/composer-state.ts';
+  import { toolDisplayName } from '~/src/routes/chat/tool-activity.ts';
   import type { AgentEditorState } from './agent-editor-state.svelte.ts';
   import { AgentTrySession, type TryPlacement } from './agent-try-session.svelte.ts';
 
@@ -242,9 +243,11 @@
       <div class="weft-agent-try__chat" role="region" aria-label={copy.chatLabel}>
         <Chat
           id={`try-${chat.sessionId}`}
+          codeHighlighter={chatCodeHighlighter}
           conversation={answered(chat.conversation)}
           adapter={describedBy(chat.chatAdapter)}
           streaming={chat.streaming}
+          onStopParkedApproval={() => trial.stopParkedRun(chat)}
           surfaceMode="transparent"
           variant="transcript"
           composerCompact
@@ -354,6 +357,7 @@
       <div class="weft-agent-try__chat">
         <Chat
           id="agent-try-idle"
+          codeHighlighter={chatCodeHighlighter}
           conversation={idleConversation}
           adapter={idleAdapter}
           surfaceMode="transparent"

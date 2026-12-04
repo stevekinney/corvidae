@@ -1,0 +1,29 @@
+{
+  "issue": "COR-2709",
+  "branch": "chef/cor-2709-storage-release",
+  "checkedAt": "31dec3d30a5735e669cefdb073589b8608bc3860",
+  "briefVersion": "4ff210495a37",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "libraryManifests, releaseEntries, workflow package choices and storage-version input present (9 inputs); correction 1 fixed the published-roots test and the registry smoke for credentials"
+    },
+    {
+      "id": "AC2",
+      "status": "not-met",
+      "evidence": "post-merge step: the coordinator runs the publish:false workflow from merged main after merge; tarballs were packed and verified in Node and Bun consumers locally by the first worker"
+    },
+    {
+      "id": "AC3",
+      "status": "not-met",
+      "evidence": "post-merge step: the coordinator does the registry publication after merge; the workflow can publish all four with trusted publishing"
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "scripts/published-exports.json holds each exports map (storage: . and ./sql only); workspace-layout.md gives the release order"
+    }
+  ]
+}

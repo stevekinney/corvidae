@@ -32,6 +32,17 @@
       background-color var(--cinder-duration-fast) var(--cinder-ease-standard);
   }
 
+  /* A row divider separates stacked rows. Tabs a NavigationBar sets side by side, in its top row or
+   * its bottom bar, draw none: there it reads as a short underline beneath every tab but the last.
+   * The bar is part of both selectors because `horizontal` is also the default variant of an item
+   * that a side navigation stacks. */
+  .cinder-navigation-bar
+    .cinder-navigation-item[data-variant='horizontal'][data-cinder-row-divider]::after,
+  .cinder-navigation-bar[data-cinder-placement='bottom']
+    .cinder-navigation-item[data-cinder-row-divider]::after {
+    content: none;
+  }
+
   /* ----------------------------------------
  * Hover — only when interactive (not disabled)
  * ---------------------------------------- */

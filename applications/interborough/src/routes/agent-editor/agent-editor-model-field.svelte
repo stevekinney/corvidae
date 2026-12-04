@@ -14,9 +14,13 @@
    */
   import { Button, Callout, Combobox, type ComboboxOption } from '@lostgradient/cinder';
 
-  import { AGENT_EDITOR_COPY } from '../../app/copy/agents.ts';
-  import { router } from '../../lib/router.svelte.ts';
-  import { modelDisplayName, providerDisplayName } from '../settings/models/format-model.ts';
+  import { AGENT_EDITOR_COPY } from '~/src/application/copy/agents.ts';
+  import { router } from '~/src/lib/router.svelte.ts';
+  import {
+    modelDisplayName,
+    modelVendorName,
+    providerDisplayName,
+  } from '~/src/routes/settings/models/format-model.ts';
   import { abilitiesOf, abilitiesSentence, type ModelChoice } from './agent-editor-models.ts';
   import type { AgentEditorState } from './agent-editor-state.svelte.ts';
 
@@ -41,23 +45,42 @@
   /** The prefix of the value that stands for a provider with no key, which is never a model. */
   const UNCONNECTED = 'unconnected:';
 
-  function abilityLine(choice: ModelChoice): string {
+  /** The compact capability caption used by the agent editor's model picker. */
+  function contextCaption(context: string): string {
+    return `${context} context`;
+  }
+
+  function abilityLine(choice: ModelChoice, compact = false): string {
     if (choice.row === undefined) return '';
     const abilities = abilitiesOf(choice.row);
+    const included = compact
+      ? abilities.has.filter((ability) => ability === 'tools' || ability === 'images')
+      : abilities.has;
+    const labels = included.map((ability) => copy.abilities[ability]);
     return abilitiesSentence([
-      copy.context(abilities.context),
-      ...abilities.has.map((ability) => copy.abilities[ability]),
+      ...(choice.row.modelClass === undefined ? [] : [choice.row.modelClass]),
+      ...(labels.length === 0 ? [copy.textOnly] : labels),
+      contextCaption(abilities.context),
     ]);
   }
 
   function optionOf(choice: ModelChoice, group: string): ComboboxOption {
     const description =
       choice.unavailable === undefined ? abilityLine(choice) : copy.reasons[choice.unavailable];
+    const vendor = modelVendorName(choice.model);
     return {
       value: choice.value,
       label: modelDisplayName(choice.model),
+      ...(choice.unavailable === undefined
+        ? { triggerLabel: `${modelDisplayName(choice.model)}, ${group}` }
+        : {}),
+      ...(vendor === undefined ? {} : { suffix: vendor }),
       group,
       ...(description === '' ? {} : { description }),
+      ...(choice.row === undefined
+        ? {}
+        : { meta: copy.maxOutput(abilitiesOf(choice.row).maxOutput) }),
+      ...(choice.unavailable === undefined ? { triggerDescription: '' } : {}),
       ...(choice.unavailable === undefined ? {} : { disabled: true }),
     };
   }
@@ -72,6 +95,7 @@
     if (text === '' || query === selectedLabel) return true;
     return (
       option.label.toLowerCase().includes(text) ||
+      (option.suffix?.toLowerCase().includes(text) ?? false) ||
       (option.description?.toLowerCase().includes(text) ?? false)
     );
   }
@@ -104,16 +128,7 @@
   );
 
   const chosen = $derived(editor.chosenModel);
-  const abilities = $derived(chosen?.row === undefined ? undefined : abilitiesOf(chosen.row));
-
-  /** Follows the link in the app's router, unless the click asks for a new tab. */
-  function openSettings(event: MouseEvent): void {
-    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) {
-      return;
-    }
-    event.preventDefault();
-    router.navigate(SETTINGS_MODELS_PATH);
-  }
+  const selectedAbilities = $derived(chosen === undefined ? '' : abilityLine(chosen, true));
 </script>
 
 <div class="weft-agent-model">
@@ -123,6 +138,9 @@
     description={AGENT_EDITOR_COPY.modelDescription}
     placeholder={loadFailed ? newCopy.modelsFailed.placeholder : AGENT_EDITOR_COPY.modelPlaceholder}
     required
+    presentation="picker"
+    searchPlaceholder={copy.searchPlaceholder}
+    matchCountVisible
     {error}
     {options}
     filter={filterOption}
@@ -147,33 +165,26 @@
     </Callout>
   {/if}
 
-  {#if abilities !== undefined}
-    <!-- One muted line: what the model can do, then its window, each word plain (row 41h). -->
+  {#if selectedAbilities !== ''}
     <div
       class="weft-agent-model__abilities"
       role="group"
       aria-label={copy.abilitiesLabel}
       data-testid="agent-model-abilities"
     >
-      {#each abilities.has as ability (ability)}
-        <span>{copy.abilities[ability]}</span>
-      {:else}
-        <span>{copy.textOnly}</span>
-      {/each}
-      <span>{copy.context(abilities.context)}</span>
-      <span>{copy.maxOutput(abilities.maxOutput)}</span>
+      {selectedAbilities}
     </div>
   {/if}
 
-  {#if unconnected.length > 0}
+  {#if chosen?.row === undefined && unconnected.length > 0}
     <p class="weft-agent-model__hint" data-testid="agent-model-unconnected">
       {copy.unconnectedLead(unconnected)}
-      <a href={router.href(SETTINGS_MODELS_PATH)} onclick={openSettings}>{copy.settingsLink}</a>.
+      <a href={router.href(SETTINGS_MODELS_PATH)}>{copy.settingsLink}</a>.
     </p>
   {:else}
     <p class="weft-agent-model__hint" data-testid="agent-model-not-listed">
       {newCopy.notListed}
-      <a href={router.href(SETTINGS_MODELS_PATH)} onclick={openSettings}>{copy.settingsLink}</a>
+      <a href={router.href(SETTINGS_MODELS_PATH)}>{copy.settingsLink}</a>
     </p>
   {/if}
 </div>
@@ -187,17 +198,8 @@
   }
 
   .weft-agent-model__abilities {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--cinder-space-1) 0;
-    align-items: baseline;
     font-size: var(--cinder-text-sm);
     color: var(--cinder-text-muted);
-  }
-
-  /* A comma between the words, drawn so each word stays its own text; never a middle dot. */
-  .weft-agent-model__abilities > span:not(:last-child)::after {
-    content: ',\00a0';
   }
 
   .weft-agent-model__failed {

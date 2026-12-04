@@ -10,7 +10,6 @@ const workflow = Bun.file(join(root, '.github/workflows/main.yml'));
 const reportPathPatterns = [
   'test-output/junit/*.xml',
   ...workspaceParentDirectories.map((directory) => `${directory}/*/test-output/junit/*.xml`),
-  'scripts/browser-fixtures/test-output/junit/*.xml',
 ];
 
 function writeReport(directory: string, path: string): string {
@@ -46,7 +45,7 @@ describe('JUnit artifact paths', () => {
     try {
       const expected = [
         writeReport(fixture, 'test-output/junit/root.xml'),
-        writeReport(fixture, 'scripts/browser-fixtures/test-output/junit/fixtures.xml'),
+        writeReport(fixture, 'testing/browser-fixtures/test-output/junit/fixtures.xml'),
         ...workspaceParentDirectories.map((parent) =>
           writeReport(fixture, `${parent}/existing/test-output/junit/existing.xml`),
         ),
@@ -72,7 +71,7 @@ describe('JUnit artifact paths', () => {
     expect(configuredReportPathBlocks(await workflow.text())).toEqual([expected, expected]);
   });
 
-  test('the Interborough CI lanes cover its complete test command and retain both reports', async () => {
+  test('the Interborough CI lanes cover its complete test command', async () => {
     const manifest = (await Bun.file(
       join(root, 'applications/interborough/package.json'),
     ).json()) as {
@@ -81,12 +80,6 @@ describe('JUnit artifact paths', () => {
     expect(manifest.scripts['test']).toBe(
       `${manifest.scripts['test:host']} && ${manifest.scripts['test:ui']}`,
     );
-    const source = await workflow.text();
-    expect(source).toContain('--filter=!@lostgradient/interborough');
-    expect(source).toContain('name: interborough host\n            lane: host');
-    expect(source).toContain('name: interborough ui\n            lane: ui');
-    expect(source).toContain('bun run --cwd applications/interborough test:${{ matrix.lane }}');
-    expect(source).toContain('merge-multiple: true');
     expect(manifest.scripts['test:host']).toContain('bun-test-junit.ts');
     expect(manifest.scripts['test:ui']).toContain('run-ui-shards.ts');
   });

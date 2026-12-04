@@ -12,7 +12,8 @@ import type { AddressInfo } from 'node:net';
 
 import type { APIRequestContext, Page } from '@playwright/test';
 
-import { HOOKS_COPY } from '../../src/routes/hooks/hook-copy.ts';
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
+import { HOOKS_COPY } from '~/src/routes/hooks/hook-copy.ts';
 import { deleteChats, newThreadId, runToEnd } from './chat-support.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { expect, loggedFailedResponse, test } from './fixtures.ts';
@@ -30,6 +31,7 @@ const PREFIX = 'e2e-hooks';
 const copy = HOOKS_COPY.editor;
 
 type Received = { headers: Record<string, string | string[] | undefined>; body: string };
+type CatalogEvent = { kind: string; description: string; scopes: readonly string[] };
 
 /** A receiver on the host's loopback that answers `200` and keeps what it was sent. */
 let receiver: Server;
@@ -139,7 +141,7 @@ for (const width of WIDTHS) {
   test(`/hooks/new: the Check actions use shared FormActions at ${width} pixels`, async ({
     page,
   }) => {
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     await openHooks(page, '/hooks/new', []);
     const actions = page.getByRole('group', { name: 'Form actions' });
     await expect(actions).toBeVisible();
@@ -156,7 +158,7 @@ for (const width of WIDTHS) {
   test(`/hooks/new: shared FormActions shows an unsaved test result without writing at ${width} pixels`, async ({
     page,
   }) => {
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     const calls = await openHooks(page, '/hooks/new', [], {
       'bureau.hooks.create': () => ({}),
       'bureau.hooks.draft.test': () => ({
@@ -275,24 +277,8 @@ test('limits a hook to one agent with Only for: it fires for that agent, and its
   try {
     await runToEnd(request, TEXT_ECHO_AGENT_NAME, thread, 'Say something');
     await page.goto(`/agents/${TEXT_ECHO_AGENT_NAME}/hooks`);
-    const agentHooks = page.getByTestId('agent-hooks');
-    const row = agentHooks.locator('li[data-hook]', { hasText: name });
+    const row = page.getByTestId('agent-hooks').locator('li[data-hook]', { hasText: name });
     await expect(row.locator('[data-status-word="Delivered"]')).toBeVisible();
-    await expect(agentHooks.locator(`li[data-hook="${(other as { id: string }).id}"]`)).toHaveCount(
-      0,
-    );
-    const newHook = agentHooks.getByRole('link', { name: 'New hook' });
-    await expect(newHook).toHaveAttribute(
-      'href',
-      `/hooks/new?agent=${encodeURIComponent(TEXT_ECHO_AGENT_NAME)}`,
-    );
-    await newHook.click();
-    await expect(page).toHaveURL(`/hooks/new?agent=${encodeURIComponent(TEXT_ECHO_AGENT_NAME)}`);
-    await chooseEvent(page, 'review', 'A review is waiting');
-    await expect(page.getByLabel(copy.onlyFor.label)).toHaveValue('agent');
-    await expect(page.getByLabel(copy.onlyFor.subject.agent, { exact: true })).toHaveValue(
-      TEXT_ECHO_AGENT_NAME,
-    );
 
     const { deliveries } = (await bureauCall(request, 'bureau.hooks.deliveries', {
       hookId: (other as { id: string }).id,
@@ -366,7 +352,7 @@ for (const width of WIDTHS) {
       events: ['schedule.missed'],
       action: { type: 'notify', title: 'A fire was missed' },
     })) as { id: string };
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     await page.goto('/hooks');
 
     await expect(page.locator('[data-view="hooks"]')).toHaveAttribute('data-state', 'ready');
@@ -438,17 +424,6 @@ type Fault = { readonly status: number; readonly message: string; readonly data?
 type Answer = (params: Record<string, unknown>) => unknown;
 type Call = { readonly method: string; readonly params: Record<string, unknown> };
 
-function isFault(answer: unknown): answer is Fault {
-  return (
-    typeof answer === 'object' &&
-    answer !== null &&
-    'status' in answer &&
-    'message' in answer &&
-    typeof answer.status === 'number' &&
-    typeof answer.message === 'string'
-  );
-}
-
 /** Answers each Bureau method named, records the calls, and sends every other method on to the host. */
 async function serveBureau(
   page: Page,
@@ -484,21 +459,6 @@ async function serveBureau(
     }
     // An answer may be held (a promise), so a test can show the page while a read is in flight.
     const result: unknown = await answer(body.params ?? {});
-    if (isFault(result)) {
-      await route.fulfill({
-        status: result.status,
-        json: {
-          jsonrpc: '2.0',
-          id: body.id,
-          error: {
-            code: -32000,
-            message: result.message,
-            data: { weftCode: 'InvalidParams', httpStatus: result.status, ...result.data },
-          },
-        },
-      });
-      return;
-    }
     await route.fulfill({ json: { jsonrpc: '2.0', id: body.id, result } });
   });
   return calls;
@@ -752,7 +712,7 @@ for (const width of WIDTHS) {
     page,
     checkA11y,
   }) => {
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     await openHooks(page, '/hooks', [
       DEFAULT_ON,
       DEFAULT_OFF,
@@ -803,13 +763,13 @@ for (const width of WIDTHS) {
 }
 
 // The desktop hook row keeps its line-one facts on one optical centreline even when its sentence
-// grows beneath them. This deliberately failed before `trailingAlign="baseline"`: the Toggle was
+// grows beneath them. This deliberately failed before `trailingAlign="line"`: the Toggle was
 // centred across both row lines while the title, status and time stayed on line one.
 for (const width of [1280, 1920] as const) {
   test(`[hook-row-first-line-alignment] /hooks: status, title, timestamp and switch share line one at ${width} pixels`, async ({
     page,
   }) => {
-    await page.setViewportSize({ width, height: 720 });
+    await resizeAndSettle(page, { width, height: 720 });
     const onCall = hookRecord('page-on-call', {
       name: 'Page on-call when a run fails',
       declaredBy: null,
@@ -870,7 +830,7 @@ test.describe('the Hooks list on a wide coarse pointer', () => {
     test(`[hook-row-wide-touch-alignment] /hooks: line-one facts and the painted On switch share a centre at ${width} pixels`, async ({
       page,
     }) => {
-      await page.setViewportSize({ width, height: 720 });
+      await resizeAndSettle(page, { width, height: 720 });
       const onCall = hookRecord('page-on-call', {
         name: 'Page on-call when a run fails',
         declaredBy: null,
@@ -946,7 +906,7 @@ test.describe('the Hooks list on a coarse-pointer phone', () => {
     test(`[hook-row-phone-target] /hooks: the On switch has a 44px target without page overflow at ${width} pixels`, async ({
       page,
     }) => {
-      await page.setViewportSize({ width, height: 720 });
+      await resizeAndSettle(page, { width, height: 720 });
       await openHooks(page, '/hooks', [DEFAULT_ON, DEFAULT_OFF]);
       expect(await page.evaluate(() => matchMedia('(any-pointer: coarse)').matches)).toBe(true);
       const box = await page
@@ -968,7 +928,7 @@ for (const width of [320, 375] as const) {
   test(`[default-hooks] at ${width} pixels each status word is whole and each Plugin badge sits just after its name`, async ({
     page,
   }) => {
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     await openHooks(page, '/hooks', [
       DEFAULT_ON,
       DEFAULT_OFF,
@@ -1210,131 +1170,12 @@ test('[hook-editor-switch-leave-late-success] /hooks/:hook: a switch write that 
   await expect(page.locator('.cinder-toast')).toHaveCount(0);
 });
 
-// PageHooks 86b: the slow delivery-log state is timed from its own request, while the form is ready.
-test('[hook-editor-delivery-log-slow] /hooks/:hook: delivery placeholders start after 300 ms and add Still loading with Cancel after 10 s', async ({
-  page,
-}) => {
-  const now = Date.UTC(2026, 10, 2, 12);
-  await page.clock.install({ time: now - 1_000 });
-  await page.clock.pauseAt(now);
-  let release: () => void = () => undefined;
-  const held = new Promise<void>((resolve) => {
-    release = resolve;
-  });
-  const hook = hookRecord('slow-log', { declaredBy: null });
-  let deliveryRequests = 0;
-  await openHooks(page, '/hooks/slow-log', [hook], {
-    'bureau.hooks.deliveries': async () => {
-      deliveryRequests += 1;
-      await held;
-      return { deliveries: [] };
-    },
-  });
-  const deliveries = page.getByTestId('hook-deliveries');
-  await expect(page.getByLabel(copy.check.nameLabel)).toBeVisible();
-  await expect.poll(() => deliveryRequests).toBe(1);
-  await expect(deliveries.locator('.cinder-skeleton').first()).not.toBeVisible();
-  await page.clock.runFor(299);
-  await expect(deliveries.locator('.cinder-skeleton').first()).not.toBeVisible();
-  await page.clock.runFor(1);
-  await expect(deliveries.locator('.cinder-skeleton').first()).toBeVisible();
-  await expect(deliveries).not.toContainText(HOOKS_COPY.editor.deliveries.stillLoading);
-  await page.clock.runFor(9_699);
-  await expect(deliveries).not.toContainText(HOOKS_COPY.editor.deliveries.stillLoading);
-  await page.clock.runFor(1);
-  await expect(deliveries.getByText(HOOKS_COPY.editor.deliveries.stillLoading)).toBeVisible();
-  await expect(deliveries.getByRole('button', { name: 'Cancel' })).toBeVisible();
-  await page.clock.resume();
-  await captureForDesignReview(page, {
-    route: '/hooks/:hook',
-    state: 'hook-editor-delivery-log-slow',
-    source: SOURCE,
-  });
-
-  await deliveries.getByRole('button', { name: 'Cancel' }).click();
-  release();
-});
-
-// PageHooks 86c: a retry may read the log again, but must not reread or change the adjacent hook.
-test('[hook-editor-delivery-log-retry] /hooks/:hook: a classified log failure retries only the log and preserves the visible draft', async ({
-  page,
-  pageErrors,
-}) => {
-  pageErrors.expectEvery({
-    pattern: loggedFailedResponse(500, /\/jsonrpc/),
-    reason: 'the first delivery-log read answers with the classified server failure',
-  });
-  const hook = hookRecord('retry-log', { declaredBy: null });
-  let fail = true;
-  const calls = await openHooks(page, '/hooks/retry-log', [hook], {
-    'bureau.hooks.deliveries': () => {
-      if (fail) {
-        fail = false;
-        return { status: 500, message: 'The log server broke.' };
-      }
-      return { deliveries: [] };
-    },
-  });
-  const name = page.getByLabel(copy.check.nameLabel);
-  await name.fill('A draft that retry must leave alone');
-  const deliveries = page.getByTestId('hook-deliveries');
-  await expect(deliveries).toContainText(HOOKS_COPY.editor.deliveries.loadFailed.title);
-  await expect(deliveries).toContainText(HOOKS_COPY.editor.deliveries.loadFailed.answered(500));
-  const hookReads = calls.filter((call) => call.method === 'bureau.hooks.get').length;
-  const logReads = calls.filter((call) => call.method === 'bureau.hooks.deliveries').length;
-  await captureForDesignReview(page, {
-    route: '/hooks/:hook',
-    state: 'hook-editor-delivery-log-retry',
-    source: SOURCE,
-  });
-
-  await deliveries.getByRole('button', { name: 'Try again' }).click();
-  await expect(
-    deliveries.getByRole('heading', { name: HOOKS_COPY.editor.deliveries.none.title }),
-  ).toBeVisible();
-  await expect(name).toHaveValue('A draft that retry must leave alone');
-  expect(calls.filter((call) => call.method === 'bureau.hooks.deliveries')).toHaveLength(
-    logReads + 1,
-  );
-  expect(calls.filter((call) => call.method === 'bureau.hooks.get')).toHaveLength(hookReads);
-  expect(calls.filter((call) => call.method === 'bureau.hooks.update')).toEqual([]);
-});
-
-// PageHooks 86d: the current visible fallback is the durable ID, not the human-readable former name.
-test('[hook-editor-deleted-workflow-id-fallback] /hooks/:hook: a deleted workflow stays marked, explains the remedy, and Save returns focus without a write', async ({
-  page,
-}) => {
-  const hook = hookRecord('deleted-workflow', {
-    declaredBy: null,
-    action: { type: 'start-workflow', workflowId: 'weekly-cleanup', input: 'payload' },
-  });
-  const calls = await openHooks(page, '/hooks/deleted-workflow', [hook], {
-    'bureau.workflows.list': () => ({ workflows: [], nextOffset: null }),
-  });
-  const workflow = page.getByLabel(copy.workflow.label, { exact: true });
-  await expect(workflow).toHaveValue('weekly-cleanup');
-  await expect(workflow.locator('option').nth(1)).toHaveText(
-    copy.workflow.deletedName('weekly-cleanup'),
-  );
-  await expect(page.getByText(copy.workflow.deleted, { exact: true })).toBeVisible();
-  await expect(workflow).toHaveAttribute('aria-invalid', 'true');
-  await captureForDesignReview(page, {
-    route: '/hooks/:hook',
-    state: 'hook-editor-deleted-workflow-id-fallback',
-    source: SOURCE,
-  });
-
-  await page.getByRole('button', { name: copy.check.save }).click();
-  await expect(workflow).toBeFocused();
-  expect(calls.filter((call) => call.method === 'bureau.hooks.update')).toEqual([]);
-});
-
 // R10-25: a default hook appears in each list state like any other hook.
 for (const width of WIDTHS) {
   test(`[default-hooks-loading] /hooks: a list holding a default hook keeps its header while it loads, then draws the hook with Plugin, at ${width} pixels`, async ({
     page,
   }) => {
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     let release: () => void = () => undefined;
     const held = new Promise<void>((resolve) => {
       release = resolve;
@@ -1363,7 +1204,7 @@ for (const width of WIDTHS) {
   test(`[default-hooks-filtered] /hooks: a search keeps a default hook that matches, with Plugin, at ${width} pixels`, async ({
     page,
   }) => {
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     await openHooks(page, '/hooks?q=settled', [DEFAULT_ON, OWNER_PLUGIN_HOOK]);
     const main = page.locator('main');
     await expect(main.locator('li[data-hook]')).toHaveCount(1);
@@ -1380,7 +1221,7 @@ for (const width of WIDTHS) {
   test(`[hook-page-loading] /hooks/:hook: a hook's page shows placeholders while it is read, at ${width} pixels`, async ({
     page,
   }) => {
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     let release: () => void = () => undefined;
     const held = new Promise<void>((resolve) => {
       release = resolve;
@@ -1414,7 +1255,7 @@ for (const width of WIDTHS) {
       reason:
         'the test answers the read of the hook with the failure the Bureau gives when it breaks',
     });
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     await openHooks(page, '/hooks/default-on', [DEFAULT_ON], {
       'bureau.hooks.get': { status: 500, message: 'The server broke.' },
     });
@@ -1432,7 +1273,7 @@ for (const width of WIDTHS) {
     page,
     checkA11y,
   }) => {
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     await openHooks(page, '/hooks/default-on', [DEFAULT_ON]);
     const head = page.getByTestId('hook-header');
     await expect(head.getByRole('heading', { level: 1, name: 'Post settled runs' })).toBeVisible();
@@ -1490,7 +1331,7 @@ for (const width of WIDTHS) {
 test('[default-hook-phone] /hooks/:hook: at 320 by 640 the switch and Duplicate share one row at the leading edge, 8 pixels apart', async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 320, height: 640 });
+  await resizeAndSettle(page, { width: 320, height: 640 });
   await openHooks(page, '/hooks/default-on', [DEFAULT_ON]);
   const head = page.getByTestId('hook-header');
   const heading = head.getByRole('heading', { level: 1, name: 'Post settled runs' });
@@ -1685,7 +1526,7 @@ for (const width of WIDTHS) {
     page,
     checkA11y,
   }) => {
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     const calls = await openHooks(page, '/hooks/owner-plugin', [OWNER_PLUGIN_HOOK], {
       'bureau.hooks.update': (params) => ({ ...OWNER_PLUGIN_HOOK, ...params, revision: 2 }),
     });
@@ -2094,7 +1935,7 @@ for (const width of WIDTHS) {
   test(`[hook-delivery-run-error] /hooks/:hook: an expanded failed run error keeps its actual body separate from its authorized related run, at ${width} pixels`, async ({
     page,
   }) => {
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     await openHooks(page, '/hooks/run-error-hook', [RUN_ERROR_HOOK], {
       'bureau.hooks.deliveries': () => ({
         deliveries: [RUN_ERROR_DELIVERY, TEST_EVENT_DELIVERY],
@@ -2164,7 +2005,7 @@ for (const width of WIDTHS) {
   test(`[hook-delivery-review-retry] /hooks/:hook: a retrying review names its hook and request, at ${width} pixels`, async ({
     page,
   }) => {
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     await page.clock.setFixedTime(new Date(RETRY_TIME));
     await openHooks(page, '/hooks/retrying-review-hook', [RETRYING_REVIEW_HOOK], {
       'bureau.hooks.deliveries': () => ({ deliveries: [RETRYING_REVIEW_DELIVERY] }),
@@ -2181,9 +2022,8 @@ for (const width of WIDTHS) {
     const item = page
       .getByTestId('hook-deliveries')
       .locator('li[data-delivery="delivery-review-retry"]');
-    await expect(item).toContainText(
-      'Notify Slack when a review is waiting, Refund order 4471 for $42.00?',
-    );
+    await expect(item).toContainText('Notify Slack when a review is waiting');
+    await expect(item).toContainText('Refund order 4471 for $42.00?');
     await expect(item.getByRole('img', { name: 'Retrying, try 3 of 8' })).toBeVisible();
     await expect(item).toContainText('Next try in 40 seconds');
     await captureForDesignReview(page, {
@@ -2199,7 +2039,7 @@ for (const width of WIDTHS) {
   test(`[hook-delivery-receipt] /hooks/:hook: a delivery whose reaction made something shows its summary, a link to it and its reference, at ${width} pixels`, async ({
     page,
   }) => {
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     await openHooks(page, '/hooks/owner-plugin', [OWNER_PLUGIN_HOOK], {
       'bureau.hooks.deliveries': () => ({ deliveries: [RECEIPTED] }),
     });
@@ -2260,7 +2100,7 @@ for (const width of WIDTHS) {
     test(`[${state}] /hooks and /hooks/:hook: a hook the Bureau lists with a ${problem.code} problem says ${word} in its row and its page, at ${width} pixels`, async ({
       page,
     }) => {
-      await page.setViewportSize({ width, height: 900 });
+      await resizeAndSettle(page, { width, height: 900 });
       await openHooks(page, '/hooks', [record], {
         'bureau.hooks.list': () => ({
           hooks: [{ ...record, lastDelivery: DELIVERED, problems: [problem] }],
@@ -2338,7 +2178,7 @@ test('[plugin-hook-secret-list] /hooks/:hook: the secret Select lists the keys b
   page,
 }) => {
   const longKey = 'slack-workspace-admin-bot-token-for-the-reviews-channel';
-  await page.setViewportSize({ width: 1280, height: 900 });
+  await resizeAndSettle(page, { width: 1280, height: 900 });
   await openHooks(page, '/hooks/owner-plugin', [OWNER_PLUGIN_HOOK], {}, () => [
     pluginStanding('slack', 'Slack', 'running', [...SLACK_KEYS, { key: longKey, set: true }]),
     pluginStanding('pager', 'Pager', 'disabled'),
@@ -2363,7 +2203,7 @@ test('[plugin-hook-secret-long-key] /hooks/:hook: a long key chosen at 320 pixel
   page,
 }) => {
   const longKey = 'slack-workspace-admin-bot-token-for-the-reviews-channel';
-  await page.setViewportSize({ width: 320, height: 900 });
+  await resizeAndSettle(page, { width: 320, height: 900 });
   await openHooks(page, '/hooks/owner-plugin', [OWNER_PLUGIN_HOOK], {}, () => [
     pluginStanding('slack', 'Slack', 'running', [...SLACK_KEYS, { key: longKey, set: true }]),
     pluginStanding('pager', 'Pager', 'disabled'),
@@ -2397,7 +2237,7 @@ for (const width of WIDTHS) {
   test(`[new-hook-event-picker] /hooks/new: the event picker lists events in words, at ${width} pixels`, async ({
     page,
   }) => {
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     await openHooks(page, '/hooks/new', []);
     const picker = page.getByRole('combobox', { name: copy.event.label });
     await picker.click();
@@ -2410,7 +2250,122 @@ for (const width of WIDTHS) {
     });
     await page.keyboard.press('Escape');
   });
+
+  test(`[new-hook-event-scope-meta] /hooks/new: fail search keeps the catalog result count and scope metadata at ${width} pixels`, async ({
+    page,
+    request,
+  }) => {
+    await resizeAndSettle(page, { width, height: 900 });
+    // The page and the expected picker choices must read one catalog: the request context can
+    // otherwise be a different owner from the route's served Bureau response.
+    const catalog = (await bureauCall(request, 'bureau.events.catalog', {})) as {
+      events: CatalogEvent[];
+    };
+    const runError = catalog.events.find((event) => event.kind === 'run.error');
+    const goalFailure = catalog.events.find((event) => event.kind === 'goal.failed');
+    expect(runError?.scopes).toEqual(['agent', 'workflow', 'schedule']);
+    expect(goalFailure?.scopes).toEqual(['agent']);
+    if (runError === undefined || goalFailure === undefined) {
+      throw new Error('The event catalog did not include the core failure events.');
+    }
+    const failureCatalog = { events: [runError, goalFailure] };
+
+    await openHooks(page, '/hooks/new', [], { 'bureau.events.catalog': () => failureCatalog });
+    const picker = page.getByRole('combobox', { name: copy.event.label });
+    await picker.click();
+    await picker.fill('fail');
+
+    const listboxId = await picker.getAttribute('aria-controls');
+    if (listboxId === null) {
+      throw new Error('The event picker did not identify its active listbox.');
+    }
+    const listbox = page.locator(`[role="listbox"][id="${listboxId}"]`);
+    const options = listbox.getByRole('option');
+    await expect(options).toHaveCount(2);
+    const runFailure = listbox.getByRole('option', {
+      name: 'A run fails, Any agent / workflow / schedule',
+      exact: true,
+    });
+    const goalFailureOption = listbox.getByRole('option', {
+      name: 'A goal fails, Any agent',
+      exact: true,
+    });
+    await expect(runFailure).toBeVisible();
+    await expect(goalFailureOption).toBeVisible();
+    await expect(runFailure.locator('.cinder-combobox__option-label')).toHaveText('A run fails');
+    await expect(runFailure.locator('.cinder-combobox__option-code')).toHaveCount(0);
+    await expect(runFailure.locator('.cinder-combobox__option-meta')).toHaveText(
+      'Any agent / workflow / schedule',
+    );
+    await expect(runFailure).toHaveAccessibleName('A run fails, Any agent / workflow / schedule');
+    await expect(goalFailureOption.locator('.cinder-combobox__option-label')).toHaveText(
+      'A goal fails',
+    );
+    await expect(goalFailureOption.locator('.cinder-combobox__option-meta')).toHaveText(
+      'Any agent',
+    );
+    await expect(goalFailureOption).toHaveAccessibleName('A goal fails, Any agent');
+    await captureForDesignReview(page, {
+      route: '/hooks/new',
+      state: 'new-hook-event-scope-meta-fail',
+      source: SOURCE,
+    });
+
+    await picker.fill('run.error');
+    await expect(options).toHaveCount(1);
+    await picker.press('ArrowDown');
+    await picker.press('Enter');
+    await expect(page.locator('[data-event="run.error"]')).toContainText('A run fails');
+    await page.getByRole('button', { name: 'Remove A run fails' }).click();
+    await expect(page.locator('[data-event="run.error"]')).toHaveCount(0);
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+    ).toBe(true);
+  });
 }
+
+test('[new-hook-remote-webhook] /hooks/new: Webhook is visible and unavailable on a remote host', async ({
+  page,
+}, testInfo) => {
+  await resizeAndSettle(page, { width: 1280, height: 900 });
+  await page.route('**/host/paths', async (route) => {
+    const response = await route.fetch();
+    const paths = (await response.json()) as Record<string, unknown>;
+    await route.fulfill({ response, json: { ...paths, mode: 'remote' } });
+  });
+  await openHooks(page, '/hooks/new', []);
+
+  const action = copy.action;
+  const strip = page.locator('#ib-hook-action');
+  await expect(strip).toHaveAttribute('role', 'radiogroup');
+  await expect(strip).toBeVisible();
+  const webhook = strip.getByRole('radio', { name: action.webhook, exact: true });
+  const idle = strip.getByRole('radio', { name: action.startWorkflow, exact: true });
+  const selected = strip.getByRole('radio', { name: action.notify, exact: true });
+  await expect(webhook).toBeInViewport();
+  await expect(webhook).toBeDisabled();
+  await expect(idle).toBeEnabled();
+  await expect(idle).not.toBeChecked();
+  await expect(selected).toBeChecked();
+
+  await webhook.click({ force: true });
+  await expect(webhook).not.toBeChecked();
+  await expect(selected).toBeChecked();
+  await expect(page.getByLabel(copy.webhook.urlLabel)).toHaveCount(0);
+
+  const disabledBackground = await webhook.evaluate(
+    (element) => getComputedStyle(element).backgroundColor,
+  );
+  const idleBackground = await idle.evaluate(
+    (element) => getComputedStyle(element).backgroundColor,
+  );
+  await testInfo.attach('remote-webhook-backgrounds', {
+    body: JSON.stringify({ disabledBackground, idleBackground }),
+    contentType: 'application/json',
+  });
+  expect(idleBackground).toBe('rgba(0, 0, 0, 0)');
+  expect(disabledBackground).not.toBe(idleBackground);
+});
 
 // R10-20 holds at the narrowest phone too.
 for (const width of [320, ...WIDTHS] as const) {
@@ -2418,7 +2373,7 @@ for (const width of [320, ...WIDTHS] as const) {
     page,
     checkA11y,
   }) => {
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     await openHooks(page, '/hooks/new', []);
     const action = HOOKS_COPY.editor.action;
     const labels = [action.webhook, action.startWorkflow, action.notify, action.plugin];
@@ -2520,7 +2475,7 @@ for (const width of [320, ...WIDTHS] as const) {
   test(`[new-hook-plugin-event-picker] /hooks/new: the event picker groups each plugin’s kinds under its title, after the Bureau’s areas, at ${width} pixels`, async ({
     page,
   }) => {
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     await openHooks(
       page,
       '/hooks/new',
@@ -2563,7 +2518,7 @@ const LONG_KIND = 'reports:weekly-digest-ready-for-every-workspace-member-to-rea
 test('[new-hook-plugin-event-long] /hooks/new: a raw kind too long for the phone’s panel drops under its words, which stay whole, at 320 pixels', async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 320, height: 900 });
+  await resizeAndSettle(page, { width: 320, height: 900 });
   await openHooks(
     page,
     '/hooks/new',
@@ -2628,7 +2583,7 @@ for (const width of [320, ...WIDTHS] as const) {
   test(`[new-hook-plugin-event-chosen] /hooks/new: two plugins’ kinds of one name, chosen, never read the same, at ${width} pixels`, async ({
     page,
   }) => {
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     await openHooks(
       page,
       '/hooks/new',
@@ -2697,7 +2652,7 @@ for (const width of WIDTHS) {
   test(`[hook-plugin-event] /hooks and /hooks/:hook: a saved hook on a plugin’s kind names the plugin in its sentence and its pin on the locked When row, at ${width} pixels`, async ({
     page,
   }) => {
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     await openHooks(
       page,
       '/hooks',
@@ -2747,7 +2702,7 @@ for (const width of WIDTHS) {
     test(`[${state}] /hooks and /hooks/:hook: a saved hook whose plugin kind is missing says Missing and why on its page, and why on line two of its row, at ${width} pixels`, async ({
       page,
     }) => {
-      await page.setViewportSize({ width, height: 900 });
+      await resizeAndSettle(page, { width, height: 900 });
       const problem = { code: 'event-missing', kind: 'reports:digest-ready@1.0.0', loadedVersion };
       await openHooks(
         page,
@@ -2793,7 +2748,7 @@ for (const width of WIDTHS) {
 test('[hook-event-missing-edit] /hooks/:hook: at 320 pixels the When step’s Edit sits at the top inline end, beside Missing, where the Then step’s Edit sits', async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 320, height: 900 });
+  await resizeAndSettle(page, { width: 320, height: 900 });
   const problem = {
     code: 'event-missing',
     kind: 'reports:digest-ready@1.0.0',

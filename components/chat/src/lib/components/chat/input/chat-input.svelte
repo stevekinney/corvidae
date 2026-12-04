@@ -2165,19 +2165,6 @@
             {@render controls(controlsContext)}
           {/if}
 
-          {#if runElapsed !== undefined}
-            <!-- The run toolbar: the word and the clock are their own elements, never joined by a
-                 separator glyph. -->
-            <span
-              class={showStopButton || showSideStopButton ? 'cinder-sr-only' : 'chat-input-running'}
-              data-chat-running=""
-              aria-live="polite"
-            >
-              <span class="chat-input-running-label">{COMPOSER_RUNNING_LABEL}</span>
-              <span class="chat-input-running-time">{runElapsed}</span>
-            </span>
-          {/if}
-
           <!-- Visually hidden shortcut description: always in the accessibility tree even when hint is container-queried away -->
           <span id={shortcutDescriptionId} class="cinder-sr-only">
             {#if showStopButton && !allowFollowUp}
@@ -2200,6 +2187,18 @@
         <div class="chat-input-footer-right">
           {#if actions}
             {@render actions()}
+          {/if}
+
+          {#if runElapsed !== undefined}
+            <!-- The run toolbar: the word and the clock are their own elements, never joined by a
+                 separator glyph. It stays on screen while Stop shows (row C4): the clock is how
+                 long the run has worked, which the icon-only Stop does not say. It stands in the
+                 footer's right group, just before Stop: the left group is not drawn at all in a
+                 single-row composer, which is every composer that has only Send in its toolbar. -->
+            <span class="chat-input-running" data-chat-running="" aria-live="polite">
+              <span class="chat-input-running-label">{COMPOSER_RUNNING_LABEL}</span>
+              <span class="chat-input-running-time">{runElapsed}</span>
+            </span>
           {/if}
 
           {#if showSideStopButton}
@@ -2338,6 +2337,7 @@
   }
 
   .chat-input[data-compact] .chat-input-footer-left,
+  .chat-input[data-compact] .chat-input-running,
   .chat-input[data-compact] :global(.chat-input-send svg) {
     display: none;
   }
@@ -2396,6 +2396,27 @@
       0 0 0 var(--cinder-ring-width) var(--cinder-ring-color);
   }
 
+  /* A ready draft (C2): an accent border and a ring one step wider than the focus ring, with Send
+   * filled with the accent. Offline and a running Stop never mark the box ready. */
+  .chat-input[data-ready] {
+    --_chat-input-ready-ring: calc(var(--cinder-ring-width) * 1.5);
+    --_chat-input-ready-tint: color-mix(in oklch, var(--cinder-accent-solid), transparent 70%);
+    border-color: var(--cinder-accent-solid);
+    box-shadow:
+      var(--cinder-shadow-md),
+      0 0 0 var(--_chat-input-ready-ring) var(--_chat-input-ready-tint);
+  }
+
+  /* Focused, the solid focus ring stays innermost and the ready ring surrounds it, so the two are
+   * told apart: a ring of the focus colour, then the accent tint beyond it. */
+  .chat-input[data-ready]:has(.chat-input-editor:focus) {
+    box-shadow:
+      var(--cinder-shadow-md),
+      0 0 0 var(--cinder-ring-width) var(--cinder-ring-color),
+      0 0 0 calc(var(--cinder-ring-width) + var(--_chat-input-ready-ring))
+        var(--_chat-input-ready-tint);
+  }
+
   @media (forced-colors: active) {
     .chat-input {
       border-color: CanvasText;
@@ -2432,6 +2453,22 @@
 
   .chat-input-running-time {
     font-variant-numeric: tabular-nums;
+  }
+
+  /* In the narrowest column the word gives way to the clock: "Running 0:12" beside Stop left the
+   * placeholder a column that broke "follow-up…" onto a second line. The word is only hidden
+   * from the eye (it stays in the live region's text), and the clock stays. */
+  @container (max-inline-size: 21.99rem) {
+    .chat-input-running-label {
+      position: absolute;
+      inline-size: 1px;
+      block-size: 1px;
+      margin: -1px;
+      padding: 0;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
   }
 
   .chat-input-dragover {
@@ -2902,6 +2939,7 @@
   @media (max-width: 639.98px) {
     .chat-input-blocked-actions {
       flex: 1 0 100%;
+      column-gap: var(--cinder-space-1);
     }
 
     .chat-input-blocked-actions :global(.cinder-button) {

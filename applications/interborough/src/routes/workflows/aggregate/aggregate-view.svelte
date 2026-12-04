@@ -23,11 +23,11 @@
   } from '@lostgradient/cinder';
   import { createQuery } from '@tanstack/svelte-query';
 
-  import { getClient } from '../../../lib/client.ts';
-  import { serializeWorkflowListFilter, type WorkflowListQuery } from '../../../lib/filters.ts';
-  import { queryKeys, type WorkflowAggregateGroupBy } from '../../../lib/query.ts';
-  import { router } from '../../../lib/router.svelte.ts';
-  import { getPrincipalStore, scopeGate } from '../../../lib/scopes.svelte.ts';
+  import { getClient } from '~/src/lib/client.ts';
+  import { serializeWorkflowListFilter, type WorkflowListQuery } from '~/src/lib/filters.ts';
+  import { queryKeys, type WorkflowAggregateGroupBy } from '~/src/lib/query.ts';
+  import { router } from '~/src/lib/router.svelte.ts';
+  import { getPrincipalStore, scopeGate } from '~/src/lib/scopes.svelte.ts';
   import QueryFaultBanner from '../list/query-fault-banner.svelte';
   import {
     aggregateDrillThroughFilter,
@@ -103,30 +103,25 @@
     const params = serializeWorkflowListFilter(filter as WorkflowListQuery);
     return `/runs?${params.toString()}`;
   }
-
-  function onGroupRowClick(event: MouseEvent, key: string | null): void {
-    const href = drillThroughHref(key);
-    if (!href) return;
-    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) {
+  // The plain link belongs to Velveteen. Clicking an otherwise inert table cell also opens the group.
+  function openGroupFromRow(event: MouseEvent, href: string): void {
+    if (
+      event.defaultPrevented ||
+      (event.target instanceof Element && event.target.closest('a, button')) ||
+      event.button !== 0 ||
+      event.metaKey ||
+      event.ctrlKey ||
+      event.shiftKey ||
+      event.altKey
+    )
       return;
-    }
-    event.preventDefault();
     router.navigate(href);
   }
 </script>
 
 <div class="weft-aggregate-view">
   {#snippet backToList()}
-    <a
-      class="weft-aggregate-view__back"
-      href={router.href('/runs')}
-      onclick={(event) => {
-        event.preventDefault();
-        router.navigate('/runs');
-      }}
-    >
-      ← Back to list
-    </a>
+    <a class="weft-aggregate-view__back" href={router.href('/runs')}> ← Back to list </a>
   {/snippet}
   <PageHeader title="Workflow aggregate" headingLevel={1} actions={backToList} />
 
@@ -224,13 +219,11 @@
             <tr
               class="weft-aggregate-view__row"
               data-clickable={href ? '' : undefined}
-              onclick={href ? (event) => onGroupRowClick(event, group.key) : undefined}
+              onclick={href ? (event) => openGroupFromRow(event, href) : undefined}
             >
               <td>
                 {#if href}
-                  <a href={router.href(href)} onclick={(event) => onGroupRowClick(event, group.key)}
-                    >{aggregateGroupKeyLabel(group.key)}</a
-                  >
+                  <a href={router.href(href)}>{aggregateGroupKeyLabel(group.key)}</a>
                 {:else}
                   {aggregateGroupKeyLabel(group.key)}
                 {/if}

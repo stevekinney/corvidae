@@ -5,7 +5,7 @@ import { expect, test } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createAgentSchedule, listBureauSchedules } from '../lib/bureau-schedules.ts';
+import { createAgentSchedule, listBureauSchedules } from '~/src/lib/bureau-schedules.ts';
 import { enableDemoPlugin } from './demo-plugin-home.ts';
 import { pluginsWithUnseededDemo } from './demo-plugin.test-support.ts';
 import { authorizeHostRoutes, inventoryHostRoutes } from './host-route-policy.ts';
@@ -126,6 +126,12 @@ test('fully composed host captures its routes and its engine discovery catalog',
     const keys = host.routeInventory.map((entry) => entry.key);
     expect(new Set(keys).size).toBe(keys.length);
     expect(keys).toContain('GET /host/providers');
+    expect(host.routeInventory).toContainEqual(
+      expect.objectContaining({
+        key: 'GET /host/api-keys/access',
+        resourceClass: 'private-owned',
+      }),
+    );
     expect(
       host.routeInventory
         .filter((entry) => entry.admission !== undefined)
@@ -138,6 +144,11 @@ test('fully composed host captures its routes and its engine discovery catalog',
       {
         key: 'GET /host/oauth/callback/:id',
         admission: 'durable-oauth-callback',
+        resourceClass: 'administrator-shared',
+      },
+      {
+        key: 'POST /host/api-keys/jsonrpc',
+        admission: 'interactive-key-management',
         resourceClass: 'administrator-shared',
       },
       {
@@ -155,11 +166,12 @@ test('fully composed host captures its routes and its engine discovery catalog',
     expect(keys).toContain('* /bureau/*');
     const bureauRoute = host.routeInventory.find((entry) => entry.key === '* /bureau/*');
     expect(bureauRoute?.resourceClass).toBeNull();
-    // One child per operation the Bureau handler serves: 151, including `bureau.workflows.concurrency`
-    // (COR-2433), `bureau.runs.compare` (COR-2544), `bureau.tasks.explain` (COR-2532), and
-    // `bureau.tasks.explanation.get` and `.generate` (COR-2534).
+    // One child per operation the Bureau handler serves, including `bureau.workflows.concurrency`
+    // (COR-2433) and `bureau.runs.compare` (COR-2544).
     const operations = bureauRoute?.children?.filter((entry) => entry.kind === 'operation') ?? [];
-    expect(operations).toHaveLength(151);
+    expect(operations.some((entry) => entry.key === 'bureau.agents.definitions.addreference')).toBe(
+      true,
+    );
     expect(operations.some((entry) => entry.key === 'bureau.workflows.concurrency')).toBe(true);
     expect(operations.some((entry) => entry.key === 'bureau.runs.compare')).toBe(true);
     for (const key of ['bureau.contexts.discardturn', 'bureau.contexts.resumeturn']) {

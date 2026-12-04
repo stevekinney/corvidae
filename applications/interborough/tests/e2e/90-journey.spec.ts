@@ -17,15 +17,16 @@
  */
 import type { APIRequestContext, Page } from '@playwright/test';
 
-import { AGENT_EDITOR_COPY } from '../../src/app/copy/agents.ts';
-import { MEMORY_COPY } from '../../src/app/copy/memory.ts';
-import { TASK_COPY } from '../../src/app/copy/tasks.ts';
-import { WORKFLOW_COPY } from '../../src/app/copy/workflows.ts';
-import { describeCadence } from '../../src/routes/schedules/cadence.ts';
+import { AGENT_EDITOR_COPY } from '~/src/application/copy/agents.ts';
+import { MEMORY_COPY } from '~/src/application/copy/memory.ts';
+import { TASK_COPY } from '~/src/application/copy/tasks.ts';
+import { WORKFLOW_COPY } from '~/src/application/copy/workflows.ts';
+import { describeCadence } from '~/src/routes/schedules/cadence.ts';
 import { addTools, bureau, readAgent, removeAgent } from './agent-support.ts';
 import { conversation, untilChatLoaded } from './chat-support.ts';
 import { E2E_BARRIER_URL, E2E_JOURNEY_URL } from './e2e-constants.ts';
 import { IMAGE_ECHO_AGENT_NAME } from './echo-agent.ts';
+import { expandToolCalls } from './expand-tool-calls.ts';
 import { expect, test } from './fixtures.ts';
 import {
   JOURNEY_AUTHOR_REPLY,
@@ -275,6 +276,8 @@ test('defines an agent in the editor with the workflow tool, and chats with it u
     .getByRole('textbox', { name: /^Instructions/ })
     .fill('Write the workflows a person asks for, with the workflow tools.');
   await addTools(page, [JOURNEY_TOOL_NAME]);
+  await page.getByRole('combobox', { name: 'Model', exact: true }).click();
+  await page.getByRole('option', { name: /^Claude Sonnet 5(?:,|$)/ }).click();
   await page.getByRole('button', { name: AGENT_EDITOR_COPY.createAction }).click();
   await expect(page).toHaveURL(new RegExp(`/agents/${AUTHOR_ID}$`));
 
@@ -296,10 +299,11 @@ test('defines an agent in the editor with the workflow tool, and chats with it u
   await send(page, `${JOURNEY_MARKER} Write me a digest that runs on a schedule.`);
 
   await expect(conversation(page).getByText(JOURNEY_AUTHOR_REPLY)).toBeVisible();
-  // The tool rail names the workflow action in words.
+  // The tool timeline names the workflow action in words.
+  await expandToolCalls(page);
   await expect(
     conversation(page)
-      .locator('[data-cinder-tool-call-row]')
+      .locator('.chat-tool-call-row')
       .filter({ hasText: /Create workflow|Workflows create/i })
       .first(),
   ).toBeVisible();
@@ -424,7 +428,7 @@ test('attaches an image to the echo agent and sees the image it returns', async 
   await send(page, 'Say it back');
 
   await expect(conversation(page).getByText('Echoed 1 image.')).toBeVisible();
-  const returned = page.locator('ul.weft-chat-assets[data-role="assistant"] img');
+  const returned = page.locator('ul.chat-message-assets[data-role="assistant"] img');
   await expect(returned).toHaveAttribute('src', /\/bureau\/assets\/[^/]+\/content$/);
   await expect
     .poll(() => returned.evaluate((image) => (image as HTMLImageElement).naturalWidth))

@@ -7,9 +7,11 @@
  */
 import type { APIRequestContext, Page } from '@playwright/test';
 
-import { CHAT_COPY } from '../../src/app/copy/chat.ts';
-import { TASK_COPY } from '../../src/app/copy/tasks.ts';
-import { VIEW_COPY } from '../../src/app/copy/view-pages.ts';
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
+import { CHAT_COPY } from '~/src/application/copy/chat.ts';
+import { TASK_COPY } from '~/src/application/copy/tasks.ts';
+import { VIEW_COPY } from '~/src/application/copy/view-pages.ts';
+import { assertedWidths } from './asserted-widths.ts';
 import {
   conversation,
   deleteChats,
@@ -46,7 +48,7 @@ function sessionOf(page: Page): string {
 
 const SEEDED_GOAL_SESSION = 'goal-seeded-goal-s0';
 const SEEDED_GOAL_RUN = 'goal-seeded-goal-a0';
-const WIDTHS = [375, 1280] as const;
+const WIDTHS = assertedWidths([375, 1280] as const);
 
 type Context = { id: string; origin: string };
 type Fire = { id: string; contextId: string; status: string };
@@ -96,7 +98,7 @@ test.describe.serial('a fresh Interborough, and the sessions a goal and a schedu
       expect(every.contexts.find((context) => context.id === SEEDED_GOAL_SESSION)?.origin).toBe(
         'goal',
       );
-      await page.setViewportSize({ width, height: 900 });
+      await resizeAndSettle(page, { width, height: 900 });
 
       await page.goto('/chats');
 
@@ -186,7 +188,7 @@ test.describe.serial('a fresh Interborough, and the sessions a goal and a schedu
       page,
       checkA11y,
     }) => {
-      await page.setViewportSize({ width, height: 900 });
+      await resizeAndSettle(page, { width, height: 900 });
       // Each run's page links its session (the next test); the row is one link, to the run.
       await page.goto('/runs?startedBy=goal');
       const goalRow = page.locator(`li[data-run="${SEEDED_GOAL_RUN}"]`);
@@ -235,7 +237,7 @@ test.describe('the list of sessions, by day', () => {
       const waitingTitle = `A waiting chat ${crypto.randomUUID().slice(0, 8)}`;
       await runToEnd(request, 'demo:request-human-input', waiting, waitingTitle);
       await runToEnd(request, 'demo:assistant', finished, finishedTitle);
-      await page.setViewportSize({ width, height: 900 });
+      await resizeAndSettle(page, { width, height: 900 });
 
       await page.goto('/chats');
 
@@ -346,7 +348,7 @@ test.describe('a new chat', () => {
     await send(page, 'Refund order-1001');
 
     await expect(page).toHaveURL(sessionUrl);
-    await expect(page.locator('[data-approval-decision]')).toBeVisible();
+    await expect(page.locator('[data-chat-approval-open]')).toBeVisible();
     expect(await page.evaluate(() => Reflect.get(window, '__stillHere'))).toBe(true);
     await expect(page.getByRole('combobox', { name: 'Agent' })).toHaveCount(0);
     // The agent is named where a message goes to it, and no line under the title repeats it.
@@ -442,7 +444,7 @@ test.describe('returning to a session', () => {
       .getByRole('link', { name: new RegExp(`${label} first topic`) })
       .click();
 
-    expect(sessionOf(page)).toBe(first);
+    await expect(page).toHaveURL((url) => url.pathname === `/chats/${first}`);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(`${label} first topic`);
   });
 

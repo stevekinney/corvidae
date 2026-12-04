@@ -7,6 +7,13 @@
   .cinder-dropdown {
     position: relative;
     display: inline-block;
+    max-inline-size: 100%;
+    min-inline-size: 0;
+  }
+
+  .cinder-dropdown-trigger {
+    max-inline-size: 100%;
+    min-inline-size: 0;
   }
 
   /* The trigger's own bordered face. A trigger drawn as a Button (`variant`, `size`, or inside a
@@ -134,6 +141,8 @@
 
   .cinder-dropdown__trigger {
     display: inline-block;
+    max-inline-size: 100%;
+    min-inline-size: 0;
   }
 
   /* ----------------------------------------
@@ -142,6 +151,9 @@
 
   .cinder-dropdown__menu,
   .cinder-dropdown-menu {
+    /* The check mark's column (COR-2681): only as wide as the mark, so a checkable item's text
+       starts one mark and one row gap past the shared 8px inset. */
+    --_cinder-dropdown-check-size: 0.875rem;
     border: 1px solid var(--cinder-border);
     border-radius: var(--cinder-radius-md);
     background: var(--cinder-surface-raised);
@@ -163,7 +175,6 @@
   .cinder-dropdown-menu {
     position: absolute;
     inset-block-start: calc(100% + var(--cinder-space-1));
-    inset-inline-end: 0;
     min-width: 12rem;
     max-width: calc(100vw - 1rem);
     max-height: calc(100vh - 2rem);
@@ -171,6 +182,20 @@
     padding: var(--cinder-space-1);
     overflow-y: auto;
     outline: none;
+  }
+
+  .cinder-dropdown-menu:where(
+    :not([dir='rtl'], [dir='rtl'] *),
+    [dir='rtl'] [dir='ltr'],
+    [dir='rtl'] [dir='ltr'] *
+  ) {
+    right: 0;
+  }
+
+  .cinder-dropdown-menu:where(
+    :is([dir='rtl'], [dir='rtl'] *):not([dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *)
+  ) {
+    left: 0;
   }
 
   .cinder-dropdown-menu[data-cinder-position-ready='false'] {
@@ -187,9 +212,11 @@
     align-items: center;
     gap: var(--cinder-space-2);
     width: 100%;
-    min-height: var(--cinder-control-height-lg);
-    padding-block: var(--cinder-space-2-5);
-    padding-inline: var(--cinder-space-3);
+    /* A modern menu row (COR-2681): 32px on a fine pointer, the 44px list-row minimum on a coarse
+       one, with one 8px inset that group labels share. */
+    min-block-size: max(2rem, var(--cinder-list-row-min-height));
+    padding-block: var(--cinder-space-1-5);
+    padding-inline: var(--cinder-space-2);
     border: 0;
     border-radius: var(--cinder-radius-sm);
     background: transparent;
@@ -218,8 +245,11 @@
     color: var(--cinder-text-disabled);
   }
 
+  /* Hover, keyboard focus and press are a neutral ink overlay (COR-2681), as a sidebar row's hover
+     is: it shows on the raised menu in both themes, where `--cinder-surface-hover` (mixed from the
+     page surface) all but vanished in dark. */
   .cinder-dropdown-item[data-cinder-variant='default']:focus-visible {
-    background: var(--cinder-surface-hover);
+    background: color-mix(in oklch, var(--cinder-border-ink), transparent 92%);
     outline: var(--cinder-ring-width) solid transparent;
     box-shadow: inset 0 0 0 var(--cinder-ring-width)
       var(--_cinder-dropdown-item-ring, var(--cinder-ring-color));
@@ -252,13 +282,13 @@
     flex: none;
     align-items: center;
     justify-content: center;
-    inline-size: 1rem;
-    block-size: 1rem;
+    inline-size: var(--_cinder-dropdown-check-size);
+    block-size: var(--_cinder-dropdown-check-size);
   }
 
   .cinder-dropdown-item__check > svg {
-    inline-size: 1rem;
-    block-size: 1rem;
+    inline-size: var(--_cinder-dropdown-check-size);
+    block-size: var(--_cinder-dropdown-check-size);
     color: currentColor;
   }
 
@@ -298,7 +328,7 @@
     }
 
     .cinder-dropdown-item[data-cinder-variant='default']:hover {
-      background: var(--cinder-surface-hover);
+      background: color-mix(in oklch, var(--cinder-border-ink), transparent 92%);
     }
 
     .cinder-dropdown-item[data-cinder-variant='danger']:hover {
@@ -309,7 +339,7 @@
 
   /* :active stays unwrapped — fires on tap. */
   .cinder-dropdown-item[data-cinder-variant='default']:active {
-    background: var(--cinder-surface-pressed);
+    background: color-mix(in oklch, var(--cinder-border-ink), transparent 88%);
   }
 
   .cinder-dropdown-item[data-cinder-variant='danger']:active {
@@ -326,16 +356,32 @@
     }
   }
 
+  /* An inset item, and the label of a group of radio or checkbox items, start their text where a
+     checkable item's text starts: the inset, the check column and the row gap (COR-2681). */
   .cinder-dropdown-item--inset {
-    padding-inline-start: var(--cinder-space-8);
+    padding-inline-start: calc(
+      var(--cinder-space-2) + var(--_cinder-dropdown-check-size) + var(--cinder-space-2)
+    );
   }
 
   .cinder-dropdown-label {
-    padding-block: var(--cinder-space-2);
-    padding-inline: var(--cinder-space-3);
+    padding-block: var(--cinder-space-2) var(--cinder-space-1);
+    padding-inline: var(--cinder-space-2);
     color: var(--cinder-text-muted);
     font-size: var(--cinder-text-xs);
     font-weight: var(--cinder-font-semibold);
+  }
+
+  .cinder-dropdown-group:has(
+      > .cinder-dropdown-item:is([role='menuitemradio'], [role='menuitemcheckbox'])
+    )
+    > .cinder-dropdown-label {
+    /* Dropdown.Label measures where its items' text starts, past a leading icon, and sets
+       `--_cinder-dropdown-label-indent`; until then, and in server HTML, the check column stands. */
+    padding-inline-start: var(
+      --_cinder-dropdown-label-indent,
+      calc(var(--cinder-space-2) + var(--_cinder-dropdown-check-size) + var(--cinder-space-2))
+    );
   }
 
   .cinder-dropdown-separator {
@@ -366,108 +412,103 @@
  */
 
   @supports (anchor-name: --x) and (position-anchor: --x) and (top: anchor(bottom)) {
-    .cinder-dropdown-menu[popover] {
+    .cinder-dropdown-menu[popover],
+    .cinder-dropdown__menu[popover] {
       position: fixed;
       inset: auto;
       inset-block-start: calc(anchor(bottom) + var(--cinder-space-1));
-      inset-inline-end: anchor(right);
-      inset-inline-start: auto;
       position-try-fallbacks: flip-block, flip-inline;
-    }
-
-    .cinder-dropdown-menu[popover][data-cinder-placement='bottom-start'] {
-      inset-inline-start: anchor(left);
-      inset-inline-end: auto;
-    }
-
-    .cinder-dropdown-menu[popover][data-cinder-placement='top-start'],
-    .cinder-dropdown-menu[popover][data-cinder-placement='top-end'] {
-      inset-block-start: auto;
-      inset-block-end: calc(anchor(top) + var(--cinder-space-1));
-    }
-
-    .cinder-dropdown-menu[popover][data-cinder-placement='top-start'] {
-      inset-inline-start: anchor(left);
-      inset-inline-end: auto;
-    }
-
-    .cinder-dropdown-menu[popover][dir='rtl'][data-cinder-placement='bottom-start'],
-    .cinder-dropdown-menu[popover][dir='rtl'][data-cinder-placement='top-start'] {
-      inset-inline-end: anchor(right);
-      inset-inline-start: auto;
-    }
-
-    .cinder-dropdown-menu[popover][dir='rtl'][data-cinder-placement='bottom-end'],
-    .cinder-dropdown-menu[popover][dir='rtl'][data-cinder-placement='top-end'] {
-      inset-inline-start: anchor(left);
-      inset-inline-end: auto;
     }
 
     .cinder-dropdown__menu[popover] {
-      position: fixed;
       margin: 0;
-      inset: auto;
-      inset-block-start: calc(anchor(bottom) + var(--cinder-space-1));
-      position-try-fallbacks: flip-block, flip-inline;
     }
 
-    .cinder-dropdown[data-cinder-placement='bottom-start'] .cinder-dropdown__menu[popover] {
-      inset-inline-start: anchor(left);
-    }
-
-    .cinder-dropdown[data-cinder-placement='bottom-end'] .cinder-dropdown__menu[popover] {
-      inset-inline-end: anchor(right);
-      inset-inline-start: auto;
-    }
-
-    .cinder-dropdown[data-cinder-placement='top-start'] .cinder-dropdown__menu[popover],
-    .cinder-dropdown[data-cinder-placement='top-end'] .cinder-dropdown__menu[popover] {
+    .cinder-dropdown-menu[popover][data-cinder-placement^='top-'],
+    .cinder-dropdown[data-cinder-placement^='top-'] .cinder-dropdown__menu[popover] {
       inset-block-start: auto;
       inset-block-end: calc(anchor(top) + var(--cinder-space-1));
     }
 
-    .cinder-dropdown[data-cinder-placement='top-start'] .cinder-dropdown__menu[popover] {
-      inset-inline-start: anchor(left);
-      inset-inline-end: auto;
+    .cinder-dropdown-menu[popover]:where(:not([data-cinder-placement$='-start'])):where(
+        :not([dir='rtl'], [dir='rtl'] *),
+        [dir='rtl'] [dir='ltr'],
+        [dir='rtl'] [dir='ltr'] *
+      ),
+    .cinder-dropdown-menu[popover][data-cinder-placement$='-start']:where(
+        :is([dir='rtl'], [dir='rtl'] *):not([dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *)
+      ),
+    .cinder-dropdown[data-cinder-placement$='-end']
+      .cinder-dropdown__menu[popover]:where(
+        :not([dir='rtl'], [dir='rtl'] *),
+        [dir='rtl'] [dir='ltr'],
+        [dir='rtl'] [dir='ltr'] *
+      ),
+    .cinder-dropdown[data-cinder-placement$='-start']
+      .cinder-dropdown__menu[popover]:where(
+        :is([dir='rtl'], [dir='rtl'] *):not([dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *)
+      ) {
+      right: anchor(right);
     }
 
-    .cinder-dropdown[data-cinder-placement='top-end'] .cinder-dropdown__menu[popover] {
-      inset-inline-end: anchor(right);
-      inset-inline-start: auto;
+    .cinder-dropdown-menu[popover]:where(:not([data-cinder-placement$='-start'])):where(
+        :is([dir='rtl'], [dir='rtl'] *):not([dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *)
+      ),
+    .cinder-dropdown-menu[popover][data-cinder-placement$='-start']:where(
+        :not([dir='rtl'], [dir='rtl'] *),
+        [dir='rtl'] [dir='ltr'],
+        [dir='rtl'] [dir='ltr'] *
+      ),
+    .cinder-dropdown[data-cinder-placement$='-end']
+      .cinder-dropdown__menu[popover]:where(
+        :is([dir='rtl'], [dir='rtl'] *):not([dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *)
+      ),
+    .cinder-dropdown[data-cinder-placement$='-start']
+      .cinder-dropdown__menu[popover]:where(
+        :not([dir='rtl'], [dir='rtl'] *),
+        [dir='rtl'] [dir='ltr'],
+        [dir='rtl'] [dir='ltr'] *
+      ) {
+      left: anchor(left);
     }
   }
 
-  /* ----------------------------------------
- * Non-popover fallback path
- *
- * Browsers without the popover API render the menu inside the dropdown's
- * relatively-positioned root, so percent-based offsets work normally.
- * ---------------------------------------- */
-
-  .cinder-dropdown[data-cinder-placement='bottom-start'] .cinder-dropdown__menu:not([popover]) {
+  /* Without the popover API, the menu positions against its dropdown root. */
+  .cinder-dropdown[data-cinder-placement^='bottom-'] .cinder-dropdown__menu:not([popover]) {
     position: absolute;
     inset-block-start: calc(100% + var(--cinder-space-1));
-    inset-inline-start: 0;
   }
 
-  .cinder-dropdown[data-cinder-placement='bottom-end'] .cinder-dropdown__menu:not([popover]) {
-    position: absolute;
-    inset-block-start: calc(100% + var(--cinder-space-1));
-    inset-inline-end: 0;
-  }
-
-  .cinder-dropdown[data-cinder-placement='top-start'] .cinder-dropdown__menu:not([popover]) {
+  .cinder-dropdown[data-cinder-placement^='top-'] .cinder-dropdown__menu:not([popover]) {
     position: absolute;
     inset-block-start: auto;
     inset-block-end: calc(100% + var(--cinder-space-1));
-    inset-inline-start: 0;
   }
 
-  .cinder-dropdown[data-cinder-placement='top-end'] .cinder-dropdown__menu:not([popover]) {
-    position: absolute;
-    inset-block-start: auto;
-    inset-block-end: calc(100% + var(--cinder-space-1));
-    inset-inline-end: 0;
+  .cinder-dropdown[data-cinder-placement$='-end']
+    .cinder-dropdown__menu:not([popover]):where(
+      :not([dir='rtl'], [dir='rtl'] *),
+      [dir='rtl'] [dir='ltr'],
+      [dir='rtl'] [dir='ltr'] *
+    ),
+  .cinder-dropdown[data-cinder-placement$='-start']
+    .cinder-dropdown__menu:not([popover]):where(
+      :is([dir='rtl'], [dir='rtl'] *):not([dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *)
+    ) {
+    right: 0;
+  }
+
+  .cinder-dropdown[data-cinder-placement$='-end']
+    .cinder-dropdown__menu:not([popover]):where(
+      :is([dir='rtl'], [dir='rtl'] *):not([dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *)
+    ),
+  .cinder-dropdown[data-cinder-placement$='-start']
+    .cinder-dropdown__menu:not([popover]):where(
+      :not([dir='rtl'], [dir='rtl'] *),
+      [dir='rtl'] [dir='ltr'],
+      [dir='rtl'] [dir='ltr'] *
+    ) {
+    left: 0;
   }
 
   /* ----------------------------------------

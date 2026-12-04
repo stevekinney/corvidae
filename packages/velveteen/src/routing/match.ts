@@ -17,14 +17,12 @@ export function isRouteParameterValue(
 }
 
 export class RouteMatcherError extends Error {
-  constructor(
-    readonly matcher: string,
-    cause: unknown,
-    detail?: string,
-  ) {
+  readonly matcher: string;
+  constructor(matcher: string, cause: unknown, detail?: string) {
     super(`Parameter matcher ${matcher} failed${detail ? `: ${detail}` : ""}`, {
       cause,
     });
+    this.matcher = matcher;
     this.name = "RouteMatcherError";
   }
 }
@@ -47,6 +45,7 @@ export function matchRoute<Route extends MatchableRoute>(
     let rejected = false;
     for (let index = 0; index < route.params.length; index += 1) {
       const parameter = route.params[index];
+      if (parameter === undefined) continue;
       let value = values[index - buffered];
 
       // A skipped chained optional is reassigned to the next capture, or folded

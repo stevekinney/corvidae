@@ -1,13 +1,14 @@
 {
-  "$schema": "../../../../../internal/component-tooling/src/schemas/component-meta.schema.json",
+  "$schema": "../../../../../packages/component-tooling/src/schemas/component-meta.schema.json",
   "category": "feedback",
   "status": "stable",
-  "purpose": "Inline static note or aside that highlights supporting commentary alongside body content without claiming live-region urgency.",
+  "purpose": "Static note or aside beside its content. It does not announce a live status.",
   "tags": ["feedback", "notice"],
   "useWhen": [
-    "Drawing attention to tangential information nested inside prose, documentation, or article content.",
-    "Calling out a tip, note, or caveat that belongs next to the content it qualifies.",
-    "Explaining a state in a quiet neutral note that is not a problem, with one link or button at its end."
+    "Highlighting an aside inside prose or documentation.",
+    "Putting a tip or caveat beside the content it qualifies.",
+    "Explaining a state in a quiet neutral note that is not a problem, with one link or button at its end.",
+    "Showing an identifier in a phrasing-content title snippet. Use titleText for its name unless an ARIA label is supplied."
   ],
   "avoidWhen": [
     { "reason": "Announcing a transient or urgent status — use alert or banner instead." },

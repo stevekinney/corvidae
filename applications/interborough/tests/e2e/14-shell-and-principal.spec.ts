@@ -7,9 +7,10 @@
  */
 import type { Page } from '@playwright/test';
 
-import { NOTIFICATION_COPY, PALETTE_COPY } from '../../src/app/copy/shell.ts';
-import { VIEW_COPY } from '../../src/app/copy/view-pages.ts';
-import { ROUTE_LOAD_FAILURE_COPY } from '../../src/app/copy/views.ts';
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
+import { NOTIFICATION_COPY, PALETTE_COPY } from '~/src/application/copy/shell.ts';
+import { VIEW_COPY } from '~/src/application/copy/view-pages.ts';
+import { ROUTE_LOAD_FAILURE_COPY } from '~/src/application/copy/views.ts';
 import { deleteChats, newThreadId, runToEnd } from './chat-support.ts';
 import { E2E_BUREAU_URL } from './e2e-constants.ts';
 import { expect, loggedFailedResponse, test } from './fixtures.ts';
@@ -160,7 +161,7 @@ test.describe('the notification bell, about the person and not the engine', () =
     await expect(bell(page, 'Notifications: 2 unread')).toBeVisible();
 
     await page.goto(`/chats/${approvalThread}`);
-    const approval = page.locator('[data-approval-decision]');
+    const approval = page.locator('[data-chat-approval-open]');
     await expect(approval).toBeVisible();
     await approval.getByRole('button', { name: 'Approve' }).click();
     await expect(approval).toHaveCount(0);
@@ -201,7 +202,7 @@ test.describe('the notification bell, about the person and not the engine', () =
   });
 
   test('the panel fits a phone and passes axe', async ({ page, checkA11y }) => {
-    await page.setViewportSize({ width: 375, height: 812 });
+    await resizeAndSettle(page, { width: 375, height: 812 });
     await page.goto('/agents');
     await bell(page, 'Notifications').click();
     await expect(rows(page).first()).toBeVisible();
@@ -218,7 +219,7 @@ test.describe('the notification bell, about the person and not the engine', () =
 
 for (const { name, width, height } of WIDTHS) {
   test(`the top bar's controls are one height at ${name}`, async ({ page, checkA11y }) => {
-    await page.setViewportSize({ width, height });
+    await resizeAndSettle(page, { width, height });
     await page.goto('/');
     const controls = page.getByRole('banner').locator('.cinder-button:visible');
     await expect(controls.first()).toBeVisible();
@@ -342,7 +343,7 @@ test('Bureau answers beside the engine on the same origin', async ({ request }) 
 test('the sidebar groups Home, Work, Build and System, with System pinned to the bottom', async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 1280, height: 900 });
+  await resizeAndSettle(page, { width: 1280, height: 900 });
   await page.goto('/');
   const navigation = page.getByRole('navigation', { name: 'Views' });
   const links = navigation.getByRole('link');
@@ -447,7 +448,7 @@ test('a tab left open past the old idle timeout keeps its event feed, and logs n
 
 test.describe('a tab opened before the host was rebuilt', () => {
   // The alert log appends Chromium’s line number to the same asset URL.
-  const agentListChunk = /\/assets\/agent-list-[^/]+\.js(?=$|:\d+\))/;
+  const agentListChunk = /\/_assets\/chunks\/agent-list-[^/]+\.js(?=$|:\d+\))/;
 
   test('reloads once when a route’s chunk is gone, and shows the route', async ({
     page,

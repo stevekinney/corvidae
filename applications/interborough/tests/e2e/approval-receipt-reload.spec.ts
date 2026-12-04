@@ -5,6 +5,7 @@
  */
 import type { Page } from '@playwright/test';
 
+import { decisionPrimary } from './approval-primary.ts';
 import { newThreadId, runToEnd } from './chat-support.ts';
 import { expect, test } from './fixtures.ts';
 import { approveReview, waitingReviewOf, type WaitingReview } from './task-support.ts';
@@ -30,8 +31,11 @@ test('a Reviews decision and a chat decision each have one durable receipt after
   const viaChat = newThreadId('receipt-reload-chat');
   await runToEnd(request, 'demo:tool-runner', viaChat, 'Refund order-1002');
   await page.goto(`/chats/${viaChat}`);
-  await page.locator('[data-approval-decision]').getByRole('button', { name: 'Approve' }).click();
-  await expect(page.locator('[data-approval-decision]')).toHaveCount(0);
+  // This approval is a real run's, and the demo Bureau does not mark its tool irreversible: its
+  // primary is the plain "Approve" and one press decides. `decisionPrimary` takes whichever the
+  // card draws, so the spec never waits on the wrong label.
+  await decisionPrimary(page.locator('[data-chat-approval-open]')).click();
+  await expect(page.locator('[data-chat-approval-open]')).toHaveCount(0);
 
   await page.goto(`/chats/${viaReviews}`);
   await page.reload();
@@ -44,7 +48,7 @@ test('a Reviews decision and a chat decision each have one durable receipt after
     'href',
     new RegExp(`/reviews[?]tab=done&review=${encodeURIComponent(`bureau:${review.id}`)}`),
   );
-  await expect(page.locator('[data-approval-decision]')).toHaveCount(0);
+  await expect(page.locator('[data-chat-approval-open]')).toHaveCount(0);
 
   await page.goto(`/chats/${viaChat}`);
   await page.reload();
@@ -57,5 +61,5 @@ test('a Reviews decision and a chat decision each have one durable receipt after
     'in Reviews',
   );
   await expect(chatReceipt.getByRole('link', { name: 'Reviews' })).toHaveCount(0);
-  await expect(page.locator('[data-approval-decision]')).toHaveCount(0);
+  await expect(page.locator('[data-chat-approval-open]')).toHaveCount(0);
 });

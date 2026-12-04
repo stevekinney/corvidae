@@ -1,14 +1,26 @@
 /**
- * `chat-assets.svelte` and `chat-assets.ts` in `@lostgradient/interborough` (COR-1548): the managed
- * assets on a chat row, read from the row and shown by kind, each pointed at the Bureau's content
+ * `chat-assets.ts` in `@lostgradient/interborough` (COR-1548): the managed assets on a chat row,
+ * read from the row and handed to Chat's `ChatMessageAssets`, each pointed at the Bureau's content
  * route.
  */
-import type { ConversationHistory } from '@lostgradient/chat';
+import { ChatMessageAssets, type ConversationHistory } from '@lostgradient/chat';
 import { cleanup, render } from '@testing-library/svelte';
 import { afterAll, afterEach, beforeAll, describe, expect, test } from 'bun:test';
 
-import ChatAssets from './chat-assets.svelte';
-import { assetsOf, hasContent, kindOf, withoutAssetParts } from './chat-assets.ts';
+import { CHAT_COPY } from '~/src/application/copy/chat.ts';
+import { assetsOf, hasContent, messageAssetsOf, withoutAssetParts } from './chat-assets.ts';
+
+/** What the page draws for managed assets: Chat's renderer, at the Bureau's content routes. */
+function renderAssets(props: {
+  assets: Parameters<typeof messageAssetsOf>[0];
+  role: 'user' | 'assistant';
+}) {
+  return render(ChatMessageAssets, {
+    assets: messageAssetsOf(props.assets),
+    role: props.role,
+    labels: CHAT_COPY.assets,
+  });
+}
 
 // A player loads only an http, https or blob address, and resolves a relative one against the page.
 const base = document.createElement('base');
@@ -32,16 +44,16 @@ const row = (overrides: Partial<Message>): Message => ({
   ...overrides,
 });
 
-describe('chat-assets.svelte shows each kind of asset', () => {
+describe('Chat shows each kind of managed asset', () => {
   const show = (mediaType: string) =>
-    render(ChatAssets, { assets: [{ assetId: 'asset-1', mediaType }], role: 'assistant' });
+    renderAssets({ assets: [{ assetId: 'asset-1', mediaType }], role: 'assistant' });
 
   test('an image with Cinder Image, pointed at the content route', () => {
     const { container } = show('image/png');
 
     const image = container.querySelector('img');
     expect(image?.getAttribute('src')).toBe('/bureau/assets/asset-1/content');
-    expect(image?.closest('.cinder-image')).not.toBeNull();
+    expect(image?.closest('.message-attachment')).not.toBeNull();
     expect(image?.getAttribute('alt')).toBe('Image 1');
   });
 
@@ -80,7 +92,7 @@ describe('chat-assets.svelte shows each kind of asset', () => {
   );
 
   test('a download names the file and its size when the row carries them', () => {
-    const { container } = render(ChatAssets, {
+    const { container } = renderAssets({
       assets: [
         { assetId: 'a1', mediaType: 'image/svg+xml', name: 'settings-page.svg', size: 182 * 1024 },
         { assetId: 'a2', mediaType: 'application/pdf', name: 'refund-policy.pdf' },
@@ -95,7 +107,7 @@ describe('chat-assets.svelte shows each kind of asset', () => {
   });
 
   test('an asset id with a character a path cannot hold is encoded', () => {
-    const { container } = render(ChatAssets, {
+    const { container } = renderAssets({
       assets: [{ assetId: 'a/b c', mediaType: 'application/pdf' }],
       role: 'user',
     });
@@ -106,7 +118,7 @@ describe('chat-assets.svelte shows each kind of asset', () => {
   });
 
   test('names the same asset twice without failing, each at its own position', () => {
-    const { container } = render(ChatAssets, {
+    const { container } = renderAssets({
       assets: [
         { assetId: 'asset-1', mediaType: 'image/png' },
         { assetId: 'asset-1', mediaType: 'image/png' },
@@ -118,7 +130,7 @@ describe('chat-assets.svelte shows each kind of asset', () => {
   });
 
   test('nothing for a row with no asset', () => {
-    const { container } = render(ChatAssets, { assets: [], role: 'assistant' });
+    const { container } = renderAssets({ assets: [], role: 'assistant' });
 
     expect(container.querySelector('ul')).toBeNull();
   });
@@ -214,9 +226,21 @@ describe('chat-assets.ts reads the assets of a row', () => {
     expect(assetsOf(row({ role: 'system' }))).toEqual([]);
   });
 
-  test('kindOf ignores parameters and case', () => {
-    expect(kindOf('IMAGE/PNG; charset=binary')).toBe('image');
-    expect(kindOf('Audio/Ogg')).toBe('audio');
+  test('hands Chat the content route, the name and the size of each asset', () => {
+    expect(
+      messageAssetsOf([
+        { assetId: 'a/b', mediaType: 'application/pdf', name: 'plan.pdf', size: 12 },
+        { assetId: 'c', mediaType: 'image/png' },
+      ]),
+    ).toEqual([
+      {
+        url: '/bureau/assets/a%2Fb/content',
+        mediaType: 'application/pdf',
+        name: 'plan.pdf',
+        size: 12,
+      },
+      { url: '/bureau/assets/c/content', mediaType: 'image/png', name: undefined, size: undefined },
+    ]);
   });
 });
 

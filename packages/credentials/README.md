@@ -4,6 +4,8 @@
 
 `issue` and `rotate` return a secret once. Store that secret in the caller's secret store; use the returned public ID for later rotation or revocation. `list` returns metadata without the secret or verifier. Rotation accepts an absolute `retiresAt` time in milliseconds, allowing both credentials until that instant. Authentication checks the committed record and current service authority on every request, intersecting the credential's scopes with current authority.
 
+Each successful `verify`, including one made through `withSession`, records when the key was last used, writing at most once a minute per key. `list` returns it as `lastUsedAt`, in epoch milliseconds by the `now` clock. The property is absent for a key that has never been used, including keys issued before this field existed, which are not rewritten. A rotated replacement starts without it. The value lives under its own storage key, `api-keys:last-use:<id>`, so recording a use never changes the key record that `revoke` and `rotate` condition on. Recording is best effort: a failed write does not change what `verify` returns. `verify` does wait for the write it starts, so a slow storage write delays that call. While such a write is pending, or after it throws, the same service instance does not start another for that key for a minute.
+
 `withSession` composes the verifier with an application session authenticator. An explicit `X-API-Key` is authoritative: an invalid key, an empty key, or a simultaneous `Authorization` header returns a 401 without consulting the session. Configure an OAuth-only MCP route separately and do not forward API keys as ambient credentials on nested requests.
 
 `@lostgradient/credentials/browser-sign-in` provides a server-only Fetch service for OpenID Connect sign-in. Supply an HTTPS public origin, an application-specific cookie name and workspace, an OIDC registration, shared storage with atomic conditional batches, and application-owned account and membership resolvers. The storage must provide current reads and atomic conditional writes across every host that uses it. Use a separate storage and cookie namespace for each application.
@@ -14,6 +16,20 @@ The package runs on Cloudflare Workers with `nodejs_compat`. A Worker must suppl
 
 ```ts
 import { createBrowserSignIn, oidc } from '@lostgradient/credentials/browser-sign-in';
+
+declare const publicOrigin: string;
+declare const storage: Parameters<typeof createBrowserSignIn>[0]['storage'];
+declare const workspaceId: string;
+declare const accounts: {
+  forExternalIdentity(identity: { issuer: string; subject: string }): Promise<string | null>;
+  currentMembership(identity: {
+    subjectId: string;
+    workspaceId: string;
+  }): Promise<{ workspaceId: string } | null>;
+};
+declare const issuer: string;
+declare const clientId: string;
+declare const clientSecret: string;
 
 const browser = createBrowserSignIn({
   publicOrigin,
@@ -26,8 +42,73 @@ const browser = createBrowserSignIn({
 });
 ```
 
+To sign in with GitHub, pass `github` as the provider. A GitHub OAuth app issues no ID token, so `github` skips OpenID Connect discovery and identifies the account from the numeric user ID that `GET https://api.github.com/user` returns. It requests no scope and never reads or stores an email address, login, or token. It uses S256 PKCE and fixed `github.com` endpoints; GitHub Enterprise Server is not supported. Register the OAuth app's authorization callback URL as `<publicOrigin>/auth/callback`; the service keeps that path even when it is mounted under a prefix. Pass the optional `fetch` to route GitHub requests through an injected Fetch implementation.
+
+```ts
+import { createBrowserSignIn, github } from '@lostgradient/credentials/browser-sign-in';
+
+declare const publicOrigin: string;
+declare const storage: Parameters<typeof createBrowserSignIn>[0]['storage'];
+declare const workspaceId: string;
+declare const accounts: {
+  forExternalIdentity(identity: { issuer: string; subject: string }): Promise<string | null>;
+  currentMembership(identity: {
+    subjectId: string;
+    workspaceId: string;
+  }): Promise<{ workspaceId: string } | null>;
+};
+declare const clientId: string;
+declare const clientSecret: string;
+
+const browser = createBrowserSignIn({
+  publicOrigin,
+  storage,
+  cookieName: 'my_app_session',
+  workspaceId,
+  provider: github({ clientId, clientSecret }),
+  // The identity is { issuer: 'https://github.com', subject: '<numeric user ID>' }.
+  resolveAccount: ({ issuer, subject }) => accounts.forExternalIdentity({ issuer, subject }),
+  resolveMembership: accounts.currentMembership,
+});
+```
+
+The GitHub identity is the numeric user ID with the issuer `https://github.com`, because a login can be renamed and reused. Check organization or team membership in `resolveMembership`. Every GitHub failure ends in the same generic 400 response.
+
+A verified identity can still be refused: `resolveAccount` returns `null`, or `resolveMembership` finds no membership. By default that ends in the generic 400 `Invalid sign-in`. Pass `onRefused(request, reason)` to answer with your own page instead, such as a 403 that says the account is not invited. `reason` is `'account'` or `'membership'`, and the function returns a `Response` or a promise of one. The service still clears the transaction cookie on that response and creates no session. Every other failure, such as a bad state, a missing cookie, a replayed or expired attempt, or a token error, keeps the generic 400 and never calls `onRefused`.
+
+```ts
+import { createBrowserSignIn } from '@lostgradient/credentials/browser-sign-in';
+
+declare const options: Parameters<typeof createBrowserSignIn>[0];
+
+const browser = createBrowserSignIn({
+  ...options,
+  onRefused: (_request, reason) =>
+    new Response(`Not invited (${reason})`, {
+      status: 403,
+      headers: { 'content-type': 'text/plain' },
+    }),
+});
+```
+
 Route `/auth/*` requests to `browser.fetch`. A protected page can call `browser.currentSession(request)` and redirect a signed-out navigation with `browser.startSignIn(request)`. Resolve membership on every request and return only safe display data to the page. The application owns the identity mapping and must use both issuer and subject; equal email addresses do not establish account ownership.
 
 For a hosted MCP issuer, create its `OAuthStore` with the same `storage` object supplied to `createBrowserSignIn`, then pass `browser.oauthIdentity(oauthStore, principalForGrant)` as `hostedOAuth`'s `identity`. The composition checks that the issuer uses that store before serving requests. Every application instance may open its own connection to the same atomic storage namespace, but each instance must pass its own shared storage object to both services. Consent approval checks the browser session in the same atomic write as the grant and code; sign-out after approval leaves the connector grant active. The identity and its session proof are server-only and must not be returned to a browser or logged.
+
+By default every session's tenant is the configured `workspaceId`. When the tenant belongs to the signed-in account instead, such as one tenant per owner, pass `tenantFor` as the third argument. It receives the account that `resolveAccount` returned and returns that session's tenant, as a string or a promise of one. `principalForGrant` receives the same tenant, and its return type reaches the issuer unchanged, so a caller's `principal` needs no cast.
+
+```ts
+import { createBrowserSignIn } from '@lostgradient/credentials/browser-sign-in';
+
+declare const browser: ReturnType<typeof createBrowserSignIn>;
+declare const oauthStore: Parameters<typeof browser.oauthIdentity>[0];
+declare const tenants: { forAccount(account: string): Promise<string> };
+
+const identity = browser.oauthIdentity(
+  oauthStore,
+  async ({ subject, tenant }) => ({ delegableScopes: ['read'], subject, tenant }),
+  { tenantFor: (account) => tenants.forAccount(account) },
+);
+```
 
 For a cookie-authenticated write, call `browser.validWrite(request)` before changing state. It requires the configured origin and the `x-csrf-token` header returned by `currentSession`. Submit sign-out as `POST /auth/sign-out` with the same proof. The service revokes the session in shared storage and clears the cookie. Session credentials and upstream tokens do not belong in page data or diagnostics.

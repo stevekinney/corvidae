@@ -28,6 +28,7 @@
     type = 'text',
     variant = 'default',
     appearance,
+    quietBorder = false,
     size = 'md',
     inputAttachment,
     groupClassName,
@@ -85,6 +86,7 @@
       isInvalid && 'cinder-input-group--invalid',
       appearance === 'filled' && 'cinder-input-group--filled',
       appearance === 'outlined' && 'cinder-input-group--outlined',
+      quietBorder && 'cinder-input-group--quiet-border',
     ),
   );
   // One class string for the control wrapper in both of its states. The
@@ -124,6 +126,12 @@
 
   function handleInput(event: Event): void {
     const target = event.currentTarget as HTMLInputElement;
+    // A date control can hold unfinished segments while its string value is empty.
+    // Writing an empty value back would clear those segments and mask the invalid edit.
+    if (isNativeDateInput && target.validity.badInput) {
+      consumerOninput?.(event as Parameters<NonNullable<InputProps['oninput']>>[0]);
+      return;
+    }
     const committed = commitValue(
       target.value,
       onValueChangeRequest,
@@ -132,7 +140,7 @@
       },
       onValueChange,
     );
-    target.value = committed;
+    if (!isNativeDateInput || target.value !== committed) target.value = committed;
     consumerOninput?.(event as Parameters<NonNullable<InputProps['oninput']>>[0]);
   }
 </script>
@@ -173,6 +181,7 @@
     data-cinder-variant={variant}
     data-cinder-size={size}
     data-cinder-appearance={appearance}
+    data-cinder-quiet-border={quietBorder || undefined}
     data-cinder-native-date={rendersNativeDateIcon ? '' : undefined}
     aria-invalid={resolvedAriaInvalid}
     aria-describedby={describedBy}

@@ -1,3 +1,5 @@
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
+import { postgresTestDatabase } from '@lostgradient/testing/postgres-server';
 import {
   createTemporaryDirectory,
   removeTemporaryPath,
@@ -5,18 +7,40 @@ import {
 import type { McpUiResourceCsp } from '@modelcontextprotocol/ext-apps/app-bridge';
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { join } from 'node:path';
-import { buildCheckoutApplication } from '../../scripts/build.ts';
+import { buildCheckoutApplication } from '~/scripts/build.ts';
+import { designReviewColorScheme } from '~/scripts/environment-configuration.ts';
+import { processEnvironment } from '~/src/host/environment-configuration.ts';
+import {
+  captureForDesignReview,
+  captureForDesignReviewWithPhone,
+} from './design-review-capture.ts';
 import { startRefundRace } from './refund-race.test-support.ts';
 import { approveReview } from './task-support.ts';
 
-let directory: string;
+// These hosts keep their home in PostgreSQL: skip the file where no database is reachable, as the
+// storage suites do, instead of failing in a job (such as a targeted run) that has none.
+test.skip(
+  postgresTestDatabase === null,
+  'No PostgreSQL is available: set WEFT_TEST_POSTGRES_URL, or put initdb and pg_ctl on PATH.',
+);
+
+let directory: string | undefined;
 let buildDirectory: string;
 let hostScript: string;
 
 test.beforeAll(async () => {
-  directory = createTemporaryDirectory('refund-browser-build');
-  buildDirectory = join(directory, 'build');
-  await buildCheckoutApplication({ outdir: buildDirectory });
+  // The suite's launcher (`run-gated-browser-suite.ts`) builds this checkout once, verifies it, and
+  // names it here for the web server, which serves it as is. The refund hosts read the same build,
+  // so they reuse it: building it again cost this file about 40 seconds (2026-11-30 probe). A direct
+  // Playwright run names none, and builds its own as the web server does.
+  const prepared = processEnvironment()['INTERBOROUGH_E2E_BUILD_DIRECTORY'] || undefined;
+  if (prepared === undefined) {
+    directory = createTemporaryDirectory('refund-browser-build');
+    buildDirectory = join(directory, 'build');
+    await buildCheckoutApplication({ outdir: buildDirectory });
+  } else {
+    buildDirectory = prepared;
+  }
   const bundle = await Bun.build({
     entrypoints: [new URL('../panels/reference-host.ts', import.meta.url).pathname],
     target: 'browser',
@@ -26,7 +50,204 @@ test.beforeAll(async () => {
   hostScript = await bundle.outputs[0]!.text();
 });
 test.afterAll(() => {
-  if (directory) removeTemporaryPath(directory);
+  if (directory !== undefined) removeTemporaryPath(directory);
+});
+
+test('hydrates private Reviews without repeating its opening reads', async ({ browser }) => {
+  const fixture = await startRefundRace(buildDirectory);
+  let context: BrowserContext | undefined;
+  let primaryFailure: unknown;
+  let cleanupFailure: AggregateError | undefined;
+  try {
+    const refund = await fixture.requestRefund();
+    const cookie = await fixture.signIn(fixture.hosts[0], 'alice');
+    context = await browser.newContext({
+      ignoreHTTPSErrors: true,
+      extraHTTPHeaders: { 'x-refund-fixture-host': '0' },
+      viewport: { width: 1280, height: 900 },
+      colorScheme: designReviewColorScheme() ?? 'light',
+    });
+    const [name, ...value] = cookie.split('=');
+    await context.addCookies([
+      {
+        name: name!,
+        value: value.join('='),
+        url: fixture.origin,
+        secure: true,
+        httpOnly: true,
+        sameSite: 'Lax',
+      },
+    ]);
+    const page = await context.newPage();
+    const reads: string[] = [];
+    page.on('request', (request) => {
+      if (request.method() !== 'POST' || new URL(request.url()).pathname !== '/jsonrpc') return;
+      const method = request.postDataJSON()?.method;
+      if (method === 'bureau.reviews.list') reads.push(method);
+    });
+    const response = await page.goto(
+      `${fixture.origin}/reviews?review=${encodeURIComponent(`bureau:${refund.reviewId}`)}`,
+    );
+    expect(response?.headers()['cache-control']).toBe('private, no-store');
+    expect(await response?.text()).toContain(refund.reviewId);
+    await page.getByRole('radio', { name: /^Done/ }).click();
+    await captureForDesignReviewWithPhone(page, {
+      route: '/reviews',
+      state: 'private-done',
+      source: 'refund-approval-race.spec.ts',
+    });
+    await page.getByRole('radio', { name: /^Waiting/ }).click();
+    const pane = page.locator('.ib-reviews__detail');
+    await expect(pane).toContainText('$42.00');
+    expect(reads).toEqual([]);
+    await captureForDesignReviewWithPhone(page, {
+      route: '/reviews',
+      state: 'private-waiting-detail',
+      source: 'refund-approval-race.spec.ts',
+    });
+    const refreshed = ['pending', 'resolved'].map((status) =>
+      page.waitForResponse((candidate) => {
+        const request = candidate.request();
+        if (request.method() !== 'POST' || new URL(candidate.url()).pathname !== '/jsonrpc')
+          return false;
+        const body = request.postDataJSON();
+        return body?.method === 'bureau.reviews.list' && body.params?.status === status;
+      }),
+    );
+    const [responses] = await Promise.all([Promise.all(refreshed), approveReview(pane)]);
+    await expect.poll(() => fixture.proxy.calls.length).toBe(1);
+    await expect.poll(() => fixture.proxy.calls[0]?.finished).toBeDefined();
+    expect(fixture.proxy.calls[0]?.input).toMatchObject({
+      id: refund.reviewId,
+      round: 0,
+      decision: 'approve',
+    });
+    expect(fixture.proxy.calls[0]?.status).toBe(200);
+    expect(fixture.proxy.calls[0]?.response).toMatchObject({
+      result: { id: refund.reviewId, decision: 'approve', receipt: 'applied' },
+    });
+    for (const response of responses) {
+      expect(response.status()).toBe(200);
+      expect(await response.finished()).toBeNull();
+    }
+    await fixture.proxy.drain();
+    await page.getByRole('button', { name: 'Quick settings' }).click();
+    await captureForDesignReviewWithPhone(page, {
+      route: '/reviews',
+      state: 'private-quick-settings',
+      source: 'refund-approval-race.spec.ts',
+    });
+    const navigation = page.waitForResponse(
+      (candidate) =>
+        candidate.request().isNavigationRequest() &&
+        new URL(candidate.url()).pathname === '/settings',
+    );
+    const settingsData = page.waitForResponse(
+      (candidate) =>
+        new URL(candidate.url()).pathname === '/settings' &&
+        candidate.request().headers()['accept']?.includes('application/x-velveteen-data') === true,
+    );
+    const [settingsResponse, dataResponse] = await Promise.all([
+      navigation,
+      settingsData,
+      page.getByRole('link', { name: 'All settings' }).click(),
+    ]);
+    expect(settingsResponse.status(), 'Settings navigation response').toBe(200);
+    expect(dataResponse.status(), 'Settings initial data response').toBe(200);
+    expect(new URL(dataResponse.url()).origin).toBe(fixture.origin);
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Your sign-in can’t open Settings' }),
+    ).toBeVisible();
+    await fixture.proxy.drain();
+  } catch (error) {
+    primaryFailure = error;
+  } finally {
+    const cleanup: unknown[] = [];
+    try {
+      await context?.close();
+    } catch (error) {
+      cleanup.push(error);
+    }
+    try {
+      await fixture.close();
+    } catch (error) {
+      cleanup.push(error);
+    }
+    if (cleanup.length)
+      cleanupFailure = new AggregateError(
+        primaryFailure === undefined ? cleanup : [primaryFailure, ...cleanup],
+        'Reviews hydration fixture cleanup failed',
+      );
+  }
+  if (cleanupFailure) throw cleanupFailure;
+  if (primaryFailure !== undefined) throw primaryFailure;
+});
+
+test('private Reviews uses the phone viewport and reaches Status at 320px and 375px', async ({
+  browser,
+}) => {
+  const fixture = await startRefundRace(buildDirectory);
+  try {
+    const refund = await fixture.requestRefund();
+    const session = await fixture.signIn(fixture.hosts[0], 'alice');
+    const [name, ...value] = session.split('=');
+    const context = await browser.newContext({
+      ignoreHTTPSErrors: true,
+      extraHTTPHeaders: { 'x-refund-fixture-host': '0' },
+      hasTouch: true,
+      isMobile: true,
+      colorScheme: designReviewColorScheme() ?? 'light',
+    });
+    try {
+      await context.addCookies([
+        {
+          name: name!,
+          value: value.join('='),
+          url: fixture.origin,
+          secure: true,
+          httpOnly: true,
+          sameSite: 'Lax',
+        },
+      ]);
+      const page = await context.newPage();
+      for (const width of [320, 375]) {
+        await resizeAndSettle(page, { width, height: width === 320 ? 640 : 812 });
+        const response = await page.goto(`${fixture.origin}/reviews`);
+        expect(response?.status()).toBe(200);
+        expect(await page.evaluate(() => window.innerWidth)).toBe(width);
+        const status = page.getByRole('combobox', { name: 'Status' });
+        await expect(status).toBeVisible();
+        const box = await status.boundingBox();
+        if (box === null) throw new Error('Status must have a painted box');
+        const hit = await status.evaluate((element) => {
+          const style = getComputedStyle(element, '::before');
+          return { top: parseFloat(style.top), bottom: parseFloat(style.bottom) };
+        });
+        expect(box.width).toBeGreaterThanOrEqual(44);
+        expect(box.height - hit.top - hit.bottom).toBeGreaterThanOrEqual(44);
+        if (width === 375)
+          await captureForDesignReview(page, {
+            route: '/reviews',
+            state: 'native Status on a phone',
+            source: 'refund-approval-race.spec.ts',
+          });
+        await page.touchscreen.tap(box.x + box.width / 2, box.y - 3);
+        await page.getByRole('option', { name: /^Done/ }).tap();
+        await expect(page).toHaveURL(/tab=done/);
+        await status.focus();
+        await status.press('Enter');
+        await status.press('Home');
+        await status.press('Enter');
+        await expect(page).not.toHaveURL(/tab=done/);
+        await page.locator(`[data-review-row="bureau:${refund.reviewId}"]`).tap();
+        await expect(page.locator('.ib-reviews__detail')).toContainText('$42.00');
+      }
+    } finally {
+      await context.close();
+    }
+  } finally {
+    await fixture.close();
+  }
 });
 
 for (const distinctOwners of [false, true]) {

@@ -3,7 +3,7 @@ import { afterEach, describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import type { AccessGateProps } from './access-gate.types.ts';
 
-import { requiredInstance, setupHappyDom } from '@lostgradient/testing';
+import { requiredInstance, setupHappyDom, stubPrototypeMethod } from '@lostgradient/testing';
 
 // setupHappyDom() MUST run before any `@testing-library/svelte` import. testing-library
 // reads `globalThis.document` / `window` at module-init (top-level, not inside test bodies),
@@ -501,13 +501,14 @@ describe('AccessGate', () => {
     // querySelectorAll calls from other mounted fixtures/harness code.
     const originalQuerySelectorAll = Element.prototype.querySelectorAll;
     let scopedCallCount = 0;
-    Element.prototype.querySelectorAll = function (
-      this: Element,
-      ...args: Parameters<typeof originalQuerySelectorAll>
-    ) {
-      if (this === gateRoot || gateRoot.contains(this)) scopedCallCount += 1;
-      return originalQuerySelectorAll.apply(this, args);
-    };
+    const restoreQuerySelectorAll = stubPrototypeMethod(
+      Element.prototype,
+      'querySelectorAll',
+      function (this: Element, ...args: Parameters<typeof originalQuerySelectorAll>) {
+        if (this === gateRoot || gateRoot.contains(this)) scopedCallCount += 1;
+        return originalQuerySelectorAll.apply(this, args);
+      },
+    );
 
     try {
       const baseline = scopedCallCount;
@@ -537,7 +538,7 @@ describe('AccessGate', () => {
       // the re-scan this proves happened.
       expect(newButton.disabled).toBe(true);
     } finally {
-      Element.prototype.querySelectorAll = originalQuerySelectorAll;
+      restoreQuerySelectorAll();
     }
   });
 });

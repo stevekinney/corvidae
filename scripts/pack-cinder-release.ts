@@ -12,6 +12,19 @@ import { ensureCinderGenerated } from '../components/cinder/scripts/ensure-cinde
 import editorManifest from '../components/editor/package.json';
 import repositoryManifest from '../package.json';
 import { sveltePlugin } from '../testing/testing/src/svelte-plugin.ts';
+import {
+  assertPackagePath,
+  editorEntries,
+  emitLibrary,
+  exportConditionTargets,
+  importTargets,
+  libraryImports,
+  librarySideEffect,
+  missingTargets,
+  releaseExportTarget,
+  sourceConditionViolations,
+  type ExportTarget,
+} from './cinder-release-library.ts';
 import publishedSurfaces from './published-exports.json';
 
 const repositoryRoot = resolve(import.meta.dir, '..');
@@ -63,23 +76,6 @@ const cinderEntries = {
   './tokens/resolved/light-reduced-motion': './src/tokens/resolved/light-reduced-motion.json',
 };
 
-type ExportTarget = string | { types: string; browser?: string; svelte?: string; default: string };
-
-function editorEntries(): Map<string, string> {
-  const result = new Map<string, string>();
-  for (const [key, value] of Object.entries(
-    publishedSurfaces.packages['@lostgradient/editor'].exports,
-  )) {
-    if (typeof value === 'string') continue;
-    result.set(
-      key,
-      'svelte' in value ? value.svelte : value.default.replace('./dist/', './src/lib/'),
-    );
-  }
-  result.set('.', './src/index.ts');
-  return result;
-}
-
 function addComponentEntries(
   entries: Map<string, string>,
   workspaceRoot: string,
@@ -122,7 +118,7 @@ async function addChatMetadataModules(
   exports: Map<string, ExportTarget>,
 ): Promise<void> {
   await copyFile(
-    join(repositoryRoot, 'internal/component-tooling/src/schema-types.ts'),
+    join(repositoryRoot, 'packages/component-tooling/src/schema-types.ts'),
     join(stage, '.metadata/schema-types.d.ts'),
   );
   for (const [entry, target] of exports) {
@@ -187,7 +183,7 @@ function normalizeDeclarations(source: string, path: string): string {
 }
 
 async function stageSchemas(stage: string): Promise<void> {
-  const schemas = join(repositoryRoot, 'internal/component-tooling/src/schemas');
+  const schemas = join(repositoryRoot, 'packages/component-tooling/src/schemas');
   const destination = join(stage, '.metadata/schemas');
   const copied = new Set<string>();
   for (const member of new Bun.Glob('**/*.json').scanSync({ cwd: stage, dot: true })) {
@@ -199,7 +195,7 @@ async function stageSchemas(stage: string): Promise<void> {
     if (typeof schema !== 'string' || URL.canParse(schema)) continue;
 
     const shared =
-      /(?:^|\/)internal\/component-tooling\/src\/schemas\/([A-Za-z\d_.-]+\.json)$/.exec(
+      /(?:^|\/)packages\/component-tooling\/src\/schemas\/([A-Za-z\d_.-]+\.json)$/.exec(
         schema,
       )?.[1];
     let reference = schema;
@@ -303,7 +299,7 @@ const entries =
     ? chatEntries(metadata)
     : isCinder
       ? new Map(Object.entries(cinderEntries))
-      : editorEntries();
+      : editorEntries(publishedSurfaces.packages['@lostgradient/editor'].exports);
 entries.set('./package.json', './package.json');
 entries.set('./manifest', './.metadata/components.json');
 if (name !== 'chat') await addComponentEntries(entries, workspaceRoot, metadata, isCinder);
@@ -341,23 +337,20 @@ try {
   const exports = new Map<string, ExportTarget>();
   const modules = new Set<string>();
   for (const [entry, path] of entries) {
-    if (!path.startsWith('./') || path.split('/').includes('..'))
-      throw new Error(`Invalid export ${entry}: ${path}`);
-    if (path.endsWith('.ts')) {
-      if (!path.startsWith('./src/'))
-        throw new Error(`Expected a source module for ${entry}: ${path}`);
-      modules.add(join(workspaceRoot, path));
-      exports.set(entry, {
-        types: path.replace('./src/', './.types/src/').replace(/\.ts$/, '.d.ts'),
-        browser: path,
-        svelte: path,
-        default: path.replace('./src/', './dist/').replace(/\.ts$/, '.js'),
-      });
-    } else if (path.endsWith('.css')) {
-      exports.set(entry, { types: './dist/stylesheet.d.ts', default: path });
-    } else {
-      exports.set(entry, path);
-    }
+    assertPackagePath(`export ${entry}`, path);
+    if (path.endsWith('.ts')) modules.add(join(workspaceRoot, path));
+    exports.set(entry, releaseExportTarget(path));
+  }
+  const sourceConditions = sourceConditionViolations(exports);
+  if (sourceConditions.length > 0) {
+    throw new Error(`Exports resolve to TypeScript source:\n${sourceConditions.join('\n')}`);
+  }
+  // The private `#name` imports are published too, so they get the checks the exports get.
+  const imports = 'imports' in sourceManifest ? libraryImports(sourceManifest.imports) : undefined;
+  const importFiles = imports ? importTargets(imports) : [];
+  const sourceImports = sourceConditionViolations(importFiles);
+  if (sourceImports.length > 0) {
+    throw new Error(`Imports resolve to TypeScript source:\n${sourceImports.join('\n')}`);
   }
 
   if (name === 'chat') await addChatMetadataModules(stage, exports);
@@ -389,6 +382,9 @@ try {
     plugins: [serverSources, sveltePlugin({ generate: 'server', development: false })],
   });
   if (!result.success) throw new AggregateError(result.logs, `Failed to build ${name} for Node`);
+  // The `browser` and `svelte` conditions resolve here. A Svelte-aware bundler compiles it with
+  // no dependency-optimizer configuration, because nothing in it is TypeScript but the components.
+  await emitLibrary(join(stage, 'src'), join(stage, 'lib'));
   await Bun.write(join(stage, 'dist/stylesheet.d.ts'), 'export {};\n');
   await copyFile(join(repositoryRoot, 'LICENSE'), join(stage, 'LICENSE'));
   await copyFile(join(workspaceRoot, 'README.md'), join(stage, 'README.md'));
@@ -409,22 +405,24 @@ try {
         url: 'git+https://github.com/stevekinney/corvidae.git',
         directory: workspaceDirectory,
       },
-      files: ['dist', 'src', '.types', '.metadata'],
+      files: ['dist', 'lib', 'src', '.types', '.metadata'],
       exports: Object.fromEntries(
         [...exports.entries()].toSorted(([left], [right]) => left.localeCompare(right)),
       ),
       dependencies: Object.fromEntries(dependencies),
       peerDependencies: Object.fromEntries(peerDependencies),
-      sideEffects: sourceManifest.sideEffects,
+      ...(imports ? { imports } : {}),
+      sideEffects: sourceManifest.sideEffects.map(librarySideEffect),
       publishConfig: { access: 'public' },
     }),
   );
-  for (const [entry, target] of exports) {
-    for (const path of typeof target === 'string' ? [target] : Object.values(target)) {
-      if (!(await Bun.file(join(stage, path)).exists()))
-        throw new Error(`${entry} is missing ${path}`);
-    }
-  }
+  const missing = await missingTargets(stage, [
+    ...[...exports].flatMap(([entry, target]) =>
+      exportConditionTargets(target).map(([, path]) => [entry, path] as const),
+    ),
+    ...importFiles,
+  ]);
+  if (missing.length > 0) throw new Error(`The package is missing files:\n${missing.join('\n')}`);
   await mkdir(outputDirectory, { recursive: true });
   await $`npm pack --ignore-scripts --json --pack-destination ${outputDirectory}`.cwd(stage);
 } finally {

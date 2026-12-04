@@ -19,12 +19,12 @@
    * the status moves to line two ahead of the count and the identifier. A held-back agent adds a
    * third line: why, and Enable and restart as an accent link at the right.
    */
-  import { Button, StackedListItem, StatusDot } from '@lostgradient/cinder';
+  import { Button, StackedListItem, StatusDot, Tooltip } from '@lostgradient/cinder';
   import { Brain, MessageSquarePlus, Pencil } from '@lucide/svelte';
 
-  import { AGENTS_COPY } from '../../app/copy/agents.ts';
-  import { agentEditPath, agentMemoryPath, agentPath } from '../../lib/agent-paths.ts';
-  import { router } from '../../lib/router.svelte.ts';
+  import { AGENTS_COPY } from '~/src/application/copy/agents.ts';
+  import { agentEditPath, agentMemoryPath, agentPath } from '~/src/lib/agent-paths.ts';
+  import { router } from '~/src/lib/router.svelte.ts';
   import { rowStatus, type AgentRow } from './agent-list-model.ts';
   import { chatCountText, newChatPath } from './agent-presentation.ts';
 
@@ -108,57 +108,64 @@
     <span class="ib-agent-row__held" data-testid="agent-held">{held}</span>
   {:else}
     <span class="ib-agent-row__actions">
-      <Button
-        href={router.href(agentMemoryPath(row.id))}
-        variant="ghost"
-        size="sm"
-        iconOnly
-        aria-label={AGENTS_COPY.row.memoryOf(row.title)}
-        title={AGENTS_COPY.row.memoryOf(row.title)}
-        data-testid="agent-memory"
-      >
-        <Brain size={16} aria-hidden="true" />
-      </Button>
+      <Tooltip text={AGENTS_COPY.row.memoryOf(row.title)}>
+        <Button
+          href={router.href(agentMemoryPath(row.id))}
+          variant="ghost"
+          size="sm"
+          iconOnly
+          aria-label={AGENTS_COPY.row.memoryOf(row.title)}
+          mutating
+          data-testid="agent-memory"
+        >
+          <Brain size={16} aria-hidden="true" />
+        </Button>
+      </Tooltip>
       {#if chatBlocked}
         <span id={reasonId} class="cinder-sr-only">{AGENTS_COPY.row.connectToChat}</span>
-        <Button
-          variant="ghost"
-          size="sm"
-          iconOnly
-          aria-label={AGENTS_COPY.row.newChatWith(row.title)}
-          aria-disabled="true"
-          aria-describedby={reasonId}
-          title={AGENTS_COPY.row.connectToChat}
-          data-testid="agent-new-chat"
-          onclick={(event) => event.preventDefault()}
-        >
-          <MessageSquarePlus size={16} aria-hidden="true" />
-        </Button>
+        <Tooltip text={AGENTS_COPY.row.connectToChat}>
+          <Button
+            variant="ghost"
+            size="sm"
+            iconOnly
+            aria-label={AGENTS_COPY.row.newChatWith(row.title)}
+            aria-disabled="true"
+            aria-describedby={reasonId}
+            mutating
+            data-testid="agent-new-chat"
+            onclick={(event) => event.preventDefault()}
+          >
+            <MessageSquarePlus size={16} aria-hidden="true" />
+          </Button>
+        </Tooltip>
       {:else if row.state !== 'disabled'}
-        <Button
-          href={router.href(newChatPath(row.id))}
-          variant="ghost"
-          size="sm"
-          iconOnly
-          aria-label={AGENTS_COPY.row.newChatWith(row.title)}
-          title={AGENTS_COPY.row.newChatWith(row.title)}
-          data-testid="agent-new-chat"
-        >
-          <MessageSquarePlus size={16} aria-hidden="true" />
-        </Button>
+        <Tooltip text={AGENTS_COPY.row.newChatWith(row.title)}>
+          <Button
+            href={router.href(newChatPath(row.id))}
+            variant="ghost"
+            size="sm"
+            iconOnly
+            aria-label={AGENTS_COPY.row.newChatWith(row.title)}
+            mutating
+            data-testid="agent-new-chat"
+          >
+            <MessageSquarePlus size={16} aria-hidden="true" />
+          </Button>
+        </Tooltip>
       {/if}
       {#if row.editable}
-        <Button
-          href={router.href(agentEditPath(row.id))}
-          variant="ghost"
-          size="sm"
-          iconOnly
-          aria-label={AGENTS_COPY.row.editAgent(row.title)}
-          title={AGENTS_COPY.row.editAgent(row.title)}
-          data-testid="agent-edit"
-        >
-          <Pencil size={16} aria-hidden="true" />
-        </Button>
+        <Tooltip text={AGENTS_COPY.row.editAgent(row.title)}>
+          <Button
+            href={router.href(agentEditPath(row.id))}
+            variant="ghost"
+            size="sm"
+            iconOnly
+            aria-label={AGENTS_COPY.row.editAgent(row.title)}
+            data-testid="agent-edit"
+          >
+            <Pencil size={16} aria-hidden="true" />
+          </Button>
+        </Tooltip>
       {:else}
         <span class="ib-agent-row__no-edit" aria-hidden="true"></span>
       {/if}
@@ -173,6 +180,7 @@
       variant="ghost-accent"
       size="sm"
       onclick={onEnable}
+      mutating
       data-changes
       data-testid="agent-enable-row"
       label={AGENTS_COPY.enable.action}
@@ -185,6 +193,7 @@
 {#if row.state === 'unavailable'}
   <StackedListItem
     tooltip={row.title}
+    wrapMeta={phone}
     data-agent={row.id}
     data-state={row.state}
     {...status === undefined ? {} : { status: statusWord }}
@@ -198,6 +207,7 @@
   <StackedListItem
     href={router.href(agentPath(row.id))}
     tooltip={row.title}
+    wrapMeta={phone}
     data-agent={row.id}
     data-state={row.state}
     {...status === undefined ? {} : { status: statusWord }}

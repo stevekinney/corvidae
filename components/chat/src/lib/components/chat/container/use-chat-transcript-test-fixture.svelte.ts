@@ -1,4 +1,5 @@
 import type { ConversationHistory, Message } from '../conversation-model.ts';
+import type { ChatTurnState } from '../message/turn-state.ts';
 import { useChatTranscript } from './use-chat-transcript.svelte.ts';
 
 export function createTranscriptFixture(conversation: ConversationHistory) {
@@ -9,7 +10,9 @@ export function createTranscriptFixture(conversation: ConversationHistory) {
   let streamingContent = $state('');
   let ungroupAllToolCalls = $state(false);
   let reasoning = $state<((item: Message) => string | undefined) | undefined>(undefined);
+  let turnState = $state<((item: Message) => ChatTurnState | undefined) | undefined>(undefined);
   const transcript = useChatTranscript({
+    getMessageTurnState: () => turnState,
     getConversation: () => currentConversation,
     getRollbackMessageId: () => null,
     getStreaming: () => streaming,
@@ -29,5 +32,7 @@ export function createTranscriptFixture(conversation: ConversationHistory) {
     setUngroupAllToolCalls: (value: boolean) => (ungroupAllToolCalls = value),
     setReasoning: (value: ((item: Message) => string | undefined) | undefined) =>
       (reasoning = value),
+    setTurnState: (value: ((item: Message) => ChatTurnState | undefined) | undefined) =>
+      (turnState = value),
   };
 }

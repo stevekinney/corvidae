@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
-import { existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -9,13 +9,7 @@ import { CINDER_COMPONENT_SOURCE } from './component-sources.ts';
 const COMPONENTS_DIR = CINDER_COMPONENT_SOURCE.componentsRoot;
 
 function componentPath(name: string): string {
-  // Migrated components live in `<name>/<name>.svelte`; legacy flat components
-  // live in `<name>.svelte`. Prefer the directory shape so the analyzer's
-  // component-side fallback to `<name>.types.ts` (next to the .svelte) finds
-  // the types file.
-  const directoryPath = join(COMPONENTS_DIR, name, `${name}.svelte`);
-  if (existsSync(directoryPath)) return directoryPath;
-  return join(COMPONENTS_DIR, `${name}.svelte`);
+  return join(COMPONENTS_DIR, name, `${name}.svelte`);
 }
 
 // ---------------------------------------------------------------------------
@@ -363,7 +357,7 @@ describe('shared ts-morph project', () => {
   beforeAll(async () => {
     lightweightComponentsDir = mkdtempSync(join(tmpdir(), 'cinder-analyze-all-'));
     await Bun.write(
-      join(lightweightComponentsDir, 'alpha.svelte'),
+      join(lightweightComponentsDir, 'alpha', 'alpha.svelte'),
       `<script lang="ts" module>
   export type AlphaProps = {
     tone?: 'neutral' | 'accent';
@@ -377,7 +371,7 @@ describe('shared ts-morph project', () => {
 <p>{tone}</p>`,
     );
     await Bun.write(
-      join(lightweightComponentsDir, 'beta.svelte'),
+      join(lightweightComponentsDir, 'beta', 'beta.svelte'),
       `<script lang="ts" module>
   export type BetaProps = {
     disabled?: boolean;
@@ -402,6 +396,7 @@ describe('shared ts-morph project', () => {
 
   it('produces identical manifests across two runs with a reset between them', async () => {
     const first = await analyzeAll(lightweightComponentsDir);
+    expect(first.map((manifest) => manifest.kebabName)).toEqual(['alpha', 'beta']);
     resetProject();
     const second = await analyzeAll(lightweightComponentsDir);
     // A reset between runs must not change the output: no stale source files

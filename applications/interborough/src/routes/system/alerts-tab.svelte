@@ -19,7 +19,7 @@
    * ## Why this keeps its own `AlertsStore` instead of `NotificationStore`
    *
    * Subscribes to the shell's ONE shared `FleetEventSource`
-   * (`getFleetEventSource()`, `src/app/engine-status.svelte.ts`) rather than
+   * (`getFleetEventSource()`, `src/application/engine-status.svelte.ts`) rather than
    * opening a second connection — per plan §5's "one fleet SSE … never
    * per-row/per-surface connections" budget. `NotificationStore` — the
    * other consumer fed by that shared source — isn't a substitute for this
@@ -40,13 +40,13 @@
   import { createQuery, useQueryClient } from '@tanstack/svelte-query';
   import { BellOff, Info } from '@lucide/svelte';
 
-  import { keyedByOccurrence } from '../../lib/list-keys.ts';
-  import { getFleetEventSource } from '../../app/engine-status.svelte.ts';
-  import { getClient } from '../../lib/client.ts';
-  import { queryKeys } from '../../lib/query.ts';
-  import type { FleetEventFrame } from '../../lib/live-source/fleet-event-source.svelte.ts';
-  import { formatBytes, formatDuration } from '../../lib/format/index.ts';
-  import { router, workflowDetailPath } from '../../lib/router.svelte.ts';
+  import { keyedByOccurrence } from '~/src/lib/list-keys.ts';
+  import { getFleetEventSource } from '~/src/application/engine-status.svelte.ts';
+  import { getClient } from '~/src/lib/client.ts';
+  import { queryKeys } from '~/src/lib/query.ts';
+  import type { FleetEventFrame } from '~/src/lib/live-source/fleet-event-source.svelte.ts';
+  import { formatBytes, formatDuration } from '~/src/lib/format/index.ts';
+  import { router, workflowDetailPath } from '~/src/lib/router.svelte.ts';
   import {
     AlertsStore,
     isAlertEventKind,
@@ -190,15 +190,7 @@
       {/snippet}
     </EmptyState>
     <p class="weft-alerts-tab__next-step">
-      <a
-        href={router.href('/health/workers?tab=diagnostics')}
-        onclick={(event) => {
-          event.preventDefault();
-          router.navigate('/health/workers?tab=diagnostics');
-        }}
-      >
-        Open Diagnostics
-      </a>
+      <a href={router.href('/health/workers?tab=diagnostics')}> Open Diagnostics </a>
     </p>
   {:else}
     <ul class="weft-alerts-tab__list">
@@ -252,16 +244,7 @@
           </div>
           <Badge variant={badge.variant}>{badge.label}</Badge>
           <span class="weft-alerts-tab__row-time">{formatTime(row.emittedAtMs)}</span>
-          <a
-            class="weft-alerts-tab__row-link"
-            href={router.href(detailsHref(row))}
-            onclick={(event) => {
-              event.preventDefault();
-              router.navigate(detailsHref(row));
-            }}
-          >
-            Details
-          </a>
+          <a class="weft-alerts-tab__row-link" href={router.href(detailsHref(row))}> Details </a>
         </li>
       {/each}
     </ul>
@@ -348,7 +331,7 @@
    * keeps the resolved/firing distinction — already carried by the
    * Firing/Resolved `Badge`, a non-color/non-opacity signal — without
    * taking the detail/time text below AA. Same fix, same measurement, as
-   * `../../app/shell/notification-bell.svelte`'s read-item title.
+   * `../../application/shell/notification-bell.svelte`'s read-item title.
    */
   .weft-alerts-tab__row[data-dim='true'] .weft-alerts-tab__row-title {
     opacity: 0.6;

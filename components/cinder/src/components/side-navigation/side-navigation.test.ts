@@ -3,6 +3,7 @@ import { describe, expect, test } from 'bun:test';
 import { createRawSnippet } from 'svelte';
 
 import { readComponentVariables } from '@lostgradient/component-tooling/scripts/lib/metadata-files.ts';
+import { declarationsFor } from '@lostgradient/component-tooling/test/css.ts';
 import { setupHappyDom } from '@lostgradient/testing';
 
 setupHappyDom();
@@ -133,6 +134,16 @@ describe('SideNavigation', () => {
 });
 
 describe('SideNavigation brand and primaryAction slots (COR-2315)', () => {
+  test('centres the brand within the shared shell header minimum', async () => {
+    const css = await Bun.file(new URL('./side-navigation.css', import.meta.url)).text();
+    const brand = declarationsFor(css, '.cinder-side-navigation__brand');
+    expect(brand.get('min-block-size')).toBe(
+      'max(var(--cinder-shell-header-height), var(--_cinder-painted-height-md))',
+    );
+    expect(brand.get('align-items')).toBe('center');
+    expect(brand.has('padding-block-end')).toBe(false);
+  });
+
   function slot(markup: string) {
     return createRawSnippet(() => ({ render: () => markup, setup: () => {} }));
   }
@@ -170,6 +181,7 @@ describe('SideNavigation brand and primaryAction slots (COR-2315)', () => {
       /\.cinder-side-navigation__primary-action > :is\(a, button\)\s*\{[^}]*\}/,
     )?.[0];
     expect(control).toContain('inline-size: 100%;');
+    expect(control).toContain('padding-inline: var(--cinder-space-2) var(--cinder-space-3);');
     expect(control).toContain('background: var(--cinder-surface-raised);');
     expect(control).not.toContain('accent');
     const plus = css.match(

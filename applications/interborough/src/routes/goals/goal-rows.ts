@@ -9,12 +9,12 @@
  */
 import type { DataListGroup, StatusDotWordLabel } from '@lostgradient/cinder';
 
-import { GOALS_COPY } from '../../app/copy/goals.ts';
-import { goalHasEnded, type Goal, type GoalStatus } from '../../lib/bureau-goals.ts';
-import { checkText } from '../../lib/check-text.ts';
-import { calendarDay, dateLine, zoneLabel } from '../../lib/format/clock.ts';
-import { attemptsCost, type AttemptsCost } from '../../lib/format/cost.ts';
-import { goalName } from '../workflows/runs/run-rows.ts';
+import { GOALS_COPY } from '~/src/application/copy/goals.ts';
+import { goalHasEnded, type Goal, type GoalStatus } from '~/src/lib/bureau-goals.ts';
+import { checkText } from '~/src/lib/check-text.ts';
+import { calendarDay, dateLine, zoneLabel } from '~/src/lib/format/clock.ts';
+import { attemptsCost, type AttemptsCost } from '~/src/lib/format/cost.ts';
+import { goalName } from '~/src/routes/workflows/runs/run-rows.ts';
 
 /** The segments of the filter bar. `all` holds every goal. */
 export type GoalSegment = 'all' | 'running' | 'done' | 'gave-up' | 'stopped';

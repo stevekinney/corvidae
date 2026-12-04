@@ -29,6 +29,7 @@ import {
   planInvocations,
   shouldRunIsolatedTests,
   sourceAnalysisCache,
+  touchesChef,
 } from './affected-tests.ts';
 import { computedPathRules } from './computed-path-tests.ts';
 
@@ -217,6 +218,17 @@ describe('import graph selection', () => {
       'packages/alpha/package.json',
     );
     expect(resolveSpecifier('x.ts', 'react', paths, everyWorkspace)).toBeNull();
+  });
+
+  test('resolves the workspace-root alias against the importing file workspace', () => {
+    const paths = new Set(['packages/alpha/src/a.ts', 'packages/beta/src/a.ts']);
+    expect(resolveSpecifier('packages/alpha/src/x.ts', '~/src/a.ts', paths, everyWorkspace)).toBe(
+      'packages/alpha/src/a.ts',
+    );
+    expect(
+      resolveSpecifier('packages/beta/src/deep/x.ts', '~/src/a.ts', paths, everyWorkspace),
+    ).toBe('packages/beta/src/a.ts');
+    expect(resolveSpecifier('loose.ts', '~/src/a.ts', paths, everyWorkspace)).toBeNull();
   });
 });
 
@@ -443,17 +455,17 @@ describe('fallbacks that widen the selection', () => {
   });
 
   test('a workspace with no code, such as the shared TypeScript bases, selects the repository', () => {
-    const configuration = workspace('@scope/typescript', 'internal/typescript', {
+    const configuration = workspace('@scope/typescript', 'configuration/typescript', {
       exports: { './base.json': './base.json' },
       testScripts: [],
     });
-    const files = { ...baseFiles, 'internal/typescript/base.json': '{}' };
+    const files = { ...baseFiles, 'configuration/typescript/base.json': '{}' };
     const { selection, mode } = select(
       files,
-      ['internal/typescript/base.json'],
+      ['configuration/typescript/base.json'],
       [...everyWorkspace, configuration],
     );
-    expect(selection.repositoryRule).toContain('internal/typescript/base.json');
+    expect(selection.repositoryRule).toContain('configuration/typescript/base.json');
     expect(mode('@scope/gamma')).toBe('full');
   });
 
@@ -755,6 +767,34 @@ describe('invocation plan and manifest', () => {
     expect(steps.some((step) => step.tasks.includes('test:self:slow'))).toBe(true);
   });
 
+  test('--isolated-chef adds only the root isolated lane, and only for a change under scripts/chef/', () => {
+    expect(touchesChef(['scripts/chef/landing-comparison.ts'])).toBe(true);
+    expect(touchesChef(['scripts/affected-tests.ts', 'packages/alpha/src/extra.ts'])).toBe(false);
+    const files = {
+      ...baseFiles,
+      'scripts/chef/rule.ts': 'export const rule = 1;\n',
+      'scripts/chef/rule.integration.test.ts': "import { rule } from './rule.ts';\nvoid rule;\n",
+      'scripts/chef/rule.test.ts': "import { rule } from './rule.ts';\nvoid rule;\n",
+    };
+    const steps = planInvocations(select(files, ['scripts/chef/rule.ts']).selection, {
+      isolatedRoot: true,
+    });
+    expect(steps.at(-1)).toEqual({
+      tasks: ['test:self:slow'],
+      filters: ['--filter=//'],
+      narrowed: true,
+      extra: ['--concurrency=1'],
+    });
+    expect(steps.flatMap((step) => step.tasks)).not.toContain('test:slow');
+    const unselected = planInvocations(
+      select(baseFiles, ['packages/alpha/src/extra.ts']).selection,
+      {
+        isolatedRoot: true,
+      },
+    );
+    expect(unselected.flatMap((step) => step.tasks)).not.toContain('test:self:slow');
+  });
+
   test('the manifest lists each non-empty workspace relative to where its lane runs', () => {
     const { selection } = select(baseFiles, ['packages/alpha/src/deep.ts']);
     const manifest = buildManifest(selection);
@@ -889,7 +929,15 @@ describe('the repository itself', () => {
     const directories = new Set(workspaces.map((entry) => entry.directory));
     for (const rule of computedPathRules) {
       expect(directories.has(rule.workspace), rule.workspace).toBe(true);
-      for (const prefix of rule.changed) expect(existsSync(join(root, prefix)), prefix).toBe(true);
+      for (const entry of rule.changed)
+        expect(
+          typeof entry === 'string'
+            ? existsSync(join(root, entry))
+            : [...new Bun.Glob('packages/*/src/**/*').scanSync({ cwd: root })].some((path) =>
+                entry.test(path),
+              ),
+          String(entry),
+        ).toBe(true);
       for (const test of rule.tests) {
         // A pattern is read against the top-level test files of the rule's workspace source.
         const matched =
@@ -901,6 +949,7 @@ describe('the repository itself', () => {
                 (path) => test.test(path),
               );
         expect(matched.length, `${test}`).toBeGreaterThan(0);
+        for (const spec of rule.specs ?? []) expect(existsSync(join(root, spec)), spec).toBe(true);
         for (const path of matched) {
           expect(path.endsWith('.test.ts'), path).toBe(true);
           expect(owningWorkspace(path, workspaces).directory, path).toBe(rule.workspace);

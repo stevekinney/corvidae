@@ -1,5 +1,7 @@
 # @lostgradient/storage
 
+This package runs on Cloudflare Workers with `nodejs_compat`.
+
 The key-value storage protocol that Weft and its storage adapters share. It holds the `Storage` interface, the operations derived from it, the capability model, the in-memory and scoped stores, the text-value view, and the key and byte encodings that adapters persist. It has no dependency on Weft or on any database driver; each adapter is its own package and carries its own driver.
 
 | Entry | What it holds |

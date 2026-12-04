@@ -6,8 +6,8 @@
  */
 import { humanizeIdentifier } from '@lostgradient/cinder';
 
-import { WORKFLOW_COPY } from '../../app/copy/workflows.ts';
-import { agentLabel } from '../../lib/agent-label.ts';
+import { WORKFLOW_COPY } from '~/src/application/copy/workflows.ts';
+import { agentLabel } from '~/src/lib/agent-label.ts';
 import type {
   BuilderStep,
   BuilderTrigger,

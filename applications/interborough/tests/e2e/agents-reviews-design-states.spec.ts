@@ -17,13 +17,15 @@
 import type { APIRequestContext, Locator, Page, Route } from '@playwright/test';
 import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { SAMPLE_NOW, SAMPLE_TIME_ZONE } from '../../fixtures/sample-now.ts';
-import { designReviewCaptureDirectory } from '../../scripts/environment-configuration.ts';
+import { SAMPLE_NOW, SAMPLE_NOW_MILLISECONDS, SAMPLE_TIME_ZONE } from '~/fixtures/sample-now.ts';
 
-import { AGENT_EDITOR_COPY, AGENT_PAGE_COPY } from '../../src/app/copy/agents.ts';
-import { MEMORY_COPY } from '../../src/app/copy/memory.ts';
-import { REVIEWS_COPY } from '../../src/app/copy/reviews.ts';
-import { REVIEW_ALREADY_RESOLVED } from '../../src/lib/bureau-reviews.ts';
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
+import { designReviewCaptureDirectory } from '~/scripts/environment-configuration.ts';
+import { AGENTS_COPY, AGENT_EDITOR_COPY, AGENT_PAGE_COPY } from '~/src/application/copy/agents.ts';
+import { MEMORY_COPY } from '~/src/application/copy/memory.ts';
+import { REVIEWS_COPY } from '~/src/application/copy/reviews.ts';
+import { CONNECTION_COPY } from '~/src/application/copy/views.ts';
+import { REVIEW_ALREADY_RESOLVED } from '~/src/lib/bureau-reviews.ts';
 import {
   agentDirectory,
   bureau,
@@ -31,9 +33,12 @@ import {
   readAgent,
   removeAgent,
 } from './agent-support.ts';
+import { assertedWidths } from './asserted-widths.ts';
 import { deleteChats, newThreadId, runToEnd } from './chat-support.ts';
-import { captureForDesignReview } from './design-review-capture.ts';
-import { expect, loggedFailedResponse, test } from './fixtures.ts';
+import { captureForDesignReview, nextFrame } from './design-review-capture.ts';
+import { E2E_SHOWCASE_URL } from './e2e-constants.ts';
+import { expect, goOffline, loggedFailedResponse, test } from './fixtures.ts';
+import { touchHeight } from './hit-area.ts';
 import { SINGLE_MODEL_AGENT_NAME } from './model-agents.ts';
 import { readBoxes } from './read-boxes.ts';
 import { E2E_SKILLS } from './skills-support.ts';
@@ -41,8 +46,10 @@ import { approveReview, bureauCall, waitingReviewOf } from './task-support.ts';
 import { TEXT_ECHO_AGENT_NAME } from './text-echo-agent.ts';
 import { createWorkflowFile, removeWorkflow } from './workflow-support.ts';
 
-const WIDTHS = designReviewCaptureDirectory() === undefined ? [375, 1280] : [1280, 768, 375];
+const WIDTHS = assertedWidths([1280, 768, 375] as const, { phone: true });
+const REVIEW_STATUS_WIDTHS = assertedWidths([1920, 1280, 768, 375, 320] as const, { phone: true });
 const SOURCE = 'agents-reviews-design-states.spec.ts';
+const AGENTS_LIST_METHOD = 'bureau.agents.list';
 const settingsCopy = AGENT_PAGE_COPY.settings;
 const editorCopy = AGENT_EDITOR_COPY;
 
@@ -53,8 +60,21 @@ test.afterEach(async () => {
   await deleteChats(threads.splice(0));
 });
 
-/** A label no other case stores: it is both what the echo agent is sent and what it remembers. */
-const uniqueLabel = (prefix: string) => `${prefix} ${crypto.randomUUID().slice(0, 8)}`;
+const labelsMade = new Map<string, number>();
+
+/**
+ * A label no other case stores: it is both what the echo agent is sent and what it remembers. A
+ * design-review capture photographs these labels, and a random suffix made the same revision
+ * differ from itself, so a capture counts them instead: the nth label of a prefix is the same in
+ * every run (COR-2952).
+ */
+const uniqueLabel = (prefix: string) => {
+  if (designReviewCaptureDirectory() === undefined)
+    return `${prefix} ${crypto.randomUUID().slice(0, 8)}`;
+  const count = (labelsMade.get(prefix) ?? 0) + 1;
+  labelsMade.set(prefix, count);
+  return `${prefix} ${count.toString(16).padStart(8, '0')}`;
+};
 
 /** Enables `id` again when a case left it disabled; an agent already enabled is left as it is. */
 async function enableAgain(request: APIRequestContext, id: string): Promise<void> {
@@ -92,6 +112,75 @@ async function changedAnswer(route: Route, change: (result: Record<string, unkno
   await route.fulfill({ response, json: body });
 }
 
+/** Turns the ready showcase Tool runner into a file-backed row without changing the host. */
+async function showFileBackedToolRunner(page: Page): Promise<void> {
+  await standIn(page, 'bureau.agents.list', async (route) => {
+    await changedAnswer(route, (result) => {
+      const agents = result['agents'];
+      if (!Array.isArray(agents))
+        throw new Error('The Agent action witness expected a Bureau agents-list result.');
+      const toolRunner = agents.find(
+        (agent): agent is Record<string, unknown> =>
+          typeof agent === 'object' && agent !== null && agent['name'] === 'tool-runner',
+      );
+      if (toolRunner === undefined)
+        throw new Error('The Agent action witness needs the showcase Tool runner.');
+      toolRunner['kind'] = 'file';
+      toolRunner['displayName'] = 'Tool runner';
+    });
+  });
+}
+
+/** Gives the sample-world Tool runner a connected provider so New chat is a live action. */
+async function connectProvider(page: Page): Promise<void> {
+  await page.route('**/host/providers', async (route) => {
+    const response = await route.fetch();
+    const body = (await response.json()) as { providers: { hasKey: boolean }[] };
+    await route.fulfill({
+      response,
+      json: {
+        ...body,
+        providers: body.providers.map((provider) => ({
+          ...provider,
+          hasKey: true,
+          connected: true,
+        })),
+      },
+    });
+  });
+}
+
+/** The phone list must show whole identifiers without pushing any of its readable facts past a row. */
+async function agentPhoneInkBounds(page: Page, ids: readonly string[]) {
+  return page.locator('[data-agent]').evaluateAll(
+    (rows, expectedIds) =>
+      rows
+        .filter((row) => expectedIds.includes(row.getAttribute('data-agent') ?? ''))
+        .map((row) => {
+          const bounds = row.getBoundingClientRect();
+          const read = (selector: string) => {
+            const element = row.querySelector<HTMLElement>(selector);
+            const box = element?.getBoundingClientRect();
+            return {
+              text: element?.innerText.trim() ?? '',
+              scrollWidth: element?.scrollWidth ?? 0,
+              clientWidth: element?.clientWidth ?? 0,
+              left: box?.left ?? 0,
+              right: box?.right ?? 0,
+            };
+          };
+          return {
+            id: row.getAttribute('data-agent'),
+            bounds: { left: bounds.left, right: bounds.right },
+            identifier: read('[data-testid="agent-identifier"]'),
+            name: read('.ib-agent-name'),
+            count: read('[data-testid="agent-chat-count"]'),
+          };
+        }),
+    ids,
+  );
+}
+
 const ORDERS = ['4471', '4472', '4480', '4493', '4501'] as const;
 
 /** Twenty-five approvals decided over the last day, latest first, as `bureau.reviews.list` gives them. */
@@ -127,6 +216,290 @@ function decidedApprovals(now: number): Record<string, unknown>[] {
   });
 }
 
+test('[agents-row-actions-witness] /agents shows the ready file-agent action slot and provider reason', async ({
+  page,
+}) => {
+  await resizeAndSettle(page, { width: 1280, height: 900 });
+  await showFileBackedToolRunner(page);
+
+  try {
+    await page.goto(`${E2E_SHOWCASE_URL}/agents`);
+    const available = page.getByTestId('agents-available');
+    await expect(available).toBeVisible();
+    const toolRunner = available.locator('[data-agent="tool-runner"]');
+    const actions = toolRunner.locator('.ib-agent-row__actions');
+    await expect(toolRunner).toBeVisible();
+    const actionIds = await actions
+      .locator('[data-testid]')
+      .evaluateAll((elements) => elements.map((element) => element.getAttribute('data-testid')));
+    expect(actionIds).toEqual(['agent-memory', 'agent-new-chat', 'agent-edit']);
+
+    const memory = toolRunner.getByTestId('agent-memory');
+    const blockedChat = toolRunner.getByTestId('agent-new-chat');
+    const edit = toolRunner.getByTestId('agent-edit');
+    await expect(memory).toHaveAccessibleName('Memory of Tool runner');
+    await expect(blockedChat).toHaveAccessibleName('New chat with Tool runner');
+    await expect(edit).toHaveAccessibleName('Edit Tool runner');
+    await expect(blockedChat).toHaveAttribute('aria-disabled', 'true');
+    await expect(toolRunner.locator('#tool-runner-new-chat-reason')).toHaveText(
+      AGENTS_COPY.row.connectToChat,
+    );
+    await expect(blockedChat).toHaveAttribute(
+      'aria-describedby',
+      expect.stringContaining('tool-runner-new-chat-reason'),
+    );
+    for (const action of [memory, blockedChat, edit]) {
+      await expect(action).not.toHaveAttribute('title');
+      await expect(action.locator('xpath=..')).toHaveClass(/cinder-tooltip-wrapper/);
+    }
+
+    await blockedChat.locator('xpath=..').hover();
+    await expect(page.getByRole('tooltip', { name: AGENTS_COPY.row.connectToChat })).toBeVisible();
+
+    await captureForDesignReview(page, {
+      route: '/agents',
+      state: 'ready file-backed Tool runner actions and provider reason',
+      source: SOURCE,
+    });
+  } finally {
+    if (!page.isClosed()) await page.unrouteAll({ behavior: 'wait' });
+  }
+});
+
+for (const width of [1280, 375] as const) {
+  test(`[agents-offline-actions-witness] /agents holds mutations but keeps reads at ${width}px`, async ({
+    page,
+    context,
+    pageErrors,
+  }) => {
+    await resizeAndSettle(page, { width, height: 900 });
+    await showFileBackedToolRunner(page);
+    await connectProvider(page);
+
+    try {
+      await page.goto(`${E2E_SHOWCASE_URL}/agents`);
+      const newAgent = page.getByRole('link', { name: AGENT_EDITOR_COPY.newAction, exact: true });
+      const toolRunner = page.locator('[data-agent="tool-runner"]');
+      await expect(newAgent).toBeEnabled();
+      await expect(toolRunner).toBeVisible();
+      const initialRows = await page
+        .locator('[data-agent]')
+        .evaluateAll((rows) => rows.map((row) => row.getAttribute('data-agent')).filter(Boolean));
+      const otherRetainedId = initialRows.find((id) => id !== 'tool-runner');
+      if (otherRetainedId === undefined)
+        throw new Error('The offline Agents witness needs a second retained row to filter.');
+      const otherRetainedRow = page.locator(`[data-agent="${otherRetainedId}"]`);
+
+      const desktopActions = width >= 640;
+      const memory = toolRunner.getByTestId('agent-memory');
+      const newChat = toolRunner.getByTestId('agent-new-chat');
+      const edit = toolRunner.getByTestId('agent-edit');
+      if (desktopActions) {
+        await expect(memory).toBeEnabled();
+        await expect(newChat).toBeEnabled();
+        await expect(edit).toBeEnabled();
+      } else {
+        await expect(memory).toHaveCount(0);
+        await expect(newChat).toHaveCount(0);
+        await expect(edit).toHaveCount(0);
+      }
+
+      await goOffline(context, pageErrors);
+      await page.evaluate(() => window.dispatchEvent(new Event('offline')));
+      await expect(page.getByRole('region', { name: 'Connection problem' })).toBeVisible();
+      await expect(newAgent).toHaveAttribute('aria-disabled', 'true');
+      await expect(newAgent).toHaveAttribute('aria-describedby', /.+/);
+      const reasonId = await newAgent.getAttribute('aria-describedby');
+      if (reasonId === null) throw new Error('The held New agent action must describe its reason.');
+      await expect(page.locator(`#${reasonId}`)).toHaveText(CONNECTION_COPY.changesOff);
+
+      // Both pointer and keyboard leave a held create action on the readable list.
+      const bounds = await newAgent.boundingBox();
+      if (bounds === null) throw new Error('The held New agent action must have a pointer target.');
+      await page.mouse.click(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
+      await expect(page).toHaveURL(/\/agents$/);
+      await newAgent.focus();
+      await page.keyboard.press('Enter');
+      await expect(page).toHaveURL(/\/agents$/);
+
+      if (desktopActions) {
+        for (const action of [memory, newChat]) {
+          await expect(action).toHaveAttribute('aria-disabled', 'true');
+          await expect(action).toHaveAttribute('aria-describedby', /.+/);
+        }
+        await expect(edit).not.toHaveAttribute('aria-disabled', 'true');
+        await expect(edit).toHaveAttribute('href', '/agents/tool-runner/edit');
+      }
+
+      if (desktopActions) {
+        // The already-loaded list remains locally filterable while the host is unreachable; this
+        // reads retained data instead of asking an uncached route chunk to load offline.
+        const search = page.getByRole('searchbox', { name: AGENTS_COPY.searchLabel, exact: true });
+        await search.fill('tool');
+        await expect(toolRunner).toBeVisible();
+        await expect(otherRetainedRow).toHaveCount(0);
+        await search.fill('');
+        await expect(search).toHaveValue('');
+        await expect(otherRetainedRow).toBeVisible();
+      }
+
+      await captureForDesignReview(page, {
+        route: '/agents',
+        state: `offline actions held at ${width}px`,
+        source: SOURCE,
+      });
+
+      await context.setOffline(false);
+      await page.goto(`${E2E_SHOWCASE_URL}/agents`);
+      await expect(newAgent).not.toHaveAttribute('aria-disabled', 'true');
+      if (desktopActions) {
+        await expect(memory).not.toHaveAttribute('aria-disabled', 'true');
+        await expect(newChat).not.toHaveAttribute('aria-disabled', 'true');
+      }
+    } finally {
+      await context.setOffline(false);
+      if (!page.isClosed()) await page.unrouteAll({ behavior: 'wait' });
+    }
+  });
+}
+
+for (const width of [320, 375] as const) {
+  test(`[agents-phone-meta-witness] /agents keeps full IDs and readable facts at ${width}px online and offline`, async ({
+    page,
+    context,
+    pageErrors,
+  }) => {
+    const ids = ['tool-runner', 'request-human-input'] as const;
+    await resizeAndSettle(page, { width, height: 900 });
+    await page.goto(`${E2E_SHOWCASE_URL}/agents`);
+    for (const id of ids) await expect(page.locator(`[data-agent="${id}"]`)).toBeVisible();
+
+    const assertInkBounds = async () => {
+      const rows = await agentPhoneInkBounds(page, ids);
+      expect(rows).toHaveLength(ids.length);
+      for (const row of rows) {
+        expect(row.identifier.text).toBe(row.id);
+        expect(row.identifier.scrollWidth).toBeLessThanOrEqual(row.identifier.clientWidth);
+        for (const fact of [row.identifier, row.name, row.count]) {
+          expect(fact.text).not.toBe('');
+          expect(fact.left).toBeGreaterThanOrEqual(row.bounds.left);
+          expect(fact.right).toBeLessThanOrEqual(row.bounds.right);
+        }
+      }
+    };
+
+    await assertInkBounds();
+    await captureForDesignReview(page, {
+      route: '/agents',
+      state: `phone metadata fits at ${width}px`,
+      source: SOURCE,
+    });
+    await goOffline(context, pageErrors);
+    try {
+      await page.evaluate(() => window.dispatchEvent(new Event('offline')));
+      await expect(page.getByRole('region', { name: 'Connection problem' })).toBeVisible();
+      await assertInkBounds();
+    } finally {
+      await context.setOffline(false);
+    }
+  });
+}
+
+for (const width of [1280, 375] as const) {
+  test.describe(`Agents loading at ${width}px`, () => {
+    test.use({ hasTouch: width < 640, isMobile: width < 640 });
+    test(`[agents-loading-witness] /agents reveals Status controls with its four rows at ${width}px`, async ({
+      page,
+    }) => {
+      await resizeAndSettle(page, { width, height: 900 });
+      await page.clock.install({ time: SAMPLE_NOW_MILLISECONDS - 1_000 });
+      await page.clock.pauseAt(SAMPLE_NOW);
+      const pending = Promise.withResolvers<void>();
+      let requests = 0;
+      await page.route('**/jsonrpc', async (route) => {
+        if (route.request().postDataJSON()?.method !== AGENTS_LIST_METHOD) {
+          await route.fallback();
+          return;
+        }
+        requests += 1;
+        await pending.promise;
+        await route.fallback();
+      });
+
+      try {
+        await page.goto(`${E2E_SHOWCASE_URL}/agents`);
+        await expect(page.getByRole('heading', { level: 1, name: 'Agents' })).toBeVisible();
+        await expect(page.getByRole('link', { name: 'New agent', exact: true })).toBeEnabled();
+        await expect.poll(() => requests).toBe(1);
+        await nextFrame(page);
+
+        const loading = page.getByTestId('agents-list-loading');
+        const list = loading.locator('.cinder-skeleton-group[data-cinder-variant="list"]');
+        await page.clock.runFor(299);
+        await expect(loading).toHaveCount(0);
+
+        await page.clock.runFor(1);
+        await expect(list.locator('.cinder-skeleton-row')).not.toHaveCount(0);
+        await expect(list.locator('.cinder-skeleton-row-status')).not.toHaveCount(0);
+        await expect(list.locator('.cinder-skeleton-title-bar')).not.toHaveCount(0);
+        await expect(list.locator('.cinder-skeleton-meta-bar')).not.toHaveCount(0);
+        await expect(list.locator('.cinder-skeleton-row-time')).not.toHaveCount(0);
+        if (width >= 640) {
+          await expect(loading.locator('[data-cinder-count-pending]')).toHaveCount(2);
+          for (const name of ['All', 'Available']) {
+            await expect(
+              loading.getByRole('radio', { name: new RegExp(`^${name}\\s*,\\s*loading$`) }),
+            ).toBeVisible();
+          }
+        } else {
+          const status = loading.getByRole('combobox', { name: 'Status', exact: true });
+          await expect(status).toContainText('All –');
+          const geometry = await loading.evaluate((element) => {
+            const control = element.querySelector('[role="combobox"]')!;
+            const controls = control.getBoundingClientRect();
+            const x = controls.left + controls.width / 2;
+            const y = controls.top + controls.height / 2;
+            const listBounds = element
+              .querySelector('.cinder-skeleton-group[data-cinder-variant="list"]')!
+              .getBoundingClientRect();
+            return {
+              reachesTouchArea: [-21.5, 21.5].every((offset) =>
+                control.contains(document.elementFromPoint(x, y + offset)),
+              ),
+              gap: listBounds.top - controls.bottom,
+            };
+          });
+          expect(geometry.reachesTouchArea).toBe(true);
+          expect(geometry.gap).toBeGreaterThanOrEqual(12);
+        }
+        await captureForDesignReview(page, {
+          route: '/agents',
+          state: 'list loading',
+          source: SOURCE,
+        });
+
+        await page.clock.runFor(9_699);
+        const slow = page
+          .locator('.cinder-skeleton-group[data-cinder-variant="custom"]')
+          .filter({ has: loading })
+          .locator(':scope > .cinder-skeleton-status');
+        await expect(slow.getByRole('button', { name: 'Cancel', exact: true })).toHaveCount(0);
+        await page.clock.runFor(1);
+        await expect(slow.getByText(AGENTS_COPY.stillLoading, { exact: true })).toBeVisible();
+        await expect(slow.getByRole('button', { name: 'Cancel', exact: true })).toBeEnabled();
+        await captureForDesignReview(page, {
+          route: '/agents',
+          state: 'list still loading',
+          source: SOURCE,
+        });
+      } finally {
+        pending.resolve();
+        await page.unrouteAll({ behavior: 'wait' });
+      }
+    });
+  });
+}
+
 for (const width of [375, 1280]) {
   test(`/agents/:agent/access and /agents/:agent/settings show agent limit controls at ${width} pixels`, async ({
     page,
@@ -137,7 +510,7 @@ for (const width of [375, 1280]) {
       page
         .locator('main.weft-shell-outlet')
         .evaluate((outlet) => outlet.scrollWidth <= outlet.clientWidth);
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     try {
       await createAgentFile(request, id, {
         name: 'Refund helper',
@@ -182,13 +555,71 @@ for (const width of [375, 1280]) {
   });
 }
 
-for (const width of WIDTHS) {
+for (const width of REVIEW_STATUS_WIDTHS) {
   test.describe(`/agents design states at ${width} pixels`, () => {
+    test(`/agents/:agent/hooks keeps its loaded result and holds Edit after a refresh fails at ${width} pixels`, async ({
+      page,
+      request,
+    }) => {
+      test.skip(width !== 1280, 'The phone tab select has its own compact interaction witness.');
+      await resizeAndSettle(page, { width, height: 900 });
+      const agentId = uniqueLabel('stale-hooks-agent').replaceAll(' ', '-');
+      let hookId: string | undefined;
+      try {
+        await createAgentFile(request, agentId, { name: 'Stale Hooks agent' });
+        hookId = (
+          (await bureauCall(request, 'bureau.hooks.create', {
+            name: 'Stale Hooks witness',
+            events: ['review.requested'],
+            scope: { kind: 'agent', id: agentId },
+            action: { type: 'notify' },
+          })) as { id: string }
+        ).id;
+        await page.goto(`/agents/${agentId}/hooks`);
+        const hooks = page.getByTestId('agent-hooks');
+        await expect(hooks).toBeVisible();
+        const edit = page.getByRole('link', { name: 'Edit' });
+        await expect(edit).toBeVisible();
+        await expect(edit).not.toHaveAttribute('aria-disabled', 'true');
+        const retained = hooks.locator(`[data-hook="${hookId}"]`);
+        await expect(retained).toBeVisible();
+
+        await standIn(page, 'bureau.hooks.list', async (route, call) => {
+          await route.fulfill({
+            json: {
+              jsonrpc: '2.0',
+              id: call.id,
+              error: {
+                code: -32000,
+                message: 'Hooks read failed.',
+                data: { httpStatus: 500, weftCode: 'EngineFailure' },
+              },
+            },
+          });
+        });
+        await page.getByRole('tab', { name: 'Instructions' }).click();
+        await page.getByRole('tab', { name: /^Hooks/ }).click();
+
+        await expect(page.getByTestId('agent-tab-stale')).toBeVisible();
+        await expect(hooks).toBeVisible();
+        await expect(retained).toBeVisible();
+        await expect(edit).toHaveAttribute('aria-disabled', 'true');
+        await captureForDesignReview(page, {
+          route: '/agents/:agent/hooks',
+          state: 'stale Hooks retained, Edit held',
+          source: SOURCE,
+        });
+      } finally {
+        if (hookId !== undefined) await bureauCall(request, 'bureau.hooks.delete', { hookId });
+        await removeAgent(request, agentId);
+      }
+    });
+
     test(`/agents/:agent/edit, /agents/:agent/settings and /agents/:agent/access show shared agent delete states at ${width} pixels`, async ({
       page,
       request,
     }) => {
-      await page.setViewportSize({ width, height: 900 });
+      await resizeAndSettle(page, { width, height: 900 });
       const id = `e2e-design-shared-delete-${String(width)}`;
       const workflow = `${id}-dependent`;
       const workflowTitle = 'Shared delete dependent';
@@ -311,7 +742,7 @@ for (const width of WIDTHS) {
       page,
       request,
     }) => {
-      await page.setViewportSize({ width, height: 900 });
+      await resizeAndSettle(page, { width, height: 900 });
       const threadId = newThreadId('design-disabled-agent');
       threads.push(threadId);
       await runToEnd(request, SINGLE_MODEL_AGENT_NAME, threadId, 'Which model is this?');
@@ -357,7 +788,7 @@ for (const width of WIDTHS) {
       page,
       request,
     }) => {
-      await page.setViewportSize({ width, height: 900 });
+      await resizeAndSettle(page, { width, height: 900 });
       const forgotten = uniqueLabel('Order 4471 arrived damaged');
       const forgotThread = newThreadId('design-forgot');
       threads.push(forgotThread);
@@ -424,7 +855,7 @@ for (const width of WIDTHS) {
       page,
       request,
     }) => {
-      await page.setViewportSize({ width, height: 900 });
+      await resizeAndSettle(page, { width, height: 900 });
       const id = `e2e-design-restore-${String(width)}`;
       try {
         const created = await createAgentFile(request, id, {
@@ -454,6 +885,39 @@ for (const width of WIDTHS) {
           state: 'restore question',
           source: SOURCE,
         });
+        let refuse = true;
+        await standIn(page, 'bureau.agents.versions.restore', async (route, call) => {
+          if (!refuse) {
+            await route.fallback();
+            return;
+          }
+          refuse = false;
+          await route.fulfill({
+            json: {
+              jsonrpc: '2.0',
+              id: call.id,
+              error: {
+                code: -32000,
+                message: 'The model is unavailable.',
+                data: { httpStatus: 422, weftCode: 'Unprocessable' },
+              },
+            },
+          });
+        });
+        const dialog = page.getByRole('dialog', { name: 'Restore Version 1?' });
+        const restore = dialog.getByRole('button', { name: 'Restore Version 1' });
+        await restore.click();
+        const failure = dialog.getByRole('alert');
+        await expect(failure).toContainText('Nothing changed; Version 2 is still current.');
+        await expect(restore).toBeEnabled();
+        await captureForDesignReview(page, {
+          route: '/agents/:agent/settings',
+          state: 'restore failure',
+          source: SOURCE,
+        });
+        await restore.click();
+        await expect(dialog).toBeHidden();
+        await expect(versions.locator('[data-revision]')).toHaveCount(3);
       } finally {
         await removeAgent(request, id);
       }
@@ -463,7 +927,7 @@ for (const width of WIDTHS) {
       page,
       request,
     }) => {
-      await page.setViewportSize({ width, height: 900 });
+      await resizeAndSettle(page, { width, height: 900 });
       const id = `e2e-design-skills-${String(width)}`;
       const directory = await agentDirectory(request);
       const references = join(directory, 'references');
@@ -505,11 +969,95 @@ for (const width of WIDTHS) {
   });
 
   test.describe(`/reviews design states at ${width} pixels`, () => {
+    test.use({ hasTouch: width < 640, isMobile: width < 640 });
+
+    test(`/reviews recovers 12 past decisions from an empty Waiting list at ${width} pixels`, async ({
+      page,
+    }) => {
+      test.skip(width !== 1280 && width !== 375, 'This recovery witness covers desktop and phone.');
+      await resizeAndSettle(page, { width, height: 900 });
+      const now = await page.evaluate(() => Date.now());
+      const pastDecisions = decidedApprovals(now).slice(0, 12);
+      await standIn(page, 'bureau.reviews.list', async (route, call) => {
+        await changedAnswer(route, (result) => {
+          if (call.params?.['status'] === 'resolved') {
+            result['reviews'] = pastDecisions;
+            result['total'] = pastDecisions.length;
+            result['nextPageToken'] = null;
+            return;
+          }
+          result['reviews'] = [];
+          result['total'] = 0;
+          result['nextPageToken'] = null;
+        });
+      });
+
+      try {
+        await page.goto('/reviews');
+        if (width < 640) {
+          // At phone width FilterBar collapses the segments into its Status combobox; its current
+          // value is the visible Waiting count until the recovery link opens Done.
+          await expect(page.getByRole('combobox', { name: 'Status' })).toContainText('Waiting 0');
+        } else {
+          await expect(page.getByRole('radio', { name: /^Waiting\s*,\s*0$/ })).toBeVisible();
+          await expect(page.getByRole('radio', { name: /^Done\s*,\s*12$/ })).toBeVisible();
+        }
+        // Capture the shared Waiting-empty state before the candidate-only recovery assertion, so
+        // an absent link still leaves the comparable empty screen for the design review.
+        await captureForDesignReview(page, {
+          route: '/reviews',
+          state: 'waiting empty, with past decisions',
+          source: SOURCE,
+        });
+
+        const past = page.getByRole('link', { name: REVIEWS_COPY.pastDecisions, exact: true });
+        await expect(past).toHaveAttribute('data-underline', 'hover');
+        await expect(past).toHaveAttribute('data-variant', 'more');
+        if (await page.evaluate(() => matchMedia('(hover: hover)').matches)) {
+          await past.hover();
+          await expect(past).toHaveCSS('text-decoration-line', 'underline');
+        }
+        if (await page.evaluate(() => matchMedia('(any-pointer: coarse)').matches)) {
+          expect(await touchHeight(past)).toBeGreaterThanOrEqual(44);
+          const target = await past.evaluate((element) => {
+            const face = element.getBoundingClientRect();
+            const hit = getComputedStyle(element, '::before');
+            const extension = Number.parseFloat(hit.top);
+            const x = face.left + face.width / 2;
+            const y = face.top + extension + 1;
+            return {
+              extension,
+              x,
+              y,
+              reachesLink: element.contains(document.elementFromPoint(x, y)),
+            };
+          });
+          expect(target.extension).toBeLessThan(-1);
+          expect(target.reachesLink).toBe(true);
+          await page.touchscreen.tap(target.x, target.y);
+        } else {
+          await past.focus();
+          await past.press('Enter');
+        }
+        await expect.poll(() => new URL(page.url()).searchParams.get('tab')).toBe('done');
+        if (width < 640) {
+          await expect(page.getByRole('combobox', { name: 'Status' })).toContainText('Done 12');
+        } else {
+          await expect(
+            page.getByRole('radio', { name: /^Done\s*,\s*12$/, checked: true }),
+          ).toBeVisible();
+        }
+        await expect(page.locator('[data-review-row]')).toHaveCount(12);
+      } finally {
+        await page.unrouteAll({ behavior: 'wait' });
+      }
+    });
+
     test(`/reviews loads, and an approval resolved elsewhere leaves its row, then is Denied under Done, at ${width} pixels`, async ({
       page,
       request,
     }) => {
-      await page.setViewportSize({ width, height: 900 });
+      await resizeAndSettle(page, { width, height: 900 });
       // Held until the capture is taken, so the list is still loading.
       let release: () => void = () => {};
       const held = new Promise<void>((resolve) => {
@@ -603,10 +1151,10 @@ for (const width of WIDTHS) {
       pageErrors,
     }) => {
       pageErrors.expect({
-        pattern: loggedFailedResponse(500, /reviews\/[^/]+\/decision/),
+        pattern: loggedFailedResponse(500, /\/jsonrpc/),
         reason: 'the test answers the workflow review’s decision with a 500, for its error toast',
       });
-      await page.setViewportSize({ width, height: 900 });
+      await resizeAndSettle(page, { width, height: 900 });
       // The capture fixture fixes the browser's clock to the sample world. Use that clock rather
       // than the Node runner's real time, otherwise this review can land in the browser's future.
       const now = await page.evaluate(() => Date.now());
@@ -697,7 +1245,13 @@ for (const width of WIDTHS) {
 
       // The decision fails: an error toast that stays until it is dismissed comes up while the
       // docked Send back and Approve are on screen, so the two are drawn together (design review 3).
-      await page.route('**/reviews/*/decision', async (route) => {
+      let failedDecisions = 0;
+      await standIn(page, 'weft.reviews.decision.submit', async (route, call) => {
+        if (call.params?.['reviewId'] !== workflowReview.id) {
+          await route.fallback();
+          return;
+        }
+        failedDecisions++;
         await route.fulfill({ status: 500, json: { error: 'The engine broke.' } });
       });
       await approve.click();
@@ -713,7 +1267,7 @@ for (const width of WIDTHS) {
         state: 'a workflow review, with an error toast',
         source: SOURCE,
       });
-      await page.unroute('**/reviews/*/decision');
+      expect(failedDecisions).toBe(1);
 
       await page.goto('/reviews?tab=done');
       await expect(page.getByRole('button', { name: REVIEWS_COPY.loadMore })).toBeVisible();
@@ -733,7 +1287,7 @@ for (const width of WIDTHS) {
       page,
     }) => {
       await page.clock.setFixedTime(SAMPLE_NOW);
-      await page.setViewportSize({ width, height: 900 });
+      await resizeAndSettle(page, { width, height: 900 });
       const now = await page.evaluate(() => Date.now());
       const today = now - 13 * 60_000;
       const yesterday = now - (23 * 60 + 41) * 60_000;
@@ -812,10 +1366,67 @@ for (const width of WIDTHS) {
       await expect(yesterdayRow).toContainText('Denied by you');
       await expect(yesterdayRow).toContainText(/11:05\s*AM/);
       await expect(yesterdayRow).toContainText('Tool runner');
+      const viewportFits = await page
+        .locator('main.weft-shell-outlet')
+        .evaluate((outlet) => outlet.scrollWidth <= outlet.clientWidth);
+      expect(viewportFits).toBe(true);
+      const todayLayout = await todayRow.evaluate((row) => {
+        const status = row.querySelector<HTMLElement>('.cinder-selectable-row__status');
+        const title = row.querySelector<HTMLElement>('.cinder-selectable-row__title');
+        const time = row.querySelector<HTMLElement>('.cinder-selectable-row__time');
+        const description = row.querySelector<HTMLElement>('.cinder-selectable-row__description');
+        if (!status || !title || !time || !description) {
+          throw new Error('The review status row is incomplete.');
+        }
+        const box = (element: HTMLElement) => element.getBoundingClientRect();
+        const statusBox = box(status);
+        const titleBox = box(title);
+        return {
+          rowFits: row.scrollWidth <= row.clientWidth,
+          status: statusBox,
+          title: titleBox,
+          titleText: title.textContent,
+          titleFits: title.scrollWidth <= title.clientWidth,
+          time: box(time),
+          description: box(description),
+          compact: Math.abs(statusBox.left - titleBox.left) < 1,
+        };
+      });
+      expect(todayLayout.rowFits).toBe(true);
+      expect(todayLayout.titleText?.trim()).toBe('Refund order 4472 for $18.50?');
+      expect(todayLayout.titleFits).toBe(true);
+      if (!todayLayout.compact) {
+        expect(todayLayout.status.left).toBeLessThan(todayLayout.title.left);
+        expect(todayLayout.time.right).toBeGreaterThan(todayLayout.title.right);
+        expect(todayLayout.description.top).toBeGreaterThanOrEqual(todayLayout.title.bottom);
+      } else {
+        expect(todayLayout.title.top).toBeLessThanOrEqual(todayLayout.status.top);
+        expect(todayLayout.status.left).toBeLessThan(todayLayout.description.left);
+        expect(todayLayout.status.top).toBeCloseTo(todayLayout.description.top, 0);
+        expect(todayLayout.description.left - todayLayout.status.right).toBeLessThanOrEqual(16);
+      }
+      if (todayLayout.compact) {
+        const agentPaintsWithinRow = await todayRow.evaluate((row) => {
+          const walker = document.createTreeWalker(row, NodeFilter.SHOW_TEXT);
+          let node: Text | null = walker.nextNode() as Text | null;
+          while (node !== null && !node.textContent?.includes('Tool runner')) {
+            node = walker.nextNode() as Text | null;
+          }
+          if (node === null) throw new Error('Tool runner is missing from the review row.');
+          const start = node.textContent.indexOf('Tool runner');
+          const range = document.createRange();
+          range.setStart(node, start);
+          range.setEnd(node, start + 'Tool runner'.length);
+          const rect = range.getBoundingClientRect();
+          const rowRect = row.getBoundingClientRect();
+          return rect.width > 0 && rect.left >= rowRect.left && rect.right <= rowRect.right;
+        });
+        expect(agentPaintsWithinRow).toBe(true);
+      }
       await captureForDesignReview(page, {
         route: '/reviews',
         tab: 'done',
-        state: 'named approvals by day',
+        state: 'status hierarchy, named approvals by day',
         source: SOURCE,
       });
     });
@@ -856,7 +1467,7 @@ test.describe('Agent shared FormActions', () => {
       page,
       request,
     }) => {
-      await page.setViewportSize({ width, height: 900 });
+      await resizeAndSettle(page, { width, height: 900 });
       const id = `e2e-design-shared-actions-${String(width)}`;
       try {
         await createAgentFile(request, id, {
@@ -893,7 +1504,7 @@ test.describe('Agent shared FormActions', () => {
         pattern: loggedFailedResponse(409, /\/jsonrpc/),
         reason: 'the Bureau refuses the identifier that the new agent name generated',
       });
-      await page.setViewportSize({ width, height: 900 });
+      await resizeAndSettle(page, { width, height: 900 });
       let attempts = 0;
       await standIn(page, 'bureau.agents.definitions.create', async (route, call) => {
         attempts += 1;
@@ -920,6 +1531,8 @@ test.describe('Agent shared FormActions', () => {
       await page
         .getByRole('textbox', { name: editorCopy.instructionsLabel })
         .fill('Keep the refused draft visible.');
+      await page.getByRole('combobox', { name: 'Model', exact: true }).click();
+      await page.getByRole('option', { name: /^Claude Sonnet 5(?:,|$)/ }).click();
       const create = page.getByRole('button', { name: editorCopy.createAction });
       await create.click();
       await expect(name).toHaveAttribute('aria-invalid', 'true');
@@ -947,7 +1560,7 @@ test.describe('Agent shared FormActions', () => {
       page,
       request,
     }) => {
-      await page.setViewportSize({ width, height: 900 });
+      await resizeAndSettle(page, { width, height: 900 });
       const id = `e2e-design-shared-actions-held-${String(width)}`;
       let release: () => void = () => undefined;
       const held = new Promise<void>((resolve) => {
@@ -1047,7 +1660,7 @@ test.describe('Agent shared FormActions', () => {
           state: `shared FormActions, ${width} coarse pointer`,
           source: SOURCE,
         });
-        await page.setViewportSize({ width, height: 480 });
+        await resizeAndSettle(page, { width, height: 480 });
         await expect(actions).toHaveCSS('position', 'static');
         await captureForDesignReview(page, {
           route: '/agents/new',
@@ -1062,7 +1675,7 @@ test.describe('Agent shared FormActions', () => {
     page,
     request,
   }) => {
-    await page.setViewportSize({ width: 768, height: 900 });
+    await resizeAndSettle(page, { width: 768, height: 900 });
     const id = 'e2e-design-shared-actions-try';
     try {
       await createAgentFile(request, id, {

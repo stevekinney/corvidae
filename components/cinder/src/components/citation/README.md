@@ -24,6 +24,7 @@ The panel is as tall as its rows up to about half the viewport, then the list sc
 
 | Prop | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
+| `chip` | `boolean` | no | — | Draws the marker as a chip: a soft accent pill on the text line whose label ends in an ellipsis inside the pill when it is longer than the chip. Without it the marker is plain accent text. |
 | `class` | `string` | no | — | Custom class merged with `.cinder-citation`. |
 | `closeOnSourceRemoval` | `boolean` | no | — | Closes an open panel when a previously displayed source is withdrawn by the host. |
 | `current` | `number` | no | — | The index in `sources` of the source the reader followed a marker for. Its row is marked as the current one, and the list opens scrolled to it. |

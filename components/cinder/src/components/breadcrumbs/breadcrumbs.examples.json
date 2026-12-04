@@ -1,5 +1,5 @@
 {
-  "$schema": "../../../../../internal/component-tooling/src/schemas/examples.schema.json",
+  "$schema": "../../../../../packages/component-tooling/src/schemas/examples.schema.json",
   "component": "breadcrumbs",
   "import": "@lostgradient/cinder",
   "examples": [
@@ -14,6 +14,12 @@
       "title": "Custom separator",
       "description": "Override the default \"/\" separator with any string or snippet.",
       "code": "<script lang=\"ts\">\n  import { Breadcrumbs } from '@lostgradient/cinder';\n</script>\n\n<Breadcrumbs\n  separator=\"›\"\n  items={[\n    { label: 'Home', href: '/' },\n    { label: 'Library', href: '/library' },\n    { label: 'Music', href: '/library/music' },\n    { label: 'Albums' },\n  ]}\n/>\n"
+    },
+    {
+      "id": "stacked-identifiers",
+      "title": "Identifiers in a stacked phone trail",
+      "description": "Set monospace on identifier items and use phoneLayout to place the back link above the current page below the phone breakpoint.",
+      "code": "<script lang=\"ts\">\n  import { Breadcrumbs } from '@lostgradient/cinder';\n</script>\n\n<Breadcrumbs\n  phoneLayout=\"stacked\"\n  items={[\n    { label: 'Runs', href: '/runs' },\n    { label: 'workflow-4472', href: '/runs/workflow-4472', monospace: true },\n    { label: 'run-9c10b3e2', monospace: true, popover: true },\n  ]}\n/>\n"
     },
     {
       "id": "phone-and-popover",

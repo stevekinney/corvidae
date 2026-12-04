@@ -36,12 +36,12 @@ import { createMemoryAuthority, type MemoryAuthority } from '@lostgradient/memor
 import { createAgentSession, SESSION_OWNER_METADATA_KEY } from '@lostgradient/operative';
 import { Conversation } from 'conversationalist';
 
-import { setPluginsEnabled } from '../src/host/demo-plugin-home.ts';
-import { startHost, type Host, type HostOptions } from '../src/host/host.ts';
-import { createOffsetRuntime, type OffsetRuntime } from '../src/host/offset-runtime.ts';
-import type { ShowcasePacing } from '../src/host/showcase-agents.ts';
-import { SHOWCASE_MODELS, showcaseHostOptions } from '../src/host/showcase.ts';
-import { writeProviderHome } from '../src/host/stub-provider.ts';
+import { setPluginsEnabled } from '~/src/host/demo-plugin-home.ts';
+import { startHost, type Host, type HostOptions } from '~/src/host/host.ts';
+import { createOffsetRuntime, type OffsetRuntime } from '~/src/host/offset-runtime.ts';
+import type { ShowcasePacing } from '~/src/host/showcase-agents.ts';
+import { SHOWCASE_MODELS, showcaseHostOptions } from '~/src/host/showcase.ts';
+import { writeProviderHome } from '~/src/host/stub-provider.ts';
 import { resetOwnedFixture, type FixtureOwnership } from './fixture-ownership.ts';
 import { checksRecorded } from './sample-world-checks.ts';
 import {
@@ -67,6 +67,7 @@ import {
   type Director,
   type SessionContext,
 } from './sample-world-host.ts';
+import { createSampleWorldIdentifiers } from './sample-world-identifiers.ts';
 import { SAMPLE_WORLD_THREADS } from './sample-world-records.ts';
 
 /**
@@ -217,7 +218,7 @@ const SEED_AUTHORIZATION_REVISION = 'interborough:sample-world-seed';
  */
 export type SampleWorldHostOptions = Omit<
   HostOptions,
-  'runtime' | keyof ReturnType<typeof showcaseHostOptions>
+  'runtime' | 'generateWorkflowId' | keyof ReturnType<typeof showcaseHostOptions>
 >;
 
 /** How {@link seedSampleWorld} leaves its host. */
@@ -293,6 +294,19 @@ function runMemoryAuthority(host: Host, runId: string): MemoryAuthority {
   });
 }
 
+/** The same local-owner authority `bureau.memory.remember` gives a person's Fact. */
+function operatorMemoryAuthority(host: Host): MemoryAuthority {
+  return createMemoryAuthority({
+    principal: { kind: 'user', id: ANONYMOUS_LOCAL_OWNER },
+    tenantId: host.bureau.id,
+    ownerId: ANONYMOUS_LOCAL_OWNER,
+    purpose: 'bureau.memory',
+    capabilities: ['memory:get', 'memory:write'],
+    policyRevision: 'bureau.memory:1',
+    projection: 'bureau',
+  });
+}
+
 /**
  * Writes Tool runner's "by phone" memory from the 4472 refund run at 10:30:30 AM, then corrects it
  * from the same run at 10:31 AM, and answers both records' identifiers.
@@ -339,6 +353,30 @@ async function correctToolRunnerMemory(
   return { original: written.recordId, corrected: correctedId };
 }
 
+/** Writes the readable record that remains when Release helper's plugin is unavailable. */
+async function writeReleaseHelperMemory(host: Host, runtime: OffsetRuntime): Promise<void> {
+  const memory = host.bureau.memory;
+  if (memory === undefined) throw new Error('The host has no governed memory.');
+  const previousTime = runtime.clock.now();
+  runtime.setTime(SAMPLE_WORLD_TIMES.lookUpBeforeAnswering);
+  try {
+    const written = await memory.write(
+      operatorMemoryAuthority(host),
+      'Release notes go out on Fridays.',
+      {
+        collection: 'demo:release-helper',
+        source: 'operator',
+        memoryClass: 'semantic',
+      },
+    );
+    if (written.recordId === undefined) {
+      throw new Error(`Release helper's memory was not written: ${written.status}.`);
+    }
+  } finally {
+    runtime.setTime(previousTime);
+  }
+}
+
 /** How long Assistant takes to say hello on Nov 1 (8 s). */
 const SAY_HELLO_MILLISECONDS = 8000;
 
@@ -371,6 +409,8 @@ function samplePacing(runtime: OffsetRuntime, director: Director): ShowcasePacin
 interface Story {
   readonly home: string;
   readonly runtime: OffsetRuntime;
+  /** The id of a run started without one (COR-2952), derived from the step the story is on. */
+  readonly generateWorkflowId: () => string;
   readonly director: Director;
   /** Told each step as it begins ({@link SampleWorldOptions.onStep}). */
   readonly onStep: (step: string) => void;
@@ -390,6 +430,7 @@ async function startAt(story: Story, at: number, options?: SampleWorldHostOption
     ...(options ?? { port: 0 }),
     environment: { ...options?.environment, INTERBOROUGH_HOME: home },
     runtime,
+    generateWorkflowId: story.generateWorkflowId,
     openHome: async (openOptions) => {
       await story.validateHome();
       const bungalow = await openLocalBungalow({
@@ -597,6 +638,7 @@ async function monday(
   await sendChatMessage(host, refundEarlier.agent, refundEarlier.threadId, refundEarlier.message);
   const refund4472 = await pendingReviewOf(host, refundEarlier.threadId);
   const memories = await correctToolRunnerMemory(host, runtime, refund4472.runId);
+  await writeReleaseHelperMemory(host, runtime);
 
   // Decided in process, as you: the Bureau writes the refund's outcome into the chat and starts no
   // run, so the 4472 refund is one row on Runs (owner decision, COR-2423, 2026-11-19: All 19, Done
@@ -764,11 +806,20 @@ async function seedOwnedSampleWorld(
     Object.fromEntries(SAMPLE_WORLD_DISABLED_PLUGINS.map((name) => [name, false])),
     acquireLock,
   );
+  // The ids the story's records carry come from the step it is on (COR-2952).
+  let currentStep = 'seed';
+  const sampleIdentifiers = createSampleWorldIdentifiers(() => currentStep);
   const story: Story = {
     home,
-    runtime: createOffsetRuntime(SAMPLE_WORLD_TIMES.toolRunnerVersion1),
+    runtime: createOffsetRuntime(SAMPLE_WORLD_TIMES.toolRunnerVersion1, {
+      identifiers: sampleIdentifiers.identifiers,
+    }),
+    generateWorkflowId: sampleIdentifiers.generateWorkflowId,
     director: { scene: {} },
-    onStep: options.onStep ?? (() => {}),
+    onStep: (name) => {
+      currentStep = name;
+      options.onStep?.(name);
+    },
     acquireLock,
     validateHome,
   };

@@ -16,9 +16,11 @@
 import type { WorkflowTimelineEntry } from '@lostgradient/weft';
 import type { Locator, Page } from '@playwright/test';
 
-import { SAMPLE_NOW, SAMPLE_TIME_ZONE } from '../../fixtures/sample-now.ts';
-import { readSampleWorldRecords } from '../../fixtures/sample-world-records.ts';
-import { logLine } from '../../src/routes/workflows/runs/run-log-cases.test-support.ts';
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
+import { SAMPLE_NOW, SAMPLE_TIME_ZONE } from '~/fixtures/sample-now.ts';
+import { readSampleWorldRecords } from '~/fixtures/sample-world-records.ts';
+import { designReviewCaptureDirectory } from '~/scripts/environment-configuration.ts';
+import { logLine } from '~/src/routes/workflows/runs/run-log-cases.test-support.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { E2E_SHOWCASE_URL } from './e2e-constants.ts';
 import { expect, test } from './fixtures.ts';
@@ -28,14 +30,492 @@ import { openHowItRan, openTab } from './workflow-support.ts';
 test.use({ baseURL: E2E_SHOWCASE_URL, timezoneId: SAMPLE_TIME_ZONE });
 
 const SOURCE = 'run-page-states.spec.ts';
-const WIDTHS = [1280, 375] as const;
+
+/**
+ * A design-review capture holds every width below. The nightly suite holds the run page at 1280
+ * pixels, and keeps one phone width only where a test asserts what only a phone has (touch, the
+ * stacked Run Again setup, the phone failure disclosure): layout at every width is
+ * `responsive.spec.ts`'s job, and here the other widths only feed the capture.
+ */
+const CAPTURING = designReviewCaptureDirectory() !== undefined;
+const NIGHTLY_WIDTH = 1280;
+const NIGHTLY_PHONE_WIDTH = 320;
+
+/** Every width of `widths` while a design review captures, and otherwise only `nightly`. */
+function widthsFor<Width extends number>(
+  widths: readonly Width[],
+  nightly: readonly Width[],
+): readonly Width[] {
+  return CAPTURING ? widths : nightly;
+}
+
+const WIDTHS = widthsFor([1280, 375], [NIGHTLY_WIDTH]);
+const RUN_AGAIN_DESKTOP_WIDTHS = widthsFor([1280, 1920], [NIGHTLY_WIDTH]);
+const RUN_AGAIN_PHONE_WIDTHS = widthsFor([320, 375], [NIGHTLY_PHONE_WIDTH]);
+const PHONE_FAILURE_DISCLOSURE_WIDTHS = widthsFor([320, 375], [NIGHTLY_PHONE_WIDTH]);
+const STEP_INSPECTOR_WIDTHS = widthsFor(
+  [1280, 1920, 375, 320],
+  [NIGHTLY_WIDTH, NIGHTLY_PHONE_WIDTH],
+);
+const SINCE_HELP =
+  'Only include changes merged after this date. Leave empty to start from the last release.';
+const SAFE_FAILURE_FRAME = 'failed ([path]/workflow-agent-step.ts:56:23)';
 
 /** Opens `path` at `width` and waits until the run's header says its status. */
 async function openRun(page: Page, path: string, width: number): Promise<void> {
   await page.clock.setFixedTime(SAMPLE_NOW);
-  await page.setViewportSize({ width, height: 900 });
+  await resizeAndSettle(page, { width, height: 900 });
   await page.goto(path);
   await expect(page.locator('[data-run-header] [data-status-word]')).toBeVisible();
+}
+
+/** Keep the named content in the frame after each capture viewport change. */
+async function reveal(target: Locator): Promise<void> {
+  await expect(target).toBeVisible();
+  await target.scrollIntoViewIfNeeded();
+  await expect(target).toBeInViewport();
+}
+
+test('/runs/:run desktop content width keeps the failed alert and Details together', async ({
+  page,
+}) => {
+  const world = await readSampleWorldRecords(E2E_SHOWCASE_URL);
+  await openRun(page, `/runs/${encodeURIComponent(world.runs.failed)}`, 1920);
+  const layout = page.locator('.ib-run__layout');
+  await expect(page.locator('.ib-run[data-failed-run] > .ib-run__layout')).toHaveCount(1);
+  const alert = page.getByTestId('run-step-failure');
+  const rail = page.getByRole('complementary', { name: 'Details' });
+  await expect(alert.locator('[data-explanation="summary"]')).toBeVisible();
+  const { layoutBox, alertBox, railBox, headerBox } = await readBoxes(page, {
+    layoutBox: layout,
+    alertBox: alert,
+    railBox: rail,
+    headerBox: page.locator('[data-run-header]'),
+  });
+  expect(layoutBox.width).toBeLessThanOrEqual(1152);
+  expect(alertBox.x + alertBox.width).toBeLessThanOrEqual(railBox.x);
+  expect(railBox.width).toBeCloseTo(320, 0);
+  expect(railBox.x + railBox.width).toBeLessThanOrEqual(layoutBox.x + layoutBox.width + 1);
+  expect(Math.abs(headerBox.width - layoutBox.width)).toBeLessThanOrEqual(1);
+  expect(headerBox.x + headerBox.width).toBeLessThanOrEqual(layoutBox.x + layoutBox.width + 1);
+  const disclosure = alert.getByRole('button', { name: 'Show the error details' });
+  await disclosure.click();
+  await expect(alert.locator('[data-explanation="stack"]')).toBeVisible();
+});
+
+test('/runs/:run desktop content width preserves completed runs', async ({ page }) => {
+  const world = await readSampleWorldRecords(E2E_SHOWCASE_URL);
+  await openRun(page, `/runs/${encodeURIComponent(world.runs.done)}`, 1920);
+  const layout = page.locator('.ib-run:not([data-failed-run]) > .ib-run__layout');
+  const main = layout.locator('.ib-run__main');
+  const rail = page.getByRole('complementary', { name: 'Details' });
+  await expect(layout).toHaveCount(1);
+  const { layoutBox, mainBox, railBox } = await readBoxes(page, {
+    layoutBox: layout,
+    mainBox: main,
+    railBox: rail,
+  });
+  expect(layoutBox.width).toBeLessThanOrEqual(1152);
+  expect(mainBox.x + mainBox.width).toBeLessThanOrEqual(railBox.x);
+  expect(railBox.width).toBeCloseTo(320, 0);
+});
+
+test('COR-2880 /runs/:run and /workflows/:workflow/runs/:run contain their phone actions', async ({
+  page,
+}) => {
+  const world = await readSampleWorldRecords(E2E_SHOWCASE_URL);
+  const run = encodeURIComponent(world.runs.failed);
+  const workflow = encodeURIComponent(world.workflows.releaseNotes);
+  for (const path of [`/runs/${run}`, `/workflows/${workflow}/runs/${run}`]) {
+    await openRun(page, path, 375);
+    await expect(page.locator('.ib-run__layout')).toBeVisible();
+    const header = page.locator('[data-run-header]');
+    await expect(header.getByRole('link', { name: 'Run again' })).toBeVisible();
+    const geometry = await header.evaluate((element) => {
+      const outlet = element.closest('.weft-shell-outlet')!;
+      const { left, right } = outlet.getBoundingClientRect();
+      const actions = Array.from(element.querySelectorAll('a, button'))
+        .filter((action) => action.getClientRects().length > 0)
+        .map((action) => {
+          const box = action.getBoundingClientRect();
+          return { left: box.left, right: box.right };
+        });
+      return {
+        outlet: { left, right, width: outlet.clientWidth, scrollWidth: outlet.scrollWidth },
+        page: {
+          width: document.documentElement.clientWidth,
+          scrollWidth: document.documentElement.scrollWidth,
+        },
+        actions,
+      };
+    });
+    process.stdout.write(`COR-2880 ${path} at 375px ${JSON.stringify(geometry)}\n`);
+    expect(geometry.page.scrollWidth).toBeLessThanOrEqual(geometry.page.width);
+    expect(geometry.outlet.scrollWidth).toBeLessThanOrEqual(geometry.outlet.width);
+    for (const action of geometry.actions) {
+      expect(action.left).toBeGreaterThanOrEqual(geometry.outlet.left - 1);
+      expect(action.right).toBeLessThanOrEqual(geometry.outlet.right + 1);
+    }
+  }
+});
+
+for (const width of WIDTHS) {
+  test(`/runs/:run COR-2762 Run again destination at ${String(width)} pixels`, async ({ page }) => {
+    const world = await readSampleWorldRecords(E2E_SHOWCASE_URL);
+    await openRun(page, `/runs/${encodeURIComponent(world.runs.failed)}`, width);
+    const again = page.locator('[data-run-header]').getByRole('link', { name: 'Run again' });
+    await expect(again).toHaveAttribute('href', /\/workflows\/.*\/run/);
+    await again.click();
+    await expect(page).toHaveURL(/\/workflows\/.*\/run/);
+    await expect(page.getByRole('heading', { level: 1, name: 'Run Release notes' })).toBeVisible();
+    await expect(page.getByLabel(/^Branch/)).toBeVisible();
+    await expect(page.getByLabel(/^Since/)).toBeVisible();
+    await captureForDesignReview(page, {
+      route: '/runs/:run',
+      state: 'COR-2762 run again destination',
+      source: SOURCE,
+      ready: async () => {
+        await expect(
+          page.getByRole('heading', { level: 1, name: 'Run Release notes' }),
+        ).toBeVisible();
+        await expect(page.getByLabel(/^Branch/)).toBeVisible();
+        await expect(page.getByLabel(/^Since/)).toBeVisible();
+        await reveal(page.getByLabel(/^Branch/));
+      },
+    });
+  });
+
+  test(`/runs/:run COR-2762 failed run open controls at ${String(width)} pixels`, async ({
+    page,
+  }) => {
+    const world = await readSampleWorldRecords(E2E_SHOWCASE_URL);
+    await openRun(page, `/runs/${encodeURIComponent(world.runs.failed)}`, width);
+    const alert = page.getByTestId('run-step-failure');
+    const header = page.locator('[data-run-header]');
+    await expect(alert.locator('[data-explanation="summary"]')).toBeVisible();
+    await expect(header.getByRole('button', { name: 'Retry from this step' })).toHaveCount(1);
+    await expect(header.getByRole('link', { name: 'Run again' })).toHaveCount(1);
+    await expect(header.locator('[data-run-beside]')).toContainText('Retry from this step runs on');
+    await expect(header.locator('[data-run-beside]')).toContainText('Run again runs on');
+    await expect(alert.getByRole('button', { name: /Retry from step/ })).toHaveCount(0);
+    await expect(alert.getByRole('link', { name: 'Run again' })).toHaveCount(0);
+    const details = alert.getByRole('button', { name: 'Show the error details' });
+    await details.focus();
+    await details.press('Enter');
+    await expect(alert.locator('[data-explanation="stack"]')).toBeVisible();
+    await expect(alert.locator('[data-explanation="stack"]')).not.toContainText('/Users/');
+    await expect(alert.locator('[data-explanation="stack"]')).not.toContainText('file:///');
+    expect(await alert.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(
+      true,
+    );
+    await captureForDesignReview(page, {
+      route: '/runs/:run',
+      state: 'COR-2762 open error details',
+      source: SOURCE,
+      ready: async () => {
+        await expect(details).toHaveAttribute('aria-expanded', 'true');
+        await reveal(alert.locator('[data-explanation="stack"]'));
+      },
+    });
+    await details.click();
+    await expect(alert.locator('[data-explanation="stack"]')).not.toBeVisible();
+
+    const payload = page.locator('[data-section="input-output"]');
+    await expect(payload).toContainText('No output. The run failed');
+    await expect(payload).toContainText('Branch');
+    const fields = payload.getByRole('radio', { name: 'Fields' }).first();
+    await expect(fields).toHaveAttribute('aria-checked', 'true');
+    await captureForDesignReview(page, {
+      route: '/runs/:run',
+      state: 'COR-2762 input output fields',
+      source: SOURCE,
+      ready: async () => {
+        await expect(fields).toHaveAttribute('aria-checked', 'true');
+        await reveal(fields);
+        await expect(payload).toContainText(/branch/i);
+      },
+    });
+    await fields.focus();
+    await fields.press('ArrowRight');
+    await expect(payload.getByRole('radio', { name: 'JSON' }).first()).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
+    await captureForDesignReview(page, {
+      route: '/runs/:run',
+      state: 'COR-2762 input output JSON',
+      source: SOURCE,
+      ready: async () => {
+        const json = payload.getByRole('radio', { name: 'JSON' }).first();
+        await expect(json).toHaveAttribute('aria-checked', 'true');
+        const input = payload.getByRole('treeitem', { name: /^input: object,/ });
+        await expect(input).toBeVisible();
+        if ((await input.getAttribute('aria-expanded')) !== 'true') {
+          await input.getByRole('button', { name: /^input: object,/ }).click();
+        }
+        await expect(input).toHaveAttribute('aria-expanded', 'true');
+        await reveal(input.getByRole('treeitem', { name: /^branch:/i }));
+      },
+    });
+
+    const rail = page.getByRole('complementary', { name: 'Details' });
+    const addTag = rail.getByRole('button', { name: 'Add a tag' });
+    await addTag.click();
+    const tagInput = rail.getByRole('textbox', { name: 'Tags' });
+    await tagInput.focus();
+    await expect(tagInput).toBeFocused();
+    await captureForDesignReview(page, {
+      route: '/runs/:run',
+      state: 'COR-2762 add tag focused',
+      source: SOURCE,
+      ready: async () => {
+        await reveal(tagInput);
+        await tagInput.focus();
+        await expect(tagInput).toBeFocused();
+      },
+    });
+    await tagInput.press('Escape');
+    await expect(addTag).toBeFocused();
+
+    const how = await openHowItRan(page);
+    await captureForDesignReview(page, {
+      route: '/runs/:run',
+      state: 'COR-2762 how it ran',
+      source: SOURCE,
+      ready: async () => {
+        await expect(how.getByRole('button', { name: /^How it ran/ }).first()).toHaveAttribute(
+          'aria-expanded',
+          'true',
+        );
+        await reveal(how.locator('[data-step-row]').first());
+      },
+    });
+    await how.locator('[data-step-row]').first().click();
+    await expect(how.locator('article[data-step]')).toBeVisible();
+    const stepInput = how.locator('article[data-step] [aria-label="Input"]');
+    await expect(stepInput).toBeVisible();
+    await expect(stepInput).not.toContainText(world.runs.failed);
+    await captureForDesignReview(page, {
+      route: '/runs/:run',
+      state: 'COR-2762 selected step',
+      source: SOURCE,
+      ready: () => reveal(how.locator('article[data-step]')),
+    });
+    await rail.locator('[data-section="logs"]').getByRole('button', { name: /^Logs/ }).click();
+    await captureForDesignReview(page, {
+      route: '/runs/:run',
+      state: 'COR-2762 logs open',
+      source: SOURCE,
+      ready: async () => {
+        const logs = rail.locator('[data-section="logs"]');
+        await expect(logs.getByRole('button', { name: /^Logs/ })).toHaveAttribute(
+          'aria-expanded',
+          'true',
+        );
+        await reveal(logs);
+      },
+    });
+    await header.getByRole('button', { name: 'More actions' }).click();
+    await expect(page.getByRole('menuitem', { name: 'Copy run ID' })).toBeVisible();
+    await captureForDesignReview(page, {
+      route: '/runs/:run',
+      state: 'COR-2762 more actions open',
+      source: SOURCE,
+      ready: async () => {
+        const trigger = header.getByRole('button', { name: 'More actions' });
+        if ((await trigger.getAttribute('aria-expanded')) !== 'true') await trigger.click();
+        await reveal(page.getByRole('menu'));
+      },
+    });
+  });
+}
+
+test.describe('/workflows/:workflow/run — Run Again keeps Start run by the final field', () => {
+  for (const width of RUN_AGAIN_DESKTOP_WIDTHS) {
+    test(`at ${String(width)} pixels`, async ({ page }) => {
+      const world = await readSampleWorldRecords(E2E_SHOWCASE_URL);
+      await openRun(page, `/runs/${encodeURIComponent(world.runs.failed)}`, width);
+      await page.getByRole('link', { name: 'Run again' }).click();
+      const setup = page.locator('[data-page="run-setup"]');
+      const start = setup.getByRole('button', { name: 'Start run' });
+      await expect(start).toBeEnabled();
+
+      await expect(setup.getByRole('group', { name: 'When to run' })).toBeVisible();
+      const { startBox, fieldsBox } = await readBoxes(page, {
+        startBox: start,
+        fieldsBox: setup.getByTestId('run-setup-fields'),
+      });
+      const space = await setup.evaluate((element) => {
+        const ruler = document.createElement('span');
+        ruler.style.position = 'absolute';
+        ruler.style.inlineSize = 'var(--cinder-space-6)';
+        element.append(ruler);
+        const pixels = ruler.getBoundingClientRect().width;
+        ruler.remove();
+        return pixels;
+      });
+      const gap = startBox.y - (fieldsBox.y + fieldsBox.height);
+      expect(gap).toBeGreaterThanOrEqual(0);
+      expect(gap).toBeLessThanOrEqual(space * 4);
+      expect(startBox.x + startBox.width).toBeCloseTo(fieldsBox.x + fieldsBox.width, 0);
+
+      if (width === 1280) {
+        await captureForDesignReview(page, {
+          route: '/workflows/:workflow/run',
+          state: 'COR-2812 Run Again setup action',
+          source: SOURCE,
+          ready: async () => {
+            await expect(start).toBeEnabled();
+            await reveal(start);
+          },
+        });
+      }
+    });
+  }
+
+  for (const width of RUN_AGAIN_PHONE_WIDTHS) {
+    test(`keeps Since help above a reachable Start run at ${String(width)} pixels`, async ({
+      page,
+    }) => {
+      const world = await readSampleWorldRecords(E2E_SHOWCASE_URL);
+      await openRun(page, `/runs/${encodeURIComponent(world.runs.failed)}`, width);
+      await page.getByRole('link', { name: 'Run again' }).click();
+      const setup = page.locator('[data-page="run-setup"]');
+      const since = setup.getByLabel(/^Since/);
+      const help = setup.getByText(SINCE_HELP, { exact: true });
+      const start = setup.getByRole('button', { name: 'Start run' });
+      await expect(since).toHaveValue('');
+      await expect(setup.getByRole('radio', { name: 'Now' })).toBeChecked();
+      await expect(setup.getByRole('radio', { name: 'On a schedule' })).toBeVisible();
+      await since.press('Enter');
+      await expect(page).toHaveURL(/\/workflows\/.*\/run/);
+      await expect(start).toBeEnabled();
+      await expect(help).toBeVisible();
+      await help.scrollIntoViewIfNeeded();
+      await expect(help).toBeInViewport();
+      await start.scrollIntoViewIfNeeded();
+      await expect(start).toBeInViewport();
+      const positions = await setup.evaluate((element, helpText) => {
+        const help = [...element.querySelectorAll<HTMLElement>('*')].find(
+          (candidate) => candidate.textContent?.trim() === helpText,
+        );
+        const start = [...element.querySelectorAll<HTMLButtonElement>('button')].find(
+          (button) => button.textContent?.trim() === 'Start run',
+        );
+        if (help === undefined || start === undefined)
+          throw new Error('The Run Again setup did not render its Since help and Start run.');
+        return {
+          helpBottom: help.getBoundingClientRect().bottom,
+          startTop: start.getBoundingClientRect().top,
+        };
+      }, SINCE_HELP);
+      expect(positions.helpBottom).toBeLessThanOrEqual(positions.startTop);
+    });
+  }
+});
+
+for (const width of PHONE_FAILURE_DISCLOSURE_WIDTHS) {
+  test(`/runs/:run phone failure disclosure keeps frame names and line numbers intact at ${width}px`, async ({
+    page,
+  }) => {
+    type FailureDataRead = {
+      readonly method?: string;
+      readonly params?: { readonly runId?: string; readonly workflowId?: string };
+    };
+    const failureDataReads: string[] = [];
+    page.on('request', (request) => {
+      if (!request.url().endsWith('/jsonrpc')) return;
+      const call = request.postDataJSON() as FailureDataRead | null;
+      const failureId = world.runs.failed;
+      const selectedRun =
+        call?.params?.runId === failureId || call?.params?.workflowId === failureId;
+      if (!selectedRun || call.method === undefined) return;
+      failureDataReads.push(`${call.method}(${call.params?.runId ?? call.params?.workflowId})`);
+    });
+    const world = await readSampleWorldRecords(E2E_SHOWCASE_URL);
+    await openRun(page, `/runs/${encodeURIComponent(world.runs.failed)}`, width);
+    const alert = page.getByTestId('run-step-failure');
+    const details = alert.getByRole('button', { name: 'Show the error details' });
+    await expect(alert.locator('[data-explanation="summary"]')).toBeVisible();
+    await expect
+      .poll(() => failureDataReads)
+      .toEqual(
+        expect.arrayContaining([
+          `bureau.tasks.explain(${world.runs.failed})`,
+          `weft.workflows.get(${world.runs.failed})`,
+        ]),
+      );
+    const readsBeforeDisclosure = [...failureDataReads];
+
+    await details.focus();
+    await details.press('Enter');
+    await expect(details).toBeFocused();
+    await expect(details).toHaveAttribute('aria-expanded', 'true');
+
+    const stack = alert.locator('[data-explanation="stack"]');
+    await expect(stack).toBeVisible();
+    const stackText = await stack.textContent();
+    expect(stackText).toContain('GitHub didn’t answer');
+    expect(stackText).toContain(SAFE_FAILURE_FRAME);
+    expect(stackText).not.toContain('/Users/');
+    expect(stackText).not.toContain('file:///');
+    const location = stack.getByTestId('stack-location').filter({
+      hasText: 'workflow-agent-step.ts:56:23',
+    });
+    await expect(location).toHaveText('workflow-agent-step.ts:56:23');
+    const geometry = await location.evaluate((element) => {
+      const stack = element.parentElement;
+      if (stack === null) throw new Error('Missing the stack scroll region.');
+      const locationRect = element.getBoundingClientRect();
+      const stackRect = stack.getBoundingClientRect();
+      return {
+        lineTops: [...new Set([...element.getClientRects()].map((rect) => rect.top))],
+        pageOverflows: document.documentElement.scrollWidth > document.documentElement.clientWidth,
+        stackOverflows: stack.scrollWidth > stack.clientWidth,
+        locationIsInitiallyVisible:
+          locationRect.left >= stackRect.left && locationRect.right <= stackRect.right,
+        overflowWrap: getComputedStyle(stack).overflowWrap,
+      };
+    });
+    expect(geometry.lineTops).toHaveLength(1);
+    expect(geometry.pageOverflows).toBe(false);
+    expect(geometry.stackOverflows).toBe(true);
+    expect(geometry.locationIsInitiallyVisible).toBe(true);
+    expect(geometry.overflowWrap).toBe('normal');
+    expect(
+      failureDataReads,
+      'opening error details must not read the selected failed run again',
+    ).toEqual(readsBeforeDisclosure);
+
+    // Captured before the keyboard scroll below: the block is shot at its own start, never at the
+    // offset a smooth keyboard scroll has reached when the reset to zero lands (COR-2952).
+    await captureForDesignReview(page, {
+      route: '/runs/:run',
+      state: 'phone failure disclosure keeps frame names and line numbers intact',
+      source: SOURCE,
+      ready: async () => {
+        await expect(details).toHaveAttribute('aria-expanded', 'true');
+        await reveal(stack);
+      },
+    });
+
+    await stack.focus();
+    await expect(stack).toBeFocused();
+    const scrollBeforeKeyboard = await stack.evaluate((element) => element.scrollLeft);
+    await stack.press('ArrowRight');
+    await expect
+      .poll(() => stack.evaluate((element) => element.scrollLeft))
+      .toBeGreaterThan(scrollBeforeKeyboard);
+    await stack.evaluate((element) => {
+      element.scrollLeft = 0;
+    });
+    await details.focus();
+    await expect(details).toBeFocused();
+
+    await details.press('Enter');
+    await expect(details).toBeFocused();
+    await expect(details).toHaveAttribute('aria-expanded', 'false');
+  });
 }
 
 const FAILED_STEP_VIEWS = [
@@ -57,7 +537,7 @@ async function tapDisclosureEdge(page: Page, disclosure: Locator): Promise<void>
   await page.touchscreen.tap(point.x, point.y);
 }
 
-for (const width of [1280, 1920, 375, 320] as const) {
+for (const width of STEP_INSPECTOR_WIDTHS) {
   const phone = width < 400;
   test.describe(`/runs/:run step inspector at ${width}px`, () => {
     test.use({ hasTouch: phone });
@@ -102,7 +582,7 @@ for (const width of [1280, 1920, 375, 320] as const) {
       });
 
       await openRun(page, `/runs/${runId}`, width);
-      await page.setViewportSize({
+      await resizeAndSettle(page, {
         width,
         height: width < 400 ? (width === 320 ? 640 : 812) : 900,
       });
@@ -230,7 +710,7 @@ for (const width of WIDTHS) {
       // next follows. The page words neither.
       await expect(
         page.getByTestId('run-step-failure').locator('[data-explanation="summary"]'),
-      ).toContainText(/failed (because|for) /);
+      ).toContainText('GitHub returned HTTP 503');
       await expect(page.getByTestId('run-step-failure')).toContainText('What to do next');
       // The words on which version each button runs on are the header's caption, under the
       // buttons, and the title keeps its line (54z).
@@ -249,6 +729,10 @@ for (const width of WIDTHS) {
         route: '/runs/:run',
         state: 'failed instance',
         source: SOURCE,
+        ready: async () => {
+          await expect(page.locator('.ib-run__layout')).toHaveCount(1);
+          await expect(page.locator('.ib-run[data-failed-run] > .ib-run__layout')).toHaveCount(1);
+        },
       });
     });
 
@@ -343,9 +827,15 @@ for (const width of WIDTHS) {
       await openRun(page, `/runs/${encodeURIComponent(fire!.id)}`, width);
 
       await expect(page.getByRole('link', { name: 'Open schedule' })).toBeVisible();
+      await expect(page.locator('[data-run-header]')).toContainText('took 14 s');
       const lineage = page.getByTestId('run-lineage');
       await expect(lineage).toContainText('Daily summary');
       await expect(lineage).toContainText('every day at');
+      const inputOutput = page.locator('[data-section="input-output"]');
+      await expect(inputOutput).toContainText('Summarize yesterday’s chats and open reviews.');
+      await expect(inputOutput).toContainText(
+        'Yesterday there were no chats and no open reviews. Nothing is waiting on you.',
+      );
       const rail = page.getByRole('complementary', { name: 'Details' });
       await expect(rail.getByText('Tags', { exact: true })).toHaveCount(0);
       await captureForDesignReview(page, {
@@ -362,6 +852,11 @@ for (const width of WIDTHS) {
       await openRun(page, `/runs/${encodeURIComponent(world.runs.canceled)}`, width);
 
       await expect(page.getByRole('link', { name: 'Open goal' })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'What happened', exact: true })).toBeVisible();
+      await expect(
+        page.getByText('This run was canceled before it finished, so there’s no reply to show.'),
+      ).toBeVisible();
+      await expect(page.locator('[data-section="input-output"]')).toHaveCount(0);
       // The header has Open goal and the menu only (55f); the attempt's session, which no Chats
       // list holds, is opened from the Details rail's Session row.
       const header = page.locator('[data-run-header]');

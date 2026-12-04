@@ -104,7 +104,6 @@ export function replayEnvironment(
   delete environment['CI_REPLAY_TOKEN'];
   if (noCredentials) {
     for (const key of Object.keys(environment)) {
-      if (key === 'CORVIDAE_TEST_SLOTS_TOKEN') continue;
       if (/(?:TOKEN|SECRET|PASSWORD|CREDENTIAL|(?:^|_)KEY(?:_|$))/i.test(key))
         delete environment[key];
     }
@@ -139,6 +138,7 @@ export function replayParameters(environment: Readonly<Record<string, string | u
     'LANG',
     'CI',
     'CINDER_VISUAL_DIFF',
+    'CINDER_VISUAL_CAPTURE_DIRECTORY',
     'CI_REPLAY_NO_CREDENTIALS',
     'CI_REPLAY_CREDENTIAL_BOUNDARY',
     'TURBO_ENV_MODE',
@@ -246,12 +246,6 @@ export function replayRecord(input: ReplayInput) {
     replaySetup: {
       RUNNER_TEMP: 'fresh writable scratch directory',
       GITHUB_WORKSPACE: 'checkout root',
-      GITHUB_OUTPUT: input.command.includes('scripts/chef/select-browser-suites.sh')
-        ? '$RUNNER_TEMP/github-output'
-        : null,
-      TURBO_SCM_BASE: input.command.includes('scripts/chef/select-browser-suites.sh')
-        ? 'restore recorded parameter and point its local ref at selectionBase; unavailable if either is missing'
-        : null,
       GITHUB_PATH: input.command.includes('scripts/chef/prepare-postgres-path.sh')
         ? '$RUNNER_TEMP/github-path'
         : null,

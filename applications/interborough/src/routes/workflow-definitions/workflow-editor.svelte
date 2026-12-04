@@ -48,18 +48,18 @@
     CONNECTION_RETRY_LABEL,
     connectionBannerPreset,
     getConnection,
-  } from '../../app/connection.svelte.ts';
-  import { RETRY_LABEL } from '../../app/copy/views.ts';
-  import { WORKFLOW_COPY } from '../../app/copy/workflows.ts';
-  import { restartActivity } from '../../app/restart/host-restart-flow.svelte.ts';
-  import { agentFaultOf, type AgentFault } from '../../lib/agent-definitions.ts';
-  import { getHostPaths, workflowRelativePath } from '../../lib/host-paths.ts';
-  import { keyedByOccurrence } from '../../lib/list-keys.ts';
-  import { queryKeys, workflowViewInstance } from '../../lib/query.ts';
-  import { phoneViewport } from '../../lib/phone-viewport.svelte.ts';
-  import { LeaveGuard, router } from '../../lib/router.svelte.ts';
-  import { shortcuts } from '../../lib/shortcuts.ts';
-  import type { CatalogRow } from '../../lib/workflow-catalog.ts';
+  } from '~/src/application/connection.svelte.ts';
+  import { RETRY_LABEL } from '~/src/application/copy/views.ts';
+  import { WORKFLOW_COPY } from '~/src/application/copy/workflows.ts';
+  import { restartActivity } from '~/src/application/restart/host-restart-flow.svelte.ts';
+  import { agentFaultOf, type AgentFault } from '~/src/lib/agent-definitions.ts';
+  import { getHostPaths, workflowRelativePath } from '~/src/lib/host-paths.ts';
+  import { keyedByOccurrence } from '~/src/lib/list-keys.ts';
+  import { queryKeys, workflowViewInstance } from '~/src/lib/query.ts';
+  import { phoneViewport } from '~/src/lib/phone-viewport.svelte.ts';
+  import { LeaveGuard, router } from '~/src/lib/router.svelte.ts';
+  import { shortcuts } from '~/src/lib/shortcuts.ts';
+  import type { CatalogRow } from '~/src/lib/workflow-catalog.ts';
   import {
     getWorkflowFile,
     getWorkflowImpact,
@@ -68,8 +68,8 @@
     updateWorkflowFile,
     validateWorkflowDefinition,
     type WorkflowFileDetail,
-  } from '../../lib/workflow-files.ts';
-  import { workflowTypePath } from '../../lib/workflow-type-paths.ts';
+  } from '~/src/lib/workflow-files.ts';
+  import { workflowTypePath } from '~/src/lib/workflow-type-paths.ts';
   import FileProblem from './file-problem.svelte';
   import { documentProblemFor, type DocumentProblem } from './workflow-issue-line.ts';
   import WorkflowBuilder from './workflow-builder.svelte';
@@ -457,10 +457,12 @@
     headingLevel={1}
     {...phoneViewport.current && editable ? { description: copy.builder.readOnlyOnScreen } : {}}
   />
-  <p class="weft-workflow-editor__path">
-    <span>{hostPaths.data?.mode === 'remote' ? copy.remote.fileLabel : copy.fileLabel}</span>
-    <CodeLocation class="weft-code-location" file={filePath} data-testid="workflow-file-path" />
-  </p>
+  {#if loaded !== undefined}
+    <p class="weft-workflow-editor__path">
+      <span>{hostPaths.data?.mode === 'remote' ? copy.remote.fileLabel : copy.fileLabel}</span>
+      <CodeLocation class="weft-code-location" file={filePath} data-testid="workflow-file-path" />
+    </p>
+  {/if}
 
   {#if unapplied}
     <Alert variant="warning">

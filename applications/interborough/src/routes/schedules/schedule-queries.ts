@@ -13,27 +13,26 @@
  * something genuinely blocks you … make the smallest local workaround"
  * rather than editing the frozen file for one missing key.
  */
-import {
-  HttpClientError,
-  isWeftErrorCode,
-  type Duration,
-  type HttpClient,
-  type PaginatedResult,
-  type ScheduleFilter,
-  type ScheduleOptions,
-  type ScheduleOverlapPolicy,
-  type ScheduleRevisionPolicy,
-  type ScheduleSpec,
-  type ScheduleSummary,
-  type ScheduleUpdateOptions,
-  type WeftErrorCode,
-  type WorkflowSummary,
+import type {
+  Duration,
+  HttpClient,
+  PaginatedResult,
+  ScheduleFilter,
+  ScheduleOptions,
+  ScheduleOverlapPolicy,
+  ScheduleRevisionPolicy,
+  ScheduleSpec,
+  ScheduleSummary,
+  ScheduleUpdateOptions,
+  WeftErrorCode,
+  WorkflowSummary,
 } from '@lostgradient/weft';
+import { HttpClientError, isWeftErrorCode } from '@lostgradient/weft/client';
 
 import type { QueryKey } from '@tanstack/svelte-query';
 
-import type { MissedFire, RunNowOutcome } from '../../lib/bureau-schedules.ts';
-import { faultAdviceOf } from '../../lib/faults.ts';
+import type { MissedFire, RunNowOutcome } from '~/src/lib/bureau-schedules.ts';
+import { faultAdviceOf } from '~/src/lib/faults.ts';
 
 export function scheduleDetailQueryKey(id: string): QueryKey {
   return ['schedules', 'detail', id] as const;
@@ -92,8 +91,9 @@ function scheduleSummaryOf(
 export async function fetchScheduleList(
   client: { readonly operations: Pick<HttpClient['operations'], 'weft.schedules.list'> },
   filter: ScheduleFilter,
+  options?: { readonly signal: AbortSignal },
 ): Promise<PaginatedResult<ScheduleSummary>> {
-  const page = await client.operations['weft.schedules.list'](filter);
+  const page = await client.operations['weft.schedules.list'](filter, options);
   return { ...page, items: page.items.map(scheduleSummaryOf) };
 }
 

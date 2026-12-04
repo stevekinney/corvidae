@@ -5,7 +5,7 @@
  */
 import { describe, expect, test } from 'bun:test';
 
-import type { AttentionItem } from '../../lib/bureau-attention.ts';
+import type { AttentionItem } from '~/src/lib/bureau-attention.ts';
 import { attentionRow, attentionRows, statusWords } from './attention-rows.ts';
 
 const AT = Date.UTC(2026, 10, 2, 15, 5);
@@ -32,7 +32,9 @@ describe('the rows', () => {
     expect(row.description).toMatch(
       /^Agents can’t answer until one is connected\. The Anthropic key was removed at \d{1,2}:\d{2} (AM|PM)\.$/,
     );
-    expect(row.actions).toEqual([{ label: 'Connect a provider', href: '/settings/models' }]);
+    expect(row.actions).toEqual([
+      { label: 'Connect a provider', href: '/settings/models', changes: true },
+    ]);
   });
 
   test('a provider row with no known provider or time says only what is wrong', () => {
@@ -51,6 +53,7 @@ describe('the rows', () => {
       '/health/storage',
       '/settings/data-and-retention',
     ]);
+    expect(row.actions.map((action) => action.changes)).toEqual([undefined, true]);
   });
 
   test('a missed-runs row names the schedule, how many, since when, and every day it was due', () => {

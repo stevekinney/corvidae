@@ -12,8 +12,9 @@
  */
 import type { Page } from '@playwright/test';
 
-import { SAMPLE_NOW, SAMPLE_TIME_ZONE } from '../../fixtures/sample-now.ts';
-import { TASK_COPY } from '../../src/app/copy/tasks.ts';
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
+import { SAMPLE_NOW, SAMPLE_TIME_ZONE } from '~/fixtures/sample-now.ts';
+import { TASK_COPY } from '~/src/application/copy/tasks.ts';
 import { isBureauCall } from './bureau-answer-support.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { E2E_SHOWCASE_URL } from './e2e-constants.ts';
@@ -124,14 +125,14 @@ const failedStepChip = (page: Page, step: string) =>
 /** Opens the list at the sample clock and waits until it is listed. */
 async function openRuns(page: Page, path = '/runs', width = 1280): Promise<void> {
   await page.clock.setFixedTime(SAMPLE_NOW);
-  await page.setViewportSize({ width, height: 1080 });
+  await resizeAndSettle(page, { width, height: 1080 });
   await page.goto(path);
   await expect(filterBar(page)).toBeVisible();
 }
 
 /**
  * Opens the bar's Filter menu on the row named `row`, which shows that filter's control. The two
- * filters have no control in the row at any width: the one Filter button opens them.
+ * filters live in the menu below the wide desktop breakpoint.
  */
 async function openFilterMenuOn(page: Page, row: string): Promise<void> {
   const menuRow = page.locator('.cinder-filter-bar__menu-row', { hasText: row });
@@ -144,6 +145,19 @@ async function openFilterMenuOn(page: Page, row: string): Promise<void> {
   await expect(menuRow).toBeVisible();
   if ((await menuRow.getAttribute('aria-expanded')) !== 'true') await menuRow.click();
   await expect(menuRow).toHaveAttribute('aria-expanded', 'true');
+}
+
+/** Opens the Filter menu, where Retrying can be toggled directly. */
+async function openRetryingMenu(page: Page) {
+  const checkbox = page.getByRole('checkbox', { name: 'Retrying' });
+  if (!(await checkbox.isVisible())) {
+    await filterBar(page)
+      .getByRole('button', { name: /^Filter/ })
+      .first()
+      .click();
+  }
+  await expect(checkbox).toBeVisible();
+  return checkbox;
 }
 
 /**
@@ -191,8 +205,8 @@ test.describe('/runs: the Retrying and Failed at step filters (COR-2535)', () =>
     expect(newestRunsRead(requests)).not.toHaveProperty('retrying');
     expect(newestRunsRead(requests)).not.toHaveProperty('failedStep');
 
-    await openFilterMenuOn(page, 'Retrying');
-    await page.getByRole('checkbox', { name: 'Retrying' }).check();
+    const retrying = await openRetryingMenu(page);
+    await retrying.check();
     await expect(page).toHaveURL(/[?&]retrying=true/);
     await expect(listedRuns(page)).toHaveCount(1);
     const row = page.locator('main li[data-run="failure-filters-retrying"]');
@@ -297,8 +311,8 @@ test.describe('/runs: the Retrying and Failed at step filters (COR-2535)', () =>
     await expect.poll(() => newestRunsRead(requests)).toMatchObject({ failedStep: 'charge-card' });
 
     // A run that retries a step has not failed at one: the pair lists nothing.
-    await openFilterMenuOn(page, 'Retrying');
-    await page.getByRole('checkbox', { name: 'Retrying' }).check();
+    const retrying = await openRetryingMenu(page);
+    await retrying.check();
     await expect(page).toHaveURL(/[?&]retrying=true/);
     await expect(page).toHaveURL(/[?&]failedStep=charge-card/);
     await expect(page).toHaveURL(/[?&]status=failed/);
@@ -351,9 +365,9 @@ for (const width of [1280, 375] as const) {
   });
 }
 
-// The Filter menu holds the two filters at every width; it is captured open on each of them, and
-// the capture repeats at the width the helper adds, where it puts the menu back before the pixels.
-for (const width of [1280, 375] as const) {
+// Keep the menu captures below the wide desktop breakpoint, where these filters have their own
+// controls. A capture at 1280px would also repeat at 1920px.
+for (const width of [1024, 375] as const) {
   test(`/runs: the Filter menu holds Failed at step and Retrying at ${String(width)} pixels (COR-2535)`, async ({
     page,
   }) => {
@@ -370,13 +384,15 @@ for (const width of [1280, 375] as const) {
       ready: (target) => openFilterMenuOn(target, 'Failed at step'),
     });
 
-    await openFilterMenuOn(page, 'Retrying');
-    await expect(page.getByRole('checkbox', { name: 'Retrying' })).toBeVisible();
+    await page.locator('.cinder-filter-bar__menu-row', { hasText: 'Failed at step' }).click();
+    await openRetryingMenu(page);
     await captureForDesignReview(page, {
       route: '/runs',
       state: 'filter menu with retrying',
       source: SOURCE,
-      ready: (target) => openFilterMenuOn(target, 'Retrying'),
+      ready: async (target) => {
+        await openRetryingMenu(target);
+      },
     });
   });
 }
@@ -385,7 +401,7 @@ for (const width of [1280, 375] as const) {
   test(`/health/runs: the query builder offers Failed at step and Retrying at ${String(width)} pixels, and an address carrying both sends them to the engine’s list (COR-2535)`, async ({
     page,
   }) => {
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     const sent = page.waitForRequest((request) => {
       if (!isBureauCall(new URL(request.url()))) return false;
       const body = request.postDataJSON() as { method?: string; params?: ListRequest };

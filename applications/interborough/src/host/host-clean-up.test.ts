@@ -9,8 +9,8 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import type { Fetcher } from '../lib/bureau-client.ts';
-import { cleanUpNow, getCleanUpStanding } from '../lib/host-clean-up.ts';
+import type { Fetcher } from '~/src/lib/bureau-client.ts';
+import { cleanUpNow, getCleanUpStanding } from '~/src/lib/host-clean-up.ts';
 import { startHost, type Host } from './host.ts';
 import { HOST_CLEAN_UP_ROUTE } from './nightly-clean-up.ts';
 

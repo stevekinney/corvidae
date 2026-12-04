@@ -32,7 +32,7 @@
   } from '@lostgradient/cinder';
   import { tick, untrack } from 'svelte';
 
-  import { WORKFLOW_COPY } from '../../app/copy/workflows.ts';
+  import { WORKFLOW_COPY } from '~/src/application/copy/workflows.ts';
   import {
     declaredSchemaOf,
     describeIssue,
@@ -203,6 +203,16 @@
   export function clear(): void {
     issues = [];
     jsonError = '';
+  }
+
+  /**
+   * Omits one field from the drawn form's draft. JSON is intentionally left alone: it is a
+   * person-authored payload, rather than a field the form can safely change on their behalf.
+   */
+  export function omitOptionalField(key: string): void {
+    if (showingJson || !isRecord(draft) || !Object.hasOwn(draft, key)) return;
+    const { [key]: _omitted, ...next } = draft;
+    draft = next;
   }
 
   /** Marks the submit the page asked for, before the form handles it. */

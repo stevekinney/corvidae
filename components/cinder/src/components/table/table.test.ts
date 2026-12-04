@@ -1,9 +1,14 @@
 /// <reference lib="dom" />
 import { afterEach, beforeEach, describe, expect, mock, test } from 'bun:test';
+import { parse } from 'postcss';
 import { tick } from 'svelte';
 
-import { stripCinderComponentsLayer } from '@lostgradient/component-tooling/test/css.ts';
+import {
+  declarationsFor,
+  stripCinderComponentsLayer,
+} from '@lostgradient/component-tooling/test/css.ts';
 import { requiredInstance, setupHappyDom } from '@lostgradient/testing';
+import { stackDeclarations } from './table-stack.test-support.ts';
 import { lengthToPixels } from './table.length.ts';
 import type { TableScrollContainerProps } from './table.types.ts';
 
@@ -48,6 +53,110 @@ test('marks only the current row as current', () => {
   expect(current?.hasAttribute('data-cinder-current')).toBe(true);
   expect(sibling?.hasAttribute('aria-current')).toBe(false);
   expect(sibling?.hasAttribute('data-cinder-current')).toBe(false);
+});
+
+test('open and current rows keep their accent tint on hover', () => {
+  const row = '.cinder-table .cinder-table__row:is([data-cinder-open], [data-cinder-current])';
+  const tint = 'color-mix(in oklch, var(--cinder-accent-solid), transparent 82%)';
+  expect(declarationsFor(tableCss, row).get('background')).toBe(tint);
+  expect(declarationsFor(tableCss, `${row}:hover`).get('background')).toBe(tint);
+});
+
+describe('Table column visibility', () => {
+  test('body cells take visibility from their column, except across a span', () => {
+    const { container } = render(Wrapper, {
+      columns: [
+        { key: 'sm', label: 'Small', hideBelow: 'sm' },
+        { key: 'md', label: 'Medium', hideBelow: 'md', showOnly: 'table' },
+        { key: 'lg', label: 'Large', hideBelow: 'lg', showOnly: 'stacked' },
+        { key: 'default', label: 'Default' },
+      ],
+      rows: [{ id: '1', cells: ['1', '2', '3', '4'] }],
+    });
+    const cells = Array.from(container.querySelectorAll('tbody tr > td'));
+    expect(cells.map((cell) => cell.getAttribute('data-cinder-hide-below'))).toEqual([
+      'sm',
+      'md',
+      'lg',
+      null,
+    ]);
+    expect(cells.map((cell) => cell.getAttribute('data-cinder-show-only'))).toEqual([
+      null,
+      'table',
+      'stacked',
+      null,
+    ]);
+
+    const spanning = render(Wrapper, {
+      columns: [{ key: 'first', label: 'First', hideBelow: 'sm', showOnly: 'table' }],
+      rows: [{ id: '1', cells: ['Spanning value'] }],
+      cellProps: { colspan: 2 },
+    });
+    const span = spanning.container.querySelector('td[colspan="2"]');
+    expect(span?.getAttribute('data-cinder-hide-below')).toBeNull();
+    expect(span?.getAttribute('data-cinder-show-only')).toBeNull();
+  });
+
+  test.each([
+    ['sm', '40rem'],
+    ['md', '56rem'],
+    ['lg', '72rem'],
+  ])('hides %s columns below %s of the scroll box', (size, length) => {
+    const css = parse(tableCss);
+    const query = css.nodes.find(
+      (node) =>
+        node.type === 'atrule' &&
+        node.name === 'container' &&
+        node.params === `cinder-table-columns not (min-width: ${length})`,
+    );
+    expect(
+      declarationsFor(
+        query?.toString() ?? '',
+        `:where(.cinder-table > :is(thead, tbody) > tr > [data-cinder-hide-below='${size}'])`,
+      ).get('display'),
+    ).toBe('none');
+    expect(
+      declarationsFor(
+        tableCss,
+        '.cinder-table-scroll:has(> .cinder-table > .cinder-table__header [data-cinder-hide-below])',
+      ).get('container'),
+    ).toBe('cinder-table-columns / inline-size');
+  });
+
+  test('the card restores its headers and fields and hides table-only cells', () => {
+    expect(
+      declarationsFor(
+        tableCss,
+        ":where(.cinder-table > :is(thead, tbody) > tr > [data-cinder-show-only='stacked'])",
+      ).get('display'),
+    ).toBe('none');
+    expect(
+      stackDeclarations(
+        tableCss,
+        'card',
+        " > .cinder-table__header > .cinder-table__row > :is([data-cinder-hide-below], [data-cinder-show-only='stacked'])",
+      ).get('display'),
+    ).toBe('table-cell');
+    expect(
+      stackDeclarations(tableCss, 'card', ' .cinder-table__body .cinder-table__cell').get(
+        'display',
+      ),
+    ).toBe('flex');
+    expect(
+      stackDeclarations(
+        tableCss,
+        'card',
+        " > :is(thead, tbody) > tr > [data-cinder-show-only='table']",
+      ).get('display'),
+    ).toBe('none');
+    expect(
+      stackDeclarations(
+        tableCss,
+        'card',
+        ' .cinder-table__body .cinder-table__cell[data-cinder-stack-label]::before',
+      ).get('content'),
+    ).toBe('attr(data-cinder-stack-label)');
+  });
 });
 
 describe('Table frameless', () => {
@@ -1030,7 +1139,9 @@ describe('CSS rule assertions — sort indicator and focus ring', () => {
     // its intrinsic width and draws no border of its own.
     const tableRule = injectTableCssAndFind('.cinder-table-scroll > .cinder-table');
     expect(wrapperRule?.style.overflowX).toBe('auto');
-    expect(wrapperRule?.style.borderRadius).toBe('var(--cinder-radius-lg)');
+    expect(wrapperRule?.style.borderRadius).toBe('var(--cinder-radius-surface)');
+    // Its width is its container's, never its table's (2026-11-28 review).
+    expect(wrapperRule?.style.contain).toBe('inline-size');
     // max-content (COR-2311): a table that does not fit scrolls sideways instead of crushing columns.
     expect(tableRule?.style.minInlineSize).toBe('max-content');
     const headerRule = injectTableCssAndFind('.cinder-table__header-cell');
@@ -1158,7 +1269,7 @@ describe('Table data display', () => {
     const text = requiredInstance(cells[0]?.querySelector('.cinder-table__cell-text'), HTMLElement);
     // The full text is in the DOM and in a tooltip a focus opens, so nothing is lost when it is clipped.
     expect(text.hasAttribute('title')).toBe(false);
-    expect(text.getAttribute('tabindex')).toBe('0');
+    await waitFor(() => expect(text.getAttribute('tabindex')).toBe('0'));
     expect(text.textContent?.trim()).toBe(longValue);
     await fireEvent.focus(text);
     await waitFor(() =>
@@ -1170,11 +1281,37 @@ describe('Table data display', () => {
     // The CSS contract that keeps the column from growing with its content.
     const rule = ruleBody('.cinder-table__cell-text');
     expect(rule).toMatch(/max-inline-size:\s*var\(--_cinder-table-truncate-size\)/);
-    expect(rule).toMatch(/overflow:\s*hidden/);
     expect(rule).toMatch(/text-overflow:\s*ellipsis/);
     expect(rule).toMatch(/white-space:\s*nowrap/);
     expect(rule).toMatch(/display:\s*block/);
     expect(ruleBody('.cinder-table')).toMatch(/--_cinder-table-truncate-size:\s*28rem/);
+  });
+
+  // COR-2808: both clips reach past their boxes, so the touch reach Cinder draws outside a link or
+  // a button in a cut cell is not cut with them. The text never paints past its box, which its
+  // ellipsis ends. The span is a line high and ends at its content, so its margin is the larger
+  // (the reach beyond a 13px icon); the cell holds the reach in its padding, so 10px is enough.
+  test('the cut text and the fit cell clip with a margin, so a control keeps its touch reach', () => {
+    const span = declarationsFor(tableCss, '.cinder-table__cell-text');
+    expect(span.get('overflow')).toBe('clip');
+    expect(span.get('overflow-clip-margin')).toBe('16px');
+    expect(span.get('text-overflow')).toBe('ellipsis');
+    expect(span.get('white-space')).toBe('nowrap');
+    expect(span.get('display')).toBe('block');
+    expect(span.get('min-inline-size')).toBe('0');
+    expect(span.get('max-inline-size')).toBe('var(--_cinder-table-truncate-size)');
+    expect([...span.values()]).not.toContain('hidden');
+
+    const cell = declarationsFor(tableCss, '.cinder-table[data-cinder-fit] .cinder-table__cell');
+    expect(cell.get('overflow')).toBe('clip');
+    expect(cell.get('overflow-clip-margin')).toBe('10px');
+    expect(cell.has('overflow-wrap')).toBe(false);
+    expect(
+      declarationsFor(
+        tableCss,
+        '.cinder-table[data-cinder-fit] :is(.cinder-table__cell, .cinder-table__header-cell)',
+      ).get('overflow-wrap'),
+    ).toBe('break-word');
   });
 
   test('an explicit title on a truncating cell wins over the rendered text', async () => {
@@ -1232,18 +1369,22 @@ describe('Table data display', () => {
   });
 
   test('a stacked card sets its controls to 44px so a select is as tall as its row (row 40a)', () => {
-    const stacked = tableCss.slice(tableCss.indexOf('[data-cinder-stacked]'));
-    expect(stacked).toMatch(
-      /:is\(\.cinder-select, \.cinder-input, \.cinder-button\) \{\s*min-block-size: 2\.75rem;/,
-    );
+    // COR-2771: the stacked forms are a container query, not a script-set attribute.
+    expect(
+      stackDeclarations(
+        tableCss,
+        'control',
+        ' .cinder-table__body .cinder-table__cell[data-cinder-controls] :is(.cinder-select, .cinder-input, .cinder-button)',
+      ).get('min-block-size'),
+    ).toBe('2.75rem');
   });
 
   test('the table is framed with a quiet header and a caption kept for screen readers', () => {
     const frame = ruleBody('.cinder-table');
-    expect(frame).toMatch(
-      /border:\s*var\(--cinder-border-width\) solid var\(--cinder-border-muted\)/,
-    );
-    expect(frame).toMatch(/border-radius:\s*var\(--cinder-radius-lg\)/);
+    // The GroupedList's surface (2026-11-28 review): the raised fill, no border, its radius.
+    expect(frame).toMatch(/border:\s*0;/);
+    expect(frame).toMatch(/border-radius:\s*var\(--cinder-radius-surface\)/);
+    expect(frame).toMatch(/--_cinder-table-fill:\s*var\(--cinder-surface-raised\)/);
     expect(frame).toMatch(/border-collapse:\s*separate/);
     // The header sits on the table's own fill instead of a filled bar (table-fill.test.ts).
     expect(ruleBody('.cinder-table__header')).toMatch(/background:\s*var\(--_cinder-table-fill\)/);

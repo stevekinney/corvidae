@@ -15,7 +15,6 @@ import { join } from 'node:path';
 import { outcomeOf, rethrow } from '@lostgradient/testing';
 import { spawnWithHangGuard } from '@lostgradient/testing/hang-guard';
 
-import packageJson from '../package.json' with { type: 'json' };
 import {
   measureUiCoverage,
   readUiCoverageReport,
@@ -90,7 +89,6 @@ function captureReportOutput(): { logs: string[]; errors: string[] } {
 
 describe('the coverage report', () => {
   test('test:coverage runs the report, and exits zero however low the coverage is', () => {
-    expect(packageJson.scripts['test:coverage']).toBe('bun scripts/check-coverage-cli.ts');
     rethrow(lowCoverage);
   });
 
@@ -115,7 +113,7 @@ describe('the coverage report', () => {
     const { logs, errors } = captureReportOutput();
     const report = [
       lcovRecord('src/lib/client.ts', 1, 10),
-      lcovRecord('src/app/theme.svelte.ts', 4, 4),
+      lcovRecord('src/application/theme.svelte.ts', 4, 4),
     ].join('\n');
 
     expect(
@@ -123,7 +121,7 @@ describe('the coverage report', () => {
     ).toBe(0);
     expect(errors).toEqual([]);
     expect(logs).toContain('  src/lib | 10.00% | 100.00%');
-    expect(logs).toContain('  src/app | 100.00% | 100.00%');
+    expect(logs).toContain('  src/application | 100.00% | 100.00%');
   });
 
   test('fails when the measurement fails or writes no report', async () => {

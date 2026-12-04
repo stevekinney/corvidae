@@ -123,6 +123,7 @@
     "$.models[].modalities.*.output",
     "$.models[].modalities.*.sourceForms",
     "$.models[].model",
+    "$.models[].modelClass",
     "$.models[].parallelTools",
     "$.models[].parameterCompatibility",
     "$.models[].provider",
@@ -151,6 +152,7 @@
     "$.tools[].userApprovals.*",
     "$.tools[].users"
   ],
+  "output:bureau.agents.definitions.addreference": ["$.hash", "$.id", "$.path"],
   "output:bureau.agents.definitions.create": ["$.hash", "$.id"],
   "output:bureau.agents.definitions.delete": [
     "$|anyOf[0].dryRun",
@@ -254,7 +256,8 @@
     "$.text",
     "$.unavailable",
     "$.unavailable|anyOf[0].code",
-    "$.unavailable|anyOf[0].message"
+    "$.unavailable|anyOf[0].message",
+    "$.visibility"
   ],
   "output:bureau.agents.definitions.list": [
     "$.agents",
@@ -277,7 +280,24 @@
     "$.agents[].unavailable",
     "$.agents[].unavailable|anyOf[0].code",
     "$.agents[].unavailable|anyOf[0].message",
+    "$.agents[].visibility",
     "$.nextOffset"
+  ],
+  "output:bureau.agents.definitions.rename": ["$.from", "$.phase", "$.sourceHash", "$.to"],
+  "output:bureau.agents.definitions.renameimpact": [
+    "$.blocked",
+    "$.blocked[].code",
+    "$.blocked[].message",
+    "$.rewrites",
+    "$.rewrites.hooks",
+    "$.rewrites.hooks[].id",
+    "$.rewrites.hooks[].name",
+    "$.rewrites.schedules",
+    "$.rewrites.schedules[].id",
+    "$.rewrites.schedules[].name",
+    "$.rewrites.workflows",
+    "$.rewrites.workflows[].id",
+    "$.rewrites.workflows[].title"
   ],
   "output:bureau.agents.definitions.revisions": [
     "$.revisions",

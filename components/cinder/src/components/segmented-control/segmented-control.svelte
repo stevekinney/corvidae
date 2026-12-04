@@ -37,6 +37,7 @@
     disabled = false,
     size = 'md',
     density,
+    spacing = 'default',
     orientation = 'horizontal',
     detached = false,
     fullWidth = false,
@@ -76,6 +77,19 @@
    */
   let overflowing = $state(false);
 
+  /**
+   * The nearest ancestor that has a box. A `display: contents` parent draws none, so its
+   * `clientWidth` is 0 and the room it offers cannot be read; the room is the first ancestor above
+   * it that does.
+   */
+  function boxParentOf(element: HTMLElement): HTMLElement | null {
+    let parent = element.parentElement;
+    while (parent !== null && getComputedStyle(parent).display === 'contents') {
+      parent = parent.parentElement;
+    }
+    return parent;
+  }
+
   $effect(() => {
     const container = containerElement;
     const strip = stripElement;
@@ -83,7 +97,7 @@
       overflowing = false;
       return;
     }
-    const parent = container.parentElement;
+    const parent = boxParentOf(container);
     const measure = () => {
       const available = parent?.clientWidth ?? 0;
       const natural = strip.offsetWidth;
@@ -125,7 +139,7 @@
       return;
     }
     untrack(() => {
-      const room = container.parentElement?.clientWidth ?? 0;
+      const room = boxParentOf(container)?.clientWidth ?? 0;
       // No layout (hidden, or a DOM that draws nothing) measures nothing and keeps what is drawn.
       if (room <= 0) return;
       if (wasStacked) {
@@ -155,7 +169,8 @@
     const resizeObserver =
       typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(request);
     resizeObserver?.observe(node);
-    if (node.parentElement) resizeObserver?.observe(node.parentElement);
+    const boxParent = boxParentOf(node);
+    if (boxParent) resizeObserver?.observe(boxParent);
     const mutationObserver =
       typeof MutationObserver === 'undefined' ? undefined : new MutationObserver(request);
     mutationObserver?.observe(node, { childList: true, subtree: true, characterData: true });
@@ -318,6 +333,7 @@
         data-cinder-orientation={effectiveOrientation}
         data-cinder-size={effectiveSize}
         data-cinder-density={density === 'toolbar' ? 'toolbar' : undefined}
+        data-cinder-spacing={spacing}
         data-cinder-selection-mode={selectionMode}
         data-cinder-detached={detached ? '' : undefined}
         data-cinder-full-width={fullWidth ? '' : undefined}
@@ -343,6 +359,7 @@
         data-cinder-orientation={effectiveOrientation}
         data-cinder-size={effectiveSize}
         data-cinder-density={density === 'toolbar' ? 'toolbar' : undefined}
+        data-cinder-spacing={spacing}
         data-cinder-selection-mode={selectionMode}
         data-cinder-detached={detached ? '' : undefined}
         data-cinder-full-width={fullWidth ? '' : undefined}

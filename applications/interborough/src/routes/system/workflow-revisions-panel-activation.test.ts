@@ -15,7 +15,7 @@
 import { fireEvent, waitFor, within } from '@testing-library/svelte';
 import { afterEach, describe, expect, spyOn, test } from 'bun:test';
 
-import { createQueryClient, queryKeys } from '../../lib/query.ts';
+import { createQueryClient, queryKeys } from '~/src/lib/query.ts';
 
 import { ScriptedFetch } from './system-test-support.test-support.ts';
 import {

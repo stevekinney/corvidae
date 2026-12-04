@@ -9,7 +9,8 @@
  */
 import type { Page } from '@playwright/test';
 
-import { MCP_COPY } from '../../src/app/copy/mcp.ts';
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
+import { MCP_COPY } from '~/src/application/copy/mcp.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { E2E_SHOWCASE_PORT, E2E_SHOWCASE_URL } from './e2e-constants.ts';
 import { expect, test } from './fixtures.ts';
@@ -22,14 +23,14 @@ const ENDPOINT = `http://127.0.0.1:${E2E_SHOWCASE_PORT}/bureau/mcp`;
 /** Captures the screen at the three widths Settings is drawn at: desktop, tablet and phone. */
 async function captureAtEveryWidth(page: Page, state: string) {
   for (const width of [1280, 768, 375] as const) {
-    await page.setViewportSize({ width, height: 900 });
+    await resizeAndSettle(page, { width, height: 900 });
     await captureForDesignReview(page, { route: ROUTE, state, source: SOURCE });
   }
-  await page.setViewportSize({ width: 1280, height: 900 });
+  await resizeAndSettle(page, { width: 1280, height: 900 });
 }
 
 async function open(page: Page) {
-  await page.setViewportSize({ width: 1280, height: 900 });
+  await resizeAndSettle(page, { width: 1280, height: 900 });
   await page.goto(`${E2E_SHOWCASE_URL}${ROUTE}`);
   await expect(page.locator('[data-view="settings"]')).toHaveAttribute('data-state', 'ready');
   await expect(page.getByRole('heading', { level: 1, name: 'MCP' })).toBeVisible();
@@ -46,7 +47,7 @@ test.describe('Settings › MCP', () => {
     await expect(banner).toBeVisible();
 
     for (const width of [1280, 1920]) {
-      await page.setViewportSize({ width, height: 1080 });
+      await resizeAndSettle(page, { width, height: 1080 });
       const boxes = await readBoxes(page, { banner, content });
       expect(boxes.banner.x).toBeCloseTo(boxes.content.x, 0);
       expect(boxes.banner.width).toBeCloseTo(boxes.content.width, 0);
@@ -78,15 +79,55 @@ test.describe('Settings › MCP', () => {
     await expect(generic).toContainText('"type": "http"');
     await expect(generic).toContainText(`"url": "${ENDPOINT}"`);
 
-    // No credential: the endpoint needs none, so the page names no key, token or header.
-    await expect(page.locator('main')).not.toContainText(/authorization|bearer|api[-_ ]key|token/i);
+    // This connection requires no credential in either client configuration.
+    const connection = page.getByRole('group', { name: 'MCP connection' });
+    await expect(connection).not.toContainText(/authorization|bearer|api[-_ ]key|token/i);
 
     await checkA11y('settings mcp at 1280px');
     await captureAtEveryWidth(page, 'ready');
 
-    // Below 640px the navigation is a select under the heading Settings.
-    await page.setViewportSize({ width: 375, height: 900 });
-    await expect(page.getByRole('combobox', { name: 'Section' })).toHaveValue('/settings/mcp');
-    await page.setViewportSize({ width: 1280, height: 900 });
+    // Below 640px the select displays the current section.
+    await resizeAndSettle(page, { width: 375, height: 900 });
+    await expect(page.getByRole('combobox', { name: 'Section' })).toHaveText('MCP');
+    await resizeAndSettle(page, { width: 1280, height: 900 });
+  });
+});
+
+test.describe('Settings › MCP on a touch phone', () => {
+  test.use({ hasTouch: true, isMobile: true });
+
+  test('keeps the Section selector above the sticky restart cover', async ({ page }) => {
+    for (const width of [320, 375]) {
+      await resizeAndSettle(page, { width, height: 640 });
+      await page.goto(`${E2E_SHOWCASE_URL}${ROUTE}`);
+      const section = page.getByRole('combobox', { name: 'Section' });
+      const banner = page.getByTestId('settings-restart-summary');
+      await expect(section).toHaveText('MCP');
+      await expect(banner).toBeVisible();
+      const coverSeparation = await banner.evaluate((element) => {
+        const select = document.querySelector('#weft-settings-section');
+        if (!select) throw new Error('The Settings Section selector is missing.');
+        const cover = getComputedStyle(element, '::before');
+        const border = getComputedStyle(element);
+        const coverTop =
+          element.getBoundingClientRect().bottom -
+          Number.parseFloat(border.borderBottomWidth) -
+          Number.parseFloat(cover.insetBlockEnd) -
+          Number.parseFloat(cover.blockSize);
+        return coverTop - select.getBoundingClientRect().bottom;
+      });
+      expect(coverSeparation).toBeGreaterThanOrEqual(-0.5);
+      if (width === 375) {
+        await captureForDesignReview(page, {
+          route: ROUTE,
+          state: 'section-clears-restart-cover',
+          source: SOURCE,
+        });
+      }
+      await section.click();
+      await page.getByRole('option', { name: 'General', exact: true }).click();
+      await expect(page).toHaveURL(/\/settings$/u);
+      await expect(page.getByRole('combobox', { name: 'Section' })).toHaveText('General');
+    }
   });
 });

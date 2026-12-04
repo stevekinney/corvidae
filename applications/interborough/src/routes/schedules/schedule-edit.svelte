@@ -15,15 +15,15 @@
   import { Alert, Button, ErrorState, PageHeader, Skeleton } from '@lostgradient/cinder';
   import { createQuery } from '@tanstack/svelte-query';
 
-  import { usePageLabel } from '../../app/breadcrumbs.svelte.ts';
-  import { RETRY_LABEL } from '../../app/copy/views.ts';
-  import { SCHEDULE_COPY } from '../../app/copy/schedules.ts';
-  import { getClient } from '../../lib/client.ts';
-  import { faultErrorStateAdvice, faultTreatment } from '../../lib/faults.ts';
-  import { router, scheduleDetailPath } from '../../lib/router.svelte.ts';
-  import { getPrincipalStore, principalQueryScope } from '../../lib/scopes.svelte.ts';
-  import { kindOf } from '../../lib/schedule-kinds.ts';
-  import { workflowEditPath } from '../../lib/workflow-type-paths.ts';
+  import { usePageLabel } from '~/src/application/breadcrumbs.svelte.ts';
+  import { RETRY_LABEL } from '~/src/application/copy/views.ts';
+  import { SCHEDULE_COPY } from '~/src/application/copy/schedules.ts';
+  import { getClient } from '~/src/lib/client.ts';
+  import { faultErrorStateAdvice, faultTreatment } from '~/src/lib/faults.ts';
+  import { router, scheduleDetailPath } from '~/src/lib/router.svelte.ts';
+  import { getPrincipalStore, principalQueryScope } from '~/src/lib/scopes.svelte.ts';
+  import { kindOf } from '~/src/lib/schedule-kinds.ts';
+  import { workflowEditPath } from '~/src/lib/workflow-type-paths.ts';
   import FaultBanner from './fault-banner.svelte';
   import NewSchedule from './new-schedule.svelte';
   import { OVERLAY_FAILURE } from './overlay-failure.ts';
@@ -128,10 +128,6 @@
           variant="secondary"
           size="sm"
           href={router.href(workflowEditPath(kind.file.id))}
-          onclick={(event) => {
-            event.preventDefault();
-            router.navigate(workflowEditPath(kind.file.id));
-          }}
           label={SCHEDULE_COPY.editWorkflowAction}
         />
       </Alert>

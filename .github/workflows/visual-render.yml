@@ -1,0 +1,217 @@
+name: Visual render
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Commit or ref with the authoritative fixture renderer. Defaults to the caller's revision.
+        type: string
+        default: ''
+      components:
+        description: Comma-separated fixture component slugs, for example button,accordion.
+        type: string
+        required: true
+      publish:
+        description: Upload the verified merged capture artifact.
+        type: boolean
+        default: true
+      artifact_suffix:
+        description: Distinguishes artifacts when one caller renders the same commit more than once.
+        type: string
+        default: ''
+      verify_determinism:
+        description: Render a second pass and compare every image byte for byte.
+        type: boolean
+        default: false
+      force_native_build:
+        description: Force better-sqlite3 to compile from source in the archived renderer.
+        type: boolean
+        default: false
+  workflow_call:
+    inputs:
+      ref:
+        type: string
+        default: ''
+      components:
+        type: string
+        required: true
+      publish:
+        type: boolean
+        default: true
+      artifact_suffix:
+        type: string
+        default: ''
+      verify_determinism:
+        type: boolean
+        default: false
+      force_native_build:
+        type: boolean
+        default: false
+      publish_repeat:
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  actions: read
+
+env:
+  TURBO_TELEMETRY_DISABLED: '1'
+  DO_NOT_TRACK: '1'
+
+jobs:
+  plan:
+    runs-on: ubuntu-24.04-arm
+    outputs:
+      sha: ${{ steps.plan.outputs.sha }}
+      artifact_stem: ${{ steps.plan.outputs.artifact_stem }}
+      render_repeat: ${{ steps.plan.outputs.render_repeat }}
+      passes: ${{ steps.plan.outputs.passes }}
+      components: ${{ steps.plan.outputs.components }}
+      force_native_build: ${{ steps.plan.outputs.force_native_build }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+          persist-credentials: false
+      - id: plan
+        env:
+          ARTIFACT_SUFFIX: ${{ inputs.artifact_suffix }}
+          RENDER_REPEAT: ${{ inputs.verify_determinism || inputs.publish_repeat }}
+          RENDER_COMPONENTS: ${{ inputs.components }}
+          FORCE_NATIVE_BUILD: ${{ inputs.force_native_build }}
+          NIGHTLY_MAIN: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main' && github.workflow_ref == format('{0}/.github/workflows/main.yml@{1}', github.repository, github.ref) }}
+          CALLER_SHA: ${{ github.sha }}
+        run: |
+          if [[ ! "$ARTIFACT_SUFFIX" =~ ^[a-zA-Z0-9_.-]*$ ]]; then
+            echo "artifact_suffix must contain only letters, digits, underscores, periods, or hyphens." >&2
+            exit 1
+          fi
+          sha="$(git rev-parse --verify HEAD)"
+          if [[ "$NIGHTLY_MAIN" == true && "$sha" == "$CALLER_SHA" && ( -z "$RENDER_COMPONENTS" || "$RENDER_COMPONENTS" == all ) ]]; then
+            RENDER_COMPONENTS=all
+          elif [[ ! "$RENDER_COMPONENTS" =~ ^[a-z0-9]+(-[a-z0-9]+)*(,[a-z0-9]+(-[a-z0-9]+)*)*$ || ",$RENDER_COMPONENTS," == *,all,* ]]; then
+            echo "components must name one or more fixture component slugs. Full coverage requires a Main nightly at its exact SHA." >&2
+            exit 1
+          fi
+          passes='["a"]'
+          if [[ "$RENDER_REPEAT" == true ]]; then
+            passes='["a","b"]'
+          fi
+          {
+            printf 'sha=%s\n' "$sha"
+            printf 'artifact_stem=%s\n' "$sha${ARTIFACT_SUFFIX:+-$ARTIFACT_SUFFIX}"
+            printf 'render_repeat=%s\n' "$RENDER_REPEAT"
+            printf 'passes=%s\n' "$passes"
+            printf 'components=%s\n' "$RENDER_COMPONENTS"
+            printf 'force_native_build=%s\n' "$FORCE_NATIVE_BUILD"
+          } >> "$GITHUB_OUTPUT"
+
+  render:
+    name: Render (${{ matrix.pass }}, shard ${{ matrix.shard }})
+    needs: plan
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6]
+        pass: ${{ fromJSON(needs.plan.outputs.passes) }}
+    steps:
+      # The requested revision may predate the CI tooling. It supplies the archived source,
+      # Dockerfile and renderer pins, while the caller supplies the wrapper and capture
+      # support for helpers that predate native capture.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.plan.outputs.sha }}
+          path: render-source
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - run: bun install --frozen-lockfile
+      - env:
+          RENDER_COMPONENTS: ${{ needs.plan.outputs.components }}
+          BASELINE_FORCE_NATIVE_BUILD: ${{ needs.plan.outputs.force_native_build == 'true' && '1' || '' }}
+        run: bun testing/browser-fixtures/scripts/render-fixtures-ci.ts render --shard=${{ matrix.shard }}/6 --out "$RUNNER_TEMP/visual-render-shard" --source-directory render-source --components "$RENDER_COMPONENTS"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ always() }}
+        with:
+          name: visual-render-shard-${{ needs.plan.outputs.artifact_stem }}-${{ matrix.pass }}-${{ matrix.shard }}
+          path: ${{ runner.temp }}/visual-render-shard/
+          retention-days: 7
+          if-no-files-found: ignore
+
+  merge:
+    name: Merge
+    needs: [plan, render]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - run: bun install --frozen-lockfile
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: visual-render-shard-${{ needs.plan.outputs.artifact_stem }}-a-[1-6]
+          path: ${{ runner.temp }}/visual-render-shards-a
+      - name: Merge pass a
+        env:
+          RENDER_SHA: ${{ needs.plan.outputs.sha }}
+          RENDER_COMPONENTS: ${{ needs.plan.outputs.components }}
+        run: bun testing/browser-fixtures/scripts/render-fixtures-ci.ts merge --in "$RUNNER_TEMP/visual-render-shards-a" --out "$RUNNER_TEMP/visual-render-a" --sha "$RENDER_SHA" --shard-total 6 --components "$RENDER_COMPONENTS"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: needs.plan.outputs.render_repeat == 'true'
+        with:
+          pattern: visual-render-shard-${{ needs.plan.outputs.artifact_stem }}-b-[1-6]
+          path: ${{ runner.temp }}/visual-render-shards-b
+      - name: Merge pass b
+        if: needs.plan.outputs.render_repeat == 'true'
+        env:
+          RENDER_SHA: ${{ needs.plan.outputs.sha }}
+          RENDER_COMPONENTS: ${{ needs.plan.outputs.components }}
+        run: bun testing/browser-fixtures/scripts/render-fixtures-ci.ts merge --in "$RUNNER_TEMP/visual-render-shards-b" --out "$RUNNER_TEMP/visual-render-b" --sha "$RENDER_SHA" --shard-total 6 --components "$RENDER_COMPONENTS"
+      - name: Verify pass a
+        env:
+          RENDER_SHA: ${{ needs.plan.outputs.sha }}
+        run: bun testing/browser-fixtures/scripts/render-fixtures-ci.ts verify-run --in "$RUNNER_TEMP/visual-render-a" --sha "$RENDER_SHA"
+      - name: Verify pass b
+        if: needs.plan.outputs.render_repeat == 'true'
+        env:
+          RENDER_SHA: ${{ needs.plan.outputs.sha }}
+        run: bun testing/browser-fixtures/scripts/render-fixtures-ci.ts verify-run --in "$RUNNER_TEMP/visual-render-b" --sha "$RENDER_SHA"
+      - name: Compare passes
+        if: ${{ inputs.verify_determinism }}
+        run: bun testing/browser-fixtures/scripts/render-fixtures-ci.ts compare-passes --a "$RUNNER_TEMP/visual-render-a" --b "$RUNNER_TEMP/visual-render-b"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ inputs.publish }}
+        with:
+          name: visual-render-${{ needs.plan.outputs.artifact_stem }}
+          path: ${{ runner.temp }}/visual-render-a/
+          retention-days: 7
+          if-no-files-found: error
+      - name: Publish verified repeat
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ inputs.publish_repeat }}
+        with:
+          name: visual-render-${{ needs.plan.outputs.artifact_stem }}-repeat
+          path: ${{ runner.temp }}/visual-render-b/
+          retention-days: 7
+          if-no-files-found: error
+      - name: Publish exact-head full fixture receipt
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ needs.plan.outputs.components == 'all' }}
+        with:
+          name: visual-fixture-nightly-${{ needs.plan.outputs.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/visual-render-a/run.json
+          if-no-files-found: error

@@ -121,14 +121,40 @@
     margin-inline-start: -1px;
   }
 
-  .cinder-schedule-builder__weekday-group > .cinder-chip:first-child {
-    border-start-start-radius: var(--cinder-radius-md);
-    border-end-start-radius: var(--cinder-radius-md);
+  .cinder-schedule-builder__weekday-group
+    > .cinder-chip:first-child:where(
+      :not([dir='rtl'], [dir='rtl'] *),
+      [dir='rtl'] [dir='ltr'],
+      [dir='rtl'] [dir='ltr'] *
+    ) {
+    border-top-left-radius: var(--cinder-radius-md);
+    border-bottom-left-radius: var(--cinder-radius-md);
   }
 
-  .cinder-schedule-builder__weekday-group > .cinder-chip:last-child {
-    border-start-end-radius: var(--cinder-radius-md);
-    border-end-end-radius: var(--cinder-radius-md);
+  .cinder-schedule-builder__weekday-group
+    > .cinder-chip:first-child:where(
+      :is([dir='rtl'], [dir='rtl'] *):not([dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *)
+    ) {
+    border-top-right-radius: var(--cinder-radius-md);
+    border-bottom-right-radius: var(--cinder-radius-md);
+  }
+
+  .cinder-schedule-builder__weekday-group
+    > .cinder-chip:last-child:where(
+      :not([dir='rtl'], [dir='rtl'] *),
+      [dir='rtl'] [dir='ltr'],
+      [dir='rtl'] [dir='ltr'] *
+    ) {
+    border-top-right-radius: var(--cinder-radius-md);
+    border-bottom-right-radius: var(--cinder-radius-md);
+  }
+
+  .cinder-schedule-builder__weekday-group
+    > .cinder-chip:last-child:where(
+      :is([dir='rtl'], [dir='rtl'] *):not([dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *)
+    ) {
+    border-top-left-radius: var(--cinder-radius-md);
+    border-bottom-left-radius: var(--cinder-radius-md);
   }
 
   /* A day that is not chosen sits on the field surface with the field's own edge, in the medium

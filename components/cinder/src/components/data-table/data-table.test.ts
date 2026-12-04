@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 
+import { injectStrippedStyles } from '@lostgradient/component-tooling/test/css.ts';
 import { requiredInstance, setupHappyDom, trackTimers } from '@lostgradient/testing';
 import { waitUntil } from '@lostgradient/testing/wait-until';
 import type { DataTableSelectionMode as RootDataTableSelectionMode } from '../../index.ts';
@@ -15,6 +16,7 @@ const { tick } = await import('svelte');
 const { default: DataTable } = await import('./data-table.svelte');
 const { stubCutLayout } = await import('../../_internal/cut-layout-stub.ts');
 const { default: SnippetsFixture } = await import('./data-table-snippets.fixture.svelte');
+const { default: TableFixture } = await import('../../test/fixtures/table-fixture.svelte');
 
 afterEach(() => cleanup());
 
@@ -70,6 +72,28 @@ function rectWithHeight(height: number): DOMRect {
 }
 
 describe('DataTable — table structure', () => {
+  // COR-2771: a leading selection cell claims no column, so each header cell moves one position on
+  // mount. What it registered at the claimed position is withdrawn: a stale entry gave the sort
+  // control a second option per value, and Svelte threw `each_key_duplicate`.
+  test('a selectable sortable fit table offers each sort once and labels each column once', async () => {
+    const { container } = render(DataTable, {
+      fit: true,
+      selectable: 'multiple',
+      columns,
+      rows: rowsWithIds,
+    });
+    await tick();
+    const select = container.querySelector('.cinder-table__stack-sort select') as HTMLSelectElement;
+    expect(
+      Array.from(select.options, (option) => option.value).filter((value) => value !== ''),
+    ).toEqual(['ascending:name', 'descending:name', 'ascending:commits', 'descending:commits']);
+    for (const row of Array.from(container.querySelectorAll('tbody tr'))) {
+      expect(
+        Array.from(row.children, (cell) => cell.getAttribute('data-cinder-stack-label')),
+      ).toEqual([null, 'Name', 'Role', 'Commits']);
+    }
+  });
+
   // COR-2769: a column's `sizing` reaches its header cell, and through it every body cell below.
   test('forwards each column sizing to its header cell and body cells', async () => {
     const { container } = render(DataTable, {
@@ -99,6 +123,36 @@ describe('DataTable — table structure', () => {
     }
   });
 
+  test.each([false, true])('forwards column visibility with resizable=%s', async (resizable) => {
+    const { container } = render(DataTable, {
+      resizable,
+      selectable: 'multiple',
+      columns: [
+        { key: 'name', label: 'Name' },
+        { key: 'role', label: 'Role', hideBelow: 'md' },
+        { key: 'commits', label: 'Commits', showOnly: 'stacked' },
+      ],
+      rows: rowsWithIds,
+    });
+    await tick();
+
+    for (const row of container.querySelectorAll('tr')) {
+      const cells = Array.from(row.children);
+      expect(cells.map((cell) => cell.getAttribute('data-cinder-hide-below'))).toEqual([
+        null,
+        null,
+        'md',
+        null,
+      ]);
+      expect(cells.map((cell) => cell.getAttribute('data-cinder-show-only'))).toEqual([
+        null,
+        null,
+        null,
+        'stacked',
+      ]);
+    }
+  });
+
   test('a column keeps its sizing when the columns are reordered', async () => {
     const name = { key: 'name', label: 'Name', sizing: 'content' as const };
     const role = { key: 'role', label: 'Role', sizing: 'fill' as const };
@@ -122,6 +176,14 @@ describe('DataTable — table structure', () => {
       'content',
     ]);
     expect(cells[1]?.textContent).toContain('Ada Lovelace');
+  });
+
+  test('forwards the stacked title label opt-in to Table', async () => {
+    const { container, rerender } = render(DataTable, { columns, rows, fit: true });
+    const table = container.querySelector('table');
+    expect(table?.hasAttribute('data-cinder-label-title')).toBe(false);
+    await rerender({ columns, rows, fit: true, labelStackedTitle: true });
+    expect(table?.hasAttribute('data-cinder-label-title')).toBe(true);
   });
 
   test('renders a semantic <table> element', () => {
@@ -526,6 +588,20 @@ describe('DataTable — row header cells (scope="row")', () => {
     const bodyRows = Array.from(container.querySelectorAll('tbody tr'));
     const firstRowHeader = bodyRows[0]?.querySelector('th[scope="row"]');
     expect(firstRowHeader?.textContent?.trim()).toBe('Ada Lovelace');
+  });
+
+  test('forwards the row-header column weight to the body cell', () => {
+    const { container } = render(DataTable, {
+      columns: [
+        { key: 'name', label: 'Name' },
+        { key: 'role', label: 'Role', rowHeader: true, weight: 'regular' },
+      ],
+      rows,
+    });
+    expect(
+      container.querySelector('tbody th[scope="row"]')?.getAttribute('data-cinder-weight'),
+    ).toBe('regular');
+    expect(container.querySelector('thead [data-cinder-weight]')).toBeNull();
   });
 });
 
@@ -1242,7 +1318,7 @@ describe('DataTable — virtualized rows', () => {
 describe('DataTable — truncating columns', () => {
   const storageKey = `storage/${'segment-'.repeat(250)}`;
 
-  test('a truncate column ellipsizes its text and keeps the full value in a focusable cut text', () => {
+  test('a truncate column ellipsizes its text and keeps the full value in a focusable cut text', async () => {
     const restoreLayout = stubCutLayout(true);
     const { container } = render(DataTable, {
       columns: [
@@ -1257,7 +1333,7 @@ describe('DataTable — truncating columns', () => {
     expect(truncated).toHaveLength(1);
     const text = truncated[0]?.querySelector('.cinder-table__cell-text');
     expect(text?.textContent?.trim()).toBe(storageKey);
-    expect(text?.getAttribute('tabindex')).toBe('0');
+    await waitFor(() => expect(text?.getAttribute('tabindex')).toBe('0'));
     restoreLayout();
 
     // A column without the option is untouched.
@@ -1481,6 +1557,42 @@ describe('DataTable — rows that open', () => {
     await fireEvent.keyDown(bodyRows[1]!, { key: 'End' });
     await tick();
     expect(document.activeElement).toBe(bodyRows[2]!);
+  });
+
+  test('an open row takes the same background as a current Table row', async () => {
+    const css = await Promise.all(
+      ['../table/table.css', './data-table.css'].map((path) =>
+        Bun.file(new URL(path, import.meta.url)).text(),
+      ),
+    );
+    // Happy DOM can resolve the cascade and variables, but drops color-mix() on background.
+    const removeStyles = injectStrippedStyles(
+      ...css.map((sheet) => sheet.replace(/^(\s*)background(?:-color)?:/gm, '$1--row-background:')),
+    );
+    try {
+      const table = render(TableFixture, {
+        columns: [{ key: 'name', label: 'Name' }],
+        rows: [{ id: 'grace', cells: ['Grace Hopper'], current: true }],
+      });
+      const dataTable = render(DataTable, {
+        columns,
+        rows: rowsWithIds,
+        openRowId: 'grace',
+        onRowOpen: () => {},
+      });
+      for (const { container } of [table, dataTable]) {
+        container.style.setProperty('--cinder-accent-solid', 'blue');
+      }
+      const [plain, open] = bodyDataRows(dataTable.container);
+      const [current] = bodyDataRows(table.container);
+      const background = (row: HTMLElement) =>
+        getComputedStyle(row).getPropertyValue('--row-background');
+      expect(background(current!)).toContain('color-mix(');
+      expect(background(open!)).toBe(background(current!));
+      expect(background(plain!)).not.toBe(background(current!));
+    } finally {
+      removeStyles();
+    }
   });
 
   test('a table without onRowOpen has no tab stops on its rows', () => {

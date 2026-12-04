@@ -13,10 +13,10 @@ import {
 } from '@lostgradient/bureau';
 import { afterEach, describe, expect, test } from 'bun:test';
 
-import { CHAT_COPY } from '../../app/copy/chat.ts';
+import { CHAT_COPY } from '~/src/application/copy/chat.ts';
 
 import { waitUntil } from '@lostgradient/testing/wait-until';
-import type { Fetcher } from '../../lib/bureau-client.ts';
+import type { Fetcher } from '~/src/lib/bureau-client.ts';
 import { withTypedAnswers } from './answer-rows.ts';
 import { ChatSessionState } from './chat-session.svelte.ts';
 

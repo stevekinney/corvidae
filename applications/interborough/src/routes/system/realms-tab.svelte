@@ -15,9 +15,9 @@
   import { createQuery } from '@tanstack/svelte-query';
   import { Layers } from '@lucide/svelte';
 
-  import { useFleetEventsLive } from '../../app/live-polling.svelte.ts';
-  import { getClient } from '../../lib/client.ts';
-  import { queryKeys } from '../../lib/query.ts';
+  import { useFleetEventsLive } from '~/src/application/live-polling.svelte.ts';
+  import { getClient } from '~/src/lib/client.ts';
+  import { queryKeys } from '~/src/lib/query.ts';
   import QueryFaultBanner from './query-fault-banner.svelte';
   import {
     fetchRealmDiagnostics,
@@ -74,13 +74,13 @@
     <Table caption="Workflow-revision realm pools" scrollable>
       <Table.Header>
         <Table.Row>
-          <Table.HeaderCell>Workflow</Table.HeaderCell>
-          <Table.HeaderCell>Revision</Table.HeaderCell>
-          <Table.HeaderCell>Active pointer</Table.HeaderCell>
-          <Table.HeaderCell>Realm state</Table.HeaderCell>
-          <Table.HeaderCell>Generation</Table.HeaderCell>
-          <Table.HeaderCell>Restarts</Table.HeaderCell>
-          <Table.HeaderCell>In-flight turns</Table.HeaderCell>
+          <Table.HeaderCell label="Workflow">Workflow</Table.HeaderCell>
+          <Table.HeaderCell label="Revision">Revision</Table.HeaderCell>
+          <Table.HeaderCell label="Active pointer">Active pointer</Table.HeaderCell>
+          <Table.HeaderCell label="Realm state">Realm state</Table.HeaderCell>
+          <Table.HeaderCell label="Generation">Generation</Table.HeaderCell>
+          <Table.HeaderCell label="Restarts">Restarts</Table.HeaderCell>
+          <Table.HeaderCell label="In-flight turns">In-flight turns</Table.HeaderCell>
         </Table.Row>
       </Table.Header>
       <Table.Body>

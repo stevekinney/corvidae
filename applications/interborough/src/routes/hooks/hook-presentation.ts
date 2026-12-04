@@ -4,10 +4,10 @@
  * came to. Pure, so the pages and their tests share one reading.
  */
 import type { StatusDotWord } from '@lostgradient/cinder';
-import { HttpClientError } from '@lostgradient/weft';
+import { HttpClientError } from '@lostgradient/weft/client';
 
-import { agentLabel } from '../../lib/agent-label.ts';
-import { agentPath } from '../../lib/agent-paths.ts';
+import { agentLabel } from '~/src/lib/agent-label.ts';
+import { agentPath } from '~/src/lib/agent-paths.ts';
 import {
   HOOK_SCOPE_KINDS,
   type Hook,
@@ -18,12 +18,12 @@ import {
   type HookScope,
   type HookScopeKind,
   type ListedHook,
-} from '../../lib/bureau-hooks.ts';
-import { isNetworkFailure } from '../../lib/faults.ts';
-import { scheduleDetailPath, workflowDetailPath } from '../../lib/router.svelte.ts';
-import type { StatusWord } from '../../lib/status.ts';
-import { activityTime } from '../health/health-times.ts';
-import { humanizeName } from '../settings/plugins/plugin-presentation.ts';
+} from '~/src/lib/bureau-hooks.ts';
+import { isNetworkFailure } from '~/src/lib/faults.ts';
+import { humanizeName } from '~/src/lib/plugin-presentation.ts';
+import { scheduleDetailPath, workflowDetailPath } from '~/src/lib/router.svelte.ts';
+import type { StatusWord } from '~/src/lib/status.ts';
+import { activityTime } from '~/src/routes/health/health-times.ts';
 import { HOOKS_COPY } from './hook-copy.ts';
 
 const COPY = HOOKS_COPY.editor;
@@ -133,11 +133,27 @@ export type EventChoice = {
   readonly label: string;
   /** The raw kind, drawn small and monospaced beside the label, present only when the label is shared. */
   readonly code?: string;
+  /** The catalog subjects the event can narrow a hook by, or that it applies to the whole system. */
+  readonly meta: string;
   /** Why the action cannot listen to this event, or empty when it can. */
   readonly description: string;
   readonly group: string;
   readonly disabled: boolean;
 };
+
+/** Compact words for the catalog scopes that appear at a Hook Event option's trailing edge. */
+function eventScopeMeta(scopes: readonly HookScopeKind[]): string {
+  if (scopes.length === 0) return COPY.event.scopeMeta.systemWide;
+  const words = COPY.onlyFor;
+  const labels: Readonly<Record<HookScopeKind, string>> = {
+    agent: words.anyAgent,
+    workflow: words.anyWorkflow,
+    schedule: words.anySchedule,
+  };
+  return scopes
+    .map((scope, index) => (index === 0 ? labels[scope] : labels[scope].replace('Any ', '')))
+    .join(COPY.event.scopeMeta.separator);
+}
 
 /** Why `action` may not listen to an event, or `undefined` when it may. */
 export function eventRefusal(
@@ -177,6 +193,7 @@ export function eventChoices(
         value: event.kind,
         label: eventOptionLabel(event.kind),
         ...(ambiguous.has(event.kind) ? { code: event.kind } : {}),
+        meta: eventScopeMeta(event.scopes),
         description: refusal ?? '',
         group: eventArea(event.kind),
         disabled: refusal !== undefined,
@@ -193,6 +210,7 @@ export function eventChoices(
           value: event.kind,
           label: eventWords(event.kind),
           code: event.kind,
+          meta: eventScopeMeta(event.scopes),
           description: refusal ?? '',
           group: titleOf(plugin),
           disabled: refusal !== undefined,

@@ -11,19 +11,19 @@ import { HttpClient } from '@lostgradient/weft';
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 
-import { RUN_DETAIL_COPY } from '../../../app/copy/runs.ts';
-import { RETRY_LABEL } from '../../../app/copy/views.ts';
-import RouteOutletHarness from '../../../app/shell/route-outlet.test-harness.svelte';
-import { taskFixture } from '../../../lib/bureau-fixtures.test-support.ts';
-import { StubFault } from '../../../lib/bureau-stub.test-support.ts';
-import type { TaskHooks, TaskView } from '../../../lib/bureau-tasks.ts';
+import { RUN_DETAIL_COPY } from '~/src/application/copy/runs.ts';
+import { RETRY_LABEL } from '~/src/application/copy/views.ts';
+import RouteOutletHarness from '~/src/application/shell/route-outlet.test-harness.svelte';
+import { taskFixture } from '~/src/lib/bureau-fixtures.test-support.ts';
+import { StubFault } from '~/src/lib/bureau-stub.test-support.ts';
+import type { TaskHooks, TaskView } from '~/src/lib/bureau-tasks.ts';
 import {
   emptyBureauWorld,
   installBureauWorld,
   type BureauWorldStub,
-} from '../../../lib/bureau-world.test-support.ts';
-import { AUTHORIZATION_SCOPES } from '../../../lib/scopes.svelte.ts';
-import { landAt } from '../../chat/pages.test-support.ts';
+} from '~/src/lib/bureau-world.test-support.ts';
+import { landAt } from '~/src/lib/route-component.test-support.ts';
+import { AUTHORIZATION_SCOPES } from '~/src/lib/scopes.svelte.ts';
 import RunHooksHarness from './run-hooks.test-harness.svelte';
 
 const copy = RUN_DETAIL_COPY.hooks;
@@ -160,6 +160,14 @@ describe('a live run (C3-02, C3-05, C3-06, C3-07, C3-08, C3-09, C3-10, C3-22)', 
     expect(
       body.querySelector('[data-hook="agent:trim"] .cinder-stacked-list-item__meta')?.textContent,
     ).toContain('Tool runner');
+  });
+
+  test('lists a plan nothing failed in as every row with an empty status column (C3-05)', async () => {
+    const view = open(LIVE, () => ({ plan, failed: [] }));
+    await waitFor(() => expect(hookIds(view.container)).toHaveLength(3));
+
+    expect(section(view.container)!.querySelectorAll('.cinder-status-dot')).toHaveLength(0);
+    expect(section(view.container)!.querySelectorAll('time')).toHaveLength(0);
   });
 
   test('has no link, button, retry or reason on a row (C3-10)', async () => {

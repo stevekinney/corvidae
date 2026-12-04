@@ -16,13 +16,16 @@
  */
 import type { Page } from '@playwright/test';
 
-import type { GeometryFacts } from './design-review-geometry.ts';
+import type { DetailRowFact, GeometryFacts, SelectedRowFact } from './design-review-geometry.ts';
 
 /** Runs in the page: answers the facts the geometry audit reads. */
 export function collectGeometryFacts(): GeometryFacts {
   const CONTROL_SELECTOR =
     'button, [role="button"], a[href], input:not([type="hidden"]), select, textarea, summary, [role="tab"], [role="menuitem"], [role="switch"], [role="checkbox"], [role="radio"]';
   const FIELD_SELECTOR = 'input, textarea, select, [contenteditable="true"], [role="textbox"]';
+  const ROW_SELECTOR =
+    'tr, li, [role="row"], [role="listitem"], [role="option"], .cinder-selectable-row';
+  const TABLE_SELECTOR = 'table, [role="table"], [role="grid"]';
   const SKIPPED_TAGS = new Set(['SCRIPT', 'STYLE', 'NOSCRIPT', 'TEMPLATE']);
   const viewportWidth = window.innerWidth;
 
@@ -103,8 +106,7 @@ export function collectGeometryFacts(): GeometryFacts {
     return clipped;
   }
 
-  function isShown(element: Element): boolean {
-    const rect = element.getBoundingClientRect();
+  function isShown(element: Element, rect = element.getBoundingClientRect()): boolean {
     if (rect.width <= 1 || rect.height <= 1) return false;
     if (rect.right <= 0 || rect.left >= viewportWidth) return false;
     return element.checkVisibility({ opacityProperty: true, visibilityProperty: true });
@@ -365,10 +367,13 @@ export function collectGeometryFacts(): GeometryFacts {
   }
 
   /**
-   * The sides on which a tap half the touch minimum from the control's center does not reach it,
-   * each with what the tap reaches instead; `null` when the control could not be asked. The box
-   * `hitBounds` reads is what the styles claim. This asks the browser what a finger gets, so a
-   * hit area clipped by a parent, painted over by the next row, or cut by a bar shows up here.
+   * The sides on which a tap at the edge of the control's touch target does not reach it, each with
+   * what the tap reaches instead; `null` when the control could not be asked. The target is the
+   * touch minimum centered on the control, or, along an axis where a hit area that large extends to
+   * one side (Cinder grows some upward to keep the action below usable), the part of that hit area
+   * nearest the center. The box `hitBounds` reads is what the styles claim. This asks the browser
+   * what a finger gets, so a hit area clipped by a parent, painted over by the next row, or cut by a
+   * bar shows up here.
    */
   function unreachedSides(element: Element): string[] | null {
     if (!window.matchMedia('(pointer: coarse)').matches) return null;
@@ -394,17 +399,26 @@ export function collectGeometryFacts(): GeometryFacts {
     const reach = 21.5;
     const along = (halfExtent: number): number =>
       halfExtent >= 22 ? Math.min(reach, halfExtent - 1) : reach;
-    const reachX = along(own.width / 2);
-    const reachY = along(own.height / 2);
-    const sides: [string, number, number][] = [
-      ['left', centerX - reachX, centerY],
-      ['right', centerX + reachX, centerY],
-      ['above', centerX, centerY - reachY],
-      ['below', centerX, centerY + reachY],
+    // Where the 44px target sits on one axis: on the control's center, unless the hit area is that
+    // large and a target on the center would leave it, which makes the target directional. A
+    // directional target's edge is often the control's own, so it is asked one pixel inside.
+    const claimed = hitBounds(element);
+    const targetOn = (start: number, end: number, center: number, extent: number) => {
+      const at = end - start >= 44 ? Math.min(Math.max(center, start + 22), end - 22) : center;
+      const directional = Math.abs(at - center) > 0.5;
+      return { at, directional, reach: directional ? 21 : along(extent / 2) };
+    };
+    const across = targetOn(claimed.left, claimed.right, centerX, own.width);
+    const down = targetOn(claimed.top, claimed.bottom, centerY, own.height);
+    const sides: [string, number, number, boolean][] = [
+      ['left', across.at - across.reach, centerY, across.directional],
+      ['right', across.at + across.reach, centerY, across.directional],
+      ['above', centerX, down.at - down.reach, down.directional],
+      ['below', centerX, down.at + down.reach, down.directional],
     ];
     const short: string[] = [];
     let asked = 0;
-    for (const [side, x, y] of sides) {
+    for (const [side, x, y, directional] of sides) {
       if (x < 0 || y < 0 || x >= viewportWidth || y >= window.innerHeight) continue;
       // What is scrolled out of a region's visible box cannot be tapped at all; a swipe brings it back.
       if (scrolledOutOfView(element, x, y)) continue;
@@ -414,14 +428,18 @@ export function collectGeometryFacts(): GeometryFacts {
       if (top === null) continue;
       // Compact neighbors overlap their hit areas by design: a point outside this control's own box
       // that reaches another control is that control's tap. Inside the box, it is a neighbor
-      // covering this control's face.
-      const insideOwnBox = x >= own.left && x < own.right && y >= own.top && y < own.bottom;
+      // covering this control's face. A directional target is placed to stay clear of its
+      // neighbors, so one whose own box lies on it covers it too.
+      const within = (box: Bounds): boolean =>
+        x >= box.left && x < box.right && y >= box.top && y < box.bottom;
+      const insideOwnBox = within(own);
       const neighbor = top.closest(CONTROL_SELECTOR);
       if (
         !insideOwnBox &&
         neighbor !== null &&
         !neighbor.contains(element) &&
-        !element.contains(neighbor)
+        !element.contains(neighbor) &&
+        !(directional && within(neighbor.getBoundingClientRect()))
       ) {
         continue;
       }
@@ -604,6 +622,242 @@ export function collectGeometryFacts(): GeometryFacts {
       });
     }
     return found;
+  }
+
+  const sharesBand = (first: Bounds, second: Bounds): boolean =>
+    first.top < second.bottom && second.top < first.bottom;
+  const isFlex = (style: CSSStyleDeclaration): boolean => style.display.endsWith('flex');
+  const isGrid = (style: CSSStyleDeclaration): boolean => style.display.endsWith('grid');
+
+  function* layoutRows<Member extends { bounds: Bounds }>(
+    members: readonly Member[],
+  ): Generator<readonly Member[]> {
+    // A tall item can cross two rows. Each row has a common vertical span.
+    let row: Member[] = [];
+    for (const member of members.toSorted((a, b) => a.bounds.top - b.bounds.top)) {
+      const overlapping = row.filter((other) => sharesBand(other.bounds, member.bounds));
+      if (overlapping.length < row.length && row.length > 1) yield row;
+      row = [...overlapping, member];
+    }
+    if (row.length > 1) yield row;
+  }
+
+  function singleTextLine(element: Element): Bounds | null {
+    let line: Bounds | null = null;
+    let top = -Infinity;
+    let bottom = Infinity;
+    for (const node of textNodes(element, true)) {
+      const fragments = rectsOf(node);
+      for (const fragment of fragments) {
+        // Fragments of one text node differ in vertical position when it wraps.
+        if (fragment.top !== fragments[0]?.top) return null;
+        top = Math.max(top, fragment.top);
+        bottom = Math.min(bottom, fragment.bottom);
+        if (top >= bottom) return null;
+        line = union(line, fragment);
+      }
+    }
+    return line;
+  }
+
+  function* layoutChildren(container: Element): Generator<Element> {
+    for (const child of container.children) {
+      const { display, position } = getComputedStyle(child);
+      if (display === 'contents') {
+        yield* layoutChildren(child);
+      } else if (position !== 'absolute' && position !== 'fixed') {
+        yield child;
+      }
+    }
+  }
+
+  function rowTextPairs(): NonNullable<GeometryFacts['rowTextPairs']>[number][] {
+    const pairs: NonNullable<GeometryFacts['rowTextPairs']>[number][] = [];
+    for (const container of [document.body, ...document.body.querySelectorAll('*')]) {
+      if (container.children.length === 0) continue;
+      const style = getComputedStyle(container);
+      if (!isFlex(style) && !isGrid(style)) continue;
+      const children = [...layoutChildren(container)];
+      if (children.length < 2) continue;
+      const members = children.flatMap((element, index) => {
+        const bounds = element.getBoundingClientRect();
+        if (!isShown(element, bounds)) return [];
+        const line = singleTextLine(element);
+        return line === null ? [] : [{ index, name: nameOf(element), bounds, line }];
+      });
+      const measured = new Set<string>();
+      for (const row of layoutRows(members)) {
+        const ordered = row.toSorted((a, b) => a.index - b.index);
+        for (const [index, first] of ordered.entries()) {
+          for (const second of ordered.slice(index + 1)) {
+            const key = `${first.index},${second.index}`;
+            if (measured.has(key)) continue;
+            measured.add(key);
+            pairs.push({
+              first: first.name,
+              second: second.name,
+              centreDifference: Math.abs(
+                (first.line.top + first.line.bottom - second.line.top - second.line.bottom) / 2,
+              ),
+              bottomDifference: Math.abs(first.line.bottom - second.line.bottom),
+            });
+          }
+        }
+      }
+    }
+    return pairs;
+  }
+
+  function controlAlignment(): Pick<GeometryFacts, 'controlRows' | 'centredActions'> {
+    const rowControls =
+      '.cinder-button, .cinder-select, .cinder-input, .cinder-combobox, .cinder-multi-select, .cinder-search-field, .cinder-segmented-control, input, select, button';
+    const actionControls = `${rowControls}, a[href]:is([role="button"], [class*="button"])`;
+    const excluded =
+      '.cinder-chip, [data-cinder-icon-only], textarea, input:is([type="hidden"], [type="checkbox"], [type="radio"], [type="range"])';
+    const controlRows: NonNullable<GeometryFacts['controlRows']>[number][] = [];
+    const centredActions: NonNullable<GeometryFacts['centredActions']>[number][] = [];
+    const centre = (bounds: Bounds): number => (bounds.left + bounds.right) / 2;
+
+    type RowControl = {
+      readonly index: number;
+      readonly name: string;
+      readonly bounds: DOMRect;
+      readonly height: number;
+    };
+    const containers = new Map<Element, RowControl[]>();
+    type TextFragment = { parent: Element; bounds: DOMRect };
+    const centredStacks = new Map<
+      Element,
+      { axis: number; lines: TextFragment[]; hasCentredText: boolean }
+    >();
+
+    function hasCentredLine(lines: readonly TextFragment[], axis: number): boolean {
+      const textBlocks = new Map<Element, Bounds[]>();
+      for (const { parent, bounds } of lines) {
+        if (parent.closest(`${actionControls}, ${excluded}`) !== null) continue;
+        // Inline emphasis and links can split one rendered line across several text nodes.
+        let block = parent;
+        while (
+          block.parentElement !== null &&
+          ['inline', 'contents'].includes(getComputedStyle(block).display)
+        ) {
+          block = block.parentElement;
+        }
+        const blockLines = textBlocks.get(block) ?? [];
+        const lineIndex = blockLines.findIndex((line) => sharesBand(line, bounds));
+        blockLines[lineIndex === -1 ? blockLines.length : lineIndex] = union(
+          blockLines[lineIndex] ?? null,
+          bounds,
+        );
+        textBlocks.set(block, blockLines);
+      }
+      return [...textBlocks.values()].some((blockLines) =>
+        blockLines.some((line) => half(centre(line) - axis) === 0),
+      );
+    }
+
+    const candidates = document.querySelectorAll(actionControls);
+    for (const [index, element] of candidates.entries()) {
+      if (element.closest(excluded) !== null) continue;
+      const parent = element.parentElement;
+      const inRow = element.matches(rowControls) && parent?.closest(rowControls) === null;
+      const isAction = parent?.closest(actionControls) === null;
+      if (!inRow && !isAction) continue;
+      const bounds = element.getBoundingClientRect();
+      if (!isShown(element, bounds)) continue;
+      const paintedElement = element.matches('.cinder-combobox')
+        ? element.querySelector('.cinder-combobox__input')
+        : element.matches('.cinder-multi-select')
+          ? element.querySelector('.cinder-multi-select__trigger')
+          : element;
+      if (paintedElement === null) continue;
+      const paintedBounds = paintedElement.getBoundingClientRect();
+      if (!isShown(paintedElement, paintedBounds)) continue;
+      const face = faceBounds(paintedElement, getComputedStyle(paintedElement));
+      const name = nameOf(element);
+      const control = { index, name, bounds: paintedBounds, height: face.bottom - face.top };
+      let foundStack = !isAction;
+      for (
+        let ancestor: Element | null = parent;
+        ancestor !== null;
+        ancestor = ancestor.parentElement
+      ) {
+        const style = getComputedStyle(ancestor);
+        const flex = isFlex(style);
+        const grid = isGrid(style);
+        if (inRow && (flex || grid)) {
+          const controlsInContainer = containers.get(ancestor) ?? [];
+          controlsInContainer.push(control);
+          containers.set(ancestor, controlsInContainer);
+        }
+        if (foundStack) continue;
+        const centred =
+          style.textAlign === 'center' ||
+          (flex && style.flexDirection.startsWith('column') && style.alignItems === 'center') ||
+          (grid && style.justifyItems === 'center');
+        if (!centred || !isShown(ancestor)) continue;
+        let stack = centredStacks.get(ancestor);
+        if (stack === undefined) {
+          const box = ancestor.getBoundingClientRect();
+          const axis =
+            centre(box) +
+            (Number.parseFloat(style.paddingLeft) +
+              Number.parseFloat(style.borderLeftWidth) -
+              Number.parseFloat(style.paddingRight) -
+              Number.parseFloat(style.borderRightWidth)) /
+              2;
+          const lines = textNodes(ancestor, true).flatMap((node) => {
+            const textParent = node.parentElement;
+            return textParent === null
+              ? []
+              : rectsOf(node).map((textBounds) => ({ parent: textParent, bounds: textBounds }));
+          });
+          stack = { axis, lines, hasCentredText: hasCentredLine(lines, axis) };
+          centredStacks.set(ancestor, stack);
+        }
+        if (!stack.hasCentredText) continue;
+        foundStack = true;
+        // An action's wrappers and its own contents occupy its band by construction.
+        if (
+          stack.lines.some(
+            (line) => !element.contains(line.parent) && sharesBand(bounds, line.bounds),
+          )
+        ) {
+          continue;
+        }
+        const hasPeer = [...ancestor.querySelectorAll('*')].some((peer) => {
+          if (peer.contains(element) || element.contains(peer) || SKIPPED_TAGS.has(peer.tagName)) {
+            return false;
+          }
+          const box = peer.getBoundingClientRect();
+          return sharesBand(bounds, box) && isShown(peer, box);
+        });
+        if (hasPeer) continue;
+        centredActions.push({ name, stack: nameOf(ancestor), offset: centre(bounds) - stack.axis });
+      }
+    }
+
+    const measured = new Set<string>();
+    function recordRow(row: readonly RowControl[]): void {
+      let shortest = row[0];
+      let tallest = row[0];
+      if (shortest === undefined || tallest === undefined) return;
+      const key = row.map(({ index }) => index).join(',');
+      if (measured.has(key)) return;
+      measured.add(key);
+      for (const control of row) {
+        if (control.height < shortest.height) shortest = control;
+        if (control.height > tallest.height) tallest = control;
+      }
+      controlRows.push({
+        shortest: { name: shortest.name, height: shortest.height },
+        tallest: { name: tallest.name, height: tallest.height },
+      });
+    }
+    for (const controlsInContainer of containers.values()) {
+      for (const row of layoutRows(controlsInContainer)) recordRow(row);
+    }
+    return { controlRows, centredActions };
   }
 
   function textStyles(): GeometryFacts['textStyles'][number][] {
@@ -1279,6 +1533,144 @@ export function collectGeometryFacts(): GeometryFacts {
     return found;
   }
 
+  /** Median of sorted heights, leaving the row being compared out of its own baseline. */
+  function median(heights: readonly number[], excludedIndex = heights.length): number | null {
+    const count = heights.length - Number(excludedIndex < heights.length);
+    const lower = Math.floor((count - 1) / 2);
+    const upper = Math.floor(count / 2);
+    const lowerHeight = heights[lower + Number(lower >= excludedIndex)];
+    const upperHeight = heights[upper + Number(upper >= excludedIndex)];
+    return lowerHeight === undefined || upperHeight === undefined
+      ? null
+      : (lowerHeight + upperHeight) / 2;
+  }
+
+  /** Measures body rows against the other rendered rows in the same table or grid. */
+  function detailRows(): DetailRowFact[] {
+    const tables = new Map<Element, { element: Element; height: number }[]>();
+    for (const row of document.body.querySelectorAll('tr, [role="row"]')) {
+      const table = row.parentElement?.closest(TABLE_SELECTOR);
+      if (table == null || !isShown(row)) continue;
+      if (row.matches('tr') && getComputedStyle(row).display !== 'table-row') continue;
+      if (table.matches('table')) {
+        if (row.closest('thead, tfoot, table') !== table) continue;
+        if (!row.matches('tr') && !table.matches('[role="table"], [role="grid"]')) continue;
+      } else if (!row.matches('[role="row"]')) {
+        continue;
+      }
+      if (
+        row.querySelector(
+          ':scope > :is([role="columnheader"], th[scope="col" i], th[scope="colgroup" i])',
+        )
+      ) {
+        continue;
+      }
+      if (row.matches('tr')) {
+        const cells = [...row.querySelectorAll(':scope > :is(th, td)')];
+        // A native row made entirely of unscoped headings can sit in an implicit tbody.
+        if (
+          cells.length > 0 &&
+          cells.every((cell) =>
+            cell.matches('th:not([scope="row" i], [scope="rowgroup" i], [role="rowheader"])'),
+          )
+        ) {
+          continue;
+        }
+      }
+      const measured = { element: row, height: row.getBoundingClientRect().height };
+      const rows = tables.get(table);
+      if (rows === undefined) tables.set(table, [measured]);
+      else rows.push(measured);
+    }
+    const found: DetailRowFact[] = [];
+    for (const rows of tables.values()) {
+      if (rows.length < 4) continue;
+      rows.sort((left, right) => left.height - right.height);
+      const heights = rows.map((row) => row.height);
+      for (const [index, { element, height }] of rows.entries()) {
+        const hasHeading = element.querySelector('h1, h2, h3, h4') !== null;
+        const buttons = element.querySelectorAll(
+          'button, [role="button"], input[type="button"], input[type="submit"], input[type="reset"], input[type="image"]',
+        ).length;
+        if (!hasHeading && buttons === 0) continue;
+        const peerMedian = median(heights, index);
+        if (peerMedian === null) continue;
+        found.push({ name: nameOf(element), height, peerMedian, hasHeading, buttons });
+      }
+    }
+    return found;
+  }
+
+  /** Measures selected rows and the other rendered boxes using their fill. */
+  function selectedRows(): SelectedRowFact[] {
+    const selector =
+      '[aria-current="true"], [aria-selected="true"], [data-cinder-selected], [data-cinder-current]';
+    const rowState = '[aria-pressed="true"], [data-cinder-open]';
+    const selected = new Map<Element, { background: string; height: number }>();
+    const regionsByBackground = new Map<
+      string,
+      { shortestRow: number; regions: { element: Element; name: string; height: number }[] }
+    >();
+    let shortestTintedRow = Infinity;
+    for (const row of document.querySelectorAll(
+      `${selector}, ${rowState}, [class*="--selected"]`,
+    )) {
+      if (
+        !row.matches(selector) &&
+        !(row.matches(rowState) && row.matches(ROW_SELECTOR)) &&
+        ![...row.classList].some((name) => name.endsWith('--selected'))
+      ) {
+        continue;
+      }
+      const rect = row.getBoundingClientRect();
+      if (!isShown(row, rect)) continue;
+      const background = getComputedStyle(row).backgroundColor;
+      selected.set(row, { background, height: rect.height });
+      // Even a transparent row participates in the sibling height comparison.
+      if (colorOf(background)[3] === 0) continue;
+      shortestTintedRow = Math.min(shortestTintedRow, rect.height);
+      const group = regionsByBackground.get(background);
+      if (group === undefined)
+        regionsByBackground.set(background, { shortestRow: rect.height, regions: [] });
+      else group.shortestRow = Math.min(group.shortestRow, rect.height);
+    }
+    if (regionsByBackground.size > 0) {
+      for (const element of document.querySelectorAll('*')) {
+        const rect = element.getBoundingClientRect();
+        // Only taller boxes can fail the audit's height ratio.
+        if (rect.height <= shortestTintedRow || !isShown(element, rect)) continue;
+        const background =
+          selected.get(element)?.background ?? getComputedStyle(element).backgroundColor;
+        const group = regionsByBackground.get(background);
+        if (group === undefined || rect.height <= group.shortestRow) continue;
+        group.regions.push({ element, name: nameOf(element), height: rect.height });
+      }
+    }
+    return [...selected].map(([row, { background, height }]) => {
+      const siblingHeights = [...(row.parentElement?.children ?? [])]
+        .filter(
+          (sibling) =>
+            sibling !== row &&
+            (row.matches(ROW_SELECTOR)
+              ? sibling.matches(ROW_SELECTOR)
+              : sibling.tagName === row.tagName) &&
+            isShown(sibling),
+        )
+        .map((sibling) => sibling.getBoundingClientRect().height)
+        .toSorted((left, right) => left - right);
+      const regions = (regionsByBackground.get(background)?.regions ?? [])
+        .filter((region) => region.element !== row && region.height > height)
+        .map(({ name, height: regionHeight }) => ({ name, height: regionHeight }));
+      return {
+        name: nameOf(row),
+        height,
+        siblingMedian: median(siblingHeights),
+        background,
+        regions,
+      };
+    });
+  }
+
   /** How much of the viewport sits above and below the region that scrolls the page's content. */
   function chrome(): GeometryFacts['chrome'] {
     const viewportHeight = window.innerHeight;
@@ -1313,6 +1705,8 @@ export function collectGeometryFacts(): GeometryFacts {
     pointerCoarse: window.matchMedia('(pointer: coarse)').matches,
     spaceScale: spaceScale(),
     controls: controls(),
+    ...controlAlignment(),
+    rowTextPairs: rowTextPairs(),
     textStyles: textStyles(),
     borders: borders(),
     edges: edges(),
@@ -1323,6 +1717,8 @@ export function collectGeometryFacts(): GeometryFacts {
     identifiers: identifiers(),
     captionGaps: captionGaps(),
     chevrons: chevrons(),
+    detailRows: detailRows(),
+    selectedRows: selectedRows(),
     chrome: chrome(),
     tooltips: tooltips(),
   };

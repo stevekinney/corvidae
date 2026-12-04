@@ -253,7 +253,7 @@ describe('Banner glyph, neutral tone and sticky', () => {
     expect(root.querySelector('.lucide-wifi-off')).toBeNull();
   });
 
-  test('neutral is a notice named Notice and does not take the status tint', () => {
+  test('neutral is a notice named Notice, drawn by the same surface recipe as every tone', () => {
     const { container } = render(Banner, {
       props: {
         variant: 'neutral',
@@ -266,7 +266,10 @@ describe('Banner glyph, neutral tone and sticky', () => {
     const root = container.querySelector('.cinder-banner');
     expect(root?.getAttribute('data-cinder-variant')).toBe('neutral');
     expect(root?.getAttribute('aria-label')).toBe('Notice');
-    expect(root?.classList.contains('cinder-_status-surface')).toBe(false);
+    // One edge treatment for every tone (2026-11-28 review): the recipe paints the border in the
+    // fill, and neutral tints from the accent hue (banner.css).
+    expect(root?.classList.contains('cinder-_status-surface')).toBe(true);
+    expect(root?.classList.contains('cinder-_status-surface-border')).toBe(true);
   });
 
   test('sticky marks the root for the sticky rule', () => {

@@ -4,7 +4,7 @@
  * moment at the right. A failed task says how many tries it took and why; a waiting one says what
  * it waits for, or, once it was put back, that it is back and which try it is.
  */
-import { activityTime, dayLabel } from '../health/health-times.ts';
+import { activityTime, dayLabel } from '~/src/routes/health/health-times.ts';
 import type { QueueTask } from './queue-tasks-data.ts';
 import { WORKER_COPY } from './worker-copy.ts';
 import { humanizeWorkflowType } from './worker-model.ts';

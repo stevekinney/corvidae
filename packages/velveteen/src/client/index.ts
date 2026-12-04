@@ -13,11 +13,13 @@ import { createReplayFetch } from "../data/fetch.ts";
 import { runUniversalLoads, resolveBranch } from "../data/loads.ts";
 import { assertRegistryPayload } from "../data/validate.ts";
 import type {
+  ActionResult,
   ApplicationState,
   Fetch,
   Invalidation,
   NavigationEvent,
   NavigationProtocol,
+  FormEnhancementOptions,
 } from "../data/contract.ts";
 import { dataMediaType } from "../data/contract.ts";
 import { createState } from "./state.svelte.ts";
@@ -235,7 +237,7 @@ export async function startClient(
     url: URL,
     settings: NavigationOptions = {},
   ): Promise<void> {
-    if (disposed) return;
+    if (disposed || (settings.onlyIfIdle && pending !== undefined)) return;
     if (settings.keepView && !settings.replace)
       throw new TypeError("keepView navigation requires replace: true");
     if (!["http:", "https:"].includes(url.protocol))
@@ -361,6 +363,7 @@ export async function startClient(
         await request(new URL(prepared.payload.redirect, url), {
           ...settings,
           submission: undefined,
+          committed: undefined,
         });
         return;
       }
@@ -401,6 +404,7 @@ export async function startClient(
       storeSnapshot?.();
       page = resolved;
       state.page = resolved;
+      settings.committed?.(resolved.payload);
       if (options.pageKey) state.pageKey = nextPageKey;
       currentUrl = url;
       if (!settings.refresh) {
@@ -423,6 +427,7 @@ export async function startClient(
         await request(new URL(control.location, url), {
           ...settings,
           submission: undefined,
+          committed: undefined,
         });
         return;
       }
@@ -441,24 +446,29 @@ export async function startClient(
     request,
   });
   const forms = new Set<() => void>();
-  const enhance = (form: HTMLFormElement) => {
+  const enhance = (
+    form: HTMLFormElement,
+    settings: FormEnhancementOptions = {},
+  ) => {
     if (disposed) throw new Error("Client disposed");
     const dispose = enhanceForm(form, {
-      onError: report,
+      ...settings,
+      report,
       submit: async (url, submission) => {
-        const sequence = version + 1;
+        let result: ActionResult | undefined;
         await request(url, {
           submission,
           invalidation: "all",
           replace: url.pathname === currentUrl.pathname,
+          committed: (payload) => {
+            result = {
+              type: payload.status < 400 ? "success" : "failure",
+              status: payload.status,
+              data: payload.form ?? {},
+            };
+          },
         });
-        if (disposed || submission.signal?.aborted || sequence !== version)
-          return { type: "failure", status: 409, data: {} };
-        return {
-          type: page.payload.status < 400 ? "success" : "failure",
-          status: page.payload.status,
-          data: page.payload.form ?? {},
-        };
+        return disposed ? undefined : result;
       },
     });
     forms.add(dispose);
