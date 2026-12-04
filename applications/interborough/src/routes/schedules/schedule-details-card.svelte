@@ -11,14 +11,14 @@
 
   import type { ScheduleSummary } from '@lostgradient/weft';
 
-  import { SCHEDULE_COPY } from '../../app/copy/schedules.ts';
-  import { agentLabel } from '../../lib/agent-label.ts';
-  import { agentPath } from '../../lib/agent-paths.ts';
-  import { formatRelativeTime, truncateId } from '../../lib/format/index.ts';
-  import { router, workflowDetailPath } from '../../lib/router.svelte.ts';
-  import { AGENT_RUN_TYPE } from '../../lib/schedule-kinds.ts';
-  import { internalWorkflowsPath, workflowTypePath } from '../../lib/workflow-type-paths.ts';
-  import type { AgentSummary } from '../../lib/bureau-client.ts';
+  import { SCHEDULE_COPY } from '~/src/application/copy/schedules.ts';
+  import { agentLabel } from '~/src/lib/agent-label.ts';
+  import { agentPath } from '~/src/lib/agent-paths.ts';
+  import { formatRelativeTime, truncateId } from '~/src/lib/format/index.ts';
+  import { router, workflowDetailPath } from '~/src/lib/router.svelte.ts';
+  import { AGENT_RUN_TYPE } from '~/src/lib/schedule-kinds.ts';
+  import { internalWorkflowsPath, workflowTypePath } from '~/src/lib/workflow-type-paths.ts';
+  import type { AgentSummary } from '~/src/lib/bureau-client.ts';
   import { overlapConsequence } from './overlap-policy.ts';
   import { type ScheduleInput, viewerClockNote, whenRows } from './schedule-detail-model.ts';
   import ScheduleInputGroup from './schedule-input-group.svelte';

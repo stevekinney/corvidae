@@ -91,12 +91,14 @@ describe('ApprovalCard decision layout', () => {
       squash(fact.querySelector('dt')?.textContent),
       squash(fact.querySelector('dd')?.textContent),
     ]);
-    expect(facts.slice(0, 2)).toEqual([
+    // A wide card lists the tool, the host's facts and the command (M6, COR-2728).
+    expect(facts.slice(0, 3)).toEqual([
+      ['Tool', 'Issue refund'],
       ['Target', 'order 4471'],
       ['Amount', '$42.00'],
     ]);
-    expect(facts[2]?.[0]).toBe('Command');
-    expect(facts[2]?.[1]).toContain('refund --order 4471 --amount 42.00');
+    expect(facts[3]?.[0]).toBe('Command');
+    expect(facts[3]?.[1]).toContain('refund --order 4471 --amount 42.00');
     expect(container.querySelector('.cinder-approval-card__fact dt')?.className).toBe('');
     expect(container.querySelector('.cinder-approval-card__fact--command dt')?.className).toBe(
       'cinder-sr-only',
@@ -107,25 +109,62 @@ describe('ApprovalCard decision layout', () => {
     expect(command?.querySelector('.cinder-code-block--wrap')).not.toBeNull();
   });
 
-  test('does not add a redundant tool fact when the tool has no label', () => {
+  test('writes the tool by its name, in code, when the tool has no label', () => {
     const { container } = render(ApprovalCard, {
       props: decisionCard({ tool: { name: 'issue-refund', risk: 'high' } }),
     });
-    expect(container.querySelector('.cinder-approval-card__fact--tool')).toBeNull();
+    const tool = container.querySelector('.cinder-approval-card__fact[data-cinder-fact="tool"]');
+    expect(tool?.querySelector('dd')?.textContent).toBe('issue-refund');
+    expect(tool?.querySelector('dd')?.hasAttribute('data-cinder-monospace')).toBe(true);
     expect(container.textContent).not.toContain('Reversible');
     expect(container.querySelector('.cinder-approval-card__irreversible')).toBeNull();
   });
 
-  test('does not repeat Tool or Command as visible metadata labels', () => {
+  test('lists the Tool row first and states the command once, in the open (M6, COR-2728)', () => {
     const { container } = render(ApprovalCard, { props: decisionCard() });
 
     expect(
       [...container.querySelectorAll('.cinder-approval-card__fact dt')].map((term) =>
         squash(term.textContent),
       ),
-    ).toEqual(['Target', 'Amount', 'Command']);
+    ).toEqual(['Tool', 'Target', 'Amount', 'Command']);
     expect(container.querySelector('.cinder-approval-card__fact--command dt')?.className).toBe(
       'cinder-sr-only',
+    );
+    expect(
+      container.querySelector('.cinder-approval-card__fact[data-cinder-fact="tool"]'),
+    ).not.toBeNull();
+  });
+
+  test("keeps a host's own Tool fact and adds no second one, and adds none to a card with nothing to list", () => {
+    const hosted = render(ApprovalCard, {
+      props: decisionCard({
+        facts: [
+          { label: 'Tool', value: 'Refund (hosted)' },
+          { label: 'Amount', value: '$42.00' },
+        ],
+      }),
+    });
+    expect(
+      [...hosted.container.querySelectorAll('.cinder-approval-card__fact dt')].map((term) =>
+        squash(term.textContent),
+      ),
+    ).toEqual(['Tool', 'Amount', 'Command']);
+    hosted.unmount();
+
+    const bare = render(ApprovalCard, {
+      props: decisionCard({ facts: [], operation: { kind: 'other', argsPreview: {} } }),
+    });
+    expect(bare.container.querySelector('.cinder-approval-card__facts')).toBeNull();
+  });
+
+  test('a narrow card drops the Tool row and no other (COR-2327)', () => {
+    const css = readFileSync(new URL('./approval-card.css', import.meta.url), 'utf8').replace(
+      /\s+/g,
+      ' ',
+    );
+    expect(css).toMatch(
+      /@container \(inline-size < 24rem\) \{ \.cinder-approval-card \.cinder-approval-card__fact\[data-cinder-fact='tool'\]\[data-cinder-fact='tool'\] \{ display: none; \} \}/,
     );
   });
 
@@ -299,7 +338,45 @@ describe('ApprovalCard decision layout: arming an irreversible action', () => {
     expect(onResolve).toHaveBeenCalledWith({ decision: 'approve', remember: false });
   });
 
-  test('keeps a long armed label in its own button while preserving the Deny target', async () => {
+  test('a resting irreversible "Approve" holds room for "Press again" only, at every width (A1, COR-2728)', async () => {
+    const { container, getByRole } = render(ApprovalCard, {
+      props: decisionCard({ approveLabel: undefined }),
+    });
+    const rest = [...container.querySelectorAll('.cinder-button__label[data-cinder-reserve]')].find(
+      (element) => element.textContent === 'Approve',
+    )!;
+    expect(rest.getAttribute('data-cinder-reserve')).toBe('Press again');
+    expect(rest.hasAttribute('data-cinder-reserve-narrow')).toBe(false);
+    await fireEvent.click(getByRole('button', { name: 'Approve' }));
+    expect(getByRole('button', { name: 'Press again to approve' }).textContent?.trim()).toBe(
+      'Press again',
+    );
+  });
+
+  test('a phone card reserves only "Press again" for the resting primary, and the wide card the verb face (A1, COR-2728)', async () => {
+    const { container, getByRole } = render(ApprovalCard, { props: decisionCard() });
+    // At rest the button holds room for the verb face, or for "Press again" where the card is
+    // narrow: never for the whole sentence ("Press again to refund $42.00").
+    const rest = [...container.querySelectorAll('.cinder-button__label[data-cinder-reserve]')].find(
+      (element) => element.textContent === 'Refund $42.00',
+    )!;
+    expect(rest.getAttribute('data-cinder-reserve')).toBe('Press again to refund');
+    expect(rest.getAttribute('data-cinder-reserve-narrow')).toBe('Press again');
+    const css = readFileSync(new URL('./approval-card.css', import.meta.url), 'utf8').replace(
+      /\s+/g,
+      ' ',
+    );
+    expect(css).toMatch(
+      /@container \(inline-size < 24rem\) \{ \.cinder-approval-card \.cinder-inline-confirm__face-more \{ display: none; \}/,
+    );
+    expect(css).toContain(
+      '.cinder-button__label[data-cinder-reserve-narrow]::after { content: attr(data-cinder-reserve-narrow); }',
+    );
+    await fireEvent.click(getByRole('button', { name: 'Refund $42.00' }));
+    expect(getByRole('button', { name: 'Press again to refund $42.00' })).not.toBeNull();
+  });
+
+  test('arms in place: a short face on the same button, so a long sentence never widens it or moves Deny (A1, COR-2728)', async () => {
     const onResolve = mock((_resolution: unknown) => undefined);
     const { container, getByRole } = render(ApprovalCard, {
       props: decisionCard({
@@ -312,12 +389,21 @@ describe('ApprovalCard decision layout: arming an irreversible action', () => {
       getByRole('button', { name: 'Refund this order for $42.00 immediately' }),
     );
 
+    // The accessible name is the whole sentence; the button draws "Press again to refund", the
+    // verb of the action and no amount, and in a narrow card only "Press again" (a box the card's
+    // container query hides).
     const armed = getByRole('button', {
       name: 'Press again to refund this order for $42.00 immediately',
     });
     const deny = getByRole('button', { name: 'Deny' });
-    expect(armed.querySelector('.cinder-button__label')?.textContent).toBe(
-      'Press again to refund this order for $42.00 immediately',
+    expect(armed.querySelector('.cinder-button__label')?.textContent).toBe('Press again to refund');
+    expect(armed.querySelector('.cinder-inline-confirm__face-more')?.textContent).toBe(
+      ' to refund',
+    );
+    // The words that would be wider, held unseen: the width is the resting face's, or wider only
+    // when "Press again" itself is.
+    expect(armed.querySelector('.cinder-button__label')?.getAttribute('data-cinder-reserve')).toBe(
+      'Refund this order for $42.00 immediately',
     );
     // Compare labels, not elements: a failed element comparison prints the whole DOM tree.
     expect(
@@ -525,6 +611,7 @@ describe('ApprovalCard decision layout: the retained receipt', () => {
         decidedBy: 'you',
         decidedAt: '2026-11-02T10:40:00.000Z',
         decisionNote: 'Refund it through the original card instead',
+        result: 'Refund it through the original card instead',
       }),
     });
     const row = container.querySelector('.cinder-approval-card__settled-row');
@@ -533,10 +620,12 @@ describe('ApprovalCard decision layout: the retained receipt', () => {
     expect(squash(row?.querySelector('.cinder-approval-card__settled-note')?.textContent)).toBe(
       'Denied by you, 10:40 AM',
     );
-    // The reason is quoted once, in the body: not behind Details, and not said again there.
+    // The body quotes the reason once and identifies who wrote it and where it went.
     expect(
       squash(container.querySelector('.cinder-approval-card__decision-quote')?.textContent),
-    ).toBe('Refund it through the original card instead');
+    ).toBe(
+      'Your note: Refund it through the original card instead Sent to the agent as the reason.',
+    );
     expect(
       container.querySelector('.cinder-approval-card__receipt-details')?.textContent,
     ).not.toContain('Refund it through');
@@ -545,9 +634,31 @@ describe('ApprovalCard decision layout: the retained receipt', () => {
         '.cinder-approval-card__receipt-details .cinder-approval-card__decision-note',
       ),
     ).toBeNull();
+    expect(container.querySelector('.cinder-approval-card__result')).toBeNull();
     expect(
       container.textContent?.split('Refund it through the original card instead'),
     ).toHaveLength(2);
+  });
+
+  test('keeps a denied action’s recorded result visible with its reason', () => {
+    const { container } = render(ApprovalCard, {
+      props: decisionCard({
+        state: 'denied',
+        decidedBy: 'you',
+        decidedAt: '2026-11-02T10:40:00.000Z',
+        decisionNote: 'Check the carrier’s claim first.',
+        result: 'No refund issued because approval stopped this call before execution.',
+      }),
+    });
+    const result = container.querySelector<HTMLElement>('.cinder-approval-card__result');
+
+    expect(result?.textContent).toContain(
+      'No refund issued because approval stopped this call before execution.',
+    );
+    expect(result?.closest('[hidden]')).toBeNull();
+    expect(
+      container.querySelector('.cinder-approval-card__receipt-details')?.textContent,
+    ).not.toContain('No refund issued because approval stopped this call before execution.');
   });
 
   test('approved, denied and expired share one structure and differ only in tone and words', () => {
@@ -731,17 +842,29 @@ describe('ApprovalCard decision layout: the retained receipt', () => {
     expect(queryByRole('button', { name: 'Refund $42.00' })).toBeNull();
   });
 
-  test('shows the input in the open as rows at the content edge, with no disclosure', () => {
-    const { getByRole, container, queryByRole } = render(ApprovalCard, {
+  test('starts Input closed and opens its rows at the content edge', async () => {
+    const { getByRole, container } = render(ApprovalCard, {
       props: decisionCard(),
     });
-    const input = getByRole('group', { name: 'Input' });
+    const inputToggle = getByRole('button', { name: 'Input' });
+    const inputId = inputToggle.getAttribute('aria-controls');
+    if (inputId === null) throw new Error('Input disclosure must name its controlled group.');
+    const input = container.querySelector<HTMLElement>(`[id="${inputId}"]`);
+    if (input === null) throw new Error('Input disclosure must control its input group.');
 
-    expect(queryByRole('button', { name: /^Input/ })).toBeNull();
+    expect(inputToggle.getAttribute('aria-expanded')).toBe('false');
+    expect(input.id).toBe(inputId);
+    expect(input.hasAttribute('hidden')).toBe(true);
     expect(container.querySelector('.cinder-approval-card__row-input')).toBeNull();
     expect(input.querySelectorAll('.cinder-description-list__row').length).toBeGreaterThan(0);
-    // The group sits straight in the card, after the facts, not inside a button or a box.
-    expect(input.parentElement?.classList.contains('cinder-approval-card--decision')).toBe(true);
+    // The group sits in its disclosure after the facts, not inside the trigger or another box.
+    expect(
+      input.parentElement?.parentElement?.classList.contains('cinder-approval-card--decision'),
+    ).toBe(true);
+    await fireEvent.click(inputToggle);
+    expect(inputToggle.getAttribute('aria-expanded')).toBe('true');
+    expect(input.hidden).toBe(false);
+    expect(getByRole('group', { name: 'Input' })).toBe(input);
   });
 
   test('draws no empty facts list, which would stand a second stack gap under the title', () => {
@@ -956,14 +1079,27 @@ describe('ApprovalCard decision layout stylesheet', () => {
     const line = container.querySelector('.cinder-approval-card__facts-line');
     expect(line).not.toBeNull();
     expect(container.querySelectorAll('.cinder-approval-card__facts-line')).toHaveLength(1);
-    expect(container.querySelector('.cinder-badge')).toBeNull();
+    // "Can't be undone" is a status word, so it is the one soft danger Badge (COR-2728, M6).
+    expect(container.querySelectorAll('.cinder-badge')).toHaveLength(1);
+    expect(container.querySelector('.cinder-badge')?.getAttribute('data-cinder-variant')).toBe(
+      'danger',
+    );
+    expect(
+      squash(
+        container.querySelector('.cinder-badge .cinder-approval-card__irreversible')?.textContent,
+      ),
+    ).toBe("Can't be undone");
     expect(container.querySelector('.cinder-approval-card__countdown')).toBeNull();
     const facts = [...(line?.querySelectorAll('.cinder-approval-card__facts-line-fact') ?? [])];
     // The last child is the visible words; the glyph's tooltip panel sits beside the glyph.
-    expect(facts.map((fact) => squash(fact.lastElementChild?.textContent))).toEqual([
-      expect.stringMatching(/^Expires in \d+s$/),
-      "Can't be undone",
-    ]);
+    expect(
+      facts.map((fact) =>
+        squash(
+          (fact.querySelector('.cinder-approval-card__irreversible') ?? fact.lastElementChild)
+            ?.textContent,
+        ),
+      ),
+    ).toEqual([expect.stringMatching(/^Expires in \d+s$/), "Can't be undone"]);
     expect(facts.map((fact) => fact.querySelectorAll('svg').length)).toEqual([1, 1]);
     expect(line?.previousElementSibling?.className).toContain(
       'cinder-approval-card__decision-title',
@@ -1107,13 +1243,26 @@ describe('ApprovalCard decision layout stylesheet', () => {
     expect(css).not.toMatch(/__row-question \{[^}]*flex: 1 1 12rem;/);
   });
 
-  test('the armed hint sits at the start edge', () => {
+  test("a receipt's Command label stands on the text edge and only the code well hangs past it (A4, A6, COR-2728)", () => {
     const css = readFileSync(new URL('./approval-card.css', import.meta.url), 'utf8').replace(
       /\s+/g,
       ' ',
     );
     expect(css).toMatch(
-      /__two-press-hint \{[^}]*flex: 1 0 100%;[^}]*order: 3;[^}]*text-align: start;/,
+      /__receipt-details \.cinder-approval-card__command \{ margin-inline: 0; \}/,
+    );
+    expect(css).toMatch(
+      /__receipt-details \.cinder-approval-card__command > dd \{ margin-inline: calc\(-1 \* var\(--_cinder-approval-card-command-padding\)\); \}/,
+    );
+  });
+
+  test('the armed hint sits under the primary, at the trailing edge (A1, COR-2728)', () => {
+    const css = readFileSync(new URL('./approval-card.css', import.meta.url), 'utf8').replace(
+      /\s+/g,
+      ' ',
+    );
+    expect(css).toMatch(
+      /__two-press-hint \{[^}]*flex: 1 0 100%;[^}]*order: 3;[^}]*text-align: end;/,
     );
   });
 

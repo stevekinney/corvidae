@@ -21,6 +21,7 @@
     label = 'Sources',
     labels,
     markerLabel,
+    chip = false,
     current,
     inPlace = false,
     expanded = $bindable(false),
@@ -166,6 +167,7 @@
     bind:this={markerElement}
     type="button"
     class="cinder-citation__marker"
+    data-cinder-chip={chip ? '' : undefined}
     disabled={markerDisabled}
     onclick={toggle}
     aria-expanded={placedHere ? isOpen : undefined}
@@ -173,8 +175,10 @@
     aria-label={sources.length > 0
       ? (markerLabel ?? `${label} (${sources.length})`)
       : `${label} (${labels?.noSources ?? 'no sources'})`}
-    ><span class="cinder-citation__marker-hit-target" aria-hidden="true"
-    ></span>{#if children}{@render children()}{:else}[{sources.length}]{/if}</button
+    ><span class="cinder-citation__marker-hit-target" aria-hidden="true"></span>{#if chip}<span
+        class="cinder-citation__chip-label"
+        >{#if children}{@render children()}{:else}{sources.length}{/if}</span
+      >{:else if children}{@render children()}{:else}[{sources.length}]{/if}</button
   >
 {/snippet}
 

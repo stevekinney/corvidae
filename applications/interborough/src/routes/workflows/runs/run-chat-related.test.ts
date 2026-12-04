@@ -1,7 +1,7 @@
 /** The other runs of the same chat, as the Details rail lists them. */
 import { describe, expect, test } from 'bun:test';
 
-import { taskFixture } from '../../../lib/bureau-fixtures.test-support.ts';
+import { taskFixture } from '~/src/lib/bureau-fixtures.test-support.ts';
 import { CHAT_RELATED_LIMIT, otherRunsOfChat } from './run-chat-related.ts';
 
 describe('otherRunsOfChat', () => {

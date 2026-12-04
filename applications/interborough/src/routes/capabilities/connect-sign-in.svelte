@@ -18,7 +18,7 @@
   import { Button, Link, Text } from '@lostgradient/cinder';
   import { KeyRound } from '@lucide/svelte';
 
-  import { CAPABILITIES_COPY } from '../../app/copy/capabilities.ts';
+  import { CAPABILITIES_COPY } from '~/src/application/copy/capabilities.ts';
   import type { SignInNotice } from './connect-sign-in-notice.ts';
   import {
     getToolSourceSignIn,
@@ -26,7 +26,7 @@
     startToolSourceSignIn,
     toolSourceFaultTreatment,
     type ToolSourceSignInStanding,
-  } from '../../lib/host-tool-sources.ts';
+  } from '~/src/lib/host-tool-sources.ts';
 
   interface Props {
     /** What the source is called, which names the provider; empty before it has a name. */

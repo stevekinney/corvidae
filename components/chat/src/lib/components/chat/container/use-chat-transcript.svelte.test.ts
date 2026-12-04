@@ -104,8 +104,8 @@ describe('useChatTranscript live inputs', () => {
     await tick();
 
     expect(transcript.messages).toHaveLength(2);
-    // Partial text has streamed and nothing else reports progress: the dots follow it (H6).
-    expect(transcript.showTypingIndicator).toBe(true);
+    // The streamed answer has text, so its caret says the run works and the dots go (R2).
+    expect(transcript.showTypingIndicator).toBe(false);
   });
 
   test('keeps the separate typing row when streaming starts before an assistant row exists', async () => {
@@ -148,9 +148,34 @@ describe('useChatTranscript live inputs', () => {
     fixture.setStreamingContent('first token');
     await tick();
 
-    // Partial text has streamed and nothing else reports progress: the dots follow it.
+    // Partial text has streamed: its caret shows the work, so the dots and their row go (R2).
+    expect(transcript.showTypingIndicator).toBe(false);
+    expect(transcript.renderRows.map((item) => item.type)).not.toContain('typing');
+  });
+
+  test('a turn picked up again (Continue, Retry now) shows its caret and no dots once the host says it streams (R2)', async () => {
+    // The reply kept its text and carries no streaming marker: the host's turn state says it is
+    // being written on.
+    const fixture = createTranscriptFixture(
+      conversation([message('user-first', 'user'), message('partial')]),
+    );
+    const { transcript } = fixture;
+    fixture.setStreaming(true);
+    await tick();
+    // With no word from the host a reply that is not under way keeps the dots, its only sign.
     expect(transcript.showTypingIndicator).toBe(true);
-    expect(transcript.renderRows.map((item) => item.type)).toContain('typing');
+
+    for (const kind of ['streaming'] as const) {
+      fixture.setTurnState(() => ({ kind }));
+      await tick();
+      expect(transcript.showTypingIndicator, kind).toBe(false);
+      expect(transcript.renderRows.map((item) => item.type)).not.toContain('typing');
+    }
+
+    // A turn the host calls complete is not being written on: the active run keeps its dots.
+    fixture.setTurnState(() => ({ kind: 'complete' }));
+    await tick();
+    expect(transcript.showTypingIndicator).toBe(true);
   });
 
   test('recognizes the canonical Conversationalist streaming marker for content-driven streams', async () => {
@@ -174,8 +199,8 @@ describe('useChatTranscript live inputs', () => {
     );
     await tick();
 
-    // Partial text has streamed and nothing else reports progress: the dots follow it.
-    expect(transcript.showTypingIndicator).toBe(true);
-    expect(transcript.renderRows.map((item) => item.type)).toContain('typing');
+    // Partial text has streamed: its caret shows the work, so the dots and their row go (R2).
+    expect(transcript.showTypingIndicator).toBe(false);
+    expect(transcript.renderRows.map((item) => item.type)).not.toContain('typing');
   });
 });

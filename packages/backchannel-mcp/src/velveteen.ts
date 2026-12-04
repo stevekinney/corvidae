@@ -6,14 +6,27 @@ import {
   type OperationHandlerOptions,
 } from '@lostgradient/backchannel';
 import { createProtectedHttpHandler, type VerifiedGrant } from '@lostgradient/mcp/http';
+import type { hostedOAuth } from '@lostgradient/mcp/oauth';
 import {
   createOperationMcpMount,
   isMcpTool,
+  operationServerFactory,
   type OperationMcpMountOptions,
 } from './operation-tools.ts';
 
+/** The device authorization functions of `@lostgradient/mcp`'s hosted issuer. */
+type DeviceCodeFunctions = Pick<
+  ReturnType<ReturnType<typeof hostedOAuth>['configure']>,
+  'lookupDeviceCode' | 'approveDeviceCode' | 'denyDeviceCode'
+>;
+
+/** The MCP Apps options `mountCatalog` forwards to the MCP mount. */
+type AppOptions = Pick<OperationMcpMountOptions, 'resources' | 'toolMeta' | 'defaultToolMeta'>;
+
 /** The verified connector grant and the application's current authority for it. */
-export type CatalogAuthority = {
+export type CatalogAuthority = Partial<DeviceCodeFunctions> & {
+  /** Claim the issuer's device authorization endpoint. Needs `handle`. */
+  deviceAuthorization?: boolean;
   /** The authorization server advertised to MCP clients. */
   issuer: string;
   /** Verify a bearer credential and return its resource-bound grant. */
@@ -29,21 +42,41 @@ export type CatalogAuthority = {
   subscribeGrantRevocation?(grantId: string, listener: () => void): () => void;
 };
 
+/**
+ * What a started mount returns. Named so the emitted declarations refer to the device functions
+ * instead of spelling out their types, which name packages this one does not depend on.
+ */
+type CatalogService = Partial<DeviceCodeFunctions> & {
+  fetch: (request: Request, arrival?: { root: boolean }) => Promise<Response>;
+  close: () => void;
+  verifyAccessToken: CatalogAuthority['verifyAccessToken'];
+};
+
 type CatalogOptions<Host> = Pick<OperationHandlerOptions<Host>, 'operations' | 'host'> & {
   basePath: string;
   publicOrigin: string;
   authenticateApi: NonNullable<OperationHandlerOptions<Host>['authenticate']>;
-  mcp: {
+  mcp: AppOptions & {
     serverInfo: OperationMcpMountOptions['serverInfo'];
     authorization:
       | CatalogAuthority
       | {
+          /** Claim the issuer's device authorization endpoint, which `hostedOAuth` flags. */
+          deviceAuthorization?: boolean;
           configure(options: {
             origin: string;
             resourcePath: string;
             scopes: string[];
+            additionalScopes?: Record<string, string>;
           }): CatalogAuthority;
         };
+    /**
+     * Scopes the application enforces on its own routes, as a name-to-description map. They join
+     * the issuer's scopes and the protected-resource metadata after the catalog's scopes, and a
+     * client holds one only when the principal's `delegableScopes` lists it. Only a hosted profile
+     * (`configure`) accepts them.
+     */
+    additionalScopes?: Record<string, string>;
     requiredScopes?: readonly string[];
     /**
      * The full public path of the MCP resource, such as `/mcp`. It is used verbatim and is not
@@ -72,6 +105,55 @@ function alternatives(
       ? [[...requirement.scopes]]
       : requirement.scopes.map((scope) => [scope]),
   );
+}
+
+/** The device functions an authority provides, bound to it; the ones it lacks are omitted. */
+function deviceFunctions(authority: Partial<DeviceCodeFunctions>): Partial<DeviceCodeFunctions> {
+  return {
+    ...(authority.lookupDeviceCode === undefined
+      ? {}
+      : { lookupDeviceCode: authority.lookupDeviceCode.bind(authority) }),
+    ...(authority.approveDeviceCode === undefined
+      ? {}
+      : { approveDeviceCode: authority.approveDeviceCode.bind(authority) }),
+    ...(authority.denyDeviceCode === undefined
+      ? {}
+      : { denyDeviceCode: authority.denyDeviceCode.bind(authority) }),
+  };
+}
+
+/** A copy of metadata as the wire will carry it: what JSON serialization of the original gives. */
+function wireCopy<Value>(value: Value): Value {
+  return JSON.parse(JSON.stringify(value)) as Value;
+}
+
+/**
+ * The caller's MCP Apps options as they are now, because each request reads them later. Absent
+ * keys stay absent. Each resource is read member by member, so a class instance keeps the members
+ * its prototype provides, and its functions stay bound to the caller's entry.
+ */
+function appOptionsSnapshot({ resources, toolMeta, defaultToolMeta }: AppOptions): AppOptions {
+  return {
+    ...(resources === undefined
+      ? {}
+      : {
+          resources: resources.map((resource) => {
+            const { uri, name, title, description, mimeType, text, _meta, authorize } = resource;
+            return {
+              uri,
+              name,
+              mimeType,
+              text: typeof text === 'string' ? text : text.bind(resource),
+              ...(title === undefined ? {} : { title }),
+              ...(description === undefined ? {} : { description }),
+              ...(authorize === undefined ? {} : { authorize: authorize.bind(resource) }),
+              ...(_meta === undefined ? {} : { _meta: wireCopy(_meta) }),
+            };
+          }),
+        }),
+    ...(toolMeta === undefined ? {} : { toolMeta: wireCopy(toolMeta) }),
+    ...(defaultToolMeta === undefined ? {} : { defaultToolMeta: wireCopy(defaultToolMeta) }),
+  };
 }
 
 function canonicalPath(path: string): string {
@@ -103,10 +185,16 @@ export function mountCatalog<Host>(options: CatalogOptions<Host>) {
   const rootResourcePath =
     options.mcp.path === undefined ? undefined : canonicalResourcePath(options.mcp.path);
   const suppliedProfile = options.mcp.authorization;
+  const deviceFlag =
+    suppliedProfile.deviceAuthorization === undefined
+      ? {}
+      : { deviceAuthorization: suppliedProfile.deviceAuthorization };
   const capturedProfile =
     'configure' in suppliedProfile
-      ? { configure: suppliedProfile.configure.bind(suppliedProfile) }
+      ? { ...deviceFlag, configure: suppliedProfile.configure.bind(suppliedProfile) }
       : {
+          ...deviceFlag,
+          ...deviceFunctions(suppliedProfile),
           issuer: suppliedProfile.issuer,
           verifyAccessToken: suppliedProfile.verifyAccessToken.bind(suppliedProfile),
           resolvePrincipal: suppliedProfile.resolvePrincipal.bind(suppliedProfile),
@@ -120,6 +208,9 @@ export function mountCatalog<Host>(options: CatalogOptions<Host>) {
                   suppliedProfile.subscribeGrantRevocation.bind(suppliedProfile),
               }),
         };
+  const appOptions = appOptionsSnapshot(options.mcp);
+  // The core mount's own validation, run now: the mount itself is only built per request.
+  operationServerFactory({ serverInfo: options.mcp.serverInfo, ...appOptions });
   options = {
     ...options,
     basePath: canonicalPath(options.basePath),
@@ -146,6 +237,9 @@ export function mountCatalog<Host>(options: CatalogOptions<Host>) {
     mcp: {
       ...options.mcp,
       authorization: capturedProfile,
+      ...(options.mcp.additionalScopes === undefined
+        ? {}
+        : { additionalScopes: { ...options.mcp.additionalScopes } }),
       serverInfo: { ...options.mcp.serverInfo },
       ...(options.mcp.requiredScopes === undefined
         ? {}
@@ -161,6 +255,19 @@ export function mountCatalog<Host>(options: CatalogOptions<Host>) {
       ),
     ),
   ];
+  const additionalScopes = options.mcp.additionalScopes;
+  if (additionalScopes !== undefined) {
+    if (!('configure' in profile)) throw new TypeError('Invalid additional scopes');
+    for (const [name, description] of Object.entries(additionalScopes))
+      if (
+        scopes.includes(name) ||
+        !/^[\x21\x23-\x5B\x5D-\x7E]+$/.test(name) ||
+        typeof description !== 'string' ||
+        description.trim() === ''
+      )
+        throw new TypeError('Invalid additional scopes');
+  }
+  const advertisedScopes = [...scopes, ...Object.keys(additionalScopes ?? {})];
   const api = createOperationHandler({
     host: options.host,
     operations: options.operations,
@@ -169,11 +276,13 @@ export function mountCatalog<Host>(options: CatalogOptions<Host>) {
   const issuerPath = new URL(
     'configure' in profile ? options.publicOrigin : profile.issuer,
   ).pathname.replace(/\/$/, '');
+  // Read from the profile, because the paths are computed before `configure` runs.
+  const deviceEndpoint = profile.deviceAuthorization === true ? ['device_authorization'] : [];
   return {
     [options.basePath]: {
       machineFormPaths() {
         return 'configure' in profile || profile.handle
-          ? [`${issuerPath}/oauth/token`, `${issuerPath}/oauth/revoke`]
+          ? ['token', 'revoke', ...deviceEndpoint].map((path) => `${issuerPath}/oauth/${path}`)
           : [];
       },
       rootPaths(base: string) {
@@ -184,25 +293,30 @@ export function mountCatalog<Host>(options: CatalogOptions<Host>) {
           ...('configure' in profile || profile.handle
             ? [
                 `/.well-known/oauth-authorization-server${issuerPath}`,
-                ...['authorize', 'token', 'register', 'revoke'].map(
+                ...['authorize', 'token', 'register', 'revoke', ...deviceEndpoint].map(
                   (path) => `${issuerPath}/oauth/${path}`,
                 ),
               ]
             : []),
         ];
       },
-      start(base: string) {
+      start(base: string): CatalogService {
         const resourcePath = rootResourcePath ?? `${canonicalPath(base)}${options.basePath}/mcp`;
         const authorization =
           'configure' in profile
-            ? profile.configure({ origin: options.publicOrigin, resourcePath, scopes })
+            ? profile.configure({
+                origin: options.publicOrigin,
+                resourcePath,
+                scopes,
+                ...(additionalScopes === undefined ? {} : { additionalScopes }),
+              })
             : profile;
         const metadataPath = `/.well-known/oauth-protected-resource${resourcePath}`;
         const protectedHttp = createProtectedHttpHandler({
           origin: options.publicOrigin,
           resourcePath,
           issuer: authorization.issuer,
-          scopes,
+          scopes: advertisedScopes,
           verifyAccessToken: (token) => authorization.verifyAccessToken(token),
           resolvePrincipal: (grant) => authorization.resolvePrincipal(grant),
           ...(authorization.subscribeGrantRevocation === undefined
@@ -242,6 +356,7 @@ export function mountCatalog<Host>(options: CatalogOptions<Host>) {
                 createOperationMcpMount({
                   oauth: true,
                   serverInfo: options.mcp.serverInfo,
+                  ...appOptions,
                   async scopeChallenge(operation, _context, input, signal) {
                     const latest = await context.requireScopes([]);
                     if (!latest.ok) return {};
@@ -346,6 +461,8 @@ export function mountCatalog<Host>(options: CatalogOptions<Host>) {
           close: () => {
             closed = true;
           },
+          verifyAccessToken: (token: string) => authorization.verifyAccessToken(token),
+          ...deviceFunctions(authorization),
         };
       },
     },

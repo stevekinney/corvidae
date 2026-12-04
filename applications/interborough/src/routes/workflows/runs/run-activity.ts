@@ -1,4 +1,4 @@
-import type { TaskView } from '../../../lib/bureau-tasks.ts';
+import type { TaskView } from '~/src/lib/bureau-tasks.ts';
 
 /**
  * Chooses the chat thread for a run's tool calls. Direct child tasks are catalog records whose

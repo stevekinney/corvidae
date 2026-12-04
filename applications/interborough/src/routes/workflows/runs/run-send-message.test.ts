@@ -5,13 +5,13 @@
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/svelte';
 import { afterEach, describe, expect, test } from 'bun:test';
 
-import { taskFixture } from '../../../lib/bureau-fixtures.test-support.ts';
-import { StubFault } from '../../../lib/bureau-stub.test-support.ts';
+import { taskFixture } from '~/src/lib/bureau-fixtures.test-support.ts';
+import { StubFault } from '~/src/lib/bureau-stub.test-support.ts';
 import {
   emptyBureauWorld,
   installBureauWorld,
   type BureauWorldStub,
-} from '../../../lib/bureau-world.test-support.ts';
+} from '~/src/lib/bureau-world.test-support.ts';
 import RunSendMessageHarness from './run-send-message.test-harness.svelte';
 import { canOpenLinkedChatComposerForApproval, canSendMessage } from './run-send-message.ts';
 

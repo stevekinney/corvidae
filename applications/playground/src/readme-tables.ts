@@ -10,7 +10,7 @@
  * others: the table's caption, or else the nearest preceding heading ("Props table"), or else its
  * position ("Table 2"). A name that would repeat gets an ordinal suffix.
  */
-export const README_TABLE_SCROLL_CLASS = 'readme-table-scroll';
+const README_TABLE_SCROLL_CLASS = 'readme-table-scroll';
 
 const ELEMENT_PATTERN = /<h[1-6]\b[^>]*>([\s\S]*?)<\/h[1-6]>|<table\b[\s\S]*?<\/table>/g;
 

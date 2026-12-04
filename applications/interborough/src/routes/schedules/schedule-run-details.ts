@@ -7,12 +7,12 @@
 import type { HttpClient, WorkflowTimelineEntry } from '@lostgradient/weft';
 import type { QueryKey } from '@tanstack/svelte-query';
 
-import { SCHEDULE_COPY } from '../../app/copy/schedules.ts';
-import { oneLine } from '../../lib/one-line.ts';
+import { SCHEDULE_COPY } from '~/src/application/copy/schedules.ts';
+import { oneLine } from '~/src/lib/one-line.ts';
 import {
   getScheduleProvenance,
   type WorkflowScheduleProvenanceClient,
-} from '../workflows/detail/workflow-observability.ts';
+} from '~/src/routes/workflows/detail/workflow-observability.ts';
 
 /** What the rows of the Runs list read of one run. */
 export type RunDetail = {

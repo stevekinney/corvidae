@@ -94,7 +94,7 @@ const MINIMUM_SECRET_LENGTH = 8;
 const FORBIDDEN_SERVED_PATH = /(?:^|\/)fixtures(?:\/|$)|\.test\.|\.playwright\./;
 
 /** The route a served HTML file answers: `index.html` is `/`, `a/b/index.html` is `/a/b`. */
-export function routeForHtmlFile(path: string): string | undefined {
+function routeForHtmlFile(path: string): string | undefined {
   if (path === 'index.html') return '/';
   return path.endsWith('/index.html') ? `/${path.slice(0, -'/index.html'.length)}` : undefined;
 }
@@ -103,11 +103,7 @@ function htmlPathForRoute(route: string): string {
   return route === '/' ? 'index.html' : `${route.slice(1)}/index.html`;
 }
 
-export function checkSource(
-  report: ExportReport,
-  allowSourceMismatch: boolean,
-  git: GitRunner,
-): string[] {
+function checkSource(report: ExportReport, allowSourceMismatch: boolean, git: GitRunner): string[] {
   const failures: string[] = [];
   if (report.nodeEnv !== 'production') {
     failures.push(`export report NODE_ENV is ${String(report.nodeEnv)}, not production`);
@@ -128,7 +124,7 @@ export function checkSource(
   return failures;
 }
 
-export function checkServedPaths(
+function checkServedPaths(
   manifest: readonly DigestManifestEntry[],
   contents: ReadonlyMap<string, string>,
   secretEntries: PreflightOptions['secretEntries'],

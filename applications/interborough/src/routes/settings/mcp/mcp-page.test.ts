@@ -7,14 +7,14 @@ import { HttpClient } from '@lostgradient/weft';
 import { cleanup, render, waitFor, within } from '@testing-library/svelte';
 import { afterEach, describe, expect, test } from 'bun:test';
 
-import { MCP_COPY } from '../../../app/copy/mcp.ts';
-import RouteOutletHarness from '../../../app/shell/route-outlet.test-harness.svelte';
-import SharedShellHarness from '../../../app/shell/shared-shell.test-harness.svelte';
-import type { BureauStub } from '../../../lib/bureau-stub.test-support.ts';
-import { installFetchImplementation } from '../../../lib/live-source/fetch.test-support.ts';
-import { claudeCodeAddCommand } from '../../../lib/mcp-connection.ts';
-import { AUTHORIZATION_SCOPES } from '../../../lib/scopes.svelte.ts';
-import { landAt } from '../../chat/pages.test-support.ts';
+import { MCP_COPY } from '~/src/application/copy/mcp.ts';
+import RouteOutletHarness from '~/src/application/shell/route-outlet.test-harness.svelte';
+import SharedShellHarness from '~/src/application/shell/shared-shell.test-harness.svelte';
+import type { BureauStub } from '~/src/lib/bureau-stub.test-support.ts';
+import { installFetchImplementation } from '~/src/lib/live-source/fetch.test-support.ts';
+import { claudeCodeAddCommand } from '~/src/lib/mcp-connection.ts';
+import { landAt } from '~/src/lib/route-component.test-support.ts';
+import { AUTHORIZATION_SCOPES } from '~/src/lib/scopes.svelte.ts';
 import { installSettingsBureau, servedSettings } from '../settings-fixtures.test-support.ts';
 
 let stub: BureauStub | undefined;

@@ -46,7 +46,7 @@
 // With `--json` it prints
 // `{ ref, inputs, command, requiresFullRun }`; `requiresFullRun` is the plan's full-run flag
 // (one-way doors and whole-suite plans), computed the same way for explicit inputs. Exit codes: 0 dispatched (or printed), 2 invalid input,
-// with nothing dispatched.
+// with nothing dispatched; 1 a GitHub rate limit on the candidate preflight, with its retry time.
 
 import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
@@ -54,6 +54,7 @@ import { relative, resolve } from 'node:path';
 
 import { candidatePreflight } from './candidate-preflight.ts';
 import { bindCandidateDispatch } from './discretionary-ci-decision.ts';
+import { GitHubRateLimitError } from './github-rate-limit.ts';
 import { loadRepositoryConfig } from './repository-config.ts';
 
 import {
@@ -507,8 +508,9 @@ if (import.meta.main) {
     emitResult(argv, { code, output });
     process.exitCode = code;
   } catch (error) {
-    if (!(error instanceof UsageError)) throw error;
+    // The candidate preflight reads GitHub: a rate limit is a refusal, with its retry time.
+    if (!(error instanceof UsageError || error instanceof GitHubRateLimitError)) throw error;
     process.stderr.write(`${error.message}\n`);
-    process.exitCode = 2;
+    process.exitCode = error instanceof UsageError ? 2 : 1;
   }
 }

@@ -767,14 +767,19 @@
   }
 
   /* A collapsed disclosure points toward the inline end, so RTL mirrors it. */
-  .cinder-approval-card__input-toggle:not(.cinder-disclosure-trigger):dir(rtl)
+  .cinder-approval-card__input-toggle:not(.cinder-disclosure-trigger):is(
+      [dir='rtl'],
+      [dir='rtl'] *
+    ):where(:not([dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *))
     svg:not([data-cinder-open]),
   .cinder-approval-card:has(
       :is(
-        .cinder-approval-card__title,
-        .cinder-approval-card__decision-title,
-        .cinder-approval-card__row-question
-      ):dir(rtl)
+          .cinder-approval-card__title,
+          .cinder-approval-card__decision-title,
+          .cinder-approval-card__row-question
+        ):is([dir='rtl'], [dir='rtl'] *):where(
+          :not([dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *)
+        )
     )
     :is(
       .cinder-approval-card__input-toggle:not(.cinder-disclosure-trigger),
@@ -888,6 +893,10 @@
     direction: ltr;
   }
 
+  .cinder-approval-card--row .cinder-approval-card__row-actions {
+    direction: inherit;
+  }
+
   /* InlineConfirm owns the two-press state, but its action and status hint participate directly in
    * this row so Deny and the primary share one baseline and painted height. */
   .cinder-approval-card__row-actions .cinder-inline-confirm__two-press {
@@ -898,7 +907,8 @@
     flex: 1 0 100%;
     order: 3;
     margin: 0;
-    text-align: start;
+    /* Under the primary, which ends the row at the trailing edge, and not across the card. */
+    text-align: end;
   }
 
   /* Approval words are critical confirmation text. Keep them inside the equal action faces even
@@ -1169,6 +1179,14 @@
     flex: 0 1 auto;
   }
 
+  /* A pending reversible write has no risk glyph gutter. Keep its shared risk word visible as its
+   * own quiet line, then omit it for every other approval and settled receipt. */
+  .cinder-approval-card__decision-risk {
+    margin: calc(-1 * var(--cinder-space-1)) 0 0;
+    font-size: var(--cinder-text-sm);
+    line-height: var(--cinder-leading-normal);
+  }
+
   .cinder-approval-card__receipt .cinder-approval-card__input-toggle {
     align-self: flex-start;
     /* The receipt's last line sits at the card's padding, as its first does: the trigger's own
@@ -1201,13 +1219,6 @@
     .cinder-approval-card__receipt .cinder-approval-card__input-toggle {
       position: relative;
       min-block-size: auto;
-    }
-
-    .cinder-approval-card__receipt .cinder-approval-card__input-toggle::after {
-      content: '';
-      position: absolute;
-      inset-inline: 0;
-      inset-block: calc((1lh - var(--cinder-touch-target-min)) / 2);
     }
   }
 
@@ -1266,7 +1277,9 @@
   /* The question and facts may contain mixed-direction prose. Keep the command's explicit LTR
    * reading order, but mirror the definition-list columns with the actual fact direction so RTL
    * labels, values, and their alignment do not leave the card half-LTR. */
-  .cinder-approval-card__fact:dir(rtl) {
+  .cinder-approval-card__fact:is([dir='rtl'], [dir='rtl'] *):where(
+      :not([dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *)
+    ) {
     display: flex;
     flex-wrap: wrap;
     align-items: baseline;
@@ -1275,13 +1288,20 @@
     direction: rtl;
   }
 
-  .cinder-approval-card__fact:dir(rtl) > dd {
+  .cinder-approval-card__fact:is([dir='rtl'], [dir='rtl'] *):where(
+      :not([dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *)
+    )
+    > dd {
     flex: 0 1 auto;
     direction: ltr;
     unicode-bidi: isolate;
   }
 
-  .cinder-approval-card:has(.cinder-approval-card__title:dir(rtl))
+  .cinder-approval-card:has(
+      .cinder-approval-card__title:is([dir='rtl'], [dir='rtl'] *):where(
+          :not([dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *)
+        )
+    )
     .cinder-approval-card__fact:not(.cinder-approval-card__fact--command) {
     display: flex;
     flex-wrap: wrap;
@@ -1291,7 +1311,11 @@
     direction: rtl;
   }
 
-  .cinder-approval-card:has(.cinder-approval-card__title:dir(rtl))
+  .cinder-approval-card:has(
+      .cinder-approval-card__title:is([dir='rtl'], [dir='rtl'] *):where(
+          :not([dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *)
+        )
+    )
     .cinder-approval-card__fact:not(.cinder-approval-card__fact--command)
     > dd {
     flex: 0 1 auto;
@@ -1303,10 +1327,12 @@
    * and the decision buttons end at the end edge in right-to-left content too. */
   .cinder-approval-card:has(
       :is(
-        .cinder-approval-card__title,
-        .cinder-approval-card__decision-title,
-        .cinder-approval-card__row-question
-      ):dir(rtl)
+          .cinder-approval-card__title,
+          .cinder-approval-card__decision-title,
+          .cinder-approval-card__row-question
+        ):is([dir='rtl'], [dir='rtl'] *):where(
+          :not([dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *)
+        )
     )
     .cinder-approval-card__row-actions {
     direction: rtl;
@@ -1334,7 +1360,15 @@
     direction: rtl;
   }
 
-  .cinder-approval-card__fact--command:dir(rtl) {
+  .cinder-approval-card[data-cinder-auto-rtl]
+    .cinder-approval-card__input-toggle[aria-expanded='false']
+    .cinder-disclosure-trigger__chevron {
+    transform: scaleX(-1);
+  }
+
+  .cinder-approval-card__fact--command:is([dir='rtl'], [dir='rtl'] *):where(
+      :not([dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *)
+    ) {
     grid-template-columns: minmax(0, 1fr);
   }
 
@@ -1352,6 +1386,16 @@
     margin: 0;
     margin-inline: calc(-1 * var(--_cinder-approval-card-command-padding));
     text-align: start;
+  }
+
+  /* A receipt's details name the command ("Command", as they name the note and the result), and
+   * the name stands on the card's text edge like those labels; only the code well hangs past it. */
+  .cinder-approval-card__receipt-details .cinder-approval-card__command {
+    margin-inline: 0;
+  }
+
+  .cinder-approval-card__receipt-details .cinder-approval-card__command > dd {
+    margin-inline: calc(-1 * var(--_cinder-approval-card-command-padding));
   }
 
   /* The hang (`margin-inline`) is the padding, so the row's command text lands on the title column
@@ -1402,7 +1446,8 @@
     align-items: center;
   }
 
-  /* The irreversible fact is muted danger text: the danger text colour, never a filled badge. */
+  /* The irreversible fact is a status word, so it is a soft danger Badge (the owner's rule: a
+   * status word is a badge); its line takes the danger text colour for the glyph's sake. */
   .cinder-approval-card__facts-line-fact[data-cinder-tone='danger'] {
     color: var(--cinder-status-danger-text);
   }
@@ -1905,6 +1950,32 @@
       position: absolute;
       inset-block: min(0px, calc((100% - var(--cinder-touch-target-min)) / 2));
       inset-inline: min(0px, calc((100% - var(--cinder-touch-target-min)) / 2));
+    }
+  }
+
+  /* A narrow card drops the Tool row (COR-2327): the title already names the action, and the target,
+   * the amount and the command keep the room. A wide card lists it. The doubled attribute outranks
+   * the right-to-left fact rows above, which set their own display. */
+  @container (inline-size < 24rem) {
+    .cinder-approval-card
+      .cinder-approval-card__fact[data-cinder-fact='tool'][data-cinder-fact='tool'] {
+      display: none;
+    }
+  }
+
+  /* An armed primary reads "Press again to refund" and, in a narrow card (a phone), "Press again":
+   * the rest of the face is hidden and the resting button holds room only for the short words, so
+   * it stays beside Deny and does not grow to the long ones. The accessible name is the whole
+   * sentence in both. */
+  @container (inline-size < 24rem) {
+    .cinder-approval-card .cinder-inline-confirm__face-more {
+      display: none;
+    }
+
+    .cinder-approval-card
+      .cinder-inline-confirm__two-press
+      .cinder-button__label[data-cinder-reserve-narrow]::after {
+      content: attr(data-cinder-reserve-narrow);
     }
   }
 

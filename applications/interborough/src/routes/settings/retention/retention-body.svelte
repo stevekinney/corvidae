@@ -20,8 +20,8 @@
   import { useQueryClient } from '@tanstack/svelte-query';
   import { untrack } from 'svelte';
 
-  import { DATA_RETENTION_COPY, SETTINGS_COPY } from '../../../app/copy/settings.ts';
-  import type { SettingsSchema, SettingsSnapshot } from '../../../lib/bureau-settings.ts';
+  import { DATA_RETENTION_COPY, SETTINGS_COPY } from '~/src/application/copy/settings.ts';
+  import type { SettingsSchema, SettingsSnapshot } from '~/src/lib/bureau-settings.ts';
   import SettingField from '../setting-field.svelte';
   import { inSection, settingLabel } from '../settings-controls.ts';
   import { SettingsSession } from '../settings-session.svelte.ts';

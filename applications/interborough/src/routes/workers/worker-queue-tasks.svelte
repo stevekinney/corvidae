@@ -28,8 +28,8 @@
   } from '@lostgradient/cinder';
   import { RefreshCw, Trash2 } from '@lucide/svelte';
 
-  import { router, workflowDetailPath } from '../../lib/router.svelte.ts';
-  import type { ScopeGate } from '../../lib/scopes.svelte.ts';
+  import { router, workflowDetailPath } from '~/src/lib/router.svelte.ts';
+  import type { ScopeGate } from '~/src/lib/scopes.svelte.ts';
   import { queueTaskRows, type QueueTaskRow } from './queue-task-rows.ts';
   import type { QueueTask, QueueTaskTab } from './queue-tasks-data.ts';
   import { WORKER_COPY } from './worker-copy.ts';

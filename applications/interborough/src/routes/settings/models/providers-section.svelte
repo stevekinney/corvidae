@@ -18,8 +18,8 @@
     StatusDot,
   } from '@lostgradient/cinder';
 
-  import { MODELS_COPY } from '../../../app/copy/models.ts';
-  import type { ProvidersSnapshot } from '../../../lib/host-providers.ts';
+  import { MODELS_COPY } from '~/src/application/copy/models.ts';
+  import type { ProvidersSnapshot } from '~/src/lib/host-providers.ts';
   import ConnectDialog from './connect-dialog.svelte';
   import ManageDialog from './manage-dialog.svelte';
   import RemoveKeyDialog from './remove-key-dialog.svelte';

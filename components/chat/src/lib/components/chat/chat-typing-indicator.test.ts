@@ -665,6 +665,44 @@ describe('Chat — no scroll jump: outer typing wrapper always in DOM', () => {
     unmount(instance);
   });
 
+  test('a turn picked up again (Continue, Retry now) shows its text with the streaming treatment and no dots (R2, COR-2728)', () => {
+    // The reply kept its partial text and carries no streaming marker; the host says it streams.
+    let conversation = createConversation();
+    conversation = appendMessage(conversation, 'user', 'Reconcile the ledger.');
+    conversation = appendMessage(conversation, 'assistant', 'Reading the ledger entries now');
+    for (const [name, state] of [
+      ['Continue', { kind: 'streaming' }],
+      ['Retry now after a reconnect', { kind: 'streaming' }],
+    ] as const) {
+      const { container, instance } = mountChat({
+        id: `chat-resumed-${name.length}`,
+        conversation,
+        streaming: true,
+        messageTurnState: (message: { role: string }) =>
+          message.role === 'assistant' ? state : undefined,
+      });
+      // The words a person reads are there, written on in the streaming treatment, with no dots
+      // on a line of their own under them.
+      const answer = [...container.querySelectorAll('.message-content')].find((content) =>
+        content.textContent?.includes('Reading the ledger entries now'),
+      );
+      expect(answer, name).toBeDefined();
+      expect(answer?.classList.contains('message-content-streaming'), name).toBe(true);
+      expect(container.querySelector('.chat-typing-indicator'), name).toBeNull();
+      unmount(instance);
+    }
+    // Without the host's word the same reply is finished text under an active run: no streaming
+    // treatment, and the dots stay as the only sign the run works.
+    const { container, instance } = mountChat({
+      id: 'chat-not-resumed',
+      conversation,
+      streaming: true,
+    });
+    expect(container.querySelector('.message-content-streaming')).toBeNull();
+    expect(container.querySelector('.chat-typing-indicator')).not.toBeNull();
+    unmount(instance);
+  });
+
   test('explicit run progress suppresses the redundant participant typing count', async () => {
     const source = await Bun.file(`${import.meta.dir}/container/chat.svelte`).text();
     expect(source).toContain('streamingStatus !== undefined');

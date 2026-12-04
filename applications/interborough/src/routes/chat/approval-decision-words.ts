@@ -4,8 +4,8 @@
  * outcome row (`tool-activity.ts`, `recordedDecision`); where is what this page knows, because it
  * was showing the approval as waiting when someone decided it somewhere else.
  */
-import { CHAT_COPY } from '../../app/copy/chat.ts';
-import { clockTime, viewerTimeZone } from '../../lib/format/clock.ts';
+import { CHAT_COPY } from '~/src/application/copy/chat.ts';
+import { clockTime, viewerTimeZone } from '~/src/lib/format/clock.ts';
 import type { ApprovalDecision, ToolCallEntry } from './tool-activity.ts';
 
 /** What the words of a decided approval depend on besides the decision itself. */
@@ -67,6 +67,28 @@ export function decidedLine(entry: ToolCallEntry, context: DecisionContext): str
         ? CHAT_COPY.tools.decided.running
         : entry.summary,
   );
+}
+
+/**
+ * The effect a refusal can state without guessing. The raw call identifier and the persisted
+ * approval prompt together identify this stopped refund; `title` is a catalog projection, so it
+ * cannot establish an action's external effect. Other refusals retain only their recorded decision
+ * because their external effect is not known here.
+ */
+export function deniedApprovalOutcome(entry: ToolCallEntry): string | undefined {
+  return entry.decision?.outcome === 'denied' &&
+    entry.name === 'issue-refund' &&
+    entry.decision.asked?.startsWith('Refund order ') === true
+    ? 'No refund issued because approval stopped this call before execution.'
+    : undefined;
+}
+
+/**
+ * The compact, durable outcome a denied-refund rail can show. This is deliberately narrower than
+ * the receipt: a generic denied approval cannot claim that a refund was or was not issued.
+ */
+export function deniedApprovalRailOutcome(entry: ToolCallEntry): string | undefined {
+  return deniedApprovalOutcome(entry) === undefined ? undefined : 'nothing refunded';
 }
 
 /** Whether the call was decided away from the chat and the run its decision continues is going. */

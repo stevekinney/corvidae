@@ -62,10 +62,35 @@ describe('latestNightly', () => {
     expect(verdict.run?.id).toBe('2');
   });
 
+  test('a newer red run the filtered listings omit still decides the verdict', () => {
+    const stale = answering(
+      list({ conclusion: 'success', event: 'schedule', displayTitle: 'Nightly' }),
+    );
+    const runner: Runner = (argv) =>
+      argv.includes('--event')
+        ? stale(argv)
+        : {
+            code: 0,
+            stderr: '',
+            stdout: JSON.stringify([
+              {
+                databaseId: 9,
+                conclusion: 'failure',
+                createdAt: '2026-11-29T09:00:00Z',
+                event: 'workflow_dispatch',
+                displayTitle: 'Nightly',
+                headBranch: 'main',
+                status: 'completed',
+              },
+            ]),
+          };
+    expect(latestNightly(runner, 'o/n', 'main').run?.id).toBe('9');
+  });
+
   test('lists each nightly event on its own and takes the newest across them', () => {
     const events: string[] = [];
     const runner: Runner = (argv) => {
-      events.push(argv[argv.indexOf('--event') + 1] ?? '');
+      if (argv.includes('--event')) events.push(argv[argv.indexOf('--event') + 1] ?? '');
       return answering(
         list(
           { conclusion: 'success', event: 'workflow_dispatch', displayTitle: 'Nightly' },
@@ -149,6 +174,30 @@ describe('the gate', () => {
     expect(main(['gate', '--repository', 'o/n'], nightly('success'))).toBe(0);
     expect(main(['gate', '--repository', 'o/n'], nightly('failure'))).toBe(1);
     expect(main(['gate', '--repository', 'o/n'], answering('[]'))).toBe(1);
+  });
+
+  test.each([
+    ['queued', { conclusion: '', displayTitle: 'Nightly' }],
+    ['not titled yet', { conclusion: '', displayTitle: 'Main' }],
+    ['cancelled', { conclusion: 'cancelled', displayTitle: 'Nightly' }],
+  ])('refuses when a newer %s nightly stands above an older green one', (_state, newer) => {
+    const runs = answering(
+      list(
+        { event: 'workflow_dispatch', ...newer },
+        { conclusion: 'success', event: 'schedule', displayTitle: 'Nightly' },
+      ),
+    );
+    expect(main(['gate', '--repository', 'o/n'], runs)).toBe(1);
+  });
+
+  test('a finished dispatch that is not a nightly never stands above the green nightly', () => {
+    const runs = answering(
+      list(
+        { conclusion: 'failure', event: 'workflow_dispatch', displayTitle: 'Main' },
+        { conclusion: 'success', event: 'schedule', displayTitle: 'Nightly' },
+      ),
+    );
+    expect(main(['gate', '--repository', 'o/n'], runs)).toBe(0);
   });
 
   test('status reports without failing, and a bad command is a usage error', () => {

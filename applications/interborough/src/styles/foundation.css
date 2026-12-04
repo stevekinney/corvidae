@@ -100,6 +100,11 @@
   gap: var(--cinder-space-3);
 }
 
+/* Page-composed loading layouts keep space between their blocks and a visible slow-load line. */
+.ib-spaced-loading-placeholder {
+  gap: var(--cinder-space-3);
+}
+
 /* Cinder owns the desktop widths, the smaller-screen drawer, and the destination rows. */
 
 .weft-shell-sidebar {
@@ -130,35 +135,19 @@
   white-space: nowrap;
 }
 
-/* The commit the build was made from sits after the name, quiet, and takes the room between the
- * name and the fold button. Nothing is drawn when the build knows no commit. */
-.weft-shell-sidebar__commit {
-  flex: 1 1 0;
-  min-width: 0;
-  overflow: hidden;
-  padding-inline: var(--cinder-space-2);
-  color: var(--cinder-text-muted);
-  font-size: var(--cinder-text-xs);
-  line-height: 1.25rem;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.weft-shell-sidebar__commit:empty,
-.weft-shell-sidebar--collapsed .weft-shell-sidebar__commit {
-  display: none;
-}
-
+/* The commit the build was made from is drawn nowhere: it is the name's tooltip and the sidebar's
+ * accessible description (a visually hidden element named by the landmark's aria-describedby). */
 .weft-shell-sidebar--collapsed .weft-shell-sidebar__brand {
   justify-content: center;
   padding-inline: 0;
 }
 
-.weft-shell-sidebar--collapsed .weft-shell-sidebar__name {
+.weft-shell-sidebar--collapsed .weft-shell-sidebar__name,
+.weft-shell-sidebar--collapsed .weft-shell-sidebar__name-tip {
   display: none;
 }
 
-/* The phone's bottom tab bar (`../app/shell/tab-bar.svelte`) sits under the page and never scrolls
+/* The phone's bottom tab bar (`../application/shell/tab-bar.svelte`) sits under the page and never scrolls
  * with it, because the outlet above it is the one scrolling region. Cinder draws the tabs; the
  * bar only keeps clear of a home indicator. */
 .weft-shell-tab-bar {
@@ -734,9 +723,9 @@
 }
 
 /* Fault treatment (plan §10.4) — the row itself is a Cinder `ErrorState`
- * (`src/app/fault-error-state.svelte`), which covers its box (the `bordered` hairline), tone,
+ * (`src/application/fault-error-state.svelte`), which covers its box (the `bordered` hairline), tone,
  * glyph and text. What is left is what puts a note, the field errors or a stack trace under it,
- * shared by `src/app/fault-boundary.svelte` and `src/routes/system/query-fault-banner.svelte`, so
+ * shared by `src/application/fault-boundary.svelte` and `src/routes/system/query-fault-banner.svelte`, so
  * these rules live in this plain global stylesheet, not a component's scoped \3c style> block
  * (scoped styles never apply to another component's markup). */
 
@@ -772,7 +761,7 @@
   color: var(--cinder-text-muted);
 }
 
-/* View frame (`src/app/view-frame.svelte`): the root every view renders in, and the loading state
+/* View frame (`src/application/view-frame.svelte`): the root every view renders in, and the loading state
  * that stands in for a view's content while its probe is pending. */
 .weft-view {
   display: contents;
@@ -796,7 +785,7 @@
 }
 
 /* While the server does not answer, a control that changes something reads as off. The shell sets
- * `data-connection` and holds the activation (`app/shell/changing-actions.ts`); this rule is only
+ * `data-connection` and holds the activation (`application/shell/changing-actions.ts`); this rule is only
  * the look, and it must name the same controls as `CHANGING_ACTION_SELECTOR`. It reads the shell
  * from the body so that a dialog, which renders outside the shell, reads as off too. The control
  * takes the disabled text colour and never an opacity fade (a fade drops its label under 4.5:1, so

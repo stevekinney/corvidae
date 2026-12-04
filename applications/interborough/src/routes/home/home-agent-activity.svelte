@@ -16,8 +16,8 @@
   import { Bot } from '@lucide/svelte';
   import { untrack } from 'svelte';
 
-  import { HOME_COPY } from '../../app/copy/home.ts';
-  import { useBureauEventSource } from '../../app/live-polling.svelte.ts';
+  import { HOME_COPY } from '~/src/application/copy/home.ts';
+  import { useBureauEventSource } from '~/src/application/live-polling.svelte.ts';
   import {
     ActivityFeed,
     followBureauActivity,

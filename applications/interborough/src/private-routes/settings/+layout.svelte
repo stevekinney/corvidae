@@ -2,15 +2,15 @@
   import { QueryClientProvider } from '@tanstack/svelte-query';
   import { setCodeHighlighterContext } from '@lostgradient/cinder';
   import { onDestroy, untrack, type Snippet } from 'svelte';
-  import Shell from '../../app/shell/shell.svelte';
-  import ToastHost, { provideToastHost } from '../../app/toast-host.svelte';
-  import { WorkspaceLifetime } from '../../app/workspace-lifetime.ts';
-  import { createClient } from '../../lib/client.ts';
-  import { codeHighlighter } from '../../lib/code-highlighter.ts';
-  import { createQueryClient } from '../../lib/query.ts';
-  import { provideReviewsNavigation } from '../../lib/reviews-navigation.ts';
-  import { resolveHostPrincipal, type Principal } from '../../lib/scopes.svelte.ts';
-  import '../../styles/index.css';
+  import Shell from '~/src/application/shell/shell.svelte';
+  import ToastHost, { provideToastHost } from '~/src/application/toast-host.svelte';
+  import { WorkspaceLifetime } from '~/src/application/workspace-lifetime.ts';
+  import { createClient } from '~/src/lib/client.ts';
+  import { codeHighlighter } from '~/src/lib/code-highlighter.ts';
+  import { createQueryClient } from '~/src/lib/query.ts';
+  import { provideReviewsNavigation } from '~/src/lib/reviews-navigation.ts';
+  import { resolveHostPrincipal, type Principal } from '~/src/lib/scopes.svelte.ts';
+  import '~/src/styles/index.css';
 
   let {
     data,

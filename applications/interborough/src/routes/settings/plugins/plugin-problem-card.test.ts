@@ -6,7 +6,7 @@
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/svelte';
 import { afterEach, describe, expect, mock, test } from 'bun:test';
 
-import type { PluginProblem } from '../../../lib/host-plugins.ts';
+import type { PluginProblem } from '~/src/lib/host-plugins.ts';
 import Harness from './plugin-problem-card.test-harness.svelte';
 
 const originalClipboard = Object.getOwnPropertyDescriptor(navigator, 'clipboard');

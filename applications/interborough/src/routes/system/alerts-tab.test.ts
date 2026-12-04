@@ -7,9 +7,9 @@ import { fireEvent, render } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { Window, type DetachedWindowAPI } from 'happy-dom';
 
-import { RETRY_LABEL } from '../../app/copy/views.ts';
-import { createQueryClient } from '../../lib/query.ts';
-import { router } from '../../lib/router.svelte.ts';
+import { RETRY_LABEL } from '~/src/application/copy/views.ts';
+import { createQueryClient } from '~/src/lib/query.ts';
+import { router } from '~/src/lib/router.svelte.ts';
 import AlertsTab from './alerts-tab.svelte';
 import SystemRouteTestHarness from './system-route-test-harness.test-harness.svelte';
 import { realClient, ScriptedFetch } from './system-test-support.test-support.ts';

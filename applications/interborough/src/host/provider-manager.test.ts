@@ -1034,6 +1034,7 @@ describe('testing a key', () => {
     async function openRouterManager(
       failure?: { readonly status: number },
       rowsOf?: Parameters<typeof contributedFixtures>[1],
+      reply: object = OPENROUTER_REPLY,
     ) {
       const asked: unknown[] = [];
       const client = {
@@ -1044,7 +1045,7 @@ describe('testing a key', () => {
               if (failure !== undefined) {
                 throw Object.assign(new Error('refused'), { status: failure.status });
               }
-              return OPENROUTER_REPLY;
+              return reply;
             },
           },
         },
@@ -1098,6 +1099,28 @@ describe('testing a key', () => {
       expect(row?.maxOutputTokens).toBe(8_000);
     });
 
+    test('reports success when a reasoning model spends the one-token probe and stops at the limit (COR-3028)', async () => {
+      const capped = {
+        id: 'completion-capped',
+        choices: [
+          {
+            index: 0,
+            message: { role: 'assistant', content: null, reasoning: 'Let' },
+            finish_reason: 'length',
+            native_finish_reason: 'max_tokens',
+          },
+        ],
+        usage: { prompt_tokens: 3, completion_tokens: 1, total_tokens: 4 },
+      };
+      const { manager } = await openRouterManager(undefined, undefined, capped);
+      const seed = contributedFixtures(['openrouter'])[0]!.rows;
+
+      expect(await manager.testKey({ provider: 'openrouter', apiKey: KEY })).toEqual({
+        ok: true,
+        models: seed.length,
+      });
+    });
+
     test('reports a 401 as a refused key', async () => {
       const { manager } = await openRouterManager({ status: 401 });
       expect(await manager.testKey({ provider: 'openrouter', apiKey: KEY })).toEqual({
@@ -1113,6 +1136,141 @@ describe('testing a key', () => {
         status: 402,
       });
     });
+  });
+
+  describe('an OpenAI key (COR-3029)', () => {
+    async function openAIManager(reply: object) {
+      const client = { chat: { completions: { create: async () => reply } } };
+      const home = fakeHome('local');
+      const manager = createProviderManager({
+        bungalow: home,
+        warn: () => undefined,
+        resolveProviderGenerate: (definitions, provider, target, streaming, configuration) =>
+          resolveProviderGenerate(
+            definitions,
+            Object.assign({}, provider, { client }),
+            target,
+            streaming,
+            configuration,
+          ),
+      });
+      await manager.adopt(contributedFixtures(['openai']));
+      manager.attach((rows) => Promise.resolve(rows.length));
+      return manager;
+    }
+    const seedCount = contributedFixtures(['openai'])[0]!.rows.length;
+
+    test('reports success when the probe response is a refusal or an unrecognised stop', async () => {
+      for (const choice of [
+        { message: { role: 'assistant', content: null, refusal: 'No.' }, finish_reason: 'stop' },
+        { message: { role: 'assistant', content: 'ok' }, finish_reason: 'future_reason' },
+      ]) {
+        const manager = await openAIManager({
+          choices: [{ index: 0, ...choice }],
+          usage: { prompt_tokens: 3, completion_tokens: 1, total_tokens: 4 },
+        });
+
+        expect(await manager.testKey({ provider: 'openai', apiKey: KEY })).toEqual({
+          ok: true,
+          models: seedCount,
+        });
+      }
+    });
+  });
+
+  describe.each([
+    {
+      name: 'anthropic' as const,
+      client: (reply: object) => ({ messages: { create: async () => reply } }),
+      capped: {
+        content: [{ type: 'text', text: '' }],
+        stop_reason: 'max_tokens',
+        usage: { input_tokens: 3, output_tokens: 1 },
+      },
+      unrecognised: {
+        content: [{ type: 'text', text: 'ok' }],
+        stop_reason: 'future_reason',
+        usage: { input_tokens: 3, output_tokens: 1 },
+      },
+    },
+    {
+      name: 'gemini' as const,
+      client: (reply: object) => ({ models: { generateContent: async () => reply } }),
+      capped: {
+        candidates: [{ finishReason: 'MAX_TOKENS' }],
+        usageMetadata: { promptTokenCount: 3, candidatesTokenCount: 1, totalTokenCount: 4 },
+      },
+      unrecognised: {
+        candidates: [{ content: { parts: [{ text: 'ok' }] }, finishReason: 'FUTURE_REASON' }],
+        usageMetadata: { promptTokenCount: 3, candidatesTokenCount: 1, totalTokenCount: 4 },
+      },
+    },
+  ])('an $name key (COR-3029)', ({ name, client, capped, unrecognised }) => {
+    async function vendorManager(reply: object) {
+      const home = fakeHome('local');
+      const manager = createProviderManager({
+        bungalow: home,
+        warn: () => undefined,
+        resolveProviderGenerate: (definitions, provider, target, streaming, configuration) =>
+          resolveProviderGenerate(
+            definitions,
+            Object.assign({}, provider, { client: client(reply) }),
+            target,
+            streaming,
+            configuration,
+          ),
+      });
+      await manager.adopt(contributedFixtures([name]));
+      manager.attach((rows) => Promise.resolve(rows.length));
+      return manager;
+    }
+
+    test('reports success when the one-token probe stops at the limit or at an unrecognised stop', async () => {
+      for (const reply of [capped, unrecognised]) {
+        const manager = await vendorManager(reply);
+
+        expect(await manager.testKey({ provider: name, apiKey: KEY })).toMatchObject({ ok: true });
+      }
+    });
+  });
+
+  test('reports an OpenAI key as accepted when the one-token probe stops at the limit, through the real adapter', async () => {
+    const capped = {
+      id: 'chatcmpl-capped',
+      choices: [
+        { index: 0, message: { role: 'assistant', content: 'o' }, finish_reason: 'length' },
+      ],
+      usage: { prompt_tokens: 3, completion_tokens: 1, total_tokens: 4 },
+    };
+    const asked: unknown[] = [];
+    const client = {
+      chat: {
+        completions: {
+          create: async (request: unknown) => {
+            asked.push(request);
+            return capped;
+          },
+        },
+      },
+    };
+    const manager = createProviderManager({
+      bungalow: fakeHome('local'),
+      warn: () => undefined,
+      resolveProviderGenerate: (definitions, provider, target, streaming, configuration) =>
+        resolveProviderGenerate(
+          definitions,
+          Object.assign({}, provider, { client }),
+          target,
+          streaming,
+          configuration,
+        ),
+    });
+    await manager.adopt(contributedFixtures(['openai']));
+    manager.attach((rows) => Promise.resolve(rows.length));
+
+    expect(await manager.testKey({ provider: 'openai', apiKey: KEY })).toMatchObject({ ok: true });
+    expect(asked).toHaveLength(1);
+    expect(Reflect.get(asked[0] as object, 'max_tokens')).toBe(1);
   });
 
   test('tests the key of a decision-only provider with one decision, since it has no generate to probe with (COR-2157)', async () => {

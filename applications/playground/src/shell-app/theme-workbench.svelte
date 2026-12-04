@@ -19,7 +19,6 @@
   import ThemeWorkbenchCatalogue from './theme-workbench-catalogue.svelte';
   import ThemeWorkbenchDraftBar from './theme-workbench-draft-bar.svelte';
   import ThemeWorkbenchLibrary from './theme-workbench-library.svelte';
-  import ThemeWorkbenchLegacyNotice from './theme-workbench-legacy-notice.svelte';
   import ThemeWorkbenchEditor from './theme-workbench-editor.svelte';
   import { observeLayout, type WorkbenchLayout } from './theme-workbench-layout.ts';
   import ThemeWorkbenchPreview from './theme-workbench-preview.svelte';
@@ -119,7 +118,6 @@
     <ThemeWorkbenchLibrary {controller} />
     <ThemeWorkbenchDraftBar {controller} {workbench} />
   {/if}
-  <ThemeWorkbenchLegacyNotice />
 
   {#if compact}
     <Tabs value={workbench.pane} onValueChange={switchPane}>

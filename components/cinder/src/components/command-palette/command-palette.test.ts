@@ -260,11 +260,8 @@ describe('CommandPalette — backdrop click', () => {
       },
     });
     const dialog = requiredInstance(container.querySelector('dialog'), HTMLDialogElement);
-    // Simulate a click where target === dialog (backdrop area).
-    const event = new MouseEvent('click', { bubbles: true });
-    Object.defineProperty(event, 'target', { value: dialog });
-    dialog.dispatchEvent(event);
-    await tick();
+    await fireEvent.pointerDown(dialog);
+    await fireEvent.click(dialog);
     expect(openValue).toBe(false);
   });
 
@@ -479,6 +476,23 @@ describe('CommandPalette — keyboard routing with registered items', () => {
     await fireEvent.keyDown(input, { key: 'ArrowUp' });
     await tick();
     expectActiveOption(container, 'Gamma');
+  });
+
+  test('a new query moves a chosen highlight back to the first matching item', async () => {
+    const { container } = render(CommandPaletteFixture, {
+      props: { filters: true },
+    });
+    await settleCommandPalette();
+    const input = getInput(container);
+
+    await fireEvent.keyDown(input, { key: 'ArrowDown' });
+    await tick();
+    expectActiveOption(container, 'Gamma');
+
+    // Gamma still matches "a"; the highlight must not stay with it.
+    await fireEvent.input(input, { target: { value: 'a' } });
+    await settleCommandPalette();
+    expectActiveOption(container, 'Alpha');
   });
 
   test('Home and End use the registered enabled item boundaries', async () => {

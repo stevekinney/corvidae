@@ -4,7 +4,12 @@ import type {
   StreamEvent,
   StreamState,
 } from '@lostgradient/operative/provider-kit';
-import { buildState, findBlock, ProviderContractError } from '@lostgradient/operative/provider-kit';
+import {
+  buildState,
+  findBlock,
+  ProviderContractError,
+  ProviderError,
+} from '@lostgradient/operative/provider-kit';
 import type { OpenAIChatCompletionChunk } from '../openai-types';
 
 /** Tracked state for an in-progress OpenAI tool call. */
@@ -67,6 +72,27 @@ export async function* normalizeOpenAIStream(
           total: chunk.usage.total_tokens ?? state.promptTokens + state.completionTokens,
         },
       };
+    }
+
+    // A provider failure ends the stream at its error: nothing follows it, not even
+    // `stream:complete`.
+    if (chunk.error) {
+      const code = Number(chunk.error.code ?? Number.NaN);
+      const prompt = state.promptTokens ?? 0;
+      const completion = state.completionTokens ?? 0;
+      yield {
+        type: 'stream:error',
+        error: new ProviderError({
+          provider: 'openai',
+          cause: chunk.error,
+          message: `[provider:openai] ${chunk.error.message ?? 'The stream reported an error'}`,
+          statusCode: Number.isInteger(code) ? code : undefined,
+          usage: state.hasUsageData
+            ? { prompt, completion, total: prompt + completion }
+            : undefined,
+        }),
+      };
+      return;
     }
 
     const choice = chunk.choices[0];

@@ -42,10 +42,11 @@ export interface ControlFact {
    */
   readonly hit: Box;
   /**
-   * On a touch screen, the sides on which a tap half the touch minimum from the center does not
-   * reach the control, each with what it reaches instead. Empty when every side answers, and `null`
-   * when the control was not asked: a mouse capture, a disabled control, one covered at its center,
-   * or one with every probe point off screen.
+   * On a touch screen, the sides on which a tap at the edge of the control's touch target does not
+   * reach the control, each with what it reaches instead. The target is the touch minimum on the
+   * control's center, or within a directional hit area at least that large. Empty when every side
+   * answers, and `null` when the control was not asked: a mouse capture, a disabled control, one
+   * covered at its center, or one with every probe point off screen.
    */
   readonly unreached: readonly string[] | null;
   /** A number shared by the controls of one parent, so controls in one row can be told apart. */
@@ -200,6 +201,24 @@ export interface TooltipFact {
   readonly sample: string;
 }
 
+/** A rendered body row's height and content, compared with the other rows in its table. */
+export interface DetailRowFact {
+  readonly name: string;
+  readonly height: number;
+  readonly peerMedian: number;
+  readonly hasHeading: boolean;
+  readonly buttons: number;
+}
+
+/** A selected row's height and the other boxes painted with its background color. */
+export interface SelectedRowFact {
+  readonly name: string;
+  readonly height: number;
+  readonly siblingMedian: number | null;
+  readonly background: string;
+  readonly regions: readonly { readonly name: string; readonly height: number }[];
+}
+
 /** What the probe measured on one captured page. */
 export interface GeometryFacts {
   readonly viewport: { readonly width: number; readonly height: number };
@@ -218,6 +237,28 @@ export interface GeometryFacts {
   readonly identifiers: readonly IdentifierFact[];
   readonly captionGaps: readonly CaptionGapFact[];
   readonly chevrons: readonly ChevronFact[];
+  /** Absent in captures made before the table detail check. */
+  readonly detailRows?: readonly DetailRowFact[];
+  /** Absent in captures made before the selection region check. */
+  readonly selectedRows?: readonly SelectedRowFact[];
+  /** The shortest and tallest painted controls in each group sharing a layout row. */
+  readonly controlRows?: readonly {
+    readonly shortest: { readonly name: string; readonly height: number };
+    readonly tallest: { readonly name: string; readonly height: number };
+  }[];
+  /** Distances between the rendered single text lines of two direct layout children in one row. */
+  readonly rowTextPairs?: readonly {
+    readonly first: string;
+    readonly second: string;
+    readonly centreDifference: number;
+    readonly bottomDifference: number;
+  }[];
+  /** Isolated controls in centred stacks, with their signed offset from the content-box centre. */
+  readonly centredActions?: readonly {
+    readonly name: string;
+    readonly stack: string;
+    readonly offset: number;
+  }[];
   /** `null` when nothing on the page scrolls. */
   readonly chrome: ChromeFact | null;
   /** The tooltips visible when the page was measured; empty when none was open. */
@@ -250,6 +291,12 @@ export const GEOMETRY_THRESHOLDS = {
   phoneWidthMaximum: 480,
   /** A single-line control drawn taller than this on a phone is oversized. */
   phoneControlHeightMaximum: 48,
+  /** The maximum difference in painted heights between controls in one row. */
+  controlHeightTolerance: 2,
+  /** How far apart text line centres or bottoms may be in one row. */
+  rowTextLineTolerance: 2,
+  /** How far a lone action can sit from its centred stack's content-box centre. */
+  centreAxisTolerance: 2,
   /**
    * A button drawn taller than this on a phone or a touch screen is oversized. A minimum target is
    * not a goal: the drawn size and the hit area are two numbers.
@@ -313,6 +360,12 @@ export const GEOMETRY_THRESHOLDS = {
   leadingSpaceImbalanceShare: 0.15,
   /** A disclosure chevron on a multi-line row sits within this many pixels of the row's centre. */
   chevronCentreWithin: 1,
+  /** A body row with detail content may be at most this many times the median of its peers. */
+  detailRowHeightRatio: 3,
+  /** This many buttons can signal detail content in a body row. */
+  detailRowButtons: 2,
+  /** The maximum height ratio for a selected row or a box sharing its tint. */
+  selectionRegionRatio: 2,
 } as const;
 
 /** Every rule, in the order the report lists them, with the heading and the principle it states. */
@@ -355,7 +408,7 @@ export const GEOMETRY_RULES = {
   },
   'hit-unreached': {
     title: 'Hit areas a tap does not reach',
-    principle: `On a touch screen a tap ${GEOMETRY_THRESHOLDS.touchTargetMinimum / 2} pixels from a control's center reaches the control, on every side in view. A hit area the styles extend but a parent clips, the next row paints over, or a bar cuts is not there: give the parent room for the overhang, or stop what covers it from taking the tap. A neighboring control's own hit area may take the point; anything else may not.`,
+    principle: `On a touch screen a tap at each edge of a control's ${GEOMETRY_THRESHOLDS.touchTargetMinimum} pixel target reaches the control, on every side in view: centered on it, or where a directional hit area that large places it. A hit area the styles extend but a parent clips, the next row paints over, or a bar cuts is not there: give the parent room for the overhang, or stop what covers it from taking the tap. A neighboring control's own hit area may take the point; anything else may not.`,
   },
   'icon-pitch': {
     title: 'Icon buttons spaced too far apart',
@@ -381,6 +434,18 @@ export const GEOMETRY_RULES = {
   'target-undersized': {
     title: 'Undersized targets',
     principle: `A control's hit area is at least ${GEOMETRY_THRESHOLDS.targetMinimum} by ${GEOMETRY_THRESHOLDS.targetMinimum} pixels (WCAG 2.5.8), and at least ${GEOMETRY_THRESHOLDS.touchTargetMinimum} by ${GEOMETRY_THRESHOLDS.touchTargetMinimum} on a touch screen. The hit area may extend past what is drawn.`,
+  },
+  'control-height-mismatch': {
+    title: 'Control heights differ in one row',
+    principle: `Controls that overlap vertically inside a flex or grid container differ in painted height by no more than ${GEOMETRY_THRESHOLDS.controlHeightTolerance}px. Measure the outermost control box. Chips, icon-only buttons, checkboxes, radios, range inputs and textareas are exempt.`,
+  },
+  'row-text-off-line': {
+    title: 'Text lines misaligned in one row',
+    principle: `Single-line items that overlap vertically in a flex or grid row align their rendered text line centres or bottoms within ${GEOMETRY_THRESHOLDS.rowTextLineTolerance}px. Line bottoms serve as a proxy for baseline alignment.`,
+  },
+  'off-axis-in-centred-stack': {
+    title: 'Action off a centred stack’s axis',
+    principle: `A control or button-styled link alone in its horizontal band in a stack with centred text sits within ${GEOMETRY_THRESHOLDS.centreAxisTolerance}px of the stack's content-box centre.`,
   },
   'type-sizes': {
     title: 'Too many type sizes',
@@ -436,6 +501,14 @@ export const GEOMETRY_RULES = {
   'glyph-off-centre': {
     title: 'Disclosure chevrons off centre',
     principle: `A disclosure chevron (a \`__chevron\` element) on a row of two or more lines sits at the row's vertical centre, within ${GEOMETRY_THRESHOLDS.chevronCentreWithin} pixel, not on its first line.`,
+  },
+  'detail-in-table': {
+    title: 'Details expanded inside table rows',
+    principle: `A detail opens beside the list, in a drawer, or on its own page. A body row with a heading or at least ${GEOMETRY_THRESHOLDS.detailRowButtons} buttons is reported when it is taller than ${GEOMETRY_THRESHOLDS.detailRowHeightRatio} times the median height of at least 3 other body rows. Stacked cards are outside this check.`,
+  },
+  'selection-region': {
+    title: 'Selection tint covering a region',
+    principle: `Selection tint belongs on the selected row. A selected row taller than ${GEOMETRY_THRESHOLDS.selectionRegionRatio} times the median height of its sibling rows is reported, as is any other box with the same nontransparent background color taller than ${GEOMETRY_THRESHOLDS.selectionRegionRatio} times the selected row.`,
   },
 } as const;
 
@@ -1030,10 +1103,80 @@ function auditWeights(facts: GeometryFacts, capture: GeometryCapture): GeometryF
   return findings;
 }
 
+function auditRowRegions(facts: GeometryFacts, capture: GeometryCapture): GeometryFinding[] {
+  const { detailRowHeightRatio, detailRowButtons, selectionRegionRatio } = GEOMETRY_THRESHOLDS;
+  const findings: GeometryFinding[] = [];
+  for (const row of facts.detailRows ?? []) {
+    if (row.height <= row.peerMedian * detailRowHeightRatio) continue;
+    if (!row.hasHeading && row.buttons < detailRowButtons) continue;
+    findings.push({
+      rule: 'detail-in-table',
+      subject: row.name,
+      measured: `${round(row.height)}px tall, other body rows have a ${round(row.peerMedian)}px median, contains ${row.hasHeading ? 'a heading' : `${row.buttons} buttons`}`,
+      capture,
+    });
+  }
+  for (const row of facts.selectedRows ?? []) {
+    if (row.siblingMedian !== null && row.height > row.siblingMedian * selectionRegionRatio) {
+      findings.push({
+        rule: 'selection-region',
+        subject: row.name,
+        measured: `selected row is ${round(row.height)}px tall, sibling rows have a ${round(row.siblingMedian)}px median`,
+        capture,
+      });
+    }
+    for (const region of row.regions) {
+      if (region.height <= row.height * selectionRegionRatio) continue;
+      findings.push({
+        rule: 'selection-region',
+        subject: `${region.name} shares the tint of ${row.name}`,
+        measured: `${round(region.height)}px tall, selected row is ${round(row.height)}px tall, both backgrounds are ${row.background}`,
+        capture,
+      });
+    }
+  }
+  return findings;
+}
+
+function auditAlignment(facts: GeometryFacts, capture: GeometryCapture): GeometryFinding[] {
+  const findings: GeometryFinding[] = [];
+  for (const { shortest, tallest } of facts.controlRows ?? []) {
+    const difference = tallest.height - shortest.height;
+    if (difference <= GEOMETRY_THRESHOLDS.controlHeightTolerance) continue;
+    findings.push({
+      rule: 'control-height-mismatch',
+      subject: `${shortest.name} and ${tallest.name}`,
+      measured: `${shortest.name} (${round(shortest.height)}px) and ${tallest.name} (${round(tallest.height)}px) share a row, ${round(difference)}px apart in height`,
+      capture,
+    });
+  }
+  const tolerance = GEOMETRY_THRESHOLDS.rowTextLineTolerance;
+  for (const { first, second, centreDifference, bottomDifference } of facts.rowTextPairs ?? []) {
+    if (centreDifference <= tolerance || bottomDifference <= tolerance) continue;
+    findings.push({
+      rule: 'row-text-off-line',
+      subject: `${first} and ${second}`,
+      measured: `line centres differ by ${round(centreDifference)}px and line bottoms by ${round(bottomDifference)}px`,
+      capture,
+    });
+  }
+  for (const { name, stack, offset } of facts.centredActions ?? []) {
+    if (Math.abs(offset) <= GEOMETRY_THRESHOLDS.centreAxisTolerance) continue;
+    findings.push({
+      rule: 'off-axis-in-centred-stack',
+      subject: `${name} in ${stack}`,
+      measured: `${round(Math.abs(offset))}px ${offset < 0 ? 'left' : 'right'} of the content-box centre`,
+      capture,
+    });
+  }
+  return findings;
+}
+
 /** Holds one capture's measured facts to every rule. */
 export function auditCapture(facts: GeometryFacts, capture: GeometryCapture): GeometryFinding[] {
   return [
     ...auditControls(facts, capture),
+    ...auditAlignment(facts, capture),
     ...auditType(facts, capture),
     ...auditBorders(facts, capture),
     ...auditEdges(facts, capture),
@@ -1044,6 +1187,7 @@ export function auditCapture(facts: GeometryFacts, capture: GeometryCapture): Ge
     ...auditIdentifiers(facts, capture),
     ...auditCaptionGaps(facts, capture),
     ...auditChevrons(facts, capture),
+    ...auditRowRegions(facts, capture),
     ...auditChrome(facts, capture),
     ...auditTooltips(facts, capture),
     ...auditWeights(facts, capture),

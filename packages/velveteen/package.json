@@ -2,7 +2,11 @@
   "name": "@lostgradient/velveteen",
   "version": "0.0.0",
   "private": true,
+  "registrySmokeRuntime": "bun",
   "type": "module",
+  "bin": {
+    "velveteen": "./src/development/cli.ts"
+  },
   "exports": {
     "./compiler": "./src/compiler/index.ts",
     "./build": "./src/build/index.ts",
@@ -15,7 +19,8 @@
     "./remote/forms": "./src/remote/forms.ts",
     "./server": "./src/server/index.ts",
     "./types": "./src/types/index.ts",
-    "./create": "./src/create.ts"
+    "./create": "./src/create.ts",
+    "./development": "./src/development/develop.ts"
   },
   "scripts": {
     "types": "tsc -b tsconfig.source.json",
@@ -70,11 +75,15 @@
     "typescript": "catalog:"
   },
   "peerDependencies": {
-    "svelte": "catalog:"
+    "svelte": "catalog:",
+    "wrangler": "^4.169.1"
   },
   "peerDependenciesMeta": {
     "svelte": {
       "optional": false
+    },
+    "wrangler": {
+      "optional": true
     }
   },
   "devDependencies": {

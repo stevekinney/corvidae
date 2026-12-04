@@ -31,7 +31,7 @@ function card(overrides: Partial<ApprovalCardProps> = {}): ApprovalCardProps {
 
 function button(container: HTMLElement, name: string): HTMLButtonElement {
   const found = [...container.querySelectorAll('button')].find(
-    (candidate) => candidate.textContent?.trim() === name,
+    (candidate) => (candidate.getAttribute('aria-label') ?? candidate.textContent)?.trim() === name,
   );
   if (!found) throw new Error(`no ${name} button`);
   return found;

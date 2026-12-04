@@ -60,8 +60,7 @@ describe('ToolApprovalPart decision surface', () => {
       Array.from(card?.querySelectorAll('.cinder-approval-card__fact dt') ?? [], (term) =>
         term.textContent?.trim(),
       ),
-    ).toEqual(['Command']);
-    expect(card?.textContent).not.toContain('Tool');
+    ).toEqual(['Tool', 'Command']);
     expect(getByRole('button', { name: 'Approve' })).not.toBeNull();
   });
 
@@ -82,8 +81,7 @@ describe('ToolApprovalPart decision surface', () => {
       Array.from(card?.querySelectorAll('.cinder-approval-card__fact dt') ?? [], (term) =>
         term.textContent?.trim(),
       ),
-    ).toEqual(['Target', 'Amount', 'Command']);
-    expect(card?.textContent).not.toContain('Tool');
+    ).toEqual(['Tool', 'Target', 'Amount', 'Command']);
     expect(getByRole('button', { name: 'Why the agent wants to do this' })).not.toBeNull();
     expect(getByRole('button', { name: 'Refund $42.00' })).not.toBeNull();
   });
@@ -192,7 +190,9 @@ describe('ToolApprovalPart receipt', () => {
     ).toBe('Denied by you, 10:46 AM');
     expect(
       container.querySelector('.cinder-approval-card__decision-quote')?.textContent?.trim(),
-    ).toBe('Refund it through the original card instead');
+    ).toBe(
+      'Your note: Refund it through the original card instead Sent to the agent as the reason.',
+    );
     expect(
       container.querySelector('.cinder-approval-card__receipt-details')?.textContent ?? '',
     ).not.toContain('Refund it through the original card instead');

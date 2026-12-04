@@ -8,14 +8,14 @@ import { HttpClient } from '@lostgradient/weft';
 import { cleanup, render } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, jest, test } from 'bun:test';
 
-import RouteOutletHarness from '../../app/shell/route-outlet.test-harness.svelte';
-import { goalFixture } from '../../lib/bureau-fixtures.test-support.ts';
-import type { Goal } from '../../lib/bureau-goals.ts';
-import { installBureauStub, type BureauStub } from '../../lib/bureau-stub.test-support.ts';
-import { until } from '../../lib/fake-timers.test-support.ts';
-import { createLiveFeeds, type LiveFeeds } from '../../lib/live-source/live-feeds.test-support.ts';
-import { AUTHORIZATION_SCOPES } from '../../lib/scopes.svelte.ts';
-import { landAt } from '../chat/pages.test-support.ts';
+import RouteOutletHarness from '~/src/application/shell/route-outlet.test-harness.svelte';
+import { goalFixture } from '~/src/lib/bureau-fixtures.test-support.ts';
+import type { Goal } from '~/src/lib/bureau-goals.ts';
+import { installBureauStub, type BureauStub } from '~/src/lib/bureau-stub.test-support.ts';
+import { until } from '~/src/lib/fake-timers.test-support.ts';
+import { createLiveFeeds, type LiveFeeds } from '~/src/lib/live-source/live-feeds.test-support.ts';
+import { landAt } from '~/src/lib/route-component.test-support.ts';
+import { AUTHORIZATION_SCOPES } from '~/src/lib/scopes.svelte.ts';
 
 /** How often the page reads again while a goal runs and the feed is not live (`goal-list.svelte`). */
 const GOAL_POLL_MILLISECONDS = 1_500;

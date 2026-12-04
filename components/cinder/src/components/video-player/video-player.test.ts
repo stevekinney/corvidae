@@ -298,7 +298,9 @@ describe('VideoPlayer markers', () => {
     const rule = /\.cinder-video-player__playhead \{([^}]*)\}/u.exec(css)?.[1] ?? '';
     expect(rule).toContain('z-index: 1;');
     expect(rule).toContain('pointer-events: none;');
-    expect(rule).toContain('inset-inline-start: var(--_cinder-video-player-marker-position);');
+    expect(css).toMatch(
+      /\.cinder-video-player__playhead:where[^{}]*\{\s*left: var\(--_cinder-video-player-marker-position\);/,
+    );
     // Taller than the 20px badge.
     expect(rule).toContain('block-size: var(--cinder-space-7);');
     const marker = /\.cinder-video-player__marker \{([^}]*)\}/u.exec(css)?.[1] ?? '';

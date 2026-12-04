@@ -6,6 +6,49 @@ const entry = new URL('./workerd-fixture.ts', import.meta.url).pathname;
 const issuer = 'https://issuer.test';
 const callback = 'https://issuer.test/callback';
 
+test('runs the device authorization grant in workerd', async () => {
+  await withWorker({ entry }, async ({ dispatchFetch }) => {
+    const request = (path: string, init?: Parameters<typeof dispatchFetch>[1]) =>
+      dispatchFetch(`${issuer}${path}`, init);
+    const form = (path: string, fields: Record<string, string>) =>
+      request(path, {
+        method: 'POST',
+        headers: { 'content-type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams(fields),
+      });
+    const grant = 'urn:ietf:params:oauth:grant-type:device_code';
+    const registration = await request('/oauth/register', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        client_name: 'Shim',
+        grant_types: [grant, 'refresh_token'],
+        token_endpoint_auth_method: 'none',
+      }),
+    });
+    expect(registration.status).toBe(201);
+    const client = (await registration.json()) as { client_id: string };
+    const issued = await form('/oauth/device_authorization', { client_id: client.client_id });
+    expect(issued.status).toBe(200);
+    const code = (await issued.json()) as { device_code: string; user_code: string };
+    expect(code.user_code).toMatch(/^[BCDFGHJKLMNPQRSTVWXZ]{4}-[BCDFGHJKLMNPQRSTVWXZ]{4}$/);
+    const approval = await request(`/test/approve?user_code=${code.user_code}`);
+    expect(await approval.json()).toEqual({ result: 'approved' });
+    const token = await form('/oauth/token', {
+      grant_type: grant,
+      client_id: client.client_id,
+      device_code: code.device_code,
+    });
+    expect(token.status).toBe(200);
+    const credentials = (await token.json()) as { access_token: string; refresh_token: string };
+    expect(credentials.refresh_token).toBeString();
+    const protectedResponse = await request('/protected', {
+      headers: { authorization: `Bearer ${credentials.access_token}` },
+    });
+    expect(protectedResponse.status).toBe(200);
+  });
+});
+
 test('runs the hosted OAuth issuer in workerd with an injected DNS lookup', async () => {
   await withWorker({ entry }, async ({ dispatchFetch }) => {
     const request = (path: string, init?: Parameters<typeof dispatchFetch>[1]) =>

@@ -13,18 +13,18 @@
   import { EmptyState, ErrorState, Link, PageHeader, Skeleton, Table } from '@lostgradient/cinder';
   import { createQuery } from '@tanstack/svelte-query';
 
-  import { RETRY_LABEL } from '../../app/copy/views.ts';
-  import { WORKFLOW_COPY } from '../../app/copy/workflows.ts';
-  import { getClient } from '../../lib/client.ts';
-  import { faultErrorStateAdvice } from '../../lib/faults.ts';
-  import { queryKeys } from '../../lib/query.ts';
-  import { router } from '../../lib/router.svelte.ts';
+  import { RETRY_LABEL } from '~/src/application/copy/views.ts';
+  import { WORKFLOW_COPY } from '~/src/application/copy/workflows.ts';
+  import { getClient } from '~/src/lib/client.ts';
+  import { faultErrorStateAdvice } from '~/src/lib/faults.ts';
+  import { queryKeys } from '~/src/lib/query.ts';
+  import { router } from '~/src/lib/router.svelte.ts';
   import {
     CATALOG_STALE_TIME_MS,
     loadCatalog,
     loadInternalActivity,
-  } from '../../lib/workflow-catalog.ts';
-  import { workflowRunsPath } from '../../lib/workflow-type-paths.ts';
+  } from '~/src/lib/workflow-catalog.ts';
+  import { workflowRunsPath } from '~/src/lib/workflow-type-paths.ts';
   import { internalCells, internalWords, sortInternalRows } from './workflow-presentation.ts';
 
   const client = getClient();

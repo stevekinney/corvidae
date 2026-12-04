@@ -15,15 +15,15 @@
  */
 import type { StatusDotWordLabel } from '@lostgradient/cinder';
 
-import { GOALS_COPY } from '../../app/copy/goals.ts';
-import { goalHasEnded, type Goal } from '../../lib/bureau-goals.ts';
-import type { BureauReview } from '../../lib/bureau-reviews.ts';
-import type { TaskView } from '../../lib/bureau-tasks.ts';
-import { checkText } from '../../lib/check-text.ts';
-import { clockTime } from '../../lib/format/clock.ts';
-import { goalPath } from '../../lib/identifier-paths.ts';
-import { reasonClause } from '../../lib/reason-clause.ts';
-import { durationWords, waitedWords } from '../workflows/runs/run-rows.ts';
+import { GOALS_COPY } from '~/src/application/copy/goals.ts';
+import { goalHasEnded, type Goal } from '~/src/lib/bureau-goals.ts';
+import type { BureauReview } from '~/src/lib/bureau-reviews.ts';
+import type { TaskView } from '~/src/lib/bureau-tasks.ts';
+import { checkText } from '~/src/lib/check-text.ts';
+import { clockTime } from '~/src/lib/format/clock.ts';
+import { goalPath } from '~/src/lib/identifier-paths.ts';
+import { reasonClause } from '~/src/lib/reason-clause.ts';
+import { durationWords, waitedWords } from '~/src/routes/workflows/runs/run-rows.ts';
 import { goalListWord } from './goal-rows.ts';
 
 const copy = GOALS_COPY.detail;

@@ -7,6 +7,11 @@
 <script lang="ts">
   import { Button, DockedActionBar, Input } from '@lostgradient/cinder';
 
+  let { mountIdPrefix }: { mountIdPrefix?: string } = $props();
+  const uid = $props.id();
+  let contextId = $derived(`${mountIdPrefix ?? uid}-run-context`);
+  let longContextId = $derived(`${mountIdPrefix ?? uid}-run-context-long`);
+
   let message = $state('');
   let longMessage = $state('');
 </script>
@@ -20,7 +25,7 @@
     </p>
     <DockedActionBar label="Run actions">
       <Input
-        id="run-context"
+        id={contextId}
         label="Add context"
         labelVisible={false}
         placeholder="Add context the agent will see on its next step"
@@ -51,7 +56,7 @@
     </p>
     <DockedActionBar label="Run actions">
       <Input
-        id="run-context-long"
+        id={longContextId}
         label="Add context"
         labelVisible={false}
         placeholder="Add context the agent will see on its next step"

@@ -65,7 +65,7 @@
     Tooltip,
   } from '@lostgradient/cinder';
 
-  import type { ScopeGate } from '../../lib/scopes.svelte.ts';
+  import type { ScopeGate } from '~/src/lib/scopes.svelte.ts';
   import { humanizeKey, suggestOverallDecision, type SectionDecision } from './review-domain.ts';
 
   export interface ReviewDecisionSubmission {

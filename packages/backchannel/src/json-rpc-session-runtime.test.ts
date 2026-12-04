@@ -272,7 +272,7 @@ describe('json-rpc session runtime helpers', () => {
 
       expect(closeCalls).toEqual([{ code: 1011, reason: 'no jsonrpc session attached' }]);
       expect(errorSpy).toHaveBeenCalledWith(
-        '[weft] /jsonrpc WS frame received with no session attached — closing',
+        '/jsonrpc WS frame received with no session attached — closing',
       );
     } finally {
       errorSpy.mockRestore();
@@ -307,7 +307,7 @@ describe('json-rpc session runtime helpers', () => {
       await sleepForTesting(0);
 
       expect(closeCalls).toEqual([]);
-      expect(errorSpy).toHaveBeenCalledWith('[weft] /jsonrpc WS message error', expect.any(Error));
+      expect(errorSpy).toHaveBeenCalledWith('/jsonrpc WS message error', expect.any(Error));
     } finally {
       errorSpy.mockRestore();
     }
@@ -337,7 +337,7 @@ describe('json-rpc session runtime helpers', () => {
       expect(ws.data.jsonRpcSession).toBeUndefined();
       expect(activeSessions.size).toBe(0);
       expect(errorSpy).toHaveBeenCalledWith(
-        '[weft] generic JSON-RPC WS session construction failed',
+        'generic JSON-RPC WS session construction failed',
         expect.any(Error),
       );
     } finally {
@@ -362,7 +362,7 @@ describe('json-rpc session runtime helpers', () => {
       await sleepForTesting(0);
 
       expect(activeSessions.size).toBe(0);
-      expect(errorSpy).toHaveBeenCalledWith('[weft] /jsonrpc WS session close error', closeFailure);
+      expect(errorSpy).toHaveBeenCalledWith('/jsonrpc WS session close error', closeFailure);
     } finally {
       errorSpy.mockRestore();
     }

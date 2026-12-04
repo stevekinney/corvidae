@@ -21,7 +21,7 @@ export const SEVERITIES: readonly Severity[] = [
 export type OutcomeSetId = 'source-validity' | 'cinder-profile' | 'wcag' | 'advisory';
 
 /** `pass` met the threshold, `exempt` is a classified exception, `fail` carries a severity. */
-export type Outcome = 'pass' | 'exempt' | 'fail' | 'needs-review';
+type Outcome = 'pass' | 'exempt' | 'fail' | 'needs-review';
 
 export type SceneReference = { sceneId: string; state: string; background: string };
 

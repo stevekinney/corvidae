@@ -117,10 +117,10 @@ describe('ButtonGroup with an Input and a Button', () => {
       expect(css).toContain(surface);
     }
     expect(css).toMatch(
-      /:not\(:last-child\)\s+:is\(\.cinder-input, \.cinder-input-group\)\s*\{\s*border-start-end-radius: 0;\s*border-end-end-radius: 0;/,
+      /:not\(:last-child\)\s+:is\(\.cinder-input, \.cinder-input-group\):where[^{}]*\{\s*border-top-right-radius: 0;\s*border-bottom-right-radius: 0;/,
     );
     expect(css).toMatch(
-      /:not\(:first-child\)\s+:is\(\.cinder-input, \.cinder-input-group\)\s*\{\s*border-start-start-radius: 0;\s*border-end-start-radius: 0;/,
+      /:not\(:first-child\)\s+:is\(\.cinder-input, \.cinder-input-group\):where[^{}]*\{\s*border-top-left-radius: 0;\s*border-bottom-left-radius: 0;/,
     );
   });
 });

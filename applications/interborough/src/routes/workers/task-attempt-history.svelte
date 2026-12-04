@@ -9,7 +9,7 @@
   import { Badge, Button, DescriptionList, EmptyState, Timeline } from '@lostgradient/cinder';
   import type { TimelineEntry, TimelineTone } from '@lostgradient/cinder';
 
-  import { formatDuration, truncateId } from '../../lib/format/index.ts';
+  import { formatDuration, truncateId } from '~/src/lib/format/index.ts';
   import {
     ATTEMPT_HISTORY_PAGE_SIZE,
     buildAttemptHistory,

@@ -7,14 +7,13 @@
    * fields do not stretch across a wide window (S35).
    *
    * A saved agent's form owns identity and instructions only (rows 41s to 41w): Name (required),
-   * its identifier as one small monospaced line, Description, the Model as read-only text that
+   * its identifier as one small monospaced line with a Change action that stages a replacement until
+   * Save, Description, the Model as read-only text that
    * points to the Settings tab (`agent-editor-saved-model.svelte`), Instructions, the reference
    * documents the file reads (each with a remove button that takes effect with the next save),
    * and two read-only lines that point to the Access tab: the tools, and the guardrails with the
    * spend limit. The Access tab is where those are set (S31), each change there saving a version of
-   * its own. A demoted block at the foot holds the delete (row 41x). Its identifier cannot change
-   * here: the host has no operation that renames a saved agent, so the Change of row 41s, and the
-   * dialog it opens (rows 42z, 43a), wait for one.
+   * its own. A demoted block at the foot holds the delete (row 41x).
    *
    * A sticky bar at the foot holds what acts on the agent as a whole: the A2A switch, the save's
    * status ("Saving…" while it is in flight, rows 43j and 14w; "Not saved yet" on a new agent
@@ -29,8 +28,8 @@
    * A new agent's identifier is set from its name and shown once, small and monospaced, with a
    * Change that turns it into a field with a Reset back to the name's (rows 41e, 42x).
    *
-   * The form owns no requests. The page that renders it sends a save and a delete, and says whether
-   * one is in flight. The page does not render the form for a catalog with no model
+   * The form owns no requests. The page that renders it sends a save, rename or delete, and says
+   * whether one is in flight. The page does not render the form for a catalog with no model
    * (`agent-editor-no-provider.svelte`). The model is chosen in `agent-editor-model-field.svelte`,
    * and its default effort in `agent-editor-effort-field.svelte`.
    */
@@ -46,13 +45,16 @@
   } from '@lostgradient/cinder';
   import { MarkdownEditor } from '@lostgradient/editor';
   import { Check, X } from '@lucide/svelte';
+  import { createQuery } from '@tanstack/svelte-query';
   import { tick } from 'svelte';
 
-  import { AGENT_EDITOR_COPY } from '../../app/copy/agents.ts';
-  import { agentTabPath } from '../../lib/agent-paths.ts';
-  import { keyedByOccurrence } from '../../lib/list-keys.ts';
-  import { router } from '../../lib/router.svelte.ts';
-  import { referenceSizeText } from '../agents/agent-presentation.ts';
+  import { AGENT_EDITOR_COPY } from '~/src/application/copy/agents.ts';
+  import { agentTabPath } from '~/src/lib/agent-paths.ts';
+  import { listGuardrails } from '~/src/lib/bureau-guardrails.ts';
+  import { keyedByOccurrence } from '~/src/lib/list-keys.ts';
+  import { queryKeys } from '~/src/lib/query.ts';
+  import { router } from '~/src/lib/router.svelte.ts';
+  import { referenceSizeText } from '~/src/routes/agents/agent-presentation.ts';
   import { AGENT_EDITOR_FORM_ID } from './agent-editor-form-id.ts';
   import type { AgentEditorState } from './agent-editor-state.svelte.ts';
   import AgentEditorEffortField from './agent-editor-effort-field.svelte';
@@ -72,6 +74,10 @@
     onCancel: () => void;
     /** Asks to delete the agent. Only an agent that exists has the control. */
     onDelete: () => void;
+    /** Opens the confirmation that stages a saved identifier change. */
+    onChangeId: () => void;
+    /** The confirmed replacement ID that applies only when Save succeeds. */
+    pendingIdentifier?: string | undefined;
     /** The catalog is being read again after the model field's Try again (row 42v). */
     retryingModels?: boolean;
     /** Reads the catalog again, from the model field's Try again (row 42v). */
@@ -94,6 +100,8 @@
     onSave,
     onCancel,
     onDelete,
+    onChangeId,
+    pendingIdentifier,
     retryingModels = false,
     onRetryModels,
     savedRevision,
@@ -110,6 +118,15 @@
   const creating = $derived(editor.mode === 'create');
   const errors = $derived(editor.shownErrors);
   const accessPath = $derived(agentTabPath(editor.identifier, 'access'));
+  const installedGuardrails = createQuery(
+    () => ({
+      queryKey: queryKeys.guardrails.list(),
+      queryFn: ({ signal }) => listGuardrails({ signal }),
+      retry: false,
+      enabled: !creating,
+    }),
+    undefined,
+  );
   let referencesSection = $state<HTMLElement | undefined>(undefined);
   // The page owns accepted uploads and shows them as saved references. Keep only FileUpload's local
   // rejection alerts, so it never renders a second, permanently pending row beside the real one.
@@ -131,12 +148,34 @@
     return referenceSizeText(referenceSizes?.find((entry) => entry.path === path)?.size);
   }
 
+  /** The registry's readable name for a guardrail identifier. */
+  function guardrailName(identifier: string): string {
+    const name = identifier
+      .slice(identifier.indexOf(':') + 1)
+      .replaceAll(/[-_]+/g, ' ')
+      .trim();
+    return name === '' ? identifier : `${name.charAt(0).toUpperCase()}${name.slice(1)}`;
+  }
+
   /** The spend limit as the guardrails line words it, or `null` when the form sets none. */
   const spendLimit = $derived(
     editor.spendPerRun.trim() === ''
       ? null
       : copy.edit.guardrails.spendPerRun(editor.spendPerRun.trim()),
   );
+
+  /**
+   * The Access tab's registry is the source of the person-facing guardrail name. An old file can
+   * name a guardrail the current registry no longer offers, so retain that identifier verbatim.
+   */
+  const guardrailNames = $derived.by(() => {
+    const names = new Map<string, string>();
+    for (const guardrail of installedGuardrails.data ?? []) {
+      if (guardrail.family === 'memory' || names.has(guardrail.id)) continue;
+      names.set(guardrail.id, guardrailName(guardrail.id));
+    }
+    return editor.guardrailIds.map((id) => names.get(id) ?? id);
+  });
 
   function submit(event: SubmitEvent): void {
     event.preventDefault();
@@ -165,11 +204,21 @@
     />
 
     {#if !creating}
-      <!-- A saved agent's identifier, once, small and monospaced (row 41s); it cannot be changed here. -->
+      <!-- A saved agent's identifier is changed only by an explicit, staged rename. -->
       <p class="weft-agent-form__identifier" data-testid="agent-identifier">
         <span>{copy.edit.idLabel}</span>
         <code class="weft-agent-form__identifier-value">{editor.identifier}</code>
+        <Button type="button" variant="ghost-accent" size="sm" disabled={busy} onclick={onChangeId}
+          >{copy.edit.changeIdAction}</Button
+        >
       </p>
+      {#if pendingIdentifier !== undefined}
+        <p class="weft-agent-form__identifier" data-testid="agent-pending-identifier">
+          <span>{copy.edit.pendingIdLabel}</span>
+          <code class="weft-agent-form__identifier-value">{pendingIdentifier}</code>
+          <span>{copy.edit.pendingIdDescription}</span>
+        </p>
+      {/if}
     {:else if editor.identifierFollowsName}
       <p class="weft-agent-form__identifier" data-testid="agent-identifier">
         {#if editor.identifier !== ''}
@@ -351,7 +400,7 @@
         >{copy.edit.tools.changeTail}
       </p>
       <p class="weft-agent-form__note" data-testid="agent-guardrails-summary">
-        {copy.edit.guardrails.summary(editor.guardrailIds, spendLimit)}
+        {copy.edit.guardrails.summary(guardrailNames, spendLimit)}
         {copy.edit.guardrails.changeLead}<a href={router.href(accessPath)}
           >{copy.edit.guardrails.accessTab}</a
         >{copy.edit.guardrails.changeTail}
@@ -384,6 +433,8 @@
           {newCopy.saving}
         {:else if creating}
           {copy.try.notSavedYet}
+        {:else if pendingIdentifier !== undefined}
+          {copy.edit.pendingSave(pendingIdentifier, savedRevision)}
         {:else if savedRevision !== undefined}
           <Check aria-hidden="true" size={14} color="var(--cinder-status-success-text)" />
           {copy.edit.saved(savedRevision)}

@@ -11,9 +11,9 @@
    */
   import { StackedListItem, StatusDot } from '@lostgradient/cinder';
 
-  import { router } from '../../lib/router.svelte.ts';
-  import type { CatalogRow } from '../../lib/workflow-catalog.ts';
-  import { workflowTypePath } from '../../lib/workflow-type-paths.ts';
+  import { router } from '~/src/lib/router.svelte.ts';
+  import type { CatalogRow } from '~/src/lib/workflow-catalog.ts';
+  import { workflowTypePath } from '~/src/lib/workflow-type-paths.ts';
   import type { WorkflowListRow } from './workflow-presentation.ts';
 
   interface Props {

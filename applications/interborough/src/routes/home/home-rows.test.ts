@@ -6,9 +6,9 @@
  */
 import { describe, expect, test } from 'bun:test';
 
-import type { AttentionItem } from '../../lib/bureau-attention.ts';
-import { contextFixture, taskFixture } from '../../lib/bureau-fixtures.test-support.ts';
-import { chatStatusWord } from '../chat/session-groups.ts';
+import type { AttentionItem } from '~/src/lib/bureau-attention.ts';
+import { contextFixture, taskFixture } from '~/src/lib/bureau-fixtures.test-support.ts';
+import { chatStatusWord } from '~/src/routes/chat/session-groups.ts';
 import {
   attentionRows,
   checklistSteps,
@@ -364,7 +364,9 @@ describe('recent chats', () => {
 
   test('says a chat that waits by its latest message when no question is read for it', () => {
     const [row] = recentChatRows(SAMPLE_CHATS, new Map(), new Set(), HOME_NOW, ZONE);
-    expect(row?.latest).toBe('I found order 4471 ($42.00). I need your approval to refund it.');
+    expect(row?.latest).toBe(
+      'Order 4471 is $42.00, delivered Monday, and the carrier flagged it as damaged. It is inside the 30-day window, so I can refund the full amount to the original card.',
+    );
   });
 
   test('says a chat with no title or message by its fallbacks, and one with no readable time with none', () => {

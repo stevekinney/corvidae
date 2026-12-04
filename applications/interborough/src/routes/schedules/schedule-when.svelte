@@ -20,8 +20,8 @@
     type ScheduleValue,
   } from '@lostgradient/cinder';
 
-  import { SCHEDULE_COPY } from '../../app/copy/schedules.ts';
-  import { computeNextFires } from '../../lib/format/cron-preview.ts';
+  import { SCHEDULE_COPY } from '~/src/application/copy/schedules.ts';
+  import { computeNextFires } from '~/src/lib/format/cron-preview.ts';
   import { intervalAmount, shownCadenceIsInvalid } from './cadence.ts';
 
   interface Props {

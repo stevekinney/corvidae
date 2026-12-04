@@ -11,10 +11,10 @@
 import type { Page, Route } from '@playwright/test';
 
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
-import { SAMPLE_NOW, SAMPLE_TIME_ZONE } from '../../fixtures/sample-now.ts';
-import { readSampleWorldRecords } from '../../fixtures/sample-world-records.ts';
-import { COST_COPY } from '../../src/app/copy/cost.ts';
-import { GOALS_COPY } from '../../src/app/copy/goals.ts';
+import { SAMPLE_NOW, SAMPLE_TIME_ZONE } from '~/fixtures/sample-now.ts';
+import { readSampleWorldRecords } from '~/fixtures/sample-world-records.ts';
+import { COST_COPY } from '~/src/application/copy/cost.ts';
+import { GOALS_COPY } from '~/src/application/copy/goals.ts';
 import { assertedWidths } from './asserted-widths.ts';
 import { isBureauCall, rewriteBureauAnswer } from './bureau-answer-support.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
@@ -58,7 +58,7 @@ function longCheckGoal(goal: Json): Json {
 }
 
 /** Makes one real list goal active, long-checked, and partially priced for the phone row witness. */
-function phoneGoal(goal: Json): Json {
+function phoneGoal(goal: Json, knownCost: number): Json {
   const attempts = (goal['attempts'] as Json[] | undefined) ?? [];
   return {
     ...longCheckGoal(goal),
@@ -68,7 +68,7 @@ function phoneGoal(goal: Json): Json {
       ...attempt,
       usage: {
         ...(attempt['usage'] as Json | undefined),
-        costUsd: index === 0 ? PHONE_COST : null,
+        costUsd: index === 0 ? knownCost : null,
       },
     })),
   };
@@ -162,7 +162,9 @@ for (const width of PHONE_GOAL_WIDTHS) {
     await rewriteBureauAnswer(page, 'bureau.goals.list', (result) => ({
       ...result,
       goals: ((result['goals'] as Json[] | undefined) ?? []).map((goal) =>
-        String(goal['goalRunId']) === world.goals.summarizeRefunds ? phoneGoal(goal) : goal,
+        String(goal['goalRunId']) === world.goals.summarizeRefunds
+          ? phoneGoal(goal, PHONE_COST)
+          : goal,
       ),
     }));
     await page.clock.setFixedTime(SAMPLE_NOW);
@@ -205,6 +207,43 @@ for (const width of PHONE_GOAL_WIDTHS) {
     });
   });
 }
+
+test('/goals identifies a partial sub-cent subtotal in the goal row (COR-2888)', async ({
+  page,
+}) => {
+  const world = await readSampleWorldRecords(E2E_SHOWCASE_URL);
+  await rewriteBureauAnswer(page, 'bureau.goals.list', (result) => ({
+    ...result,
+    goals: ((result['goals'] as Json[] | undefined) ?? []).map((goal) =>
+      String(goal['goalRunId']) === world.goals.summarizeRefunds ? phoneGoal(goal, 0.001) : goal,
+    ),
+  }));
+  await page.clock.setFixedTime(SAMPLE_NOW);
+  await resizeAndSettle(page, { width: 375, height: 900 });
+  await page.goto('/goals');
+
+  const cost = page
+    .locator(`main [data-goal="${world.goals.summarizeRefunds}"]`)
+    .getByTestId('goal-cost');
+  await expect(cost).toBeVisible();
+  await expect(cost).toHaveText('Known costs total less than $0.01');
+  await captureForDesignReview(page, {
+    route: '/goals',
+    state: 'partial sub-cent goal cost',
+    source: SOURCE,
+  });
+
+  await resizeAndSettle(page, { width: 768, height: 900 });
+  await expect(cost).toHaveText('Known costs total less than $0.01');
+  await expect
+    .poll(() => cost.evaluate((element) => element.scrollWidth <= element.clientWidth))
+    .toBe(true);
+  await captureForDesignReview(page, {
+    route: '/goals',
+    state: 'partial sub-cent goal cost',
+    source: SOURCE,
+  });
+});
 
 for (const width of [768, 1280] as const) {
   test(`/goals keeps long desktop goal metadata on one line and ellipsizes its Check at ${String(width)} pixels (68z)`, async ({

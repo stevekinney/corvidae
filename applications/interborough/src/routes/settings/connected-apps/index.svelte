@@ -7,7 +7,7 @@
   import {
     CONNECTED_APPS_SETTINGS_COPY as copy,
     SETTINGS_SECTION_COPY,
-  } from '../../../app/copy/settings.ts';
+  } from '~/src/application/copy/settings.ts';
   import { readSettingsAccess, type SettingsAccess } from '../section-access.ts';
   import { settingsTransport } from '../section-transport.ts';
   import SettingsFrame from '../settings-frame.svelte';

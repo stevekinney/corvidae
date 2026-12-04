@@ -283,6 +283,22 @@
     "$.agents[].visibility",
     "$.nextOffset"
   ],
+  "output:bureau.agents.definitions.rename": ["$.from", "$.phase", "$.sourceHash", "$.to"],
+  "output:bureau.agents.definitions.renameimpact": [
+    "$.blocked",
+    "$.blocked[].code",
+    "$.blocked[].message",
+    "$.rewrites",
+    "$.rewrites.hooks",
+    "$.rewrites.hooks[].id",
+    "$.rewrites.hooks[].name",
+    "$.rewrites.schedules",
+    "$.rewrites.schedules[].id",
+    "$.rewrites.schedules[].name",
+    "$.rewrites.workflows",
+    "$.rewrites.workflows[].id",
+    "$.rewrites.workflows[].title"
+  ],
   "output:bureau.agents.definitions.revisions": [
     "$.revisions",
     "$.revisions[].definition",

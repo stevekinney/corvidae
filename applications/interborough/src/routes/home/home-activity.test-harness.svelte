@@ -7,11 +7,11 @@
    */
   import { untrack } from 'svelte';
 
-  import { provideFleetEventSource } from '../../app/engine-status.svelte.ts';
-  import { provideBureauEventSource } from '../../app/live-polling.svelte.ts';
-  import type { BureauEventSource } from '../../lib/live-source/bureau-event-source.svelte.ts';
-  import type { FleetEventSource } from '../../lib/live-source/fleet-event-source.svelte.ts';
-  import { router } from '../../lib/router.svelte.ts';
+  import { provideFleetEventSource } from '~/src/application/engine-status.svelte.ts';
+  import { provideBureauEventSource } from '~/src/application/live-polling.svelte.ts';
+  import type { BureauEventSource } from '~/src/lib/live-source/bureau-event-source.svelte.ts';
+  import type { FleetEventSource } from '~/src/lib/live-source/fleet-event-source.svelte.ts';
+  import { router } from '~/src/lib/router.svelte.ts';
   import HomeAgentActivity from './home-agent-activity.svelte';
   import HomeLayout from './home-layout.svelte';
   import HomeWorkflowActivity from './home-workflow-activity.svelte';

@@ -186,6 +186,8 @@ export type DataTableProps<Row extends DataTableRow = DataTableRow> = Omit<
   stackBelow?: string | false;
   /** Fit the table to its container and use flat rows when it stacks. Defaults to false. */
   fit?: boolean;
+  /** Shows the column label above each stacked card title. @default false */
+  labelStackedTitle?: boolean;
   /**
    * Draws the content of every body cell, in place of the plain value, for cells that hold more
    * than text: a checkbox, a select, a name with its identifier beneath. Render

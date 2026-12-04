@@ -12,9 +12,9 @@
  */
 import type { SelectOption } from '@lostgradient/cinder';
 
-import { EMBEDDER_COPY } from '../../app/copy/embedder.ts';
-import type { EmbeddingStatus } from '../../lib/bureau-embedding.ts';
-import type { PluginStanding } from '../../lib/host-plugins.ts';
+import { EMBEDDER_COPY } from '~/src/application/copy/embedder.ts';
+import type { EmbeddingStatus } from '~/src/lib/bureau-embedding.ts';
+import type { PluginStanding } from '~/src/lib/host-plugins.ts';
 
 /** The registry id of the built-in embedder, which needs no plugin. */
 export const BUILT_IN_EMBEDDER = 'hashing';

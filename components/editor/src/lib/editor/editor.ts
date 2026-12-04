@@ -227,7 +227,7 @@ export async function createEditor(
 
   const [
     { Editor, rootCtx, defaultValueCtx, editorViewCtx, editorViewOptionsCtx, parserCtx },
-    { commonmark, listItemKeymap },
+    { commonmark, headingIdGenerator, listItemKeymap },
     { gfm, tableKeymap },
     { history },
     { listener, listenerCtx },
@@ -303,6 +303,17 @@ export async function createEditor(
     onmarkdownupdated,
     onselectionchange,
   );
+  // Milkdown handles repeated headings within a document. Keep its slugs in this
+  // editor's namespace and reserve its "-#" duplicate suffix.
+  const headingPrefix = `editor-heading-${crypto.getRandomValues(new Uint32Array(4)).join('-')}`;
+  builder.config((ctx) => {
+    ctx.update(headingIdGenerator.key, (slugOf) => (heading) => {
+      const slug = slugOf(heading);
+      return slug === ''
+        ? ''
+        : `${headingPrefix}-${slug.replaceAll('%', '%25').replaceAll('#', '%23')}`;
+    });
+  });
   let installedPlaceholders: PlaceholderEditorConfiguration | undefined = placeholders;
   const editor = await addOptionalPlugins(
     builder,

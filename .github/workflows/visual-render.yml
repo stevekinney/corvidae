@@ -80,7 +80,7 @@ jobs:
           RENDER_REPEAT: ${{ inputs.verify_determinism || inputs.publish_repeat }}
           RENDER_COMPONENTS: ${{ inputs.components }}
           FORCE_NATIVE_BUILD: ${{ inputs.force_native_build }}
-          SCHEDULED_MAIN: ${{ github.event_name == 'schedule' && github.ref == 'refs/heads/main' && github.workflow_ref == format('{0}/.github/workflows/main.yml@{1}', github.repository, github.ref) }}
+          NIGHTLY_MAIN: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main' && github.workflow_ref == format('{0}/.github/workflows/main.yml@{1}', github.repository, github.ref) }}
           CALLER_SHA: ${{ github.sha }}
         run: |
           if [[ ! "$ARTIFACT_SUFFIX" =~ ^[a-zA-Z0-9_.-]*$ ]]; then
@@ -88,10 +88,10 @@ jobs:
             exit 1
           fi
           sha="$(git rev-parse --verify HEAD)"
-          if [[ "$SCHEDULED_MAIN" == true && "$sha" == "$CALLER_SHA" && ( -z "$RENDER_COMPONENTS" || "$RENDER_COMPONENTS" == all ) ]]; then
+          if [[ "$NIGHTLY_MAIN" == true && "$sha" == "$CALLER_SHA" && ( -z "$RENDER_COMPONENTS" || "$RENDER_COMPONENTS" == all ) ]]; then
             RENDER_COMPONENTS=all
           elif [[ ! "$RENDER_COMPONENTS" =~ ^[a-z0-9]+(-[a-z0-9]+)*(,[a-z0-9]+(-[a-z0-9]+)*)*$ || ",$RENDER_COMPONENTS," == *,all,* ]]; then
-            echo "components must name one or more fixture component slugs. Full coverage requires scheduled Main at its exact SHA." >&2
+            echo "components must name one or more fixture component slugs. Full coverage requires a Main nightly at its exact SHA." >&2
             exit 1
           fi
           passes='["a"]'
@@ -137,7 +137,7 @@ jobs:
       - env:
           RENDER_COMPONENTS: ${{ needs.plan.outputs.components }}
           BASELINE_FORCE_NATIVE_BUILD: ${{ needs.plan.outputs.force_native_build == 'true' && '1' || '' }}
-        run: bun scripts/browser-fixtures/scripts/render-fixtures-ci.ts render --shard=${{ matrix.shard }}/6 --out "$RUNNER_TEMP/visual-render-shard" --source-directory render-source --components "$RENDER_COMPONENTS"
+        run: bun testing/browser-fixtures/scripts/render-fixtures-ci.ts render --shard=${{ matrix.shard }}/6 --out "$RUNNER_TEMP/visual-render-shard" --source-directory render-source --components "$RENDER_COMPONENTS"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ always() }}
         with:
@@ -169,7 +169,7 @@ jobs:
         env:
           RENDER_SHA: ${{ needs.plan.outputs.sha }}
           RENDER_COMPONENTS: ${{ needs.plan.outputs.components }}
-        run: bun scripts/browser-fixtures/scripts/render-fixtures-ci.ts merge --in "$RUNNER_TEMP/visual-render-shards-a" --out "$RUNNER_TEMP/visual-render-a" --sha "$RENDER_SHA" --shard-total 6 --components "$RENDER_COMPONENTS"
+        run: bun testing/browser-fixtures/scripts/render-fixtures-ci.ts merge --in "$RUNNER_TEMP/visual-render-shards-a" --out "$RUNNER_TEMP/visual-render-a" --sha "$RENDER_SHA" --shard-total 6 --components "$RENDER_COMPONENTS"
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         if: needs.plan.outputs.render_repeat == 'true'
         with:
@@ -180,19 +180,19 @@ jobs:
         env:
           RENDER_SHA: ${{ needs.plan.outputs.sha }}
           RENDER_COMPONENTS: ${{ needs.plan.outputs.components }}
-        run: bun scripts/browser-fixtures/scripts/render-fixtures-ci.ts merge --in "$RUNNER_TEMP/visual-render-shards-b" --out "$RUNNER_TEMP/visual-render-b" --sha "$RENDER_SHA" --shard-total 6 --components "$RENDER_COMPONENTS"
+        run: bun testing/browser-fixtures/scripts/render-fixtures-ci.ts merge --in "$RUNNER_TEMP/visual-render-shards-b" --out "$RUNNER_TEMP/visual-render-b" --sha "$RENDER_SHA" --shard-total 6 --components "$RENDER_COMPONENTS"
       - name: Verify pass a
         env:
           RENDER_SHA: ${{ needs.plan.outputs.sha }}
-        run: bun scripts/browser-fixtures/scripts/render-fixtures-ci.ts verify-run --in "$RUNNER_TEMP/visual-render-a" --sha "$RENDER_SHA"
+        run: bun testing/browser-fixtures/scripts/render-fixtures-ci.ts verify-run --in "$RUNNER_TEMP/visual-render-a" --sha "$RENDER_SHA"
       - name: Verify pass b
         if: needs.plan.outputs.render_repeat == 'true'
         env:
           RENDER_SHA: ${{ needs.plan.outputs.sha }}
-        run: bun scripts/browser-fixtures/scripts/render-fixtures-ci.ts verify-run --in "$RUNNER_TEMP/visual-render-b" --sha "$RENDER_SHA"
+        run: bun testing/browser-fixtures/scripts/render-fixtures-ci.ts verify-run --in "$RUNNER_TEMP/visual-render-b" --sha "$RENDER_SHA"
       - name: Compare passes
         if: ${{ inputs.verify_determinism }}
-        run: bun scripts/browser-fixtures/scripts/render-fixtures-ci.ts compare-passes --a "$RUNNER_TEMP/visual-render-a" --b "$RUNNER_TEMP/visual-render-b"
+        run: bun testing/browser-fixtures/scripts/render-fixtures-ci.ts compare-passes --a "$RUNNER_TEMP/visual-render-a" --b "$RUNNER_TEMP/visual-render-b"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ inputs.publish }}
         with:

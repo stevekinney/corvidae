@@ -197,6 +197,10 @@ import {
   type BureauAgentDefinitionsOperationHost,
   bureauAgentDefinitionsOperations,
 } from './management/agent-definitions-operations.ts';
+import {
+  type BureauAgentRenameImpactOperationHost,
+  agentRenameImpactOperation,
+} from './management/agent-rename-impact-operation.ts';
 import { bureauAgentOverridesOperations } from './management/agent-overrides-operations.ts';
 import { bureauAgentDisableOperations } from './management/agent-disable-operations.ts';
 import {
@@ -442,6 +446,7 @@ export type BureauHandlerSource = Pick<
   readonly agents: {
     has(name: string): boolean;
     find(name: string): AgentDescription | undefined;
+    readonly supportsSavedAgentRename?: boolean | undefined;
   } & Pick<
     BureauAgents<AgentDefinitions>,
     | 'list'
@@ -454,6 +459,7 @@ export type BureauHandlerSource = Pick<
     | 'create'
     | 'update'
     | 'addReference'
+    | 'rename'
     | 'delete'
     | 'duplicate'
     | 'try'
@@ -502,6 +508,7 @@ export type BureauHandlerHost = {
   BureauAgentModelsOperationHost &
   BureauAgentReferencesOperationHost &
   BureauAgentDefinitionsOperationHost &
+  BureauAgentRenameImpactOperationHost &
   BureauWorkflowsOperationHost &
   BureauWorkerDeploymentsOperationHost &
   BureauHooksOperationHost &
@@ -918,6 +925,7 @@ export const BUREAU_HANDLER_OPERATIONS = [
   agentsListOperation,
   agentsModelsOperation,
   agentsReferencesOperation,
+  agentRenameImpactOperation,
   tasksListOperation,
   tasksGetOperation,
   tasksInspectOperation,
@@ -1525,6 +1533,7 @@ export function buildBureauHandlerHost(
     },
     agentReferences: {
       has: (agentName) => bureau.agents.list().some((agent) => agent.id === agentName),
+      supportsSavedAgentRename: bureau.agents.supportsSavedAgentRename === true,
       find: (agentName) =>
         findAgentReferences(agentName, {
           schedules: () => scheduleReferencesOf(bureau),

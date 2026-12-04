@@ -68,7 +68,7 @@ const workspaceRoots = [
   ...workspaceParentDirectories.flatMap((parent) =>
     workspaceChildDirectoryNames(root, parent).map((name) => join(parent, name)),
   ),
-  'scripts/browser-fixtures',
+  'testing/browser-fixtures',
 ];
 
 function documents(): string[] {

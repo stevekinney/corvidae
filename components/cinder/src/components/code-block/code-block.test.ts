@@ -418,9 +418,50 @@ describe('CodeBlock — static structure', () => {
     expect(css).toMatch(
       /\.cinder-code-block--floating-meta:not\(\.cinder-code-block--wrap\):has\(> \.cinder-code-block__meta\) \.cinder-code-block__viewport\s*\{[^}]*scroll-padding-inline-end:\s*var\(--_cinder-code-block-float-reserve\);[^}]*margin-inline-end:\s*var\(--_cinder-code-block-float-reserve\);/,
     );
-    expect(css).toMatch(
-      /\.cinder-code-block--floating-meta \.cinder-code-block__viewport\.cinder-_scroll-fade-inline-end\[data-cinder-overflows-inline-end\]::after\s*\{[^}]*inset-inline-end:\s*var\(--_cinder-code-block-float-reserve\);/,
+    // The viewport's shared fade pseudo-element has no height in block flow, so the block draws its
+    // own end cue over the viewport's end edge, stopped before the reserved rail once (X1, COR-2728).
+    expect(css).not.toMatch(
+      /cinder-_scroll-fade-inline-end\[data-cinder-overflows-inline-end\]:where[^{}]*::after\s*\{[^}]*(?:right|left):\s*var\(--_cinder-code-block-float-reserve\)/,
     );
+    // So the viewport fades its own end edge (a mask, over the block's same surface) while code
+    // lies past it, in either direction, and stops at the scrollport edge the rail margin sets.
+    expect(css).toMatch(
+      /\.cinder-code-block__viewport\[data-cinder-overflows-inline-end\] \{ mask-image: linear-gradient\( to right, black calc\(100% - var\(--cinder-space-6\)\), transparent 100% \); \}/,
+    );
+    expect(css).toMatch(
+      /\.cinder-code-block__viewport\[data-cinder-overflows-inline-end\]:is\([^{}]*\)[^{}]*\{ mask-image: linear-gradient\( to left,/,
+    );
+  });
+
+  test('a focused overflowing viewport shows its whole ring: the end cue gives way to focus, in either direction (X1, COR-2728)', async () => {
+    const source = await Bun.file(new URL('./code-block.css', import.meta.url)).text();
+    const rules = [...source.replace(/\/\*[\s\S]*?\*\//gu, '').matchAll(/([^{}]+)\{([^{}]*)\}/gu)]
+      .map(([, selector, body]) => ({
+        selector: (selector ?? '').replace(/\s+/gu, ' ').trim(),
+        body: body ?? '',
+      }))
+      .filter((rule) => rule.selector.includes('data-cinder-overflows-inline-end'));
+    const masked = rules.filter((rule) => rule.body.includes('mask-image: linear-gradient'));
+    expect(masked).toHaveLength(2); // left to right, and its right-to-left twin
+    const focused = rules.filter((rule) => rule.body.includes('mask-image: none'));
+    // One rule names both the plain and the right-to-left selector with the focus state, so the
+    // ring (an inset shadow, an outline in forced colours) is never masked with the code.
+    const focusSelectors = focused.flatMap((rule) =>
+      rule.selector.split(/,(?![^(]*\))/u).map((part) => part.trim()),
+    );
+    expect(focusSelectors).toHaveLength(2);
+    for (const selector of focusSelectors) expect(selector).toEndWith(':focus-visible');
+    expect(focusSelectors.some((selector) => selector.includes("[dir='rtl']"))).toBe(true);
+    // The ring's own rules are not touched: the plain one draws the inset shadow.
+    expect(source).toMatch(
+      /\.cinder-code-block__viewport:focus-visible \{[^}]*box-shadow: inset 0 0 0 var\(--cinder-ring-width\) var\(--cinder-ring-color\);/,
+    );
+  });
+
+  test('the scroll viewport takes the shell corners it paints over (X1, COR-2728)', async () => {
+    const source = await Bun.file(new URL('./code-block.css', import.meta.url)).text();
+    const css = source.replace(/\s+/g, ' ');
+    expect(css).toMatch(/\.cinder-code-block__viewport \{[^}]*border-radius: inherit;/);
   });
 
   // Design correction round 3: the copy rail sits beside the first line only. A wrapping block

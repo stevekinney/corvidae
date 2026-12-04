@@ -15,7 +15,7 @@ export type AvoidWhenEntry = {
 };
 
 /** One keyboard interaction: a key (or chord) and what it does. */
-export type KeyboardShortcut = {
+type KeyboardShortcut = {
   keys: string;
   action: string;
 };
@@ -63,7 +63,7 @@ export type DocumentationReadme = {
   hadUnsafeContent: boolean;
 };
 
-export type ComponentDocumentationRawArtifacts = {
+type ComponentDocumentationRawArtifacts = {
   manifestEntry: JsonValue;
   schema: JsonValue;
   variables: JsonValue;

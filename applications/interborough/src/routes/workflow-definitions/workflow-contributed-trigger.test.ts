@@ -8,15 +8,15 @@ import { cleanup, fireEvent, render, waitFor } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { Window } from 'happy-dom';
 
-import { WORKFLOW_COPY } from '../../app/copy/workflows.ts';
-import { router } from '../../lib/router.svelte.ts';
-import { AUTHORIZATION_SCOPES } from '../../lib/scopes.svelte.ts';
+import { WORKFLOW_COPY } from '~/src/application/copy/workflows.ts';
+import { router } from '~/src/lib/router.svelte.ts';
+import { AUTHORIZATION_SCOPES } from '~/src/lib/scopes.svelte.ts';
 import {
   emptyWorld,
   installWorkflowWorld,
   readyFile,
   type WorkflowStub,
-} from '../../lib/workflow-world.test-support.ts';
+} from '~/src/lib/workflow-world.test-support.ts';
 import Harness from './area-harness.test-harness.svelte';
 
 let stub: WorkflowStub | undefined;

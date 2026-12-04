@@ -47,14 +47,17 @@ describe('prompt-cache economics (deterministic bench, no live API calls)', () =
     const client = createMockAnthropicClient([
       {
         content: [{ type: 'text', text: 'ok 1' }],
+        stop_reason: 'end_turn',
         usage: { input_tokens: 5, output_tokens: 5, cache_creation_input_tokens: 2000 },
       },
       {
         content: [{ type: 'text', text: 'ok 2' }],
+        stop_reason: 'end_turn',
         usage: { input_tokens: 5, output_tokens: 5, cache_read_input_tokens: 2000 },
       },
       {
         content: [{ type: 'text', text: 'ok 3' }],
+        stop_reason: 'end_turn',
         usage: { input_tokens: 5, output_tokens: 5, cache_read_input_tokens: 2000 },
       },
     ]);

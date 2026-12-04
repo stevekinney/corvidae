@@ -7,8 +7,8 @@
 import type { Page } from '@playwright/test';
 
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
-import { CHAT_COPY } from '../../src/app/copy/chat.ts';
-import { VIEW_COPY } from '../../src/app/copy/view-pages.ts';
+import { CHAT_COPY } from '~/src/application/copy/chat.ts';
+import { VIEW_COPY } from '~/src/application/copy/view-pages.ts';
 import {
   approveThroughMount,
   conversation,

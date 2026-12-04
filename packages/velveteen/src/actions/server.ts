@@ -1,8 +1,8 @@
+import type { ActionData, ActionResult } from "../data/contract.ts";
 import { error } from "../data/errors.ts";
 import type { RequestEvent } from "../server/types.ts";
 
 const failureBrand = Symbol.for("velveteen.action.failure");
-export type ActionData = Record<string, unknown> | undefined;
 type Action = (
   event: RequestEvent,
 ) =>
@@ -15,13 +15,6 @@ export type ActionFailure<Data extends ActionData = ActionData> = {
   data: Data;
   [failureBrand]: true;
 };
-type ActionSuccess = {
-  type: "success";
-  status: number;
-  data: ActionData;
-};
-export type ActionResult =
-  Omit<ActionFailure, typeof failureBrand> | ActionSuccess;
 type BrandedFailure<Data extends ActionData> = ActionFailure<Data> & {
   [failureBrand]: true;
 };

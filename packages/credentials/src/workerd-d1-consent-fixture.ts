@@ -1,5 +1,6 @@
 import { hostedOAuth, OAuthStore } from '@lostgradient/mcp/oauth';
 import { D1Storage, migrate, type D1Database } from '@lostgradient/storage-d1';
+import { createApiKeys } from './api-keys.ts';
 import { createBrowserSignIn, github } from './browser-sign-in.ts';
 
 type Environment = { DB: D1Database };
@@ -45,6 +46,27 @@ export default {
         total++;
       }
       return Response.json({ total });
+    }
+    if (url.pathname === '/keys/last-use') {
+      // Recording last use swallows its own failures, so only a real read-back proves D1 took it.
+      const authority = { workspaceId, subject: 'person', scopes: ['read'] };
+      const apiKeys = createApiKeys({
+        storage,
+        resolveAuthority: async () => authority,
+        authorizeManagement: async () => true,
+        now: () => 1_000,
+      });
+      const issued = await apiKeys.issue('manager', { ...authority, label: 'D1 proof' });
+      const [before] = await apiKeys.list('manager', authority);
+      const verified = (await apiKeys.verify(issued.secret)) !== null;
+      const [after] = await apiKeys.list('manager', authority);
+      await apiKeys.revoke('manager', { ...authority, id: issued.id });
+      return Response.json({
+        before: before?.lastUsedAt ?? null,
+        verified,
+        after: after?.lastUsedAt ?? null,
+        afterRevoke: await apiKeys.verify(issued.secret),
+      });
     }
     if (url.pathname.startsWith('/auth/')) return browser.fetch(request);
     return issuer.handle(request);

@@ -12,7 +12,7 @@
    * and a link to its editor, so a broken file is never silently missing.
    *
    * The page keeps its header in every state, so it draws its own (`ownsStatesOnPatterns` in
-   * `app/views.ts`): a read in progress shows placeholders after 300 ms and, once it is slow, a
+   * `application/views.ts`): a read in progress shows placeholders after 300 ms and, once it is slow, a
    * Cancel that stops it and shows the failed state; nothing at all is the first-use state; only
    * held-back agents is a state whose first action is Enable and restart; a search or segment that
    * matches nothing is a Clear filters state. A server that does not answer is the shell's banner,
@@ -40,26 +40,26 @@
   import { Bot, Plug, Plus } from '@lucide/svelte';
   import { createQuery, useQueryClient } from '@tanstack/svelte-query';
 
-  import { getConnection } from '../../app/connection.svelte.ts';
-  import FileLocationDetail from '../../app/file-location-detail.svelte';
-  import ListPageEmpty from '../../app/list-page-empty.svelte';
-  import { AGENT_EDITOR_COPY, AGENTS_COPY } from '../../app/copy/agents.ts';
-  import { CHAT_COPY } from '../../app/copy/chat.ts';
-  import { CONNECTION_COPY, RETRY_LABEL, STALE_DATA_LABEL } from '../../app/copy/views.ts';
-  import { VIEW_COPY } from '../../app/copy/view-pages.ts';
-  import { agentLabel } from '../../lib/agent-label.ts';
-  import { faultErrorStateAdvice } from '../../lib/faults.ts';
-  import { listAgentDefinitions } from '../../lib/agent-definitions.ts';
-  import { agentEditPath } from '../../lib/agent-paths.ts';
-  import { agentsListQuery } from '../../lib/agent-queries.ts';
-  import { listAllContexts } from '../../lib/bureau-client.ts';
-  import { agentRelativePath, getHostPaths } from '../../lib/host-paths.ts';
-  import { getPlugins } from '../../lib/host-plugins.ts';
-  import { keyedByOccurrence } from '../../lib/list-keys.ts';
-  import { phoneViewport } from '../../lib/phone-viewport.svelte.ts';
-  import { queryKeys } from '../../lib/query.ts';
-  import { router } from '../../lib/router.svelte.ts';
-  import { useHostProviders } from '../home/home-queries.svelte.ts';
+  import { getConnection } from '~/src/application/connection.svelte.ts';
+  import FileLocationDetail from '~/src/application/file-location-detail.svelte';
+  import ListPageEmpty from '~/src/application/list-page-empty.svelte';
+  import { AGENT_EDITOR_COPY, AGENTS_COPY } from '~/src/application/copy/agents.ts';
+  import { CHAT_COPY } from '~/src/application/copy/chat.ts';
+  import { CONNECTION_COPY, RETRY_LABEL, STALE_DATA_LABEL } from '~/src/application/copy/views.ts';
+  import { VIEW_COPY } from '~/src/application/copy/view-pages.ts';
+  import { agentLabel } from '~/src/lib/agent-label.ts';
+  import { faultErrorStateAdvice } from '~/src/lib/faults.ts';
+  import { listAgentDefinitions } from '~/src/lib/agent-definitions.ts';
+  import { agentEditPath } from '~/src/lib/agent-paths.ts';
+  import { agentsListQuery } from '~/src/lib/agent-queries.ts';
+  import { listAllContexts } from '~/src/lib/bureau-client.ts';
+  import { agentRelativePath, getHostPaths } from '~/src/lib/host-paths.ts';
+  import { getPlugins } from '~/src/lib/host-plugins.ts';
+  import { keyedByOccurrence } from '~/src/lib/list-keys.ts';
+  import { phoneViewport } from '~/src/lib/phone-viewport.svelte.ts';
+  import { queryKeys } from '~/src/lib/query.ts';
+  import { router } from '~/src/lib/router.svelte.ts';
+  import { useHostProviders } from '~/src/routes/home/home-queries.svelte.ts';
   import AgentListEnable from './agent-list-enable.svelte';
   import AgentListLoading from './agent-list-loading.svelte';
   import {

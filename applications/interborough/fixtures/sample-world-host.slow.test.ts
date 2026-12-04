@@ -15,9 +15,9 @@ import { join } from 'node:path';
 
 import { waitUntil } from '@lostgradient/testing/wait-until';
 
-import { startHost, type Host } from '../src/host/host.ts';
-import { createOffsetRuntime, type OffsetRuntime } from '../src/host/offset-runtime.ts';
-import { showcaseBuiltInAgents } from '../src/host/showcase-agents.ts';
+import { startHost, type Host } from '~/src/host/host.ts';
+import { createOffsetRuntime, type OffsetRuntime } from '~/src/host/offset-runtime.ts';
+import { showcaseBuiltInAgents } from '~/src/host/showcase-agents.ts';
 import { engineRuns, fireScheduleAt } from './sample-world-host.ts';
 
 /** 7:59 AM CDT on Oct 23, 2026, a minute before the schedule below comes due. */

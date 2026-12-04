@@ -276,8 +276,6 @@ test('separate live issuers enforce grant and current authority across restart',
   await using secondStorage = new PostgresStorage(configuration);
   let allowed = true;
   let delegableScopes = ['read'];
-  let authorityCalls = 0;
-  let pauseAt = 0;
   let reached!: () => void;
   let release!: () => void;
   const reachedPause = new Promise<void>((resolve) => {
@@ -286,7 +284,7 @@ test('separate live issuers enforce grant and current authority across restart',
   const resume = new Promise<void>((resolve) => {
     release = resolve;
   });
-  const makeIssuer = (storage: PostgresStorage) =>
+  const makeIssuer = (storage: PostgresStorage, onAuthority = async () => {}) =>
     hostedOAuth({
       issuer: 'https://issuer.test',
       resource: 'https://issuer.test/mcp',
@@ -298,11 +296,7 @@ test('separate live issuers enforce grant and current authority across restart',
         session: async () => ({ subject: 'subject', tenant: 'tenant', binding: 'session' }),
         signIn: async () => new Response(null, { status: 401 }),
         principalForGrant: async () => {
-          authorityCalls++;
-          if (authorityCalls === pauseAt) {
-            reached();
-            await resume;
-          }
+          await onAuthority();
           return allowed ? { delegableScopes } : null;
         },
       },
@@ -495,8 +489,30 @@ test('separate live issuers enforce grant and current authority across restart',
   const streamReader = streamResponse.body!.getReader();
   const firstEvent = await streamReader.read();
   expect(new TextDecoder().decode(firstEvent.value)).toBe('first');
-  pauseAt = authorityCalls + 2;
-  const racingAccess = protectedRequest();
+  // The open stream revalidates in the background, so the racing request gets an issuer of its own:
+  // only its authority checks are counted, and the revocation lands inside its second one.
+  let racingChecks = 0;
+  const racer = makeIssuer(peerStorage, async () => {
+    if (++racingChecks !== 2) return;
+    reached();
+    await resume;
+  });
+  const racingAccess = createProtectedHttpHandler({
+    origin: 'https://issuer.test',
+    resourcePath: '/mcp',
+    issuer: 'https://issuer.test',
+    scopes: ['read'],
+    verifyAccessToken: racer.verifyAccessToken,
+    resolvePrincipal: async () => ({ delegableScopes: ['read'] }),
+    dispatch: async () => {
+      dispatches++;
+      return new Response('ok');
+    },
+  })(
+    new Request('https://issuer.test/mcp', {
+      headers: { authorization: `Bearer ${rotated.access_token}` },
+    }),
+  );
   await reachedPause;
   expect(
     await restarted.revokeConnectedApp(

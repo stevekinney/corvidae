@@ -29,7 +29,7 @@ import {
   designReviewCaptureDirectory,
   designReviewColorScheme,
   viewportWitnessesJson,
-} from '../../scripts/environment-configuration.ts';
+} from '~/scripts/environment-configuration.ts';
 import {
   E2E_FIRST_RUN_PORT,
   E2E_PLUGIN_PAGES_PORT,
@@ -133,7 +133,7 @@ const MAXIMUM_FULL_HEIGHT = 8000;
 
 /** What a capture shows: the route, the state its frame is in, and the tab that is open, if any. */
 export interface DesignReviewCapture {
-  /** The route pattern from `src/app/routes.ts`, or a variant name such as `/runs (start picker)`. */
+  /** The route pattern from `src/application/routes.ts`, or a variant name such as `/runs (start picker)`. */
   readonly route: string;
   /** The frame's state: `ready`, `loading`, `empty`, `error`, `forbidden`, or a named case. */
   readonly state: string;
@@ -143,6 +143,12 @@ export interface DesignReviewCapture {
   readonly source: string;
   /** Condition to re-prove after every helper viewport/remount change and immediately before pixels. */
   readonly ready?: ((page: Page) => Promise<void>) | undefined;
+  /**
+   * Set when the specification holds a request unanswered on purpose, so Cinder skeletons stay on
+   * screen for as long as the page is open and the capture must not wait them out. A state whose
+   * name says loading, pending or busy needs no flag; one named for what the page waits on does.
+   */
+  readonly holdsPlaceholders?: boolean | undefined;
 }
 
 /** One line of `manifest.jsonl`. */
@@ -310,6 +316,89 @@ export async function waitForMarkdownPaint(page: Page): Promise<void> {
   await nextFrame(page);
 }
 
+/**
+ * Whether a case that sets its own theme (`localStorage` `weft-ui-theme`, `emulateMedia`) owns its
+ * design-review screens in this capture pass. A both-scheme comparison runs every specification
+ * once per scheme, so a loop over `['light', 'dark']` would publish each explicitly themed screen
+ * in both passes and the merge would find two producers for one file (COR-2943). The case whose
+ * theme is the pass's scheme captures; the other still runs its behavioral checks. Name the state
+ * without the theme: the file name already carries the scheme the page draws.
+ */
+export function ownsCapturePass(theme: 'light' | 'dark'): boolean {
+  return theme === (designReviewColorScheme() ?? 'light');
+}
+
+/** A state that names itself a loading one holds its placeholders on purpose, so a capture of it never waits them out. */
+const LOADING_STATE = /load|skelet|pending|busy/i;
+
+/** How many frames in a row the page must lay out identically before it counts as settled. */
+const SETTLED_FRAMES = 3;
+
+/** What one look at the page found; {@link settleForCapture} compares looks frame to frame. */
+interface PageLook {
+  /** A hash of every element's laid-out box and scroll offsets, which transforms never move. */
+  readonly layout?: number;
+  /** Cinder skeleton placeholders on screen: the data a page is still waiting for. */
+  readonly skeletons?: number;
+  readonly fontsLoaded?: boolean;
+  readonly imagesPending?: number;
+}
+
+/**
+ * Waits until the page a capture is about to photograph has stopped changing. A capture used to
+ * photograph the page the moment its specification's own assertions held, and an assertion that
+ * the page's frame is up says nothing of the data inside it: the same revision, captured twice,
+ * came out with a placeholder where the second had its table, a split pane a few pixels narrower
+ * while a resize was still being laid out, and a list scrolled to a different row (COR-2952).
+ * Settled means, all at once and with no clock involved: web fonts and images loaded, no Cinder
+ * skeleton on screen unless the state is a loading one, and every element's box and scroll offset
+ * unchanged for {@link SETTLED_FRAMES} frames in a row. The wait has no limit of its own, as no
+ * wait in a specification has: a page that never settles ends at the test's deadline.
+ */
+export async function settleForCapture(page: Page, capture: DesignReviewCapture): Promise<void> {
+  const waitsOutPlaceholders =
+    capture.holdsPlaceholders !== true &&
+    !LOADING_STATE.test(`${capture.state} ${capture.tab ?? ''}`);
+  let previous: string | undefined;
+  let steady = 0;
+  for (;;) {
+    const look = (await page.evaluate((): PageLook => {
+      let layout = 2166136261;
+      const mix = (value: number): void => {
+        layout = Math.imul(layout ^ (Math.round(value) | 0), 16777619) >>> 0;
+      };
+      for (const element of document.body.querySelectorAll('*')) {
+        if (!(element instanceof HTMLElement)) continue;
+        mix(element.offsetLeft);
+        mix(element.offsetTop);
+        mix(element.offsetWidth);
+        mix(element.offsetHeight);
+        mix(element.scrollTop);
+        mix(element.scrollLeft);
+      }
+      mix(window.scrollY);
+      return {
+        layout,
+        skeletons: [
+          ...document.querySelectorAll('.cinder-skeleton, .cinder-skeleton-group'),
+        ].filter((element) => element instanceof HTMLElement && element.offsetParent !== null)
+          .length,
+        fontsLoaded: document.fonts.status === 'loaded',
+        imagesPending: [...document.images].filter((image) => !image.complete).length,
+      };
+    })) as PageLook | undefined;
+    const waiting =
+      look?.fontsLoaded === false ||
+      (look?.imagesPending ?? 0) > 0 ||
+      (waitsOutPlaceholders && (look?.skeletons ?? 0) > 0);
+    const signature = JSON.stringify(look);
+    steady = !waiting && signature === previous ? steady + 1 : 0;
+    previous = signature;
+    if (steady >= SETTLED_FRAMES - 1) return;
+    await nextFrame(page);
+  }
+}
+
 /** Screenshots the page for the design review when a capture directory is set; otherwise nothing. */
 export async function captureForDesignReview(
   page: Page,
@@ -465,6 +554,7 @@ async function captureViewport(
 
   await capture.ready?.(page);
   await waitForMarkdownPaint(page);
+  await settleForCapture(page, capture);
 
   const configuredWitnesses = viewportWitnesses();
   const title = configuredWitnesses.length === 0 ? undefined : physicalWitnessTitle();
@@ -534,14 +624,16 @@ async function captureViewport(
     await resizeAndSettle(page, { width: viewportSize.width, height });
     await capture.ready?.(page);
     await waitForMarkdownPaint(page);
+    await settleForCapture(page, capture);
     await page.screenshot({ path: join(directory, full), animations: 'disabled', caret: 'hide' });
     await resizeAndSettle(page, viewportSize);
     await nextFrame(page);
     await capture.ready?.(page);
   }
 
+  const { holdsPlaceholders: _holdsPlaceholders, ...recorded } = capture;
   const entry: DesignReviewManifestEntry = {
-    ...capture,
+    ...recorded,
     address: new URL(page.url()).pathname + new URL(page.url()).search,
     world,
     width: viewportSize.width,
@@ -556,4 +648,21 @@ async function captureViewport(
     ...(geometryError === undefined ? {} : { geometryError }),
   };
   await appendFile(join(directory, 'manifest.jsonl'), `${JSON.stringify(entry)}\n`);
+  // Which case took this frame, kept out of the manifest, whose fields a comparison holds equal
+  // between two revisions. A resumed capture reuses a finished case's frames (COR-3015).
+  const running = runningCase();
+  if (running !== undefined)
+    await appendFile(
+      join(directory, 'case-captures.jsonl'),
+      `${JSON.stringify({ case: running, scheme: colorScheme, viewport })}\n`,
+    );
+}
+
+/** The identity of the case taking a frame, or none when no Playwright test is running. */
+function runningCase(): string | undefined {
+  try {
+    return test.info().titlePath.join(' › ');
+  } catch {
+    return undefined;
+  }
 }

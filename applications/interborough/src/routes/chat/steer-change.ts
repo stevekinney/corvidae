@@ -11,8 +11,8 @@
  *   command keeps its identifier so a retry is the same command and is not applied twice
  *   (`pending-command-key.ts`).
  */
-import { steerRefusalReason, type SteerOutcome } from '../../lib/bureau-client.ts';
-import type { PendingCommandKey } from '../../lib/pending-command-key.ts';
+import { steerRefusalReason, type SteerOutcome } from '~/src/lib/bureau-client.ts';
+import type { PendingCommandKey } from '~/src/lib/pending-command-key.ts';
 
 /** What a refused or failed change says, in the words of the setting it changes. */
 export interface SteerNotices {

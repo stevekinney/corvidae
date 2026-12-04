@@ -4,7 +4,7 @@
  * viewport (the whole trail and the back link to the parent), and a viewport query in
  * `breadcrumbs.css` shows one of them. happy-dom evaluates no viewport query, so these tests pin the
  * markup the component renders and the declarations the stylesheet holds; the browser checks in
- * `scripts/browser-fixtures/tests/breadcrumbs-first-paint.playwright.ts` measure what paints.
+ * `testing/browser-fixtures/tests/breadcrumbs-first-paint.playwright.ts` measure what paints.
  */
 import { afterEach, describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
@@ -46,7 +46,50 @@ describe('Breadcrumbs phone form', () => {
     expect(container.querySelectorAll('[aria-current="page"]')).toHaveLength(1);
     const nav = container.querySelector('nav');
     expect(nav?.getAttribute('data-cinder-phone-below')).toBe('640px');
+    expect(nav?.getAttribute('data-cinder-phone-layout')).toBe('inline');
     expect(nav?.hasAttribute('data-cinder-collapsed')).toBe(false);
+  });
+
+  test('stacking is opted into and scoped to the phone form', () => {
+    const { container } = render(Breadcrumbs, { items: trail, phoneLayout: 'stacked' });
+    const stacked = `${PHONE}[data-cinder-phone-layout='stacked']`;
+    expect(container.querySelector('nav')?.getAttribute('data-cinder-phone-layout')).toBe(
+      'stacked',
+    );
+    expect(declarationsFor(stylesheet, PHONE).get('flex-direction')).toBeUndefined();
+    expect(declarationsFor(stylesheet, stacked).get('flex-direction')).toBe('column');
+    expect(declarationsFor(stylesheet, stacked).get('align-items')).toBe('flex-start');
+    expect(
+      declarationsFor(stylesheet, `${stacked} .cinder-breadcrumbs__list`).get('min-inline-size'),
+    ).toBe('0');
+    expect(
+      declarationsFor(stylesheet, `${stacked} .cinder-breadcrumbs__back-separator`).get('display'),
+    ).toBe('none');
+    expect(
+      atRuleDeclarationsFor(stylesheet, 'media', PHONE_QUERY, stacked).get('flex-direction'),
+    ).toBe('column');
+  });
+
+  test('sets monospace on each opted-in label, including the copy in the phone back link', () => {
+    const { container } = render(Breadcrumbs, {
+      items: [
+        { label: 'Runs', href: '/runs' },
+        { label: 'workflow-4472', href: '/runs/workflow-4472', monospace: true },
+        { label: 'run-123', monospace: true },
+      ],
+    });
+    const monospace = 'cinder-breadcrumbs__monospace';
+    for (const selector of [
+      '.cinder-breadcrumbs__link[href="/runs/workflow-4472"]',
+      '.cinder-breadcrumbs__back-label',
+      '[aria-current="page"]',
+    ]) {
+      expect(container.querySelector(selector)?.classList.contains(monospace)).toBe(true);
+    }
+    expect(container.querySelector('[href="/runs"]')?.classList.contains(monospace)).toBe(false);
+    expect(declarationsFor(stylesheet, `.${monospace}`).get('font-family')).toBe(
+      'var(--cinder-font-mono)',
+    );
   });
 
   test('the back link of a deeper trail goes to the parent, and every ancestor stays in the list', () => {
@@ -213,7 +256,7 @@ describe('Breadcrumbs current page popover', () => {
     'Please refund order 4471, it arrived damaged, and also check whether the Parcelly damage claims batch from last week was filed for the same carrier';
   const longTrail = [
     { label: 'Chat', href: '/chat' },
-    { label: longTitle, popover: true as const },
+    { label: longTitle, popover: true as const, monospace: true },
   ];
 
   test('draws the current page as a bordered button that keeps the full title', () => {
@@ -246,6 +289,8 @@ describe('Breadcrumbs current page popover', () => {
     expect(trigger.getAttribute('aria-haspopup')).toBe('dialog');
     const panel = document.querySelector('.cinder-breadcrumbs__popover-text');
     expect(panel?.textContent).toBe(longTitle);
+    expect(trigger.classList.contains('cinder-breadcrumbs__monospace')).toBe(true);
+    expect(panel?.classList.contains('cinder-breadcrumbs__monospace')).toBe(true);
   });
 
   test('a snippet fills the popover with anything else', async () => {

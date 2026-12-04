@@ -16,29 +16,29 @@
   import { createQuery, useQueryClient } from '@tanstack/svelte-query';
   import { untrack } from 'svelte';
 
-  import { getFleetEventSource } from '../../../app/engine-status.svelte.ts';
-  import type { AttributeFilter } from '../../../lib/attribute-filters.ts';
-  import { createActiveRevisionComparisons } from '../../../lib/active-revision-comparisons.svelte.ts';
-  import { getClient } from '../../../lib/client.ts';
+  import { getFleetEventSource } from '~/src/application/engine-status.svelte.ts';
+  import type { AttributeFilter } from '~/src/lib/attribute-filters.ts';
+  import { createActiveRevisionComparisons } from '~/src/lib/active-revision-comparisons.svelte.ts';
+  import { getClient } from '~/src/lib/client.ts';
   import {
     parseWorkflowListFilter,
     serializeWorkflowListFilter,
     workflowListOperationInput,
     type WorkflowListQuery,
-  } from '../../../lib/filters.ts';
+  } from '~/src/lib/filters.ts';
   import {
     WORKFLOWS_AGGREGATE_KEY_PREFIX,
     WORKFLOWS_LIST_KEY_PREFIX,
-  } from '../../../lib/live-source/cache-integration.ts';
-  import { queryKeys } from '../../../lib/query.ts';
-  import { router } from '../../../lib/router.svelte.ts';
-  import { getWorkflowFileRun, type WorkflowFileRunDetail } from '../../../lib/workflow-files.ts';
-  import { getPrincipalStore, principalQueryScope, scopeGate } from '../../../lib/scopes.svelte.ts';
+  } from '~/src/lib/live-source/cache-integration.ts';
+  import { queryKeys } from '~/src/lib/query.ts';
+  import { router } from '~/src/lib/router.svelte.ts';
+  import { getWorkflowFileRun, type WorkflowFileRunDetail } from '~/src/lib/workflow-files.ts';
+  import { getPrincipalStore, principalQueryScope, scopeGate } from '~/src/lib/scopes.svelte.ts';
   import {
     ENGINE_RUNS_PATH,
     workflowRunsPath,
     workflowTypePath,
-  } from '../../../lib/workflow-type-paths.ts';
+  } from '~/src/lib/workflow-type-paths.ts';
   import BulkSelectionBar from './bulk-selection-bar.svelte';
   import QueryBuilder from './query-builder.svelte';
   import QueryFaultBanner from './query-fault-banner.svelte';

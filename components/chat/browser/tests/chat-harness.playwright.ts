@@ -992,9 +992,12 @@ test.describe('chat harness — mounts cleanly', () => {
         await expect(
           card.getByRole('heading', { name: 'Approve running this tool before it executes?' }),
         ).toBeVisible();
-        // The input is in the open as rows, with the command above it, and no disclosure.
+        // Input starts closed; opening it reveals the same rows below the command.
+        const inputToggle = card.getByRole('button', { name: 'Input' });
+        await expect(inputToggle).toHaveAttribute('aria-expanded', 'false');
+        await inputToggle.click();
         await expect(card.getByRole('group', { name: 'Input' })).toBeVisible();
-        await expect(card.getByRole('button', { name: /^Input/ })).toHaveCount(0);
+        await expect(inputToggle).toHaveAttribute('aria-expanded', 'true');
         await expect(
           card.getByText('deploy_to_production --environment production --version 2.4.1', {
             exact: true,
@@ -1222,9 +1225,8 @@ for (const mechanism of ['imperative', 'content-mutation'] as const) {
         // observe an intermediate partial that is non-empty but not yet final.
         const assistant = harness.locator('[data-role="assistant"]').last();
         await expect.poll(() => messageBodyText(assistant)).not.toBe('');
-        // The run is active and nothing else reports progress, so the typing indicator follows the
-        // partial text (H6) and goes with the run.
-        await expect(harness.locator('.chat-typing-indicator')).toBeVisible();
+        // The answer has text, so its caret says the run is working and the typing dots go (R2).
+        await expect(harness.locator('.chat-typing-indicator')).toHaveCount(0);
         await expect(assistant.locator('.chat-message')).toHaveAttribute('aria-busy', 'true');
         await expect(assistant.locator('.chat-message-streaming-progress')).toBeVisible();
         const partialText = await messageBodyText(assistant);
@@ -1275,8 +1277,8 @@ test.describe('chat harness — streaming presentation', () => {
       await captureHarnessScreenshot(page, testInfo, 'held-first-token-before');
 
       await expect.poll(() => trimmedLength(assistant)).toBeGreaterThan(0);
-      // The indicator follows the partial text while the run is active (H6).
-      await expect(externalTyping).toBeVisible();
+      // Once the answer has text its caret shows the work and the dots go (R2).
+      await expect(externalTyping).toHaveCount(0);
       await expect(message).toHaveAttribute('aria-busy', 'true');
       await expect(progress).toBeVisible();
       await captureHarnessScreenshot(page, testInfo, 'held-first-token-after');
@@ -1307,7 +1309,7 @@ test.describe('chat harness — streaming presentation', () => {
         const assistant = harness.locator('[data-role="assistant"]').last();
         const message = assistant.locator('.chat-message');
         await expect.poll(() => trimmedLength(assistant)).toBeGreaterThan(0);
-        await expect(harness.locator('.chat-typing-indicator')).toBeVisible();
+        await expect(harness.locator('.chat-typing-indicator')).toHaveCount(0);
         await expect(message).toHaveAttribute('aria-busy', 'true');
         const progress = assistant.locator('.chat-message-streaming-progress');
         await expect(progress).toBeVisible();
@@ -2312,11 +2314,21 @@ test.describe('chat harness — tool calls', () => {
           'lookup_order',
           'issue_refund',
         ]);
-        // The name is shown whole, not cut with an ellipsis, at every width.
-        const clipped = await activity
-          .locator('.chat-tool-call-name')
-          .evaluateAll((names) => names.map((name) => name.scrollWidth - name.clientWidth));
-        for (const overflow of clipped) expect(overflow).toBeLessThanOrEqual(0);
+        // A drawn name is shown whole, not cut with an ellipsis, at every width. A name the step's
+        // title already says is kept in the row's text only: hidden from view and from screen
+        // readers (COR-2728), so it is not measured.
+        const names = await activity.locator('.chat-tool-call-name').evaluateAll((elements) =>
+          elements.map((name) => ({
+            hidden: name.classList.contains('cinder-sr-only'),
+            ariaHidden: name.getAttribute('aria-hidden'),
+            overflow: name.scrollWidth - name.clientWidth,
+          })),
+        );
+        expect(names.some((name) => !name.hidden)).toBe(true);
+        for (const name of names) {
+          if (name.hidden) expect(name.ariaHidden).toBe('true');
+          else expect(name.overflow).toBeLessThanOrEqual(0);
+        }
         await expectNoPageOverflow(page);
         // The header closes by keyboard, and the names leave the header with it.
         await toggle.focus();

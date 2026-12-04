@@ -16,16 +16,16 @@
   import { createQuery } from '@tanstack/svelte-query';
   import Lock from '@lucide/svelte/icons/lock';
 
-  import { faultTitle, faultTreatment, treatmentErrorStateAdvice } from '../../../../lib/faults.ts';
-  import { queryKeys } from '../../../../lib/query.ts';
-  import { router } from '../../../../lib/router.svelte.ts';
-  import { isForbidden, scopeReason } from '../../../../lib/scopes.svelte.ts';
-  import { taskLedgerDeepLink } from '../../../workers/provenance-filters.ts';
-  import TaskAttemptHistory from '../../../workers/task-attempt-history.svelte';
+  import { faultTitle, faultTreatment, treatmentErrorStateAdvice } from '~/src/lib/faults.ts';
+  import { queryKeys } from '~/src/lib/query.ts';
+  import { router } from '~/src/lib/router.svelte.ts';
+  import { isForbidden, scopeReason } from '~/src/lib/scopes.svelte.ts';
+  import { taskLedgerDeepLink } from '~/src/routes/workers/provenance-filters.ts';
+  import TaskAttemptHistory from '~/src/routes/workers/task-attempt-history.svelte';
   import {
     MalformedTaskLedgerError,
     parseTaskLedgerDetail,
-  } from '../../../workers/workers-data.ts';
+  } from '~/src/routes/workers/workers-data.ts';
 
   interface ActivityWorkerProvenanceProps {
     readonly operationId: string;

@@ -48,9 +48,17 @@ describe('a goal’s cost from its attempts', () => {
     expect(formatAttemptsCost(attemptsCost([attempt(null)]))).toBeUndefined();
   });
 
-  it('says a partial sum under one cent as a floor too', () => {
+  it('identifies a partial sum under one cent as the known subtotal', () => {
     expect(formatAttemptsCost(attemptsCost([attempt(0.001), attempt(null)]))).toBe(
-      'At least < $0.01',
+      'Known costs total less than $0.01',
     );
+  });
+
+  it('keeps the amount alone when the sub-cent total is complete', () => {
+    expect(formatAttemptsCost(attemptsCost([attempt(0.001)]))).toBe('< $0.01');
+  });
+
+  it('states the floor when a partial subtotal is exactly one cent', () => {
+    expect(formatAttemptsCost(attemptsCost([attempt(0.01), attempt(null)]))).toBe('At least $0.01');
   });
 });

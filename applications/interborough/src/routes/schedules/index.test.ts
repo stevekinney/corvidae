@@ -8,8 +8,8 @@ import { Window, type DetachedWindowAPI } from 'happy-dom';
 
 import { HttpClient } from '@lostgradient/weft';
 
-import { startLiveSourceTestServer } from '../../lib/live-source/live-source-test-server.test-support.ts';
-import { router } from '../../lib/router.svelte.ts';
+import { startLiveSourceTestServer } from '~/src/lib/live-source/live-source-test-server.test-support.ts';
+import { router } from '~/src/lib/router.svelte.ts';
 import IndexHarness from './index-test-harness.test-harness.svelte';
 
 function happyDomAPI(): DetachedWindowAPI {

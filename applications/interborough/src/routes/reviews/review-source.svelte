@@ -8,18 +8,18 @@
   import { RelativeTime, humanizeIdentifier } from '@lostgradient/cinder';
   import { createQuery } from '@tanstack/svelte-query';
 
-  import { REVIEWS_COPY } from '../../app/copy/reviews.ts';
-  import { agentLabel } from '../../lib/agent-label.ts';
-  import { useAgentDisplayName } from '../../lib/agent-display-name.svelte.ts';
-  import { agentPath } from '../../lib/agent-paths.ts';
-  import { getContext } from '../../lib/bureau-client.ts';
-  import type { ListedReview } from '../../lib/bureau-reviews.ts';
-  import { waitingFor } from '../../lib/format/clock.ts';
-  import { truncateId } from '../../lib/format/index.ts';
-  import { chatSessionPath } from '../../lib/identifier-paths.ts';
-  import { queryKeys } from '../../lib/query.ts';
-  import { workflowDetailPath } from '../../lib/router.svelte.ts';
-  import { reviewsNavigation } from '../../lib/reviews-navigation.ts';
+  import { REVIEWS_COPY } from '~/src/application/copy/reviews.ts';
+  import { agentLabel } from '~/src/lib/agent-label.ts';
+  import { useAgentDisplayName } from '~/src/lib/agent-display-name.svelte.ts';
+  import { agentPath } from '~/src/lib/agent-paths.ts';
+  import { getContext } from '~/src/lib/bureau-client.ts';
+  import type { ListedReview } from '~/src/lib/bureau-reviews.ts';
+  import { waitingFor } from '~/src/lib/format/clock.ts';
+  import { truncateId } from '~/src/lib/format/index.ts';
+  import { chatSessionPath } from '~/src/lib/identifier-paths.ts';
+  import { queryKeys } from '~/src/lib/query.ts';
+  import { workflowDetailPath } from '~/src/lib/router.svelte.ts';
+  import { reviewsNavigation } from '~/src/lib/reviews-navigation.ts';
 
   interface ReviewSourceProps {
     readonly review: ListedReview;
@@ -49,7 +49,8 @@
   const runPath = $derived(workflowDetailPath(review.runId));
   const place = $derived.by(() => {
     if (review.kind === 'engine-review') {
-      return { path: runPath, label: truncateId(review.runId) };
+      // A run with no workflow name is known only by its id, which is set as an identifier.
+      return { path: runPath, label: truncateId(review.runId), identifier: true };
     }
     if (sessionId === undefined) return { path: runPath, label: REVIEWS_COPY.source.thisRun };
     return {
@@ -94,7 +95,10 @@
       >
     {/if}
     {REVIEWS_COPY.source.in}
-    <a href={router.href(place.path)}>{place.label}</a>,
+    <a href={router.href(place.path)}
+      >{#if 'identifier' in place}<code class="ib-identifier">{place.label}</code
+        >{:else}{place.label}{/if}</a
+    >,
     {@render when()}
   </p>
 {/if}

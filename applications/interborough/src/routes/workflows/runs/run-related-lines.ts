@@ -4,9 +4,9 @@
  * a schedule's run, whether it was the schedule's last and how many occurrences the schedule has
  * missed since. Pure, so each rule is a table test.
  */
-import { RUN_DETAIL_COPY } from '../../../app/copy/runs.ts';
-import type { Goal } from '../../../lib/bureau-goals.ts';
-import type { BureauSchedule } from '../../../lib/bureau-schedules.ts';
+import { RUN_DETAIL_COPY } from '~/src/application/copy/runs.ts';
+import type { Goal } from '~/src/lib/bureau-goals.ts';
+import type { BureauSchedule } from '~/src/lib/bureau-schedules.ts';
 
 /** One other attempt of a goal, as a line that links to its run's page. */
 export type RelatedAttempt = {

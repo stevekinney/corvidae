@@ -4,7 +4,8 @@
  * so; the Runs list shows each run in the viewer's zone. An interval counts elapsed time and has no
  * zone of its own, so its runs fall on the browser's clock.
  */
-import { CronExpressionParser } from 'cron-parser';
+
+import { getNextCronOccurrence } from '@lostgradient/weft/client';
 
 import { browserTimeZone } from './cadence.ts';
 
@@ -71,21 +72,10 @@ export function zoneOffsetMinutes(at: number, zone: string): number {
 }
 
 /**
- * Whether the expression matches the wall clock the zone shows at `at`. The engine fires an
- * instant only when it does (`ScheduleTick.fires`): the instant a daylight-saving gap ends is a
- * tick that fires nothing when the expression named a time inside the gap, though a cron reader
- * that shifts such a time forward lands on it.
+ * The instants a cron fires at from `from` on (`from` itself too when `inclusive`), soonest first.
+ * They are Weft's own (`getNextCronOccurrence`, the scheduler's calculation): a time inside a
+ * daylight-saving gap is left out and a repeated hour fires once, exactly as the engine does.
  */
-function firesAt(expression: string, zone: string, at: number): boolean {
-  const local = wallClockAsUtc(at, zone);
-  const next = CronExpressionParser.parse(expression, {
-    currentDate: new Date(local - MINUTE_MS),
-    tz: 'UTC',
-  }).next();
-  return next.toDate().getTime() === local;
-}
-
-/** The instants a cron fires at from `from` on (`from` itself too when `inclusive`), soonest first. */
 function cronFires(
   timing: ScheduleTiming,
   from: number,
@@ -93,18 +83,15 @@ function cronFires(
   count: number,
 ): number[] {
   const expression = timing.cronExpression ?? '';
-  const zone = timing.timeZone ?? 'UTC';
+  const timeZone = timing.timeZone ?? 'UTC';
   const times: number[] = [];
-  if (inclusive && firesAt(expression, zone, from)) times.push(from);
-  const parser = CronExpressionParser.parse(expression, { currentDate: new Date(from), tz: zone });
-  // A gap leaves out one match at a time, so a bounded walk finds `count` fires and ends on an
-  // expression that stops matching.
-  for (let walked = 0; times.length < count && walked < count * 4 + 16; walked += 1) {
-    if (!parser.hasNext()) break;
-    const at = parser.next().toDate().getTime();
-    if (firesAt(expression, zone, at)) times.push(at);
+  // The search is strictly after its start, so starting one millisecond early keeps `from` itself.
+  let cursor = inclusive ? from - 1 : from;
+  for (let index = 0; index < count; index += 1) {
+    cursor = getNextCronOccurrence(expression, cursor, { timeZone });
+    times.push(cursor);
   }
-  return times.slice(0, count);
+  return times;
 }
 
 /**

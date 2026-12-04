@@ -5,8 +5,10 @@ import { requiredInstance, setupHappyDom } from '@lostgradient/testing';
 
 setupHappyDom();
 
-const { render } = await import('@testing-library/svelte');
+const { render, fireEvent } = await import('@testing-library/svelte');
 const { default: GridListItem } = await import('./grid-list-item.svelte');
+const { default: GridListSelectableFixture } =
+  await import('../../test/fixtures/grid-list-selectable.fixture.svelte');
 const { createRawSnippet } = await import('svelte');
 
 function textSnippet(text: string) {
@@ -246,5 +248,203 @@ describe('GridListItem', () => {
     };
     void withTabIndex;
     expect(true).toBe(true);
+  });
+});
+
+describe('GridListItem highlight', () => {
+  test('highlighted sets data-cinder-highlighted on the <li>', () => {
+    const { container } = render(GridListItem, {
+      props: { highlighted: true, title: textSnippet('Sunrise') },
+    });
+    expect(container.querySelector('li')?.hasAttribute('data-cinder-highlighted')).toBe(true);
+  });
+
+  test('an item without highlighted renders no attribute', () => {
+    const { container } = render(GridListItem, { props: { title: textSnippet('Sunrise') } });
+    expect(container.querySelector('li')?.hasAttribute('data-cinder-highlighted')).toBe(false);
+  });
+
+  test('a highlighted item can also be selected, and keeps both attributes', () => {
+    const { container } = render(GridListItem, {
+      props: { highlighted: true, selectable: true, selected: true, title: textSnippet('Sunrise') },
+    });
+    const item = container.querySelector('li');
+    expect(item?.hasAttribute('data-cinder-highlighted')).toBe(true);
+    expect(item?.hasAttribute('data-cinder-selected')).toBe(true);
+  });
+});
+
+describe('GridListItem media bleed', () => {
+  test('mediaBleed sets data-cinder-media-bleed on the <li> and keeps the image inside it', () => {
+    const { container } = render(GridListItem, {
+      props: { mediaBleed: true, image: textSnippet('IMG'), title: textSnippet('Sunrise') },
+    });
+    const item = requiredInstance(container.querySelector('li'), HTMLElement);
+    expect(item.hasAttribute('data-cinder-media-bleed')).toBe(true);
+    expect(item.querySelector(':scope > .cinder-grid-list__image')).not.toBeNull();
+  });
+
+  test('an item without mediaBleed renders no attribute', () => {
+    const { container } = render(GridListItem, { props: { image: textSnippet('IMG') } });
+    expect(container.querySelector('li')?.hasAttribute('data-cinder-media-bleed')).toBe(false);
+  });
+});
+
+describe('GridListItem subtitle clamp', () => {
+  function subtitleOf(container: HTMLElement): HTMLElement {
+    return requiredInstance(container.querySelector('.cinder-grid-list__subtitle'), HTMLElement);
+  }
+
+  test('subtitleLines sets the attribute and the custom property on the subtitle wrapper', () => {
+    const { container } = render(GridListItem, {
+      props: { subtitleLines: 2, subtitle: textSnippet('Uploaded three days ago') },
+    });
+    const subtitle = subtitleOf(container);
+    expect(subtitle.getAttribute('data-cinder-subtitle-lines')).toBe('2');
+    expect(subtitle.style.getPropertyValue('--cinder-grid-list-subtitle-lines')).toBe('2');
+    expect(subtitle.textContent).toContain('Uploaded three days ago');
+  });
+
+  test('with subtitleLines unset neither the attribute nor the property renders', () => {
+    const { container } = render(GridListItem, {
+      props: { subtitle: textSnippet('1,204 views') },
+    });
+    const subtitle = subtitleOf(container);
+    expect(subtitle.hasAttribute('data-cinder-subtitle-lines')).toBe(false);
+    expect(subtitle.style.getPropertyValue('--cinder-grid-list-subtitle-lines')).toBe('');
+  });
+
+  test('subtitleTooltip draws one native tooltip on the <li>, over a linked card too', () => {
+    const { container } = render(GridListItem, {
+      props: {
+        href: '/videos/harbor',
+        title: textSnippet('Harbor at dusk'),
+        subtitle: textSnippet('Uploaded three days ago by the harbor team'),
+        subtitleLines: 1,
+        subtitleTooltip: 'Uploaded three days ago by the harbor team, for the spring showcase',
+      },
+    });
+    const item = requiredInstance(container.querySelector('li'), HTMLElement);
+    expect(item.getAttribute('title')).toBe(
+      'Uploaded three days ago by the harbor team, for the spring showcase',
+    );
+    // The link's cover lies over the subtitle, so neither the subtitle nor the link carries one.
+    expect(subtitleOf(container).hasAttribute('title')).toBe(false);
+    expect(container.querySelector('a.cinder-grid-list__link')?.hasAttribute('title')).toBe(false);
+  });
+
+  test('without subtitleTooltip the <li> carries no title attribute', () => {
+    const { container } = render(GridListItem, {
+      props: { subtitle: textSnippet('1,204 views'), subtitleLines: 1 },
+    });
+    expect(container.querySelector('li')?.hasAttribute('title')).toBe(false);
+  });
+});
+
+describe('GridListItem selection', () => {
+  function checkboxOf(container: HTMLElement, index = 0): HTMLInputElement {
+    const boxes = container.querySelectorAll('input[type="checkbox"]');
+    return requiredInstance(boxes[index], HTMLInputElement);
+  }
+
+  test('an item that is not selectable renders no checkbox and no selected attribute', () => {
+    const { container } = render(GridListItem, {
+      props: { title: textSnippet('Sunrise'), selected: true },
+    });
+    expect(container.querySelector('input')).toBeNull();
+    expect(container.querySelector('.cinder-grid-list__select')).toBeNull();
+    expect(container.querySelector('li')?.hasAttribute('data-cinder-selected')).toBe(false);
+  });
+
+  test('toggling the checkbox writes the bound selected state and calls onSelectedChange', async () => {
+    const changes: boolean[] = [];
+    const { container, getByTestId } = render(GridListSelectableFixture, {
+      props: { onFirstChange: (selected: boolean) => changes.push(selected) },
+    });
+    expect(getByTestId('first').textContent).toBe('false');
+
+    await fireEvent.click(checkboxOf(container));
+    expect(getByTestId('first').textContent).toBe('true');
+    expect(getByTestId('second').textContent).toBe('false');
+    expect(changes).toEqual([true]);
+
+    await fireEvent.click(checkboxOf(container));
+    expect(getByTestId('first').textContent).toBe('false');
+    expect(changes).toEqual([true, false]);
+  });
+
+  test('the checkbox is named "Select" and the title, and the link keeps the title alone', () => {
+    const { getByRole } = render(GridListItem, {
+      props: {
+        selectable: true,
+        href: '/photos/sunrise',
+        title: textSnippet('Sunrise over the harbor'),
+      },
+    });
+    // Both names are computed: the box and the stretched link are not announced the same.
+    expect(getByRole('checkbox', { name: 'Select Sunrise over the harbor' })).toBeTruthy();
+    expect(getByRole('link', { name: 'Sunrise over the harbor' })).toBeTruthy();
+  });
+
+  test('selectLabel replaces the word "Select" in the checkbox name', () => {
+    const { getByRole } = render(GridListItem, {
+      props: { selectable: true, selectLabel: 'Choisir', title: textSnippet('Lever du soleil') },
+    });
+    expect(getByRole('checkbox', { name: 'Choisir Lever du soleil' })).toBeTruthy();
+  });
+
+  test('the "Select" word is visually hidden and sits outside the title wrapper', () => {
+    const { container } = render(GridListItem, {
+      props: { selectable: true, title: textSnippet('Sunrise') },
+    });
+    const word = requiredInstance(
+      container.querySelector('.cinder-grid-list__select .cinder-sr-only'),
+      HTMLElement,
+    );
+    expect(word.textContent).toBe('Select');
+    expect(container.querySelector('.cinder-grid-list__title')?.contains(word)).toBe(false);
+  });
+
+  test('a selected item sets data-cinder-selected on its <li>', async () => {
+    const { container } = render(GridListItem, {
+      props: { selectable: true, title: textSnippet('Sunrise') },
+    });
+    const item = requiredInstance(container.querySelector('li'), HTMLElement);
+    expect(item.hasAttribute('data-cinder-selected')).toBe(false);
+    await fireEvent.click(checkboxOf(container));
+    expect(item.hasAttribute('data-cinder-selected')).toBe(true);
+    await fireEvent.click(checkboxOf(container));
+    expect(item.hasAttribute('data-cinder-selected')).toBe(false);
+  });
+
+  test('on a linked item the checkbox wrapper escapes the stretched link and toggles without navigating', async () => {
+    const { container, getByTestId } = render(GridListSelectableFixture, {
+      props: { href: '/photos/sunrise' },
+    });
+    const wrapper = requiredInstance(
+      checkboxOf(container).closest('.cinder-grid-list__select'),
+      HTMLElement,
+    );
+    expect(wrapper.hasAttribute('data-cinder-stretched-link-escape')).toBe(true);
+    expect(container.querySelector('a.cinder-grid-list__link')?.contains(wrapper)).toBe(false);
+
+    await fireEvent.click(checkboxOf(container));
+    expect(getByTestId('first').textContent).toBe('true');
+  });
+
+  test('GridList sets data-cinder-selecting while any item is selected', async () => {
+    const { container } = render(GridListSelectableFixture);
+    const list = requiredInstance(container.querySelector('ul.cinder-grid-list'), HTMLElement);
+    expect(list.hasAttribute('data-cinder-selecting')).toBe(false);
+
+    await fireEvent.click(checkboxOf(container, 0));
+    expect(list.hasAttribute('data-cinder-selecting')).toBe(true);
+
+    await fireEvent.click(checkboxOf(container, 1));
+    await fireEvent.click(checkboxOf(container, 0));
+    expect(list.hasAttribute('data-cinder-selecting')).toBe(true);
+
+    await fireEvent.click(checkboxOf(container, 1));
+    expect(list.hasAttribute('data-cinder-selecting')).toBe(false);
   });
 });

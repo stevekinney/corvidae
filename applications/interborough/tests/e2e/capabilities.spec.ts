@@ -10,7 +10,7 @@
 import type { Page } from '@playwright/test';
 
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
-import { CAPABILITIES_COPY } from '../../src/app/copy/capabilities.ts';
+import { CAPABILITIES_COPY } from '~/src/application/copy/capabilities.ts';
 import { readCatalog } from './agent-support.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { expect, test } from './fixtures.ts';

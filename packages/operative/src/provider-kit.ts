@@ -58,6 +58,8 @@ export type {
   ProviderConfigurationBase,
   ProviderDefinition,
 } from './providers/provider-definition.ts';
+export { ProviderStopError, assertProviderStop } from './providers/provider-stop.ts';
+export type { AbnormalProviderStop, ProviderStop } from './providers/provider-stop.ts';
 export { assertBatchSurface } from './providers/shared/batch-support.ts';
 export type { BatchSurfaceRequirement } from './providers/shared/batch-support.ts';
 export { createCacheAwareAssembly } from './providers/shared/cache-aware-assembly.ts';

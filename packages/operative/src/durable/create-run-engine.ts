@@ -132,6 +132,14 @@ export interface CreateRunEngineOptions {
   getNow?: (() => number) | undefined;
 
   /**
+   * Where a run gets its id when its start names none, and where every schedule run gets its id
+   * (default `crypto.randomUUID()`). A fixture world that is seeded again and again supplies one so
+   * its runs keep the same ids each time. Forked runs and default child-workflow ids keep random
+   * ids.
+   */
+  generateWorkflowId?: (() => string) | undefined;
+
+  /**
    * How Weft schedules the first turn of each inline workflow launch. The
    * default `'event-loop'` defers it behind a real `MessageChannel` (or
    * `setTimeout(0)`) macrotask. Pass `'manual'` to schedule nothing: a queued
@@ -469,6 +477,9 @@ export async function createRunEngine(options: CreateRunEngineOptions): Promise<
       ? { workflowClaimRenewInterval: options.workflowClaimRenewIntervalMs }
       : {}),
     ...(options.getNow !== undefined ? { getNow: options.getNow } : {}),
+    ...(options.generateWorkflowId !== undefined
+      ? { generateWorkflowId: options.generateWorkflowId }
+      : {}),
     ...(options.inlineLaunchScheduling !== undefined
       ? { inlineLaunchScheduling: options.inlineLaunchScheduling }
       : {}),

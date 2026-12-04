@@ -51,7 +51,7 @@ const profileByProperty = new Map(
   ]),
 );
 
-export const tokenPathForProperty = (cssProperty: string): string | null =>
+const tokenPathForProperty = (cssProperty: string): string | null =>
   tokenPaths.get(cssProperty) ?? null;
 
 export type ReportInput = {

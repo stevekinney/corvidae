@@ -16,6 +16,11 @@
     { value: 'all', label: 'Allow all' },
   ];
 
+  let { mountIdPrefix }: { mountIdPrefix?: string } = $props();
+  const uid = $props.id();
+  let agentId = $derived(`${mountIdPrefix ?? uid}-accent-agent`);
+  let permissionId = $derived(`${mountIdPrefix ?? uid}-accent-permission`);
+
   let agent = $state('assistant');
   let permission = $state('asks');
 </script>
@@ -25,7 +30,7 @@
 >
   <div>
     <Select
-      id="accent-agent"
+      id={agentId}
       label="Agent"
       labelVisible={false}
       presentation="listbox"
@@ -41,7 +46,7 @@
   </div>
   <div>
     <Select
-      id="accent-permission"
+      id={permissionId}
       label="Permissions"
       labelVisible={false}
       presentation="listbox"

@@ -13,10 +13,10 @@ if [ "$UNIT_WORKSPACE" = . ]; then
   bun_test "${reporter[@]}" "${paths[@]}"
   exit
 fi
-if [ "$UNIT_WORKSPACE" = scripts/browser-fixtures ]; then
-  bun scripts/browser-fixtures/scripts/prepare-manifest.ts
+if [ "$UNIT_WORKSPACE" = testing/browser-fixtures ]; then
+  bun testing/browser-fixtures/scripts/prepare-manifest.ts
   (cd "$UNIT_WORKSPACE" && bun_test "${reporter[@]}" --conditions browser --conditions svelte "${paths[@]}")
-  bun scripts/browser-fixtures/scripts/verify-curated-build.ts
+  bun testing/browser-fixtures/scripts/verify-curated-build.ts
   exit
 fi
 cd "$UNIT_WORKSPACE"
@@ -32,6 +32,11 @@ fi
 if [ -n "$UNIT_CONFIG" ]; then config=("--config=$UNIT_CONFIG"); fi
 conditions=(--conditions browser --conditions svelte)
 if [ -z "$UNIT_CONFIG" ] && [ "$UNIT_WORKSPACE" = applications/interborough ]; then
+  conditions=()
+fi
+# Bureau SDK's own `test` script runs without the browser condition, under which prettier resolves
+# to its standalone build and scripts/generate.test.ts cannot load.
+if [ "$UNIT_WORKSPACE" = packages/bureau-sdk ]; then
   conditions=()
 fi
 if [ "$UNIT_WORKSPACE" = applications/playground ]; then

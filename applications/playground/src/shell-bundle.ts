@@ -19,7 +19,7 @@ import { getRebuildGeneration, isShellStale, setShellStale } from './rebuild-gen
  * the page-bundle map for symmetry and lets the cache-state machine publish
  * atomically per family.
  */
-export const shellEntryByName = new Map<string, string>();
+const shellEntryByName = new Map<string, string>();
 
 export type ShellBuildResult = { code: string | null; usedFallback: boolean };
 
@@ -46,7 +46,7 @@ export function resetShellBuildPromise(): void {
  * Compiles `shell-app/shell-entry.ts` (which imports `shell.svelte`) into a
  * single ESM bundle using the same `SHARED_BUILD_OPTIONS` + Svelte plugin
  * configuration as the page-bundle family. The entry uses a `shell-` basename
- * prefix so the entry key is disjoint from `page-*` and `bundle-*`.
+ * prefix so the entry key is disjoint from `page-*` and `fixture-*`.
  *
  * Returns the entry path/code and every emitted artifact, or `null` on
  * build failure. The caller decides whether to publish into shared caches.

@@ -2,8 +2,8 @@
 import { stubPrototypeMethod } from '@lostgradient/testing';
 import { afterEach, describe, expect, test } from 'bun:test';
 
-import { createBureauClient } from '../../lib/bureau-api.ts';
-import { installBureauStub, type BureauStub } from '../../lib/bureau-stub.test-support.ts';
+import { createBureauClient } from '~/src/lib/bureau-api.ts';
+import { installBureauStub, type BureauStub } from '~/src/lib/bureau-stub.test-support.ts';
 import {
   auditExportFilename,
   downloadText,

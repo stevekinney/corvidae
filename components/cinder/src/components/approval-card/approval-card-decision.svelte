@@ -69,6 +69,8 @@
     onAskAgain: (() => void) | undefined;
     /** The note the approver left with the decision. */
     decisionNote: string | undefined;
+    /** The note's durable context, such as where a refusal was sent. */
+    decisionNoteCaption: string | undefined;
     /** A line of context written above the action. */
     context: Snippet | undefined;
     /** Identity of the request; the note, the checkbox and an armed press reset when it changes. */
@@ -105,7 +107,13 @@
   import { fitNoteLabel } from './approval-card-note-fit.ts';
   import ApprovalCardNoteToggle from './approval-card-note-toggle.svelte';
   import ApprovalCardFailure from './approval-card-failure.svelte';
-  import { describeDecidedAction, STATE_LABELS, UNDECIDED_PREFIX } from './approval-card-state.ts';
+  import {
+    armedFaceOf,
+    describeDecidedAction,
+    RISK_WORDS,
+    STATE_LABELS,
+    UNDECIDED_PREFIX,
+  } from './approval-card-state.ts';
   import ApprovalCardInputRows from './approval-card-input-rows.svelte';
   import type { InputRow } from './approval-card-state.ts';
 
@@ -139,6 +147,7 @@
     decidedTime,
     onAskAgain,
     decisionNote,
+    decisionNoteCaption,
     context,
     requestKey,
     operationBody,
@@ -188,12 +197,30 @@
   const isBusy = $derived(resolving !== undefined);
   const actionsOff = $derived(disabledReason !== undefined || isBusy);
   const irreversible = $derived(tool.irreversible === true);
+  const riskWord = $derived(RISK_WORDS[tool.risk]);
+  const showReversibleRisk = $derived(
+    isPending && tool.risk === 'medium' && tool.irreversible === false,
+  );
   const primaryLabel = $derived(approveLabel ?? 'Approve');
   const armedLabel = $derived(
     `Press again to ${primaryLabel.charAt(0).toLowerCase()}${primaryLabel.slice(1)}`,
   );
+  const isToolFact = (fact: ApprovalFact): boolean => fact.label.trim().toLowerCase() === 'tool';
   const factRows = $derived.by(() => {
-    const rows: ApprovalFact[] = [...facts];
+    // A wide card lists the tool, then what the host says of the call, then the command: the tool
+    // is the card's own to say when the host's facts leave it out, and a narrow card drops it
+    // (COR-2327), so the facts and the command keep the room. A host's own Tool fact is kept.
+    const toolRow: ApprovalFact[] =
+      (facts.length > 0 || command !== undefined) && !facts.some(isToolFact)
+        ? [
+            {
+              label: 'Tool',
+              value: tool.label ?? tool.name,
+              ...(tool.label === undefined ? { monospace: true } : {}),
+            },
+          ]
+        : [];
+    const rows: ApprovalFact[] = [...toolRow, ...facts];
     // The irreversible fact states reversibility once; a second "Reversible" row never joins it.
     if (tool.irreversible === false && !irreversible)
       rows.push({ label: 'Reversible', value: 'Yes' });
@@ -217,8 +244,16 @@
   // only what the body does not say. An approval's note stays one disclosure away.
   const quotesReason = $derived(hasNote && approvalState === 'denied');
   const hasDetailsNote = $derived(hasNote && !quotesReason);
+  // A refused action's known result is the receipt's immediate outcome. It must be readable with
+  // the decision rather than hidden behind Details; completed approvals retain their compact
+  // disclosure, which can contain a result, note and command together.
+  const hasVisibleResult = $derived(
+    approvalState === 'denied' &&
+      result !== undefined &&
+      !(quotesReason && result === decisionNote),
+  );
   const hasDetailsResult = $derived(
-    result !== undefined && !(quotesReason && result === decisionNote),
+    result !== undefined && !hasVisibleResult && !(quotesReason && result === decisionNote),
   );
   const hasReceiptDetails = $derived(hasDetailsNote || hasDetailsResult || command !== undefined);
 
@@ -288,8 +323,20 @@
       <!-- The person's own words are a denial's reason: quoted once, in the body, where the
            decision is read, never behind Details. -->
       <blockquote class="cinder-approval-card__decision-quote" dir="auto">
-        <p>{decisionNote}</p>
+        <p>
+          <span class="cinder-approval-card__decision-note-label">Your note:</span>
+          {decisionNote}
+          {#if decisionNoteCaption !== undefined}
+            <span class="cinder-approval-card__decision-note-caption">{decisionNoteCaption}</span>
+          {/if}
+        </p>
       </blockquote>
+    {/if}
+    {#if hasVisibleResult}
+      <p class="cinder-approval-card__result">
+        <span class="cinder-approval-card__result-label">Result:</span>
+        {result}
+      </p>
     {/if}
     {#if hasReceiptDetails}
       <div class="cinder-approval-card__input">
@@ -365,11 +412,19 @@
       </span>
     {/if}
   </div>
+  {#if showReversibleRisk}
+    <p class="cinder-approval-card__decision-risk">
+      <span class="cinder-approval-card__risk-word">{riskWord}</span>
+    </p>
+  {/if}
   <!-- Drawn only with something in it: an empty list would stand a second stack gap under the title. -->
   {#if factRows.length > 0 || command !== undefined}
     <dl class="cinder-approval-card__facts">
       {#each factRows as fact, index (index)}
-        <div class="cinder-approval-card__fact">
+        <div
+          class="cinder-approval-card__fact"
+          data-cinder-fact={isToolFact(fact) ? 'tool' : undefined}
+        >
           <dt dir="auto">{fact.label}</dt>
           <dd data-cinder-monospace={fact.monospace || undefined} dir="auto">{fact.value}</dd>
         </div>
@@ -408,7 +463,7 @@
     {/if}
     {@render operationBody?.()}
     {#if inputRows.length > 0}
-      <ApprovalCardInputRows id={inputId} label={inputLabel} rows={inputRows} />
+      <ApprovalCardInputRows id={inputId} label={inputLabel} rows={inputRows} {requestKey} />
     {/if}
     {#if canAnswer && failure !== undefined}
       <ApprovalCardFailure {failure} />
@@ -473,6 +528,8 @@
           bind:armed
           confirmLabel={primaryLabel}
           {armedLabel}
+          armedFace={armedFaceOf(primaryLabel)}
+          armedFaceNarrow="Press again"
           armedHint="Reverts in 3 seconds."
           armedEscapeHint="Escape cancels."
           {requestKey}
@@ -498,7 +555,7 @@
     {/if}
   {:else if isUnavailable && unavailableReason !== undefined}
     {#if inputRows.length > 0}
-      <ApprovalCardInputRows id={inputId} label={inputLabel} rows={inputRows} />
+      <ApprovalCardInputRows id={inputId} label={inputLabel} rows={inputRows} {requestKey} />
     {/if}
     <p class="cinder-approval-card__reason" dir="auto">{unavailableReason}</p>
   {/if}

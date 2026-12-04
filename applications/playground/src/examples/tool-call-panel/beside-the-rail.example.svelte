@@ -5,6 +5,7 @@
 </script>
 
 <script lang="ts">
+  import { onMount } from 'svelte';
   import { ToolCallPanel, ToolCallRail } from '@lostgradient/cinder';
   import type { ToolCallRailCall } from '@lostgradient/cinder';
 
@@ -39,7 +40,12 @@
     },
   ];
 
-  let open = $state(true);
+  let open = $state(false);
+  // The panel starts open only where it docks. Anywhere narrower it is a modal, which would
+  // cover the page and lock its scroll as soon as the example mounted.
+  onMount(() => {
+    open = window.matchMedia('(min-width: 1280px)').matches;
+  });
   let rail: ReturnType<typeof ToolCallRail> | undefined = $state();
   const selectedId = $derived(open ? 'send-email' : undefined);
 </script>

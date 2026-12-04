@@ -31,12 +31,14 @@ import {
   geminiViolationError,
 } from './gemini-parts.ts';
 import { toGeminiResponseFormat } from './gemini-response-format.ts';
+import { assertGeminiStop } from './gemini-stop.ts';
 import { toGeminiToolChoice } from './gemini-tool-choice.ts';
 import type {
   GeminiCacheCreatingClient,
   GeminiCachedContent,
   GeminiCountTokensRequest,
   GeminiGenerateContentRequest,
+  GeminiGenerateContentResult,
   GeminiGenerativeModel,
   GeminiProviderOptions,
   GeminiStreamingModel,
@@ -120,12 +122,19 @@ function toGeminiParts(parts: ReadonlyArray<GeminiSdkPart>): GeminiPart[] {
  */
 function buildGeminiUsage(usageMetadata: GeminiUsageMetadata): GenerateResponse['usage'] {
   const promptTokens = usageMetadata.promptTokenCount ?? 0;
-  const completionTokens = usageMetadata.candidatesTokenCount ?? 0;
+  // Thinking tokens are billed as output but counted apart from `candidatesTokenCount`, and the
+  // tokens of tool results fed back to the model are billed as input but counted apart from
+  // `promptTokenCount`. The vendor's total is the sum of all four, so both fold in here.
+  const completionTokens =
+    (usageMetadata.candidatesTokenCount ?? 0) + (usageMetadata.thoughtsTokenCount ?? 0);
   const cachedTokens = usageMetadata.cachedContentTokenCount;
+  const freshPromptTokens =
+    cachedTokens !== undefined ? Math.max(promptTokens - cachedTokens, 0) : promptTokens;
+  const toolUseTokens = usageMetadata.toolUsePromptTokenCount ?? 0;
   return {
-    prompt: cachedTokens !== undefined ? Math.max(promptTokens - cachedTokens, 0) : promptTokens,
+    prompt: freshPromptTokens + toolUseTokens,
     completion: completionTokens,
-    total: usageMetadata.totalTokenCount ?? promptTokens + completionTokens,
+    total: usageMetadata.totalTokenCount ?? promptTokens + toolUseTokens + completionTokens,
     ...(cachedTokens !== undefined ? { cacheReadTokens: cachedTokens } : {}),
   };
 }
@@ -656,7 +665,7 @@ async function sendWithCacheRecovery<T>(
       return await sendWithCacheRecovery(input, recoveriesLeft - 1);
     }
     // A response the adapter has no mapping for is the model's output, not an API failure.
-    if (isProviderContractError(error)) throw error;
+    if (error instanceof ProviderError || isProviderContractError(error)) throw error;
     throw new ProviderError({ provider: 'gemini', cause: error });
   }
 }
@@ -736,8 +745,11 @@ function buildGeminiConfig(input: {
   topP: number | undefined;
   stopSequences: readonly string[] | undefined;
   thinkingBudget: number | undefined;
+  /** The run's signal; the SDK cancels the request when it aborts. */
+  abortSignal: AbortSignal | undefined;
 }): Record<string, unknown> {
   const config: Record<string, unknown> = {};
+  if (input.abortSignal !== undefined) config['abortSignal'] = input.abortSignal;
   const hasTools = input.tools.length > 0;
 
   if (input.cachedContent !== undefined) config['cachedContent'] = input.cachedContent;
@@ -889,6 +901,7 @@ export function createGeminiProvider(options: GeminiProviderOptions): GenerateFu
           topP: common.topP,
           stopSequences: common.stopSequences,
           thinkingBudget: stepEffort?.thinkingBudget,
+          abortSignal: context.signal,
         });
 
         const request: GeminiGenerateContentRequest = {
@@ -899,34 +912,48 @@ export function createGeminiProvider(options: GeminiProviderOptions): GenerateFu
 
         const result = await client.models.generateContent(request);
 
-        const candidates = result.candidates ?? [];
-        const parts = candidates[0]?.content?.parts ?? [];
-
-        // Every part is output, a tool call, control or a typed error: nothing vanishes.
-        const mapper = createGeminiPartMapper({ modalities: advertisedModalities });
-        for (const [position, part] of parts.entries()) mapper.push(part, position);
-        const mapped = mapper.finish();
-
-        const toolCalls = parseGeminiToolCalls(toGeminiParts(parts));
-
+        // Read first, so any failure while checking or mapping the body reports what it billed.
         const usageMetadata = result.usageMetadata;
         const usage = usageMetadata ? buildGeminiUsage(usageMetadata) : undefined;
-        if (mapped.violation !== undefined) throw geminiViolationError(mapped.violation, usage);
+        try {
+          const candidates = result.candidates ?? [];
+          const parts = candidates[0]?.content?.parts ?? [];
 
-        return withInputLineage(
-          {
-            content: concatenateTextParts(mapped.parts),
-            parts: mapped.parts,
-            toolCalls,
+          // Every part is output, a tool call, control or a typed error: nothing vanishes.
+          const mapper = createGeminiPartMapper({ modalities: advertisedModalities });
+          for (const [position, part] of parts.entries()) mapper.push(part, position);
+          const mapped = mapper.finish();
+
+          const toolCalls = parseGeminiToolCalls(toGeminiParts(parts));
+
+          if (mapped.violation !== undefined) throw geminiViolationError(mapped.violation, usage);
+          // A response that did not end normally is discarded whole: its text may be cut short and
+          // its function calls incomplete, so none of it is returned or executed.
+          assertGeminiStop({
+            candidate: candidates[0],
+            promptFeedback: result.promptFeedback,
             usage,
-            metadata: {
-              ...geminiMappingMetadata(mapped),
-              effectiveModel: resolvedModel,
-              effectiveEffort: stepEffort ? stepEffort.effort : 'none',
+            toolCallCount: toolCalls.length,
+          });
+
+          return withInputLineage(
+            {
+              content: concatenateTextParts(mapped.parts),
+              parts: mapped.parts,
+              toolCalls,
+              usage,
+              metadata: {
+                ...geminiMappingMetadata(mapped),
+                effectiveModel: resolvedModel,
+                effectiveEffort: stepEffort ? stepEffort.effort : 'none',
+              },
             },
-          },
-          content.lineage,
-        );
+            content.lineage,
+          );
+        } catch (error) {
+          if (error instanceof ProviderError || isProviderContractError(error)) throw error;
+          throw new ProviderError({ provider: 'gemini', cause: error, usage });
+        }
       },
     });
   };
@@ -1016,6 +1043,7 @@ export function createGeminiProviderStream(
           topP: common.topP,
           stopSequences: common.stopSequences,
           thinkingBudget: stepEffort?.thinkingBudget,
+          abortSignal: context.signal,
         });
 
         const request: GeminiGenerateContentRequest = {
@@ -1046,24 +1074,41 @@ export function createGeminiProviderStream(
           },
         });
         let position = 0;
+        // The candidate's terminal signal, and the prompt feedback, whichever chunk carried them.
+        let terminal:
+          { finishReason?: string | undefined; finishMessage?: string | undefined } | undefined;
+        let promptFeedback: GeminiGenerateContentResult['promptFeedback'];
 
-        for await (const chunk of stream) {
-          if (context.signal?.aborted) break;
-          const candidates = chunk.candidates ?? [];
-          const parts = candidates[0]?.content?.parts ?? [];
+        try {
+          for await (const chunk of stream) {
+            if (context.signal?.aborted) break;
+            const candidates = chunk.candidates ?? [];
+            const parts = candidates[0]?.content?.parts ?? [];
+            if (candidates[0]?.finishReason !== undefined) terminal = candidates[0];
+            if (chunk.promptFeedback !== undefined) promptFeedback = chunk.promptFeedback;
 
-          for (const part of parts) {
-            mapper.push(part, position);
-            position += 1;
-            if (part.functionCall) {
-              const functionCallPart = toGeminiFunctionCallPart(part.functionCall);
-              if (functionCallPart) accumulatedFunctionCallParts.push(functionCallPart);
+            for (const part of parts) {
+              mapper.push(part, position);
+              position += 1;
+              if (part.functionCall) {
+                const functionCallPart = toGeminiFunctionCallPart(part.functionCall);
+                if (functionCallPart) accumulatedFunctionCallParts.push(functionCallPart);
+              }
+            }
+
+            if (chunk.usageMetadata) {
+              latestUsageMetadata = chunk.usageMetadata;
             }
           }
-
-          if (chunk.usageMetadata) {
-            latestUsageMetadata = chunk.usageMetadata;
-          }
+        } catch (error) {
+          // A failure after a chunk reported usage still bills it, so the error carries it. With no
+          // usage seen the raw error goes on, which the cache recovery reads for its own wording.
+          if (latestUsageMetadata === undefined || error instanceof ProviderError) throw error;
+          throw new ProviderError({
+            provider: 'gemini',
+            cause: error,
+            usage: buildGeminiUsage(latestUsageMetadata),
+          });
         }
         const mapped = mapper.finish();
 
@@ -1072,6 +1117,16 @@ export function createGeminiProviderStream(
         const usage = latestUsageMetadata ? buildGeminiUsage(latestUsageMetadata) : undefined;
         // Thrown only now, after the drain, so the error carries the usage the stream reported.
         if (mapped.violation !== undefined) throw geminiViolationError(mapped.violation, usage);
+        // A stream that ended abnormally, or that never delivered a `finishReason`, is discarded
+        // whole. An aborted stream is the caller's cancellation, not the provider's verdict.
+        if (!context.signal?.aborted) {
+          assertGeminiStop({
+            candidate: terminal,
+            promptFeedback,
+            usage,
+            toolCallCount: toolCalls.length,
+          });
+        }
 
         return withInputLineage(
           {

@@ -8,7 +8,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { resetOwnedFixture } from '../../fixtures/fixture-ownership.ts';
+import { resetOwnedFixture } from '~/fixtures/fixture-ownership.ts';
 import { startHost, type Host } from './host.ts';
 
 const homes: string[] = [];

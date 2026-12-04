@@ -46,14 +46,14 @@
   import { createInfiniteQuery, createQuery, useQueryClient } from '@tanstack/svelte-query';
   import { HttpClientError } from '@lostgradient/weft/client';
 
-  import { RETRY_LABEL } from '../../app/copy/views.ts';
-  import { STORAGE_COPY } from '../../app/copy/settings.ts';
-  import { combinePages } from '../../lib/combine-pages.ts';
-  import { formatBytes } from '../../lib/format/index.ts';
-  import { faultErrorStateAdvice, faultTreatment } from '../../lib/faults.ts';
-  import { getHostStorage, getHostStorageSummary } from '../../lib/host-storage.ts';
-  import { phoneViewport } from '../../lib/phone-viewport.svelte.ts';
-  import { queryKeys } from '../../lib/query.ts';
+  import { RETRY_LABEL } from '~/src/application/copy/views.ts';
+  import { STORAGE_COPY } from '~/src/application/copy/settings.ts';
+  import { combinePages } from '~/src/lib/combine-pages.ts';
+  import { formatBytes } from '~/src/lib/format/index.ts';
+  import { faultErrorStateAdvice, faultTreatment } from '~/src/lib/faults.ts';
+  import { getHostStorage, getHostStorageSummary } from '~/src/lib/host-storage.ts';
+  import { phoneViewport } from '~/src/lib/phone-viewport.svelte.ts';
+  import { queryKeys } from '~/src/lib/query.ts';
   import KeyDetail from './key-detail.svelte';
   import {
     countedPrefix,

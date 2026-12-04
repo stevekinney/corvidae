@@ -412,7 +412,9 @@
     color: var(--cinder-text-default);
   }
 
-  .cinder-banner[data-cinder-variant='feature']:dir(rtl) {
+  .cinder-banner[data-cinder-variant='feature']:is([dir='rtl'], [dir='rtl'] *):where(
+      :not([dir='rtl'] [dir='ltr'], [dir='rtl'] [dir='ltr'] *)
+    ) {
     --_cinder-banner-glow-at: 0% 50%;
   }
 

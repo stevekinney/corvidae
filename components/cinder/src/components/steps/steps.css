@@ -16,6 +16,20 @@
     --_marker-size: 1.5rem;
   }
 
+  /* A compact stepper answers to its own container name, so the stacked fallback at the end of this
+     file, which queries `cinder-steps`, never matches it. */
+  .cinder-steps[data-cinder-narrow-layout='compact'] {
+    container-name: cinder-steps-compact;
+    /* The drawn size of a narrow row's round target. A literal, not a control-height token: those
+       rise to 44px on a coarse pointer, which here grows the hit area only. */
+    --_compact-target-size: 2rem;
+  }
+
+  /* The current step's label under a compact row; drawn only below 32rem. */
+  .cinder-steps__caption {
+    display: none;
+  }
+
   /* ----------------------------------------
  * List
  * ---------------------------------------- */
@@ -79,8 +93,9 @@
      This geometry is correct only when every flex item shares the same computed
      width (flex: 1 1 0 with no gap or min-width overrides). If variable-width
      steps are ever needed, revisit this calculation.
-     Logical props keep the direction correct under RTL. */
-    inset-inline-start: 50%;
+     The logical margin follows the inline start in either direction. */
+    inset-inline: 0;
+    margin-inline-start: 50%;
     width: 100%;
     z-index: 0;
   }
@@ -94,6 +109,12 @@
   @container cinder-steps (width > 32rem) {
     .cinder-steps[data-cinder-orientation='horizontal'] .cinder-steps__body {
       /* Inset the text inside each column so the marker and connector track stays intact. */
+      padding-inline: calc(var(--cinder-space-3) / 2);
+    }
+  }
+
+  @container cinder-steps-compact (width > 32rem) {
+    .cinder-steps[data-cinder-narrow-layout='compact'] .cinder-steps__body {
       padding-inline: calc(var(--cinder-space-3) / 2);
     }
   }
@@ -440,8 +461,9 @@
     content: '';
     position: absolute;
     inset-block-end: 0;
-    inset-inline: calc(var(--cinder-space-4) + var(--_marker-size) + var(--cinder-space-3)) 0;
     border-block-end: 1px solid var(--cinder-border-faint);
+    margin-inline-start: calc(var(--cinder-space-4) + var(--_marker-size) + var(--cinder-space-3));
+    inset-inline: 0;
   }
 
   .cinder-steps[data-cinder-variant='checklist'] .cinder-steps__body {
@@ -691,8 +713,8 @@
       /* Undo the wide layout's absolute, behind-the-marker connector and return
        to an in-flow vertical line beneath the marker. */
       position: static;
-      inset-inline-start: auto;
       top: auto;
+      inset-inline: auto;
       z-index: auto;
       grid-column: 1;
       grid-row: 2;
@@ -730,6 +752,93 @@
       align-self: stretch;
       margin-block-start: 0;
       padding-block-start: 0;
+    }
+  }
+
+  /* ----------------------------------------
+   * Compact narrow layout
+   * The wide row stays: markers and connectors in a line, and only the current step's label, on a
+   * line of its own under them, where it wraps and is never cut short. Every other label and every
+   * description is hidden from the eye and stays in its step's accessible name. The step's link or
+   * button becomes a round target centred on the marker, so a tap on the marker follows it. The
+   * target takes no layout space: each step stays as tall as its marker. It is drawn between 1.5rem
+   * and 2rem across, as its column allows, and the list's padding and the target's inset keep the
+   * focus ring inside the component.
+   * ---------------------------------------- */
+  @container cinder-steps-compact (max-width: 32rem) {
+    .cinder-steps[data-cinder-narrow-layout='compact'] .cinder-steps__list {
+      /* Above: the target's overhang and its ring. Below: the wide layout's marker-to-label gap. */
+      padding-block: calc(
+          (var(--_compact-target-size) - var(--_marker-size)) / 2 + var(--cinder-ring-offset) +
+            var(--cinder-ring-width)
+        )
+        var(--cinder-space-2);
+    }
+
+    .cinder-steps[data-cinder-narrow-layout='compact'] .cinder-steps__item {
+      block-size: var(--_marker-size);
+    }
+
+    .cinder-steps[data-cinder-narrow-layout='compact'] .cinder-steps__marker {
+      /* The target beneath takes the tap. */
+      pointer-events: none;
+    }
+
+    .cinder-steps[data-cinder-narrow-layout='compact'] .cinder-steps__item > .cinder-steps__body {
+      position: absolute;
+      inset-block-start: 50%;
+      inset-inline: 0;
+      translate: 0 -50%;
+      margin: 0 auto;
+      padding: 0;
+      inline-size: clamp(1.5rem, calc(100% - var(--cinder-space-2)), var(--_compact-target-size));
+      max-inline-size: none;
+      aspect-ratio: 1;
+      min-block-size: 0;
+      border-radius: var(--cinder-radius-full);
+    }
+
+    /* A coarse pointer reaches 44px through a pseudo-element that takes no layout space, never
+       wider than the step's own column, so neighbouring steps do not overlap. */
+    @media (any-pointer: coarse) {
+      .cinder-steps[data-cinder-narrow-layout='compact'] .cinder-steps__item {
+        container-type: inline-size;
+      }
+
+      .cinder-steps[data-cinder-narrow-layout='compact']
+        .cinder-steps__item
+        > .cinder-steps__interactive::after {
+        content: '';
+        position: absolute;
+        inset-block: min(0px, calc((100% - var(--cinder-touch-target-min)) / 2));
+        inset-inline: max(
+          min(0px, calc((100% - var(--cinder-touch-target-min)) / 2)),
+          min(0px, calc((100% - 100cqi) / 2))
+        );
+      }
+    }
+
+    .cinder-steps[data-cinder-narrow-layout='compact'] .cinder-steps__item .cinder-steps__label,
+    .cinder-steps[data-cinder-narrow-layout='compact']
+      .cinder-steps__item
+      .cinder-steps__description {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+    }
+
+    .cinder-steps[data-cinder-narrow-layout='compact'] .cinder-steps__caption {
+      display: block;
+      text-align: center;
+      text-wrap: balance;
+      font-size: var(--cinder-text-sm);
+      font-weight: var(--cinder-font-semibold);
+      line-height: var(--cinder-leading-snug);
+      color: var(--cinder-text-default);
+      overflow-wrap: anywhere;
     }
   }
 }

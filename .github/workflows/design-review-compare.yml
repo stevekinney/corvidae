@@ -136,7 +136,7 @@ jobs:
             exit 1
           fi
           paths=$(git diff --name-only -z --no-renames "$base_sha" "$HEAD_SHA" -- \
-            applications/interborough/src/{app,routes,views,styles} ':(glob)components/*/src/**' |
+            applications/interborough/src/{application,routes,styles} ':(glob)components/*/src/**' |
             jq -Rsc 'split("\u0000") | map(select(length > 0)) | sort')
           interface_changed=false
           if [[ "$paths" != '[]' ]]; then interface_changed=true; fi
@@ -231,11 +231,19 @@ jobs:
       scheme: ${{ inputs.scheme }}
       data: ${{ inputs.data }}
 
+  # The one job behind the completed captures (COR-3010): it merges both revisions and compares
+  # them, so nothing queues for another runner between the last screenshot and the review artifact.
+  # It runs when a capture failed too, to publish what each revision did capture, and then refuses.
   compare:
     name: Compare captures
-    needs: [plan, capture]
+    needs: [plan, case, capture]
+    if: ${{ !cancelled() && needs.plan.result == 'success' && needs.case.result == 'success' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
+    env:
+      CAPTURE_SCHEME: ${{ inputs.scheme }}
+      CAPTURE_DATA: ${{ inputs.data }}
+      CAPTURE_CASE: ${{ inputs.case }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -250,20 +258,91 @@ jobs:
             scripts/chef/design-capture-diff.ts
             scripts/chef/design-rows-resolved.ts
             applications/interborough/scripts/design-review-rows.ts
+            applications/interborough/scripts/design-review-source-receipts.ts
           sparse-checkout-cone-mode: false
           persist-credentials: false
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: package.json
       - run: bun install --frozen-lockfile
+      # One artifact per revision and scheme, each named exactly so a pattern cannot flatten it. Every
+      # download is attempted, so a missing one does not hide what the others captured.
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: ${{ !cancelled() && inputs.scheme != 'dark' }}
+        with:
+          name: design-review-capture-${{ github.run_id }}-base-light-1
+          path: shards/base/design-review-capture-${{ github.run_id }}-base-light-1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: ${{ !cancelled() && inputs.scheme != 'light' }}
+        with:
+          name: design-review-capture-${{ github.run_id }}-base-dark-1
+          path: shards/base/design-review-capture-${{ github.run_id }}-base-dark-1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: ${{ !cancelled() && inputs.scheme != 'dark' }}
+        with:
+          name: design-review-capture-${{ github.run_id }}-head-light-1
+          path: shards/head/design-review-capture-${{ github.run_id }}-head-light-1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: ${{ !cancelled() && inputs.scheme != 'light' }}
+        with:
+          name: design-review-capture-${{ github.run_id }}-head-dark-1
+          path: shards/head/design-review-capture-${{ github.run_id }}-head-dark-1
+      # The merge refuses a missing, doubled or one-scheme-only capture; the receipts then have to
+      # name this revision, scheme, data and case.
+      - name: Merge the merge-base captures
+        id: merge_base
+        if: ${{ !cancelled() }}
+        shell: bash
+        env:
+          CAPTURE_REF: ${{ needs.plan.outputs.base_sha }}
+        run: |
+          case "$CAPTURE_SCHEME" in
+            light) schemes=light ;;
+            dark) schemes=dark ;;
+            *) schemes=light,dark ;;
+          esac
+          (cd applications/interborough && bun scripts/design-review-merge.ts \
+            --out "$GITHUB_WORKSPACE/captures/base" --schemes "$schemes" --shards 1 "$GITHUB_WORKSPACE/shards/base")
+          bun tooling/applications/interborough/scripts/design-review-source-receipts.ts \
+            --out captures/base --shards shards/base --sha "$CAPTURE_REF" --schemes "$schemes" \
+            --data "$CAPTURE_DATA" --case "$CAPTURE_CASE"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
         with:
           name: design-review-capture-${{ github.run_id }}-base
-          path: captures/base
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+          path: captures/base/
+          retention-days: 3
+          if-no-files-found: warn
+      - name: Merge the candidate captures
+        id: merge_head
+        if: ${{ !cancelled() }}
+        shell: bash
+        env:
+          CAPTURE_REF: ${{ needs.plan.outputs.head_sha }}
+        run: |
+          case "$CAPTURE_SCHEME" in
+            light) schemes=light ;;
+            dark) schemes=dark ;;
+            *) schemes=light,dark ;;
+          esac
+          (cd applications/interborough && bun scripts/design-review-merge.ts \
+            --out "$GITHUB_WORKSPACE/captures/head" --schemes "$schemes" --shards 1 "$GITHUB_WORKSPACE/shards/head")
+          bun tooling/applications/interborough/scripts/design-review-source-receipts.ts \
+            --out captures/head --shards shards/head --sha "$CAPTURE_REF" --schemes "$schemes" \
+            --data "$CAPTURE_DATA" --case "$CAPTURE_CASE"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
         with:
           name: design-review-capture-${{ github.run_id }}-head
-          path: captures/head
+          path: captures/head/
+          retention-days: 3
+          if-no-files-found: warn
+      - name: Refuse an incomplete capture
+        if: ${{ !cancelled() && needs.capture.result != 'success' }}
+        shell: bash
+        run: |
+          echo '::error::A capture job did not succeed, so there is nothing to compare.'
+          exit 1
       - name: Diff and crop
         id: diff
         shell: bash

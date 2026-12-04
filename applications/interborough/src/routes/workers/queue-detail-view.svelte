@@ -13,9 +13,9 @@
    */
   import { Badge, Button, DescriptionList, EmptyState, Table, Tooltip } from '@lostgradient/cinder';
 
-  import { keyedByOccurrence } from '../../lib/list-keys.ts';
-  import { truncateId } from '../../lib/format/index.ts';
-  import type { ScopeGate } from '../../lib/scopes.svelte.ts';
+  import { keyedByOccurrence } from '~/src/lib/list-keys.ts';
+  import { truncateId } from '~/src/lib/format/index.ts';
+  import type { ScopeGate } from '~/src/lib/scopes.svelte.ts';
   import { DIAGNOSTIC_GUIDANCE } from './diagnostics-guidance.ts';
   import { exactTimestamp } from './task-attempt-evidence.ts';
   import type { RoutingPolicy } from '@lostgradient/weft';

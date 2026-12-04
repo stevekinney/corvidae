@@ -6,7 +6,7 @@
  */
 import { getContext, setContext } from 'svelte';
 
-import type { CatalogActivity, CatalogWorkflow } from '../../lib/bureau-workflow-catalog.ts';
+import type { CatalogActivity, CatalogWorkflow } from '~/src/lib/bureau-workflow-catalog.ts';
 import type { StepKeys } from './workflow-step-keys.svelte.ts';
 
 /** A catalog the Bureau answers: loading, failed (with a way to ask again), or its entries. */

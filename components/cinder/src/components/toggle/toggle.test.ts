@@ -719,7 +719,7 @@ describe('Toggle — standalone and label position', () => {
 });
 
 // happy-dom cannot measure layout, so the rendered sizes are asserted in
-// `scripts/browser-fixtures/tests/toggle-size.playwright.ts`. These cases read the stylesheet and
+// `testing/browser-fixtures/tests/toggle-size.playwright.ts`. These cases read the stylesheet and
 // assert only the values that hold whatever mechanism draws the track inside the hit area.
 describe('Toggle — size contract in the stylesheet (COR-1552)', () => {
   const css = readFileSync(join(import.meta.dirname, 'toggle.css'), 'utf8');
@@ -769,9 +769,7 @@ describe('Toggle — size contract in the stylesheet (COR-1552)', () => {
     );
     expect(css).toMatch(/padding-inline-start:\s*var\(--_cinder-toggle-pad-inline-start\);/);
     expect(css).toMatch(/padding-inline-end:\s*var\(--_cinder-toggle-pad-inline-end\);/);
-    expect(css).toMatch(
-      /inset-inline-start:\s*calc\(var\(--_cinder-toggle-pad-inline-start\) \+ 0\.125rem\);/,
-    );
+    expect(css).toMatch(/left:\s*calc\(var\(--_cinder-toggle-pad-inline-start\) \+ 0\.125rem\);/);
   });
 });
 

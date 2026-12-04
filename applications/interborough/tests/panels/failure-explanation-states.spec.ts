@@ -23,9 +23,9 @@ import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-set
 import {
   designReviewCaptureDirectory,
   designReviewColorScheme,
-} from '../../scripts/environment-configuration.ts';
-import { buildPanelPage } from '../../src/host/panel-build.ts';
-import { MCP_APP_UI_META } from '../../src/host/panel-mounts.ts';
+} from '~/scripts/environment-configuration.ts';
+import { buildPanelPage } from '~/src/host/panel-build.ts';
+import { MCP_APP_UI_META } from '~/src/host/panel-mounts.ts';
 import { captureForDesignReview, nextFrame } from '../e2e/design-review-capture.ts';
 import {
   explained,

@@ -1211,6 +1211,74 @@ describe('FilterBar medium layout (row 10f)', () => {
   });
 });
 
+describe('FilterBar menu label (COR-2819)', () => {
+  test.each([
+    { layout: 'medium', menuLabel: undefined, count: 1, name: 'Filter', text: '', badge: '' },
+    { layout: 'narrow', menuLabel: undefined, count: 0, name: 'Filter', text: 'Filter', badge: '' },
+    {
+      layout: 'narrow',
+      menuLabel: undefined,
+      count: 1,
+      name: 'Filter, 1 applied',
+      text: 'Filter',
+      badge: '1',
+    },
+    ...(['', '   '] as const).flatMap((menuLabel) =>
+      ([0, 1] as const).flatMap((count) => [
+        { layout: 'medium' as const, menuLabel, count, name: 'Filter', text: '', badge: '' },
+        {
+          layout: 'narrow' as const,
+          menuLabel,
+          count,
+          name: count ? 'Filter, 1 applied' : 'Filter',
+          text: 'Filter',
+          badge: count ? '1' : '',
+        },
+      ]),
+    ),
+    ...(['medium', 'narrow'] as const).flatMap((layout) => [
+      {
+        layout,
+        menuLabel: 'Add filter',
+        count: 0,
+        name: 'Add filter',
+        text: 'Add filter',
+        badge: '',
+      },
+      {
+        layout,
+        menuLabel: 'Add filter',
+        count: 1,
+        name: 'Add filter, 1 applied',
+        text: 'Add filter',
+        badge: '1',
+      },
+    ]),
+  ] as const)(
+    'renders the $layout trigger as "$name" ($count applied)',
+    ({ layout, menuLabel, count, name, text, badge }) => {
+      const { getByRole, container } = render(FilterBar, {
+        layout,
+        ...(menuLabel === undefined ? {} : { menuLabel }),
+        facets: [AGENT, { type: 'toggle', key: 'missed', label: 'Missed runs', menuOnly: true }],
+        appliedFilters: count > 0 ? [{ key: 'agent', value: 'tool-runner', label: 'Agent' }] : [],
+      });
+      const button = getByRole('button', { name: new RegExp(`^${name}$`, 'u') });
+      expect(container.querySelector('.cinder-filter-bar__menu-button')).toBe(button);
+      expect(button.hasAttribute('data-cinder-icon-only')).toBe(text === '');
+      expect(button.querySelector('.cinder-button__icon svg')).not.toBeNull();
+      const countBadge = button.querySelector('.cinder-filter-bar__menu-count');
+      expect(textOf(button)).toBe(`${text} ${badge}`.trim());
+      if (badge) {
+        expect(countBadge?.getAttribute('aria-hidden')).toBe('true');
+        expect(textOf(countBadge)).toBe(badge);
+      } else {
+        expect(countBadge).toBeNull();
+      }
+    },
+  );
+});
+
 describe('FilterBar narrow layout (rows 04l 10g)', () => {
   test('shows only the Status select and a Filter button', () => {
     const { container } = render(FilterBar, {
@@ -1598,7 +1666,7 @@ describe('FilterBar styles', () => {
   });
 
   // COR-2714: one painted height for every control, on any pointer and in any density. The browser
-  // proof is scripts/browser-fixtures/tests/filter-bar-fit.playwright.ts.
+  // proof is testing/browser-fixtures/tests/filter-bar-fit.playwright.ts.
   test('every control in the row reads the one painted height, never a raised control-height step', () => {
     const painted = 'var(--_cinder-filter-bar-control-height)';
     expect(
@@ -1637,7 +1705,7 @@ describe('FilterBar styles', () => {
 
   // WCAG 1.4.4: at 200% text the folded select keeps its value. It is never narrower than its
   // content, and its prefix wraps away (and is clipped) before the value is truncated. The layout
-  // itself is proven in scripts/browser-fixtures/tests/filter-bar-fit.playwright.ts.
+  // itself is proven in testing/browser-fixtures/tests/filter-bar-fit.playwright.ts.
   test('the folded select keeps its value: a content floor, and a prefix that drops first', () => {
     expect(filterBarCss).toMatch(
       /data-cinder-layout='narrow'\]\s+\.cinder-filter-bar__row\s+> \.cinder-form-field\.cinder-filter-bar__segments-select \{[^}]*min-inline-size: min-content;/,
@@ -1658,10 +1726,10 @@ describe('FilterBar styles', () => {
       'inset-block: min(0px, calc((100% - var(--cinder-touch-target-min)) / 2));',
     );
     expect(filterBarCss).toContain(
-      'inset-inline-start: min(0px, calc(100% - var(--cinder-touch-target-min)));',
+      'margin-inline-start: min(0px, calc(100% - var(--cinder-touch-target-min)));',
     );
     expect(filterBarCss).toContain(
-      'inset-inline-end: min(0px, calc(100% - var(--cinder-touch-target-min)));',
+      'margin-inline-end: min(0px, calc(100% - var(--cinder-touch-target-min)));',
     );
     expect(filterBarCss).not.toContain('min-block-size: var(--cinder-touch-target-min)');
   });

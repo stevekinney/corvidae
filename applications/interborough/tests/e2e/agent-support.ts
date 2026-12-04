@@ -4,12 +4,13 @@
  * host's temporary home, so a spec that creates one removes it, and a later spec's list or count
  * never sees it.
  */
-import type { APIRequestContext, Page } from '@playwright/test';
+import type { APIRequestContext, Locator, Page } from '@playwright/test';
 import { expect } from '@playwright/test';
 import { rename, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 
-import { AGENT_EDITOR_COPY } from '../../src/app/copy/agents.ts';
+import { AGENT_EDITOR_COPY } from '~/src/application/copy/agents.ts';
+import { AGENT_EDITOR_TOOL_PICKER_COPY } from '~/src/routes/agent-editor/agent-editor-tool-picker-copy.ts';
 
 /** What a spec writes through the management plane to create an agent, unless it says otherwise. */
 export const BASE_DEFINITION = {
@@ -93,18 +94,32 @@ export type CatalogTool = {
   defaultApproval: 'allow' | 'ask';
 };
 
+/**
+ * The new-agent form's model field. While the catalog is read, `/agents/new` draws a loading
+ * control with the same name outside the form (row 42u). It takes a press and ignores it, so a
+ * locator by name alone can press that one and then wait for a list that never opens. Scoped to the
+ * form, an action waits for the real field.
+ */
+export function newAgentModelField(page: Page): Locator {
+  return page
+    .getByRole('form', { name: AGENT_EDITOR_COPY.formLabel })
+    .getByRole('combobox', { name: AGENT_EDITOR_COPY.modelLabel, exact: true });
+}
+
 /** Opens the editor's Add tools picker, which every tool the catalog lists is chosen from. */
 export async function openToolPicker(page: Page): Promise<void> {
   await page.getByRole('button', { name: AGENT_EDITOR_COPY.addToolsAction }).click();
   await expect(
-    page.getByRole('dialog', { name: AGENT_EDITOR_COPY.toolPicker.title }),
+    page.getByRole('dialog', { name: AGENT_EDITOR_TOOL_PICKER_COPY.title }),
   ).toBeVisible();
 }
 
 /** Closes the picker with Done. */
 export async function closeToolPicker(page: Page): Promise<void> {
   await page.getByRole('button', { name: AGENT_EDITOR_COPY.toolPicker.done }).click();
-  await expect(page.getByRole('dialog', { name: AGENT_EDITOR_COPY.toolPicker.title })).toBeHidden();
+  await expect(
+    page.getByRole('dialog', { name: AGENT_EDITOR_TOOL_PICKER_COPY.title }),
+  ).toBeHidden();
 }
 
 /** Gives the agent in the editor the named tools, through the picker, and closes it. */

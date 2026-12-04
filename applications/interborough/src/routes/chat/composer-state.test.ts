@@ -4,7 +4,7 @@
  */
 import { describe, expect, test } from 'bun:test';
 
-import { CHAT_COPY } from '../../app/copy/chat.ts';
+import { CHAT_COPY } from '~/src/application/copy/chat.ts';
 import { composerStatusOf, type ComposerFacts } from './composer-state.ts';
 
 const QUIET: ComposerFacts = {

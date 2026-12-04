@@ -10,9 +10,9 @@ import { formatDate, formatDateTime, formatRelativeTime } from '@lostgradient/ci
 
 import type { ScheduleSummary, WorkflowSummary } from '@lostgradient/weft';
 
-import { SCHEDULE_COPY } from '../../app/copy/schedules.ts';
-import type { MissedFire } from '../../lib/bureau-schedules.ts';
-import { workflowDetailPath } from '../../lib/router.svelte.ts';
+import { SCHEDULE_COPY } from '~/src/application/copy/schedules.ts';
+import type { MissedFire } from '~/src/lib/bureau-schedules.ts';
+import { workflowDetailPath } from '~/src/lib/router.svelte.ts';
 import { pastRows, type PastRowsTruncation } from './past-runs-model.ts';
 import type { RowBlocker, ScheduleRow } from './schedule-row-model.ts';
 import { upcomingFires, zoneOffsetMinutes } from './schedule-time.ts';

@@ -15,7 +15,7 @@ import { join } from 'node:path';
 
 import { PNG } from 'pngjs';
 
-import { runVisualDiff } from '../browser-fixtures/scripts/visual-diff.ts';
+import { runVisualDiff } from '../../testing/browser-fixtures/scripts/visual-diff.ts';
 import { run, verdictFileProblems } from './design-verdict.ts';
 
 const HEAD = 'a'.repeat(40);

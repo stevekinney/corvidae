@@ -14,6 +14,7 @@
   {...rest}
   type="button"
   class={classNames('cinder-disclosure-trigger', className)}
+  data-cinder-hit-target="overlay"
   aria-expanded={open}
   aria-controls={controls}
 >

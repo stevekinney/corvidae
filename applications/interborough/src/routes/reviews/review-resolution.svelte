@@ -6,9 +6,9 @@
    */
   import { Badge, RelativeTime } from '@lostgradient/cinder';
 
-  import { REVIEWS_COPY } from '../../app/copy/reviews.ts';
-  import type { BureauReview } from '../../lib/bureau-reviews.ts';
-  import { getPrincipalStore } from '../../lib/scopes.svelte.ts';
+  import { REVIEWS_COPY } from '~/src/application/copy/reviews.ts';
+  import type { BureauReview } from '~/src/lib/bureau-reviews.ts';
+  import { getPrincipalStore } from '~/src/lib/scopes.svelte.ts';
   import { decidedByName, resolutionLabel } from './review-items.ts';
 
   interface ReviewResolutionProps {

@@ -97,12 +97,16 @@ const workspaceLane = await runLane({
   config: './bunfig.ui.toml',
 });
 const plainWorkspaceLane = await runLane({ workspace: 'packages/armorer', paths: ['x.test.ts'] });
+const bureauSdkLane = await runLane({
+  workspace: 'packages/bureau-sdk',
+  paths: ['scripts/generate.test.ts'],
+});
 const hostLane = await runLane({ workspace: 'applications/interborough', paths: ['src/host'] });
 const uiLane = await runLane({ workspace: 'applications/interborough', paths: ['src/lib'] });
-const fixtureLane = await runLane({ workspace: 'scripts/browser-fixtures', paths: ['scripts'] });
+const fixtureLane = await runLane({ workspace: 'testing/browser-fixtures', paths: ['scripts'] });
 const failingRootLane = await runLane({ workspace: '.', paths: ['a'] }, 1);
 const failingFixtureLane = await runLane(
-  { workspace: 'scripts/browser-fixtures', paths: ['scripts'] },
+  { workspace: 'testing/browser-fixtures', paths: ['scripts'] },
   1,
 );
 
@@ -139,6 +143,16 @@ describe('targeted-unit.sh', () => {
     expect(call?.argumentsList.at(-1)).toBe('x.test.ts');
   });
 
+  test('the Bureau SDK lane runs without browser conditions, as its own test script does', () => {
+    // Under the browser condition prettier resolves to its standalone build, which has no
+    // `resolveConfig`, so scripts/generate.test.ts cannot load.
+    const [call] = testCalls(bureauSdkLane.calls) as [Call];
+    expect(call.directory).toBe(join(repositoryRoot, 'packages', 'bureau-sdk'));
+    expectDeadline(call);
+    expect(call.argumentsList).not.toContain('--conditions');
+    expect(call.argumentsList.at(-1)).toBe('scripts/generate.test.ts');
+  });
+
   test('the Interborough host lane runs under the default config and the UI lane under the UI config', () => {
     const [host] = testCalls(hostLane.calls) as [Call];
     expectDeadline(host);
@@ -158,7 +172,7 @@ describe('targeted-unit.sh', () => {
     );
     expect(kinds).toEqual(['prepare-manifest.ts', 'test', 'verify-curated-build.ts']);
     const [call] = testCalls(fixtureLane.calls) as [Call];
-    expect(call.directory).toBe(join(repositoryRoot, 'scripts', 'browser-fixtures'));
+    expect(call.directory).toBe(join(repositoryRoot, 'testing', 'browser-fixtures'));
     expectDeadline(call);
     expect(call.argumentsList.join(' ')).toContain('--conditions browser --conditions svelte');
   });

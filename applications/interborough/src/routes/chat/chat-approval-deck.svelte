@@ -17,7 +17,7 @@
   import { Layers } from '@lucide/svelte';
   import type { Snippet } from 'svelte';
 
-  import { CHAT_COPY } from '../../app/copy/chat.ts';
+  import { CHAT_COPY } from '~/src/application/copy/chat.ts';
   import type { ToolCallEntry } from './tool-activity.ts';
 
   interface ChatApprovalDeckProps {

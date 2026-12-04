@@ -358,7 +358,10 @@ describe('renderer — per-part rendering', () => {
     const dialog = container.querySelector('[data-cinder-tool-approval]');
     expect(dialog).not.toBeNull();
     expect(dialog?.classList.contains('cinder-approval-card')).toBe(true);
-    expect(container.textContent).not.toContain('deploy_to_production');
+    // A wide card lists the tool, in code when the host words none (M6, COR-2728).
+    expect(container.querySelector('[data-cinder-fact="tool"] dd')?.textContent).toBe(
+      'deploy_to_production',
+    );
     expect(container.textContent).toContain('echo approval');
     // Approve and Deny buttons appear for pending state
     const buttons = container.querySelectorAll('button');

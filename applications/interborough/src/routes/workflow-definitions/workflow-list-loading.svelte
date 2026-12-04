@@ -19,7 +19,7 @@
     type FilterSegment,
   } from '@lostgradient/cinder';
 
-  import { WORKFLOW_COPY } from '../../app/copy/workflows.ts';
+  import { WORKFLOW_COPY } from '~/src/application/copy/workflows.ts';
 
   interface Props {
     segments: readonly FilterSegment[];
@@ -57,6 +57,7 @@
 </script>
 
 <Skeleton
+  class="ib-spaced-loading-placeholder"
   label={WORKFLOW_COPY.list.loading}
   delay={WORKFLOW_LIST_LOADING_DELAY_MILLISECONDS}
   stillLoadingAfter={WORKFLOW_LIST_STILL_LOADING_MILLISECONDS}

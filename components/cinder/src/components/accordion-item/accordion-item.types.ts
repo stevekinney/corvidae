@@ -1,11 +1,17 @@
 import type { Snippet } from 'svelte';
 
+import type { SectionLevel } from '../section/section.types.ts';
+
 /** Props for the AccordionItem component. */
 export type AccordionItemProps = {
   /** Unique identifier matched against Accordion's expandedIds. */
   id: string;
   /** Visible header label for the item. */
   title: string;
+  /** Optional non-interactive content rendered after the title in the trigger. */
+  meta?: Snippet;
+  /** Heading level for the trigger. Inherits the enclosing Accordion's level when omitted. */
+  headingLevel?: SectionLevel;
   /**
    * When true, the item cannot be toggled.
    * @default false
@@ -25,6 +31,8 @@ export interface AccordionItemSchemaProps {
   id: string;
   /** Visible header label for the item. */
   title: string;
+  /** Heading level for the trigger. Inherits the enclosing Accordion's level when omitted. */
+  headingLevel?: SectionLevel;
   /**
    * When true, the item cannot be toggled.
    * @default false

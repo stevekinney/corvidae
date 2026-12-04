@@ -9,7 +9,7 @@
  * cannot read.
  *
  * Two facts are kept in the browser, per workspace and actor, in the shell's own pattern
- * (`app/first-run.ts`): that the person chose Assistant for the second step, and that a chat has
+ * (`application/first-run.ts`): that the person chose Assistant for the second step, and that a chat has
  * happened, so deleting every chat does not bring the checklist back.
  */
 import {
@@ -20,9 +20,9 @@ import {
   writeAssistantChosen,
   writeSaidHello,
   type FirstRunProgress,
-} from '../../app/first-run.ts';
-import { browserWorkspaceStorage } from '../../app/workspace-lifetime.ts';
-import { getPrincipalStore } from '../../lib/scopes.svelte.ts';
+} from '~/src/application/first-run.ts';
+import { browserWorkspaceStorage } from '~/src/application/workspace-lifetime.ts';
+import { getPrincipalStore } from '~/src/lib/scopes.svelte.ts';
 import { useAgentList, useChatHistory, useHostProviders } from './home-queries.svelte.ts';
 import { checklistSteps, type ChecklistStep } from './home-rows.ts';
 import { findAssistant } from './home-start-chat.ts';

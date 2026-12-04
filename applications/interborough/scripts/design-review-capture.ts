@@ -24,7 +24,12 @@
  *
  *   bun scripts/design-review-capture.ts [--out <dir>] [--scheme light|dark|both]
  *     [--data showcase|stress|both] [--specs all|responsive|states] [--grep <pattern>]
- *     [--shard <index>/<count>] [--expect <expected-captures.json>] [--narrow]
+ *     [--shard <index>/<count>] [--expect <expected-captures.json>] [--narrow] [--resume <dir>]
+ *
+ * A broad capture accounts for every case in `cases.json` (`design-review-cases.ts`), and a lost
+ * host or browser stops it (`design-review-case-reporter.ts`). `--resume <earlier capture>` with a
+ * new `--out` and otherwise the same arguments, on the same clean commit, reuses each finished case
+ * whose files are intact and runs only the rest; product failures stay failed.
  *
  * `--shard` captures one shard of the specifications the other flags chose (`design-review-shards.ts`
  * plans them by weight, whole files each), so a runner takes a sixth of a sweep; the workflow runs
@@ -73,6 +78,21 @@ import {
 } from '../../../scripts/chef/design-rows-resolved.ts';
 import { rootScriptEnvironment } from '../../../scripts/environment-configuration.ts';
 import { runInProcessGroup } from '../../../scripts/process-group.ts';
+import {
+  CASE_CAPTURES_FILE,
+  caseCounts,
+  CASES_FILE,
+  copyReused,
+  journalFile,
+  planResume,
+  recordScheme,
+  testList,
+  type CaptureCases,
+  type CaptureInputs,
+  type CaseRecord,
+  type InfrastructureFailure,
+  type ResumePlan,
+} from './design-review-cases.ts';
 import { distinctFixtureChecks, failedFixtureChecks } from './design-review-fixtures.ts';
 import { auditGeometry } from './design-review-geometry.ts';
 import {
@@ -299,6 +319,8 @@ interface Options {
   readonly expect?: string;
   /** Runs only literal row witnesses, before a broad review accepts their frames. */
   readonly narrow: boolean;
+  /** An earlier attempt of this capture, whose finished cases are reused. */
+  readonly resume?: string;
 }
 
 /** Reads the command line, or answers the usage error to print. */
@@ -316,6 +338,7 @@ export function parseArguments(argv: readonly string[], now = new Date()): Optio
   let grep: string | undefined;
   let shard: Options['shard'];
   let expectFile: string | undefined;
+  let resumeFrom: string | undefined;
   let narrow = false;
   for (let index = 0; index < argv.length; index += 1) {
     const flag = argv[index];
@@ -357,6 +380,9 @@ export function parseArguments(argv: readonly string[], now = new Date()): Optio
       case '--expect':
         expectFile = resolve(value);
         break;
+      case '--resume':
+        resumeFrom = resolve(value);
+        break;
       default:
         return `unknown flag ${flag ?? ''}`;
     }
@@ -367,6 +393,9 @@ export function parseArguments(argv: readonly string[], now = new Date()): Optio
   }
   // The narrow run is the expected plan's witnesses, so without a plan it would run nothing.
   if (narrow && expectFile === undefined) return '--narrow needs --expect <expected-captures.json>';
+  if (resumeFrom !== undefined && narrow) return '--resume continues a broad capture, not --narrow';
+  // The earlier attempt's receipts stay as they were: the resumed one writes beside them.
+  if (resumeFrom === out) return '--resume needs an --out other than the capture it resumes';
   // A specification both lists hold (the view states) runs once, where it is first listed.
   const specifications = [
     ...new Set([
@@ -385,6 +414,7 @@ export function parseArguments(argv: readonly string[], now = new Date()): Optio
     shard,
     narrow,
     ...(expectFile === undefined ? {} : { expect: expectFile }),
+    ...(resumeFrom === undefined ? {} : { resume: resumeFrom }),
   };
 }
 
@@ -583,6 +613,22 @@ export interface CaptureEnvironment {
    * capture's does.
    */
   readonly ownHost?: () => Promise<OwnedHost>;
+  /**
+   * The checked-out revision and whether the tree matches it. Without it, or outside a checkout, a
+   * capture records no revision and nothing of it can be reused.
+   */
+  readonly sourceRevision?: () => { revision: string; clean: boolean };
+}
+
+/** The checkout's commit, or an empty revision where there is none (an archive of the source). */
+function checkedOutRevision(): { revision: string; clean: boolean } {
+  const git = (...command: string[]) =>
+    Bun.spawnSync(['git', ...command], { cwd: repositoryDirectory, stderr: 'ignore' });
+  const head = git('rev-parse', '--verify', 'HEAD');
+  const status = git('-c', 'core.fsmonitor=false', 'status', '--porcelain');
+  return head.exitCode === 0 && status.exitCode === 0
+    ? { revision: head.stdout.toString().trim(), clean: status.stdout.toString().trim() === '' }
+    : { revision: '', clean: false };
 }
 
 /** The host the command line runs on: the real port probe and a real child process. */
@@ -590,6 +636,7 @@ export const hostEnvironment: CaptureEnvironment = {
   standardOutput: process.stdout.write.bind(process.stdout),
   standardError: process.stderr.write.bind(process.stderr),
   portIsFree,
+  sourceRevision: checkedOutRevision,
   async run(command, variables) {
     const child = Bun.spawn([...command], {
       cwd: applicationDirectory,
@@ -604,6 +651,16 @@ export const hostEnvironment: CaptureEnvironment = {
     return startOwnedHost();
   },
 };
+
+/** A case a run still owes: it holds nothing yet. */
+const unstarted = (record: CaseRecord): CaseRecord => ({
+  case: record.case,
+  file: record.file,
+  titles: record.titles,
+  outcome: 'unstarted',
+  screens: [],
+  artifacts: [],
+});
 
 /** Captures what the command line names and answers the exit code. */
 export async function captureDesignReview(
@@ -632,6 +689,47 @@ export async function captureDesignReview(
       `design review: port ${port} is already in use, and Playwright would capture whatever server holds it. Set INTERBOROUGH_E2E_PORT to a free port (it uses that one and the six after it) and run again.\n`,
     );
     return 2;
+  }
+  const inputs: CaptureInputs = {
+    ...(environment.sourceRevision?.() ?? { revision: '', clean: false }),
+    data: argv.includes('--data') ? (argv[argv.lastIndexOf('--data') + 1] ?? '') : 'both',
+    schemes: options.schemes,
+    specifications: options.specifications,
+    grep: options.grep ?? null,
+    shard: options.shard ?? null,
+    expectation:
+      options.expect === undefined
+        ? null
+        : new Bun.CryptoHasher('sha256').update(await readFile(options.expect)).digest('hex'),
+  };
+  // Everything a resume could refuse is settled before anything is written or run.
+  let resume: ResumePlan | undefined;
+  const testLists = new Map<Scheme, string>();
+  if (options.resume !== undefined) {
+    const planned = await planResume(options.resume, inputs);
+    const problem =
+      typeof planned === 'string'
+        ? planned
+        : (await Bun.file(join(options.out, 'manifest.jsonl')).exists())
+          ? `${options.out} already holds a capture`
+          : undefined;
+    if (problem !== undefined || typeof planned === 'string') {
+      environment.standardError(`design review: cannot resume: ${problem ?? ''}\n`);
+      return 2;
+    }
+    resume = planned;
+    for (const scheme of options.schemes) {
+      const outstanding = resume.outstanding[scheme];
+      if (outstanding === undefined || outstanding.length === 0) continue;
+      const listed = testList(outstanding);
+      if ('unlisted' in listed) {
+        environment.standardError(
+          `design review: cannot resume: Playwright's test list cannot name "${listed.unlisted}"\n`,
+        );
+        return 2;
+      }
+      testLists.set(scheme, listed.list);
+    }
   }
   await mkdir(options.out, { recursive: true });
   // A shard the filter does not reach has nothing to capture, which is not a failure: the merge
@@ -702,17 +800,46 @@ export async function captureDesignReview(
   } finally {
     await owned?.stop();
   }
-  for (const scheme of options.narrow || declarationOnly ? [] : options.schemes) {
+  const broadSchemes = options.narrow || declarationOnly ? [] : options.schemes;
+  if (broadSchemes.length > 0) {
+    await rm(join(options.out, CASE_CAPTURES_FILE), { force: true });
+    if (resume !== undefined && options.resume !== undefined)
+      await copyReused(options.resume, options.out, resume.reused);
+  }
+  const cases: Record<string, CaseRecord[]> = {};
+  const infrastructure: InfrastructureFailure[] = [];
+  for (const scheme of broadSchemes) {
+    const reused = resume?.reused[scheme] ?? [];
+    const outstanding = resume?.outstanding[scheme];
+    // A lost host stops the shard: what it had not started is recorded, for a fresh host.
+    if (infrastructure.length > 0) {
+      const listed = outstanding ?? Object.values(cases)[0] ?? [];
+      cases[scheme] = [
+        ...reused,
+        ...listed.map(({ reusedFrom: _reusedFrom, ...record }) => unstarted(record)),
+      ];
+      continue;
+    }
+    if (outstanding?.length === 0) {
+      cases[scheme] = reused;
+      runs.push({ scheme, exitCode: 0, ranNothing: [] });
+      continue;
+    }
     // The JSON report says how many tests each specification ran, so one that ran none is named.
     const report = join(options.out, `playwright-${scheme}.json`);
     await rm(report, { force: true });
+    await rm(join(options.out, journalFile(scheme)), { force: true });
+    const list = testLists.get(scheme);
+    const listFile = join(options.out, `outstanding-${scheme}.txt`);
+    if (list !== undefined) await writeFile(listFile, list);
     const command = [
       'bun',
       'scripts/run-gated-browser-suite.ts',
       '--playwright-child',
-      '--reporter=list,json',
+      '--reporter=list,json,./scripts/design-review-case-reporter.ts',
       ...options.specifications,
       ...(options.grep === undefined ? [] : ['--grep', options.grep]),
+      ...(list === undefined ? [] : ['--test-list', listFile]),
     ];
     environment.standardOutput(`design review: capturing in ${scheme}: ${command.join(' ')}\n`);
     const exitCode = await environment.run(command, {
@@ -720,12 +847,29 @@ export async function captureDesignReview(
       INTERBOROUGH_DESIGN_REVIEW_COLOR_SCHEME: scheme,
       PLAYWRIGHT_JSON_OUTPUT_NAME: report,
     });
+    const accounted = await recordScheme(options.out, scheme);
+    infrastructure.push(...accounted.infrastructure);
+    const ran = new Set(accounted.records.map((record) => record.case));
+    cases[scheme] = [
+      ...reused,
+      ...accounted.records,
+      // A host that never started lists nothing, so what was outstanding still is.
+      ...(outstanding ?? []).filter((record) => !ran.has(record.case)).map(unstarted),
+    ];
+    // A resumed run is held only to the specifications it had cases left to run, and a stopped one
+    // to none: its report ends where the host did.
+    const expectedSpecifications =
+      outstanding === undefined
+        ? options.specifications
+        : options.specifications.filter((specification) =>
+            outstanding.some((record) => specification === `tests/${record.file}`),
+          );
     // A run that wrote no report (it never started) is judged by its exit code alone.
     const written = await readReport(report);
     const ranNothing =
-      written === undefined
+      written === undefined || accounted.infrastructure.length > 0
         ? []
-        : specificationsThatRanNothing(written, options.specifications, options.grep, (path) =>
+        : specificationsThatRanNothing(written, expectedSpecifications, options.grep, (path) =>
             readSourceOf(path),
           );
     for (const specification of ranNothing) {
@@ -760,6 +904,14 @@ export async function captureDesignReview(
     expected === undefined
       ? undefined
       : await coverageOf(options.out, expected, environment, !options.narrow, failedWitnesses);
+  if (broadSchemes.length > 0) {
+    const accounted: CaptureCases = { version: 1, inputs, schemes: cases, infrastructure };
+    await writeFile(join(options.out, CASES_FILE), `${JSON.stringify(accounted, null, 2)}\n`);
+  }
+  const counts = caseCounts(cases);
+  // Cases no run finished: a fresh host owes them.
+  const owed = counts['infrastructure']! + counts['interrupted']! + counts['unstarted']!;
+  const accountedFor = Object.values(cases).some((records) => records.length > 0);
   const summary = {
     out: options.out,
     captures,
@@ -767,7 +919,15 @@ export async function captureDesignReview(
     specifications: options.specifications,
     grep: options.grep ?? null,
     runs,
-    clean: runs.every((run) => run.exitCode === 0 || run.emptySelection === true) && !ranNothing,
+    clean:
+      runs.every((run) => run.exitCode === 0 || run.emptySelection === true) &&
+      !ranNothing &&
+      owed === 0 &&
+      infrastructure.length === 0 &&
+      counts['failed'] === 0,
+    ...(accountedFor ? { cases: counts } : {}),
+    ...(infrastructure[0] === undefined ? {} : { infrastructure: infrastructure[0] }),
+    ...(options.resume === undefined ? {} : { resumedFrom: options.resume }),
     ...(fixtureFailures.length === 0 ? {} : { fixtureFailures }),
     ...(stoppedAt === undefined ? {} : { stoppedAt }),
     geometry,
@@ -782,6 +942,14 @@ export async function captureDesignReview(
   environment.standardOutput(
     `design review: ${captures} captures in ${options.out}${summary.clean ? '' : ' (a specification failed; see summary.json)'}\n`,
   );
+  // Only a lost host or browser changes the exit: cases a product failure left unrun keep the
+  // capture's exit as it was, and its summary unclean.
+  if (infrastructure[0] !== undefined) {
+    environment.standardError(
+      `design review: lost the ${infrastructure[0].kind} in ${infrastructure[0].scheme}: ${infrastructure[0].message}. ${owed} case(s) need a fresh host: run this again with --resume ${options.out} and a new --out.\n`,
+    );
+    return 1;
+  }
   if ((declarationOnly || captures > 0) && !ranNothing) return (coverage?.complete ?? true) ? 0 : 1;
   // An empty selection is expected only when Playwright reported it. The merge still requires
   // captures from the run as a whole.

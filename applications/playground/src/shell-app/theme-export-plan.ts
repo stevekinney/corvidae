@@ -26,7 +26,7 @@ import {
 import type { ExportSnapshot } from './theme-export-snapshot.ts';
 import { renderTailwindAliases } from './theme-export-tailwind.ts';
 
-export type ExportKind = 'source' | 'css' | 'tailwind' | 'portable' | 'portable-subset' | 'report';
+type ExportKind = 'source' | 'css' | 'tailwind' | 'portable' | 'portable-subset' | 'report';
 
 export type ExportArtifact = {
   kind: ExportKind;

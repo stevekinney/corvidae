@@ -31,7 +31,7 @@ export function recordedProcessIds(record: string): number[] {
  * another process fails this, and is neither killed nor waited on: reaping and waiting share this
  * one test so they cannot disagree about which processes are the stand-ins'.
  */
-export function isStandIn(row: ProcessRow): boolean {
+function isStandIn(row: ProcessRow): boolean {
   return row.args.includes('stand-in');
 }
 

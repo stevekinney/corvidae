@@ -251,6 +251,10 @@
     display: grid;
     grid-template-columns: auto minmax(0, 1fr);
     align-items: start;
+    /* A row a host holds taller than its words (a docked question's 52px radios) puts a one-line
+     * choice on the row's middle line, not 16px under its top; a wrapped one fills the row, and its
+     * indicator still sits on the first line. */
+    align-content: center;
     justify-content: stretch;
     gap: var(--cinder-space-2-5) var(--cinder-space-2);
     min-block-size: var(--_cinder-choice-card-min-block-size, 0);

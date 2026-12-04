@@ -1,6 +1,6 @@
 import type { ServerLoadEvent } from '@lostgradient/velveteen/server';
 import { expect, test } from 'bun:test';
-import { load } from '../private-routes/reviews/+page.server.ts';
+import { load } from '~/src/private-routes/reviews/+page.server.ts';
 
 test('loads only the request principal and the two scoped Reviews pages', async () => {
   const requests: { path: string; method?: string; params?: unknown }[] = [];

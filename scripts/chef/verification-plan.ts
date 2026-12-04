@@ -9,7 +9,7 @@ import { computedPathSpecs, computedPathTests } from '../computed-path-tests.ts'
 import { captureProducer, registeredCaptures, type CaptureData } from './capture-inventory.ts';
 
 const INTERFACE_PATH =
-  /^(?:applications\/interborough\/src\/(?:app|routes|views|styles)\/|components\/[^/]+\/src\/)/;
+  /^(?:applications\/interborough\/src\/(?:application|routes|styles)\/|components\/[^/]+\/src\/)/;
 const NOT_INTERFACE = /\.(?:test|test-support|spec|playwright|bench)\.[cm]?[jt]sx?$|\.md$/;
 
 /** Whether the path owns user interface behavior that requires review. */
@@ -163,7 +163,7 @@ export function classifyRisks(
     }
   }
   return {
-    'root-scripts': has(/^scripts\//),
+    'root-scripts': has(/^(?:scripts|testing\/browser-fixtures)\//),
     'shared-configuration': has(/(?:^|\/)(?:package\.json|turbo\.json|.*\.(?:json|ya?ml|toml))$/),
     'transitive-consumers': has(/^packages\/|^components\//),
     'dynamic-entrypoints': has(/^applications\/|(?:^|\/)bin\//),
@@ -383,16 +383,16 @@ export interface VisualEvidencePlan {
 const COMPONENT_DIRECTORIES = [
   /^components\/cinder\/src\/components\/([\w-]+)\//,
   /^components\/chat\/src\/lib\/components\/([\w-]+)\//,
-  /^scripts\/browser-fixtures\/src\/fixtures\/([\w-]+)\.svelte$/,
+  /^testing\/browser-fixtures\/src\/fixtures\/([\w-]+)\.svelte$/,
 ];
 
 const CINDER_SOURCE = 'components/cinder/src/';
-const FIXTURE_TESTS = 'scripts/browser-fixtures/tests/';
+const FIXTURE_TESTS = 'testing/browser-fixtures/tests/';
 const E2E_DIRECTORY = 'applications/interborough/tests/e2e/';
 const INTERBOROUGH_ROUTES = 'applications/interborough/src/routes/';
-const ROUTES_FILE = 'applications/interborough/src/app/routes.ts';
-const VIEWS_FILE = 'applications/interborough/src/app/views.ts';
-const FIXTURE_SPEC_PATH = /^scripts\/browser-fixtures\/tests\/[\w.-]+\.playwright\.ts$/;
+const ROUTES_FILE = 'applications/interborough/src/application/routes.ts';
+const VIEWS_FILE = 'applications/interborough/src/application/views.ts';
+const FIXTURE_SPEC_PATH = /^testing\/browser-fixtures\/tests\/[\w.-]+\.playwright\.ts$/;
 const ISOLATED = /\.(?:slow|integration)\.test\.ts$/;
 /**
  * A Playwright specification. Every `*.spec.*` file in the repository is one (Interborough's
@@ -1097,7 +1097,15 @@ function changedCopyMembers(
   return changes.length > 0 ? changes : undefined;
 }
 
+/**
+ * The repository path a relative specifier, or the workspace-root alias (`~/`, the importing
+ * workspace's own tsconfig `paths`), names from `sourcePath`. A workspace sits two directories below
+ * the repository root.
+ */
 function relativeImportPath(sourcePath: string, specifier: string): string | undefined {
+  if (specifier.startsWith('~/')) {
+    return `${sourcePath.split('/').slice(0, 2).join('/')}/${specifier.slice(2)}`;
+  }
   if (!specifier.startsWith('.')) return undefined;
   const pieces = [...sourcePath.split('/').slice(0, -1), ...specifier.split('/')];
   const resolved: string[] = [];
@@ -1124,7 +1132,7 @@ function copyImports(
   sourcePath: string,
   copy: string,
 ): CopyImports | null | undefined {
-  const target = `applications/interborough/src/app/copy/${copy}.ts`;
+  const target = `applications/interborough/src/application/copy/${copy}.ts`;
   const parsed = ts.createSourceFile(sourcePath, source, ts.ScriptTarget.Latest, true);
   let found: CopyImports | undefined;
   for (const statement of parsed.statements) {
@@ -1233,10 +1241,12 @@ export function computeVisualEvidencePlan(
   const sharedShell = changed.some((path) => {
     if (scopedPaths.has(path)) return false;
     if (path === 'applications/interborough/src/styles/app.css') return true;
-    if (!path.startsWith('applications/interborough/src/app/') || TEST_FILE.test(path))
+    if (!path.startsWith('applications/interborough/src/application/') || TEST_FILE.test(path))
       return false;
     if (path === VIEWS_FILE && viewLoadingRoutes !== undefined) return false;
-    const copy = /^applications\/interborough\/src\/app\/copy\/([\w-]+)\.ts$/.exec(path)?.[1];
+    const copy = /^applications\/interborough\/src\/application\/copy\/([\w-]+)\.ts$/.exec(
+      path,
+    )?.[1];
     if (copy === undefined) return true;
 
     // Literal text narrows to the sources that read the changed members. Any other change reaches

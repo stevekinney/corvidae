@@ -37,6 +37,15 @@ export function contractChecks(changed: readonly string[]): string[][] {
   ];
 }
 
+/** TypeScript the root oxlint covers: `scripts/` and the script-less browser-fixtures workspace. */
+export function rootOxlintTargets(paths: readonly string[]): string[] {
+  return paths.filter(
+    (path) =>
+      (path.startsWith('scripts/') || path.startsWith('testing/browser-fixtures/')) &&
+      /\.[cm]?[jt]sx?$/.test(path),
+  );
+}
+
 export function stagedCheck(root: string, runner: Runner = defaultRunner): number {
   const directory = mkdtempSync(join(tmpdir(), 'corvidae-staged-'));
   try {
@@ -115,9 +124,7 @@ export function stagedCheck(root: string, runner: Runner = defaultRunner): numbe
     const checks = contractChecks(changed);
     if (readable.length > 0)
       checks.unshift(['bunx', 'prettier', '--check', '--ignore-unknown', '--', ...readable]);
-    const scripts = readable.filter(
-      (path) => path.startsWith('scripts/') && /\.[cm]?[jt]sx?$/.test(path),
-    );
+    const scripts = rootOxlintTargets(readable);
     if (scripts.length > 0)
       checks.push([
         'bunx',

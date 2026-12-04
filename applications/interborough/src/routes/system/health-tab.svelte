@@ -39,10 +39,10 @@
   import { Terminal } from '@lucide/svelte';
   import { createMutation, createQuery } from '@tanstack/svelte-query';
 
-  import { codeHighlighter } from '../../lib/code-highlighter.ts';
-  import { getClient } from '../../lib/client.ts';
-  import { queryKeys } from '../../lib/query.ts';
-  import { showToast } from '../../app/toast-host.svelte';
+  import { codeHighlighter } from '~/src/lib/code-highlighter.ts';
+  import { getClient } from '~/src/lib/client.ts';
+  import { queryKeys } from '~/src/lib/query.ts';
+  import { showToast } from '~/src/application/toast-host.svelte';
   import { codegenPreviewSource, type RegistryLike } from './codegen-preview-source.ts';
   import LeaseStatusPanel from './lease-status-panel.svelte';
   import QueryFaultBanner from './query-fault-banner.svelte';

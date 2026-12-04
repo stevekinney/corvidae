@@ -402,6 +402,40 @@
     --_cinder-timeline-marker-size: 0.5rem;
   }
 
+  /* Start the run date at the same inset as a marked event. Keep the status beside the date
+     and put the trailing content on that first grid row, even when the run has a detail line. */
+  .cinder-timeline[data-cinder-variant='list'][data-cinder-orientation='vertical']
+    > .cinder-timeline-item
+    > .cinder-timeline-item__run
+    > .cinder-stacked-list-item
+    > .cinder-stacked-list-item__layout {
+    padding-inline-start: calc(
+      var(--_cinder-timeline-rail-size) + var(--_cinder-timeline-column-gap)
+    );
+    align-items: center;
+    grid-template-columns: minmax(0, max-content) minmax(min-content, 1fr) auto;
+    grid-template-areas:
+      'title status trailing'
+      'line line .';
+  }
+
+  .cinder-timeline[data-cinder-variant='list'][data-cinder-orientation='vertical']
+    > .cinder-timeline-item
+    > .cinder-timeline-item__run
+    .cinder-stacked-list-item__status {
+    align-items: center;
+    min-block-size: 0;
+    margin-inline-end: 0;
+    padding-inline-end: 0;
+  }
+
+  .cinder-timeline[data-cinder-variant='list'][data-cinder-orientation='vertical']
+    > .cinder-timeline-item
+    > .cinder-timeline-item__run
+    .cinder-stacked-list-item__status:has(> .cinder-status-dot) {
+    margin-inline-start: var(--cinder-space-3);
+  }
+
   .cinder-timeline[data-cinder-variant='list'] .cinder-timeline-item {
     padding-block-end: 0;
   }

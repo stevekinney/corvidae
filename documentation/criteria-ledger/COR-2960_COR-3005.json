@@ -1,0 +1,114 @@
+{
+  "issue": "COR-2960_COR-3005",
+  "branch": "chef/mcp-device-grant",
+  "checkedAt": "fbc29cc4f7f5c858f9a8e7e3766bcb5cdbd91bf9",
+  "briefVersion": "5a64dadf7c46",
+  "status": "BLOCKED",
+  "criteria": [
+    {
+      "id": "COR-2960 AC1",
+      "status": "met-on-branch",
+      "evidence": "issuer.test.ts 'device authorization grant > configuration' tables, both forms; membership at the direct call and at configure"
+    },
+    {
+      "id": "COR-2960 AC2",
+      "status": "met-on-branch",
+      "evidence": "issuer.test.ts 'discovery and the unconfigured issuer': discovery compared as exact text, 404, invalid_client_metadata, unsupported_grant_type"
+    },
+    {
+      "id": "COR-2960 AC3",
+      "status": "met-on-branch",
+      "evidence": "issuer.test.ts 'registration' table; client metadata document validation is unchanged"
+    },
+    {
+      "id": "COR-2960 AC4",
+      "status": "met-on-branch",
+      "evidence": "issuer.test.ts 'the device authorization endpoint' table and 'issues codes shaped' rows"
+    },
+    {
+      "id": "COR-2960 AC5",
+      "status": "met-on-branch",
+      "evidence": "issuer.test.ts scope and resource rows, and 'refuses an omitted scope when no starting scope is permitted'"
+    },
+    {
+      "id": "COR-2960 AC6",
+      "status": "met-on-branch",
+      "evidence": "oauth-store.test.ts 'OAuthStore device codes'; issuer.test.ts 'stores no device code or user code in any key or value' scans MemoryStorage after issuance, approval and exchange"
+    },
+    {
+      "id": "COR-2960 AC7",
+      "status": "met-on-branch",
+      "evidence": "issuer.test.ts 'what the signed-in member sees and decides' and the unconfigured functions test; deny without a principal answers unavailable (decision)"
+    },
+    {
+      "id": "COR-2960 AC8",
+      "status": "met-on-branch",
+      "evidence": "issuer.test.ts 'token endpoint refusals, in order' with one row per adjacent pair; 'gives one of two polls of an approved code the tokens'"
+    },
+    {
+      "id": "COR-2960 AC9",
+      "status": "met-on-branch",
+      "evidence": "issuer.test.ts 'is listed from approval, records use, and revokes both tokens' and the 'grant revoked' state row"
+    },
+    {
+      "id": "COR-2960 AC10",
+      "status": "met-on-branch",
+      "evidence": "issuer.test.ts 'the injected clock' tests: expiry at exactly expiresAt, interval boundaries, two slow_down answers; token lifetimes checked against the real clock"
+    },
+    {
+      "id": "COR-2960 AC11",
+      "status": "met-on-branch",
+      "evidence": "refusal rows include GET 404, wrong secret, over-long harness, changed session condition; lower-case hyphen-less code accepted"
+    },
+    {
+      "id": "COR-2960 AC12",
+      "status": "met-on-branch",
+      "evidence": "oauth/workerd.integration.test.ts 'runs the device authorization grant in workerd' passed in focused-checks tests:isolated"
+    },
+    {
+      "id": "COR-2960 AC13",
+      "status": "met-on-branch",
+      "evidence": "packages/mcp/README.md 'Device authorization grant'; check-documentation-code-blocks exit 0 (1 block); focused-checks exit 0"
+    },
+    {
+      "id": "COR-2960 AC14",
+      "status": "not-met",
+      "evidence": "Not verified: post-merge npm publish, the owner's. npm view lists mcp up to 0.5.0; the library packs locally"
+    },
+    {
+      "id": "COR-3005 AC1",
+      "status": "met-on-branch",
+      "evidence": "velveteen.ts CatalogAuthority and the configure form; types derived from hostedOAuth; velveteen.test.ts 'keeps the flag a profile held when the catalog was mounted'"
+    },
+    {
+      "id": "COR-3005 AC2",
+      "status": "met-on-branch",
+      "evidence": "velveteen.test.ts 'claims the device endpoint for' table, both forms and the no-handle case"
+    },
+    {
+      "id": "COR-3005 AC3",
+      "status": "met-on-branch",
+      "evidence": "velveteen.test.ts 'returns the device functions of ... also after close' and 'omits the device functions an authority does not provide'"
+    },
+    {
+      "id": "COR-3005 AC4",
+      "status": "met-on-branch",
+      "evidence": "catalog-mount.test.ts 'signs a command-line client in with the device grant'"
+    },
+    {
+      "id": "COR-3005 AC5",
+      "status": "met-on-branch",
+      "evidence": "velveteen.test.ts and catalog-mount.test.ts changes are additions only; both pass"
+    },
+    {
+      "id": "COR-3005 AC6",
+      "status": "met-on-branch",
+      "evidence": "packages/backchannel-mcp/README.md 'Device authorization grant'; check-documentation-code-blocks exit 0 (4 blocks); focused-checks exit 0"
+    },
+    {
+      "id": "COR-3005 AC7",
+      "status": "not-met",
+      "evidence": "Not verified: post-merge npm publish, the owner's. npm view lists backchannel-mcp up to 0.2.0; the library packs locally with an mcp-version pin"
+    }
+  ]
+}
