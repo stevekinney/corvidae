@@ -1,0 +1,24 @@
+{
+  "issue": "COR-2595",
+  "branch": "codex/stable-worker-push",
+  "checkedAt": "d118cc461f1f07c5538f5e91036c4da6c2c8d493",
+  "briefVersion": "fa07018922d3",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "Generated single and batch briefs, plus both worker definitions, require local per-issue commits and one stable candidate after focused and revert checks. brief.test.ts passed."
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "The charter and both worker definitions limit remote checkpoint publication to an explicit owner or coordinator request, name the steve/recovery ref, handoff details, and no-delivery behavior."
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "brief.test.ts verifies the generated charter and compares both worker definitions to its candidate policy; the recovery guide names the worker responsible for recording an authorized checkpoint."
+    }
+  ]
+}
