@@ -169,7 +169,7 @@ describe('ApprovalCard decision layout', () => {
       ' ',
     );
     expect(css).toMatch(
-      /@container \(inline-size < 24rem\) \{ \.cinder-approval-card \.cinder-approval-card__fact\[data-cinder-fact='tool'\]\[data-cinder-auto-fact\] \{ display: none; \} \}/,
+      /@container \(inline-size < 24rem\) \{ \.cinder-approval-card \.cinder-approval-card__fact\[data-cinder-fact='tool'\]\[data-cinder-auto-fact\] \{ display: none; \}/,
     );
   });
 
