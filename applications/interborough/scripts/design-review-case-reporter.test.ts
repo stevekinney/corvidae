@@ -58,11 +58,12 @@ describe('the design capture case reporter (COR-3015)', () => {
     expect(probed).toEqual([7401]);
     expect(stops).toBe(1);
     expect(lines).toEqual([
-      { event: 'end', case: 'e2e/a.spec.ts › group › one', outcome: 'infrastructure' },
+      { event: 'end', id: 'id-of-one', outcome: 'infrastructure' },
       {
         event: 'infrastructure',
         kind: 'host',
-        case: 'e2e/a.spec.ts › group › one',
+        id: 'id-of-one',
+        title: 'group › one',
         message: 'page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:7401/agents',
       },
     ]);
@@ -127,7 +128,7 @@ describe('the design capture case reporter (COR-3015)', () => {
     );
     const [first] = (lines[0]?.['cases'] ?? []) as CaseRecord[];
     expect(first).toMatchObject({
-      case: 'e2e/a.spec.ts › group › 375 › 320',
+      title: 'group › 375 › 320',
       file: 'e2e/a.spec.ts',
       id: 'id-of-375 › 320',
     });

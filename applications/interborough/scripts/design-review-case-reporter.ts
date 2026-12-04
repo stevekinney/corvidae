@@ -38,8 +38,8 @@ const LOCAL_PORT = /(?:localhost|127\.0\.0\.1|\[::1\]):(\d{2,5})/u;
 /** Playwright's own report of a host that exited, or never answered, before any test. */
 const HOST_NEVER_STARTED = /config\.webServer/u;
 
-/** A case's identity: its file, describes and title, as `test.info().titlePath` also names it. */
-const caseIdentity = (titlePath: readonly string[]): string => titlePath.join(' › ');
+/** A title path is useful in diagnostics, but is never an accounting key. */
+const displayTitle = (titlePath: readonly string[]): string => titlePath.join(' › ');
 
 /** Whether anything accepts a connection on `port` of this machine. */
 function accepts(port: number): Promise<boolean> {
@@ -88,9 +88,9 @@ export default class DesignReviewCaseReporter {
     if (this.journal !== undefined) appendFileSync(this.journal, `${JSON.stringify(entry)}\n`);
   }
 
-  private identify(test: ReportedTest): string {
+  private title(test: ReportedTest): string {
     // The reporter's path starts with the root suite and the project, which TestInfo leaves out.
-    return caseIdentity(test.titlePath().slice(2));
+    return displayTitle(test.titlePath().slice(3));
   }
 
   onBegin(config: { readonly rootDir: string }, suite: { allTests(): ReportedTest[] }): void {
@@ -98,31 +98,31 @@ export default class DesignReviewCaseReporter {
     this.write({
       event: 'begin',
       cases: suite.allTests().map((test) => ({
-        case: this.identify(test),
-        file: relative(this.rootDirectory, test.location.file),
         id: test.id,
+        title: this.title(test),
+        file: relative(this.rootDirectory, test.location.file),
       })),
     });
   }
 
   onTestEnd(test: ReportedTest, result: ReportedResult): void {
-    const identity = this.identify(test);
+    const title = this.title(test);
     if (result.status === 'failed' && test.expectedStatus === 'failed') {
-      this.write({ event: 'end', case: identity, outcome: 'passed' });
+      this.write({ event: 'end', id: test.id, outcome: 'passed' });
       return;
     }
     // A case skipped without declaring it never ran: an earlier failure of a serial file, or a
     // lost host, took it. Only a declared skip is a finished case.
     if (result.status === 'skipped' && test.expectedStatus !== 'skipped') {
-      this.write({ event: 'end', case: identity, outcome: 'unstarted' });
+      this.write({ event: 'end', id: test.id, outcome: 'unstarted' });
       return;
     }
-    this.pending.push(this.settle(identity, result));
+    this.pending.push(this.settle(test.id, title, result));
   }
 
-  private async settle(identity: string, result: ReportedResult): Promise<void> {
+  private async settle(id: string, title: string, result: ReportedResult): Promise<void> {
     if (result.status !== 'failed' && result.status !== 'timedOut') {
-      this.write({ event: 'end', case: identity, outcome: result.status });
+      this.write({ event: 'end', id, outcome: result.status });
       return;
     }
     const message = result.error?.message ?? '';
@@ -134,21 +134,22 @@ export default class DesignReviewCaseReporter {
         ? 'host'
         : undefined;
     if (kind === undefined) {
-      this.write({ event: 'end', case: identity, outcome: 'failed' });
+      this.write({ event: 'end', id, outcome: 'failed' });
       return;
     }
-    this.write({ event: 'end', case: identity, outcome: 'infrastructure' });
-    this.lose(kind, message, identity);
+    this.write({ event: 'end', id, outcome: 'infrastructure' });
+    this.lose(kind, message, id, title);
   }
 
   /** Records the first infrastructure failure and stops the run once. */
-  private lose(kind: 'host' | 'browser' | 'startup', message: string, identity?: string): void {
+  private lose(kind: 'host' | 'browser' | 'startup', message: string, id?: string, title?: string): void {
     if (this.lost) return;
     this.lost = true;
     this.write({
       event: 'infrastructure',
       kind,
-      ...(identity === undefined ? {} : { case: identity }),
+      ...(id === undefined ? {} : { id }),
+      ...(title === undefined ? {} : { title }),
       message: message.split('\n', 1)[0],
     });
     this.stop();
