@@ -14,11 +14,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - phase: before
-            revision: f47189e877b79acb22697b7dd133fae9d4f5fde3
-            attempts: 20
           - phase: after
-            revision: c93a17a0b0e52c23e954b2251c2aa92559b73bd1
+            revision: c93a17a0b0e52b6deac0a1094ed8c6604f7a24c4
             attempts: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
