@@ -266,6 +266,11 @@ test('shows one waiting status in the refund conversation on a phone (COR-2451)'
     await expect(status).toHaveCount(1);
   }
 
+  const facts = page.locator('[data-chat-approval-open] .cinder-approval-card__facts');
+  for (const label of ['Tool', 'Target', 'Amount']) {
+    await expect(facts.getByText(label, { exact: true })).toBeVisible();
+  }
+
   await captureForDesignReview(page, {
     route: '/chats/:chat',
     state: 'waiting once in the refund conversation on a phone',
@@ -1277,6 +1282,11 @@ if (CAPTURING) {
           await expect(approval.locator('.cinder-approval-card__tool-identifier')).toHaveText(
             'issue-refund',
           );
+          const facts = approval.locator('.cinder-approval-card__facts');
+          for (const label of ['Tool', 'Target', 'Amount']) {
+            await expect(facts.getByText(label, { exact: true })).toBeVisible();
+          }
+          await expect(facts).toContainText(refundActions[index]!.replace('Refund ', ''));
           await expect(approval.locator('.cinder-approval-card__risk-word')).toHaveText(
             'Changes things',
           );

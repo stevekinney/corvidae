@@ -77,3 +77,25 @@ test('an answer with no room beside the words takes the line under them at 375px
     contentType: 'image/png',
   });
 });
+
+for (const width of [375, 1280]) {
+  test(`short tool words and their waiting badge stay together at ${width}px`, async ({ page }) => {
+    await openRows(page, width);
+    const note = page.locator('[data-cinder-tool-call-id="note"] .chat-tool-call-label');
+    const title = await note.evaluate((label) => ({
+      height: label.getBoundingClientRect().height,
+      line: Number.parseFloat(getComputedStyle(label).lineHeight),
+    }));
+    expect(title.height).toBeLessThan(title.line * 1.5);
+
+    const refund = page.locator('[data-cinder-tool-call-id="refund"] .chat-tool-call-row');
+    const alignment = await refund.evaluate((row) => {
+      const label = row.querySelector('.chat-tool-call-label')!.getBoundingClientRect();
+      const badge = row.querySelector('.chat-tool-call-status')!.getBoundingClientRect();
+      return { gap: badge.left - label.right, overlap: badge.top < label.bottom };
+    });
+    expect(alignment.gap).toBeGreaterThanOrEqual(0);
+    expect(alignment.gap).toBeLessThanOrEqual(12);
+    expect(alignment.overlap).toBe(true);
+  });
+}

@@ -104,6 +104,31 @@ describe('R1: the step under way', () => {
     expect(rows[0]?.querySelector('.chat-tool-call-row-spinner')).toBeNull();
   });
 
+  test('the restrained live step leaves its duration to the header, while a finished sibling keeps its time', async () => {
+    jest.useFakeTimers({ now: NOW });
+    const { container } = render(ToolCallTimeline, {
+      props: {
+        pairs: [done('finished'), running('current')],
+        describeToolCall,
+        activityActive: true,
+        startTimes: new Map([['current', NOW.getTime() - 4_500]]),
+        toolCallHost: {
+          restrained: true,
+          facts: (id) => ({ durationMilliseconds: id === 'current' ? 4_500 : 800 }),
+        },
+      },
+    });
+    await tick();
+    expect(heading(container).querySelector('[data-elapsed]')?.textContent).toBe('4s');
+    expect(
+      container.querySelector('[data-cinder-tool-call-id="current"] .chat-tool-call-duration'),
+    ).toBeNull();
+    expect(
+      container.querySelector('[data-cinder-tool-call-id="finished"] .chat-tool-call-duration')
+        ?.textContent,
+    ).toBe('800ms');
+  });
+
   test('the elapsed time counts up once a second without a host update', async () => {
     jest.useFakeTimers({ now: NOW });
     const { container } = render(ToolCallTimeline, {

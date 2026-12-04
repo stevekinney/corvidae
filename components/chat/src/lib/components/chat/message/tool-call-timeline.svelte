@@ -375,16 +375,13 @@
     const total = hostGroupDuration ?? timedTotal;
     return total === undefined ? undefined : writeDuration(total);
   });
-  // A restrained header says the group's time, so the step that alone makes it up does not say it
-  // again. While a step runs the header draws that step's clock instead, and each row keeps its own.
-  const rowTimedByHeader = $derived(
-    restrained &&
-      runningRow?.presentation === undefined &&
-      summaryDuration !== undefined &&
-      timedRows.length === 1
-      ? timedRows[0]?.key
-      : undefined,
-  );
+  // A restrained header carries the live step's clock, or the time of a group that has one
+  // timed step. Only that row leaves out its duration. Finished siblings keep theirs.
+  const rowTimedByHeader = $derived.by(() => {
+    if (!restrained) return undefined;
+    if (runningRow?.presentation) return runningElapsed === undefined ? undefined : runningRow.key;
+    return summaryDuration !== undefined && timedRows.length === 1 ? timedRows[0]?.key : undefined;
+  });
   // Once a step failed, the header counts the steps that worked out of all of them (R7).
   const failedCount = $derived(rows.filter((row) => row.status === 'failed').length);
   // A group nobody is still working on or waiting for has finished: its header states what
@@ -1279,6 +1276,17 @@
     [data-restrained='true'] .chat-tool-call-duration {
       grid-row: 1;
     }
+
+    /* A waiting badge follows its step's words even when the row itself fills the column. */
+    [data-restrained='true']
+      .chat-tool-call-item:is(
+        [data-cinder-tool-call-status='waiting'],
+        [data-cinder-tool-call-status='waiting-input']
+      )
+      > .chat-tool-call-row {
+      grid-template-columns: auto minmax(0, max-content) auto;
+      justify-content: start;
+    }
   }
 
   /* A step is the group's child: it starts one step in from the header, so the two never read as the
@@ -1403,6 +1411,10 @@
     align-items: flex-start;
     gap: var(--cinder-space-1) var(--cinder-space-2);
     min-inline-size: 0;
+  }
+
+  [data-restrained='true'] .chat-tool-call-words > .chat-tool-call-label {
+    max-inline-size: 100%;
   }
 
   [data-restrained='true'] .chat-tool-call-result {

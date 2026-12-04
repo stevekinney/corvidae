@@ -114,6 +114,7 @@ describe('ApprovalCard decision layout', () => {
       props: decisionCard({ tool: { name: 'issue-refund', risk: 'high' } }),
     });
     const tool = container.querySelector('.cinder-approval-card__fact[data-cinder-fact="tool"]');
+    expect(tool?.hasAttribute('data-cinder-auto-fact')).toBe(true);
     expect(tool?.querySelector('dd')?.textContent).toBe('issue-refund');
     expect(tool?.querySelector('dd')?.hasAttribute('data-cinder-monospace')).toBe(true);
     expect(container.textContent).not.toContain('Reversible');
@@ -150,6 +151,10 @@ describe('ApprovalCard decision layout', () => {
         squash(term.textContent),
       ),
     ).toEqual(['Tool', 'Amount', 'Command']);
+    const hostTool = hosted.container.querySelector(
+      '.cinder-approval-card__fact[data-cinder-fact="tool"]',
+    );
+    expect(hostTool?.hasAttribute('data-cinder-auto-fact')).toBe(false);
     hosted.unmount();
 
     const bare = render(ApprovalCard, {
@@ -158,13 +163,13 @@ describe('ApprovalCard decision layout', () => {
     expect(bare.container.querySelector('.cinder-approval-card__facts')).toBeNull();
   });
 
-  test('a narrow card drops the Tool row and no other (COR-2327)', () => {
+  test('a narrow card drops only its automatically supplied Tool row (COR-2327)', () => {
     const css = readFileSync(new URL('./approval-card.css', import.meta.url), 'utf8').replace(
       /\s+/g,
       ' ',
     );
     expect(css).toMatch(
-      /@container \(inline-size < 24rem\) \{ \.cinder-approval-card \.cinder-approval-card__fact\[data-cinder-fact='tool'\]\[data-cinder-fact='tool'\] \{ display: none; \} \}/,
+      /@container \(inline-size < 24rem\) \{ \.cinder-approval-card \.cinder-approval-card__fact\[data-cinder-fact='tool'\]\[data-cinder-auto-fact\] \{ display: none; \} \}/,
     );
   });
 

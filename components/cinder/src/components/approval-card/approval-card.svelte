@@ -640,6 +640,7 @@
       {tool}
       approvalState={effectiveState}
       question={rowQuestion}
+      {facts}
       command={decisionCommand}
       {approveLabel}
       {sourceText}
