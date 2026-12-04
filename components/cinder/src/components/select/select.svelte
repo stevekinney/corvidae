@@ -5,6 +5,7 @@
     SelectPresentation,
     SelectProps,
     SelectVariant,
+    SelectWidth,
   } from './select.types.ts';
 </script>
 
@@ -38,6 +39,7 @@
     disabled,
     size = 'md',
     variant = 'default',
+    width = 'fill',
     appearance,
     quietBorder = false,
     tone = 'default',
@@ -169,6 +171,7 @@
       {valuePrefix}
       {size}
       {variant}
+      {width}
       appearance={resolvedAppearance}
       {quietBorder}
       disabled={field.disabled}
@@ -250,6 +253,7 @@
   disabled={field.disabled}
   class={classNames('cinder-select-field', `select-variant-${variant}`, className)}
   data-cinder-tone={tone === 'default' ? undefined : tone}
+  data-cinder-width={width}
   data-cinder-flush={flush && variant === 'ghost' ? '' : undefined}
   labelClass="cinder-select-field__label"
   descriptionClass="cinder-select-field__description"

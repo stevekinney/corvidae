@@ -22,7 +22,7 @@
   import { createCommandListState } from '../_internal/create-command-list-state.svelte.ts';
   import Popover from '../popover/popover.svelte';
   import Text from '../text/text.svelte';
-  import type { SelectGroup, SelectOption, SelectVariant } from './select.types.ts';
+  import type { SelectGroup, SelectOption, SelectVariant, SelectWidth } from './select.types.ts';
 
   type Section = {
     /** Group name, or `undefined` for the leading run of ungrouped options. */
@@ -45,6 +45,7 @@
     valuePrefix,
     size = 'md',
     variant = 'default',
+    width = 'fill',
     appearance,
     quietBorder = false,
     disabled = false,
@@ -71,6 +72,7 @@
     valuePrefix?: string | undefined;
     size?: 'sm' | 'md' | 'lg' | undefined;
     variant?: SelectVariant | undefined;
+    width?: SelectWidth | undefined;
     appearance?: 'outlined' | 'filled' | undefined;
     quietBorder?: boolean | undefined;
     disabled?: boolean | undefined;
@@ -172,6 +174,11 @@
   const selectedOption = $derived(
     value === undefined ? undefined : options.find((o) => o.value === value),
   );
+
+  // A bordered trigger sized to its content (`width="auto"`) is as narrow as its value, so its
+  // list is not held to that width either, as for the ghost and inline triggers.
+  const autoWidth = $derived(variant === 'default' && width === 'auto');
+  const contentSized = $derived(variant === 'ghost' || variant === 'inline' || autoWidth);
 
   let open = $state(false);
   let panelMounted = $state(false);
@@ -583,7 +590,7 @@
     focusManagement="preserve"
     wireTriggerAria={false}
     closeOnEscape={false}
-    widthMode={variant === 'ghost' || variant === 'inline' ? 'content' : 'match-anchor'}
+    widthMode={contentSized ? 'content' : 'match-anchor'}
     {sheetBelow}
     class="cinder-select__panel"
     onExitComplete={() => {
@@ -594,6 +601,7 @@
     <div
       bind:this={contentElement}
       class="cinder-select__content select-variant-{variant}"
+      data-cinder-width={autoWidth ? 'auto' : undefined}
       onkeydown={handlePanelKeydown}
     >
       <!-- The listbox owns its options by id (aria-owns) while they are drawn beside it, because
