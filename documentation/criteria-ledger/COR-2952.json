@@ -1,0 +1,24 @@
+{
+  "issue": "COR-2952",
+  "branch": "codex/deterministic-design-fixtures",
+  "checkedAt": "58e482cdb99ab5708e6dca5517c2dac341d367ed",
+  "briefVersion": "bdfd6e38ac30",
+  "status": "BLOCKED",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "not-met",
+      "evidence": "The server-backed timestamp and refund-id group is deterministic on the branch, but the eight required hosted comparisons remain for the coordinator."
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "The focused test phase passed the existing loading/dialog readiness tests; the new direct regression proves the narrow host response fixture fixes timestamps and refund ids without changing unrelated data."
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-main",
+      "evidence": "The change touches only E2E fixture data and its test; comparison tolerance is unchanged."
+    }
+  ]
+}
