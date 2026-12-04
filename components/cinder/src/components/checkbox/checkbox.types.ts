@@ -28,6 +28,13 @@ export type CheckboxProps = Omit<HTMLInputAttributes, 'class'> & {
   indeterminate?: boolean;
   /** Visible label rendered in a `<label>` element associated via `for`. */
   label?: string;
+  /**
+   * Whether the label is visibly rendered. Set `false` for an icon-only checkbox, such as a
+   * card's selection box: the label is hidden visually and stays the accessible name.
+   * Inside a `FormField` that supplies its own label this changes nothing.
+   * @default true
+   */
+  labelVisible?: boolean;
   /** Helper text displayed below the checkbox; wired via `aria-describedby`. */
   description?: string;
   /** Validation error message; sets `aria-invalid="true"` and `aria-describedby`. */

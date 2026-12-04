@@ -10,7 +10,7 @@ import {
   type ElementOptions,
 } from '../../../components/cinder/scripts/build-web-components.ts';
 import { ensureCinderGenerated } from '../../../components/cinder/scripts/ensure-cinder-generated.ts';
-import { defaultManifestLayout } from './prepare-manifest.ts';
+import { assertDirectFixturesRegistered, defaultManifestLayout } from './prepare-manifest.ts';
 
 const root = resolve(import.meta.dirname, '..');
 const outputDirectory = resolve(root, 'build');
@@ -69,6 +69,8 @@ async function buildWorkspaceWebComponents(outdir: string): Promise<void> {
 export async function buildFixtures(development = false): Promise<void> {
   await ensureCinderGenerated();
   await buildSuiteFixtures(rootFixtureBuild, development);
+  // The capture run starts this build, so a slug the host cannot mount fails here, before any capture.
+  await assertDirectFixturesRegistered(defaultManifestLayout);
   await buildWebComponents(resolve(outputDirectory, 'web-components'));
   await buildWorkspaceWebComponents(resolve(outputDirectory, 'workspace-web-components'));
 }
