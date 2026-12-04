@@ -833,6 +833,138 @@ test('admits the independently reviewed Quick settings overlay witness and refus
     comparison.writeJson(comparison.output('comparison-review.json'), receipt);
     expect(await comparison.check(paths, overrides)).toBeUndefined();
 
+    comparison.writeJson(comparison.output('comparison-review.json'), {
+      ...receipt,
+      mountedOverlayWitnesses: {
+        [witness]: {
+          opened: { dark: frames.opened.dark, light: frames.opened.light },
+          closed: { dark: frames.closed.dark, light: frames.closed.light },
+        },
+      },
+    });
+    expect(await comparison.check(paths, overrides)).toBeUndefined();
+
+    comparison.record({
+      selected: captureScope(
+        comparison.baseline,
+        comparison.head,
+        paths,
+        witness,
+        'showcase',
+        'both',
+      ),
+      captured: {
+        ...comparison.unchanged,
+        counts: { unchanged: 3, changed: 0, added: 0, removed: 1, resized: 0 },
+        screens: [
+          { viewport: frames.closed.light, status: 'unchanged' as const },
+          { viewport: frames.closed.dark, status: 'unchanged' as const },
+          { viewport: frames.opened.light, status: 'unchanged' as const },
+          { viewport: frames.opened.dark, status: 'removed' as const },
+        ],
+      },
+      verdicts: `${frames.opened.dark} | same | candidate frame was removed\n`,
+    });
+    comparison.writeJson(comparison.output('comparison-review.json'), {
+      ...receipt,
+      captureScopeDigests: [
+        comparisonDigest(readFileSync(comparison.output('capture-scope.json'))),
+      ],
+    });
+    expect(await comparison.check(paths, overrides)).toContain('does not prove both schemes');
+
+    const additionalOther = 'applications/interborough/tests/e2e/hooks.spec.ts';
+    const overlayDirectory = join(comparison.directory, 'overlay');
+    const overlayReport = join(overlayDirectory, 'diff-report.json');
+    const overlayScreens = join(overlayDirectory, 'screens.txt');
+    const overlayScope = join(overlayDirectory, 'scope.json');
+    const additionalCaptures = join(comparison.directory, 'captures.json');
+    const primaryScope = captureScope(
+      comparison.baseline,
+      comparison.head,
+      paths,
+      additionalOther,
+      'showcase',
+      'both',
+    );
+    const overlayCaptureScope = captureScope(
+      comparison.baseline,
+      comparison.head,
+      paths,
+      witness,
+      'showcase',
+      'both',
+    );
+    const overlayReportData = {
+      ...comparison.unchanged,
+      counts: { unchanged: 4, changed: 0, added: 0, removed: 0, resized: 0 },
+      screens: Object.values(frames).flatMap((states) =>
+        Object.values(states).map((viewport) => ({ viewport, status: 'unchanged' as const })),
+      ),
+    };
+    const primaryReportData = {
+      ...comparison.unchanged,
+      counts: { unchanged: 1, changed: 0, added: 0, removed: 0, resized: 0 },
+      screens: [
+        {
+          viewport: 'screens/hooks--sample-world--root--hooks--1280--light.png',
+          status: 'unchanged' as const,
+        },
+      ],
+    };
+    mkdirSync(overlayDirectory);
+    comparison.writeJson(additionalCaptures, [
+      { diff: 'overlay/diff-report.json', screens: 'overlay/screens.txt' },
+    ]);
+    comparison.writeJson(overlayReport, overlayReportData);
+    comparison.writeJson(overlayScope, {
+      ...overlayCaptureScope,
+      reportDigest: comparisonDigest(readFileSync(overlayReport)),
+    });
+    writeFileSync(overlayScreens, '');
+    const additionalOverrides = {
+      ...overrides,
+      [`show ${comparison.baseline}:${CAPTURE_PRODUCER}`]: mockCaptureInventory([
+        witness,
+        additionalOther,
+      ]),
+      [`show ${comparison.head}:${CAPTURE_PRODUCER}`]: mockCaptureInventory([
+        witness,
+        additionalOther,
+      ]),
+      [`ls-tree -r --name-only -z ${comparison.baseline}`]: names([
+        settingsCopy,
+        quickSettings,
+        witness,
+        additionalOther,
+        CAPTURE_PRODUCER,
+      ]),
+      [`ls-tree -r --name-only -z ${comparison.head}`]: names([
+        ...paths,
+        witness,
+        additionalOther,
+        CAPTURE_PRODUCER,
+      ]),
+      [`show ${comparison.head}:${additionalOther}`]: {
+        code: 0,
+        stdout: "captureForDesignReview(page, { route: '/hooks' })",
+        stderr: '',
+      },
+    };
+    comparison.record({
+      captured: primaryReportData,
+      selected: primaryScope,
+      additionalCaptures,
+    });
+    comparison.writeJson(comparison.output('comparison-review.json'), {
+      ...receipt,
+      captureScopeDigests: [
+        comparisonDigest(readFileSync(comparison.output('capture-scope.json'))),
+        comparisonDigest(readFileSync(overlayScope)),
+      ].toSorted(),
+    });
+    expect(await comparison.check(paths, additionalOverrides)).toBeUndefined();
+
     comparison.record({
       selected: captureScope(comparison.baseline, comparison.head, paths, witness),
       captured: {
