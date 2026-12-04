@@ -14,6 +14,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          - phase: before
+            revision: f47189e877b79acb22697b7dd133fae9d4f5fde3
+            attempts: 20
           - phase: after
             revision: c93a17a0b0e52b6deac0a1094ed8c6604f7a24c4
             attempts: 5
@@ -36,7 +39,7 @@ jobs:
           FROM node:24.21.0-trixie-slim AS node
           FROM oven/bun:1.4.4
           COPY --from=node /usr/local/bin/node /usr/local/bin/node
-          RUN apt-get update && apt-get install -y --no-install-recommends git ca-certificates && rm -rf /var/lib/apt/lists/*
+          RUN apt-get update && apt-get install -y --no-install-recommends git ca-certificates procps && rm -rf /var/lib/apt/lists/*
           DOCKER
           docker run --interactive --name corvidae-ui-verification --cpus=4 --memory=16g --memory-swap=16g \
             -e CI=true -e PHASE -e ATTEMPTS -e TURBO_TELEMETRY_DISABLED=1 \
@@ -52,17 +55,20 @@ jobs:
           git config --global --add safe.directory /workspace
           bun install --frozen-lockfile
           bunx turbo run metadata --filter=@lostgradient/interborough...
+          failed=0
           for ((attempt=1; attempt<=ATTEMPTS; attempt++)); do
             prefix="/receipts/attempt-$attempt"
             previous_oom=$(awk '$1=="oom_kill"{print $2}' /sys/fs/cgroup/memory.events)
             code=0
             bun run --cwd applications/interborough test:ui --progress-recording="$prefix.jsonl" > "$prefix.log" 2>&1 || code=$?
+            if [[ "$code" -ne 0 ]]; then failed=1; fi
             current_oom=$(awk '$1=="oom_kill"{print $2}' /sys/fs/cgroup/memory.events)
             printf 'attempt=%s code=%s cgroup_oom_kills=%s\n' "$attempt" "$code" "$((current_oom-previous_oom))" | tee -a /receipts/results.txt
             if [[ "$PHASE" == before ]] && { [[ "$current_oom" -gt "$previous_oom" ]] || grep -q 'wrote nothing for' "$prefix.log"; }; then
               break
             fi
           done
+          if [[ "$PHASE" == after ]]; then exit "$failed"; fi
           CONTAINER
       - name: Record container status
         if: always()
