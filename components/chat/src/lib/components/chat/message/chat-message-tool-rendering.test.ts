@@ -584,8 +584,8 @@ describe('ChatMessage — tool-call rendering', () => {
     await openCall(second.container);
     const firstControls = callRows(first.container)[0]!.getAttribute('aria-controls');
     const secondControls = callRows(second.container)[0]!.getAttribute('aria-controls');
-    expect(firstControls).toBe(first.container.querySelector('.chat-tool-call-details')?.id);
-    expect(secondControls).toBe(second.container.querySelector('.chat-tool-call-details')?.id);
+    expect(firstControls).toBe(first.container.querySelector('.chat-tool-call-details')!.id);
+    expect(secondControls).toBe(second.container.querySelector('.chat-tool-call-details')!.id);
     expect(firstControls).not.toBe(secondControls);
   });
 
@@ -672,7 +672,8 @@ describe('ChatMessage — tool-call rendering', () => {
 
     expect(timelines).toHaveLength(4);
     expect(timelineIds.every(Boolean)).toBe(true);
-    expect(headingIds).toEqual(timelines.map((timeline) => timeline.querySelector('h3')?.id));
+    expect(headingIds.every(Boolean)).toBe(true);
+    expect(headingIds).toEqual(timelines.map((timeline) => timeline.querySelector('h3')!.id));
     expect(new Set(timelineIds).size).toBe(timelineIds.length);
     expect(new Set(headingIds).size).toBe(headingIds.length);
   });
