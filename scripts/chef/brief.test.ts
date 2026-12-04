@@ -309,6 +309,7 @@ describe('charter rules', () => {
 
   test('publishes one stable candidate after focused checks and a revert check', () => {
     const rule = charterRules.find((candidate) => candidate.startsWith('**Push:**')) ?? '';
+    expect(rule).not.toContain('after every commit');
     expect(rule).toContain('commit each issue locally');
     expect(rule).toContain('After focused checks pass');
     expect(rule).toContain('one ordinary branch candidate per stable batch or correction round');
@@ -329,6 +330,7 @@ describe('charter rules', () => {
   test('keeps both worker definitions aligned with the generated charter', () => {
     for (const path of ['.claude/agents/chef-worker.md', '.codex/agents/chef-worker.toml']) {
       const definition = readFileSync(path, 'utf8');
+      expect(definition).not.toContain('After every commit, push your own branch');
       expect(definition).toContain(
         'one ordinary branch candidate per stable batch or correction round',
       );
@@ -337,6 +339,7 @@ describe('charter rules', () => {
     }
 
     const recovery = readFileSync('documentation/repository/orphaned-background-agents.md', 'utf8');
+    expect(recovery).not.toContain('pushes its own branch after every commit');
     expect(recovery).toContain('one stable candidate for its batch or correction round');
     expect(recovery).toContain('`steve/recovery/<first-issue>/<full-head-sha>`');
     expect(recovery).toContain(
