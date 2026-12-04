@@ -307,25 +307,34 @@ describe('charter rules', () => {
     expect(rules).toContain('you do not merge');
   });
 
-  test('tell a worker to push its own branch after every commit, never to main', () => {
+  test('publishes one stable candidate after focused checks and a revert check', () => {
     const rule = charterRules.find((candidate) => candidate.startsWith('**Push:**')) ?? '';
-    expect(rule).toContain('after every commit, push your own branch to origin');
+    expect(rule).not.toContain('after every commit');
+    expect(rule).toContain('commit each issue locally');
+    expect(rule).toContain('After focused checks pass');
+    expect(rule).toContain('one ordinary branch candidate per stable batch or correction round');
     expect(rule).toContain('never to `main`');
-    expect(rule).toContain('do not wait for the focused checks before that push');
-    expect(rule).toContain('still gate ready-for-review');
-    expect(rule).toContain(
-      'include its plan and the exact candidate SHA in the ready-for-review receipt',
+    expect(rule).toContain('final required provider verification once');
+  });
+
+  test('allows only an explicit recovery checkpoint and keeps it outside delivery', () => {
+    expect(pushRule).toContain('Only an explicit owner or coordinator request');
+    expect(pushRule).toContain('`steve/recovery/<first-issue>/<full-head-sha>`');
+    expect(pushRule).toContain('record that exact ref and the current check status');
+    expect(pushRule).toContain('open no pull request or targeted run for it');
+    expect(renderBrief(issue(description), { paths: [], verify: [], model: 'Sonnet' })).toContain(
+      'Ordinary interrupts preserve the existing local-worktree recovery procedure.',
     );
   });
 
-  test('requires every rendered brief to hand the final CI plan to the coordinator', () => {
-    expect(pushRule).toContain(
-      'After the final push run `bun scripts/chef/targeted-run.ts --dry-run --json` once per batch',
-    );
-    expect(pushRule).toContain('The coordinator decides whether to dispatch discretionary CI.');
-    expect(renderBrief(issue(description), { paths: [], verify: [], model: 'Sonnet' })).toContain(
-      'include its plan and the exact candidate SHA in the ready-for-review receipt',
-    );
+  test('keeps both worker definitions aligned with the generated candidate policy', () => {
+    const workerPolicy = (path: string) =>
+      readFileSync(path, 'utf8')
+        .split('\n')
+        .find((line) => line.startsWith('- Commit each issue locally.'));
+    const workerRule = `- ${pushRule[0]?.toUpperCase()}${pushRule.slice(1)}`;
+    expect(workerPolicy('.claude/agents/chef-worker.md')).toBe(workerRule);
+    expect(workerPolicy('.codex/agents/chef-worker.toml')).toBe(workerRule);
   });
 
   test('requires an owned-PID and worktree leftovers receipt before handoff', () => {
