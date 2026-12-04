@@ -35,11 +35,12 @@ interface CaptureArtifact {
 }
 
 export interface CaseRecord {
-  readonly case: string;
   /** The test's file, relative to Playwright's test directory. */
   readonly file: string;
-  /** Its describe titles and own title, as `--test-list` names them. */
-  readonly titles: readonly string[];
+  /** Playwright's `TestCase.id`, by which a resumed run selects it. */
+  readonly id: string;
+  /** A joined title path, kept only for people reading diagnostics. */
+  readonly title: string;
   readonly outcome: CaseOutcome;
   /** The viewport images the case captured, whether or not their files could be read. */
   readonly screens: readonly string[];
@@ -51,7 +52,8 @@ export interface CaseRecord {
 export interface InfrastructureFailure {
   readonly scheme: string;
   readonly kind: string;
-  readonly case?: string;
+  readonly id?: string;
+  readonly title?: string;
   readonly message: string;
 }
 
@@ -104,20 +106,21 @@ export async function recordScheme(
   scheme: string,
 ): Promise<{ records: CaseRecord[]; infrastructure: InfrastructureFailure[] }> {
   const journal = await jsonLines(join(out, journalFile(scheme)));
-  const listed = new Map<string, { file: string; titles: string[] }>();
+  const listed = new Map<string, { file: string; title: string }>();
   const outcomes = new Map<string, CaseOutcome>();
   const infrastructure: InfrastructureFailure[] = [];
   for (const entry of journal) {
     if (entry['event'] === 'begin')
-      for (const item of entry['cases'] as { case: string; file: string; titles: string[] }[])
-        listed.set(item.case, { file: item.file, titles: item.titles });
+      for (const item of entry['cases'] as { id: string; file: string; title: string }[])
+        listed.set(item.id, { file: item.file, title: item.title });
     if (entry['event'] === 'end')
-      outcomes.set(String(entry['case']), entry['outcome'] as CaseOutcome);
+      outcomes.set(String(entry['id']), entry['outcome'] as CaseOutcome);
     if (entry['event'] === 'infrastructure')
       infrastructure.push({
         scheme,
         kind: String(entry['kind']),
-        ...(typeof entry['case'] === 'string' ? { case: entry['case'] } : {}),
+        ...(typeof entry['id'] === 'string' ? { id: entry['id'] } : {}),
+        ...(typeof entry['title'] === 'string' ? { title: entry['title'] } : {}),
         message: String(entry['message']),
       });
   }
@@ -126,9 +129,9 @@ export async function recordScheme(
   const taken = await jsonLines(join(out, CASE_CAPTURES_FILE));
   const captured = taken.filter((line) => line['scheme'] === scheme);
   const records = await Promise.all(
-    [...listed].map(async ([identity, test]): Promise<CaseRecord> => {
+    [...listed].map(async ([id, test]): Promise<CaseRecord> => {
       const screens = captured
-        .filter((line) => line['case'] === identity)
+        .filter((line) => line['id'] === id)
         .map((line) => String(line['viewport']));
       const paths = screens.flatMap((screen) => {
         const line = manifest.find((entry) => entry['viewport'] === screen);
@@ -138,9 +141,9 @@ export async function recordScheme(
         paths.map(async (path) => ({ path, sha256: (await digestOf(join(out, path))) ?? '' })),
       );
       return {
-        case: identity,
+        id,
         ...test,
-        outcome: outcomes.get(identity) ?? 'unstarted',
+        outcome: outcomes.get(id) ?? 'unstarted',
         screens,
         artifacts,
       };
@@ -215,8 +218,18 @@ export async function planResume(
   const claimed = new Set<string>();
   for (const scheme of inputs.schemes) {
     const records = previous.schemes[scheme] ?? [];
-    if (new Set(records.map((record) => record.case)).size !== records.length)
-      return `${CASES_FILE} lists a ${scheme} case twice`;
+    if (
+      records.some(
+        (record) =>
+          typeof record.id !== 'string' ||
+          record.id.trim() === '' ||
+          typeof record.title !== 'string' ||
+          typeof record.file !== 'string',
+      )
+    )
+      return `${CASES_FILE} has a ${scheme} case without a valid Playwright id`;
+    if (new Set(records.map((record) => record.id)).size !== records.length)
+      return `${CASES_FILE} lists a ${scheme} Playwright id twice`;
     for (const screen of records.flatMap((record) => record.screens)) {
       if (claimed.has(screen)) return `${screen} is claimed by two cases`;
       claimed.add(screen);
@@ -249,7 +262,7 @@ export async function copyReused(
         screens.add(screen);
         await appendFile(
           join(out, CASE_CAPTURES_FILE),
-          `${JSON.stringify({ case: record.case, scheme, viewport: screen })}\n`,
+          `${JSON.stringify({ id: record.id, scheme, viewport: screen })}\n`,
         );
       }
     }
@@ -261,16 +274,14 @@ export async function copyReused(
   }
 }
 
-/** The `--test-list` file that selects exactly `records`, or the title it cannot express. */
-export function testList(records: readonly CaseRecord[]): { list: string } | { unlisted: string } {
-  const lines: string[] = [];
-  for (const record of records) {
-    // Playwright splits a line on this character, so a title holding it cannot be named.
-    if (record.titles.length === 0 || record.titles.some((title) => /[›\n]/u.test(title)))
-      return { unlisted: record.case };
-    lines.push(['[chromium]', record.file, ...record.titles].join(' › '));
-  }
-  return { list: `${lines.join('\n')}\n` };
+/**
+ * The `--last-failed-file` that selects exactly `records`, by the id Playwright gives each test,
+ * whatever its title holds. A `--test-list` cannot: it splits a line on `›`, trims each title and
+ * takes a line as the start of every title path it begins. Playwright writes its own last run over
+ * the file when the run ends.
+ */
+export function lastRunSelection(records: readonly CaseRecord[]): string {
+  return `${JSON.stringify({ status: 'failed', failedTests: records.map((record) => record.id) })}\n`;
 }
 
 /** How many cases ended each way, over every scheme. */

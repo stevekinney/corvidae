@@ -1,0 +1,29 @@
+{
+  "issue": "COR-3015",
+  "branch": "codex/recover-capture-resume",
+  "checkedAt": "5c14ff7bb932c84ee4545af46466ce6642920c83",
+  "briefVersion": "e293c2883f28",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "The reporter, journal outcomes, infrastructure record and artifact attribution use Playwright's stable test id; titles are diagnostics only."
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "The real-Playwright listing regression resumes only the interrupted id when two cases render the same joined title."
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "Resume rejects missing, empty and duplicate ids before it launches a browser worker, while existing artifact integrity checks remain intact."
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "The interruption/resume integration uses an owned real host, actual Playwright --list selection and a completed merged result."
+    }
+  ]
+}
