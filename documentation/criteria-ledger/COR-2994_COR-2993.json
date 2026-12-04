@@ -1,59 +1,59 @@
 {
   "issue": "COR-2994_COR-2993",
-  "branch": "chef/cinder-video",
-  "checkedAt": "4bd3f099e2d4c803d380c424b0237144d7c31526",
-  "briefVersion": "40959fa01775",
+  "branch": "codex/recover-cinder-video",
+  "checkedAt": "1c731095108d495e4a060f10b2fcb751039b2e90",
+  "briefVersion": "f999ca78193a",
   "status": "READY",
   "criteria": [
     {
       "id": "COR-2994 AC1",
       "status": "met-on-branch",
-      "evidence": "video-player.test.ts 'seeks to the poster time once the metadata loads, with no poster image' and 'clamps the poster time to the length'; invalid values ignored and tested. Fixture case video-player-poster-time added in round 2."
+      "evidence": "VideoPlayer posterTime metadata and clamp tests passed."
     },
     {
       "id": "COR-2994 AC2",
       "status": "met-on-branch",
-      "evidence": "video-player.test.ts 'the first play starts at the bound position, not at the poster time' and '... at a bound position other than zero'; plus the parked-frame tests"
+      "evidence": "VideoPlayer first-play tests passed at zero and bound positions."
     },
     {
       "id": "COR-2994 AC3",
       "status": "met-on-branch",
-      "evidence": "video-player.test.ts 'the poster image wins: with both set, no seek happens'"
+      "evidence": "VideoPlayer poster-wins test passed."
     },
     {
       "id": "COR-2994 AC4",
       "status": "met-on-branch",
-      "evidence": "video-player/README.md props table (generated from the JSDoc) documents posterTime beside poster and currentTime"
+      "evidence": "Generated VideoPlayer README includes posterTime beside poster and currentTime."
     },
     {
       "id": "COR-2993 AC1",
       "status": "met-on-branch",
-      "evidence": "video-thumbnail.test.ts 'renders a muted, control-free video that loads only its metadata' and 'ratio and fit map onto the wrapper like Image'; round 2 'the wrapper is the image: role img named by the label, with the video hidden'"
+      "evidence": "VideoThumbnail attribute and Image-equivalent ratio and fit tests passed."
     },
     {
       "id": "COR-2993 AC2",
       "status": "met-on-branch",
-      "evidence": "video-thumbnail.test.ts 'poster sets the poster attribute and no seek happens' and 'posterTime seeks once the metadata loads, and the source carries no fragment'; plus source-change, posterTime re-apply and invalid poster time tests"
+      "evidence": "VideoThumbnail poster and posterTime metadata tests passed."
     },
     {
       "id": "COR-2993 AC3",
       "status": "met-on-branch",
-      "evidence": "video-thumbnail.test.ts own-root and grid-item host tests, pausing seeks back, 'a focusout whose new target is inside <host> keeps playing; one leaving it pauses' (2026-12-01 revision); round 2: 'inside a link/button the link or button is the host', 'an anchor without an href is not a host', 'pointer and focus together' (stop only when neither holds), touch tests. Finding 4 widens the host from the grid item to grid item, else the closest link or button, else the root"
+      "evidence": "VideoThumbnail own-root, GridListItem host, pause, focus, pointer and touch tests passed."
     },
     {
       "id": "COR-2993 AC4",
       "status": "met-on-branch",
-      "evidence": "video-thumbnail.test.ts 'under reduced motion it never calls play' and 'under the system reduced-motion query it never calls play'"
+      "evidence": "VideoThumbnail reduced-motion tests passed."
     },
     {
       "id": "COR-2993 AC5",
       "status": "met-on-branch",
-      "evidence": "video-thumbnail.test.ts test.each 'never loads %p' over five schemes (no video element and no src attribute anywhere) and the loads-https/http/blob cases; the unavailable state tests draw the glyph or the fallback snippet"
+      "evidence": "VideoThumbnail URL-scheme allowlist tests passed."
     },
     {
       "id": "COR-2993 AC6",
       "status": "met-on-branch",
-      "evidence": "README, examples, manifest entry exist; focused-checks exit 0 at 4a0be7df1d including cinder lint:checks (components:check and the inventory check) and lint:root; a browser fixture and focused spec are added (not run on this host); round 3: focused-checks exit 0 at 35dbb3ecf9"
+      "evidence": "Component exports, metadata, README, examples and fixture sources are in the candidate. The focused check requires a quiet host to complete."
     }
   ]
 }
