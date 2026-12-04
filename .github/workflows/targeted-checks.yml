@@ -142,6 +142,9 @@ jobs:
       - run: bun scripts/chef/ci-replay.ts run -- bun install --frozen-lockfile
         env:
           CI_REPLAY_TOKEN: ${{ github.token }}
+      - run: bun scripts/chef/ci-replay.ts run -- bunx turbo run metadata
+        env:
+          CI_REPLAY_TOKEN: ${{ github.token }}
       - uses: ./.github/actions/turbo-cache/restore
         with:
           name: targeted-checks
@@ -456,6 +459,9 @@ jobs:
         with:
           bun-version-file: package.json
       - run: bun scripts/chef/ci-replay.ts run -- bun install --frozen-lockfile
+        env:
+          CI_REPLAY_TOKEN: ${{ github.token }}
+      - run: bun scripts/chef/ci-replay.ts run -- bunx turbo run metadata
         env:
           CI_REPLAY_TOKEN: ${{ github.token }}
       - run: printf '%s\n' /usr/lib/postgresql/*/bin | tail -n 1 >> "$GITHUB_PATH"

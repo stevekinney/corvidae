@@ -333,7 +333,7 @@ function isolatedTestReceipts(
  * selection it narrows to nothing as a successful no-op. `undefined` when the package or script
  * cannot be read, which is no verdict.
  */
-function laneAdmits(
+export function laneAdmits(
   packageText: string | undefined,
   file: string,
   directory: string,
