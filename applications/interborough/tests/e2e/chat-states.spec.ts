@@ -1262,6 +1262,20 @@ if (CAPTURING) {
       });
     });
 
+    function firstApprovalQuestionClearsTheFade(page: Page): Promise<boolean> {
+      return page.evaluate(() => {
+        const timeline = document.querySelector<HTMLElement>('.chat-timeline-mask-fade');
+        const question = timeline?.querySelector(
+          '.cinder-approval-group .cinder-approval-card__row-question',
+        );
+        if (!timeline || !question) return false;
+        const fadeEnd =
+          timeline.getBoundingClientRect().top +
+          Number.parseFloat(getComputedStyle(timeline).paddingBlockStart);
+        return question.getBoundingClientRect().top >= fadeEnd;
+      });
+    }
+
     test('two approvals waiting in one run are one named group with two live approval rows (A3)', async ({
       page,
       request,
@@ -1300,7 +1314,12 @@ if (CAPTURING) {
         route: '/chats/:chat',
         state: 'two approvals waiting in one run',
         source: SOURCE,
-        ready: expectApprovalGroup,
+        ready: async (shown) => {
+          await expectApprovalGroup(shown);
+          if ((shown.viewportSize()?.width ?? 0) <= 375) {
+            await expect.poll(() => firstApprovalQuestionClearsTheFade(shown)).toBe(true);
+          }
+        },
       });
     });
 
