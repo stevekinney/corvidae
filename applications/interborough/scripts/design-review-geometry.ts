@@ -49,6 +49,7 @@ async function readManifest(directory: string): Promise<GeometryCapture[]> {
 /** Audits a capture directory and writes its two reports; answers what it read and found. */
 export async function auditGeometry(
   directory: string,
+  onMissingMeasurement?: (path: string) => void,
 ): Promise<GeometryCoverage & { readonly findings: number }> {
   const captures = await readManifest(directory);
   const findings: GeometryFinding[] = [];
@@ -58,9 +59,23 @@ export async function auditGeometry(
   let unscaled = 0;
   for (const capture of captures) {
     if (capture.geometry === undefined) continue;
-    const facts = JSON.parse(
-      await readFile(join(directory, capture.geometry), 'utf8'),
-    ) as GeometryFacts;
+    const path = capture.geometry;
+    let contents: string;
+    try {
+      contents = await readFile(join(directory, path), 'utf8');
+    } catch (error) {
+      if (
+        onMissingMeasurement === undefined ||
+        !(error instanceof Error) ||
+        !('code' in error) ||
+        error.code !== 'ENOENT'
+      ) {
+        throw error;
+      }
+      onMissingMeasurement(path);
+      continue;
+    }
+    const facts = JSON.parse(contents) as GeometryFacts;
     measured += 1;
     if (facts.pointerCoarse) coarse += 1;
     if (facts.spaceScale.length < SCALE_STEPS_MINIMUM) unscaled += 1;

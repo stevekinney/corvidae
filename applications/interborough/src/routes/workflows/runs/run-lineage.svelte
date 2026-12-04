@@ -49,7 +49,7 @@
     /** Who is viewing the page, the principal's subject. */
     viewer?: string | null | undefined;
     /**
-     * The run a person started, as the chain names it between the person and "This run" (row 54l):
+     * The run a person started, named beneath the person (row 54l):
      * "Run Release notes, Mon, Nov 2, 10:45 AM". Drawn only after a person, for a run with no task.
      */
     startedRun?: { readonly title: string; readonly startedAt: number } | undefined;
@@ -174,12 +174,9 @@
     {startedRun.title}, {dayStamp(startedRun.startedAt, viewerTimeZone())}
   </li>
 {/if}
-<!-- The run's own row says where it sits in a chain, so it is drawn when another run is in it, and after a chat, a goal, a schedule or a person, which are what the chain names (rows 06d, 55f, 55i, 54y, 54l). -->
-{#if (ancestors.data?.length ?? 0) > 0 || origin.kind === 'chat' || origin.kind === 'goal' || origin.kind === 'schedule' || (origin.kind === 'person' && task === undefined)}
-  <li
-    class="ib-run-lineage__self"
-    data-depth={(ancestors.data?.length ?? 0) + (startedRun === undefined ? 2 : 3)}
-  >
+<!-- The self row marks the end of a chain that names another run. -->
+{#if (ancestors.data?.length ?? 0) > 0}
+  <li class="ib-run-lineage__self" data-depth={(ancestors.data?.length ?? 0) + 2}>
     <span class="ib-run-origin__kind">{RUN_DETAIL_COPY.lineage.run}</span>
     {RUN_DETAIL_COPY.lineage.thisRun}
   </li>

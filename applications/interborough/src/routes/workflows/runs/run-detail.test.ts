@@ -127,7 +127,7 @@ describe('where a run came from', () => {
     expect(view.getByRole('complementary').textContent).not.toContain(RUN_PAGE_COPY.facts.session);
   });
 
-  test('a chat’s run names the chat that started it, then itself as This run (row 06d)', async () => {
+  test('a chat’s run names the chat alone (row 06d)', async () => {
     const view = open('/runs/run-1', {
       tasks: [taskFixture({ id: 'run-1', contextId: 'session-1', agentName: 'echo' })],
     });
@@ -136,9 +136,7 @@ describe('where a run came from', () => {
     const items = origin(view.container)?.querySelectorAll('li.ib-run-lineage__item') ?? [];
     expect(items).toHaveLength(1);
     expect(items[0]?.textContent).toContain(TASK_COPY.list.kinds.chat);
-    expect(origin(view.container)?.querySelector('li.ib-run-lineage__self')?.textContent).toContain(
-      RUN_DETAIL_COPY.lineage.thisRun,
-    );
+    expect(origin(view.container)?.querySelector('li.ib-run-lineage__self')).toBeNull();
   });
 
   test('a goal’s attempt says which attempt it is, after the goal', async () => {
@@ -158,6 +156,7 @@ describe('where a run came from', () => {
     expect(origin(view.container)?.textContent).toContain(TASK_COPY.list.kinds.goal);
     // The goal's own name (the fixture's "Goal goal-1"), as everywhere a goal is named.
     expect(origin(view.container)?.textContent).toContain('Goal goal-1');
+    expect(origin(view.container)?.querySelector('li.ib-run-lineage__self')).toBeNull();
     // The rail names the goal as a link, and the agent in words.
     const rail = view.getByRole('complementary');
     const goalLink = [...rail.querySelectorAll('a')].find(
@@ -851,7 +850,7 @@ describe('a run a schedule started (COR-2424, rows 55i, 55j, 55m)', () => {
     return view;
   }
 
-  test('says the schedule by its name with when it runs, then the run itself (row 55i)', async () => {
+  test('names the schedule and its cadence without a self row (row 55i)', async () => {
     const view = openFire();
 
     await waitFor(() => expect(origin(view.container)?.textContent).toContain('Daily summary'));
@@ -861,9 +860,7 @@ describe('a run a schedule started (COR-2424, rows 55i, 55j, 55m)', () => {
     expect(origin(view.container)?.querySelector('a')?.getAttribute('href')).toBe(
       '/schedules/daily-summary',
     );
-    expect(origin(view.container)?.querySelector('li.ib-run-lineage__self')?.textContent).toContain(
-      RUN_DETAIL_COPY.lineage.thisRun,
-    );
+    expect(origin(view.container)?.querySelector('li.ib-run-lineage__self')).toBeNull();
   });
 
   test('lists the schedule in the rail, and says it was the last run and how many it has missed since (row 55m)', async () => {
