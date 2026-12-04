@@ -349,9 +349,8 @@
   // block and a tool-call card discloses each independently.
   function remeasureRow(messageId: string): void {
     if (!isVirtualized || !viewport) return;
-    // Find the message row DOM node via the stable id and re-measure it so
-    // the virtualizer updates the row's height after the disclosure transitions.
-    const rowNode = viewport.querySelector<HTMLElement>(`#message-${CSS.escape(messageId)}`);
+    // Remeasure the message so the virtualizer tracks its height after disclosure.
+    const rowNode = renderedMessageById(messageId);
     if (rowNode) {
       chatVirtualizer.measureElementNode(rowNode);
     }
@@ -2339,11 +2338,6 @@
     keyboardNav.handleKeyDown(event, viewport);
   }
 
-  function messageIdFromElement(element: HTMLElement): string | null {
-    if (!element.id.startsWith('message-')) return null;
-    return element.id.slice('message-'.length);
-  }
-
   function isRenderedNavigationRow(element: HTMLElement): boolean {
     if (!element.matches('.chat-navigation-row')) return false;
     const owningMessage = element.closest('.chat-message');
@@ -2358,7 +2352,11 @@
   }
 
   function renderedMessageById(messageId: string): HTMLElement | null {
-    return viewport?.querySelector<HTMLElement>(`#message-${CSS.escape(messageId)}`) ?? null;
+    return (
+      viewport?.querySelector<HTMLElement>(
+        `.chat-navigation-row[data-message-id="${CSS.escape(messageId)}"]`,
+      ) ?? null
+    );
   }
 
   function firstVisibleRenderedMessage(): { messageId: string; viewportOffset: number } | null {
@@ -2366,7 +2364,7 @@
 
     const viewportRect = viewport.getBoundingClientRect();
     for (const message of renderedNavigationRows()) {
-      const messageId = messageIdFromElement(message);
+      const messageId = message.dataset['messageId'];
       if (!messageId) continue;
 
       const rect = message.getBoundingClientRect();
@@ -2408,7 +2406,7 @@
       document.activeElement instanceof HTMLElement ? document.activeElement : null;
     if (!activeElement || !isRenderedNavigationRow(activeElement)) return false;
 
-    const currentMessageId = messageIdFromElement(activeElement);
+    const currentMessageId = activeElement.dataset['messageId'];
     if (!currentMessageId) return false;
 
     const currentIndex = findRenderRowIndexByMessageId(renderRows, currentMessageId);
@@ -2459,7 +2457,7 @@
       }
     }
 
-    const messageElement = viewport.querySelector<HTMLElement>(`#message-${CSS.escape(messageId)}`);
+    const messageElement = renderedMessageById(messageId);
     if (messageElement) {
       messageElement.scrollIntoView({ behavior: 'auto', block: 'nearest' });
     }
