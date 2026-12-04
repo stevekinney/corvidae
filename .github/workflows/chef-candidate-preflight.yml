@@ -1,73 +1,66 @@
-name: Chef candidate preflight
-run-name: Chef preflight ${{ inputs.binding }}
+name: COR-2787 cold full browser comparison
 
 on:
   workflow_dispatch:
-    inputs:
-      candidate:
-        required: true
-        type: string
-      base:
-        required: true
-        type: string
-      request:
-        required: true
-        type: string
-      binding:
-        required: true
-        type: string
 
 permissions:
   contents: read
 
 jobs:
-  checks:
-    name: Candidate lint and types
+  browser:
+    name: Browser suite (${{ matrix.arm.name }}, ${{ matrix.shard }}/7)
     runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Verify request binding
+    timeout-minutes: 45
+    container:
+      image: mcr.microsoft.com/playwright:v1.63.0-jammy
+    services:
+      postgres:
+        image: postgres:17
         env:
-          CANDIDATE: ${{ inputs.candidate }}
-          BASE: ${{ inputs.base }}
-          REQUEST: ${{ inputs.request }}
-          BINDING: ${{ inputs.binding }}
-          REPOSITORY: ${{ github.repository }}
-        run: |
-          [[ "$CANDIDATE" =~ ^[0-9a-f]{40}$ && "$BASE" =~ ^[0-9a-f]{40}$ && "$REQUEST" =~ ^[0-9a-f]{64}$ && "$BINDING" =~ ^[0-9a-f]{64}$ ]]
-          workflow_blob=$(git rev-parse "${GITHUB_SHA}:.github/workflows/chef-candidate-preflight.yml")
-          actual=$(printf '%s' "$REPOSITORY:$CANDIDATE:$BASE:$REQUEST:$workflow_blob" | sha256sum | cut -d ' ' -f 1)
-          test "$actual" = "$BINDING"
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+          POSTGRES_USER: corvidae
+          POSTGRES_PASSWORD: corvidae
+          POSTGRES_DB: corvidae
+        options: >-
+          --health-cmd "pg_isready -U corvidae -d corvidae"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    strategy:
+      fail-fast: false
+      matrix:
+        arm:
+          - name: control
+            ref: c506d7dd2c64f0f6c1c125d22a00cd6e3ecb9d6d
+          - name: candidate
+            ref: c2ca2fcd89f52c23e954b2251c2aa92559b73bd1
+        shard: [1, 2, 3, 4, 5, 6, 7]
+    env:
+      PLAYWRIGHT_BASE_IMAGE: mcr.microsoft.com/playwright:v1.63.0-jammy
+      PLAYWRIGHT_SHARD: ${{ matrix.shard }}/7
+      WEFT_TEST_POSTGRES_URL: postgresql://corvidae:corvidae@postgres:5432/corvidae
+      TURBO_TELEMETRY_DISABLED: '1'
+    steps:
+      - run: apt-get update && apt-get install -y --no-install-recommends git unzip
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: ${{ inputs.candidate }}
+          ref: ${{ matrix.arm.ref }}
           fetch-depth: 0
           persist-credentials: false
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
         with:
           bun-version-file: package.json
-      - name: Install and check the candidate
-        env:
-          CANDIDATE: ${{ inputs.candidate }}
-          BASE: ${{ inputs.base }}
-          TURBO_SCM_BASE: ${{ inputs.base }}
-          TURBO_SCM_HEAD: ${{ inputs.candidate }}
+      - run: bun install --frozen-lockfile
+      - name: Run the historical full browser lane shard
+        shell: bash
         run: |
           set -euo pipefail
-          unset GITHUB_ENV GITHUB_PATH GITHUB_OUTPUT GITHUB_STATE GITHUB_STEP_SUMMARY BASH_ENV ENV
-          test "$(git rev-parse HEAD)" = "$CANDIDATE"
-          git merge-base --is-ancestor "$BASE" "$CANDIDATE"
-          bun install --frozen-lockfile
-          bunx turbo run lint typecheck --affected --dry=json > "$RUNNER_TEMP/preflight-plan.json"
-          if [ "$(jq '.tasks | length' "$RUNNER_TEMP/preflight-plan.json")" -eq 0 ] && ! git diff --name-only "$TURBO_SCM_BASE" "$TURBO_SCM_HEAD" | awk 'index($0,"/") == 0 || /^(scripts|testing\/browser-fixtures)\// { found=1 } END { exit !found }'; then
-            echo 'No affected lint or type-check task was selected.' >&2
-            exit 1
-          fi
-          bunx turbo run lint typecheck --affected --continue --concurrency=4
-          if git diff --name-only "$BASE" "$CANDIDATE" | awk 'index($0,"/") == 0 || /^(scripts|testing\/browser-fixtures)\// { found=1 } END { exit !found }'; then
-            bun run lint:root
-            bun run typecheck:root
-          fi
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          mkdir -p "$RUNNER_TEMP/2787"
+          git rev-parse HEAD > "$RUNNER_TEMP/2787/revision.txt"
+          bunx turbo run //#ci:browser-interborough --log-order=stream 2>&1 | tee "$RUNNER_TEMP/2787/browser.log"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: cor-2787-${{ matrix.arm.name }}-${{ matrix.shard }}
+          path: ${{ runner.temp }}/2787/
+          retention-days: 7
