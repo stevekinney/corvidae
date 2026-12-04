@@ -36,7 +36,10 @@ import {
 import { assertedWidths } from './asserted-widths.ts';
 import { deleteChats, newThreadId, runToEnd } from './chat-support.ts';
 import { captureForDesignReview, nextFrame } from './design-review-capture.ts';
-import { stabilizeDesignFixtureData } from './design-review-fixture-data.ts';
+import {
+  DESIGN_FIXTURE_CREATED_AT,
+  stabilizeDesignFixtureData,
+} from './design-review-fixture-data.ts';
 import { E2E_SHOWCASE_URL } from './e2e-constants.ts';
 import { expect, goOffline, loggedFailedResponse, test } from './fixtures.ts';
 import { touchHeight } from './hit-area.ts';
@@ -124,6 +127,16 @@ async function stabilizeChatWitness(page: Page, threadId: string): Promise<void>
       Object.assign(result, stabilizeDesignFixtureData(result));
     });
   });
+  await standIn(page, 'bureau.contexts.list', (route) =>
+    changedAnswer(route, (result) => {
+      if (!Array.isArray(result['contexts'])) return;
+      result['contexts'] = result['contexts'].map((context) =>
+        typeof context === 'object' && context !== null && context['id'] === threadId
+          ? stabilizeDesignFixtureData(context)
+          : context,
+      );
+    }),
+  );
   await page.route(
     `**/bureau/ag-ui/threads/${encodeURIComponent(threadId)}/messages`,
     async (route) => {
@@ -131,6 +144,19 @@ async function stabilizeChatWitness(page: Page, threadId: string): Promise<void>
       await route.fulfill({ response, json: stabilizeDesignFixtureData(await response.json()) });
     },
   );
+}
+
+/** The version numbers stay real while their save times use the fixture clock. */
+async function stabilizeAgentVersions(page: Page, agentId: string): Promise<void> {
+  await standIn(page, 'bureau.agents.versions.list', async (route, call) => {
+    if (call.params?.['id'] !== agentId) {
+      await route.fallback();
+      return;
+    }
+    await changedAnswer(route, (result) => {
+      result['versions'] = stabilizeDesignFixtureData(result['versions']);
+    });
+  });
 }
 
 /** Makes the one real review this witness resolved repeatable without standing in its interaction. */
@@ -578,6 +604,7 @@ for (const width of [375, 1280]) {
         source: SOURCE,
       });
 
+      await stabilizeAgentVersions(page, id);
       await page.goto(`/agents/${id}/settings`);
       await expect(page.getByRole('spinbutton', { name: settingsCopy.stepLimitLabel })).toHaveValue(
         '20',
@@ -750,6 +777,7 @@ for (const width of REVIEW_STATUS_WIDTHS) {
         });
         await page.unrouteAll({ behavior: 'wait' });
 
+        await stabilizeAgentVersions(page, id);
         await page.goto(`/agents/${id}/settings`);
         await page.getByRole('button', { name: settingsCopy.deleteAction }).click();
         const settingsDialog = page.getByRole('dialog', { name: 'Delete Shared delete agent?' });
@@ -815,6 +843,10 @@ for (const width of REVIEW_STATUS_WIDTHS) {
             .getByRole('group', { name: 'Composer unavailable' })
             .getByText(/is disabled, so this chat is read-only/),
         ).toBeVisible();
+        await expect(page.locator('[data-message-role="user"] time').first()).toHaveAttribute(
+          'datetime',
+          DESIGN_FIXTURE_CREATED_AT,
+        );
         await captureForDesignReview(page, {
           route: '/chats/:chat',
           state: 'its agent disabled, read-only composer',
@@ -914,6 +946,7 @@ for (const width of REVIEW_STATUS_WIDTHS) {
         });
         expect(saved.fault).toBeUndefined();
 
+        await stabilizeAgentVersions(page, id);
         await page.goto(`/agents/${id}/settings`);
         const versions = page.getByTestId('agent-versions');
         await expect(versions.locator('[data-revision]')).toHaveCount(2);

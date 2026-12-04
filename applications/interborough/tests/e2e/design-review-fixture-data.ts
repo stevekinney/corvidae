@@ -6,11 +6,15 @@
  * the real interaction and every unrelated response keeps its own data.
  */
 
+import { CREATED_AT_METADATA_KEY } from 'conversationalist';
+
 import { SAMPLE_NOW_MILLISECONDS } from '~/fixtures/sample-now.ts';
 
 export const DESIGN_FIXTURE_REFUND_ID = '00000000-0000-4000-8000-000000000001';
 
-const FIXTURE_CREATED_AT = new Date(SAMPLE_NOW_MILLISECONDS - 2 * 60_000).toISOString();
+export const DESIGN_FIXTURE_CREATED_AT = new Date(
+  SAMPLE_NOW_MILLISECONDS - 2 * 60_000,
+).toISOString();
 const FIXTURE_UPDATED_AT = new Date(SAMPLE_NOW_MILLISECONDS - 60_000).toISOString();
 
 const fixedNumber = (key: string): number | undefined => {
@@ -30,7 +34,10 @@ export function stabilizeDesignFixtureData(value: unknown): unknown {
   return Object.fromEntries(
     Object.entries(value).map(([key, entry]) => {
       if (key === 'refundId' && typeof entry === 'string') return [key, DESIGN_FIXTURE_REFUND_ID];
-      if (key === 'createdAt' && typeof entry === 'string') return [key, FIXTURE_CREATED_AT];
+      if ((key === 'createdAt' || key === CREATED_AT_METADATA_KEY) && typeof entry === 'string') {
+        return [key, DESIGN_FIXTURE_CREATED_AT];
+      }
+      if (key === 'savedAt' && typeof entry === 'string') return [key, FIXTURE_UPDATED_AT];
       if (key === 'updatedAt' && typeof entry === 'string') return [key, FIXTURE_UPDATED_AT];
       const number = fixedNumber(key);
       return [key, number ?? stabilizeDesignFixtureData(entry)];
