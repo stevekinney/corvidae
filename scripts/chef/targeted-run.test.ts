@@ -122,6 +122,7 @@ describe('deriveInputs', () => {
       fixtureComponents: ['approval-card', 'terminal'],
       fixtureSpecs: ['testing/browser-fixtures/tests/approval-card-input-rows.playwright.ts'],
       e2eSpecs: ['tests/e2e/chat-responsive.spec.ts'],
+      isolatedLanes: [],
       unitLanes: [
         {
           workspace: 'components/cinder',
@@ -180,6 +181,26 @@ describe('unit lanes', () => {
 
   test('another workspace keeps its default bunfig', () => {
     expect(deriveInputs(['packages/bureau/src/x.test.ts']).unitLanes[0]?.config).toBe('');
+  });
+
+  test('directly changed isolated files are one-file lanes through their owning workspace', () => {
+    expect(
+      deriveInputs([
+        'packages/bureau/src/http/ag-ui-conformance.slow.test.ts',
+        'scripts/chef/focused-checks.integration.test.ts',
+      ]).isolatedLanes,
+    ).toEqual([
+      {
+        workspace: '.',
+        paths: ['scripts/chef/focused-checks.integration.test.ts'],
+        config: '',
+      },
+      {
+        workspace: 'packages/bureau',
+        paths: ['src/http/ag-ui-conformance.slow.test.ts'],
+        config: '',
+      },
+    ]);
   });
 
   test('every lane is dispatched: the root, Interborough and Cinder together, none left on stderr', () => {
@@ -893,6 +914,7 @@ describe('the workflow and the manifest', () => {
         fixtureSpecs: ['b'],
         e2eSpecs: ['c'],
         unitLanes: [{ workspace: '.', paths: ['e'], config: '' }],
+        isolatedLanes: [{ workspace: '.', paths: ['scripts/a.integration.test.ts'], config: '' }],
       },
       'f'.repeat(64),
     );

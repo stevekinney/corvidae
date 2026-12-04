@@ -72,6 +72,8 @@ export interface TargetedInputs {
   e2eSpecs: string[];
   /** Every unit lane the plan names; none is dropped. */
   unitLanes: UnitLane[];
+  /** Directly changed slow or integration files, one owning invocation per lane. */
+  isolatedLanes: UnitLane[];
 }
 
 export interface TargetedDependencies {
@@ -116,6 +118,7 @@ export function inputsFromPlan(plan: EvidencePlan): {
 } {
   const undispatchable: string[] = [];
   const lanes: UnitLane[] = [];
+  const isolatedLanes: UnitLane[] = [];
   for (const lane of plan.unit_tests) {
     const workspace = lane.workspace === '' ? '.' : lane.workspace;
     if (workspace !== '.' && !WORKSPACE.test(workspace)) {
@@ -147,6 +150,14 @@ export function inputsFromPlan(plan: EvidencePlan): {
       fixtureSpecs: plan.fixture_specs,
       e2eSpecs: plan.e2e_specs,
       unitLanes: fitted ?? [],
+      // Keep one file in each hosted lane: an isolated receipt must name the exact direct edit.
+      isolatedLanes: plan.isolated_tests.flatMap((lane) =>
+        lane.paths.map((path) => ({
+          workspace: lane.workspace === '' ? '.' : lane.workspace,
+          paths: [path],
+          config: '',
+        })),
+      ),
     },
     undispatchable,
   };
@@ -208,6 +219,29 @@ export function validateInputs(
       (root || !SAFE_PATH.test(lane.config) || !dependencies.exists(at(lane.config)))
     )
       problems.push(`Unit config '${lane.config}' does not exist in ${lane.workspace}.`);
+  }
+  for (const lane of inputs.isolatedLanes ?? []) {
+    if (lane.paths.length !== 1)
+      problems.push('An isolated lane needs exactly one directly changed test file.');
+    if (lane.config !== '') problems.push('An isolated lane does not accept a unit config.');
+    const root = lane.workspace === '.';
+    const at = (path: string) => (root ? path : `${lane.workspace}/${path}`);
+    if (
+      !root &&
+      (!WORKSPACE.test(lane.workspace) || !dependencies.exists(`${lane.workspace}/package.json`))
+    )
+      problems.push(
+        `Isolated workspace '${lane.workspace}' must be a workspace folder such as packages/bureau.`,
+      );
+    for (const path of lane.paths)
+      if (
+        !SAFE_PATH.test(path) ||
+        !/\.(?:slow|integration)\.test\.ts$/.test(path) ||
+        !dependencies.exists(at(path))
+      )
+        problems.push(
+          `Isolated path '${path}' must be an existing slow or integration test in ${lane.workspace}.`,
+        );
   }
   return problems;
 }

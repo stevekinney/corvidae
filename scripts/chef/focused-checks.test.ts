@@ -716,6 +716,26 @@ describe('runChecks', () => {
       expect(isolatedReceiptProblems(parsed.receipt, head)).toEqual([]);
     });
 
+    test('a root integration is admitted only when the owning test:self:slow invocation selects it', async () => {
+      const rootPackage = readFileSync(join(import.meta.dir, '../../package.json'), 'utf8');
+      const { runner } = fakeRunner({ changed: [integration] });
+      const result = await runChecks(
+        '/repo',
+        { ...options, json: true },
+        {
+          ...dependencies(runner),
+          exists: () => true,
+          testPaths: () => [integration],
+          readText: (path) => (path === 'package.json' ? rootPackage : 'a\nb\n'),
+        },
+      );
+      const { receipt } = JSON.parse(result.output);
+      expect(receipt.isolatedTests).toEqual([
+        { path: integration, stage: 'tests:root:isolated', admitted: true },
+      ]);
+      expect(isolatedReceiptProblems(receipt, head)).toEqual([]);
+    });
+
     test('a failing isolated stage cannot read as a passing receipt', async () => {
       const { parsed, result } = await receiptOf([slow], { 'test:slow': 1 });
       expect(result.code).toBe(1);

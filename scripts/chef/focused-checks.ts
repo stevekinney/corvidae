@@ -287,7 +287,8 @@ export function directManifest(
 /**
  * The isolated tests among `tests`, each with the stage that runs it: a test inside a package
  * workspace runs in `tests:isolated`, any other in `tests:root:isolated`, as `directManifest` and
- * `planSteps` route them. A test under `testing/browser-fixtures` has no stage here.
+ * `planSteps` route them. Root admission is checked against `test:self:slow`; a test under
+ * `testing/browser-fixtures` has no stage here.
  */
 function isolatedTestReceipts(
   tests: readonly string[],
@@ -303,11 +304,19 @@ function isolatedTestReceipts(
     .map((path) => {
       const owner = workspaceOf(path, workspaces);
       const packaged = owner !== undefined && !owner.directory.startsWith('scripts/');
-      if (!packaged) return { path, stage: 'tests:root:isolated' } as const;
+      if (!packaged) {
+        const admitted = laneAdmits(readText('package.json'), path, '.', 'test:self:slow');
+        return {
+          path,
+          stage: 'tests:root:isolated',
+          ...(admitted === undefined ? {} : { admitted }),
+        } as const;
+      }
       const admitted = laneAdmits(
         readText(`${owner.directory}/package.json`),
         path.slice(owner.directory.length + 1),
         owner.directory,
+        'test:slow',
       );
       return {
         path,
@@ -328,11 +337,12 @@ function laneAdmits(
   packageText: string | undefined,
   file: string,
   directory: string,
+  scriptName: 'test:slow' | 'test:self:slow',
 ): boolean | undefined {
   let script: unknown;
   try {
     script = (JSON.parse(packageText ?? '') as { scripts?: Record<string, unknown> }).scripts?.[
-      'test:slow'
+      scriptName
     ];
   } catch {
     return undefined;
