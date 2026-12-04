@@ -220,6 +220,12 @@
     }
   }
 
+  /* Keep the panel hairline rounded when the consumer clips the surrounding ListDetail. */
+  .cinder-list-detail__split,
+  .cinder-list-detail__split > .cinder-list-detail__panels {
+    border-radius: inherit;
+  }
+
   .cinder-list-detail__split > .cinder-list-detail__panels {
     flex: 1 1 auto;
     min-inline-size: 0;

@@ -2682,6 +2682,19 @@
         outline-offset: -1px;
       }
     }
+    .cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):is(
+        [data-cinder-stack-form='card'],
+        :where(:not([data-cinder-stack-form])):not(
+          :has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          )
+        )
+      )
+      .cinder-data-table__group-cell {
+      padding-inline: 0;
+    }
     .cinder-table__stack-sort:is(
         :has(
           ~ .cinder-table-scroll > .cinder-table[data-cinder-fit]:not([data-cinder-stack-below])
@@ -4628,6 +4641,19 @@
         outline: 1px solid Highlight;
         outline-offset: -1px;
       }
+    }
+    .cinder-table[data-cinder-fit][data-cinder-stack-below='640px']:is(
+        [data-cinder-stack-form='card'],
+        :where(:not([data-cinder-stack-form])):not(
+          :has(
+            > .cinder-table__body
+              > .cinder-table__row
+              > .cinder-table__cell[data-cinder-controls='']
+          )
+        )
+      )
+      .cinder-data-table__group-cell {
+      padding-inline: 0;
     }
     .cinder-table__stack-sort:is(
         :has(
