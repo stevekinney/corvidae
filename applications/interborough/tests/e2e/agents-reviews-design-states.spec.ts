@@ -341,6 +341,9 @@ for (const width of [1280, 375] as const) {
     await resizeAndSettle(page, { width, height: 900 });
     await showFileBackedToolRunner(page);
     await connectProvider(page);
+    // Show the first retry consistently while the browser is offline and the list stays usable.
+    await page.clock.install({ time: SAMPLE_NOW_MILLISECONDS - 1_000 });
+    await page.clock.pauseAt(SAMPLE_NOW);
 
     try {
       await page.goto(`${E2E_SHOWCASE_URL}/agents`);
@@ -409,12 +412,20 @@ for (const width of [1280, 375] as const) {
         await expect(otherRetainedRow).toBeVisible();
       }
 
+      const expectFirstRetry = async (shown: Page): Promise<void> => {
+        await expect(shown.getByRole('region', { name: 'Connection problem' })).toContainText(
+          'Retrying in 1 s.',
+        );
+      };
+      await expectFirstRetry(page);
       await captureForDesignReview(page, {
         route: '/agents',
         state: `offline actions held at ${width}px`,
         source: SOURCE,
+        ready: expectFirstRetry,
       });
 
+      await page.clock.resume();
       await context.setOffline(false);
       await page.goto(`${E2E_SHOWCASE_URL}/agents`);
       await expect(newAgent).not.toHaveAttribute('aria-disabled', 'true');
