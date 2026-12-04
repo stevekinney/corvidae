@@ -36,6 +36,7 @@ import {
 import { assertedWidths } from './asserted-widths.ts';
 import { deleteChats, newThreadId, runToEnd } from './chat-support.ts';
 import { captureForDesignReview, nextFrame } from './design-review-capture.ts';
+import { stabilizeDesignFixtureData } from './design-review-fixture-data.ts';
 import { E2E_SHOWCASE_URL } from './e2e-constants.ts';
 import { expect, goOffline, loggedFailedResponse, test } from './fixtures.ts';
 import { touchHeight } from './hit-area.ts';
@@ -110,6 +111,45 @@ async function changedAnswer(route: Route, change: (result: Record<string, unkno
   const body = (await response.json()) as { result?: Record<string, unknown> };
   if (body.result !== undefined) change(body.result);
   await route.fulfill({ response, json: body });
+}
+
+/** Makes the real run's volatile server records repeatable only for this captured chat. */
+async function stabilizeChatWitness(page: Page, threadId: string): Promise<void> {
+  await standIn(page, 'bureau.contexts.get', async (route, call) => {
+    if (call.params?.['contextId'] !== threadId) {
+      await route.fallback();
+      return;
+    }
+    await changedAnswer(route, (result) => {
+      Object.assign(result, stabilizeDesignFixtureData(result));
+    });
+  });
+  await page.route(
+    `**/bureau/ag-ui/threads/${encodeURIComponent(threadId)}/messages`,
+    async (route) => {
+      const response = await route.fetch();
+      await route.fulfill({ response, json: stabilizeDesignFixtureData(await response.json()) });
+    },
+  );
+}
+
+/** Makes the one real review this witness resolved repeatable without standing in its interaction. */
+async function stabilizeReviewWitness(page: Page, reviewId: string): Promise<void> {
+  await standIn(page, 'bureau.reviews.list', async (route, call) => {
+    if (call.params?.['status'] !== 'resolved') {
+      await route.fallback();
+      return;
+    }
+    await changedAnswer(route, (result) => {
+      const reviews = result['reviews'];
+      if (!Array.isArray(reviews)) return;
+      result['reviews'] = reviews.map((review) =>
+        typeof review === 'object' && review !== null && review['id'] === reviewId
+          ? stabilizeDesignFixtureData(review)
+          : review,
+      );
+    });
+  });
 }
 
 /** Turns the ready showcase Tool runner into a file-backed row without changing the host. */
@@ -411,7 +451,6 @@ for (const width of [1280, 375] as const) {
     test(`[agents-loading-witness] /agents reveals Status controls with its four rows at ${width}px`, async ({
       page,
     }) => {
-      await page.clock.setFixedTime(SAMPLE_NOW);
       await resizeAndSettle(page, { width, height: 900 });
       await page.clock.install({ time: SAMPLE_NOW_MILLISECONDS - 1_000 });
       await page.clock.pauseAt(SAMPLE_NOW);
@@ -743,12 +782,12 @@ for (const width of REVIEW_STATUS_WIDTHS) {
       page,
       request,
     }) => {
-      await page.clock.setFixedTime(SAMPLE_NOW);
       await resizeAndSettle(page, { width, height: 900 });
       const threadId = newThreadId('design-disabled-agent');
       threads.push(threadId);
       await runToEnd(request, SINGLE_MODEL_AGENT_NAME, threadId, 'Which model is this?');
       try {
+        await stabilizeChatWitness(page, threadId);
         await page.goto(`/agents/${SINGLE_MODEL_AGENT_NAME}/settings`);
         await page.getByRole('button', { name: settingsCopy.disable.action }).click();
         const question = page.getByRole('dialog');
@@ -1139,6 +1178,7 @@ for (const width of REVIEW_STATUS_WIDTHS) {
       });
       await page.unrouteAll({ behavior: 'wait' });
 
+      await stabilizeReviewWitness(page, review.id);
       await page.goto('/reviews?tab=done');
       await expect(page.locator(`[data-review-row="bureau:${review.id}"]`)).toContainText('Denied');
       await captureForDesignReview(page, {
