@@ -1977,8 +1977,12 @@
           *:has([data-cinder-fact='tool']:not([data-cinder-auto-fact]))
       )
       > .cinder-approval-card__fact:not(.cinder-approval-card__fact--command) {
-      grid-template-columns: max-content minmax(0, 1fr);
+      grid-template-columns: fit-content(50%) minmax(0, 1fr);
       column-gap: var(--cinder-space-1);
+
+      > dt {
+        overflow-wrap: anywhere;
+      }
     }
 
     .cinder-approval-card__facts:is(
