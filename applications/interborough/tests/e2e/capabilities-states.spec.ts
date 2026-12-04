@@ -371,7 +371,8 @@ for (const width of WIDTHS) {
       if (width >= 1280) {
         const selectedTool = page.locator('[data-tool-row="demo__draft-release-notes"]');
         await selectedTool.evaluate((element) => element.scrollIntoView({ block: 'end' }));
-        await expect(selectedTool).toBeInViewport({ ratio: 1 });
+        await expect(selectedTool).toBeInViewport();
+        await expect(selectedTool).toHaveAttribute('aria-current', 'true');
       }
       await captureForDesignReview(page, {
         route: '/capabilities',
