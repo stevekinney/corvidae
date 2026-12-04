@@ -419,7 +419,11 @@ jobs:
             return {
               command: ['bun', '--bun', 'playwright', 'test', '--config', archiveConfiguration,
                 '--project=chromium', ...scoped.slice(3)],
-              variables: { ...variables, INTERBOROUGH_E2E_FRESH_SERVER: '1' },
+              variables: {
+                ...variables,
+                INTERBOROUGH_E2E_FRESH_SERVER: '1',
+                PLAYWRIGHT_LEGACY_SCREENSHOT: '1',
+              },
             };
           }
 
@@ -462,7 +466,7 @@ jobs:
                   const exitCode = await environment.run(invocation.command, invocation.variables);
                   if (sha && exitCode === 0) {
                     await Bun.write(`${plan.out}/capture-source.json`, JSON.stringify({
-                      sha, sourceMode: 'archive', chromiumRasterizationFlag,
+                      sha, sourceMode: 'archive', chromiumRasterizationFlag, screenshotSurface: 'legacy',
                       specification: `applications/interborough/${specification}`, scheme, data,
                       case: process.env.CAPTURE_CASE || null,
                     }) + '\n');
