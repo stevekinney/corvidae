@@ -9,5 +9,6 @@ export type {
   SelectProps,
   SelectTone,
   SelectVariant,
+  SelectWidth,
 } from './select.types.ts';
 export { Select };

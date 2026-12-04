@@ -311,6 +311,31 @@
   }
 
   /* ----------------------------------------
+ * Auto width (COR-3001)
+ * `width="auto"` lets the bordered default select size to its content, no wider than its
+ * container, instead of stretching. It keeps the `size` height and the border. The ghost and
+ * inline variants already size to their content, so only the default variant reads it.
+ * ---------------------------------------- */
+
+  .cinder-select-field.select-variant-default[data-cinder-width='auto'] {
+    inline-size: fit-content;
+    min-inline-size: 0;
+    max-inline-size: 100%;
+  }
+
+  .cinder-select-field.select-variant-default[data-cinder-width='auto']
+    .cinder-select-field__control {
+    inline-size: auto;
+    min-inline-size: 0;
+  }
+
+  .cinder-select-field.select-variant-default[data-cinder-width='auto'] .cinder-select {
+    inline-size: fit-content;
+    min-inline-size: 0;
+    max-inline-size: 100%;
+  }
+
+  /* ----------------------------------------
  * Inline variant (COR-2313)
  * A select inside a sentence ("Archive messages from [sender]"). The value takes the surrounding
  * font family, size and weight, the control is the `sm` height whatever `size` says, and the
@@ -484,7 +509,8 @@
 
   /* A ghost or inline trigger hugs its content, so the list is not held to that narrow width. */
   .cinder-select__panel.cinder-popover:has(> .cinder-select__content.select-variant-ghost),
-  .cinder-select__panel.cinder-popover:has(> .cinder-select__content.select-variant-inline) {
+  .cinder-select__panel.cinder-popover:has(> .cinder-select__content.select-variant-inline),
+  .cinder-select__panel.cinder-popover:has(> .cinder-select__content[data-cinder-width='auto']) {
     min-inline-size: min(16rem, calc(100vw - var(--cinder-space-4)));
   }
 
