@@ -1,29 +1,29 @@
 {
   "issue": "COR-3015",
   "branch": "codex/recover-capture-resume",
-  "checkedAt": "696c33b176d002cc0374ef146929b2b418461419",
+  "checkedAt": "3700148d49ae97d4058d703aadc07b101c8fabe3",
   "briefVersion": "e293c2883f28",
   "status": "READY",
   "criteria": [
     {
       "id": "AC1",
       "status": "met-on-branch",
-      "evidence": "design-review-case-reporter.test.ts records a first infrastructure failure, preserves product failures, and journals selected cases by Playwright id. Focused checks passed."
+      "evidence": "The reporter, journal outcomes, infrastructure record and artifact attribution use Playwright's stable test id; titles are diagnostics only."
     },
     {
       "id": "AC2",
       "status": "met-on-branch",
-      "evidence": "design-review-resume.integration.test.ts passes its exact-outstanding-title case. The captured /runs receipt reused two completed cases and selected the fourteen outstanding cases after host loss."
+      "evidence": "The real-Playwright listing regression resumes only the interrupted id when two cases render the same joined title."
     },
     {
       "id": "AC3",
       "status": "met-on-branch",
-      "evidence": "The resume integration coverage binds selected case ids to capture inputs and rejects incompatible evidence. The recovered test-id selection uses Playwright's last-failed file rather than parsing rendered titles."
+      "evidence": "Resume rejects missing, empty and duplicate ids before it launches a browser worker, while existing artifact integrity checks remain intact."
     },
     {
       "id": "AC4",
       "status": "met-on-branch",
-      "evidence": "design-review-resume.integration.test.ts deliberately stops its fixture host and proves completed output is reused while outstanding cases run on resume."
+      "evidence": "The interruption/resume integration uses an owned real host, actual Playwright --list selection and a completed merged result."
     }
   ]
 }
