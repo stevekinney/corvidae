@@ -384,6 +384,18 @@ describe('evidence plan: a Cinder prop diff', () => {
       },
     ]);
   });
+
+  test('a fixture script isolated test stays repository-relative on the root lane', () => {
+    const fixture = 'testing/browser-fixtures/scripts/serve.integration.test.ts';
+    const plan = computeEvidencePlan(
+      [fixture],
+      standIn({
+        files: { [fixture]: '' },
+        selected: [{ directory: 'testing/browser-fixtures', mode: 'partial', tests: [fixture] }],
+      }),
+    );
+    expect(plan.isolated_tests).toEqual([{ workspace: '', full: false, paths: [fixture] }]);
+  });
 });
 
 // COR-2643: a one-line change to an end-to-end spec selected 140 Interborough test files, seven of

@@ -1312,9 +1312,13 @@ function isolatedTestsFor(
   for (const selection of context.selectUnitTests(changed)) {
     for (const test of selection.tests) {
       if (!changedIsolated.has(test)) continue;
-      const paths = byWorkspace.get(selection.directory) ?? new Set<string>();
-      paths.add(selection.directory === '' ? test : test.slice(selection.directory.length + 1));
-      byWorkspace.set(selection.directory, paths);
+      // Browser-fixture scripts execute through root `test:self:slow`, not that workspace.
+      const rootOwned =
+        selection.directory === 'testing/browser-fixtures' && test.includes('/scripts/');
+      const workspace = rootOwned ? '' : selection.directory;
+      const paths = byWorkspace.get(workspace) ?? new Set<string>();
+      paths.add(workspace === '' ? test : test.slice(workspace.length + 1));
+      byWorkspace.set(workspace, paths);
     }
   }
   // An edited root test normally appears in the selector above. Keep it accountable if a narrow
