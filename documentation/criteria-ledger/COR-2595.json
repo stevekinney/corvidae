@@ -1,7 +1,7 @@
 {
   "issue": "COR-2595",
   "branch": "codex/stable-worker-push",
-  "checkedAt": "c1dfee045415228cad5899ab9f45e87c28c93136",
+  "checkedAt": "d118cc461f1f07c5538f5e91036c4da6c2c8d493",
   "briefVersion": "fa07018922d3",
   "status": "READY",
   "criteria": [
@@ -18,7 +18,7 @@
     {
       "id": "AC3",
       "status": "met-on-branch",
-      "evidence": "brief.test.ts checks the generated charter, both worker definitions, and orphaned-background-agents guidance for the stable-candidate and recovery-checkpoint paths."
+      "evidence": "brief.test.ts verifies the generated charter and compares both worker definitions to its candidate policy; the recovery guide names the worker responsible for recording an authorized checkpoint."
     }
   ]
 }
