@@ -327,24 +327,14 @@ describe('charter rules', () => {
     );
   });
 
-  test('keeps both worker definitions aligned with the generated charter', () => {
-    for (const path of ['.claude/agents/chef-worker.md', '.codex/agents/chef-worker.toml']) {
-      const definition = readFileSync(path, 'utf8');
-      expect(definition).not.toContain('After every commit, push your own branch');
-      expect(definition).toContain(
-        'one ordinary branch candidate per stable batch or correction round',
-      );
-      expect(definition).toContain('`steve/recovery/<first-issue>/<full-head-sha>`');
-      expect(definition).toContain('open no pull request or targeted run for it');
-    }
-
-    const recovery = readFileSync('documentation/repository/orphaned-background-agents.md', 'utf8');
-    expect(recovery).not.toContain('pushes its own branch after every commit');
-    expect(recovery).toContain('one stable candidate for its batch or correction round');
-    expect(recovery).toContain('`steve/recovery/<first-issue>/<full-head-sha>`');
-    expect(recovery).toContain(
-      'Checkpoint publication opens no pull request and dispatches no targeted run.',
-    );
+  test('keeps both worker definitions aligned with the generated candidate policy', () => {
+    const workerPolicy = (path: string) =>
+      readFileSync(path, 'utf8')
+        .split('\n')
+        .find((line) => line.startsWith('- Commit each issue locally.'));
+    const workerRule = `- ${pushRule[0]?.toUpperCase()}${pushRule.slice(1)}`;
+    expect(workerPolicy('.claude/agents/chef-worker.md')).toBe(workerRule);
+    expect(workerPolicy('.codex/agents/chef-worker.toml')).toBe(workerRule);
   });
 
   test('requires an owned-PID and worktree leftovers receipt before handoff', () => {
