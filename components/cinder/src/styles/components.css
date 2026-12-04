@@ -232,6 +232,7 @@
 @import '../components/transfer-list/transfer-list.css';
 @import '../components/tree/tree.css';
 @import '../components/video-player/video-player.css';
+@import '../components/video-thumbnail/video-thumbnail.css';
 @import '../components/virtual-list/virtual-list.css';
 @import '../components/waveform/waveform.css';
 @import '../components/zoom-pan-viewer/zoom-pan-viewer.css';

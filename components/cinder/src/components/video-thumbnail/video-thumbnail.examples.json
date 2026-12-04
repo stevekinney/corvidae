@@ -1,0 +1,19 @@
+{
+  "$schema": "../../../../../packages/component-tooling/src/schemas/examples.schema.json",
+  "component": "video-thumbnail",
+  "import": "@lostgradient/cinder",
+  "examples": [
+    {
+      "id": "basic",
+      "title": "Frame from a time offset",
+      "description": "A frame one second in stands in for the picture, so the thumbnail is not blank. Only https, http, and blob sources load.",
+      "code": "<script lang=\"ts\">\n  import { VideoThumbnail } from '@lostgradient/cinder';\n</script>\n\n<VideoThumbnail\n  src=\"https://example.com/media/intro.mp4\"\n  label=\"Product introduction\"\n  posterTime={1}\n  ratio=\"16 / 9\"\n/>\n"
+    },
+    {
+      "id": "grid-list-item",
+      "title": "Preview on hover in a grid card",
+      "description": "In a GridListItem's image snippet the whole card is the hover host, because the card's stretched link takes the pointer over the thumbnail. Hover or focus plays the video; leaving pauses it and returns to the chosen frame.",
+      "code": "<script lang=\"ts\">\n  import { GridList, VideoThumbnail } from '@lostgradient/cinder';\n</script>\n\n<GridList minColumnWidth=\"16rem\" aria-label=\"Recordings\">\n  <GridList.Item href=\"/recordings/intro\">\n    {#snippet image()}\n      <VideoThumbnail\n        src=\"https://example.com/media/intro.mp4\"\n        label=\"\"\n        posterTime={1}\n        ratio=\"16 / 9\"\n        previewOnHover\n      />\n    {/snippet}\n    {#snippet title()}\n      Product introduction\n    {/snippet}\n  </GridList.Item>\n</GridList>\n"
+    }
+  ]
+}

@@ -12,7 +12,7 @@
     inline-size: 100%;
     max-inline-size: 100%;
     border-radius: var(--cinder-radius-md);
-    background-color: var(--cinder-surface-raised);
+    background-color: var(--cinder-surface-inset);
   }
 
   .cinder-video-player__controls {

@@ -385,6 +385,7 @@ const SIDEBAR_BASELINE = [
   'transfer-list',
   'tree',
   'video-player',
+  'video-thumbnail',
   'virtual-list',
   'visually-hidden',
   'waveform',
