@@ -339,6 +339,8 @@ export interface FullRunRule {
 export interface EvidencePlan {
   changed: string[];
   unit_tests: PlannedUnitTests[];
+  /** Directly changed slow and integration tests, grouped by their owning invocation. */
+  isolated_tests: PlannedUnitTests[];
   root_checks: ['lint:root', 'typecheck:root'];
   /** Every manifest slug on a token change, otherwise the changed components' slugs. */
   fixture_slugs: string[];
@@ -1398,6 +1400,48 @@ function unitTestsFor(changed: readonly string[], context: EvidenceContext): Pla
     .toSorted((a, b) => a.workspace.localeCompare(b.workspace));
 }
 
+/**
+ * The isolated tests edited by this change. Unlike unit selection, this deliberately does not
+ * follow consumers: the hosted isolated lane proves the exact regression through its owner's
+ * `test:slow` (or root `test:self:slow`) invocation and must not grow into a broad suite.
+ */
+function isolatedTestsFor(
+  changed: readonly string[],
+  context: EvidenceContext,
+): PlannedUnitTests[] {
+  const changedIsolated = new Set(
+    changed.filter((path) => ISOLATED.test(path) && context.paths.has(path)),
+  );
+  const byWorkspace = new Map<string, Set<string>>();
+  for (const selection of context.selectUnitTests(changed)) {
+    for (const test of selection.tests) {
+      if (!changedIsolated.has(test)) continue;
+      // Browser-fixture scripts execute through root `test:self:slow`, not that workspace.
+      const rootOwned =
+        selection.directory === 'testing/browser-fixtures' && test.includes('/scripts/');
+      const workspace = rootOwned ? '' : selection.directory;
+      const paths = byWorkspace.get(workspace) ?? new Set<string>();
+      paths.add(workspace === '' ? test : test.slice(workspace.length + 1));
+      byWorkspace.set(workspace, paths);
+    }
+  }
+  // An edited root test normally appears in the selector above. Keep it accountable if a narrow
+  // selector implementation omits it: it is owned by the root invocation, not silently dropped.
+  for (const path of changedIsolated) {
+    const found = [...byWorkspace.entries()].some(([workspace, paths]) =>
+      paths.has(workspace === '' ? path : path.slice(workspace.length + 1)),
+    );
+    if (!found) {
+      const root = byWorkspace.get('') ?? new Set<string>();
+      root.add(path);
+      byWorkspace.set('', root);
+    }
+  }
+  return [...byWorkspace]
+    .map(([workspace, paths]) => ({ workspace, paths: [...paths].toSorted(), full: false }))
+    .toSorted((left, right) => left.workspace.localeCompare(right.workspace));
+}
+
 function fixtureComponentNames(changed: readonly string[]): Set<string> {
   const names = new Set<string>();
   for (const path of changed)
@@ -1430,6 +1474,7 @@ export function computeEvidencePlan(
   return {
     changed: [...changed],
     unit_tests: unitTestsFor(changed, context),
+    isolated_tests: isolatedTestsFor(changed, context),
     root_checks: ['lint:root', 'typecheck:root'],
     fixture_slugs: tokenChange
       ? [...context.knownSlugs].toSorted()

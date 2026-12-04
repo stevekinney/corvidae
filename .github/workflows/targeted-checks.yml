@@ -45,6 +45,11 @@ on:
         type: string
         required: false
         default: ''
+      isolated_lanes:
+        description: 'Directly changed slow or integration tests, as JSON {workspace, paths, config} lanes; each has one file and runs through its owning slow-test invocation.'
+        type: string
+        required: false
+        default: ''
       plan_digest:
         description: SHA-256 digest of the evidence plan (scripts/chef/landing-plan.ts), set by targeted-run.ts. Landing reads it from the run name.
         type: string
@@ -430,3 +435,58 @@ jobs:
           replay_token: ${{ github.token }}
         env:
           CI_REPLAY_SELECTION: ${{ matrix.lane.workspace }} ${{ join(matrix.lane.paths, ' ') }} ${{ matrix.lane.config }}
+
+  isolated:
+    name: "Isolated test file (${{ matrix.lane.workspace }}: ${{ join(matrix.lane.paths, ' ') }})"
+    if: ${{ (inputs.chef_candidate == '' || inputs.chef_candidate == github.sha) && (inputs.isolated_lanes != '' && inputs.isolated_lanes != '[]') }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        lane: ${{ fromJSON(inputs.isolated_lanes) }}
+    env:
+      ISOLATED_WORKSPACE: ${{ matrix.lane.workspace }}
+      ISOLATED_PATHS: ${{ join(matrix.lane.paths, ' ') }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - run: bun scripts/chef/ci-replay.ts run -- bun install --frozen-lockfile
+        env:
+          CI_REPLAY_TOKEN: ${{ github.token }}
+      - uses: ./.github/actions/turbo-cache/restore
+        with:
+          name: targeted-isolated
+      - run: bun scripts/chef/ci-replay.ts run -- bunx turbo run metadata
+        env:
+          CI_REPLAY_TOKEN: ${{ github.token }}
+      - run: printf '%s\n' /usr/lib/postgresql/*/bin | tail -n 1 >> "$GITHUB_PATH"
+      - run: bunx playwright install --with-deps chromium
+      - run: bun scripts/chef/ci-replay.ts run -- bash scripts/chef/targeted-isolated.sh
+        env:
+          CI_REPLAY_TOKEN: ${{ github.token }}
+          CI_REPLAY_SELECTION: ${{ github.sha }} ${{ matrix.lane.workspace }} ${{ join(matrix.lane.paths, ' ') }}
+      - name: Retain first-failure replay record
+        id: replay
+        if: ${{ failure() }}
+        env:
+          CI_REPLAY_TOKEN: ${{ github.token }}
+        run: |
+          bun scripts/chef/ci-replay.ts finalize || { [ -f "$RUNNER_TEMP/ci-replay-record.json" ] || bash -c "$CI_REPLAY_FALLBACK"; }
+          bash -c "$CI_REPLAY_STAGE"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ failure() && steps.replay.outcome == 'success' }}
+        with:
+          name: replay-isolated-${{ strategy.job-index }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/ci-replay-artifact
+          if-no-files-found: error
+      - uses: ./.github/actions/turbo-cache/save
+        if: ${{ !cancelled() }}
+        with:
+          replay_name: replay-isolated-${{ strategy.job-index }}-${{ github.run_attempt }}
+          prior_status: ${{ job.status }}
+          replay_token: ${{ github.token }}

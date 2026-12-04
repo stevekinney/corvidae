@@ -15,6 +15,8 @@
 //                       not fit, or wants a whole suite, sets `requires_full_run` under the rule
 //                       "plan exceeds one targeted dispatch" and dispatches `main.yml`: nothing is
 //                       dropped, and only a plan dispatched whole carries a `plan_digest`
+//   isolated lanes      each directly changed slow or integration test, one file through its
+//                       owning `test:slow` or root `test:self:slow` invocation
 //
 // The valid slugs are the ones `components-sweep.playwright.ts` accepts: the generated manifest's, which
 // this script regenerates first with `prepare-manifest.ts`. The slug check is the workflow's own
@@ -106,6 +108,10 @@ export function buildCommand(ref: string, inputs: TargetedInputs, planDigest = '
   add('e2e_specs', inputs.e2eSpecs.join(' '));
   // Every lane, as the JSON list the workflow runs as a matrix.
   add('unit_lanes', inputs.unitLanes.length === 0 ? '' : JSON.stringify(inputs.unitLanes));
+  add(
+    'isolated_lanes',
+    (inputs.isolatedLanes ?? []).length === 0 ? '' : JSON.stringify(inputs.isolatedLanes),
+  );
   return command;
 }
 
@@ -187,6 +193,7 @@ function emptyInputs(): TargetedInputs {
     fixtureSpecs: [],
     e2eSpecs: [],
     unitLanes: [],
+    isolatedLanes: [],
   };
 }
 
@@ -351,6 +358,7 @@ function runTargeted(
     fixtureSpecs: parsed.repeated['fixture-spec'] ?? [],
     e2eSpecs: parsed.repeated['e2e-spec'] ?? [],
     unitLanes: [],
+    isolatedLanes: [],
   };
   // The command line names one unit lane: `--unit-workspace`, its `--unit-path`s and its config.
   const explicitLane: UnitLane = {

@@ -359,6 +359,42 @@ describe('evidence plan: a Cinder prop diff', () => {
       }),
     );
     expect(plan.unit_tests[0]?.paths).toEqual(['src/a.test.ts']);
+    expect(plan.isolated_tests).toEqual([]);
+  });
+
+  test('directly edited slow and integration tests stay exact isolated evidence', () => {
+    const slow = 'packages/bureau/src/http/ag-ui-conformance.slow.test.ts';
+    const integration = 'scripts/chef/focused-checks.integration.test.ts';
+    const plan = computeEvidencePlan(
+      [slow, integration],
+      standIn({
+        files: { [slow]: '', [integration]: '' },
+        selected: [
+          { directory: 'packages/bureau', mode: 'partial', tests: [slow] },
+          { directory: '', mode: 'partial', tests: [integration] },
+        ],
+      }),
+    );
+    expect(plan.isolated_tests).toEqual([
+      { workspace: '', full: false, paths: [integration] },
+      {
+        workspace: 'packages/bureau',
+        full: false,
+        paths: ['src/http/ag-ui-conformance.slow.test.ts'],
+      },
+    ]);
+  });
+
+  test('a fixture script isolated test stays repository-relative on the root lane', () => {
+    const fixture = 'testing/browser-fixtures/scripts/serve.integration.test.ts';
+    const plan = computeEvidencePlan(
+      [fixture],
+      standIn({
+        files: { [fixture]: '' },
+        selected: [{ directory: 'testing/browser-fixtures', mode: 'partial', tests: [fixture] }],
+      }),
+    );
+    expect(plan.isolated_tests).toEqual([{ workspace: '', full: false, paths: [fixture] }]);
   });
 });
 
