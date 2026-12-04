@@ -36,10 +36,12 @@ jobs:
           printf '%s\n' "$PHASE" > "$evidence/phase.txt"
           git rev-parse HEAD > "$evidence/revision.txt"
           docker build -t corvidae-ui-verification - <<'DOCKER'
+          FROM node:24.21.0-trixie-slim AS node
           FROM oven/bun:1.4.4
-          RUN apt-get update && apt-get install -y --no-install-recommends git ca-certificates nodejs && rm -rf /var/lib/apt/lists/*
+          COPY --from=node /usr/local/bin/node /usr/local/bin/node
+          RUN apt-get update && apt-get install -y --no-install-recommends git ca-certificates && rm -rf /var/lib/apt/lists/*
           DOCKER
-          docker run --name corvidae-ui-verification --cpus=4 --memory=16g --memory-swap=16g \
+          docker run --interactive --name corvidae-ui-verification --cpus=4 --memory=16g --memory-swap=16g \
             -e CI=true -e PHASE -e ATTEMPTS -e TURBO_TELEMETRY_DISABLED=1 \
             -v "$GITHUB_WORKSPACE:/workspace" -v "$evidence:/receipts" -w /workspace \
             corvidae-ui-verification bash -s <<'CONTAINER'
