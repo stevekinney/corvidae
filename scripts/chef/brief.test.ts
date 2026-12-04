@@ -307,24 +307,40 @@ describe('charter rules', () => {
     expect(rules).toContain('you do not merge');
   });
 
-  test('tell a worker to push its own branch after every commit, never to main', () => {
+  test('publishes one stable candidate after focused checks and a revert check', () => {
     const rule = charterRules.find((candidate) => candidate.startsWith('**Push:**')) ?? '';
-    expect(rule).toContain('after every commit, push your own branch to origin');
+    expect(rule).toContain('commit each issue locally');
+    expect(rule).toContain('After focused checks pass');
+    expect(rule).toContain('one ordinary branch candidate per stable batch or correction round');
     expect(rule).toContain('never to `main`');
-    expect(rule).toContain('do not wait for the focused checks before that push');
-    expect(rule).toContain('still gate ready-for-review');
-    expect(rule).toContain(
-      'include its plan and the exact candidate SHA in the ready-for-review receipt',
+    expect(rule).toContain('final required provider verification once');
+  });
+
+  test('allows only an explicit recovery checkpoint and keeps it outside delivery', () => {
+    expect(pushRule).toContain('Only an explicit owner or coordinator request');
+    expect(pushRule).toContain('`steve/recovery/<first-issue>/<full-head-sha>`');
+    expect(pushRule).toContain('record that exact ref and the current check status');
+    expect(pushRule).toContain('open no pull request or targeted run for it');
+    expect(renderBrief(issue(description), { paths: [], verify: [], model: 'Sonnet' })).toContain(
+      'Ordinary interrupts preserve the existing local-worktree recovery procedure.',
     );
   });
 
-  test('requires every rendered brief to hand the final CI plan to the coordinator', () => {
-    expect(pushRule).toContain(
-      'After the final push run `bun scripts/chef/targeted-run.ts --dry-run --json` once per batch',
-    );
-    expect(pushRule).toContain('The coordinator decides whether to dispatch discretionary CI.');
-    expect(renderBrief(issue(description), { paths: [], verify: [], model: 'Sonnet' })).toContain(
-      'include its plan and the exact candidate SHA in the ready-for-review receipt',
+  test('keeps both worker definitions aligned with the generated charter', () => {
+    for (const path of ['.claude/agents/chef-worker.md', '.codex/agents/chef-worker.toml']) {
+      const definition = readFileSync(path, 'utf8');
+      expect(definition).toContain(
+        'one ordinary branch candidate per stable batch or correction round',
+      );
+      expect(definition).toContain('`steve/recovery/<first-issue>/<full-head-sha>`');
+      expect(definition).toContain('open no pull request or targeted run for it');
+    }
+
+    const recovery = readFileSync('documentation/repository/orphaned-background-agents.md', 'utf8');
+    expect(recovery).toContain('one stable candidate for its batch or correction round');
+    expect(recovery).toContain('`steve/recovery/<first-issue>/<full-head-sha>`');
+    expect(recovery).toContain(
+      'Checkpoint publication opens no pull request and dispatches no targeted run.',
     );
   });
 
