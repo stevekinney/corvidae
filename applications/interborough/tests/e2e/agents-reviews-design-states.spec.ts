@@ -411,6 +411,7 @@ for (const width of [1280, 375] as const) {
     test(`[agents-loading-witness] /agents reveals Status controls with its four rows at ${width}px`, async ({
       page,
     }) => {
+      await page.clock.setFixedTime(SAMPLE_NOW);
       await resizeAndSettle(page, { width, height: 900 });
       await page.clock.install({ time: SAMPLE_NOW_MILLISECONDS - 1_000 });
       await page.clock.pauseAt(SAMPLE_NOW);
@@ -742,6 +743,7 @@ for (const width of REVIEW_STATUS_WIDTHS) {
       page,
       request,
     }) => {
+      await page.clock.setFixedTime(SAMPLE_NOW);
       await resizeAndSettle(page, { width, height: 900 });
       const threadId = newThreadId('design-disabled-agent');
       threads.push(threadId);
@@ -975,6 +977,7 @@ for (const width of REVIEW_STATUS_WIDTHS) {
       page,
     }) => {
       test.skip(width !== 1280 && width !== 375, 'This recovery witness covers desktop and phone.');
+      await page.clock.setFixedTime(SAMPLE_NOW);
       await resizeAndSettle(page, { width, height: 900 });
       const now = await page.evaluate(() => Date.now());
       const pastDecisions = decidedApprovals(now).slice(0, 12);
