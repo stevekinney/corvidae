@@ -896,6 +896,82 @@ test.each([
   ]);
 });
 
+test('uses the registered shell witness only for the independently reviewed Quick settings overlay', () => {
+  const quickSettings = 'applications/interborough/src/application/shell/quick-settings.svelte';
+  const settingsCopy = 'applications/interborough/src/application/copy/settings.ts';
+  const shellChrome = 'applications/interborough/tests/e2e/shell-chrome.spec.ts';
+  const otherShell = 'applications/interborough/src/application/shell/topbar.svelte';
+  const otherCapture = 'applications/interborough/tests/e2e/hooks.spec.ts';
+  const before = "export const QUICK_SETTINGS_COPY = { trigger: 'Quick settings' };";
+  const after =
+    "export const QUICK_SETTINGS_COPY = { trigger: 'Quick settings', triggerHelp: 'Theme and sidebar' };";
+  const quickBefore = `<script lang="ts">
+  import {
+    ThemeSwitch,
+  } from '@lostgradient/cinder';
+</script>
+{#snippet trigger()}
+    <Button
+      variant="ghost"
+      iconOnly
+      quiet
+      class="weft-shell-topbar-control"
+      aria-label={QUICK_SETTINGS_COPY.trigger}
+      title={QUICK_SETTINGS_COPY.trigger}
+      onclick={() => (open = !open)}
+    >
+      <SlidersHorizontal aria-hidden="true" size={16} />
+    </Button>
+{/snippet}`;
+  const quickAfter = quickBefore
+    .replace('    ThemeSwitch,\n', '    ThemeSwitch,\n    Tooltip,\n')
+    .replace(
+      '    <Button\n      variant="ghost"\n      iconOnly\n      quiet\n      class="weft-shell-topbar-control"\n      aria-label={QUICK_SETTINGS_COPY.trigger}\n      title={QUICK_SETTINGS_COPY.trigger}\n      onclick={() => (open = !open)}\n    >\n      <SlidersHorizontal aria-hidden="true" size={16} />\n    </Button>',
+      '    <Tooltip text={QUICK_SETTINGS_COPY.triggerHelp}>\n      <Button\n        variant="ghost"\n        iconOnly\n        quiet\n        class="weft-shell-topbar-control"\n        aria-label={QUICK_SETTINGS_COPY.trigger}\n        onclick={() => (open = !open)}\n      >\n        <SlidersHorizontal aria-hidden="true" size={16} />\n      </Button>\n    </Tooltip>',
+    );
+  const sources = registeredMap([
+    [quickSettings, quickAfter],
+    [settingsCopy, after],
+    [shellChrome, "captureForDesignReview(page, { route: '/' })"],
+    [otherCapture, "captureForDesignReview(page, { route: '/hooks' })"],
+  ]);
+  const context: EvidenceContext = {
+    paths: new Set(sources.keys()),
+    knownSlugs: new Set(),
+    read: (path) => sources.get(path),
+    readPrevious: (path) =>
+      path === settingsCopy ? before : path === quickSettings ? quickBefore : undefined,
+    selectUnitTests: () => [],
+  };
+
+  expect(computeVisualEvidencePlan([quickSettings, settingsCopy], context)).toEqual({
+    comparisons: [
+      { specification: 'tests/e2e/shell-chrome.spec.ts', reason: 'scoped-shell-overlay' },
+    ],
+    review_paths: [settingsCopy, quickSettings],
+    missing_captures: [],
+  });
+
+  expect(computeVisualEvidencePlan([quickSettings, otherShell], context).comparisons).toEqual([
+    { specification: 'tests/e2e/hooks.spec.ts', reason: 'shared-interface' },
+    { specification: 'tests/e2e/shell-chrome.spec.ts', reason: 'shared-interface' },
+  ]);
+  sources.set(
+    quickSettings,
+    quickAfter.replace('class="weft-shell-topbar-control"', 'class="wide"'),
+  );
+  expect(computeVisualEvidencePlan([quickSettings, settingsCopy], context).comparisons).toEqual([
+    { specification: 'tests/e2e/hooks.spec.ts', reason: 'shared-interface' },
+    { specification: 'tests/e2e/shell-chrome.spec.ts', reason: 'shared-interface' },
+  ]);
+  sources.set(quickSettings, quickAfter);
+  sources.set(settingsCopy, after.replace('triggerHelp', 'sidebarHelp'));
+  expect(computeVisualEvidencePlan([quickSettings, settingsCopy], context).comparisons).toEqual([
+    { specification: 'tests/e2e/hooks.spec.ts', reason: 'shared-interface' },
+    { specification: 'tests/e2e/shell-chrome.spec.ts', reason: 'shared-interface' },
+  ]);
+});
+
 test('scopes a literal page loading ownership change to its registered route', () => {
   const views = 'applications/interborough/src/application/views.ts';
   const editor = 'applications/interborough/tests/e2e/agent-editor.spec.ts';
