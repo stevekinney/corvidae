@@ -119,19 +119,6 @@ test.describe('Health › Audit log on the sample world', () => {
     }
     await expect(main.getByTestId('audit-count')).toHaveText(/^[\d,]+ events$/);
     await expect(pane.locator('h3')).toHaveText('You removed the Anthropic key');
-    const layout = main.locator('.ib-audit__layout');
-    await expect(layout).toHaveAttribute('data-cinder-layout', 'split');
-    const frame = await layout.evaluate((element) => {
-      const panels = element.querySelector('.cinder-list-detail__panels');
-      if (!panels) throw new Error('Expected the split panels');
-      return {
-        clipRadius: getComputedStyle(element).borderRadius,
-        edgeRadius: getComputedStyle(panels, '::after').borderRadius,
-      };
-    });
-    expect(frame.clipRadius).not.toBe('0px');
-    expect(frame.edgeRadius).toBe(frame.clipRadius);
-
     await captureForDesignReview(page, {
       route: '/health/audit',
       state: 'ready',
@@ -216,20 +203,26 @@ test.describe('Health › Audit log on the sample world', () => {
     const layout = main.locator('.ib-audit__layout');
     // The log's frame is drawn exactly once (COR-2843): ListDetail's panels draw the hairline on
     // their overlay, and neither the page's layout wrapper nor the table inside draws a second.
-    expect(await layout.evaluate((element) => getComputedStyle(element).borderTopWidth)).toBe(
-      '0px',
-    );
-    expect(
-      await layout
-        .locator('.cinder-list-detail__panels')
-        .evaluate((element) => getComputedStyle(element, '::after').borderTopWidth),
-    ).toBe('1px');
-    expect(
-      await layout
-        .locator('.cinder-table-scroll')
-        .first()
-        .evaluate((element) => getComputedStyle(element).borderTopWidth),
-    ).toBe('0px');
+    await expect(layout).toHaveAttribute('data-cinder-layout', 'split');
+    const frame = await layout.evaluate((element) => {
+      const panels = element.querySelector('.cinder-list-detail__panels');
+      const table = element.querySelector('.cinder-table-scroll');
+      if (!panels || !table) throw new Error('Expected the split panels and Audit table');
+      const clip = getComputedStyle(element);
+      const edge = getComputedStyle(panels, '::after');
+      return {
+        clipBorder: clip.borderTopWidth,
+        edgeBorder: edge.borderTopWidth,
+        tableBorder: getComputedStyle(table).borderTopWidth,
+        clipRadius: clip.borderRadius,
+        edgeRadius: edge.borderRadius,
+      };
+    });
+    expect(frame.clipBorder).toBe('0px');
+    expect(frame.edgeBorder).toBe('1px');
+    expect(frame.tableBorder).toBe('0px');
+    expect(frame.clipRadius).not.toBe('0px');
+    expect(frame.edgeRadius).toBe(frame.clipRadius);
     const tableBox = await main.locator('table').boundingBox();
     const paneBox = await main.getByTestId('audit-detail').boundingBox();
     expect((paneBox?.x ?? 0) >= (tableBox?.x ?? 0) + (tableBox?.width ?? 0) - 1).toBe(true);
