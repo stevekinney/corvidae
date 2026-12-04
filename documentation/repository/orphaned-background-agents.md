@@ -6,5 +6,5 @@ On 2026-11-13 at 17:23 the Interborough and Cinder coordinator restarted. Two wo
 
 The repository cannot detect this from inside the harness. It narrows the damage two ways:
 
-- A worker pushes its own branch after every commit (the charter's Push rule in `scripts/chef/brief.ts`), so finished commits reach the remote.
+- A worker keeps commits in its own worktree until the focused checks pass, then publishes one stable candidate for its batch or correction round. When an explicit owner or coordinator authorizes a recovery checkpoint under `steve/recovery/<first-issue>/<full-head-sha>`, the worker records the ref plus current check status. Checkpoint publication opens no pull request and dispatches no targeted run. Ordinary interruptions retain the local worktree for recovery.
 - The coordinator records each live worker in the run log and, after any restart or resume, runs `bun scripts/chef/workers.ts <run log>` first. It reads only, and reports each worker's worktree, last commit time, unpushed commits, uncommitted files, and whether its transcript changed in the last five minutes. The log entry format is in the [execution record](../../.agents/skills/chef/references/execution-record.md#worker-entries); the rule is in [coordination](../../.agents/skills/chef/references/coordination.md#run-the-team).
