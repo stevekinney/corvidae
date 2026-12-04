@@ -126,6 +126,8 @@ export interface OpenAIClient {
  * Minimal shape of an OpenAI Chat Completion response.
  */
 export interface OpenAIChatCompletion {
+  /** The completion identifier. */
+  id?: string | undefined;
   /** The generated choices; Operative reads the first. */
   choices: Array<{
     message: {
@@ -186,6 +188,8 @@ export interface OpenAIProviderOptions extends BaseProviderOptions {
  * A single chunk from the OpenAI Chat Completions streaming API.
  */
 export interface OpenAIChatCompletionChunk {
+  /** The completion identifier every chunk of one stream shares. */
+  id?: string | undefined;
   /** The choice deltas this chunk carries; Operative reads the first. */
   choices: Array<{
     delta: {

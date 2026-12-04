@@ -4,6 +4,12 @@
   "import": "@lostgradient/cinder",
   "examples": [
     {
+      "id": "compact",
+      "title": "Compact on narrow screens",
+      "description": "narrowLayout=\"compact\" keeps the stepper one row at 32rem and narrower, naming only the current step below it. Each step’s link stays on its marker.",
+      "code": "<script lang=\"ts\">\n  import { Steps } from '@lostgradient/cinder';\n  import type { StepItem } from '@lostgradient/cinder';\n\n  const steps: StepItem[] = [\n    { id: 'account', label: 'Account', href: '#account' },\n    { id: 'profile', label: 'Profile', href: '#profile' },\n    { id: 'invite', label: 'Invite teammates', href: '#invite' },\n    { id: 'review', label: 'Review', href: '#review' },\n  ];\n</script>\n\n<Steps {steps} currentStep={2} narrowLayout=\"compact\" label=\"Onboarding\" />\n"
+    },
+    {
       "id": "completed",
       "title": "Completed (terminal state)",
       "description": "Passing `currentStep={steps.length}` advances past the final step, marking every step complete — the terminal \"done\" state shown after a flow finishes.",

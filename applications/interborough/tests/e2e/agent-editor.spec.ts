@@ -20,6 +20,7 @@ import {
   bureau,
   createAgentFile,
   faultCodeOf,
+  newAgentModelField,
   openEveryPickerGroup,
   openToolPicker,
   readAgent,
@@ -180,6 +181,7 @@ for (const width of WIDTHS) {
       await expect(model).toHaveAttribute('aria-busy', 'true');
       await expect(model).toContainText('Loading models');
       await expect(page.getByRole('form')).toHaveCount(0);
+      await expect(newAgentModelField(page)).toHaveCount(0);
       await captureForDesignReview(page, {
         route: '/agents/new',
         state: `42u loading models at ${width}px`,
@@ -188,8 +190,7 @@ for (const width of WIDTHS) {
 
       release.resolve();
       await navigation;
-      await expect(model).not.toHaveAttribute('aria-busy');
-      await model.click();
+      await newAgentModelField(page).click();
       await expect(page.getByRole('option', { name: /Claude Sonnet 5/ })).toBeVisible();
     } finally {
       release.resolve();
@@ -564,7 +565,7 @@ for (const width of WIDTHS) {
       expect(unconnected.length).toBeGreaterThan(0);
 
       await page.goto('/agents/new');
-      const model = page.getByRole('combobox', { name: 'Model', exact: true });
+      const model = newAgentModelField(page);
       await expect(model).toBeVisible();
       // A fresh agent requires an explicit choice; opening the blank field lists every option.
       await model.click();
@@ -629,7 +630,7 @@ for (const width of WIDTHS) {
     test('keeps the model list inside a short screen', async ({ page }) => {
       await resizeAndSettle(page, { width, height: 240 });
       await page.goto('/agents/new');
-      await page.getByRole('combobox', { name: 'Model', exact: true }).click();
+      await newAgentModelField(page).click();
       const box = await page.getByRole('listbox').boundingBox();
       expect(box).not.toBeNull();
       // The docked sheet hangs from the bottom edge, so a panel taller than the screen would push
@@ -645,7 +646,7 @@ for (const width of WIDTHS) {
       const abilities = page.getByTestId('agent-model-abilities');
       await expect(abilities).toBeHidden();
 
-      const model = page.getByRole('combobox', { name: 'Model', exact: true });
+      const model = newAgentModelField(page);
       await model.click();
       await page.getByRole('combobox', { name: copy.searchPlaceholder }).fill('claude haiku 4.5');
       const option = page.getByRole('option', { name: /^Claude Haiku 4\.5/ });
@@ -681,7 +682,7 @@ for (const width of WIDTHS) {
       page,
     }) => {
       await page.goto('/agents/new');
-      const model = page.getByRole('combobox', { name: 'Model', exact: true });
+      const model = newAgentModelField(page);
       await expect(model).not.toContainText('Claude Sonnet 5');
       await page.getByRole('button', { name: AGENT_EDITOR_COPY.createAction }).click();
       await expect(page.getByText(AGENT_EDITOR_COPY.newAgent.modelRequired)).toBeVisible();
@@ -712,7 +713,7 @@ for (const width of WIDTHS) {
     }) => {
       const effort = page.getByLabel(AGENT_EDITOR_COPY.effort.label);
       await page.goto('/agents/new');
-      const model = page.getByRole('combobox', { name: 'Model', exact: true });
+      const model = newAgentModelField(page);
       await model.click();
       await page.getByRole('option', { name: /^Claude Sonnet 5(?:,|$)/ }).click();
       await expect(effort.locator('option')).toHaveText([
@@ -891,7 +892,7 @@ async function closedTryItReady(page: Page): Promise<void> {
 
 /** Selects the normal host's declared Balanced model for a new-agent trial. */
 async function chooseTrialModel(page: Page): Promise<void> {
-  await page.getByRole('combobox', { name: 'Model', exact: true }).click();
+  await newAgentModelField(page).click();
   await page.getByRole('option', { name: /^Claude Sonnet 5(?:,|$)/ }).click();
 }
 

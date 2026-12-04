@@ -40,6 +40,7 @@ import {
 } from '~/src/lib/recorded-goal-refusal.test-support.ts';
 import { HEALTH_ATTENTION_COPY, HEALTH_COUNTS_COPY } from '~/src/routes/health/health-copy.ts';
 import { HOOKS_COPY } from '~/src/routes/hooks/hook-copy.ts';
+import { newAgentModelField } from './agent-support.ts';
 import { newThreadId, runToEnd } from './chat-support.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { E2E_BASE_URL } from './e2e-constants.ts';
@@ -2089,7 +2090,7 @@ test.describe('OpenRouter', () => {
         });
       });
       await page.goto('/agents/new');
-      const model = page.getByRole('combobox', { name: 'Model' });
+      const model = newAgentModelField(page);
       await expect(model).toBeVisible();
       await model.click();
       await expect(page.getByRole('listbox')).toBeVisible();

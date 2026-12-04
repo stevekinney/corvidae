@@ -1138,6 +1138,45 @@ describe('testing a key', () => {
     });
   });
 
+  test('reports an OpenAI key as accepted when the one-token probe stops at the limit, through the real adapter', async () => {
+    const capped = {
+      id: 'chatcmpl-capped',
+      choices: [
+        { index: 0, message: { role: 'assistant', content: 'o' }, finish_reason: 'length' },
+      ],
+      usage: { prompt_tokens: 3, completion_tokens: 1, total_tokens: 4 },
+    };
+    const asked: unknown[] = [];
+    const client = {
+      chat: {
+        completions: {
+          create: async (request: unknown) => {
+            asked.push(request);
+            return capped;
+          },
+        },
+      },
+    };
+    const manager = createProviderManager({
+      bungalow: fakeHome('local'),
+      warn: () => undefined,
+      resolveProviderGenerate: (definitions, provider, target, streaming, configuration) =>
+        resolveProviderGenerate(
+          definitions,
+          Object.assign({}, provider, { client }),
+          target,
+          streaming,
+          configuration,
+        ),
+    });
+    await manager.adopt(contributedFixtures(['openai']));
+    manager.attach((rows) => Promise.resolve(rows.length));
+
+    expect(await manager.testKey({ provider: 'openai', apiKey: KEY })).toMatchObject({ ok: true });
+    expect(asked).toHaveLength(1);
+    expect(Reflect.get(asked[0] as object, 'max_tokens')).toBe(1);
+  });
+
   test('tests the key of a decision-only provider with one decision, since it has no generate to probe with (COR-2157)', async () => {
     const [seed] = vendorRows();
     if (seed === undefined) throw new Error('Expected the seed catalog to hold rows.');

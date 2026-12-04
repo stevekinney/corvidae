@@ -26,6 +26,7 @@ import {
   createAgentFile,
   faultCodeOf,
   listedStateOf,
+  newAgentModelField,
   openEveryPickerGroup,
   openToolPicker,
   pickerToolCheckbox,
@@ -132,7 +133,7 @@ test.describe('a new agent', () => {
       const unavailable = catalog.models.filter((row) => row.availability === 'unavailable');
       expect(unavailable.length).toBeGreaterThan(0);
       expect(unkeyed.length).toBeGreaterThan(0);
-      const model = page.getByRole('combobox', { name: 'Model' });
+      const model = newAgentModelField(page);
       // The field holds the chosen model, and opening it as it stands lists every option.
       await model.click();
       const options = page.locator('.cinder-combobox__option-label');
