@@ -352,7 +352,8 @@ export async function laneAdmits(
   }
   if (typeof script !== 'string') return undefined;
   if (directory === 'applications/playground' && script === 'bun scripts/run-tests.ts --slow') {
-    return (await discoverTestFiles('slow')).some((test) => test.path === file);
+    const slowTests = await discoverTestFiles('slow');
+    return slowTests.some((test) => test.path === file);
   }
   const invocations = script
     .split('&&')
