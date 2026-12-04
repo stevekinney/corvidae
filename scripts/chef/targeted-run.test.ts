@@ -316,6 +316,7 @@ describe('validateInputs unit lanes', () => {
         fixtureSpecs: [],
         e2eSpecs: [],
         unitLanes: [{ workspace, paths, config: '' }],
+        isolatedLanes: [],
       },
       fake([], [...paths, 'components/cinder/package.json', `components/cinder/${paths[0]}`])
         .dependencies,

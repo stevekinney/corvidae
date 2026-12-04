@@ -118,7 +118,6 @@ export function inputsFromPlan(plan: EvidencePlan): {
 } {
   const undispatchable: string[] = [];
   const lanes: UnitLane[] = [];
-  const isolatedLanes: UnitLane[] = [];
   for (const lane of plan.unit_tests) {
     const workspace = lane.workspace === '' ? '.' : lane.workspace;
     if (workspace !== '.' && !WORKSPACE.test(workspace)) {
