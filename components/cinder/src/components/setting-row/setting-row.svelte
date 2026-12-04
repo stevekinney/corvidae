@@ -14,6 +14,7 @@
   let {
     id,
     label,
+    labelAsCaption,
     identifier,
     description,
     descriptionAction,
@@ -93,6 +94,7 @@
   <FormFieldFrame
     {id}
     {label}
+    {labelAsCaption}
     {description}
     {descriptionAction}
     warning={loadError || warning}

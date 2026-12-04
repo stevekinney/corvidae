@@ -200,6 +200,31 @@ test.describe('Settings › General', () => {
     await checkA11y('settings general at 375px');
   });
 
+  test('[settings-label-associations] /settings: connects labels to native controls and names the Theme group', async ({
+    page,
+  }) => {
+    await openGeneral(page);
+    const labels = page.locator('[data-view="settings"] label[for]');
+    const theme = page.getByRole('radiogroup', {
+      name: SETTINGS_COPY.general.preferences.theme.label,
+    });
+    for (const width of [1280, 768, 375] as const) {
+      await resizeAndSettle(page, { width, height: 900 });
+      const orphanLabels = await labels.evaluateAll((elements) =>
+        elements
+          .filter((element) => element instanceof HTMLLabelElement && element.control === null)
+          .map((element) => element.getAttribute('for')),
+      );
+      expect(orphanLabels).toEqual([]);
+      await expect(theme).toHaveCount(1);
+      await captureForDesignReview(page, {
+        route: ROUTE,
+        state: 'label associations',
+        source: SOURCE,
+      });
+    }
+  });
+
   test('/settings inherited duration placeholder', async ({ page }) => {
     let saves = 0;
     await page.route('**/jsonrpc', async (route) => {
