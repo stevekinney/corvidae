@@ -1,24 +1,24 @@
 {
   "issue": "COR-3009",
-  "branch": "codex/cor-3009-shell-overlay-witness",
-  "checkedAt": "c8314b5fe4dc6eb6286fa0dce5d192152df2110b",
+  "branch": "codex/recover-shell-overlay-witness",
+  "checkedAt": "47b4b25b6e06f17be99ecdc6421c0eeb5c0b6ab4",
   "briefVersion": "a46df3ce0903",
   "status": "READY",
   "criteria": [
     {
       "id": "AC1",
       "status": "met-on-branch",
-      "evidence": "The registry-owned planner accepts only the exact Quick settings Tooltip transformation and landing binds its reviewed receipt to the exact head."
+      "evidence": "The registry-owned planner recognizes only the exact Quick settings Tooltip transformation at its current src/application paths, while landing binds the independently reviewed receipt to the exact head."
     },
     {
       "id": "AC2",
       "status": "met-on-branch",
-      "evidence": "The authenticated shell-chrome report and scope require closed and active-tooltip frames in both schemes, then the receipt names those exact frames."
+      "evidence": "The shell-chrome receipt requires closed and activated-tooltip frames in light and dark schemes, and the landing integration regression rejects missing mounted-overlay evidence."
     },
     {
       "id": "AC3",
       "status": "met-on-branch",
-      "evidence": "Planner and landing integration regressions retain broad selection for a topbar change and reject a narrowed capture."
+      "evidence": "Planner and landing regressions retain broad shared-interface selection for topbar changes and reject incomplete, stale, ambiguous, or unreviewed narrowed evidence."
     }
   ]
 }
