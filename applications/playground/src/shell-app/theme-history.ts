@@ -122,11 +122,6 @@ export function dismissLimitNotice(history: ThemeHistory): ThemeHistory {
   return history.limitNotice ? { ...history, limitNotice: false } : history;
 }
 
-/** The persisted form: a gesture never outlives the session that began it. */
-export function settledHistory(history: ThemeHistory): ThemeHistory {
-  return endGesture(history);
-}
-
 // --- native text undo priority --------------------------------------------------------
 
 /** The slice of an element the shortcut decision reads; a real `Element` satisfies it. */

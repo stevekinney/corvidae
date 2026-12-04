@@ -15,11 +15,7 @@ import { rm, utimes, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import { scheduleRebuild, waitForPendingRebuild } from './file-watcher.ts';
-import {
-  isWarmupStable,
-  runGenerationCheckedWarmup,
-  warmupInstabilityReasons,
-} from './playground-server.ts';
+import { runGenerationCheckedWarmup, warmupInstabilityReasons } from './playground-server.ts';
 import { getRebuildGeneration } from './rebuild-generation.ts';
 import {
   rendererWarmupAttemptDecision,
@@ -48,7 +44,9 @@ describe('startup warmup stability', () => {
     expect(generationAtStart).toBe(generationBeforeDebounce + 1);
     // load-proof: the rebuild generation is plain in-memory state, so nothing load-dependent follows the yield
     await new Promise((resolve) => setTimeout(resolve, 0));
-    expect(isWarmupStable(generationAtStart, getRebuildGeneration(), 100, 100)).toBe(true);
+    expect(warmupInstabilityReasons(generationAtStart, getRebuildGeneration(), 100, 100)).toEqual(
+      [],
+    );
   });
 
   it('rejects retry work when a rebuild settles before the work completes', async () => {
@@ -100,10 +98,14 @@ describe('startup warmup stability', () => {
   });
 
   it('rejects a warmup when source changes before watcher validation', () => {
-    expect(isWarmupStable(4, 4, 100, 101)).toBe(false);
-    expect(isWarmupStable(4, 5, 100, 100)).toBe(false);
-    expect(isWarmupStable(4, 4, 100, 100, true)).toBe(false);
-    expect(isWarmupStable(4, 4, 100, 100)).toBe(true);
+    expect(warmupInstabilityReasons(4, 4, 100, 101)).toEqual([
+      'newest source mtime changed (100 -> 101)',
+    ]);
+    expect(warmupInstabilityReasons(4, 5, 100, 100)).toEqual([
+      'rebuild generation changed (4 -> 5)',
+    ]);
+    expect(warmupInstabilityReasons(4, 4, 100, 100, true)).toEqual(['rebuild debounce is pending']);
+    expect(warmupInstabilityReasons(4, 4, 100, 100)).toEqual([]);
   });
 
   it('reports every condition that invalidated a warmup pass', () => {

@@ -58,7 +58,7 @@ const SERVER_READY_DEADLINE_MILLISECONDS = 30_000;
 export type ServerCommand = (input: { directory: string; portFile: string }) => string[];
 export type TestRunnerCommand = (input: { workers: number }) => string[];
 
-export const defaultServerCommand: ServerCommand = ({ directory, portFile }) => [
+const defaultServerCommand: ServerCommand = ({ directory, portFile }) => [
   process.execPath,
   join(PLAYGROUND_ROOT, 'scripts', 'static-playground-server.ts'),
   '--directory',
@@ -67,7 +67,7 @@ export const defaultServerCommand: ServerCommand = ({ directory, portFile }) => 
   portFile,
 ];
 
-export const defaultTestRunnerCommand: TestRunnerCommand = ({ workers }) => [
+const defaultTestRunnerCommand: TestRunnerCommand = ({ workers }) => [
   process.execPath,
   'x',
   '--no-install',
@@ -158,7 +158,7 @@ export type CaseBegin = { caseId: string; event: 'begin' };
  * Parse the reporter's JSON lines into the cases that started and the results of those that
  * completed; a missing file is an empty list of each.
  */
-export async function readCaseProgress(
+async function readCaseProgress(
   path: string,
 ): Promise<{ started: string[]; results: CaseResult[] }> {
   const file = Bun.file(path);
@@ -177,7 +177,7 @@ export async function readCaseProgress(
 }
 
 /** The results of the cases that completed. */
-export async function readCaseResults(path: string): Promise<CaseResult[]> {
+async function readCaseResults(path: string): Promise<CaseResult[]> {
   const progress = await readCaseProgress(path);
   return progress.results;
 }

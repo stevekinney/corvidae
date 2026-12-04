@@ -26,7 +26,7 @@ export type ExampleMetadata = {
 // backreference `\k<quote>` enforces a same-quote close.
 const STRING_PATTERN = /(?<quote>['"`])(?<body>(?:[^\\]|\\.)*?)\k<quote>/.source;
 
-export const TITLE_PATTERN = new RegExp(`export\\s+const\\s+title\\s*=\\s*${STRING_PATTERN}`);
+const TITLE_PATTERN = new RegExp(`export\\s+const\\s+title\\s*=\\s*${STRING_PATTERN}`);
 const DESCRIPTION_PATTERN = new RegExp(`export\\s+const\\s+description\\s*=\\s*${STRING_PATTERN}`);
 const FEATURED_PATTERN = /export\s+const\s+featured\s*=\s*true\s*;?/;
 
@@ -65,8 +65,8 @@ export function extractExampleMetadataFromSource(source: string): ExampleMetadat
  *
  * Warns once per read when the file is missing a `title` export and the title
  * therefore falls back to `'Untitled'`, so authors get a nudge to add one
- * without the dev server failing. The build-time `validate-playground.ts` check
- * is the hard gate; this is the soft runtime signal.
+ * without the dev server failing. `example-metadata.test.ts` is the hard gate
+ * over the examples on disk; this is the soft runtime signal.
  */
 export async function readExampleMetadata(filePath: string): Promise<ExampleMetadata> {
   const source = await Bun.file(filePath).text();

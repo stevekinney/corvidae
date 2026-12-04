@@ -3,7 +3,11 @@ import { rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-import { PLAYGROUND_IMPORT_OPTIMIZATION, coordinatedBuild } from './build-artifacts-shared.ts';
+import {
+  PLAYGROUND_IMPORT_OPTIMIZATION,
+  coordinatedBuild,
+  formatBuildLogs,
+} from './build-artifacts-shared.ts';
 import type { ComponentDocumentationPayload } from './component-documentation-types.ts';
 import { PLAYGROUND_ROOT, PLAYGROUND_TEMP_ROOT } from './playground-paths.ts';
 import { playgroundSveltePlugin } from './playground-svelte-plugin.ts';
@@ -101,10 +105,6 @@ let lastGoodPageServerRenderer: PageServerRenderers | null = null;
 
 export function shellBuildSucceeded(code: string | null, usedFallback: boolean): boolean {
   return code !== null && !usedFallback;
-}
-
-export function formatBuildLogs(logs: readonly { message: string }[]): string {
-  return logs.map(({ message }) => message).join('\n');
 }
 
 export async function loadShellServerRenderer(): Promise<ShellServerRendererLoadResult> {

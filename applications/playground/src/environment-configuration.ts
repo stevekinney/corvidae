@@ -80,8 +80,7 @@ const CONNECTION_NAME_PATTERN = '.*DATABASE_URL|.*_DSN|.*CONNECTION_STRING|.*_CO
  * case-insensitively; the rest stay case-sensitive so Bun's lowercase `npm_*` script metadata
  * (`npm_package_name`, `npm_lifecycle_event`) is kept.
  */
-export const PACKAGE_MANAGER_CREDENTIAL_NAME =
-  /^(npm_config_.*(auth|password).*|node_auth_token)$/i;
+const PACKAGE_MANAGER_CREDENTIAL_NAME = /^(npm_config_.*(auth|password).*|node_auth_token)$/i;
 
 /**
  * Names that can carry a credential. The static production gate scrubs every matching variable
@@ -140,7 +139,7 @@ export function secretEntriesOf(environment: EnvironmentRecord): [name: string, 
 }
 
 /** Whether a variable is withheld from the gate's child processes. */
-export function isCredentialShaped(name: string, value: string): boolean {
+function isCredentialShaped(name: string, value: string): boolean {
   return (
     SECRET_ENVIRONMENT_NAME.test(name) ||
     PACKAGE_MANAGER_CREDENTIAL_NAME.test(name) ||

@@ -36,7 +36,7 @@ export type RecordContext = {
 const APCA_BODY_LC = 60;
 
 /** APCA-W3 0.0.98G lightness contrast for gamma-encoded sRGB text over an opaque background. */
-export function apcaLc(
+function apcaLc(
   text: { r: number; g: number; b: number },
   background: { r: number; g: number; b: number },
 ): number {

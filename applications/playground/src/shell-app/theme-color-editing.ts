@@ -12,7 +12,6 @@
 import type { CatalogueRow } from './theme-builder-catalogue.ts';
 import {
   authoredOklch,
-  authoredText,
   convertTo,
   gamutInfo,
   oklchColor,
@@ -104,9 +103,6 @@ export function colorFromPicker(picked: string, writeSpace: 'srgb' | 'oklch'): D
   return convertTo(parsed.color, 'srgb');
 }
 
-/** The text field's value: the authored color in its own space. */
-export const colorFieldText = authoredText;
-
 /** The path→document location of a token's source node in the embedded base, if any. */
 function baseNode(envelope: ThemeEnvelope, path: string): JsonObject | undefined {
   const sourcePath = sourcePathOf(envelope, path);
@@ -170,7 +166,7 @@ export function alphaStepsOf(envelope: ThemeEnvelope, path: string): AlphaStep[]
 const BACKGROUND_PATH = /^(surface|fill|overlay)\.|\.background$/;
 
 /** `contrastPairs` declared on the token's source node. */
-export function contrastPairsOf(envelope: ThemeEnvelope, path: string): string[] {
+function contrastPairsOf(envelope: ThemeEnvelope, path: string): string[] {
   const extensions = baseNode(envelope, path)?.['$extensions'];
   const cinder =
     typeof extensions === 'object' && extensions !== null && !Array.isArray(extensions)

@@ -133,8 +133,6 @@
         "@lucide/svelte": "catalog:",
         "@shikijs/themes": "catalog:",
         "culori": "catalog:",
-        "postcss": "catalog:",
-        "shiki": "catalog:",
         "svelte": "catalog:",
         "ts-morph": "catalog:",
         "zod": "catalog:",

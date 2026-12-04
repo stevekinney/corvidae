@@ -1,14 +1,12 @@
 import { join, relative } from 'node:path';
 
-import { coordinatedBuild } from './build-artifacts-shared.ts';
+import { coordinatedBuild, formatBuildLogs } from './build-artifacts-shared.ts';
 import {
   CINDER_COMPONENT_SOURCE,
   DOCUMENTATION_CINDER_COMPONENTS,
   LANDING_CINDER_COMPONENTS,
 } from './component-sources.ts';
 import { PLAYGROUND_ROOT } from './playground-paths.ts';
-
-export { LANDING_CINDER_COMPONENTS } from './component-sources.ts';
 
 /**
  * Cinder primitives rendered by the documentation chrome and its colour-token
@@ -22,10 +20,6 @@ const componentsByStylesheet: Readonly<Record<PlaygroundStylesheetName, readonly
   landing: LANDING_CINDER_COMPONENTS,
 };
 const stylesheetPromiseByName = new Map<PlaygroundStylesheetName, Promise<string>>();
-
-function formatBuildLogs(logs: readonly { message: string }[]): string {
-  return logs.map(({ message }) => message).join('\n');
-}
 
 /** Drop cached styles after a source invalidation so live reload serves fresh CSS. */
 export function resetPlaygroundStylesheetBuilds(): void {
@@ -85,14 +79,4 @@ export function buildPlaygroundStylesheet(name: PlaygroundStylesheetName): Promi
   });
   stylesheetPromiseByName.set(name, stylesheetPromise);
   return stylesheetPromise;
-}
-
-/** Bundle the shared documentation CSS graph. */
-export function buildDocumentationStylesheet(): Promise<string> {
-  return buildPlaygroundStylesheet('documentation');
-}
-
-/** Bundle the landing CSS graph without unrelated documentation primitives. */
-export function buildLandingStylesheet(): Promise<string> {
-  return buildPlaygroundStylesheet('landing');
 }
