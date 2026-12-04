@@ -932,22 +932,22 @@ describe('runChecks', () => {
           join(import.meta.dir, '../../applications/playground/package.json'),
           'utf8',
         );
-        await expect(
-          laneAdmits(
+        expect(
+          await laneAdmits(
             playgroundPackage,
             'src/analyze.slow.test.ts',
             'applications/playground',
             'test:slow',
           ),
-        ).resolves.toBe(true);
-        await expect(
-          laneAdmits(
+        ).toBe(true);
+        expect(
+          await laneAdmits(
             playgroundPackage,
             'src/analyze.test.ts',
             'applications/playground',
             'test:slow',
           ),
-        ).resolves.toBe(false);
+        ).toBe(false);
       });
 
       test('a workspace whose package.json cannot be read is not judged', async () => {
