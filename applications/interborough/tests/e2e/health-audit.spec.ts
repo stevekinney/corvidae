@@ -119,6 +119,19 @@ test.describe('Health › Audit log on the sample world', () => {
     }
     await expect(main.getByTestId('audit-count')).toHaveText(/^[\d,]+ events$/);
     await expect(pane.locator('h3')).toHaveText('You removed the Anthropic key');
+    const layout = main.locator('.ib-audit__layout');
+    await expect(layout).toHaveAttribute('data-cinder-layout', 'split');
+    const frame = await layout.evaluate((element) => {
+      const panels = element.querySelector('.cinder-list-detail__panels');
+      if (!panels) throw new Error('Expected the split panels');
+      return {
+        clipRadius: getComputedStyle(element).borderRadius,
+        edgeRadius: getComputedStyle(panels, '::after').borderRadius,
+      };
+    });
+    expect(frame.clipRadius).not.toBe('0px');
+    expect(frame.edgeRadius).toBe(frame.clipRadius);
+
     await captureForDesignReview(page, {
       route: '/health/audit',
       state: 'ready',
