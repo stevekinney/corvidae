@@ -12,16 +12,18 @@ import {
 import {
   applyEdit,
   commitInput,
+  commitState,
   createDraft,
-  hasOverridesAt,
   markSaved,
-  overrideAt,
-  resetDraft,
+  resetState,
   restoreState,
   setInput,
   type DraftEdit,
+  type EditResult,
+  type ResetScope,
 } from './theme-draft.ts';
 import { createEnvelope } from './theme-envelope.ts';
+import { getNode } from './theme-override-tree.ts';
 
 const draft = (): ThemeDraft => createDraft(createEnvelope('t1', 'Theme', testBase()));
 
@@ -51,7 +53,7 @@ describe('draft revisions', () => {
   it('keeps authored metadata intact and never edits the embedded base', () => {
     const base = draft();
     const edited = must(applyEdit(base, set('light', 'palette.accent')));
-    expect(overrideAt(edited, 'light', 'palette.accent')).toEqual(richNode);
+    expect(getNode(edited.envelope.overrides.light, 'palette.accent')).toEqual(richNode);
     expect(edited.envelope.base).toBe(base.envelope.base);
     expect(JSON.parse(JSON.stringify(edited.envelope.overrides.light))).toEqual({
       palette: { accent: richNode },
@@ -100,11 +102,15 @@ describe('reset scopes', () => {
     return current;
   }
 
+  /** The reset the controller commits: the reset state as the draft's next revision. */
+  const resetDraft = (current: ThemeDraft, scope: ResetScope): EditResult =>
+    commitState(current, resetState(editableState(current.envelope), scope));
+
   it('resets a field everywhere and leaves other tokens', () => {
     const reset = must(resetDraft(populated(), { kind: 'field', path: 'space.md' }));
     expect(reset.envelope.overrides.dark).toEqual({ palette: { ink: richNode } });
     expect(reset.envelope.cssOverrides).toEqual({});
-    expect(overrideAt(reset, 'light', 'palette.ink')).toEqual(richNode);
+    expect(getNode(reset.envelope.overrides.light, 'palette.ink')).toEqual(richNode);
   });
 
   it('resets a category by path prefix only', () => {
@@ -119,8 +125,8 @@ describe('reset scopes', () => {
     const reset = must(resetDraft(populated(), { kind: 'color-mode', colorMode: 'dark' }));
     expect(reset.envelope.overrides.dark).toEqual({});
     expect(reset.envelope.cssOverrides).toEqual({ 'space.md': { 'light/default': '2rem' } });
-    expect(overrideAt(reset, 'light', 'palette.ink')).toEqual(richNode);
-    expect(overrideAt(reset, 'shared', 'palette.accent')).toEqual(richNode);
+    expect(getNode(reset.envelope.overrides.light, 'palette.ink')).toEqual(richNode);
+    expect(getNode(reset.envelope.overrides.shared, 'palette.accent')).toEqual(richNode);
   });
 
   it('resets the whole theme and still never edits the base', () => {
@@ -136,8 +142,6 @@ describe('reset scopes', () => {
   it('treats a reset with nothing to remove as no change', () => {
     const result = resetDraft(draft(), { kind: 'category', prefix: 'palette' });
     expect(result.ok && result.changed).toBe(false);
-    expect(hasOverridesAt(draft(), { kind: 'theme' })).toBe(false);
-    expect(hasOverridesAt(populated(), { kind: 'theme' })).toBe(true);
   });
 });
 

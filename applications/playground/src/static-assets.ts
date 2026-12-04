@@ -83,7 +83,7 @@ const CINDER_COMPONENT_STYLE_IMPORT =
   /(['"])@lostgradient\/cinder\/([a-z0-9][a-z0-9-]*)\/styles\1/gu;
 
 /** Resolve peer-package style imports to the playground's Cinder CSS routes. */
-export function rewritePackageComponentStyleImports(css: string): string {
+function rewritePackageComponentStyleImports(css: string): string {
   return css.replace(
     CINDER_COMPONENT_STYLE_IMPORT,
     (_match, quote: string, componentName: string) =>

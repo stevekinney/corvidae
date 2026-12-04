@@ -13,7 +13,7 @@ import type { Reporter, TestCase, TestResult } from '@playwright/test/reporter';
 
 import { readEnvironmentConfiguration } from '../src/environment-configuration.ts';
 
-export type StaticCaseResultLine = {
+type StaticCaseResultLine = {
   caseId: string;
   status: string;
   errors: string[];
@@ -21,7 +21,7 @@ export type StaticCaseResultLine = {
   screenshot: string | null;
 };
 
-export type StaticCaseBeginLine = { caseId: string; event: 'begin' };
+type StaticCaseBeginLine = { caseId: string; event: 'begin' };
 
 function attachmentText(result: TestResult, name: string): string | undefined {
   const attachment = result.attachments.find((candidate) => candidate.name === name);

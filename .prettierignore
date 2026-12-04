@@ -48,8 +48,6 @@ packages/bureau/src/http/__fixtures__/wire-golden/
 .env.*
 # Interoperability fixtures are pinned by SHA-256 (manifest.json); formatting would change their bytes.
 components/cinder/scripts/tokens/fixtures/theme-builder/interoperability/
-# CIN-588 raw measurement output, kept byte-for-byte as the harness wrote it (comparison-*.json is compare's text output).
-applications/playground/docs/decisions/cin-588-results/
 # A2UI specification schemas are vendored byte-for-byte and pinned by SHA-256 (PROVENANCE.json); formatting would change their bytes.
 packages/component-tooling/scripts/a2ui/client_capabilities.json
 packages/component-tooling/scripts/a2ui/common_types.json

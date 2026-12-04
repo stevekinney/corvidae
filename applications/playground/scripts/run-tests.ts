@@ -71,7 +71,7 @@ const MOUNT_HEAVY_TEST = 'src/component-page.test.ts';
  * them and `--slow` runs only them, serially after the fast phase, so their contention stays out
  * of the fast lane. The fast lane writes one JUnit report per process for the root duration ratchet.
  */
-export const SLOW_TEST_SUFFIX = '.slow.test.ts';
+const SLOW_TEST_SUFFIX = '.slow.test.ts';
 /**
  * The suffixes of the serial lane: slow tests, and integration tests that start a process or an
  * out-of-process service (`scripts/check-test-process-spawns.ts`).
@@ -102,7 +102,6 @@ export const BUILD_PIPELINE_MODULE_NAMES = [
   'fixture-bundle.ts',
   'page-bundle.ts',
   'playground-server.ts',
-  'scenario-bundle.ts',
   'shell-bundle.ts',
   'ssr-renderer.ts',
   'static-export.ts',
@@ -118,7 +117,6 @@ export const BUILD_PIPELINE_MODULE_NAMES = [
  */
 export const PROCESS_OWNING_MODULE_NAMES = [
   'check-static-playground.ts',
-  'run-linux-lifecycle.ts',
   'static-playground-processes.ts',
 ] as const;
 
@@ -228,7 +226,7 @@ export async function discoverTestFiles(lane?: TestLane): Promise<PlaygroundTest
 }
 
 /** The `bun test` flags for a lane: four workers for the fast lane, one for the slow lane. */
-export function bunTestFlags(lane: TestLane): string[] {
+function bunTestFlags(lane: TestLane): string[] {
   return lane === 'fast' ? [...FAST_LANE_FLAGS] : [...SLOW_LANE_FLAGS];
 }
 

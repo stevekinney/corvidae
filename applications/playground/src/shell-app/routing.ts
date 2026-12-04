@@ -157,7 +157,7 @@ export function searchForFocusMode(search: URLSearchParams, focused: boolean): s
 export type ComponentPageView = 'documentation' | 'playground';
 
 /** The query parameter carrying the active view, so a view is linkable. */
-export const VIEW_PARAM = 'view';
+const VIEW_PARAM = 'view';
 
 /**
  * Read the active view from a URLSearchParams instance. Anything unrecognised

@@ -22,7 +22,7 @@ export const CHROMA_GRID_VERSION = 'oklch-chroma-grid-101/1';
 export const CHROMA_GRID_STEPS = 100;
 
 /** Floating-point slack for a channel that sits exactly on the gamut boundary. */
-export const GAMUT_EPSILON = 1e-9;
+const GAMUT_EPSILON = 1e-9;
 
 const toSrgb = converter('rgb');
 const toDisplayP3 = converter('p3');

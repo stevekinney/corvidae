@@ -3,6 +3,7 @@ import { dirname, join, relative, resolve, sep } from 'node:path';
 import { initializeHighlighter, renderMarkdown } from '@lostgradient/markdown';
 
 import { isA11yMetadata, isAvoidWhenArray } from './component-documentation-guards.ts';
+import { isJsonValue } from './component-documentation-reference.ts';
 import type {
   A11yMetadata,
   AvoidWhenEntry,
@@ -93,20 +94,6 @@ function isObject(value: unknown): value is Record<string, unknown> {
 
 function isStringArray(value: unknown): value is string[] {
   return Array.isArray(value) && value.every((item) => typeof item === 'string');
-}
-
-function isJsonValue(value: unknown): value is JsonValue {
-  if (
-    value === null ||
-    typeof value === 'string' ||
-    typeof value === 'number' ||
-    typeof value === 'boolean'
-  ) {
-    return true;
-  }
-  if (Array.isArray(value)) return value.every(isJsonValue);
-  if (!isObject(value)) return false;
-  return Object.values(value).every(isJsonValue);
 }
 
 function isArtifactSpecifiers(value: unknown): value is PackageComponentEntry['artifacts'] {

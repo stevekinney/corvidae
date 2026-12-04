@@ -20,7 +20,7 @@ const WARMUPS = 3;
 const SAMPLES = 20;
 const BUDGET_MS = 200;
 
-export function nearestRankP95(samples: readonly number[]): number {
+function nearestRankP95(samples: readonly number[]): number {
   const sorted = samples.toSorted((left, right) => left - right);
   return sorted[Math.ceil(0.95 * sorted.length) - 1]!;
 }

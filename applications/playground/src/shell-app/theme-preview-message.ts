@@ -11,15 +11,15 @@
  * property is rejected with a NAMED error so the receiver keeps its last-valid preview.
  */
 
-export const THEME_PREVIEW_PROTOCOL = 'cinder-theme-preview';
-export const THEME_PREVIEW_VERSION = 1;
+const THEME_PREVIEW_PROTOCOL = 'cinder-theme-preview';
+const THEME_PREVIEW_VERSION = 1;
 
 /** A serialized message above this many bytes is rejected before its shape is read. */
 export const MAX_THEME_PREVIEW_MESSAGE_BYTES = 1024 * 1024;
 /** A message that carries more property records than this is rejected. */
 export const MAX_THEME_PREVIEW_PROPERTY_RECORDS = 2000;
 /** A single property value longer than this is rejected. */
-export const MAX_THEME_PREVIEW_VALUE_LENGTH = 2048;
+const MAX_THEME_PREVIEW_VALUE_LENGTH = 2048;
 
 export const THEME_PREVIEW_COLOR_MODES = ['light', 'dark'] as const;
 export const THEME_PREVIEW_MOTIONS = ['default', 'reduced', 'forced-reduced-motion'] as const;
@@ -91,7 +91,7 @@ export type ThemePreviewRejectedMessage = Envelope<typeof THEME_PREVIEW_MESSAGE_
 export type ThemePreviewFrameMessage =
   ThemePreviewReadyMessage | ThemePreviewAppliedMessage | ThemePreviewRejectedMessage;
 
-export const THEME_PREVIEW_ERROR_CODES = [
+const THEME_PREVIEW_ERROR_CODES = [
   'wrong-sender',
   'wrong-origin',
   'malformed-message',
@@ -105,7 +105,7 @@ export const THEME_PREVIEW_ERROR_CODES = [
   'context-mismatch',
 ] as const;
 
-export type ThemePreviewErrorCode = (typeof THEME_PREVIEW_ERROR_CODES)[number];
+type ThemePreviewErrorCode = (typeof THEME_PREVIEW_ERROR_CODES)[number];
 
 export type ThemePreviewError = { code: ThemePreviewErrorCode; message: string };
 
@@ -186,10 +186,7 @@ function parseContext(value: unknown): ThemePreviewContext | null {
   return { colorMode: knownColorMode, motion: knownMotion };
 }
 
-export function sameThemePreviewContext(
-  left: ThemePreviewContext,
-  right: ThemePreviewContext,
-): boolean {
+function sameThemePreviewContext(left: ThemePreviewContext, right: ThemePreviewContext): boolean {
   return left.colorMode === right.colorMode && left.motion === right.motion;
 }
 

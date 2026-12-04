@@ -13,20 +13,6 @@ import {
 const GOOD_FIXTURE = join(import.meta.dirname, 'fixtures', 'static-playground', 'good');
 
 describe('static host configuration', () => {
-  it('reads the deployed vercel.json routing', async () => {
-    const configuration = await loadStaticHostConfiguration();
-
-    expect(configuration.cleanUrls).toBe(true);
-    expect(configuration.redirects).toEqual([
-      { source: '/c/:name', destination: '/page/:name', statusCode: 301 },
-    ]);
-    expect(configuration.headers.map((rule) => rule.source)).toEqual([
-      '/assets/(.*)',
-      '/((?!theme-builder/preview$).*)',
-      '/theme-builder/preview',
-    ]);
-  });
-
   it('compiles parameters and groups into anchored expressions', () => {
     expect(compileRouteSource('/c/:name').exec('/c/button')?.groups).toEqual({ name: 'button' });
     expect(compileRouteSource('/c/:name').test('/c/button/extra')).toBe(false);

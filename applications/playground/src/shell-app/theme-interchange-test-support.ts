@@ -16,7 +16,7 @@ export const evaluator = createRuntimeEvaluator();
 
 const px = (value: number) => ({ $type: 'dimension', $value: { value, unit: 'px' } });
 
-export const EDITS: DraftEdit[] = [
+const EDITS: DraftEdit[] = [
   { kind: 'set-override', scope: 'shared', path: 'radius.medium', node: px(5) },
   {
     kind: 'set-override',

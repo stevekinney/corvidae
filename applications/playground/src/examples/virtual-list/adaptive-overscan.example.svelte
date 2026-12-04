@@ -24,12 +24,14 @@
   let endReachedCount = $state(0);
   let endReachedVisibleEndIndex = $state(-1);
 
+  let exampleElement = $state<HTMLElement | null>(null);
+
   // Read straight from the scroll container's own geometry, the same way a
   // reader's eyes would judge "how close to the end am I" — not from anything
   // internal to the component. `rowHeight` is fixed and known here, so this
   // needs nothing the component does not already expose.
   function visibleEndIndex(): number {
-    const list = document.querySelector('#adaptive-overscan-example .cinder-virtual-list');
+    const list = exampleElement?.querySelector('.cinder-virtual-list');
     if (!(list instanceof HTMLElement)) return -1;
     const raw = Math.floor((list.scrollTop + Math.max(0, list.clientHeight - 1)) / rowHeight);
     return Math.min(rowCount - 1, Math.max(0, raw));
@@ -41,7 +43,7 @@
   }
 </script>
 
-<div id="adaptive-overscan-example" style="display: flex; flex-direction: column; gap: 0.75rem;">
+<div bind:this={exampleElement} style="display: flex; flex-direction: column; gap: 0.75rem;">
   <p
     style="color: var(--cinder-text-muted); font-size: var(--cinder-text-sm);"
     data-testid="adaptive-overscan-status"

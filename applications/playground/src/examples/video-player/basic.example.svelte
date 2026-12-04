@@ -8,8 +8,4 @@
   import { VideoPlayer } from '@lostgradient/cinder';
 </script>
 
-<VideoPlayer
-  src="https://example.com/media/intro.mp4"
-  label="Product introduction"
-  poster="https://example.com/media/intro.jpg"
-/>
+<VideoPlayer src="/media/intro.mp4" label="Product introduction" poster="/media/intro.jpg" />
