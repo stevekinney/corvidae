@@ -482,12 +482,18 @@ const collidingTitles = await outcomeOf(() =>
 
     for (const [name, corrupt] of [
       ['missing', (record: Record<string, unknown>) => delete record['id']],
-      ['empty', (record: Record<string, unknown>) => {
-        record['id'] = '';
-      }],
-      ['duplicate', (record: Record<string, unknown>) => {
-        record['id'] = finished?.id ?? '';
-      }],
+      [
+        'empty',
+        (record: Record<string, unknown>) => {
+          record['id'] = '';
+        },
+      ],
+      [
+        'duplicate',
+        (record: Record<string, unknown>) => {
+          record['id'] = finished?.id ?? '';
+        },
+      ],
     ] as const) {
       const malformed = join(root, `colliding-${name}`);
       await cp(attempt, malformed, { recursive: true });
@@ -504,7 +510,12 @@ const collidingTitles = await outcomeOf(() =>
           return 0;
         },
       } satisfies CaptureEnvironment;
-      expect(await captureDesignReview(light(join(root, `${name}-out`), '--resume', malformed), environment)).toBe(2);
+      expect(
+        await captureDesignReview(
+          light(join(root, `${name}-out`), '--resume', malformed),
+          environment,
+        ),
+      ).toBe(2);
       expect(launched).toBe(false);
     }
   }),

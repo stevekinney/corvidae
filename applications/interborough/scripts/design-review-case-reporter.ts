@@ -142,7 +142,12 @@ export default class DesignReviewCaseReporter {
   }
 
   /** Records the first infrastructure failure and stops the run once. */
-  private lose(kind: 'host' | 'browser' | 'startup', message: string, id?: string, title?: string): void {
+  private lose(
+    kind: 'host' | 'browser' | 'startup',
+    message: string,
+    id?: string,
+    title?: string,
+  ): void {
     if (this.lost) return;
     this.lost = true;
     this.write({
