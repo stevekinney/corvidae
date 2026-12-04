@@ -1,19 +1,19 @@
 {
   "issue": "COR-3009",
   "branch": "codex/recover-shell-overlay-witness",
-  "checkedAt": "47b4b25b6e06f17be99ecdc6421c0eeb5c0b6ab4",
+  "checkedAt": "f89fb72f0ac8c2788526d3f565fde0a524a083a0",
   "briefVersion": "a46df3ce0903",
   "status": "READY",
   "criteria": [
     {
       "id": "AC1",
       "status": "met-on-branch",
-      "evidence": "The registry-owned planner recognizes only the exact Quick settings Tooltip transformation at its current src/application paths, while landing binds the independently reviewed receipt to the exact head."
+      "evidence": "The registry-owned planner recognizes only the exact Quick settings Tooltip transformation at its current src/application paths, while landing binds the reviewed mounted witness to the authenticated primary or additional capture report that selected it."
     },
     {
       "id": "AC2",
       "status": "met-on-branch",
-      "evidence": "The shell-chrome receipt requires closed and activated-tooltip frames in light and dark schemes, and the landing integration regression rejects missing mounted-overlay evidence."
+      "evidence": "The shell-chrome receipt requires closed and activated-tooltip frames in light and dark schemes; removed candidate frames cannot satisfy that evidence and object key order is structural rather than textual."
     },
     {
       "id": "AC3",
