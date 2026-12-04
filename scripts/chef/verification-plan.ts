@@ -357,7 +357,7 @@ export interface VisualComparison {
   /** An Interborough e2e spec as `tests/e2e/<name>.spec.ts`. */
   specification: string;
   /** Why this capture is required; unlike e2e_specs, this is deliberately visual-only. */
-  reason: 'changed-capture' | 'route-consumer' | 'shared-interface';
+  reason: 'changed-capture' | 'route-consumer' | 'scoped-shell-overlay' | 'shared-interface';
 }
 
 /** A route a change requires compared that no registered hosted capture renders. */
@@ -832,6 +832,102 @@ function visualCaptureSpecs(context: EvidenceContext): string[] {
   return [...registeredCaptures(context.read(captureProducer), context.paths).keys()].toSorted();
 }
 
+const QUICK_SETTINGS = 'applications/interborough/src/application/shell/quick-settings.svelte';
+const SETTINGS_COPY = 'applications/interborough/src/application/copy/settings.ts';
+const QUICK_SETTINGS_WITNESS = 'applications/interborough/tests/e2e/shell-chrome.spec.ts';
+const QUICK_SETTINGS_TRIGGER_BEFORE = `    <Button
+      variant="ghost"
+      iconOnly
+      quiet
+      class="weft-shell-topbar-control"
+      aria-label={QUICK_SETTINGS_COPY.trigger}
+      title={QUICK_SETTINGS_COPY.trigger}
+      onclick={() => (open = !open)}
+    >
+      <SlidersHorizontal aria-hidden="true" size={16} />
+    </Button>`;
+const QUICK_SETTINGS_TRIGGER_AFTER = `    <Tooltip text={QUICK_SETTINGS_COPY.triggerHelp}>
+      <Button
+        variant="ghost"
+        iconOnly
+        quiet
+        class="weft-shell-topbar-control"
+        aria-label={QUICK_SETTINGS_COPY.trigger}
+        onclick={() => (open = !open)}
+      >
+        <SlidersHorizontal aria-hidden="true" size={16} />
+      </Button>
+    </Tooltip>`;
+
+function isQuickSettingsTooltipOnly(
+  before: string | undefined,
+  after: string | undefined,
+): boolean {
+  if (before === undefined || after === undefined) return false;
+  const withTooltipImport = before.replace(
+    '    ThemeSwitch,\n',
+    '    ThemeSwitch,\n    Tooltip,\n',
+  );
+  return (
+    withTooltipImport.replace(QUICK_SETTINGS_TRIGGER_BEFORE, QUICK_SETTINGS_TRIGGER_AFTER) === after
+  );
+}
+
+export interface ScopedShellOverlayWitness {
+  paths: string[];
+  specification: string;
+}
+
+/**
+ * The shell normally needs every registered comparison. This is the one independently reviewed
+ * exception: shell-chrome mounts both Quick settings states and its fine-pointer tooltip. Keep the
+ * source boundary deliberately small so a navigation, layout, or unknown shell edit falls back to
+ * the broad plan.
+ */
+export function scopedShellOverlayWitnesses(
+  changed: readonly string[],
+  context: EvidenceContext,
+): ScopedShellOverlayWitness[] {
+  const runtime = changed.filter(
+    (path) => path.startsWith('applications/interborough/src/') && !TEST_FILE.test(path),
+  );
+  if (
+    runtime.length === 0 ||
+    runtime.some((path) => path !== QUICK_SETTINGS && path !== SETTINGS_COPY)
+  )
+    return [];
+  if (
+    runtime.includes(QUICK_SETTINGS) &&
+    !isQuickSettingsTooltipOnly(
+      context.readPrevious?.(QUICK_SETTINGS),
+      context.read(QUICK_SETTINGS),
+    )
+  )
+    return [];
+  if (runtime.includes(SETTINGS_COPY)) {
+    const members = changedCopyMembers(
+      context.readPrevious?.(SETTINGS_COPY),
+      context.read(SETTINGS_COPY),
+    );
+    if (
+      members === undefined ||
+      members.some(
+        ({ binding, members: changedMembers }) =>
+          binding !== 'QUICK_SETTINGS_COPY' ||
+          changedMembers.some((member) => member.length !== 1 || member[0] !== 'triggerHelp'),
+      )
+    )
+      return [];
+  }
+  if (!visualCaptureSpecs(context).includes(QUICK_SETTINGS_WITNESS)) return [];
+  return [
+    {
+      paths: runtime.toSorted(),
+      specification: QUICK_SETTINGS_WITNESS.slice('applications/interborough/'.length),
+    },
+  ];
+}
+
 /** Playwright specifications outside the registry that capture or visit a route: behavioral only. */
 function unregisteredRenderers(context: EvidenceContext, registered: readonly string[]): string[] {
   return [...context.paths]
@@ -1122,6 +1218,8 @@ export function computeVisualEvidencePlan(
   const captureSpecs = visualCaptureSpecs(context);
   const specification = (path: string) => path.slice('applications/interborough/'.length);
   const selected = new Map<string, VisualComparison['reason']>();
+  const scopedOverlays = scopedShellOverlayWitnesses(changed, context);
+  const scopedPaths = new Set(scopedOverlays.flatMap(({ paths }) => paths));
   const reviewPaths = new Set(
     changed.filter((path) => path.startsWith('components/') && isInterfacePath(path)),
   );
@@ -1141,6 +1239,7 @@ export function computeVisualEvidencePlan(
     : undefined;
   const copyDirectories = new Map<string, string[]>();
   const sharedShell = changed.some((path) => {
+    if (scopedPaths.has(path)) return false;
     if (path === 'applications/interborough/src/styles/app.css') return true;
     if (!path.startsWith('applications/interborough/src/application/') || TEST_FILE.test(path))
       return false;
@@ -1181,6 +1280,11 @@ export function computeVisualEvidencePlan(
       review_paths: [...reviewPaths].toSorted(),
       missing_captures: [],
     };
+  }
+
+  for (const overlay of scopedOverlays) {
+    selected.set(overlay.specification, 'scoped-shell-overlay');
+    for (const path of overlay.paths) reviewPaths.add(path);
   }
 
   const changedCaptures = changed.filter((path) => captureSpecs.includes(path));
