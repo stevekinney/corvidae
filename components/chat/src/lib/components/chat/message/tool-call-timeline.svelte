@@ -115,8 +115,9 @@
   const MAXIMUM_TIMER_DELAY = 2_147_483_647;
 
   const navigationMessageId = $derived(messageId ?? pairs[0]?.call.id ?? 'tool-call-timeline');
-  const headingId = $derived(`message-${navigationMessageId}-tool-call-summary`);
-  const listId = $derived(`${navigationMessageId}-tool-calls`);
+  const instanceId = $props.id();
+  const headingId = `${instanceId}-tool-call-summary`;
+  const listId = `${instanceId}-tool-calls`;
 
   /**
    * The time the rows are read at (COR-2280). An approval nobody settled reads as expired from its
@@ -200,7 +201,7 @@
         (!pair.result || (status === 'approved' && facts?.status === 'approved'));
       return {
         key: `${index}:${pair.call.id}`,
-        detailsId: `${navigationMessageId}-${index}-${pair.call.id}-details`,
+        detailsId: `${instanceId}-${index}-${pair.call.id}-details`,
         pair,
         presentation,
         prose: presentation ? formatToolCallProse(presentation) : undefined,
@@ -621,7 +622,8 @@
 {/snippet}
 
 <section
-  id={`message-${navigationMessageId}`}
+  id={`${instanceId}-tool-call-timeline`}
+  data-message-id={navigationMessageId}
   class="chat-tool-call-timeline chat-navigation-row"
   data-cinder-tool-call-count={pairs.length}
   data-restrained={restrained ? 'true' : undefined}

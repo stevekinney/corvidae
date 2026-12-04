@@ -32,15 +32,6 @@ const components = readdirSync(EXAMPLES_ROOT, { withFileTypes: true })
   .map((entry) => entry.name)
   .toSorted();
 
-/**
- * Duplicates a component builds itself, which no example can prevent. Compared exactly, so an entry
- * has to be removed once its component is fixed.
- */
-const COMPONENT_DUPLICATES = new Map([
-  // ChatConversationHeader derives this id from the conversation's id and takes none of its own.
-  ['chat-conversation-header', ['launch-support-export-actions']],
-]);
-
 type ScenarioWindow = Window & { __CINDER_SCENARIOS__?: Record<string, unknown> };
 
 const cleanups: (() => void)[] = [];
@@ -105,7 +96,7 @@ describe('featured example mounted twice', () => {
       for (const element of containers) {
         expect(element.hasAttribute('data-example-preview-ready')).toBe(true);
       }
-      expect(duplicateIds()).toEqual(COMPONENT_DUPLICATES.get(component) ?? []);
+      expect(duplicateIds()).toEqual([]);
     });
   }
 });

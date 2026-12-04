@@ -482,7 +482,9 @@ describe('ChatMessage — tool-call rendering', () => {
     expect(rows.map((row) => row.getAttribute('aria-expanded'))).toEqual(['false', 'true']);
     const controls = rows.map((row) => row.getAttribute('aria-controls'));
     expect(new Set(controls).size).toBe(rows.length);
-    expect(controls.every((id) => id?.includes('grouped-tools'))).toBe(true);
+    expect(controls).toEqual(
+      Array.from(container.querySelectorAll('.chat-tool-call-details'), (details) => details.id),
+    );
     const heading = container.querySelector('h3');
     expect(container.querySelector('section')?.getAttribute('aria-labelledby')).toBe(heading?.id);
     expect(heading?.textContent).toContain('2 steps');
@@ -576,21 +578,15 @@ describe('ChatMessage — tool-call rendering', () => {
       props: { pairs: [pair], messageId: 'timeline-one', describeToolCall },
     });
     const second = render(ToolCallTimeline, {
-      props: { pairs: [pair], messageId: 'timeline-two', describeToolCall },
+      props: { pairs: [pair], messageId: 'timeline-one', describeToolCall },
     });
     await openCall(first.container);
     await openCall(second.container);
     const firstControls = callRows(first.container)[0]!.getAttribute('aria-controls');
     const secondControls = callRows(second.container)[0]!.getAttribute('aria-controls');
-    expect(firstControls).toBe('timeline-one-0-reused-details');
-    expect(secondControls).toBe('timeline-two-0-reused-details');
+    expect(firstControls).toBe(first.container.querySelector('.chat-tool-call-details')!.id);
+    expect(secondControls).toBe(second.container.querySelector('.chat-tool-call-details')!.id);
     expect(firstControls).not.toBe(secondControls);
-    expect(
-      firstControls ? first.container.ownerDocument.getElementById(firstControls) : null,
-    ).not.toBeNull();
-    expect(
-      secondControls ? second.container.ownerDocument.getElementById(secondControls) : null,
-    ).not.toBeNull();
   });
 
   test('an action-required result with null content shows its Input and no Output (C#6)', async () => {
@@ -631,7 +627,7 @@ describe('ChatMessage — tool-call rendering', () => {
     expect(groupToggle(container).getAttribute('aria-expanded')).toBe('false');
   });
 
-  test('tool-call timeline IDs include the ChatMessage occurrence prefix', () => {
+  test('tool-call timelines and their headings have distinct IDs across message occurrences', () => {
     const message = toolCallMessage();
     const toolCallPairs: ToolCallPair[] = [
       {
@@ -674,12 +670,10 @@ describe('ChatMessage — tool-call rendering', () => {
     const timelineIds = timelines.map((timeline) => timeline.id);
     const headingIds = timelines.map((timeline) => timeline.getAttribute('aria-labelledby') ?? '');
 
-    expect(timelineIds).toEqual([
-      'message-sub-session-a-tc-1-message-tool-call-call-1',
-      'message-sub-session-b-tc-1-message-tool-call-call-1',
-      'message-message-foo-message-tool-call-call-1',
-      'message-foo-message-tool-call-call-1',
-    ]);
+    expect(timelines).toHaveLength(4);
+    expect(timelineIds.every(Boolean)).toBe(true);
+    expect(headingIds.every(Boolean)).toBe(true);
+    expect(headingIds).toEqual(timelines.map((timeline) => timeline.querySelector('h3')!.id));
     expect(new Set(timelineIds).size).toBe(timelineIds.length);
     expect(new Set(headingIds).size).toBe(headingIds.length);
   });
