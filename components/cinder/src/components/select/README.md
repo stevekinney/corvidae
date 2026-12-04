@@ -51,6 +51,30 @@ Inside a bordered container (a composer, an inline toolbar) use `variant="ghost"
 
 `presentation="listbox"` draws a button that opens a listbox. Options can carry a `description`, a `note` and a `group`; `groups` names the headings, divides them and can add a non-selectable `message`; `leading` draws a mark before each option; `footer` renders outside the listbox with its own keyboard stop; `placeholder` shows while no option is selected; `readonly` keeps the value focusable but not changeable. See `select.a11y.md` for the keyboard model. An option's `suffix` adds muted words on the label's own line ("Nightly archiver, no description"), and `triggerSuffix` adds muted words after the value in the trigger only ("Claude Sonnet 5.5, Anthropic"). An option marked `code` is an identifier, such as a secret's key: its label is drawn in monospace, in the list and in the trigger once chosen, and, when it does not fit, cut in its middle (`Text truncate="middle"`) with the whole label in a tooltip. Its accessible name is the whole label followed by its note, so the cut never splits it; the field's label, help and placeholder keep the field's own face. `onValueChangeRequest` can refuse or replace a pick before it is written, and the control shows what it returned, never the refused pick.
 
+## Width
+
+A `default` select stretches to fill its container. Set `width="auto"` to size it to its content instead, no wider than the container, keeping the bordered look and the height `size` names, so a bordered select can sit in a toolbar without a width of its own. The `ghost` and `inline` variants already size to their content and draw the same with either value. The root carries `data-cinder-width` with either value. With `presentation="listbox"` the list is no longer held to the trigger's width, as for `ghost` and `inline`: it is as wide as its content, and never narrower than 16rem.
+
+```svelte
+<script lang="ts">
+  import { Select } from '@lostgradient/cinder';
+
+  let sort = $state('newest');
+</script>
+
+<Select
+  id="sort"
+  label="Sort"
+  labelVisible={false}
+  width="auto"
+  options={[
+    { value: 'newest', label: 'Newest' },
+    { value: 'oldest', label: 'Oldest' },
+  ]}
+  bind:value={sort}
+/>
+```
+
 ## Appearance and the inline variant
 
 The native select never shows the browser's caret: it uses `appearance: none` and Cinder's masked chevron (18px, 12px from the end, with 40px of end padding), in every appearance. `appearance="filled"` draws an inset fill inside the 1px `--cinder-control-border` edge with a 12px radius, and under `data-density="comfortable"` a select with no `appearance` is filled and 48px tall; `appearance="outlined"` opts out. The ghost variant has no fill and ignores `appearance`; the inline variant is outlined unless `appearance="filled"`.
@@ -109,6 +133,7 @@ Inside an open modal dialog, including a bottom sheet, the drawn listbox stays a
 | `tone` | `"default"` \| `"accent"` | no | `"default"` | Colour of the value. `accent` draws it in the accent colour and weight, for the one select that names what the container it sits in is about to do (the agent a new chat is with), beside `default` controls that only set options. |
 | `valuePrefix` | `string` | no | — | Listbox only: muted text drawn before the value in the trigger ("Model" before "Claude Sonnet 5.5"). It is decorative and hidden from assistive technology; the name comes from `label`. |
 | `variant` | `"default"` \| `"ghost"` \| `"inline"` | no | `"default"` | Visual style. `ghost` has no border or fill at rest, a neutral tint on hover and while open, the focus ring wrapping the whole control, and keeps its chevron: use it for a select inside a bordered container (a composer, an inline toolbar) so the row of controls reads as one surface. `inline` sits inside a sentence ("Archive messages from [sender]"): it takes the surrounding text size and weight, the `sm` height and an auto width, whatever `size` says. `default` is the bordered select for forms and filter bars. |
+| `width` | `"fill"` \| `"auto"` | no | `"fill"` | How wide the `default` variant is. `fill` stretches to the container, as every select does unless told otherwise. `auto` sizes to the content (`inline-size: fit-content`, no wider than the container) and keeps the `size` height and the bordered look, so a bordered select can sit in a toolbar without a width of its own. The `ghost` and `inline` variants already size to their content and draw the same with either value. |
 | `footer` | `(opaque)` | no | — | Listbox only: content drawn below the options, outside the `role="listbox"` element, so the arrow keys never reach it. A link or button in it is a keyboard stop of its own, after the last option, reached with Tab from the trigger. Not expressible in JSON Schema; see the component types for the signature. |
 | `groups` | `(opaque)` | no | — | Listbox only: headings, dividers and messages for the option groups. Not expressible in JSON Schema; see the component types for the signature. |
 | `leading` | `(opaque)` | no | — | Listbox only: a mark drawn before each option's label and before the selected value in the trigger, such as an avatar. Decorative. Not expressible in JSON Schema; see the component types for the signature. |

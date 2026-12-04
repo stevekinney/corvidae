@@ -779,3 +779,27 @@ describe('Select read-only presentation', () => {
     );
   });
 });
+
+describe('Select — width', () => {
+  function widthOf(props: Record<string, unknown>): string | null | undefined {
+    const { container, unmount } = render(Select, {
+      props: { id: 'width-select', label: 'Agent', options: defaultOptions, ...props },
+    });
+    const width = container
+      .querySelector('.cinder-select-field')
+      ?.getAttribute('data-cinder-width');
+    unmount();
+    return width;
+  }
+
+  test('marks the field root with how wide it is, fill by default', () => {
+    expect(widthOf({})).toBe('fill');
+    expect(widthOf({ width: 'fill' })).toBe('fill');
+    expect(widthOf({ width: 'auto' })).toBe('auto');
+  });
+
+  test('marks the root the same way in the listbox presentation', () => {
+    expect(widthOf({ presentation: 'listbox' })).toBe('fill');
+    expect(widthOf({ presentation: 'listbox', width: 'auto' })).toBe('auto');
+  });
+});
