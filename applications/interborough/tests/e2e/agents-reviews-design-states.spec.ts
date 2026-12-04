@@ -843,10 +843,9 @@ for (const width of REVIEW_STATUS_WIDTHS) {
             .getByRole('group', { name: 'Composer unavailable' })
             .getByText(/is disabled, so this chat is read-only/),
         ).toBeVisible();
-        await expect(page.locator('[data-message-role="user"] time').first()).toHaveAttribute(
-          'datetime',
-          DESIGN_FIXTURE_CREATED_AT,
-        );
+        await expect(
+          page.locator('.chat-message-wrapper[data-role="user"] time').first(),
+        ).toHaveAttribute('datetime', DESIGN_FIXTURE_CREATED_AT);
         await captureForDesignReview(page, {
           route: '/chats/:chat',
           state: 'its agent disabled, read-only composer',
