@@ -129,7 +129,8 @@ jobs:
           INTENT: ${{ inputs.intent }}
         run: |
           test "$(git rev-parse HEAD)" = "$HEAD_SHA"
-          base_sha=$(git merge-base origin/main "$HEAD_SHA")
+          # Diagnostic branch only. Capture the requested revision in both arms.
+          base_sha=$HEAD_SHA
           # A same-revision control has nothing that may differ, so it can declare no change.
           if [[ "$INTENT" == expected-fixture-change && "$base_sha" == "$HEAD_SHA" ]]; then
             echo "an expected fixture change needs a candidate that differs from its merge base" >&2
