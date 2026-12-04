@@ -19,6 +19,7 @@ export type APIKeysOperationTypes = {
         readonly expiresAt?: number;
         readonly id: string;
         readonly label: string;
+        readonly lastUsedAt?: number;
         readonly retiresAt?: number;
         readonly revokedAt?: number;
         readonly scopes: ReadonlyArray<string>;

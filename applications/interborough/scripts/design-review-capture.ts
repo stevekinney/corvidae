@@ -654,9 +654,9 @@ export const hostEnvironment: CaptureEnvironment = {
 
 /** A case a run still owes: it holds nothing yet. */
 const unstarted = (record: CaseRecord): CaseRecord => ({
-  case: record.case,
   file: record.file,
   id: record.id,
+  title: record.title,
   outcome: 'unstarted',
   screens: [],
   artifacts: [],
@@ -836,12 +836,12 @@ export async function captureDesignReview(
     });
     const accounted = await recordScheme(options.out, scheme);
     infrastructure.push(...accounted.infrastructure);
-    const ran = new Set(accounted.records.map((record) => record.case));
+    const ran = new Set(accounted.records.map((record) => record.id));
     cases[scheme] = [
       ...reused,
       ...accounted.records,
       // A host that never started lists nothing, so what was outstanding still is.
-      ...(outstanding ?? []).filter((record) => !ran.has(record.case)).map(unstarted),
+      ...(outstanding ?? []).filter((record) => !ran.has(record.id)).map(unstarted),
     ];
     // A resumed run is held only to the specifications it had cases left to run, and a stopped one
     // to none: its report ends where the host did.

@@ -5,18 +5,16 @@
  * — no component mount required. We assert against Button's REAL manifest
  * (analyzed live) to prove the panel shapes a real component with required
  * props and varied control kinds, plus synthetic manifests to cover the
- * bindable column and the fetch/validation paths deterministically.
+ * bindable column and the validation paths deterministically.
  */
 import { describe, expect, it } from 'bun:test';
 import { join } from 'node:path';
 
-import { throwingRejectionOf } from '@lostgradient/testing';
 import { analyzeComponent } from './analyze.ts';
 import { CINDER_COMPONENT_SOURCE } from './component-sources.ts';
 import {
   describeControlType,
   describeDefaultValue,
-  fetchComponentManifest,
   isComponentManifest,
   renderPropDescription,
   splitUnionType,
@@ -35,18 +33,6 @@ function buttonManifest(): Promise<ComponentManifest> {
 function manifestFor(kebabName: string): Promise<ComponentManifest> {
   return analyzeComponent(join(COMPONENTS_ROOT, kebabName, `${kebabName}.svelte`));
 }
-
-// Module-scope fetch fixtures for the unhappy-path fetch tests. They capture
-// nothing from their call sites, so they live at module scope rather than being
-// re-created inside each `it` block.
-const notFoundFetch = async (): Promise<Response> =>
-  new Response('not found', { status: 404, statusText: 'Not Found' });
-
-const malformedBodyFetch = async (): Promise<Response> =>
-  new Response(JSON.stringify({ not: 'a manifest' }), {
-    status: 200,
-    headers: { 'Content-Type': 'application/json' },
-  });
 
 describe('describeControlType', () => {
   it('renders a select control as a quoted union', () => {
@@ -383,49 +369,5 @@ describe('isComponentManifest', () => {
         props: [{ name: 'open', control: { kind: 'boolean' }, bindable: true, optional: true }],
       }),
     ).toBe(true);
-  });
-});
-
-describe('fetchComponentManifest', () => {
-  const minimalManifest: ComponentManifest = {
-    name: 'Accordion',
-    kebabName: 'accordion',
-    file: 'accordion.svelte',
-    importPath: '@lostgradient/cinder',
-    props: [
-      {
-        name: 'expandedIds',
-        control: { kind: 'unknown', rawType: 'string[]' },
-        bindable: true,
-        optional: true,
-      },
-    ],
-  };
-
-  it('requests the encoded component name and returns the validated manifest', async () => {
-    let requestedUrl = '';
-    const fakeFetch = async (url: string) => {
-      requestedUrl = url;
-      return new Response(JSON.stringify(minimalManifest), {
-        status: 200,
-        headers: { 'Content-Type': 'application/json' },
-      });
-    };
-
-    const manifest = await fetchComponentManifest('accordion', fakeFetch);
-    expect(requestedUrl).toBe('/api/manifest/accordion');
-    expect(manifest.kebabName).toBe('accordion');
-    // The bindable prop survives the round-trip and normalizes correctly.
-    expect(toPropReferenceRows(manifest)[0]?.bindable).toBe(true);
-  });
-
-  it('throws on a non-OK response', async () => {
-    expect(await throwingRejectionOf(fetchComponentManifest('nope', notFoundFetch))).toThrow(/404/);
-  });
-
-  it('throws on a malformed body', async () => {
-    expect(await throwingRejectionOf(fetchComponentManifest('button', malformedBodyFetch))).toThrow(
-      /valid ComponentManifest/,
-    );
   });
 });

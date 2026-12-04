@@ -42,6 +42,25 @@ async function writeProject(root: string, declared: readonly Declared[]): Promis
   return project;
 }
 
+/** Two projects whose cases render the same joined title but have distinct Playwright ids. */
+async function writeCollidingProject(root: string): Promise<string> {
+  const library = Bun.resolveSync('@playwright/test', import.meta.dir);
+  const project = join(root, 'colliding-project');
+  for (const [directory, declaration] of [
+    ['first', "test.describe('a', () => { test('b', () => {}); });"],
+    ['second', "test('a › b', () => {});"],
+  ] as const)
+    await Bun.write(
+      join(project, directory, 'tests', FILE),
+      `import { test } from ${JSON.stringify(library)};\n${declaration}\n`,
+    );
+  await Bun.write(
+    join(project, 'playwright.config.mjs'),
+    "export default { projects: [{ name: 'first', testDir: './first/tests' }, { name: 'second', testDir: './second/tests' }] };\n",
+  );
+  return project;
+}
+
 /**
  * The identities of the cases real Playwright selects for `command`, journaled by the real case
  * reporter where the capture reads them.
@@ -50,7 +69,7 @@ async function selectedByPlaywright(
   project: string,
   command: readonly string[],
   variables: Record<string, string>,
-): Promise<string[]> {
+): Promise<Array<{ id: string; title: string }>> {
   const library = dirname(Bun.resolveSync('@playwright/test', import.meta.dir));
   const listing = await runWithHangGuard(
     [
@@ -61,7 +80,6 @@ async function selectedByPlaywright(
       '--list',
       '--config',
       'playwright.config.mjs',
-      '--project=chromium',
       `--reporter=${join(import.meta.dir, 'design-review-case-reporter.ts')}`,
       // What follows the gated suite's own arguments: the specifications and the selection.
       ...command.slice(command.indexOf('--playwright-child') + 1),
@@ -76,8 +94,10 @@ async function selectedByPlaywright(
     ),
     'utf8',
   );
-  const begin = JSON.parse(journal.split('\n')[0]!) as { cases: { case: string }[] };
-  return begin.cases.map((entry) => entry.case);
+  const begin = JSON.parse(journal.split('\n')[0]!) as {
+    cases: Array<{ id: string; title: string }>;
+  };
+  return begin.cases;
 }
 
 interface Host {
@@ -115,6 +135,7 @@ function playwright(
   host: Host,
   ran: string[],
   stopHostBefore?: string,
+  stopHostAfter?: number,
 ): CaptureEnvironment {
   return {
     standardOutput: () => {},
@@ -125,10 +146,10 @@ function playwright(
       const out = variables['INTERBOROUGH_DESIGN_REVIEW_CAPTURE']!;
       const scheme = variables['INTERBOROUGH_DESIGN_REVIEW_COLOR_SCHEME']!;
       const selected = await selectedByPlaywright(project, command, variables);
-      const reported = selected.map((identity) => ({
-        id: identity,
-        title: identity.slice(`${FILE} › `.length),
-        titlePath: () => ['', 'chromium', identity],
+      const reported = selected.map(({ id, title }) => ({
+        id,
+        title,
+        titlePath: () => ['', 'chromium', FILE, title],
         location: { file: join('/tests', FILE) },
       }));
       let stopped = false;
@@ -144,13 +165,13 @@ function playwright(
         await writeFile(path, `${earlier}${JSON.stringify(line)}\n`);
       };
       let failed = false;
-      for (const entry of reported) {
+      for (const [index, entry] of reported.entries()) {
         if (stopped) break;
-        if (entry.title === stopHostBefore) await host.stop();
+        if (entry.title === stopHostBefore || index === stopHostAfter) await host.stop();
         ran.push(entry.title);
         try {
           const page = await fetch(`http://localhost:${host.port}/`);
-          const slug = `${entry.title.replaceAll(/[^A-Za-z0-9]/gu, '-')}-${scheme}`;
+          const slug = `${entry.id.replaceAll(/[^A-Za-z0-9]/gu, '-')}-${scheme}`;
           const viewport = `screens/${slug}.png`;
           await Bun.write(join(out, viewport), `${await page.text()} ${slug}`);
           await append('manifest.jsonl', {
@@ -162,7 +183,7 @@ function playwright(
             viewport,
           });
           await append('case-captures.jsonl', {
-            case: `${FILE} › ${entry.title}`,
+            id: entry.id,
             scheme,
             viewport,
           });
@@ -185,7 +206,7 @@ function playwright(
 
 const read = async <T>(path: string): Promise<T> => JSON.parse(await readFile(path, 'utf8')) as T;
 const outcomes = (cases: CaptureCases, scheme: string) =>
-  cases.schemes[scheme]?.map((record) => [record.case.slice(`${FILE} › `.length), record.outcome]);
+  cases.schemes[scheme]?.map((record) => [record.title, record.outcome]);
 const arguments_ = (scheme: string, out: string, ...more: string[]) => [
   '--out',
   out,
@@ -251,7 +272,7 @@ const interruptedAndResumed = await outcomeOf(() =>
       ['agents loading', 'unstarted'],
     ]);
     expect(interrupted.infrastructure).toMatchObject([
-      { scheme: 'light', kind: 'host', case: `${FILE} › agents failed` },
+      { scheme: 'light', kind: 'host', title: 'agents failed' },
     ]);
     const receipt = await read(join(attempt, 'summary.json'));
     expect(receipt).toMatchObject({
@@ -264,8 +285,9 @@ const interruptedAndResumed = await outcomeOf(() =>
 
     // A copy whose first frame was lost: that case is incomplete and runs again.
     const damaged = join(root, 'damaged');
+    const readyFrame = interrupted.schemes['light']![0]!.artifacts[0]!.path;
     await cp(attempt, damaged, { recursive: true });
-    await rm(join(damaged, 'screens/agents-ready-light.png'));
+    await rm(join(damaged, readyFrame));
 
     const second = await start();
     const ranSecond: string[] = [];
@@ -283,8 +305,8 @@ const interruptedAndResumed = await outcomeOf(() =>
       resumedFrom: attempt,
       cases: { passed: 4, reused: 2, unstarted: 0 },
     });
-    expect(await readFile(join(resumed, 'screens/agents-ready-light.png'), 'utf8')).toBe(
-      await readFile(join(attempt, 'screens/agents-ready-light.png'), 'utf8'),
+    expect(await readFile(join(resumed, readyFrame), 'utf8')).toBe(
+      await readFile(join(attempt, readyFrame), 'utf8'),
     );
     // The first attempt's receipt is as it was.
     expect(await read(join(attempt, 'summary.json'))).toEqual(receipt);
@@ -414,6 +436,91 @@ const awkwardTitles = await outcomeOf(() =>
   }),
 );
 
+const collidingTitles = await outcomeOf(() =>
+  withHosts(async (root, start) => {
+    const light = (out: string, ...more: string[]) => arguments_('light', out, ...more);
+    const attempt = join(root, 'colliding-1');
+    const project = await writeCollidingProject(root);
+    const ranFirst: string[] = [];
+    expect(
+      await captureDesignReview(
+        light(attempt),
+        playwright(project, await start(), ranFirst, undefined, 1),
+      ),
+    ).toBe(1);
+    const interrupted = await read<CaptureCases>(join(attempt, 'cases.json'));
+    const [finished, interruptedCase] = interrupted.schemes['light']!;
+    expect(finished?.title).toBe('a › b');
+    expect(interruptedCase?.title).toBe('a › b');
+    expect(finished?.id).not.toBe(interruptedCase?.id);
+    expect(outcomes(interrupted, 'light')).toEqual([
+      ['a › b', 'passed'],
+      ['a › b', 'infrastructure'],
+    ]);
+
+    const resumed = join(root, 'colliding-2');
+    const ranSecond: string[] = [];
+    expect(
+      await captureDesignReview(
+        light(resumed, '--resume', attempt),
+        playwright(project, await start(), ranSecond),
+      ),
+    ).toBe(0);
+    expect(ranSecond).toEqual(['a › b']);
+    expect(await read(join(resumed, 'outstanding-light.json'))).toEqual({
+      status: 'failed',
+      failedTests: [interruptedCase?.id],
+    });
+    expect(await read<CaptureCases>(join(resumed, 'cases.json'))).toMatchObject({
+      schemes: {
+        light: [
+          { id: finished?.id, title: 'a › b', outcome: 'passed' },
+          { id: interruptedCase?.id, title: 'a › b', outcome: 'passed' },
+        ],
+      },
+    });
+
+    for (const [name, corrupt] of [
+      ['missing', (record: Record<string, unknown>) => delete record['id']],
+      [
+        'empty',
+        (record: Record<string, unknown>) => {
+          record['id'] = '';
+        },
+      ],
+      [
+        'duplicate',
+        (record: Record<string, unknown>) => {
+          record['id'] = finished?.id ?? '';
+        },
+      ],
+    ] as const) {
+      const malformed = join(root, `colliding-${name}`);
+      await cp(attempt, malformed, { recursive: true });
+      const previous = await read<{ schemes: Record<string, Array<Record<string, unknown>>> }>(
+        join(malformed, 'cases.json'),
+      );
+      corrupt(previous.schemes['light']![1]!);
+      await writeFile(join(malformed, 'cases.json'), JSON.stringify(previous));
+      let launched = false;
+      const environment = {
+        ...playwright(project, await start(), []),
+        async run() {
+          launched = true;
+          return 0;
+        },
+      } satisfies CaptureEnvironment;
+      expect(
+        await captureDesignReview(
+          light(join(root, `${name}-out`), '--resume', malformed),
+          environment,
+        ),
+      ).toBe(2);
+      expect(launched).toBe(false);
+    }
+  }),
+);
+
 test('stops at the lost host, then reuses what finished and runs only the rest (COR-3015)', () => {
   rethrow(interruptedAndResumed);
 });
@@ -424,4 +531,8 @@ test('a host lost in the first scheme leaves the second unstarted by name, then 
 
 test('resumes exactly the outstanding cases whatever their titles contain (COR-3015)', () => {
   rethrow(awkwardTitles);
+});
+
+test('uses ids when joined titles collide and refuses invalid resume ids before launch', () => {
+  rethrow(collidingTitles);
 });

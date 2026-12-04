@@ -25,7 +25,7 @@
     "width": 375,
     "pointer": "touch",
     "rule": "control-height-mismatch",
-    "subject": "button.cinder-_input-frame[size=small] and button.cinder-button[size=medium]"
+    "subject": "button.cinder-button[size=medium] and button.cinder-_input-frame[size=small]"
   },
   {
     "route": "/",
@@ -1417,13 +1417,6 @@
     "route": "/schedules/new",
     "width": 375,
     "pointer": "fine",
-    "rule": "control-height-mismatch",
-    "subject": "input.cinder-input[size=md] and button.cinder-_row-item"
-  },
-  {
-    "route": "/schedules/new",
-    "width": 375,
-    "pointer": "touch",
     "rule": "control-height-mismatch",
     "subject": "input.cinder-input[size=md] and button.cinder-_row-item"
   },

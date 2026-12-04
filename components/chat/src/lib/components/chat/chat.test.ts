@@ -1360,7 +1360,7 @@ describe('Chat — interactions', () => {
     });
 
     const firstMessage = container.querySelector<HTMLElement>(
-      `#message-${firstUserId}`,
+      `.chat-navigation-row[data-message-id="${firstUserId}"]`,
     )?.parentElement;
     if (!firstMessage) throw new Error('Expected the first message row to render');
     await fireEvent.mouseEnter(firstMessage);
@@ -1714,7 +1714,9 @@ describe('Chat — imperative API forwarding', () => {
     });
     try {
       await tick();
-      const group = target.querySelector<HTMLElement>('#message-first-call')!;
+      const group = target.querySelector<HTMLElement>(
+        '.chat-navigation-row[data-message-id="first-call"]',
+      )!;
       const scrollIntoView = jest.fn();
       group.scrollIntoView = scrollIntoView;
       (instance as unknown as ChatImperative).scrollToMessage('second-call');

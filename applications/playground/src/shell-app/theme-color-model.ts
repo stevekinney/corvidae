@@ -19,7 +19,7 @@ export type DtcgColor = {
   hex?: string;
 };
 
-export type ChannelDefinition = {
+type ChannelDefinition = {
   key: string;
   label: string;
   min: number;

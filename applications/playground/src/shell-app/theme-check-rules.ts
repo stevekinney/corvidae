@@ -10,7 +10,7 @@
 
 import type { OutcomeSetId, Severity } from './theme-check-types.ts';
 
-export type RuleMethod = 'static' | 'rendered' | 'manual';
+type RuleMethod = 'static' | 'rendered' | 'manual';
 
 export type CheckRule = {
   id: string;
@@ -328,18 +328,3 @@ export function ruleById(id: string): CheckRule {
   if (rule === undefined) throw new Error(`Unknown check rule: ${id}`);
   return rule;
 }
-
-/** The WCAG criteria the static engine cannot prove and a rendered or manual check carries. */
-export const NON_STATIC_CRITERIA = [
-  '1.4.4',
-  '1.4.10',
-  '1.4.12',
-  '2.1.1',
-  '2.1.2',
-  '2.4.7',
-  '2.4.11',
-  '2.5.8',
-  '3.3.1',
-  '3.3.2',
-  '4.1.2',
-] as const;

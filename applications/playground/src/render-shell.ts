@@ -21,11 +21,11 @@ import { stripInlineSourcemaps } from './strip-inline-sourcemaps.ts';
 const LINE_SEPARATOR = String.fromCharCode(0x2028);
 const PARAGRAPH_SEPARATOR = String.fromCharCode(0x2029);
 
-export const SITE_NAME = 'Cinder';
-export const SOCIAL_IMAGE_PATH = '/social.png';
-export const SOCIAL_IMAGE_WIDTH = 1200;
-export const SOCIAL_IMAGE_HEIGHT = 630;
-export const SOCIAL_IMAGE_ALT = 'Cinder component library interface illustration';
+const SITE_NAME = 'Cinder';
+const SOCIAL_IMAGE_PATH = '/social.png';
+const SOCIAL_IMAGE_WIDTH = 1200;
+const SOCIAL_IMAGE_HEIGHT = 630;
+const SOCIAL_IMAGE_ALT = 'Cinder component library interface illustration';
 
 /**
  * Favicon: the brick (🧱) emoji rendered inline as an SVG data URI. Inlining
@@ -201,13 +201,13 @@ export function documentationPageMetadata(componentName: string | null): Documen
   };
 }
 
-export function normalizedBaseUrl(
+function normalizedBaseUrl(
   baseUrl = readEnvironmentConfiguration().playgroundBaseUrl ?? '',
 ): string {
   return baseUrl.replace(/\/+$/, '');
 }
 
-export function absoluteDocumentationUrl(baseUrl: string, path: string): string {
+function absoluteDocumentationUrl(baseUrl: string, path: string): string {
   return `${normalizedBaseUrl(baseUrl)}${path}`;
 }
 

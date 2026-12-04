@@ -2,7 +2,8 @@ import type { TokenUsage } from 'conversationalist';
 
 import type { ProviderName } from './types.ts';
 
-const RETRYABLE_STATUS_CODES = new Set([429, 500, 502, 503, 504]);
+// 529 is Anthropic's "overloaded" status.
+const RETRYABLE_STATUS_CODES = new Set([429, 500, 502, 503, 504, 529]);
 
 /**
  * Wraps SDK errors from any provider with consistent metadata.
@@ -12,12 +13,19 @@ export class ProviderError extends Error {
   override readonly cause: unknown;
   readonly statusCode?: number | undefined;
   readonly retryable: boolean;
+  /**
+   * The billed usage of the response this failure follows, when the adapter had seen it. The loop
+   * reads `usage` from any error that carries a well-formed one, so a failure after a billed
+   * response still counts its tokens.
+   */
+  readonly usage?: TokenUsage | undefined;
 
   constructor(options: {
     provider: ProviderName;
     cause: unknown;
     message?: string | undefined;
     statusCode?: number | undefined;
+    usage?: TokenUsage | undefined;
   }) {
     const statusCode = options.statusCode ?? extractStatusCode(options.cause);
     const message =
@@ -27,6 +35,7 @@ export class ProviderError extends Error {
     this.name = 'ProviderError';
     this.provider = options.provider;
     this.cause = options.cause;
+    if (options.usage !== undefined) this.usage = options.usage;
     if (statusCode !== undefined) {
       this.statusCode = statusCode;
     }
@@ -61,11 +70,14 @@ export class ToolCallParseError extends ProviderError {
     toolCallId: string | undefined;
     rawArguments: string;
     cause: unknown;
+    /** The billed usage of the response whose arguments could not be parsed. */
+    usage?: TokenUsage | undefined;
   }) {
     const idLabel = options.toolCallId ?? '(unknown id)';
     super({
       provider: options.provider,
       cause: options.cause,
+      usage: options.usage,
       message: `[provider:${options.provider}] unparseable tool-call arguments for "${options.toolName}" (${idLabel}): ${extractMessage(options.cause)}`,
     });
     this.name = 'ToolCallParseError';
@@ -98,10 +110,21 @@ export function isToolCallParseError(error: unknown): error is ToolCallParseErro
  * Why a provider response broke the adapter's mapping contract: a block, part or stream
  * delta type the mapping table does not list, a media part whose modality the selected
  * backend does not advertise as output, or a stream that ended before a block it opened had
- * stopped (`truncated-stream`: the half block is never finalized into a part).
+ * stopped (`truncated-stream`: the half block is never finalized into a part). The other reasons
+ * name a response the provider ended abnormally (see `assertProviderStop`): filtered, refused,
+ * paused, reported as an error, left with no terminal signal, or ended with a value the adapter
+ * does not recognize. `truncated-stream` is also what the output-token limit uses.
  */
 export type ProviderContractReason =
-  'unlisted-block' | 'unadvertised-modality' | 'truncated-stream';
+  | 'unlisted-block'
+  | 'unadvertised-modality'
+  | 'truncated-stream'
+  | 'content-filtered'
+  | 'refused'
+  | 'paused-turn'
+  | 'provider-reported-error'
+  | 'no-terminal-signal'
+  | 'unrecognized-stop';
 
 /**
  * Thrown when a provider returns output the adapter has no mapping for. Each built-in
@@ -118,7 +141,7 @@ export class ProviderContractError extends ProviderError {
   readonly blockType: string;
   /** The block's position in the provider's own sequence; an unlisted block never becomes a part. */
   readonly partIndex: number;
-  readonly usage: TokenUsage | undefined;
+  override readonly usage: TokenUsage | undefined;
 
   constructor(options: {
     provider: ProviderName;

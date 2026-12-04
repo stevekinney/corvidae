@@ -23,6 +23,7 @@
     ...rest
   }: ChatConversationHeaderProps = $props();
 
+  const instanceId = $props.id();
   const summary = $derived(deriveConversationSummary(conversation));
   const headingTag = $derived(
     `h${headingLevel}` satisfies `h${ChatConversationHeaderHeadingLevel}`,
@@ -63,7 +64,7 @@
   {#if exportActionsVisible || actions}
     <div class="cinder-chat-conversation-header__actions">
       {#if exportActionsVisible}
-        <ConversationExportActions id={`${conversation.id}-export-actions`} {conversation} />
+        <ConversationExportActions id={`${instanceId}-export-actions`} {conversation} />
       {/if}
       {#if actions}
         {@render actions(summary)}

@@ -174,3 +174,50 @@ export async function approve(userCode: string, member: { subject: string; tenan
 ```
 
 By default the MCP resource is `<base><basePath>/mcp`. Set `mcp.path` (for example `mcp: { serverInfo, authorization, path: '/mcp' }`) to serve it at a root-level path instead, such as `/mcp`, while the catalog stays mounted under its own `basePath`. The value is the full public path: it is not prefixed with the application base path, and it must have at least one segment, with no trailing slash, query, fragment, backslash, or `.` or `..` segment. Otherwise `mountCatalog` throws `TypeError('Invalid MCP resource path')`. The protected-resource metadata, the challenge and the audience a grant must carry follow it, so a grant for `/mcp` is accepted at `/mcp` and one for the old `<base><basePath>/mcp` is refused. In this mode MCP is served only at `path`, and the old `<base><basePath>/mcp` form answers 404. Velveteen refuses a path that overlaps another mount, the hosted issuer's `/oauth` routes or its reserved `/_remote` and `/_assets` paths when the application starts. The REST and JSON-RPC routes stay under `basePath`.
+
+### Keeping the grant store in a Durable Object
+
+An `OAuthStore` over a Durable Object's SQL binding exists only inside that object, so build and start the catalog there, and have the Velveteen application forward to it. Inside the object, construct the profile and call `mountCatalog` once, then pass each forwarded request to the started service:
+
+```ts
+import { mountCatalog } from '@lostgradient/backchannel-mcp/velveteen';
+
+/** `basePath` is `/api`, `mcp.path` is `/mcp`, and `hostedOAuth` stores into this object. */
+declare const options: Parameters<typeof mountCatalog>[0];
+
+export function startCatalog() {
+  const service = mountCatalog(options)['/api']!.start('');
+  return (request: Request) =>
+    service.fetch(request, { root: request.headers.get('x-arrived-root') === '1' });
+}
+```
+
+The application declares a mount group of its own that claims the same paths and forwards, keeping how each request arrived:
+
+```ts
+/** Sends a request to the owner's Durable Object. */
+declare function forwardToOwner(request: Request): Promise<Response>;
+
+export const mounts = {
+  '/api': {
+    rootPaths: () => [
+      '/mcp',
+      '/.well-known/oauth-protected-resource/mcp',
+      '/.well-known/oauth-authorization-server',
+      '/oauth/authorize',
+      '/oauth/token',
+      '/oauth/register',
+      '/oauth/revoke',
+    ],
+    machineFormPaths: () => ['/oauth/token', '/oauth/revoke'],
+    start: () => (request: Request, arrival?: { root: boolean }) => {
+      const forwarded = new Request(request);
+      // Always set it, so a client cannot choose how its request arrived.
+      forwarded.headers.set('x-arrived-root', arrival?.root ? '1' : '0');
+      return forwardToOwner(forwarded);
+    },
+  },
+};
+```
+
+Those lists are what the object's group returns from `rootPaths('')` and `machineFormPaths()` for an empty application base path, `mcp.path: '/mcp'` and an issuer at the origin root. With other settings, read the values from the group and copy them; device authorization adds `/oauth/device_authorization` to both.

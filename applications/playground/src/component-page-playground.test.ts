@@ -444,6 +444,41 @@ describe('buildPlaygroundModel', () => {
   });
 });
 
+// A bare mount of these draws nothing, which left the Playground stage a blank box.
+describe('components a bare mount cannot show', () => {
+  test.each(['inline-confirm', 'modal-region', 'selection-popover', 'table-of-contents'])(
+    '%s uses its authored example',
+    (kebabName) => {
+      const model = buildPlaygroundModel({ ...manifest([]), kebabName });
+      expect(model.requiresExamplePlayground).toBe(true);
+    },
+  );
+});
+
+describe('image seeds', () => {
+  test('image-compare is seeded with images that load, not placeholder words', () => {
+    const imageProp = (name: string) => ({
+      name,
+      control: {
+        kind: 'object' as const,
+        rawType: 'ImageCompareImage',
+        shape: { fields: [{ name: 'src', shape: { kind: 'string' as const } }], degenerate: false },
+      },
+      bindable: false,
+      optional: false,
+    });
+    const model = buildPlaygroundModel({
+      ...manifest([imageProp('before'), imageProp('after')]),
+      kebabName: 'image-compare',
+    });
+    expect(model.hasUnsatisfiedRequired).toBe(false);
+    for (const seed of model.seeds) {
+      expect((seed.value as { src: string }).src).toStartWith('data:image/svg+xml,');
+    }
+    expect(model.seeds.map((seed) => seed.name)).toEqual(['before', 'after']);
+  });
+});
+
 describe('structural seeds', () => {
   test('satisfies a required array-of-object prop instead of blocking on it', () => {
     // The motivating case: a required `items: Item[]` used to be `unknown`, which

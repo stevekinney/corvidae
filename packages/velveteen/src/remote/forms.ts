@@ -1,6 +1,6 @@
+import type { ActionData } from "../data/contract.ts";
 import { error } from "../data/errors.ts";
 import {
-  type ActionData,
   type ActionFailure,
   executeFormAction,
   isActionFailure,

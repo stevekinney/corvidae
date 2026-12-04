@@ -9,6 +9,7 @@ import {
 import ts from "typescript";
 import remapping from "@jridgewell/remapping";
 import { dirname } from "node:path";
+import { stableHotUpdate } from "./hot-update.ts";
 
 export type CompilationTarget = "client" | "server";
 
@@ -125,7 +126,33 @@ export type SvelteCompilerPluginOptions = {
     path: string;
     dev: boolean;
   }) => string;
+  /** Reuse earlier results for unchanged sources. Pass one map to every rebuild. */
+  cache?: CompileCache | undefined;
+  /**
+   * Compile modules that raise warnings instead of failing. For a bundle that also compiles
+   * modules a production build drops, beside another build that enforces warnings.
+   */
+  allowWarnings?: boolean;
 };
+
+/** Compiled results by source file and compiler settings, for repeated builds in one process. */
+export type CompileCache = Map<
+  string,
+  { source: string; asset: CompiledAsset }
+>;
+
+function cached(
+  cache: CompileCache | undefined,
+  key: string,
+  source: string,
+  compileSource: () => CompiledAsset,
+): CompiledAsset {
+  const previous = cache?.get(key);
+  if (previous?.source === source) return previous.asset;
+  const asset = compileSource();
+  cache?.set(key, { source, asset });
+  return asset;
+}
 
 /** Return whether a component owns a style block, using Svelte's parser. */
 export function hasAuthoredStyleBlock(source: string): boolean {
@@ -169,14 +196,21 @@ export function createSveltePlugin(options: SvelteCompilerPluginOptions = {}) {
         const development = options.development ?? false;
         const target = options.target ?? "client";
         const css = options.css ?? "external";
-        const result = compileComponent(source, {
-          filename,
-          target,
-          dev: development,
-          hmr: options.hmr ?? development,
-          css,
-        });
-        if (result.warnings.length)
+        const hmr = options.hmr ?? development;
+        const result = cached(
+          options.cache,
+          JSON.stringify([args.path, filename, target, development, hmr, css]),
+          source,
+          () =>
+            compileComponent(source, {
+              filename,
+              target,
+              dev: development,
+              hmr,
+              css,
+            }),
+        );
+        if (result.warnings.length && !options.allowWarnings)
           throw new Error(
             `Svelte compiler warnings in ${args.path}: ${JSON.stringify(result.warnings)}`,
           );
@@ -187,7 +221,9 @@ export function createSveltePlugin(options: SvelteCompilerPluginOptions = {}) {
                 path: args.path,
                 dev: development,
               })
-            : result.code;
+            : target === "client" && hmr
+              ? stableHotUpdate(result.code, source, args.path)
+              : result.code;
         const sourceMap = result.map
           ? `\n//${sourceMapMarker} sourceMappingURL=data:application/json;base64,${Buffer.from(result.map).toString("base64")}`
           : "";
@@ -205,12 +241,21 @@ export function createSveltePlugin(options: SvelteCompilerPluginOptions = {}) {
       });
       build.onLoad({ filter: /\.svelte\.[jt]s$/ }, async (args) => {
         const source = await Bun.file(args.path).text();
-        const result = compileRuneModule(source, {
-          filename: options.filename?.(args.path) ?? args.path,
-          target: options.target ?? "client",
-          dev: options.development ?? false,
-        });
-        if (result.warnings.length)
+        const filename = options.filename?.(args.path) ?? args.path;
+        const target = options.target ?? "client";
+        const development = options.development ?? false;
+        const result = cached(
+          options.cache,
+          JSON.stringify([args.path, filename, target, development]),
+          source,
+          () =>
+            compileRuneModule(source, {
+              filename,
+              target,
+              dev: development,
+            }),
+        );
+        if (result.warnings.length && !options.allowWarnings)
           throw new Error(
             `Svelte compiler warnings in ${args.path}: ${JSON.stringify(result.warnings)}`,
           );

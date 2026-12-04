@@ -12,6 +12,7 @@ import {
   createOpenRouterDefinition,
   createOpenRouterProvider,
   createOpenRouterProviderStream,
+  OpenRouterOutputLimitError,
   openRouterSeedRows,
 } from '../src/index.ts';
 import {
@@ -358,37 +359,44 @@ describe('reasoning effort', () => {
   });
 });
 
-describe('a response that stops at the length limit with no content', () => {
-  it('returns a response, not an error, whole', async () => {
+describe('a response that stops at the length limit with no content (COR-3028)', () => {
+  async function rejection(run: () => Promise<unknown>): Promise<unknown> {
+    return run().then(
+      () => undefined,
+      (caught: unknown) => caught,
+    );
+  }
+
+  it('is a non-retryable output-limit error carrying the billed usage, whole', async () => {
     const client = createMockOpenRouterClient([openRouterLengthResponse]);
 
-    const response = await createOpenRouterProvider({
-      model: reasoningRow.model,
-      client,
-      rows,
-      maximumTokens: 1,
-    })(context());
+    const error = await rejection(() =>
+      createOpenRouterProvider({ model: reasoningRow.model, client, rows, maximumTokens: 1 })(
+        context(),
+      ),
+    );
 
     expect(client._calls[0]!['max_tokens']).toBe(1);
-    expect(response.content).toBe('');
-    expect(response.parts).toEqual([]);
-    expect(response.toolCalls).toEqual([]);
-    expect(response.usage).toMatchObject({ completion: 1, reportedCost: 0.00001 });
+    expect(error).toBeInstanceOf(OpenRouterOutputLimitError);
+    expect(error).toMatchObject({
+      retryable: false,
+      usage: { completion: 1, reportedCost: 0.00001 },
+    });
   });
 
-  it('returns a response, not an error, streamed', async () => {
+  it('is a non-retryable output-limit error carrying the billed usage, streamed', async () => {
     const client = createMockOpenRouterStreamingClient([openRouterStreamLengthChunks]);
 
-    const response = await createOpenRouterProviderStream({
-      model: reasoningRow.model,
-      client,
-      rows,
-      maximumTokens: 1,
-    })(streamContext());
+    const error = await rejection(() =>
+      createOpenRouterProviderStream({ model: reasoningRow.model, client, rows, maximumTokens: 1 })(
+        streamContext(),
+      ),
+    );
 
-    expect(response.content).toBe('');
-    expect(response.parts).toEqual([]);
-    expect(response.usage).toMatchObject({ completion: 1, reportedCost: 0.00001 });
-    expect(response.metadata?.['providerExtensions']).toEqual({ reasoning: 'Let me think' });
+    expect(error).toBeInstanceOf(OpenRouterOutputLimitError);
+    expect(error).toMatchObject({
+      retryable: false,
+      usage: { completion: 1, reportedCost: 0.00001 },
+    });
   });
 });

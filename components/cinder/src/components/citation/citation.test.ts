@@ -46,6 +46,34 @@ describe('Citation', () => {
     expect(element?.textContent).not.toContain('[0]');
   });
 
+  test('a chip marker puts its label in a box that is cut inside the chip, with no brackets (M4)', () => {
+    const { container } = render(Citation, {
+      sources: numberedSources(2),
+      chip: true,
+      markerLabel: 'Sources (2)',
+      children: textSnippet('A very long source label that does not fit'),
+    });
+    const marker = container.querySelector('.cinder-citation__marker');
+    expect(marker?.getAttribute('data-cinder-chip')).toBe('');
+    const label = marker?.querySelector('.cinder-citation__chip-label');
+    expect(label?.textContent).toBe('A very long source label that does not fit');
+    expect(marker?.textContent).not.toContain('[');
+    const css = readFileSync(new URL('./citation.css', import.meta.url), 'utf8').replaceAll(
+      /\s+/g,
+      ' ',
+    );
+    expect(css).toMatch(
+      /\.cinder-citation__chip-label \{ min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; \}/,
+    );
+  });
+
+  test('without chip the marker is plain text, as before', () => {
+    const { container } = render(Citation, { sources: numberedSources(2) });
+    const marker = container.querySelector('.cinder-citation__marker');
+    expect(marker?.hasAttribute('data-cinder-chip')).toBe(false);
+    expect(marker?.textContent).toBe('[2]');
+  });
+
   test('merges a custom class alongside cinder-citation', () => {
     const { container } = render(Citation, {
       children: textSnippet('content'),

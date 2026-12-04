@@ -880,7 +880,8 @@
   });
 
   // Accessibility IDs
-  const messageId = $derived(idPrefix ? `${idPrefix}-message` : `message-${message.id}`);
+  const instanceId = $props.id();
+  const messageId = $derived(`${idPrefix || instanceId}-message`);
   const roleId = $derived(`${messageId}-role`);
   const retryNoteId = $derived(`${messageId}-retry-note`);
 
@@ -2295,6 +2296,20 @@
      * value gives a negative half-leading, which the browser rounds down a whole pixel, and the
      * time then rides above the glyphs centred beside it. */
     line-height: normal;
+  }
+
+  /* The line is stacked above what it is pulled up against (z-index 1) and its box is the full
+   * width of the column, so on a touch screen it answered every tap in the strip where it meets
+   * the reach of a control above it, such as the Details line under an approval receipt. Only its
+   * own contents (the time, the actions) take taps; the strip between them lets them through. */
+  @media (any-pointer: coarse) {
+    .chat-message-line {
+      pointer-events: none;
+    }
+
+    .chat-message-line > :global(*) {
+      pointer-events: auto;
+    }
   }
 
   /* The glyph is 10px beside the 12px time (owner decision, 2026-11-13): its drawn shape is then

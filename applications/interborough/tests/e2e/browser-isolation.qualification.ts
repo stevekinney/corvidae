@@ -9,6 +9,7 @@ test('a browser stays on its own seeded host until released', async ({ page, req
   await expect(page.locator('[data-goal="seeded-goal"]')).toBeVisible();
   const { revision, run: marker } = browserQualification();
   if (!revision) throw new Error('COR_2653_REVISION must name the expected build.');
+  // The commit is the sidebar's description (visually hidden), not visible text.
   await expect(page.locator('.weft-shell-sidebar__commit')).toContainText(revision);
   if (!marker || !/^[a-zA-Z0-9-]+$/.test(marker)) throw new Error('A run identity is required.');
   const workflow = `qualification-${marker.toLowerCase()}`;

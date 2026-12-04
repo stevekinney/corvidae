@@ -34,6 +34,12 @@ export interface ProtectedHttpOptions<T extends Principal> {
   ): Response | Promise<Response>;
 }
 
+// `https:`, or `http:` on a loopback host, whose traffic never leaves the machine. This entry
+// installs as one file with no imports, so it keeps its own copy of the OAuth entry's rule.
+const isHttpsOrLoopback = (url: URL) =>
+  url.protocol === 'https:' ||
+  (url.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname));
+
 export function createProtectedHttpHandler<T extends Principal>(
   options: ProtectedHttpOptions<T>,
 ): (request: Request) => Promise<Response> {
@@ -44,7 +50,7 @@ export function createProtectedHttpHandler<T extends Principal>(
   };
   const origin = new URL(options.origin);
   if (
-    origin.protocol !== 'https:' ||
+    !isHttpsOrLoopback(origin) ||
     origin.origin !== options.origin ||
     !options.resourcePath.startsWith('/') ||
     options.resourcePath.startsWith('//') ||
@@ -53,7 +59,7 @@ export function createProtectedHttpHandler<T extends Principal>(
     throw new TypeError('Invalid public resource configuration');
   const issuer = new URL(options.issuer);
   if (
-    issuer.protocol !== 'https:' ||
+    !isHttpsOrLoopback(issuer) ||
     issuer.hash ||
     issuer.search ||
     issuer.username ||

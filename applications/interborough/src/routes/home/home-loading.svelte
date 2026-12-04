@@ -67,11 +67,10 @@
                arrives (COR-2489: the placeholder was 4.75rem). -->
           <Skeleton height={START_CHAT_MESSAGE_HEIGHT} radius="var(--cinder-radius-md)" />
           <Stack direction="row" justify="between" align="center" gap="var(--cinder-space-3)">
-            <!-- The agent picker is a small Select, which takes the small control height, and Send a
-                 Button at its painted height. -->
+            <!-- The agent picker and Send blocks take the painted heights of their controls. -->
             <Skeleton
               width="8.25rem"
-              height="var(--cinder-control-height-sm)"
+              height="var(--_cinder-painted-height-sm)"
               radius="var(--cinder-radius-md)"
             />
             <Skeleton width="4.75rem" height="2rem" radius="var(--cinder-radius-md)" />

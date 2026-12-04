@@ -24,10 +24,20 @@ import { describe, expect, it } from 'bun:test';
 import { Conversation } from 'conversationalist';
 import { z } from 'zod';
 
+import { createAgent } from './create-agent.ts';
 import { readBackendDescriptors } from './providers/backend-descriptor-attachment.ts';
+import { isProviderContractError } from './providers/errors.ts';
 import type { BackendDescriptor } from './providers/model-catalog.ts';
 import type { ProviderDefinition } from './providers/provider-definition.ts';
-import type { GenerateContext, StreamingHandle } from './types.ts';
+import type { AbnormalProviderStop } from './providers/provider-stop.ts';
+import { withStreaming } from './streaming.ts';
+import type {
+  GenerateContext,
+  GenerateFunction,
+  StreamingGenerateFunction,
+  StreamingHandle,
+  TokenUsage,
+} from './types.ts';
 
 export { executeLoop } from './loop.ts';
 export { sealDanglingToolCalls } from './run-step-support.ts';
@@ -204,5 +214,216 @@ export function runProviderContract<Call extends object>(
 
       expect(fixtures.readToolNames(mock.calls[0]!)).toEqual(['available-tool']);
     });
+  });
+}
+
+/** The stops a provider response can end on that the run must refuse, bar the missing signal. */
+export type ProviderStoppedKind = Exclude<AbnormalProviderStop, 'no-terminal-signal'>;
+
+/**
+ * One scripted conversation for the stop suite. The agent calls the tool named {@link toolName}
+ * with `toolRound`'s arguments, and then the provider answers with the response under test:
+ * `stopped`, ended the way `stop` says, carrying a call to the same tool when `withToolCall`.
+ * An adapter builds its vendor's response bodies from these values. The usage numbers are what the
+ * suite expects the run to total.
+ */
+export interface ProviderStopScenario {
+  /** The normalized end of the response under test. `tool-calls` for the invalid-arguments row. */
+  readonly stop: AbnormalProviderStop | 'tool-calls';
+  readonly withToolCall: boolean;
+  readonly toolName: string;
+  /** The first response: a normal tool round that must execute. */
+  readonly toolRound: {
+    readonly id: string;
+    readonly arguments: { readonly note: string };
+    readonly usage: TokenUsage;
+  };
+  /** The second response: the one under test. */
+  readonly stopped: {
+    readonly id: string;
+    readonly arguments: { readonly note: string };
+    readonly text: string;
+    readonly usage: TokenUsage;
+  };
+}
+
+/** Builds a provider, over a fake vendor client, for one {@link ProviderStopScenario}. */
+export interface ProviderStopBuilders {
+  /** The whole-response provider: its generate function over a fake client. */
+  whole(scenario: ProviderStopScenario): GenerateFunction;
+  /** The streaming provider: its stream function over a fake client. The suite wraps it. */
+  streamed(scenario: ProviderStopScenario): StreamingGenerateFunction;
+}
+
+/** What an adapter supplies to {@link runProviderStopContract}. */
+export interface ProviderStopFixtures {
+  readonly name: string;
+  /**
+   * One entry per stop the suite refuses. `not-applicable` is for a vendor that has no such value
+   * (it has to be written down, so a missing row is never a silent gap).
+   */
+  readonly stops: Readonly<Record<ProviderStoppedKind, ProviderStopBuilders | 'not-applicable'>>;
+  /** A stream that ends after the response began, with no terminal signal. */
+  readonly noTerminalSignal:
+    ((scenario: ProviderStopScenario) => StreamingGenerateFunction) | 'not-applicable';
+  /**
+   * A whole response that ends normally but whose tool call carries arguments that are not valid
+   * JSON (cut off mid-object). The suite's tool has only optional parameters, so a parser that
+   * swallows the failure into `{}` would run it.
+   */
+  readonly invalidToolArguments:
+    ((scenario: ProviderStopScenario) => GenerateFunction) | 'not-applicable';
+}
+
+const TOOL_NAME = 'record_note';
+const TOOL_ROUND_USAGE: TokenUsage = { prompt: 10, completion: 5, total: 15 };
+const STOPPED_USAGE: TokenUsage = { prompt: 20, completion: 7, total: 27 };
+
+function scenarioFor(
+  stop: ProviderStopScenario['stop'],
+  withToolCall: boolean,
+): ProviderStopScenario {
+  return {
+    stop,
+    withToolCall,
+    toolName: TOOL_NAME,
+    toolRound: { id: 'call_round', arguments: { note: 'first' }, usage: TOOL_ROUND_USAGE },
+    stopped: {
+      id: 'call_stopped',
+      arguments: { note: 'second' },
+      text: 'The stopped text.',
+      usage: STOPPED_USAGE,
+    },
+  };
+}
+
+/**
+ * Runs a real agent over `generate` with a retry budget of three and one tool, and returns what
+ * the run did. `generateCalls` counts how often the agent asked the provider for a response.
+ */
+async function runStoppedAgent(build: (counted: { calls: number }) => GenerateFunction) {
+  const counted = { calls: 0 };
+  // A call with no note is recorded as a marker, not `undefined`: `toEqual` ignores a trailing one.
+  const notes: string[] = [];
+  const recordNote = createTool({
+    name: TOOL_NAME,
+    description: 'Records a note',
+    input: z.object({ note: z.string().optional() }),
+    execute: async ({ note }) => {
+      notes.push(note ?? '(no note)');
+      return 'noted';
+    },
+  });
+  const agent = createAgent({
+    generate: build(counted),
+    tools: { [TOOL_NAME]: recordNote },
+    retry: { attempts: 3 },
+  });
+  const result = await agent.run('Go.').result();
+  return { result, notes, counted };
+}
+
+function countedWhole(generate: GenerateFunction, counted: { calls: number }): GenerateFunction {
+  return (context) => {
+    counted.calls += 1;
+    return generate(context);
+  };
+}
+
+function countedStream(
+  stream: StreamingGenerateFunction,
+  counted: { calls: number },
+): GenerateFunction {
+  return withStreaming((context) => {
+    counted.calls += 1;
+    return stream(context);
+  });
+}
+
+/**
+ * Asserts, through a real agent, that a response the provider ended abnormally fails the run: the
+ * run ends `error` with the typed provider error as its cause, no tool from the discarded response
+ * ran, the discarded response's usage is in the run's usage exactly once, and the provider was
+ * asked once for it despite a retry budget.
+ */
+export async function checkProviderStoppedRun(
+  build: (counted: { calls: number }) => GenerateFunction,
+): Promise<void> {
+  const { result, notes, counted } = await runStoppedAgent(build);
+
+  expect(result.finishReason).toBe('error');
+  const cause = (result.error as { cause?: unknown } | undefined)?.cause;
+  expect(isProviderContractError(cause)).toBe(true);
+  expect(notes).toEqual(['first']);
+  expect(counted.calls).toBe(2);
+  expect(result.usage.prompt).toBe(TOOL_ROUND_USAGE.prompt + STOPPED_USAGE.prompt);
+  expect(result.usage.completion).toBe(TOOL_ROUND_USAGE.completion + STOPPED_USAGE.completion);
+  expect(result.usage.total).toBe(TOOL_ROUND_USAGE.total + STOPPED_USAGE.total);
+}
+
+/**
+ * Asserts, through a real agent, that a tool call whose arguments are not valid JSON never runs
+ * the tool. The suite's tool takes only optional parameters, so a parser that swallows the failure
+ * into `{}` would run it.
+ */
+export async function checkProviderInvalidToolArguments(
+  build: (counted: { calls: number }) => GenerateFunction,
+): Promise<void> {
+  const { notes } = await runStoppedAgent(build);
+
+  expect(notes).toEqual(['first']);
+}
+
+/**
+ * Registers the stop suite: for every abnormal end a vendor can report, whole and streamed, with
+ * and without a tool call in the discarded response, the run fails typed and runs nothing from it.
+ * It also covers a stream with no terminal signal and a whole response with unparseable tool-call
+ * arguments. Call it at the top level of a test file, once per provider, beside
+ * {@link runProviderContract}.
+ */
+export function runProviderStopContract(fixtures: ProviderStopFixtures): void {
+  describe(`${fixtures.name} stopped-response contract`, () => {
+    for (const [stop, builders] of Object.entries(fixtures.stops) as Array<
+      [ProviderStoppedKind, ProviderStopBuilders | 'not-applicable']
+    >) {
+      if (builders === 'not-applicable') continue;
+      for (const withToolCall of [false, true]) {
+        const label = withToolCall ? 'with a tool call' : 'text only';
+        it(`fails the run typed on a ${stop} response, ${label}, whole`, async () => {
+          const scenario = scenarioFor(stop, withToolCall);
+          await checkProviderStoppedRun((counted) =>
+            countedWhole(builders.whole(scenario), counted),
+          );
+        });
+        it(`fails the run typed on a ${stop} response, ${label}, streamed`, async () => {
+          const scenario = scenarioFor(stop, withToolCall);
+          await checkProviderStoppedRun((counted) =>
+            countedStream(builders.streamed(scenario), counted),
+          );
+        });
+      }
+    }
+
+    const noTerminalSignal = fixtures.noTerminalSignal;
+    if (noTerminalSignal !== 'not-applicable') {
+      for (const withToolCall of [false, true]) {
+        it(`fails the run typed on a stream with no terminal signal, ${withToolCall ? 'with a tool call' : 'text only'}`, async () => {
+          const scenario = scenarioFor('no-terminal-signal', withToolCall);
+          await checkProviderStoppedRun((counted) =>
+            countedStream(noTerminalSignal(scenario), counted),
+          );
+        });
+      }
+    }
+
+    const invalidToolArguments = fixtures.invalidToolArguments;
+    if (invalidToolArguments !== 'not-applicable') {
+      it('never runs a tool whose arguments are not valid JSON, whole', async () => {
+        const scenario = scenarioFor('tool-calls', true);
+        await checkProviderInvalidToolArguments((counted) =>
+          countedWhole(invalidToolArguments(scenario), counted),
+        );
+      });
+    }
   });
 }

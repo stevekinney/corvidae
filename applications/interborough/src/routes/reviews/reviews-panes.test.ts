@@ -125,6 +125,8 @@ describe('the source line', () => {
     await openFirst(container);
     const source = await findByTestId('review-source');
     expect(source.textContent).toContain('a workflow');
+    // Known only by its id, which is an identifier and not prose.
+    expect(source.querySelector('a code.ib-identifier')?.textContent).toBe('wf_1');
   });
 });
 

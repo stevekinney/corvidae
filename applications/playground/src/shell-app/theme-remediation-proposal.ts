@@ -125,7 +125,7 @@ export const failure = (
   ...extra,
 });
 
-export const locksOf = (draft: ThemeDraft): string => (draft.envelope.locked ?? []).join('|');
+const locksOf = (draft: ThemeDraft): string => (draft.envelope.locked ?? []).join('|');
 
 export function bindingFor(
   draft: ThemeDraft,

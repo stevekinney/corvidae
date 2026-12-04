@@ -60,6 +60,17 @@ const describeToolCall = (pair: ToolCallPair): ToolCallPresentation =>
     ? { verb: 'Searching', tense: 'present', detail: 'sources', kind: 'search' }
     : { verb: 'Searched', tense: 'past', detail: 'sources', kind: 'search' };
 
+/** The words a person sees: what is not visually hidden or hidden from assistive technology. */
+function visibleText(root: Element): string {
+  if (root.matches('.cinder-sr-only, [aria-hidden="true"], [hidden]')) return '';
+  const parts: string[] = [];
+  for (const node of root.childNodes) {
+    if (node.nodeType === 3) parts.push(node.textContent ?? '');
+    else if (node.nodeType === 1) parts.push(visibleText(node as Element));
+  }
+  return parts.join('').replace(/\s+/gu, ' ').trim();
+}
+
 function heading(container: HTMLElement): HTMLElement {
   const element = container.querySelector<HTMLElement>('.chat-tool-call-heading');
   expect(element).not.toBeNull();
@@ -198,7 +209,9 @@ describe('R1: the step under way', () => {
     });
     await tick();
     const text = heading(container).textContent?.replace(/\s+/g, ' ').trim() ?? '';
-    expect(text).toContain('Compared 2 recent orders…');
+    // Both steps finished, so the host's sentence does not trail off as one under way does (M3).
+    expect(text).toContain('Compared 2 recent orders');
+    expect(text).not.toContain('Compared 2 recent orders…');
     expect(text).not.toContain('Searched sources');
     // No system name in a collapsed summary unless it is the repeated rollup.
     expect(heading(container).querySelector('.chat-tool-call-summary-tools')).toBeNull();
@@ -355,6 +368,155 @@ describe('R7: a failed step', () => {
     expect(container.querySelector('.chat-tool-call-failure')).toBeNull();
     expect(queryByRole('button', { name: 'Retry' })).toBeNull();
     expect(container.textContent).toContain('The user denied this call');
+  });
+
+  test('a denied or pending step the host words nothing for gets a sentence title, so its glyph shares a line (M2, P1)', async () => {
+    const denied: ToolCallPair = {
+      call: { id: 'refund-1', name: 'issue_refund', arguments: { orderId: '4471' } },
+      result: {
+        callId: 'refund-1',
+        outcome: 'error',
+        content: null,
+        error: { code: 'denied', category: 'internal', retryable: false, message: 'Denied' },
+      },
+    };
+    const pending = running('s2', 'read_ledger');
+    const { container } = render(ToolCallTimeline, {
+      props: {
+        pairs: [denied, pending],
+        approvalStates: new Map([['refund-1', 'denied' as const]]),
+        onRetryStep: () => undefined,
+      },
+    });
+    await tick();
+    const titles = [...container.querySelectorAll('.chat-tool-call-label')].map(
+      (label) => label.textContent,
+    );
+    expect(titles).toEqual(['Denied issue refund', 'Using read ledger']);
+    // What a person sees: the sentence names the tool, so the tool is not drawn a second time.
+    const rows = [...container.querySelectorAll('.chat-tool-call-item')].map(visibleText);
+    expect(rows[0]).toContain('Denied issue refund');
+    expect(rows[0]).not.toContain('issue_refund');
+    expect(rows[1]).toContain('Using read ledger');
+    expect(rows[1]).not.toContain('read_ledger');
+    // It stays in the row's text for a search, and out of what a screen reader reads.
+    for (const code of container.querySelectorAll('code.chat-tool-call-name')) {
+      expect(code.getAttribute('aria-hidden')).toBe('true');
+    }
+  });
+
+  test('a camelCase tool reads as words in its sentence, as a snake_case one does', async () => {
+    const { container } = render(ToolCallTimeline, {
+      props: { pairs: [running('q1', 'requestHumanInput'), running('q2', 'parseHTMLBody')] },
+    });
+    await tick();
+    const titles = [...container.querySelectorAll('.chat-tool-call-label')].map(
+      (label) => label.textContent,
+    );
+    expect(titles).toEqual(['Using request human input', 'Using parse html body']);
+    expect(visibleText(container)).not.toContain('requestHumanInput');
+  });
+
+  test('the stacked layout takes 375 and 390 wide columns, and the sentence never breaks inside a word', async () => {
+    const source = await Bun.file(new URL('./tool-call-timeline.svelte', import.meta.url)).text();
+    // A phone column (up to 31.99rem) gets the stacked rows the 320 layout has.
+    expect(source).toContain('@container (max-width: 31.99rem) {');
+    expect(source).not.toContain('@container (max-width: 21.99rem)');
+    const label =
+      [...source.matchAll(/\.chat-tool-call-label \{([^}]*)\}/gu)]
+        .map((match) => match[1] ?? '')
+        .find((rule) => rule.includes('overflow-wrap')) ?? '';
+    expect(label).toContain('overflow-wrap: normal;');
+    expect(label).toContain('flex: 0 0 auto;');
+    expect(label).not.toContain('anywhere');
+    // The argument is the row's first give: one line that ends in an ellipsis.
+    const argument =
+      [...source.matchAll(/\.chat-tool-call-argument \{([^}]*)\}/gu)]
+        .map((match) => match[1] ?? '')
+        .find((rule) => rule.includes('text-overflow')) ?? '';
+    expect(argument).toContain('flex: 1 1 0;');
+    expect(argument).toContain('white-space: nowrap;');
+    expect(argument).toContain('text-overflow: ellipsis;');
+    // Equal specificity: the stacked overrides apply only when they come after the base rules.
+    const stacked = source.indexOf('@container (max-width: 31.99rem) {');
+    for (const base of [
+      /\n {2}\.chat-tool-call-label \{[^}]*max-inline-size: 50%;/u,
+      /\n {2}\.chat-tool-call-argument \{[^}]*white-space: nowrap;/u,
+    ]) {
+      const position = source.search(base);
+      expect(position).toBeGreaterThan(-1);
+      expect(position).toBeLessThan(stacked);
+    }
+  });
+
+  test('a call argument is one line of plain text, with no piece of it left to wrap onto its own line', async () => {
+    const pending: ToolCallPair = {
+      call: {
+        id: 'c1',
+        name: 'run_command',
+        arguments: { command: 'refund order 4471 --amount 4200' },
+      },
+    };
+    const { container } = render(ToolCallTimeline, { props: { pairs: [pending] } });
+    await tick();
+    const argument = container.querySelector('.chat-tool-call-argument');
+    expect(argument?.textContent).toBe('refund order 4471 --amount 4200');
+    expect(argument?.children).toHaveLength(0);
+    // The stacked layout keeps it on a line of its own and never lets it wrap.
+    const source = await Bun.file(new URL('./tool-call-timeline.svelte', import.meta.url)).text();
+    expect(source).not.toContain('chat-tool-call-argument-token');
+    const stacked = /@container \(max-width: 31\.99rem\) \{([\s\S]*?)\n {2}\}\n/u.exec(source)?.[1];
+    expect(stacked).toBeDefined();
+    expect(stacked).not.toContain('white-space: normal');
+  });
+
+  test('a step with no argument and no result ends its status and time at the row end, at every width (COR-2728)', async () => {
+    const waiting: ToolCallPair = {
+      call: { id: 'w1', name: 'issue_refund', arguments: {} },
+      result: {
+        callId: 'w1',
+        outcome: 'action_required',
+        content: null,
+        action: { type: 'approval', message: 'Refund?', risk: 'high' },
+      },
+    } as unknown as ToolCallPair;
+    const { container } = render(ToolCallTimeline, {
+      props: {
+        pairs: [failed('s2'), waiting],
+        describeToolCall,
+        durations: new Map([['s2', 1000]]),
+      },
+    });
+    await tick();
+    const source = await Bun.file(new URL('./tool-call-timeline.svelte', import.meta.url)).text();
+    // The authored rule that sends the first trailing item to the end of a row that is not
+    // restrained: the status, or the time when no status stands before it.
+    const css = source.replace(/\s+/gu, ' ');
+    expect(css).toContain(
+      ".chat-tool-call-timeline:not([data-restrained='true']) .chat-tool-call-status, .chat-tool-call-timeline:not([data-restrained='true']) .chat-tool-call-duration { margin-inline-start: auto; }",
+    );
+    expect(css).toContain(
+      '.chat-tool-call-status + .chat-tool-call-duration { margin-inline-start: 0; }',
+    );
+    // Every row's trailing items are the last children of the row, with no empty result between a
+    // flexing box and them that could take the room instead.
+    const rows = [...container.querySelectorAll('.chat-tool-call-row')];
+    expect(rows).toHaveLength(2);
+    for (const row of rows) {
+      const trailing = [
+        ...row.querySelectorAll(
+          ':scope > .chat-tool-call-status, :scope > .chat-tool-call-duration',
+        ),
+      ];
+      expect(trailing.length, row.textContent ?? '').toBeGreaterThan(0);
+      expect(
+        row.lastElementChild === trailing.at(-1) || row.lastElementChild?.nodeName === 'CODE',
+      ).toBe(true);
+      // The empty result is not drawn, so nothing but these two can take the free room.
+      for (const result of row.querySelectorAll(':scope > .chat-tool-call-result')) {
+        expect(result.textContent?.trim()).toBe('');
+      }
+    }
   });
 
   test('without the callback only Copy error shows', async () => {

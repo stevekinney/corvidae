@@ -1,5 +1,6 @@
 import { defineOperation, principalFromApiKey } from '@lostgradient/backchannel';
-import { externalOAuth } from '@lostgradient/mcp/oauth';
+import { externalOAuth, hostedOAuth, OAuthStore } from '@lostgradient/mcp/oauth';
+import { MemoryStorage } from '@lostgradient/storage';
 import { rejectionOf } from '@lostgradient/testing/promise-outcome';
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 import { expect, test } from 'bun:test';
@@ -668,6 +669,53 @@ test.each<[string, OperationMcpResource[]]>([
 ])('refuses resources with %s at the call', (_label, resources) => {
   expect(() => catalogWith({ resources })).toThrow(RangeError);
 });
+
+const hostedAt = (publicOrigin: string) => {
+  const profile = hostedOAuth({
+    stores: new OAuthStore(new MemoryStorage()),
+    defaultScopes: ['equipment:read'],
+    scopeDescriptions: { 'equipment:read': 'Read equipment' },
+    identity: {
+      session: async () => null,
+      signIn: async () => new Response(null, { status: 401 }),
+      principalForGrant: async () => ({
+        principal: principalFromApiKey({ subject: 'user', scopes: ['equipment:read'] }),
+        delegableScopes: ['equipment:read'],
+      }),
+    },
+  });
+  return mountCatalog({
+    basePath: '/api',
+    publicOrigin,
+    operations: [rootLookup],
+    host: {},
+    authenticateApi: async () => new Response(null, { status: 401 }),
+    mcp: { serverInfo: { name: 'equipment', version: '1' }, authorization: profile },
+  })['/api']!;
+};
+
+test.each(['http://localhost:8787', 'http://127.0.0.1:8787', 'http://[::1]:8787'])(
+  'serves a hosted issuer and its protected resource on loopback at %s',
+  async (origin) => {
+    const service = hostedAt(origin).start('').fetch;
+    const resource = await service(
+      new Request(`${origin}/.well-known/oauth-protected-resource/api/mcp`),
+    );
+    expect(await resource.json()).toMatchObject({
+      resource: `${origin}/api/mcp`,
+      authorization_servers: [origin],
+    });
+    const server = await service(new Request(`${origin}/.well-known/oauth-authorization-server`));
+    expect(await server.json()).toMatchObject({ issuer: origin });
+  },
+);
+
+test.each(['http://equipment.example', 'http://localhost.equipment.example'])(
+  'refuses a hosted issuer over http away from loopback at %s',
+  (origin) => {
+    expect(() => hostedAt(origin).start('')).toThrow(TypeError);
+  },
+);
 
 test('omits the device functions an authority does not provide', () => {
   const service = catalogWith().start('/app');

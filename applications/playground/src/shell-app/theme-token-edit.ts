@@ -29,7 +29,7 @@ import { trustedThemeSources } from './theme-recipe-trust.ts';
 
 export type EditScope = 'shared' | 'color-mode' | 'motion-mode';
 
-export const SCOPE_LABELS: Record<EditScope, string> = {
+const SCOPE_LABELS: Record<EditScope, string> = {
   shared: 'Shared (all modes)',
   'color-mode': 'Current color mode',
   'motion-mode': 'Current motion mode',

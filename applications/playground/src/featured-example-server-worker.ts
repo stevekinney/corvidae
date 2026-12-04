@@ -3,7 +3,7 @@ import { rmSync } from 'node:fs';
 import { dirname, join, relative, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-import { coordinatedBuild } from './build-artifacts-shared.ts';
+import { coordinatedBuild, formatBuildLogs } from './build-artifacts-shared.ts';
 import { PLAYGROUND_ROOT, PLAYGROUND_TEMP_ROOT } from './playground-paths.ts';
 import { playgroundSveltePlugin } from './playground-svelte-plugin.ts';
 
@@ -22,10 +22,6 @@ function isFeaturedExampleServerModule(value: unknown): value is FeaturedExample
     value !== null &&
     typeof Reflect.get(value, 'renderFeaturedExample') === 'function'
   );
-}
-
-function formatBuildLogs(logs: readonly { message: string }[]): string {
-  return logs.map(({ message }) => message).join('\n');
 }
 
 async function main(): Promise<void> {

@@ -135,7 +135,7 @@ describe('Gemini provider coverage', () => {
       geminiMixedResponse,
       geminiNoUsageResponse,
       {
-        candidates: [{ content: {} }],
+        candidates: [{ content: {}, finishReason: 'STOP' }],
         usageMetadata: { promptTokenCount: 3, candidatesTokenCount: 4 },
       },
     ]);
@@ -225,7 +225,7 @@ describe('Gemini provider coverage', () => {
       geminiStreamEmptyChunks,
       [
         {
-          candidates: [{ content: {} }],
+          candidates: [{ content: {}, finishReason: 'STOP' }],
           usageMetadata: { promptTokenCount: 2 },
         },
       ],

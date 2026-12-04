@@ -8,4 +8,4 @@
   import { AudioPlayer } from '@lostgradient/cinder';
 </script>
 
-<AudioPlayer src="https://example.com/media/briefing.mp3" label="Daily briefing" />
+<AudioPlayer src="/media/briefing.mp3" label="Daily briefing" />

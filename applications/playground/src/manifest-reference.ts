@@ -1,10 +1,10 @@
 /**
  * Pure helpers backing the Props / API reference panel on a component page.
  *
- * The Svelte component (`component-page.svelte`) fetches a `ComponentManifest`
- * from `/api/manifest/:name` and renders it as a table. Keeping the
- * fetch + normalization logic here makes it unit-testable without mounting the
- * whole page: feed a `ComponentManifest` in, assert the display rows out.
+ * The Svelte component (`component-page.svelte`) reads a `ComponentManifest`
+ * from the documentation data island and renders it as a table. Keeping the
+ * validation and normalization logic here makes it unit-testable without mounting
+ * the whole page: feed a `ComponentManifest` in, assert the display rows out.
  */
 import type { ComponentManifest, ControlKind, PropManifest } from './types.ts';
 
@@ -187,7 +187,7 @@ export function toPropReferenceRow(prop: PropManifest): PropReferenceRow {
 /**
  * Normalize a whole {@link ComponentManifest} into table rows.
  *
- * @param manifest - The component manifest fetched from `/api/manifest/:name`.
+ * @param manifest - The component manifest read from the documentation data island.
  * @returns One {@link PropReferenceRow} per prop, in manifest order.
  */
 export function toPropReferenceRows(manifest: ComponentManifest): PropReferenceRow[] {
@@ -336,9 +336,9 @@ export function renderPropDescription(description: string): string {
 /**
  * Type guard: is `value` shaped like a {@link ComponentManifest}?
  *
- * The `/api/manifest/:name` route returns JSON, so the fetched body is
- * `unknown` until validated. This guard lets the component fail into its error
- * state instead of rendering garbage when the payload is malformed.
+ * The manifest reaches the page inside the documentation data island as parsed
+ * JSON, so it is `unknown` until validated. This guard lets the component fail
+ * into its error state instead of rendering garbage when the payload is malformed.
  *
  * @param value - A parsed JSON body.
  * @returns True when `value` matches the {@link ComponentManifest} shape.
@@ -354,47 +354,4 @@ export function isComponentManifest(value: unknown): value is ComponentManifest 
     Array.isArray(props) &&
     props.every(isPropManifest)
   );
-}
-
-/**
- * The narrow slice of the response we read inside {@link fetchComponentManifest}.
- */
-type ManifestResponse = {
-  ok: boolean;
-  status: number;
-  statusText: string;
-  json: () => Promise<unknown>;
-};
-
-/**
- * The narrow slice of `fetch` we depend on. Declaring exactly what we use lets
- * tests inject a minimal fake without satisfying the entire `fetch` surface
- * (`preconnect`, overloads, etc.) — the global `fetch` is assignable to it.
- */
-export type ManifestFetch = (url: string) => Promise<ManifestResponse>;
-
-/**
- * Fetch and validate a component's manifest from `/api/manifest/:name`.
- *
- * Throws on a non-OK response or a malformed body so the caller can surface a
- * single error state. The component name is the kebab-case segment from the
- * page URL (e.g. `button`), which the route matches against `kebabName`.
- *
- * @param componentName - kebab-case component name from the page URL.
- * @param fetchImpl - Injectable fetch (defaults to the global) for testing.
- * @returns The validated manifest.
- */
-export async function fetchComponentManifest(
-  componentName: string,
-  fetchImpl: ManifestFetch = fetch,
-): Promise<ComponentManifest> {
-  const response = await fetchImpl(`/api/manifest/${encodeURIComponent(componentName)}`);
-  if (!response.ok) {
-    throw new Error(`Manifest request failed: ${response.status} ${response.statusText}`);
-  }
-  const body: unknown = await response.json();
-  if (!isComponentManifest(body)) {
-    throw new Error('Manifest response was not a valid ComponentManifest');
-  }
-  return body;
 }

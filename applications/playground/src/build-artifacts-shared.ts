@@ -9,38 +9,34 @@ import { playgroundSveltePlugin } from './playground-svelte-plugin.ts';
 /**
  * Family identifier used by `findArtifactForFamily` to constrain which
  * artifacts a given route may serve. Each family corresponds to one of the
- * four artifact maps below.
+ * three artifact maps below.
  */
-export type ArtifactFamily = 'page' | 'shell' | 'scenario' | 'fixture';
+export type ArtifactFamily = 'page' | 'shell' | 'fixture';
 
 /**
  * Prefixes that identify a hashed entry artifact for each bundle family.
  * Bun's `naming` template uses the entrypoint basename for `[name]`, and
  * each family's compile step writes its entry basename with one of these
  * prefixes (see `compilePageBundleArtifacts`, `compileShellBundleArtifacts`,
- * and `buildBundle`). Content-hashed peer chunks (e.g. `core-abc123.js`,
+ * and `buildFixtureBundle`). Content-hashed peer chunks (e.g. `core-abc123.js`,
  * `commonmark-def456.js`) do NOT have any of these prefixes — they're
  * emitted by Bun's code-splitter without a family label.
  */
-export const ENTRY_PREFIXES: Record<ArtifactFamily, string> = {
+const ENTRY_PREFIXES: Record<ArtifactFamily, string> = {
   page: 'page-',
   shell: 'shell-',
-  scenario: 'bundle-',
   fixture: 'fixture-',
 };
 
 /**
  * Per-family `publicPath` baked into each emitted chunk's import URL.
  *
- * The page and scenario families share `/page-bundle/` because scenario chunks
- * have always resolved through that route — there is no separate scenario
- * bundle route. Shell gets its own `/shell-bundle/` so any future dynamic
- * import in the shell tree resolves through the shell route.
+ * Shell gets its own `/shell-bundle/` so any future dynamic import in the shell
+ * tree resolves through the shell route.
  */
 export const PUBLIC_PATH_BY_FAMILY: Record<ArtifactFamily, string> = {
   page: '/page-bundle/',
   shell: '/shell-bundle/',
-  scenario: '/page-bundle/',
   fixture: '/fixture-bundle/',
 };
 
@@ -141,7 +137,7 @@ export const SHARED_BUILD_OPTIONS = {
  * All artifacts share a flat namespace under `/page-bundle/` and `/shell-bundle/`
  * URLs — there is no `chunks/` subdirectory; the Bun `naming` config emits
  * everything as `[name]-[hash].js` at the same level as entries. Entries can
- * never collide because they use disjoint `page-` / `bundle-` / `shell-`
+ * never collide because they use disjoint `page-` / `shell-` / `fixture-`
  * basename prefixes.
  */
 export const pageArtifactByPath = new Map<string, string>();
@@ -255,7 +251,6 @@ export function publishShellArtifacts(
     shellArtifactGenerationByPath.set(path, shellGeneration);
   }
 }
-export const scenarioArtifactByPath = new Map<string, string>();
 export const fixtureArtifactByPath = new Map<string, string>();
 
 /**
@@ -263,13 +258,11 @@ export const fixtureArtifactByPath = new Map<string, string>();
  * requests for the same not-yet-cached artifact (e.g. two browser tabs
  * hitting the same freshly invalidated page right after a save) share one
  * `Bun.build()` call instead of racing two. `pageBuildPromiseByKey` is keyed
- * by component name, `scenarioBuildPromiseByKey`/`fixtureBuildPromiseByKey`
- * by their own cache-key shapes (see `page-bundle.ts`/`scenario-bundle.ts`/
- * `fixture-bundle.ts`). The shell family's single in-flight slot lives in
+ * by component name, `fixtureBuildPromiseByKey` by its own cache-key shape
+ * (see `page-bundle.ts`/`fixture-bundle.ts`). The shell family's single in-flight slot lives in
  * `shell-bundle.ts` instead of a `Map` here — see that file for why.
  */
 export const pageBuildPromiseByKey = new Map<string, Promise<string | null>>();
-export const scenarioBuildPromiseByKey = new Map<string, Promise<string | null>>();
 export const fixtureBuildPromiseByKey = new Map<string, Promise<string | null>>();
 
 export type BuildGcCoordinator = {
@@ -311,10 +304,15 @@ export function createBuildGcCoordinator(
   };
 }
 
-export const buildGcCoordinator = createBuildGcCoordinator();
+const buildGcCoordinator = createBuildGcCoordinator();
 
 export function coordinatedBuild<T>(task: () => Promise<T>): Promise<T> {
   return buildGcCoordinator.build(task);
+}
+
+/** Join the messages of a failed `Bun.build` into one block for an error. */
+export function formatBuildLogs(logs: readonly { message: string }[]): string {
+  return logs.map(({ message }) => message).join('\n');
 }
 
 export function collectCoordinatedGarbage(force = true): void {
@@ -362,7 +360,6 @@ export function findArtifactForFamily(family: ArtifactFamily, path: string): str
   const allMaps: Record<ArtifactFamily, Map<string, string>> = {
     page: pageArtifactByPath,
     shell: shellArtifactByPath,
-    scenario: scenarioArtifactByPath,
     fixture: fixtureArtifactByPath,
   };
   const ownHit = allMaps[family].get(path);
@@ -430,8 +427,8 @@ export function stableEntryModule(family: ArtifactFamily, entryPath: string): st
  * Returns `null` if no entry-point artifact was found (shouldn't happen with
  * a valid Bun.build result, but handled defensively).
  *
- * Shared across all four bundle families (`page-bundle.ts`, `shell-bundle.ts`,
- * `scenario-bundle.ts`, `fixture-bundle.ts`) — each family's compile step
+ * Shared across all three bundle families (`page-bundle.ts`, `shell-bundle.ts`,
+ * `fixture-bundle.ts`) — each family's compile step
  * calls this identically after its own `Bun.build()` invocation.
  */
 export async function collectBuildArtifacts(

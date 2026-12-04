@@ -1974,11 +1974,11 @@ describe('ApprovalCard row layout', () => {
 
     const primary = (view: typeof first, name: RegExp | string): HTMLButtonElement =>
       requiredInstance(
-        Array.from(view.container.querySelectorAll('button')).find((button) =>
-          name instanceof RegExp
-            ? name.test(button.textContent ?? '')
-            : button.textContent?.trim() === name,
-        ),
+        Array.from(view.container.querySelectorAll('button')).find((button) => {
+          // The armed button's words are "Press again"; its accessible name is the whole sentence.
+          const named = button.getAttribute('aria-label') ?? button.textContent ?? '';
+          return name instanceof RegExp ? name.test(named) : named.trim() === name;
+        }),
         HTMLButtonElement,
       );
 

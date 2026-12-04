@@ -8,6 +8,7 @@ import ts from 'typescript';
 import { z } from 'zod';
 import { catalog } from '../package.json';
 import { libraryManifests, releaseEntries } from './agent-library-release-entries.ts';
+import { importCinderComponentsByPath } from './cinder-component-imports.ts';
 
 const repository = resolve(import.meta.dir, '..');
 const { values } = parseArgs({
@@ -365,7 +366,9 @@ async function packSourceLibrary(): Promise<void> {
       const source = join(sourceDirectory, path);
       if (path.endsWith('.ts')) {
         // Every bare import of a shipped module names a declared dependency or a builtin.
-        for (const { path: specifier } of transpiler.scanImports(await Bun.file(source).text())) {
+        // The transpiler reads a module, and a command-line entry's `#!` line is not part of one.
+        const text = await Bun.file(source).text();
+        for (const { path: specifier } of transpiler.scanImports(text.replace(/^#!.*/, ''))) {
           if (specifier.startsWith('.') || isBuiltin(specifier)) continue;
           const name = specifier
             .split('/')
@@ -393,9 +396,14 @@ async function packSourceLibrary(): Promise<void> {
           },
           // The build and development server use Bun's bundler and file APIs.
           engines: { bun: '>=1.4.4' },
+          // `velveteen dev` is a shipped source file too.
+          ...('bin' in workspaceManifest ? { bin: workspaceManifest.bin } : {}),
           exports: workspaceManifest.exports,
           dependencies,
           peerDependencies,
+          peerDependenciesMeta: Object.fromEntries(
+            [...manifestOptionalPeers].map((name) => [name, { optional: true }]),
+          ),
         },
         undefined,
         2,
@@ -434,7 +442,7 @@ if (library === 'velveteen') {
           component.replace(
             /(<script\b[^>]*>)([\s\S]*?)(<\/script>)/g,
             (_match, open: string, script: string, close: string) =>
-              open + rewriteModules(script, source) + close,
+              open + rewriteModules(importCinderComponentsByPath(script), source) + close,
           ),
         );
         const componentDeclaration = componentDeclarations.get(source);

@@ -28,9 +28,13 @@ export {
 export type { OpenAIRowsOptions } from './openai-catalog.ts';
 export { openaiProvider } from './openai-definition.ts';
 export type { OpenAIProviderConfiguration } from './openai-definition.ts';
+export { OpenAIOutputLimitError, isOpenAIOutputLimitError } from './openai-errors.ts';
 export { mapOpenAIMessage, mergeAssembledField } from './openai-parts.ts';
 export type { OpenAIMessageMapping } from './openai-parts.ts';
 export { toOpenAIResponseFormat } from './openai-response-format.ts';
+export { assertChatCompletionsStop, classifyChatCompletionsFinishReason } from './openai-stop.ts';
+export { parseFunctionToolCalls } from './openai-tool-calls.ts';
+export type { FunctionToolCallEntry } from './openai-tool-calls.ts';
 export { toOpenAIToolChoice } from './openai-tool-choice.ts';
 export type {
   OpenAIBatch,

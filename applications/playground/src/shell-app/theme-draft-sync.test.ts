@@ -1,10 +1,5 @@
 import { describe, expect, it } from 'bun:test';
 
-import {
-  COLOR_TOKEN_SESSION_KEY,
-  clearLegacyColorOverrides,
-  detectLegacyColorOverrides,
-} from './legacy-color-override-notice.ts';
 import { ThemeDraftStorage, failure } from './theme-draft-storage.ts';
 import {
   THEME_CHANNEL_NAME,
@@ -155,51 +150,5 @@ describe('save indicator', () => {
       expect(indicator.notice).not.toBeNull();
       expect(indicator.actions).toContain('download');
     }
-  });
-});
-
-describe('old color-panel session data', () => {
-  function sessionStore(initial: string | null) {
-    const data = new Map<string, string>(
-      initial === null ? [] : [[COLOR_TOKEN_SESSION_KEY, initial]],
-    );
-    return {
-      data,
-      getItem: (key: string) => data.get(key) ?? null,
-      removeItem: (key: string) => void data.delete(key),
-    };
-  }
-
-  it('reports nothing when there is no legacy data', () => {
-    expect(detectLegacyColorOverrides(sessionStore(null))).toBeNull();
-  });
-
-  it('offers the raw JSON byte for byte and does not touch it', () => {
-    const raw = '{"light":{"--cinder-color-accent":"#123456"},"dark":{}}';
-    const storage = sessionStore(raw);
-    const notice = detectLegacyColorOverrides(storage);
-    expect(notice?.download.text).toBe(raw);
-    expect(notice?.download.mime).toBe('application/json');
-    expect(storage.data.get(COLOR_TOKEN_SESSION_KEY)).toBe(raw);
-  });
-
-  it('keeps even unparseable data, and clears only on the explicit action', () => {
-    const storage = sessionStore('{not json');
-    expect(detectLegacyColorOverrides(storage)?.rawText).toBe('{not json');
-    expect(clearLegacyColorOverrides(storage)).toBe(true);
-    expect(detectLegacyColorOverrides(storage)).toBeNull();
-  });
-
-  it('degrades to no notice when session storage throws', () => {
-    const throwing = {
-      getItem: () => {
-        throw new Error('denied');
-      },
-      removeItem: () => {
-        throw new Error('denied');
-      },
-    };
-    expect(detectLegacyColorOverrides(throwing)).toBeNull();
-    expect(clearLegacyColorOverrides(throwing)).toBe(false);
   });
 });

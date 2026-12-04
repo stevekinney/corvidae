@@ -21,7 +21,7 @@
 </script>
 
 <Select
-  id="plan-error"
+  id="required-plan"
   bind:value={plan}
   {options}
   label="Plan"

@@ -73,6 +73,32 @@ const rowOf = (view: Mounted, key: string): HTMLElement =>
 describe('SchemaForm setting-rows variant', () => {
   afterEach(() => cleanup());
 
+  test('names an enum control from one label per setting row when two forms share a page', async () => {
+    const views = [await mount(plugin), await mount(plugin)];
+    const ids = views.flatMap((view) => {
+      const row = rowOf(view, 'region');
+      const select = requiredInstance(row.querySelector('select'), HTMLSelectElement);
+      expect(select.labels?.length).toBe(1);
+      expect(select.labels?.[0]?.textContent?.trim()).toBe('Region');
+      return Array.from(row.querySelectorAll('[id]'), (element) => element.id);
+    });
+    expect(ids.length).toBeGreaterThanOrEqual(4);
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  test('keeps the setting row and nullable boolean group labels distinct', async () => {
+    const view = await mount({
+      type: 'object',
+      properties: { enabled: { type: ['boolean', 'null'] } },
+    });
+    const row = rowOf(view, 'enabled');
+    const group = view.getByRole('radiogroup', { name: 'Enabled' });
+    const labelId = group.getAttribute('aria-labelledby');
+    const ids = Array.from(row.querySelectorAll('[id]'), (element) => element.id);
+    expect(ids.filter((id) => id === labelId)).toHaveLength(1);
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+
   test('draws each top-level property as one row, in schema order, with its label, description and control', async () => {
     const view = await mount(plugin);
     const keys = [...view.container.querySelectorAll('[data-cinder-field]')].map((row) =>
@@ -297,6 +323,10 @@ describe('SchemaForm setting-rows variant', () => {
       (label) => !label.classList.contains('cinder-sr-only'),
     );
     expect(visible.map((label) => label.textContent?.trim())).toEqual(['Token']);
+    const control = view.getByRole('combobox', { name: 'Token' });
+    expect(visible[0]?.htmlFor).toBe(control.id);
+    const ids = Array.from(rowOf(view, 'token').querySelectorAll('[id]'), (element) => element.id);
+    expect(new Set(ids).size).toBe(ids.length);
   });
 
   test('shows a host issue as the error of the row it names, and clears it when the field is edited', async () => {

@@ -24,7 +24,7 @@ import {
   type ThemeEnvelope,
   type ThemeOverrides,
 } from './theme-draft-types.ts';
-import { getNode, jsonEquals, removeNode, setNode } from './theme-override-tree.ts';
+import { jsonEquals, removeNode, setNode } from './theme-override-tree.ts';
 
 export function createDraft(
   envelope: ThemeEnvelope,
@@ -218,25 +218,6 @@ const ALL_CONTEXTS: readonly ThemeContextId[] = [
 
 function emptyScopes(): ThemeOverrides {
   return { shared: {}, light: {}, dark: {}, reduced: {}, forcedReduced: {} };
-}
-
-/** Reset at a scope; resetting nothing is a no-change result with no new revision. */
-export function resetDraft(draft: ThemeDraft, scope: ResetScope): EditResult {
-  return commitState(draft, resetState(editableState(draft.envelope), scope));
-}
-
-/** True when the scope has an override to remove, so Reset can be offered or disabled. */
-export function hasOverridesAt(draft: ThemeDraft, scope: ResetScope): boolean {
-  const state = editableState(draft.envelope);
-  return !statesEqual(state, resetState(state, scope));
-}
-
-export function overrideAt(
-  draft: ThemeDraft,
-  scope: OverrideScope,
-  path: string,
-): JsonValue | undefined {
-  return getNode(draft.envelope.overrides[scope], path);
 }
 
 /** Restore a history state as a new revision (undo and redo never rewind the counter). */

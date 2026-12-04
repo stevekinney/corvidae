@@ -1,14 +1,10 @@
 import { describe, expect, test } from 'bun:test';
 
-import {
-  LANDING_CINDER_COMPONENTS,
-  buildDocumentationStylesheet,
-  buildLandingStylesheet,
-} from './documentation-styles.ts';
+import { buildPlaygroundStylesheet } from './documentation-styles.ts';
 
 describe('documentation stylesheet', () => {
   test('bundles the shared documentation primitives into one stylesheet', async () => {
-    const stylesheet = await buildDocumentationStylesheet();
+    const stylesheet = await buildPlaygroundStylesheet('documentation');
 
     expect(stylesheet).toContain('.cinder-button');
     expect(stylesheet).toContain('.cinder-table__body');
@@ -26,21 +22,8 @@ describe('documentation stylesheet', () => {
 
 describe('landing stylesheet', () => {
   test('omits documentation-only component families', async () => {
-    const stylesheet = await buildLandingStylesheet();
+    const stylesheet = await buildPlaygroundStylesheet('landing');
 
-    expect(LANDING_CINDER_COMPONENTS).toEqual([
-      'button',
-      'code-block',
-      'color-picker',
-      'color-swatch-picker',
-      'command-item',
-      'command-palette',
-      'copy-button',
-      'form-field',
-      'input',
-      'popover',
-      'tooltip',
-    ]);
     expect(stylesheet).toContain('.cinder-button');
     expect(stylesheet).toContain('--cinder-code-block');
     expect(stylesheet).toContain('.cinder-color-picker');

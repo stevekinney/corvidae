@@ -1,7 +1,6 @@
 {
   "extends": "@lostgradient/typescript/library.json",
   "compilerOptions": {
-    "tsBuildInfoFile": "node_modules/.cache/tsconfig.tsbuildinfo",
     "customConditions": ["svelte"]
   },
   "include": [

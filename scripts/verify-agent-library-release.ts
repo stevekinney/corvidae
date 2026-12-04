@@ -85,6 +85,308 @@ async function reportRemovedEntryPoints(
   return removed;
 }
 
+/** What the output-limit control varies by provider: its imports, its options and its own field. */
+const outputLimitProviders = {
+  'operative-openrouter': {
+    imports: `import {
+    createOpenRouterProvider as createProvider,
+    createOpenRouterProviderStream as createProviderStream,
+    isOpenRouterOutputLimitError as isOutputLimitError,
+  } from '@lostgradient/operative-openrouter';`,
+    options: `{ model: 'anthropic/claude-opus-4.5', apiKey: 'sk-or-test', fetch }`,
+    field: `strictEqual(limited.result.error.cause.nativeFinishReason, 'max_tokens', mode + ' capped final');`,
+  },
+  'operative-openai': {
+    imports: `import OpenAI from 'openai';
+  import {
+    createOpenAIProvider as createProvider,
+    createOpenAIProviderStream as createProviderStream,
+    isOpenAIOutputLimitError as isOutputLimitError,
+  } from '@lostgradient/operative-openai';`,
+    options: `{ model: 'gpt-4.1', client: new OpenAI({ apiKey: 'sk-test', fetch, maxRetries: 0 }) }`,
+    field: `strictEqual(limited.result.error.cause.responseId, 'gen-capped', mode + ' capped final');`,
+  },
+} as const;
+
+/**
+ * COR-3028: the installed provider, through an installed Operative agent and the real OpenAI SDK
+ * over a fake `fetch`, runs a tool round and then meets a final response stopped at the
+ * output-token limit, whole and streamed. The run must fail typed with the tool run once, and the
+ * paired `stop` control must return its summary.
+ */
+const outputLimitControl = (
+  provider: (typeof outputLimitProviders)[keyof typeof outputLimitProviders],
+) => `
+  import { deepStrictEqual, ok, strictEqual } from 'node:assert';
+  import { createTool } from 'armorer';
+  import { z } from 'zod';
+  import { createAgent, withStreaming } from '@lostgradient/operative';
+  ${provider.imports}
+
+  const usage = { prompt_tokens: 20, completion_tokens: 12000, total_tokens: 12020 };
+  const completion = (id, message, finish_reason, native_finish_reason) => ({
+    id,
+    choices: [{ index: 0, message: { role: 'assistant', ...message }, finish_reason, native_finish_reason }],
+    usage,
+  });
+  const toolRound = completion(
+    'gen-tool',
+    {
+      content: null,
+      tool_calls: [
+        { id: 'call_1', type: 'function', function: { name: 'record_note', arguments: '{"note":"first"}' } },
+      ],
+    },
+    'tool_calls',
+    'tool_use',
+  );
+  const stopped = completion('gen-stop', { content: 'The handoff summary.' }, 'stop', 'end_turn');
+  const capped = completion('gen-capped', { content: null }, 'length', 'max_tokens');
+
+  function events(body) {
+    const [choice] = body.choices;
+    const chunks = [];
+    if (choice.message.content) {
+      chunks.push({ id: body.id, choices: [{ index: 0, delta: { content: choice.message.content } }] });
+    }
+    for (const [index, call] of (choice.message.tool_calls ?? []).entries()) {
+      chunks.push({ id: body.id, choices: [{ index: 0, delta: { tool_calls: [{ index, ...call }] } }] });
+    }
+    chunks.push({
+      id: body.id,
+      choices: [{ index: 0, delta: {}, finish_reason: choice.finish_reason, native_finish_reason: choice.native_finish_reason }],
+      usage: body.usage,
+    });
+    return chunks.map((chunk) => 'data: ' + JSON.stringify(chunk) + '\\n\\n').join('') + 'data: [DONE]\\n\\n';
+  }
+
+  function serving(bodies) {
+    const queue = [...bodies];
+    return async (_input, init) => {
+      const body = queue.shift();
+      if (body === undefined) throw new Error('the fake fetch ran out of completions');
+      if (JSON.parse(String(init?.body)).stream !== true) return Response.json(body);
+      return new Response(events(body), { headers: { 'content-type': 'text/event-stream' } });
+    };
+  }
+
+  const modes = {
+    whole: (fetch) => createProvider(${provider.options}),
+    streamed: (fetch) => withStreaming(createProviderStream(${provider.options})),
+  };
+
+  async function run(generate) {
+    const notes = [];
+    const recordNote = createTool({
+      name: 'record_note',
+      description: 'Records a note',
+      input: z.object({ note: z.string() }),
+      execute: async ({ note }) => {
+        notes.push(note);
+        return 'noted';
+      },
+    });
+    const agent = createAgent({ generate, tools: { record_note: recordNote } });
+    return { result: await agent.run('Write the handoff.').result(), notes };
+  }
+
+  for (const [mode, provider] of Object.entries(modes)) {
+    const control = await run(provider(serving([toolRound, stopped])));
+    strictEqual(control.result.finishReason, 'stop-condition', mode + ' stop control');
+    strictEqual(control.result.content, 'The handoff summary.', mode + ' stop control');
+    deepStrictEqual(control.notes, ['first'], mode + ' stop control');
+
+    const limited = await run(provider(serving([toolRound, capped])));
+    strictEqual(limited.result.finishReason, 'error', mode + ' capped final');
+    ok(isOutputLimitError(limited.result.error?.cause), mode + ' capped final is typed');
+    ${provider.field}
+    deepStrictEqual(limited.notes, ['first'], mode + ' capped final');
+    // The discarded response's tokens still count toward the run, beside the tool round's.
+    strictEqual(limited.result.usage.completion, 24000, mode + ' capped final usage');
+  }
+`;
+
+/**
+ * COR-3029: the provider's installed stop and usage contract, through an installed Operative agent
+ * and the real OpenAI SDK over a fake `fetch`, whole and streamed. `providerImports` imports the
+ * provider and defines `modes`: a `whole` and a `streamed` function from a `fetch` to a generate
+ * function. `extraScenarios` runs after the shared ones with `run`, `serving`, `wire` and `toolCall`
+ * in scope.
+ */
+function chatCompletionsScenarios(providerImports: string, extraScenarios: string): string {
+  return `
+  import { deepStrictEqual, ok, strictEqual } from 'node:assert';
+  import { createTool } from 'armorer';
+  import { z } from 'zod';
+  import { createAgent, withStreaming } from '@lostgradient/operative';
+  ${providerImports}
+
+  const wireUsage = (prompt, completion) => ({
+    prompt_tokens: prompt,
+    completion_tokens: completion,
+    total_tokens: prompt + completion,
+  });
+  const toolCall = (id, args) => ({
+    id,
+    type: 'function',
+    function: { name: 'record_note', arguments: args },
+  });
+  const wire = (message, finish_reason, usage, extra = {}) => ({
+    id: 'chatcmpl-release',
+    object: 'chat.completion',
+    created: 1,
+    model: 'release-model',
+    choices: [{ index: 0, message: { role: 'assistant', content: null, ...message }, finish_reason, ...extra }],
+    ...(usage === undefined ? {} : { usage }),
+  });
+  const toolRound = wire({ tool_calls: [toolCall('call_round', '{"note":"first"}')] }, 'tool_calls', wireUsage(10, 5));
+
+  // The body's choice as the chunks of a stream. A stream with no terminal chunk ends after its
+  // deltas, with no finish reason.
+  function events(body, terminal = true) {
+    const [choice] = body.choices;
+    const chunks = [];
+    if (choice.message.content) {
+      chunks.push({ id: body.id, choices: [{ index: 0, delta: { content: choice.message.content } }] });
+    }
+    for (const [index, call] of (choice.message.tool_calls ?? []).entries()) {
+      chunks.push({ id: body.id, choices: [{ index: 0, delta: { tool_calls: [{ index, ...call }] } }] });
+    }
+    if (terminal) {
+      chunks.push({
+        id: body.id,
+        choices: [{ index: 0, delta: {}, finish_reason: choice.finish_reason, ...(choice.error === undefined ? {} : { error: choice.error }) }],
+        ...(body.usage === undefined ? {} : { usage: body.usage }),
+      });
+    }
+    return chunks.map((chunk) => 'data: ' + JSON.stringify(chunk) + '\\n\\n').join('') + 'data: [DONE]\\n\\n';
+  }
+
+  function serving(bodies, terminal = true) {
+    const queue = [...bodies];
+    return async (_input, init) => {
+      const body = queue.shift();
+      if (body === undefined) throw new Error('the fake fetch ran out of completions');
+      if (JSON.parse(String(init?.body)).stream !== true) return Response.json(body);
+      return new Response(events(body, terminal), { headers: { 'content-type': 'text/event-stream' } });
+    };
+  }
+
+  async function run(generate) {
+    const notes = [];
+    const recordNote = createTool({
+      name: 'record_note',
+      description: 'Records a note',
+      input: z.object({ note: z.string() }),
+      execute: async ({ note }) => {
+        notes.push(note);
+        return 'noted';
+      },
+    });
+    const agent = createAgent({ generate, tools: { record_note: recordNote } });
+    return { result: await agent.run('Go.').result(), notes };
+  }
+
+  const causeOf = ({ result }) => result.error?.cause;
+  const filtered = wire(
+    { content: 'Partial answer', tool_calls: [toolCall('call_filtered', '{"note":"filtered"}')] },
+    'content_filter',
+    wireUsage(20, 7),
+  );
+
+  for (const [mode, provider] of Object.entries(modes)) {
+    // A response the content filter stopped fails typed, and its tool call does not run.
+    const stopped = await run(provider(serving([filtered])));
+    strictEqual(stopped.result.finishReason, 'error', mode + ' content filter');
+    strictEqual(causeOf(stopped)?.name, 'ProviderContractError', mode + ' content filter is typed');
+    strictEqual(causeOf(stopped).stop, 'content-filter', mode + ' content filter stop');
+    deepStrictEqual(stopped.notes, [], mode + ' content filter runs no tool');
+
+    // The discarded response's billed usage is in the run's usage, beside the tool round's.
+    strictEqual(stopped.result.usage.prompt, 20, mode + ' discarded usage');
+    strictEqual(stopped.result.usage.completion, 7, mode + ' discarded usage');
+    const afterRound = await run(provider(serving([toolRound, filtered])));
+    deepStrictEqual(afterRound.notes, ['first'], mode + ' tool round runs once');
+    strictEqual(afterRound.result.usage.prompt, 30, mode + ' usage sums the round and the discard');
+    strictEqual(afterRound.result.usage.completion, 12, mode + ' usage sums the round and the discard');
+
+    // A stream with no terminal chunk, or a response with no choice, fails typed.
+    const cutOff = await run(
+      provider(
+        mode === 'streamed'
+          ? serving([wire({ content: 'Cut off' }, 'stop', wireUsage(20, 7))], false)
+          : serving([{ ...wire({}, 'stop'), choices: [] }]),
+      ),
+    );
+    strictEqual(cutOff.result.finishReason, 'error', mode + ' no terminal chunk');
+    strictEqual(causeOf(cutOff)?.name, 'ProviderContractError', mode + ' no terminal chunk is typed');
+    strictEqual(causeOf(cutOff).reason, 'no-terminal-signal', mode + ' no terminal chunk reason');
+  }
+
+  // A whole response whose tool arguments are not JSON fails typed and runs no tool.
+  const unparseable = await run(
+    modes.whole(serving([wire({ tool_calls: [toolCall('call_bad', '{"note": oops}')] }, 'tool_calls', wireUsage(20, 7))])),
+  );
+  strictEqual(unparseable.result.finishReason, 'error', 'unparseable arguments');
+  strictEqual(causeOf(unparseable)?.name, 'ToolCallParseError', 'unparseable arguments are typed');
+  deepStrictEqual(unparseable.notes, [], 'unparseable arguments run no tool');
+  strictEqual(unparseable.result.usage.completion, 7, 'unparseable arguments keep the usage');
+
+  ${extraScenarios}
+`;
+}
+
+const openAiScenarios = chatCompletionsScenarios(
+  `
+  import OpenAI from 'openai';
+  import { createOpenAIProvider, createOpenAIProviderStream } from '@lostgradient/operative-openai';
+
+  const client = (fetch) => new OpenAI({ apiKey: 'sk-release', fetch, maxRetries: 0 });
+  const modes = {
+    whole: (fetch) => createOpenAIProvider({ model: 'gpt-4o', client: client(fetch) }),
+    streamed: (fetch) => withStreaming(createOpenAIProviderStream({ model: 'gpt-4o', client: client(fetch) })),
+  };
+  `,
+  '',
+);
+
+const openRouterScenarios = chatCompletionsScenarios(
+  `
+  import { createOpenRouterProvider, createOpenRouterProviderStream } from '@lostgradient/operative-openrouter';
+
+  const modes = {
+    whole: (fetch) => createOpenRouterProvider({ model: 'anthropic/claude-sonnet-4.5', apiKey: 'sk-or-release', fetch }),
+    streamed: (fetch) =>
+      withStreaming(createOpenRouterProviderStream({ model: 'anthropic/claude-sonnet-4.5', apiKey: 'sk-or-release', fetch })),
+  };
+  `,
+  `
+  // An error OpenRouter puts on the choice fails the run with what the vendor said and the usage.
+  for (const [mode, provider] of Object.entries(modes)) {
+    const failing = wire({ content: 'Partial answer' }, 'error', wireUsage(20, 7), {
+      error: { code: 502, message: 'Upstream provider unavailable' },
+    });
+    const errored = await run(provider(serving([failing])));
+    strictEqual(errored.result.finishReason, 'error', mode + ' choice error');
+    ok(String(causeOf(errored)?.message).includes('Upstream provider unavailable'), mode + ' choice error names the vendor message');
+    strictEqual(errored.result.usage.completion, 7, mode + ' choice error keeps the usage');
+    deepStrictEqual(errored.notes, [], mode + ' choice error runs no tool');
+  }
+  `,
+);
+
+/** Fails unless the consumer holds exactly one installed copy of the package. */
+async function assertSingleInstalledCopy(root: string, name: string): Promise<void> {
+  const copies = await Array.fromAsync(
+    new Bun.Glob(`**/node_modules/${name}/package.json`).scan({ cwd: root, dot: true }),
+  );
+  if (copies.length !== 1) {
+    throw new Error(
+      `Expected one installed copy of ${name}, found ${copies.length}: ${copies.join(', ')}`,
+    );
+  }
+}
+
 const consumer = await mkdtemp(join(tmpdir(), 'corvidae-agent-library-consumer-'));
 try {
   await Bun.write(join(consumer, 'package.json'), '{"private":true,"type":"module"}');
@@ -93,6 +395,15 @@ try {
   const specifiers = Object.keys(releaseEntries[library]).map(
     (entry) => packageName + entry.slice(1),
   );
+  // The provider libraries and Operative must run against the one installed Operative: a second
+  // copy has its own error classes and its own loop, and a scenario would test the wrong one.
+  if (
+    library === 'operative' ||
+    library === 'operative-openai' ||
+    library === 'operative-openrouter'
+  ) {
+    await assertSingleInstalledCopy(consumer, '@lostgradient/operative');
+  }
   if (library === 'hoard') {
     // The installed package presigns an upload without the network, in Node and in Bun. It imports
     // `node:crypto`, which a Worker reaches through `nodejs_compat`, so it has no browser build.
@@ -728,13 +1039,71 @@ try {
       `
       import { deepStrictEqual, strictEqual } from 'node:assert';
       import { fileURLToPath } from 'node:url';
-      import { assembleBaselineArtifact, createAgent, createRunEngine, createScriptedGenerate, readReproductionArtifact, writeReproductionArtifact } from '@lostgradient/operative';
+      import { createAgent, createRunEngine } from '@lostgradient/operative';
+      import { assembleBaselineArtifact, createScriptedGenerate, readReproductionArtifact, writeReproductionArtifact } from '@lostgradient/operative/testing';
       import { workflow } from '@lostgradient/weft';
       import { MemoryStorage } from '@lostgradient/weft/storage';
+      import { createTool } from 'armorer';
+      import { z } from 'zod';
+      import { ProviderStopError } from '@lostgradient/operative/provider-kit';
 
       for (const specifier of ${JSON.stringify(specifiers.filter((entry) => !bunTestingEntries.has(entry)))}) {
         await import(specifier);
       }
+
+      // COR-3029 (H4): a response the loop discards was still billed, and counts toward the run once.
+      const billed = { prompt: 10, completion: 5, total: 15 };
+      const discarded = await createAgent({
+        generate: async () => {
+          throw new ProviderStopError({
+            provider: 'openai',
+            stop: 'content-filter',
+            rawStop: 'content_filter',
+            usage: billed,
+            toolCallCount: 0,
+          });
+        },
+      })
+        .run('hello')
+        .result();
+      strictEqual(discarded.finishReason, 'error', 'a discarded response fails the run');
+      deepStrictEqual(
+        [discarded.usage.prompt, discarded.usage.completion, discarded.usage.total],
+        [10, 5, 15],
+        'a discarded response is counted once',
+      );
+
+      // COR-3029 (H6): a tool call whose id repeats cannot be answered, so the run fails with an error
+      // and no tool of the response runs.
+      const ran = [];
+      const probe = createTool({
+        name: 'probe',
+        description: 'Records that it ran',
+        input: z.object({}),
+        execute: async () => {
+          ran.push('probe');
+          return 'ok';
+        },
+      });
+      const duplicate = await createAgent({
+        tools: { probe },
+        generate: createScriptedGenerate([
+          {
+            kind: 'respond',
+            response: {
+              content: '',
+              toolCalls: [
+                { id: 'repeated', name: 'probe', arguments: {} },
+                { id: 'repeated', name: 'probe', arguments: {} },
+              ],
+            },
+          },
+        ]),
+      })
+        .run('go')
+        .result();
+      strictEqual(duplicate.finishReason, 'error', 'a repeated tool-call id fails the run');
+      deepStrictEqual(ran, [], 'no tool of a response with a repeated id runs');
 
       const generate = createScriptedGenerate([
         { kind: 'respond', response: { content: 'installed agent', toolCalls: [] } },
@@ -837,8 +1206,9 @@ try {
           ? `import { materializeToolResult as owner } from 'armorer/protocol';
          import { materializeToolResult as shared } from 'conversationalist/conversation';
          if (owner !== shared) throw new Error('Conversationalist duplicated the Armorer protocol');`
-          : library === 'operative-openai' || library === 'operative-openrouter'
-            ? ''
+          : library === 'operative-openrouter' || library === 'operative-openai'
+            ? // The output-limit control (COR-3028); the other scenarios run as modules below.
+              outputLimitControl(outputLimitProviders[library])
             : // Storage identity is shared: the dependents resolve the one installed Storage.
               `import { MemoryStorage } from '@lostgradient/storage';
          if (typeof MemoryStorage !== 'function') throw new Error('Storage did not export MemoryStorage');`,
@@ -861,6 +1231,20 @@ try {
     await Bun.write(verificationFile, tests.join('\n'));
     await $`node ${verificationFile}`.cwd(consumer);
     await $`bun ${verificationFile}`.cwd(consumer);
+    // The provider scenarios run after the entry-point check, each as its own module under Node and
+    // then Bun, so the installed tarball is the one exercised.
+    const providerScenarios =
+      library === 'operative-openai'
+        ? [openAiScenarios]
+        : library === 'operative-openrouter'
+          ? [openRouterScenarios]
+          : [];
+    for (const [index, scenarios] of providerScenarios.entries()) {
+      const scenarioFile = join(consumer, `verify-scenarios-${index}.mjs`);
+      await Bun.write(scenarioFile, scenarios);
+      await $`node ${scenarioFile}`.cwd(consumer);
+      await $`bun ${scenarioFile}`.cwd(consumer);
+    }
     const browserEntry = join(consumer, 'browser.js');
     // Credentials has no root entry, so its first subpath stands in for the root.
     const browserSpecifier =
