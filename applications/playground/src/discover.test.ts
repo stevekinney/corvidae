@@ -730,7 +730,7 @@ describe('discoverComponentFilePaths', () => {
 describe('discovery cache', () => {
   // Count Bun.Glob().scan() calls so we can assert when a real filesystem
   // scan happens vs. when a cached result is returned. scanComponents()
-  // constructs two globs (flat + directory) per cold scan, and discoverAll
+  // constructs one directory glob per source root on a cold scan, and discoverAll
   // additionally scans one example glob per component, so a warm call adds
   // zero scans. We only assert direction (more vs. equal), never exact counts,
   // so the test is robust to component-count growth.

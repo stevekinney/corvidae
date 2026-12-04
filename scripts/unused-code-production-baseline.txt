@@ -3829,6 +3829,7 @@
 ["files","applications/playground/src/examples/status-dot/statuses.example.svelte","applications/playground/src/examples/status-dot/statuses.example.svelte"]
 ["files","applications/playground/src/examples/status-dot/word-table.example.svelte","applications/playground/src/examples/status-dot/word-table.example.svelte"]
 ["files","applications/playground/src/examples/steps/checklist.example.svelte","applications/playground/src/examples/steps/checklist.example.svelte"]
+["files","applications/playground/src/examples/steps/compact.example.svelte","applications/playground/src/examples/steps/compact.example.svelte"]
 ["files","applications/playground/src/examples/steps/completed.example.svelte","applications/playground/src/examples/steps/completed.example.svelte"]
 ["files","applications/playground/src/examples/steps/interactive.example.svelte","applications/playground/src/examples/steps/interactive.example.svelte"]
 ["files","applications/playground/src/examples/steps/skipped.example.svelte","applications/playground/src/examples/steps/skipped.example.svelte"]

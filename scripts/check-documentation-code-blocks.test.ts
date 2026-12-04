@@ -293,6 +293,7 @@ describe('publishedModuleMap', () => {
       '@lostgradient/cinder': 'components/cinder',
       '@lostgradient/connected-apps': 'packages/connected-apps',
       '@lostgradient/credentials': 'packages/credentials',
+      '@lostgradient/cryptography': 'packages/cryptography',
       '@lostgradient/editor': 'components/editor',
       '@lostgradient/hoard': 'packages/hoard',
       '@lostgradient/markdown': 'packages/markdown',
@@ -343,6 +344,42 @@ describe('publishedModuleMap', () => {
     const modules = publishedModuleMap(surface, 'fixture', editorRoot);
 
     expect([...(modules ?? [])]).toEqual([['fixture', join(editorRoot, 'src/lib/index.ts')]]);
+  });
+
+  test('maps a packed release shape to the same sources as the earlier shape', () => {
+    const editorRoot = join(repositoryRoot, 'components/editor');
+    const packed = {
+      packages: {
+        fixture: {
+          exports: {
+            '.': {
+              types: './.types/src/index.d.ts',
+              browser: './lib/index.js',
+              svelte: './lib/index.js',
+              default: './dist/index.js',
+            },
+            './anchoring': {
+              types: './.types/src/lib/anchoring.d.ts',
+              browser: './lib/lib/anchoring.js',
+              svelte: './lib/lib/anchoring.js',
+              default: './dist/lib/anchoring.js',
+            },
+            './comments': { types: './.types/src/lib/comments/index.d.ts' },
+            './review-editor/styles': {
+              types: './dist/stylesheet.d.ts',
+              default: './lib/lib/components/review-editor/review-editor.css',
+            },
+            './package.json': './package.json',
+          },
+        },
+      },
+    };
+
+    expect([...(publishedModuleMap(packed, 'fixture', editorRoot) ?? [])]).toEqual([
+      ['fixture', join(editorRoot, 'src/index.ts')],
+      ['fixture/anchoring', join(editorRoot, 'src/lib/anchoring.ts')],
+      ['fixture/comments', join(editorRoot, 'src/lib/comments/index.ts')],
+    ]);
   });
 
   test('maps an export that names a TypeScript source file to that file', () => {

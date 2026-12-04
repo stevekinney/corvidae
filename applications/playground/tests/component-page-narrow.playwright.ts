@@ -1,0 +1,113 @@
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
+import { expect, test, type Page } from '@playwright/test';
+
+/** Documentation pages on a phone: nothing an example does may take the page away from its reader. */
+test.use({ viewport: { width: 375, height: 812 } });
+
+/** Scroll the whole document so that every lazily mounted example gets its turn. */
+async function expectScrollableThroughout(page: Page): Promise<void> {
+  const height = await page.evaluate(() => document.documentElement.scrollHeight);
+  for (let top = 0; top < height; top += 600) {
+    await page.evaluate((position) => window.scrollTo(0, position), top);
+    await expect(page.locator('dialog[open]')).toHaveCount(0);
+  }
+  await expect(page.locator('body')).not.toHaveCSS('overflow', 'hidden');
+}
+
+test('the component navigation stays within reach at the bottom edge', async ({ page }) => {
+  await page.goto('/page/action-row');
+  const navigation = page.getByRole('navigation', { name: 'Components' });
+  await expect(navigation.getByRole('link', { name: 'Theme builder' })).toBeInViewport();
+  await expect(navigation.getByRole('button', { name: /search/i })).toBeInViewport({ ratio: 1 });
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  await expect(navigation).toBeInViewport({ ratio: 1 });
+  // The bar must not cover the last thing on the page.
+  const overlap = await page.evaluate(() => {
+    const content = document.querySelector('.dx__inner')!.getBoundingClientRect();
+    return content.bottom - document.querySelector('.dx-nav')!.getBoundingClientRect().top;
+  });
+  expect(overlap).toBeLessThanOrEqual(0);
+});
+
+test('a jump link lands its section clear of the section index', async ({ page }) => {
+  await page.goto('/page/action-row');
+  const index = page.getByRole('navigation', { name: 'On this page' });
+  const link = index.getByRole('link').nth(2);
+  const target = await link.getAttribute('href');
+  await link.click();
+  // Measure only once the jump has landed: before that the section is still far below the index,
+  // which would pass for the wrong reason.
+  const section = page.locator(target!);
+  await expect
+    .poll(() => section.evaluate((element) => element.getBoundingClientRect().top))
+    .toBeLessThan(120);
+  const clearance = await section.evaluate(
+    (element) =>
+      element.getBoundingClientRect().top -
+      document.querySelector('.dx-toc')!.getBoundingClientRect().bottom,
+  );
+  expect(clearance).toBeGreaterThanOrEqual(0);
+});
+
+test('related components are named the way the navigation names them', async ({ page }) => {
+  await page.goto('/page/action-row');
+  const names = await page.locator('.dx-rel__name').allTextContents();
+  expect(names.length).toBeGreaterThan(0);
+  for (const name of names) expect(name.trim()).toMatch(/^[A-Z]/);
+});
+
+test('the tool call panel page opens no modal over itself', async ({ page }) => {
+  await page.goto('/page/tool-call-panel');
+  await expect(page.locator('#overview-mount-beside-the-rail button').first()).toBeVisible();
+  await expectScrollableThroughout(page);
+});
+
+test('the side navigation page opens no modal over itself', async ({ page }) => {
+  await page.goto('/page/side-navigation');
+  const mount = page.locator('#example-mount-counts-and-rail');
+  await mount.scrollIntoViewIfNeeded();
+  await expect(mount.getByRole('link').first()).toBeVisible();
+  await expectScrollableThroughout(page);
+});
+
+test('a board scrolls inside itself, not the page', async ({ page }) => {
+  await page.goto('/page/kanban-board');
+  await expect(page.locator('.cinder-kanban-board').first()).toBeVisible();
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      ),
+    )
+    .toBeLessThanOrEqual(0);
+});
+
+test('a long badge never squeezes a timeline step name', async ({ page }) => {
+  await page.goto('/page/run-step-timeline');
+  const mount = page.locator('#example-mount-saga-compensation');
+  await mount.scrollIntoViewIfNeeded();
+  const label = mount.locator('.cinder-run-step-timeline__label', {
+    hasText: 'Refund customer card',
+  });
+  await expect(label).toBeVisible();
+  // Three words never need more than three lines; one letter per line needs twenty.
+  const lines = await label.evaluate((element) => {
+    const range = document.createRange();
+    range.selectNodeContents(element);
+    return new Set([...range.getClientRects()].map((rect) => Math.round(rect.top))).size;
+  });
+  expect(lines).toBeLessThanOrEqual(3);
+  // At the narrowest phone the long badge ellipsizes inside its row rather than running past it.
+  await resizeAndSettle(page, { width: 320, height: 640 });
+  await expect
+    .poll(() =>
+      mount
+        .getByText('Compensates Charge customer card')
+        .evaluate(
+          (element) =>
+            element.closest('.cinder-badge')!.getBoundingClientRect().right -
+            element.closest('.cinder-run-step-timeline__header')!.getBoundingClientRect().right,
+        ),
+    )
+    .toBeLessThanOrEqual(0.5);
+});

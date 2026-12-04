@@ -10,7 +10,9 @@
 
   type Comment = { id: string; body: string };
 
-  const popoverId = 'basic-selection-popover';
+  let { mountIdPrefix }: { mountIdPrefix?: string } = $props();
+  const uid = $props.id();
+  let popoverId = $derived(`${mountIdPrefix ?? uid}-basic-selection-popover`);
   let isOpen = $state(false);
   let position = $state<SelectionPopoverPosition | null>(null);
   let comments = $state<Comment[]>([]);

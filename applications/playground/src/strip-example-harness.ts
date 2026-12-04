@@ -28,8 +28,8 @@
  *
  * The displayed literal is the suffix text: `-field` → `"field"`. Binding sites
  * are rewritten — `id={fieldId}` → `id="field"` (same for `name=` / `target=` /
- * `for=` / `aria-labelledby=` / `aria-controls=` / the `ariaLabelledby` prop), and template interpolation
- * `` `#${mainId}` `` → `"#main"`.
+ * `for=` / `aria-labelledby=` / `aria-controls=` / the `ariaLabelledby` prop), as are template
+ * interpolation `` `#${mainId}` `` → `"#main"` and a script's `getElementById(mainId)`.
  *
  * ## Fail-closed
  *
@@ -121,9 +121,14 @@ export function stripExampleHarness(source: string, scenarioKey: string): string
     // Template interpolation inside a backtick string: `#${mainId}` → "#main".
     // Handles the skip-link `href={`#${mainId}`}` shape — collapse the whole
     // `{` … backtick-string … `}` attribute value to a plain quoted literal.
+    // A template that interpolates something else too (`${menuId}-${row.id}`)
+    // stays a template.
     stripped = stripped.replace(
       new RegExp(`=\\{\\s*\`([^\`]*)\\$\\{${escaped}\\}([^\`]*)\`\\s*\\}`, 'g'),
-      (_full, before: string, after: string) => `="${before}${literal}${after}"`,
+      (_full, before: string, after: string) => {
+        const text = `${before}${literal}${after}`;
+        return text.includes('${') ? `={\`${text}\`}` : `="${text}"`;
+      },
     );
     // Plain attribute binding: `id={fieldId}` → `id="field"` (also name=/target=/for=/
     // aria-labelledby=/aria-controls=/ariaLabelledby=, e.g. a `<label for={fieldId}>` paired with the field,
@@ -134,6 +139,11 @@ export function stripExampleHarness(source: string, scenarioKey: string): string
         'g',
       ),
       (_full, attribute: string) => `${attribute}"${literal}"`,
+    );
+    // A script that looks its own element up by the id: `getElementById(popoverId)`.
+    stripped = stripped.replace(
+      new RegExp(`(\\bgetElementById\\()\\s*${escaped}\\s*(?=\\))`, 'g'),
+      (_full, prefix: string) => `${prefix}'${literal}'`,
     );
     // Script object-literal values used for explicit-items examples:
     // `{ id: fieldId }` → `{ id: 'field' }`.

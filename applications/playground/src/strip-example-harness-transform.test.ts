@@ -44,6 +44,38 @@ describe('stripExampleHarness — fixtures', () => {
 `);
   });
 
+  it('rewrites a script that looks its element up by the derived id', () => {
+    const source = `<script lang="ts">
+  let { mountIdPrefix }: { mountIdPrefix?: string } = $props();
+  const uid = $props.id();
+  let popoverId = $derived(\`\${mountIdPrefix ?? uid}-popover\`);
+
+  function isFocused() {
+    return document.getElementById(popoverId)?.contains(document.activeElement);
+  }
+</script>
+
+<SelectionPopover id={popoverId} />
+`;
+    const stripped = stripExampleHarness(source, 'selection-popover/basic');
+    expect(stripped).toContain("document.getElementById('popover')?.contains");
+    expect(stripped).toContain('<SelectionPopover id="popover" />');
+    expect(stripped).not.toContain('popoverId');
+  });
+
+  it('keeps a template that also interpolates a per-row value', () => {
+    const source = `<script lang="ts">
+  let { mountIdPrefix }: { mountIdPrefix?: string } = $props();
+  const uid = $props.id();
+  let actionsId = $derived(\`\${mountIdPrefix ?? uid}-actions\`);
+</script>
+
+<Dropdown id={\`\${actionsId}-\${row.id}\`} />
+`;
+    const stripped = stripExampleHarness(source, 'list-detail/chats');
+    expect(stripped).toContain('<Dropdown id={`actions-${row.id}`} />');
+  });
+
   it('rewrites multiple suffix-form ids (modal/basic shape)', () => {
     const source = `<script lang="ts">
   let { mountIdPrefix }: { mountIdPrefix?: string } = $props();

@@ -1,0 +1,49 @@
+{
+  "issue": "COR-2728",
+  "branch": "chef/cor-2728-fixes",
+  "checkedAt": "851418fc65f023d201a6b659ffd0e7740211f366",
+  "briefVersion": "cfc20e885b05",
+  "status": "BLOCKED",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "not-met",
+      "evidence": "fix-forward only: the stress capture is rerun in CI by the coordinator; run 46956221178 was clean apart from class 4"
+    },
+    {
+      "id": "AC2",
+      "status": "not-met",
+      "evidence": "verdicts come from the design-reviewer agent, not this worker; the review of run 46956221178 returned changes required and the findings are fixed here"
+    },
+    {
+      "id": "AC3",
+      "status": "not-met",
+      "evidence": "capture not run on this host"
+    },
+    {
+      "id": "AC4",
+      "status": "not-met",
+      "evidence": "needs CI"
+    },
+    {
+      "id": "AC5",
+      "status": "not-met",
+      "evidence": "needs the verdict index"
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "no snapshot, baseline or rows entry changes; chat-stress.json changes are named in the ledger as decided corrections: the offline sentence of cases 15 and 79, case 52's scroll-list steps, and the ellipsis of the header text cases 19 and 59 look for; stress-scenarios.ts seeds case 9's answer as a streaming message; capture-chat-stress.ts gives case 2 a one-second clock and checks the rollup line on a folded group only"
+    },
+    {
+      "id": "AC7",
+      "status": "not-met",
+      "evidence": "no run on this branch head yet"
+    },
+    {
+      "id": "AC8",
+      "status": "not-met",
+      "evidence": "browser suites are not run on this host; specs changed for the targeted run: components/chat/browser/tests/chat-harness.playwright.ts (typing dots after partial text), testing/browser-fixtures/tests/disclosure-trigger-hit-area.playwright.ts; correction round adds: tests in chat-input-composer-states, use-chat-transcript, chat-typing-indicator, tool-call-timeline-run-states, code-block-end-cue; capture guards for cases 9 and 47"
+    }
+  ]
+}

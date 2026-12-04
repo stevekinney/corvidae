@@ -2,6 +2,7 @@
   export type {
     StepItem,
     StepItemState,
+    StepsNarrowLayout,
     StepsOrientation,
     StepsProps,
     StepsVariant,
@@ -20,6 +21,7 @@
     currentStep = 0,
     variant = 'stepper',
     orientation = 'horizontal',
+    narrowLayout = 'stacked',
     heading,
     headingLevel = 3,
     progressLabel = (done: number, total: number) => `${done} of ${total} done`,
@@ -51,6 +53,14 @@
 
   const clampedCurrent = $derived(
     steps.length === 0 ? undefined : Math.max(0, Math.min(steps.length, currentStep)),
+  );
+
+  const isCompact = $derived(
+    isStepper && orientation === 'horizontal' && narrowLayout === 'compact',
+  );
+  // The step a compact row names below its markers; none once every step is complete.
+  const captionStep = $derived(
+    isCompact && clampedCurrent !== undefined ? steps[clampedCurrent] : undefined,
   );
 
   // The first unfinished step can be current or unknown. An unknown step leaves
@@ -88,6 +98,7 @@
   aria-labelledby={isChecklist && heading ? headingId : undefined}
   data-cinder-variant={isStepper ? undefined : safeVariant}
   data-cinder-orientation={isStepper ? orientation : undefined}
+  data-cinder-narrow-layout={isCompact ? 'compact' : undefined}
 >
   {#if isChecklist && heading}
     <div class="cinder-steps__header">
@@ -174,6 +185,12 @@
       </li>
     {/each}
   </ol>
+  <!-- A visual repeat of the current step's label; the step itself carries it for assistive technology. -->
+  {#if captionStep}
+    <div class="cinder-steps__caption" aria-hidden="true">
+      {#if typeof captionStep.label === 'string'}{captionStep.label}{:else}{@render captionStep.label()}{/if}
+    </div>
+  {/if}
 </svelte:element>
 
 {#snippet stepBody(

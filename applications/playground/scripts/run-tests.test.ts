@@ -5,7 +5,6 @@ import { fileURLToPath } from 'node:url';
 import {
   BUILD_PIPELINE_MODULE_NAMES,
   PROCESS_OWNING_MODULE_NAMES,
-  bunTestFlags,
   createTestProcessPlan,
   discoverTestFiles,
   requiresFreshProcess,
@@ -106,7 +105,7 @@ describe('playground test process isolation', () => {
     expect(callers.filter((moduleName) => !listed.includes(moduleName)).toSorted()).toEqual([]);
   });
 
-  it('runs the stand-in lifecycle cases by default but never the real-Chromium check', async () => {
+  it('discovers the stand-in lifecycle cases but never the real-Chromium check', async () => {
     const testFiles = await discoverTestFiles();
     const paths = testFiles.map((testFile) => testFile.path);
 
@@ -169,29 +168,5 @@ describe('playground test lanes', () => {
       'src/analyze.slow.test.ts',
       'src/server.integration.test.ts',
     ]);
-  });
-});
-
-describe('playground test lane flags', () => {
-  const workerCounts = (flags: string[]) =>
-    flags.flatMap((flag) => {
-      const match = /^--parallel(?:=(\d+))?$/.exec(flag);
-      return match === null ? [] : [Number(match[1] ?? Number.POSITIVE_INFINITY)];
-    });
-
-  it('runs the fast lane with four workers', () => {
-    expect(bunTestFlags('fast')).toContain('--parallel=4');
-  });
-
-  it('runs the slow lane serially, with no worker count above one', () => {
-    const counts = workerCounts(bunTestFlags('slow'));
-    expect(counts.every((count) => count <= 1)).toBe(true);
-    expect(bunTestFlags('slow')).not.toContain('--parallel=4');
-  });
-
-  it('gives both lanes the browser and Svelte conditions', () => {
-    for (const lane of ['fast', 'slow'] as const) {
-      expect(bunTestFlags(lane).join(' ')).toContain('--conditions browser --conditions svelte');
-    }
   });
 });

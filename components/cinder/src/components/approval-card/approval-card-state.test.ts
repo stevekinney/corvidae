@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 
 import {
+  armedFaceOf,
   describeCountdown,
   describeCountdownShort,
   describeDecisionTime,
@@ -26,6 +27,16 @@ describe('approval card vocabulary', () => {
 
   test('keeps cancelled approval copy in American spelling', () => {
     expect(STATE_LABELS.cancelled).toBe('Canceled');
+  });
+});
+
+describe('armedFaceOf', () => {
+  test('reads the verb of the action and nothing after it', () => {
+    expect(armedFaceOf('Refund $42.00')).toBe('Press again to refund');
+    expect(armedFaceOf('Approve')).toBe('Press again to approve');
+    expect(armedFaceOf('  Delete namespace, forever ')).toBe('Press again to delete');
+    expect(armedFaceOf('Yes, deploy')).toBe('Press again to yes');
+    expect(armedFaceOf('')).toBe('Press again');
   });
 });
 

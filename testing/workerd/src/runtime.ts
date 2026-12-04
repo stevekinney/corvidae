@@ -127,7 +127,8 @@ export function listDurableObjectIds(namespace: DurableObjectNamespace): string[
 
 /**
  * Reset the object: its next request constructs a new instance from storage. Instance fields are
- * lost and `ctx.storage` survives.
+ * lost and `ctx.storage` survives. The abort closes hibernatable WebSockets; the host-side
+ * `evictDurableObject` that `withWorker` provides keeps them open.
  */
 export async function evictDurableObject(stub: DurableObjectStub): Promise<void> {
   // `abort` fails the request that called it, so the settled outcome is expected to be an error.
@@ -608,9 +609,11 @@ let registration: WorkflowRegistration | undefined;
  */
 export function registerWorkflowBindings(
   env: Record<string, unknown>,
-  classes: Readonly<Record<string, string>>,
+  classes: ReadonlyArray<readonly [binding: string, className: string]>,
 ): void {
-  registration = { env, classes: new Map(Object.entries(classes)) };
+  // Pairs, not an object: the generated entry writes them as source, where an object literal's
+  // `"__proto__"` key would set the prototype instead of naming a binding.
+  registration = { env, classes: new Map(classes) };
 }
 
 function applicableScopes(bindingName: string, instanceId: string): Scope[] {
@@ -711,7 +714,7 @@ function resolveWorkflowBinding(binding: unknown): ResolvedBinding {
     );
   }
   for (const name of registration.classes.keys()) {
-    const bound = registration.env[name];
+    const bound = Object.hasOwn(registration.env, name) ? registration.env[name] : undefined;
     if (bound === binding || name === binding) {
       return { bindingName: name, binding: bound as WorkflowBinding };
     }

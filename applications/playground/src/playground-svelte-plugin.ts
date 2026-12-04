@@ -68,7 +68,7 @@ export function playgroundCompilerFingerprint(inputs: {
 }
 
 /** Where compiled Svelte output is kept: beside the other tool caches, outside the source tree. */
-export const SVELTE_COMPILE_CACHE_DIRECTORY = join(
+const SVELTE_COMPILE_CACHE_DIRECTORY = join(
   PLAYGROUND_ROOT,
   'node_modules',
   '.cache',

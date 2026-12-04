@@ -1,0 +1,34 @@
+{
+  "issue": "COR-2990",
+  "branch": "chef/cinder-packaging",
+  "checkedAt": "ef20dfba9688ddedb53b6f8e63e7b38cd0b01d05",
+  "briefVersion": "da254a5f7ad1",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "Recorded on the issue in the earlier round; unchanged."
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "scripts/cinder-release-library.test.ts exports-map tests; the pack script also refuses TypeScript source conditions in imports."
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "scripts/verify-cinder-release.ts builds the package root and the stylesheet export of cinder, editor and chat under browser and svelte; all three runs exit 0."
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-main",
+      "evidence": "Shape (b) ships, so the svelte peer range is not narrowed."
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "focused-checks exit 0; release library and documentation code block tests pass."
+    }
+  ]
+}

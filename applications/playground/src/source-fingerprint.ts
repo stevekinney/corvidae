@@ -2,11 +2,10 @@ import { readdirSync, statSync, type Dirent } from 'node:fs';
 import { join } from 'node:path';
 
 /**
- * Directories whose newest file mtime feeds the playground server's startup
- * fingerprint, relative to the repository root. The server computes its own
- * fingerprint at startup and again whenever `/ready` is asked whether a
- * running server is still current, resolving these against the repository
- * root it was started from.
+ * Directories whose newest file mtime feeds the playground server's source
+ * fingerprint, relative to the repository root. Startup warmup reads the
+ * fingerprint before and after a pass, and retries the pass when a source file
+ * changed underneath it.
  */
 export const FINGERPRINT_SOURCE_DIRECTORIES = [
   'applications/playground/src',
@@ -156,26 +155,4 @@ export function newestSourceMtimeMs(
     if (newest === null || candidate > newest) newest = candidate;
   }
   return newest;
-}
-
-/** JSON-serializable identity a playground server reports at startup. */
-export type PlaygroundFreshnessFingerprint = {
-  /** `Date.now()` when the server process started computing its fingerprint. */
-  startedAtMs: number;
-  /** Newest source `mtimeMs` across the fingerprinted directories at that time. */
-  newestSourceMtimeMs: number | null;
-};
-
-/**
- * A running server is stale if the current source tree contains a file
- * newer than the newest file it saw when it started — i.e. something changed
- * on disk after that server process came up.
- */
-export function isFingerprintStale(
-  fingerprint: PlaygroundFreshnessFingerprint,
-  currentNewestSourceMtimeMs: number | null,
-): boolean {
-  if (currentNewestSourceMtimeMs === null) return false;
-  if (fingerprint.newestSourceMtimeMs === null) return true;
-  return currentNewestSourceMtimeMs > fingerprint.newestSourceMtimeMs;
 }

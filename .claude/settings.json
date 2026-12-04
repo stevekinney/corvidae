@@ -1,4 +1,8 @@
 {
+  "attribution": {
+    "commit": "",
+    "pr": ""
+  },
   "permissions": {
     "allow": [
       "Read",
@@ -62,10 +66,6 @@
       "Bash(git push * -f*)"
     ]
   },
-  "attribution": {
-    "commit": "",
-    "pr": ""
-  },
   "hooks": {
     "PostToolUse": [
       {
@@ -122,5 +122,8 @@
         ]
       }
     ]
+  },
+  "enabledPlugins": {
+    "loupe@lostgradient": true
   }
 }

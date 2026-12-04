@@ -97,14 +97,11 @@ jobs:
       - run: bun run lint:root
       - run: bun run typecheck:root
         if: ${{ !cancelled() }}
-      # The two root tests go through their Turborepo tasks (`//#test:self`, `//#test:browser-fixtures`,
-      # which write `test-output/junit/{self,browser-fixtures}.xml` as outputs), so an unchanged
-      # run replays them from the cache and the JUnit upload below still finds the reports.
+      # The two root tests go through their Turborepo tasks (`//#test:self` here,
+      # `//#test:browser-fixtures` in `root-browser-fixtures`, which write
+      # `test-output/junit/{self,browser-fixtures}.xml` as outputs), so an unchanged run replays
+      # them from the cache and the JUnit upload still finds the reports.
       - run: bunx turbo run //#test:self
-        if: ${{ !cancelled() }}
-      - run: bunx playwright install --with-deps chromium
-        if: ${{ !cancelled() }}
-      - run: bunx turbo run //#test:browser-fixtures
         if: ${{ !cancelled() }}
       # Prettier's content cache keys each file on its contents, the Prettier and Node.js versions
       # and the resolved options, but not on plugin or TypeScript versions, so the lockfile's hash
@@ -138,6 +135,51 @@ jobs:
             testing/*/test-output/junit/*.xml
             configuration/*/test-output/junit/*.xml
             plugins/*/test-output/junit/*.xml
+          if-no-files-found: error
+      - uses: ./.github/actions/turbo-cache/save
+        if: ${{ !cancelled() }}
+
+  # The root Chromium fixtures run where the browser and its system libraries already are, so no
+  # step waits on an Ubuntu mirror (COR-2983): installing them on the hosted runner stalled for
+  # minutes and then ran the suite without Chromium. The image's tag is the Playwright `bun.lock`
+  # resolves (`browser-suites-workflow.test.ts`). It has Git, Node.js and npm but no `unzip`, which
+  # `setup-bun` needs, so npm installs the pinned Bun. It has no compiler either, so the install runs
+  # no lifecycle script: no workspace has one, and these fixtures load no compiled native module.
+  root-browser-fixtures:
+    if: ${{ (inputs.chef_candidate == '' || inputs.chef_candidate == github.sha) }}
+    name: Root browser fixtures
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    container:
+      image: mcr.microsoft.com/playwright:v1.63.0-jammy
+    env:
+      # In the task's hash, so a result recorded outside this image never replays here.
+      PLAYWRIGHT_BASE_IMAGE: mcr.microsoft.com/playwright:v1.63.0-jammy
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      # The container runs as root over a checkout another user owns.
+      - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - run: npm install --global "$(node -p "require('./package.json').packageManager")"
+      - run: bun --version
+      - run: bun install --frozen-lockfile --ignore-scripts
+      - uses: ./.github/actions/turbo-cache/restore
+        with:
+          name: main-root-browser-fixtures
+      - run: bunx turbo run metadata
+      - run: bunx turbo run //#test:browser-fixtures
+      # JUnit is required aggregate evidence, not a best-effort diagnostic upload.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: junit-root-browser-fixtures
+          overwrite: true
+          # The same two roots as the other bundles, so reports keep their repository paths.
+          path: |
+            test-output/junit/*.xml
+            testing/*/test-output/junit/*.xml
           if-no-files-found: error
       - uses: ./.github/actions/turbo-cache/save
         if: ${{ !cancelled() }}
@@ -293,9 +335,11 @@ jobs:
   # `check-test-durations` reads every workspace's JUnit report from the working tree, and each
   # shard above runs on its own runner, so the shards upload their reports and this job gathers
   # them. A shard that failed before it wrote a report makes this job fail with the workspace named.
+  # Both nightly forms render: the schedule, and a manual dispatch on `main` with no candidate. A red
+  # scheduled run is fixed forward and dispatched again, and releases read that newer receipt.
   visual-fixture-nightly:
     name: Visual fixture nightly
-    if: ${{ github.event_name == 'schedule' && github.ref == 'refs/heads/main' }}
+    if: ${{ github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.chef_candidate == '')) }}
     uses: ./.github/workflows/visual-render.yml
     with:
       ref: ${{ github.sha }}
@@ -305,7 +349,7 @@ jobs:
 
   test-durations:
     name: Test durations
-    needs: [root, tests]
+    needs: [root, root-browser-fixtures, tests]
     if: ${{ (inputs.chef_candidate == '' || inputs.chef_candidate == github.sha) && (!cancelled()) }}
     # A duration on a shared runner is a report and never turns the run or this job red: every
     # session read the red job as a failure to triage. A shard with no report is named in its output.
@@ -331,7 +375,17 @@ jobs:
 
   evidence:
     name: Evidence aggregate
-    needs: [root, workspaces, tests, tests-slow, browser, test-durations, visual-fixture-nightly]
+    needs:
+      [
+        root,
+        root-browser-fixtures,
+        workspaces,
+        tests,
+        tests-slow,
+        browser,
+        test-durations,
+        visual-fixture-nightly,
+      ]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     steps:
@@ -373,8 +427,8 @@ jobs:
           VERIFICATION_PLAN: ${{ inputs.verification_plan }}
           VERIFICATION_BASE: ${{ inputs.verification_base }}
           CI_EVIDENCE_NEEDS: ${{ toJSON(needs) }}
-          CI_EVIDENCE_NOT_APPLICABLE: ${{ github.event_name == 'schedule' && '[]' || (inputs.heavy_suites || (github.ref == 'refs/heads/main' && inputs.chef_candidate == '')) && '["visual-fixture-nightly"]' || '["visual-fixture-nightly","tests-slow","browser"]' }}
-          CI_EVIDENCE_EXPECTED_JOBS: '["root","workspaces","tests","tests-slow","browser","test-durations","visual-fixture-nightly"]'
+          CI_EVIDENCE_NOT_APPLICABLE: ${{ (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.chef_candidate == '')) && '[]' || (inputs.heavy_suites || (github.ref == 'refs/heads/main' && inputs.chef_candidate == '')) && '["visual-fixture-nightly"]' || '["visual-fixture-nightly","tests-slow","browser"]' }}
+          CI_EVIDENCE_EXPECTED_JOBS: '["root","root-browser-fixtures","workspaces","tests","tests-slow","browser","test-durations","visual-fixture-nightly"]'
           CI_EVIDENCE_ARTIFACT_DIRECTORY: ci-evidence-artifacts
         run: bun scripts/chef/ci-evidence-workflow.ts ci-evidence-receipt.json
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

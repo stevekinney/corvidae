@@ -32,6 +32,7 @@
     "./playwright/page-timers": "./src/playwright/page-timers.ts",
     "./playwright/resize-and-settle": "./src/playwright/resize-and-settle.ts",
     "./playwright/review-editor-browser-errors": "./src/playwright/review-editor-browser-errors.ts",
+    "./playwright/settle-transitions": "./src/playwright/settle-transitions.ts",
     "./postgres-server": "./src/postgres-server.ts",
     "./promise-outcome": "./src/helpers/promise-outcome.ts",
     "./real-timer-leak-guard": "./src/real-timer-leak-guard.ts",

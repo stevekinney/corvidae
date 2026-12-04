@@ -10,7 +10,7 @@
  */
 
 /** The `name` of the `<meta>` tag that advertises the stream. */
-export const LIVE_RELOAD_META_NAME = 'cinder-live-reload';
+const LIVE_RELOAD_META_NAME = 'cinder-live-reload';
 
 /** The address of the live-reload stream `doc` advertises, or `null` when it advertises none. */
 export function readAdvertisedLiveReloadUrl(doc: Document): string | null {

@@ -34,7 +34,7 @@ function endOfComment(sql: string, start: number): number {
  */
 export function splitSqlStatements(sql: string): string[] {
   const statements: string[] = [];
-  // The statement as written, comments included, and the same without comments.
+  // The statement as written, comments included, and as its keywords are read: without comments.
   let raw = '';
   let code = '';
   let depth = 0;
@@ -52,6 +52,9 @@ export function splitSqlStatements(sql: string): string[] {
     if ((character === '-' && next === '-') || (character === '/' && next === '*')) {
       const end = endOfComment(sql, index);
       raw += sql.slice(index, end);
+      // A comment separates words as a space does. After a dot it adds none, so the name that
+      // follows still reads as a name.
+      if (!code.endsWith('.')) code += ' ';
       index = end;
     } else if (character === "'" || character === '"' || character === '`' || character === '[') {
       const end = endOfQuoted(sql, index, character === '[' ? ']' : character);

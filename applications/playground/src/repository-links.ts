@@ -1,7 +1,7 @@
-export const GITHUB_REPOSITORY_URL = 'https://github.com/stevekinney/cinder';
-export const REPOSITORY_BLOB_URL = `${GITHUB_REPOSITORY_URL}/blob/main/`;
+const GITHUB_REPOSITORY_URL = 'https://github.com/stevekinney/cinder';
+const REPOSITORY_BLOB_URL = `${GITHUB_REPOSITORY_URL}/blob/main/`;
 
-export function isRepositoryRelativeHref(href: string): boolean {
+function isRepositoryRelativeHref(href: string): boolean {
   return (
     href !== '' &&
     !href.startsWith('#') &&

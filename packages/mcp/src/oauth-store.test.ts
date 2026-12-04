@@ -668,3 +668,182 @@ describe('OAuthStore consent', () => {
     ).toBe('invalid');
   });
 });
+
+describe('OAuthStore device codes', () => {
+  const server = { issuer: 'https://issuer.test', resource: 'https://resource.test' };
+  const requested = {
+    ...server,
+    client: 'client',
+    scopes: ['read', 'write'],
+    defaulted: false,
+    harness: null,
+    host: null,
+    expiresAt: 10_000,
+    interval: 5,
+  };
+  const approval = {
+    ...server,
+    grantId: 'grant',
+    subject: 'subject',
+    tenant: 'tenant',
+    scopes: ['read', 'write'],
+  };
+  const exchange = () => ({
+    ...server,
+    deviceCode: 'device',
+    client: 'client',
+    access: 'access',
+    refresh: 'refresh' as string | null,
+    accessExpiresAt: Date.now() + 60_000,
+    refreshExpiresAt: Date.now() + 60_000,
+  });
+  const keys = async (storage: MemoryStorage) => {
+    const found: string[] = [];
+    for await (const [name] of storage.scan('')) found.push(name);
+    return found;
+  };
+  const issued = async (record = requested) => {
+    const storage = new MemoryStorage();
+    const store = new OAuthStore(storage);
+    expect(await store.createDeviceCode('device', 'BCDF-GHJK', record)).toBe(true);
+    return { storage, store };
+  };
+
+  test('stores both codes only as hashes under their own key kinds', async () => {
+    const { storage, store } = await issued();
+    const names = await keys(storage);
+    expect(names.map((name) => name.replace(/[0-9a-f]{64}$/, '')).toSorted()).toEqual([
+      'oauth:device:',
+      'oauth:user-code:',
+    ]);
+    for await (const [, value] of storage.scan(''))
+      for (const secret of ['"device"', 'BCDF'])
+        expect(new TextDecoder().decode(value)).not.toContain(secret);
+    expect(await store.getDeviceCode('device')).toEqual(
+      expect.objectContaining({ ...requested, status: 'pending', polledAt: null, grantId: null }),
+    );
+    expect(await store.getDeviceCode('other')).toBeNull();
+  });
+
+  test.each(['BCDF-GHJK', 'bcdfghjk', ' bcdf ghjk ', 'B-C-D-F-G-H-J-K'])(
+    'finds a code by the user code typed as %p',
+    async (typed) => {
+      const { store } = await issued();
+      expect(await store.getDeviceCodeByUserCode(typed)).toEqual(
+        await store.getDeviceCode('device'),
+      );
+    },
+  );
+
+  test.each(['', ' - ', 'BCDF-GHJ', 'BCDF_GHJK', 'BCDF\tGHJK', 'BCDF-GHJK'])(
+    'finds nothing for %p',
+    async (typed) => {
+      const { store } = await issued();
+      expect(await store.getDeviceCodeByUserCode(typed)).toBeNull();
+    },
+  );
+
+  test.each([
+    ['the device code', 'device', 'LMNP-QRST'],
+    ['the user code', 'second', 'bcdfghjk'],
+  ])('writes nothing when %s collides', async (_label, deviceCode, userCode) => {
+    const { storage, store } = await issued();
+    const before = await keys(storage);
+    expect(await store.createDeviceCode(deviceCode, userCode, requested)).toBe(false);
+    expect(await keys(storage)).toEqual(before);
+  });
+
+  test('records polls and lengthens the interval for an early one', async () => {
+    const { store } = await issued();
+    expect(await store.recordDevicePoll('device', 100)).toBe('pending');
+    expect(await store.recordDevicePoll('device', 5_100)).toBe('pending');
+    expect(await store.recordDevicePoll('device', 5_101)).toBe('slow_down');
+    expect(await store.getDeviceCode('device')).toEqual(
+      expect.objectContaining({ interval: 10, polledAt: 5_101 }),
+    );
+    expect(await store.recordDevicePoll('device', 10_000)).toBe('changed');
+    expect(await store.recordDevicePoll('unknown', 100)).toBe('changed');
+    expect(await store.denyDeviceCode('BCDF-GHJK', server, 200)).toBe(true);
+    expect(await store.recordDevicePoll('device', 9_000)).toBe('changed');
+  });
+
+  test.each([
+    ['a scope the request did not name', { scopes: ['read', 'admin'] }, 100],
+    ['fewer scopes than an explicit request', { scopes: ['read'] }, 100],
+    ['no scopes', { scopes: [] }, 100],
+    ['another issuer', { issuer: 'https://other.test' }, 100],
+    ['another resource', { resource: 'https://other.test' }, 100],
+    ['an expired code', {}, 10_000],
+  ])('refuses an approval with %s', async (_label, change, now) => {
+    const { store } = await issued();
+    expect(await store.approveDeviceCode('BCDF-GHJK', { ...approval, ...change }, now)).toBe(false);
+    expect(await store.getGrant('grant')).toBeNull();
+    expect((await store.getDeviceCode('device'))!.status).toBe('pending');
+  });
+
+  test('grants a defaulted request a subset of its scopes', async () => {
+    const { store } = await issued({ ...requested, defaulted: true });
+    expect(await store.approveDeviceCode('BCDF-GHJK', { ...approval, scopes: ['read'] }, 100)).toBe(
+      true,
+    );
+    expect(await store.getGrant('grant')).toEqual(
+      expect.objectContaining({
+        client: 'client',
+        scopes: ['read'],
+        approvedAt: 100,
+        active: true,
+      }),
+    );
+  });
+
+  test('leaves the code pending when the grant identifier collides', async () => {
+    const { store } = await issued();
+    await store.createDeviceCode('second', 'LMNP-QRST', requested);
+    expect(await store.approveDeviceCode('BCDF-GHJK', approval, 100)).toBe(true);
+    expect(await store.approveDeviceCode('LMNP-QRST', approval, 100)).toBe(false);
+    expect((await store.getDeviceCode('second'))!.status).toBe('pending');
+  });
+
+  test.each([
+    ['another client', { client: 'other' }, 100],
+    ['another issuer', { issuer: 'https://other.test' }, 100],
+    ['another resource', { resource: 'https://other.test' }, 100],
+    ['an expired code', {}, 10_000],
+    ['an access lifetime already over', { accessExpiresAt: 1 }, 100],
+    ['a refresh lifetime already over', { refreshExpiresAt: 1 }, 100],
+  ])('refuses an exchange with %s and keeps the code', async (_label, change, now) => {
+    const { store } = await issued();
+    await store.approveDeviceCode('BCDF-GHJK', approval, 100);
+    expect(await store.exchangeDeviceCode({ ...exchange(), ...change }, now)).toBe(false);
+    expect(await store.getAccess('access')).toBeNull();
+    expect(await store.getDeviceCode('device')).not.toBeNull();
+  });
+
+  test('exchanges an approved code once, deleting both codes', async () => {
+    const { storage, store } = await issued();
+    expect(await store.exchangeDeviceCode(exchange(), 100)).toBe(false);
+    await store.approveDeviceCode('BCDF-GHJK', approval, 100);
+    const results = await Promise.all([
+      store.exchangeDeviceCode(exchange(), 200),
+      store.exchangeDeviceCode({ ...exchange(), access: 'second', refresh: 'second-refresh' }, 200),
+    ]);
+    expect(results.filter(Boolean)).toHaveLength(1);
+    const remaining = await keys(storage);
+    expect(remaining.filter((name) => name.startsWith('oauth:access:'))).toHaveLength(1);
+    expect(remaining.filter((name) => name.startsWith('oauth:refresh:'))).toHaveLength(1);
+    expect(remaining.some((name) => name.startsWith('oauth:device:'))).toBe(false);
+    expect(remaining.some((name) => name.startsWith('oauth:user-code:'))).toBe(false);
+  });
+
+  test('keeps the code when a token key collides', async () => {
+    const { store } = await issued();
+    await store.createDeviceCode('second', 'LMNP-QRST', requested);
+    await store.approveDeviceCode('BCDF-GHJK', approval, 100);
+    await store.approveDeviceCode('LMNP-QRST', { ...approval, grantId: 'second' }, 100);
+    expect(await store.exchangeDeviceCode(exchange(), 200)).toBe(true);
+    expect(
+      await store.exchangeDeviceCode({ ...exchange(), deviceCode: 'second', refresh: null }, 200),
+    ).toBe(false);
+    expect(await store.getDeviceCode('second')).not.toBeNull();
+  });
+});

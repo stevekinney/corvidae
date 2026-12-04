@@ -34,7 +34,7 @@ import { applyCssOverrides } from './theme-runtime-evaluator.ts';
 import { evaluatedThemeOf, tokenEvaluationOf } from './theme-token-dependents.ts';
 import { authoredValueOf, resolvedValueOf, sourcePathOf, valueToText } from './theme-token-edit.ts';
 
-export type ContextInspection = {
+type ContextInspection = {
   context: ThemeContextId;
   /** The `$value` the winning layer declares, as written. */
   authored: string;
@@ -55,9 +55,9 @@ export type ContextInspection = {
   dependents: readonly string[];
 };
 
-export type InertMetadata = { namespace: string; value: string };
+type InertMetadata = { namespace: string; value: string };
 
-export type Inspection = {
+type Inspection = {
   path: string;
   sourceOnly: boolean;
   cssProperty: string | null;

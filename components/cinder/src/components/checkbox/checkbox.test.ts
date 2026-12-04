@@ -71,6 +71,48 @@ describe('Checkbox', () => {
     expect(container.querySelector('.cinder-form-field__label')?.textContent).toContain('Agree');
   });
 
+  test('labelVisible false hides the label visually and keeps it as the accessible name', () => {
+    const { container } = render(Checkbox, {
+      id: 'select',
+      label: 'Select sunrise',
+      labelVisible: false,
+    });
+    const label = requiredInstance(
+      container.querySelector('label[for="select"]'),
+      HTMLLabelElement,
+    );
+    expect(label.classList.contains('cinder-sr-only')).toBe(true);
+    expect(label.textContent?.trim()).toBe('Select sunrise');
+    const input = requiredInstance(container.querySelector('#select'), HTMLInputElement);
+    expect(input.labels?.[0]).toBe(label);
+    expect(input.hasAttribute('aria-label')).toBe(false);
+  });
+
+  test('the label is visible by default', () => {
+    const { container } = render(Checkbox, { id: 'select', label: 'Select sunrise' });
+    expect(container.querySelector('label')?.classList.contains('cinder-sr-only')).toBe(false);
+  });
+
+  test('labelVisible changes nothing inside a FormField that supplies its own label', () => {
+    const rendered = (checkboxLabelVisible: boolean | undefined) => {
+      const { container } = render(FormFieldCheckboxFixture, {
+        props: {
+          fieldId: 'agreement',
+          fieldLabel: 'Agreement',
+          checkboxLabel: 'Agree',
+          ...(checkboxLabelVisible === undefined ? {} : { checkboxLabelVisible }),
+        },
+      });
+      const html = container.innerHTML;
+      cleanup();
+      return html;
+    };
+    const hidden = rendered(false);
+    expect(hidden).toBe(rendered(undefined));
+    expect(hidden).toContain('for="agreement"');
+    expect(hidden).not.toContain('cinder-sr-only');
+  });
+
   test('checked prop is reflected on the input', () => {
     const { container } = render(Checkbox, { id: 'c', checked: true });
     const input = requiredInstance(container.querySelector('#c'), HTMLInputElement);

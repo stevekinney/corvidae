@@ -200,6 +200,11 @@ it('installs the public entries and exercises the page against durable credentia
     await inspect(first);
     await page.reload();
     await page.getByRole('button', { name: 'Rotate' }).waitFor();
+    // The read above used the key, so the reloaded row shows a time.
+    await page
+      .getByRole('listitem')
+      .getByText(/^Last used: \d/)
+      .waitFor();
     await inspect(first);
     await page.getByRole('button', { name: 'Rotate' }).click();
     await page.locator('section[aria-label="New API key"] code').waitFor();
@@ -215,6 +220,11 @@ it('installs the public entries and exercises the page against durable credentia
     expect(afterRotateBody.result.keys.find((key) => key.id === id)?.retiresAt).toBe(20);
     const replacementId = afterRotateBody.result.keys.find((key) => key.id !== id)?.id;
     if (!replacementId) throw new Error('Missing replacement metadata');
+    await page
+      .getByRole('listitem')
+      .filter({ hasText: replacementId })
+      .getByText('Last used: Never used')
+      .waitFor();
     expect(await read(first)).toBe(200);
     expect(await read(second)).toBe(200);
     clock = 20;

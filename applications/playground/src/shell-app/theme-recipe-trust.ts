@@ -116,7 +116,7 @@ function clean(
 const cache = new WeakMap<JsonObject, Map<string, Cleaned>>();
 
 /** One document with untrusted recipes removed; the same object back when none were. */
-export function cleanedDocument(name: string, document: JsonObject, base: ThemeBase): Cleaned {
+function cleanedDocument(name: string, document: JsonObject, base: ThemeBase): Cleaned {
   if (
     base.sourceDigest === CINDER_BASE.sourceDigest &&
     document === (CINDER_BASE.documents as Record<string, JsonObject>)[name]
@@ -135,7 +135,7 @@ export function cleanedDocument(name: string, document: JsonObject, base: ThemeB
 }
 
 /** The documents a runtime evaluation may see: every untrusted recipe left out. */
-export function trustedDocuments(
+function trustedDocuments(
   documents: Record<string, JsonValue>,
   base: ThemeBase,
 ): Record<string, JsonValue> {

@@ -42,6 +42,10 @@
               "$ref": "https://a2ui.org/specification/v0_9/common_types.json#/$defs/DynamicBoolean",
               "description": "Bound indeterminate state. Mutually exclusive with `checked` visually."
             },
+            "labelVisible": {
+              "$ref": "https://a2ui.org/specification/v0_9/common_types.json#/$defs/DynamicBoolean",
+              "description": "Whether the label is visibly rendered. Set `false` for an icon-only checkbox, such as a\ncard's selection box: the label is hidden visually and stays the accessible name.\nInside a `FormField` that supplies its own label this changes nothing."
+            },
             "mutating": {
               "$ref": "https://a2ui.org/specification/v0_9/common_types.json#/$defs/DynamicBoolean",
               "description": "Marks a checkbox that changes something. Inside a stale `<StaleRegion>` it goes inert:\n`aria-disabled`, still focusable, a press is undone, and the region's reason describes it.\nIt returns by itself when the region stops being stale."

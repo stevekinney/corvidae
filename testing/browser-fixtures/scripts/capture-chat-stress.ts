@@ -1153,10 +1153,22 @@ function wheelTarget(): { x: number; y: number; scrollTop: number; remaining: nu
 async function assertIrreversibleApprovalViewport(page: Page): Promise<void> {
   const valid = await page.evaluate(() => {
     const timeline = document.querySelector<HTMLElement>('.chat-timeline');
+    // The armed button draws "Press again" and is named by the whole sentence.
     const button = [...document.querySelectorAll('button')].find((candidate) =>
-      candidate.textContent?.includes('Press again to refund $42.00'),
+      (candidate.getAttribute('aria-label') ?? candidate.textContent ?? '').includes(
+        'Press again to refund $42.00',
+      ),
     );
     const label = button?.querySelector<HTMLElement>('.cinder-button__label');
+    // Arming moves nothing: Deny stands on the primary's row, wholly before it, as it did at rest.
+    const deny = [
+      ...(button?.closest('.cinder-approval-card')?.querySelectorAll('button') ?? []),
+    ].find((candidate) => candidate.textContent?.trim() === 'Deny');
+    if (deny === undefined) return false;
+    const denyBox = deny.getBoundingClientRect();
+    const armedBox = button?.getBoundingClientRect();
+    if (armedBox === undefined) return false;
+    if (Math.abs(denyBox.top - armedBox.top) > 1 || denyBox.right > armedBox.left + 1) return false;
     const hint = document.querySelector<HTMLElement>('.cinder-approval-card__arm-hint');
     const card = button?.closest<HTMLElement>('.cinder-approval-card');
     if (timeline === null || button === undefined || label == null || hint === null || card == null)
@@ -2085,6 +2097,7 @@ async function openCase(
   // leaves the ordinary captures on a fixed instant with real browser timers.
   if (
     stressCase.slug === 'approval-expired' ||
+    stressCase.slug === 'loading' ||
     stressCase.slug === 'loading-slow' ||
     stressCase.slug === 'loading-canceled'
   )
@@ -2116,7 +2129,13 @@ async function openCase(
 }
 
 async function runSteps(opened: OpenCase, stressCase: StressCase, steps: readonly StressStep[]) {
-  if (stressCase.slug === 'loading-slow' || stressCase.slug === 'loading-canceled') {
+  // The page's own clock runs a second, so the status line says "Loading conversation, 1 s" (V2);
+  // the plain loading case is not slow until the default threshold, far past one second.
+  if (
+    stressCase.slug === 'loading' ||
+    stressCase.slug === 'loading-slow' ||
+    stressCase.slug === 'loading-canceled'
+  ) {
     await opened.page.clock.fastForward(1_000);
   }
   if (stressCase.slug === 'approval-expired') {
@@ -2350,7 +2369,13 @@ async function measure(
   };
   const problems = measurementProblems(measurement, profile, stressCase);
   if (stressCase.id === 19 || stressCase.id === 59) {
-    problems.push(...(await readRepeatedSummaryProblems(opened.page)));
+    // The rollup line (the tool in code and the total time) belongs to a folded group; open, the
+    // row under the header says them, so the header draws none (M3, COR-2728).
+    const folded =
+      (await opened.page.locator('.chat-tool-call-toggle[aria-expanded="false"]').count()) > 0;
+    if (folded) problems.push(...(await readRepeatedSummaryProblems(opened.page)));
+    else if ((await opened.page.locator('.chat-tool-call-summary-tools').count()) > 0)
+      problems.push('the rollup line is drawn while the group is open');
   }
   if (stressCase.id === 19 || stressCase.id === 83) {
     const spacing = await readStepRowSpacing(opened.page);
@@ -2361,6 +2386,9 @@ async function measure(
     }
     problems.push(...stepRowSpacingProblems(spacing));
   }
+  if (stressCase.id === 9) problems.push(...(await readRunToolbarProblems(opened.page)));
+  if (stressCase.id === 21 || stressCase.id === 48)
+    problems.push(...(await readStepRowEndProblems(opened.page)));
   if (stressCase.id === 85) {
     problems.push(...(await readStoppedTurnOrderProblems(opened.page)));
   }
@@ -2541,6 +2569,78 @@ export const failedStepGuard: PaintGuard = {
   ],
   apart: [['tool', 'duration']],
 };
+
+/** The run toolbar (C4): while a run works the composer paints Running and its clock, in view. */
+export const runToolbarGuard: PaintGuard = {
+  label: 'run toolbar',
+  scope: '.chat-input-running',
+  items: [
+    { name: 'word', selector: '.chat-input-running-label', pattern: '^Running$' },
+    { name: 'clock', selector: '.chat-input-running-time', pattern: '^\\d+:\\d{2}$' },
+  ],
+  apart: [['word', 'clock']],
+};
+
+/**
+ * A step's status and time end at the row's inline end, at every width (COR-2728): the rightmost
+ * of them in each row of a page that is not restrained stands within a pixel and a half of the
+ * row's own edge. A row that draws neither is not measured.
+ */
+export async function readStepRowEndProblems(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const problems: string[] = [];
+    for (const row of document.querySelectorAll<HTMLElement>(
+      '.chat-tool-call-timeline:not([data-restrained="true"]) .chat-tool-call-row',
+    )) {
+      const rowBox = row.getBoundingClientRect();
+      const ends = [
+        ...row.querySelectorAll<HTMLElement>(
+          ':scope > .chat-tool-call-status, :scope > .chat-tool-call-duration',
+        ),
+      ]
+        .map((element) => element.getBoundingClientRect())
+        .filter((box) => box.width > 0 && box.height > 0);
+      if (ends.length === 0) continue;
+      const rightmost = Math.max(...ends.map((box) => box.right));
+      if (Math.abs(rowBox.right - rightmost) > 1.5) {
+        problems.push(
+          `a step's status or time ends ${(rowBox.right - rightmost).toFixed(1)}px from the row's end`,
+        );
+      }
+    }
+    return problems;
+  });
+}
+
+/**
+ * The narrowest composer (chat-input.svelte's `@container (max-inline-size: 21.99rem)`) hides the
+ * word from the eye and keeps only the clock, so there the clock alone must be painted.
+ */
+export const narrowRunToolbarGuard: PaintGuard = {
+  label: 'run toolbar',
+  scope: '.chat-input-running',
+  items: runToolbarGuard.items.filter((item) => item.name === 'clock'),
+  apart: [],
+};
+
+/** The width, in rem, at or under which the composer shows the clock without the word. */
+export const NARROW_COMPOSER_REM = 21.99;
+
+/** Picks the run-toolbar guard for a composer of the given inline size in rem. */
+export function runToolbarGuardFor(composerRem: number): PaintGuard {
+  return composerRem <= NARROW_COMPOSER_REM ? narrowRunToolbarGuard : runToolbarGuard;
+}
+
+/** The run toolbar's word and clock must be painted, not merely in the page (COR-2728, C4). */
+export async function readRunToolbarProblems(page: Page): Promise<string[]> {
+  const composerRem = await page.evaluate(() => {
+    const composer = document.querySelector<HTMLElement>('.chat-input');
+    if (composer === null) return Number.POSITIVE_INFINITY;
+    const rootFontSize = Number.parseFloat(getComputedStyle(document.documentElement).fontSize);
+    return composer.getBoundingClientRect().width / rootFontSize;
+  });
+  return readPaintProblems(page, runToolbarGuardFor(composerRem));
+}
 
 /** The repeated-call board row must keep its complete work identity and duration visibly painted. */
 export async function readRepeatedSummaryProblems(page: Page): Promise<string[]> {

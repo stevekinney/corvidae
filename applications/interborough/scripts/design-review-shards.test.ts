@@ -96,9 +96,8 @@ describe('the workflow', () => {
       ?.split(',')
       .map((item) => Number(item.trim()));
     expect(listed).toEqual(Array.from({ length: SHARD_COUNT }, (_, position) => position + 1));
-    expect(workflow).toContain(
-      "SHARD_COUNT: ${{ inputs.base_ref != '' && '1' || '" + String(SHARD_COUNT) + "' }}",
-    );
+    // Only a standalone capture merges here; a paired one merges in the comparison (COR-3010).
+    expect(workflow).toContain(`SHARD_COUNT: '${String(SHARD_COUNT)}'`);
     expect(workflow).toContain('--shards "$SHARD_COUNT"');
     expect(workflow).toContain('fail-fast: false');
     expect(workflow).toContain('scripts/design-review-merge.ts');

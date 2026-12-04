@@ -52,7 +52,7 @@ export const STROKE_KEYWORDS = [
 export const LINE_CAPS = ['round', 'butt', 'square'] as const;
 
 type ScalarKind = Extract<FoundationKind, 'dimension' | 'duration' | 'number' | 'fontWeight'>;
-export type MemberKind = ScalarKind | 'color' | 'fontFamily' | 'cubicBezier' | 'boolean' | 'stroke';
+type MemberKind = ScalarKind | 'color' | 'fontFamily' | 'cubicBezier' | 'boolean' | 'stroke';
 
 export type MemberSpec = {
   key: string;
@@ -166,7 +166,7 @@ const isRecord = (value: JsonValue | undefined): value is JsonObject =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
 /** A whole `{token}` alias or a JSON-pointer `$ref` object: kept verbatim until replaced. */
-export const isReferenceValue = (value: JsonValue | undefined): boolean =>
+const isReferenceValue = (value: JsonValue | undefined): boolean =>
   isAliasValue(value) || (isRecord(value) && typeof value['$ref'] === 'string');
 
 function blankMember(spec: MemberSpec): Member {

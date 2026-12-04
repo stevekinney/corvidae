@@ -84,20 +84,45 @@ export type WorkflowBindings = Readonly<Record<string, { name: string; className
 /** What `startBundledWorker` accepts: the options with any `wrangler` file already applied. */
 export type ResolvedWorkerOptions = Omit<WorkerOptions, 'entry' | 'wrangler'> & {
   workflows?: WorkflowBindings;
+  /** Open workerd's inspector on a free port, which `getInspectorUrl` then reports. */
+  inspector?: boolean;
 };
 
+/** One thing the Worker wrote to its console: `console.warn` gives the level `warn`, and so on. */
+export type WorkerLogEntry = { level: string; message: string };
+
 export type WorkerBindings = {
+  /** What the Worker has logged so far, in arrival order, as a new array on each call. */
+  logs(): readonly WorkerLogEntry[];
+  /** Empty what `logs()` returns. Later output is captured as before. */
+  clearLogs(): void;
   dispatchFetch: Miniflare['dispatchFetch'];
   getD1Database(binding: string): ReturnType<Miniflare['getD1Database']>;
   getR2Bucket(binding: string): ReturnType<Miniflare['getR2Bucket']>;
   getKVNamespace(binding: string): ReturnType<Miniflare['getKVNamespace']>;
   getDurableObjectNamespace(binding: string): ReturnType<Miniflare['getDurableObjectNamespace']>;
+  /**
+   * Evict one object of a `durableObjects` binding from the host: instance memory is lost and
+   * storage survives. Hibernatable WebSockets stay open unless `webSockets` is `'close'`. This is
+   * not the in-isolate `evictDurableObject` of `/runtime`, which aborts the object and so closes
+   * them. It waits for the object to become idle and rejects after a timeout if it does not, and
+   * rejects at once for an object that is not running, one workerd hibernated on its own included.
+   * It rejects with a `TypeError` for an unknown binding, or an object with no string `id` or
+   * `name`; an `undefined` `id` counts as absent.
+   */
+  evictDurableObject(
+    binding: string,
+    object: { name: string } | { id: string },
+    options?: { webSockets?: 'hibernate' | 'close' },
+  ): Promise<void>;
   outboundService: OutboundService | undefined;
 };
 
 /** A running local workerd instance and the bindings its Worker receives. */
 export type RunningWorker = WorkerBindings & {
   dispose(): Promise<void>;
+  /** The inspector's URL; undefined unless the worker started with `inspector: true`. */
+  getInspectorUrl: (() => Promise<URL>) | undefined;
 };
 
 /** What `bundleWorker` adds beyond bundling one entry file. */
@@ -140,7 +165,8 @@ export async function bundleAuxiliaryWorkers(
   auxiliaryWorkers: Readonly<Record<string, AuxiliaryWorker>> | undefined,
   bundleOptions: BundleOptions = {},
 ): Promise<Record<string, string>> {
-  const scripts: Record<string, string> = {};
+  // No prototype: a Worker named `__proto__` or `constructor` is an ordinary key.
+  const scripts = Object.create(null) as Record<string, string>;
   for (const [name, worker] of Object.entries(auxiliaryWorkers ?? {})) {
     scripts[name] = await bundleWorker(worker.entry, bundleOptions);
   }
@@ -261,23 +287,70 @@ export function startBundledWorker(
 ): RunningWorker {
   const main = mainWorkerOptions(options, { moduleName, script });
   const auxiliaries = Object.entries(options.auxiliaryWorkers ?? {}).map(([name, worker]) => {
-    const bundle = auxiliaryScripts[name];
+    const bundle = Object.hasOwn(auxiliaryScripts, name) ? auxiliaryScripts[name] : undefined;
     if (bundle === undefined) throw new Error(`The auxiliary Worker ${name} has no bundle`);
     return auxiliaryWorkerOptions(options, name, worker, bundle);
   });
+  const entries: WorkerLogEntry[] = [];
+  // Class names, not the caller's objects: eviction names the classes the Worker started with,
+  // whatever the caller does to its options later.
+  const classNames = new Map(
+    Object.entries(options.durableObjects ?? {}).map(([binding, declared]) => [
+      binding,
+      typeof declared === 'string' ? declared : declared.className,
+    ]),
+  );
   // With auxiliary Workers Miniflare needs the Workers array, and its first Worker is the one
   // that `dispatchFetch` and the binding accessors address.
-  const miniflare = new Miniflare(
-    auxiliaries.length === 0 ? main : { workers: [main, ...auxiliaries] },
-  );
+  // Port 0 lets workerd take a free port, so parallel test files never collide.
+  const inspectorOption = options.inspector === true ? { inspectorPort: 0 } : {};
+  const miniflare = new Miniflare({
+    ...(auxiliaries.length === 0 ? main : { workers: [main, ...auxiliaries] }),
+    ...inspectorOption,
+    // With a handler Miniflare writes nothing itself, so this echoes each entry. It must return
+    // nothing, or Miniflare refuses it.
+    handleStructuredLogs: ({ level, message }: WorkerLogEntry): void => {
+      entries.push({ level, message });
+      // eslint-disable-next-line no-console -- the echo that keeps the Worker's output visible.
+      const print = level === 'warn' || level === 'error' ? console.error : console.log;
+      print(message);
+    },
+  });
   return {
+    logs: () => [...entries],
+    clearLogs: () => {
+      entries.length = 0;
+    },
     dispatchFetch: miniflare.dispatchFetch.bind(miniflare),
     getD1Database: miniflare.getD1Database.bind(miniflare),
     getR2Bucket: miniflare.getR2Bucket.bind(miniflare),
     getKVNamespace: miniflare.getKVNamespace.bind(miniflare),
     getDurableObjectNamespace: miniflare.getDurableObjectNamespace.bind(miniflare),
+    evictDurableObject: async (binding, object, { webSockets } = {}) => {
+      const className = classNames.get(binding);
+      if (className === undefined) {
+        throw new TypeError(`No Durable Object binding named ${JSON.stringify(binding)}`);
+      }
+      // Miniflare reads its argument after an await, so it gets a copy made now. The value decides,
+      // not the key: `{ name, id: undefined }` typechecks, and Miniflare turns an undefined id
+      // and name into `idFromName(undefined)`, the object named "undefined".
+      const { id, name } = object as { id?: unknown; name?: unknown };
+      const value = id === undefined ? name : id;
+      if (typeof value !== 'string') {
+        throw new TypeError('A Durable Object needs a string id or name');
+      }
+      const target = {
+        ...(id === undefined ? { name: value } : { id: value }),
+        ...(webSockets === undefined ? {} : { webSockets }),
+      };
+      await miniflare.unsafeEvictDurableObject(MAIN_WORKER_NAME, className, target);
+    },
     outboundService: options.outboundService,
-    dispose: () => miniflare.dispose(),
+    dispose: async () => {
+      await miniflare.dispose();
+      entries.length = 0;
+    },
+    getInspectorUrl: options.inspector === true ? () => miniflare.getInspectorURL() : undefined,
   };
 }
 

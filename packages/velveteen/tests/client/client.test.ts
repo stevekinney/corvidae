@@ -363,3 +363,55 @@ test("G03: destroying an enhanced form aborts application work even when its fet
     );
   }
 });
+
+test("an enhanced form reports a committed result and nothing for a redirect", async () => {
+  await page.goto(server.url.href + "?manual");
+  await page.waitForFunction(() => typeof window.startClient === "function");
+  const frame = (value: object) =>
+    JSON.stringify({ type: "initial", value: stringify(value) }) + "\n";
+  const destination = new URL("/fast", server.url).href;
+  const outcome = await page.evaluate(
+    async ([committed, redirected, landed]) => {
+      const initial = JSON.parse(
+        document.querySelector("#velveteen-data")!.textContent!,
+      );
+      const responses = [committed!, redirected!, landed!];
+      const app = await window.startClient(window.registry, {
+        initial,
+        fetch: async () =>
+          new Response(responses.shift(), {
+            headers: { "content-type": "application/x-velveteen-data" },
+          }),
+      });
+      const form = document.createElement("form");
+      form.method = "POST";
+      form.action = "/fast";
+      document.body.append(form);
+      const results: unknown[] = [];
+      app.enhance(form, { onResult: (result) => results.push(result) });
+      const settled = async (remaining: number) => {
+        form.requestSubmit();
+        while (responses.length > remaining)
+          await new Promise<void>((done) =>
+            requestAnimationFrame(() => done()),
+          );
+        for (let frames = 0; frames < 5; frames += 1)
+          await new Promise<void>((done) =>
+            requestAnimationFrame(() => done()),
+          );
+      };
+      await settled(2);
+      await settled(0);
+      await app.dispose();
+      return results;
+    },
+    [
+      frame({ ...payload(destination, "saved"), form: { saved: "yes" } }),
+      frame({ ...payload(destination, "moved"), redirect: destination }),
+      frame(payload(destination, "landed")),
+    ],
+  );
+  expect(outcome).toEqual([
+    { type: "success", status: 200, data: { saved: "yes" } },
+  ]);
+});

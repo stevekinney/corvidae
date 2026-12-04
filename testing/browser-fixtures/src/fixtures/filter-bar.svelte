@@ -15,6 +15,7 @@
     'menuRowsDefaultOrder',
   );
   const appliedFirst = new URLSearchParams(globalThis.location.search).has('appliedFirst');
+  const showMenuLabel = new URLSearchParams(globalThis.location.search).has('menuLabel');
 
   const segments = [
     { value: 'all', label: 'All', count: 19 },
@@ -178,6 +179,11 @@
     { key: 'missed', value: 'true', label: 'Missed runs' },
   ]);
   const mediumMenuFacets = [...facets, missedRuns];
+  const menuLabelFacets: FacetDefinition[] = [
+    ...mediumMenuFacets,
+    { type: 'toggle', key: 'scheduled', label: 'Scheduled runs' },
+    { type: 'toggle', key: 'retried', label: 'Retried executions' },
+  ];
   let mediumMenuApplied = $state<AppliedFilter[]>([
     { key: 'startedBy', value: 'chats', label: 'Started by' },
     { key: 'agent', value: 'tool-runner', label: 'Agent' },
@@ -208,7 +214,31 @@
   <WorkflowIdControl {...control} testId="menu-rows-workflow-id" />
 {/snippet}
 
-{#if menuRows}
+{#if showMenuLabel}
+  <div class="filter-bar-menu-label-column">
+    <FilterBar
+      aria-label="Default filter menu"
+      {segments}
+      segmentsLabel="Status"
+      facets={menuLabelFacets}
+      searchPlaceholder="Search runs"
+    />
+  </div>
+  <div class="filter-bar-menu-label-column margin-block-start-8">
+    <FilterBar
+      aria-label="Labeled filter menu"
+      {segments}
+      segmentsLabel="Status"
+      facets={menuLabelFacets}
+      menuLabel="Add filter"
+      {appliedFilters}
+      searchPlaceholder="Search runs"
+      onFacetChange={(key, value) => setFilter(key, value === '' ? [] : [value])}
+      onFacetValuesChange={setFilter}
+      onFilterRemove={(key) => setFilter(key, [])}
+    />
+  </div>
+{:else if menuRows}
   {@const narrowFacets = narrowMenuFacets(menuWorkflowId)}
   <FilterBar
     aria-label="Narrow menu rows"
@@ -400,6 +430,11 @@
 {/if}
 
 <style>
+  .filter-bar-menu-label-column {
+    inline-size: 100%;
+    max-inline-size: calc(var(--cinder-space-4) * 37.5);
+  }
+
   .filter-bar-applied-first-wide {
     inline-size: var(--filter-bar-fixture-wide-column, 1100px);
     max-inline-size: 100%;

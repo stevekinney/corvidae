@@ -39,8 +39,6 @@ import type {
   ValueShape,
 } from './types.ts';
 
-export type { ComponentManifest, ControlKind, ObjectShape, PropManifest, ValueShape };
-
 // ---------------------------------------------------------------------------
 // Control kind inference from ts-morph TypeNode
 // ---------------------------------------------------------------------------
@@ -1455,10 +1453,8 @@ async function buildComponentTypeInfoMap(
 }
 
 /**
- * Discovers and analyzes every public component under `componentsDir`. Covers
- * both legacy flat components (`<name>.svelte` at the top level) and the
- * migrated per-directory layout (`<name>/<name>.svelte`). Underscore-prefixed
- * names are excluded as internal-only.
+ * Discovers and analyzes every public component under `componentsDir`, each at
+ * `<name>/<name>.svelte`. Underscore-prefixed names are excluded as internal-only.
  *
  * The file-path scan is shared with `discover.discoverComponents` via
  * {@link discoverComponentFilePaths} so the two stay in lockstep.

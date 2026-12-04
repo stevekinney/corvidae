@@ -6,8 +6,8 @@
  * rows, and to decide whether the three panes are tab panels.
  */
 
-export const DESKTOP_MIN_WIDTH = 1200;
-export const TABLET_MIN_WIDTH = 768;
+const DESKTOP_MIN_WIDTH = 1200;
+const TABLET_MIN_WIDTH = 768;
 
 export type WorkbenchLayout = 'desktop' | 'tablet' | 'mobile';
 

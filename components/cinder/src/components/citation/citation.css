@@ -24,6 +24,25 @@
     position: relative;
   }
 
+  /* A chip marker is a soft accent pill on the text line. Its label is cut with an ellipsis inside
+   * the pill, so the frame is always whole, and it takes no height of its own: the line keeps its
+   * rhythm and the hit area below still reaches the touch minimum. */
+  .cinder-citation__marker[data-cinder-chip] {
+    max-inline-size: 16ch;
+    min-inline-size: 0;
+    padding-inline: var(--cinder-space-1-5);
+    border-radius: var(--cinder-radius-full);
+    background: var(--cinder-accent-background);
+    vertical-align: bottom;
+  }
+
+  .cinder-citation__chip-label {
+    min-inline-size: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
   /* The marker is painted at its text height, but its hit area is at least 24px tall (and 44px on
    * a coarse pointer) without taking layout space, so a row of markers does not grow. */
   .cinder-citation__marker-hit-target {

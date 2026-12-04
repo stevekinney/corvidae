@@ -42,7 +42,7 @@ export function useChatHistoryRestorationDom(options: HistoryRestorationDomOptio
     }
     const anchor = pending.previousFirstMessageId
       ? viewport.querySelector<HTMLElement>(
-          `#message-${CSS.escape(pending.previousFirstMessageId)}`,
+          `.chat-navigation-row[data-message-id="${CSS.escape(pending.previousFirstMessageId)}"]`,
         )
       : null;
     (anchor ?? viewport.querySelector<HTMLElement>('.chat-message'))?.focus({

@@ -1102,3 +1102,125 @@ test('declares an application-enforced scope and checks it through the captured 
     await app.dispose();
   }
 });
+
+test('signs a command-line client in with the device grant', async () => {
+  using storage = new MemoryStorage();
+  const principal = principalFromApiKey({ subject: 'user', scopes: ['events:receive'] });
+  const deviceGrant = 'urn:ietf:params:oauth:grant-type:device_code';
+  const authorization = hostedOAuth({
+    stores: new OAuthStore(storage),
+    defaultScopes: ['events:receive'],
+    scopeDescriptions: {},
+    deviceAuthorization: {
+      verificationUri: 'https://equipment.example/app/device',
+      permittedScopes: ['events:receive'],
+    },
+    identity: {
+      session: async () => ({ subject: 'user', tenant: 'team', binding: 'session' }),
+      signIn: async () => new Response(null, { status: 401 }),
+      principalForGrant: async () => ({ principal, delegableScopes: ['events:receive'] }),
+    },
+  });
+  const routing = {
+    version: 1,
+    nodes: [
+      { id: '/', directory: '', parentId: null, params: [], page: { component: 'page.svelte' } },
+    ],
+    routes: [
+      {
+        id: '/',
+        pattern: '^/$',
+        params: [],
+        node: 0,
+        leaf: 0,
+        ancestors: [0],
+        layouts: [],
+        errors: [null],
+      },
+    ],
+  };
+  const catalog = mountCatalog({
+    basePath: '/api',
+    publicOrigin: 'https://equipment.example',
+    operations: [],
+    host: {},
+    authenticateApi: async () => new Response(null, { status: 401 }),
+    mcp: {
+      serverInfo: { name: 'equipment', version: '1' },
+      authorization,
+      additionalScopes: { 'events:receive': 'Receive events' },
+    },
+  })['/api'];
+  let captured: ReturnType<typeof catalog.start> | undefined;
+  const app = await createApplication({
+    generation: {
+      directory: '.',
+      manifest: {
+        version: 1,
+        basePath: '/app',
+        routing,
+        client: { file: '', url: '', stylesheets: [], nodes: {} },
+        server: { file: '', nodes: {} },
+        routes: {},
+        assets: [],
+        outputs: [],
+      },
+    } as never,
+    registry: {
+      manifest: routing,
+      nodes: [{ page: async () => ({ default: {} }) }],
+      Root: {},
+      render: () => ({ body: 'equipment page', head: '' }),
+    } as never,
+    mounts: {
+      '/api': {
+        rootPaths: catalog.rootPaths,
+        machineFormPaths: catalog.machineFormPaths,
+        start(base) {
+          captured = catalog.start(base);
+          return captured;
+        },
+      },
+    },
+  });
+  const request = (path: string, init?: RequestInit) =>
+    app.fetch(new Request(`https://equipment.example${path}`, init));
+  // A command-line client sends no `Origin` header.
+  const form = (path: string, fields: Record<string, string>) =>
+    request(path, {
+      method: 'POST',
+      headers: { 'content-type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams(fields),
+    });
+  try {
+    const registration = await request('/oauth/register', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        client_name: 'Channel shim',
+        grant_types: [deviceGrant, 'refresh_token'],
+        token_endpoint_auth_method: 'none',
+      }),
+    });
+    expect(registration.status).toBe(201);
+    const client = await registration.json();
+    const issued = await form('/oauth/device_authorization', { client_id: client.client_id });
+    expect(issued.status).toBe(200);
+    const code = await issued.json();
+    expect(
+      await captured!.approveDeviceCode!(code.user_code, { subject: 'user', tenant: 'team' }),
+    ).toBe('approved');
+    const token = await form('/oauth/token', {
+      grant_type: deviceGrant,
+      client_id: client.client_id,
+      device_code: code.device_code,
+    });
+    expect(token.status).toBe(200);
+    const credentials = await token.json();
+    expect(credentials.scope).toBe('events:receive');
+    const verified = await captured!.verifyAccessToken(credentials.access_token);
+    expect(verified?.scopes).toEqual(['events:receive']);
+  } finally {
+    await app.dispose();
+  }
+});
