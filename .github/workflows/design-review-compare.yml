@@ -374,6 +374,7 @@ jobs:
                   sha, sourceMode: scope.sourceMode, specification, scheme, data: scope.data,
                   case: scope.case ?? null,
                   chromiumRasterizationFlag: '--disable-gpu-rasterization',
+                  chromiumPartialRasterizationFlag: '--disable-partial-raster',
                 })) {
                   if ((receipt?.[field] ?? (field === 'case' ? null : undefined)) !== expected) {
                     throw new Error(`${directory} capture receipt does not match ${field}: expected ${expected}, got ${receipt?.[field]}`);
