@@ -216,7 +216,11 @@ test.each([true, false])(
               ...chromium?.use,
               launchOptions: {
                 ...launchOptions,
-                args: [...launchOptions.args, '--disable-gpu-rasterization'],
+                args: [
+                  ...launchOptions.args,
+                  '--disable-gpu-rasterization',
+                  '--disable-partial-raster',
+                ],
               },
             },
           },
@@ -483,6 +487,7 @@ test('the merge forwards only receipts from the shards with images', async () =>
     sha: scope.beforeSha,
     sourceMode: scope.sourceMode,
     chromiumRasterizationFlag: '--disable-gpu-rasterization',
+    chromiumPartialRasterizationFlag: '--disable-partial-raster',
     specification: 'applications/interborough/tests/panels/schedules-list.spec.ts',
     scheme: scope.scheme,
     data: scope.data,
@@ -542,6 +547,7 @@ test.each([
   'wrong scheme',
   'wrong data',
   'wrong rasterization flag',
+  'partial rasterization left enabled',
   'missing arm',
   'missing manifest',
   'moved specification',
@@ -608,6 +614,10 @@ test.each([
                     directory === after && scenario === 'wrong rasterization flag'
                       ? undefined
                       : '--disable-gpu-rasterization',
+                  chromiumPartialRasterizationFlag:
+                    directory === after && scenario === 'partial rasterization left enabled'
+                      ? undefined
+                      : '--disable-partial-raster',
                 },
               ],
         ),
@@ -627,6 +637,8 @@ test.each([
       'wrong data': 'capture receipt does not match data',
       'wrong case': 'capture receipt does not match case',
       'wrong rasterization flag': 'capture receipt does not match chromiumRasterizationFlag',
+      'partial rasterization left enabled':
+        'capture receipt does not match chromiumPartialRasterizationFlag',
       'missing arm': 'capture-source.json',
       'moved specification': 'capture receipt does not match specification',
       'missing scheme': 'did not record every planned scheme',
@@ -676,6 +688,7 @@ test.each([
               sha: scope.beforeSha,
               specification: scope.selectedSpecifications[0],
               chromiumRasterizationFlag: '--disable-gpu-rasterization',
+              chromiumPartialRasterizationFlag: '--disable-partial-raster',
             },
           ],
           after: [
@@ -683,6 +696,7 @@ test.each([
               sha: scope.afterSha,
               specification: scope.selectedSpecifications[0],
               chromiumRasterizationFlag: '--disable-gpu-rasterization',
+              chromiumPartialRasterizationFlag: '--disable-partial-raster',
             },
           ],
         },
@@ -954,6 +968,7 @@ describe('the comparison intent: a control and an expected fixture change (COR-2
               scheme: scope.scheme,
               data: scope.data,
               chromiumRasterizationFlag: '--disable-gpu-rasterization',
+              chromiumPartialRasterizationFlag: '--disable-partial-raster',
             },
           ]),
         );
