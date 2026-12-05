@@ -427,7 +427,8 @@ for (const width of [1280, 375] as const) {
 
       await page.clock.resume();
       await context.setOffline(false);
-      await page.goto(`${E2E_SHOWCASE_URL}/agents`);
+      // Keep the mounted list alive while recovery refetches retained queries.
+      await expect(page.getByRole('region', { name: 'Connection problem' })).toBeHidden();
       await expect(newAgent).not.toHaveAttribute('aria-disabled', 'true');
       if (desktopActions) {
         await expect(memory).not.toHaveAttribute('aria-disabled', 'true');
