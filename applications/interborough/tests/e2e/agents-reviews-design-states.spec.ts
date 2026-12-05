@@ -846,6 +846,13 @@ for (const width of REVIEW_STATUS_WIDTHS) {
           route: '/agents/:agent/settings',
           state: 'disable question',
           source: SOURCE,
+          ready: async (shown) => {
+            await expect(shown.getByRole('dialog')).toBeVisible();
+            // Keep the Disable section in view behind the dialog at every capture width.
+            await shown.locator('main.weft-shell-outlet').evaluate((outlet) => {
+              outlet.scrollTo({ top: outlet.scrollHeight, behavior: 'instant' });
+            });
+          },
         });
 
         await question.getByRole('button', { name: settingsCopy.disable.dialog.confirm }).click();
