@@ -370,14 +370,15 @@ test.describe('Settings › Plugins', () => {
       }
     }
 
-    // On a wide desktop the restart notice, the heading area and the frame share one inline start
-    // and one inline end (COR-2509), with the restart still pending.
+    // The heading and the list/detail frame share a wide reading measure (COR-2509).
+    // The pending restart strip belongs to all Settings and spans the outlet above them.
     for (const width of WIDE_DESKTOP_WIDTHS) {
       await resizeAndSettle(page, { width, height: 900 });
       await expect(summary).toBeVisible();
       await expect(opened.getByRole('heading', { level: 3, name: 'Guardrails' })).toBeVisible();
       const edges = await readBoxes(page, {
         banner: summary,
+        outlet: page.locator('.weft-shell-outlet'),
         heading: page.locator('.weft-settings__title-area'),
         frame,
       });
@@ -387,16 +388,10 @@ test.describe('Settings › Plugins', () => {
         await expect(revertButton).toBeEnabled();
         await expect(restartButton).toBeEnabled();
       }
-      for (const key of ['heading', 'frame'] as const) {
-        expect(
-          Math.abs(edges[key].x - edges.banner.x),
-          `${key} starts where the banner does at ${width}px`,
-        ).toBeLessThanOrEqual(width === 1920 ? 1 : 2);
-        expect(
-          Math.abs(edges[key].x + edges[key].width - (edges.banner.x + edges.banner.width)),
-          `${key} ends where the banner does at ${width}px`,
-        ).toBeLessThanOrEqual(width === 1920 ? 1 : 2);
-      }
+      expect(edges.banner.x).toBeCloseTo(edges.outlet.x, 0);
+      expect(edges.banner.width).toBeCloseTo(edges.outlet.width, 0);
+      expect(edges.heading.x).toBeCloseTo(edges.frame.x, 0);
+      expect(edges.heading.width).toBeCloseTo(edges.frame.width, 0);
     }
     await resizeAndSettle(page, { width: 1280, height: 900 });
     await captureAtEveryWidth(page, 'list-and-detail', ROUTE, [
