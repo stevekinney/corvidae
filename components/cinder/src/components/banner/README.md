@@ -71,6 +71,8 @@ Passing `children` replaces the generated words and keeps everything else; with 
 </Banner>
 ```
 
+Place a workspace-wide notice in the shell row that spans every column it governs. A notice about a single column belongs inside that column's flow. In a multi-column grid, a notice confined to one column should not reserve a row across the neighboring navigation.
+
 The actions sit at the inline end of the message's row, before the dismiss button, on one line and centred on the row. The banner reads its own width, not the viewport's: below 560px of it the actions drop under the message, in a row that wraps. A banner's message keeps the readable measure (90 characters wide at most) and wraps so that its last line is never a lone word (`text-wrap: pretty`), and its action stays at the band's trailing edge. A message of one line sits on the centre of the action beside it; a message of two lines is taller than the action, and the action centres on it. A button label never wraps. Below 640px, and on a touch pointer, each action is 44px tall. `stackActions` goes further below 640px: the actions take a row of their own, one above the next, each a full-width button, which is how a phone's restart notice offers Revert and Restart now.
 
 ### Feature

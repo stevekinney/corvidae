@@ -41,16 +41,18 @@ test.describe('Settings › MCP', () => {
     await open(page);
   });
 
-  test('aligns the restart banner with the content on desktop', async ({ page }) => {
+  test('the restart banner spans Settings above the MCP page and section navigation', async ({
+    page,
+  }) => {
     const banner = page.getByTestId('settings-restart-summary');
-    const content = page.getByRole('group', { name: MCP_COPY.groupLabel });
+    const outlet = page.locator('.weft-shell-outlet');
     await expect(banner).toBeVisible();
 
     for (const width of [1280, 1920]) {
       await resizeAndSettle(page, { width, height: 1080 });
-      const boxes = await readBoxes(page, { banner, content });
-      expect(boxes.banner.x).toBeCloseTo(boxes.content.x, 0);
-      expect(boxes.banner.width).toBeCloseTo(boxes.content.width, 0);
+      const boxes = await readBoxes(page, { banner, outlet });
+      expect(boxes.banner.x).toBeCloseTo(boxes.outlet.x, 0);
+      expect(boxes.banner.width).toBeCloseTo(boxes.outlet.width, 0);
       await captureForDesignReview(page, { route: ROUTE, state: 'restart-banner', source: SOURCE });
     }
   });
