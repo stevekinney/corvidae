@@ -67,12 +67,13 @@ test.describe('Settings › A2A', () => {
       await resizeAndSettle(page, { width, height: 900 });
       await expect(banner).toBeVisible();
       const boxes = await readBoxes(page, { banner, outlet, nav, titleArea });
+      const outletWidth = await outlet.evaluate((element) => element.clientWidth);
       expect
         .soft(boxes.banner.x, `strip starts at the Settings edge at ${width}px`)
         .toBeCloseTo(boxes.outlet.x, 0);
       expect
         .soft(boxes.banner.width, `strip spans both columns at ${width}px`)
-        .toBeCloseTo(boxes.outlet.width, 0);
+        .toBeCloseTo(outletWidth, 0);
       expect
         .soft(boxes.banner.y, `strip sits below the top bar at ${width}px`)
         .toBeCloseTo(boxes.outlet.y, 0);
