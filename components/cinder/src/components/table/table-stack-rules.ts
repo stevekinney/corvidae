@@ -224,7 +224,7 @@ const CARD_RULES: readonly StackRule[] = [
   {
     selectors: ['&'],
     declarations:
-      'background: transparent; overflow: visible; --_cinder-table-fill: transparent; --_cinder-table-stack-label-size: 6.5rem;',
+      'background: transparent; overflow: visible; --_cinder-table-fill: transparent; --_cinder-table-stack-label-size: min(6.5rem, 57%);',
   },
   {
     selectors: ['& .cinder-table__body .cinder-table__row'],
@@ -300,11 +300,12 @@ const CARD_RULES: readonly StackRule[] = [
     ],
     declarations: 'color: var(--cinder-text-default);',
   },
-  // A labelled field: the column's label, muted, in a column of its own, then the value.
+  // Share a stable label width across rows. The percentage cap leaves room for the value when
+  // text is enlarged, and a long value wraps without taking width away from its label.
   {
     selectors: ['& .cinder-table__body .cinder-table__cell[data-cinder-stack-label]::before'],
     declarations:
-      'content: attr(data-cinder-stack-label); flex: 0 0 var(--_cinder-table-stack-label-size); color: var(--cinder-text-muted); font-weight: var(--cinder-font-normal);',
+      'content: attr(data-cinder-stack-label); flex: 0 0 var(--_cinder-table-stack-label-size); min-inline-size: 0; overflow-wrap: break-word; color: var(--cinder-text-muted); font-weight: var(--cinder-font-normal);',
   },
   {
     selectors: [
