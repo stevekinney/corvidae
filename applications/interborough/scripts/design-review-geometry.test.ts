@@ -457,34 +457,20 @@ describe('borders', () => {
     expect(rules(found)).toEqual(['border-heavy']);
   });
 
-  test('holds a control border to the looser control limit', () => {
-    expect(audit(facts({ borders: [border(2.9, true)] }), capture())).toEqual([]);
-    expect(rules(audit(facts({ borders: [border(3.2, true)] }), capture()))).toEqual([
-      'border-heavy',
-    ]);
-  });
-
-  test('weighs a 3.5:1 control edge as heavy in light and as wanted in dark', () => {
-    const edge = { borders: [border(3.5, true, 1, 'textarea.cinder-_input-frame')] };
-    const light = audit(facts(edge), capture());
-    expect(rules(light)).toEqual(['border-heavy']);
-    expect(light[0]?.measured).toContain('in light');
-    expect(audit(facts(edge), capture({ colorScheme: 'dark' }))).toEqual([]);
-  });
-
-  test('holds a control edge in dark to the 3:1 floor instead of the light ceiling', () => {
-    const minimum = GEOMETRY_THRESHOLDS.darkControlBorderContrastMinimum;
-    const dark = capture({ colorScheme: 'dark' });
-    expect(audit(facts({ borders: [border(minimum, true)] }), dark)).toEqual([]);
-    expect(audit(facts({ borders: [border(4.2, true)] }), dark)).toEqual([]);
-    const faint = audit(facts({ borders: [border(minimum - 0.03, true)] }), dark);
-    expect(rules(faint)).toEqual(['border-faint']);
-    // Never shown as the threshold it fails.
-    expect(faint[0]?.measured).toContain(`${minimum - 0.03}:1 against`);
-    expect(faint[0]?.measured).toContain(`under the ${minimum}:1 minimum`);
-    expect(faint[0]?.measured).toContain('in dark');
-    // A faint control edge is the light default, not a defect.
-    expect(audit(facts({ borders: [border(1.3, true)] }), capture())).toEqual([]);
+  test('holds control outlines to the same minimum in light and dark', () => {
+    const minimum = GEOMETRY_THRESHOLDS.controlBorderContrastMinimum;
+    for (const [colorScheme, auditContrast] of [
+      ['light', 3.43],
+      ['dark', 4.2],
+    ] as const) {
+      const scheme = capture({ colorScheme });
+      expect(audit(facts({ borders: [border(minimum, true)] }), scheme)).toEqual([]);
+      expect(audit(facts({ borders: [border(auditContrast, true)] }), scheme)).toEqual([]);
+      const faint = audit(facts({ borders: [border(minimum - 0.03, true)] }), scheme);
+      expect(rules(faint)).toEqual(['border-faint']);
+      expect(faint[0]?.measured).toContain(`${minimum - 0.03}:1 against`);
+      expect(faint[0]?.measured).toContain(`under the ${minimum}:1 minimum`);
+    }
   });
 
   test('keeps the structural limit and the width limit in both themes', () => {
@@ -495,8 +481,7 @@ describe('borders', () => {
       ]);
       expect(audit(facts({ borders: [border(1.4, false)] }), scheme)).toEqual([]);
       // A control at a contrast its theme accepts is still too thick at two pixels.
-      const accepted = colorScheme === 'light' ? 2.4 : 3.5;
-      expect(rules(audit(facts({ borders: [border(accepted, true, 2)] }), scheme))).toEqual([
+      expect(rules(audit(facts({ borders: [border(3.5, true, 2)] }), scheme))).toEqual([
         'border-thick',
       ]);
       expect(rules(audit(facts({ borders: [border(1.2, false, 2)] }), scheme))).toEqual([
@@ -775,8 +760,8 @@ describe('renderGeometryReport', () => {
     expect(report).toContain('screens/agents--ready--1280--light.png');
   });
 
-  test('reports a dark control edge against the dark floor the Craft rubric states', async () => {
-    const minimum = GEOMETRY_THRESHOLDS.darkControlBorderContrastMinimum;
+  test('reports a control edge against the floor the Craft rubric states', async () => {
+    const minimum = GEOMETRY_THRESHOLDS.controlBorderContrastMinimum;
     const borders = [
       {
         name: 'button.quiet',
@@ -796,20 +781,17 @@ describe('renderGeometryReport', () => {
     });
     expect(report).toContain(`## ${GEOMETRY_RULES['border-faint'].title}`);
     expect(report).toContain(GEOMETRY_RULES['border-faint'].principle);
-    expect(report).toContain(`under the ${minimum}:1 minimum for a control edge in dark`);
+    expect(report).toContain(`under the ${minimum}:1 minimum for a control edge`);
     expect(report).not.toContain(`## ${GEOMETRY_RULES['border-heavy'].title}`);
 
-    // The rubric's Border weight rule names the dark rule and the same floor.
+    // The rubric's border rule names the same floor in both themes.
     const rubric = await readFile(
       join(import.meta.dir, '../../../.agents/skills/design-review/references/rubric.md'),
       'utf8',
     );
     const rule = rubric.split('\n').find((line) => line.startsWith('- **Border weight**'));
     expect(rule).toContain('`border-faint`');
-    expect(rule).toContain(`in dark a control's resting and hover edge reach ${minimum}:1`);
-    expect(rule).toContain(
-      `under ${GEOMETRY_THRESHOLDS.lightControlBorderContrastMaximum}:1 in light`,
-    );
+    expect(rule).toContain(`at least ${minimum}:1 in both themes`);
   });
 
   test('says so when nothing was found, and when no capture emulated touch', () => {
