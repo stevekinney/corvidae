@@ -535,6 +535,7 @@ export type { GridListProps } from './components/grid-list/index.ts';
 
 export { default as GridListItem } from './components/grid-list-item/index.ts';
 export type { GridListItemProps } from './components/grid-list-item/index.ts';
+export { createListSelection } from './components/grid-list/create-list-selection.svelte.ts';
 
 export { default as HoverCard } from './components/hover-card/index.ts';
 export type { HoverCardPlacement, HoverCardProps } from './components/hover-card/index.ts';
