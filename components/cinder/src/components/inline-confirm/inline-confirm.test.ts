@@ -90,11 +90,15 @@ describe('InlineConfirm', () => {
 
     expect(label().textContent).toBe('Refund $42.00');
     expect(label().getAttribute('data-cinder-reserve')).toBe('Press again to refund $42.00');
-    await fireEvent.click(view.getByRole('button', { name: 'Refund $42.00' }));
+    const button = view.getByRole('button', { name: 'Refund $42.00' });
+    expect(button.getAttribute('aria-label')).toBe('Refund $42.00');
+    await fireEvent.click(button);
     expect(label().textContent).toBe('Press again to refund $42.00');
     expect(label().getAttribute('data-cinder-reserve')).toBe('Refund $42.00');
-    // The reserved words are generated content: no text of the button, nothing in its name.
-    expect(view.getByRole('button', { name: 'Press again to refund $42.00' })).not.toBeNull();
+    // The sizing pseudo-element must stay out of the accessible name, even in name engines
+    // that count hidden generated content.
+    expect(button.getAttribute('aria-label')).toBe('Press again to refund $42.00');
+    expect(view.getByRole('button', { name: 'Press again to refund $42.00' })).toBe(button);
   });
 
   test('a short armed face keeps the button as wide as its resting face, and the name stays whole (A1, COR-2728)', async () => {
