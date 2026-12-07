@@ -23,6 +23,13 @@ export default [
     },
   },
   {
+    name: 'selection-reveal',
+    host: './grid-list.fixture.svelte',
+    props: {
+      variant: 'selection-reveal',
+    },
+  },
+  {
     name: 'highlighted',
     host: './grid-list.fixture.svelte',
     props: {

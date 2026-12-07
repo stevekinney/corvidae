@@ -13,7 +13,7 @@
  */
 
 import { fixtureRoute } from '@lostgradient/testing/playwright/overlay-fixture';
-import { expect, test, type Browser, type Page } from '@playwright/test';
+import { expect, test, type Browser, type Page, type TestInfo } from '@playwright/test';
 import { ALIGNMENT_TOLERANCE, boxOf, firstLineOf, type Box } from './first-line-alignment.ts';
 
 // Sub-pixel rounding in layout.
@@ -23,6 +23,141 @@ async function openSelectable(page: Page): Promise<void> {
   await page.goto(fixtureRoute('grid-list', { fixtureName: 'selectable' }), { waitUntil: 'load' });
   await page.locator('[data-testid="title-only-title"]').waitFor({ state: 'visible' });
 }
+
+async function openUnselected(page: Page): Promise<void> {
+  await page.goto(fixtureRoute('grid-list', { fixtureName: 'selection-reveal' }));
+  await expect(page.getByTestId('bleed-image-card').locator('img')).toHaveJSProperty(
+    'complete',
+    true,
+  );
+  await expect
+    .poll(() =>
+      page
+        .getByTestId('bleed-image-card')
+        .locator('img')
+        .evaluate((image) => (image as HTMLImageElement).naturalWidth),
+    )
+    .toBeGreaterThan(0);
+}
+
+async function attachScreen(page: Page, testInfo: TestInfo, name: string): Promise<void> {
+  const path = testInfo.outputPath(`${name}.png`);
+  await page.screenshot({ path });
+  await testInfo.attach(name, { path, contentType: 'image/png' });
+}
+
+for (const viewport of [
+  { width: 320, height: 640 },
+  { width: 1920, height: 900 },
+]) {
+  test.describe(`unselected cards at ${viewport.width} by ${viewport.height}`, () => {
+    test.use({ viewport });
+
+    test('reveals the same checkbox at hover and keyboard focus', async ({ page }, testInfo) => {
+      await openUnselected(page);
+      const card = page.getByTestId('bleed-image-card');
+      const checkbox = card.getByRole('checkbox');
+      const backing = card.locator('.cinder-grid-list__select');
+      await expect(page.locator('[data-cinder-selecting]')).toHaveCount(0);
+      await expect(checkbox).not.toBeChecked();
+      await expect(backing).toHaveCSS('opacity', '0');
+      await attachScreen(page, testInfo, 'unselected-at-rest');
+
+      await card.hover();
+      await expect(backing).toHaveCSS('opacity', '1');
+      await expect(backing).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+      await attachScreen(page, testInfo, 'unselected-photo-on-hover');
+
+      await page.mouse.move(0, 0);
+      await expect(backing).toHaveCSS('opacity', '0');
+      await checkbox.focus();
+      await expect(checkbox).toBeFocused();
+      await expect(backing).toHaveCSS('opacity', '1');
+      await attachScreen(page, testInfo, 'unselected-on-keyboard-focus');
+    });
+  });
+}
+
+test('the linked card focus ring clears every edge before and after selection', async ({
+  page,
+}, testInfo) => {
+  await openUnselected(page);
+  const card = page.getByTestId('title-only');
+  const link = card.getByRole('link');
+  const checkbox = card.getByRole('checkbox');
+  for (const selected of [false, true]) {
+    if (selected) await checkbox.check();
+    await checkbox.focus();
+    await page.keyboard.press('Tab');
+    await expect(link).toBeFocused();
+    const ring = await link.evaluate((anchor) => {
+      const overlay = getComputedStyle(anchor, '::after');
+      const border = getComputedStyle(anchor.closest('li')!);
+      return {
+        shadow: overlay.boxShadow,
+        gaps: (['top', 'right', 'bottom', 'left'] as const).map((edge) => {
+          const borderWidth = border.getPropertyValue(`border-${edge}-width`);
+          return -Number.parseFloat(overlay[edge]) - Number.parseFloat(borderWidth);
+        }),
+      };
+    });
+    expect(ring.shadow).not.toBe('none');
+    for (const gap of ring.gaps) expect(gap).toBeGreaterThan(0);
+    await attachScreen(page, testInfo, selected ? 'selected-card-with-focus' : 'focused-card');
+  }
+});
+
+test('forced colors keep selection, linked focus and highlight visible', async ({
+  page,
+}, testInfo) => {
+  await page.emulateMedia({ forcedColors: 'active' });
+  await openSelectable(page);
+  const card = page.getByTestId('title-only');
+  await card.getByRole('checkbox').focus();
+  await page.keyboard.press('Tab');
+  const link = card.getByRole('link');
+  await expect(link).toBeFocused();
+  const outline = await link.evaluate((anchor) => {
+    const style = getComputedStyle(anchor, '::after');
+    return { width: Number.parseFloat(style.outlineWidth), style: style.outlineStyle };
+  });
+  expect(outline.width).toBeGreaterThan(0);
+  expect(outline.style).toBe('solid');
+  await attachScreen(page, testInfo, 'forced-colors-selectable');
+
+  await page.goto(fixtureRoute('grid-list', { fixtureName: 'highlighted' }));
+  await expect(page.getByTestId('highlighted').getByText('New')).toBeVisible();
+  await attachScreen(page, testInfo, 'forced-colors-highlighted');
+});
+
+test('in RTL the photo checkbox sits at inline start with both top corners rounded', async ({
+  page,
+}, testInfo) => {
+  await openUnselected(page);
+  await page.evaluate(() => {
+    document.documentElement.dir = 'rtl';
+  });
+  const card = page.getByTestId('bleed-image-card');
+  await card.hover();
+  const edges = await card.evaluate((item) => {
+    const photograph = item.querySelector('.cinder-grid-list__image')!;
+    const checkbox = item.querySelector('.cinder-grid-list__select')!;
+    const image = photograph.getBoundingClientRect();
+    const control = checkbox.getBoundingClientRect();
+    const style = getComputedStyle(photograph);
+    return {
+      inlineStart: image.right - control.right,
+      inlineEnd: control.left - image.left,
+      topStart: Number.parseFloat(style.borderStartStartRadius),
+      topEnd: Number.parseFloat(style.borderStartEndRadius),
+    };
+  });
+  expect(edges.inlineStart).toBeGreaterThanOrEqual(0);
+  expect(edges.inlineStart).toBeLessThan(edges.inlineEnd);
+  expect(edges.topStart).toBeGreaterThan(0);
+  expect(edges.topEnd).toBe(edges.topStart);
+  await attachScreen(page, testInfo, 'rtl-photo-and-checkbox');
+});
 
 async function coarsePage(browser: Browser): Promise<{ page: Page; close: () => Promise<void> }> {
   const context = await browser.newContext({
