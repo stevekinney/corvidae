@@ -101,6 +101,31 @@ for (const colorScheme of ['light', 'dark'] as const) {
 test.describe('enlarged stacked field on a touch screen', () => {
   test.use({ hasTouch: true, viewport: { width: 320, height: 820 } });
 
+  test('applies touch height to the link and leaves a static field compact', async ({
+    page,
+  }, testInfo) => {
+    await page.goto(`${fixtureRoute('table')}&stackedCard=1&plainField=1`);
+    const table = page.getByTestId('stacked-card');
+    await expect(table.locator('[data-cinder-stack-label="Worker"]').first()).toBeVisible();
+    const heights = await table.evaluate((element) => {
+      const plain = element.querySelector('[data-cinder-stack-label="Worker"]');
+      const linked = element.querySelector('[data-cinder-stack-label="Namespace"]');
+      if (!plain || !linked) throw new Error('Expected a static and linked stacked field.');
+      return {
+        plain: plain.getBoundingClientRect().height,
+        linked: linked.getBoundingClientRect().height,
+      };
+    });
+    expect(heights.plain).toBeLessThanOrEqual(24);
+    expect(heights.linked).toBeGreaterThanOrEqual(43.5);
+    const path = testInfo.outputPath('compact-static-field.png');
+    await table.screenshot({ path });
+    await testInfo.attach('Compact static field and linked touch row', {
+      path,
+      contentType: 'image/png',
+    });
+  });
+
   test('keeps the linked value reachable above and below its text', async ({ page }) => {
     await page.goto(`${fixtureRoute('table')}&stackedCard=1&enlargedCard=1`);
     await page.addStyleTag({ content: 'html { font-size: 200%; }' });

@@ -216,7 +216,7 @@
       {...ariaDisabled || blocked ? { 'aria-disabled': 'true' } : {}}
       {...loadingLabel !== undefined ? { loadingStatus: loadingLabel } : {}}
       {...ariaDescribedBy !== undefined ? { 'aria-describedby': ariaDescribedBy } : {}}
-      {...armed && !loading && armedFace !== undefined ? { 'aria-label': armedText } : {}}
+      aria-label={loading ? undefined : armed ? armedText : confirmLabel}
       onclick={pressTwoPressAction}
     >
       <span

@@ -309,7 +309,7 @@ const CARD_RULES: readonly StackRule[] = [
   },
   {
     selectors: [
-      "& .cinder-table__body .cinder-table__cell[data-cinder-stack-label]:not([data-cinder-stack-title], [data-cinder-controls], [data-cinder-stack='end'], [data-cinder-stack='status'], [data-cinder-stack='plain'])",
+      "& .cinder-table__body .cinder-table__cell[data-cinder-stack-label]:not([data-cinder-stack-title], [data-cinder-controls], [data-cinder-stack='end'], [data-cinder-stack='status'], [data-cinder-stack='plain']):has(a[href], button, input, select, textarea, [role='button'], [role='link'])",
     ],
     declarations: 'min-block-size: var(--cinder-touch-target-min); align-items: center;',
     media: '(pointer: coarse)',

@@ -18,6 +18,7 @@
   const showCurrent = new URLSearchParams(globalThis.location.search).has('current');
   const stackedCard = new URLSearchParams(globalThis.location.search).get('stackedCard') === '1';
   const enlargedCard = new URLSearchParams(globalThis.location.search).get('enlargedCard') === '1';
+  const plainField = new URLSearchParams(globalThis.location.search).get('plainField') === '1';
   const longNamespace = 'longunbrokenidentifierforanamespacewithaparticularlylongname';
   const stackedSelection = new URLSearchParams(globalThis.location.search).has('stackedSelection');
   let openContributor = $state('ada');
@@ -429,6 +430,9 @@
             <TableHeaderCell label="Workflow ID">Workflow ID</TableHeaderCell>
             <TableHeaderCell label="Status">Status</TableHeaderCell>
             <TableHeaderCell label="Namespace">Namespace</TableHeaderCell>
+            {#if plainField}
+              <TableHeaderCell label="Worker">Worker</TableHeaderCell>
+            {/if}
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -448,6 +452,9 @@
                   >{enlargedCard && name === workflowNames.at(-1) ? longNamespace : 'default'}</Link
                 >
               </TableCell>
+              {#if plainField}
+                <TableCell>Batch</TableCell>
+              {/if}
             </TableRow>
           {/each}
         </TableBody>

@@ -2153,7 +2153,7 @@
           [data-cinder-stack='end'],
           [data-cinder-stack='status'],
           [data-cinder-stack='plain']
-        ) {
+        ):has(a[href], button, input, select, textarea, [role='button'], [role='link']) {
         min-block-size: var(--cinder-touch-target-min);
         align-items: center;
       }
@@ -4115,7 +4115,7 @@
           [data-cinder-stack='end'],
           [data-cinder-stack='status'],
           [data-cinder-stack='plain']
-        ) {
+        ):has(a[href], button, input, select, textarea, [role='button'], [role='link']) {
         min-block-size: var(--cinder-touch-target-min);
         align-items: center;
       }
