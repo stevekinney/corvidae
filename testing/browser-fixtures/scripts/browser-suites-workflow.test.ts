@@ -134,6 +134,15 @@ describe('the browser suites workflow', () => {
     expect(jobText('fixtures', targetedWorkflow)).not.toContain('CINDER_VISUAL_DIFF');
   });
 
+  test('retains attached screenshot evidence from named Chromium specs after a pass', () => {
+    const evidence = jobText('fixtures', targetedWorkflow)
+      .split('    steps:')[1]
+      ?.split('\n      - ')
+      .find((step) => step.includes('name: playwright-fixture-evidence'));
+    expect(evidence).toContain("if: ${{ !cancelled() && inputs.fixture_specs != '' }}");
+    expect(evidence).toContain('testing/browser-fixtures/test-results/**/attachments/*.png');
+  });
+
   test.each([
     ['fixtures', '//#ci:browser-fixtures', '', 'testing/browser-fixtures/test-results'],
     [
