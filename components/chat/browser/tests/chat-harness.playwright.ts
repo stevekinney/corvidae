@@ -2470,16 +2470,22 @@ test.describe('chat harness — tool calls', () => {
       const timelineIdentities = await standaloneTimelines.evaluateAll((elements) =>
         elements.map((element) => ({
           id: element.id,
+          messageId: element.closest('[data-message-id]')?.getAttribute('data-message-id'),
           labelledBy: element.getAttribute('aria-labelledby'),
           headingId: element.querySelector('h3')?.id ?? '',
         })),
+      );
+      expect(new Set(timelineIdentities.map(({ messageId }) => messageId)).size).toBe(
+        timelineIdentities.length,
       );
       expect(new Set(timelineIdentities.map(({ id }) => id)).size).toBe(timelineIdentities.length);
       expect(new Set(timelineIdentities.map(({ headingId }) => headingId)).size).toBe(
         timelineIdentities.length,
       );
       for (const identity of timelineIdentities) {
-        expect(identity.id).toContain('duplicate-occurrence-');
+        expect(identity.messageId).toBeTruthy();
+        expect(identity.id).not.toBe('');
+        expect(identity.headingId).not.toBe('');
         expect(identity.labelledBy).toBe(identity.headingId);
       }
 
