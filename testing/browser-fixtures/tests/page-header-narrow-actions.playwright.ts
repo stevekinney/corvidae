@@ -15,9 +15,15 @@ for (const colorScheme of ['light', 'dark'] as const) {
   test(`an enlarged Namespaces title stays readable in ${colorScheme}`, async ({
     page,
   }, testInfo) => {
+    await page.addInitScript(
+      (theme) => localStorage.setItem('browser-fixture-theme', theme),
+      colorScheme,
+    );
     await page.emulateMedia({ colorScheme });
     await resizeAndSettle(page, { width: 320, height: 750 });
     await page.goto(`${fixtureRoute('page-header')}&zoom-heading=1`);
+    await expect(page.locator('html')).toHaveAttribute('data-theme', colorScheme);
+    await expect(page.locator('html')).toHaveCSS('color-scheme', colorScheme);
     const section = page.getByTestId('enlarged-heading');
     const title = section.getByRole('heading', { name: 'Namespaces', exact: true });
     await expect(title).toBeVisible();

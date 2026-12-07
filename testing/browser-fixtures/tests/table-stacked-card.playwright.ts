@@ -6,9 +6,15 @@ for (const colorScheme of ['light', 'dark'] as const) {
   test(`stacked card leaves room for enlarged label and value in ${colorScheme}`, async ({
     page,
   }, testInfo) => {
+    await page.addInitScript(
+      (theme) => localStorage.setItem('browser-fixture-theme', theme),
+      colorScheme,
+    );
     await page.emulateMedia({ colorScheme });
     await resizeAndSettle(page, { width: 320, height: 820 });
     await page.goto(`${fixtureRoute('table')}&stackedCard=1&enlargedCard=1`);
+    await expect(page.locator('html')).toHaveAttribute('data-theme', colorScheme);
+    await expect(page.locator('html')).toHaveCSS('color-scheme', colorScheme);
     const table = page.getByTestId('stacked-card');
     const value = table.getByRole('link', { name: 'default', exact: true });
     await expect(value).toBeVisible();
