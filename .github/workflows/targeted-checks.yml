@@ -223,6 +223,14 @@ jobs:
           CI_REPLAY_NO_CREDENTIALS: 'true'
           CI_REPLAY_IMAGE: mcr.microsoft.com/playwright:v1.63.0-jammy
           CI_REPLAY_SELECTION: ${{ inputs.fixture_specs }} ${{ inputs.fixture_components }}
+      - name: Upload screenshot evidence from named fixture specs
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() && inputs.fixture_specs != '' }}
+        with:
+          name: playwright-fixture-evidence
+          path: testing/browser-fixtures/test-results/**/attachments/*.png
+          retention-days: 14
+          if-no-files-found: ignore
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ failure() }}
         continue-on-error: true
