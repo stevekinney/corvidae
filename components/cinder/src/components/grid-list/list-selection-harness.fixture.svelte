@@ -1,5 +1,5 @@
 <script lang="ts">
-  import GridList from './index.ts';
+  import { GridList } from './index.ts';
   import { createListSelection } from './create-list-selection.svelte.ts';
 
   let { keys = ['a', 'b', 'c', 'd'], cards = false }: { keys?: string[]; cards?: boolean } =
