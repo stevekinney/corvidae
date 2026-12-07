@@ -376,9 +376,10 @@ test.describe('Settings › Plugins', () => {
       await resizeAndSettle(page, { width, height: 900 });
       await expect(summary).toBeVisible();
       await expect(opened.getByRole('heading', { level: 3, name: 'Guardrails' })).toBeVisible();
+      const outlet = page.locator('.weft-shell-outlet');
       const edges = await readBoxes(page, {
         banner: summary,
-        outlet: page.locator('.weft-shell-outlet'),
+        outlet,
         heading: page.locator('.weft-settings__title-area'),
         frame,
       });
@@ -389,7 +390,10 @@ test.describe('Settings › Plugins', () => {
         await expect(restartButton).toBeEnabled();
       }
       expect(edges.banner.x).toBeCloseTo(edges.outlet.x, 0);
-      expect(edges.banner.width).toBeCloseTo(edges.outlet.width, 0);
+      expect(edges.banner.width).toBeCloseTo(
+        await outlet.evaluate((element) => element.clientWidth),
+        0,
+      );
       expect(edges.heading.x).toBeCloseTo(edges.frame.x, 0);
       expect(edges.heading.width).toBeCloseTo(edges.frame.width, 0);
     }

@@ -52,7 +52,10 @@ test.describe('Settings › MCP', () => {
       await resizeAndSettle(page, { width, height: 1080 });
       const boxes = await readBoxes(page, { banner, outlet });
       expect(boxes.banner.x).toBeCloseTo(boxes.outlet.x, 0);
-      expect(boxes.banner.width).toBeCloseTo(boxes.outlet.width, 0);
+      expect(boxes.banner.width).toBeCloseTo(
+        await outlet.evaluate((element) => element.clientWidth),
+        0,
+      );
       await captureForDesignReview(page, { route: ROUTE, state: 'restart-banner', source: SOURCE });
     }
   });

@@ -304,7 +304,6 @@
   @media (min-width: 40rem) {
     .weft-settings > :global(.weft-settings-restart) {
       margin-inline: calc(-1 * var(--weft-outlet-gutter));
-      margin-block-start: calc(-1 * var(--cinder-space-4));
     }
   }
 
