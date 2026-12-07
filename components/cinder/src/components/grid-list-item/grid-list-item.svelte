@@ -86,7 +86,7 @@
       <VisuallyHidden id={selectId}>{selectLabel}</VisuallyHidden>
       <Checkbox
         bind:checked={selected}
-        onValueChangeRequest={onSelectedChangeRequest}
+        onValueChangeRequest={(next) => onSelectedChangeRequest?.(next)}
         onValueChange={(next) => onSelectedChange?.(next)}
         aria-labelledby={title ? `${selectId} ${titleId}` : selectId}
       />
