@@ -30,6 +30,8 @@ type GridListItemBase = Omit<
    * @default false
    */
   selected?: boolean;
+  /** Return the final selection state before the checkbox writes it. Omit the return to accept the proposal. */
+  onSelectedChangeRequest?: (selected: boolean) => boolean | void;
   /** Called with the new state after the checkbox toggles. */
   onSelectedChange?: (selected: boolean) => void;
   /**

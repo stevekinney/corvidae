@@ -530,7 +530,7 @@ export type {
   GroupedListItemUrgency,
 } from './components/grouped-list-item/index.ts';
 
-export { default as GridList } from './components/grid-list/index.ts';
+export { default as GridList, createListSelection } from './components/grid-list/index.ts';
 export type { GridListProps } from './components/grid-list/index.ts';
 
 export { default as GridListItem } from './components/grid-list-item/index.ts';

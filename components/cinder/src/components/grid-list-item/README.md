@@ -141,6 +141,7 @@ The attribute lifts the element above the overlay with `position: relative; z-in
 | `image` | `(opaque)` | no | — | Optional image region (avatar, thumbnail). Not expressible in JSON Schema; see the component types for the signature. |
 | `meta` | `(opaque)` | no | — | Tertiary metadata (badges, supplementary text). Not expressible in JSON Schema; see the component types for the signature. |
 | `onSelectedChange` | `(opaque)` | no | — | Called with the new state after the checkbox toggles. Not expressible in JSON Schema; see the component types for the signature. |
+| `onSelectedChangeRequest` | `(opaque)` | no | — | Return the final selection state before the checkbox writes it. Omit the return to accept the proposal. Not expressible in JSON Schema; see the component types for the signature. |
 | `subtitle` | `(opaque)` | no | — | Secondary description. Not expressible in JSON Schema; see the component types for the signature. |
 | `target` | `(opaque)` | no | — | When `target` matches `"_blank"` (case-insensitive), the component automatically composes `rel="noopener noreferrer"` with any consumer-supplied `rel` tokens to prevent reverse-tabnapping. Not expressible in JSON Schema; see the component types for the signature. |
 | `title` | `(opaque)` | no | — | Primary label. Provides the accessible name for the stretched link when `href` is set. Not expressible in JSON Schema; see the component types for the signature. |
