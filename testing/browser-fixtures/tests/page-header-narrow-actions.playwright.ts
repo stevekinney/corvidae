@@ -35,19 +35,23 @@ for (const colorScheme of ['light', 'dark'] as const) {
         const rows = new Map<number, string>();
         const box = element.getBoundingClientRect();
         const range = new Range();
-        let outside = false;
+        let outsideInline = false;
         for (let index = 0; index < text.length; index += 1) {
           range.setStart(text, index);
           range.setEnd(text, index + 1);
           const rect = range.getBoundingClientRect();
           rows.set(rect.top, (rows.get(rect.top) ?? '') + text.data[index]);
-          outside ||=
-            rect.left < box.left - 1 || rect.right > box.right + 1 || rect.bottom > box.bottom + 1;
+          outsideInline ||= rect.left < box.left - 1 || rect.right > box.right + 1;
         }
+        const style = getComputedStyle(element);
         return {
           lines: [...rows.values()],
-          outside,
-          fontSize: parseFloat(getComputedStyle(element).fontSize),
+          outsideInline,
+          // Some fonts contribute a few pixels of vertical overflow within one visible line.
+          // A hidden line adds a full line height to the scroll area.
+          hiddenLines:
+            element.scrollHeight - element.clientHeight >= parseFloat(style.lineHeight) / 2,
+          fontSize: parseFloat(style.fontSize),
         };
       });
     const normal = await fragments();
@@ -55,9 +59,15 @@ for (const colorScheme of ['light', 'dark'] as const) {
 
     await page.addStyleTag({ content: 'html { font-size: 200%; }' });
     await expect(page.locator('html')).toHaveCSS('font-size', '32px');
+    const enlargedPath = testInfo.outputPath('enlarged-namespaces.png');
+    await section.screenshot({ path: enlargedPath });
+    await testInfo.attach('320px at 200 percent', { path: enlargedPath, contentType: 'image/png' });
     const enlarged = await fragments();
-    expect(enlarged.outside).toBe(false);
-    expect(enlarged.lines).toEqual(['Namespaces']);
+    expect(enlarged).toMatchObject({
+      lines: ['Namespaces'],
+      outsideInline: false,
+      hiddenLines: false,
+    });
     expect(enlarged.fontSize).toBe(2 * normal.fontSize);
     const longTitle = section.getByRole('heading', { name: /^unbrokenIdentifier/ });
     await expect(longTitle).toBeVisible();
@@ -65,10 +75,6 @@ for (const colorScheme of ['light', 'dark'] as const) {
       0,
     );
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
-    const enlargedPath = testInfo.outputPath('enlarged-namespaces.png');
-    await section.screenshot({ path: enlargedPath });
-    await testInfo.attach('320px at 200 percent', { path: enlargedPath, contentType: 'image/png' });
-
     await resizeAndSettle(page, { width: 1280, height: 900 });
     const desktop = await fragments();
     expect(desktop.lines).toEqual(['Namespaces']);
