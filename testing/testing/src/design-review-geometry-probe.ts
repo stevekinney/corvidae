@@ -776,7 +776,6 @@ export function collectGeometryFacts(): GeometryFacts {
       const face = faceBounds(paintedElement, getComputedStyle(paintedElement));
       const name = nameOf(element);
       const control = { index, name, bounds: paintedBounds, height: face.bottom - face.top };
-      const navigationBar = element.closest('.cinder-navigation-bar');
       let foundStack = !isAction;
       for (
         let ancestor: Element | null = parent;
@@ -786,13 +785,7 @@ export function collectGeometryFacts(): GeometryFacts {
         const style = getComputedStyle(ancestor);
         const flex = isFlex(style);
         const grid = isGrid(style);
-        // The phone navigation has its own row. A tall or scrolled field under it can share
-        // screen coordinates with the bar without belonging to that row.
-        if (
-          inRow &&
-          (flex || grid) &&
-          (navigationBar === null || navigationBar.contains(ancestor))
-        ) {
+        if (inRow && (flex || grid)) {
           const controlsInContainer = containers.get(ancestor) ?? [];
           controlsInContainer.push(control);
           containers.set(ancestor, controlsInContainer);

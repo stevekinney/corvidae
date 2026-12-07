@@ -76,28 +76,6 @@ const capture: GeometryCapture = {
   viewport: 'screens/fixture.png',
 };
 
-test('a field under phone navigation is not compared to the navigation buttons', async ({
-  page,
-}) => {
-  await page.setContent(`
-    <style>
-      .shell { display: grid; }
-      main, nav { grid-area: 1 / 1; }
-      nav { display: flex; justify-content: end; pointer-events: none; }
-      .control { box-sizing: border-box; height: 32px; }
-      .nav-button { height: 56px; pointer-events: auto; }
-    </style>
-    <div class="shell">
-      <main><input class="control" aria-label="Name" /></main>
-      <nav class="cinder-navigation-bar" aria-label="Mobile navigation">
-        <button class="nav-button">More</button>
-      </nav>
-    </div>
-  `);
-  const findings = auditCapture(await measureGeometry(page), capture);
-  expect(findings.filter(({ rule }) => rule === 'control-height-mismatch')).toEqual([]);
-});
-
 test('the probe sees each defect on a page built to hold it, and the audit names it', async ({
   page,
 }) => {

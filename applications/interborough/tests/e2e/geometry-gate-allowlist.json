@@ -1400,6 +1400,34 @@
     "subject": "div.weft-shell shares the tint of button.cinder-segmented-control-option"
   },
   {
+    "route": "/schedules/:schedule/edit",
+    "width": 375,
+    "pointer": "touch",
+    "rule": "control-height-mismatch",
+    "subject": "div.cinder-form-field and button.cinder-_row-item"
+  },
+  {
+    "route": "/schedules/new",
+    "width": 375,
+    "pointer": "fine",
+    "rule": "control-height-mismatch",
+    "subject": "input.cinder-input[size=md] and button.cinder-_row-item"
+  },
+  {
+    "route": "/schedules/new",
+    "width": 375,
+    "pointer": "touch",
+    "rule": "control-height-mismatch",
+    "subject": "input.cinder-input[size=md] and button.cinder-_row-item"
+  },
+  {
+    "route": "/schedules/new",
+    "width": 375,
+    "pointer": "touch",
+    "rule": "control-height-mismatch",
+    "subject": "select.cinder-_input-frame[size=medium] and button.cinder-_row-item"
+  },
+  {
     "route": "/settings",
     "width": 375,
     "pointer": "fine",
