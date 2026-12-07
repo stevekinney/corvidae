@@ -1898,7 +1898,7 @@
       background: transparent;
       overflow: visible;
       --_cinder-table-fill: transparent;
-      --_cinder-table-stack-label-size: 6.5rem;
+      --_cinder-table-stack-label-size: min(6.5rem, 57%);
     }
     .cinder-table[data-cinder-fit]:not([data-cinder-stack-below]):is(
         [data-cinder-stack-form='card'],
@@ -2130,6 +2130,8 @@
       .cinder-table__cell[data-cinder-stack-label]::before {
       content: attr(data-cinder-stack-label);
       flex: 0 0 var(--_cinder-table-stack-label-size);
+      min-inline-size: 0;
+      overflow-wrap: break-word;
       color: var(--cinder-text-muted);
       font-weight: var(--cinder-font-normal);
     }
@@ -3858,7 +3860,7 @@
       background: transparent;
       overflow: visible;
       --_cinder-table-fill: transparent;
-      --_cinder-table-stack-label-size: 6.5rem;
+      --_cinder-table-stack-label-size: min(6.5rem, 57%);
     }
     .cinder-table[data-cinder-fit][data-cinder-stack-below='640px']:is(
         [data-cinder-stack-form='card'],
@@ -4090,6 +4092,8 @@
       .cinder-table__cell[data-cinder-stack-label]::before {
       content: attr(data-cinder-stack-label);
       flex: 0 0 var(--_cinder-table-stack-label-size);
+      min-inline-size: 0;
+      overflow-wrap: break-word;
       color: var(--cinder-text-muted);
       font-weight: var(--cinder-font-normal);
     }
