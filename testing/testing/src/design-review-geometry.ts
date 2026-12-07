@@ -334,16 +334,8 @@ export const GEOMETRY_THRESHOLDS = {
   tooltipDistanceMaximum: 16,
   /** A border between surface and content should read no more strongly than this. */
   structuralBorderContrastMaximum: 1.5,
-  /**
-   * In light, a control's resting border should read no more strongly than this: Cinder's
-   * `border.control` is quiet by owner decision and reaches 3:1 only under `prefers-contrast: more`.
-   */
-  lightControlBorderContrastMaximum: 3,
-  /**
-   * In dark, a control's resting edge reads at least this strongly, and has no maximum (owner
-   * decision of 2026-11-17, controls only). Structural borders keep their one limit in both themes.
-   */
-  darkControlBorderContrastMinimum: 3,
+  /** Cinder's resting control edge clears the non-text contrast floor in both themes. */
+  controlBorderContrastMinimum: 3,
   /** A border thicker than this is weight, not separation. */
   borderWidthMaximum: 1,
   /** A page drawing structural borders in more weights than this is inconsistent. */
@@ -474,11 +466,11 @@ export const GEOMETRY_RULES = {
   },
   'border-heavy': {
     title: 'Heavy borders',
-    principle: `A border between a surface and its content reads at no more than ${GEOMETRY_THRESHOLDS.structuralBorderContrastMaximum}:1 against the surface outside it in either theme. In light a control's resting border reads at no more than ${GEOMETRY_THRESHOLDS.lightControlBorderContrastMaximum}:1; in dark a control's edge has no maximum.`,
+    principle: `A structural border reads at no more than ${GEOMETRY_THRESHOLDS.structuralBorderContrastMaximum}:1 against the surface outside it in either theme.`,
   },
   'border-faint': {
-    title: 'Faint control edges in dark',
-    principle: `In dark a control's resting edge reads at least ${GEOMETRY_THRESHOLDS.darkControlBorderContrastMinimum}:1 against the surface outside it. The floor is for controls only: structural borders stay quiet in both themes.`,
+    title: 'Faint control edges',
+    principle: `A control boundary reads at least ${GEOMETRY_THRESHOLDS.controlBorderContrastMinimum}:1 against the surface outside it in both themes. Use the rendered control to confirm whether its edge defines the control.`,
   },
   'border-thick': {
     title: 'Thick borders',
@@ -797,20 +789,11 @@ function auditBorders(facts: GeometryFacts, capture: GeometryCapture): GeometryF
           capture,
         });
       }
-    } else if (capture.colorScheme === 'light') {
-      if (border.contrast > thresholds.lightControlBorderContrastMaximum) {
-        findings.push({
-          rule: 'border-heavy',
-          subject: border.name,
-          measured: `${shown(border.contrast, thresholds.lightControlBorderContrastMaximum)}:1 against the surface outside it, over the ${thresholds.lightControlBorderContrastMaximum}:1 limit for a control border in light`,
-          capture,
-        });
-      }
-    } else if (border.contrast < thresholds.darkControlBorderContrastMinimum) {
+    } else if (border.contrast < thresholds.controlBorderContrastMinimum) {
       findings.push({
         rule: 'border-faint',
         subject: border.name,
-        measured: `${shown(border.contrast, thresholds.darkControlBorderContrastMinimum)}:1 against the surface outside it, under the ${thresholds.darkControlBorderContrastMinimum}:1 minimum for a control edge in dark`,
+        measured: `${shown(border.contrast, thresholds.controlBorderContrastMinimum)}:1 against the surface outside it, under the ${thresholds.controlBorderContrastMinimum}:1 minimum for a control edge`,
         capture,
       });
     }

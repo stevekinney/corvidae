@@ -314,7 +314,7 @@ Foreground colors keyed to readability against the surface tokens. `--cinder-tex
 
 A neutral border does one of two jobs. A **structural** edge separates regions or outlines a container, and is identified by the content and surface it bounds, so it can be quiet: `--cinder-border-muted` (interior dividers), `--cinder-border` (container outer edges), and `--cinder-border-strong` (emphasized structure). A **control** boundary is the only visible outline of something you type into, check, drag, or press, so it must clear WCAG 1.4.11's 3:1: `--cinder-border-control` and `--cinder-border-control-hover`, which text-entry controls reach through the control frame, and which the secondary Button (`--cinder-button-border`) and every other bordered button and toggle chip read at rest. [`documentation/css-audit/translucent-border-seams.md`](./css-audit/translucent-border-seams.md) has the full rubric for choosing a tier.
 
-None of the five is authored separately. Each is one alpha step over `--cinder-border-ink`: 5%, 9%, 15%, 48%, and 58%, with the ink carrying the light/dark polarity so the same percentages serve both arms. The generator materializes every theme's copy from the one recipe, so a retune is a single edit to the base token. Retinting all five at once means overriding one token:
+Each neutral border takes a theme-specific alpha step over `--cinder-border-ink`. The resting control edge uses 50% in light and 38% in dark. The [semantic token source](../src/tokens/sets/semantic.tokens.json) records the values and the decisions behind them. Retint the family with `--cinder-border-ink` and recheck contrast against each adjacent surface:
 
 ```css
 :root {
