@@ -54,4 +54,17 @@ describe('createListSelection', () => {
     await press('Range d');
     expect(selected.textContent).toBe('a,d');
   });
+
+  test('a Shift press keeps a selected GridListItem checked when the range retains it', async () => {
+    const view = render(Harness, { cards: true });
+    const checkbox = view.getByRole('checkbox', { name: 'Select a' }) as HTMLInputElement;
+    await fireEvent.click(checkbox);
+    expect(checkbox.checked).toBe(true);
+
+    await fireEvent.pointerDown(checkbox, { shiftKey: true });
+    await fireEvent.click(checkbox, { shiftKey: true });
+
+    expect(view.getByRole('status').textContent).toBe('a');
+    expect(checkbox.checked).toBe(true);
+  });
 });
