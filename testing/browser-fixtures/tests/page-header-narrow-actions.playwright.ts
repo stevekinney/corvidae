@@ -43,13 +43,15 @@ for (const colorScheme of ['light', 'dark'] as const) {
           rows.set(rect.top, (rows.get(rect.top) ?? '') + text.data[index]);
           outsideInline ||= rect.left < box.left - 1 || rect.right > box.right + 1;
         }
+        const style = getComputedStyle(element);
         return {
           lines: [...rows.values()],
           outsideInline,
-          // Font metrics can extend a Range past its line box. Use layout overflow to test
-          // whether the title's two-line clamp actually hides any lines.
-          hiddenLines: element.scrollHeight > element.clientHeight + 1,
-          fontSize: parseFloat(getComputedStyle(element).fontSize),
+          // Some fonts contribute a few pixels of vertical overflow within one visible line.
+          // A hidden line adds a full line height to the scroll area.
+          hiddenLines:
+            element.scrollHeight - element.clientHeight >= parseFloat(style.lineHeight) / 2,
+          fontSize: parseFloat(style.fontSize),
         };
       });
     const normal = await fragments();
