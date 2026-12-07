@@ -80,6 +80,14 @@
   );
 }
 
+/* A Settings-wide restart strip is the first row of the outlet, directly under the top bar.
+ * Keep the normal opening gutter when Settings has no strip or uses the phone layout. */
+@media (min-width: 40rem) {
+  .weft-shell-outlet:has(.weft-settings > .weft-settings-restart) {
+    padding-block-start: 0;
+  }
+}
+
 /* The chat page is a list pane and a conversation that each carry their own inset (the list's
  * header inset, Chat's reading column inset and composer dock), so the outlet pads neither: the
  * list is flush to the navigation rail and to the top bar, and the composer's gap under it is

@@ -15,6 +15,7 @@ import { captureClock } from './capture-clock.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { E2E_SHOWCASE_PORT, E2E_SHOWCASE_URL } from './e2e-constants.ts';
 import { expect, test } from './fixtures.ts';
+import { readBoxes } from './read-boxes.ts';
 
 const SOURCE = 'settings-a2a.spec.ts';
 const ROUTE = '/settings/a2a';
@@ -55,6 +56,56 @@ const AGENTS = [
 ] as const;
 
 test.describe('Settings › A2A', () => {
+  test('the pending restart strip spans Settings above both columns', async ({ page }) => {
+    await open(page);
+    const banner = page.getByTestId('settings-restart-summary');
+    const outlet = page.locator('.weft-shell-outlet');
+    const nav = page.getByRole('navigation', { name: 'Settings sections' });
+    const titleArea = page.locator('.weft-settings__title-area');
+
+    for (const width of [1279, 1280, 1920]) {
+      await resizeAndSettle(page, { width, height: 900 });
+      await expect(banner).toBeVisible();
+      const boxes = await readBoxes(page, { banner, outlet, nav, titleArea });
+      const outletWidth = await outlet.evaluate((element) => element.clientWidth);
+      expect
+        .soft(boxes.banner.x, `strip starts at the Settings edge at ${width}px`)
+        .toBeCloseTo(boxes.outlet.x, 0);
+      expect
+        .soft(boxes.banner.width, `strip spans both columns at ${width}px`)
+        .toBeCloseTo(outletWidth, 0);
+      expect
+        .soft(boxes.banner.y, `strip sits below the top bar at ${width}px`)
+        .toBeCloseTo(boxes.outlet.y, 0);
+      expect.soft(boxes.nav.y).toBeCloseTo(boxes.titleArea.y, 0);
+      expect.soft(boxes.nav.y).toBeGreaterThanOrEqual(boxes.banner.y + boxes.banner.height);
+    }
+
+    await resizeAndSettle(page, { width: 1280, height: 900 });
+    await captureForDesignReview(page, { route: ROUTE, source: SOURCE, state: 'restart-strip' });
+
+    const revert = banner.getByRole('button', { name: 'Revert 1 change' });
+    const undo = page
+      .locator('.cinder-toast', { hasText: 'Reverted 1 change. Nothing needs a restart.' })
+      .getByRole('button', { name: 'Undo' });
+    await revert.click();
+    try {
+      await expect(banner).toHaveCount(0);
+      await expect(undo).toBeVisible();
+      const settled = await readBoxes(page, { outlet, nav, titleArea });
+      expect(settled.nav.y).toBeCloseTo(settled.titleArea.y, 0);
+      expect(settled.nav.y - settled.outlet.y).toBeLessThanOrEqual(24);
+      await captureForDesignReview(page, {
+        route: ROUTE,
+        source: SOURCE,
+        state: 'without-restart-strip',
+      });
+    } finally {
+      if (await undo.isVisible()) await undo.click();
+      await expect(banner).toBeVisible();
+    }
+  });
+
   test('ready: the Agent2Agent rows and an empty Recent calls under an A2A heading', async ({
     page,
     checkA11y,

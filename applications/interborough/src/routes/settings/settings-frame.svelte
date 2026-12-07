@@ -299,15 +299,11 @@
     --ib-settings-measure: 64rem;
   }
 
-  /* On desktop the restart notice shares the heading and content edges. At intermediate widths,
-     the full grid gives the notice and its actions space to wrap above the navigation. */
-  @media (min-width: 80rem) {
-    .weft-settings {
-      --ib-settings-banner-measure: var(--ib-settings-measure);
-      grid-template-areas:
-        '. banner'
-        'nav header'
-        'nav content';
+  /* The restart notice describes all Settings. Its strip spans both columns and meets the
+     top bar, while the navigation and page content keep the outlet's gutters. */
+  @media (min-width: 40rem) {
+    .weft-settings > :global(.weft-settings-restart) {
+      margin-inline: calc(-1 * var(--weft-outlet-gutter));
     }
   }
 
