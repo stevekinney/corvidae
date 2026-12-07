@@ -5,7 +5,7 @@ import { setupHappyDom } from '@lostgradient/testing';
 setupHappyDom();
 
 const { fireEvent, render } = await import('@testing-library/svelte');
-const { default: Harness } = await import('./list-selection-harness.test.svelte');
+const { default: Harness } = await import('./list-selection-harness.fixture.svelte');
 
 describe('createListSelection', () => {
   test('toggles keys, selects all, clears, and ignores an absent key', async () => {
