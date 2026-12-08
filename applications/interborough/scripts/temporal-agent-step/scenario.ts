@@ -8,11 +8,14 @@ import { DefaultLogger, Runtime, Worker } from '@temporalio/worker';
 import { agentStep, LOST_STEP_RESULT, type StepRequest } from './activity';
 import { checkContinuation } from './continuation-scenario';
 import { closingDevelopmentServer, developmentServerReady } from './diagnostics';
+import { checkFailureSemantics } from './failure-scenario';
 import { checkLifecycle } from './lifecycle-scenario';
 import type { AgentStepScenario, runAgentSteps } from './workflow';
 
-const workflowsPath = process.argv[2];
-if (workflowsPath === undefined) throw new Error('The Temporal Workflow source path is required.');
+const [workflowsPath, activityWorkerEntry] = process.argv.slice(2);
+if (workflowsPath === undefined || activityWorkerEntry === undefined) {
+  throw new Error('The Temporal Workflow source and Activity Worker entry paths are required.');
+}
 
 Runtime.install({ logger: new DefaultLogger('ERROR') });
 const environment = await TestWorkflowEnvironment.createLocal();
@@ -100,6 +103,7 @@ try {
   assert.equal(attempts.length, 8);
   assert.equal(effects.length, 5);
   await checkContinuation(environment, workflowsPath);
+  await checkFailureSemantics(environment, workflowsPath, activityWorkerEntry);
 } finally {
   process.stderr.write(closingDevelopmentServer);
   await environment.teardown();

@@ -603,6 +603,7 @@
         "scripts/build-native-documents.ts!",
         "scripts/build.ts!",
         "scripts/startup-process-control.ts",
+        "scripts/temporal-agent-step/failure-worker.ts",
         "scripts/temporal-agent-step/scenario.ts",
         "scripts/temporal-agent-step/workflow.ts",
         "src/application/native-document.svelte!",

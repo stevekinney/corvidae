@@ -53,3 +53,22 @@ test('keeps the same diagnostics when they signal a different fault or arrive ou
     unstructured: stderr + developmentServerReady + 'unreported error',
   });
 });
+
+test('recognizes local queue initialization while preserving the same faults after readiness', () => {
+  const boot = ['outbound', 'visibility', 'transfer', 'timer'].map(
+    (queue) =>
+      `${prefix} level=ERROR msg="Queue reader unable to retrieve tasks" shard-id=1 address=127.0.0.1:60625 component=${queue}-queue-processor queue-reader-id=0 error="shard status unknown"`,
+  );
+  const workerFault = boot[0];
+  const remoteFault = workerFault?.replace('127.0.0.1', '10.0.0.8');
+  const stderr =
+    [...boot, remoteFault].join('\n') +
+    developmentServerReady +
+    workerFault +
+    closingDevelopmentServer;
+  expect(temporalDiagnostics(stderr)).toEqual({
+    startup: remoteFault,
+    worker: workerFault,
+    teardown: '',
+  });
+});

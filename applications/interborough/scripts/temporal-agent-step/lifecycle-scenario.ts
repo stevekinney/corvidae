@@ -31,15 +31,22 @@ function exactHandle(client: Client, reference: ExecutionReference) {
   );
 }
 
-function submit(client: Client, reference: ExecutionReference, command: AgentCommand) {
+export function agentCommandOptions(command: AgentCommand): {
+  updateId: string;
+  args: [AgentCommand];
+} {
   // A digest lets a changed payload reach the workflow's command-ID check. The same update ID
   // for both payloads would let Temporal return its original result before that check ran.
   const updateId = createHash('sha256')
     .update(JSON.stringify([command.id, commandPayload(command)]))
     .digest('hex');
+  return { updateId, args: [command] };
+}
+
+function submit(client: Client, reference: ExecutionReference, command: AgentCommand) {
   return exactHandle(client, reference).executeUpdate<CommandReceipt, [AgentCommand]>(
     agentCommandName,
-    { updateId, args: [command] },
+    agentCommandOptions(command),
   );
 }
 
