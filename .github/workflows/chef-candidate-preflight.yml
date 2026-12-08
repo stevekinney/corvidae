@@ -67,7 +67,8 @@ jobs:
             test -s "$RUNNER_TEMP/preflight-paths"
             documents=()
             while IFS= read -r -d '' path; do
-              if [[ "$path" != documentation/*.md || -L "$path" ]]; then
+              # Chef records acceptance evidence alongside a documentation delivery.
+              if [[ -L "$path" ]] || [[ "$path" != documentation/*.md && ! "$path" =~ ^documentation/criteria-ledger/COR-[0-9]+\.json$ ]]; then
                 echo 'No affected lint or type-check task was selected.' >&2
                 exit 1
               fi
@@ -78,7 +79,7 @@ jobs:
             if [[ "${#documents[@]}" -gt 0 ]]; then
               bunx prettier --check "${documents[@]}"
             else
-              echo 'Documentation-only candidate deletes Markdown files.'
+              echo 'Documentation-only candidate deletes Markdown or criteria ledger files.'
             fi
             exit 0
           fi
