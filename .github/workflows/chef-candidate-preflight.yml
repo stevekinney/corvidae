@@ -63,8 +63,25 @@ jobs:
           bun install --frozen-lockfile
           bunx turbo run lint typecheck --affected --dry=json > "$RUNNER_TEMP/preflight-plan.json"
           if [ "$(jq '.tasks | length' "$RUNNER_TEMP/preflight-plan.json")" -eq 0 ] && ! git diff --name-only "$TURBO_SCM_BASE" "$TURBO_SCM_HEAD" | awk 'index($0,"/") == 0 || /^(scripts|testing\/browser-fixtures)\// { found=1 } END { exit !found }'; then
-            echo 'No affected lint or type-check task was selected.' >&2
-            exit 1
+            git diff --no-renames --name-only -z "$BASE" "$CANDIDATE" -- > "$RUNNER_TEMP/preflight-paths"
+            test -s "$RUNNER_TEMP/preflight-paths"
+            documents=()
+            while IFS= read -r -d '' path; do
+              # Chef records acceptance evidence alongside a documentation delivery.
+              if [[ -L "$path" ]] || [[ "$path" != documentation/*.md && ! "$path" =~ ^documentation/criteria-ledger/COR-[0-9]+\.json$ ]]; then
+                echo 'No affected lint or type-check task was selected.' >&2
+                exit 1
+              fi
+              if [[ -f "$path" ]]; then
+                documents+=("./$path")
+              fi
+            done < "$RUNNER_TEMP/preflight-paths"
+            if [[ "${#documents[@]}" -gt 0 ]]; then
+              bunx prettier --check "${documents[@]}"
+            else
+              echo 'Documentation-only candidate deletes Markdown or criteria ledger files.'
+            fi
+            exit 0
           fi
           bunx turbo run lint typecheck --affected --continue --concurrency=4
           if git diff --name-only "$BASE" "$CANDIDATE" | awk 'index($0,"/") == 0 || /^(scripts|testing\/browser-fixtures)\// { found=1 } END { exit !found }'; then

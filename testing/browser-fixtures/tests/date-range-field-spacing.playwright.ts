@@ -10,6 +10,7 @@
 
 import { fixtureRoute } from '@lostgradient/testing/playwright/overlay-fixture';
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
+import { rejectionOf } from '@lostgradient/testing/promise-outcome';
 import { expect, test, type Page } from '@playwright/test';
 
 async function open(page: Page, width: number): Promise<void> {
@@ -19,7 +20,17 @@ async function open(page: Page, width: number): Promise<void> {
   });
 }
 
-function measure(page: Page, testId: string) {
+async function measure(page: Page, testId: string) {
+  const field = page.getByTestId(testId);
+  await expect(field.locator('input.cinder-date-range-field__date-input')).toHaveCount(2);
+  await expect(field.locator('.cinder-date-range-field__inputs')).toBeAttached();
+  await expect(field.locator('.cinder-date-range-field__calendar-trigger')).toBeAttached();
+  await expect(field.locator('.cinder-date-range-field__description')).toBeAttached();
+  await expect(field.locator('.cinder-date-range-field__error')).toBeAttached();
+  return readGeometry(page, testId);
+}
+
+function readGeometry(page: Page, testId: string) {
   return page.evaluate((id) => {
     const root = document.querySelector(`[data-testid="${id}"]`);
     if (root === null) throw new Error(`The ${id} field is not on the page.`);
@@ -44,6 +55,34 @@ function measure(page: Page, testId: string) {
     };
   }, testId);
 }
+
+test('waits for the fixture mounted after the document load event', async ({ page }) => {
+  await page.route('**/page/date-range-field?*', async (route) => {
+    const response = await route.fetch();
+    const html = await response.text();
+    const script = html.match(/<script\b[^>]*\btype="module"[^>]*\bsrc="([^"]+)"[^>]*><\/script>/);
+    if (script === null) throw new Error('The fixture page has no module entry.');
+    const delayedEntry = `<script>
+      window.addEventListener('release-fixture-entry', () => {
+        const entry = document.createElement('script');
+        entry.type = 'module';
+        entry.src = ${JSON.stringify(script[1])};
+        document.head.append(entry);
+      }, { once: true });
+    </script>`;
+    await route.fulfill({ response, body: html.replace(script[0], delayedEntry) });
+  });
+
+  await open(page, 390);
+  expect(await rejectionOf(readGeometry(page, 'plain'))).toMatchObject({
+    message: expect.stringContaining('The plain field is not on the page.'),
+  });
+  const measurement = measure(page, 'plain');
+  await page.evaluate(() => window.dispatchEvent(new Event('release-fixture-entry')));
+  const result = await measurement;
+  expect(result.gap).toBeGreaterThanOrEqual(4);
+  expect(result.gap).toBeLessThanOrEqual(8);
+});
 
 for (const width of [390, 1280]) {
   for (const testId of ['plain', 'invalid']) {

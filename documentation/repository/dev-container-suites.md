@@ -2,6 +2,26 @@
 
 The detail behind AGENTS.md "Dev Container": the image, how a checkout is mounted, validating a committed branch, and what each suite does there.
 
+## Two isolated development checkouts
+
+Start both worktrees from fetched `origin/main` and run `bun install --frozen-lockfile` in each. Use the agent's native worktree support or create two linked worktrees with Git, giving each its own branch and directory. Do not copy `.env`, credentials, `node_modules`, generated files, or caches between them. Run the commands below from each worktree's root.
+
+```sh
+bun install --frozen-lockfile
+bun x turbo run metadata --filter=@lostgradient/interborough...
+bun scripts/bun-test.ts testing/testing/src/browser/browser-ports.integration.test.ts testing/testing/src/postgres-server.integration.test.ts scripts/affected-tests.test.ts scripts/agent-process-audit.test.ts
+```
+
+Turborepo's `test:slow` task prepares `metadata` and dependency metadata before starting its tests. The direct host and browser entry points run outside that task, so prepare the metadata first, as the Interborough jobs in `.github/workflows/main.yml` do. Metadata generation is a prerequisite, not evidence that the host started successfully.
+
+In linked worktrees, Interborough's development host derives its home under that worktree's `tmp/interborough-dev/` and selects a free port. The CLI follows the host's recorded address. Explicit `INTERBOROUGH_HOME` and `INTERBOROUGH_PORT` settings override those defaults independently, so give each worktree distinct values if setting them. The main checkout uses its normal home and port. See [the Interborough worktree instructions](../../applications/interborough/README.md#a-linked-worktree-runs-its-own-interborough) for startup and CLI details.
+
+The browser test helpers allocate run-local ports and reject duplicate inherited port settings. When tests need PostgreSQL, `testing/testing/src/postgres-server.ts` starts a disposable cluster on a free port if `initdb` and `pg_ctl` are available and no database URL was supplied. A supplied `WEFT_TEST_POSTGRES_URL` takes precedence, so give concurrent runs separate disposable databases rather than sharing one URL. The helpers close the cluster and remove its temporary directory when disposed. A browser port is released after selection and the server binds it separately, so a competing bind fails the run rather than silently reusing another server.
+
+Stop each development host through its own supervisor and wait for its exit. Remove only clean worktrees created for the task after their work has been delivered or retired. `bun run audit:processes` lists orphaned agent processes; its `--kill` option acts on the reported orphans, so inspect that list and preserve unrelated work. Fixture reset and process retirement enforce ownership as covered by [COR-2652](https://linear.app/lost-gradient/issue/COR-2652) and [PR 1251](https://github.com/stevekinney/corvidae/pull/1251). The linked-worktree host and CLI behavior is covered by [COR-2540](https://linear.app/lost-gradient/issue/COR-2540).
+
+For the C01.3 baseline, two fresh linked worktrees at `5064e6f91129487b58338b02ca0d73db29da0553` each passed the frozen install and the four-file command above, with 125 tests passing in each. A separate concurrent probe started one HTTP listener and one disposable PostgreSQL instance per worktree, read each worktree's own marker from both services, then disposed them and verified all four ports were closed. The probe commands and results are recorded on [COR-3035](https://linear.app/lost-gradient/issue/COR-3035). The exact-source nightly also passed the repository suites on GitHub Actions at that revision. [Main run 47789752480](https://github.com/stevekinney/corvidae/actions/runs/47789752480)
+
 ## The image and the mounts
 
 `.devcontainer/` is a local development environment in which `bun run validate` passes from a fresh checkout with nothing on the host but Docker. It is not CI: nothing builds, runs, or publishes it automatically. Its image is Debian 13 (`oven/bun`) with the workspace's pinned Bun, PostgreSQL 17's `initdb` and `pg_ctl` on `PATH`, Node.js 24 and its `npm` (the Node SQLite adapter's native suite runs under a real Node), node-gyp's compiler toolchain (two native dependencies build from source on linux/arm64), Playwright's Chromium and headless shell in the `bun` user's default Playwright cache (Turborepo's strict environment mode would drop a `PLAYWRIGHT_BROWSERS_PATH`) with their system libraries, and Git; it copies nothing from the checkout, so `.env`, credentials, and caches never enter it, and it has no `.dockerignore` because its build context is `.devcontainer/` alone. `scripts/dev-container.test.ts` keeps its Bun tag equal to `packageManager` and its Playwright version equal to the `playwright-core` that `bun.lock` resolves.
