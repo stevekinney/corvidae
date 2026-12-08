@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { z } from 'zod';
 import { catalog } from '../package.json';
+import { verifyInstalledBureauSdk } from '../packages/bureau-sdk/scripts/verify-installed.ts';
 import { sveltePlugin } from '../testing/testing/src/svelte-plugin.ts';
 import { libraryManifests, releaseEntries } from './agent-library-release-entries.ts';
 import { rootScriptEnvironment } from './environment-configuration.ts';
@@ -16,6 +17,7 @@ const library = z
     'backchannel-mcp',
     'backchannel-svelte',
     'bungalow',
+    'bureau-sdk',
     'connected-apps',
     'conversationalist',
     'credentials',
@@ -410,7 +412,10 @@ try {
   ) {
     await assertSingleInstalledCopy(consumer, '@lostgradient/operative');
   }
-  if (library === 'hoard') {
+  if (library === 'bureau-sdk') {
+    await assertSingleInstalledCopy(consumer, '@lostgradient/backchannel');
+    await verifyInstalledBureauSdk(consumer);
+  } else if (library === 'hoard') {
     // The installed package presigns an upload without the network, in Node and in Bun. It imports
     // `node:crypto`, which a Worker reaches through `nodejs_compat`, so it has no browser build.
     const verificationFile = join(consumer, 'verify.mjs');

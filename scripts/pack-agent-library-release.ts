@@ -42,6 +42,7 @@ const library = z
     'backchannel-mcp',
     'backchannel-svelte',
     'bungalow',
+    'bureau-sdk',
     'connected-apps',
     'conversationalist',
     'credentials',
@@ -112,7 +113,7 @@ if (library === 'api-key-settings' || library === 'connected-apps') {
     '^' + versionSchema.parse(values['cinder-version']),
   );
 }
-if (library === 'backchannel-svelte' || library === 'backchannel-mcp') {
+if (library === 'backchannel-svelte' || library === 'backchannel-mcp' || library === 'bureau-sdk') {
   publicWorkspaceVersions.set(
     '@lostgradient/backchannel',
     versionSchema.parse(values['backchannel-version']),

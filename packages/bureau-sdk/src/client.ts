@@ -13,6 +13,7 @@ import {
 import { createBureauClientWithTransport as createUnaryClient } from './bureau-generated/portable-operation-client.generated.ts';
 import type { SubscriptionOperationTypes } from './bureau-generated/subscription-operations.generated.ts';
 
+export { CatalogClientError } from '@lostgradient/backchannel/client';
 export { CATALOG_OPERATION_BEHAVIORS } from './bureau-generated/operation-behaviors.generated.ts';
 export * from './bureau-generated/operation-client.generated.ts';
 

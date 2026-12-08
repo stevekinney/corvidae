@@ -1,0 +1,19 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "composite": true,
+    "emitDeclarationOnly": true,
+    "rootDir": ".",
+    "outDir": ".types",
+    "tsBuildInfoFile": ".types/tsconfig.source.tsbuildinfo"
+  },
+  "include": [
+    "src/client.ts",
+    "src/bureau-generated/*.generated.ts",
+    "src/generated/*.generated.ts",
+    "src/reviews/client.ts",
+    "src/reviews/validation.ts"
+  ],
+  "references": [{ "path": "../backchannel/tsconfig.source.json" }]
+}
