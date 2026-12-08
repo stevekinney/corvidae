@@ -8,6 +8,19 @@ Scores completed [Operative](../../packages/operative/README.md) runs against a 
 
 Evaluation is verification tooling, so it lives under `testing/`, and a library or component may declare `"@lostgradient/evaluation": "workspace:*"` only in its `devDependencies`; `scripts/workspace-contract.integration.test.ts` refuses a runtime edge to it. Install from the Corvidae root with `bun install --frozen-lockfile`. The private package exports TypeScript source from `@lostgradient/evaluation`; the consumer compiles it. Its dependencies include `@lostgradient/operative`, for run results and the judge's `GenerateFunction`, `@lostgradient/weft`, for history storage, and `@lostgradient/memory`, whose stores the memory-lifecycle baselines wrap.
 
+## Release the deterministic fixtures
+
+`@lostgradient/agent-fixtures` packages the shared scenarios, matcher, scripted model, and scripted tool for independent Bun and Node consumers. It ships declarations and uses Armorer for the scripted tool. An engine's own qualification determines which scenarios it may claim. Optional live model quality runs use the evaluator with a separate provider configuration, trial policy, and spend budget.
+
+Run the packer and the installed-consumer check from the repository root. Use the version of Armorer the fixture package will depend on.
+
+```sh
+bun testing/evaluation/scripts/pack-agent-fixtures.ts --version 0.1.0 --armorer-version 3.0.0 --outdir /tmp/agent-fixtures-release
+bun testing/evaluation/scripts/verify-agent-fixtures.ts /tmp/agent-fixtures-release/lostgradient-agent-fixtures-0.1.0.tgz 3.0.0
+```
+
+The [protected npm workflow](../../.github/workflows/cinder-npm-release.yml) accepts `agent-fixtures` with `version` and `armorer-version`. A dry run packs and tests the exact tarball in a clean consumer before the workflow can publish it.
+
 ## Quick start
 
 This evaluator scores one held-out case with a deterministic assertion and a built-in trajectory check. A scripted Operative agent stands in for a provider, so the example runs offline:
