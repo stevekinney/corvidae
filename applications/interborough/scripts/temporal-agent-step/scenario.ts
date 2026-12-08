@@ -7,6 +7,7 @@ import { DefaultLogger, Runtime, Worker } from '@temporalio/worker';
 
 import { agentStep, LOST_STEP_RESULT, type StepRequest } from './activity';
 import { closingDevelopmentServer, developmentServerReady } from './diagnostics';
+import { checkLifecycle } from './lifecycle-scenario';
 import type { AgentStepScenario, runAgentSteps } from './workflow';
 
 const workflowsPath = process.argv[2];
@@ -30,7 +31,7 @@ try {
       },
     },
   });
-  const history = await worker.runUntil(async () => {
+  const histories = await worker.runUntil(async () => {
     const start = async (workflowId: string, options: AgentStepScenario) => {
       const workflow = await environment.client.workflow.start<typeof runAgentSteps>(
         'runAgentSteps',
@@ -86,12 +87,17 @@ try {
     assert.equal(firstEffect.activityId, secondEffect.activityId);
     assert.equal(firstEffect.workflowExecution.runId, secondEffect.workflowExecution.runId);
     assert.equal(attempts.length, 6);
-    return normalHistory;
+    const lifecycle = await checkLifecycle(environment.client, taskQueue);
+    assert.equal(attempts.length, 8);
+    assert.equal(effects.length, 5);
+    return [{ history: normalHistory, workflowId: normal.workflowId }, lifecycle];
   });
 
-  await Worker.runReplayHistory({ workflowsPath }, history);
-  assert.equal(attempts.length, 6);
-  assert.equal(effects.length, 4);
+  for (const { history, workflowId } of histories) {
+    await Worker.runReplayHistory({ workflowsPath }, history, workflowId);
+  }
+  assert.equal(attempts.length, 8);
+  assert.equal(effects.length, 5);
 } finally {
   process.stderr.write(closingDevelopmentServer);
   await environment.teardown();

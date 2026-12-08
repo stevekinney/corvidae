@@ -2,6 +2,8 @@ import { proxyActivities } from '@temporalio/workflow';
 
 import type { StepRequest, StepResult } from './activity';
 
+export { runAgentLifecycle, runChildAgent, runScheduledInvocation } from './lifecycle-workflow';
+
 export interface AgentStepScenario {
   readonly failAfterFirstToolCall: boolean;
   readonly maximumAttempts: 1 | 2;

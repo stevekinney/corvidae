@@ -14,6 +14,7 @@ interface StepSnapshot {
 export interface StepRequest {
   readonly snapshot?: StepSnapshot;
   readonly failAfterFirstToolCall?: boolean;
+  readonly value?: string;
 }
 
 export interface StepResult {
@@ -43,7 +44,10 @@ export async function agentStep(
     generate: async ({ conversation }) => {
       const result = conversation.getMessages().find((message) => message.role === 'tool-result');
       if (result === undefined) {
-        return { content: '', toolCalls: [{ name: store.name, arguments: { value: 'fixture' } }] };
+        return {
+          content: '',
+          toolCalls: [{ name: store.name, arguments: { value: request.value ?? 'fixture' } }],
+        };
       }
       const value = result.toolResult?.content;
       if (typeof value !== 'string')
