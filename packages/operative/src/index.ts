@@ -238,6 +238,8 @@ export type {
   StepMediaAdmissionRequest,
 } from './generated-media';
 export * from './generation-profile';
+export * from './mediated-budget';
+export * from './mediated-operation';
 export {
   concatenateTextParts,
   deriveParts,
