@@ -2,7 +2,7 @@ import { MemoryStorage, type Storage } from '@lostgradient/storage';
 import { BunSQLiteStorage } from '@lostgradient/storage-bun-sqlite';
 import { throwingRejectionOf } from '@lostgradient/testing/promise-outcome';
 import { createTemporaryPath, removeTemporaryPath } from '@lostgradient/testing/temporary-path';
-import { APPROVAL_BINDING_VERSION } from 'armorer';
+import { APPROVAL_BINDING_VERSION, createProcessLocalApprovalStateStore } from 'armorer';
 import { expect, test } from 'bun:test';
 
 import { createMediatedBudget, type MediatedBudgetOptions } from './mediated-budget';
@@ -70,6 +70,25 @@ function approval(bound: MediatedAction, expiresAt = 50) {
   };
 }
 
+function approvalAuthority() {
+  const approvalState = createProcessLocalApprovalStateStore(() => 10);
+  const issued = new Map<string, Promise<void>>();
+  return {
+    approvalState,
+    async resolveApproval(proposed: MediatedAction) {
+      const resolved = approval(proposed);
+      const key = proposed.approvalId;
+      let write = issued.get(key);
+      if (!write) {
+        write = approvalState.issue(resolved.binding);
+        issued.set(key, write);
+      }
+      await write;
+      return resolved;
+    },
+  };
+}
+
 function budgetFor(storage: Storage, options?: Partial<MediatedBudgetOptions>) {
   return createMediatedBudget({
     storage,
@@ -96,10 +115,13 @@ test('validates the exact approved action and the current authenticated authorit
   const permitted = approval(bound);
   const effects: MediatedAction[] = [];
   let now = 10;
+  const approvalState = createProcessLocalApprovalStateStore(() => now);
+  await approvalState.issue(permitted.binding);
   const operate = createMediatedOperation({
     budget: budgetFor(storage),
     now: () => now,
     resolveApproval: async () => permitted,
+    approvalState,
     dispatch: async (request) => effects.push(request),
   });
   for (const changed of [
@@ -134,11 +156,12 @@ test('two hosts contend for one capacity and replay cannot dispatch or change th
   using fixture = database();
   using storage = new BunSQLiteStorage(fixture.path);
   const effects: string[] = [];
+  const authority = approvalAuthority();
   const host = () =>
     createMediatedOperation({
       budget: budgetFor(storage),
       now: () => 10,
-      resolveApproval: async (proposed) => approval(proposed),
+      ...authority,
       dispatch: async (proposed) => effects.push(proposed.operationId),
     });
   const [left, right] = await Promise.all([
@@ -178,7 +201,7 @@ test('cancellation before dispatch leaves a hold until authoritative no-charge r
   const operate = createMediatedOperation({
     budget: budgetFor(storage),
     now: () => 10,
-    resolveApproval: async (proposed) => approval(proposed),
+    ...approvalAuthority(),
     dispatch: async (proposed) => effects.push(proposed.operationId),
   });
   const abort = new AbortController();
@@ -232,28 +255,32 @@ test('cancellation before dispatch leaves a hold until authoritative no-charge r
   expect(effects).toEqual(['waiting']);
 });
 
-test('a committed release fences a dispatch waiting on its final approval lookup', async () => {
+test('a committed release fences a dispatch waiting on its claim to commit', async () => {
+  const claiming = Promise.withResolvers<void>();
+  const resumeClaim = Promise.withResolvers<void>();
+  class DelayedClaim extends BunSQLiteStorage {
+    #writes = 0;
+
+    override async conditionalBatch(...args: Parameters<BunSQLiteStorage['conditionalBatch']>) {
+      if (++this.#writes === 2) {
+        claiming.resolve();
+        await resumeClaim.promise;
+      }
+      return super.conditionalBatch(...args);
+    }
+  }
   using fixture = database();
-  using storage = new BunSQLiteStorage(fixture.path);
+  using storage = new DelayedClaim(fixture.path);
   const budget = budgetFor(storage);
-  const checking = Promise.withResolvers<void>();
-  const resumeApproval = Promise.withResolvers<void>();
-  let reads = 0;
   let effects = 0;
   const operate = createMediatedOperation({
     budget,
     now: () => 10,
-    resolveApproval: async (proposed) => {
-      if (++reads === 2) {
-        checking.resolve();
-        await resumeApproval.promise;
-      }
-      return approval(proposed);
-    },
+    ...approvalAuthority(),
     dispatch: async () => ++effects,
   });
   const pending = operate(action('payment'), reservation('p'));
-  await checking.promise;
+  await claiming.promise;
   try {
     await budget.reconcile({
       action: 'release',
@@ -267,10 +294,52 @@ test('a committed release fences a dispatch waiting on its final approval lookup
       outcome: 'dispatched',
     });
   } finally {
-    resumeApproval.resolve();
+    resumeClaim.resolve();
   }
   expect(await pending).toMatchObject({ outcome: 'held', reason: 'reservation' });
   expect(effects).toBe(1);
+});
+
+test('the approval authority fences revocation that commits while a dispatch claim is in flight', async () => {
+  const committed = Promise.withResolvers<void>();
+  const acknowledge = Promise.withResolvers<void>();
+  class DelayedAcknowledgment extends BunSQLiteStorage {
+    #writes = 0;
+
+    override async conditionalBatch(...args: Parameters<BunSQLiteStorage['conditionalBatch']>) {
+      const result = await super.conditionalBatch(...args);
+      if (++this.#writes === 2) {
+        committed.resolve();
+        await acknowledge.promise;
+      }
+      return result;
+    }
+  }
+  using fixture = database();
+  using storage = new DelayedAcknowledgment(fixture.path);
+  const budget = budgetFor(storage);
+  const proposed = action('payment');
+  const staleDecision = approval(proposed);
+  const approvalState = createProcessLocalApprovalStateStore(() => 10);
+  await approvalState.issue(staleDecision.binding);
+  let effects = 0;
+  const operate = createMediatedOperation({
+    budget,
+    now: () => 10,
+    resolveApproval: async () => staleDecision,
+    approvalState,
+    dispatch: async () => ++effects,
+  });
+  const pending = operate(proposed, reservation('p'));
+  await committed.promise;
+  try {
+    await approvalState.revoke(staleDecision.binding);
+  } finally {
+    acknowledge.resolve();
+  }
+  expect(await pending).toMatchObject({ outcome: 'held', reason: 'approval' });
+  expect(effects).toBe(0);
+  expect(await approvalState.state(staleDecision.binding)).toBe('revoked');
 });
 
 test('settles an uncertain dispatched effect using a late receipt after the database reopens', async () => {
@@ -278,11 +347,12 @@ test('settles an uncertain dispatched effect using a late receipt after the data
   const committed = Promise.withResolvers<void>();
   const network = Promise.withResolvers<string>();
   const identity = { reservationId: 'p', mediatorRequestId: 'payment' };
+  const authority = approvalAuthority();
   const makeOperation = (storage: Storage) =>
     createMediatedOperation({
       budget: budgetFor(storage),
       now: () => 10,
-      resolveApproval: async (proposed) => approval(proposed),
+      ...authority,
       dispatch: () => {
         committed.resolve();
         return network.promise;

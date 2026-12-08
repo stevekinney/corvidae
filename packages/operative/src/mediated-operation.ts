@@ -3,6 +3,7 @@ import {
   ApprovalBindingError,
   validateApprovalBinding,
   type ApprovalBindingPayload,
+  type ApprovalStateStore,
 } from 'armorer';
 import { z } from 'zod';
 
@@ -59,6 +60,8 @@ export type MediatedOperationOptions<Result> = {
   now: () => number;
   /** Read the decision from the authenticated operation owner. Caller-supplied approval data is not a decision. */
   resolveApproval: (action: MediatedAction) => Promise<MediatedApproval | null>;
+  /** Consume the exact approval in the owner's authority, ordered against revocation and revision invalidation. */
+  approvalState: Pick<ApprovalStateStore, 'consume'>;
   /** Execute the exact authorized action only after admission. Honor the signal and persist transport evidence for reconciliation. */
   dispatch: (
     action: MediatedAction,
@@ -79,9 +82,12 @@ type MediatedDispatchResult<Result> =
 
 /** Wrap the actual operation entry point. Each committed reservation can dispatch at most once through this wrapper. */
 export function createMediatedOperation<Result>(options: MediatedOperationOptions<Result>) {
-  const { budget, now, resolveApproval, dispatch } = options;
+  const { budget, now, resolveApproval, approvalState, dispatch } = options;
 
-  async function approvalExpiry(proposed: MediatedAction, digest: string): Promise<number | null> {
+  async function currentApproval(
+    proposed: MediatedAction,
+    digest: string,
+  ): Promise<ApprovalBindingPayload | null> {
     const approval = await resolveApproval(action.parse(proposed));
     if (
       !approval ||
@@ -90,9 +96,10 @@ export function createMediatedOperation<Result>(options: MediatedOperationOption
     )
       return null;
     try {
+      const binding = structuredClone(approval.binding);
       const checkedAt = now();
-      validateApprovalBinding(approval.binding, proposed.context, checkedAt);
-      return approval.binding.issuedAt <= checkedAt ? approval.binding.expiresAt : null;
+      validateApprovalBinding(binding, proposed.context, checkedAt);
+      return binding.issuedAt <= checkedAt ? binding : null;
     } catch (error) {
       if (error instanceof ApprovalBindingError) return null;
       throw error;
@@ -118,7 +125,7 @@ export function createMediatedOperation<Result>(options: MediatedOperationOption
       model: proposed.model,
     };
     if (signal?.aborted) return { outcome: 'refused', reason: 'canceled' };
-    if ((await approvalExpiry(proposed, digest)) === null)
+    if ((await currentApproval(proposed, digest)) === null)
       return { outcome: 'refused', reason: 'approval' };
     const reservation = await budget.reserve(exactRequest, signal);
     if (reservation.outcome === 'refused') return reservation;
@@ -127,13 +134,21 @@ export function createMediatedOperation<Result>(options: MediatedOperationOption
     // The authorization may have expired, been withdrawn, or raced an abort while storage committed.
     // Preserve the hold. Only the authority can attest that a release is safe.
     if (signal?.aborted) return { outcome: 'held', reason: 'canceled', receipt };
-    const expiresAt = await approvalExpiry(proposed, digest);
-    if (expiresAt === null) return { outcome: 'held', reason: 'approval', receipt };
-    if (signal?.aborted) return { outcome: 'held', reason: 'canceled', receipt };
     if (!(await budget.claimDispatch(receipt)))
       return { outcome: 'held', reason: 'reservation', receipt };
     if (signal?.aborted) return { outcome: 'held', reason: 'canceled', receipt };
-    if (now() >= expiresAt) return { outcome: 'held', reason: 'approval', receipt };
+    const binding = await currentApproval(proposed, digest);
+    if (binding === null) return { outcome: 'held', reason: 'approval', receipt };
+    if (signal?.aborted) return { outcome: 'held', reason: 'canceled', receipt };
+    try {
+      await approvalState.consume(binding, proposed.context, now());
+    } catch (error) {
+      if (error instanceof ApprovalBindingError)
+        return { outcome: 'held', reason: 'approval', receipt };
+      throw error;
+    }
+    if (signal?.aborted) return { outcome: 'held', reason: 'canceled', receipt };
+    if (now() >= binding.expiresAt) return { outcome: 'held', reason: 'approval', receipt };
     return {
       outcome: 'dispatched',
       result: await dispatch(proposed, structuredClone(receipt), signal),
