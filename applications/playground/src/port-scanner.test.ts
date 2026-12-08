@@ -1,6 +1,10 @@
 import { afterEach, describe, expect, it } from 'bun:test';
 
-import { createHttpServerOnAvailablePort, resolvePreferredPort } from './port-scanner.ts';
+import {
+  configureRequestIdleTimeout,
+  createHttpServerOnAvailablePort,
+  resolvePreferredPort,
+} from './port-scanner.ts';
 
 const temporaryServers: ReturnType<typeof Bun.serve>[] = [];
 
@@ -119,4 +123,28 @@ describe('port selection', () => {
       /through 65535/,
     );
   });
+});
+
+it('keeps a cold theme document and its worker request open while Velveteen builds', () => {
+  const lifted: string[] = [];
+  for (const path of [
+    '/theme-builder',
+    '/theme-builder/preview',
+    '/theme-builder-bundle/theme-runtime-worker.js',
+    '/ping',
+  ]) {
+    const request = new Request(`http://localhost${path}`);
+    configureRequestIdleTimeout(request, {
+      timeout: (active, seconds) => {
+        expect(active).toBe(request);
+        expect(seconds).toBe(0);
+        lifted.push(path);
+      },
+    });
+  }
+  expect(lifted).toEqual([
+    '/theme-builder',
+    '/theme-builder/preview',
+    '/theme-builder-bundle/theme-runtime-worker.js',
+  ]);
 });

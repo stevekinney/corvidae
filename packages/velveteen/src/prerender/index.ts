@@ -11,6 +11,7 @@ import { productionFilePath, canonicalAssetUrl } from "../build/paths.ts";
 import type { ProductionGeneration } from "../build/manifest-types.ts";
 import type { ServerRegistry } from "../server/types.ts";
 import { matchRoute } from "../routing/match.ts";
+import { staticPageDataPath } from "../data/static-page-data.ts";
 import { dataMediaType } from "../data/contract.ts";
 import { entryPath, routeEntries } from "./entries.ts";
 import { serviceWorkerVersion } from "./service-worker.ts";
@@ -275,7 +276,8 @@ export async function prerender(
           data.headers.get("content-type")?.split(";")[0] !== dataMediaType
         )
           throw new Error("Invalid prerender data response");
-        record.dataFile = `_page-data/${hash(url.pathname)}.txt`;
+        const dataPath = await staticPageDataPath(url.pathname);
+        record.dataFile = dataPath.slice(1);
         record.dataSha256 = hash(body);
         await write(record.dataFile, body);
         const document = new Response(bytes, { headers });

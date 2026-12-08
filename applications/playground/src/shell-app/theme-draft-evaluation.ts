@@ -41,7 +41,13 @@ export class EvaluationGate {
   ): Promise<ThemeEvaluation | null> {
     const ticket = { themeId, revision, context };
     this.#latest = ticket;
-    const response = await evaluator.evaluate(source, revision, context);
+    let response: ThemeEvaluation;
+    try {
+      response = await evaluator.evaluate(source, revision, context);
+    } catch (error) {
+      if (this.#latest !== ticket) return null;
+      throw error;
+    }
     if (this.#latest !== ticket) return null;
     if (response.revision !== revision || response.context !== context) return null;
     return response;

@@ -43,9 +43,12 @@ type Pending = {
   reject: (error: Error) => void;
 };
 
-export function createWorkerEvaluator(createWorker: () => EvaluationWorker): ThemeEvaluator {
+export function createWorkerEvaluator(
+  createWorker: () => EvaluationWorker,
+): ThemeEvaluator & { dispose: () => void } {
   const results = new WeakMap<ThemeEnvelope, Map<string, Promise<ThemeEvaluation>>>();
   const pending = new Map<number, Pending>();
+  let disposed = false;
   let worker: EvaluationWorker | null = null;
   let nextId = 1;
   const baseIds = new WeakMap<ThemeBase, number>();
@@ -80,7 +83,12 @@ export function createWorkerEvaluator(createWorker: () => EvaluationWorker): The
   };
 
   return {
+    dispose() {
+      disposed = true;
+      failAll('The theme evaluator was closed');
+    },
     evaluate(source, revision, context): Promise<ThemeEvaluation> {
+      if (disposed) return Promise.reject(new Error('The theme evaluator was closed'));
       const key = `${revision}:${context}`;
       const forEnvelope = results.get(source) ?? new Map<string, Promise<ThemeEvaluation>>();
       results.set(source, forEnvelope);

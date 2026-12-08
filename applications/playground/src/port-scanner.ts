@@ -68,7 +68,7 @@ type RequestIdleTimeoutController = {
  * Routes whose first request builds an artifact (a page's HTML, its bundle, the
  * shell bundle) rather than reading one that already exists.
  */
-const LAZY_BUILD_ROUTE = /^\/(?:page-bundle|shell-bundle|page)\//;
+const LAZY_BUILD_ROUTE = /^\/(?:page(?:\/|$)|theme-builder(?:\/|$)|theme-builder-bundle\/)|^\/$/;
 
 /**
  * Lift Bun's ten-second idle timeout where it would cut off legitimate work,

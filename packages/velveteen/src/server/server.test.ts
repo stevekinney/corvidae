@@ -94,6 +94,31 @@ beforeAll(() => {
 afterAll(() => logged.mockRestore());
 
 describe("server application", () => {
+  test("preserves the rendered body when transforming the document head", async () => {
+    const rendered = new (class {
+      get body() {
+        return "<h1>Documentation</h1>";
+      }
+      get head() {
+        return "<title>Original</title>";
+      }
+    })();
+    const app = await createApplication({
+      generation: generation(),
+      registry: { ...registry([]), render: () => rendered } as never,
+      transformPageHead: (head) => head.replace("Original", "Transformed"),
+    });
+    try {
+      const html = await textOf(
+        app.fetch(new Request("https://example.test/")),
+      );
+      expect(html).toContain("<h1>Documentation</h1>");
+      expect(html).toContain("<title>Transformed</title>");
+    } finally {
+      await app.dispose();
+    }
+  });
+
   test("logs an unexpected failure only when no handleError hook takes it", async () => {
     const failure = new Error("render exploded");
     const broken = {

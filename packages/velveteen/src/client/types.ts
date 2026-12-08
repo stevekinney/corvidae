@@ -19,6 +19,10 @@ export type ClientOptions = {
   target?: Element;
   initial?: PagePayload;
   fetch?: Fetch;
+  /** Read prerendered page data from the static artifact instead of negotiating with the host. */
+  staticData?: boolean;
+  /** Fall back to a browser document load if client navigation cannot be completed. */
+  documentFallback?: boolean;
   ssr?: boolean;
   csr?: boolean;
   /** Opt-in leaf identity; use a resource key to retain query-only updates. */

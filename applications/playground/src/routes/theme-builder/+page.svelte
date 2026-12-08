@@ -1,0 +1,59 @@
+<script lang="ts">
+  import { onMount } from 'svelte';
+
+  import { filtersFromSearch } from '../../shell-app/theme-builder-catalogue.ts';
+  import { ThemeBuilderController } from '../../shell-app/theme-builder-controller.svelte.ts';
+  import { ThemeBuilderPersistence } from '../../shell-app/theme-builder-persistence.svelte.ts';
+  import { openIndexedDbThemeStore } from '../../shell-app/theme-draft-store.ts';
+  import { THEME_CHANNEL_NAME } from '../../shell-app/theme-draft-sync.ts';
+  import { installThemeEvaluator } from '../../shell-app/theme-runtime-evaluator.ts';
+  import { ThemeWorkbenchState } from '../../shell-app/theme-workbench-state.svelte.ts';
+  import ThemeWorkbench from '../../shell-app/theme-workbench.svelte';
+  import {
+    createWorkerEvaluator,
+    type EvaluationWorker,
+  } from '../../shell-app/theme-worker-evaluator.ts';
+  import type { load } from './+page.server.ts';
+
+  let { data }: { data: ReturnType<typeof load> } = $props();
+  const workbench = new ThemeWorkbenchState();
+  let controller = $state<ThemeBuilderController>();
+
+  onMount(() => {
+    const newWorker = () =>
+      new Worker('/theme-builder-bundle/theme-runtime-worker.js', {
+        type: 'module',
+      }) as EvaluationWorker;
+    // Background checks and exports have their own worker so they cannot delay an edit's preview.
+    const evaluator = createWorkerEvaluator(newWorker);
+    const backgroundEvaluator = createWorkerEvaluator(newWorker);
+    installThemeEvaluator(backgroundEvaluator);
+    workbench.setFilters(filtersFromSearch(window.location.search));
+    controller = new ThemeBuilderController({
+      workbench,
+      evaluator,
+      persistence: new ThemeBuilderPersistence({
+        openStore: () => openIndexedDbThemeStore(globalThis.indexedDB),
+        channel:
+          typeof BroadcastChannel === 'function' ? new BroadcastChannel(THEME_CHANNEL_NAME) : null,
+        tabId: crypto.randomUUID(),
+      }),
+    });
+
+    return () => {
+      installThemeEvaluator(null);
+      evaluator.dispose();
+      backgroundEvaluator.dispose();
+    };
+  });
+</script>
+
+<svelte:head>
+  <title>{data.metadata.title}</title>
+  {@html data.metadata.tags}
+</svelte:head>
+
+<div id="theme-builder-root">
+  <ThemeWorkbench {workbench} {...controller === undefined ? {} : { controller }} />
+</div>
+<noscript>The theme builder needs JavaScript.</noscript>

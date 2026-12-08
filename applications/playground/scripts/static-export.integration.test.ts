@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { describe, expect, test } from 'bun:test';
 
 import { createTemporaryPath, removeTemporaryPath } from '@lostgradient/testing/temporary-path';
+import { staticPageDataPath } from '@lostgradient/velveteen/server';
 
 import { CINDER_COMPONENT_SOURCE } from '../src/component-sources.ts';
 import { assetUrlsFromHtml, initialRoutePayload } from './initial-route-payload.ts';
@@ -355,11 +356,11 @@ test('initial payload includes static imports but excludes reader-triggered dyna
     await mkdir(join(outputDirectory, 'playground-styles'), { recursive: true });
     await writeFile(
       join(outputDirectory, 'index.html'),
-      '<link rel="stylesheet" href="/playground-styles/landing.css"><script type="module" src="/shell-bundle/shell.js"></script>',
+      '<link rel="stylesheet" href="/playground-styles/landing.css"><script type="module" data-velveteen-start>import {start} from "/shell-bundle/shell.js";</script>',
     );
     await writeFile(
       join(outputDirectory, 'shell-bundle', 'shell.js'),
-      'import "/shell-bundle/shared.js";\nimport("/shell-bundle/lazy.js");',
+      'import"/shell-bundle/shared.js";import("/shell-bundle/lazy.js");',
     );
     await writeFile(join(outputDirectory, 'shell-bundle', 'shared.js'), 'export const shared = 1;');
     await writeFile(join(outputDirectory, 'shell-bundle', 'lazy.js'), 'export const lazy = 1;');
@@ -395,12 +396,18 @@ describe('static export', () => {
       const indexHtml = await readFile(join(outputDirectory, 'index.html'), 'utf8');
 
       expect(indexHtml).toContain('id="shell-root"');
-      expect(indexHtml).toContain('id="cinder-initial"');
+      expect(indexHtml).toContain('id="velveteen-data"');
       expect(indexHtml).toContain('readmeHtml');
-      expect(indexHtml).toMatch(/\/assets\/[a-f0-9]{64}\/shell-bundle\/shell\.js/);
+      expect(indexHtml).toMatch(
+        /\/assets\/[a-f0-9]{64}\/_assets\/entries\/browser-registry-\w+\.js/,
+      );
       expect(indexHtml).toMatch(/\/assets\/[a-f0-9]{64}\/playground-styles\/landing\.css/);
       expect(indexHtml).not.toContain('http-equiv="refresh"');
-      expect([...rendered].some((url) => url.endsWith('/shell-bundle/shell.js'))).toBe(true);
+      const buttonDataPath = await staticPageDataPath('/page/button');
+      expect(rendered.has(buttonDataPath)).toBe(true);
+      const pageData = await readFile(join(outputDirectory, buttonDataPath.slice(1)), 'utf8');
+      expect(pageData).toContain('examples');
+      expect(pageData).toContain('prerendered');
       expect(indexHtml).not.toContain('data-canonical-documentation');
       expect(indexHtml).toContain('<link rel="canonical" href="https://playground.local/" />');
       expect(indexHtml).toContain('<script type="application/ld+json">');
@@ -437,7 +444,7 @@ describe('static export', () => {
         '<link rel="canonical" href="https://playground.local/theme-builder" />',
       );
       expect(builderHtml).toMatch(
-        /\/assets\/[a-f0-9]{64}\/theme-builder-bundle\/theme-builder\.js/,
+        /\/assets\/[a-f0-9]{64}\/_assets\/entries\/browser-registry-[a-z0-9]+\.js/,
       );
       // The builder starts its evaluation workers by URL, so no import names the worker file:
       // it is exported by name, and the builder bundle carries its fingerprinted URL.
@@ -448,14 +455,14 @@ describe('static export', () => {
       expect(workerUrl).toMatch(/^\/assets\/[a-f0-9]{64}\//);
       const builderGraph = await Promise.all(
         [...rendered]
-          .filter((url) => url.includes('/theme-builder-bundle/'))
+          .filter((url) => url.includes('/_assets/') && url.endsWith('.js'))
           .map((url) => readFile(join(outputDirectory, url.slice(1)), 'utf8')),
       );
       expect(builderGraph.some((code) => code.includes(workerUrl))).toBe(true);
-      expect(previewHtml).toContain('<meta name="robots" content="noindex, nofollow" />');
+      expect(previewHtml).toMatch(/<meta name="robots" content="noindex, nofollow"/);
       expect(previewHtml).not.toContain('rel="canonical"');
       expect(previewHtml).toMatch(
-        /\/assets\/[a-f0-9]{64}\/theme-builder-bundle\/theme-preview\.js/,
+        /\/assets\/[a-f0-9]{64}\/_assets\/entries\/browser-registry-[a-z0-9]+\.js/,
       );
       const sitemap = await readFile(join(outputDirectory, 'sitemap.xml'), 'utf8');
       expect(sitemap).toContain('<loc>https://playground.local/theme-builder</loc>');
@@ -523,31 +530,12 @@ describe('static export', () => {
         '/package-components/chat/chat-conversation-header/chat-conversation-header.css',
       );
 
-      expect(pageHtml).toMatch(/\/assets\/[a-f0-9]{64}\/page-bundle\/chat\.js/);
-      // Every stable page entry is one import of its hashed entry, and each page's top-level code
-      // exists in exactly one exported file; a second copy would hydrate the page twice.
-      const stableEntry = await readFingerprintedAsset('/page-bundle/chat.js');
-      expect(stableEntry).toMatch(
-        /^import "\/assets\/[a-f0-9]{64}\/page-bundle\/page-chat-[a-z0-9]+\.js";\n$/,
-      );
-      const stableEntries = [...rendered].filter((url) =>
-        /\/page-bundle\/(?!page-|chunk-|bundle-)[a-z0-9-]+\.js$/.test(url),
-      );
-      const entryCopies: string[] = [];
-      for (const url of rendered) {
-        if (!url.endsWith('.js')) continue;
-        const code = await readFile(join(outputDirectory, url.slice(1)), 'utf8');
-        // A string literal, not an identifier, so minification cannot rename it away.
-        if (code.includes('data-playground-controls-hydrated')) entryCopies.push(url);
-      }
-      expect(stableEntries.length).toBeGreaterThan(0);
-      expect(entryCopies).toHaveLength(stableEntries.length);
-      expect(entryCopies.every((url) => /\/page-bundle\/page-[a-z0-9-]+\.js$/.test(url))).toBe(
-        true,
+      expect(pageHtml).toMatch(
+        /\/assets\/[a-f0-9]{64}\/_assets\/entries\/browser-registry-\w+\.js/,
       );
       expect(pageHtml).toMatch(/\/assets\/[a-f0-9]{64}\/package-components\/chat\/chat\/chat\.css/);
-      expect(pageHtml).toContain('id="cinder-documentation"');
-      expect(pageHtml).toContain('\\u003cp');
+      expect(pageHtml).toContain('id="velveteen-data"');
+      expect(rendered.has(await staticPageDataPath('/page/chat'))).toBe(true);
 
       // The canonical documentation page IS /page/<name> now; /c/ is redirected
       // by the hosting configuration and never written to disk.

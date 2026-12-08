@@ -111,6 +111,19 @@ describe('createWorkerEvaluator', () => {
     expect(FakeWorker.created[1]!.requests[0]!.base).toBeDefined();
   });
 
+  it('terminates its worker and cannot restart after disposal', async () => {
+    FakeWorker.created = [];
+    const evaluator = createWorkerEvaluator(() => new FakeWorker());
+    const waiting = evaluator.evaluate(envelope, 5, 'light/default');
+    evaluator.dispose();
+    expect(await throwingRejectionOf(waiting)).toThrow('closed');
+    expect(FakeWorker.created[0]!.terminated).toBe(true);
+    expect(await throwingRejectionOf(evaluator.evaluate(envelope, 6, 'light/default'))).toThrow(
+      'closed',
+    );
+    expect(FakeWorker.created).toHaveLength(1);
+  });
+
   it('keeps concurrent requests apart', async () => {
     FakeWorker.created = [];
     const evaluator = createWorkerEvaluator(() => new FakeWorker());

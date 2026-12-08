@@ -9,25 +9,10 @@ import {
 } from './build-artifacts-shared.ts';
 import { PLAYGROUND_TEMP_ROOT } from './playground-paths.ts';
 
-/**
- * The theme builder's two browser bundles: the workbench (`/theme-builder`) and the
- * trusted preview frame (`/theme-builder/preview`).
- *
- * They are built together, in one `Bun.build`, so the code they share (the Cinder
- * barrel, the message protocol, the scene manifest) is emitted once as content-hashed
- * chunks. They are a separate family from the documentation shell and page bundles on
- * purpose: nothing a documentation route imports reaches this graph, and nothing here
- * reaches theirs, which is what keeps those bundles unchanged. Chunk URLs resolve
- * through `/theme-builder-bundle/`.
- *
- * The build is lazy and cached until a watched change invalidates it.
- */
-
+/** The theme evaluator runs in a dedicated browser worker outside the page runtime. */
 const THEME_BUILDER_BUNDLE_PUBLIC_PATH = '/theme-builder-bundle/';
 
-export const THEME_BUILDER_ENTRY_SOURCES = {
-  'theme-builder': '../../src/shell-app/theme-builder-entry.ts',
-  'theme-preview': '../../src/shell-app/theme-preview-entry.ts',
+const THEME_BUILDER_ENTRY_SOURCES = {
   'theme-runtime-worker': '../../src/shell-app/theme-runtime-worker.ts',
 } as const;
 
@@ -53,14 +38,6 @@ export function invalidateThemeBuilderBundles(): void {
   invalidationGeneration += 1;
   previousBuild = currentBuild;
   currentBuild = null;
-  buildPromise = null;
-}
-
-/** Forget everything, including the previous build. Tests start from an empty cache with it. */
-export function resetThemeBuilderBundles(): void {
-  invalidationGeneration += 1;
-  currentBuild = null;
-  previousBuild = null;
   buildPromise = null;
 }
 

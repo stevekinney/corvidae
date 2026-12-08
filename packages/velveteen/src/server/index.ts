@@ -48,6 +48,8 @@ export type {
   FetchServiceGroup,
 } from "./types.ts";
 export type { RequestTraceSpan } from "./tracing.ts";
+export { dataMediaType } from "../data/contract.ts";
+export { staticPageDataPath } from "../data/static-page-data.ts";
 export { getRequestEvent } from "./context.ts";
 export { error, redirect } from "../data/errors.ts";
 export { fail } from "../actions/server.ts";
@@ -325,9 +327,16 @@ async function createGeneration(
       }
       return documentResponse({
         payload,
-        rendered,
+        rendered: options.transformPageHead
+          ? {
+              body: rendered.body,
+              head: options.transformPageHead(rendered.head),
+            }
+          : rendered,
         template: options.template,
         registryUrl: generation.manifest.client.url,
+        staticData: options.staticData,
+        documentFallback: options.documentFallback,
         transport: registry.transport,
         signal: controller.signal,
         onError: deferredError,

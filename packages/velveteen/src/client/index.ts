@@ -21,6 +21,7 @@ import type {
   NavigationProtocol,
   FormEnhancementOptions,
 } from "../data/contract.ts";
+import { staticPageDataPath } from "../data/static-page-data.ts";
 import { dataMediaType } from "../data/contract.ts";
 import { createState } from "./state.svelte.ts";
 import { readInitialDocument } from "./document.ts";
@@ -71,6 +72,26 @@ export async function startClient(
       else console.error(error);
     }
   };
+  function recoverNavigation(
+    error: unknown,
+    address: URL,
+    settings: NavigationOptions,
+    beforeCommit: boolean,
+  ): void {
+    if (
+      options.documentFallback &&
+      !settings.submission &&
+      !settings.refresh &&
+      beforeCommit
+    ) {
+      location[settings.replace || settings.pop ? "replace" : "assign"](
+        address.href,
+      );
+      return;
+    }
+    report(error);
+    throw error;
+  }
   let transportFailure: unknown;
   let failTransport = (error: unknown) => {
     transportFailure = error;
@@ -101,7 +122,11 @@ export async function startClient(
     const signal = submission?.signal
       ? AbortSignal.any([submission.signal, controller.signal])
       : controller.signal;
-    const response = await fetcher(url, { ...submission, headers, signal });
+    const source =
+      options.staticData && !submission
+        ? new URL(await staticPageDataPath(url.pathname), url)
+        : url;
+    const response = await fetcher(source, { ...submission, headers, signal });
     return observed(
       await readLoadedPage(response, registry, url, base, controller),
     );
@@ -431,8 +456,7 @@ export async function startClient(
         });
         return;
       }
-      report(error);
-      throw error;
+      recoverNavigation(error, address, settings, pending === controller);
     } finally {
       if (pending === controller) pending = undefined;
       submissionSignal?.removeEventListener("abort", abortSubmission);

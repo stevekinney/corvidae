@@ -9,7 +9,6 @@
  */
 
 import { humanizeComponentName } from './humanize.ts';
-import { readInstalledNavigation, type ProgressiveNavigation } from './progressive-navigation.ts';
 import { buildComponentHref } from './routing.ts';
 
 /** Text the palette shows when no component matches the query. */
@@ -62,23 +61,4 @@ export function rankComponents(
       left.name.localeCompare(right.name, 'en'),
   );
   return ranked.map(({ name, label, href }) => ({ name, label, href }));
-}
-
-/**
- * The single navigation seam for a selected result. It goes through the page's progressive
- * navigation, which swaps the prerendered document in place and falls back to a native
- * navigation itself on any failure. Where no progressive navigation is installed (a page whose
- * script has not run, or a frame that opts out) it is a real document navigation to the
- * canonical URL.
- */
-export function navigateToComponent(
-  href: string,
-  location: Location = window.location,
-  navigation: ProgressiveNavigation | null = readInstalledNavigation(),
-): void {
-  if (navigation === null) {
-    location.assign(href);
-    return;
-  }
-  void navigation.navigate(href);
 }

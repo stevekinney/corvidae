@@ -7,13 +7,11 @@
    * one hands that URL to the single navigation seam.
    */
   import { CommandItem, CommandPalette } from '@lostgradient/cinder';
+  import { getNavigation, navigationContextKey } from '@lostgradient/velveteen/navigation';
+  import { hasContext } from 'svelte';
 
   import { COMPONENT_SEARCH_LABEL } from './component-search-shortcut.ts';
-  import {
-    COMPONENT_SEARCH_EMPTY_TEXT,
-    navigateToComponent,
-    rankComponents,
-  } from './component-search.ts';
+  import { COMPONENT_SEARCH_EMPTY_TEXT, rankComponents } from './component-search.ts';
 
   type Props = {
     open: boolean;
@@ -24,9 +22,12 @@
 
   let { open = $bindable(false), components, returnFocusTo }: Props = $props();
 
+  const goto = hasContext(navigationContextKey) ? getNavigation().goto : undefined;
+
   function select(href: string): void {
     open = false;
-    navigateToComponent(href);
+    if (goto === undefined) window.location.assign(href);
+    else void goto(href);
   }
 </script>
 
