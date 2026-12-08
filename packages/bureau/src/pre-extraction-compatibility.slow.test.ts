@@ -21,6 +21,7 @@ import {
   SESSION_INPUT_DELIVERY_RETENTION_MS,
 } from './session-input-durability';
 import { agentFileDirectory } from './sources/agent-file-directory';
+import { waitForCondition } from './test';
 import { agentFileText, KNOWN_MODEL } from './testing/agent-file-fixtures.test-support';
 import { createVendorCatalog } from './testing/vendor-catalog.test-support';
 import type { AgentDefinitions } from './agent-catalog';
@@ -69,7 +70,7 @@ async function fixture<T>(name: string): Promise<T> {
 }
 
 describe('pre-extraction persisted state', () => {
-  it('recovers the original run and promotes both inputs once in admission order', async () => {
+  it('recovers the original inputs and continues the saved session through the driver', async () => {
     const saved = await fixture<InputFixture>('input');
     const storage = await restore(saved);
     const runtime = runtimeAt(RECOVERY_TIME);
@@ -81,6 +82,8 @@ describe('pre-extraction persisted state', () => {
       true,
     );
     const prompts: Array<{ step: number; texts: string[] }> = [];
+    const laterStarted = Promise.withResolvers<void>();
+    const releaseLater = Promise.withResolvers<void>();
     const next = createTool({
       name: 'next',
       description: 'continue',
@@ -92,14 +95,26 @@ describe('pre-extraction persisted state', () => {
       agents: {
         default: createAgent({
           generate: async ({ step, conversation }) => {
-            prompts.push({
-              step,
-              texts: conversation
-                .getMessages()
-                .filter((message) => message.role === 'user')
-                .map((message) => (typeof message.content === 'string' ? message.content : '')),
-            });
-            return { content: 'done', toolCalls: [] };
+            const texts = conversation
+              .getMessages()
+              .filter((message) => message.role === 'user')
+              .map((message) => (typeof message.content === 'string' ? message.content : ''));
+            prompts.push({ step, texts });
+            if (!texts.includes('another run')) return { content: 'done', toolCalls: [] };
+            if (step === 0) {
+              laterStarted.resolve();
+              await releaseLater.promise;
+              return { content: '', toolCalls: [{ name: 'next', arguments: {} }] };
+            }
+            return {
+              content: '',
+              toolCalls: [
+                {
+                  name: 'requestHumanInput',
+                  arguments: { signalName: 'new-reply', prompt: 'Continue the session?' },
+                },
+              ],
+            };
           },
           toolbox: createToolbox([next]),
           stopWhen: stopWhen.noToolCalls(),
@@ -156,15 +171,61 @@ describe('pre-extraction persisted state', () => {
         commandId: 'after-extraction',
       });
       if (later.status !== 'admitted') throw new Error('Could not run the upgraded session again');
-      try {
-        expect(later.reference.run.id).not.toBe(saved.marker.runId);
-        expect(await bureau.execution.inputReceipt(later.reference, 'alice', 'input-a')).toEqual({
-          status: 'not-found',
-        });
-      } finally {
-        await bureau.tasks.wait(later.reference.run.id);
-      }
+      expect(later.reference.run.id).not.toBe(saved.marker.runId);
+      expect(later.reference.session).toEqual(execution.session);
+      expect(await bureau.execution.inputReceipt(later.reference, 'alice', 'input-a')).toEqual({
+        status: 'not-found',
+      });
+      await laterStarted.promise;
+      expect(await bureau.execution.result(later.reference, 'alice')).toEqual({
+        status: 'not-terminal',
+      });
+      const followUp = {
+        id: 'driver-follow-up',
+        principal: 'alice',
+        deliveryMode: 'queue',
+        payload: 'new input for the later run',
+      } as const;
+      expect(await bureau.execution.input(later.reference, followUp)).toMatchObject({
+        status: 'recorded',
+        admission: { outcome: 'admitted', receipt: { state: 'queued' } },
+      });
+      releaseLater.resolve();
+      await waitForCondition(async () => {
+        const wait = await bureau.execution.wait(later.reference, 'alice');
+        return wait.status === 'waiting';
+      }, 'the later run did not park on the new question');
+      expect(await bureau.execution.wait(later.reference, 'alice')).toMatchObject({
+        status: 'waiting',
+        waits: [{ kind: 'human-wait', signalName: 'new-reply' }],
+      });
+      expect(prompts.at(-1)?.texts).toContain(followUp.payload);
+      expect(
+        await bureau.execution.inputReceipt(later.reference, 'alice', followUp.id),
+      ).toMatchObject({
+        status: 'recorded',
+        receipt: { id: followUp.id, state: 'promoted' },
+      });
+      expect(await bureau.execution.inputReceipt(execution, 'alice', followUp.id)).toEqual({
+        status: 'not-found',
+      });
+      expect(await bureau.execution.cancel(later.reference, 'bob')).toEqual({
+        status: 'not-found',
+      });
+      expect(await bureau.execution.cancel(later.reference, 'alice')).toMatchObject({
+        status: 'recorded',
+      });
+      await bureau.tasks.wait(later.reference.run.id);
+      expect(await bureau.execution.result(later.reference, 'alice')).toMatchObject({
+        status: 'ended',
+        workflowStatus: 'cancelled',
+      });
+      expect(await bureau.execution.result(execution, 'alice')).toMatchObject({
+        status: 'completed',
+        result: { content: 'done' },
+      });
     } finally {
+      releaseLater.resolve();
       await bureau.dispose();
     }
   });
