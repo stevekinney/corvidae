@@ -1080,10 +1080,15 @@ test.describe('Home when one card cannot be read (01n, 01o)', () => {
     await expect(
       page.getByRole('list', { name: 'Recent chats' }).getByRole('listitem'),
     ).toHaveCount(3);
+    // The held Bureau feed leaves Agent activity on its first read while the card failure persists.
+    await expect(
+      page.locator('[data-home-card="Agent activity"] [aria-busy="true"]'),
+    ).toBeVisible();
     await captureForDesignReviewWithPhone(page, {
       route: '/',
       state: 'one card fails',
       source: SOURCE,
+      holdsPlaceholders: true,
     });
     await checkA11y('Home with one card failing');
 

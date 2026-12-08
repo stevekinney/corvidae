@@ -213,6 +213,7 @@
   <div class="weft-general__row" data-setting={copy.identifier}>
     <SettingRow
       id="weft-setting-storage-backend"
+      labelAsCaption
       label={copy.label}
       {...phoneViewport.current ? {} : { identifier: copy.identifier }}
       description={remoteMode ? copy.remoteDescription : copy.description}
@@ -324,6 +325,7 @@
       <div class="weft-general__row" data-setting={copy.identifier}>
         <SettingRow
           id="weft-setting-theme"
+          labelAsCaption
           label={copy.label}
           {...phoneViewport.current ? {} : { identifier: copy.identifier }}
           description={copy.description}
@@ -331,7 +333,7 @@
         >
           {#snippet control()}
             <SegmentedControl
-              id="weft-setting-theme"
+              id="weft-setting-theme-options"
               label={copy.label}
               labelVisible={false}
               value={theme.mode}
@@ -435,6 +437,7 @@
       <div class="weft-general__row" data-setting="data-folder">
         <SettingRow
           id="weft-settings-data-folder"
+          labelAsCaption
           label={SETTINGS_COPY.about.dataFolder}
           description={SETTINGS_COPY.about.dataFolderDescription}
           stacked={generalRowsStacked.current}

@@ -9,7 +9,7 @@
  */
 
 /** How many shards each color scheme's capture is split into; the workflow's matrix lists exactly these. */
-export const SHARD_COUNT = 6;
+export const SHARD_COUNT = 12;
 
 /**
  * About how long each specification takes to capture, in seconds, from the sweep of 2026-11-19

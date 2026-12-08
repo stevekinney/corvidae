@@ -158,6 +158,15 @@ test.describe('Settings › A2A', () => {
       else await expect(entry).not.toBeChecked();
     }
     await expect(agents.locator('[data-agent]')).toHaveText(AGENTS.map(([name]) => name));
+    expect(
+      await page
+        .locator('main label[for]')
+        .evaluateAll((labels) =>
+          labels
+            .filter((label) => (label as HTMLLabelElement).control === null)
+            .map((label) => label.getAttribute('for')),
+        ),
+    ).toEqual([]);
 
     const push = settingRow(page, 'a2a.push.enabled');
     await expect(push).toContainText('Push notifications');

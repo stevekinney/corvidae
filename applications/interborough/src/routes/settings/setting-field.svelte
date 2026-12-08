@@ -182,6 +182,12 @@
   const formHostsRow = $derived(custom === undefined && spec.kind === 'form' && word === undefined);
   /** The control the form handed this row. It is drawn only while the form is shown. */
   let formControl = $state<Snippet | undefined>(undefined);
+  const labelAsCaption = $derived(
+    custom !== undefined ||
+      word !== undefined ||
+      spec.kind === 'json' ||
+      (formHostsRow && (!formShown || formControl === undefined)),
+  );
 
   // Starting over puts an unset setting back to unset, so its fields are hidden again.
   $effect(() => {
@@ -295,6 +301,7 @@
   <SettingRow
     {id}
     {label}
+    {labelAsCaption}
     {...phoneViewport.current ? {} : { identifier: name }}
     {description}
     {...descriptionAction === undefined ? {} : { descriptionAction }}
@@ -431,7 +438,7 @@
         </div>
       {:else if word !== undefined && (hasValue || revealed || locked)}
         <SegmentedControl
-          {id}
+          id={`${id}-choice`}
           {label}
           // hidden-label-allowed: the SettingRow beside the control draws its label, name and description
           labelVisible={false}
