@@ -53,7 +53,7 @@ const parentSchema = z.discriminatedUnion('relation', [
  * Application context is optional. Native producers can attach an exact execution from the SDK.
  * A product Run alone also identifies a valid observation while its engine mapping is unavailable.
  */
-const identitySchema = z
+export const SemanticEventIdentitySchema = z
   .strictObject({
     session: sessionSchema.optional(),
     run: agentRunSchema.optional(),
@@ -95,7 +95,7 @@ const eventFields = {
   sequence: z.int().positive(),
   observedAt: z.iso.datetime(),
   phase: z.enum(['provisional', 'committed']),
-  identity: identitySchema,
+  identity: SemanticEventIdentitySchema,
 };
 
 /** A versioned, metadata-only event contract. Unknown fields are rejected at every level. */
@@ -147,6 +147,7 @@ export const SemanticEventSchema = z.discriminatedUnion('kind', [
   }),
 ]);
 
+/** A validated version 1 semantic observation, including its exact execution or agent Run. */
 export type SemanticEvent = z.infer<typeof SemanticEventSchema>;
 
 /** Deduplicate retransmissions in the producer scope resolved by the ingest service. */
