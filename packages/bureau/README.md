@@ -487,6 +487,8 @@ stop();
 
 ### Tasks (`bureau.tasks`)
 
+The [execution authority map](./documentation/execution-authority.md) identifies the owner, durable state source, and reconciliation policy for task and session operations.
+
 A task is one run of a catalog agent inside a context (a session). `bureau.tasks.start(agentName, input, options?)` loads the context `options.contextId` names, or creates one when it is omitted, appends `input` to the context's conversation, and resolves with a `TaskHandle` once the run exists. `input` is a string, an ordered list of user text and media parts, `{ conversation }` (seeds a new context), `{ append }` (conversation rows with their own ids, as an A2A continuation sends them), or `{ continue: true }` (answers the conversation as it stands, as an AG-UI resume does). A start for a name in the typed catalog resolves to a `TaskHandle` typed by that agent's output, and a start for a name known only at run time (such as a file agent) resolves to an untyped one. The agent's own definition decides its system prompt, step and token caps, tools, and stop conditions; a start has no per-request override of any of them. A start that refuses does so before anything is persisted: an unknown agent is `NOT_FOUND`, an agent with no definition resolver is `UNSUPPORTED_CAPABILITY`, malformed input or options are `BAD_REQUEST`, and a chat whose recorded spend cannot be read (an agent with `limits.cost.chat`) is `STORAGE_UNAVAILABLE`.
 
 ```ts
