@@ -290,7 +290,7 @@ test('9. re-imports the exported source and reaches the identical draft', async 
 test('10. a reload restores the identical draft with its history', async () => {
   const before = JSON.parse(exportedSource) as Record<string, any>;
   await expect(page.getByTestId('save-state')).toHaveText('Saved locally', { timeout: 30_000 });
-  await page.reload();
+  await page.reload({ waitUntil: 'domcontentloaded' });
   await expect(page.getByTestId('draft-ready')).toBeAttached({ timeout: 60_000 });
   await waitForPreviewApplied(page);
   await expect(page.getByTestId('theme-name')).toHaveText('Acceptance');
