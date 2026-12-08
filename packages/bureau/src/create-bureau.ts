@@ -1171,7 +1171,9 @@ async function constructBureau<const D extends AgentDefinitions>(
       },
       onScheduledFireSettled: async (settlement) => {
         const handler = await scheduledFireSettledHandler.promise;
-        await handler(settlement);
+        // The engine dispatches terminal events without awaiting their listeners.
+        // Track the task write so it can finish before Bureau closes its storage.
+        await catalogSettlements.commit(() => handler(settlement));
       },
       onScheduledSessionKnown: async (session) => {
         const handler = await scheduledSessionKnownHandler.promise;
