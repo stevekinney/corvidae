@@ -12,6 +12,7 @@ import {
   type A2APeerSendRequest,
   type A2APeerTask,
 } from '@lostgradient/weft/a2a';
+import { createToolCall } from 'armorer';
 import { describe, expect, it } from 'bun:test';
 
 import { sha256HexSync } from '@lostgradient/cryptography';
@@ -142,7 +143,7 @@ function toolOver(
       params,
       context,
     );
-  return { registry, call, emitter };
+  return { registry, call, emitter, tool };
 }
 
 async function rejection(promise: Promise<unknown>): Promise<unknown> {
@@ -157,6 +158,72 @@ async function rejection(promise: Promise<unknown>): Promise<unknown> {
 const KEY = 'schedule-safe:run-1:step-0:tool-0:ask_researcher';
 
 describe('a durable peer call', () => {
+  it('reports an unknown outcome and recovers the single effect of an unacknowledged send', async () => {
+    const peer = fakePeer();
+    const committed = new Map<string, A2APeerTask>();
+    const attempts: string[] = [];
+    const secret = 'private peer response';
+    const client: A2APeerClient = {
+      ...peer.client,
+      async send(request) {
+        const id = request.messageId;
+        if (id === undefined) throw new Error('request has no idempotency identity');
+        attempts.push(id);
+        const existing = committed.get(id);
+        if (existing !== undefined) return existing;
+        committed.set(id, await peer.client.send(request));
+        throw new A2APeerError('unreachable', secret, { retryable: true });
+      },
+    };
+    const journal = memoryJournal();
+    const request = { message: 'make a change' };
+    const options = { durableOperationKey: KEY };
+    const first = toolOver(client, journal);
+    const failure = await first.tool.execute(createToolCall(first.tool.name, request), options);
+
+    expect(failure).toMatchObject({
+      outcome: 'error',
+      error: { code: 'PEER_CALL_OUTCOME_UNKNOWN', retryable: false },
+    });
+    expect(failure.error?.message).toContain('outcome is unknown');
+    expect(JSON.stringify([failure, first.registry.children()])).not.toContain(secret);
+    expect(journal.entries.size).toBe(0);
+    expect(peer.sends).toHaveLength(1);
+
+    const restarted = toolOver(client, journal);
+    const replay = await restarted.tool.execute(
+      createToolCall(restarted.tool.name, request),
+      options,
+    );
+
+    expect(replay.result).toMatchObject({ taskId: 'task-1' });
+    expect(attempts).toHaveLength(2);
+    expect(attempts[1]).toBe(attempts[0]);
+    expect(peer.sends).toHaveLength(1);
+    expect(journal.entries.size).toBe(1);
+  });
+
+  it('preserves a known refusal before a durable send', async () => {
+    const peer = fakePeer();
+    const journal = memoryJournal();
+    const { tool } = toolOver(
+      {
+        ...peer.client,
+        async card() {
+          throw new A2APeerError('egress-denied', 'The peer URL is outside the egress policy.');
+        },
+      },
+      journal,
+    );
+    const failure = await tool.execute(createToolCall(tool.name, { message: 'make a change' }), {
+      durableOperationKey: KEY,
+    });
+
+    expect(failure).toMatchObject({ outcome: 'error', error: { code: 'egress-denied' } });
+    expect(peer.sends).toEqual([]);
+    expect(journal.entries.size).toBe(0);
+  });
+
   it('redacts peer text before the result and child registry receive it', async () => {
     const secret = 'peer-bearer-secret';
     const { registry, call } = toolOver(
@@ -311,9 +378,36 @@ describe('a durable peer call', () => {
 
     expect(error).toBeInstanceOf(PeerCallJournalError);
     expect((error as PeerCallJournalError).cause).toBe(failure);
-    expect((error as PeerCallJournalError).taskId).toBe('task-1');
+    expect(error).toMatchObject({ taskId: 'task-1', cancellationConfirmed: true });
     expect(peer.cancels).toHaveLength(1);
     expect(registry.children()[0]?.status).toBe('failed');
+  });
+
+  it('reports unconfirmed cancellation when the peer loses the cancellation response', async () => {
+    const peer = fakePeer();
+    const { call } = toolOver(
+      {
+        ...peer.client,
+        async send(request) {
+          const task = await peer.client.send(request);
+          return {
+            ...task,
+            async cancel() {
+              throw new A2APeerError('unreachable', 'cancel acknowledgment was lost');
+            },
+          };
+        },
+      },
+      memoryJournal({ write: new Error('disk full') }),
+    );
+
+    const error = await rejection(call({ message: 'find it' }, { durableOperationKey: KEY }));
+
+    expect(error).toBeInstanceOf(PeerCallJournalError);
+    expect(error).toMatchObject({
+      taskId: 'task-1',
+      cancellationConfirmed: false,
+    });
   });
 
   it('sends nothing when the journal cannot be read', async () => {

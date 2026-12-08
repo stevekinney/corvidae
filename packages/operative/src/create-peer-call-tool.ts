@@ -2,11 +2,13 @@ import type { TypedEventTarget } from '@lostgradient/lifecycle';
 import type {
   A2APeerArtifact,
   A2APeerClient,
+  A2APeerErrorCode,
   A2APeerProvenance,
   A2APeerStopState,
   A2APeerTask,
   A2APeerUpdate,
 } from '@lostgradient/weft/a2a';
+import { A2APeerError } from '@lostgradient/weft/a2a';
 import type { ToolContext } from 'armorer';
 import { createTool } from 'armorer';
 import { Conversation } from 'conversationalist';
@@ -146,22 +148,45 @@ export interface PeerCallJournal {
   write(key: PeerCallJournalKey, entry: PeerCallJournalEntry): Promise<void>;
 }
 
+/** A durable send failed before the caller could establish whether the peer accepted it. */
+export class PeerCallOutcomeUnknownError extends Error {
+  /** Code surfaced in the tool execution result. */
+  readonly code = 'PEER_CALL_OUTCOME_UNKNOWN';
+  /** The identifier to reuse when recovering this operation. */
+  readonly messageId: string;
+  /** The peer client's failure class, when available. */
+  readonly transportCode: A2APeerErrorCode | undefined;
+
+  /** Builds an error without exposing the peer's response or transport details. */
+  constructor(messageId: string, error: unknown) {
+    super('The peer send outcome is unknown. Recover it using the same durable operation.');
+    this.name = 'PeerCallOutcomeUnknownError';
+    this.messageId = messageId;
+    this.transportCode = error instanceof A2APeerError ? error.code : undefined;
+  }
+}
+
 /**
- * The peer call started a task but could not record it in the journal, so it was canceled and the
- * call failed rather than run on without the restart safety `durable` promises. `cause` is the
- * journal's error.
+ * The peer call started a task but could not record it in the journal. The call requests
+ * cancellation and reports whether the peer confirmed it. `cause` is the journal's error.
  */
 export class PeerCallJournalError extends Error {
-  /** The peer task the call had started, now canceled. */
+  /** The peer task the call started. */
   readonly taskId: string;
+  /** Whether the peer confirmed the task was canceled. */
+  readonly cancellationConfirmed: boolean;
 
   /** Builds the error for the task `taskId` whose entry could not be written. */
-  constructor(taskId: string, cause: unknown) {
-    super(`The peer call could not be recorded for restart (task "${taskId}"); it was canceled.`, {
+  constructor(taskId: string, cause: unknown, cancellationConfirmed = false) {
+    const status = cancellationConfirmed
+      ? 'The peer canceled the task.'
+      : 'Cancellation is unconfirmed.';
+    super(`The peer call could not be recorded for restart (task "${taskId}"). ${status}`, {
       cause,
     });
     this.name = 'PeerCallJournalError';
     this.taskId = taskId;
+    this.cancellationConfirmed = cancellationConfirmed;
   }
 }
 
@@ -207,7 +232,8 @@ export interface CreatePeerCallToolOptions {
    * the message once. A call with no operation key or run id (an ephemeral run) is not journaled.
    *
    * The send carries a `messageId` derived from the operation key, so a replay that finds no entry
-   * (a crash between the send and the write) repeats the send as the peer's own idempotent retry.
+   * (a crash between the send and the write) reuses the identity. The peer must deduplicate
+   * repeated message IDs for this replay to be safe.
    * The entry also holds a digest of the request, and a replay whose request differs from the
    * recorded one (a replayed step can emit other calls at the same positions) fails with
    * {@link PeerCallMismatchError} instead of following another call's task.
@@ -250,8 +276,9 @@ function isTerminalFailure(state: A2APeerStopState): state is 'failed' | 'reject
  * tool call, or `abortChild(id)`, sends `CancelTask` and ends the child `aborted` even when the
  * peer refuses. A completed task returns a {@link PeerCallResult}; `failed`, `rejected` and
  * `canceled` throw {@link PeerTaskError}, `input-required` throws {@link PeerInputRequiredError},
- * and `auth-required` throws {@link PeerAuthRequiredError}. Transport failures throw the
- * client's `A2APeerError`.
+ * and `auth-required` throws {@link PeerAuthRequiredError}. A durable send failure before a task
+ * is acknowledged throws {@link PeerCallOutcomeUnknownError}. Other transport errors retain the
+ * client's failure class.
  *
  * Without `durable` the call is synchronous and persists nothing, so a restart of the caller does
  * not resume it; the remote task keeps running and its `taskId` lets a later call continue it.
@@ -377,25 +404,30 @@ export function createPeerCallTool(options: CreatePeerCallToolOptions) {
       );
 
       let outcome;
+      let pendingMessageId: string | undefined;
       try {
         const onUpdate = (update: A2APeerUpdate): void =>
           registry?.updateRemote(childRunId, remote(update.state, update.taskId, update.contextId));
-        remoteTask =
-          recorded !== undefined
-            ? await peer.attach({
-                taskId: recorded.taskId,
-                contextId: recorded.contextId,
-                signal,
-                onUpdate,
-              })
-            : await peer.send({
-                text: params.message,
-                taskId: params.taskId,
-                contextId: params.contextId,
-                ...(journalKey === undefined ? {} : { messageId: await peerMessageId(journalKey) }),
-                signal,
-                onUpdate,
-              });
+        if (recorded !== undefined) {
+          remoteTask = await peer.attach({
+            taskId: recorded.taskId,
+            contextId: recorded.contextId,
+            signal,
+            onUpdate,
+          });
+        } else {
+          const messageId = journalKey === undefined ? undefined : await peerMessageId(journalKey);
+          if (messageId !== undefined) signal.throwIfAborted();
+          pendingMessageId = messageId;
+          remoteTask = await peer.send({
+            text: params.message,
+            taskId: params.taskId,
+            contextId: params.contextId,
+            ...(messageId === undefined ? {} : { messageId }),
+            signal,
+            onUpdate,
+          });
+        }
         if (recorded === undefined && durable !== undefined && journalKey !== undefined) {
           await journalTask(durable, journalKey, remoteTask, requestDigest);
         }
@@ -417,7 +449,10 @@ export function createPeerCallTool(options: CreatePeerCallToolOptions) {
           remote(outcome.state, outcome.taskId, outcome.contextId),
         );
       } catch (error) {
-        const safeError = redactPeerError(error, redactPeerText);
+        const safeError =
+          pendingMessageId !== undefined && remoteTask === undefined
+            ? new PeerCallOutcomeUnknownError(pendingMessageId, error)
+            : redactPeerError(error, redactPeerText);
         if (signal.aborted) {
           finish(
             'aborted',
@@ -511,8 +546,8 @@ function redactPeerError(
 
 /**
  * Records the task a send started. A peer that answered with a bare message has no task to
- * follow, so there is nothing to record. When the entry cannot be written the task is canceled
- * and the call fails, instead of continuing as if a restart would find it.
+ * follow, so there is nothing to record. When the entry cannot be written, request cancellation
+ * and fail the call so the caller knows its recovery record is missing.
  */
 async function journalTask(
   journal: PeerCallJournal,
@@ -524,8 +559,10 @@ async function journalTask(
   try {
     await journal.write(key, { taskId: task.taskId, contextId: task.contextId, requestDigest });
   } catch (error) {
-    await task.cancel('the peer call could not be recorded for restart').catch(() => undefined);
-    throw new PeerCallJournalError(task.taskId, error);
+    const canceled = await task
+      .cancel('the peer call could not be recorded for restart')
+      .catch(() => undefined);
+    throw new PeerCallJournalError(task.taskId, error, canceled?.state === 'canceled');
   }
 }
 
