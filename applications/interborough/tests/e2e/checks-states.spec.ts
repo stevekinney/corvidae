@@ -17,6 +17,7 @@ import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-set
 import { SAMPLE_NOW, SAMPLE_NOW_MILLISECONDS, SAMPLE_TIME_ZONE } from '~/fixtures/sample-now.ts';
 import { readSampleWorldRecords } from '~/fixtures/sample-world-records.ts';
 import { designReviewCaptureDirectory } from '~/scripts/environment-configuration.ts';
+import type { CheckPage } from '~/src/lib/bureau-checks.ts';
 import { assertedWidths } from './asserted-widths.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { E2E_SHOWCASE_URL } from './e2e-constants.ts';
@@ -316,7 +317,15 @@ test.describe('the list (/checks) on a phone, a tablet, with scorers, a menu ope
     test(`COR-2880 /checks timestamps stay visible in the trailing time slot at ${width}px`, async ({
       page,
     }) => {
+      const served = page.waitForResponse(
+        (response) =>
+          response.url().endsWith('/jsonrpc') &&
+          response.ok() &&
+          (response.request().postData() ?? '').includes('"bureau.checks.list"'),
+      );
       await openChecks(page, width);
+      const response = await served;
+      const { result } = (await response.json()) as { result: CheckPage };
       const observations = await rows(page).evaluateAll((elements) =>
         elements.map((row) => {
           const layout = row.querySelector('.cinder-stacked-list-item__layout')!;
@@ -334,10 +343,7 @@ test.describe('the list (/checks) on a phone, a tablet, with scorers, a menu ope
           };
         }),
       );
-      // The seed's clock may advance within the minute while recording a result.
-      const samples = observations
-        .slice(0, 5)
-        .map(({ text, datetime }) => [text, datetime.slice(0, 16)]);
+      const samples = observations.slice(0, 5).map(({ text, datetime }) => [text, datetime]);
       const maximumTrailingGap = Math.max(
         ...observations.map(({ trailingGap }) => Math.abs(trailingGap)),
       );
@@ -345,12 +351,17 @@ test.describe('the list (/checks) on a phone, a tablet, with scorers, a menu ope
       process.stdout.write(
         `COR-2880 Checks timestamps at ${width}px ${JSON.stringify({ samples, timestampsInSlot, maximumTrailingGap })}\n`,
       );
-      expect(samples).toEqual([
-        ['10:15 AM', '2026-10-30T15:15'],
-        ['10:07 AM', '2026-10-30T15:07'],
-        ['9:30 AM', '2026-10-30T14:30'],
-        ['9:12 AM', '2026-10-30T14:12'],
-        ['8:40 AM', '2026-10-30T13:40'],
+      // The showcase clock runs between setting the story time and saving a check.
+      // Compare the full ISO value to the record the page received.
+      expect(samples.map(([, datetime]) => datetime)).toEqual(
+        result.checks.slice(0, 5).map(({ timestamp }) => timestamp),
+      );
+      expect(samples.map(([text]) => text)).toEqual([
+        '10:15 AM',
+        '10:07 AM',
+        '9:30 AM',
+        '9:12 AM',
+        '8:40 AM',
       ]);
       const clock = new Intl.DateTimeFormat('en-US', {
         timeStyle: 'short',
