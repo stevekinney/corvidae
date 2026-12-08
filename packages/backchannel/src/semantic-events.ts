@@ -84,7 +84,9 @@ const identitySchema = z
     }
   });
 
-const outcomeSchema = z.enum(['started', 'succeeded', 'failed']);
+const standardOutcomes = ['started', 'succeeded', 'failed'] as const;
+const modelOutcomeSchema = z.enum(standardOutcomes);
+const toolOutcomeSchema = z.enum([...standardOutcomes, 'denied', 'canceled', 'paused']);
 const eventFields = {
   version: z.literal(1),
   eventId: opaqueIdSchema,
@@ -104,7 +106,7 @@ export const SemanticEventSchema = z.discriminatedUnion('kind', [
     observation: z.strictObject({
       provider: labelSchema,
       model: labelSchema,
-      outcome: outcomeSchema,
+      outcome: modelOutcomeSchema,
       inputTokens: countSchema.optional(),
       outputTokens: countSchema.optional(),
     }),
@@ -114,7 +116,7 @@ export const SemanticEventSchema = z.discriminatedUnion('kind', [
     kind: z.literal('tool'),
     observation: z.strictObject({
       name: labelSchema,
-      outcome: outcomeSchema,
+      outcome: toolOutcomeSchema,
     }),
   }),
   z.strictObject({
@@ -122,7 +124,16 @@ export const SemanticEventSchema = z.discriminatedUnion('kind', [
     kind: z.literal('approval'),
     observation: z.strictObject({
       approvalId: opaqueIdSchema,
-      decision: z.enum(['requested', 'approved', 'denied', 'expired']),
+      decision: z.enum([
+        'requested',
+        'approved',
+        'denied',
+        'rejected',
+        'expired',
+        'canceled',
+        'revoked',
+        'superseded',
+      ]),
     }),
   }),
   z.strictObject({

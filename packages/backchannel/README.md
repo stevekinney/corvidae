@@ -29,6 +29,8 @@ The producer chooses an event ID and preserves the complete event across deliver
 
 A provisional event describes an observation that may change. A committed event carries the final observation for downstream accounting. Use `semanticObservationKey` to associate the two phases within the same producer scope, stream, and observation kind. Give each distinct event a different event ID. Consumers should count the committed observation once and keep provisional values out of committed totals. Phase is independent of outcome. For example, a committed `started` observation records a start that happened, and a later result can carry its own observation ID.
 
+The [outcome fixtures](src/__fixtures__/semantic-event-outcomes-v1.json) distinguish tool execution failures from policy denials, cancellation, and pauses. Approval observations keep denial and rejection distinct, and preserve cancellation on run abort, revocation on deletion, expiry, and supersession. Use `canceled` on the wire.
+
 Version 1 carries an explicit metadata allowlist. Its validators reject extra fields, including raw prompts, tool inputs and outputs, approval text, artifact bytes, and credentials. Producers must supply opaque identifiers and scrub configured labels before validation. The contract includes no mechanism to submit raw application content. A shape change that would fail the version 1 parser needs a new version. Use explicit version negotiation before a producer sends a newer version.
 
 ## Example

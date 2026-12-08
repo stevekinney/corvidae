@@ -7,6 +7,7 @@ import {
   semanticObservationKey,
 } from '@lostgradient/backchannel/semantic-events';
 
+import outcomes from './__fixtures__/semantic-event-outcomes-v1.json';
 import fixtures from './__fixtures__/semantic-events-v1.json';
 
 describe('semantic events version 1', () => {
@@ -41,6 +42,31 @@ describe('semantic events version 1', () => {
       }).success,
     ).toBe(false);
     expect(SemanticEventSchema.safeParse({ ...native, identity: {} }).success).toBe(false);
+  });
+
+  test('round-trips tool and approval outcomes without conflating their meanings', () => {
+    for (const [kind, observations] of [
+      ['tool', outcomes.tools],
+      ['approval', outcomes.approvals],
+    ] as const) {
+      const sample = fixtures.find((event) => event.kind === kind);
+      const events = observations.map((observation, index) => ({
+        ...sample,
+        kind,
+        eventId: `${kind}-outcome-${index}`,
+        observationId: `${kind}-outcome-${index}`,
+        sequence: index + 1,
+        observation,
+      }));
+      const parsed: unknown = SemanticEventSchema.array().parse(JSON.parse(JSON.stringify(events)));
+      expect(parsed).toEqual(events);
+    }
+    expect(
+      SemanticEventSchema.safeParse({
+        ...fixtures[0],
+        observation: { ...fixtures[0]!.observation, outcome: 'denied' },
+      }).success,
+    ).toBe(false);
   });
 
   test('rejects attempts bound to a different exact Run', () => {
