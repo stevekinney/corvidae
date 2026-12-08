@@ -542,4 +542,4 @@ jobs:
           jq length "$RUNNER_TEMP/open-pull-requests.json"
           wc -l "$RUNNER_TEMP/repository-branches.txt"
           jq '[.[] | select((.title + " " + .headRefName) | test("COR-3084|COR-3046|artifact reference|memory lifecycle"; "i"))]' "$RUNNER_TEMP/open-pull-requests.json"
-          rg -i 'cor-3084|cor-3046|artifact-reference|memory-lifecycle' "$RUNNER_TEMP/repository-branches.txt" || test "$?" -eq 1
+          awk 'tolower($0) ~ /cor-3084|cor-3046|artifact-reference|memory-lifecycle/' "$RUNNER_TEMP/repository-branches.txt"
