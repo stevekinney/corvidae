@@ -21,6 +21,14 @@ import type { ApplicationCommandReceipt } from './mailbox-contract.ts';
 // Claims
 // ---------------------------------------------------------------------------
 
+/** Restricts which FIFO head this consumer can claim. */
+export interface MailboxClaimOptions {
+  readonly signal?: AbortSignal | undefined;
+  /** A declined head keeps its position and remains available to another consumer. */
+  readonly acceptHead?:
+    ((command: Pick<ApplicationCommandReceipt, 'kind' | 'target'>) => boolean) | undefined;
+}
+
 /**
  * A payload handed to a claimant.
  *

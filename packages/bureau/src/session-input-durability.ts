@@ -33,8 +33,8 @@ import {
  *   a run drains the mailbox of the incarnation it started in, a deletion
  *   retires that incarnation's mailbox, and an `id` reused in a later
  *   incarnation is a new input. `caller` is the submitting principal,
- *   `target` is fixed to `sessionId` (trivial within this mailbox, kept so
- *   the session stays readable), `kind` encodes `deliveryMode`, and the
+ *   `target` names the session or an exact run in it, `kind` encodes the
+ *   target type and `deliveryMode`, and the
  *   payload is the caller's own content. Because `id` is unique WITHIN a
  *   session regardless of principal (AB-42's 2026-09-02 coordinator
  *   amendment), `idempotencyKey` here is `id` alone. This one mailbox, one `admit()` call, and Weft's own
@@ -176,15 +176,15 @@ export const SESSION_INPUT_TERMINAL_RETENTION_MS = SESSION_INPUT_IDENTITY_TTL_MS
 export const SESSION_INPUT_DELIVERY_RETENTION_MS = SESSION_INPUT_IDENTITY_TTL_MS + 86_400_000;
 
 /**
- * The most bytes a session id may encode to and still be carried as each
+ * The most bytes a target id may encode to and still be carried as each
  * command's `target`: Weft's identity limit. The mailbox resource itself is a
- * fixed-length digest, so this is the one length the session id is held to.
+ * fixed-length digest, so only the command target is held to this length.
  */
-export const SESSION_INPUT_MAX_SESSION_ID_BYTES = 256;
+const SESSION_INPUT_MAX_TARGET_ID_BYTES = 256;
 
-/** Whether a session id can be a command target in its mailbox. */
-export function isSessionInputSessionIdAddressable(sessionId: string): boolean {
-  return new TextEncoder().encode(sessionId).byteLength <= SESSION_INPUT_MAX_SESSION_ID_BYTES;
+/** Whether an id fits as a command target in the session mailbox. */
+export function isSessionInputTargetAddressable(id: string): boolean {
+  return new TextEncoder().encode(id).byteLength <= SESSION_INPUT_MAX_TARGET_ID_BYTES;
 }
 
 /**
@@ -495,17 +495,22 @@ export interface PersistedSessionInput {
   readonly supersedes?: string | undefined;
 }
 
-function encodeSessionInputKind(deliveryMode: SessionInputDeliveryMode): string {
-  return `session-input:${deliveryMode}`;
+function encodeSessionInputKind(
+  deliveryMode: SessionInputDeliveryMode,
+  targetRunId: string | undefined,
+): string {
+  return `${targetRunId === undefined ? 'session-input' : 'run-input'}:${deliveryMode}`;
+}
+
+export function isRunTargetedSessionInput(kind: string): boolean {
+  return kind === 'run-input:steer' || kind === 'run-input:queue';
 }
 
 /** Inverse of {@link encodeSessionInputKind}. Throws on a kind this module never produced. */
 export function decodeSessionInputKind(kind: string): SessionInputDeliveryMode {
-  if (kind === 'session-input:steer') return 'steer';
-  if (kind === 'session-input:queue') return 'queue';
-  throw new Error(
-    `Unrecognized session-input mailbox command kind "${kind}" — expected "session-input:steer" or "session-input:queue".`,
-  );
+  if (kind === 'session-input:steer' || kind === 'run-input:steer') return 'steer';
+  if (kind === 'session-input:queue' || kind === 'run-input:queue') return 'queue';
+  throw new Error(`Unrecognized session-input mailbox command kind "${kind}".`);
 }
 
 /**
@@ -644,6 +649,7 @@ export interface SessionInputAdmissionAttempt {
   readonly kv: ConditionalTextValueStore;
   readonly sessionMailbox: Mailbox;
   readonly sessionId: string;
+  readonly targetRunId?: string | undefined;
   /** The session incarnation `sessionMailbox` belongs to; the identity names it. */
   readonly incarnation: string;
   readonly id: string;
@@ -684,6 +690,7 @@ export async function admitSessionInput(
     kv,
     sessionMailbox,
     sessionId,
+    targetRunId,
     incarnation,
     id,
     principal,
@@ -691,6 +698,8 @@ export async function admitSessionInput(
     payload,
     principalBacklogLimit,
   } = attempt;
+  const target = targetRunId ?? sessionId;
+  const kind = encodeSessionInputKind(deliveryMode, targetRunId);
 
   // Fresh, not the caller's earlier snapshot: `submitSessionInput` loads the
   // session once, up front, for the pre-admission authorization/lifecycle
@@ -747,8 +756,8 @@ export async function admitSessionInput(
 
   const admission = await sessionMailbox.admit({
     caller: principal,
-    target: sessionId,
-    kind: encodeSessionInputKind(deliveryMode),
+    target,
+    kind,
     payload: { form: 'inline', value: payload as unknown as Record<string, unknown> },
     idempotencyKey: id,
     // An input that is still waiting when its `expiresAt` passes is not delivered: the mailbox's
@@ -819,9 +828,12 @@ export async function admitSessionInput(
       const reason =
         admission.receipt.caller !== principal
           ? ('id-owned-by-other-principal' as const)
-          : admission.receipt.kind !== encodeSessionInputKind(deliveryMode)
-            ? ('delivery-mode-mismatch' as const)
-            : ('payload-mismatch' as const);
+          : admission.receipt.target !== target ||
+              isRunTargetedSessionInput(admission.receipt.kind) !== (targetRunId !== undefined)
+            ? ('target-mismatch' as const)
+            : admission.receipt.kind !== kind
+              ? ('delivery-mode-mismatch' as const)
+              : ('payload-mismatch' as const);
       return {
         outcome: 'conflict',
         conflict: {
@@ -875,9 +887,17 @@ export async function readSessionInputReceipt(
       `Session input command "${commandId}" of session "${sessionId}" has no mailbox receipt to read back.`,
     );
   }
+  return projectSessionInputReceipt(kv, sessionId, receipt);
+}
+
+export async function projectSessionInputReceipt(
+  kv: ConditionalTextValueStore,
+  sessionId: string,
+  receipt: ApplicationCommandReceipt,
+): Promise<SessionInputReceipt> {
   return buildReceipt(
     receipt,
     decodeSessionInputKind(receipt.kind),
-    await readSessionInputPromotion(kv, sessionId, commandId),
+    await readSessionInputPromotion(kv, sessionId, receipt.commandId),
   );
 }

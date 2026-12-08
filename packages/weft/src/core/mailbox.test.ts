@@ -265,6 +265,38 @@ describe('Mailbox backlog policy', () => {
   });
 });
 
+describe('Mailbox delivery routing', () => {
+  it('leaves a declined FIFO head untouched for its consumer', async () => {
+    const { mailbox, storage, clock } = createMailboxFixture();
+    const peer = createMailboxFixture({ storage, clock }).mailbox;
+    try {
+      const runInput = await admitOne(mailbox, { kind: 'run-input', target: 'run-a' });
+      const sessionInput = await admitOne(mailbox, { kind: 'session-input', target: 'session' });
+      const acceptFor =
+        (runId: string) =>
+        ({ kind, target }: { kind: string; target: string }) =>
+          kind === 'session-input' || target === runId;
+
+      expect(await peer.claim({ acceptHead: acceptFor('run-b') })).toEqual({ status: 'empty' });
+      expect(await mailbox.receipt(runInput)).toMatchObject({ state: 'available', attempt: 0 });
+      expect(await mailbox.receipt(sessionInput)).toMatchObject({ state: 'available', attempt: 0 });
+
+      const claimed = await mailbox.claim({ acceptHead: acceptFor('run-a') });
+      if (claimed.status !== 'claimed')
+        throw new Error('The addressed run could not claim its input');
+      expect(claimed.claim.receipt.commandId).toBe(runInput);
+      await mailbox.acknowledge({ commandId: runInput, attemptToken: claimed.claim.attemptToken });
+
+      const next = await peer.claim({ acceptHead: acceptFor('run-b') });
+      if (next.status !== 'claimed') throw new Error('The session input did not become available');
+      expect(next.claim.receipt.commandId).toBe(sessionInput);
+    } finally {
+      peer.dispose();
+      mailbox.dispose();
+    }
+  });
+});
+
 describe('Mailbox payload identity', () => {
   it('round-trips binary payload values without coercing them to text', async () => {
     const { mailbox } = createMailboxFixture();

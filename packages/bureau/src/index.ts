@@ -1105,3 +1105,4 @@ export type {
 export { a2uiMessagesOf } from './a2ui/messages';
 export type { ProposeA2uiSurfaceToolOptions } from './a2ui/propose-surface-tool';
 export { createProposeA2uiSurfaceTool } from './a2ui/propose-surface-tool';
+export type { AgentExecutionDriver, AgentExecutionReference } from './weft-execution-driver';

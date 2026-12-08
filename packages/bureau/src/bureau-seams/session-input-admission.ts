@@ -9,6 +9,7 @@ import {
   type AgentSession,
   type SessionInputAdmissionOutcome,
   type SessionInputAdmissionRequest,
+  type SessionInputReceipt,
   type SessionInputRetractionOutcome,
   type SessionInputRetractionRequest,
   type SessionStore,
@@ -33,6 +34,9 @@ import {
   type SessionInputAdmissionAttemptOutcome,
   SessionInputMailboxPurgedError,
   admitSessionInput,
+  isRunTargetedSessionInput,
+  isSessionInputTargetAddressable,
+  projectSessionInputReceipt,
   readSessionInputReceipt,
 } from '../session-input-durability';
 import { SESSION_INPUT_RUN_ENDED_REASON } from '../session-input-settlement';
@@ -208,6 +212,7 @@ export function createSessionInputAdmission<D extends AgentDefinitions>(
   async function submitSessionInput(
     sessionId: string,
     callerRequest: SessionInputAdmissionRequest,
+    targetRunId?: string,
   ): Promise<SessionInputAdmissionOutcome> {
     // Unlike signalSession, this does NOT throw
     // BureauError('NOT_CONFIGURED') when no session store is composed: an
@@ -257,12 +262,13 @@ export function createSessionInputAdmission<D extends AgentDefinitions>(
       return { outcome: 'not-found' };
     }
     // COR-301/COR-1569: the same live-run-aware checks steering makes,
-    // across every process sharing this backend. A request carries no run
-    // id, so authorization targets the session's sole live run.
+    // across every process sharing this backend. Driver requests also check
+    // the exact target's membership in this incarnation's live runs.
     const preAdmission = await peers.resolveLiveSessionPreAdmission(
       sessionId,
       session,
       request.principal,
+      targetRunId,
     );
     if (preAdmission.verdict === 'not-found') return { outcome: 'not-found' };
     // COR-2285: an archived context takes no input, decided after authorization so another
@@ -273,7 +279,10 @@ export function createSessionInputAdmission<D extends AgentDefinitions>(
     if (sessionArchivedAtOf(session.metadata) !== null) {
       throw new ContextArchivedError(sessionId);
     }
-    if (preAdmission.verdict === 'session-terminal') {
+    if (
+      preAdmission.verdict === 'session-terminal' ||
+      (targetRunId !== undefined && !preAdmission.liveRunIds.includes(targetRunId))
+    ) {
       return { outcome: 'session-terminal', sessionId };
     }
 
@@ -283,7 +292,12 @@ export function createSessionInputAdmission<D extends AgentDefinitions>(
     const sessionMailbox = peers.tryGetSessionInputMailbox(sessionId, session.incarnation);
     const storage = runtime.durableStorage;
     const kv = runtime.kv;
-    if (sessionMailbox === undefined || storage === undefined || kv === undefined) {
+    if (
+      sessionMailbox === undefined ||
+      storage === undefined ||
+      kv === undefined ||
+      (targetRunId !== undefined && !isSessionInputTargetAddressable(targetRunId))
+    ) {
       return { outcome: 'unsupported-capability', reason: 'durable-mailbox-unavailable' };
     }
     // A mailbox exists only with the durable engine (`getSessionInputMailbox`),
@@ -321,12 +335,17 @@ export function createSessionInputAdmission<D extends AgentDefinitions>(
     const previous = inFlightSessionInputAdmissions.get(reservationKey);
     const runAdmission = (): Promise<SessionInputAdmissionAttemptOutcome> =>
       (async () => {
-        await sessionInputSettlement.markOpen(sessionId, session.incarnation);
+        await sessionInputSettlement.markOpen(
+          sessionId,
+          session.incarnation,
+          targetRunId !== undefined,
+        );
         return admitSessionInput({
           storage,
           kv,
           sessionMailbox,
           sessionId,
+          targetRunId,
           incarnation: session.incarnation,
           id,
           principal: request.principal,
@@ -355,7 +374,11 @@ export function createSessionInputAdmission<D extends AgentDefinitions>(
         // after the admission committed. Bumping it again now, with the input
         // durable, keeps the session listed whatever happened to the first bump.
         try {
-          await sessionInputSettlement.markOpen(sessionId, session.incarnation);
+          await sessionInputSettlement.markOpen(
+            sessionId,
+            session.incarnation,
+            targetRunId !== undefined,
+          );
         } catch (error) {
           diagnose({
             level: 'error',
@@ -382,7 +405,11 @@ export function createSessionInputAdmission<D extends AgentDefinitions>(
               peers.catchUpSteering(steeringKv, sessionId, session.incarnation),
             );
           }
-          live = await peers.liveSessionRunIdsEverywhere(sessionId, session.incarnation);
+          live = await peers.liveSessionRunIdsEverywhere(
+            sessionId,
+            session.incarnation,
+            targetRunId,
+          );
         } catch (error) {
           diagnose({
             level: 'error',
@@ -392,7 +419,9 @@ export function createSessionInputAdmission<D extends AgentDefinitions>(
           });
           live = [];
         }
-        if (live.length > 0) return admitted;
+        if (targetRunId === undefined ? live.length > 0 : live.includes(targetRunId)) {
+          return admitted;
+        }
         try {
           await sessionMailbox.requestCancellation({
             commandId,
@@ -420,6 +449,27 @@ export function createSessionInputAdmission<D extends AgentDefinitions>(
       });
     inFlightSessionInputAdmissions.set(reservationKey, admission);
     return admission;
+  }
+
+  async function readRunInputReceipt(
+    sessionId: string,
+    runId: string,
+    principal: string,
+    id: string,
+  ): Promise<SessionInputReceipt | undefined> {
+    const session = await runtime.sessionStore?.load(sessionId);
+    const kv = runtime.kv;
+    if (session === undefined || kv === undefined) return undefined;
+    const mailbox = peers.tryGetSessionInputMailbox(sessionId, session.incarnation);
+    const receipt = await mailbox?.receiptByIdempotencyKey(id);
+    if (
+      receipt?.caller !== principal ||
+      receipt.target !== runId ||
+      !isRunTargetedSessionInput(receipt.kind)
+    ) {
+      return undefined;
+    }
+    return projectSessionInputReceipt(kv, sessionId, receipt);
   }
 
   /**
@@ -528,6 +578,7 @@ export function createSessionInputAdmission<D extends AgentDefinitions>(
     deliverHumanWaitDecision,
     signalSession,
     submitSessionInput,
+    readRunInputReceipt,
     retractSessionInput,
     forgetSessionGrants,
   };

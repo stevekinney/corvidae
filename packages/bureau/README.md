@@ -538,6 +538,15 @@ const answered = await bureau.tasks.respond({
 console.log(answered.receipt); // 'applied'
 ```
 
+### Durable execution (`bureau.execution`)
+
+Use this in-process driver with the authenticated principal supplied by the host. It reports the availability of start, input, wait, cancel, and result in `capabilities`. Configure a stable Bureau ID when callers carry execution references across restarts.
+
+- `start({ agentName, input, principal, commandId })` durably admits a catalog task. Keep the returned versioned reference for subsequent operations and reuse the same command ID to retry the start.
+- `input(reference, request)` admits input for the referenced run in its session's durable mailbox. A queued receipt records admission. Read `inputReceipt(reference, principal, id)` to see when the checkpoint commits the input in the transcript. The shared session queue remains available through `bureau.contexts.input`.
+- `wait(reference, principal)` reads the current human waits or wakeup of the run. `result(reference, principal)` reads the durable outcome and reconstructs its contents from the checkpoint once the run ends.
+- `cancel(reference, principal)` returns the native request, cleanup, or refusal receipt. An uncertain outcome remains separate from those receipts.
+
 ### Reviews (`bureau.reviews`)
 
 A tool call that needs approval and a `requestHumanInput` park are both reviews. `bureau.reviews` lists the ones awaiting a decision, reads one by id (live or already resolved), and resolves one: `approve` resumes the run, `deny` records the decision and continues it, and `reject` is a denial that requires a `reason`. `pendingOf(taskId)` reads the human waits a task is still parked on from durable state, so a process that shares the durable store with the one holding the task can list and resolve its park. The `bureau.reviews.list`, `bureau.reviews.get`, and `bureau.reviews.resolve` operations of `createBureauHandler` delegate to these members.

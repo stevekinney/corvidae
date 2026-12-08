@@ -19,7 +19,7 @@ import { SteeringLogCorruptError, type SteeringLogEvent } from '../steering-log'
 import { createSessionInputDeliveryGate } from '../session-input-delivery';
 import {
   createSessionInputMailbox,
-  isSessionInputSessionIdAddressable,
+  isSessionInputTargetAddressable,
 } from '../session-input-durability';
 import { forEachOpenReceipt } from '../session-input-settlement';
 import { serializeUnknownError } from '../serialization';
@@ -98,7 +98,7 @@ export function createSessionInputGates<D extends AgentDefinitions>(
    * can ever be waiting for its runs.
    */
   function tryGetSessionInputMailbox(sessionId: string, incarnation: string): Mailbox | undefined {
-    if (!isSessionInputSessionIdAddressable(sessionId)) return undefined;
+    if (!isSessionInputTargetAddressable(sessionId)) return undefined;
     try {
       return getSessionInputMailbox(sessionId, incarnation);
     } catch {
@@ -269,6 +269,7 @@ export function createSessionInputGates<D extends AgentDefinitions>(
       // read, which its steering log, gone with the incarnation, could not
       // answer anyway. The sweep does the same for what this misses.
       const retired = session === undefined || session.incarnation !== incarnation;
+      let onlyRunId: string | undefined;
       if (!retired) {
         const steeringKv = peers.durableSteeringStore();
         if (steeringKv !== undefined) {
@@ -277,10 +278,15 @@ export function createSessionInputGates<D extends AgentDefinitions>(
           );
         }
         const live = await peers.liveSessionRunIdsEverywhere(sessionId, incarnation);
-        if (live.some((liveRunId) => liveRunId !== runId)) return;
+        if (live.some((liveRunId) => liveRunId !== runId)) onlyRunId = runId;
       }
       const delivered = await sessionInputCommandsInTranscript(runId);
-      await core.sessionInputSettlement.cancelUndelivered(sessionId, incarnation, delivered);
+      await core.sessionInputSettlement.cancelUndelivered(
+        sessionId,
+        incarnation,
+        delivered,
+        onlyRunId,
+      );
     } catch (error) {
       diagnose({
         level: 'error',
