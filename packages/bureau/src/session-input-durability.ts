@@ -887,17 +887,17 @@ export async function readSessionInputReceipt(
       `Session input command "${commandId}" of session "${sessionId}" has no mailbox receipt to read back.`,
     );
   }
-  return projectSessionInputReceipt(kv, sessionId, receipt);
-}
-
-export async function projectSessionInputReceipt(
-  kv: ConditionalTextValueStore,
-  sessionId: string,
-  receipt: ApplicationCommandReceipt,
-): Promise<SessionInputReceipt> {
-  return buildReceipt(
+  return projectSessionInputReceipt(
+    sessionId,
     receipt,
-    decodeSessionInputKind(receipt.kind),
     await readSessionInputPromotion(kv, sessionId, receipt.commandId),
   );
+}
+
+export function projectSessionInputReceipt(
+  sessionId: string,
+  receipt: ApplicationCommandReceipt,
+  promotion: SessionInputPromotion | undefined,
+): SessionInputReceipt {
+  return { ...buildReceipt(receipt, decodeSessionInputKind(receipt.kind), promotion), sessionId };
 }
