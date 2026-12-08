@@ -16,8 +16,11 @@ type Reference<Kind> = Readonly<{ kind: Kind; scope: string; id: string }>;
 
 /** The product and session identities acknowledged by a durable start. */
 export interface AgentExecutionReference {
+  /** Version of the persisted execution reference. */
   readonly version: 1;
+  /** The original run ID in its Bureau scope. */
   readonly run: Reference<'agent-run'>;
+  /** The original session ID in the same Bureau scope. */
   readonly session: Reference<'session'>;
 }
 
@@ -42,9 +45,11 @@ interface AgentExecutionStart {
 
 /** The fixed interactions supported by a durable agent execution driver. */
 export interface AgentExecutionDriver {
+  /** Whether this Bureau can serve each durable interaction. */
   readonly capabilities: Readonly<
     Record<'start' | 'input' | 'wait' | 'cancel' | 'result', Capability>
   >;
+  /** Admit one run. Retry the same command ID and arguments to recover its receipt. */
   start(request: AgentExecutionStart): Promise<
     | {
         readonly status: 'admitted';
@@ -53,17 +58,20 @@ export interface AgentExecutionDriver {
       }
     | Unavailable
   >;
+  /** Read the durable receipt for a command belonging to this run and session. */
   inputReceipt(
     reference: AgentExecutionReference,
     principal: string,
     commandId: string,
   ): Promise<{ readonly status: 'recorded'; readonly receipt: SessionInputReceipt } | Unavailable>;
+  /** Admit input to the existing session mailbox for the specified run. */
   input(
     reference: AgentExecutionReference,
     request: SessionInputAdmissionRequest,
   ): Promise<
     { readonly status: 'recorded'; readonly admission: SessionInputAdmissionOutcome } | Unavailable
   >;
+  /** Read the current human waits and scheduled wake-up for this run. */
   wait(
     reference: AgentExecutionReference,
     principal: string,
@@ -76,10 +84,12 @@ export interface AgentExecutionDriver {
     | { readonly status: 'not-waiting' }
     | Unavailable
   >;
+  /** Request cancellation and read the native outcome when it is known. */
   cancel(
     reference: AgentExecutionReference,
     principal: string,
   ): Promise<{ readonly status: 'recorded'; readonly receipt: TaskCancelOutcome } | Unavailable>;
+  /** Read the current durable run state and reconstruct its result after settlement. */
   result(
     reference: AgentExecutionReference,
     principal: string,
