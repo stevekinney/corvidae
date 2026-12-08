@@ -288,7 +288,7 @@ describe('a run of a workflow file the engine does not hold', () => {
     );
   });
 
-  test('names the run a person started once, with its day and time (row 54l)', async () => {
+  test('names the run a person started between the person and "This run", with its day and time (row 54l)', async () => {
     const id = 'f3a9c0de-0000-4000-8000-000000000009';
     fetchScript.routeJsonRpcMethodNotFound('weft.workflows.get', 'Workflow not found');
     fetchScript.routeJsonRpcMethod('bureau.workflows.runs.get', {
@@ -312,9 +312,10 @@ describe('a run of a workflow file the engine does not hold', () => {
     const rows = [...lineage.querySelectorAll('li')].map((row) =>
       (row.textContent ?? '').replaceAll(/\s+/g, ' ').trim(),
     );
-    expect(rows).toHaveLength(2);
+    expect(rows).toHaveLength(3);
     expect(rows[1]).toMatch(/^Run .+, [A-Z][a-z]{2}, [A-Z][a-z]{2} \d{1,2}, \d{1,2}:\d{2} [AP]M$/);
     expect(rows[1]).toContain(workflowTypeName('e2e-approval'));
+    expect(rows[2]).toBe(`Run ${RUN_DETAIL_COPY.lineage.thisRun}`);
   });
 
   test('says the run could not be loaded when the Bureau fails, rather than that it is missing', async () => {

@@ -831,7 +831,6 @@ for (const width of WIDTHS) {
       const lineage = page.getByTestId('run-lineage');
       await expect(lineage).toContainText('Daily summary');
       await expect(lineage).toContainText('every day at');
-      await expect(lineage.getByText('Run This run', { exact: true })).toHaveCount(0);
       const inputOutput = page.locator('[data-section="input-output"]');
       await expect(inputOutput).toContainText('Summarize yesterday’s chats and open reviews.');
       await expect(inputOutput).toContainText(

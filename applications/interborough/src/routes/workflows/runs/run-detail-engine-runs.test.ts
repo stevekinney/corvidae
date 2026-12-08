@@ -404,11 +404,11 @@ describe('an instance of a workflow file opened from the Runs list', () => {
         (one) => one.textContent?.trim() === 'Run again',
       ),
     ).toBe(false);
-    // Started by names the person and the run they started.
+    // Started by is the person's chain, never the schedule's: You, the run they started, this run.
     const lineage = await view.findByTestId('run-lineage');
     expect(lineage.textContent).toContain('You');
     expect(lineage.textContent).toContain('Release notes');
-    expect(lineage.textContent).not.toContain(RUN_DETAIL_COPY.lineage.thisRun);
+    expect(lineage.textContent).toContain(RUN_DETAIL_COPY.lineage.thisRun);
     expect(lineage.textContent).not.toContain('Schedule');
     // The current version, and the branch the person gave it (54p).
     await waitFor(() => expect(view.getByText('1.3.0, current version')).not.toBeNull());
