@@ -10,7 +10,7 @@ The package exports its TypeScript source through `@lostgradient/cinder`. Your a
 
 The npm package resolves the `svelte` and `browser` conditions to its `lib` directory: the same modules with their TypeScript stripped to JavaScript, and the Svelte components as authored. A Svelte-aware bundler such as Vite with `@sveltejs/vite-plugin-svelte` compiles it with no `optimizeDeps` or `ssr.noExternal` configuration. Node resolves the `default` condition to a server build in `dist`.
 
-The [interface patterns guide](./documentation/interface-guide.md) collects the ownership, composition, accessibility, and failure-state rules that span multiple components. Use the leaf README beside a component for its generated API table.
+The [interface patterns guide](./documentation/interface-guide.md) collects the ownership, composition, accessibility, and failure-state rules that span multiple components. The [installed shell example](./documentation/interface-guide.md#installed-shell-example) shows navigation, connection selection, and reset with a published release. Use the leaf README beside a component for its generated API table.
 
 ```svelte
 <script lang="ts">
