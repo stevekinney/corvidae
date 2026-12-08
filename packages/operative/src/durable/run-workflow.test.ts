@@ -2,6 +2,7 @@ import { HookRegistry } from '@lostgradient/lifecycle';
 import { MemoryStorage, type Storage, textValueStore } from '@lostgradient/storage';
 import {
   Engine,
+  validateCloneable,
   workflow,
   type WorkflowServicesResolution,
   type WorkflowServicesResolverInfo,
@@ -1171,7 +1172,7 @@ describe('durable agentRun workflow', () => {
       }
     });
 
-    it("re-invokes the IN-FLIGHT step's effectful hooks on recovery, in the same priority order (COR-1267)", async () => {
+    it('replays the uncommitted step’s model, tool, and ordered hooks (COR-1267, COR-3043)', async () => {
       // The complement of the test above, and the other half of seam #11.
       // That one proves a COMMITTED step's hooks do not re-fire, because
       // `ctx.memo` short-circuits the whole step. This proves the case the
@@ -1190,6 +1191,8 @@ describe('durable agentRun workflow', () => {
       // Ids in invocation order, shared across both "processes" the way an
       // external store would be.
       const effects: string[] = [];
+      const calls: string[] = [];
+      const beforeStepCommit = Promise.withResolvers<void>();
       let sawInFlightEffect = 0;
 
       function hooksRecordingOrder(hangOnStep: boolean): HookRegistry<OperativeHookMap> {
@@ -1215,22 +1218,34 @@ describe('durable agentRun workflow', () => {
           // Hangs AFTER the tool hooks have run but BEFORE the step's memo
           // commits, which is exactly the in-flight state a crash catches.
           hooks.on('onStep', async () => {
-            if (effects.length >= 4) return new Promise<never>(() => {});
-            return undefined;
+            if (effects.length < 4) return;
+            beforeStepCommit.resolve();
+            return new Promise<never>(() => {});
           });
         }
         return hooks;
       }
 
       function services(hangOnStep: boolean): DurableRunDeps {
-        const toolbox = continuingToolbox();
+        const next = createTool({
+          name: 'next',
+          description: 'Continue the run',
+          input: z.object({ step: z.number() }),
+          execute: async ({ step }) => {
+            calls.push(`tool ${step}`);
+            return 'ok';
+          },
+        });
+        const toolbox = createToolbox([next]);
         return {
           toolbox,
           options: {
-            generate: async ({ step }: GenerateContext) =>
-              step < 2
-                ? { content: `step ${step}`, toolCalls: [{ name: 'next', arguments: {} }] }
-                : { content: 'done', toolCalls: [] },
+            generate: async ({ step }: GenerateContext) => {
+              calls.push(`generate ${step}`);
+              return step < 2
+                ? { content: `step ${step}`, toolCalls: [{ name: 'next', arguments: { step } }] }
+                : { content: 'done', toolCalls: [] };
+            },
             toolbox,
             conversation: createConversationHistory(),
             stopWhen: noToolCalls(),
@@ -1245,10 +1260,11 @@ describe('durable agentRun workflow', () => {
 
       // Step 0 commits; step 1 then runs its tool hooks and hangs in `onStep`.
       await a.waitForCursorSave(runId, 1);
-      while (effects.length < 4) await yieldToPortableEventLoop();
+      await beforeStepCommit.promise;
 
       // Step 0's two hooks, then step 1's two — priority order within each.
       expect(effects).toEqual(['high', 'low', 'high', 'low']);
+      expect(calls).toEqual(['generate 0', 'tool 0', 'generate 1', 'tool 1']);
       // Only step 0 is checkpointed. Step 1 is the in-flight, un-memoized one.
       const beforeCrash = await a.checkpointStore.loadCheckpoint(runId);
       expect(beforeCrash.steps).toHaveLength(1);
@@ -1268,6 +1284,15 @@ describe('durable agentRun workflow', () => {
         // time — and in the same priority order, high before low.
         expect(effects).toEqual(['high', 'low', 'high', 'low', 'high', 'low']);
         expect(sawInFlightEffect).toBe(3);
+        expect(calls).toEqual([
+          'generate 0',
+          'tool 0',
+          'generate 1',
+          'tool 1',
+          'generate 1',
+          'tool 1',
+          'generate 2',
+        ]);
       } finally {
         b.engine[Symbol.dispose]();
       }
@@ -1312,7 +1337,18 @@ describe('durable agentRun workflow', () => {
       }
     });
 
-    it('never checkpoints a Conversation instance (raw bytes are plain JSON)', async () => {
+    it('only checkpoints cloneable data from the live step (COR-3043)', async () => {
+      const liveStep = validateCloneable({
+        conversation: new Conversation(),
+        // A live provider response can have methods and an unread body.
+        response: new Response('model output'),
+        toolbox: continuingToolbox(),
+      });
+      expect(liveStep.valid).toBe(false);
+      expect(liveStep.errors.map(({ path }) => path)).toEqual(
+        expect.arrayContaining(['conversation', 'response', 'toolbox.execute']),
+      );
+
       const storage = new MemoryStorage();
       const services = makeServices(async ({ step }) => {
         if (step < 2) return { content: `s${step}`, toolCalls: [{ name: 'next', arguments: {} }] };
@@ -1322,7 +1358,7 @@ describe('durable agentRun workflow', () => {
       // COR-207: a 'manual'-scheduled engine, so the launch never waits behind a
       // real macrotask. `runToCompletion` is left alone; this test drives the
       // start, the single flush, and the result inline.
-      const { engine } = await buildEngine(
+      const { engine, checkpointStore } = await buildEngine(
         storage,
         false,
         undefined,
@@ -1348,8 +1384,12 @@ describe('durable agentRun workflow', () => {
         const parsed = JSON.parse(raw!) as Record<string, unknown>;
         expect(parsed).toHaveProperty('nodes');
         expect(parsed).toHaveProperty('currentPath');
-        // structuredClone proves no functions/class-instances leaked into it.
-        expect(() => structuredClone(parsed)).not.toThrow();
+        const { steps } = await checkpointStore.loadCheckpoint('json-run');
+        expect(steps).toHaveLength(3);
+        expect(validateCloneable({ conversation: parsed, steps })).toEqual({
+          valid: true,
+          errors: [],
+        });
       } finally {
         engine[Symbol.dispose]();
       }

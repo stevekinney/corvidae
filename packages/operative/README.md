@@ -3494,6 +3494,10 @@ When the pinned spec revision changes, re-diff these two files against the new c
 
 Drives agent runs through the Weft durable execution engine—checkpointed, crash-recoverable, and resumable. The `ActiveRun` surface is identical to the in-memory path; only the second argument to `createActiveRun()` changes.
 
+**Recovery boundary.** Operative checkpoints a whole step, including model generation, tools, and step hooks. If execution crashes before Weft commits that step’s memo, recovery can run the entire step again. It may repeat model requests, including retries within the step, and tool calls or hooks whose effects already happened. Once Weft commits the memo, recovery reuses the recorded result for that step.
+
+Use a stable domain key and durable idempotency state when a tool must prevent duplicate effects across crashes. Model regeneration can produce new tool-call IDs. [Armorer idempotency](../armorer/README.md#idempotency-1)
+
 ```typescript
 import { createActiveRun } from '@lostgradient/operative';
 import type { DurableRunRouting } from '@lostgradient/operative';
