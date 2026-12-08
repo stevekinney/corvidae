@@ -15,3 +15,5 @@ bun scripts/bun-test.ts packages/bureau/src/pre-extraction-compatibility.slow.te
 ```
 
 The crash captures were exported by scanning their SQLite stores after the child was killed. The approval capture was exported from the test's memory store immediately before Bureau was created. Marker fields identify the recorded run, session and schedule. The fixture values are synthetic.
+
+The input and approval readers use 2026-12-08T09:35:37.000Z, after both captures and the input writer's process and workflow leases expired, and before the two input command deadlines. The schedule reader uses the recorded occurrence and advances its clock with each maintenance tick. These clocks keep the replay independent of the date on which the tests run.

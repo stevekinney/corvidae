@@ -10,6 +10,7 @@ import {
   stopWhen,
 } from '@lostgradient/operative';
 import { MemoryStorage, textValueStore } from '@lostgradient/storage';
+import { decode } from '@lostgradient/weft';
 import { createTool, createToolbox } from 'armorer';
 import { describe, expect, it } from 'bun:test';
 import { z } from 'zod';
@@ -32,6 +33,16 @@ type ScheduleFixture = CapturedStore & {
   marker: { scheduleId: string; occurrence: number; fireId: string };
 };
 
+// After both captures and the crashed input writer's process and workflow leases expire.
+const RECOVERY_TIME = Date.parse('2026-12-08T09:35:37.000Z');
+
+function runtimeAt(now: number) {
+  return {
+    ...createDefaultRuntimeServices(),
+    clock: { now: () => now, nowISO: () => new Date(now).toISOString() },
+  };
+}
+
 async function restore(fixture: CapturedStore): Promise<MemoryStorage> {
   const storage = new MemoryStorage();
   for (const [key, value] of fixture.records) {
@@ -48,6 +59,14 @@ describe('pre-extraction persisted state', () => {
   it('recovers the original run and promotes both inputs once in admission order', async () => {
     const saved = await fixture<InputFixture>('input');
     const storage = await restore(saved);
+    const runtime = runtimeAt(RECOVERY_TIME);
+    const deadlines = saved.records
+      .filter(([key]) => key.startsWith('appcmd:v1:corvidae.bureau.session-input:'))
+      .map(([, value]) => decode(Buffer.from(value, 'base64')) as { absoluteDeadlineAt: number });
+    expect(deadlines).toHaveLength(2);
+    expect(deadlines.every(({ absoluteDeadlineAt }) => RECOVERY_TIME < absoluteDeadlineAt)).toBe(
+      true,
+    );
     const prompts: Array<{ step: number; texts: string[] }> = [];
     const next = createTool({
       name: 'next',
@@ -73,6 +92,7 @@ describe('pre-extraction persisted state', () => {
         }),
       },
       storage,
+      runtime,
       durable: true,
       durableOwnership: {
         ownership: 'workflow-lease',
@@ -86,7 +106,7 @@ describe('pre-extraction persisted state', () => {
       expect(prompts).toEqual([{ step: 1, texts: ['Start', 'first', 'second'] }]);
       const records = await createSessionInputDeliveryStore(
         textValueStore(storage, { disposeUnderlyingStorage: false }),
-        { retentionMs: SESSION_INPUT_DELIVERY_RETENTION_MS, nowMs: Date.now },
+        { retentionMs: SESSION_INPUT_DELIVERY_RETENTION_MS, nowMs: runtime.clock.now },
       ).read(saved.marker.sessionId);
       expect(Object.values(records).map((record) => record.promotion !== undefined)).toEqual([
         true,
@@ -126,6 +146,7 @@ describe('pre-extraction persisted state', () => {
           generate: () => async () => ({ content: 'ok', toolCalls: [] }),
         },
         storage,
+        runtime: runtimeAt(RECOVERY_TIME),
         durable: true,
       });
       try {
