@@ -1,0 +1,24 @@
+{
+  "issue": "COR-3107",
+  "branch": "codex/cor-3107-date-range-fixture-ready",
+  "checkedAt": "f1b9d37257136366b94a4be886551ebd728e0c71",
+  "briefVersion": "41561ff77ffb",
+  "status": "BLOCKED",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "not-met",
+      "evidence": "Readiness assertions and delayed-mount browser regression implemented; hosted Chromium has not run."
+    },
+    {
+      "id": "AC2",
+      "status": "not-met",
+      "evidence": "Geometry assertions are preserved; hosted Chromium has not run."
+    },
+    {
+      "id": "AC3",
+      "status": "not-met",
+      "evidence": "Post-merge main nightly is pending."
+    }
+  ]
+}
