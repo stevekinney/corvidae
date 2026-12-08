@@ -3,10 +3,12 @@ import { join } from 'node:path';
 
 import {
   compileRouteSource,
-  loadStaticHostConfiguration,
   parseStaticHostConfiguration,
-  startStaticServer,
   type StaticHostConfiguration,
+} from './static-host-policy.ts';
+import {
+  loadStaticHostConfiguration,
+  startStaticServer,
   type StaticServer,
 } from './static-playground-server.ts';
 

@@ -1,0 +1,12 @@
+{
+  "name": "cinder-playground",
+  "main": "scripts/cloudflare-worker.ts",
+  "compatibility_date": "2026-12-08",
+  "workers_dev": true,
+  "assets": {
+    "directory": "./build",
+    "binding": "ASSETS",
+    "html_handling": "drop-trailing-slash",
+    "run_worker_first": true,
+  },
+}
