@@ -12,7 +12,8 @@ import fixtures from './__fixtures__/semantic-events-v1.json';
 describe('semantic events version 1', () => {
   test('a native producer can serialize each observation through the leaf export', () => {
     const received: unknown = JSON.parse(JSON.stringify(fixtures));
-    expect<unknown>(SemanticEventSchema.array().parse(received)).toEqual(fixtures);
+    const parsed: unknown = SemanticEventSchema.array().parse(received);
+    expect(parsed).toEqual(fixtures);
     expect(fixtures.map(({ kind }) => kind)).toEqual([
       'model',
       'model',
@@ -82,7 +83,7 @@ describe('semantic events version 1', () => {
   test('orders events in one stream and rejects sequence conflicts', () => {
     const first = SemanticEventSchema.parse(fixtures[0]);
     const last = { ...SemanticEventSchema.parse(fixtures[1]), sequence: first.sequence + 8 };
-    expect([last, first].sort(compareSemanticEventOrder)).toEqual([first, last]);
+    expect([last, first].toSorted(compareSemanticEventOrder)).toEqual([first, last]);
     expect(compareSemanticEventOrder(first, { ...first })).toBe(0);
     expect(() => compareSemanticEventOrder(first, { ...last, sequence: first.sequence })).toThrow(
       'Distinct events in the same stream cannot share a sequence.',
