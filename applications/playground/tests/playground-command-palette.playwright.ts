@@ -1,3 +1,4 @@
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { expect, test, type Page } from '@playwright/test';
 
 const TRIGGER_NAME = 'Search components';
@@ -446,4 +447,28 @@ test.describe('390px viewport', () => {
     await page.keyboard.press('Escape');
     await expect(button).toBeFocused();
   });
+});
+
+test('the sheet keeps its first result when it opens under a stationary mouse', async ({
+  page,
+}) => {
+  await resizeAndSettle(page, { width: 320, height: 900 });
+  await page.goto('/');
+  const button = trigger(page);
+  await expect(button).toHaveAttribute('data-component-search-listening', '');
+  await button.click();
+
+  const results = palette(page).getByRole('listbox');
+  await expect(searchInput(page)).toBeFocused();
+  await results.evaluate(async (list) => {
+    const panel = list.closest('.cinder-command-palette__panel');
+    await Promise.all(panel?.getAnimations().map((animation) => animation.finished) ?? []);
+  });
+  const first = results.getByRole('option').first();
+  await expect(first).toHaveAttribute('aria-selected', 'true');
+  await expect(first).toBeInViewport({ ratio: 1 });
+
+  const second = results.getByRole('option').nth(1);
+  await second.hover();
+  await expect(second).toHaveAttribute('aria-selected', 'true');
 });

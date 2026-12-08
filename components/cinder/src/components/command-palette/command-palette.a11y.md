@@ -49,7 +49,7 @@ The active descendant is scrolled with `scrollIntoView({ block: 'nearest' })` wh
 
 ## Mouse / Pointer Parity
 
-- `pointerenter` on a non-disabled item moves the active item id (parity with arrow keys).
+- `pointermove` from a mouse or pen makes a non-disabled item active. Opening under a stationary pointer keeps the initial active item.
 - `pointerdown` calls `event.preventDefault()` to keep focus on the input.
 - `click` on a non-disabled item invokes `onSelect`. Disabled items: no-op.
 
