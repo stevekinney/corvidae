@@ -32,11 +32,13 @@ scenarios.scenario(
       );
       writeFileSync(
         join(directory, 'git'),
-        '#!/bin/bash\ncase "$1" in rev-parse) echo "$CANDIDATE";; diff) if [[ "$*" == *"-z"* ]]; then printf "%s\\0" "$DIFF_PATH"; else echo "$DIFF_PATH"; fi;; esac\n',
+        '#!/bin/bash\ncase "$1" in rev-parse) echo "$CANDIDATE";; diff) if [[ "$*" == *"-z"* ]]; then printf "%s\\0" "$DIFF_PATH"; if [[ -n "$SECOND_DIFF_PATH" ]]; then printf "%s\\0" "$SECOND_DIFF_PATH"; fi; else echo "$DIFF_PATH"; if [[ -n "$SECOND_DIFF_PATH" ]]; then echo "$SECOND_DIFF_PATH"; fi; fi;; esac\n',
         { mode: 0o755 },
       );
       writeFileSync(join(directory, 'jq'), '#!/bin/bash\necho "$TASK_COUNT"\n', { mode: 0o755 });
-      const run = async (options: { fail?: string; path?: string; tasks?: number } = {}) => {
+      const run = async (
+        options: { fail?: string; path?: string; secondPath?: string; tasks?: number } = {},
+      ) => {
         writeFileSync(witness, '');
         const environment = rootScriptEnvironment();
         return runWithHangGuard(['bash', '-c', script], {
@@ -51,6 +53,7 @@ scenarios.scenario(
             RUNNER_TEMP: directory,
             WITNESS: witness,
             DIFF_PATH: options.path ?? 'scripts/example.ts',
+            SECOND_DIFF_PATH: options.secondPath ?? '',
             TASK_COUNT: String(options.tasks ?? 1),
             GITHUB_ENV: '/secret/env',
             GITHUB_PATH: '/secret/path',
@@ -86,6 +89,21 @@ scenarios.scenario(
       expect(formatFailure.exitCode).not.toBe(0);
       const unknownScope = await run({ path: 'unowned/source.ts', tasks: 0 });
       expect(unknownScope.exitCode).not.toBe(0);
+
+      const ledger = 'documentation/criteria-ledger/COR-3034.json';
+      mkdirSync(join(directory, 'documentation/criteria-ledger'), { recursive: true });
+      writeFileSync(join(directory, ledger), '{}\n');
+      const docsWithLedger = await run({ path: document, secondPath: ledger, tasks: 0 });
+      expect(docsWithLedger.exitCode).toBe(0);
+      expect(readFileSync(witness, 'utf8')).toContain(
+        `bunx prettier --check ./${document} ./${ledger}`,
+      );
+      const mixed = await run({
+        path: document,
+        secondPath: 'documentation/repository/config.json',
+        tasks: 0,
+      });
+      expect(mixed.exitCode).not.toBe(0);
     } finally {
       rmSync(directory, { recursive: true, force: true });
     }
