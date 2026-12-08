@@ -458,18 +458,28 @@ export function createSessionInputAdmission<D extends AgentDefinitions>(
     id: string,
   ): Promise<SessionInputReceipt | undefined> {
     const session = await runtime.sessionStore?.load(sessionId);
-    const kv = runtime.kv;
-    if (session === undefined || kv === undefined) return undefined;
+    if (session === undefined || runtime.kv === undefined) return undefined;
     const mailbox = peers.tryGetSessionInputMailbox(sessionId, session.incarnation);
     const receipt = await mailbox?.receiptByIdempotencyKey(id);
+    if (receipt?.caller !== principal) return undefined;
+
+    const targeted = isRunTargetedSessionInput(receipt.kind);
     if (
-      receipt?.caller !== principal ||
-      receipt.target !== runId ||
-      !isRunTargetedSessionInput(receipt.kind)
+      !targeted &&
+      receipt.kind !== 'session-input:steer' &&
+      receipt.kind !== 'session-input:queue'
     ) {
       return undefined;
     }
-    return projectSessionInputReceipt(kv, sessionId, receipt);
+    if (targeted ? receipt.target !== runId : receipt.target !== sessionId) return undefined;
+    const records = await core.sessionInputDeliveryStore?.read(sessionId);
+    const delivery =
+      records && Object.hasOwn(records, receipt.commandId) ? records[receipt.commandId] : undefined;
+    // A session-addressed input belongs to a run only after that run has durably promoted it.
+    if (!targeted && (delivery?.runId !== runId || delivery.promotion === undefined)) {
+      return undefined;
+    }
+    return projectSessionInputReceipt(sessionId, receipt, delivery?.promotion);
   }
 
   /**

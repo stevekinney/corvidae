@@ -24,6 +24,7 @@ import { agentFileDirectory } from './sources/agent-file-directory';
 import { agentFileText, KNOWN_MODEL } from './testing/agent-file-fixtures.test-support';
 import { createVendorCatalog } from './testing/vendor-catalog.test-support';
 import type { AgentDefinitions } from './agent-catalog';
+import type { AgentExecutionReference } from './weft-execution-driver';
 
 type CapturedStore = { records: Array<[string, string]> };
 type InputFixture = CapturedStore & {
@@ -32,9 +33,21 @@ type InputFixture = CapturedStore & {
 type ScheduleFixture = CapturedStore & {
   marker: { scheduleId: string; occurrence: number; fireId: string };
 };
+type WaitFixture = CapturedStore & {
+  marker: { runId: string; sessionId: string; reviewId: string };
+};
 
 // After both captures and the crashed input writer's process and workflow leases expire.
 const RECOVERY_TIME = Date.parse('2026-12-08T09:35:37.000Z');
+const scope = 'pre-extraction-compatibility';
+
+function reference(runId: string, sessionId: string): AgentExecutionReference {
+  return {
+    version: 1,
+    run: { kind: 'agent-run', scope, id: runId },
+    session: { kind: 'session', scope, id: sessionId },
+  };
+}
 
 function runtimeAt(now: number) {
   return {
@@ -75,6 +88,7 @@ describe('pre-extraction persisted state', () => {
       execute: async () => 'ok',
     });
     const bureau = await createBureau<AgentDefinitions>({
+      id: scope,
       agents: {
         default: createAgent({
           generate: async ({ step, conversation }) => {
@@ -103,6 +117,18 @@ describe('pre-extraction persisted state', () => {
     try {
       await bureau.recovery();
       await bureau.tasks.wait(saved.marker.runId);
+      const execution = reference(saved.marker.runId, saved.marker.sessionId);
+      expect(await bureau.execution.result(execution, 'alice')).toMatchObject({
+        status: 'completed',
+        result: { content: 'done' },
+      });
+      expect(await bureau.execution.result(execution, 'bob')).toEqual({ status: 'not-found' });
+      for (const id of ['input-a', 'input-b']) {
+        expect(await bureau.execution.inputReceipt(execution, 'alice', id)).toMatchObject({
+          status: 'recorded',
+          receipt: { id, sessionId: saved.marker.sessionId, state: 'promoted' },
+        });
+      }
       expect(prompts).toEqual([{ step: 1, texts: ['Start', 'first', 'second'] }]);
       const records = await createSessionInputDeliveryStore(
         textValueStore(storage, { disposeUnderlyingStorage: false }),
@@ -122,6 +148,22 @@ describe('pre-extraction persisted state', () => {
         ['input-a', 'applied'],
         ['input-b', 'applied'],
       ]);
+      const later = await bureau.execution.start({
+        agentName: 'default',
+        contextId: saved.marker.sessionId,
+        input: 'another run',
+        principal: 'alice',
+        commandId: 'after-extraction',
+      });
+      if (later.status !== 'admitted') throw new Error('Could not run the upgraded session again');
+      try {
+        expect(later.reference.run.id).not.toBe(saved.marker.runId);
+        expect(await bureau.execution.inputReceipt(later.reference, 'alice', 'input-a')).toEqual({
+          status: 'not-found',
+        });
+      } finally {
+        await bureau.tasks.wait(later.reference.run.id);
+      }
     } finally {
       await bureau.dispose();
     }
@@ -163,6 +205,73 @@ describe('pre-extraction persisted state', () => {
     }
   });
 
+  it('resumes the exact human wait persisted by the old driver', async () => {
+    const saved = await fixture<WaitFixture>('human-wait');
+    const storage = await restore(saved);
+    const generated: number[] = [];
+    const bureau = await createBureau<AgentDefinitions>({
+      id: scope,
+      agents: {
+        default: createAgent({
+          generate: async ({ step }) => {
+            generated.push(step);
+            if (step === 0) {
+              return {
+                content: '',
+                toolCalls: [
+                  {
+                    name: 'requestHumanInput',
+                    arguments: { signalName: 'reply', prompt: 'Continue?' },
+                  },
+                ],
+              };
+            }
+            return { content: 'resumed', toolCalls: [] };
+          },
+          toolbox: createToolbox([]),
+          stopWhen: stopWhen.noToolCalls(),
+        }),
+      },
+      storage,
+      runtime: runtimeAt(RECOVERY_TIME),
+      durable: true,
+      durableOwnership: { ownership: 'none' },
+    });
+    try {
+      await bureau.recovery();
+      const execution = reference(saved.marker.runId, saved.marker.sessionId);
+      expect(await bureau.execution.wait(execution, 'alice')).toMatchObject({
+        status: 'waiting',
+        waits: [{ kind: 'human-wait', signalName: 'reply', reviewId: saved.marker.reviewId }],
+      });
+      expect(await bureau.execution.wait(execution, 'bob')).toEqual({ status: 'not-found' });
+      expect(await bureau.execution.result(execution, 'alice')).toEqual({ status: 'not-terminal' });
+      expect(generated).toEqual([]);
+      const answer = {
+        taskId: saved.marker.runId,
+        messageId: 'upgraded-answer',
+        signalName: 'reply',
+        answer: 'continue',
+        principal: 'alice',
+      };
+      const receipt = await bureau.tasks.respond(answer);
+      expect(receipt).toMatchObject({
+        taskId: saved.marker.runId,
+        reviewId: saved.marker.reviewId,
+        receipt: 'applied',
+      });
+      await bureau.tasks.wait(saved.marker.runId);
+      expect(await bureau.tasks.respond(answer)).toEqual(receipt);
+      expect(await bureau.execution.result(execution, 'alice')).toMatchObject({
+        status: 'completed',
+        result: { content: 'resumed' },
+      });
+      expect(generated).toEqual([1]);
+    } finally {
+      await bureau.dispose();
+    }
+  });
+
   it('recovers a scheduled fire without firing the same occurrence twice', async () => {
     const saved = await fixture<ScheduleFixture>('schedule');
     const storage = await restore(saved);
@@ -177,6 +286,7 @@ describe('pre-extraction persisted state', () => {
       releaseFire = resolve;
     });
     const bureau = await createBureau<AgentDefinitions>({
+      id: scope,
       agents: {
         default: createAgent({
           generate: async () => {
@@ -204,6 +314,15 @@ describe('pre-extraction persisted state', () => {
       releaseFire();
       await bureau.recovery();
       expect(await settled).toBe(saved.marker.fireId);
+      const execution = reference(
+        saved.marker.fireId,
+        `sched-${saved.marker.scheduleId}-${saved.marker.fireId}`,
+      );
+      expect(await bureau.execution.result(execution, 'anonymous:local')).toMatchObject({
+        status: 'completed',
+        result: { content: 'recovered' },
+      });
+      expect(await bureau.execution.result(execution, 'bob')).toEqual({ status: 'not-found' });
       const recoveredFire = await bureau.tasks.workflow(saved.marker.fireId);
       expect(recoveredFire?.status).toBe('completed');
       const schedule = await bureau.schedules.get(saved.marker.scheduleId);
