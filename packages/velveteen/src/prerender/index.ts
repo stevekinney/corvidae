@@ -276,7 +276,8 @@ export async function prerender(
           data.headers.get("content-type")?.split(";")[0] !== dataMediaType
         )
           throw new Error("Invalid prerender data response");
-        record.dataFile = (await staticPageDataPath(url.pathname)).slice(1);
+        const dataPath = await staticPageDataPath(url.pathname);
+        record.dataFile = dataPath.slice(1);
         record.dataSha256 = hash(body);
         await write(record.dataFile, body);
         const document = new Response(bytes, { headers });

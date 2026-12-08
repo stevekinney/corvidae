@@ -72,6 +72,26 @@ export async function startClient(
       else console.error(error);
     }
   };
+  function recoverNavigation(
+    error: unknown,
+    address: URL,
+    settings: NavigationOptions,
+    beforeCommit: boolean,
+  ): void {
+    if (
+      options.documentFallback &&
+      !settings.submission &&
+      !settings.refresh &&
+      beforeCommit
+    ) {
+      location[settings.replace || settings.pop ? "replace" : "assign"](
+        address.href,
+      );
+      return;
+    }
+    report(error);
+    throw error;
+  }
   let transportFailure: unknown;
   let failTransport = (error: unknown) => {
     transportFailure = error;
@@ -436,19 +456,7 @@ export async function startClient(
         });
         return;
       }
-      if (
-        options.documentFallback &&
-        !settings.submission &&
-        !settings.refresh &&
-        pending === controller
-      ) {
-        location[settings.replace || settings.pop ? "replace" : "assign"](
-          address.href,
-        );
-        return;
-      }
-      report(error);
-      throw error;
+      recoverNavigation(error, address, settings, pending === controller);
     } finally {
       if (pending === controller) pending = undefined;
       submissionSignal?.removeEventListener("abort", abortSubmission);
