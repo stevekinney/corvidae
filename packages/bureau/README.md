@@ -547,6 +547,33 @@ Use this in-process driver with the authenticated principal supplied by the host
 - `wait(reference, principal)` reads the current human waits or wakeup of the run. `result(reference, principal)` reads the durable outcome and reconstructs its contents from the checkpoint once the run ends.
 - `cancel(reference, principal)` returns the native request, cleanup, or refusal receipt. An uncertain outcome remains separate from those receipts.
 
+#### Adopt the Weft-backed driver
+
+In Interborough, take the driver from `host.bureau.execution` after host initialization. The host's Bureau constructs it over its configured Weft engine. `@lostgradient/bureau` exports `AgentExecutionDriver` and `AgentExecutionReference` for in-process consumers. This boundary ships with the Weft-backed Bureau and can be adopted independently of the Temporal adapter.
+
+1. Reopen the existing Bungalow home with the same storage adapter and Bureau ID. Keep the host's configured request authority and recovery ordering. Review `await bureau.recovery()` before declaring an upgrade healthy. The [pre-extraction captures](src/__fixtures__/compatibility/README.md) exercise direct reopen of the saved checkpoint, mailbox, schedule, and review records.
+2. Pass the authenticated principal to the driver. On a new start, keep the returned `AgentExecutionReference` with its original run and session scopes. Use a stable command ID and the same arguments when retrying an uncertain start. For an already saved run, obtain its original run and session IDs from an authorized read and use the same Bureau ID for both scopes. An input addressed to a session becomes visible through the run receipt lookup after that run durably promotes it.
+3. Use the run reference for input, inspection, and cancellation. Persist the input ID before retrying and keep it tied to the same run and payload. Read `inputReceipt` to distinguish queued input from committed delivery. Handle `unsupported` and `unverified` capabilities explicitly and keep `unknown` outcomes open for reconciliation. Continue sending input addressed to a whole session through `bureau.contexts.input`.
+
+```ts
+import type { Bureau } from '@lostgradient/bureau';
+
+declare const bureau: Bureau;
+declare const principal: string;
+declare const startCommandId: string;
+
+const admission = await bureau.execution.start({
+  agentName: 'researcher',
+  input: 'Summarize the latest run.',
+  principal,
+  commandId: startCommandId,
+});
+
+if (admission.status === 'admitted') {
+  console.log(await bureau.execution.wait(admission.reference, principal));
+}
+```
+
 ### Reviews (`bureau.reviews`)
 
 A tool call that needs approval and a `requestHumanInput` park are both reviews. `bureau.reviews` lists the ones awaiting a decision, reads one by id (live or already resolved), and resolves one: `approve` resumes the run, `deny` records the decision and continues it, and `reject` is a denial that requires a `reason`. `pendingOf(taskId)` reads the human waits a task is still parked on from durable state, so a process that shares the durable store with the one holding the task can list and resolve its park. The `bureau.reviews.list`, `bureau.reviews.get`, and `bureau.reviews.resolve` operations of `createBureauHandler` delegate to these members.
