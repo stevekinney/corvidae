@@ -1,4 +1,5 @@
-import { MemoryStorage, textValueStore } from '@lostgradient/storage';
+import { MemoryStorage, type Storage, textValueStore } from '@lostgradient/storage';
+import { BunSQLiteStorage } from '@lostgradient/storage-bun-sqlite';
 import {
   Engine,
   type WorkflowServicesResolution,
@@ -6,7 +7,10 @@ import {
 } from '@lostgradient/weft';
 import { createTool, createToolbox } from 'armorer';
 import { afterEach, describe, expect, it } from 'bun:test';
-import { type Conversation, createConversationHistory } from 'conversationalist';
+import { Conversation, createConversationHistory } from 'conversationalist';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { z } from 'zod';
 
 import { noToolCalls } from '../conditions/predicates';
@@ -16,8 +20,10 @@ import {
   type EffectiveContextRecord,
   rebuildEffectiveContexts,
 } from '../effective-context-record';
+import type { WorkflowVersionMismatchEvent } from '../events';
 import type { ContextManagementOptions, GenerateContext, GenerateResponse } from '../types';
 import { type CheckpointStore, createCheckpointStore } from './checkpoint-store';
+import { createRunEngine } from './create-run-engine';
 import { createRunWorkflow } from './run-workflow';
 import { createStorageActivities } from './storage-activities';
 import type { DurableRunDeps, StepRecord } from './types';
@@ -120,6 +126,28 @@ async function buildEngine(storage: MemoryStorage, resolve?: () => WorkflowServi
       saveConversation: activities.saveConversation,
       recordStep: activities.recordStep,
     },
+  });
+  return { engine, checkpointStore, waitForCursorSave };
+}
+
+async function buildVersionedEngine(
+  storage: Storage,
+  version: string,
+  resolveWorkflowServices?: () => WorkflowServicesResolution,
+  onWorkflowVersionMismatch?: (event: WorkflowVersionMismatchEvent) => void,
+) {
+  const { checkpointStore, waitForCursorSave } = countCursorSaves(
+    createCheckpointStore(textValueStore(storage, { disposeUnderlyingStorage: false })),
+  );
+  const { engine } = await createRunEngine({
+    storage,
+    checkpointStore,
+    runWorkflow: createRunWorkflow(checkpointStore, { version }),
+    runWorkflowVersion: version,
+    recover: false,
+    startScheduler: false,
+    resolveWorkflowServices,
+    onWorkflowVersionMismatch,
   });
   return { engine, checkpointStore, waitForCursorSave };
 }
@@ -297,6 +325,114 @@ describe('durable effective-context records across a non-append-only conversatio
       }
     } finally {
       b.engine[Symbol.dispose]();
+    }
+  });
+
+  it('reopens a compacted conversation across a registered Operative version change', async () => {
+    const directory = await mkdtemp(join(tmpdir(), 'corvidae-compacted-context-'));
+    const path = join(directory, 'compacted-context.sqlite');
+    const runId = 'compacted-context-recovery';
+    const seen = new Map<number, string[]>();
+    const interrupted = Promise.withResolvers<void>();
+    const stoppedStep = 5;
+    const summary = 'Summary of the completed lookup steps';
+    try {
+      let committed: Conversation;
+      {
+        using storage = new BunSQLiteStorage(path);
+        const { engine, checkpointStore, waitForCursorSave } = await buildVersionedEngine(
+          storage,
+          'v1',
+        );
+        await using runningEngine = engine;
+        const handle = await runningEngine.start(
+          'agentRun',
+          {
+            runId,
+            sessionId: runId,
+            agentName: '',
+            prompt: 'Please look up the earlier details '.repeat(12),
+            maximumSteps: 10,
+          },
+          {
+            id: runId,
+            services: makeServices(
+              {
+                generate: async ({ step }) => {
+                  if (step < stoppedStep) return callLookup(step);
+                  interrupted.resolve();
+                  return new Promise<never>(() => {});
+                },
+                contextManagement: {
+                  maxTokens: 40,
+                  onCompact: createContextCompactor({
+                    summarize: async () => summary,
+                    retainRecentMessages: 4,
+                  }),
+                },
+              },
+              seen,
+            ),
+          },
+        );
+        void handle.result().catch(() => {});
+        await interrupted.promise;
+        await waitForCursorSave(stoppedStep);
+        const cursor = await checkpointStore.loadCursor(runId);
+        expect(cursor?.workflowVersion).toBe('v1');
+        const persisted = await checkpointStore.loadConversation(runId, { strict: true });
+        expect(persisted).toBeDefined();
+        committed = Conversation.from(persisted!);
+        expect(committed.getMessages()[0]?.content).toContain(summary);
+        expect(committed.getMessages()[0]?.metadata).toEqual({ compactionSummary: true });
+      }
+
+      using storage = new BunSQLiteStorage(path);
+      const recoveredSteps: number[] = [];
+      const versionMismatches: WorkflowVersionMismatchEvent[] = [];
+      const { engine, checkpointStore } = await buildVersionedEngine(
+        storage,
+        'v2',
+        () => ({
+          status: 'available',
+          services: makeServices(
+            {
+              generate: async ({ step, conversation }) => {
+                recoveredSteps.push(step);
+                expect(observe(conversation)).toEqual(observe(committed));
+                return { content: 'Finished after recovery', toolCalls: [] };
+              },
+            },
+            seen,
+          ),
+        }),
+        (event) => versionMismatches.push(event),
+      );
+      await using recoveringEngine = engine;
+      const recovered = await recoveringEngine.recoverAll();
+      expect(recovered.map((handle) => handle.id)).toEqual([runId]);
+      await recovered[0]!.result();
+      expect(versionMismatches).toHaveLength(1);
+      expect(versionMismatches[0]).toMatchObject({
+        type: 'workflow.version-mismatch',
+        runId,
+        storedVersion: 'v1',
+        registeredVersion: 'v2',
+      });
+      expect(recoveredSteps).toEqual([stoppedStep]);
+
+      const persisted = await checkpointStore.loadConversation(runId, { strict: true });
+      expect(persisted).toBeDefined();
+      const restored = Conversation.from(persisted!);
+      expect(restored.getMessages()[0]).toEqual(committed.getMessages()[0]);
+      expect(restored.getMessages().at(-1)?.content).toBe('Finished after recovery');
+      const steps = await checkpointStore.loadSteps(runId);
+      expect(steps.map((record) => record.step)).toEqual([0, 1, 2, 3, 4, stoppedStep]);
+      for (const entry of rebuildAgainst(steps, seen)) {
+        expectFaithful(entry);
+      }
+    } finally {
+      await rm(directory, { recursive: true, force: true });
     }
   });
 });
