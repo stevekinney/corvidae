@@ -1719,7 +1719,7 @@
     "width": 1280,
     "pointer": "fine",
     "rule": "row-text-off-line",
-    "subject": "label.cinder-form-field__label and button.cinder-button[size=small]"
+    "subject": "span.cinder-form-field__label and button.cinder-button[size=small]"
   },
   {
     "route": "/settings/data-and-retention",

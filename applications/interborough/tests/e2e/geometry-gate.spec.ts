@@ -72,6 +72,12 @@ for (const { width, pointer: profile } of profiles) {
             'data-state',
             'ready',
           );
+          if (route === '/settings/api-keys') {
+            // The Settings shell is ready once access resolves. The form then loads its own data.
+            await expect(
+              main.getByRole('button', { name: 'Issue key', exact: true }),
+            ).toBeVisible();
+          }
           if (plugin) {
             await expect(
               page

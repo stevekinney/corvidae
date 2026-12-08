@@ -26,6 +26,8 @@ export type SettingRowProps = {
   id: string;
   /** Visible setting label. */
   label: string;
+  /** Use a text caption for a read-only value or a control group that supplies its own accessible name. */
+  labelAsCaption?: boolean;
   /**
    * The raw key behind the label, drawn small and monospaced beside it ("engine.maxConcurrentRuns").
    * It sits outside the `<label>`, so it never becomes part of the control's accessible name.

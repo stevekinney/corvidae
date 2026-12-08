@@ -128,6 +128,7 @@ The options list stays anchored to the field at every viewport width inside an o
 | `appearance` | `"outlined"` \| `"filled"` | no | — | `filled` draws the control on the inset surface with a 12px radius. Under comfortable density, an unset appearance uses the same filled treatment and a 48px medium control; `outlined` opts out of that density default. |
 | `aria-describedby` | `string` | no | — | External element id(s) to compose into `aria-describedby`. Composed after the component-generated description and error ids, matching the field-control contract in Select. Useful for tooltip ids, counter ids, or any external hint. |
 | `aria-label` | `string` | no | — | Accessible name for the input when no visible label is rendered. |
+| `capNoteVisible` | `boolean` | no | `true` | Whether to draw the default result-cap note. Set to false when a custom footer reports the cap. |
 | `class` | `string` | no | — | Additional class names merged with `.cinder-combobox`. |
 | `customValueAllowed` | `boolean` | no | — | Allow committing typed text that is not present in `options`. |
 | `description` | `string` | no | — | Helper text displayed below the input; wired via aria-describedby. |
