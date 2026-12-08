@@ -47,8 +47,11 @@ export type TurnOutcomeFacts = {
 
 /** The state a stop line is worded as, and the row and note Chat replaces with it. */
 export type TurnStop = {
+  /** Turn state that determines the wording of the stop line. */
   readonly state: Extract<ChatTurnState, { kind: 'stopped' } | { kind: 'failed' }>;
+  /** Conversation row holding the original stop note. */
   readonly rowId: string;
+  /** Note to remove from that row when drawing the separate stop line. */
   readonly noteId: string;
 };
 

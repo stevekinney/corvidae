@@ -46,6 +46,7 @@ export interface ChatMessageAssetLabels {
   download: (name?: string, size?: number) => string;
 }
 
+/** Default English labels for message attachments and their download actions. */
 export const DEFAULT_CHAT_MESSAGE_ASSET_LABELS: ChatMessageAssetLabels = {
   list: 'Files',
   image: (position) => `Image ${position}`,

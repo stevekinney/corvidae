@@ -16,7 +16,12 @@ export type ImageCompareImage = {
 export type ImageCompareMode = 'side-by-side' | 'wipe';
 
 /** How far the `before` image is shifted, in image pixels, to line it up with `after`. */
-export type ImageCompareOffset = { x: number; y: number };
+export type ImageCompareOffset = {
+  /** Horizontal translation of the before image, positive to the right. */
+  x: number;
+  /** Vertical translation of the before image, positive down. */
+  y: number;
+};
 
 /** Props for the ImageCompare component. */
 export type ImageCompareProps = Omit<HTMLAttributes<HTMLDivElement>, 'class'> & {

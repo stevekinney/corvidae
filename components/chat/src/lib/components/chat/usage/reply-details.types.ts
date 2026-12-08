@@ -31,18 +31,29 @@ export type ChatReplyDetailsLabels = {
   readonly action: string;
   /** The accessible name of the loading status. */
   readonly loading: string;
+  /** Heading shown when the host fails to load the details. */
   readonly failedTitle: string;
+  /** Guidance shown below the failure heading. */
   readonly failedDescription: string;
   /** The retry button's label. */
   readonly retry: string;
+  /** Heading shown when the host recorded no reply details. */
   readonly emptyTitle: string;
+  /** Explanation shown below the empty heading. */
   readonly emptyDescription: string;
+  /** Heading for the model selection rationale. */
   readonly why: string;
+  /** Heading for model alternatives that were considered. */
   readonly passedOver: string;
+  /** Heading for the context the model received. */
   readonly saw: string;
+  /** Notice that older messages were omitted from the recorded context. */
   readonly truncated: string;
+  /** Heading for sources in the recorded context. */
   readonly sources: string;
+  /** Heading for token usage across the run. */
   readonly usage: string;
+  /** Note explaining that the token usage covers every step. */
   readonly usageNote: string;
   /** The label beside the amount a run cost. */
   readonly cost: string;
