@@ -1,0 +1,24 @@
+{
+  "issue": "COR-3034",
+  "branch": "codex/cor-3034-ownership-boundaries",
+  "checkedAt": "c6b7fe29e4",
+  "briefVersion": "f17f77026d76",
+  "status": "BLOCKED",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "Ownership and dependency table checked against the roadmap, baseline inventory and pinned source manifests."
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "Runtime and publication statements checked against cited manifests, README files, tests and release configuration."
+    },
+    {
+      "id": "AC3",
+      "status": "not-met",
+      "evidence": "Focused formatting passed. Candidate-bound root lint, check and validate are pending hosted evidence."
+    }
+  ]
+}
