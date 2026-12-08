@@ -24,6 +24,7 @@ export type ChatWindowUse = {
   readonly percent: number | null;
   /** The share to draw, from 0 to 1; `0` when the window is not known. */
   readonly drawn: number;
+  /** Meter tone derived from the used share, or unknown when the limit is unavailable. */
   readonly tone: ChatWindowTone;
 };
 

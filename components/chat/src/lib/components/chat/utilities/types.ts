@@ -139,13 +139,19 @@ export type ToolApprovalAction = Extract<ToolAction, { type: 'approval' }> & {
  * never written back to the transcript.
  */
 export type ToolApprovalMessagePart = {
+  /** Discriminant for an approval card in the message. */
   type: 'tool-approval';
   /** Stable identity, derived from the message id + the tool result's call id. */
   key: string;
+  /** Call identifier used to match the approval to the tool invocation. */
   toolCallId: string;
+  /** Name of the tool waiting for approval. */
   toolName: string;
+  /** Approval request supplied by the tool result. */
   action: ToolApprovalAction;
+  /** Display state supplied by the approval state map. */
   state: ApprovalState;
+  /** Whether the host is currently submitting the approval decision. */
   resolutionInFlight: boolean;
   /** What the adapter knows about the approval beyond its action. Present, the part draws the explicit decision surface. */
   details?: ChatApprovalDetails;

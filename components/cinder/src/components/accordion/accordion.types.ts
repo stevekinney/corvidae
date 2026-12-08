@@ -4,6 +4,7 @@ import type { SectionLevel } from '../section/section.types.ts';
 
 /** Shape of the context object provided to AccordionItem children. */
 export type AccordionContext = {
+  /** Default heading level inherited by items without an explicit level. */
   readonly headingLevel: SectionLevel;
   readonly expandedIds: string[];
   toggle: (id: string) => void;
