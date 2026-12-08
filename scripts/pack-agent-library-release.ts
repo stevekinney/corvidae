@@ -569,6 +569,13 @@ if (library === 'velveteen') {
     if (library === 'armorer') {
       await copyFile(join(workspace, 'CHANGELOG.md'), join(stage, 'CHANGELOG.md'));
     }
+    if (library === 'backchannel') {
+      const fixtures = 'src/__fixtures__';
+      await mkdir(join(stage, fixtures), { recursive: true });
+      for (const name of ['semantic-events-v1.json', 'semantic-event-outcomes-v1.json']) {
+        await copyFile(join(workspace, fixtures, name), join(stage, fixtures, name));
+      }
+    }
     const readme = await Bun.file(join(workspace, 'README.md')).text();
     await Bun.write(
       join(stage, 'README.md'),

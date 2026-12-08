@@ -663,7 +663,68 @@ try {
     await $`node ${verificationFile}`.cwd(consumer);
     await $`bun ${verificationFile}`.cwd(consumer);
     await assertSingleStorage(consumer, ['credentials']);
-    for (const browserSpecifier of [packageName, packageName + '/client']) {
+
+    const semanticSpecifier = packageName + '/semantic-events';
+    const semanticLeaf = join(consumer, 'node_modules', packageName, 'dist/semantic-events.js');
+    const semanticImports = new Bun.Transpiler({ loader: 'js' }).scanImports(
+      await Bun.file(semanticLeaf).text(),
+    );
+    if (semanticImports.some(({ path }) => path !== 'zod')) {
+      throw new Error('The installed semantic event schema must depend only on Zod');
+    }
+    const semanticVerificationFile = join(consumer, 'verify-semantic-events.mjs');
+    await Bun.write(
+      semanticVerificationFile,
+      `
+      import { deepStrictEqual, notStrictEqual, ok, strictEqual } from 'node:assert';
+      import { readFile } from 'node:fs/promises';
+      import {
+        compareSemanticEventOrder,
+        SemanticEventIdentitySchema,
+        SemanticEventSchema,
+        semanticEventKey,
+        semanticObservationKey,
+      } from ${JSON.stringify(semanticSpecifier)};
+
+      const packageDirectory = new URL('./node_modules/' + ${JSON.stringify(packageName)} + '/', import.meta.url);
+      const readme = await readFile(new URL('README.md', packageDirectory), 'utf8');
+      async function readFixture(name) {
+        const path = 'src/__fixtures__/' + name + '-v1.json';
+        ok(readme.includes('](' + path + ')'), 'Missing installed README fixture link to ' + path);
+        return JSON.parse(await readFile(new URL(path, packageDirectory), 'utf8'));
+      }
+      const events = await readFixture('semantic-events');
+      const outcomes = await readFixture('semantic-event-outcomes');
+      const first = events[0];
+      const second = events[1];
+      for (const event of events) {
+        const retransmission = SemanticEventSchema.parse(JSON.parse(JSON.stringify(event)));
+        deepStrictEqual(retransmission, event);
+        deepStrictEqual(SemanticEventIdentitySchema.parse(retransmission.identity), event.identity);
+        strictEqual(semanticEventKey('producer', retransmission), semanticEventKey('producer', event));
+      }
+      strictEqual(first.phase, 'provisional');
+      strictEqual(second.phase, 'committed');
+      strictEqual(semanticObservationKey('producer', first), semanticObservationKey('producer', second));
+      notStrictEqual(semanticEventKey('producer', first), semanticEventKey('producer', second));
+      ok(compareSemanticEventOrder(first, second) < 0);
+      strictEqual(SemanticEventSchema.safeParse({ ...first, version: 2 }).success, false);
+      strictEqual(SemanticEventSchema.safeParse({
+        ...first,
+        observation: { ...first.observation, content: 'excluded content' },
+      }).success, false);
+      for (const [kind, observations] of [['tool', outcomes.tools], ['approval', outcomes.approvals]]) {
+        for (const observation of observations) {
+          deepStrictEqual(SemanticEventSchema.parse({ ...first, kind, observation }).observation, observation);
+        }
+      }
+      console.log('Installed semantic event and identity schemas verified against both packaged fixtures.');
+    `,
+    );
+    await $`node ${semanticVerificationFile}`.cwd(consumer);
+    await $`bun ${semanticVerificationFile}`.cwd(consumer);
+
+    for (const browserSpecifier of [packageName, packageName + '/client', semanticSpecifier]) {
       const browserEntry = join(consumer, 'browser.js');
       await Bun.write(browserEntry, `export * from ${JSON.stringify(browserSpecifier)};`);
       const browser = await Bun.build({ entrypoints: [browserEntry], target: 'browser' });
