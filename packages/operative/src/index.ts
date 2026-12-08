@@ -238,6 +238,8 @@ export type {
   StepMediaAdmissionRequest,
 } from './generated-media';
 export * from './generation-profile';
+export * from './mediated-budget';
+export * from './mediated-operation';
 export {
   concatenateTextParts,
   deriveParts,
@@ -248,6 +250,14 @@ export {
 export { runScopedExecutionContextOf } from './run-scoped-execution-context';
 export * from './runnable-agent';
 export * from './selection-gate';
+export {
+  createSemanticEventExporter,
+  observeSemanticExecution,
+  type SemanticEventExporter,
+  type SemanticEventExporterOptions,
+  type SemanticEventOptions,
+  type SemanticExecutionObservation,
+} from './semantic-events';
 export { admitToolResultMedia } from './tool-result-media';
 // RuntimeServices is part of this package's public execution contract.
 // Its implementation and types have one source owner: @lostgradient/lifecycle,
