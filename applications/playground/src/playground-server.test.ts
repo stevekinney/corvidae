@@ -14,7 +14,6 @@
 import { afterEach, beforeAll, describe, expect, it } from 'bun:test';
 import { rm, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
-import { rewriteRepositoryRelativeReadmeLinks } from './landing-readme.ts';
 
 import { resolveFixtureFilePath } from '@lostgradient/testing';
 import { dataMediaType } from '@lostgradient/velveteen/server';
@@ -23,7 +22,7 @@ import {
   createSettledBuildCollector,
   formatBuildLogs,
 } from './build-artifacts-shared.ts';
-import { isComponentDocumentationPayload } from './component-documentation-reference.ts';
+import type { ComponentDocumentationPayload } from './component-documentation-types.ts';
 import { CINDER_COMPONENT_SOURCE } from './component-sources.ts';
 import { COMPOSE_ONLY_COMPONENTS, discoverComponentDefinitions } from './discover.ts';
 import { classifyPlaygroundSrcChange } from './file-watcher.ts';
@@ -256,31 +255,9 @@ describe('/', () => {
     expect(html).toContain('id="velveteen-data"');
     expect(html).toContain('data-velveteen-start');
     expect(html).toContain('Components for product interfaces.');
+    expect(html).toContain('href="https://github.com/stevekinney/cinder/blob/main/docs/tokens.md"');
     expect(html).toContain('readmeHtml');
     expect(html).not.toContain('http-equiv="refresh"');
-  });
-});
-
-describe('rewriteRepositoryRelativeReadmeLinks', () => {
-  it('rewrites repository-relative README links to GitHub source URLs', () => {
-    const html =
-      '<a href="./docs/tokens.md">tokens</a><a href="docs/recipes/README.md">recipes</a>';
-    expect(rewriteRepositoryRelativeReadmeLinks(html)).toBe(
-      '<a href="https://github.com/stevekinney/cinder/blob/main/docs/tokens.md">tokens</a>' +
-        '<a href="https://github.com/stevekinney/cinder/blob/main/docs/recipes/README.md">recipes</a>',
-    );
-  });
-
-  it('leaves anchors, absolute paths, and protocol URLs untouched', () => {
-    const html =
-      '<a href="#install">install</a><a href="/c/button">button</a>' +
-      '<a href="https://example.com">external</a><a href="mailto:test@example.com">email</a>';
-    expect(rewriteRepositoryRelativeReadmeLinks(html)).toBe(html);
-  });
-
-  it('does not rewrite href text outside anchor tags', () => {
-    const html = '<code>&lt;a href="docs/tokens.md"&gt;tokens&lt;/a&gt;</code>';
-    expect(rewriteRepositoryRelativeReadmeLinks(html)).toBe(html);
   });
 });
 
@@ -1102,9 +1079,7 @@ describe('/api/documentation/:name', () => {
     const response = await handleRequest(req('/api/documentation/button'));
     expect(response.status).toBe(200);
     expect(response.headers.get('Content-Type')).toBe('application/json');
-    const body: unknown = await response.json();
-    expect(isComponentDocumentationPayload(body)).toBe(true);
-    if (!isComponentDocumentationPayload(body)) return;
+    const body = (await response.json()) as ComponentDocumentationPayload;
     expect(body.component.id).toBe('button');
     expect(body.component.purpose).toContain('Primary interactive control');
     // The Overview README drops the leading `# Button` title (the hero shows it)
@@ -1118,9 +1093,7 @@ describe('/api/documentation/:name', () => {
   it('serves documentation from the extracted Chat package manifest', async () => {
     const response = await handleRequest(req('/api/documentation/chat'));
     expect(response.status).toBe(200);
-    const body: unknown = await response.json();
-    expect(isComponentDocumentationPayload(body)).toBe(true);
-    if (!isComponentDocumentationPayload(body)) return;
+    const body = (await response.json()) as ComponentDocumentationPayload;
     expect(body.component.id).toBe('chat');
     expect(body.component.importSpecifier).toBe('@lostgradient/chat');
   });

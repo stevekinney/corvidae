@@ -37,7 +37,7 @@ export const FAVICON_HREF =
  *
  * Exported so the same escaping policy can be verified by unit tests.
  */
-export function jsonForScriptTag(value: unknown): string {
+function jsonForScriptTag(value: unknown): string {
   return JSON.stringify(value)
     .replaceAll('<', '\\u003c')
     .replaceAll('>', '\\u003e')

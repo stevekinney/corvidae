@@ -6,7 +6,7 @@ import { PLAYGROUND_ROOT } from './playground-paths.ts';
 import { wrapReadmeTables } from './readme-tables.ts';
 import { repositorySourceHref, rewriteRelativeRenderedMarkdownLinks } from './repository-links.ts';
 
-export function rewriteRepositoryRelativeReadmeLinks(html: string): string {
+function rewriteRepositoryRelativeReadmeLinks(html: string): string {
   return rewriteRelativeRenderedMarkdownLinks(html, (href) => repositorySourceHref('', href));
 }
 

@@ -1,43 +1,4 @@
-/**
- * Pure routing helpers for the playground shell SPA.
- *
- * Extracted from the Svelte components so they're testable without a DOM.
- * Every helper is side-effect-free; the SPA is responsible for choosing what
- * to do with the return values (e.g. seeding state, building hrefs).
- */
-
-/**
- * Regex that matches the component-name invariant enforced server-side by
- * `isSafeSegment` in `server.ts`. Kebab-case, ASCII only, starts with
- * alphanumeric. Kept in sync with `/^[a-z0-9][a-z0-9-]*$/` at server.ts:523.
- */
-const COMPONENT_NAME_PATTERN = /^[a-z0-9][a-z0-9-]*$/;
-
-/**
- * Extract a component name from a `/page/:name` pathname. Returns `null` for
- * any input that doesn't match the route shape or whose segment fails the
- * kebab-case invariant. The caller decides what to do with `null` — typically
- * leave the current component unchanged.
- *
- * Trailing path segments are rejected (`/page/avatar/extra` returns null) so
- * the helper has the same shape as the server's `/page/:name` route.
- *
- * The legacy `/c/:name` spelling is also accepted, because links to it exist in
- * the wild (and the server 301s them here). Accepting both keeps in-page
- * click interception working if a stale anchor survives anywhere.
- */
-export function parseComponentFromPath(pathname: string): string | null {
-  const match = /^\/(?:page|c)\/([^/]+)$/.exec(pathname);
-  if (!match) return null;
-  let decoded: string;
-  try {
-    decoded = decodeURIComponent(match[1]!);
-  } catch {
-    return null;
-  }
-  if (!COMPONENT_NAME_PATTERN.test(decoded)) return null;
-  return decoded;
-}
+/** Build and read Playground URLs for component links and view settings. */
 
 /**
  * Build the canonical documentation URL for a component — used for sidebar

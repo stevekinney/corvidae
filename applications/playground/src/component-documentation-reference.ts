@@ -104,9 +104,7 @@ function isRawArtifacts(value: unknown): value is ComponentDocumentationPayload[
   );
 }
 
-export function isComponentDocumentationPayload(
-  value: unknown,
-): value is ComponentDocumentationPayload {
+function isComponentDocumentationPayload(value: unknown): value is ComponentDocumentationPayload {
   if (!isObject(value)) return false;
   return (
     isDocumentationComponentSummary(readProperty(value, 'component')) &&

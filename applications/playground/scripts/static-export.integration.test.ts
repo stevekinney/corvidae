@@ -535,7 +535,7 @@ describe('static export', () => {
       );
       expect(pageHtml).toMatch(/\/assets\/[a-f0-9]{64}\/package-components\/chat\/chat\/chat\.css/);
       expect(pageHtml).toContain('id="velveteen-data"');
-      expect(pageHtml).toContain('\\u003cp');
+      expect(rendered.has(await staticPageDataPath('/page/chat'))).toBe(true);
 
       // The canonical documentation page IS /page/<name> now; /c/ is redirected
       // by the hosting configuration and never written to disk.

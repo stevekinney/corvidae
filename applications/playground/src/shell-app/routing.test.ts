@@ -12,7 +12,6 @@ import { describe, expect, it } from 'bun:test';
 
 import {
   buildComponentHref,
-  parseComponentFromPath,
   readFocusModeFromSearch,
   readPreviewWidthFromSearch,
   readViewFromSearch,
@@ -22,60 +21,6 @@ import {
   searchForView,
   TOOLBAR_PARAMS,
 } from './routing.ts';
-
-describe('parseComponentFromPath', () => {
-  it('returns the component name for a valid /c/:name path', () => {
-    expect(parseComponentFromPath('/c/avatar')).toBe('avatar');
-  });
-
-  it('accepts kebab-case names with hyphens', () => {
-    expect(parseComponentFromPath('/c/markdown-editor')).toBe('markdown-editor');
-  });
-
-  it('accepts names with digits', () => {
-    expect(parseComponentFromPath('/c/h1-heading')).toBe('h1-heading');
-  });
-
-  it('parses the canonical /page/ route', () => {
-    expect(parseComponentFromPath('/page/avatar')).toBe('avatar');
-    expect(parseComponentFromPath('/page/markdown-editor')).toBe('markdown-editor');
-  });
-
-  it('returns null for paths that are not a component route', () => {
-    expect(parseComponentFromPath('/styles.css')).toBeNull();
-    expect(parseComponentFromPath('/')).toBeNull();
-    expect(parseComponentFromPath('/page/avatar/extra')).toBeNull();
-  });
-
-  it('returns null for an empty segment', () => {
-    expect(parseComponentFromPath('/c/')).toBeNull();
-  });
-
-  it('returns null for an encoded path with whitespace', () => {
-    expect(parseComponentFromPath('/c/foo%20bar')).toBeNull();
-  });
-
-  it('returns null for path-traversal attempts', () => {
-    expect(parseComponentFromPath('/c/..')).toBeNull();
-    expect(parseComponentFromPath('/c/../etc/passwd')).toBeNull();
-  });
-
-  it('returns null for uppercase names (kebab invariant)', () => {
-    expect(parseComponentFromPath('/c/Avatar')).toBeNull();
-  });
-
-  it('returns null for names starting with a hyphen', () => {
-    expect(parseComponentFromPath('/c/-bad')).toBeNull();
-  });
-
-  it('ignores trailing path segments after the component', () => {
-    expect(parseComponentFromPath('/c/avatar/extra')).toBeNull();
-  });
-
-  it('handles a malformed percent-encoding by returning null', () => {
-    expect(parseComponentFromPath('/c/%E0%A4%A')).toBeNull();
-  });
-});
 
 describe('buildComponentHref', () => {
   // There is exactly ONE documentation page per component, at /page/<name>.
