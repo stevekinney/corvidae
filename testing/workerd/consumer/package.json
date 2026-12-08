@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "dependencies": {
-    "@lostgradient/backchannel": "0.1.3",
+    "@lostgradient/backchannel": "0.2.0",
     "@lostgradient/backchannel-mcp": "0.4.1",
     "@lostgradient/credentials": "0.3.0",
     "@lostgradient/mcp": "0.8.0",

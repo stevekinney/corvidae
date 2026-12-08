@@ -553,6 +553,10 @@
         "./internals": {
           "types": "./dist/internals.d.ts",
           "default": "./dist/internals.js"
+        },
+        "./semantic-events": {
+          "types": "./dist/semantic-events.d.ts",
+          "default": "./dist/semantic-events.js"
         }
       }
     },
