@@ -2,6 +2,8 @@
   import { afterNavigate } from '@lostgradient/velveteen/navigation';
   import type { Snippet } from 'svelte';
 
+  import { EARLY_COMPONENT_SEARCH } from '../../shell-app/early-component-search.ts';
+
   let { children }: { children: Snippet } = $props();
 
   afterNavigate(({ from, to, type }) => {
@@ -12,5 +14,9 @@
     heading.focus({ preventScroll: true });
   });
 </script>
+
+<svelte:head>
+  {@html EARLY_COMPONENT_SEARCH}
+</svelte:head>
 
 {@render children()}
