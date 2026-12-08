@@ -1,0 +1,16 @@
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "ApprovalCard example idempotency identifier"
+targetRules = ["generic-api-key"]
+condition = "AND"
+paths = ['''(^|/)package/(lib|src)/components/approval-card/README\.md$''']
+regexes = ["^approval-01JZ8T$"]
+
+[[allowlists]]
+description = "Generated Cinder export identifier following foundationTokens"
+targetRules = ["generic-api-key"]
+condition = "AND"
+paths = ['''(^|/)package/dist/index\.js$''']
+regexes = ["^fromMilliseconds2$"]
