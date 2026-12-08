@@ -7,7 +7,7 @@ For a reproducibility check, build the same source commit and exact release vers
 To test the two tarballs together in standalone consumers, run this from the repository root with the downloaded artifacts.
 
 ```sh
-bun scripts/verify-consumable-release-set.ts ./lostgradient-cinder-0.32.3.tgz ./armorer-3.0.0.tgz
+bun scripts/verify-consumable-release-set.ts ./lostgradient-cinder-0.33.0.tgz ./armorer-3.0.0.tgz
 ```
 
 ## Restore a working release

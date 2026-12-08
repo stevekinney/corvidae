@@ -1,6 +1,110 @@
 {
   "documentation": "The published `exports` map of each public package, which corvidae's own checks resolve subpaths against: the documentation code-block check (`scripts/check-documentation-code-blocks.ts`) and Markdown's import-graph test. Corvidae workspace manifests export only `.`, so this file stands in for the published map. It is a snapshot taken when the mirror tooling moved to stevekinney/corvidae-mirror (where `src/package-surface.json` is the authoritative copy); update it by hand when a release changes a package's exports.",
   "packages": {
+    "armorer": {
+      "exports": {
+        "./mcp": {
+          "types": "./dist/integrations/mcp/index.d.ts",
+          "default": "./dist/integrations/mcp/index.js"
+        },
+        "./core": {
+          "types": "./dist/core/index.d.ts",
+          "default": "./dist/core/index.js"
+        },
+        "./lazy": {
+          "types": "./dist/create-tool.d.ts",
+          "default": "./dist/create-tool.js"
+        },
+        "./test": {
+          "types": "./dist/test/index.d.ts",
+          "default": "./dist/test/index.js"
+        },
+        "./query": {
+          "types": "./dist/query/index.d.ts",
+          "default": "./dist/query/index.js"
+        },
+        "./tools": {
+          "types": "./dist/tools/index.d.ts",
+          "default": "./dist/tools/index.js"
+        },
+        "./inspect": {
+          "types": "./dist/inspect/index.d.ts",
+          "default": "./dist/inspect/index.js"
+        },
+        "./openapi": {
+          "types": "./dist/integrations/openapi/index.d.ts",
+          "default": "./dist/integrations/openapi/index.js"
+        },
+        "./registry": {
+          "types": "./dist/core/registry/index.d.ts",
+          "default": "./dist/core/registry/index.js"
+        },
+        "./utilities": {
+          "types": "./dist/utilities/index.d.ts",
+          "default": "./dist/utilities/index.js"
+        },
+        "./middleware": {
+          "types": "./dist/middleware/index.d.ts",
+          "default": "./dist/middleware/index.js"
+        },
+        "./truncation": {
+          "types": "./dist/truncation/index.d.ts",
+          "default": "./dist/truncation/index.js"
+        },
+        "./idempotency": {
+          "types": "./dist/idempotency/index.d.ts",
+          "default": "./dist/idempotency/index.js"
+        },
+        "./adapters/gemini": {
+          "types": "./dist/adapters/gemini/index.d.ts",
+          "default": "./dist/adapters/gemini/index.js"
+        },
+        "./adapters/openai": {
+          "types": "./dist/adapters/openai/index.d.ts",
+          "default": "./dist/adapters/openai/index.js"
+        },
+        "./instrumentation": {
+          "types": "./dist/instrumentation/index.d.ts",
+          "default": "./dist/instrumentation/index.js"
+        },
+        "./adapters/anthropic": {
+          "types": "./dist/adapters/anthropic/index.d.ts",
+          "default": "./dist/adapters/anthropic/index.js"
+        },
+        "./adapters/open-ai/agents": {
+          "types": "./dist/adapters/open-ai/agents/index.d.ts",
+          "default": "./dist/adapters/open-ai/agents/index.js"
+        },
+        ".": {
+          "types": "./dist/index.d.ts",
+          "default": "./dist/index.js"
+        },
+        "./testing": {
+          "types": "./dist/testing/index.d.ts",
+          "default": "./dist/testing/index.js"
+        },
+        "./protocol": {
+          "types": "./dist/protocol/index.d.ts",
+          "default": "./dist/protocol/index.js"
+        },
+        "./mcp/http": {
+          "types": "./dist/integrations/mcp/http.d.ts",
+          "default": "./dist/integrations/mcp/http.js"
+        },
+        "./open-ai/agents": {
+          "types": "./dist/adapters/open-ai/agents/index.d.ts",
+          "default": "./dist/adapters/open-ai/agents/index.js"
+        },
+        "./coding": {
+          "types": "./dist/coding/index.d.ts",
+          "default": "./dist/coding/index.js"
+        },
+        "./tool-sources": {
+          "types": "./dist/integrations/tool-sources/index.d.ts",
+          "default": "./dist/integrations/tool-sources/index.js"
+        }
+      }
+    },
     "@lostgradient/weft": {
       "exports": {
         ".": {
