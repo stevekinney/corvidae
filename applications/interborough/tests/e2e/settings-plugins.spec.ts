@@ -1336,8 +1336,11 @@ test.describe('COR-2886 phone Plugins', () => {
     const confirmation = page.getByRole('dialog', { name: 'Restart Interborough now?' });
     await expect(confirmation).toBeVisible();
     await confirmation.getByRole('button', { name: 'Cancel' }).tap();
-    await expect(confirmation).toBeHidden();
-    await summary.press('Enter');
+    // Cinder restores focus in the native close event before it unmounts the panel.
+    await expect(page.getByText('Restart Interborough now?', { exact: true })).toHaveCount(0);
+    await summary.focus();
+    await expect(summary).toBeFocused();
+    await page.keyboard.press('Enter');
     await expect(notice).not.toHaveAttribute('open');
     await expect(page).toHaveURL((url) => !url.searchParams.has('plugin'));
 
