@@ -49,7 +49,7 @@ jobs:
           CANDIDATE: ${{ inputs.chef_candidate }}
         run: |
           test "$(git rev-parse HEAD)" = "$CANDIDATE"
-          base=272f08528e1ebfb022714a461bc5c005cbde9026
+          base=8cccc6ab90b238551eb8b5c902faca9c5f77c7a1
           git merge-base --is-ancestor "$base" HEAD
           test "$(git rev-list --count "$base"..HEAD)" = 3
           git update-ref refs/remotes/origin/main "$base"
