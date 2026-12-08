@@ -14,11 +14,22 @@ Declare `"@lostgradient/backchannel": "workspace:*"` in the consuming workspace'
 - `@lostgradient/backchannel/client` is the browser-safe client: `createCatalogClient`, the `CatalogTransport` seam and `CatalogClientError`, the JSON-RPC HTTP transport (`httpJsonRpcTransport`), the subscription client (`createSubscriptionClient`) with its Server-Sent Events transport (`sseSubscriptionTransport`), and the chunk parser. Every call takes an optional `{ signal, fetch }` second argument. A subscription method returns an `AsyncIterable` of `{ type: 'event', id, data }` and one `{ type: 'replay-complete' }`, and takes `lastEventId` to resume.
 - `@lostgradient/backchannel/generator` generates a typed client for any operation catalog: `createOperationClientSources(snapshot, options)` returns the files as a map from file name to source, and the caller passes its own formatter. It may import `node:` modules; the other entries may not.
 - `@lostgradient/backchannel/internals` is the plumbing a host needs: the dispatch pipeline, the transport sessions and the route model. It is unstable. A name there may change or move without notice.
+- `@lostgradient/backchannel/semantic-events` defines the versioned semantic observation format and producer-scoped event keys. It can be imported independently of the operator catalog, Bureau, or Operative.
 - `@lostgradient/backchannel/testing` is test support shared with the packages that build on the layer.
 
 ## How It Works
 
 `defineOperation` builds an operation from a Zod input and output schema. `createOperationHandler` takes a list of operations and the `host` they read, and returns a fetch handler with `upgrade` and `websocket` properties for a host that can accept a WebSocket. The handler owns authentication, access policy, fault mapping, cursor replay, CORS and the discovery documents. The host supplies what the layer does not know: a `FaultPolicy` for its own error classes and its strict-fault setting, the title and version of its documents, and an encoder if it serves MessagePack.
+
+## Semantic events
+
+`SemanticEventSchema` validates version 1 model, tool, approval, and artifact observations. The [version 1 fixtures](src/__fixtures__/semantic-events-v1.json) are JSON examples for independent producers and consumers. An observer can use an exact Temporal execution from the native SDK or an application-owned agent Run. A Temporal execution always carries connection, namespace, Workflow ID and Run ID. Session context and attempt references remain optional. An attempt that names an execution must refer to the same exact execution as its event.
+
+The producer chooses an event ID and preserves the complete event across delivery retries. The recipient gets producer scope from authentication and uses `semanticEventKey` within that scope to detect duplicates. Reusing an event ID with different contents is a conflict. Use `compareSemanticEventOrder` within each producer scope and stream to order events by increasing sequence, with gaps allowed. Distinct events sharing a sequence in one stream are a conflict. Timestamps record when events were observed. Sequences from different streams are independent.
+
+A provisional event describes an observation that may change. A committed event carries the final observation for downstream accounting. Use `semanticObservationKey` to associate the two phases within the same producer scope, stream, and observation kind. Give each distinct event a different event ID. Consumers should count the committed observation once and keep provisional values out of committed totals. Phase is independent of outcome. For example, a committed `started` observation records a start that happened, and a later result can carry its own observation ID.
+
+Version 1 carries an explicit metadata allowlist. Its validators reject extra fields, including raw prompts, tool inputs and outputs, approval text, artifact bytes, and credentials. Producers must supply opaque identifiers and scrub configured labels before validation. The contract includes no mechanism to submit raw application content. A shape change that would fail the version 1 parser needs a new version. Use explicit version negotiation before a producer sends a newer version.
 
 ## Example
 
