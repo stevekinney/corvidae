@@ -392,6 +392,12 @@ try {
   await Bun.write(join(consumer, 'package.json'), '{"private":true,"type":"module"}');
   await $`npm install --ignore-scripts --no-audit --no-fund ${tarballs}`.cwd(consumer);
   const packageName = libraryManifests[library].name;
+  if (
+    library === 'armorer' &&
+    !(await Bun.file(join(consumer, 'node_modules', packageName, 'CHANGELOG.md')).exists())
+  ) {
+    throw new Error('The installed Armorer package is missing its changelog');
+  }
   const specifiers = Object.keys(releaseEntries[library]).map(
     (entry) => packageName + entry.slice(1),
   );

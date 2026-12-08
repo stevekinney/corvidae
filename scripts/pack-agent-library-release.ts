@@ -566,6 +566,9 @@ if (library === 'velveteen') {
       ),
     );
     await copyFile(join(repository, 'LICENSE'), join(stage, 'LICENSE'));
+    if (library === 'armorer') {
+      await copyFile(join(workspace, 'CHANGELOG.md'), join(stage, 'CHANGELOG.md'));
+    }
     const readme = await Bun.file(join(workspace, 'README.md')).text();
     await Bun.write(
       join(stage, 'README.md'),
