@@ -1204,6 +1204,13 @@
     "subject": "a.cinder-button[size=extra-small] and button"
   },
   {
+    "route": "/runs/:run",
+    "width": 1280,
+    "pointer": "fine",
+    "rule": "control-height-mismatch",
+    "subject": "button.cinder-button[size=extra-small] and button.cinder-collapsible__trigger"
+  },
+  {
     "route": "/schedules",
     "width": 1280,
     "pointer": "fine",
