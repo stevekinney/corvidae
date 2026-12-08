@@ -107,6 +107,38 @@ activeRun.addEventListener('run.completed', (event) => {
 const result = await activeRun.result;
 ```
 
+### Local semantic observations
+
+Pass `semanticEvents` in an agent's run context or in the third argument to `createActiveRun` to observe model, tool, and managed-artifact activity. The host supplies the exporter and the authority that issues the run reference.
+
+```typescript
+import { createSemanticEventExporter, type RunnableAgent } from '@lostgradient/operative';
+
+declare const agent: RunnableAgent;
+
+const exporter = createSemanticEventExporter({
+  capacity: 32,
+  write(observation) {
+    if (observation.kind === 'event') console.log(observation.event.kind);
+  },
+});
+
+try {
+  await agent
+    .run('Summarize the docs.', {
+      semanticEvents: { scope: 'local-workspace', exporter },
+    })
+    .result();
+  await exporter.flush();
+} finally {
+  exporter.close();
+}
+```
+
+The Backchannel event contains scoped identities and metadata selected by Operative. Prompts, responses, tool arguments and results, and asset contents stay on their existing runtime surfaces. Model and tool labels are masked by default. Set `includeLabels` to expose known labels. Set `includeCost` to receive priced totals or provider-reported spend separately as local cost observations.
+
+Each live observation stream marks its events provisional. The durable engine owns checkpoint commitment. The exporter delivers one observation at a time and drops incoming observations when its capacity is full, including the active write in that capacity. A run can finish while a write is pending. A host that owns exporter shutdown can await `flush()`, or use `close()` to discard the queue and signal the active write.
+
 ## Public API
 
 ### Provider capability and effective context
