@@ -21,6 +21,15 @@
   ],
   "headers": [
     {
+      "source": "/_page-data/(.*)",
+      "headers": [
+        {
+          "key": "Content-Type",
+          "value": "application/x-velveteen-data; charset=utf-8"
+        }
+      ]
+    },
+    {
       "source": "/assets/(.*)",
       "headers": [
         {

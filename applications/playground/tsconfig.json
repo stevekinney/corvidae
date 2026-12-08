@@ -3,6 +3,7 @@
   "compilerOptions": {
     "customConditions": ["svelte"]
   },
+  "references": [{ "path": "../../packages/velveteen/tsconfig.source.json" }],
   "include": [
     "src/**/*",
     "scripts/**/*",

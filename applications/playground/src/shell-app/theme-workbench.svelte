@@ -11,7 +11,7 @@
    * the `editor` and `checks` snippets.
    */
   import { Tabs } from '@lostgradient/cinder';
-  import { onMount, tick, type Snippet } from 'svelte';
+  import { onMount, tick, untrack, type Snippet } from 'svelte';
 
   import type { ThemeBuilderController } from './theme-builder-controller.svelte.ts';
   import ThemeChecksPanel from './theme-checks-panel.svelte';
@@ -58,14 +58,19 @@
 
   onMount(() => {
     announcement = 'Theme builder';
-    if (controller !== undefined && !controller.ready) void controller.start();
     const stop = observeLayout(window, (next) => {
       layout = next;
     });
     return () => {
       stop();
-      controller?.stop();
     };
+  });
+
+  $effect(() => {
+    const active = controller;
+    if (active === undefined) return;
+    if (!untrack(() => active.ready)) void active.start();
+    return () => active.stop();
   });
 
   function remember(pane: WorkbenchPane): void {

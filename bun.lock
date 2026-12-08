@@ -130,6 +130,7 @@
         "@lostgradient/environmentalist": "catalog:",
         "@lostgradient/markdown": "workspace:*",
         "@lostgradient/testing": "workspace:*",
+        "@lostgradient/velveteen": "workspace:*",
         "@lucide/svelte": "catalog:",
         "@shikijs/themes": "catalog:",
         "culori": "catalog:",

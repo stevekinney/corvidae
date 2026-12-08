@@ -227,12 +227,15 @@ const BEHAVIOR_EXAMPLE_PLAYGROUND_COMPONENTS = new Set([
   // is a `showModal()` dialog like the four above, so if that snippet ever
   // becomes synthesizable the blanket-the-page failure would come back silently.
   'command-palette',
+  'disclosure-trigger',
+  'duration-field',
   // A bare mount draws nothing: no trigger, no position, no children, or no
   // headings to list. Their examples supply those.
   'inline-confirm',
   'modal-region',
   'selection-popover',
   'table-of-contents',
+  'tool-call-panel',
 ]);
 
 /** Containers whose valid preview needs component-specific child composition. */
@@ -241,6 +244,8 @@ const STRUCTURED_CHILDREN_EXAMPLE_PLAYGROUND_COMPONENTS = new Set([
   'checkbox-group',
   'form-field',
   'form-section',
+  'grouped-list',
+  'inspector',
   'scroll-area',
   'segmented-control',
   'side-navigation',
@@ -299,6 +304,9 @@ function stringDefault(value: unknown): string {
  * diff because `patch` was the literal string "patch".
  */
 const COMPONENT_TEXT_SEEDS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
+  'audio-player': { src: '/media/briefing.mp3' },
+  'video-player': { src: '/media/intro.mp4', poster: '/media/intro.jpg' },
+  'video-thumbnail': { src: '/media/intro.mp4' },
   'bar-chart': {
     // The category key must name a property that actually exists on each datum.
     categoryKey: 'month',
@@ -381,8 +389,6 @@ const COMPONENT_VALUE_SEEDS: Readonly<Record<string, Readonly<Record<string, unk
 };
 
 function requiredTextSeed(prop: PropManifest, manifest: ComponentManifest): string {
-  const scoped = COMPONENT_TEXT_SEEDS[manifest.kebabName]?.[prop.name];
-  if (scoped !== undefined) return scoped;
   switch (prop.name) {
     case 'id':
       return `${manifest.kebabName}-example`;
@@ -403,7 +409,10 @@ function requiredTextSeed(prop: PropManifest, manifest: ComponentManifest): stri
 function textDefault(prop: PropManifest, manifest: ComponentManifest): string {
   const value = stringDefault(prop.defaultValue);
   if (value !== '') return value;
-  return prop.optional ? '' : requiredTextSeed(prop, manifest);
+  return (
+    COMPONENT_TEXT_SEEDS[manifest.kebabName]?.[prop.name] ??
+    (prop.optional ? '' : requiredTextSeed(prop, manifest))
+  );
 }
 
 /** Coerce a manifest `defaultValue` into a number control's initial value. */

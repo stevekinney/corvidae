@@ -42,6 +42,16 @@ export async function buildProduction(options: {
   mode?: "development" | "production";
   /** Trusted application build plugins, applied only to browser inputs. */
   browserPlugins?: readonly Bun.BunPlugin[];
+  /** Trusted application plugins for server inputs. */
+  serverPlugins?: readonly Bun.BunPlugin[];
+  /** Barrel packages Bun resolves through the imported exports. */
+  optimizeImports?: string[];
+  /** Shared CSS mode for browser and server Svelte compilation. */
+  componentCss?: "external" | "injected";
+  /** Name authored Svelte files consistently across project checkouts. */
+  componentFilename?: (filename: string) => string;
+  /** Emit Bun’s browser dependency preloads. Defaults to Bun’s setting. */
+  browserModulePreload?: boolean;
   /** Extra Bun export conditions for application browser inputs. */
   browserConditions?: readonly string[];
   /** Extra Bun export conditions for the server graph that renders those routes. */
@@ -104,6 +114,11 @@ export async function buildProduction(options: {
       basePath,
       transportModule,
       browserPlugins: options.browserPlugins,
+      serverPlugins: options.serverPlugins,
+      optimizeImports: options.optimizeImports,
+      componentCss: options.componentCss,
+      componentFilename: options.componentFilename,
+      browserModulePreload: options.browserModulePreload,
       browserConditions,
       serverConditions: [...(options.serverConditions ?? [])],
       hotUpdates: options.hotUpdates,

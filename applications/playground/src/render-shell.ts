@@ -1,22 +1,6 @@
-/**
- * Renders the HTML document around the cinder playground shell.
- *
- * Canonical component routes place server-rendered shell and documentation
- * markup inside `#shell-root`; the client bundle hydrates that exact tree.
- * Initial props travel through a `<script type="application/json">` data
- * island so hydration does not repeat any documentation work.
- *
- * The data-island pattern (instead of `window.__GLOBAL__ = JSON.stringify(...)`)
- * eliminates `</script>` injection vectors and is the standard SSR-hydration
- * shape. The JSON body still gets defensive escaping for `<`, `>`, `&`, and
- * the Unicode line separators U+2028/U+2029, which are valid in JSON but
- * terminate a script body in some parsers.
- */
-
-import type { ComponentDocumentationPayload } from './component-documentation-types.ts';
+/** Shared metadata, favicon, and pre-paint theme for playground documents. */
 import { readEnvironmentConfiguration } from './environment-configuration.ts';
 import { humanizeComponentName } from './shell-app/humanize.ts';
-import { stripInlineSourcemaps } from './strip-inline-sourcemaps.ts';
 
 const LINE_SEPARATOR = String.fromCharCode(0x2028);
 const PARAGRAPH_SEPARATOR = String.fromCharCode(0x2029);
@@ -53,7 +37,7 @@ export const FAVICON_HREF =
  *
  * Exported so the same escaping policy can be verified by unit tests.
  */
-export function jsonForScriptTag(value: unknown): string {
+function jsonForScriptTag(value: unknown): string {
   return JSON.stringify(value)
     .replaceAll('<', '\\u003c')
     .replaceAll('>', '\\u003e')
@@ -303,161 +287,4 @@ export function documentationJsonLd(
     '@context': 'https://schema.org',
     '@graph': graph,
   })}</script>`;
-}
-
-/**
- * The `<meta>` tag that advertises the dev server's live-reload stream, with the newline and indent
- * that place it on the line after the viewport tag, or the empty string when there is no stream. It
- * is appended to the viewport line rather than given a line of its own, so a page rendered without a
- * live server stays byte-identical to what it was before this tag existed. The page reads it back
- * with `readAdvertisedLiveReloadUrl`.
- */
-export function liveReloadMetaTag(liveReloadUrl: string | undefined): string {
-  return liveReloadUrl === undefined
-    ? ''
-    : `\n    <meta name="cinder-live-reload" content="${escapeHtml(liveReloadUrl)}" />`;
-}
-
-/**
- * Options for {@link renderShell}.
- */
-export type RenderShellOptions = {
-  /**
-   * Absolute origin (e.g. `https://playground.cinder.dev`) used to build the
-   * canonical and Open Graph URLs. When empty (the default), the URL-bearing
-   * tags that require an absolute address — `og:url`, `og:image`,
-   * `twitter:image`, and `<link rel="canonical">` — are omitted entirely
-   * rather than emitted with a misleading relative path. Defaults to
-   * `PLAYGROUND_BASE_URL` from the environment, falling back to an empty
-   * string. Any trailing slashes are stripped before composing URLs.
-   */
-  baseUrl?: string;
-  /**
-   * Sanitized HTML rendered from the repository README. Embedded only on the
-   * root shell route, where the Svelte shell renders it as landing-page prose.
-   */
-  readmeHtml?: string;
-  /**
-   * Validated documentation embedded for the canonical component route.
-   */
-  documentation?: ComponentDocumentationPayload | null;
-  /**
-   * Server-rendered Shell markup. The client hydrates this exact tree.
-   */
-  shellBody?: string;
-  /** Server-rendered Svelte head output, including scoped component styles. */
-  shellHead?: string;
-  /** Request query used to seed identical server and client toolbar state. */
-  initialSearch?: string;
-  /**
-   * Address of the dev server's live-reload stream, advertised in a `<meta>` tag the
-   * landing page's bootstrap reads. Set only while a server is watching its sources:
-   * a static export has no such stream, so its pages leave this out and add nothing.
-   */
-  liveReloadUrl?: string;
-};
-
-/**
- * Render the playground shell HTML for either the root page (`activeComponent`
- * is `null`) or a specific component page. Emits a complete `<head>` with SEO,
- * Open Graph, and Twitter card metadata in addition to the mount point and the
- * data island.
- *
- * @param activeComponent - The component being shown, or `null` for the root.
- * @param components - The list of components to embed for the sidebar.
- * @param options - Optional rendering options; see {@link RenderShellOptions}.
- * @returns A complete HTML document string.
- */
-export function renderShell(
-  activeComponent: string | null,
-  components: string[],
-  options: RenderShellOptions = {},
-): string {
-  const metadata = documentationPageMetadata(activeComponent);
-  const meta = documentationMetadataTags(metadata, options.baseUrl);
-  const structuredData = documentationJsonLd(metadata, options.baseUrl);
-
-  const liveReloadMeta = liveReloadMetaTag(options.liveReloadUrl);
-
-  const initialData = {
-    component: activeComponent ?? '',
-    components,
-    readmeHtml: options.readmeHtml ?? '',
-    documentation: options.documentation ?? null,
-    initialSearch: options.initialSearch ?? '',
-  };
-
-  return `<!DOCTYPE html>
-<html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />${liveReloadMeta}
-    <title>${escapeHtml(metadata.title)}</title>
-    ${meta}
-    ${structuredData}
-    <link rel="icon" href="${FAVICON_HREF}" />
-    ${stripInlineSourcemaps(options.shellHead ?? '')}
-    <script>${PRE_PAINT_THEME_SCRIPT}</script>
-    <style>
-      /* Register cinder.reset as the FIRST layer (least priority) so the universal
-         box/margin/padding reset below can never beat component styles. This
-         declaration runs before the route-scoped stylesheet so the reset slot
-         is reserved at the bottom of the cascade — that stylesheet registers the rest of the
-         order (cinder.tokens, foundation, components, utilities) and imports the
-         Cinder component styles, all of which come later and therefore win over
-         the reset. */
-      @layer cinder.reset, cinder.tokens, cinder.foundation, cinder.components, cinder.utilities;
-    </style>
-    <!-- This bundles the base stylesheet and only the primitives rendered by
-         the landing and documentation surfaces. It intentionally excludes the
-         unrelated component-family graph behind /styles/all.css. -->
-    <link rel="stylesheet" href="/playground-styles/landing.css" />
-    <style>
-      @layer cinder.reset {
-        *, *::before, *::after {
-          box-sizing: border-box;
-          margin: 0;
-          padding: 0;
-        }
-      }
-
-      /* light-dark() needs an active color-scheme to know which value to
-         return. Without this declaration, light-dark() always returns its
-         first argument, so system-preference dark-mode users see a light
-         flash before the SPA mounts. The pre-paint script overrides this
-         to a concrete light/dark for explicit theme choices. */
-      html {
-        color-scheme: light dark;
-      }
-
-      /* Single source of truth for the fixed top bar's height. Declared on
-         :root (rather than scoped to the top bar's own element) so any
-         sibling that needs it — e.g. a fixed-position panel — can read it
-         directly, with a 0px fallback for
-         contexts (like the canonical documentation page) that render no
-         shell top bar at all. */
-      :root {
-        --cinder-top-bar-height: 52px;
-      }
-
-${DEPICT_THEME_VARIABLES}
-
-      html, body, #shell-root {
-        height: 100%;
-      }
-
-      body {
-        font-family: var(--cinder-font-sans);
-        font-size: var(--cinder-text-base);
-        background: var(--cinder-surface-raised);
-        color: var(--cinder-text-default);
-      }
-    </style>
-  </head>
-  <body>
-    <script type="application/json" id="cinder-initial">${jsonForScriptTag(initialData)}</script>
-    <div id="shell-root">${options.shellBody ?? ''}</div>
-    <script type="module" src="/shell-bundle/shell.js"></script>
-  </body>
-</html>`;
 }

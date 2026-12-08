@@ -1,22 +1,7 @@
-/**
- * Route registration for the theme builder, and the regression routes it must not break.
- *
- * Drives `handleRequest` (the dev server's request handler, which the static export also
- * drives), so a route that answers here answers in both. This file builds bundles, so
- * `scripts/run-tests.ts` runs it in its own process.
- *
- * Every request is answered at module scope, which Bun does not time, and the tests assert on
- * the captured responses (the COR-1427 pattern). A cold `/page/:name` request compiles page and
- * bundle graphs that take seconds under host load; paid inside a test's 5-second budget, that
- * compile timed these tests out whenever other work loaded the host. The featured example is a
- * stand-in for the same reason: its real fresh-process render is asserted in
- * `featured-example-server-renderer.integration.test.ts`, and a route here only has to answer with HTML.
- */
-
+/** Verify both theme documents and their browser entry against the real request handler. */
 import { describe, expect, it } from 'bun:test';
 
 import { assertThemeBuilderPages } from '../scripts/static-export.ts';
-import { setFeaturedExampleRenderer } from './featured-example-server-renderer.ts';
 import { handleRequest } from './playground-server.ts';
 
 const ORIGIN = 'https://playground.local';
@@ -45,11 +30,6 @@ type CapturedResponse = {
   body: string;
 };
 
-setFeaturedExampleRenderer(async (componentName, scenario) => ({
-  body: `<p data-test-featured-example="${componentName}/${scenario}">Featured</p>`,
-  head: '',
-}));
-
 async function capture(path: string): Promise<CapturedResponse> {
   const response = await handleRequest(new Request(`${ORIGIN}${path}`));
   return {
@@ -61,21 +41,13 @@ async function capture(path: string): Promise<CapturedResponse> {
 }
 
 const captured = new Map<string, CapturedResponse>();
-for (const path of [
-  ...REGRESSION_ROUTES,
-  '/theme-builder-bundle/theme-builder.js',
-  '/theme-builder-bundle/theme-preview.js',
-  '/theme-builder-bundle/not-a-bundle.js',
-]) {
+for (const path of [...REGRESSION_ROUTES, '/theme-builder-bundle/theme-runtime-worker.js']) {
   captured.set(path, await capture(path));
 }
-const builderChunk = /\/theme-builder-bundle\/(chunk-[A-Za-z0-9_-]+)\.js/.exec(
-  captured.get('/theme-builder-bundle/theme-builder.js')!.body,
-);
-if (builderChunk !== null) {
-  const chunkPath = `/theme-builder-bundle/${builderChunk[1]}.js`;
-  captured.set(chunkPath, await capture(chunkPath));
-}
+const builder = captured.get('/theme-builder')!.body;
+const registryUrl = /data-velveteen-start>import \{start\} from "([^"]+)"/.exec(builder)?.[1];
+if (registryUrl === undefined) throw new Error('Theme builder did not include a Velveteen entry');
+captured.set(registryUrl, await capture(registryUrl));
 
 function get(path: string): CapturedResponse {
   const response = captured.get(path);
@@ -105,10 +77,10 @@ describe('/theme-builder', () => {
     expect(page).not.toContain('noindex');
   });
 
-  it('loads its own bundle and mount point, and nothing from the documentation shell', () => {
+  it('starts Velveteen into the workbench route', () => {
     const page = html('/theme-builder');
     expect(page).toContain('id="theme-builder-root"');
-    expect(page).toContain('src="/theme-builder-bundle/theme-builder.js"');
+    expect(page).toContain('data-velveteen-start');
     expect(page).not.toContain('/shell-bundle/');
     expect(page).not.toContain('/page-bundle/');
   });
@@ -117,10 +89,10 @@ describe('/theme-builder', () => {
 describe('/theme-builder/preview', () => {
   it('is noindex and declares no canonical URL', () => {
     const page = html('/theme-builder/preview');
-    expect(page).toContain('<meta name="robots" content="noindex, nofollow" />');
+    expect(page).toMatch(/<meta name="robots" content="noindex, nofollow"/);
     expect(page).not.toContain('rel="canonical"');
     expect(page).toContain('id="theme-preview-root"');
-    expect(page).toContain('src="/theme-builder-bundle/theme-preview.js"');
+    expect(page).toContain('data-velveteen-start');
   });
 
   it('is rejected by the static export guard when it is indexable or canonical', () => {
@@ -138,20 +110,13 @@ describe('/theme-builder/preview', () => {
   });
 });
 
-describe('the theme builder bundles', () => {
-  it.each(['theme-builder', 'theme-preview'])('serves %s as JavaScript', (name) => {
-    const response = get(`/theme-builder-bundle/${name}.js`);
-    expect(response.status).toBe(200);
-    expect(response.contentType).toContain('javascript');
-    expect(response.cacheControl).toBe('no-store');
-    expect(response.body.length).toBeGreaterThan(0);
-  });
-
-  it('serves a hashed chunk with an immutable cache policy and 404s an unknown name', () => {
-    expect(builderChunk).not.toBeNull();
-    const chunkResponse = get(`/theme-builder-bundle/${builderChunk![1]}.js`);
-    expect(chunkResponse.status).toBe(200);
-    expect(chunkResponse.cacheControl).toContain('immutable');
-    expect(get('/theme-builder-bundle/not-a-bundle.js').status).toBe(404);
+describe('the theme builder assets', () => {
+  it('serves the Velveteen entry and the evaluation worker as JavaScript', () => {
+    for (const path of [registryUrl, '/theme-builder-bundle/theme-runtime-worker.js']) {
+      const response = get(path);
+      expect(response.status).toBe(200);
+      expect(response.contentType).toContain('javascript');
+      expect(response.body.length).toBeGreaterThan(0);
+    }
   });
 });

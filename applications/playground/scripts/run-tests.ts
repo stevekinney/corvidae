@@ -96,14 +96,10 @@ export function selectLaneFiles<T extends { path: string }>(files: T[], lane: Te
 export const BUILD_PIPELINE_MODULE_NAMES = [
   'build-artifacts-shared.ts',
   'documentation-styles.ts',
-  'featured-example-server-renderer.ts',
-  'featured-example-server-worker.ts',
   'file-watcher.ts',
   'fixture-bundle.ts',
-  'page-bundle.ts',
+  'native-documents.ts',
   'playground-server.ts',
-  'shell-bundle.ts',
-  'ssr-renderer.ts',
   'static-export.ts',
   'theme-builder-bundle.ts',
 ] as const;

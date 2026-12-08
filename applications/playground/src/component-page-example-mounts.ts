@@ -22,6 +22,7 @@ import {
 
 export type ExampleMountState = {
   mountErrors: Record<string, MountErrorDetail | undefined>;
+  scenarioLoaders?: Readonly<Record<string, ScenarioLoader>> | undefined;
   onScenarioSettled?: (mountKey: string, error?: unknown) => void;
 };
 
@@ -89,7 +90,9 @@ export function createExampleMountHelpers(options: ExampleMountState): {
       const mountKey = element.id;
       const registry = (window as CinderWindow)['__CINDER_SCENARIOS__'] ?? {};
       const registeredComponent = registry[scenario];
-      const loader = (window as CinderWindow)['__CINDER_SCENARIO_LOADERS__']?.[scenario];
+      const loader =
+        options.scenarioLoaders?.[scenario] ??
+        (window as CinderWindow)['__CINDER_SCENARIO_LOADERS__']?.[scenario];
       let app: ReturnType<typeof mount> | undefined;
       let disposed = false;
       let settled = false;

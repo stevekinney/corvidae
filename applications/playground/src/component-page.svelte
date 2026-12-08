@@ -1,6 +1,6 @@
 <!-- dev-only playground scaffold; immutable page data is injected server-side -->
 <script lang="ts">
-  import { untrack, type Snippet } from 'svelte';
+  import { untrack, type Component, type Snippet } from 'svelte';
   import {
     Accordion,
     AccordionItem,
@@ -26,6 +26,7 @@
   import SwatchBook from '@lucide/svelte/icons/swatch-book';
   import Sun from '@lucide/svelte/icons/sun';
   import X from '@lucide/svelte/icons/x';
+  import CodeHighlighterRoot from './code-highlighter-root.svelte';
   import GithubMark from './github-mark.svelte';
   import { COMPOUND_COMPONENT_PARENTS } from './shell-app/compound-families.generated.ts';
   import ComponentSearch from './shell-app/component-search.svelte';
@@ -107,7 +108,8 @@
   // SSR/tests on the no-loader path.
   type Props = {
     bareComponentModule?: unknown;
-    loadBareComponentModule?: () => Promise<unknown>;
+    scenarioLoaders?: Readonly<Record<string, () => Promise<unknown>>> | undefined;
+    loadBareComponentModule?: (() => Promise<unknown>) | undefined;
     previewOnly?: boolean;
     /**
      * Request-known page inputs. The server passes these explicitly so the SSR
@@ -127,10 +129,8 @@
      * bundle. Empty means no sidebar (snapshot and preview surfaces).
      */
     sidebarComponents?: string[];
-    /** Server-rendered featured example HTML for the canonical Overview stage. */
-    overviewExampleHtml?: string | null;
-    /** Notifies the page bundle when the static Overview fragment becomes interactive. */
-    onOverviewPreviewSettled?: (error?: unknown) => void;
+    /** Featured example loaded with the document and hydrated by Velveteen. */
+    overviewComponent?: Component | undefined;
     /**
      * Landing mode. When set, the page renders this README in the prose column
      * instead of component documentation — same nav, same top bar, same theme
@@ -153,6 +153,7 @@
 
   let {
     bareComponentModule: bareComponentModuleProp,
+    scenarioLoaders,
     loadBareComponentModule,
     previewOnly = false,
     componentName: componentNameProp,
@@ -161,8 +162,7 @@
     documentation: documentationProp,
     documentationError: documentationErrorProp,
     sidebarComponents = [],
-    overviewExampleHtml = null,
-    onOverviewPreviewSettled,
+    overviewComponent,
     readmeHtml,
     toolbarActions,
     overlays,
@@ -577,11 +577,11 @@
   // `component-page-example-mounts.ts` for the mount-error keying discipline.
   const { mountScenario, mountScenarioWhenVisible } = createExampleMountHelpers({
     mountErrors,
+    get scenarioLoaders() {
+      return scenarioLoaders;
+    },
     onScenarioSettled: (mountKey, error) => {
       settleSnapshotMount(mountKey, error);
-      if (mountKey === overviewStage?.mountId) {
-        onOverviewPreviewSettled?.(error);
-      }
     },
   });
   const mountDocumentationScenario = snapshotMode ? mountScenario : mountScenarioWhenVisible;
@@ -1625,24 +1625,30 @@
                             <p>{error?.message}</p>
                           </Callout>
                         {/if}
-                        <div
-                          class="example-preview"
-                          id={overviewStage.mountId}
-                          data-overview-preview-rendered={overviewExampleHtml !== null &&
-                          overviewExampleHtml !== ''
-                            ? ''
-                            : undefined}
-                          {@attach mountScenario(overviewStage.scenario)}
-                        >
-                          {#if overviewExampleHtml !== null && overviewExampleHtml !== ''}
-                            {@html overviewExampleHtml}
-                          {:else}
+                        {#if overviewComponent !== undefined}
+                          <div
+                            class="example-preview"
+                            id={overviewStage.mountId}
+                            data-overview-preview-rendered
+                            data-example-preview-ready={isHydrated ? '' : undefined}
+                          >
+                            <CodeHighlighterRoot
+                              component={overviewComponent}
+                              componentProps={{ mountIdPrefix: overviewStage.mountId }}
+                            />
+                          </div>
+                        {:else}
+                          <div
+                            class="example-preview"
+                            id={overviewStage.mountId}
+                            {@attach mountScenario(overviewStage.scenario)}
+                          >
                             <div class="preview-loading" role="status">
                               <StatusDot status="pending" labelVisible={false} />
                               <span>Loading preview…</span>
                             </div>
-                          {/if}
-                        </div>
+                          </div>
+                        {/if}
                       </div>
                       <Accordion bind:expandedIds={overviewExpandedIds}>
                         <AccordionItem id={overviewStage.sourceItemId} title="Show code">

@@ -1,44 +1,11 @@
 import type { BuildArtifact } from 'bun';
-import { randomUUID } from 'node:crypto';
-import { mkdir, rename, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
 
-import { PLAYGROUND_TEMP_ROOT } from './playground-paths.ts';
-import { playgroundSveltePlugin } from './playground-svelte-plugin.ts';
+import { createSveltePlugin } from '@lostgradient/velveteen/compiler';
 
-/**
- * Family identifier used by `findArtifactForFamily` to constrain which
- * artifacts a given route may serve. Each family corresponds to one of the
- * three artifact maps below.
- */
-export type ArtifactFamily = 'page' | 'shell' | 'fixture';
+import { readEnvironmentConfiguration } from './environment-configuration.ts';
+import { repositoryRelativePath } from './playground-paths.ts';
 
-/**
- * Prefixes that identify a hashed entry artifact for each bundle family.
- * Bun's `naming` template uses the entrypoint basename for `[name]`, and
- * each family's compile step writes its entry basename with one of these
- * prefixes (see `compilePageBundleArtifacts`, `compileShellBundleArtifacts`,
- * and `buildFixtureBundle`). Content-hashed peer chunks (e.g. `core-abc123.js`,
- * `commonmark-def456.js`) do NOT have any of these prefixes — they're
- * emitted by Bun's code-splitter without a family label.
- */
-const ENTRY_PREFIXES: Record<ArtifactFamily, string> = {
-  page: 'page-',
-  shell: 'shell-',
-  fixture: 'fixture-',
-};
-
-/**
- * Per-family `publicPath` baked into each emitted chunk's import URL.
- *
- * Shell gets its own `/shell-bundle/` so any future dynamic import in the shell
- * tree resolves through the shell route.
- */
-export const PUBLIC_PATH_BY_FAMILY: Record<ArtifactFamily, string> = {
-  page: '/page-bundle/',
-  shell: '/shell-bundle/',
-  fixture: '/fixture-bundle/',
-};
+export const FIXTURE_BUNDLE_PUBLIC_PATH = '/fixture-bundle/';
 
 /**
  * Barrel packages whose root re-exports a playground build follows only as far
@@ -48,49 +15,15 @@ export const PUBLIC_PATH_BY_FAMILY: Record<ArtifactFamily, string> = {
  */
 export const PLAYGROUND_IMPORT_OPTIMIZATION = ['@lostgradient/cinder'];
 
-/**
- * Shared Bun.build options used by every family.
- *
- * Each compile site supplies its own `publicPath` so that dynamic-import URLs
- * emitted by the splitter resolve through the matching route. The shell entry
- * has no dynamic imports today, but parameterizing `publicPath` keeps the
- * route boundary honest the moment a shell descendant ever uses `import()`,
- * rather than relying on `findArtifactForFamily`'s cross-family fallback to
- * paper over chunks that bake in the wrong URL.
- *
- * Putting chunks in a `chunks/` subdir triggers a Bun publicPath quirk where
- * peer-chunk imports get the subdirectory stripped from their URL, so the
- * naming template stays flat.
- */
-/**
- * Where the generated entry modules of the shipped bundle families (page and shell) are written.
- * The directory must be fixed: Bun derives output hashes and module comments from module paths
- * relative to the working directory, and a random directory here made every export's bundle
- * names differ (CIN-591). The entries cannot be handed to `Bun.build` in memory instead (its
- * `files` option), because an in-memory module's hash depends on its absolute path. The directory
- * sits two levels below the Playground root, so an entry's `../../src/…` imports resolve.
- */
-export const GENERATED_ENTRY_DIRECTORY = join(PLAYGROUND_TEMP_ROOT, 'entries');
-
-/**
- * Write generated entry modules, each atomically (a uniquely named temporary file renamed into
- * place), so a concurrent build of the same page reads one whole version or the other. They are
- * never removed by a build, since another build may still be reading them; `clean` removes the
- * Playground's `.tmp` directory.
- */
-export async function writeGeneratedEntries(
-  files: Readonly<Record<string, string>>,
-): Promise<void> {
-  await mkdir(GENERATED_ENTRY_DIRECTORY, { recursive: true });
-  for (const [path, source] of Object.entries(files)) {
-    const temporary = `${path}.${randomUUID()}.tmp`;
-    await writeFile(temporary, source);
-    await rename(temporary, path);
-  }
-}
-
 export const SHARED_BUILD_OPTIONS = {
-  plugins: [playgroundSveltePlugin({ generate: 'client', injectCss: true })],
+  plugins: [
+    createSveltePlugin({
+      css: 'injected',
+      development: readEnvironmentConfiguration().nodeEnv !== 'production',
+      hmr: false,
+      filename: repositoryRelativePath,
+    }),
+  ],
   // Follow only the `@lostgradient/cinder` root exports a page actually
   // imports. Without it, every page bundle walks every module the root
   // re-exports, including `fullShikiHighlighter`'s `shiki/langs` and
@@ -126,143 +59,7 @@ export const SHARED_BUILD_OPTIONS = {
   },
 } as const satisfies Omit<Parameters<typeof Bun.build>[0], 'entrypoints' | 'publicPath'>;
 
-/**
- * Per-family artifact maps: artifact.path → JS source. Each family owns its
- * own map so the watcher rebuild can preserve one family's previously-published
- * artifacts when another family's rebuild fails. Routes resolve a filename by
- * checking the most-specific family first, then falling through to the others
- * (chunks can be shared between families via dedupe-by-content hash, and the
- * URL itself doesn't carry the family).
- *
- * All artifacts share a flat namespace under `/page-bundle/` and `/shell-bundle/`
- * URLs — there is no `chunks/` subdirectory; the Bun `naming` config emits
- * everything as `[name]-[hash].js` at the same level as entries. Entries can
- * never collide because they use disjoint `page-` / `shell-` / `fixture-`
- * basename prefixes.
- */
-export const pageArtifactByPath = new Map<string, string>();
-
-/**
- * The pages that published each page-family artifact, by artifact path. Chunks are
- * content-hashed and shared across pages, so an artifact is dropped only when the
- * last page that published it lets go. Without this, an example-scoped
- * invalidation could remove only the page's entry artifact, and every save of the
- * same example left the superseded scenario chunk resident and servable until a
- * broader invalidation or a restart.
- */
-const pageArtifactOwners = new Map<string, Set<string>>();
-
-/**
- * Publish every artifact one page build emitted into the page family's map and
- * record `componentName` as an owner of each.
- *
- * A build that lost a race with an invalidation still publishes: the entry it hands
- * back imports content-hashed chunk URLs that must resolve for the request that
- * triggered it. Those artifacts are owned like any other, so the page's next
- * invalidation frees them.
- */
-export function publishPageArtifacts(
-  componentName: string,
-  artifacts: ReadonlyMap<string, string>,
-): void {
-  for (const [path, code] of artifacts) {
-    pageArtifactByPath.set(path, code);
-    let owners = pageArtifactOwners.get(path);
-    if (owners === undefined) {
-      owners = new Set();
-      pageArtifactOwners.set(path, owners);
-    }
-    owners.add(componentName);
-  }
-}
-
-/**
- * Let go of everything `componentName` published, dropping each artifact that no
- * other page still owns. A page that is built again republishes what it needs.
- */
-export function evictPageArtifacts(componentName: string): void {
-  for (const [path, owners] of pageArtifactOwners) {
-    if (!owners.delete(componentName) || owners.size > 0) continue;
-    pageArtifactOwners.delete(path);
-    pageArtifactByPath.delete(path);
-  }
-}
-
-/** Drop every page artifact and every ownership record, as a shell or component change must. */
-export function clearPageArtifacts(): void {
-  pageArtifactByPath.clear();
-  pageArtifactOwners.clear();
-}
-
-export const shellArtifactByPath = new Map<string, string>();
-
-/**
- * The shell generation in which each artifact in {@link shellArtifactByPath} was last published.
- * A generation is one current shell build; a build that lost a race with an invalidation joins the
- * generation that is current when it lands.
- */
-const shellArtifactGenerationByPath = new Map<string, number>();
-let shellGeneration = 0;
-
-/** Forget every shell artifact and its generation. Tests start from an empty shell with it. */
-export function resetShellArtifacts(): void {
-  shellArtifactByPath.clear();
-  shellArtifactGenerationByPath.clear();
-  shellGeneration = 0;
-}
-
-/**
- * Publish one shell build's artifacts.
- *
- * The shell is a single bundle, and the set already in the map is only the last-good fallback
- * until a build succeeds (see `buildShellBundle`). A build that is still current starts a new
- * generation. Keeping every generation would leave each content-hashed entry and its chunks
- * resident and servable for the life of the server, one set per watched edit, so the generation
- * before the previous one is dropped.
- *
- * The previous generation stays because entries already handed out still need its chunks. Two
- * builds overlap when an edit lands while one is running: the invalidation resets the in-flight
- * slot, a request that arrives afterwards starts the current build, and the stale build keeps
- * running. If the stale build finishes first, the browser that asked for it receives its entry and
- * then requests that entry's hashed chunks; the current build landing next must not 404 them.
- * The invalidation that made the build stale also sends `shell-reload`, so the browser moves to the
- * current entry, but not before the chunk requests already in flight.
- *
- * A build that lost a race with an invalidation is added alongside for the same reason: the entry
- * it hands back imports chunk URLs that must resolve. It joins the current generation, so it ages
- * out with it. An artifact that two generations share (a content-hashed chunk with unchanged
- * content) counts as published in the newer one, so it stays for as long as either build uses it.
- * The map is therefore bounded by two generations plus the lost-race builds that landed in them.
- */
-export function publishShellArtifacts(
-  artifacts: ReadonlyMap<string, string>,
-  replacesPrevious: boolean,
-): void {
-  if (replacesPrevious) {
-    shellGeneration += 1;
-    for (const [path, generation] of shellArtifactGenerationByPath) {
-      if (generation >= shellGeneration - 1) continue;
-      shellArtifactGenerationByPath.delete(path);
-      shellArtifactByPath.delete(path);
-    }
-  }
-  for (const [path, code] of artifacts) {
-    shellArtifactByPath.set(path, code);
-    shellArtifactGenerationByPath.set(path, shellGeneration);
-  }
-}
 export const fixtureArtifactByPath = new Map<string, string>();
-
-/**
- * In-flight lazy-build promises, keyed per family so two near-simultaneous
- * requests for the same not-yet-cached artifact (e.g. two browser tabs
- * hitting the same freshly invalidated page right after a save) share one
- * `Bun.build()` call instead of racing two. `pageBuildPromiseByKey` is keyed
- * by component name, `fixtureBuildPromiseByKey` by its own cache-key shape
- * (see `page-bundle.ts`/`fixture-bundle.ts`). The shell family's single in-flight slot lives in
- * `shell-bundle.ts` instead of a `Map` here — see that file for why.
- */
-export const pageBuildPromiseByKey = new Map<string, Promise<string | null>>();
 export const fixtureBuildPromiseByKey = new Map<string, Promise<string | null>>();
 
 export type BuildGcCoordinator = {
@@ -315,7 +112,7 @@ export function formatBuildLogs(logs: readonly { message: string }[]): string {
   return logs.map(({ message }) => message).join('\n');
 }
 
-export function collectCoordinatedGarbage(force = true): void {
+function collectCoordinatedGarbage(force = true): void {
   buildGcCoordinator.collectGarbage(force);
 }
 
@@ -343,47 +140,6 @@ export function createSettledBuildCollector(
 }
 
 /**
- * Look up an artifact for a specific bundle family route.
- *
- * Rules:
- * - The requesting family's own map is searched first.
- * - On miss, other family maps are searched ONLY for chunk-style artifacts
- *   (names that don't begin with any family's entry prefix). This allows
- *   shared content-hashed chunks to be served regardless of which build
- *   produced them, while preventing `/shell-bundle/page-button-abc.js`
- *   from being satisfied by a page-bundle entry artifact in the page map.
- *
- * Returns the artifact source, or `undefined` if no family has a permitted
- * match.
- */
-export function findArtifactForFamily(family: ArtifactFamily, path: string): string | undefined {
-  const allMaps: Record<ArtifactFamily, Map<string, string>> = {
-    page: pageArtifactByPath,
-    shell: shellArtifactByPath,
-    fixture: fixtureArtifactByPath,
-  };
-  const ownHit = allMaps[family].get(path);
-  if (ownHit !== undefined) return ownHit;
-
-  // Cross-family fallback is restricted to chunk-style artifacts (no entry
-  // prefix). Entries belong to their family and must not be served under
-  // another family's route.
-  const isEntryName = Object.values(ENTRY_PREFIXES).some((prefix) => path.startsWith(prefix));
-  if (isEntryName) return undefined;
-
-  // Search every map *except* the requesting family's own (already checked).
-  // Iterate entries so the value is the typed Map directly — no narrowing cast
-  // on Object.keys (which is typed `string[]`, not `ArtifactFamily[]`).
-  const ownMap = allMaps[family];
-  for (const [, map] of Object.entries(allMaps)) {
-    if (map === ownMap) continue;
-    const hit = map.get(path);
-    if (hit !== undefined) return hit;
-  }
-  return undefined;
-}
-
-/**
  * Normalize an artifact path returned by Bun.build to the relative form we
  * use as a cache key.
  *
@@ -401,36 +157,7 @@ export function artifactRelativePath(path: string): string {
   return path.replace(/^\.[\\/]/, '').replaceAll('\\', '/');
 }
 
-/**
- * The module served at a family's stable entry URL (`/page-bundle/<name>.js`,
- * `/shell-bundle/shell.js`): a single side-effect import of the hashed entry.
- *
- * It must never be a copy of the entry's code. With `splitting`, Bun hoists
- * shared exports into the entry, so peer chunks import the HASHED entry URL. A
- * byte copy at the stable URL is a second module record with the same top-level
- * code, which ran `hydrate()` twice per page and produced a `hydration_mismatch`
- * on every component page and the landing page.
- */
-export function stableEntryModule(family: ArtifactFamily, entryPath: string): string {
-  return `import ${JSON.stringify(`${PUBLIC_PATH_BY_FAMILY[family]}${entryPath}`)};\n`;
-}
-
-/**
- * Walk `result.outputs` and return the entry path/code plus a map of EVERY
- * artifact produced by this build (entry plus all hashed chunks).
- *
- * This function is pure with respect to the module-level caches — it does NOT
- * write to any shared map. The caller decides whether to publish into the
- * shared cache directly (the lazy-build path) or accumulate into local maps
- * for an atomic publish (the watcher rebuild path).
- *
- * Returns `null` if no entry-point artifact was found (shouldn't happen with
- * a valid Bun.build result, but handled defensively).
- *
- * Shared across all three bundle families (`page-bundle.ts`, `shell-bundle.ts`,
- * `fixture-bundle.ts`) — each family's compile step
- * calls this identically after its own `Bun.build()` invocation.
- */
+/** Collect the fixture entry and the chunks it imports before publishing them. */
 export async function collectBuildArtifacts(
   outputs: BuildArtifact[],
 ): Promise<{ entryPath: string; entryCode: string; artifacts: Map<string, string> } | null> {

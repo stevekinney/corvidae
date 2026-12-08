@@ -12,7 +12,7 @@
   <GridList.Item href="/recordings/intro">
     {#snippet image()}
       <VideoThumbnail
-        src="https://example.com/media/intro.mp4"
+        src="/media/intro.mp4"
         label=""
         posterTime={1}
         ratio="16 / 9"

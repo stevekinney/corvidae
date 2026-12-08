@@ -242,10 +242,12 @@ function respondStatically(
     }
   }
   if (file === undefined) return new Response('Not Found', { status: 404, headers });
-  headers.set(
-    'Content-Type',
-    CONTENT_TYPES[extname(file).toLowerCase()] ?? 'application/octet-stream',
-  );
+  if (!headers.has('Content-Type')) {
+    headers.set(
+      'Content-Type',
+      CONTENT_TYPES[extname(file).toLowerCase()] ?? 'application/octet-stream',
+    );
+  }
   return new Response(Bun.file(file), { status: 200, headers });
 }
 

@@ -12,6 +12,20 @@ function compoundManifest(props: PropManifest[]): ComponentManifest {
   return { ...manifest(props), isCompound: true };
 }
 
+test.each(['audio-player', 'video-player', 'video-thumbnail'])(
+  'the %s preview points to bundled media',
+  async (kebabName) => {
+    const component = manifest([
+      { name: 'src', control: { kind: 'text' }, bindable: false, optional: false },
+    ]);
+    const model = buildPlaygroundModel({ ...component, kebabName });
+    const source = model.controls.find((control) => control.name === 'src')?.value;
+    if (typeof source !== 'string') throw new Error('Expected a source URL');
+    expect(source).toStartWith('/media/');
+    expect(await Bun.file(new URL(`./assets${source}`, import.meta.url)).exists()).toBe(true);
+  },
+);
+
 describe('buildPlaygroundModel', () => {
   test('classifies boolean/select/text/number props into controls', () => {
     const model = buildPlaygroundModel(
