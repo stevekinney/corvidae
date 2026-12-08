@@ -17,12 +17,6 @@ import { join } from 'node:path';
 import { scheduleRebuild, waitForPendingRebuild } from './file-watcher.ts';
 import { runGenerationCheckedWarmup, warmupInstabilityReasons } from './playground-server.ts';
 import { getRebuildGeneration } from './rebuild-generation.ts';
-import {
-  rendererWarmupAttemptDecision,
-  rendererWarmupNeedsCacheInvalidation,
-  rendererWarmupNeedsPrebuild,
-} from './ssr-renderer.ts';
-
 describe('startup warmup stability', () => {
   it('settles a pending rebuild before a retry can pre-build bundles', async () => {
     const generationAtStart = getRebuildGeneration();
@@ -115,31 +109,5 @@ describe('startup warmup stability', () => {
       'rebuild debounce is pending',
     ]);
     expect(warmupInstabilityReasons(4, 4, 100, 100)).toEqual([]);
-  });
-
-  it('only requires a full page pre-build after invalidation or a source change', () => {
-    expect(rendererWarmupNeedsPrebuild(false, false, false)).toBe(false);
-    expect(rendererWarmupNeedsPrebuild(true, false, false)).toBe(true);
-    expect(rendererWarmupNeedsPrebuild(false, true, false)).toBe(true);
-    expect(rendererWarmupNeedsPrebuild(false, false, true)).toBe(true);
-    expect(rendererWarmupNeedsCacheInvalidation(false, true, false)).toBe(true);
-    expect(rendererWarmupNeedsCacheInvalidation(true, true, false)).toBe(true);
-    expect(rendererWarmupNeedsCacheInvalidation(true, false, false)).toBe(false);
-    expect(rendererWarmupNeedsCacheInvalidation(false, false, true)).toBe(true);
-  });
-
-  it('carries cache instability through a renderer fallback', () => {
-    expect(rendererWarmupAttemptDecision(true, true, false, false)).toEqual({
-      accepted: false,
-      needsPrebuild: true,
-    });
-    expect(rendererWarmupAttemptDecision(true, false, false, false)).toEqual({
-      accepted: false,
-      needsPrebuild: false,
-    });
-    expect(rendererWarmupAttemptDecision(false, false, false, false)).toEqual({
-      accepted: true,
-      needsPrebuild: false,
-    });
   });
 });

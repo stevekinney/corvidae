@@ -633,10 +633,8 @@
         "**/*.spec.ts",
         "scripts/export-tailwind-theme.ts!",
         "scripts/static-export.ts!",
-        "src/shell-app/shell-entry.ts!",
-        "src/shell-app/shell-server-entry.ts!",
-        "src/shell-app/theme-builder-entry.ts!",
-        "src/shell-app/theme-preview-entry.ts!"
+        "src/routes/**/+*.{ts,svelte}!",
+        "src/shell-app/theme-runtime-worker.ts!"
       ],
       "project": [
         "src/**/*.{ts,svelte}!",

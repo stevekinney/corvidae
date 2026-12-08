@@ -8,9 +8,4 @@
   import { VideoThumbnail } from '@lostgradient/cinder';
 </script>
 
-<VideoThumbnail
-  src="https://example.com/media/intro.mp4"
-  label="Product introduction"
-  posterTime={1}
-  ratio="16 / 9"
-/>
+<VideoThumbnail src="/media/intro.mp4" label="Product introduction" posterTime={1} ratio="16 / 9" />

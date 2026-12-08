@@ -2,27 +2,15 @@ import { existsSync, watch, type FSWatcher } from 'node:fs';
 import { dirname, join, posix } from 'node:path';
 
 import { resetProject } from './analyze.ts';
-import {
-  clearPageArtifacts,
-  evictPageArtifacts,
-  fixtureBuildPromiseByKey,
-  pageBuildPromiseByKey,
-} from './build-artifacts-shared.ts';
+import { fixtureBuildPromiseByKey } from './build-artifacts-shared.ts';
 import { COMPONENT_SOURCES, resetComponentExportNames } from './component-sources.ts';
 import { invalidateDiscoveryCache } from './discover.ts';
 import { resetPlaygroundStylesheetBuilds } from './documentation-styles.ts';
 import { clearFixtureBundleCaches } from './fixture-bundle.ts';
 import { clearManifestCaches } from './manifest-cache.ts';
-import { pageEntryByName } from './page-bundle.ts';
 import { PLAYGROUND_ROOT, REPOSITORY_ROOT } from './playground-paths.ts';
-import {
-  getRebuildGeneration,
-  incrementRebuildGeneration,
-  setShellStale,
-} from './rebuild-generation.ts';
-import { resetShellBuildPromise } from './shell-bundle.ts';
+import { getRebuildGeneration, incrementRebuildGeneration } from './rebuild-generation.ts';
 import { triggerReload } from './sse-broadcast.ts';
-import { resetPageServerRendererPromise, resetShellRendererWarmupState } from './ssr-renderer.ts';
 import { invalidateThemeBuilderBundles } from './theme-builder-bundle.ts';
 
 /**
@@ -169,43 +157,7 @@ export function invalidateCachesForChange(scope: ChangeScope): void {
   // tier of change can affect them. Rebuilding is lazy, on the next request.
   invalidateThemeBuilderBundles();
 
-  if (scope.kind === 'examples') {
-    for (const name of scope.names) {
-      pageEntryByName.delete(name);
-      evictPageArtifacts(name);
-      pageBuildPromiseByKey.delete(name);
-    }
-    triggerReload('reload');
-    return;
-  }
-
-  // `shell`-scope and `components`-scope changes share the same clearing
-  // footprint because `shell-app/shell.svelte` imports Button from the
-  // `@lostgradient/cinder` package root. A components-package change can still
-  // affect the shell's compiled output.
-  // The only difference between the two scopes is
-  // which files caused the invalidation. Both tiers emit `shell-reload`: the
-  // canonical shell now owns README and prop metadata as well as the preview,
-  // so reloading only the iframe would leave that outer documentation stale.
-  // Session-only shell state is persisted before navigation, so the document
-  // refresh does not discard filters.
-  pageEntryByName.clear();
-  clearPageArtifacts();
-  pageBuildPromiseByKey.clear();
-
-  // See `isShellStale`/`setShellStale`'s doc comments for why this marks
-  // staleness rather than clearing `shellEntryByName`/`shellArtifactByPath`
-  // outright. Still clear the in-flight dedup slot for the same reason as
-  // `fixtureBuildPromiseByKey` above — a post-invalidation request must not
-  // join a pre-edit build.
-  setShellStale(true);
-  resetShellBuildPromise();
-  resetShellRendererWarmupState();
-  // The documentation page's server bundle shares the component graph the shell
-  // rebuild invalidates, so drop its dedup slot on the same signal.
-  resetPageServerRendererPromise();
-
-  triggerReload('shell-reload');
+  triggerReload(scope.kind === 'examples' ? 'reload' : 'shell-reload');
 }
 
 /**

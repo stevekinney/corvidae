@@ -2,8 +2,7 @@
  * How a page learns that the server it came from has a live-reload stream.
  *
  * A dev server that is watching its sources writes a `cinder-live-reload` `<meta>`
- * tag into the head of the pages it renders (`liveReloadMetaTag` in
- * `render-shell.ts`), and the page subscribes to the address the tag names. A page
+ * tag into the head of the pages it renders (the Velveteen route head), and the page subscribes to the address the tag names. A page
  * rendered without a live server, which is every page the static export writes,
  * carries no tag, so it opens no stream: a static host has nothing to answer one
  * with.

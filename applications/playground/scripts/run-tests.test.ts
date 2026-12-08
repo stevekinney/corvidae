@@ -22,10 +22,9 @@ describe('playground test process isolation', () => {
     ['src/playground-server.test.ts', "import { handleRequest } from './playground-server.ts';"],
     ['scripts/static-export.test.ts', "import { runStaticExport } from './static-export.ts';"],
     [
-      'src/featured-example-server-renderer.integration.test.ts',
-      "import { renderFeaturedExample } from './featured-example-server-renderer.ts';",
+      'src/native-documents.test.ts',
+      "import { createNativeDocuments } from './native-documents.ts';",
     ],
-    ['src/page-bundle.test.ts', "import { compilePageBundleArtifacts } from './page-bundle.ts';"],
     [
       'src/documentation-styles.test.ts',
       "import { buildDocumentationStylesheet } from './documentation-styles.ts';",

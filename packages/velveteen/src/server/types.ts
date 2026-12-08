@@ -131,6 +131,10 @@ export type ApplicationOptions = {
       >
     | undefined;
   prerendering?: boolean;
+  /** The static host exposes prerendered page data under /_page-data/. */
+  staticData?: boolean;
+  /** Let client navigation fall back to a full document load. */
+  documentFallback?: boolean;
   remotes?: RemoteDefinitions;
   remoteForms?: RemoteForms;
   generation: ProductionGeneration;
@@ -138,6 +142,8 @@ export type ApplicationOptions = {
   assets?: AssetSource;
   hooks?: ServerHooks | undefined;
   template?: string | undefined;
+  /** Transform the rendered page head before it is inserted into the document template. */
+  transformPageHead?: (head: string) => string;
   platform?: unknown;
   getClientAddress?: (request: Request) => string;
   filterSerializedResponseHeaders?: (name: string, value: string) => boolean;

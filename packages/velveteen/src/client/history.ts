@@ -126,7 +126,8 @@ export function createHistory() {
           options.pop !== undefined
             ? positions.get(options.pop.index)
             : undefined;
-        if (saved) scrollTo(saved.x, saved.y);
+        if (saved)
+          scrollTo({ left: saved.x, top: saved.y, behavior: "instant" });
         else if (url.hash) {
           let id = url.hash.slice(1);
           try {

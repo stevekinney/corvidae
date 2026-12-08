@@ -12,6 +12,20 @@ function compoundManifest(props: PropManifest[]): ComponentManifest {
   return { ...manifest(props), isCompound: true };
 }
 
+test.each(['audio-player', 'video-player', 'video-thumbnail'])(
+  'the %s preview points to bundled media',
+  async (kebabName) => {
+    const component = manifest([
+      { name: 'src', control: { kind: 'text' }, bindable: false, optional: false },
+    ]);
+    const model = buildPlaygroundModel({ ...component, kebabName });
+    const source = model.controls.find((control) => control.name === 'src')?.value;
+    if (typeof source !== 'string') throw new Error('Expected a source URL');
+    expect(source).toStartWith('/media/');
+    expect(await Bun.file(new URL(`./assets${source}`, import.meta.url)).exists()).toBe(true);
+  },
+);
+
 describe('buildPlaygroundModel', () => {
   test('classifies boolean/select/text/number props into controls', () => {
     const model = buildPlaygroundModel(
@@ -376,10 +390,15 @@ describe('buildPlaygroundModel', () => {
     ['Alert dialog', 'alert-dialog', '@lostgradient/cinder', 'behavior'],
     ['Confirm dialog', 'confirm-dialog', '@lostgradient/cinder', 'behavior'],
     ['Command menu', 'command-menu', '@lostgradient/cinder', 'behavior'],
+    ['Disclosure trigger', 'disclosure-trigger', '@lostgradient/cinder', 'behavior'],
+    ['Duration field', 'duration-field', '@lostgradient/cinder', 'behavior'],
+    ['Tool call panel', 'tool-call-panel', '@lostgradient/cinder', 'behavior'],
     ['Button group', 'button-group', '@lostgradient/cinder', 'structured-children'],
     ['Checkbox group', 'checkbox-group', '@lostgradient/cinder', 'structured-children'],
     ['Form field', 'form-field', '@lostgradient/cinder', 'structured-children'],
     ['Form section', 'form-section', '@lostgradient/cinder', 'structured-children'],
+    ['Grouped list', 'grouped-list', '@lostgradient/cinder', 'structured-children'],
+    ['Inspector', 'inspector', '@lostgradient/cinder', 'structured-children'],
     ['Scroll area', 'scroll-area', '@lostgradient/cinder', 'structured-children'],
     ['Segmented control', 'segmented-control', '@lostgradient/cinder', 'structured-children'],
     ['Side navigation', 'side-navigation', '@lostgradient/cinder', 'structured-children'],

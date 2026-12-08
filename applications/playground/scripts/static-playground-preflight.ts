@@ -8,6 +8,9 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
+import { dataMediaType, staticPageDataPath } from '@lostgradient/velveteen/server';
+
+import { THEME_PREVIEW_PATH } from '../src/theme-builder-page.ts';
 import { type ExportReport, type GitRunner, runGit } from './export-report.ts';
 import { assertInitialRoutePayloadBudgets, assetUrlsFromHtml } from './initial-route-payload.ts';
 import { isComponentRoute } from './static-playground-cases.ts';
@@ -209,7 +212,7 @@ type RouteContext = {
   signal: AbortSignal | undefined;
 };
 
-/** Status, prerendered content, metadata, headings, and the inline examples payload. */
+/** Status, prerendered content, metadata, headings, and the Velveteen page data. */
 async function checkRoute(route: string, html: string, context: RouteContext): Promise<string[]> {
   const failures: string[] = [];
   const response = await fetchStatic(`${context.origin}${route}`, context.signal);
@@ -233,9 +236,17 @@ async function checkRoute(route: string, html: string, context: RouteContext): P
   }
   const headings = await headingCount(html);
   if (headings !== 1) failures.push(`${route} has ${headings} h1 elements, not exactly one`);
-  if (isComponentRoute(route) && !/<script>\s*window\.__CINDER_EXAMPLES__\s*=/.test(html)) {
-    failures.push(`${route} lacks its inline __CINDER_EXAMPLES__ payload`);
+  if (!html.includes('id="velveteen-data"')) {
+    failures.push(`${route} lacks its Velveteen page data`);
   }
+  const dataPath = await staticPageDataPath(route);
+  const data = await fetchStatic(`${context.origin}${dataPath}`, context.signal);
+  if (data.status !== 200 || !data.headers.get('content-type')?.startsWith(dataMediaType)) {
+    failures.push(
+      `${route} page data answered ${data.status} with ${data.headers.get('content-type')}`,
+    );
+  }
+  await data.arrayBuffer();
   for (const asset of assetUrlsFromHtml(html)) context.assets.add(asset);
   return failures;
 }
@@ -337,14 +348,30 @@ export async function runPreflight(options: PreflightOptions): Promise<Preflight
   }
   const sitemap = sitemapUrls(contents.get('sitemap.xml'));
   const htmlRoutes = manifest.flatMap(({ path }) => routeForHtmlFile(path) ?? []);
+  const canonicalHtmlRoutes = htmlRoutes.filter((route) => route !== THEME_PREVIEW_PATH);
+  const preview = contents.get(htmlPathForRoute(THEME_PREVIEW_PATH));
+  if (preview !== undefined) {
+    const facts = documentFacts(preview);
+    if (
+      facts.canonical.length !== 0 ||
+      !/<meta name="robots" content="[^"]*noindex/.test(preview)
+    ) {
+      failures.push(`${THEME_PREVIEW_PATH} must be noindex and omit a canonical URL`);
+    }
+    const response = await fetchStatic(`${options.origin}${THEME_PREVIEW_PATH}`, options.signal);
+    await response.arrayBuffer();
+    if (response.status !== 200)
+      failures.push(`${THEME_PREVIEW_PATH} answered ${response.status}, not 200`);
+    failures.push(...headerFailures(options.configuration, THEME_PREVIEW_PATH, response));
+  }
   if (sitemap.length !== report.routes.length) {
     failures.push(
       `sitemap lists ${sitemap.length} routes; the report lists ${report.routes.length}`,
     );
   }
-  if (htmlRoutes.length !== report.routes.length) {
+  if (canonicalHtmlRoutes.length !== report.routes.length) {
     failures.push(
-      `${htmlRoutes.length} route HTML files are served; the report lists ${report.routes.length}`,
+      `${canonicalHtmlRoutes.length} route HTML files are served; the report lists ${report.routes.length}`,
     );
   }
   const canonicalOrigin = sitemap[0] === undefined ? undefined : new URL(sitemap[0]).origin;
