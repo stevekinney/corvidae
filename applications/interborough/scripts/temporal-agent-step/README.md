@@ -14,7 +14,7 @@ The Workflow schedules one Activity for each complete Operative generate-and-too
 
 The retry cases inject a failure after the synthetic tool ran. With one allowed attempt the Workflow reports failure and the tool's effect still exists. Allowing a second attempt runs the same Activity ID again and repeats the tool effect. Production retry eligibility depends on operation-scoped, durable tool receipts and reconciliation of uncertain outcomes.
 
-The snapshot carries conversation data between steps. The Worker reconstructs its provider and tool definitions on each Activity. Each Activity owns its run-local hooks, step counters, budgets, and runtime state. History rollover, Worker upgrades, and cross-engine parity have separate qualification work.
+The snapshot carries conversation data between steps. The Worker reconstructs its provider and tool definitions on each Activity. Each Activity owns its run-local hooks, step counters, budgets, and runtime state. Cross-engine parity has separate qualification work.
 
 ## Lifecycle and identity
 
@@ -29,3 +29,11 @@ The fixture keeps the application session ID alongside the exact Temporal Workfl
 | Schedule | A paused native Schedule accepts two manual occurrences. Each reports the original Schedule ID and its own exact execution identity, and both retain the application session ID. |
 
 The Update ID is derived from the caller's command ID and canonical payload. The workflow keeps the original receipt under the caller's command ID. An exact retry can reuse the native Update outcome, while a changed payload reaches the workflow and receives a conflict. The admission receipt precedes execution. Read the exact Run to learn whether the operation completed. Offline replay uses the parent History and its Workflow ID to reconstruct the same child identity. Replay leaves the tool call count unchanged. [Temporal Updates](https://docs.temporal.io/develop/typescript/workflows/message-passing) [Temporal Schedules](https://docs.temporal.io/develop/typescript/workflows/schedules)
+
+## History rollover and worker upgrade
+
+At the completed Activity boundary, the Workflow checks Temporal's recommendation to continue as new and its configured History event limit. The fixture uses a small limit to exercise the same branch after one committed step. Continue-As-New carries the session ID, original Run ID, pinned definition revision, and committed conversation snapshot. The native History in each Run records the other Run's exact identity. [Continue-As-New](https://docs.temporal.io/develop/typescript/workflows/continue-as-new)
+
+The original Worker stops before the compatible Worker starts polling the successor queue. The new Worker supports the original definition and uses its revised default for new sessions. The continued Run uses the original revision and resumes from the snapshot without repeating the synthetic tool call. The fixture replays the original histories on both Worker bundles and the successor histories on the replacement bundle. Replay does not run Activities. [Workflow patching](https://docs.temporal.io/develop/typescript/workflows/versioning)
+
+A second successor holds a fixture resource after resuming. The client cancels that exact Run. The Workflow releases the resource in a non-cancellable scope, and native History records the cleanup Activity completion before the cancellation closes the Run. Keep the predecessor Worker available for the old queue before the handoff. Once a successor has started on the replacement queue, keep a compatible Worker and its pinned definitions available for those histories. The fixture exercises this two-queue handoff with a local development server.

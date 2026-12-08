@@ -6,6 +6,7 @@ import { TestWorkflowEnvironment } from '@temporalio/testing';
 import { DefaultLogger, Runtime, Worker } from '@temporalio/worker';
 
 import { agentStep, LOST_STEP_RESULT, type StepRequest } from './activity';
+import { checkContinuation } from './continuation-scenario';
 import { closingDevelopmentServer, developmentServerReady } from './diagnostics';
 import { checkLifecycle } from './lifecycle-scenario';
 import type { AgentStepScenario, runAgentSteps } from './workflow';
@@ -98,6 +99,7 @@ try {
   }
   assert.equal(attempts.length, 8);
   assert.equal(effects.length, 5);
+  await checkContinuation(environment, workflowsPath);
 } finally {
   process.stderr.write(closingDevelopmentServer);
   await environment.teardown();
