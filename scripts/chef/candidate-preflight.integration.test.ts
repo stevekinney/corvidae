@@ -32,11 +32,11 @@ scenarios.scenario(
       );
       writeFileSync(
         join(directory, 'git'),
-        '#!/bin/bash\ncase "$1" in rev-parse) echo "$CANDIDATE";; diff) echo scripts/example.ts;; esac\n',
+        '#!/bin/bash\ncase "$1" in rev-parse) echo "$CANDIDATE";; diff) if [[ "$*" == *"-z"* ]]; then printf "%s\\0" "$DIFF_PATH"; else echo "$DIFF_PATH"; fi;; esac\n',
         { mode: 0o755 },
       );
-      writeFileSync(join(directory, 'jq'), '#!/bin/bash\necho 1\n', { mode: 0o755 });
-      const run = async (fail?: string) => {
+      writeFileSync(join(directory, 'jq'), '#!/bin/bash\necho "$TASK_COUNT"\n', { mode: 0o755 });
+      const run = async (options: { fail?: string; path?: string; tasks?: number } = {}) => {
         writeFileSync(witness, '');
         const environment = rootScriptEnvironment();
         return runWithHangGuard(['bash', '-c', script], {
@@ -50,12 +50,14 @@ scenarios.scenario(
             TURBO_SCM_HEAD: 'a'.repeat(40),
             RUNNER_TEMP: directory,
             WITNESS: witness,
+            DIFF_PATH: options.path ?? 'scripts/example.ts',
+            TASK_COUNT: String(options.tasks ?? 1),
             GITHUB_ENV: '/secret/env',
             GITHUB_PATH: '/secret/path',
             GITHUB_OUTPUT: '/secret/output',
             GITHUB_STATE: '/secret/state',
             GITHUB_STEP_SUMMARY: '/secret/summary',
-            ...(fail === undefined ? {} : { FAIL_COMMAND: `${directory}/bun ${fail}` }),
+            ...(options.fail === undefined ? {} : { FAIL_COMMAND: `${directory}/${options.fail}` }),
           },
         });
       };
@@ -66,12 +68,24 @@ scenarios.scenario(
       expect(witnessed).toContain('turbo run lint typecheck --affected --continue');
       expect(witnessed).toContain('run lint:root');
       expect(witnessed).toContain('run typecheck:root');
-      const installFailure = await run('install --frozen-lockfile');
-      const lintFailure = await run('run lint:root');
-      const typeFailure = await run('run typecheck:root');
+      const installFailure = await run({ fail: 'bun install --frozen-lockfile' });
+      const lintFailure = await run({ fail: 'bun run lint:root' });
+      const typeFailure = await run({ fail: 'bun run typecheck:root' });
       expect(installFailure.exitCode).not.toBe(0);
       expect(lintFailure.exitCode).not.toBe(0);
       expect(typeFailure.exitCode).not.toBe(0);
+
+      const document = 'documentation/repository/runtime ownership.md';
+      mkdirSync(join(directory, 'documentation/repository'), { recursive: true });
+      writeFileSync(join(directory, document), '# Ownership\n');
+      const format = `bunx prettier --check ./${document}`;
+      const docsOnly = await run({ path: document, tasks: 0 });
+      expect(docsOnly.exitCode).toBe(0);
+      expect(readFileSync(witness, 'utf8')).toContain(format);
+      const formatFailure = await run({ path: document, tasks: 0, fail: format });
+      expect(formatFailure.exitCode).not.toBe(0);
+      const unknownScope = await run({ path: 'unowned/source.ts', tasks: 0 });
+      expect(unknownScope.exitCode).not.toBe(0);
     } finally {
       rmSync(directory, { recursive: true, force: true });
     }
