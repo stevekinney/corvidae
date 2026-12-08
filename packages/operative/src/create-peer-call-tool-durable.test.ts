@@ -65,6 +65,8 @@ interface PeerScript {
   message?: string;
   /** Error returned while sending. */
   sendError?: Error;
+  /** Whether the peer confirmed cancellation. */
+  cancelConfirmed?: boolean;
 }
 
 function fakePeer(script: PeerScript = {}) {
@@ -79,7 +81,11 @@ function fakePeer(script: PeerScript = {}) {
     result: async () => outcome(taskId, script.message),
     cancel: async (reason) => {
       cancels.push(reason);
-      return { ...outcome(taskId), state: 'canceled' };
+      return {
+        ...outcome(taskId),
+        state: 'canceled',
+        cancelConfirmed: script.cancelConfirmed ?? true,
+      };
     },
   });
   const client: A2APeerClient = {
@@ -408,6 +414,17 @@ describe('a durable peer call', () => {
       taskId: 'task-1',
       cancellationConfirmed: false,
     });
+  });
+
+  it('reports unconfirmed cancellation when the peer client only cancels the task locally', async () => {
+    const peer = fakePeer({ cancelConfirmed: false });
+    const { call } = toolOver(peer.client, memoryJournal({ write: new Error('disk full') }));
+
+    const error = await rejection(call({ message: 'find it' }, { durableOperationKey: KEY }));
+
+    expect(error).toBeInstanceOf(PeerCallJournalError);
+    expect(error).toMatchObject({ taskId: 'task-1', cancellationConfirmed: false });
+    expect(peer.cancels).toHaveLength(1);
   });
 
   it('sends nothing when the journal cannot be read', async () => {

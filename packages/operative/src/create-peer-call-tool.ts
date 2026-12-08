@@ -562,7 +562,11 @@ async function journalTask(
     const canceled = await task
       .cancel('the peer call could not be recorded for restart')
       .catch(() => undefined);
-    throw new PeerCallJournalError(task.taskId, error, canceled?.state === 'canceled');
+    throw new PeerCallJournalError(
+      task.taskId,
+      error,
+      canceled?.state === 'canceled' && canceled.cancelConfirmed !== false,
+    );
   }
 }
 
