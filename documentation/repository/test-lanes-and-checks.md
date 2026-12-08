@@ -42,6 +42,10 @@ Flaky tests: a test that fails in the full tier or in `harden` is never rerun un
 
 ## Gate tiers and main CI
 
+For a fresh worktree, run `bun install --frozen-lockfile` before its checks. The [two-checkout recipe](dev-container-suites.md#two-isolated-development-checkouts) covers the generated metadata needed by direct Interborough host and browser entry points, the separate homes and ports, disposable databases, and owned cleanup.
+
+Run `bun scripts/chef/focused-checks.ts` for the changed paths. Use `bun scripts/affected-tests.ts --explain` to inspect the affected test selection, and `bun run check` for the repository's affected quick tier. `bun run validate` routes the full local validation stage to a disposable Sprite outside CI; on GitHub Actions `.github/workflows/main.yml` runs the corresponding stages as separate jobs. The coordinator dispatches required candidate evidence through `bun scripts/chef/delivery-request.ts prepare`; the nightly main run is the repository health source. The isolated integration and slow lanes and browser suites run on CI or a disposable Sprite under the repository's host policy.
+
 The mechanics behind AGENTS.md "Gate on local checks".
 
 `.github/required-status-checks.json` requires no status check for `main`, because `.github/workflows/pull-request.yml` runs only on the `ci` label (owner decision, 2026-11-29): a required context that only an opt-in run reports would block every pull request nobody labels. When a labeled run happens, its `Evidence aggregate` job still checks the results of every other job. Run `bun scripts/required-status-checks.ts verify` to check that live classic branch protection requires no context and applies to administrators. The full `main.yml` workflow supplies post-merge and nightly health evidence.
