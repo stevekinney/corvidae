@@ -141,6 +141,8 @@ function publishedSource(packageRoot: string, target: ExportTarget): string | fa
   }
   const types = typeof target === 'string' ? target : target?.['types'];
   if (typeof types !== 'string') return false;
+  // Packed component metadata is generated and has no authored TypeScript module.
+  if (types.startsWith('./.metadata/')) return undefined;
   if (!types.endsWith('.d.ts')) return types.endsWith('.json') ? undefined : false;
   // A stylesheet or a Svelte component has a declaration but no TypeScript module behind it.
   if (types.endsWith('.css.d.ts') || types.endsWith('.svelte.d.ts')) return undefined;

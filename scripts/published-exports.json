@@ -169,174 +169,148 @@
     "@lostgradient/editor": {
       "exports": {
         ".": {
-          "types": "./dist/index.d.ts",
-          "bun": "./src/lib/index.ts",
-          "browser": "./src/lib/index.ts",
-          "svelte": "./src/lib/index.ts",
-          "import": "./dist/index.js",
+          "types": "./.types/src/index.d.ts",
+          "browser": "./lib/index.js",
+          "svelte": "./lib/index.js",
           "default": "./dist/index.js"
         },
         "./package.json": "./package.json",
         "./manifest": "./.metadata/components.json",
-        "./*/schema": "./.metadata/*/schema.json",
-        "./*/variables": "./.metadata/*/variables.json",
-        "./*/examples": "./.metadata/*/examples.json",
         "./markdown-editor": {
-          "types": "./dist/components/markdown-editor/index.d.ts",
-          "browser": "./src/lib/components/markdown-editor/index.ts",
-          "svelte": "./src/lib/components/markdown-editor/index.ts",
-          "node": "./dist/server/components/markdown-editor/index.js",
-          "import": "./src/lib/components/markdown-editor/index.ts",
-          "default": "./dist/components/markdown-editor/index.js"
+          "types": "./.types/src/lib/components/markdown-editor/index.d.ts",
+          "browser": "./lib/lib/components/markdown-editor/index.js",
+          "svelte": "./lib/lib/components/markdown-editor/index.js",
+          "default": "./dist/lib/components/markdown-editor/index.js"
         },
         "./review-editor": {
-          "types": "./dist/components/review-editor/index.d.ts",
-          "browser": "./src/lib/components/review-editor/index.ts",
-          "svelte": "./src/lib/components/review-editor/index.ts",
-          "node": "./dist/server/components/review-editor/index.js",
-          "import": "./src/lib/components/review-editor/index.ts",
-          "default": "./dist/components/review-editor/index.js"
+          "types": "./.types/src/lib/components/review-editor/index.d.ts",
+          "browser": "./lib/lib/components/review-editor/index.js",
+          "svelte": "./lib/lib/components/review-editor/index.js",
+          "default": "./dist/lib/components/review-editor/index.js"
         },
         "./review-editor/styles": {
-          "types": "./dist/components/review-editor/review-editor.css.d.ts",
-          "default": "./dist/components/review-editor/review-editor.css"
+          "types": "./dist/stylesheet.d.ts",
+          "default": "./lib/lib/components/review-editor/review-editor.css"
         },
         "./diff-viewer": {
-          "types": "./dist/components/diff-viewer/index.d.ts",
-          "browser": "./src/lib/components/diff-viewer/index.ts",
-          "svelte": "./src/lib/components/diff-viewer/index.ts",
-          "node": "./dist/server/components/diff-viewer/index.js",
-          "import": "./src/lib/components/diff-viewer/index.ts",
-          "default": "./dist/components/diff-viewer/index.js"
+          "types": "./.types/src/lib/components/diff-viewer/index.d.ts",
+          "browser": "./lib/lib/components/diff-viewer/index.js",
+          "svelte": "./lib/lib/components/diff-viewer/index.js",
+          "default": "./dist/lib/components/diff-viewer/index.js"
         },
         "./diff-review": {
-          "types": "./dist/components/diff-review/index.d.ts",
-          "browser": "./src/lib/components/diff-review/index.ts",
-          "svelte": "./src/lib/components/diff-review/index.ts",
-          "node": "./dist/server/components/diff-review/index.js",
-          "import": "./src/lib/components/diff-review/index.ts",
-          "default": "./dist/components/diff-review/index.js"
+          "types": "./.types/src/lib/components/diff-review/index.d.ts",
+          "browser": "./lib/lib/components/diff-review/index.js",
+          "svelte": "./lib/lib/components/diff-review/index.js",
+          "default": "./dist/lib/components/diff-review/index.js"
         },
         "./diff-review/styles": {
-          "types": "./dist/components/diff-review/diff-review.css.d.ts",
-          "default": "./dist/components/diff-review/diff-review.css"
+          "types": "./dist/stylesheet.d.ts",
+          "default": "./lib/lib/components/diff-review/diff-review.css"
         },
         "./diff-review-comments": {
-          "types": "./dist/components/diff-review-comments/index.d.ts",
-          "browser": "./src/lib/components/diff-review-comments/index.ts",
-          "svelte": "./src/lib/components/diff-review-comments/index.ts",
-          "node": "./dist/server/components/diff-review-comments/index.js",
-          "import": "./src/lib/components/diff-review-comments/index.ts",
-          "default": "./dist/components/diff-review-comments/index.js"
+          "types": "./.types/src/lib/components/diff-review-comments/index.d.ts",
+          "browser": "./lib/lib/components/diff-review-comments/index.js",
+          "svelte": "./lib/lib/components/diff-review-comments/index.js",
+          "default": "./dist/lib/components/diff-review-comments/index.js"
         },
         "./diff-review-comments/styles": {
-          "types": "./dist/components/diff-review-comments/diff-review-comments.css.d.ts",
-          "default": "./dist/components/diff-review-comments/diff-review-comments.css"
+          "types": "./dist/stylesheet.d.ts",
+          "default": "./lib/lib/components/diff-review-comments/diff-review-comments.css"
         },
         "./anchor-decorations": {
-          "types": "./dist/anchor-decorations.d.ts",
-          "bun": "./src/lib/anchor-decorations.ts",
-          "browser": "./src/lib/anchor-decorations.ts",
-          "svelte": "./src/lib/anchor-decorations.ts",
-          "import": "./dist/anchor-decorations.js",
-          "default": "./dist/anchor-decorations.js"
+          "types": "./.types/src/lib/anchor-decorations.d.ts",
+          "browser": "./lib/lib/anchor-decorations.js",
+          "svelte": "./lib/lib/anchor-decorations.js",
+          "default": "./dist/lib/anchor-decorations.js"
         },
         "./anchoring": {
-          "types": "./dist/anchoring.d.ts",
-          "bun": "./src/lib/anchoring.ts",
-          "browser": "./src/lib/anchoring.ts",
-          "svelte": "./src/lib/anchoring.ts",
-          "import": "./dist/anchoring.js",
-          "default": "./dist/anchoring.js"
+          "types": "./.types/src/lib/anchoring.d.ts",
+          "browser": "./lib/lib/anchoring.js",
+          "svelte": "./lib/lib/anchoring.js",
+          "default": "./dist/lib/anchoring.js"
         },
         "./comments": {
-          "types": "./dist/comments/index.d.ts",
-          "bun": "./src/lib/comments/index.ts",
-          "browser": "./src/lib/comments/index.ts",
-          "svelte": "./src/lib/comments/index.ts",
-          "import": "./dist/comments/index.js",
-          "default": "./dist/comments/index.js"
+          "types": "./.types/src/lib/comments/index.d.ts",
+          "browser": "./lib/lib/comments/index.js",
+          "svelte": "./lib/lib/comments/index.js",
+          "default": "./dist/lib/comments/index.js"
         },
         "./comments/types": {
-          "types": "./dist/comments/types.d.ts",
-          "bun": "./src/lib/comments/types.ts",
-          "browser": "./src/lib/comments/types.ts",
-          "svelte": "./src/lib/comments/types.ts",
-          "import": "./dist/comments/types.js",
-          "default": "./dist/comments/types.js"
+          "types": "./.types/src/lib/comments/types.d.ts",
+          "browser": "./lib/lib/comments/types.js",
+          "svelte": "./lib/lib/comments/types.js",
+          "default": "./dist/lib/comments/types.js"
         },
         "./diff-review-state": {
-          "types": "./dist/diff-review-state/index.d.ts",
-          "bun": "./src/lib/diff-review-state/index.ts",
-          "browser": "./src/lib/diff-review-state/index.ts",
-          "svelte": "./src/lib/diff-review-state/index.ts",
-          "import": "./dist/diff-review-state/index.js",
-          "default": "./dist/diff-review-state/index.js"
+          "types": "./.types/src/lib/diff-review-state/index.d.ts",
+          "browser": "./lib/lib/diff-review-state/index.js",
+          "svelte": "./lib/lib/diff-review-state/index.js",
+          "default": "./dist/lib/diff-review-state/index.js"
         },
         "./export": {
-          "types": "./dist/export/index.d.ts",
-          "bun": "./src/lib/export/index.ts",
-          "browser": "./src/lib/export/index.ts",
-          "svelte": "./src/lib/export/index.ts",
-          "import": "./dist/export/index.js",
-          "default": "./dist/export/index.js"
+          "types": "./.types/src/lib/export/index.d.ts",
+          "browser": "./lib/lib/export/index.js",
+          "svelte": "./lib/lib/export/index.js",
+          "default": "./dist/lib/export/index.js"
         },
         "./export/types": {
-          "types": "./dist/export/types.d.ts",
-          "bun": "./src/lib/export/types.ts",
-          "browser": "./src/lib/export/types.ts",
-          "svelte": "./src/lib/export/types.ts",
-          "import": "./dist/export/types.js",
-          "default": "./dist/export/types.js"
+          "types": "./.types/src/lib/export/types.d.ts",
+          "browser": "./lib/lib/export/types.js",
+          "svelte": "./lib/lib/export/types.js",
+          "default": "./dist/lib/export/types.js"
         },
         "./session": {
-          "types": "./dist/session/index.d.ts",
-          "bun": "./src/lib/session/index.ts",
-          "browser": "./src/lib/session/index.ts",
-          "svelte": "./src/lib/session/index.ts",
-          "import": "./dist/session/index.js",
-          "default": "./dist/session/index.js"
+          "types": "./.types/src/lib/session/index.d.ts",
+          "browser": "./lib/lib/session/index.js",
+          "svelte": "./lib/lib/session/index.js",
+          "default": "./dist/lib/session/index.js"
         },
         "./session/types": {
-          "types": "./dist/session/types.d.ts",
-          "bun": "./src/lib/session/types.ts",
-          "browser": "./src/lib/session/types.ts",
-          "svelte": "./src/lib/session/types.ts",
-          "import": "./dist/session/types.js",
-          "default": "./dist/session/types.js"
+          "types": "./.types/src/lib/session/types.d.ts",
+          "browser": "./lib/lib/session/types.js",
+          "svelte": "./lib/lib/session/types.js",
+          "default": "./dist/lib/session/types.js"
         },
         "./shared/anchor-types": {
-          "types": "./dist/shared/anchor-types.d.ts",
-          "bun": "./src/lib/shared/anchor-types.ts",
-          "browser": "./src/lib/shared/anchor-types.ts",
-          "svelte": "./src/lib/shared/anchor-types.ts",
-          "import": "./dist/shared/anchor-types.js",
-          "default": "./dist/shared/anchor-types.js"
+          "types": "./.types/src/lib/shared/anchor-types.d.ts",
+          "browser": "./lib/lib/shared/anchor-types.js",
+          "svelte": "./lib/lib/shared/anchor-types.js",
+          "default": "./dist/lib/shared/anchor-types.js"
         },
         "./editor": {
-          "types": "./dist/editor/index.d.ts",
-          "bun": "./src/lib/editor/index.ts",
-          "browser": "./src/lib/editor/index.ts",
-          "svelte": "./src/lib/editor/index.ts",
-          "import": "./dist/editor/index.js",
-          "default": "./dist/editor/index.js"
+          "types": "./.types/src/lib/editor/index.d.ts",
+          "browser": "./lib/lib/editor/index.js",
+          "svelte": "./lib/lib/editor/index.js",
+          "default": "./dist/lib/editor/index.js"
         },
         "./editor/component-runtime": {
-          "types": "./dist/editor/component-runtime.d.ts",
-          "bun": "./src/lib/editor/component-runtime.ts",
-          "browser": "./src/lib/editor/component-runtime.ts",
-          "svelte": "./src/lib/editor/component-runtime.ts",
-          "import": "./dist/editor/component-runtime.js",
-          "default": "./dist/editor/component-runtime.js"
+          "types": "./.types/src/lib/editor/component-runtime.d.ts",
+          "browser": "./lib/lib/editor/component-runtime.js",
+          "svelte": "./lib/lib/editor/component-runtime.js",
+          "default": "./dist/lib/editor/component-runtime.js"
         },
         "./editor/test-utilities": {
-          "types": "./dist/editor/test-utilities.d.ts",
-          "bun": "./src/lib/editor/test-utilities.ts",
-          "browser": "./src/lib/editor/test-utilities.ts",
-          "svelte": "./src/lib/editor/test-utilities.ts",
-          "import": "./dist/editor/test-utilities.js",
-          "default": "./dist/editor/test-utilities.js"
-        }
+          "types": "./.types/src/lib/editor/test-utilities.d.ts",
+          "browser": "./lib/lib/editor/test-utilities.js",
+          "svelte": "./lib/lib/editor/test-utilities.js",
+          "default": "./dist/lib/editor/test-utilities.js"
+        },
+        "./diff-review-comments/examples": "./.metadata/diff-review-comments/examples.json",
+        "./diff-review-comments/schema": "./.metadata/diff-review-comments/schema.json",
+        "./diff-review-comments/variables": "./.metadata/diff-review-comments/variables.json",
+        "./diff-review/examples": "./.metadata/diff-review/examples.json",
+        "./diff-review/schema": "./.metadata/diff-review/schema.json",
+        "./diff-review/variables": "./.metadata/diff-review/variables.json",
+        "./diff-viewer/examples": "./.metadata/diff-viewer/examples.json",
+        "./diff-viewer/schema": "./.metadata/diff-viewer/schema.json",
+        "./diff-viewer/variables": "./.metadata/diff-viewer/variables.json",
+        "./markdown-editor/examples": "./.metadata/markdown-editor/examples.json",
+        "./markdown-editor/schema": "./.metadata/markdown-editor/schema.json",
+        "./markdown-editor/variables": "./.metadata/markdown-editor/variables.json",
+        "./review-editor/examples": "./.metadata/review-editor/examples.json",
+        "./review-editor/schema": "./.metadata/review-editor/schema.json",
+        "./review-editor/variables": "./.metadata/review-editor/variables.json"
       }
     },
     "@lostgradient/markdown": {
@@ -563,6 +537,7 @@
         "./build": "./src/build/index.ts",
         "./build/publication": "./src/build/publication.ts",
         "./build/serving": "./src/build/serving.ts",
+        "./development": "./src/development/develop.ts",
         "./routing": "./src/routing/index.ts",
         "./navigation": "./src/client/navigation-context.ts",
         "./remote/client": "./src/remote/client.ts",
@@ -571,6 +546,126 @@
         "./server": "./src/server/index.ts",
         "./types": "./src/types/index.ts",
         "./create": "./src/create.ts"
+      }
+    },
+    "@lostgradient/chat": {
+      "exports": {
+        ".": {
+          "types": "./.types/src/index.d.ts",
+          "browser": "./lib/index.js",
+          "svelte": "./lib/index.js",
+          "default": "./dist/index.js"
+        },
+        "./composer-popover": {
+          "types": "./.types/src/lib/components/chat-composer-popover/index.d.ts",
+          "browser": "./lib/lib/components/chat-composer-popover/index.js",
+          "svelte": "./lib/lib/components/chat-composer-popover/index.js",
+          "default": "./dist/lib/components/chat-composer-popover/index.js"
+        },
+        "./composer-popover/examples": "./.metadata/chat-composer-popover/examples.json",
+        "./composer-popover/schema": {
+          "types": "./.metadata/chat-composer-popover/schema.d.ts",
+          "default": "./.metadata/chat-composer-popover/schema.js"
+        },
+        "./composer-popover/styles": {
+          "types": "./dist/stylesheet.d.ts",
+          "default": "./lib/lib/components/chat-composer-popover/chat-composer-popover.css"
+        },
+        "./composer-popover/variables": {
+          "types": "./.metadata/chat-composer-popover/variables.d.ts",
+          "default": "./.metadata/chat-composer-popover/variables.js"
+        },
+        "./conversation-header": {
+          "types": "./.types/src/lib/components/chat-conversation-header/index.d.ts",
+          "browser": "./lib/lib/components/chat-conversation-header/index.js",
+          "svelte": "./lib/lib/components/chat-conversation-header/index.js",
+          "default": "./dist/lib/components/chat-conversation-header/index.js"
+        },
+        "./conversation-header/examples": "./.metadata/chat-conversation-header/examples.json",
+        "./conversation-header/schema": {
+          "types": "./.metadata/chat-conversation-header/schema.d.ts",
+          "default": "./.metadata/chat-conversation-header/schema.js"
+        },
+        "./conversation-header/styles": {
+          "types": "./dist/stylesheet.d.ts",
+          "default": "./lib/lib/components/chat-conversation-header/chat-conversation-header.css"
+        },
+        "./conversation-header/variables": {
+          "types": "./.metadata/chat-conversation-header/variables.d.ts",
+          "default": "./.metadata/chat-conversation-header/variables.js"
+        },
+        "./conversation-list": {
+          "types": "./.types/src/lib/components/chat-conversation-list/index.d.ts",
+          "browser": "./lib/lib/components/chat-conversation-list/index.js",
+          "svelte": "./lib/lib/components/chat-conversation-list/index.js",
+          "default": "./dist/lib/components/chat-conversation-list/index.js"
+        },
+        "./conversation-list/examples": "./.metadata/chat-conversation-list/examples.json",
+        "./conversation-list/schema": {
+          "types": "./.metadata/chat-conversation-list/schema.d.ts",
+          "default": "./.metadata/chat-conversation-list/schema.js"
+        },
+        "./conversation-list/styles": {
+          "types": "./dist/stylesheet.d.ts",
+          "default": "./lib/lib/components/chat-conversation-list/chat-conversation-list.css"
+        },
+        "./conversation-list/variables": {
+          "types": "./.metadata/chat-conversation-list/variables.d.ts",
+          "default": "./.metadata/chat-conversation-list/variables.js"
+        },
+        "./examples": "./.metadata/chat/examples.json",
+        "./manifest": "./.metadata/components.json",
+        "./navigation-rail": {
+          "types": "./.types/src/lib/components/chat-navigation-rail/index.d.ts",
+          "browser": "./lib/lib/components/chat-navigation-rail/index.js",
+          "svelte": "./lib/lib/components/chat-navigation-rail/index.js",
+          "default": "./dist/lib/components/chat-navigation-rail/index.js"
+        },
+        "./navigation-rail/examples": "./.metadata/chat-navigation-rail/examples.json",
+        "./navigation-rail/schema": {
+          "types": "./.metadata/chat-navigation-rail/schema.d.ts",
+          "default": "./.metadata/chat-navigation-rail/schema.js"
+        },
+        "./navigation-rail/styles": {
+          "types": "./dist/stylesheet.d.ts",
+          "default": "./lib/lib/components/chat-navigation-rail/chat-navigation-rail.css"
+        },
+        "./navigation-rail/variables": {
+          "types": "./.metadata/chat-navigation-rail/variables.d.ts",
+          "default": "./.metadata/chat-navigation-rail/variables.js"
+        },
+        "./package.json": "./package.json",
+        "./schema": {
+          "types": "./.metadata/chat/schema.d.ts",
+          "default": "./.metadata/chat/schema.js"
+        },
+        "./styles": {
+          "types": "./dist/stylesheet.d.ts",
+          "default": "./lib/lib/components/chat/chat.css"
+        },
+        "./sub-session": {
+          "types": "./.types/src/lib/components/chat-sub-session/index.d.ts",
+          "browser": "./lib/lib/components/chat-sub-session/index.js",
+          "svelte": "./lib/lib/components/chat-sub-session/index.js",
+          "default": "./dist/lib/components/chat-sub-session/index.js"
+        },
+        "./sub-session/examples": "./.metadata/chat-sub-session/examples.json",
+        "./sub-session/schema": {
+          "types": "./.metadata/chat-sub-session/schema.d.ts",
+          "default": "./.metadata/chat-sub-session/schema.js"
+        },
+        "./sub-session/styles": {
+          "types": "./dist/stylesheet.d.ts",
+          "default": "./lib/lib/components/chat-sub-session/chat-sub-session.css"
+        },
+        "./sub-session/variables": {
+          "types": "./.metadata/chat-sub-session/variables.d.ts",
+          "default": "./.metadata/chat-sub-session/variables.js"
+        },
+        "./variables": {
+          "types": "./.metadata/chat/variables.d.ts",
+          "default": "./.metadata/chat/variables.js"
+        }
       }
     }
   }
