@@ -21,6 +21,11 @@ name: Targeted checks
 on:
   workflow_dispatch:
     inputs:
+      proposal_repository_reads:
+        description: Run the repository verification commands for the two open proposals.
+        type: boolean
+        required: false
+        default: false
       chef_candidate:
         description: Exact revision authorized by Chef.
         required: false
@@ -58,7 +63,7 @@ on:
 
 # Landing (scripts/chef/landing-evidence.ts) accepts this run as coverage for a head only when the
 # name carries the digest of the plan it computes itself.
-run-name: ${{ startsWith(inputs.e2e_specs, 'COR-2653-qualification:') && 'COR-2653 qualification' || inputs.plan_digest != '' && format('targeted {0}', inputs.plan_digest) || 'Targeted checks' }}
+run-name: ${{ inputs.proposal_repository_reads && 'COR-3084 and COR-3046 repository verification' || (startsWith(inputs.e2e_specs, 'COR-2653-qualification:') && 'COR-2653 qualification' || inputs.plan_digest != '' && format('targeted {0}', inputs.plan_digest) || 'Targeted checks') }}
 
 permissions:
   contents: read
@@ -114,7 +119,7 @@ env:
 jobs:
   stale-candidate:
     name: Refuse a moved Chef candidate
-    if: ${{ inputs.chef_candidate != '' && inputs.chef_candidate != github.sha }}
+    if: ${{ !inputs.proposal_repository_reads && (inputs.chef_candidate != '' && inputs.chef_candidate != github.sha) }}
     runs-on: ubuntu-latest
     steps:
       - run: |
@@ -126,7 +131,7 @@ jobs:
   # waits for the full run. It runs on every dispatch, whatever the inputs.
   checks:
     name: Changed workspaces lint and type-check
-    if: ${{ (inputs.chef_candidate == '' || inputs.chef_candidate == github.sha) && (!startsWith(inputs.e2e_specs, 'COR-2653-qualification:')) }}
+    if: ${{ !inputs.proposal_repository_reads && ((inputs.chef_candidate == '' || inputs.chef_candidate == github.sha) && (!startsWith(inputs.e2e_specs, 'COR-2653-qualification:'))) }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
@@ -175,7 +180,7 @@ jobs:
 
   fixtures:
     name: Chromium fixtures (targeted)
-    if: ${{ (inputs.chef_candidate == '' || inputs.chef_candidate == github.sha) && (inputs.fixture_components != '' || inputs.fixture_specs != '') }}
+    if: ${{ !inputs.proposal_repository_reads && ((inputs.chef_candidate == '' || inputs.chef_candidate == github.sha) && (inputs.fixture_components != '' || inputs.fixture_specs != '')) }}
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 30
     container:
@@ -271,7 +276,7 @@ jobs:
 
   interborough:
     name: Interborough end-to-end (targeted)
-    if: ${{ (inputs.chef_candidate == '' || inputs.chef_candidate == github.sha) && (inputs.e2e_specs != '' && !startsWith(inputs.e2e_specs, 'COR-2653-qualification:')) }}
+    if: ${{ !inputs.proposal_repository_reads && ((inputs.chef_candidate == '' || inputs.chef_candidate == github.sha) && (inputs.e2e_specs != '' && !startsWith(inputs.e2e_specs, 'COR-2653-qualification:'))) }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     container:
@@ -345,7 +350,7 @@ jobs:
           CI_REPLAY_SELECTION: ${{ inputs.e2e_specs }}
 
   cor-2653-qualification:
-    if: ${{ (inputs.chef_candidate == '' || inputs.chef_candidate == github.sha) && (startsWith(inputs.e2e_specs, 'COR-2653-qualification:')) }}
+    if: ${{ !inputs.proposal_repository_reads && ((inputs.chef_candidate == '' || inputs.chef_candidate == github.sha) && (startsWith(inputs.e2e_specs, 'COR-2653-qualification:'))) }}
     runs-on: ubuntu-latest
     container:
       image: mcr.microsoft.com/playwright:v1.63.0-jammy
@@ -374,7 +379,7 @@ jobs:
 
   unit:
     name: Unit test files (${{ matrix.lane.workspace }})
-    if: ${{ (inputs.chef_candidate == '' || inputs.chef_candidate == github.sha) && (inputs.unit_lanes != '' && inputs.unit_lanes != '[]') }}
+    if: ${{ !inputs.proposal_repository_reads && ((inputs.chef_candidate == '' || inputs.chef_candidate == github.sha) && (inputs.unit_lanes != '' && inputs.unit_lanes != '[]')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     # One job per lane of the plan, so no lane is dropped: a failed lane never hides another.
@@ -446,7 +451,7 @@ jobs:
 
   isolated:
     name: "Isolated test file (${{ matrix.lane.workspace }}: ${{ join(matrix.lane.paths, ' ') }})"
-    if: ${{ (inputs.chef_candidate == '' || inputs.chef_candidate == github.sha) && (inputs.isolated_lanes != '' && inputs.isolated_lanes != '[]') }}
+    if: ${{ !inputs.proposal_repository_reads && ((inputs.chef_candidate == '' || inputs.chef_candidate == github.sha) && (inputs.isolated_lanes != '' && inputs.isolated_lanes != '[]')) }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -498,3 +503,43 @@ jobs:
           replay_name: replay-isolated-${{ strategy.job-index }}-${{ github.run_attempt }}
           prior_status: ${{ job.status }}
           replay_token: ${{ github.token }}
+
+  proposal_repository_reads:
+    name: Verify proposal repository commands (${{ matrix.source }})
+    if: ${{ inputs.proposal_repository_reads }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - source: COR-3084
+            revision: 272f08528e1ebfb022714a461bc5c005cbde9026
+          - source: COR-3046
+            revision: 1a21c57da1ea9563527386c0f9f7b5294e8fa450
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ matrix.revision }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Run the proposal repository commands
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EXPECTED_REVISION: ${{ matrix.revision }}
+        run: |
+          mkdir -p "$HOME/Developer"
+          ln -s "$GITHUB_WORKSPACE" "$HOME/Developer/corvidae"
+          cd "$HOME/Developer/corvidae"
+          test "$(git rev-parse HEAD)" = "$EXPECTED_REVISION"
+          git -C ~/Developer/corvidae rev-parse origin/main
+          git -C ~/Developer/corvidae status --short --branch
+          gh pr list --repo stevekinney/corvidae --state open --json number,title,headRefName,url > "$RUNNER_TEMP/open-pull-requests.json"
+          gh api --paginate 'repos/stevekinney/corvidae/branches?per_page=100' --jq '.[].name' > "$RUNNER_TEMP/repository-branches.txt"
+          jq length "$RUNNER_TEMP/open-pull-requests.json"
+          wc -l "$RUNNER_TEMP/repository-branches.txt"
+          jq '[.[] | select((.title + " " + .headRefName) | test("COR-3084|COR-3046|artifact reference|memory lifecycle"; "i"))]' "$RUNNER_TEMP/open-pull-requests.json"
+          rg -i 'cor-3084|cor-3046|artifact-reference|memory-lifecycle' "$RUNNER_TEMP/repository-branches.txt" || test "$?" -eq 1
