@@ -296,7 +296,7 @@ import {
 Testing utilities:
 
 ```typescript
-import { createMockTool, createTestRegistry } from 'armorer';
+import { createMockTool, createTestRegistry } from 'armorer/testing';
 ```
 
 ### Integrations
@@ -1074,7 +1074,7 @@ Detectors: simple repeat (same call N times) and ping-pong (alternating between 
 Utilities for testing tools and agent logic.
 
 ```ts
-import { createMockTool, createTestRegistry } from 'armorer';
+import { createMockTool, createTestRegistry } from 'armorer/testing';
 
 const mock = createMockTool({ name: 'weather' });
 mock.mockResolve({ temp: 72 });

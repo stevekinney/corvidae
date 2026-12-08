@@ -10,7 +10,7 @@ The `armorer` root entry provides helpers for testing tool execution and agent/t
 Import:
 
 ```typescript
-import { createMockTool, createTestRegistry } from 'armorer';
+import { createMockTool, createTestRegistry } from 'armorer/testing';
 ```
 
 ## `createMockTool(options)`
@@ -32,7 +32,7 @@ Returned value:
 - `mockReset()`: clear call history and reset forced behavior
 
 ```typescript
-import { createMockTool } from 'armorer';
+import { createMockTool } from 'armorer/testing';
 import { z } from 'zod';
 
 const weather = createMockTool({
@@ -60,7 +60,7 @@ Returned value (`TestRegistry`):
 `history` is populated from `tool.finished` events while tools execute through the registry.
 
 ```typescript
-import { createMockTool, createTestRegistry } from 'armorer';
+import { createMockTool, createTestRegistry } from 'armorer/testing';
 
 const greet = createMockTool({ name: 'greet' });
 const toolbox = createTestRegistry([greet]);
@@ -77,7 +77,7 @@ console.log(toolbox.history[0]?.call.name); // 'greet'
 
 ```typescript
 import { describe, expect, it } from 'bun:test';
-import { createMockTool, createTestRegistry } from 'armorer';
+import { createMockTool, createTestRegistry } from 'armorer/testing';
 
 describe('agent workflow', () => {
   it('records calls and results', async () => {
