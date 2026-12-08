@@ -107,6 +107,11 @@ try {
         version,
         type: 'module',
         license: 'MIT',
+        repository: {
+          type: 'git',
+          url: 'git+https://github.com/stevekinney/corvidae.git',
+          directory: 'testing/evaluation',
+        },
         engines: { node: '>=22.3' },
         files: ['dist'],
         exports,

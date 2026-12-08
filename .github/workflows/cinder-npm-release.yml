@@ -255,6 +255,10 @@ jobs:
               ;;
           esac
           tarball="$output/$TARBALL"
+          if [[ "$PACKAGE" == agent-fixtures ]]; then
+            tar -xOzf "$tarball" package/package.json |
+              jq -e --arg source "git+$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" '.repository.url == $source' > /dev/null
+          fi
           bunx publint run --strict "$tarball"
           bunx attw --profile esm-only "$tarball"
       - name: Record and scan the package
