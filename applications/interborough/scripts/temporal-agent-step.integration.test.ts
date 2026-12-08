@@ -31,6 +31,6 @@ const scenario = await outcomeOf(async () => {
   }
 });
 
-test('runs and replays real agent steps and lifecycle commands on an ordinary Temporal server', () => {
+test('runs, continues and replays real agent steps on an ordinary Temporal server', () => {
   rethrow(scenario);
 });
