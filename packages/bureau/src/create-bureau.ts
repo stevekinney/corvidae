@@ -332,6 +332,7 @@ import { purgeChatLedgerEntries } from './chat-ledger-purge';
 import { createNotifications } from './notifications/create-notifications';
 import { createContexts } from './contexts/create-contexts';
 import { createTasks } from './tasks/create-tasks';
+import { createWeftExecutionDriver } from './weft-execution-driver';
 import { readFailedHooks } from './tasks/failed-hooks';
 import { createReviews } from './reviews/create-reviews';
 import { createSchedules } from './schedules/create-schedules';
@@ -2541,6 +2542,7 @@ async function constructBureau<const D extends AgentDefinitions>(
     deliverHumanWaitDecision,
     signalSession,
     submitSessionInput,
+    readRunInputReceipt,
     retractSessionInput,
     forgetSessionGrants,
   } = createSessionInputAdmission<D>(core, peers);
@@ -3814,14 +3816,14 @@ async function constructBureau<const D extends AgentDefinitions>(
             const session = await runtime.sessionStore?.load(sessionId);
             return session?.incarnation;
           },
-          liveRunIds: async (sessionId, incarnation) => {
+          liveRunIds: async (sessionId, incarnation, runId) => {
             const steeringKv = durableSteeringStore();
             if (steeringKv !== undefined) {
               await enqueueSteering(sessionId, () =>
                 catchUpSteering(steeringKv, sessionId, incarnation),
               );
             }
-            return liveSessionRunIdsEverywhere(sessionId, incarnation);
+            return liveSessionRunIdsEverywhere(sessionId, incarnation, runId);
           },
           mailboxOf: tryGetSessionInputMailbox,
           isClosed: isSessionInputClosed,
@@ -5252,6 +5254,18 @@ async function constructBureau<const D extends AgentDefinitions>(
     ownerOf: ({ runId, detail }) => ownerOf({ kind: 'audit', runId, detail }),
     refusal: (message, code) => new BureauError(message, code),
   });
+  const durable = runtime.durable;
+  const execution = createWeftExecutionDriver({
+    scope: bureauId,
+    tasks: bureauTasks,
+    submitInput: submitSessionInput,
+    readInputReceipt: readRunInputReceipt,
+    inputSupported: sessionInputSettlement !== undefined,
+    readResult:
+      durable === undefined
+        ? undefined
+        : (runId) => readDurableRunResult(durable, runId, { runtime: runtimeServices }),
+  });
 
   const bureau: Bureau<D> = {
     workspaceBinding: workspace,
@@ -5275,6 +5289,7 @@ async function constructBureau<const D extends AgentDefinitions>(
     schedules,
     contexts,
     tasks: bureauTasks,
+    execution,
     audit,
     notifications: notificationsComposition.notifications,
     internals: {

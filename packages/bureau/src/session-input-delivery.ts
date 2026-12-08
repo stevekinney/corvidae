@@ -11,6 +11,7 @@ import { createUnsupportedSchemaVersionError, CURRENT_SCHEMA_VERSION } from 'con
 
 import {
   decodeSessionInputKind,
+  isRunTargetedSessionInput,
   type PersistedSessionInput,
   SESSION_INPUT_EXPIRED_MESSAGE,
 } from './session-input-durability';
@@ -113,6 +114,7 @@ export function createSessionInputDeliveryGate(
   const { sessionId, runId, incarnation, mailbox, deliveryStore, isOwnerLive } = options;
   return createMailboxSessionInputGate({
     mailbox,
+    acceptHead: ({ kind, target }) => !isRunTargetedSessionInput(kind) || target === runId,
     decode: (claim) => decodeSessionInputCommand(claim, incarnation, options.now()),
     deliveries: {
       claim: (commandIds) => deliveryStore.claim(sessionId, runId, commandIds, isOwnerLive),
