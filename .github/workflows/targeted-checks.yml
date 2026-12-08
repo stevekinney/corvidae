@@ -21,6 +21,11 @@ name: Targeted checks
 on:
   workflow_dispatch:
     inputs:
+      exact_quick_check:
+        description: Run the literal quick check on the reviewed COR-3098 commit.
+        type: boolean
+        required: false
+        default: false
       chef_candidate:
         description: Exact revision authorized by Chef.
         required: false
@@ -58,7 +63,7 @@ on:
 
 # Landing (scripts/chef/landing-evidence.ts) accepts this run as coverage for a head only when the
 # name carries the digest of the plan it computes itself.
-run-name: ${{ startsWith(inputs.e2e_specs, 'COR-2653-qualification:') && 'COR-2653 qualification' || inputs.plan_digest != '' && format('targeted {0}', inputs.plan_digest) || 'Targeted checks' }}
+run-name: ${{ inputs.exact_quick_check && 'COR-3098 mobile restart base comparison' || (startsWith(inputs.e2e_specs, 'COR-2653-qualification:') && 'COR-2653 qualification' || inputs.plan_digest != '' && format('targeted {0}', inputs.plan_digest) || 'Targeted checks') }}
 
 permissions:
   contents: read
@@ -114,7 +119,7 @@ env:
 jobs:
   stale-candidate:
     name: Refuse a moved Chef candidate
-    if: ${{ inputs.chef_candidate != '' && inputs.chef_candidate != github.sha }}
+    if: ${{ !inputs.exact_quick_check && (inputs.chef_candidate != '' && inputs.chef_candidate != github.sha) }}
     runs-on: ubuntu-latest
     steps:
       - run: |
@@ -126,7 +131,7 @@ jobs:
   # waits for the full run. It runs on every dispatch, whatever the inputs.
   checks:
     name: Changed workspaces lint and type-check
-    if: ${{ (inputs.chef_candidate == '' || inputs.chef_candidate == github.sha) && (!startsWith(inputs.e2e_specs, 'COR-2653-qualification:')) }}
+    if: ${{ !inputs.exact_quick_check && ((inputs.chef_candidate == '' || inputs.chef_candidate == github.sha) && (!startsWith(inputs.e2e_specs, 'COR-2653-qualification:'))) }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
@@ -175,7 +180,7 @@ jobs:
 
   fixtures:
     name: Chromium fixtures (targeted)
-    if: ${{ (inputs.chef_candidate == '' || inputs.chef_candidate == github.sha) && (inputs.fixture_components != '' || inputs.fixture_specs != '') }}
+    if: ${{ !inputs.exact_quick_check && ((inputs.chef_candidate == '' || inputs.chef_candidate == github.sha) && (inputs.fixture_components != '' || inputs.fixture_specs != '')) }}
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 30
     container:
@@ -271,7 +276,7 @@ jobs:
 
   interborough:
     name: Interborough end-to-end (targeted)
-    if: ${{ (inputs.chef_candidate == '' || inputs.chef_candidate == github.sha) && (inputs.e2e_specs != '' && !startsWith(inputs.e2e_specs, 'COR-2653-qualification:')) }}
+    if: ${{ !inputs.exact_quick_check && ((inputs.chef_candidate == '' || inputs.chef_candidate == github.sha) && (inputs.e2e_specs != '' && !startsWith(inputs.e2e_specs, 'COR-2653-qualification:'))) }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     container:
@@ -345,7 +350,7 @@ jobs:
           CI_REPLAY_SELECTION: ${{ inputs.e2e_specs }}
 
   cor-2653-qualification:
-    if: ${{ (inputs.chef_candidate == '' || inputs.chef_candidate == github.sha) && (startsWith(inputs.e2e_specs, 'COR-2653-qualification:')) }}
+    if: ${{ !inputs.exact_quick_check && ((inputs.chef_candidate == '' || inputs.chef_candidate == github.sha) && (startsWith(inputs.e2e_specs, 'COR-2653-qualification:'))) }}
     runs-on: ubuntu-latest
     container:
       image: mcr.microsoft.com/playwright:v1.63.0-jammy
@@ -374,7 +379,7 @@ jobs:
 
   unit:
     name: Unit test files (${{ matrix.lane.workspace }})
-    if: ${{ (inputs.chef_candidate == '' || inputs.chef_candidate == github.sha) && (inputs.unit_lanes != '' && inputs.unit_lanes != '[]') }}
+    if: ${{ !inputs.exact_quick_check && ((inputs.chef_candidate == '' || inputs.chef_candidate == github.sha) && (inputs.unit_lanes != '' && inputs.unit_lanes != '[]')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     # One job per lane of the plan, so no lane is dropped: a failed lane never hides another.
@@ -446,7 +451,7 @@ jobs:
 
   isolated:
     name: "Isolated test file (${{ matrix.lane.workspace }}: ${{ join(matrix.lane.paths, ' ') }})"
-    if: ${{ (inputs.chef_candidate == '' || inputs.chef_candidate == github.sha) && (inputs.isolated_lanes != '' && inputs.isolated_lanes != '[]') }}
+    if: ${{ !inputs.exact_quick_check && ((inputs.chef_candidate == '' || inputs.chef_candidate == github.sha) && (inputs.isolated_lanes != '' && inputs.isolated_lanes != '[]')) }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -498,3 +503,55 @@ jobs:
           replay_name: replay-isolated-${{ strategy.job-index }}-${{ github.run_attempt }}
           prior_status: ${{ job.status }}
           replay_token: ${{ github.token }}
+
+  quick:
+    name: Compare the failing browser witness with the exact base
+    if: ${{ inputs.exact_quick_check && inputs.chef_candidate != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ inputs.chef_candidate }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version-file: package.json
+      - name: Prepare both exact checkouts
+        env:
+          CANDIDATE: ${{ inputs.chef_candidate }}
+        run: |
+          test "$CANDIDATE" = a9c516435c12436e9198b0943ba345c625e23486
+          test "$(git rev-parse HEAD)" = "$CANDIDATE"
+          test "$(git rev-parse 'HEAD^{tree}')" = c89b643448a304aca3244f06c75b3f92f65a2e96
+          base=04298083b0f44187e57610a8bf23dcff5b1bd1f6
+          git merge-base --is-ancestor "$base" HEAD
+          test "$(git rev-list --count "$base"..HEAD)" = 3
+          git worktree add --detach "$RUNNER_TEMP/base" "$base"
+          bun install --frozen-lockfile
+          bun install --cwd "$RUNNER_TEMP/base" --frozen-lockfile
+          bunx playwright install --with-deps chromium
+      - name: Compare the exact mobile restart disclosure case
+        run: |
+          mkdir -p "$RUNNER_TEMP/browser-control"
+          cat > "$RUNNER_TEMP/browser-control-case.sh" <<'SCRIPT'
+          set -o pipefail
+          revision=$(git rev-parse HEAD)
+          bun applications/interborough/scripts/run-gated-browser-suite.ts \
+            tests/e2e/settings-plugins.spec.ts \
+            --grep 'shows four first-open rows and discloses the pending restart' \
+            --workers=1 --retries=0 --reporter=line 2>&1 | tee "$RUNNER_TEMP/browser-control/$revision.log"
+          SCRIPT
+          bun scripts/chef/gate-run.ts control \
+            --candidate "$GITHUB_WORKSPACE" --base "$RUNNER_TEMP/base" \
+            --command 'bash "$RUNNER_TEMP/browser-control-case.sh"' \
+            --iterations 1 --log "$RUNNER_TEMP/browser-control/control.tsv" --json \
+            | tee "$RUNNER_TEMP/browser-control/control.json"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: ${{ always() }}
+        with:
+          name: cor-3098-phone-restart-control
+          path: ${{ runner.temp }}/browser-control
+          if-no-files-found: ignore
+          retention-days: 14
