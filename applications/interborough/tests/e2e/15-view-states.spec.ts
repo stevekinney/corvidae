@@ -795,17 +795,23 @@ for (const width of NOT_FOUND_WIDTHS) {
     await expect(back).toBeFocused();
     await search.focus();
     await expect(search).toBeFocused();
+    const body = page.locator('body');
+    const readScrollLock = () => body.evaluate((element) => element.style.overflow);
+    const originalOverflow = await readScrollLock();
+    expect(originalOverflow).not.toBe('hidden');
     await page.keyboard.press('Enter');
     const palette = page.getByRole('dialog', { name: PALETTE_COPY.label });
     await expect(palette).toBeVisible();
+    await expect.poll(readScrollLock).toBe('hidden');
     await page.keyboard.press('Escape');
     await expect(palette).toBeHidden();
-    // CommandPalette finishes closing through its native dialog close event, which restores the
-    // focus it captured when Search everything opened it. Waiting for the dialog to hide alone
-    // can precede that restoration, so establish the returned focus before moving to the other
-    // recovery action.
+    // The browser can restore focus before the queued close event reaches Cinder. Cinder releases
+    // its scroll lock and restores focus together in that event, so wait for the lock to clear.
+    await expect.poll(readScrollLock).toBe(originalOverflow);
     await expect(search).toBeFocused();
-    await back.press('Enter');
+    await back.focus();
+    await expect(back).toBeFocused();
+    await page.keyboard.press('Enter');
     await expect(page).toHaveURL(/\/$/);
   });
 
