@@ -13,7 +13,7 @@
     "test:browser": "bun --bun playwright test --config playwright.config.ts",
     "test:lifecycle": "TZ=UTC LANG=en_US.UTF-8 bun ../../scripts/bun-test.ts --conditions browser --conditions svelte --parallel=1 ./scripts/static-playground-lifecycle.integration.test.ts && bun scripts/static-playground-browser-lifecycle.check.ts",
     "test:production": "bun scripts/check-static-playground.ts",
-    "typecheck": "svelte-check --workspace . --tsconfig ./tsconfig.json --fail-on-warnings"
+    "typecheck": "tsc -b tsconfig.references.json && svelte-check --workspace . --tsconfig ./tsconfig.json --fail-on-warnings"
   },
   "dependencies": {
     "@lostgradient/chat": "workspace:*",
