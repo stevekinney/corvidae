@@ -206,12 +206,13 @@
     `Press again to ${primaryLabel.charAt(0).toLowerCase()}${primaryLabel.slice(1)}`,
   );
   const isToolFact = (fact: ApprovalFact): boolean => fact.label.trim().toLowerCase() === 'tool';
+  const explicitTool = $derived(facts.find(isToolFact));
   const factRows = $derived.by(() => {
     // A wide card lists the tool, then what the host says of the call, then the command: the tool
     // is the card's own to say when the host's facts leave it out, and a narrow card drops it
     // (COR-2327), so the facts and the command keep the room. A host's own Tool fact is kept.
     const toolRow: ApprovalFact[] =
-      (facts.length > 0 || command !== undefined) && !facts.some(isToolFact)
+      (facts.length > 0 || command !== undefined) && explicitTool === undefined
         ? [
             {
               label: 'Tool',
@@ -424,6 +425,7 @@
         <div
           class="cinder-approval-card__fact"
           data-cinder-fact={isToolFact(fact) ? 'tool' : undefined}
+          data-cinder-auto-fact={isToolFact(fact) && fact !== explicitTool ? '' : undefined}
         >
           <dt dir="auto">{fact.label}</dt>
           <dd data-cinder-monospace={fact.monospace || undefined} dir="auto">{fact.value}</dd>

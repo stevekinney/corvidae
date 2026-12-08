@@ -5,10 +5,12 @@
     SelectPresentation,
     SelectProps,
     SelectVariant,
+    SelectWidth,
   } from './select.types.ts';
 </script>
 
 <script lang="ts" generics="T extends string = string">
+  import type { Attachment } from 'svelte/attachments';
   import { SvelteSet } from 'svelte/reactivity';
 
   import type { SelectProps } from './select.types.ts';
@@ -38,6 +40,7 @@
     disabled,
     size = 'md',
     variant = 'default',
+    width = 'fill',
     appearance,
     quietBorder = false,
     tone = 'default',
@@ -110,6 +113,24 @@
   // esm-env), so the previous `typeof window` guard was redundant for the prod path.
   // It runs inside this $effect, which is client-only, so SSR is not a concern here.
   // The effect remains because `options` can change reactively (e.g. async load).
+  // A native select can draw no pseudo-element, so on a coarse pointer the span around it draws the
+  // 44px hit area (select.css). A press that stays on the span, outside the drawn select, opens its
+  // list here. Chromium retargets a tap there onto the select, which then opens itself. An engine
+  // without `showPicker` on a select (Safari) only gets the focus from this handler.
+  const openFromHitArea: Attachment<HTMLElement> = (control) => {
+    const open = (event: MouseEvent): void => {
+      const select = control.querySelector('select');
+      // `:disabled`, not `.disabled`: a disabled fieldset disables the select too, and
+      // `showPicker` throws on a disabled one.
+      if (event.target !== control || !select || select.matches(':disabled')) return;
+      event.preventDefault();
+      select.focus();
+      if (!blocked) select.showPicker?.();
+    };
+    control.addEventListener('click', open);
+    return () => control.removeEventListener('click', open);
+  };
+
   // A native select has no `readonly`: block the picker from opening (pointer and keyboard)
   // and put the value back if anything still changes it. Tab and the other keys stay free.
   function blockWhenReadonly(event: MouseEvent & { currentTarget: HTMLSelectElement }): void {
@@ -169,6 +190,7 @@
       {valuePrefix}
       {size}
       {variant}
+      {width}
       appearance={resolvedAppearance}
       {quietBorder}
       disabled={field.disabled}
@@ -185,7 +207,11 @@
       {...rest as Record<string, unknown>}
     />
   {:else}
-    <span class="cinder-select-field__control">
+    <span
+      class="cinder-select-field__control"
+      data-cinder-presentation="native"
+      {@attach openFromHitArea}
+    >
       {#if options.length === 0}
         <select
           id={field.id}
@@ -250,6 +276,7 @@
   disabled={field.disabled}
   class={classNames('cinder-select-field', `select-variant-${variant}`, className)}
   data-cinder-tone={tone === 'default' ? undefined : tone}
+  data-cinder-width={width}
   data-cinder-flush={flush && variant === 'ghost' ? '' : undefined}
   labelClass="cinder-select-field__label"
   descriptionClass="cinder-select-field__description"

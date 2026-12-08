@@ -178,7 +178,7 @@ export const COMPONENT_DOC_SECTIONS: readonly DocSection[] = ([] = [
   {
     slug: 'modal',
     headings: ['## Component tokens', '### Modal'],
-    cssProperties: ['--cinder-modal-backdrop'],
+    cssProperties: ['--cinder-modal-backdrop', '--cinder-modal-edge'],
   },
   {
     slug: 'selectable-row',

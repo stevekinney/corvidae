@@ -365,9 +365,11 @@ describe('dependent roles', () => {
 describe('the border-ink editor previews every tier it drives', () => {
   // The skeleton fill is a 12% step of the same ink (light sweep L#2), so the ink editor
   // previews it with the border tiers.
-  test('alphaStepsOf finds the seven border tiers and the skeleton fill, lightest first', () => {
+  test('alphaStepsOf finds every step of the border ink, lightest first', () => {
     // The light tiers Cinder ships since light mode stopped reading faded (owner, 2026-11-19).
+    // The Modal edge is a step of the ink in dark only (COR-2985).
     expect(alphaStepsOf(summaryEnvelope, 'border.ink')).toEqual([
+      { path: 'modal.edge', alpha: 0.05 },
       { path: 'border.muted', alpha: 0.09 },
       { path: 'skeleton.background', alpha: 0.12 },
       { path: 'border', alpha: 0.16 },
@@ -426,6 +428,7 @@ describe('the border-ink editor previews every tier it drives', () => {
     };
     const shipped = render([0.2, 0.02, 255]);
     expect(shipped.map((step) => step.path)).toEqual([
+      'modal.edge',
       'border.muted',
       'skeleton.background',
       'border',
@@ -441,6 +444,7 @@ describe('the border-ink editor previews every tier it drives', () => {
     const ratios = shipped.map((step) => step.ratio);
     expect(ratios).toEqual(ratios.toSorted((left, right) => left - right));
     expect(ratios.map((ratio) => ratio >= 3)).toEqual([
+      false,
       false,
       false,
       false,

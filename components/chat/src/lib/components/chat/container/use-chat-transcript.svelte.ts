@@ -36,6 +36,11 @@ export interface UseChatTranscriptOptions {
   /** Tool calls whose question was answered here, which keep their own row. */
   getAnsweredToolCallIds?: (() => Iterable<string>) | undefined;
   /**
+   * Whether the host says a call that was approved is being run again. It already has a result
+   * (the approval it waited on), and is work under way all the same.
+   */
+  isToolCallResuming?: ((toolCallId: string) => boolean) | undefined;
+  /**
    * Whether a narration message may fold into its turn's step group. False for one that draws more
    * than its text, which a fold would drop. Absent, every plain narration message may fold.
    */
@@ -168,7 +173,7 @@ export function useChatTranscript(options: UseChatTranscriptOptions): UseChatTra
     if (!options.getStreaming()) return false;
     return pairToolCallsWithResults(
       messages.filter((message) => activeTurnMessageIds.has(message.id)),
-    ).some((pair) => !pair.result);
+    ).some((pair) => !pair.result || options.isToolCallResuming?.(pair.call.id) === true);
   });
   const progressState = $derived(
     selectChatProgressState({

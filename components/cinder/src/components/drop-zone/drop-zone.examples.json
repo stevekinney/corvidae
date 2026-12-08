@@ -1,0 +1,13 @@
+{
+  "$schema": "../../../../../packages/component-tooling/src/schemas/examples.schema.json",
+  "component": "drop-zone",
+  "import": "@lostgradient/cinder",
+  "examples": [
+    {
+      "id": "page-wide",
+      "title": "Page-wide drop and paste",
+      "description": "Drag image files over the window to see the overlay, drop them anywhere, or paste a copied image. Only the images the accept filter allows reach onFiles, and onReject names the rest.",
+      "code": "<script lang=\"ts\">\n  import { DropZone } from '@lostgradient/cinder';\n\n  type Entry = { id: number; text: string };\n\n  let nextEntryId = 0;\n  let names = $state<Entry[]>([]);\n  let problems = $state<Entry[]>([]);\n\n  function createEntry(text: string): Entry {\n    return { id: nextEntryId++, text };\n  }\n\n  function addFiles(files: File[]) {\n    names = [...names, ...files.map((file) => createEntry(file.name))];\n  }\n</script>\n\n<DropZone\n  accept=\"image/*\"\n  paste\n  label=\"Drop images to attach\"\n  onFiles={addFiles}\n  onReject={(rejected) => (problems = rejected.map((entry) => createEntry(entry.message)))}\n/>\n\n{#each problems as problem (problem.id)}\n  <p role=\"alert\">{problem.text}</p>\n{/each}\n\n{#if names.length === 0}\n  <p>Drop or paste an image anywhere on this page.</p>\n{:else}\n  <ul>\n    {#each names as name (name.id)}\n      <li>{name.text}</li>\n    {/each}\n  </ul>\n{/if}\n"
+    }
+  ]
+}

@@ -98,6 +98,23 @@ test('Warning indicator in Chat', async ({ page }) => {
   });
 });
 
+/** The label and its badge both receive a hit near the top of the waiting step. */
+function waitingStepIsReachable(page: Page): Promise<boolean> {
+  return page.evaluate(() => {
+    const row = document.querySelector(
+      '[data-cinder-tool-call-status="waiting"] .chat-tool-call-row',
+    );
+    const label = row?.querySelector('.chat-tool-call-label');
+    const status = row?.querySelector('.chat-tool-call-status');
+    if (!row || !label || !status) return false;
+    return [label, status].every((part) => {
+      const box = part.getBoundingClientRect();
+      const hit = document.elementFromPoint(box.left + box.width / 2, box.top + 3);
+      return hit !== null && row.contains(hit);
+    });
+  });
+}
+
 /**
  * The waiting approval's placement, read in one layout pass: the transcript's box, the card's box,
  * Deny's and Approve's boxes with whether a tap at each centre reaches the button (a composer, the
@@ -975,6 +992,9 @@ test.describe('Chat on a phone (04y, 06l, 06m)', () => {
       route: '/chats/:chat',
       state: 'phone conversation, provider connected',
       source: SOURCE,
+      ready: async (shown) => {
+        await expect.poll(() => waitingStepIsReachable(shown)).toBe(true);
+      },
     });
     await connected.close();
   });

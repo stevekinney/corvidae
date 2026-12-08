@@ -12,5 +12,6 @@ const GridList = Object.assign(GridListRoot, {
 });
 
 export default GridList;
+export { createListSelection } from './create-list-selection.svelte.ts';
 export type { GridListProps } from './grid-list.types.ts';
 export { GridList };

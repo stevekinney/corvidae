@@ -682,6 +682,9 @@ describe('Table fit stacks into cards', () => {
     expect(picked).toEqual(['open']);
     await fireEvent.click(select);
     expect(picked).toEqual(['open']);
+    // The Select's own hit area sits inside this box: a press there opens the list once, not twice.
+    await fireEvent.click(select.parentElement as HTMLElement);
+    expect(picked).toEqual(['open', 'open']);
 
     const css = stripCinderComponentsLayer(
       await Bun.file(new URL('./table.css', import.meta.url)).text(),

@@ -16,6 +16,7 @@ import { designReviewColorScheme } from '~/scripts/environment-configuration.ts'
 import { REVIEWS_COPY } from '~/src/application/copy/reviews.ts';
 import { REVIEW_REMEMBER_MARKER, REVIEW_REMEMBER_TOOL } from './access-provider.ts';
 import { createAgentFile, removeAgent } from './agent-support.ts';
+import { decisionPrimary } from './approval-primary.ts';
 import { conversation, newThreadId, runToEnd, untilChatLoaded } from './chat-support.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { expandToolCalls } from './expand-tool-calls.ts';
@@ -955,10 +956,7 @@ test.describe('a tool approval', () => {
     await expect(rowOf(page, review)).toBeVisible();
 
     await page.goto(`/chats/${threadId}`);
-    await page
-      .locator('[data-chat-approval-open]')
-      .getByRole('button', { name: 'Approve' })
-      .click();
+    await decisionPrimary(page.locator('[data-chat-approval-open]')).click();
     // The run goes on after the approval and reports what it did.
     await expect(
       conversation(page).getByText(

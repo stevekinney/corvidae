@@ -1,7 +1,7 @@
 /// <reference lib="dom" />
 import { afterAll, afterEach, describe, expect, jest, mock, test } from 'bun:test';
 
-import { setupHappyDom } from '@lostgradient/testing';
+import { setupHappyDom, stubPrototypeMethod } from '@lostgradient/testing';
 
 setupHappyDom();
 
@@ -1138,6 +1138,42 @@ describe('ListDetail', () => {
     expect(container.querySelector('.cinder-resizable-panels')).toBeNull();
     expect(container.querySelector('.cinder-list-detail__back')).toBeNull();
     expect(detailText(container)).toBe('Alpha chat detail');
+  });
+
+  test('opening an item with the detail under the list scrolls the detail into view and focuses it', async () => {
+    const scrolled: { element: Element; options: unknown }[] = [];
+    const restore = stubPrototypeMethod(
+      Element.prototype,
+      'scrollIntoView',
+      function (this: Element, options?: boolean | ScrollIntoViewOptions) {
+        scrolled.push({ element: this, options });
+      },
+    );
+    try {
+      const { container } = render(ListDetailFixture, {
+        props: { selectionLocation: memoryLocation(), stackBelow: 900 },
+      });
+      await measure(container, 768);
+      expect(
+        container.querySelector('.cinder-list-detail')?.getAttribute('data-cinder-layout'),
+      ).toBe('below');
+
+      await fireEvent.click(primaryOf(container, 'beta'));
+      await tick();
+      await tick();
+
+      const detail = container.querySelector<HTMLElement>('.cinder-list-detail__detail')!;
+      expect(detailText(container)).toBe('Beta chat detail');
+      expect(document.activeElement).toBe(detail);
+      // A row's own click and the list's delegated click both open it, so more than one call.
+      expect(scrolled.length).toBeGreaterThan(0);
+      for (const call of scrolled) {
+        expect(call.element).toBe(detail);
+        expect(call.options).toMatchObject({ block: 'start' });
+      }
+    } finally {
+      restore();
+    }
   });
 
   test('stackBelow leaves a wide component split and a phone one pane at a time', async () => {

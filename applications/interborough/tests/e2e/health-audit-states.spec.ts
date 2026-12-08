@@ -21,6 +21,7 @@ import { chooseAuditFilter } from './audit-support.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { E2E_SHOWCASE_URL } from './e2e-constants.ts';
 import { expect, loggedFailedResponse, pressRecorder, test } from './fixtures.ts';
+import { readBoxes } from './read-boxes.ts';
 
 test.use({ baseURL: E2E_SHOWCASE_URL, timezoneId: SAMPLE_TIME_ZONE });
 
@@ -370,6 +371,54 @@ for (const width of WIDTHS) {
     });
   });
 }
+
+// The stale region at the stacked layout's width, where the table is fitted and the detail sits
+// under it: the banner and the rows keep one leading edge (COR-2843).
+test.describe('Health › Audit log states at 768 pixels', () => {
+  test('a failed refresh at 768 keeps the log in view under the banner, on the filters’ leading edge', async ({
+    page,
+    pageErrors,
+  }) => {
+    pageErrors.expectEvery({
+      pattern: loggedFailedResponse(500, LOGGED),
+      reason: 'the test answers the log’s reads with a 500 once the page holds it',
+    });
+    let failing = false;
+    let failedReads = 0;
+    await answerAudit(page, (read) => {
+      if (!failing || read !== 'page') return undefined;
+      failedReads += 1;
+      return 'fail';
+    });
+    await open(page, 768);
+    const main = page.locator('main');
+    await expect(rows(page).first()).toBeVisible();
+    const count = await rows(page).count();
+
+    failing = true;
+    await expect
+      .poll(async () => {
+        await page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')));
+        return failedReads;
+      })
+      .toBeGreaterThan(0);
+    const banner = main.getByRole('region', { name: 'Refresh problem' });
+    await expect(banner).toContainText('Couldn’t refresh this page.');
+    await expect(rows(page)).toHaveCount(count);
+    const { search, bannerBox, table } = await readBoxes(page, {
+      search: main.getByRole('search'),
+      bannerBox: banner,
+      table: main.locator('table'),
+    });
+    expect(Math.abs(bannerBox.x - search.x)).toBeLessThanOrEqual(1);
+    expect(table.x + table.width).toBeLessThanOrEqual(768 + 1);
+    await captureForDesignReview(page, {
+      route: '/health/audit',
+      state: 'refresh-failed at 768px',
+      source: SOURCE,
+    });
+  });
+});
 
 test.describe('Health › Audit log export and loading states', () => {
   test('while Export reads the log, Export reads Exporting… and is inert, and a line with Cancel says what is made', async ({

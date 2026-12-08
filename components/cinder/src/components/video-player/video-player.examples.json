@@ -10,6 +10,12 @@
       "code": "<script lang=\"ts\">\n  import { VideoPlayer } from '@lostgradient/cinder';\n</script>\n\n<VideoPlayer src=\"https://example.com/media/intro.mp4\" label=\"Product introduction\" poster=\"https://example.com/media/intro.jpg\" />\n"
     },
     {
+      "id": "poster-time",
+      "title": "Poster frame from a time offset",
+      "description": "A frame from one second in stands in for the poster, so the first frame is not blank. Play still starts at the beginning, not at the poster frame.",
+      "code": "<script lang=\"ts\">\n  import { VideoPlayer } from '@lostgradient/cinder';\n</script>\n\n<VideoPlayer src=\"https://example.com/media/intro.mp4\" label=\"Product introduction\" posterTime={1} />\n"
+    },
+    {
       "id": "review",
       "title": "Comment markers and chapters",
       "description": "Numbered markers on the seek track jump to each comment, the chapters list the walkthrough's sections, and the bound position feeds a comment action at the end of the controls row.",

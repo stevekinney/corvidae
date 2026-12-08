@@ -1,0 +1,49 @@
+@layer cinder.tokens, cinder.foundation, cinder.components, cinder.utilities;
+@layer cinder.components {
+  .cinder-video-thumbnail {
+    display: block;
+    position: relative;
+    overflow: hidden;
+    max-width: 100%;
+    background-color: var(--cinder-surface-inset);
+  }
+
+  .cinder-video-thumbnail__media {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  /* Unavailable without a fallback snippet: a muted glyph centred in the inset. The box fills the
+   * wrapper, which a `ratio` sizes; without one it is as tall as the glyph. */
+  .cinder-video-thumbnail__fallback {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    inline-size: 100%;
+    block-size: 100%;
+    color: var(--cinder-text-muted);
+  }
+
+  .cinder-video-thumbnail__fallback > svg {
+    inline-size: var(--cinder-space-8);
+    block-size: var(--cinder-space-8);
+  }
+
+  .cinder-video-thumbnail[data-cinder-fit='contain'] .cinder-video-thumbnail__media {
+    object-fit: contain;
+  }
+
+  .cinder-video-thumbnail[data-cinder-fit='fill'] .cinder-video-thumbnail__media {
+    object-fit: fill;
+  }
+
+  .cinder-video-thumbnail[data-cinder-fit='none'] .cinder-video-thumbnail__media {
+    object-fit: none;
+  }
+
+  .cinder-video-thumbnail[data-cinder-fit='scale-down'] .cinder-video-thumbnail__media {
+    object-fit: scale-down;
+  }
+}

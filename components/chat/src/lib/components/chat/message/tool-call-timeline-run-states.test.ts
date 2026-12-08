@@ -125,18 +125,14 @@ describe('R1: the step under way', () => {
     expect(heading(container).querySelector('[data-elapsed]')?.textContent).toBe('1m 5s');
   });
 
-  test('a single running step shows its position, and a step with no known start shows no time', async () => {
+  test('a single running step shows no position, and a step with no known start shows no time', async () => {
     const { container } = render(ToolCallTimeline, {
       props: { pairs: [running('only')], describeToolCall },
     });
     await tick();
-    expect(heading(container).querySelector('[data-step-position]')?.textContent).toBe(
-      'Step 1 of 1',
-    );
+    expect(heading(container).querySelector('[data-step-position]')).toBeNull();
     expect(heading(container).querySelector('[data-elapsed]')).toBeNull();
-    expect(heading(container).textContent?.replace(/\s+/g, ' ').trim()).toBe(
-      'Searching sources… Step 1 of 1',
-    );
+    expect(heading(container).textContent?.replace(/\s+/g, ' ').trim()).toBe('Searching sources…');
   });
 
   test('a call a finished run left unanswered does not turn, count or tick', async () => {

@@ -363,6 +363,8 @@ export function discoverAgentsMessages(): Record<string, unknown>[] {
 export const REVERSIBLE_WITH_WHY_THREAD = 'sample-chat-ticket-reversible';
 export const TWO_APPROVALS_THREAD = 'sample-chat-two-approvals';
 export const RUNNING_STEP_THREAD = 'sample-chat-running-step';
+/** The run still making that chat's call, whose stream the page joins. */
+export const RUNNING_STEP_RUN = 'run-states-running';
 
 /** What the person asked in each of those chats, which is its title. */
 export const REVERSIBLE_WITH_WHY_ASK = 'Mark ticket 8812 as resolved.';
@@ -462,7 +464,7 @@ export function twoApprovalsMessages(): Record<string, unknown>[] {
 
 /** Frame R1: a call the run is still making, with no answer yet. */
 export function runningStepMessages(): Record<string, unknown>[] {
-  const [callMessage] = stepOf(0, 'run-states-running', LOOKUP_4471);
+  const [callMessage] = stepOf(0, RUNNING_STEP_RUN, LOOKUP_4471);
   // The step's first row is the call; its second is the answer, which a running call has not got.
   return [userMessage('user-states-running', RUNNING_STEP_ASK, ASKED), callMessage ?? {}];
 }
@@ -677,11 +679,24 @@ export function tasksOf(chat: StatesChat): Record<string, unknown>[] {
           updatedAt: iso(CREATE_MORNING_BRIEFING.startedAt + 2000),
         },
       ];
+    case 'running-step':
+      return [
+        {
+          ...common,
+          id: RUNNING_STEP_RUN,
+          agentName: 'tool-runner',
+          origin: { kind: 'chat', contextId: RUNNING_STEP_THREAD, principal: 'anonymous:local' },
+          status: 'working',
+          finishReason: null,
+          statusMessage: null,
+          createdAt: iso(ASKED),
+          updatedAt: iso(ASKED + 1000),
+        },
+      ];
     case 'held-by-plugin':
     case 'discover-agents':
     case 'reversible-with-why':
     case 'two-approvals':
-    case 'running-step':
       return [];
   }
 }

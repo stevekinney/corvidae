@@ -21,6 +21,7 @@ import {
   FILE_LIMIT,
   FIXTURE_SPEC_LIMIT,
   fixtureSpecAdvice,
+  laneAdmits,
   launchesBrowser,
   LINE_LIMIT,
   planSteps,
@@ -716,6 +717,26 @@ describe('runChecks', () => {
       expect(isolatedReceiptProblems(parsed.receipt, head)).toEqual([]);
     });
 
+    test('a root integration is admitted only when the owning test:self:slow invocation selects it', async () => {
+      const rootPackage = readFileSync(join(import.meta.dir, '../../package.json'), 'utf8');
+      const { runner } = fakeRunner({ changed: [integration] });
+      const result = await runChecks(
+        '/repo',
+        { ...options, json: true },
+        {
+          ...dependencies(runner),
+          exists: () => true,
+          testPaths: () => [integration],
+          readText: (path) => (path === 'package.json' ? rootPackage : 'a\nb\n'),
+        },
+      );
+      const { receipt } = JSON.parse(result.output);
+      expect(receipt.isolatedTests).toEqual([
+        { path: integration, stage: 'tests:root:isolated', admitted: true },
+      ]);
+      expect(isolatedReceiptProblems(receipt, head)).toEqual([]);
+    });
+
     test('a failing isolated stage cannot read as a passing receipt', async () => {
       const { parsed, result } = await receiptOf([slow], { 'test:slow': 1 });
       expect(result.code).toBe(1);
@@ -904,6 +925,29 @@ describe('runChecks', () => {
           { path: admitted, stage: 'tests:isolated', admitted: true },
         ]);
         expect(isolatedReceiptProblems(parsed.receipt, head)).toEqual([]);
+      });
+
+      test('Playground admits discovered isolated files and rejects unrelated paths', async () => {
+        const playgroundPackage = readFileSync(
+          join(import.meta.dir, '../../applications/playground/package.json'),
+          'utf8',
+        );
+        expect(
+          await laneAdmits(
+            playgroundPackage,
+            'src/analyze.slow.test.ts',
+            'applications/playground',
+            'test:slow',
+          ),
+        ).toBe(true);
+        expect(
+          await laneAdmits(
+            playgroundPackage,
+            'src/analyze.test.ts',
+            'applications/playground',
+            'test:slow',
+          ),
+        ).toBe(false);
       });
 
       test('a workspace whose package.json cannot be read is not judged', async () => {

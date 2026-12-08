@@ -911,7 +911,8 @@ for (const width of STATE_WIDTHS) {
     checkA11y,
   }) => {
     await resizeAndSettle(page, { width, height: 900 });
-    await page.clock.install();
+    await page.clock.install({ time: SAMPLE_NOW_MILLISECONDS - 1_000 });
+    await page.clock.pauseAt(SAMPLE_NOW_MILLISECONDS);
     const held = await holdWorkersRead(page);
     await page.goto('/health/workers');
     const region = stateRegion(page);
@@ -920,9 +921,12 @@ for (const width of STATE_WIDTHS) {
     await expect(region).toHaveAttribute('data-state', 'loading');
     await expect(region.getByRole('heading', { level: 2, name: 'Workers' })).toBeVisible();
     await expect(region.getByText('Loading workers…')).toBeVisible();
-    await expect(region.locator('.cinder-skeleton-row')).toHaveCount(0);
-    await page.clock.runFor(300);
-    await expect(region.locator('.cinder-skeleton-row')).not.toHaveCount(0);
+    const skeletons = region.locator('.cinder-skeleton-row');
+    await expect(skeletons).toHaveCount(0);
+    await page.clock.runFor(299);
+    await expect(skeletons).toHaveCount(0);
+    await page.clock.runFor(1);
+    await expect(skeletons).toHaveCount(4);
     await expect(
       region.locator('.cinder-skeleton-status-bar[data-cinder-marker="dot"]'),
     ).not.toHaveCount(0);
@@ -931,8 +935,6 @@ for (const width of STATE_WIDTHS) {
       state: 'loading',
       source: SOURCE,
     });
-    await checkA11y(`workers—loading at ${width}px`);
-
     // 78y: after 10 s Cinder's own line and a ghost Cancel, not a banner.
     await page.clock.runFor(10_000);
     await expect(
@@ -947,6 +949,10 @@ for (const width of STATE_WIDTHS) {
       state: 'loading-slow',
       source: SOURCE,
     });
+
+    // The accessibility check waits for animation frames, so resume after both captures.
+    await page.clock.resume();
+    await checkA11y(`workers—loading at ${width}px`);
 
     // Cancel stops the read and says so; Try again reads again.
     await region.getByRole('button', { name: 'Cancel' }).click();

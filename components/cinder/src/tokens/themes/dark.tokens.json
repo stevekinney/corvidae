@@ -1326,6 +1326,21 @@
       }
     }
   },
+  "modal": {
+    "edge": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "oklch",
+        "components": [1, 0, 0],
+        "alpha": 0.05
+      },
+      "$extensions": {
+        "com.lostgradient.cinder": {
+          "cssRecipe": "color-mix(in oklch, var(--cinder-border-ink), transparent 95%)"
+        }
+      }
+    }
+  },
   "scroll-shadow": {
     "color": {
       "$type": "color",

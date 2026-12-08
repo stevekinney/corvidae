@@ -9,6 +9,7 @@ import type { Page } from '@playwright/test';
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { CHAT_COPY } from '~/src/application/copy/chat.ts';
 import { VIEW_COPY } from '~/src/application/copy/view-pages.ts';
+import { decisionPrimary } from './approval-primary.ts';
 import {
   approveThroughMount,
   conversation,
@@ -169,7 +170,7 @@ test.describe('a tool approval', () => {
     await expect(receipts).toHaveCount(1);
     await expect(receipts.getByRole('button', { name: /^(Approve|Deny)$/ })).toHaveCount(0);
     await checkA11y('a session waiting on an approval');
-    await alert.getByRole('button', { name: 'Approve' }).click();
+    await decisionPrimary(alert).click();
 
     // A second reply is the run going on after the approval; a denial would say it was not issued.
     await expect(conversation(page).getByText(REFUNDED)).toHaveCount(2);
@@ -214,7 +215,7 @@ test.describe('a tool approval', () => {
     // to finish rather than going to it (COR-2284).
     await send(page, 'And one more thing');
     await expect(upNext(page)).toContainText('And one more thing');
-    await alert.getByRole('button', { name: 'Approve' }).click();
+    await decisionPrimary(alert).click();
     await expect(conversation(page).getByText(REFUNDED)).toHaveCount(2);
 
     const opener = starts[0]?.messages.at(-1);

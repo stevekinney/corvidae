@@ -238,15 +238,15 @@ describe('Home while it loads (02c, 02d)', () => {
     expect(cinder('./components/button/button.css')).toContain(
       'min-height: var(--_cinder-painted-height-sm);',
     );
-    // The agent picker: a small Select, drawn at the small control height, as its block is.
+    // The agent picker: a small Select, drawn at the small painted height, as its block is.
     const blocks = [
       ...cardOf(container, 'Start a chat').querySelectorAll<HTMLElement>('.cinder-skeleton'),
     ];
-    expect(blocks.some((block) => block.style.height === 'var(--cinder-control-height-sm)')).toBe(
+    expect(blocks.some((block) => block.style.height === 'var(--_cinder-painted-height-sm)')).toBe(
       true,
     );
     expect(cinder('./components/select/select.css')).toMatch(
-      /\.cinder-select\.select-size-small \{ min-height: var\(--cinder-control-height-sm\);/,
+      /\.cinder-select\.select-size-small \{ min-height: var\(--_cinder-painted-height-sm\);/,
     );
     hold.release();
     await waitFor(() => expect(container.querySelector('[data-mode="overview"]')).not.toBeNull());

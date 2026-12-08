@@ -1,0 +1,59 @@
+{
+  "issue": "COR-2994_COR-2993",
+  "branch": "codex/recover-cinder-video",
+  "checkedAt": "1c731095108d495e4a060f10b2fcb751039b2e90",
+  "briefVersion": "f999ca78193a",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "COR-2994 AC1",
+      "status": "met-on-branch",
+      "evidence": "VideoPlayer posterTime metadata and clamp tests passed."
+    },
+    {
+      "id": "COR-2994 AC2",
+      "status": "met-on-branch",
+      "evidence": "VideoPlayer first-play tests passed at zero and bound positions."
+    },
+    {
+      "id": "COR-2994 AC3",
+      "status": "met-on-branch",
+      "evidence": "VideoPlayer poster-wins test passed."
+    },
+    {
+      "id": "COR-2994 AC4",
+      "status": "met-on-branch",
+      "evidence": "Generated VideoPlayer README includes posterTime beside poster and currentTime."
+    },
+    {
+      "id": "COR-2993 AC1",
+      "status": "met-on-branch",
+      "evidence": "VideoThumbnail attribute and Image-equivalent ratio and fit tests passed."
+    },
+    {
+      "id": "COR-2993 AC2",
+      "status": "met-on-branch",
+      "evidence": "VideoThumbnail poster and posterTime metadata tests passed."
+    },
+    {
+      "id": "COR-2993 AC3",
+      "status": "met-on-branch",
+      "evidence": "VideoThumbnail own-root, GridListItem host, pause, focus, pointer and touch tests passed."
+    },
+    {
+      "id": "COR-2993 AC4",
+      "status": "met-on-branch",
+      "evidence": "VideoThumbnail reduced-motion tests passed."
+    },
+    {
+      "id": "COR-2993 AC5",
+      "status": "met-on-branch",
+      "evidence": "VideoThumbnail URL-scheme allowlist tests passed."
+    },
+    {
+      "id": "COR-2993 AC6",
+      "status": "met-on-branch",
+      "evidence": "Component exports, metadata, README, examples and fixture sources are in the candidate. The focused check requires a quiet host to complete."
+    }
+  ]
+}

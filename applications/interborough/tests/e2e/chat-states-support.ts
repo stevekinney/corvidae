@@ -21,6 +21,45 @@ import { E2E_SHOWCASE_URL } from './e2e-constants.ts';
 import { expandToolCalls } from './expand-tool-calls.ts';
 import { expect } from './fixtures.ts';
 
+/**
+ * Holds `chat`'s run stream open, as a live run's is: the page's attach to the thread is answered
+ * with a run that has started, with the thread's messages, and never ends. Call it before the chat
+ * is opened.
+ */
+export async function holdRunStream(page: Page, chat: StatesChat, runId: string): Promise<void> {
+  await page.addInitScript(
+    ({ threadId, heldRunId, messages }) => {
+      const original = window.fetch.bind(window);
+      const holding = async (
+        input: Parameters<typeof fetch>[0],
+        init?: Parameters<typeof fetch>[1],
+      ): Promise<Response> => {
+        const url =
+          typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+        if (!url.includes(`/ag-ui/threads/${threadId}/run`)) return original(input, init);
+        const encoder = new TextEncoder();
+        return new Response(
+          new ReadableStream({
+            start(controller) {
+              // The run starts and the thread's messages arrive, so the chat finishes loading;
+              // only the end of the run is held back.
+              for (const frame of [
+                { type: 'RUN_STARTED', threadId, runId: heldRunId },
+                { type: 'MESSAGES_SNAPSHOT', messages },
+              ]) {
+                controller.enqueue(encoder.encode(`data: ${JSON.stringify(frame)}\n\n`));
+              }
+            },
+          }),
+          { headers: { 'content-type': 'text/event-stream' } },
+        );
+      };
+      window.fetch = Object.assign(holding, { preconnect: window.fetch.preconnect });
+    },
+    { threadId: threadOf(chat), heldRunId: runId, messages: messagesOf(chat) },
+  );
+}
+
 /** Answers the host's provider list as it would with a key in place. */
 export async function connectProvider(page: Page): Promise<void> {
   await page.route('**/host/providers', async (route) => {

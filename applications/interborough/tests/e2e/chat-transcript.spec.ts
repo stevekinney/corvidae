@@ -8,6 +8,7 @@
 import type { Page } from '@playwright/test';
 
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
+import { decisionPrimary, refundPrimary } from './approval-primary.ts';
 import { conversation, deleteChats, newThreadId, runToEnd } from './chat-support.ts';
 import { E2E_BARRIER_URL, E2E_BUREAU_URL } from './e2e-constants.ts';
 import { expandToolCalls } from './expand-tool-calls.ts';
@@ -68,9 +69,11 @@ test.describe('an approval in the chat', () => {
     const approval = page.locator('[data-chat-approval-open]');
     await expect(approval).toBeVisible();
     // Refunds always require per-call approval, so there is no remembered grant.
-    for (const name of ['Add note', 'Deny', 'Approve']) {
+    for (const name of ['Add note', 'Deny']) {
       await expect(approval.getByRole('button', { name: new RegExp(`^${name}`) })).toBeVisible();
     }
+    // The refund names its amount, so its primary says what it does (COR-2978).
+    await expect(refundPrimary(approval)).toBeVisible();
     await expect(
       approval.getByRole('checkbox', { name: /^Allow .* for the rest of this chat$/ }),
     ).toHaveCount(0);
@@ -129,10 +132,7 @@ test.describe('an approval in the chat', () => {
     const resumes = recordResumes(page);
     await page.goto(`/chats/${threadId}`);
 
-    await page
-      .locator('[data-chat-approval-open]')
-      .getByRole('button', { name: 'Approve' })
-      .click();
+    await decisionPrimary(page.locator('[data-chat-approval-open]')).click();
 
     await expect(page.locator('[data-chat-approval-open]')).toHaveCount(0);
     expect(resumes).toHaveLength(1);

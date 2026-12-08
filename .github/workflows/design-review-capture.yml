@@ -371,6 +371,9 @@ jobs:
 
           const archiveConfiguration = 'playwright.design-review-archive.config.ts';
           const chromiumRasterizationFlag = '--disable-gpu-rasterization';
+          // Repaint complete tiles before each screenshot so earlier scroll and resize paints
+          // cannot leave a different antialias value along an otherwise unchanged edge.
+          const chromiumPartialRasterizationFlag = '--disable-partial-raster';
 
           export async function writeArchiveConfiguration(directory) {
             const { writeFile } = await import('node:fs/promises');
@@ -385,14 +388,17 @@ jobs:
                   if (project.name !== 'chromium') return project;
                   const launchOptions = project.use?.launchOptions ?? configuration.use?.launchOptions;
                   const args = launchOptions?.args ?? [];
-                  const flag = ${JSON.stringify(chromiumRasterizationFlag)};
+                  const flags = [
+                    ${JSON.stringify(chromiumRasterizationFlag)},
+                    ${JSON.stringify(chromiumPartialRasterizationFlag)},
+                  ];
                   return {
                     ...project,
                     use: {
                       ...project.use,
                       launchOptions: {
                         ...launchOptions,
-                        args: args.includes(flag) ? args : [...args, flag],
+                        args: [...args, ...flags.filter((flag) => !args.includes(flag))],
                       },
                     },
                   };
@@ -466,7 +472,7 @@ jobs:
                   const exitCode = await environment.run(invocation.command, invocation.variables);
                   if (sha && exitCode === 0) {
                     await Bun.write(`${plan.out}/capture-source.json`, JSON.stringify({
-                      sha, sourceMode: 'archive', chromiumRasterizationFlag,
+                      sha, sourceMode: 'archive', chromiumRasterizationFlag, chromiumPartialRasterizationFlag,
                       specification: `applications/interborough/${specification}`, scheme, data,
                       case: process.env.CAPTURE_CASE || null,
                     }) + '\n');

@@ -7,3 +7,9 @@
 // without any file-existence test, so a mistyped stylesheet path still
 // type-checks.
 declare module '*.css' {}
+
+// The fixture bundler imports JPEGs as browser asset URLs.
+declare module '*.jpg' {
+  const url: string;
+  export default url;
+}
