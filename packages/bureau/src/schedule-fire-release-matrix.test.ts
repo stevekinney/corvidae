@@ -341,11 +341,12 @@ function storedText(value: unknown): string {
   return '';
 }
 
-/** A continuing fire with a committed approval, over storage whose prune can be held for good. */
+/** A continuing fire with a committed approval, over storage whose prune can be held through recovery. */
 async function fireForCrash() {
   let armed = false;
   let held = false;
   const reached = Promise.withResolvers<void>();
+  const finishPrune = Promise.withResolvers<void>();
   const raw = new MemoryStorage();
   const holdingStorage = new Proxy(raw, {
     get(target, property) {
@@ -357,7 +358,7 @@ async function fireForCrash() {
         if (storedText(args).includes('pendingApprovalOverrides')) {
           held = true;
           reached.resolve();
-          return new Promise(() => {});
+          return finishPrune.promise.then(call);
         }
         return call();
       };
@@ -389,6 +390,7 @@ async function fireForCrash() {
     fireId,
     options,
     raw,
+    finishPrune: finishPrune.resolve,
     /** The cancel is issued and the first process dies at the prune of the approval. */
     async cancelAndCrash(cancel: () => void) {
       armed = true;
@@ -415,31 +417,41 @@ describe('a crash between a fire’s cancel and the release of its approval', ()
   for (const [name, cancel] of Object.entries(routes)) {
     it(name, async () => {
       const crash = await fireForCrash();
-      await crash.cancelAndCrash(() => cancel(crash.first, crash.fireId));
-      expect(await durableStatus(crash.first, crash.fireId)).toBe('cancelled');
+      try {
+        await crash.cancelAndCrash(() => cancel(crash.first, crash.fireId));
+        expect(await durableStatus(crash.first, crash.fireId)).toBe('cancelled');
 
-      // The next process: the engine says the fire was canceled, so the approval is not restored.
-      const charges: number[] = [];
-      const restarted = await harness.open({
-        ...crash.options,
-        storage: crash.raw,
-        toolbox: approvalToolbox(charges),
-      });
-      // load-proof: the work these turns let finish runs on in-memory storage and doubles and settles through promise continuations only, so a microtask drain completes it (checked by replacing the turns with one); no timer or I/O is pending
-      for (let turn = 0; turn < 50; turn += 1) {
-        await new Promise((resolve) => setTimeout(resolve, 2));
+        // The next process: the engine says the fire was canceled, so the approval is not restored.
+        const charges: number[] = [];
+        const restarted = await harness.open({
+          ...crash.options,
+          storage: crash.raw,
+          toolbox: approvalToolbox(charges),
+        });
+        // load-proof: the work these turns let finish runs on in-memory storage and doubles and settles through promise continuations only, so a microtask drain completes it (checked by replacing the turns with one); no timer or I/O is pending
+        for (let turn = 0; turn < 50; turn += 1) {
+          await new Promise((resolve) => setTimeout(resolve, 2));
+        }
+
+        expect(reviewsOf(restarted, crash.fireId)).toEqual([]);
+        await pollUntil(
+          () =>
+            scheduledFireHoldings(scheduledFireReviewStateOf(restarted), crash.fireId).length === 0
+              ? true
+              : undefined,
+          'the restarted Bureau to hold nothing of the fire',
+        );
+        expect(await sessionKeys(restarted)).toEqual({
+          overrides: [],
+          rounds: [],
+          authorities: [],
+        });
+        expect(charges).toEqual([]);
+      } finally {
+        // The fixture shares a process with the original Bureau. Let its held write finish
+        // after checking the recovered state so the harness can dispose the original Bureau.
+        crash.finishPrune();
       }
-
-      expect(reviewsOf(restarted, crash.fireId)).toEqual([]);
-      await pollUntil(
-        () =>
-          scheduledFireHoldings(scheduledFireReviewStateOf(restarted), crash.fireId).length === 0
-            ? true
-            : undefined,
-        'the restarted Bureau to hold nothing of the fire',
-      );
-      expect(await sessionKeys(restarted)).toEqual({ overrides: [], rounds: [], authorities: [] });
-      expect(charges).toEqual([]);
     });
   }
 });
