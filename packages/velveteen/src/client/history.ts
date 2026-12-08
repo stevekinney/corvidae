@@ -136,9 +136,10 @@ export function createHistory() {
             /* Literal fragment remains usable. */
           }
           const target = document.getElementById(id);
-          if (target) target.scrollIntoView();
-          else scrollTo(0, 0);
-        } else scrollTo(0, 0);
+          // A pending browser scroll animation can outlive a Back traversal.
+          if (target) target.scrollIntoView({ behavior: "instant" });
+          else scrollTo({ left: 0, top: 0, behavior: "instant" });
+        } else scrollTo({ left: 0, top: 0, behavior: "instant" });
       }
       if (!options.keepFocus) {
         const old = document.body.getAttribute("tabindex");
