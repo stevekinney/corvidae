@@ -1332,12 +1332,19 @@ test.describe('COR-2886 phone Plugins', () => {
     await expect(revert).toBeEnabled();
     await expect(restart).toBeVisible();
     await expect(restart).toBeEnabled();
+    const body = page.locator('body');
+    const readScrollLock = () => body.evaluate((element) => element.style.overflow);
+    const originalOverflow = await readScrollLock();
+    expect(originalOverflow).not.toBe('hidden');
     await restart.tap();
     const confirmation = page.getByRole('dialog', { name: 'Restart Interborough now?' });
     await expect(confirmation).toBeVisible();
+    await expect.poll(readScrollLock).toBe('hidden');
     await confirmation.getByRole('button', { name: 'Cancel' }).tap();
-    // Cinder restores focus in the native close event before it unmounts the panel.
-    await expect(page.getByText('Restart Interborough now?', { exact: true })).toHaveCount(0);
+    await expect(confirmation).toBeHidden();
+    // The title can disappear before the native close event releases the lock and returns focus.
+    await expect.poll(readScrollLock).toBe(originalOverflow);
+    await expect(restart).toBeFocused();
     await summary.focus();
     await expect(summary).toBeFocused();
     await page.keyboard.press('Enter');
