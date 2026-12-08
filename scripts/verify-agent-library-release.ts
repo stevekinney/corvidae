@@ -1261,6 +1261,7 @@ try {
       await Bun.build({ entrypoints: [browserEntry], target: 'browser' });
     }
   }
+  if (library === 'armorer') await $`npm audit --omit=dev --audit-level=high`.cwd(consumer);
 } finally {
   await rm(consumer, { recursive: true, force: true });
 }

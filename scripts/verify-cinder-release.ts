@@ -83,6 +83,7 @@ try {
       );
     }
   }
+  if (name === 'cinder') await $`npm audit --omit=dev --audit-level=high`.cwd(scratch);
 } finally {
   await rm(scratch, { recursive: true, force: true });
 }

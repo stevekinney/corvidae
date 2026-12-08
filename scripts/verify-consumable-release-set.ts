@@ -149,7 +149,8 @@ try {
   const browser = join(interborough, 'browser.ts');
   const browserWithServerModule = join(interborough, 'browser-with-server-module.ts');
   const browserWithServerValue = join(interborough, 'browser-with-server-value.ts');
-  await Bun.write(join(interborough, 'host.ts'), hostFixture);
+  const host = join(interborough, 'host.ts');
+  await Bun.write(host, hostFixture);
   await Bun.write(browser, browserFixture);
   await Bun.write(
     join(interborough, 'server-configuration.ts'),
@@ -163,7 +164,7 @@ try {
     browserWithServerValue,
     `export * from './browser.ts'; export const serverOnlyValue = ${JSON.stringify(serverOnlyValue)};`,
   );
-  await $`bun --no-install host.ts`.cwd(interborough);
+  await $`bun --no-install ${host}`.cwd(interborough);
   await verifyBrowser(browser);
   await assert.rejects(
     verifyBrowser(browserWithServerModule),
