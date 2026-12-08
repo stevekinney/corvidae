@@ -6,6 +6,7 @@ import { TestWorkflowEnvironment } from '@temporalio/testing';
 import { DefaultLogger, Runtime, Worker } from '@temporalio/worker';
 
 import { agentStep, LOST_STEP_RESULT, type StepRequest } from './activity';
+import { closingDevelopmentServer, developmentServerReady } from './diagnostics';
 import type { AgentStepScenario, runAgentSteps } from './workflow';
 
 const workflowsPath = process.argv[2];
@@ -13,6 +14,7 @@ if (workflowsPath === undefined) throw new Error('The Temporal Workflow source p
 
 Runtime.install({ logger: new DefaultLogger('ERROR') });
 const environment = await TestWorkflowEnvironment.createLocal();
+process.stderr.write(developmentServerReady);
 try {
   const attempts: ReturnType<typeof activityInfo>[] = [];
   const effects: ReturnType<typeof activityInfo>[] = [];
@@ -91,6 +93,6 @@ try {
   assert.equal(attempts.length, 6);
   assert.equal(effects.length, 4);
 } finally {
-  process.stderr.write('\nClosing the Temporal development server.\n');
+  process.stderr.write(closingDevelopmentServer);
   await environment.teardown();
 }

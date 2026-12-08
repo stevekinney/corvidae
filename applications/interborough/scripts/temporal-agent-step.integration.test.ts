@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { outcomeOf, rethrow, runWithHangGuard } from '@lostgradient/testing';
 import { bundleForNode, resolveNativeNode } from '@lostgradient/testing/node-runtime';
 import { expect, test } from 'bun:test';
+import { temporalDiagnostics } from './temporal-agent-step/diagnostics';
 
 const scenario = await outcomeOf(async () => {
   const node = await resolveNativeNode();
@@ -13,28 +14,16 @@ const scenario = await outcomeOf(async () => {
     if (entry === undefined) throw new Error('The Node Worker fixture did not build.');
     const result = await runWithHangGuard([
       node,
+      '--trace-deprecation',
       entry,
       join(import.meta.dir, 'temporal-agent-step', 'workflow.ts'),
     ]);
-    const [workerDiagnostics, teardownDiagnostics] = result.stderr
-      .toString()
-      .split('\nClosing the Temporal development server.\n');
-    // Temporal Server 1.32.3 can report a queue reader's lost shard during shutdown.
-    // Only recognize that server message once the Worker and replay have finished.
-    const unexpectedTeardownDiagnostics = teardownDiagnostics
-      ?.split('\n')
-      .filter(
-        (line) =>
-          line !== '' &&
-          !/^time=\S+ level=ERROR msg="Queue reader unable to retrieve tasks" .* error="shard status unknown"$/.test(
-            line,
-          ),
-      );
-    expect({ exitCode: result.exitCode, workerDiagnostics, unexpectedTeardownDiagnostics }).toEqual(
+    expect({ exitCode: result.exitCode, ...temporalDiagnostics(result.stderr.toString()) }).toEqual(
       {
         exitCode: 0,
-        workerDiagnostics: '',
-        unexpectedTeardownDiagnostics: [],
+        startup: '',
+        worker: '',
+        teardown: '',
       },
     );
   } finally {

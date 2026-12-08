@@ -8,7 +8,7 @@ bun scripts/bun-test.ts applications/interborough/scripts/temporal-agent-step.in
 
 The fixture uses the pinned Temporal TypeScript SDK 1.26.0 and a Node.js 22 or later Worker. The SDK starts an ordinary local Temporal development server and may download its matching CLI on the first run. Bun bundles the Worker entry and runs the isolated test. The model and tool use synthetic input and need no credentials.
 
-With Temporal CLI 1.10.2 and Server 1.32.3, the local server can report `shard status unknown` from a queue reader after shutdown begins. The fixture distinguishes this specific server teardown message from Worker, replay, and other server failures.
+The fixture recognizes the development server's generated cluster ID at startup and its queue reader's `shard status unknown` during shutdown. Node 24 can report `DEP0176` from the pinned SDK's Workflow bundler when it reads an old `fs` constant. The fixture checks the warning's stack origin and requires every other diagnostic, including Worker and replay errors, to be absent.
 
 The Workflow schedules one Activity for each complete Operative generate-and-tools step. The first Activity calls an Armorer tool and returns the versioned conversation snapshot through Temporal's JSON payload converter. The next Activity rebuilds the agent and reads the stored tool value from the snapshot. The fixture checks two completed Activities on the exact Workflow Run and replays its History offline without another step or tool call.
 
