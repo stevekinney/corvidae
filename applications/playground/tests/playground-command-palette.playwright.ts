@@ -92,6 +92,22 @@ async function openDocumentation(page: Page, path: string): Promise<void> {
   await page.locator('#app[data-playground-controls-hydrated]').waitFor({ state: 'attached' });
 }
 
+async function beforeHomeHydration(page: Page, activate: () => Promise<void>): Promise<void> {
+  const ready = Promise.withResolvers<void>();
+  await page.route('**/*', async (route) => {
+    if (route.request().resourceType() === 'script') await ready.promise;
+    await route.continue();
+  });
+  try {
+    await page.goto('/', { waitUntil: 'commit' });
+    await page.locator('[data-component-page] .dx-hero h1').waitFor();
+    await expect(trigger(page)).not.toHaveAttribute('data-component-search-listening', '');
+    await activate();
+  } finally {
+    ready.resolve();
+  }
+}
+
 function trigger(page: Page) {
   return page.getByRole('button', { name: TRIGGER_NAME, exact: true });
 }
@@ -383,10 +399,7 @@ test.describe('1440px viewport', () => {
   test('home opens the palette on the first shortcut press, before hydration, once', async ({
     page,
   }) => {
-    await page.goto('/');
-    await page.locator('[data-component-page] .dx-hero h1').waitFor();
-
-    await page.keyboard.press('ControlOrMeta+k');
+    await beforeHomeHydration(page, () => page.keyboard.press('ControlOrMeta+k'));
     await expect(searchInput(page)).toBeFocused();
     expect(await showModalCalls(page)).toBe(1);
 
@@ -398,10 +411,7 @@ test.describe('1440px viewport', () => {
   });
 
   test('home opens the palette from the trigger before hydration', async ({ page }) => {
-    await page.goto('/');
-    await page.locator('[data-component-page] .dx-hero h1').waitFor();
-
-    await trigger(page).click();
+    await beforeHomeHydration(page, () => trigger(page).click());
     await expect(searchInput(page)).toBeFocused();
     expect(await showModalCalls(page)).toBe(1);
   });

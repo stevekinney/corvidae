@@ -29,6 +29,56 @@ test('the component navigation stays within reach at the bottom edge', async ({ 
   expect(overlap).toBeLessThanOrEqual(0);
 });
 
+test('the preview controls fit at 320px and open and exit the expanded stage', async ({ page }) => {
+  await resizeAndSettle(page, { width: 320, height: 640 });
+  await page.goto('/page/button');
+  await expect(page.locator('[data-component-page][data-page-hydrated]')).toBeAttached();
+  await page.getByRole('tab', { name: 'Playground' }).click();
+
+  const controls = page.getByRole('group', { name: 'Stage width' });
+  const clippedControls = await controls.evaluate((toolbar) => {
+    const { left, right } = toolbar.getBoundingClientRect();
+    return [...toolbar.querySelectorAll('button')]
+      .filter((button) => {
+        const bounds = button.getBoundingClientRect();
+        return bounds.left < left || bounds.right > right;
+      })
+      .map((button) => button.textContent?.trim());
+  });
+  expect(clippedControls).toEqual([]);
+
+  await controls.getByRole('button', { name: 'Expand' }).click();
+  await expect(controls.getByRole('button', { name: 'Exit' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await expect(controls.getByRole('button', { name: 'Exit' })).toBeInViewport({ ratio: 1 });
+  await expect(page.getByText(/adjust the controls to update it live/i)).toBeHidden();
+  await controls.getByRole('button', { name: 'Exit' }).click();
+  await expect(controls.getByRole('button', { name: 'Expand' })).toHaveAttribute(
+    'aria-pressed',
+    'false',
+  );
+});
+
+test('wide documentation keeps paragraphs readable and code samples use the available width', async ({
+  page,
+}) => {
+  await resizeAndSettle(page, { width: 1280, height: 900 });
+  await page.goto('/page/button');
+
+  const widthDifference = await page
+    .locator('.dx-prose')
+    .first()
+    .evaluate((prose) => {
+      const paragraph = prose.querySelector('p');
+      const code = prose.querySelector('.cinder-code-block__viewport');
+      if (!paragraph || !code) throw new Error('Expected documentation prose and a code sample');
+      return code.getBoundingClientRect().width - paragraph.getBoundingClientRect().width;
+    });
+  expect(widthDifference).toBeGreaterThan(0);
+});
+
 test('a jump link lands its section clear of the section index', async ({ page }) => {
   await page.goto('/page/action-row');
   const index = page.getByRole('navigation', { name: 'On this page' });
