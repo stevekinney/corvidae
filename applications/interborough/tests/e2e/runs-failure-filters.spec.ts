@@ -231,21 +231,28 @@ test.describe('/runs: the Retrying and Failed at step filters (COR-2535)', () =>
     await openRuns(page);
     await expect(listedRuns(page).first()).toBeVisible();
 
-    await openFilterMenuOn(page, 'Failed at step');
-    await failedStepField(page).click();
+    const suggestion = page.getByRole('option', { name: 'charge-card', exact: true });
+    async function showSuggestions(): Promise<void> {
+      if (!(await failedStepField(page).isVisible()))
+        await openFilterMenuOn(page, 'Failed at step');
+      if (await suggestion.isVisible()) return;
+      await failedStepField(page).click();
+      await failedStepField(page).fill('ch');
+      await expect(suggestion).toBeVisible();
+    }
     // "ch" is in charge-card and not in send-receipt: the suggestions are the steps the listed runs
     // failed at that hold the typed text anywhere in them, so a single "c" (which send-receipt
     // holds too, in "receipt") would offer both.
-    await failedStepField(page).fill('ch');
+    await showSuggestions();
     // The steps the listed runs failed at that hold the typed text.
-    await expect(page.getByRole('option', { name: 'charge-card', exact: true })).toBeVisible();
     await expect(page.getByRole('option', { name: 'send-receipt', exact: true })).toHaveCount(0);
     await captureForDesignReview(page, {
       route: '/runs',
       state: 'failed at step suggestions',
       source: SOURCE,
+      ready: showSuggestions,
     });
-    await page.getByRole('option', { name: 'charge-card', exact: true }).click();
+    await suggestion.click();
 
     await expect(page).toHaveURL(/[?&]failedStep=charge-card/);
     await expect(listedRuns(page)).toHaveCount(1);

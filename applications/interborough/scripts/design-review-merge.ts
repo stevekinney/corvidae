@@ -39,6 +39,7 @@ export interface MergedEntry {
   readonly colorScheme: 'light' | 'dark';
   readonly viewport: string;
   readonly full?: string;
+  readonly geometry?: string;
 }
 
 /** The files two or more entries claim, each with the number of entries that claim it. */
@@ -203,7 +204,9 @@ export async function mergeShards(options: {
     problems.push(`${path} is claimed by ${String(count)} captures`);
   }
   for (const gap of schemeGaps(entries, options.schemes)) problems.push(gap);
-  const geometry = await auditGeometry(options.out);
+  const geometry = await auditGeometry(options.out, (path) => {
+    problems.push(`${path} is referenced by the manifest but missing from the merged capture`);
+  });
   const result: MergeResult = {
     captures: entries.length,
     shards,

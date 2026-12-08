@@ -49,6 +49,7 @@
   <SettingRow
     id="ib-storage-usage"
     label={copy.label}
+    labelAsCaption
     description={firing ? copy.firingDescription : copy.description}
     {...firing ? { descriptionAction: openHealthLink } : {}}
   >
@@ -60,7 +61,7 @@
           label={copy.overWarning(formatBytes(firing.currentValue))}
         />
       {:else}
-        <span id="ib-storage-usage" class="ib-storage-usage__size" data-testid="storage-size"
+        <span class="ib-storage-usage__size" data-testid="storage-size"
           >{plainSize ?? copy.notReported}</span
         >
       {/if}

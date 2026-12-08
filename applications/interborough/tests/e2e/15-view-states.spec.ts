@@ -83,14 +83,19 @@ const NOT_FOUND_WIDTHS = [375, 1280] as const;
 const PHONE_WIDTH = 375;
 const BOUNDED_LISTS: readonly ViewName[] = ['agents', 'goals', 'runs', 'schedules', 'workflows'];
 
-async function expectListMeasure(page: Page): Promise<void> {
-  const measure = await page.locator('main.weft-shell-outlet').evaluate((outlet) => {
+async function expectListMeasure(page: Page, view: ViewName): Promise<void> {
+  const { measure, wide } = await page.locator('main.weft-shell-outlet').evaluate((outlet) => {
     const style = getComputedStyle(outlet);
-    return (
-      outlet.clientWidth - parseFloat(style.paddingInlineStart) - parseFloat(style.paddingInlineEnd)
-    );
+    return {
+      measure:
+        outlet.clientWidth -
+        parseFloat(style.paddingInlineStart) -
+        parseFloat(style.paddingInlineEnd),
+      wide: matchMedia('(min-width: 90rem)').matches,
+    };
   });
-  expect(measure).toBeLessThanOrEqual(960);
+  const usesChecksMeasure = view === 'goals' || view === 'runs';
+  expect(measure).toBeLessThanOrEqual(wide && usesChecksMeasure ? 1152 : 960);
 }
 
 /** The hook the hooks list's ready state is shown with; the spec deletes every hook of this name. */
@@ -232,7 +237,7 @@ for (const view of VIEW_NAMES) {
             : undefined;
         await skeletonDrawn?.(page);
         const boundedList = BOUNDED_LISTS.includes(view);
-        if (boundedList) await expectListMeasure(page);
+        if (boundedList) await expectListMeasure(page, view);
         await captureForDesignReview(page, {
           route: PATHS[view],
           state: outcome,
@@ -240,7 +245,7 @@ for (const view of VIEW_NAMES) {
           ready: boundedList
             ? async (shown) => {
                 await skeletonDrawn?.(shown);
-                await expectListMeasure(shown);
+                await expectListMeasure(shown, view);
               }
             : skeletonDrawn,
         });

@@ -414,11 +414,8 @@ test.describe('workflow builder design states for /workflows/new and /workflows/
     });
   }
 
-  test('edit has its JSON schedule, schema fields, write failure and dirty discard (65j, 65q, 65s, 65w, 66h)', async ({
-    page,
-  }) => {
+  test('edit shows its JSON schedule and schema fields (65j, 65q, 65s)', async ({ page }) => {
     const world = await readSampleWorldRecords(E2E_SHOWCASE_URL);
-    await answerUnwritable(page, 'bureau.workflows.update', 'release-notes.json');
     const route = `/workflows/${encodeURIComponent(world.workflows.releaseNotes)}/edit`;
     const root = await openBuilder(page, `${route}?tab=json`);
     await openJsonTab(tabs(root));
@@ -443,6 +440,13 @@ test.describe('workflow builder design states for /workflows/new and /workflows/
     await expect(branchCheckbox).not.toBeChecked();
     await hitArea.click({ position: { x: 1, y: 1 } });
     await expect(branchCheckbox).toBeChecked();
+  });
+
+  test('edit reports a write failure and confirms dirty discard (65w, 66h)', async ({ page }) => {
+    const world = await readSampleWorldRecords(E2E_SHOWCASE_URL);
+    await answerUnwritable(page, 'bureau.workflows.update', 'release-notes.json');
+    const route = `/workflows/${encodeURIComponent(world.workflows.releaseNotes)}/edit`;
+    const root = await openBuilder(page, route);
     await root
       .getByRole('textbox', { name: `${BUILDER.titleLabel} Optional` })
       .fill('Release notes, weekly');
