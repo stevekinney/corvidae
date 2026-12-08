@@ -655,6 +655,14 @@ MemoryArena, WorldMemArena, MemoryAgentBench, HaluMem, and LongMemEval-V2 are so
 - The suite's deployment keeps no bounded-async copies (indexes, caches, exports, external processors), so the lifecycle baseline declares each `not-retained` and its receipts settle at once.
 - The `lexical-hash` embedder is a deterministic bag-of-words stand-in shared by the two baselines that embed; it measures lexical, not semantic, similarity.
 
+## Shared agent scenario fixtures
+
+[Agent scenario fixtures](src/fixtures/agent-scenarios.ts) give driver tests seven cases with deterministic inputs and expected public observations. They cover human approval, a long wait, an interrupted tool, child agents, a generated artifact, cancellation, and a scheduled execution. [The persistence fixtures](../../packages/bureau/src/__fixtures__/compatibility/README.md) remain the source for the saved approval and schedule inputs when testing the Bureau reader.
+
+Import `agentScenarioFixtures` and `matchesAgentScenario` from `@lostgradient/evaluation` to prepare a case and compare its observed projection. Collect outcome states, scoped run references, receipts, and effect counts at the driver's public boundary. A driver that assigns its own identifiers can map its exact identities to the fixture aliases. Keep the mapping one-to-one within the scenario and reuse it for each observation, including after recovery. Count all matching effects or terminal events before forming the projection so duplicate executions cannot disappear during normalization. Compare the artifact digest and byte count against resolved bytes.
+
+The fixture tests validate which observations pass or fail the comparison and exercise the cancellation case against a real in-process Operative agent. Driver-specific stimulus, persisted recovery, and simulated providers belong in the tests that consume these fixtures.
+
 ## What this package does not do
 
 These limits are part of the contract. Code that needs more than this has to build it and own it.
