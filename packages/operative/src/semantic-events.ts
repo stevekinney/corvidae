@@ -1,0 +1,261 @@
+import { SemanticEventSchema, type SemanticEvent } from '@lostgradient/backchannel/semantic-events';
+import { sha256HexSync } from '@lostgradient/cryptography';
+import type { RuntimeServices } from '@lostgradient/lifecycle';
+
+import type {
+  CombinedOperativeEventMap,
+  CombinedOperativeEventType,
+  OperativeEventEmitter,
+  ToolSettledBubbleEvent,
+} from './events';
+
+/** Local observations share a delivery queue. Only `event` carries the Backchannel wire contract. */
+export type SemanticExecutionObservation =
+  | { readonly kind: 'event'; readonly event: SemanticEvent }
+  | {
+      readonly kind: 'cost';
+      readonly streamId: string;
+      readonly run: Readonly<{ scope: string; id: string }>;
+      readonly step: number;
+      readonly observedAt: string;
+      /** The accumulated priced portion of the run. Unpriced requests add no amount. */
+      readonly observedTotalUsd: number;
+    };
+
+const offerObservation = Symbol('offerSemanticObservation');
+
+export interface SemanticEventExporter {
+  [offerObservation](observation: SemanticExecutionObservation): void;
+  /** Waits for the current queue. Applications own this wait independently of the run. */
+  flush(): Promise<void>;
+  /** Drops pending observations and signals the active write to stop. */
+  close(): void;
+  stats(): Readonly<{ pending: number; delivered: number; dropped: number; failed: number }>;
+}
+
+export interface SemanticEventExporterOptions {
+  readonly capacity?: number | undefined;
+  readonly write: (
+    observation: SemanticExecutionObservation,
+    signal: AbortSignal,
+  ) => void | Promise<void>;
+}
+
+/** One bounded exporter can serve many runs. A slow destination never makes a run wait. */
+export function createSemanticEventExporter({
+  capacity = 64,
+  write,
+}: SemanticEventExporterOptions): SemanticEventExporter {
+  if (!Number.isSafeInteger(capacity) || capacity < 1) {
+    throw new RangeError('Semantic event exporter capacity must be a positive integer.');
+  }
+  const lifetime = new AbortController();
+  const queue: SemanticExecutionObservation[] = [];
+  let writing = false;
+  let flushing: { readonly promise: Promise<void>; readonly resolve: () => void } | undefined;
+  let delivered = 0;
+  let dropped = 0;
+  let failed = 0;
+
+  async function drain(): Promise<void> {
+    while (!lifetime.signal.aborted) {
+      const observation = queue.shift();
+      if (observation === undefined) break;
+      writing = true;
+      try {
+        await write(observation, lifetime.signal);
+        delivered += 1;
+      } catch {
+        // The destination owns transport recovery. Its error may contain private request details.
+        failed += 1;
+      } finally {
+        writing = false;
+      }
+    }
+    flushing?.resolve();
+    flushing = undefined;
+  }
+
+  return {
+    [offerObservation](observation) {
+      if (lifetime.signal.aborted || queue.length + Number(writing) >= capacity) {
+        dropped += 1;
+        return;
+      }
+      queue.push(observation);
+      if (flushing === undefined) {
+        flushing = Promise.withResolvers<void>();
+        queueMicrotask(() => void drain());
+      }
+    },
+    flush: () => flushing?.promise ?? Promise.resolve(),
+    close() {
+      lifetime.abort();
+      dropped += queue.length;
+      queue.length = 0;
+      flushing?.resolve();
+    },
+    stats: () => ({ pending: queue.length + Number(writing), delivered, dropped, failed }),
+  };
+}
+
+export interface SemanticEventOptions {
+  /** The authority issuing product run references. */
+  readonly scope: string;
+  readonly exporter: SemanticEventExporter;
+  readonly sessionId?: string | undefined;
+  /** Include catalog labels where the observed operation identifies them. Defaults to masking labels. */
+  readonly includeLabels?: boolean | undefined;
+  /** Include locally priced usage observations. */
+  readonly includeCost?: boolean | undefined;
+}
+
+type SemanticPayload<Event = SemanticEvent> = Event extends SemanticEvent
+  ? Pick<Event, 'kind' | 'observation'>
+  : never;
+
+const toolOutcome: Record<
+  ToolSettledBubbleEvent['status'],
+  Extract<SemanticEvent, { kind: 'tool' }>['observation']['outcome']
+> = {
+  success: 'succeeded',
+  error: 'failed',
+  denied: 'denied',
+  cancelled: 'canceled',
+  paused: 'paused',
+};
+
+function tokenCount(value: number | undefined): number | undefined {
+  return value !== undefined && Number.isSafeInteger(value) && value >= 0 ? value : undefined;
+}
+
+/** Adapts this run's own live event stream into metadata-only observations. */
+export function observeSemanticExecution(
+  emitter: Pick<OperativeEventEmitter, 'addEventListener'>,
+  runId: string,
+  runtime: RuntimeServices,
+  { scope, exporter, sessionId, includeLabels = false, includeCost = false }: SemanticEventOptions,
+): () => void {
+  const streamId = runtime.identifiers.next('semantic-stream');
+  const run = { kind: 'agent-run', scope, id: runId } as const;
+  const identity = {
+    run,
+    ...(sessionId === undefined ? {} : { session: { kind: 'session', scope, id: sessionId } }),
+  };
+  const subscription = new AbortController();
+  let sequence = 0;
+  let modelObservationId: string | undefined;
+  let generation = 0;
+
+  function label(value: unknown): string {
+    if (!includeLabels) return 'redacted';
+    return typeof value === 'string' && value.length > 0 && value.length <= 128 ? value : 'unknown';
+  }
+
+  function emit(observationId: string, payload: SemanticPayload): void {
+    sequence += 1;
+    const result = SemanticEventSchema.safeParse({
+      ...payload,
+      version: 1,
+      streamId,
+      sequence,
+      eventId: `${streamId}:${sequence}`,
+      observationId,
+      observedAt: runtime.clock.nowISO(),
+      phase: 'provisional',
+      identity,
+    });
+    if (result.success) exporter[offerObservation]({ kind: 'event', event: result.data });
+  }
+
+  function on<Type extends CombinedOperativeEventType>(
+    type: Type,
+    listener: (event: CombinedOperativeEventMap[Type]) => void,
+  ): void {
+    emitter.addEventListener(type, listener, { signal: subscription.signal });
+  }
+
+  on('generate.started', ({ selection }) => {
+    generation += 1;
+    modelObservationId = `model:${generation}`;
+    emit(modelObservationId, {
+      kind: 'model',
+      observation: {
+        provider: label(selection?.effective.provider),
+        model: label(selection?.effective.model),
+        outcome: 'started',
+      },
+    });
+  });
+  on('generate.completed', ({ response }) => {
+    if (modelObservationId === undefined) return;
+    const metadata: unknown = response.metadata;
+    const model =
+      typeof metadata === 'object' && metadata !== null && Object.hasOwn(metadata, 'effectiveModel')
+        ? Reflect.get(metadata, 'effectiveModel')
+        : undefined;
+    const inputTokens = tokenCount(response.usage?.prompt);
+    const outputTokens = tokenCount(response.usage?.completion);
+    emit(modelObservationId, {
+      kind: 'model',
+      observation: {
+        provider: label(undefined),
+        model: label(model),
+        outcome: 'succeeded',
+        ...(inputTokens === undefined ? {} : { inputTokens }),
+        ...(outputTokens === undefined ? {} : { outputTokens }),
+      },
+    });
+    modelObservationId = undefined;
+  });
+  on('generate.error', () => {
+    if (modelObservationId === undefined) return;
+    emit(modelObservationId, {
+      kind: 'model',
+      observation: { provider: label(undefined), model: label(undefined), outcome: 'failed' },
+    });
+    modelObservationId = undefined;
+  });
+  on('tool.started', ({ step, toolCallId, toolName }) => {
+    emit(sha256HexSync(JSON.stringify([streamId, step, toolCallId])), {
+      kind: 'tool',
+      observation: { name: label(toolName), outcome: 'started' },
+    });
+  });
+  on('tool.settled', ({ step, toolCallId, toolName, status }) => {
+    if (!Object.hasOwn(toolOutcome, status)) return;
+    emit(sha256HexSync(JSON.stringify([streamId, step, toolCallId])), {
+      kind: 'tool',
+      observation: { name: label(toolName), outcome: toolOutcome[status] },
+    });
+  });
+  on('step.generated', ({ step, parts }) => {
+    for (const [index, part] of parts.entries()) {
+      if (!('source' in part) || part.source.kind !== 'managed-asset') continue;
+      emit(`artifact:${step}:${index}`, {
+        kind: 'artifact',
+        observation: { artifactId: part.source.assetId },
+      });
+    }
+  });
+  if (includeCost) {
+    on('usage.accumulated', ({ step, totalCost, totalUsage }) => {
+      const observedTotalUsd = totalCost ?? totalUsage.reportedCost;
+      if (
+        observedTotalUsd === undefined ||
+        !Number.isFinite(observedTotalUsd) ||
+        observedTotalUsd < 0
+      )
+        return;
+      exporter[offerObservation]({
+        kind: 'cost',
+        streamId,
+        run: { scope, id: runId },
+        step,
+        observedAt: runtime.clock.nowISO(),
+        observedTotalUsd,
+      });
+    });
+  }
+  return () => subscription.abort();
+}

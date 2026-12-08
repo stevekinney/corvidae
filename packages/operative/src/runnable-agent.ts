@@ -20,6 +20,7 @@ import type { AgentGenerationProfile } from './generation-profile';
 import type { GuardrailsOptions, SessionTaintOptions } from './guardrails/types';
 import type { OperativeHookMap } from './hooks';
 import type { DelegatedAuthority } from './providers/policy.ts';
+import type { SemanticEventOptions } from './semantic-events';
 import type { RunOptions } from './types';
 
 export type { RunEvent };
@@ -54,6 +55,8 @@ export interface AgentRunContext {
    */
   runId?: string | undefined;
   signal?: AbortSignal | undefined;
+  /** Optional semantic observations for this run. */
+  semanticEvents?: SemanticEventOptions | undefined;
   traceContext?: unknown;
   withTraceContext?: (<T>(parentContext: unknown, fn: () => Promise<T>) => Promise<T>) | undefined;
   agentName?: string | undefined;
