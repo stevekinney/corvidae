@@ -21,6 +21,11 @@ name: Targeted checks
 on:
   workflow_dispatch:
     inputs:
+      exact_quick_check:
+        description: Run the literal quick check on the reviewed COR-3098 commit.
+        type: boolean
+        required: false
+        default: false
       chef_candidate:
         description: Exact revision authorized by Chef.
         required: false
@@ -58,7 +63,7 @@ on:
 
 # Landing (scripts/chef/landing-evidence.ts) accepts this run as coverage for a head only when the
 # name carries the digest of the plan it computes itself.
-run-name: ${{ startsWith(inputs.e2e_specs, 'COR-2653-qualification:') && 'COR-2653 qualification' || inputs.plan_digest != '' && format('targeted {0}', inputs.plan_digest) || 'Targeted checks' }}
+run-name: ${{ inputs.exact_quick_check && 'COR-3113 diagnostic focus comparison' || (startsWith(inputs.e2e_specs, 'COR-2653-qualification:') && 'COR-2653 qualification' || inputs.plan_digest != '' && format('targeted {0}', inputs.plan_digest) || 'Targeted checks') }}
 
 permissions:
   contents: read
@@ -114,7 +119,7 @@ env:
 jobs:
   stale-candidate:
     name: Refuse a moved Chef candidate
-    if: ${{ inputs.chef_candidate != '' && inputs.chef_candidate != github.sha }}
+    if: ${{ !inputs.exact_quick_check && (inputs.chef_candidate != '' && inputs.chef_candidate != github.sha) }}
     runs-on: ubuntu-latest
     steps:
       - run: |
@@ -126,7 +131,7 @@ jobs:
   # waits for the full run. It runs on every dispatch, whatever the inputs.
   checks:
     name: Changed workspaces lint and type-check
-    if: ${{ (inputs.chef_candidate == '' || inputs.chef_candidate == github.sha) && (!startsWith(inputs.e2e_specs, 'COR-2653-qualification:')) }}
+    if: ${{ !inputs.exact_quick_check && ((inputs.chef_candidate == '' || inputs.chef_candidate == github.sha) && (!startsWith(inputs.e2e_specs, 'COR-2653-qualification:'))) }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
@@ -175,7 +180,7 @@ jobs:
 
   fixtures:
     name: Chromium fixtures (targeted)
-    if: ${{ (inputs.chef_candidate == '' || inputs.chef_candidate == github.sha) && (inputs.fixture_components != '' || inputs.fixture_specs != '') }}
+    if: ${{ !inputs.exact_quick_check && ((inputs.chef_candidate == '' || inputs.chef_candidate == github.sha) && (inputs.fixture_components != '' || inputs.fixture_specs != '')) }}
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 30
     container:
@@ -271,7 +276,7 @@ jobs:
 
   interborough:
     name: Interborough end-to-end (targeted)
-    if: ${{ (inputs.chef_candidate == '' || inputs.chef_candidate == github.sha) && (inputs.e2e_specs != '' && !startsWith(inputs.e2e_specs, 'COR-2653-qualification:')) }}
+    if: ${{ !inputs.exact_quick_check && ((inputs.chef_candidate == '' || inputs.chef_candidate == github.sha) && (inputs.e2e_specs != '' && !startsWith(inputs.e2e_specs, 'COR-2653-qualification:'))) }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     container:
@@ -345,7 +350,7 @@ jobs:
           CI_REPLAY_SELECTION: ${{ inputs.e2e_specs }}
 
   cor-2653-qualification:
-    if: ${{ (inputs.chef_candidate == '' || inputs.chef_candidate == github.sha) && (startsWith(inputs.e2e_specs, 'COR-2653-qualification:')) }}
+    if: ${{ !inputs.exact_quick_check && ((inputs.chef_candidate == '' || inputs.chef_candidate == github.sha) && (startsWith(inputs.e2e_specs, 'COR-2653-qualification:'))) }}
     runs-on: ubuntu-latest
     container:
       image: mcr.microsoft.com/playwright:v1.63.0-jammy
@@ -374,7 +379,7 @@ jobs:
 
   unit:
     name: Unit test files (${{ matrix.lane.workspace }})
-    if: ${{ (inputs.chef_candidate == '' || inputs.chef_candidate == github.sha) && (inputs.unit_lanes != '' && inputs.unit_lanes != '[]') }}
+    if: ${{ !inputs.exact_quick_check && ((inputs.chef_candidate == '' || inputs.chef_candidate == github.sha) && (inputs.unit_lanes != '' && inputs.unit_lanes != '[]')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     # One job per lane of the plan, so no lane is dropped: a failed lane never hides another.
@@ -446,7 +451,7 @@ jobs:
 
   isolated:
     name: "Isolated test file (${{ matrix.lane.workspace }}: ${{ join(matrix.lane.paths, ' ') }})"
-    if: ${{ (inputs.chef_candidate == '' || inputs.chef_candidate == github.sha) && (inputs.isolated_lanes != '' && inputs.isolated_lanes != '[]') }}
+    if: ${{ !inputs.exact_quick_check && ((inputs.chef_candidate == '' || inputs.chef_candidate == github.sha) && (inputs.isolated_lanes != '' && inputs.isolated_lanes != '[]')) }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -498,3 +503,116 @@ jobs:
           replay_name: replay-isolated-${{ strategy.job-index }}-${{ github.run_attempt }}
           prior_status: ${{ job.status }}
           replay_token: ${{ github.token }}
+
+  quick:
+    name: Compare the failing browser witness with the exact base
+    if: ${{ inputs.exact_quick_check && inputs.chef_candidate != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ inputs.chef_candidate }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version-file: package.json
+      - name: Prepare both exact checkouts
+        env:
+          CANDIDATE: ${{ inputs.chef_candidate }}
+        run: |
+          test "$CANDIDATE" = 10618ebbf85f90dcb191ef0ecf335af3b6957f3a
+          test "$(git rev-parse HEAD)" = "$CANDIDATE"
+          test "$(git rev-parse 'HEAD^{tree}')" = 5c0c577ec0bb74b99e141623c5b74669382926d3
+          base=4f1dd385ff616dbe8268ce6bfdd14d347aef4e4b
+          git merge-base --is-ancestor "$base" HEAD
+          test "$(git rev-list --count "$base"..HEAD)" = 1
+          git worktree add --detach "$RUNNER_TEMP/base" "$base"
+          bun install --frozen-lockfile
+          bun install --cwd "$RUNNER_TEMP/base" --frozen-lockfile
+          bunx playwright install --with-deps chromium
+      - name: Compare the exact mobile restart disclosure case
+        run: |
+          mkdir -p "$RUNNER_TEMP/browser-control"
+          cat > "$RUNNER_TEMP/restart-instrumentation.py" <<'PYTHON'
+          from pathlib import Path
+
+          specification = Path('applications/interborough/tests/e2e/settings-plugins.spec.ts')
+          source = specification.read_text()
+          prefix, marker, witness = source.partition("test.describe('COR-2886 phone Plugins'")
+          assert marker
+          open_dialog = "    await restart.tap();\n"
+          assert witness.count(open_dialog) == 1
+          witness = witness.replace(open_dialog, '''    const focusSnapshot = (phase: string) => page.evaluate((stage) => {
+                const brief = (element: Element | null) => element && ({
+                  tag: element.tagName, testId: element.getAttribute('data-testid'),
+                  ariaLabel: element.getAttribute('aria-label'),
+                });
+                const summary = document.querySelector('[data-testid="settings-restart-summary"] > summary');
+                const bounds = summary?.getBoundingClientRect();
+                return {
+                  stage, active: brief(document.activeElement), hasFocus: document.hasFocus(),
+                  visibility: document.visibilityState, lock: document.body.style.overflow,
+                  modals: Array.from(document.querySelectorAll('dialog:modal'), brief),
+                  summary: brief(summary), inert: Boolean(summary?.closest('[inert]')),
+                  rect: bounds && { top: bounds.top, height: bounds.height },
+                };
+              }, phase);
+              page.on('console', (message) => {
+                if (message.text().startsWith('RESTART_FOCUS ')) console.log(message.text());
+              });
+              await page.evaluate(() => {
+                for (const name of ['focusin', 'focusout', 'close', 'toggle']) {
+                  document.addEventListener(name, (event) => {
+                    const target = event.target;
+                    if (!(target instanceof Element)) return;
+                    console.log('RESTART_FOCUS ' + JSON.stringify({
+                      event: event.type, target: target.tagName,
+                      testId: target.getAttribute('data-testid'),
+                      active: document.activeElement?.tagName,
+                      modal: document.querySelectorAll('dialog:modal').length,
+                      lock: document.body.style.overflow,
+                    }));
+                  }, { capture: true });
+                }
+              });
+              console.log('RESTART_FOCUS ' + JSON.stringify(await focusSnapshot('before-open')));
+              await restart.tap();
+          ''')
+          focus = '''    await summary.focus();
+              await expect(summary).toBeFocused();
+          '''
+          assert witness.count(focus) == 1
+          witness = witness.replace(focus, '''    console.log('RESTART_FOCUS ' + JSON.stringify(await focusSnapshot('panel-removed')));
+              await summary.focus();
+              console.log('RESTART_FOCUS ' + JSON.stringify(await focusSnapshot('after-focus')));
+              try {
+                await expect(summary).toBeFocused();
+              } finally {
+                console.log('RESTART_FOCUS ' + JSON.stringify(await focusSnapshot('focus-checked')));
+              }
+          ''')
+          specification.write_text(prefix + marker + witness)
+          PYTHON
+          cat > "$RUNNER_TEMP/browser-control-case.sh" <<'SCRIPT'
+          set -o pipefail
+          revision=$(git rev-parse HEAD)
+          python3 "$RUNNER_TEMP/restart-instrumentation.py"
+          bun applications/interborough/scripts/run-gated-browser-suite.ts \
+            tests/e2e/settings-plugins.spec.ts \
+            --grep 'shows four first-open rows and discloses the pending restart' \
+            --workers=1 --retries=0 --reporter=line 2>&1 | tee "$RUNNER_TEMP/browser-control/$revision.log"
+          SCRIPT
+          bun scripts/chef/gate-run.ts control \
+            --candidate "$GITHUB_WORKSPACE" --base "$RUNNER_TEMP/base" \
+            --command 'bash "$RUNNER_TEMP/browser-control-case.sh"' \
+            --iterations 1 --log "$RUNNER_TEMP/browser-control/control.tsv" --json \
+            | tee "$RUNNER_TEMP/browser-control/control.json"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: ${{ always() }}
+        with:
+          name: cor-3113-phone-focus-control
+          path: ${{ runner.temp }}/browser-control
+          if-no-files-found: ignore
+          retention-days: 14
