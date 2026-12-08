@@ -44,16 +44,25 @@ export function readWorkspaceManifests(root: string): WorkspaceManifest[] {
   return found;
 }
 
-/** The smoke runtime of the workspace package called `name`; throws when no workspace has it. */
-export function registrySmokeRuntimeOf(root: string, name: string): RegistrySmokeRuntime {
+/** Read the workspace declaration, or the clean install for a release assembled from source. */
+export function registrySmokeRuntimeOf(
+  root: string,
+  name: string,
+  consumer?: string,
+): RegistrySmokeRuntime {
   const match = readWorkspaceManifests(root).find((entry) => entry.manifest['name'] === name);
-  if (match === undefined) throw new Error(`No workspace package is named ${name}.`);
-  return registrySmokeRuntime(match.manifest);
+  if (match !== undefined) return registrySmokeRuntime(match.manifest);
+  if (consumer !== undefined) {
+    const installed = join(consumer, 'node_modules', ...name.split('/'), 'package.json');
+    const manifest = JSON.parse(readFileSync(installed, 'utf8')) as Record<string, unknown>;
+    if (manifest['name'] === name) return registrySmokeRuntime(manifest);
+  }
+  throw new Error(`No workspace package is named ${name}.`);
 }
 
 // The release workflow runs this file under Node, so the entry check must not depend on Bun.
 if (process.argv[1] !== undefined && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const [root, name] = process.argv.slice(2);
-  if (!root || !name) throw new Error('Usage: registry-smoke-runtime.ts <root> <name>');
-  console.log(registrySmokeRuntimeOf(root, name));
+  const [root, name, consumer] = process.argv.slice(2);
+  if (!root || !name) throw new Error('Usage: registry-smoke-runtime.ts <root> <name> [consumer]');
+  console.log(registrySmokeRuntimeOf(root, name, consumer));
 }
