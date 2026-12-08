@@ -16,6 +16,7 @@ on:
           - conversationalist
           - hoard
           - bungalow
+          - bureau-sdk
           - operative
           - operative-openai
           - operative-openrouter
@@ -64,7 +65,7 @@ on:
         description: Published Credentials dependency version for Backchannel and API Key Settings (and for a Backchannel Svelte or Backchannel MCP dry run).
         type: string
       backchannel-version:
-        description: Published Backchannel dependency version for Backchannel Svelte, Backchannel MCP, API Key Settings, and Connected Apps.
+        description: Published Backchannel dependency version for Backchannel Svelte, Backchannel MCP, Bureau SDK, API Key Settings, and Connected Apps.
         type: string
       backchannel-svelte-version:
         description: Published Backchannel Svelte dependency version for API Key Settings and Connected Apps.
@@ -127,7 +128,7 @@ jobs:
           PUBLISH: ${{ inputs.publish }}
         run: |
           case "$PACKAGE" in
-            markdown|cinder|editor|chat|cinder-mcp|hoard|bungalow|operative|operative-openai|operative-openrouter|storage|storage-postgres|storage-d1|storage-cloudflare|credentials|cryptography|workerd-testing|agent-fixtures|backchannel|backchannel-svelte|mcp|backchannel-mcp|velveteen|api-key-settings|connected-apps)
+            markdown|cinder|editor|chat|cinder-mcp|hoard|bungalow|bureau-sdk|operative|operative-openai|operative-openrouter|storage|storage-postgres|storage-d1|storage-cloudflare|credentials|cryptography|workerd-testing|agent-fixtures|backchannel|backchannel-svelte|mcp|backchannel-mcp|velveteen|api-key-settings|connected-apps)
               npm_name="@lostgradient/$PACKAGE"
               tarball="lostgradient-$PACKAGE-$VERSION.tgz"
               ;;
@@ -185,7 +186,7 @@ jobs:
             echo '::error::Set credentials-version to the published Credentials version.'
             exit 1
           fi
-          if [[ "$PACKAGE" == backchannel-svelte || "$PACKAGE" == backchannel-mcp || "$PACKAGE" == api-key-settings || "$PACKAGE" == connected-apps ]] && [[ -z "$BACKCHANNEL_VERSION" ]]; then
+          if [[ "$PACKAGE" == backchannel-svelte || "$PACKAGE" == backchannel-mcp || "$PACKAGE" == bureau-sdk || "$PACKAGE" == api-key-settings || "$PACKAGE" == connected-apps ]] && [[ -z "$BACKCHANNEL_VERSION" ]]; then
             echo '::error::Set backchannel-version to the published Backchannel version.'
             exit 1
           fi
@@ -250,7 +251,7 @@ jobs:
             agent-fixtures)
               bun testing/evaluation/scripts/pack-agent-fixtures.ts --version "$VERSION" --armorer-version "$ARMORER_VERSION" --outdir "$output" > "$output/receipt.json"
               ;;
-            armorer|conversationalist|hoard|bungalow|operative|operative-openai|operative-openrouter|storage|storage-postgres|storage-d1|storage-cloudflare|credentials|cryptography|workerd-testing|backchannel|backchannel-svelte|mcp|backchannel-mcp|velveteen|api-key-settings|connected-apps)
+            armorer|conversationalist|hoard|bungalow|bureau-sdk|operative|operative-openai|operative-openrouter|storage|storage-postgres|storage-d1|storage-cloudflare|credentials|cryptography|workerd-testing|backchannel|backchannel-svelte|mcp|backchannel-mcp|velveteen|api-key-settings|connected-apps)
               bun scripts/pack-agent-library-release.ts --package "$PACKAGE" --version "$VERSION" --armorer-version "$ARMORER_VERSION" --conversationalist-version "$CONVERSATIONALIST_VERSION" --weft-version "$WEFT_VERSION" --operative-version "$OPERATIVE_VERSION" --operative-openai-version "$OPERATIVE_OPENAI_VERSION" --storage-version "$STORAGE_VERSION" --storage-postgres-version "$STORAGE_POSTGRES_VERSION" --credentials-version "$CREDENTIALS_VERSION" --backchannel-version "$BACKCHANNEL_VERSION" --backchannel-svelte-version "$BACKCHANNEL_SVELTE_VERSION" --cinder-version "$CINDER_VERSION" --mcp-version "$MCP_VERSION" --hoard-version "$HOARD_VERSION" --outdir "$output" > "$output/receipt.json"
               ;;
           esac
@@ -336,7 +337,7 @@ jobs:
             agent-fixtures)
               bun testing/evaluation/scripts/verify-agent-fixtures.ts "$tarball" "$ARMORER_VERSION"
               ;;
-            armorer|conversationalist|hoard|bungalow|operative|operative-openai|operative-openrouter|storage|storage-postgres|storage-d1|storage-cloudflare|credentials|cryptography|workerd-testing|backchannel|backchannel-svelte|mcp|backchannel-mcp|velveteen|api-key-settings|connected-apps)
+            armorer|conversationalist|hoard|bungalow|bureau-sdk|operative|operative-openai|operative-openrouter|storage|storage-postgres|storage-d1|storage-cloudflare|credentials|cryptography|workerd-testing|backchannel|backchannel-svelte|mcp|backchannel-mcp|velveteen|api-key-settings|connected-apps)
               dependencies=()
               if [[ "$PACKAGE" == storage-postgres || "$PACKAGE" == storage-d1 || "$PACKAGE" == storage-cloudflare || "$PACKAGE" == credentials || "$PACKAGE" == mcp || "$PACKAGE" == backchannel-mcp ]] && [[ "$PUBLISH" != true ]]; then
                 staging="$RUNNER_TEMP/storage-dependency"
