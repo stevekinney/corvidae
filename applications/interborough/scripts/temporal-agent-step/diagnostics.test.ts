@@ -72,3 +72,19 @@ test('recognizes local queue initialization while preserving the same faults aft
     teardown: '',
   });
 });
+
+test('recognizes SDK bundler warnings from both the installed Worker and offline replay', () => {
+  const installedWorker = nodeWarning + '\n' + bundleStack;
+  const replayWorker =
+    nodeWarning.replace('(node:10)', '(node:11)') +
+    '\n' +
+    bundleStack.replace('/dependency', '/checkout');
+  const unexpected = 'Unexpected Worker diagnostic';
+  expect(
+    temporalDiagnostics(
+      developmentServerReady +
+        [installedWorker, unexpected, replayWorker].join('\n') +
+        closingDevelopmentServer,
+    ),
+  ).toEqual({ startup: '', worker: unexpected, teardown: '' });
+});

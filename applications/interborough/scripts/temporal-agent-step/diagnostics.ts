@@ -4,7 +4,7 @@ export const closingDevelopmentServer = '\nClosing the Temporal development serv
 const generatedClusterId =
   /^time=\S+ level=WARN msg="Cluster Id in Cluster Metadata config is not a valid uuid\. Generating a new Cluster Id" component=metadata-initializer$/m;
 const temporalBundlerDeprecation =
-  /^\(node:\d+\) \[DEP0176\] DeprecationWarning: fs\.F_OK is deprecated, use fs\.constants\.F_OK instead\n    at Object\.get \[as F_OK\] \([^\n]*[\\/]@temporalio[\\/]worker[\\/]lib[\\/]workflow[\\/]bundler\.js:\d+:\d+\)(?:\n    at [^\n]+)*$/m;
+  /^\(node:\d+\) \[DEP0176\] DeprecationWarning: fs\.F_OK is deprecated, use fs\.constants\.F_OK instead\n    at Object\.get \[as F_OK\] \([^\n]*[\\/]@temporalio[\\/]worker[\\/]lib[\\/]workflow[\\/]bundler\.js:\d+:\d+\)(?:\n    at [^\n]+)*$/gm;
 const localShardInitialization =
   /^time=\S+ level=ERROR msg="Queue reader unable to retrieve tasks" shard-id=1 address=127\.0\.0\.1:\d+ component=(?:outbound|visibility|transfer|timer)-queue-processor queue-reader-id=0 error="shard status unknown"$/gm;
 const lostShardDuringShutdown =

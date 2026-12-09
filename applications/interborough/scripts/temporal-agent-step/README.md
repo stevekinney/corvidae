@@ -16,6 +16,10 @@ The retry cases inject a failure after the synthetic tool ran. With one allowed 
 
 The snapshot carries conversation data between steps. The Worker reconstructs its provider and tool definitions on each Activity. Each Activity owns its run-local hooks, step counters, budgets, and runtime state. Cross-engine parity has separate qualification work.
 
+## Deploy the installed example
+
+The [standalone Node example](example/README.md) runs the same whole-step boundary using exact public registry dependencies. Its isolated test installs the example outside the workspace, starts a separate Worker and client, and replays the resulting native History.
+
 ## Lifecycle and identity
 
 The fixture keeps the application session ID alongside the exact Temporal Workflow ID and Run ID returned by the configured client's namespace. Calls use those exact execution IDs, and result reads stay on the selected Run. A second run for the same session has a separate command inbox. [Workflow handles](https://typescript.temporal.io/api/interfaces/client.WorkflowHandle)
