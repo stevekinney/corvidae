@@ -4,6 +4,7 @@ import {
   executeValidator,
   projectValidatorResult,
   stopWhen,
+  toJsonSafe,
   type RunResult,
   type Validator,
 } from '@lostgradient/operative';
@@ -48,6 +49,10 @@ function storeResult(result: RunResult, request: StepRequest): StoredRunResult {
       ...step,
       step: request.step,
       runId: request.executionId,
+      results: step.results.map(({ result: rawValue, stream: _stream, ...settled }) => ({
+        ...settled,
+        result: toJsonSafe(rawValue),
+      })),
     })),
     ...(error === undefined ? {} : { error: errorMessage(error) }),
     ...(schemaValidation === undefined
@@ -140,8 +145,10 @@ export function createTemporalSessionActivities({
             'BUREAU_DEFINITION_UNAVAILABLE',
           );
         }
+        const { generate } = definition;
         const agent = createAgent({
           ...definition,
+          generate: (context) => generate({ ...context, step: request.step - 1 }),
           maximumSteps: 1,
           stopWhen: stopWhen.maximumSteps(1),
         });

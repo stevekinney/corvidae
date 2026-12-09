@@ -85,24 +85,25 @@ try {
               }
             }
             effects.push(value);
+            if (value === 'scheduled') return 1n;
             return `stored:${value}`;
           },
         });
         return {
           toolbox: createToolbox([store]),
-          generate: async ({ conversation }) => {
+          generate: async ({ conversation, step }) => {
             const messages = conversation.getMessages();
             const observed = messages.findLast((message) => message.role === 'tool-result');
             const value = observed?.toolResult?.content;
             const latest = messages.findLast((message) => message.role === 'user')?.content;
             if (latest === 'cancel') {
-              const operation = request.step === 1 ? 'checkpoint-before-cancel' : 'cancel';
+              const operation = step === 0 ? 'checkpoint-before-cancel' : 'cancel';
               return {
                 content: '',
                 toolCalls: [{ name: store.name, arguments: { value: operation } }],
               };
             }
-            if (typeof value === 'string')
+            if (step > 0 && typeof value === 'string')
               return { content: `Resumed with ${value}`, toolCalls: [] };
             assert.equal(typeof latest, 'string');
             return { content: '', toolCalls: [{ name: store.name, arguments: { value: latest } }] };
@@ -345,7 +346,10 @@ try {
       await scheduledRun.result();
       const scheduleReading = await resumed.execution.result(fired.reference, principal);
       assert.equal(scheduleReading.status, 'completed');
-      assert.equal(scheduleReading.result.content, 'Resumed with stored:scheduled');
+      assert.equal(scheduleReading.result.content, 'Resumed with 1');
+      const storedTool = scheduleReading.result.steps[0]?.results[0];
+      assert.equal(storedTool?.result, '1');
+      assert.equal(storedTool?.content, '1');
       await nativeSchedule.delete();
       assert.deepEqual(await driver.scheduleOccurrence(scheduled.scheduleId, principal), {
         status: 'not-found',

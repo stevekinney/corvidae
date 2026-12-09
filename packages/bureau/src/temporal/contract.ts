@@ -8,6 +8,7 @@ import type {
   SessionInputReceipt,
   StepResult,
 } from '@lostgradient/operative';
+import type { JSONValue, ToolExecutionResult } from 'armorer';
 import type { ConversationHistory } from 'conversationalist';
 
 export const sessionWorkflowName = 'bureauAgentSession';
@@ -109,7 +110,13 @@ export interface StepRequest {
   readonly pending: readonly SessionInputPayload[];
 }
 
-type StoredStep = Omit<StepResult, 'conversation'>;
+type StoredToolResult = Omit<ToolExecutionResult, 'result' | 'stream'> & {
+  readonly result: JSONValue;
+};
+
+type StoredStep = Omit<StepResult, 'conversation' | 'results'> & {
+  readonly results: readonly StoredToolResult[];
+};
 export type StoredRunResult = Omit<
   RunResult,
   'conversation' | 'steps' | 'error' | 'schemaValidation'

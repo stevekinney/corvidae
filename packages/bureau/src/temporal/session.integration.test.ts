@@ -19,6 +19,6 @@ const scenario = await outcomeOf(async () => {
   }
 });
 
-test('owns, resumes, reviews, cancels and replays a Bureau session on Temporal', () => {
+test('preserves owned Temporal sessions across whole steps, cancellation and replay', () => {
   rethrow(scenario);
 });
