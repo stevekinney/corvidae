@@ -8,15 +8,22 @@ import { temporalDiagnostics } from './temporal-agent-step/diagnostics';
 
 const scenario = await outcomeOf(async () => {
   const node = await resolveNativeNode();
-  const bundle = await bundleForNode([join(import.meta.dir, 'temporal-agent-step', 'scenario.ts')]);
+  const source = join(import.meta.dir, 'temporal-agent-step');
+  const bundle = await bundleForNode([
+    join(source, 'scenario.ts'),
+    join(source, 'failure-worker.ts'),
+  ]);
   try {
-    const [entry] = bundle.files;
-    if (entry === undefined) throw new Error('The Node Worker fixture did not build.');
+    const [entry, child] = bundle.files;
+    if (entry === undefined || child === undefined) {
+      throw new Error('The Node Worker fixtures did not build.');
+    }
     const result = await runWithHangGuard([
       node,
       '--trace-deprecation',
       entry,
-      join(import.meta.dir, 'temporal-agent-step', 'workflow.ts'),
+      join(source, 'workflow.ts'),
+      child,
     ]);
     expect({ exitCode: result.exitCode, ...temporalDiagnostics(result.stderr.toString()) }).toEqual(
       {
@@ -31,6 +38,6 @@ const scenario = await outcomeOf(async () => {
   }
 });
 
-test('runs, continues and replays real agent steps on an ordinary Temporal server', () => {
+test('runs, continues and recovers real agent steps on an ordinary Temporal server', () => {
   rethrow(scenario);
 });

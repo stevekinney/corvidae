@@ -2,6 +2,7 @@ import { proxyActivities } from '@temporalio/workflow';
 
 import type { StepRequest, StepResult } from './activity';
 
+export { runRecoverableOperation } from './failure-workflow';
 export { runAgentLifecycle, runChildAgent, runScheduledInvocation } from './lifecycle-workflow';
 
 export interface AgentStepScenario {
