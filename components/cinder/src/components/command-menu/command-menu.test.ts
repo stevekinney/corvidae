@@ -423,7 +423,7 @@ describe('CommandMenu', () => {
     expect(itemSelect).toHaveBeenCalledTimes(1);
   });
 
-  test('pointerenter on a non-active item makes it the active item, matching arrow-key navigation', async () => {
+  test('moving the pointer onto an item makes it active, matching arrow-key navigation', async () => {
     // Parity requirement: command-palette.a11y.md documents hover and
     // ArrowDown/ArrowUp as equivalent ways to move the active item.
     render(CommandMenuFixture);
@@ -437,6 +437,8 @@ describe('CommandMenu', () => {
     expect(betaOption.getAttribute('aria-selected')).toBe('false');
 
     await fireEvent.pointerEnter(betaOption);
+    expect(betaOption.getAttribute('aria-selected')).toBe('false');
+    await fireEvent.pointerMove(betaOption);
     await settleCommandMenu();
 
     expect(betaOption.getAttribute('aria-selected')).toBe('true');
