@@ -1488,8 +1488,12 @@
         "zod": "catalog:",
       },
       "devDependencies": {
+        "@lostgradient/bureau": "workspace:*",
         "@lostgradient/testing": "workspace:*",
         "@lostgradient/typescript": "workspace:*",
+        "@temporalio/client": "catalog:",
+        "@temporalio/testing": "catalog:",
+        "@temporalio/worker": "catalog:",
         "@types/bun": "catalog:",
         "oxlint": "catalog:",
         "typescript": "catalog:",
