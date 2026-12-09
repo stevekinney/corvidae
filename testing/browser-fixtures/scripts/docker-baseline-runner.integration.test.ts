@@ -7,6 +7,7 @@ import { join } from 'node:path';
 
 import { outcomeOf, rethrow } from '../../../scripts/module-scope-scenario.test-support.ts';
 import {
+  PLAYGROUND_METADATA_COMMAND,
   containerCommand,
   containerNameForRun,
   createDockerRunner,
@@ -206,6 +207,25 @@ describe('lockfile pins', () => {
     expect(nativeBuildEnvironment(false)).toEqual({});
   });
 });
+
+const playgroundMetadataPlan = await outcomeOf(async () => {
+  const result = await runWithHangGuard([...PLAYGROUND_METADATA_COMMAND, '--dry=json'], {
+    cwd: REPOSITORY_ROOT,
+  });
+  expect(result.exitCode, result.stderr.toString()).toBe(0);
+  const plan = JSON.parse(result.stdout.toString()) as {
+    tasks: { taskId: string; command: string }[];
+  };
+  const executableTasks = new Set(
+    plan.tasks.filter(({ command }) => command !== '<NONEXISTENT>').map(({ taskId }) => taskId),
+  );
+  for (const packageName of ['cinder', 'chat', 'editor']) {
+    expect(executableTasks).toContain(`@lostgradient/${packageName}#metadata`);
+  }
+});
+
+it('prepares the package manifests read by the Playground inside the renderer', () =>
+  rethrow(playgroundMetadataPlan));
 
 // List through the same scoped arguments the Docker update command passes to Playwright. No browser starts.
 const screenshotSelection = await outcomeOf(async () => {

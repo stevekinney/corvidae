@@ -30,6 +30,17 @@ import {
   type RepositoryPins,
 } from './renderer-pins.ts';
 
+// The Overview spec starts the Playground from the archived checkout. Its metadata
+// tasks include the package manifests used when the Playground builds example pages.
+export const PLAYGROUND_METADATA_COMMAND = [
+  'bunx',
+  '--no-install',
+  'turbo',
+  'run',
+  'metadata',
+  '--filter=@lostgradient/playground...',
+] as const;
+
 export const DOCKER_PLATFORM = `linux/${REQUIRED_BASELINE_ARCHITECTURE}`;
 const DOCKERFILE_RELATIVE_PATH = relative(
   REPOSITORY_ROOT,
@@ -220,8 +231,7 @@ export function containerCommand(
   const emptySelection = screenshotList ? ['--pass-with-no-tests'] : [];
   const captureConfiguration = [`--config=${CAPTURE_PLAYWRIGHT_CONFIG}`];
   const forwarded = ` -- ${[PLAYWRIGHT_REPORTERS, ...extraArguments, ...selectionArguments, ...emptySelection, ...captureConfiguration].map(shellQuote).join(' ')}`;
-  const prepareFixtures =
-    'bun run --filter @lostgradient/cinder metadata && bun testing/browser-fixtures/scripts/prepare-manifest.ts';
+  const prepareFixtures = `${PLAYGROUND_METADATA_COMMAND.join(' ')} && bun testing/browser-fixtures/scripts/prepare-manifest.ts`;
   const checkNativeBuildTools = 'command -v make && command -v c++ && command -v python3 && ';
   const captureDirectory = `/out/${CAPTURE_DIRECTORY_NAME}`;
   const checkAuthenticity = shellQuote(
