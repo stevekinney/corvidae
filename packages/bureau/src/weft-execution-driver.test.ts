@@ -78,15 +78,27 @@ it('admits a durable agent, routes input to its exact run, and reads the same ru
     });
     expect(await driver.input(first.reference, input)).toMatchObject({
       status: 'recorded',
-      admission: { outcome: 'admitted', receipt: { id: input.id, state: 'queued' } },
+      admission: {
+        outcome: 'admitted',
+        receipt: { id: input.id, state: 'queued', sessionId: first.reference.session.id },
+      },
     });
     expect(await driver.input(first.reference, input)).toMatchObject({
       status: 'recorded',
-      admission: { outcome: 'replayed', receipt: { id: input.id, state: 'queued' } },
+      admission: {
+        outcome: 'replayed',
+        receipt: { id: input.id, state: 'queued', sessionId: first.reference.session.id },
+      },
     });
     expect(await driver.input(second.reference, input)).toMatchObject({
       status: 'recorded',
-      admission: { outcome: 'conflict', conflict: { reason: 'target-mismatch' } },
+      admission: {
+        outcome: 'conflict',
+        conflict: {
+          reason: 'target-mismatch',
+          originalReceipt: { sessionId: first.reference.session.id },
+        },
+      },
     });
 
     secondStep.release.resolve();
@@ -108,7 +120,7 @@ it('admits a durable agent, routes input to its exact run, and reads the same ru
     });
     expect(await driver.inputReceipt(restored, 'alice', input.id)).toMatchObject({
       status: 'recorded',
-      receipt: { id: input.id, state: 'promoted' },
+      receipt: { id: input.id, state: 'promoted', sessionId: restored.session.id },
     });
     expect(await driver.inputReceipt(second.reference, 'alice', input.id)).toEqual({
       status: 'not-found',

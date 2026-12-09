@@ -1,3 +1,4 @@
+import type { AgentExecutionDriver } from '../weft-execution-driver';
 import type { WorkspaceMembershipOptions } from '../http/workspace-principal.ts';
 import type { AgentContributions } from '../agent-contributions';
 import type { AgentWithBureauTools } from '../agents-with-bureau-tools';
@@ -739,6 +740,8 @@ export interface BureauOptions<D extends AgentDefinitions = AgentDefinitions> {
    * user code advances.
    */
   durable?: boolean;
+  /** Select the execution driver for the authenticated execution facade in this Bureau scope. */
+  execution?: (scope: string) => AgentExecutionDriver;
   /**
    * Select how the durable engine's periodic maintenance is driven. The
    * default `'automatic'` profile uses in-process intervals. Cloudflare

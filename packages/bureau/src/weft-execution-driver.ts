@@ -11,6 +11,12 @@ import { BureauError, toBadRequest } from './bureau-errors';
 import type { BureauTasks, StartTaskOptions, TaskInput } from './bureau-types/tasks';
 import { RunCreationReceiptUnrecordedError, type RunCreationReceipt } from './command-ledger';
 import type { TaskCancelOutcome, TaskOpenWait } from './task-registry';
+import type {
+  GoalAttemptVerdict,
+  ReviewCommand,
+  ReviewOutcome,
+  ReviewWait,
+} from './temporal/contract';
 
 type Reference<Kind> = Readonly<{ kind: Kind; scope: string; id: string }>;
 
@@ -24,7 +30,7 @@ export interface AgentExecutionReference {
   readonly session: Reference<'session'>;
 }
 
-type Capability = 'supported' | 'unsupported' | 'unverified';
+type AgentExecutionCapability = 'supported' | 'unsupported' | 'unverified';
 type Unavailable =
   | { readonly status: 'unsupported' | 'unverified' | 'not-found' }
   | {
@@ -33,7 +39,7 @@ type Unavailable =
       readonly cause?: unknown;
     };
 
-interface AgentExecutionStart {
+export interface AgentExecutionStart {
   readonly agentName: string;
   readonly input: TaskInput;
   readonly principal: string;
@@ -43,11 +49,40 @@ interface AgentExecutionStart {
   readonly signal?: AbortSignal | undefined;
 }
 
+/** One attempt admitted by a supervisor under an owned goal. */
+export interface AgentExecutionGoalAttempt extends Pick<
+  AgentExecutionStart,
+  'agentName' | 'input' | 'principal' | 'signal'
+> {
+  readonly goalId: string;
+  readonly attemptIndex: number;
+}
+
+/** A one-time, owner-scoped native invocation. */
+interface AgentExecutionSchedule extends Pick<
+  AgentExecutionStart,
+  'agentName' | 'input' | 'principal' | 'commandId'
+> {
+  /** UTC instant as an ISO string with whole-second precision. */
+  readonly at: string;
+}
+
 /** The fixed interactions supported by a durable agent execution driver. */
 export interface AgentExecutionDriver {
   /** Whether this Bureau can serve each durable interaction. */
   readonly capabilities: Readonly<
-    Record<'start' | 'input' | 'wait' | 'cancel' | 'result', Capability>
+    Record<
+      | 'start'
+      | 'input'
+      | 'wait'
+      | 'cancel'
+      | 'result'
+      | 'review'
+      | 'goal'
+      | 'goalAttempt'
+      | 'schedule',
+      AgentExecutionCapability
+    >
   >;
   /** Admit one run. Retry the same command ID and arguments to recover its receipt. */
   start(request: AgentExecutionStart): Promise<
@@ -80,8 +115,46 @@ export interface AgentExecutionDriver {
         readonly status: 'waiting';
         readonly waits: readonly TaskOpenWait[];
         readonly wakeAt: string | null;
+        readonly review?: ReviewWait;
       }
     | { readonly status: 'not-waiting' }
+    | Unavailable
+  >;
+  /** Decide the current owned execution review, when the driver supports that operation. */
+  review?(
+    this: void,
+    reference: AgentExecutionReference,
+    principal: string,
+    command: ReviewCommand,
+  ): Promise<ReviewOutcome | Unavailable>;
+  /** Start an authorized goal attempt with the pinned validator selected by the host. */
+  startGoalAttempt?(
+    this: void,
+    request: AgentExecutionGoalAttempt,
+  ): ReturnType<AgentExecutionDriver['start']>;
+  /** Read the verdict committed with this owned attempt. */
+  goalAttemptVerdict?(
+    this: void,
+    reference: AgentExecutionReference,
+    principal: string,
+  ): Promise<
+    | { readonly status: 'not-terminal' | 'no-verdict' }
+    | { readonly status: 'recorded'; readonly verdict: GoalAttemptVerdict }
+    | Unavailable
+  >;
+  /** Register a single native occurrence under the same execution authority. */
+  schedule?(
+    this: void,
+    request: AgentExecutionSchedule,
+  ): Promise<{ readonly status: 'scheduled'; readonly scheduleId: string } | Unavailable>;
+  /** Read the exact run that a native one-time occurrence started. */
+  scheduleOccurrence?(
+    this: void,
+    scheduleId: string,
+    principal: string,
+  ): Promise<
+    | { readonly status: 'pending' }
+    | { readonly status: 'started'; readonly reference: AgentExecutionReference }
     | Unavailable
   >;
   /** Request cancellation and read the native outcome when it is known. */
@@ -132,6 +205,10 @@ export function createWeftExecutionDriver({
     wait: durable,
     cancel: durable,
     result: durable,
+    review: 'unsupported',
+    goal: 'unsupported',
+    goalAttempt: 'unsupported',
+    schedule: 'unsupported',
   } as const);
   const runRef = (id: string): AgentExecutionReference['run'] => ({ kind: 'agent-run', scope, id });
 

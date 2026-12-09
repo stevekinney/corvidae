@@ -402,6 +402,7 @@
         "src/node-runtime.test-support.ts",
         "src/test/{refund-admission-child,refund-crash-child,refund-review-crash-child}.ts",
         "src/test/review-peer-child.ts",
+        "src/temporal/session-scenario.test-support.ts",
         "src/hooks/recipient-recovery-child.ts"
       ],
       "project": [

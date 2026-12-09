@@ -585,6 +585,9 @@ function validateBureauConstructionOptions<const D extends AgentDefinitions>(
   validateLogsMaximumLinesPerRun(options.logs?.maximumLinesPerRun, toBadRequest);
   validateChildrenOption(options.children, toBadRequest);
   assertMemoryTenantIsStable(options);
+  if (options.execution !== undefined && !options.id?.trim()) {
+    toBadRequest('A selected execution driver requires a stable Bureau id');
+  }
   // `bureau` is the Bureau-wide default agent on the session path, so a catalog entry with that
   // name would be shadowed there and run under another name through `bureau.run()`.
   if (options.agents !== undefined && Object.hasOwn(options.agents, BUREAU_AGENT_NAME)) {
@@ -5257,17 +5260,19 @@ async function constructBureau<const D extends AgentDefinitions>(
     refusal: (message, code) => new BureauError(message, code),
   });
   const durable = runtime.durable;
-  const execution = createWeftExecutionDriver({
-    scope: bureauId,
-    tasks: bureauTasks,
-    submitInput: submitSessionInput,
-    readInputReceipt: readRunInputReceipt,
-    inputSupported: sessionInputSettlement !== undefined,
-    readResult:
-      durable === undefined
-        ? undefined
-        : (runId) => readDurableRunResult(durable, runId, { runtime: runtimeServices }),
-  });
+  const execution =
+    options.execution?.(bureauId) ??
+    createWeftExecutionDriver({
+      scope: bureauId,
+      tasks: bureauTasks,
+      submitInput: submitSessionInput,
+      readInputReceipt: readRunInputReceipt,
+      inputSupported: sessionInputSettlement !== undefined,
+      readResult:
+        durable === undefined
+          ? undefined
+          : (runId) => readDurableRunResult(durable, runId, { runtime: runtimeServices }),
+    });
 
   const bureau: Bureau<D> = {
     workspaceBinding: workspace,
