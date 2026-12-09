@@ -3534,6 +3534,8 @@ Drives agent runs through the Weft durable execution engine—checkpointed, cras
 
 **Recovery boundary.** Operative checkpoints a whole step, including model generation, tools, and step hooks. If execution crashes before Weft commits that step’s memo, recovery can run the entire step again. It may repeat model requests, including retries within the step, and tool calls or hooks whose effects already happened. Once Weft commits the memo, recovery reuses the recorded result for that step.
 
+The [model checkpoint spike and proposed ADR](documentation/model-checkpoint-boundary-adr.md) compare this boundary with a serialized generation checkpoint.
+
 Use a stable domain key and durable idempotency state when a tool must prevent duplicate effects across crashes. Model regeneration can produce new tool-call IDs. [Armorer idempotency](../armorer/README.md#idempotency-1)
 
 ```typescript
