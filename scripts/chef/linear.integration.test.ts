@@ -526,6 +526,21 @@ describe('create', () => {
     expect(created.stateId).toBe('s-doing');
   });
 
+  test.each([
+    ['Type: Feature', 'type:feature'],
+    ['type:feature', 'Type: Feature'],
+  ])(
+    'uses the same label ID when the catalog has %s and create requests %s',
+    async (visibleName, requestedName) => {
+      const fake = fakeLinear(visibleName);
+      const args = base();
+      args[args.length - 1] = requestedName;
+      const result = await run(args, dependencies(fake));
+      expect(result.code).toBe(0);
+      expect(fake.issues.at(-1)!.labelIds).toEqual(['l-feature']);
+    },
+  );
+
   test('verifies a table and bullets against the normalized echo, but not a changed word', async () => {
     const body = '| a | b |\n| --- | --- |\n| 1 | 2 |\n\n- one\n- two\n';
     const fake = fakeLinear();

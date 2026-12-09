@@ -560,6 +560,16 @@ export async function teamLabels(
     .map(({ id, name, parent, isGroup }) => ({ id, name, parent, isGroup }));
 }
 
+/** Normalize the display names for COR's Work Type and Package labels to their routing keys. */
+export function linearLabelKey(name: string): string {
+  return name
+    .toLowerCase()
+    .replace(
+      /^(type|package):\s*(.+)$/u,
+      (_match, group: string, key: string) => `${group}:${key.replaceAll(' ', '-')}`,
+    );
+}
+
 /** Add labels by name to an issue, keeping the ones it has, and read them back. */
 export async function addLabels(
   client: LinearClient,
@@ -571,7 +581,7 @@ export async function addLabels(
   const wanted: TeamLabel[] = [];
   for (const name of names) {
     const label = available.find(
-      (candidate) => !candidate.isGroup && candidate.name.toLowerCase() === name.toLowerCase(),
+      (candidate) => !candidate.isGroup && linearLabelKey(candidate.name) === linearLabelKey(name),
     );
     if (label === undefined)
       return {
@@ -677,19 +687,10 @@ export async function createIssue(client: LinearClient, options: CreateOptions):
         existing: duplicate.identifier,
       },
     };
-  const labels = await client.request<{
-    issueLabels: {
-      nodes: { id: string; name: string; team: { id: string } | null }[];
-    };
-  }>(
-    `query LabelByName($filter: IssueLabelFilter) { issueLabels(first: 20, filter: $filter) { nodes { id name team { id } } } }`,
-    { filter: { name: { eqIgnoreCase: options.label } } },
-  );
-  const label = labels.issueLabels.nodes.find(
-    (candidate) =>
-      candidate.team === null ||
-      candidate.team.id === team.id ||
-      candidate.team.id === team.parent?.id,
+  const labels = await teamLabels(client, team);
+  const key = linearLabelKey(options.label);
+  const label = labels.find(
+    (candidate) => !candidate.isGroup && linearLabelKey(candidate.name) === key,
   );
   if (label === undefined)
     return {

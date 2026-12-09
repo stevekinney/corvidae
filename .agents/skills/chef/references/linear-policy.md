@@ -15,7 +15,7 @@ Shape new work with this repository's own skills: [`create-task`](../../create-t
 
 - Issues use Backlog, Ready, In Progress, In Review, and Done. `scripts/groom/groom.ts` promotes eligible work to Ready. The worker marks In Progress at start and the coordinator marks In Review on acceptance. After merge and a completion comment, `scripts/chef/deliver.ts` marks Done when the approved member requests tracking and closeout and its completion evidence passes.
 - Projects use `Backlog`, `Ready`, `In Progress`, `Completed`, and `Canceled`, and the API accepts only those names. Intents such as Candidate, Shaping, Paused, and Verified are predicates that gate a transition, not statuses: write `Backlog` for a candidate, a shaping project, or a paused one (record the reason and any native blocker in a comment), and `Completed` only once every required published, deployed, and downstream artifact is independently verified.
-- Never create a `type:decision` issue, and never put a "Decide …" or "Define the … contract" issue in a project draft. A decision is resolved in conversation, as [decisions](decisions.md) describes, and recorded in the issue or scope it settles. An existing `type:decision` issue is answered, recorded, and closed as Done.
+- Never create a `Type: Decision` issue, and never put a "Decide …" or "Define the … contract" issue in a project draft. A decision is resolved in conversation, as [decisions](decisions.md) describes, and recorded in the issue or scope it settles. An existing `Type: Decision` issue is answered, recorded, and closed as Done.
 - Each cohesive batch has its own acceptance criteria, verification, integration boundary, and tracking closeout. Move an independently completed issue to Done as its own gates pass; an unfinished neighbor does not hold it open. Preserve native dependencies, publication, deployment, and explicit whole-program gates.
 - Done means the execution boundary's required external truth exists. A merged pull request does not prove an npm publication, a deployment, or downstream adoption, so those gates stay open until the matching published version or live deployment is independently verified.
 - Picking up an issue is an end-to-end commitment: the session that claims it drives the work through its delivery artifact (a merged pull request, for repository work) and moves the issue itself to Done with completion evidence. Do not stop at In Review, and do not leave a merged pull request with the issue open. When something outside the session's control blocks Done, record a `Blocked` or `Handoff` comment, with a native blocker where one applies.
@@ -26,7 +26,7 @@ Shape new work with this repository's own skills: [`create-task`](../../create-t
 An issue is Ready only when it has all of these (the `create-task` skill's [ticket template](../../create-task/ticket-template.md) is the shape that meets them):
 
 - exactly one target team, which is `COR`;
-- exactly one Work Type label;
+- exactly one Work Type label (for example, `Type: Feature` or `Type: Bug`);
 - binary acceptance criteria, each independently checkable;
 - exact verification commands;
 - a delivery boundary, stating what artifact ends the work;
