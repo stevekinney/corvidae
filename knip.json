@@ -515,6 +515,15 @@
       ],
       "project": ["src/**/*.ts!", "!src/**/*.test.ts!", "scripts/**/*.ts"]
     },
+    "testing/evaluation": {
+      "entry": [
+        "**/*.test.ts",
+        "**/*.integration.test.ts",
+        "**/*.slow.test.ts",
+        "src/fixtures/agent-engine-scenario.ts"
+      ],
+      "project": ["src/**/*.ts!", "!src/**/*.test.ts!", "scripts/**/*.ts"]
+    },
     "testing/terminal": {
       "entry": ["**/*.test.ts", "**/*.integration.test.ts", "**/*.slow.test.ts"],
       "project": ["src/**/*.ts!", "!src/**/*.test.ts!", "scripts/**/*.ts"]

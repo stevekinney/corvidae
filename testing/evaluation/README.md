@@ -676,6 +676,27 @@ Import `agentScenarioFixtures` and `matchesAgentScenario` from `@lostgradient/ev
 
 The fixture tests validate which observations pass or fail the comparison and exercise the cancellation case against a real in-process Operative agent. Driver-specific stimulus, persisted recovery, and simulated providers belong in the tests that consume these fixtures.
 
+### Weft and Temporal comparison
+
+The [cross-engine check](src/fixtures/agent-engine.integration.test.ts) runs the same hosted Bureau commands with scripted Operative providers. It exercises owner-scoped start and exact references, a queued input's admission and committed delivery, idempotent retry and payload conflict, and the published cancellation fixture. The test closes and reopens each Bureau host, then reads the same promoted receipt and result without repeating the recorded tool effect. Weft contributes its run event feed. Temporal contributes the corresponding terminal occurrences from the exact Workflow Run history. Each route must show one terminal event and keep an already committed result intact when cancellation is refused.
+
+Run it against an ordinary local Temporal development server using the isolated test lane from a checkout with native Node available.
+
+```sh
+bun scripts/bun-test.ts testing/evaluation/src/fixtures/agent-engine.integration.test.ts
+```
+
+| Scenario | Evidence and limits |
+| --- | --- |
+| Owner-scoped admission, mailbox and cancellation | Compared through the same Bureau execution interface. Temporal durably records whole-step checkpoints and exact native Run identities. |
+| Human approval | Weft has in-step human waits and its approval management plane. The Temporal Bureau pilot qualifies a revisioned review before starting execution. These are distinct workflow surfaces. |
+| Long wait | Native history and worker reattachment have isolated evidence. A shared application contract for expiry and resumed human waits remains unverified. |
+| Interrupted tool | The deterministic Weft fixture reopens a committed receipt without re-dispatch. A separate native crash witness verifies explicit idempotency, recovery and reconciliation after an uncertain provider effect. |
+| Child agents and generated artifacts | Keep these in the fixture contract for later application-level comparison. |
+| Scheduled execution | The native Bureau pilot qualifies one occurrence and its original Run. A repeated schedule's recovered and next-occurrence contract remains unverified in the shared runner. |
+
+An active run stays on the engine that admitted it. Its receipts, history, definition revision and exact Run identity remain with that engine. In-flight migration is outside the support contract. Compare capabilities before starting new sessions on a different engine. [Weft receipt recovery](src/fixtures/agent-scenario-recovery.test.ts) [Temporal crash, revision and replay witnesses](../../applications/interborough/scripts/temporal-agent-step/README.md)
+
 ## What this package does not do
 
 These limits are part of the contract. Code that needs more than this has to build it and own it.
