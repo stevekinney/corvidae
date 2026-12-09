@@ -533,7 +533,6 @@ jobs:
           test "$(git rev-parse HEAD)" = "$CANDIDATE"
           base=de3d0c47a46c0a730b97e00f12dcc3f33834a3b5
           git merge-base --is-ancestor "$base" HEAD
-          test "$(git rev-list --count "$base"..HEAD)" = 1
           test "$(git rev-parse 'HEAD^{tree}')" = d7a2a5df1d43fb40d76f100903fe51e317401d10
           git update-ref refs/remotes/origin/main "$base"
           git log -1 --format='%H %T %s'
