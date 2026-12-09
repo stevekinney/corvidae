@@ -1,0 +1,404 @@
+import assert from 'node:assert/strict';
+
+import { waitUntil } from '@lostgradient/testing/wait-until';
+import { CancelledFailure, WorkflowFailedError } from '@temporalio/client';
+import { TestWorkflowEnvironment } from '@temporalio/testing';
+import { DefaultLogger, Runtime, Worker } from '@temporalio/worker';
+import { createTool, createToolbox } from 'armorer';
+import { z } from 'zod';
+
+import { createBureau } from '../create-bureau';
+import type { AgentExecutionReference } from '../weft-execution-driver';
+import { createTemporalSessionActivities } from './activities';
+import { createTemporalBureauExecution } from './driver';
+
+const workflowsPath = process.argv[2];
+assert(workflowsPath);
+Runtime.install({ logger: new DefaultLogger('ERROR') });
+const environment = await TestWorkflowEnvironment.createLocal();
+const taskQueue = 'corvidae-bureau-sessions';
+const config = {
+  client: environment.client,
+  taskQueue,
+  authorizeGoalAttempt: (bureau: string, owner: string, goal: string) =>
+    bureau === 'corvidae-main' && owner === 'operator' && goal === 'fixture-goal'
+      ? { name: 'fixture', version: 'v1' }
+      : undefined,
+  resolveAgent: (name: string) =>
+    name === 'fixture'
+      ? { revision: 'fixture-r1', maximumSteps: 3, reviewBeforeStart: true }
+      : undefined,
+};
+const execution = createTemporalBureauExecution(config);
+const scope = 'corvidae-main';
+const host = () => createBureau({ id: scope, execution });
+const principal = 'operator';
+const effects: string[] = [];
+const cleanup = Promise.withResolvers<void>();
+const workStarted = Promise.withResolvers<void>();
+
+function handle(reference: AgentExecutionReference) {
+  const [workflowId, runId] = reference.run.id.split('@');
+  assert(workflowId && runId);
+  return environment.client.workflow.getHandle(workflowId, runId, { followRuns: false });
+}
+
+try {
+  const worker = await Worker.create({
+    taskQueue,
+    connection: environment.nativeConnection,
+    workflowsPath,
+    activities: createTemporalSessionActivities({
+      resolveValidator: ({ attempt, principal: owner, scope: bureau }) => {
+        assert.equal(bureau, scope);
+        assert.equal(owner, principal);
+        assert.deepEqual(attempt.validator, { name: 'fixture', version: 'v1' });
+        return {
+          identity: attempt.validator,
+          validate(input) {
+            assert.equal(input.goalRunId, 'fixture-goal');
+            assert.equal(input.principal, principal);
+            assert.equal(input.result.finishReason, 'stop-condition');
+            assert.equal(input.result.content, 'Resumed with stored:goal');
+            assert.equal(input.result.steps.length, 2);
+            return { kind: 'pass', evidence: [{ source: 'fixture', detail: input.attemptId }] };
+          },
+        };
+      },
+      resolveAgent(request, signal) {
+        if (request.agentName !== 'fixture' || request.revision !== 'fixture-r1') return undefined;
+        assert.equal(request.scope, scope);
+        assert.equal(request.principal, principal);
+        const store = createTool({
+          name: 'store_fixture',
+          description: 'Record the fixture value in the test effect log.',
+          input: z.object({ value: z.string() }),
+          execute: async ({ value }) => {
+            if (value === 'cancel') {
+              workStarted.resolve();
+              try {
+                await new Promise<never>((_resolve, reject) => {
+                  signal.addEventListener('abort', () => reject(signal.reason), { once: true });
+                });
+              } finally {
+                cleanup.resolve();
+              }
+            }
+            effects.push(value);
+            return `stored:${value}`;
+          },
+        });
+        return {
+          toolbox: createToolbox([store]),
+          generate: async ({ conversation }) => {
+            const messages = conversation.getMessages();
+            const observed = messages.findLast((message) => message.role === 'tool-result');
+            const value = observed?.toolResult?.content;
+            const latest = messages.findLast((message) => message.role === 'user')?.content;
+            if (latest === 'cancel') {
+              const operation = request.step === 1 ? 'checkpoint-before-cancel' : 'cancel';
+              return {
+                content: '',
+                toolCalls: [{ name: store.name, arguments: { value: operation } }],
+              };
+            }
+            if (typeof value === 'string')
+              return { content: `Resumed with ${value}`, toolCalls: [] };
+            assert.equal(typeof latest, 'string');
+            return { content: '', toolCalls: [{ name: store.name, arguments: { value: latest } }] };
+          },
+        };
+      },
+    }),
+  });
+  const replayable = await worker.runUntil(async () => {
+    const bureau = await host();
+    const other = await createBureau({ id: 'corvidae-other', execution });
+    const resumed = await host();
+    try {
+      assert.deepEqual(resumed.execution.capabilities, {
+        start: 'supported',
+        input: 'supported',
+        wait: 'supported',
+        cancel: 'supported',
+        result: 'supported',
+        review: 'supported',
+        schedule: 'supported',
+        goalAttempt: 'supported',
+        goal: 'unverified',
+      });
+      const request = { principal, agentName: 'fixture', commandId: 'start', input: 'start' };
+      const [started, retry] = await Promise.all([
+        bureau.execution.start(request),
+        resumed.execution.start(request),
+      ]);
+      assert.equal(started.status, 'admitted');
+      assert.deepEqual(retry, started);
+      const { reference } = started;
+      assert.equal(started.receipt?.runId, reference.run.id);
+      await assert.rejects(() => resumed.execution.start({ ...request, input: 'changed' }), {
+        code: 'CONFLICT',
+      });
+      assert.deepEqual(await resumed.execution.result(reference, 'another-owner'), {
+        status: 'not-found',
+      });
+      assert.deepEqual(await other.execution.cancel(reference, principal), { status: 'not-found' });
+      assert.deepEqual(
+        await resumed.execution.result(
+          {
+            ...reference,
+            session: { ...reference.session, id: 'other' },
+          },
+          principal,
+        ),
+        { status: 'not-found' },
+      );
+      assert.deepEqual(await resumed.execution.result(reference, principal), {
+        status: 'not-terminal',
+      });
+
+      const mailbox = { id: 'input', payload: 'queued', deliveryMode: 'queue', principal } as const;
+      const input = await bureau.execution.input(reference, mailbox);
+      assert.deepEqual(input, {
+        status: 'recorded',
+        admission: {
+          outcome: 'admitted',
+          receipt: {
+            id: 'input',
+            sessionId: reference.session.id,
+            deliveryMode: 'queue',
+            admissionSequence: 1,
+            revision: 1,
+            state: 'queued',
+            admittedAt:
+              input.status === 'recorded' && input.admission.outcome === 'admitted'
+                ? input.admission.receipt.admittedAt
+                : undefined,
+          },
+        },
+      });
+      const replay = await resumed.execution.input(reference, mailbox);
+      assert.equal(replay.status, 'recorded');
+      assert.equal(replay.admission.outcome, 'replayed');
+      const changed = await resumed.execution.input(reference, { ...mailbox, payload: 'changed' });
+      assert.equal(changed.status, 'recorded');
+      assert.equal(changed.admission.outcome, 'conflict');
+      const wait = await resumed.execution.wait(reference, principal);
+      assert.equal(wait.status, 'waiting');
+      assert(wait.review);
+      assert.equal(wait.review.revision, 1);
+      assert.equal(wait.waits[0]?.reviewId, wait.review.reviewId);
+      const driver = resumed.execution;
+      assert(driver.review);
+      assert.deepEqual(
+        await driver.review(reference, principal, {
+          ...wait.review,
+          id: 'approve',
+          revision: 2,
+          decision: 'approve',
+        }),
+        { status: 'review-mismatch' },
+      );
+      const decision = { ...wait.review, id: 'approve', decision: 'approve' } as const;
+      assert.deepEqual(await driver.review(reference, 'another-owner', decision), {
+        status: 'not-found',
+      });
+      assert.deepEqual(await driver.review(reference, principal, decision), {
+        status: 'admitted',
+        decision: 'approve',
+      });
+      const native = handle(reference);
+      await native.result();
+      assert.deepEqual(await driver.review(reference, principal, decision), {
+        status: 'replayed',
+        decision: 'approve',
+      });
+      assert.deepEqual(
+        await driver.review(reference, principal, { ...decision, decision: 'deny' }),
+        {
+          status: 'conflict',
+        },
+      );
+      const promoted = await resumed.execution.inputReceipt(reference, principal, mailbox.id);
+      assert.equal(promoted.status, 'recorded');
+      assert.equal(promoted.receipt.state, 'promoted');
+      assert.equal(promoted.receipt.revision, 2);
+      const after = await resumed.execution.input(reference, mailbox);
+      assert.deepEqual(after, {
+        status: 'recorded',
+        admission: { outcome: 'replayed', receipt: promoted.receipt },
+      });
+      const reading = await resumed.execution.result(reference, principal);
+      assert.equal(reading.status, 'completed');
+      assert.equal(reading.result.content, 'Resumed with stored:queued');
+      assert.equal(
+        reading.result.conversation.getMessages().filter(({ content }) => content === 'queued')
+          .length,
+        1,
+      );
+      assert.deepEqual(
+        reading.result.steps.map(({ step, runId }) => [step, runId]),
+        [
+          [1, reference.run.id],
+          [2, reference.run.id],
+        ],
+      );
+      assert.deepEqual(effects, ['queued']);
+
+      const cancel = await bureau.execution.start({
+        ...request,
+        commandId: 'cancel',
+        input: 'cancel',
+      });
+      assert.equal(cancel.status, 'admitted');
+      const cancelWait = await resumed.execution.wait(cancel.reference, principal);
+      assert(cancelWait.status === 'waiting' && cancelWait.review !== undefined);
+      const cancelWaitApproval = await driver.review(cancel.reference, principal, {
+        ...cancelWait.review,
+        id: 'approve',
+        decision: 'approve',
+      });
+      assert.equal(cancelWaitApproval.status, 'admitted');
+      await workStarted.promise;
+      assert.deepEqual(await resumed.execution.cancel(cancel.reference, 'another-owner'), {
+        status: 'not-found',
+      });
+      assert.deepEqual(await resumed.execution.cancel(cancel.reference, principal), {
+        status: 'recorded',
+        receipt: { receipt: 'cancel-requested' },
+      });
+      const canceled = handle(cancel.reference);
+      await assert.rejects(
+        canceled.result(),
+        (error: unknown) =>
+          error instanceof WorkflowFailedError && error.cause instanceof CancelledFailure,
+      );
+      await cleanup.promise;
+      assert.deepEqual(await resumed.execution.cancel(cancel.reference, principal), {
+        status: 'recorded',
+        receipt: { receipt: 'canceled' },
+      });
+      const canceledReading = await resumed.execution.result(cancel.reference, principal);
+      assert.equal(canceledReading.status, 'ended');
+      assert.equal(canceledReading.workflowStatus, 'cancelled');
+      assert.equal(canceledReading.result.steps.length, 1);
+      assert.equal(canceledReading.result.steps[0]?.final, false);
+      const committedTool = canceledReading.result.conversation
+        .getMessages()
+        .find((message) => message.role === 'tool-result');
+      assert.equal(committedTool?.toolResult?.content, 'stored:checkpoint-before-cancel');
+      assert.deepEqual(effects, ['queued', 'checkpoint-before-cancel']);
+      const schedule = driver.schedule;
+      assert(schedule && driver.scheduleOccurrence);
+      const scheduleRequest = {
+        ...request,
+        commandId: 'schedule',
+        input: 'scheduled',
+        at: '2026-01-01T00:00:01Z',
+      };
+      const scheduled = await schedule(scheduleRequest);
+      assert.equal(scheduled.status, 'scheduled');
+      assert.deepEqual(await schedule(scheduleRequest), scheduled);
+      await assert.rejects(() => schedule({ ...scheduleRequest, input: 'changed schedule' }), {
+        code: 'CONFLICT',
+      });
+      assert.deepEqual(await driver.scheduleOccurrence(scheduled.scheduleId, principal), {
+        status: 'pending',
+      });
+      assert.deepEqual(await driver.scheduleOccurrence(scheduled.scheduleId, 'another-owner'), {
+        status: 'not-found',
+      });
+      assert.deepEqual(
+        await other.execution.scheduleOccurrence?.(scheduled.scheduleId, principal),
+        { status: 'not-found' },
+      );
+      const nativeSchedule = environment.client.schedule.getHandle(scheduled.scheduleId);
+      await nativeSchedule.backfill({
+        start: new Date('2026-01-01T00:00:00Z'),
+        end: new Date('2026-01-01T00:00:02Z'),
+      });
+      await waitUntil(
+        async () => {
+          const observed = await driver.scheduleOccurrence?.(scheduled.scheduleId, principal);
+          return observed?.status === 'started';
+        },
+        {
+          message: 'the native schedule to record its exact Workflow Run',
+        },
+      );
+      const fired = await driver.scheduleOccurrence(scheduled.scheduleId, principal);
+      assert.equal(fired.status, 'started');
+      const scheduledRun = handle(fired.reference);
+      const describedSchedule = await nativeSchedule.describe();
+      const scheduledAction = describedSchedule.info.recentActions.at(-1)?.action.workflow;
+      assert.equal(scheduledRun.workflowId, scheduledAction?.workflowId);
+      const describedRun = await scheduledRun.describe();
+      assert.equal(describedRun.runId, scheduledAction?.firstExecutionRunId);
+      const scheduledWait = await resumed.execution.wait(fired.reference, principal);
+      assert(scheduledWait.status === 'waiting' && scheduledWait.review !== undefined);
+      const scheduledWaitApproval = await driver.review(fired.reference, principal, {
+        ...scheduledWait.review,
+        id: 'approve',
+        decision: 'approve',
+      });
+      assert.equal(scheduledWaitApproval.status, 'admitted');
+      await scheduledRun.result();
+      const scheduleReading = await resumed.execution.result(fired.reference, principal);
+      assert.equal(scheduleReading.status, 'completed');
+      assert.equal(scheduleReading.result.content, 'Resumed with stored:scheduled');
+      await nativeSchedule.delete();
+      assert.deepEqual(await driver.scheduleOccurrence(scheduled.scheduleId, principal), {
+        status: 'not-found',
+      });
+      assert(driver.startGoalAttempt && driver.goalAttemptVerdict);
+      const goal = {
+        agentName: 'fixture',
+        principal,
+        goalId: 'fixture-goal',
+        attemptIndex: 0,
+        input: 'goal',
+      };
+      assert.deepEqual(await driver.startGoalAttempt({ ...goal, principal: 'another-owner' }), {
+        status: 'not-found',
+      });
+      assert.deepEqual(await driver.startGoalAttempt({ ...goal, attemptIndex: 1 }), {
+        status: 'unsupported',
+      });
+      const attempt = await driver.startGoalAttempt(goal);
+      assert.equal(attempt.status, 'admitted');
+      assert.deepEqual(await driver.startGoalAttempt(goal), attempt);
+      assert.deepEqual(await driver.goalAttemptVerdict(attempt.reference, principal), {
+        status: 'not-terminal',
+      });
+      assert.deepEqual(await driver.goalAttemptVerdict(attempt.reference, 'another-owner'), {
+        status: 'not-found',
+      });
+      const attemptWait = await resumed.execution.wait(attempt.reference, principal);
+      assert(attemptWait.status === 'waiting' && attemptWait.review !== undefined);
+      const attemptWaitApproval = await driver.review(attempt.reference, principal, {
+        ...attemptWait.review,
+        id: 'approve',
+        decision: 'approve',
+      });
+      assert.equal(attemptWaitApproval.status, 'admitted');
+      await handle(attempt.reference).result();
+      const validation = await driver.goalAttemptVerdict(attempt.reference, principal);
+      assert.equal(validation.status, 'recorded');
+      assert.deepEqual(validation.verdict.identity, { name: 'fixture', version: 'v1' });
+      assert.equal(validation.verdict.outcome.kind, 'pass');
+      const recorded = await native.fetchHistory();
+      assert.equal(
+        recorded.events?.filter((event) => event.activityTaskCompletedEventAttributes).length,
+        2,
+      );
+      return { history: recorded, workflowId: native.workflowId };
+    } finally {
+      await Promise.all([bureau.dispose(), other.dispose(), resumed.dispose()]);
+    }
+  });
+  await Worker.runReplayHistory({ workflowsPath }, replayable.history, replayable.workflowId);
+  assert.deepEqual(effects, ['queued', 'checkpoint-before-cancel', 'scheduled', 'goal']);
+  process.stdout.write('Bureau Temporal session verified.\n');
+} finally {
+  await environment.teardown();
+}

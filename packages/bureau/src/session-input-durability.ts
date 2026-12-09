@@ -530,6 +530,7 @@ export function decodeSessionInputKind(kind: string): SessionInputDeliveryMode {
  * boundary it had already passed.
  */
 function buildReceipt(
+  sessionId: string,
   receipt: ApplicationCommandReceipt,
   deliveryMode: SessionInputDeliveryMode,
   promotion: SessionInputPromotion | undefined,
@@ -545,7 +546,7 @@ function buildReceipt(
   }
   return {
     id: receipt.idempotencyKey,
-    sessionId: receipt.target,
+    sessionId,
     deliveryMode,
     admissionSequence: receipt.sequence,
     revision: 1,
@@ -733,6 +734,7 @@ export async function admitSessionInput(
         id,
         reason: 'session-mismatch',
         originalReceipt: buildReceipt(
+          claim.existingSessionId,
           claim.record,
           decodeSessionInputKind(claim.record.kind),
           promotion,
@@ -799,7 +801,7 @@ export async function admitSessionInput(
         const cancelled = (await sessionMailbox.receipt(commandId)) ?? admission.receipt;
         return {
           outcome: 'admitted',
-          receipt: buildReceipt(cancelled, deliveryMode, undefined),
+          receipt: buildReceipt(sessionId, cancelled, deliveryMode, undefined),
           commandId,
         };
       }
@@ -811,13 +813,14 @@ export async function admitSessionInput(
       // Genuinely brand new: nothing has had a chance to promote it yet.
       return {
         outcome: 'admitted',
-        receipt: buildReceipt(admission.receipt, deliveryMode, undefined),
+        receipt: buildReceipt(sessionId, admission.receipt, deliveryMode, undefined),
         commandId: admission.receipt.commandId,
       };
     case 'duplicate':
       return {
         outcome: 'replayed',
         receipt: buildReceipt(
+          sessionId,
           admission.receipt,
           decodeSessionInputKind(admission.receipt.kind),
           await currentPromotion(admission.receipt.commandId),
@@ -840,6 +843,7 @@ export async function admitSessionInput(
           id,
           reason,
           originalReceipt: buildReceipt(
+            sessionId,
             admission.receipt,
             decodeSessionInputKind(admission.receipt.kind),
             await currentPromotion(admission.receipt.commandId),
@@ -899,5 +903,5 @@ export function projectSessionInputReceipt(
   receipt: ApplicationCommandReceipt,
   promotion: SessionInputPromotion | undefined,
 ): SessionInputReceipt {
-  return { ...buildReceipt(receipt, decodeSessionInputKind(receipt.kind), promotion), sessionId };
+  return buildReceipt(sessionId, receipt, decodeSessionInputKind(receipt.kind), promotion);
 }
