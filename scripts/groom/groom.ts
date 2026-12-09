@@ -49,6 +49,7 @@ import {
   createClient,
   fetchComments,
   LinearError,
+  linearLabelKey,
   openBlockers,
   postComment,
   setPriority,
@@ -211,7 +212,8 @@ export function issueState(issue: Pick<GroomIssue, 'title' | 'description'>): st
   return `# ${issue.title}\n\n${body === '' ? '(The issue has no description.)' : body}`;
 }
 
-const labelNames = (issue: GroomIssue) => issue.labels.nodes.map((label) => label.name);
+const labelNames = (issue: GroomIssue) =>
+  issue.labels.nodes.map((label) => linearLabelKey(label.name));
 
 /** The package labels that name a workspace in this repository, and that the issue lacks. */
 function candidatePackages(issue: GroomIssue, workspaces: Workspace[]): Workspace[] {
@@ -785,7 +787,7 @@ export async function run(
     if (first !== undefined) {
       // Offer only the package labels Linear has, so every label Jev picks can be applied.
       const labels = await teamLabels(client, first.team);
-      const held = new Set(labels.map((label) => label.name.toLowerCase()));
+      const held = new Set(labels.map((label) => linearLabelKey(label.name)));
       context.workspaces = context.workspaces.filter((workspace) =>
         held.has(`${PACKAGE_PREFIX}${workspace.name}`.toLowerCase()),
       );
