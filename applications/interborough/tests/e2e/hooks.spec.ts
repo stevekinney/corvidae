@@ -260,7 +260,9 @@ test('/hooks/new: switching away from webhook clears the Event picker URL error'
   await expect(event).toBeFocused();
   await expect(event).toHaveAttribute('aria-expanded', 'true');
   await expect(page.getByText(copy.event.required, { exact: true })).toBeVisible();
-  await expect(page.getByText(copy.webhook.urlInvalid, { exact: true })).toHaveCount(0);
+  const panel = page.locator('#ib-hook-event-panel');
+  await expect(panel.getByRole('option').first()).toBeVisible();
+  await expect(panel.getByText(copy.webhook.urlInvalid, { exact: true })).toHaveCount(0);
 });
 
 test('fires for a real event, and shows that delivery beside the test', async ({
