@@ -10,6 +10,13 @@ import { rootScriptEnvironment } from '../../../scripts/environment-configuratio
 import { parsePackageReleaseArguments } from './package-release.ts';
 
 const script = join(import.meta.dir, 'package-release.ts');
+const generation = join(
+  'share',
+  'interborough',
+  'browser',
+  'generations',
+  '87bd8087-1b56-4c2f-bb94-8b4ecd266228',
+);
 type WorkflowStep = {
   name?: string;
   run?: string;
@@ -55,6 +62,8 @@ const packaging = await (async () => {
       join(release, 'share', 'interborough', 'browser', 'index.html'),
       '<html></html>',
     );
+    await mkdir(join(release, generation), { recursive: true });
+    await writeFile(join(release, generation, 'index.html'), '<html>Saved generation</html>');
     await writeFile(join(sdk, 'package.json'), '{"name":"@lostgradient/interborough-plugin"}\n');
     await writeFile(join(sdk, '.gitignore'), 'generated.css\n');
     await writeFile(join(sdk, 'generated.css'), ':root { --fixture-color: red; }\n');
@@ -91,6 +100,7 @@ const packaging = await (async () => {
       result,
       manifest,
       generatedStyles: await readFile(join(sdkInTarball, 'generated.css'), 'utf8'),
+      generatedPage: await readFile(join(packageRoot, 'payload', generation, 'index.html'), 'utf8'),
       ignoredMetadata: await Bun.file(join(sdkInTarball, '.gitignore')).exists(),
       executableMode: executableStat.mode,
     };
@@ -118,6 +128,10 @@ test('packs generated runtime assets that nested ignore files would exclude', ()
   expect(packaging.generatedStyles).toBe(':root { --fixture-color: red; }\n');
   expect(packaging.ignoredMetadata).toBe(false);
   expect(packaging.executableMode & 0o111).toBe(0o111);
+});
+
+test('preserves UUID-named browser generations in the archive', () => {
+  expect(packaging.generatedPage).toBe('<html>Saved generation</html>');
 });
 
 test('requires both package release inputs', () => {
