@@ -49,8 +49,9 @@ test('opens captured pre-extraction storage and preserves accepted inputs throug
             return {
               content: conversation
                 .getMessages()
-                .filter(({ role }) => role === 'user')
-                .map(({ content }) => content)
+                .flatMap(({ role, content }) =>
+                  role === 'user' && typeof content === 'string' ? [content] : [],
+                )
                 .join(' / '),
               toolCalls: [],
             };
