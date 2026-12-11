@@ -728,7 +728,7 @@ describe('invocation plan and manifest', () => {
     expect(tasks).not.toContain('test:self:slow');
   });
 
-  test('a changed slow or integration test is the one reason the quick tier runs them', () => {
+  test('an edited isolated test enables isolation only without a lane override', () => {
     expect(shouldRunIsolatedTests(['packages/alpha/src/extra.ts'])).toBe(false);
     expect(shouldRunIsolatedTests(['packages/alpha/src/run.integration.test.ts'])).toBe(true);
     expect(shouldRunIsolatedTests(['scripts/tool.slow.test.ts'])).toBe(true);

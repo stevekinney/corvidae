@@ -852,7 +852,7 @@ test('the check gate is the quick tier: no coverage run and no isolated lane', a
   // narrowed, and never names a coverage task. Coverage runs include each workspace's integration
   // tests (a process or an out-of-process service), which would make `check` depend on host load.
   const { scripts } = await Bun.file(join(root, 'package.json')).json();
-  expect(scripts.check as string).toContain('bun scripts/affected-tests.ts run');
+  expect(scripts.check as string).toContain('bun scripts/affected-tests.ts run --fast-only');
   for (const invocation of (scripts.check as string).match(/turbo run [^&']+/g) ?? []) {
     const names = invocation.split(/\s+/).slice(2);
     expect(names).not.toContain('test');
