@@ -292,7 +292,7 @@ describe('malformed attestations and records are refused and change nothing', ()
       mutate(input);
       let thrown: unknown;
       try {
-        slot.clear(input as never);
+        slot.clear(input);
       } catch (error) {
         thrown = error;
       }

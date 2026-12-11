@@ -236,10 +236,25 @@ void LISTS_ARE_EXHAUSTIVE;
 const MAXIMUM_OPAQUE_LENGTH = 256;
 const MAXIMUM_ATTESTATIONS = 16;
 const MAXIMUM_OBSERVED_CHECKS = 32;
-const CONTROL_OR_BROKEN = /[\u0000-\u001f\u007f-\u009f]|[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/;
 const TIMESTAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
 const SIGNAL = /^[A-Za-z0-9_+-]{1,32}$/;
 const FAILURE_REASON = /^[a-z][a-z-]{0,63}$/;
+
+/** Whether the text holds a control character or a lone surrogate, neither of which an opaque name may. */
+function hasControlOrBrokenCharacter(value: string): boolean {
+  for (let index = 0; index < value.length; index += 1) {
+    const code = value.charCodeAt(index);
+    if (code < 0x20 || (code >= 0x7f && code <= 0x9f)) return true;
+    if (code >= 0xd800 && code <= 0xdbff) {
+      const next = value.charCodeAt(index + 1);
+      if (!(next >= 0xdc00 && next <= 0xdfff)) return true;
+      index += 1;
+    } else if (code >= 0xdc00 && code <= 0xdfff) {
+      return true;
+    }
+  }
+  return false;
+}
 
 /** Reads untrusted input into fresh values, refusing anything the schema does not name. */
 class Reader {
@@ -296,7 +311,9 @@ class Reader {
     if (typeof value !== 'string') return this.fail(path, 'must be a string');
     if (value.length === 0) return this.fail(path, 'must not be empty');
     if (value.length > maximumLength) return this.fail(path, 'is too long');
-    if (CONTROL_OR_BROKEN.test(value)) return this.fail(path, 'has a control or broken character');
+    if (hasControlOrBrokenCharacter(value)) {
+      return this.fail(path, 'has a control or broken character');
+    }
     return value;
   }
 

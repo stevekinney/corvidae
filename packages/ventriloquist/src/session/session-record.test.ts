@@ -77,9 +77,9 @@ describe('the persisted shapes', () => {
       attested: [attestation()],
     });
     expect(full.version).toBe(SESSION_RECORD_VERSION);
-    expect(Object.keys(full).sort()).toEqual(['attested', 'closed', 'key', 'started', 'version']);
-    expect(Object.keys(full.key).sort()).toEqual(['sessionId', 'subject', 'workspaceId']);
-    expect(Object.keys(full.started).sort()).toEqual([
+    expect(Object.keys(full).toSorted()).toEqual(['attested', 'closed', 'key', 'started', 'version']);
+    expect(Object.keys(full.key).toSorted()).toEqual(['sessionId', 'subject', 'workspaceId']);
+    expect(Object.keys(full.started).toSorted()).toEqual([
       'dimensions',
       'grant',
       'hostIncarnation',
@@ -87,7 +87,7 @@ describe('the persisted shapes', () => {
       'profileId',
       'startedAt',
     ]);
-    expect(Object.keys(full.closed ?? {}).sort()).toEqual([
+    expect(Object.keys(full.closed ?? {}).toSorted()).toEqual([
       'cause',
       'cleanup',
       'closedAt',
@@ -272,7 +272,7 @@ describe('the malformed-input matrix', () => {
       ['a negative generation', (value) => void (value['attachmentGeneration'] = -1), /attachmentGeneration$/],
       ['a NaN generation', (value) => void (value['attachmentGeneration'] = Number.NaN), /attachmentGeneration$/],
       ['a fractional generation', (value) => void (value['attachmentGeneration'] = 1.5), /attachmentGeneration$/],
-      ['an undefined generation', (value) => void (value['attachmentGeneration'] = undefined), /attachmentGeneration$/],
+      ['an undefined generation', (value) =>  (value['attachmentGeneration'] = undefined), /attachmentGeneration$/],
       ['a process identity with no start time', (value) => void (value['processIdentity'] = { pid: 1, processGroup: 1, processGroupStartedAt: 'x' }), /pidStartedAt$/],
       ['no observed checks', (value) => void (value['observedChecks'] = []), /observedChecks$/],
       ['too many observed checks', (value) => void (value['observedChecks'] = Array.from({ length: 33 }, () => 'checked')), /observedChecks$/],

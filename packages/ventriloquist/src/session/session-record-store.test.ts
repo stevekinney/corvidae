@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 
 import { MemorySessionRecordStore } from './session-record-store.ts';
-import { SessionRecordError, type SessionClosed } from './session-record.ts';
+import { SessionRecordError, type ExecutionKey, type SessionClosed } from './session-record.ts';
 import {
   SESSION_ONE,
   SESSION_THREE,
@@ -16,6 +16,11 @@ import {
 /** A fresh canonical session identity for the nth record, so retention tests can write many. */
 function sessionNumber(index: number): string {
   return `00000000-0000-4000-8000-${index.toString(16).padStart(12, '0')}`;
+}
+
+async function stateOf(store: MemorySessionRecordStore, key: ExecutionKey): Promise<string> {
+  const fate = await store.readFate(key);
+  return fate.state;
 }
 
 async function rejection(promise: Promise<unknown>): Promise<unknown> {
@@ -182,7 +187,7 @@ describe('retention keeps the latest N records for each subject', () => {
   async function reads(store: MemorySessionRecordStore, count: number, subject = 'user-1') {
     const states: string[] = [];
     for (let index = 1; index <= count; index += 1) {
-      states.push((await store.readFate(keyOf(sessionNumber(index), subject))).state);
+      states.push(await stateOf(store, keyOf(sessionNumber(index), subject)));
     }
     return states;
   }
@@ -248,8 +253,8 @@ describe('retention keeps the latest N records for each subject', () => {
     await store.finish(keyOf(sessionNumber(3)), closed());
     await store.begin(keyOf(sessionNumber(4)), started());
     await store.finish(keyOf(sessionNumber(4)), closed());
-    expect((await store.readFate(crashed)).state).toBe('unknown');
-    expect((await store.readFate(unclean)).state).toBe('unknown');
+    expect(await stateOf(store, crashed)).toBe('unknown');
+    expect(await stateOf(store, unclean)).toBe('unknown');
     expect(await reads(store, 4)).toEqual(['unknown', 'unknown', 'not-found', 'exited']);
     // Attesting releases them to retention: they are evicted by the next write.
     await store.attest(crashed, attestation({ sessionId: sessionNumber(1) }));
@@ -404,8 +409,8 @@ describe('malformed input is refused with a typed error and changes nothing', ()
       await store.begin(keyOf(sessionId), started());
     }
     await store.finish(keyOf(SESSION_TWO), closed());
-    expect((await store.readFate(keyOf(SESSION_ONE))).state).toBe('unknown');
-    expect((await store.readFate(keyOf(SESSION_TWO))).state).toBe('exited');
-    expect((await store.readFate(keyOf(SESSION_THREE))).state).toBe('unknown');
+    expect(await stateOf(store, keyOf(SESSION_ONE))).toBe('unknown');
+    expect(await stateOf(store, keyOf(SESSION_TWO))).toBe('exited');
+    expect(await stateOf(store, keyOf(SESSION_THREE))).toBe('unknown');
   });
 });
