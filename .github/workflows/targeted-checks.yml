@@ -13,6 +13,10 @@ on:
         type: string
 permissions:
   contents: read
+env:
+  TURBO_TELEMETRY_DISABLED: 1
+  TURBO_TOKEN: ${{ secrets.TURBO_TOKEN }}
+  TURBO_TEAM: ${{ vars.TURBO_TEAM }}
 jobs:
   verify:
     name: Run bun run check
@@ -39,4 +43,6 @@ jobs:
           git log -1 --format='%H %T %s'
       - run: bun install --frozen-lockfile
       - run: bunx playwright install --with-deps chromium
+      - name: Add the runner PostgreSQL binaries to PATH
+        run: printf '%s\n' /usr/lib/postgresql/*/bin | tail -n 1 >> "$GITHUB_PATH"
       - run: bun run check
