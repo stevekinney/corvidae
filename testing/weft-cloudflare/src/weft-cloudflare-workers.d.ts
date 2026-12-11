@@ -7,6 +7,8 @@ declare module 'cloudflare:workers' {
     storage: {
       sql: unknown;
       setAlarm(scheduledTime: number): Promise<void>;
+      deleteAlarm(): Promise<void>;
+      getAlarm(): Promise<number | null>;
     };
     blockConcurrencyWhile<Result>(callback: () => Promise<Result>): Promise<Result>;
   }
