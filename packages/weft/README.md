@@ -2,7 +2,7 @@
 
 This package runs on Cloudflare Workers with `nodejs_compat`. The worker, worker/authoring, worker/generated-authoring and a2a exports are request-scoped. The engine, server and realms require a host.
 
-A Bun-native durable execution engine. The current release is whatever `npm view @lostgradient/weft version` reports; the package's exported `VERSION` and its manifest always agree.
+A durable execution engine with a Bun release and injectable server hosts. The current release is whatever `npm view @lostgradient/weft version` reports; the package's exported `VERSION` and its manifest always agree.
 
 Install the library from npm as `@lostgradient/weft`:
 
@@ -18,7 +18,7 @@ The CLI binaries remain unscoped: package installs place `weft` and `weft-mcp` o
 
 Imagine you're building an e-commerce checkout: charge the customer's credit card, reserve inventory, send a confirmation email, schedule shipping. What happens if your server crashes between step one and step two? The customer has been charged, but the inventory was never reserved. You can't just re-run the whole flow—you'd double-charge them.
 
-**Durable execution** solves this. You write a normal-looking function around durable boundaries; with durable storage, Weft checkpoints those boundaries and automatically resumes persisted work after a process restart. The exact guarantee, including the current activity crash-window limit, is spelled out in [Durability Guarantee](documentation/architecture/durability-guarantee.md).
+**Durable execution** solves this. You write a normal-looking function around durable boundaries; with durable storage, Weft checkpoints those boundaries and automatically resumes persisted work after a process restart. The exact guarantee, including the current activity crash-window limit, is spelled out in the [durability guarantee](#durability-guarantee).
 
 Temporal is the most prominent durable execution engine, built in 2019 with Go, gRPC, and Cassandra. It works. But we can do better with modern tools.
 
@@ -44,13 +44,7 @@ Weft is a ground-up rethink: what would durable execution look like if you desig
 
 ## Stability Tiers
 
-Weft is pre-1.0. The [breaking-change policy](documentation/contributing/breaking-changes.md#stability-tiers) owns the current candidate-stable and experimental surface inventory; feature guides state local context without maintaining a second list.
-
-Candidate-stable surfaces are suitable for serious trials, but the 1.0 compatibility promise is not final until the Tier-0 work is complete. Surfaces not named in the canonical inventory are experimental by default.
-
-The public path to 1.0 is tracked in the [roadmap to 1.0](documentation/roadmap-to-1.0.md). The 1.0 compatibility promise will apply to the stable tier only; experimental surfaces may continue changing until they graduate.
-
-The browser surfaces graduate on a specific, mechanical criterion: the IndexedDB and WebExtension adapters and the Service Worker runtime stay experimental until their real-browser smoke tests are green in a **required** CI gate. The [browser-surface promotion gate](documentation/roadmap-to-1.0.md#browser-surface-promotion-gate) documents how the `browser-smoke` CI job flips from non-blocking to required, and why real-browser coverage — not fake-IndexedDB or stubbed-`chrome.storage` unit tests — is the evidence that moves them to stable.
+Weft is pre-1.0. The [release and operating contract](documentation/reference/operating-contract.md) identifies the candidate-stable Bun deployment and describes the experimental source configurations, ownership rules, and host obligations.
 
 ## Durability Guarantee
 
@@ -61,7 +55,7 @@ Weft's durability promise is checkpoint-level and explicit:
 - Recovery resumes from the last checkpoint position instead of replaying the workflow from the beginning.
 - External activity side effects still need idempotency keys, provider lookup, verifier logic, or external write fencing. Without that, a crash after the external side effect but before Weft commits the activity result can dispatch the activity again. Weft exposes `workflowExecutionToken` and per-attempt `activityAttemptToken` values so databases you control can reject stale writes from older attempts or replaced runs.
 
-The full [Durability Guarantee](documentation/architecture/durability-guarantee.md) separates what is guaranteed today from the Tier-0 activity-reconciliation work that narrows the remaining crash window.
+See the [activity retry contract](documentation/reference/operating-contract.md#activity-retries) for how attempts and external side effects behave.
 
 ## Hello, World
 
@@ -502,13 +496,13 @@ Bring your own backend by implementing the interface—five methods is enough.
 
 Weft has no storage resolver: construct the adapter for your runtime and pass it to the engine. Pick a durable adapter (`BunSQLiteStorage` under Bun, `NodeSQLiteStorage` under Node, `WebExtensionStorage` in extension contexts, `IndexedDBStorage` in browsers and Service Workers) unless losing checkpoints on restart is acceptable, in which case `MemoryStorage` will do.
 
-Production recovery needs one engine process per durable store. Use a local durable adapter (`BunSQLiteStorage`, `NodeSQLiteStorage`, or `LMDBStorage`) when the service owns its disk, or `NeonStorage` when the deployment wants managed Postgres durability and point-in-time restore. In either case, validate the store at boot with `assertDurableStorageForRecovery()` and enforce the singleton topology in infrastructure; the [singleton service deployment guide](documentation/guides/singleton-service-deployment.md) covers the checklist and the optional warn-only second-instance detector.
+The default ownership mode needs one engine process per durable store. Use a local durable adapter (`BunSQLiteStorage`, `NodeSQLiteStorage`, or `LMDBStorage`) when the service owns its disk, or `NeonStorage` when the deployment wants managed Postgres durability and point-in-time restore. In either case, validate the store at boot with `assertDurableStorageForRecovery()` and enforce the singleton topology in infrastructure; the [release and operating contract](documentation/reference/operating-contract.md#ownership-and-maintenance) covers the default and coordinated ownership modes.
 
 For long-running workflows, `history.retentionWindow` can compact old event-log records behind the latest checkpoint while preserving verification through a durable watermark. `history.maxEvents` remains a lifetime circuit breaker even after compaction. Use `payloadSize.maxBytes` when operators need an admission-time cap on workflow inputs, signal payloads, and activity results before those values reach storage.
 
 ### Server Mode
 
-`serve()` wraps `Bun.serve()` to expose your engine over HTTP and WebSocket with a versioned REST API.
+`serve({ host: bunServerHost, ... })` uses `Bun.serve()` to expose the engine over HTTP and WebSocket with a versioned REST API. The source workspace also has an injected Node host. See the [runtime matrix](documentation/reference/operating-contract.md#runtime-and-storage) for package availability and fixture coverage.
 
 ```typescript
 import { Engine } from '@lostgradient/weft';
@@ -917,8 +911,6 @@ Each `ctx.step()` is a checkpoint boundary. Completed steps replay from storage 
 | Bundling | Webpack for workflow sandbox | None |
 
 > Weft is for teams whose primary backend language is TypeScript. If you need workflows in multiple languages, [Temporal](https://temporal.io) is the right answer. For the design rationale, see [ADR 0001 — Workflows Are TypeScript-Only by Design](documentation/contributing/architecture-decisions/0001-workflows-typescript-only.md).
->
-> Weft's server runtime is Bun-only for this launch line. If you need the workflow server itself to run as a Node-native process, evaluate [Temporal](https://temporal.io).
 
 ## Documentation
 

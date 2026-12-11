@@ -576,15 +576,7 @@ if (admission.status === 'admitted') {
 
 #### Run a Temporal-backed session
 
-A host can give `createBureau` a stable `id` and pass `createTemporalBureauExecution({ client, taskQueue, resolveAgent })` as its `execution` option. Import the factory and `createTemporalSessionActivities` from `@lostgradient/bureau/temporal`. Run a Node Worker for the same namespace and task queue with `@lostgradient/bureau/temporal/workflow` as its Workflow entry and the Activities from `createTemporalSessionActivities`. Keep namespace write access with trusted hosts and Workers. Keep each admitted definition revision available until its runs settle.
-
-This pilot supports a new owner-scoped session with a message or supplied conversation. Each whole-step Activity runs ordinary Operative generation and tools, and the Workflow commits its conversation checkpoint and input receipts together. Generation receives the session's zero-based step number. Tool results cross the Activity boundary as JSON snapshots with their normalized content and parts. The driver accepts queue and steer input at step boundaries, with up to 64 retained inputs per Run. Activities make one attempt. A lost Activity result can leave a provider effect whose outcome needs reconciliation before a new run is started. Use application run and session references from the admission receipt. Keep an eligible Worker available for receipt and wait queries, including queries on closed histories.
-
-- A definition with `reviewBeforeStart` holds the first step for an owner decision. `wait` returns the current review ID and revision. Pass them to `review` with a stable command ID to approve or deny.
-- `schedule` records a one-time UTC occurrence. `scheduleOccurrence` supplies the reference for the original native Run chosen by Temporal.
-- A host with `authorizeGoalAttempt` and a Worker with `resolveValidator` can admit one initial goal attempt. `goalAttemptVerdict` reads the pinned validator's recorded verdict. Goal orchestration reports `unverified`; the goal controller and other management methods continue to use their configured Weft services.
-
-The [native session regression](src/temporal/session-scenario.test-support.ts) shows the Worker composition and the supported journey.
+Use the [Temporal-backed Bureau integration guide](documentation/temporal-execution.md) to install the versioned source integration, compose a host and Worker, and recover an exact Run.
 
 ### Reviews (`bureau.reviews`)
 
