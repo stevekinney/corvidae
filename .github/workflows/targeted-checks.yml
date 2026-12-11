@@ -14,7 +14,7 @@ jobs:
       matrix:
         include:
           - issue: COR-3089
-            candidate: c5112821c6324719e9aa1b7e8739d211ae12057b
+            candidate: a81c1bb689c7003bb54485322de0824ae7ea5226
             base: ff384cf557794d1d23bbceebebd6a2e840323803
     env:
       TURBO_CONCURRENCY: '2'
