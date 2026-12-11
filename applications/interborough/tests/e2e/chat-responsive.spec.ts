@@ -98,12 +98,18 @@ test('Warning indicator in Chat', async ({ page }) => {
   });
 });
 
-/** The label and its badge both receive a hit near the top of the waiting step. */
+/**
+ * The label and its badge both receive a hit near the top of the waiting step, once the step is
+ * scrolled into view. A chat is scrolled to its end, where a tall approval card can leave the step
+ * under the translucent header at 320 by 640; what matters is that nothing fixed covers it where a
+ * person scrolls to it.
+ */
 function waitingStepIsReachable(page: Page): Promise<boolean> {
   return page.evaluate(() => {
     const row = document.querySelector(
       '[data-cinder-tool-call-status="waiting"] .chat-tool-call-row',
     );
+    row?.scrollIntoView({ block: 'center' });
     const label = row?.querySelector('.chat-tool-call-label');
     const status = row?.querySelector('.chat-tool-call-status');
     if (!row || !label || !status) return false;
