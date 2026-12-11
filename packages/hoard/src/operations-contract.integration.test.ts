@@ -1,7 +1,8 @@
 import { createS3TestServer } from '@lostgradient/testing/s3-server';
 import { withWorker } from '@lostgradient/workerd-testing';
-import { describe, expect, test } from 'bun:test';
+import { afterAll, describe, expect, test } from 'bun:test';
 
+import { createConformanceSuite } from './conformance.test-support.ts';
 import { ObjectStoreError } from './operations.ts';
 import { createSigV4Presigner } from './presign.ts';
 import type { R2Bucket } from './r2.ts';
@@ -114,6 +115,7 @@ describe('object-store operations contract', () => {
     const operations = createS3ObjectOperations({
       bucket: 'bucket',
       contentType: 'text/plain',
+      retry: { delay: async () => {} },
       presigner: createSigV4Presigner({
         endpoint: 'http://127.0.0.1:1',
         region: 'us-east-1',
@@ -131,4 +133,28 @@ describe('object-store operations contract', () => {
     expect(String(error)).not.toContain('127.0.0.1');
     expect(String(error)).not.toContain('?');
   });
+});
+
+// The same cases `scripts/conformance.ts` runs against a live endpoint, here against the
+// in-process server with signature verification on and a clock the suite advances.
+describe('conformance suite against the in-process S3 server', () => {
+  let clock = Date.now();
+  const server = createS3TestServer({ verifySignatures: true, now: () => new Date(clock) });
+  const suite = createConformanceSuite({
+    ...server.clientOptions(),
+    advanceClock: async () => {
+      clock += 5_000;
+    },
+  });
+  afterAll(async () => {
+    await suite.cleanup();
+    expect(server.objects().size).toBe(0);
+    expect(server.incompleteUploads()).toEqual([]);
+    await server.stop();
+  });
+  for (const { name, run } of suite.cases) {
+    test(name, async () => {
+      await run();
+    });
+  }
 });

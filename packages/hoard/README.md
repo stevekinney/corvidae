@@ -54,3 +54,33 @@ await completeMultipartUpload(options, 'runs/42/video.mp4', {
 ```
 
 An invalid part number, an empty part list, or an expiry over 604800 seconds throws a `TypeError` before any request. A failed request raises `ObjectStoreError`, whose message holds no URL, signature or credential.
+
+## Integrity, signed downloads and abandoned uploads
+
+**Certified target.** Cloudflare R2's S3-compatible endpoint (`https://<account>.r2.cloudflarestorage.com`, region `auto`) is the certified target. AWS S3, MinIO and LocalStack are not certified. The conformance suite below runs against the in-repository S3 test server on every change; a run against a live R2 bucket is COR-3047.
+
+**Checksums.** `createS3ObjectOperations` sends an `x-amz-checksum-sha256` of the body with every `put`, signed into the request, so a body altered in transit is rejected by the store. The rejection (`400 BadDigest`) is an `ObjectStoreError`, never `refused`. A `read` asks the store to report the object's checksum and throws `ObjectStoreError` with code `ChecksumMismatch` when the returned bytes do not match it; a response with no checksum, or the composite checksum of a multipart object (`<digest>-<parts>`), is returned as it is. `checksumSha256(bytes)` computes the header value, `presignObjectUpload` and `presignUploadPart` accept it as `checksumSha256` (signed, so the client must send the same header), and `uploadPart(options, key, { uploadId, partNumber, bytes })` uploads a part from the server with its checksum and returns the `UploadedPart` that `completeMultipartUpload` takes. A part's `checksumSha256` is sent in the completion for the store to check.
+
+**Signed downloads.** `presignObjectDownload(presigner, key, { expiresIn })` returns a `GET` URL any client can fetch with no credentials. `expiresIn` is a whole number of seconds from 1 to 604800 (default 3600); anything else throws a `TypeError`.
+
+**Abandoned multipart uploads.** `listIncompleteUploads(options, prefix, { keyMarker, uploadIdMarker, maximumUploads })` returns one page of `{ key, uploadId, initiated }` and the markers for the next page. `abortIncompleteUploads(options, prefix, { startedBefore })` aborts every upload under the prefix that the store recorded as started before that instant and returns them; completed objects and later uploads are untouched. Aborting an upload that no longer exists counts as success.
+
+**Retries.** Requests whose repetition is safe, `read`, `list`, `abortMultipartUpload` and `listIncompleteUploads`, are retried on a network error, a 5xx or a 429, up to `retry.maximumRetries` times (default 3, at most 10), waiting `retry.delay(n)` before retry `n` (default exponential from 100 ms to 2 s). A 4xx other than 429 is never retried. Pass `retry` to `createS3ObjectOperations` or to the multipart options; tests inject a `delay` that resolves at once. Starting and completing an upload are not retried.
+
+**A lost response on a conditional write.** `put` and `remove` are never re-issued blindly after a network error, a 5xx or a 429, because the write may have landed. Hoard reads the key and decides:
+
+| Request        | Key afterwards             | Result                          |
+| -------------- | -------------------------- | ------------------------------- |
+| `absent` write | holds the caller's bytes   | `written`, with the stored ETag |
+| `absent` write | absent                     | re-issued once                  |
+| `absent` write | holds other bytes          | `refused`                       |
+| `etag` write   | holds the caller's bytes   | `written`, with the stored ETag |
+| `etag` write   | still at the expected ETag | re-issued once                  |
+| `etag` write   | at another ETag, or absent | `refused`                       |
+| `remove`       | absent                     | `removed`                       |
+| `remove`       | at the expected ETag       | re-issued once                  |
+| `remove`       | at another ETag            | `refused`                       |
+
+If the resolving read fails, or the single re-issue also fails, the call throws `ObjectStoreError`.
+
+**Conformance suite.** `src/conformance.test-support.ts` exports `createConformanceSuite({ endpoint, region, bucket, accessKeyId, secretAccessKey, advanceClock })`, a list of named cases covering everything above plus the conditional-write contract. Failures are injected by wrapping `fetch`, so the same cases run against any endpoint. `src/operations-contract.integration.test.ts` runs them against the S3 test server in `@lostgradient/testing/s3-server`, which models R2's documented checksum, multipart, listing and error behaviour and verifies presigned signatures. To run them against a live bucket, set `S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY_ID` and `S3_SECRET_ACCESS_KEY` and run `bun packages/hoard/scripts/conformance.ts`. It exits 3 with one line naming any missing variable (never a value), and writes and removes only keys under a per-run `conformance/<id>/` prefix. The suite's multipart case uploads one 5 MiB part.

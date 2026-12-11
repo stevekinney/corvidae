@@ -1,12 +1,21 @@
+export { checksumSha256 } from './checksum.ts';
 export {
+  abortIncompleteUploads,
   abortMultipartUpload,
   completeMultipartUpload,
+  listIncompleteUploads,
+  presignObjectDownload,
   presignObjectUpload,
   presignUploadPart,
   startMultipartUpload,
+  uploadPart,
 } from './multipart.ts';
 export type {
+  IncompleteUpload,
+  IncompleteUploadMarkers,
+  IncompleteUploadPage,
   MultipartUploadOptions,
+  PresignedDownloadOptions,
   PresignedUploadOptions,
   PresignedUploadPartOptions,
   UploadedPart,
@@ -17,6 +26,7 @@ export type {
   ListedPage,
   ObjectStoreOperations,
   ObjectWriteCondition,
+  RetryOptions,
   S3ObjectStoreOperations,
 } from './operations.ts';
 export { createSigV4Presigner } from './presign.ts';

@@ -1,15 +1,22 @@
 import { SaxesParser } from 'saxes';
+import { CHECKSUM_SHA256_HEADER, checksumSha256, isWholeObjectChecksum } from './checksum.ts';
 import {
   failure,
   guarded,
+  isTransient,
   ObjectStoreError,
+  retrying,
+  retryPolicy,
   type ListedObject,
   type ListedPage,
+  type RetryOptions,
   type S3ObjectStoreOperations,
 } from './operations.ts';
 import type { ObjectPresigner } from './presign.ts';
 
 const PRESIGNED_URL_LIFETIME_SECONDS = 300;
+/** Asks the store to report the object's checksum on a read. R2 and S3 name it `x-amz-checksum-mode`. */
+const CHECKSUM_MODE_HEADER = 'x-amz-checksum-mode';
 
 export async function drain(response: Response): Promise<number> {
   await response.arrayBuffer();
@@ -52,7 +59,7 @@ export function parseXml(xml: string): XmlNode {
   return root;
 }
 
-function direct(node: XmlNode, name: string): readonly XmlNode[] {
+export function direct(node: XmlNode, name: string): readonly XmlNode[] {
   return node.children.filter((child) => child.name === name);
 }
 
@@ -95,87 +102,185 @@ export type CreateS3ObjectOperationsOptions = {
   readonly bucket: string;
   readonly contentType: string;
   readonly fetch?: typeof globalThis.fetch;
+  /** Bounds and delay for the requests that are safe to repeat: `read` and `list`. */
+  readonly retry?: RetryOptions;
 };
 
-/** Create conditional S3 operations. All object reads and writes use signed fetch requests. */
+type WriteCondition = Parameters<S3ObjectStoreOperations['put']>[2];
+type WriteResult = Awaited<ReturnType<S3ObjectStoreOperations['put']>>;
+type StoredObject = { readonly bytes: Uint8Array; readonly etag: string };
+
+function sameBytes(left: Uint8Array, right: Uint8Array): boolean {
+  if (left.byteLength !== right.byteLength) return false;
+  for (let index = 0; index < left.byteLength; index += 1) {
+    if (left[index] !== right[index]) return false;
+  }
+  return true;
+}
+
+/**
+ * Create conditional S3 operations. All object reads and writes use signed fetch requests.
+ *
+ * A write carries an `x-amz-checksum-sha256` of its body, signed into the request, and a read
+ * verifies the checksum the store reports for a whole object. `read` and `list` are retried on a
+ * network error, a 5xx or a 429. A conditional `put` or `remove` is never re-issued blindly: when
+ * its response is lost (a network error, a 5xx or a 429) the key is read to learn whether the
+ * write landed, and the request is re-issued at most once, only when the key is as it was.
+ */
 export function createS3ObjectOperations(
   options: CreateS3ObjectOperationsOptions,
 ): S3ObjectStoreOperations {
   const send = options.fetch ?? globalThis.fetch;
-  const url = (key: string, method: 'GET' | 'PUT' | 'DELETE', query?: Record<string, string>) =>
+  const policy = retryPolicy(options.retry);
+  const url = (
+    key: string,
+    method: 'GET' | 'PUT' | 'DELETE',
+    extra: {
+      readonly query?: Record<string, string>;
+      readonly headers?: Record<string, string>;
+    } = {},
+  ) =>
     options.presigner(key, {
       method,
       bucket: options.bucket,
       expiresIn: PRESIGNED_URL_LIFETIME_SECONDS,
-      ...(query === undefined ? {} : { query }),
+      ...(extra.query === undefined ? {} : { query: extra.query }),
+      ...(extra.headers === undefined ? {} : { headers: extra.headers }),
     });
+
+  const readStored = (key: string): Promise<StoredObject | undefined> =>
+    retrying(policy, async () => {
+      const response = await send(
+        url(key, 'GET', { headers: { [CHECKSUM_MODE_HEADER]: 'ENABLED' } }),
+        { headers: { [CHECKSUM_MODE_HEADER]: 'ENABLED' } },
+      );
+      if (response.status === 404) {
+        await drain(response);
+        return undefined;
+      }
+      if (!response.ok) throw failure(await drain(response), undefined, 'GET', key);
+      const bytes = new Uint8Array(await response.arrayBuffer());
+      const reported = response.headers.get(CHECKSUM_SHA256_HEADER);
+      if (
+        reported !== null &&
+        isWholeObjectChecksum(reported) &&
+        (await checksumSha256(bytes)) !== reported
+      ) {
+        throw new ObjectStoreError('ChecksumMismatch', undefined, 'GET', key);
+      }
+      return { bytes, etag: response.headers.get('etag') ?? '' };
+    });
+
+  const sendPut = async (
+    key: string,
+    bytes: Uint8Array,
+    condition: WriteCondition,
+    checksum: string,
+  ): Promise<WriteResult> => {
+    const response = await send(
+      url(key, 'PUT', { headers: { [CHECKSUM_SHA256_HEADER]: checksum } }),
+      {
+        method: 'PUT',
+        headers: {
+          'content-type': options.contentType,
+          [CHECKSUM_SHA256_HEADER]: checksum,
+          ...(condition.kind === 'absent'
+            ? { 'if-none-match': '*' }
+            : { 'if-match': condition.etag }),
+        },
+        body: new Uint8Array(bytes),
+      },
+    );
+    const text = await response.text();
+    if (response.ok) {
+      const etag = response.headers.get('etag');
+      return etag === null || etag === ''
+        ? ({ outcome: 'written' } as const)
+        : ({ outcome: 'written', etag } as const);
+    }
+    const status = response.status;
+    if (status === 412 || (status === 404 && condition.kind === 'etag'))
+      return { outcome: 'refused' } as const;
+    throw failure(status, errorCodeFromBody(text, status), 'PUT', key);
+  };
+
+  const sendRemove = async (key: string, etag: string): Promise<'removed' | 'refused'> => {
+    const response = await send(url(key, 'DELETE'), {
+      method: 'DELETE',
+      headers: { 'if-match': etag },
+    });
+    const status = await drain(response);
+    if (response.ok) return 'removed';
+    if (status === 412 || status === 404) return 'refused';
+    throw failure(status, undefined, 'DELETE', key);
+  };
+
   return {
     async list(prefix, continuationToken) {
-      return guarded('LIST', prefix, async () => {
-        const response = await send(
-          url('', 'GET', {
-            'list-type': '2',
-            prefix,
-            ...(continuationToken === undefined ? {} : { 'continuation-token': continuationToken }),
-          }),
-        );
-        const text = await response.text();
-        if (!response.ok) {
-          throw failure(response.status, errorCodeFromBody(text, response.status), 'LIST', prefix);
-        }
-        try {
-          return parseListing(text);
-        } catch {
-          throw new ObjectStoreError('MalformedListing', undefined, 'LIST', prefix);
-        }
-      });
+      return guarded('LIST', prefix, () =>
+        retrying(policy, async () => {
+          const response = await send(
+            url('', 'GET', {
+              query: {
+                'list-type': '2',
+                prefix,
+                ...(continuationToken === undefined
+                  ? {}
+                  : { 'continuation-token': continuationToken }),
+              },
+            }),
+          );
+          const text = await response.text();
+          if (!response.ok) {
+            throw failure(
+              response.status,
+              errorCodeFromBody(text, response.status),
+              'LIST',
+              prefix,
+            );
+          }
+          try {
+            return parseListing(text);
+          } catch {
+            throw new ObjectStoreError('MalformedListing', undefined, 'LIST', prefix);
+          }
+        }),
+      );
     },
-    read: (key) =>
-      guarded('GET', key, async () => {
-        const response = await send(url(key, 'GET'));
-        if (response.status === 404) {
-          await drain(response);
-          return undefined;
-        }
-        if (!response.ok) throw failure(await drain(response), undefined, 'GET', key);
-        return {
-          bytes: new Uint8Array(await response.arrayBuffer()),
-          etag: response.headers.get('etag') ?? '',
-        };
-      }),
+    read: (key) => guarded('GET', key, () => readStored(key)),
     put: (key, bytes, condition) =>
       guarded('PUT', key, async () => {
-        const response = await send(url(key, 'PUT'), {
-          method: 'PUT',
-          headers: {
-            'content-type': options.contentType,
-            ...(condition.kind === 'absent'
-              ? { 'if-none-match': '*' }
-              : { 'if-match': condition.etag }),
-          },
-          body: new Uint8Array(bytes),
-        });
-        const status = await drain(response);
-        if (response.ok) {
-          const etag = response.headers.get('etag');
-          return etag === null || etag === ''
-            ? ({ outcome: 'written' } as const)
-            : ({ outcome: 'written', etag } as const);
+        const checksum = await checksumSha256(bytes);
+        try {
+          return await sendPut(key, bytes, condition, checksum);
+        } catch (error) {
+          if (!isTransient(error)) throw error;
         }
-        if (status === 412 || (status === 404 && condition.kind === 'etag'))
-          return { outcome: 'refused' } as const;
-        throw failure(status, undefined, 'PUT', key);
+        // The outcome is unknown: the write may have landed. Read the key before deciding.
+        const current = await readStored(key);
+        if (current !== undefined && sameBytes(current.bytes, bytes)) {
+          return current.etag === ''
+            ? ({ outcome: 'written' } as const)
+            : ({ outcome: 'written', etag: current.etag } as const);
+        }
+        const unchanged =
+          condition.kind === 'absent'
+            ? current === undefined
+            : current !== undefined && current.etag === condition.etag;
+        if (!unchanged) return { outcome: 'refused' } as const;
+        return sendPut(key, bytes, condition, checksum);
       }),
     remove: (key, etag) =>
       guarded('DELETE', key, async () => {
-        const response = await send(url(key, 'DELETE'), {
-          method: 'DELETE',
-          headers: { 'if-match': etag },
-        });
-        const status = await drain(response);
-        if (response.ok) return 'removed' as const;
-        if (status === 412 || status === 404) return 'refused' as const;
-        throw failure(status, undefined, 'DELETE', key);
+        try {
+          return await sendRemove(key, etag);
+        } catch (error) {
+          if (!isTransient(error)) throw error;
+        }
+        const current = await readStored(key);
+        if (current === undefined) return 'removed' as const;
+        if (current.etag !== etag) return 'refused' as const;
+        return sendRemove(key, etag);
       }),
   };
 }

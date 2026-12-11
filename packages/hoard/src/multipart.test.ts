@@ -2,8 +2,11 @@ import { describe, expect, test } from 'bun:test';
 import { createHash, createHmac } from 'node:crypto';
 
 import {
+  abortIncompleteUploads,
   abortMultipartUpload,
   completeMultipartUpload,
+  listIncompleteUploads,
+  presignObjectDownload,
   presignObjectUpload,
   presignUploadPart,
   startMultipartUpload,
@@ -273,5 +276,155 @@ describe('multipart failures', () => {
     const { options } = stubFetch([new Response('<InitiateMultipartUploadResult/>')]);
     const error = await rejectionOf(startMultipartUpload(options, 'k'));
     expect((error as ObjectStoreError).code).toBe('MalformedResponse');
+  });
+});
+
+describe('presigned download', () => {
+  test('presigns a GET with the requested lifetime and signs it', () => {
+    const url = new URL(presignObjectDownload(presigner, 'a/b.png', { expiresIn: 90 }));
+    expect(url.searchParams.get('X-Amz-Expires')).toBe('90');
+    expect(url.searchParams.get('X-Amz-Signature')).toMatch(/^[0-9a-f]{64}$/);
+    expect(
+      new URL(presignObjectDownload(presigner, 'a/b.png')).searchParams.get('X-Amz-Expires'),
+    ).toBe('3600');
+  });
+
+  test.each([0, -1, 1.5, 604_801, Number.NaN])(
+    'rejects expiresIn %p with a TypeError',
+    (expiresIn) => {
+      expect(() => presignObjectDownload(presigner, 'k', { expiresIn })).toThrow(TypeError);
+    },
+  );
+
+  test('signs a part checksum into the URL and refuses one that is not a SHA-256 digest', () => {
+    const checksum = 'n4bQgYhMfWWaL+qgxVrQFaO/TxsrC4Is0V1sFbDwCgg=';
+    const url = presignUploadPart(presigner, 'k', {
+      uploadId: 'u',
+      partNumber: 1,
+      checksumSha256: checksum,
+    });
+    expect(url).toContain('x-amz-checksum-sha256');
+    expect(() =>
+      presignUploadPart(presigner, 'k', { uploadId: 'u', partNumber: 1, checksumSha256: 'nope' }),
+    ).toThrow(TypeError);
+  });
+});
+
+describe('incomplete uploads', () => {
+  const listing = (uploads: string, tail = '<IsTruncated>false</IsTruncated>') =>
+    `<ListMultipartUploadsResult>${tail}${uploads}</ListMultipartUploadsResult>`;
+  const upload = (key: string, id: string, initiated: string) =>
+    `<Upload><Key>${key}</Key><UploadId>${id}</UploadId><Initiated>${initiated}</Initiated></Upload>`;
+
+  test('parses a page and its markers', async () => {
+    const { options } = stubFetch([
+      new Response(
+        listing(
+          upload('a', 'u1', '2026-12-11T10:00:00.000Z'),
+          '<IsTruncated>true</IsTruncated><NextKeyMarker>a</NextKeyMarker><NextUploadIdMarker>u1</NextUploadIdMarker>',
+        ),
+      ),
+    ]);
+    const page = await listIncompleteUploads(options, 'p/');
+    expect(page.uploads).toEqual([
+      { key: 'a', uploadId: 'u1', initiated: new Date('2026-12-11T10:00:00.000Z') },
+    ]);
+    expect(page.nextKeyMarker).toBe('a');
+    expect(page.nextUploadIdMarker).toBe('u1');
+  });
+
+  test.each([
+    ['a truncated page without a marker', listing('', '<IsTruncated>true</IsTruncated>')],
+    [
+      'an upload with no start time',
+      listing('<Upload><Key>a</Key><UploadId>u</UploadId></Upload>'),
+    ],
+    ['an upload with an unreadable start time', listing(upload('a', 'u', 'yesterday'))],
+  ])('raises MalformedResponse for %s', async (_name, body) => {
+    const { options } = stubFetch([new Response(body)]);
+    const error = await rejectionOf(listIncompleteUploads(options, 'p/'));
+    expect((error as ObjectStoreError).code).toBe('MalformedResponse');
+  });
+
+  test('aborts only uploads before the cutoff, across pages, and counts a vanished upload as aborted', async () => {
+    const { calls, options } = stubFetch([
+      new Response(
+        listing(
+          upload('a', 'old', '2026-12-11T10:00:00.000Z'),
+          '<IsTruncated>true</IsTruncated><NextKeyMarker>a</NextKeyMarker><NextUploadIdMarker>old</NextUploadIdMarker>',
+        ),
+      ),
+      new Response('', { status: 204 }),
+      new Response(
+        listing(
+          upload('b', 'gone', '2026-12-11T10:00:01.000Z') +
+            upload('c', 'new', '2026-12-11T10:00:09.000Z'),
+        ),
+      ),
+      new Response('<Error><Code>NoSuchUpload</Code></Error>', { status: 404 }),
+    ]);
+    const aborted = await abortIncompleteUploads(options, 'p/', {
+      startedBefore: new Date('2026-12-11T10:00:05.000Z'),
+    });
+    expect(aborted.map(({ uploadId }) => uploadId)).toEqual(['old', 'gone']);
+    expect(calls.map(({ init }) => init?.method ?? 'GET')).toEqual([
+      'GET',
+      'DELETE',
+      'GET',
+      'DELETE',
+    ]);
+    expect(calls[2]?.url.searchParams.get('key-marker')).toBe('a');
+    expect(calls[2]?.url.searchParams.get('upload-id-marker')).toBe('old');
+  });
+
+  test('refuses an invalid cutoff and a page size out of range before any request', async () => {
+    const { calls, options } = stubFetch([]);
+    expect(
+      await rejectionOf(
+        abortIncompleteUploads(options, 'p/', { startedBefore: new Date(Number.NaN) }),
+      ),
+    ).toBeInstanceOf(TypeError);
+    expect(
+      await rejectionOf(listIncompleteUploads(options, 'p/', { maximumUploads: 1_001 })),
+    ).toBeInstanceOf(TypeError);
+    expect(calls).toHaveLength(0);
+  });
+
+  test('aborting an upload that does not exist succeeds but another 404 does not', async () => {
+    const { options } = stubFetch([
+      new Response('<Error><Code>NoSuchUpload</Code></Error>', { status: 404 }),
+      new Response('<Error><Code>NoSuchBucket</Code></Error>', { status: 404 }),
+    ]);
+    await abortMultipartUpload(options, 'k', { uploadId: 'u' });
+    const error = await rejectionOf(abortMultipartUpload(options, 'k', { uploadId: 'u' }));
+    expect((error as ObjectStoreError).code).toBe('NoSuchBucket');
+  });
+});
+
+describe('retries on multipart requests', () => {
+  test('abort and listing retry a 5xx, 429 or network error, while start and complete do not', async () => {
+    const delays: number[] = [];
+    const retry = { delay: async (retry: number) => void delays.push(retry) };
+    const flaky = stubFetch([
+      new Response('', { status: 503 }),
+      new Response('', { status: 429 }),
+      new Response('', { status: 204 }),
+    ]);
+    await abortMultipartUpload({ ...flaky.options, retry }, 'k', { uploadId: 'u' });
+    expect(flaky.calls).toHaveLength(3);
+    expect(delays).toEqual([1, 2]);
+    const start = stubFetch([new Response('', { status: 503 }), new Response('<x/>')]);
+    expect(
+      await rejectionOf(startMultipartUpload({ ...start.options, retry }, 'k')),
+    ).toBeInstanceOf(ObjectStoreError);
+    expect(start.calls).toHaveLength(1);
+    const complete = stubFetch([new Response('', { status: 503 })]);
+    await rejectionOf(
+      completeMultipartUpload({ ...complete.options, retry }, 'k', {
+        uploadId: 'u',
+        parts: [{ partNumber: 1, etag: '"a"' }],
+      }),
+    );
+    expect(complete.calls).toHaveLength(1);
   });
 });

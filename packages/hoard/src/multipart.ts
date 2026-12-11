@@ -1,6 +1,14 @@
-import { failure, guarded, ObjectStoreError } from './operations.ts';
+import { CHECKSUM_SHA256_HEADER, checksumSha256 } from './checksum.ts';
+import {
+  failure,
+  guarded,
+  ObjectStoreError,
+  retrying,
+  retryPolicy,
+  type RetryOptions,
+} from './operations.ts';
 import type { ObjectPresigner } from './presign.ts';
-import { drain, errorCodeFromBody, field, parseXml } from './s3.ts';
+import { direct, drain, errorCodeFromBody, field, parseXml } from './s3.ts';
 
 const MAXIMUM_EXPIRES_IN_SECONDS = 604_800;
 const DEFAULT_UPLOAD_URL_LIFETIME_SECONDS = 3_600;
@@ -12,6 +20,11 @@ export type PresignedUploadOptions = {
   readonly expiresIn?: number;
   /** When present it is part of the signature, so the client must send the same `Content-Type`. */
   readonly contentType?: string;
+  /**
+   * The base64 SHA-256 of the body (see `checksumSha256`). It is signed, so the client must send
+   * it as `x-amz-checksum-sha256` and the store rejects a body that does not match.
+   */
+  readonly checksumSha256?: string;
 };
 
 export type PresignedUploadPartOptions = {
@@ -19,17 +32,50 @@ export type PresignedUploadPartOptions = {
   /** A whole number from 1 to 10000. */
   readonly partNumber: number;
   readonly expiresIn?: number;
+  /** The base64 SHA-256 of the part, signed like `PresignedUploadOptions.checksumSha256`. */
+  readonly checksumSha256?: string;
+};
+
+export type PresignedDownloadOptions = {
+  /** Seconds the URL stays valid, from 1 to 604800. Defaults to one hour. */
+  readonly expiresIn?: number;
 };
 
 export type MultipartUploadOptions = {
   readonly presigner: ObjectPresigner;
   readonly fetch?: typeof globalThis.fetch;
+  /** Bounds and delay for the requests that are safe to repeat: aborting and listing uploads. */
+  readonly retry?: RetryOptions;
 };
 
 export type UploadedPart = {
   readonly partNumber: number;
   /** The `ETag` the store returned for the part, quoted exactly as received. */
   readonly etag: string;
+  /** The base64 SHA-256 of the part; when present it is sent in the completion for the store to check. */
+  readonly checksumSha256?: string;
+};
+
+/** An upload that was started and neither completed nor aborted. */
+export type IncompleteUpload = {
+  readonly key: string;
+  readonly uploadId: string;
+  /** When the store recorded the upload as started. */
+  readonly initiated: Date;
+};
+
+export type IncompleteUploadPage = {
+  readonly uploads: readonly IncompleteUpload[];
+  /** Pass both back to `listIncompleteUploads` for the next page; absent on the last page. */
+  readonly nextKeyMarker?: string | undefined;
+  readonly nextUploadIdMarker?: string | undefined;
+};
+
+export type IncompleteUploadMarkers = {
+  readonly keyMarker?: string;
+  readonly uploadIdMarker?: string;
+  /** At most this many uploads per page, 1 to 1000. */
+  readonly maximumUploads?: number;
 };
 
 function expiry(expiresIn: number | undefined): number {
@@ -73,13 +119,36 @@ export function presignObjectUpload(
 ): string {
   requireKey(key);
   const expiresIn = expiry(options.expiresIn);
+  const headers = {
+    ...(options.contentType === undefined ? {} : { 'content-type': options.contentType }),
+    ...checksumHeader(options.checksumSha256),
+  };
   return presigner(key, {
     method: 'PUT',
     expiresIn,
-    ...(options.contentType === undefined
-      ? {}
-      : { headers: { 'content-type': options.contentType } }),
+    ...(Object.keys(headers).length === 0 ? {} : { headers }),
   });
+}
+
+function checksumHeader(checksum: string | undefined): Record<string, string> {
+  if (checksum === undefined) return {};
+  if (!/^[A-Za-z0-9+/]{43}=$/.test(checksum)) {
+    throw new TypeError('checksumSha256 must be the base64 of a 32-byte SHA-256 digest.');
+  }
+  return { [CHECKSUM_SHA256_HEADER]: checksum };
+}
+
+/**
+ * Presign a `GET` download URL that a client can fetch with no credentials. `expiresIn` is a whole
+ * number of seconds from 1 to 604800 (default 3600); anything else throws a `TypeError`.
+ */
+export function presignObjectDownload(
+  presigner: ObjectPresigner,
+  key: string,
+  options: PresignedDownloadOptions = {},
+): string {
+  requireKey(key);
+  return presigner(key, { method: 'GET', expiresIn: expiry(options.expiresIn) });
 }
 
 /** Presign the `UploadPart` request for one part of a multipart upload. */
@@ -92,7 +161,49 @@ export function presignUploadPart(
   const partNumber = partNumberOf(options.partNumber);
   const uploadId = uploadIdOf(options.uploadId);
   const expiresIn = expiry(options.expiresIn);
-  return presigner(key, { method: 'PUT', expiresIn, query: { partNumber, uploadId } });
+  const headers = checksumHeader(options.checksumSha256);
+  return presigner(key, {
+    method: 'PUT',
+    expiresIn,
+    query: { partNumber, uploadId },
+    ...(Object.keys(headers).length === 0 ? {} : { headers }),
+  });
+}
+
+/**
+ * Upload one part from the server with a signed `UploadPart` request that carries the part's
+ * SHA-256 checksum, and return what `completeMultipartUpload` needs. Uploading a part number again
+ * replaces the part, so a caller may repeat a failed call.
+ */
+export async function uploadPart(
+  options: MultipartUploadOptions,
+  key: string,
+  part: { readonly uploadId: string; readonly partNumber: number; readonly bytes: Uint8Array },
+): Promise<UploadedPart> {
+  const checksum = await checksumSha256(part.bytes);
+  const url = presignUploadPart(options.presigner, key, {
+    uploadId: part.uploadId,
+    partNumber: part.partNumber,
+    expiresIn: REQUEST_LIFETIME_SECONDS,
+    checksumSha256: checksum,
+  });
+  const send = options.fetch ?? globalThis.fetch;
+  return guarded('UPLOAD_PART', key, async () => {
+    const response = await send(url, {
+      method: 'PUT',
+      headers: { [CHECKSUM_SHA256_HEADER]: checksum },
+      body: new Uint8Array(part.bytes),
+    });
+    const text = await response.text();
+    if (!response.ok) {
+      throw failure(response.status, errorCodeFromBody(text, response.status), 'UPLOAD_PART', key);
+    }
+    const etag = response.headers.get('etag');
+    if (etag === null || etag === '') {
+      throw new ObjectStoreError('MalformedResponse', undefined, 'UPLOAD_PART', key);
+    }
+    return { partNumber: part.partNumber, etag, checksumSha256: checksum };
+  });
 }
 
 /** Start a multipart upload with a signed `CreateMultipartUpload` request and return its upload ID. */
@@ -148,12 +259,13 @@ export async function completeMultipartUpload(
     throw new TypeError('parts must hold at most 10000 entries.');
   }
   const parts = completion.parts
-    .map(({ partNumber, etag }) => {
+    .map(({ partNumber, etag, checksumSha256: checksum }) => {
       partNumberOf(partNumber);
       if (typeof etag !== 'string' || etag === '') {
         throw new TypeError('Each part needs a non-empty etag.');
       }
-      return { partNumber, etag };
+      checksumHeader(checksum);
+      return { partNumber, etag, checksum };
     })
     .toSorted((left, right) => left.partNumber - right.partNumber);
   for (let index = 1; index < parts.length; index += 1) {
@@ -165,8 +277,10 @@ export async function completeMultipartUpload(
     '<CompleteMultipartUpload>' +
     parts
       .map(
-        ({ partNumber, etag }) =>
-          `<Part><PartNumber>${partNumber}</PartNumber><ETag>${escapeXml(etag)}</ETag></Part>`,
+        ({ partNumber, etag, checksum }) =>
+          `<Part><PartNumber>${partNumber}</PartNumber><ETag>${escapeXml(etag)}</ETag>${
+            checksum === undefined ? '' : `<ChecksumSHA256>${checksum}</ChecksumSHA256>`
+          }</Part>`,
       )
       .join('') +
     '</CompleteMultipartUpload>';
@@ -216,25 +330,148 @@ export async function abortMultipartUpload(
   requireKey(key);
   const uploadId = uploadIdOf(abort.uploadId);
   const send = options.fetch ?? globalThis.fetch;
-  await guarded('ABORT_MULTIPART_UPLOAD', key, async () => {
-    const response = await send(
-      options.presigner(key, {
-        method: 'DELETE',
-        expiresIn: REQUEST_LIFETIME_SECONDS,
-        query: { uploadId },
-      }),
-      { method: 'DELETE' },
-    );
-    if (response.ok) {
-      await drain(response);
-      return;
+  const policy = retryPolicy(options.retry);
+  await guarded('ABORT_MULTIPART_UPLOAD', key, () =>
+    retrying(policy, async () => {
+      const response = await send(
+        options.presigner(key, {
+          method: 'DELETE',
+          expiresIn: REQUEST_LIFETIME_SECONDS,
+          query: { uploadId },
+        }),
+        { method: 'DELETE' },
+      );
+      if (response.ok) {
+        await drain(response);
+        return;
+      }
+      const text = await response.text();
+      const code = errorCodeFromBody(text, response.status);
+      // An upload that no longer exists is already gone: a retry after a lost response, or a
+      // second cleaner, lands here.
+      if (response.status === 404 && code === 'NoSuchUpload') return;
+      throw failure(response.status, code, 'ABORT_MULTIPART_UPLOAD', key);
+    }),
+  );
+}
+
+function parseUploadListing(text: string): IncompleteUploadPage {
+  const root = parseXml(text);
+  if (root.name !== 'ListMultipartUploadsResult') throw new Error('Malformed');
+  const truncated = field(root, 'IsTruncated', true);
+  if (truncated !== 'true' && truncated !== 'false') throw new Error('Malformed');
+  const uploads = direct(root, 'Upload').map((node) => {
+    const key = field(node, 'Key', true);
+    const uploadId = field(node, 'UploadId', true);
+    const initiated = new Date(field(node, 'Initiated', true) ?? '');
+    if (key === undefined || key === '' || uploadId === undefined || uploadId === '') {
+      throw new Error('Malformed');
     }
-    const text = await response.text();
-    throw failure(
-      response.status,
-      errorCodeFromBody(text, response.status),
-      'ABORT_MULTIPART_UPLOAD',
-      key,
-    );
+    if (Number.isNaN(initiated.getTime())) throw new Error('Malformed');
+    return { key, uploadId, initiated };
   });
+  if (truncated === 'false') return { uploads };
+  const nextKeyMarker = field(root, 'NextKeyMarker');
+  const nextUploadIdMarker = field(root, 'NextUploadIdMarker');
+  if (nextKeyMarker === undefined || nextKeyMarker === '') throw new Error('Malformed');
+  return {
+    uploads,
+    nextKeyMarker,
+    ...(nextUploadIdMarker === undefined || nextUploadIdMarker === ''
+      ? {}
+      : { nextUploadIdMarker }),
+  };
+}
+
+/**
+ * List one page of the uploads under `prefix` that were started and neither completed nor
+ * aborted, with a signed `ListMultipartUploads` request. Pass the page's `nextKeyMarker` and
+ * `nextUploadIdMarker` back for the next page. The request is retried on a transient failure.
+ */
+export async function listIncompleteUploads(
+  options: MultipartUploadOptions,
+  prefix: string,
+  page: IncompleteUploadMarkers = {},
+): Promise<IncompleteUploadPage> {
+  if (typeof prefix !== 'string') throw new TypeError('prefix must be a string.');
+  const { maximumUploads } = page;
+  if (
+    maximumUploads !== undefined &&
+    (!Number.isInteger(maximumUploads) || maximumUploads < 1 || maximumUploads > 1_000)
+  ) {
+    throw new TypeError('maximumUploads must be a whole number from 1 to 1000.');
+  }
+  const send = options.fetch ?? globalThis.fetch;
+  const policy = retryPolicy(options.retry);
+  return guarded('LIST_MULTIPART_UPLOADS', prefix, () =>
+    retrying(policy, async () => {
+      const response = await send(
+        options.presigner('', {
+          method: 'GET',
+          expiresIn: REQUEST_LIFETIME_SECONDS,
+          query: {
+            uploads: '',
+            prefix,
+            ...(page.keyMarker === undefined ? {} : { 'key-marker': page.keyMarker }),
+            ...(page.uploadIdMarker === undefined
+              ? {}
+              : { 'upload-id-marker': page.uploadIdMarker }),
+            ...(maximumUploads === undefined ? {} : { 'max-uploads': String(maximumUploads) }),
+          },
+        }),
+      );
+      const text = await response.text();
+      if (!response.ok) {
+        throw failure(
+          response.status,
+          errorCodeFromBody(text, response.status),
+          'LIST_MULTIPART_UPLOADS',
+          prefix,
+        );
+      }
+      try {
+        return parseUploadListing(text);
+      } catch {
+        throw new ObjectStoreError(
+          'MalformedResponse',
+          undefined,
+          'LIST_MULTIPART_UPLOADS',
+          prefix,
+        );
+      }
+    }),
+  );
+}
+
+/**
+ * Abort every incomplete upload under `prefix` that was started before `startedBefore`, and return
+ * the ones it aborted. An upload started at or after that instant, and every completed object, is
+ * left alone. An upload that disappears before its abort counts as aborted. The instant is
+ * compared with the store's own recorded start time, so pick it from `listIncompleteUploads`
+ * rather than the local clock when the two may differ.
+ */
+export async function abortIncompleteUploads(
+  options: MultipartUploadOptions,
+  prefix: string,
+  cleanup: { readonly startedBefore: Date },
+): Promise<readonly IncompleteUpload[]> {
+  const cutoff = cleanup.startedBefore;
+  if (!(cutoff instanceof Date) || Number.isNaN(cutoff.getTime())) {
+    throw new TypeError('startedBefore must be a valid Date.');
+  }
+  const aborted: IncompleteUpload[] = [];
+  let markers: IncompleteUploadMarkers = {};
+  for (;;) {
+    const page = await listIncompleteUploads(options, prefix, markers);
+    for (const upload of page.uploads) {
+      if (upload.initiated.getTime() >= cutoff.getTime()) continue;
+      await abortMultipartUpload(options, upload.key, { uploadId: upload.uploadId });
+      aborted.push(upload);
+    }
+    if (page.nextKeyMarker === undefined) return aborted;
+    markers = {
+      keyMarker: page.nextKeyMarker,
+      ...(page.nextUploadIdMarker === undefined ? {} : { uploadIdMarker: page.nextUploadIdMarker }),
+    };
+  }
 }
