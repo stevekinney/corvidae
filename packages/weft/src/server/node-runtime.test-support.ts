@@ -3,11 +3,9 @@ import test from 'node:test';
 
 import { parseServerSentEventChunk } from '@lostgradient/backchannel/client';
 import { MemoryStorage } from '@lostgradient/storage';
-import { Engine } from '../core/engine.ts';
-import { activity, workflow, type WorkflowContext } from '../core/types.ts';
-import { nodeServerHost } from '../node-host.ts';
-import { RemoteWorker } from '../worker/index.ts';
-import { serve } from './index.ts';
+import { Engine, activity, serve, workflow, type WorkflowContext } from '@lostgradient/weft';
+import { nodeServerHost } from '@lostgradient/weft/node';
+import { RemoteWorker } from '@lostgradient/weft/worker';
 
 async function replayEvents(url: string): Promise<string[]> {
   const response = await fetch(url, { headers: { Accept: 'text/event-stream' } });
