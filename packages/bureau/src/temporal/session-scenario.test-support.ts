@@ -1,16 +1,16 @@
 import assert from 'node:assert/strict';
 
+import { createBureau, type AgentExecutionReference } from '@lostgradient/bureau';
+import {
+  createTemporalBureauExecution,
+  createTemporalSessionActivities,
+} from '@lostgradient/bureau/temporal';
 import { waitUntil } from '@lostgradient/testing/wait-until';
 import { CancelledFailure, WorkflowFailedError } from '@temporalio/client';
 import { TestWorkflowEnvironment } from '@temporalio/testing';
 import { DefaultLogger, Runtime, Worker } from '@temporalio/worker';
 import { createTool, createToolbox } from 'armorer';
 import { z } from 'zod';
-
-import { createBureau } from '../create-bureau';
-import type { AgentExecutionReference } from '../weft-execution-driver';
-import { createTemporalSessionActivities } from './activities';
-import { createTemporalBureauExecution } from './driver';
 
 const workflowsPath = process.argv[2];
 assert(workflowsPath);
