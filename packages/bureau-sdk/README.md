@@ -2,9 +2,29 @@
 
 The Bureau SDK connects browser, Bun and Node applications to a Bureau host. The root entry exposes the generated catalog, input and output types, and `CatalogClientError`. The `fetch` entry binds the catalog to JSON-RPC over Fetch and connects the host's SSE feeds. Use `reviews` for the validated Reviews client with a supplied transport.
 
-## Workspace usage
+## Install the client
 
-Corvidae applications use the SDK as a source workspace.
+```sh
+npm install @lostgradient/bureau-sdk@0.1.0
+```
+
+The published package exposes the catalog at the root, the Fetch client at `/fetch`, and the validated Reviews client at `/reviews`. Corvidae applications also use the SDK as a source workspace.
+
+## Read the caller identity or a review
+
+Supply the Bureau base URL, such as `https://host.example/bureau`, and the headers your host uses to authenticate the caller. Each request accepts an optional abort signal. The host decides which reviews the caller can see.
+
+```typescript
+import { createBureauClientWithFetch } from '@lostgradient/bureau-sdk/fetch';
+
+export function bureauReads(baseUrl: string, headers: Readonly<Record<string, string>>) {
+  const client = createBureauClientWithFetch({ baseUrl, headers });
+  return {
+    principal: (signal?: AbortSignal) => client['weft.system.principal']({}, { signal }),
+    review: (id: string, signal?: AbortSignal) => client['bureau.reviews.get']({ id }, { signal }),
+  };
+}
+```
 
 ## Submit a session input
 
