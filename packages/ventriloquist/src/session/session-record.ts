@@ -622,10 +622,14 @@ export function sameContent(first: unknown, second: unknown): boolean {
 /**
  * Whether a restart must read this record as a quarantine (PER-7): the session has no final record
  * (the host crashed), or its cleanup did not complete, and no attestation has cleared it. Retention
- * never evicts such a record, because evicting it would silently lift the quarantine.
+ * never evicts such a record, because evicting it would silently lift the quarantine. Only an
+ * attestation with a `null` generation clears it for a restart: a restored quarantine holds no
+ * generation, so `SessionSlot.clear` accepts only `null` for it, and an attestation naming a number
+ * is a clearance of a live session in a process that has since ended. Reading it as a clearance
+ * would let an attestation the slot refused lift the quarantine durably.
  */
 export function holdsQuarantine(record: SessionRecord): boolean {
-  if ((record.attested?.length ?? 0) > 0) return false;
+  if (record.attested?.some((entry) => entry.attachmentGeneration === null) === true) return false;
   return record.closed === undefined || record.closed.cleanup !== 'complete';
 }
 

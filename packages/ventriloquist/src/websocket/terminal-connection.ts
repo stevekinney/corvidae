@@ -299,6 +299,7 @@ export class TerminalConnection {
       const recording = recorder.open(
         slot,
         recorder.keyFor(workspaceId, this.subject, hello.sessionId),
+        session,
       );
       const outcome = await recording.begin({
         mode: launch.mode,
@@ -310,8 +311,6 @@ export class TerminalConnection {
         this.#terminate(outcome === 'exists' ? POLICY_VIOLATION : TRY_AGAIN_LATER);
         return;
       }
-      // Whatever ends the session from here on, its final record is written.
-      recording.watch(session);
     }
     let connection: SessionConnection;
     try {

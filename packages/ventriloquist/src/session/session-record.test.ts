@@ -28,6 +28,7 @@ import {
   type SessionClosed,
   type SessionRecordErrorCode,
 } from './session-record.ts';
+import { SessionSlot } from './session-slot.ts';
 import type { ProcessBackend, SessionClosedSummary } from './session-types.ts';
 import { Session } from './session.ts';
 
@@ -703,6 +704,24 @@ describe('the fate a record holds', () => {
       );
     }
     expect(holdsQuarantine(recordOf(SESSION_ONE, { attested: [attestation()] }))).toBe(false);
+  });
+
+  test('an attestation that names a generation never clears the quarantine a restart restores', () => {
+    const numbered = recordOf(SESSION_ONE, {
+      closed: quarantinedClose('incomplete'),
+      attested: [attestation({ attachmentGeneration: 5 })],
+    });
+    expect(holdsQuarantine(numbered)).toBe(true);
+    const both = recordOf(SESSION_ONE, {
+      closed: quarantinedClose('incomplete'),
+      attested: [
+        attestation({ attachmentGeneration: 5 }),
+        attestation({ attachmentGeneration: null }),
+      ],
+    });
+    expect(holdsQuarantine(both)).toBe(false);
+    const slot = new SessionSlot();
+    expect(slot.restore([numbered])).toEqual([SESSION_ONE]);
   });
 });
 

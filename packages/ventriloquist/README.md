@@ -108,7 +108,7 @@ A crashed host leaves a `started` record with no `closed` one. At start the host
 
 1. Call `cleanupOutcomeOf(retireOwnedProcessLease(lockDirectory, workspaceDirectory))`. A reused pid or group, an unverified lease, a group that cannot be shown gone and any failure it does not recognize come back `unknown` or `incomplete`, and the quarantine stands.
 2. On `complete`, the host authors a `CleanupAttestation` naming the session, the attachment generation (`null` for a quarantine restored from a record, which holds none), the recorded process identity, what it observed, its authority and the time.
-3. It records the attestation with `store.attest(key, attestation)` and then calls `slot.clear(attestation)`. The record gains an additive `attested` entry and its original cleanup outcome is never overwritten; a clearance that names another session or generation is refused. Clearing a quarantine never lifts a record hold.
+3. It calls `slot.clear(attestation)` first and, only when the slot accepted it, records the attestation with `store.attest(key, attestation)`. The order matters: an attestation in the record is what a restart reads as cleared, and only the slot knows a live session's attachment generation, so a clearance the slot refused must never reach the record. The store refuses what it can check itself: another session, or a generation other than `null` on a record with no `closed` phase. A restart reads only an attestation naming `null` as a clearance, so one that names a live generation holds for that process only, and after a restart the host clears again with a `null` one. The record gains an additive `attested` entry and its original cleanup outcome is never overwritten. Clearing a quarantine never lifts a record hold.
 
 ## The Bun helpers
 

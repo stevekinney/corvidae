@@ -11,7 +11,13 @@ import {
   quarantinedClose,
   started,
 } from './session-record.test-support.ts';
-import { SessionRecordError, type ExecutionKey, type SessionClosed } from './session-record.ts';
+import {
+  SessionRecordError,
+  holdsQuarantine,
+  type ExecutionKey,
+  type SessionClosed,
+  type SessionRecord,
+} from './session-record.ts';
 
 /** A fresh canonical session identity for the nth record, so retention tests can write many. */
 function sessionNumber(index: number): string {
@@ -126,6 +132,21 @@ describe('attest', () => {
     const [record] = await store.list('workspace-1', 'user-1');
     expect(record?.closed).toBeUndefined();
     expect(record?.attested).toHaveLength(1);
+  });
+
+  test('refuses a generation a crashed or restored session cannot hold, so the quarantine a restart restores stands', async () => {
+    const store = new MemorySessionRecordStore();
+    await store.begin(keyOf(), started());
+    expect(await store.attest(keyOf(), attestation({ attachmentGeneration: 3 }))).toEqual({
+      ok: false,
+      reason: 'generation-mismatch',
+    });
+    const [record] = await store.list('workspace-1', 'user-1');
+    expect(record?.attested).toBeUndefined();
+    expect(holdsQuarantine(record as SessionRecord)).toBe(true);
+    expect(await store.attest(keyOf(), attestation({ attachmentGeneration: null }))).toEqual({
+      ok: true,
+    });
   });
 
   test('refuses an attestation for another session, a missing record, or a full list', async () => {

@@ -701,6 +701,72 @@ describe('the interleaving matrix (AC6)', () => {
     const [record] = await subject.list();
     expect(record?.closed?.cause).toBe('process-exit');
   });
+
+  test('server.close() during begin waits for the started record and the closed record that follows', async () => {
+    const subject = rig();
+    subject.queue(scriptedProcess());
+    const begin = gate(subject.store, 'begin');
+    const connection = subject.client();
+    const attaching = connection.hello();
+    await begin.reached;
+    let closing = false;
+    const done = subject.server.close().then(() => {
+      closing = true;
+    });
+    await turns();
+    expect(closing).toBe(false);
+    begin.release();
+    await done;
+    await attaching;
+    expect(closing).toBe(true);
+    const [record] = await subject.list();
+    expect(record?.closed?.cause).toBe('host-dispose');
+    expect(subject.store.count('finish')).toBe(1);
+    expect(subject.reports).toEqual([]);
+  });
+
+  test('retryRecordWrites resolves while another subject keeps a recorded session attached', async () => {
+    const subject = rig();
+    subject.queue(scriptedProcess());
+    const live = subject.client('user-2', SESSION_TWO);
+    await live.hello();
+    failOnce(subject.store, 'finish', 'disk full');
+    await runToExit(subject);
+    await subject.failed;
+    expect(subject.slot('user-2').current?.snapshot.closed).toBe(false);
+    expect(await subject.server.retryRecordWrites()).toBe(0);
+    expect(subject.slot('user-2').current?.snapshot.closed).toBe(false);
+  });
+
+  test('a begin that rejects after the store committed is reported, like a finish that fails', async () => {
+    const subject = rig();
+    subject.queue(scriptedProcess());
+    subject.store.after.begin = () => {
+      subject.store.after.begin = undefined;
+      throw new Error('the acknowledgement was lost');
+    };
+    const connection = subject.client();
+    await connection.hello();
+    expect(connection.closeCode).toBe(1013);
+    expect(subject.reports).toHaveLength(1);
+    expect(subject.reports[0]?.key).toEqual({
+      workspaceId: 'workspace-of-user-1',
+      subject: 'user-1',
+      sessionId: SESSION_ONE,
+    });
+    expect(subject.reports[0]?.error).toEqual(new Error('the acknowledgement was lost'));
+    expect(subject.store.count('finish')).toBe(0);
+  });
+
+  test('a begin that rejects before the store committed is reported', async () => {
+    const subject = rig();
+    subject.queue(scriptedProcess());
+    failOnce(subject.store, 'begin', 'disk full');
+    const connection = subject.client();
+    await connection.hello();
+    expect(subject.reports).toHaveLength(1);
+    expect(subject.reports[0]?.error).toEqual(new Error('disk full'));
+  });
 });
 
 describe('who may read a fate (AC7)', () => {

@@ -60,8 +60,10 @@ export type TerminalWebSocketServer = {
   /** Sockets that are open and not yet finished. */
   readonly connectionCount: number;
   /**
-   * Revoke everything and wait for each connection to finish and for every final record write that
-   * is in flight to settle. The listener is the caller's to stop.
+   * Revoke everything and wait for each connection to finish, for every `started` record write
+   * still pending, and for the final record write that follows it, to settle. A session that was
+   * being recorded when this runs therefore leaves a `closed` record, never a bare `started` one.
+   * The listener is the caller's to stop.
    */
   close(): Promise<void>;
   /**

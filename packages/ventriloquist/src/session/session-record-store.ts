@@ -50,8 +50,11 @@ export type AttestResult =
   | {
       /** Nothing was written. */
       readonly ok: false;
-      /** The record is missing, the attestation names another session, or the list is full. */
-      readonly reason: 'not-found' | 'mismatch' | 'full';
+      /**
+       * The record is missing, the attestation names another session (`mismatch`) or a generation a
+       * record with no `closed` phase cannot hold (`generation-mismatch`), or the list is full.
+       */
+      readonly reason: 'not-found' | 'mismatch' | 'generation-mismatch' | 'full';
     };
 
 /**
@@ -77,6 +80,15 @@ export interface SessionRecordStore {
    * Append a clearance to the record, never changing what was recorded. A started-only record can
    * be attested: a host that crashed left no `closed` record to extend, and the attestation is how
    * its quarantine ends.
+   *
+   * An attestation lifts the quarantine a restart restores, so the store refuses one that cannot
+   * belong to the record: another session is `mismatch`, and a generation other than `null` on a
+   * record with no `closed` phase is `generation-mismatch`, because a crashed or restored session
+   * holds none. The record does not persist the attachment generation of a session that closed
+   * live, so the store cannot check a numeric one on a `closed` record: the host calls
+   * `SessionSlot.clear` first, which does, and attests only a clearance the slot accepted. Such an
+   * entry is kept, but a restart reads only an attestation naming `null` as a clearance
+   * (`holdsQuarantine`), so a numeric one never lifts the quarantine a restart restores.
    */
   attest(key: ExecutionKey, attestation: CleanupAttestation): Promise<AttestResult>;
   /** Compute the fate the key's record holds. A key that has no record reads `not-found`. */
@@ -209,6 +221,9 @@ export class MemorySessionRecordStore implements SessionRecordStore {
       if (record === undefined) return Promise.resolve({ ok: false, reason: 'not-found' });
       if (checkedAttestation.sessionId !== checkedKey.sessionId) {
         return Promise.resolve({ ok: false, reason: 'mismatch' });
+      }
+      if (record.closed === undefined && checkedAttestation.attachmentGeneration !== null) {
+        return Promise.resolve({ ok: false, reason: 'generation-mismatch' });
       }
       const existing = record.attested ?? [];
       if (existing.some((entry) => sameContent(entry, checkedAttestation))) {

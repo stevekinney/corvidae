@@ -51,33 +51,50 @@ export class Recording {
   readonly #key: ExecutionKey;
   readonly #hold: RecordHold;
 
-  constructor(recorder: SessionRecorder, key: ExecutionKey, hold: RecordHold) {
+  readonly #session: Session;
+
+  constructor(recorder: SessionRecorder, key: ExecutionKey, hold: RecordHold, session: Session) {
     this.#recorder = recorder;
     this.#key = key;
     this.#hold = hold;
+    this.#session = session;
   }
 
   /**
    * Write the `started` record. Only `recorded` lets the backend start: an existing key (IDN-6) and
    * a store failure both release the hold and leave the session to be disposed, with no `closed`
-   * record, because a `closed` write would falsify the record that exists or never existed.
+   * record, because a `closed` write would falsify the record that exists or never existed. A
+   * failure is reported to the host, as a `finish` failure is, even when the store committed first.
+   * The write is in flight from the call, so `close()` waits for it; once it recorded, the `closed`
+   * record is already watched before the outcome is returned, so no gap separates the two.
    */
-  async begin(facts: StartedFacts): Promise<BeginOutcome> {
+  begin(facts: StartedFacts): Promise<BeginOutcome> {
+    const attempt = this.#begin(facts);
+    this.#recorder.trackWrite(attempt);
+    return attempt;
+  }
+
+  async #begin(facts: StartedFacts): Promise<BeginOutcome> {
     try {
       const started = parseSessionStarted(this.#recorder.startedFrom(facts));
       const result = await this.#recorder.store.begin(this.#key, started);
-      if (result.ok) return 'recorded';
+      if (result.ok) {
+        // Whatever ends the session from here on, its final record is written.
+        this.#watch();
+        return 'recorded';
+      }
       this.#hold.release();
       return 'exists';
-    } catch {
+    } catch (error) {
       this.#hold.release();
+      this.#recorder.report(this.#key, error);
       return 'failed';
     }
   }
 
-  /** Write the `closed` record when the session closes, whatever closes it. Call it once `begin` recorded. */
-  watch(session: Session): void {
-    this.#recorder.track(
+  #watch(): void {
+    const session = this.#session;
+    this.#recorder.trackWatcher(
       session.closed.then((summary) =>
         this.#recorder.finish(this.#key, summary, session.startFailureCode, this.#hold),
       ),
@@ -98,7 +115,10 @@ export class SessionRecorder {
   readonly #hostIncarnation: string | undefined;
   readonly #recordedAt: () => Date;
   readonly #pending = new Map<string, PendingFinish>();
+  /** Writes that are running now: a `started` write, or a final record write. */
   readonly #inFlight = new Set<Promise<unknown>>();
+  /** Waits for a recorded session to close and then write its final record: pending for its whole life. */
+  readonly #watchers = new Set<Promise<unknown>>();
 
   constructor(options: SessionRecorderOptions) {
     this.store = options.records;
@@ -122,8 +142,8 @@ export class SessionRecorder {
   }
 
   /** Take the hold on the slot and open the write order for a session the slot just admitted. */
-  open(slot: SessionSlot, key: ExecutionKey): Recording {
-    return new Recording(this, key, slot.holdUntilRecorded());
+  open(slot: SessionSlot, key: ExecutionKey, session: Session): Recording {
+    return new Recording(this, key, slot.holdUntilRecorded(), session);
   }
 
   startedFrom(facts: StartedFacts): SessionStarted {
@@ -137,9 +157,16 @@ export class SessionRecorder {
     };
   }
 
-  track(write: Promise<unknown>): void {
+  /** Count a write that is running, so a retry and a shutdown wait for it. */
+  trackWrite(write: Promise<unknown>): void {
     const tracked = write.catch(() => undefined).finally(() => this.#inFlight.delete(tracked));
     this.#inFlight.add(tracked);
+  }
+
+  /** Count a session's wait for its close and the final write after it, so a shutdown waits for both. */
+  trackWatcher(watcher: Promise<unknown>): void {
+    const tracked = watcher.catch(() => undefined).finally(() => this.#watchers.delete(tracked));
+    this.#watchers.add(tracked);
   }
 
   /** Write the final record once, keeping it for a retry when the write fails. */
@@ -188,7 +215,7 @@ export class SessionRecorder {
     } catch (error) {
       pending.hold.fail();
       this.#pending.set(identifier, pending);
-      this.#report(pending.key, error);
+      this.report(pending.key, error);
       return false;
     }
   }
@@ -210,7 +237,8 @@ export class SessionRecorder {
     };
   }
 
-  #report(key: ExecutionKey, error: unknown): void {
+  /** Tell the host a record write failed. A callback that throws never breaks teardown. */
+  report(key: ExecutionKey, error: unknown): void {
     try {
       this.#onRecordError?.({ key, error });
     } catch {
@@ -223,15 +251,23 @@ export class SessionRecorder {
    * carried. A write that succeeds releases its slot. Returns how many are still unwritten.
    */
   async retry(): Promise<number> {
-    await this.settled();
+    // Only the writes: a session that is still attached keeps its watcher pending, and a retry for
+    // one subject must not wait for another's session to end.
+    while (this.#inFlight.size > 0) await Promise.allSettled(this.#inFlight);
     const due = [...this.#pending.values()].filter((pending) => pending.running === undefined);
     await Promise.all(due.map((pending) => this.#run(pending)));
     return this.#pending.size;
   }
 
-  /** Resolve once no final record write is in flight, so a shutdown persists what it can. */
+  /**
+   * Resolve once no record write is in flight and no recorded session still awaits its close and
+   * its final write, so a shutdown that revoked every session persists what it can. A retry does
+   * not use it: a session that stays attached keeps it pending.
+   */
   async settled(): Promise<void> {
-    while (this.#inFlight.size > 0) await Promise.allSettled(this.#inFlight);
+    while (this.#inFlight.size > 0 || this.#watchers.size > 0) {
+      await Promise.allSettled([...this.#inFlight, ...this.#watchers]);
+    }
   }
 
   /** What the key's record holds for this authenticated subject. A store failure rejects: it is never read as `not-found`. */
