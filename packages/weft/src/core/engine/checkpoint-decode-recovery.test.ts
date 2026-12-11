@@ -298,7 +298,10 @@ describe('a custom serializer the restarted host has not registered', () => {
   const registerMoney = () =>
     registerSerializer(
       Money,
-      { toJSON: (money) => ({ cents: money.cents }), fromJSON: (data) => new Money(data.cents) },
+      {
+        toJSON: (money) => ({ cents: money.cents }),
+        fromJSON: (data) => new Money((data as { cents: number }).cents),
+      },
       { tag: 'recovery-money' },
     );
   const moneyWorkflow = workflow({ name: 'money-waiter' }).execute(async function* (
