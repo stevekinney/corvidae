@@ -410,8 +410,10 @@ describe('checksums', () => {
     expect(write.status).toBe(200);
     expect(write.headers.get('x-amz-checksum-sha256')).toBe(checksum);
     const plain = await fetch(`${server.endpoint}/test-bucket/key`);
-    expect(plain.headers.get('x-amz-checksum-sha256')).toBeNull();
+    expect(plain.headers.get('x-amz-checksum-sha256')).toBe(checksum);
     await plain.arrayBuffer();
+    const plainHead = await fetch(`${server.endpoint}/test-bucket/key`, { method: 'HEAD' });
+    expect(plainHead.headers.get('x-amz-checksum-sha256')).toBe(checksum);
     const asked = await fetch(`${server.endpoint}/test-bucket/key`, {
       headers: { 'x-amz-checksum-mode': 'ENABLED' },
     });

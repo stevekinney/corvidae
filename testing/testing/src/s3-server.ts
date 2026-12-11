@@ -240,18 +240,20 @@ function failedCondition(
   return null;
 }
 
-function objectHeaders(object: StoredObject, request: Request): Record<string, string> {
+function objectHeaders(object: StoredObject): Record<string, string> {
   return {
     etag: object.etag,
     'content-length': String(object.bytes.byteLength),
     'content-type': object.contentType,
     'last-modified': object.lastModified.toUTCString(),
     'accept-ranges': 'bytes',
-    // A checksum comes back only when the request asks for it with `x-amz-checksum-mode:
-    // ENABLED`, as S3 does. R2 lists SHA-256 as a COMPOSITE checksum type, which is what is
-    // reported (https://developers.cloudflare.com/r2/api/s3/api/#checksum-types).
-    ...(object.checksum !== undefined &&
-    request.headers.get('x-amz-checksum-mode')?.toUpperCase() === 'ENABLED'
+    // The stored checksum comes back on every GET and HEAD of an object that has one. R2 lists
+    // SHA-256 as a COMPOSITE checksum type, which is what is reported
+    // (https://developers.cloudflare.com/r2/api/s3/api/#checksum-types). Cloudflare's R2 S3 API
+    // compatibility page (https://developers.cloudflare.com/r2/api/s3/api/) does not list
+    // `x-amz-checksum-mode`, so mode gating is not modelled; the live run under COR-3047
+    // confirms R2's behaviour.
+    ...(object.checksum !== undefined
       ? { [CHECKSUM_HEADER]: object.checksum, 'x-amz-checksum-type': 'COMPOSITE' }
       : {}),
   };
@@ -266,7 +268,7 @@ function readObject(request: Request, existing: StoredObject | undefined, key: s
   const refused = failedCondition(request, existing, resource);
   if (refused !== null) return refused;
   if (existing === undefined) return noSuchKey(request.method, resource);
-  const headers = objectHeaders(existing, request);
+  const headers = objectHeaders(existing);
   if (request.method === 'HEAD') return new Response(null, { status: 200, headers });
   return new Response(existing.bytes.slice(), { status: 200, headers });
 }
