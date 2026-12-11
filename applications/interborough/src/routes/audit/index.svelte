@@ -121,12 +121,8 @@
   /** How many pages a Who choice or a search reads on its own, looking for what it narrows to. */
   const NARROWING_PAGES = 20;
 
-  /**
-   * The width of the log below which the table and an event's pane show one at a time: the table's
-   * four columns need about 36rem, and the event beside it about 18rem, so a tablet shows the table
-   * whole, then the event with a Back row, instead of a table cut off by the pane.
-   */
-  const PUSH_BELOW = 880;
+  /** The width of the log below which the table and an event's pane show one at a time. */
+  const PUSH_BELOW = 600;
 
   /** How wide the table's pane starts, in pixels, before the divider is moved. */
   const LIST_PANE_WIDTH = 640;
