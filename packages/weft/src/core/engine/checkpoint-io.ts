@@ -753,22 +753,6 @@ function appendCheckpointEventLog(
   );
 }
 
-/** Delete the single checkpoint history entry that overflows the retention limit. */
-export async function pruneCheckpointHistory(
-  internals: EngineInternals,
-  workflowId: string,
-  currentStep: number,
-): Promise<void> {
-  const limit = internals.options.checkpointHistory;
-  if (limit <= 0) return;
-
-  const overflowStep = currentStep - limit;
-  if (overflowStep < 1) return;
-
-  const key = KEYS.checkpointHistory(workflowId, overflowStep);
-  await internals.storage.delete(key);
-}
-
 /** Validate checkpoint serialization in development mode and dispatch warnings. */
 export function validateDevelopmentCheckpoint(
   internals: EngineInternals,
