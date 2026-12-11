@@ -1709,7 +1709,10 @@ describe('the Then step of a new hook', () => {
     await fireEvent.click(save);
 
     await view.findByText(HOOKS_COPY.editor.event.required);
-    await view.findByText(HOOKS_COPY.editor.webhook.urlMissing);
+    await view.findByRole('textbox', {
+      name: HOOKS_COPY.editor.webhook.urlLabel,
+      description: HOOKS_COPY.editor.webhook.urlMissing,
+    });
     await waitFor(() =>
       expect(
         document.activeElement ===

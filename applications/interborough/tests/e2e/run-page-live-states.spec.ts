@@ -250,11 +250,13 @@ for (const width of WIDTHS) {
         await expect(header).toContainText(/Running\s*, started 40 s ago, step 2 of 4/);
         await expect(header.getByRole('link', { name: 'Run again' })).toHaveCount(0);
         await expect(header.getByRole('button', { name: 'Run again' })).toHaveCount(0);
-        // Started by names the viewer and the run they started (54l).
+        // Started by names the viewer, the manual launch and the current run (54l).
         const lineage = page.getByTestId('run-lineage');
-        await expect(lineage).toContainText('You');
-        await expect(lineage).toContainText('Release notes, Mon, Nov 2, 10:45 AM');
-        await expect(lineage).not.toContainText('This run');
+        await expect(lineage.getByRole('listitem')).toHaveText([
+          /^You$/,
+          /^Run Release notes, Mon, Nov 2, 10:45 AM$/,
+          /^Run This run$/,
+        ]);
         await expect(lineage).not.toContainText('Schedule');
         // The current version, and the branch the person gave it (54p).
         await expect(page.getByText('1.3.0, current version')).toBeVisible();

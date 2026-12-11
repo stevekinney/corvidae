@@ -19,6 +19,7 @@
    * (row R4). Without a plugin kind the field is what it always was (row R7).
    */
   import {
+    Alert,
     Button,
     Combobox,
     DataList,
@@ -53,6 +54,8 @@
     locked?: boolean;
     /** Why the field cannot be accepted, said beside it. */
     error?: string | undefined;
+    /** A webhook address correction that the anchored picker can cover. */
+    urlCorrection?: string | undefined;
     /** A plugin's title by its name; its name in words when the page has none. */
     titleOf?: (plugin: string) => string;
   }
@@ -63,6 +66,7 @@
     events = $bindable(),
     locked = false,
     error,
+    urlCorrection,
     titleOf = humanizeName,
   }: Props = $props();
 
@@ -180,6 +184,9 @@
       {/if}
     </div>
   {:else}
+    {#snippet correctionFooter()}
+      <Alert variant="danger">{urlCorrection}</Alert>
+    {/snippet}
     <Combobox
       id="ib-hook-event"
       label={copy.label}
@@ -187,6 +194,7 @@
       placeholder={copy.placeholder}
       required
       {...error === undefined ? {} : { error }}
+      {...urlCorrection === undefined ? {} : { footer: correctionFooter }}
       options={choices}
       filter={(option, query) => eventMatches(option, query, meanings)}
       bind:value={picked}

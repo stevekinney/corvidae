@@ -1058,6 +1058,9 @@
                 bind:events={form.events}
                 locked={!isNew}
                 error={problemOf('event')}
+                urlCorrection={!phoneViewport.current && problemOf('event') !== undefined
+                  ? problemOf('url')
+                  : undefined}
                 titleOf={titleOfPlugin}
               />
               <HookMissingEvents missing={missingEvents} titleOf={titleOfPlugin} />

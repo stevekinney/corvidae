@@ -206,22 +206,63 @@ for (const width of WIDTHS) {
   });
 }
 
-test('/hooks/new: shared FormActions puts the empty Event error on the picker', async ({
+for (const width of WIDTHS) {
+  test(`/hooks/new: shared FormActions keeps validation visible with the Event picker open at ${width} pixels`, async ({
+    page,
+  }) => {
+    await resizeAndSettle(page, { width, height: 900 });
+    const calls = await openHooks(page, '/hooks/new', [], {
+      'bureau.hooks.create': () => ({}),
+    });
+    const event = page.getByRole('combobox', { name: copy.event.label });
+    await page.getByRole('button', { name: copy.check.create }).click();
+    await expect(event).toBeFocused();
+    await expect(event).toHaveAttribute('aria-expanded', 'true');
+    const panel = page.locator('#ib-hook-event-panel');
+    const eventError = page.getByText(copy.event.required, { exact: true });
+    await expect(eventError).toBeInViewport({ ratio: 1 });
+    await expect(panel).toBeVisible();
+    await expect
+      .poll(
+        async () => {
+          const { message, picker } = await readBoxes(page, { message: eventError, picker: panel });
+          return message.y + message.height <= picker.y || picker.y + picker.height <= message.y;
+        },
+        { message: 'the Event error clears the open picker' },
+      )
+      .toBe(true);
+
+    const urlCorrection = (width === 1280 ? panel : page).getByText(copy.webhook.urlMissing, {
+      exact: true,
+    });
+    await expect(urlCorrection).toBeInViewport({ ratio: 1 });
+    expect(calls.filter((call) => call.method === 'bureau.hooks.create')).toEqual([]);
+    await captureForDesignReview(page, {
+      route: '/hooks/new',
+      state: 'shared FormActions, empty Event error',
+      source: SOURCE,
+    });
+  });
+}
+
+test('/hooks/new: switching away from webhook clears the Event picker URL error', async ({
   page,
 }) => {
-  const calls = await openHooks(page, '/hooks/new', [], {
-    'bureau.hooks.create': () => ({}),
-  });
-  const event = page.getByRole('combobox', { name: copy.event.label });
+  await resizeAndSettle(page, { width: 1280, height: 900 });
+  await openHooks(page, '/hooks/new', []);
+  await page.getByLabel(copy.webhook.urlLabel).fill('https://example.test/#fragment');
+  await expect(page.getByText(copy.webhook.urlInvalid, { exact: true })).toBeVisible();
+  await page.getByRole('radio', { name: copy.action.notify, exact: true }).click();
+  await expect(page.getByLabel(copy.webhook.urlLabel)).toHaveCount(0);
+
   await page.getByRole('button', { name: copy.check.create }).click();
+  const event = page.getByRole('combobox', { name: copy.event.label });
   await expect(event).toBeFocused();
+  await expect(event).toHaveAttribute('aria-expanded', 'true');
   await expect(page.getByText(copy.event.required, { exact: true })).toBeVisible();
-  expect(calls.filter((call) => call.method === 'bureau.hooks.create')).toEqual([]);
-  await captureForDesignReview(page, {
-    route: '/hooks/new',
-    state: 'shared FormActions, empty Event error',
-    source: SOURCE,
-  });
+  const panel = page.locator('#ib-hook-event-panel');
+  await expect(panel.getByRole('option').first()).toBeVisible();
+  await expect(panel.getByText(copy.webhook.urlInvalid, { exact: true })).toHaveCount(0);
 });
 
 test('fires for a real event, and shows that delivery beside the test', async ({
