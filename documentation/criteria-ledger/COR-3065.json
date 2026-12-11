@@ -1,0 +1,89 @@
+{
+  "issue": "COR-3065",
+  "branch": "chef/cor-3065-session-records",
+  "checkedAt": "d8710abbc165e708399914ac15bf5b0402ffac44",
+  "briefVersion": "2ca380dc3154",
+  "status": "BLOCKED",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "session-record.test.ts exact field sets and canary refusal; websocket-records.test.ts end-to-end canary"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "deriveSessionFate cross-product test in session-record.test.ts"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "session-record-store.test.ts begin refuses existing key, finish write-once"
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "session-record-store.test.ts N=1, N=16, default 16, no cross-subject eviction"
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "websocket-records.test.ts write-order tests; red with begin not awaited (5 fail)"
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "websocket-records.test.ts interleaving matrix; red-first for hold, retry replay and watch ordering"
+    },
+    {
+      "id": "AC7",
+      "status": "met-on-branch",
+      "evidence": "websocket-records.test.ts readFate keyed by subject and workspace; outage rejects"
+    },
+    {
+      "id": "AC8",
+      "status": "met-on-branch",
+      "evidence": "session-slot-restore.test.ts restore"
+    },
+    {
+      "id": "AC9",
+      "status": "needs-decision",
+      "evidence": "CleanupAttestation and SessionSlot.clear implemented and tested, but attested lives on the top-level record, not inside closed, because a crashed session has no closed phase; the criterion text says on the closed record"
+    },
+    {
+      "id": "AC10",
+      "status": "met-on-branch",
+      "evidence": "malformed-input matrices in session-record.test.ts, session-record-store.test.ts, session-slot-restore.test.ts"
+    },
+    {
+      "id": "AC11",
+      "status": "met-on-branch",
+      "evidence": "packages/process-lease/src/cleanup-outcome.test.ts, 10 pass"
+    },
+    {
+      "id": "AC12",
+      "status": "met-on-branch",
+      "evidence": "processIdentity stored and first cause kept: session-record.test.ts and websocket-records.test.ts"
+    },
+    {
+      "id": "AC13",
+      "status": "met-on-branch",
+      "evidence": "retire-non-worktree.integration.test.ts passes; README host recipe added; quarantine-free test uses a stub retire function"
+    },
+    {
+      "id": "AC14",
+      "status": "met-on-branch",
+      "evidence": "git diff --name-only origin/main for protocol and bungalow prints nothing; test:protocol 388 pass"
+    },
+    {
+      "id": "AC15",
+      "status": "met-on-branch",
+      "evidence": "bun run typecheck and bun run release:check pass in packages/ventriloquist"
+    },
+    {
+      "id": "AC16",
+      "status": "met-on-branch",
+      "evidence": "lifecycle-contract.md PER-4 and IDN-4 updated; grep workspaceIdFor prints 4 lines; no before createProcess remains"
+    }
+  ]
+}
