@@ -1,0 +1,44 @@
+{
+  "issue": "COR-3064",
+  "branch": "chef/cor-3064-lifecycle-contract",
+  "checkedAt": "7b287c48898e1b100ff80bcbad799a71fdb9314c",
+  "briefVersion": "3a82c35e1f5b",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "documentation/workspace/lifecycle-contract.md has the seven required headings; the heading grep printed 7."
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "Each of the seven sections has a current-state table with supported, unsupported or unverified plus a path at revision cea5847329; the path script printed nothing (every cited path exists at HEAD)."
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "Each section has Proposed contract clauses (Guarantee, Host, Proposed) and a failure-results table; new surfaces are marked proposed; applications/ and plugins/ paths appear only in Ownership boundaries rows, labelled Interborough consumer."
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "The Host requirements section is a numbered checklist of 12 items (authentication, authorize, slotFor, createProcess, secret factory, workspace claim, cleanup attestation and more), each linked to its package type or README section."
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "The Open choices table lists OC-1 to OC-12, each with options, recommendation, decision and the affected issue; round-1 records every decision."
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "The Handoffs section has one bullet per clause for COR-3065 (11 clauses) and COR-3095 (12 clauses); every ID exists in the document."
+    },
+    {
+      "id": "AC7",
+      "status": "met-on-branch",
+      "evidence": "git diff --name-only origin/main...HEAD | grep -v '^documentation/' printed nothing."
+    }
+  ]
+}
