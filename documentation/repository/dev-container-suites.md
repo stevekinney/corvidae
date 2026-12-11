@@ -4,7 +4,7 @@ The detail behind AGENTS.md "Dev Container": the image, how a checkout is mounte
 
 ## Two isolated development checkouts
 
-Start both worktrees from fetched `origin/main` and run `bun install --frozen-lockfile` in each. Use the agent's native worktree support or create two linked worktrees with Git, giving each its own branch and directory. Do not copy `.env`, credentials, `node_modules`, generated files, or caches between them. Run the commands below from each worktree's root.
+Start both worktrees from fetched `origin/main` with Worktrunk (`wt switch --create <branch> --base origin/main`) or the agent's native worktree support, which installs each one ([worktree lifecycle](worktree-lifecycle.md)); a worktree made another way runs `bun install --frozen-lockfile` first. Give each its own branch and directory, and run each one's host with `bun scripts/worktree/dev.ts start` when it needs one. Do not copy `.env`, credentials, `node_modules`, generated files, or caches between them. Run the commands below from each worktree's root.
 
 ```sh
 bun install --frozen-lockfile
