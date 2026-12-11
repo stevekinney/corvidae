@@ -443,6 +443,8 @@ type DocumentCandidate = {
 };
 
 export type HostOptions = {
+  /** Optional metadata-only observations for new Chat runs. The caller owns exporter shutdown. */
+  readonly chatSemanticEventExporter?: BureauOptions['chatSemanticEventExporter'];
   /** The environment to read `INTERBOROUGH_HOME` and `INTERBOROUGH_PORT` from. Defaults to the process's. */
   readonly environment?: BungalowEnvironment;
   /**
@@ -1515,6 +1517,7 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
       recoverableStartedApprovals,
       workspace,
       id: bungalow.workspaceId,
+      chatSemanticEventExporter: options.chatSemanticEventExporter,
       ...runtimeBureauOptions(options),
       agents: { ...options.extraAgents?.agents, ...options.reviewedOperations?.agents },
       ...(options.reviewedOperations === undefined
