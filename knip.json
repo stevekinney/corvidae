@@ -317,7 +317,8 @@
         "**/*.slow.test.ts",
         "**/*.bench.ts",
         "src/r2-fixture.test-support.ts",
-        "src/multipart-fixture.test-support.ts"
+        "src/multipart-fixture.test-support.ts",
+        "scripts/conformance.ts"
       ],
       "project": [
         "src/**/*.ts!",
@@ -327,7 +328,9 @@
         "!src/**/*.fixture.svelte!",
         "!src/**/*.bench.ts!",
         "!src/r2-fixture.test-support.ts!",
-        "!src/multipart-fixture.test-support.ts!"
+        "!src/multipart-fixture.test-support.ts!",
+        "!src/conformance.test-support.ts!",
+        "!src/conformance-environment.test-support.ts!"
       ]
     },
     "packages/backchannel-mcp": {

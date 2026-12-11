@@ -1,7 +1,7 @@
 import type { ConformanceConfiguration } from './conformance.test-support.ts';
 
 /** The environment variables that name a live endpoint for `scripts/conformance.ts`. */
-export const CONFORMANCE_VARIABLES = [
+const CONFORMANCE_VARIABLES = [
   'S3_ENDPOINT',
   'S3_REGION',
   'S3_BUCKET',

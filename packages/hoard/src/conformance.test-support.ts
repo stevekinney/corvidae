@@ -42,7 +42,7 @@ export type ConformanceConfiguration = {
   readonly prefix?: string;
 };
 
-export type ConformanceCase = { readonly name: string; readonly run: () => Promise<void> };
+type ConformanceCase = { readonly name: string; readonly run: () => Promise<void> };
 
 export type ConformanceSuite = {
   readonly prefix: string;
