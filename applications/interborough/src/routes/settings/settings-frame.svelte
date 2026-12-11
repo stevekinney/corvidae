@@ -263,22 +263,26 @@
   .weft-settings {
     /* One reading width for every section, so the column ends at the same edge on each of them. */
     --ib-settings-content-width: 46rem;
-    /* The measure the heading area, the restart notice and the content share. */
+    /* The measure the heading area and the content share. */
     --ib-settings-measure: var(--ib-settings-content-width);
-    --ib-settings-banner-measure: var(--ib-settings-measure);
     display: grid;
     grid-template-columns: 170px minmax(0, 1fr);
-    /* The navigation spans every row and the restart notice sits in the content column, so a
-       pending restart moves the content down and never the navigation: it stays at one height on
-       every tab, with or without the notice. */
     grid-template-areas:
-      'nav banner'
+      'banner banner'
       'nav header'
       'nav content';
     grid-template-rows: auto auto 1fr;
     column-gap: var(--cinder-space-8);
     row-gap: 0;
     align-items: start;
+  }
+
+  /* The restart notice describes all Settings. Its strip spans both columns and meets the
+     top bar, while the navigation and page content keep the outlet's gutters. */
+  @media (min-width: 40rem) {
+    .weft-settings > :global(.weft-settings-restart) {
+      margin-inline: calc(-1 * var(--weft-outlet-gutter));
+    }
   }
 
   .weft-settings__nav {

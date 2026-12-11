@@ -66,9 +66,9 @@ import type {
  * **Durability granularity is one whole step** (generate + tools together). This
  * is a forced consequence of the one-code-path design: `yield*` cannot cross
  * into the plain-`async` `runStep`, so tool execution cannot be a finer-grained
- * activity without splitting the step body (which would fork the loop). The cost
- * is exactly what the design doc §4 documents and accepts: a crash mid-step
- * re-runs that step, i.e. at most one re-charged LLM call per crash.
+ * activity without splitting the step body (which would fork the loop). A crash
+ * before the memo commits can repeat model requests, retries, tool calls, and
+ * hooks for that step.
  *
  * Deferred seams (these only degrade the resume window, never the happy path):
  *

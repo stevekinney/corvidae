@@ -312,6 +312,7 @@ type TopLevelMembers =
   | 'signal'
   | 'runtimeServices'
   | 'peerCalls'
+  | 'execution'
   // COR-1813: the worker rollouts.
   | 'deployments'
   // COR-1939: the user-defined hooks.

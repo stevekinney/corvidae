@@ -1,5 +1,148 @@
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { expect, test } from '@playwright/test';
 import { fixtureRoute } from './layout-fixture.ts';
+
+for (const colorScheme of ['light', 'dark'] as const) {
+  test(`stacked card leaves room for enlarged label and value in ${colorScheme}`, async ({
+    page,
+  }, testInfo) => {
+    await page.addInitScript(
+      (theme) => localStorage.setItem('browser-fixture-theme', theme),
+      colorScheme,
+    );
+    await page.emulateMedia({ colorScheme });
+    await resizeAndSettle(page, { width: 320, height: 820 });
+    await page.goto(`${fixtureRoute('table')}&stackedCard=1&enlargedCard=1`);
+    await expect(page.locator('html')).toHaveAttribute('data-theme', colorScheme);
+    await expect(page.locator('html')).toHaveCSS('color-scheme', colorScheme);
+    const table = page.getByTestId('stacked-card');
+    const value = table.getByRole('link', { name: 'default', exact: true });
+    await expect(value).toBeVisible();
+    await page.evaluate(() => document.fonts.ready.then(() => undefined));
+    await page.addStyleTag({ content: 'html { font-size: 200%; }' });
+    await expect(page.locator('html')).toHaveCSS('font-size', '32px');
+
+    const fieldGeometry = (link: typeof value) =>
+      link.evaluate((anchor) => {
+        const cell = anchor.closest('td');
+        if (!cell) throw new Error('Expected a table cell');
+        const field = cell.getBoundingClientRect();
+        const label = getComputedStyle(cell, '::before');
+        const labelText = cell.getAttribute('data-cinder-stack-label') ?? '';
+        const canvas = document.createElement('canvas');
+        const context = canvas.getContext('2d');
+        if (!context) throw new Error('Expected a 2D canvas context');
+        context.font = `${label.fontWeight} ${label.fontSize} ${label.fontFamily}`;
+        context.letterSpacing = label.letterSpacing === 'normal' ? '0px' : label.letterSpacing;
+        const labelWidth = parseFloat(label.width);
+        const labelTextWidth = context.measureText(labelText).width;
+        const range = document.createRange();
+        range.selectNodeContents(anchor);
+        const lines = [...range.getClientRects()];
+        return {
+          label: label.content,
+          lineHeight: Number.parseFloat(label.lineHeight),
+          fieldHeight: field.height,
+          fieldWidth: field.width,
+          gap: getComputedStyle(cell).columnGap,
+          labelBasis: label.flexBasis,
+          labelWidth,
+          labelTextWidth,
+          count: new Set(lines.map((line) => line.top)).size,
+          contained: lines.every(
+            (line) => line.left >= field.left - 1 && line.right <= field.right + 1,
+          ),
+        };
+      });
+    const normal = await fieldGeometry(value);
+    expect(normal.label).toBe('"Namespace"');
+    expect(normal.labelWidth, JSON.stringify(normal)).toBeGreaterThanOrEqual(
+      normal.labelTextWidth - 1,
+    );
+    await expect(value).toHaveAttribute('href', '#namespace');
+    expect(normal.count, JSON.stringify(normal)).toBe(1);
+    expect(normal.contained).toBe(true);
+    expect(normal.fieldHeight).toBeLessThan(normal.lineHeight * 1.5);
+
+    const longValue = table.getByRole('link', { name: /^longunbrokenidentifier/ });
+    const long = await fieldGeometry(longValue);
+    expect(long.labelWidth, JSON.stringify(long)).toBeGreaterThanOrEqual(long.labelTextWidth - 1);
+    expect(long.count).toBeGreaterThan(1);
+    expect(long.contained).toBe(true);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
+    await value.focus();
+    await expect(value).toBeFocused();
+    const narrowPath = testInfo.outputPath('namespace-fields-320-200-percent.png');
+    await table.screenshot({ path: narrowPath });
+    await testInfo.attach('320px at 200 percent', { path: narrowPath, contentType: 'image/png' });
+
+    await page.addStyleTag({ content: 'html { font-size: 100%; }' });
+    await resizeAndSettle(page, { width: 390, height: 820 });
+    expect(await fieldGeometry(value)).toMatchObject({
+      label: '"Namespace"',
+      count: 1,
+      contained: true,
+    });
+    const regularPath = testInfo.outputPath('namespace-fields-390.png');
+    await table.screenshot({ path: regularPath });
+    await testInfo.attach('390px at default text size', {
+      path: regularPath,
+      contentType: 'image/png',
+    });
+    await resizeAndSettle(page, { width: 1280, height: 900 });
+    await expect(table.getByRole('columnheader', { name: 'Namespace' })).toBeVisible();
+    expect(await fieldGeometry(value)).toMatchObject({ label: 'none', count: 1, contained: true });
+    const desktopPath = testInfo.outputPath('namespace-fields-1280.png');
+    await table.screenshot({ path: desktopPath });
+    await testInfo.attach('1280px control', { path: desktopPath, contentType: 'image/png' });
+  });
+}
+
+test.describe('enlarged stacked field on a touch screen', () => {
+  test.use({ hasTouch: true, viewport: { width: 320, height: 820 } });
+
+  test('applies touch height to the link and leaves a static field compact', async ({
+    page,
+  }, testInfo) => {
+    await page.goto(`${fixtureRoute('table')}&stackedCard=1&plainField=1`);
+    const table = page.getByTestId('stacked-card');
+    await expect(table.locator('[data-cinder-stack-label="Worker"]').first()).toBeVisible();
+    const heights = await table.evaluate((element) => {
+      const plain = element.querySelector('[data-cinder-stack-label="Worker"]');
+      const linked = element.querySelector('[data-cinder-stack-label="Namespace"]');
+      if (!plain || !linked) throw new Error('Expected a static and linked stacked field.');
+      return {
+        plain: plain.getBoundingClientRect().height,
+        linked: linked.getBoundingClientRect().height,
+      };
+    });
+    expect(heights.plain).toBeLessThanOrEqual(24);
+    expect(heights.linked).toBeGreaterThanOrEqual(43.5);
+    const path = testInfo.outputPath('compact-static-field.png');
+    await table.screenshot({ path });
+    await testInfo.attach('Compact static field and linked touch row', {
+      path,
+      contentType: 'image/png',
+    });
+  });
+
+  test('keeps the linked value reachable above and below its text', async ({ page }) => {
+    await page.goto(`${fixtureRoute('table')}&stackedCard=1&enlargedCard=1`);
+    await page.addStyleTag({ content: 'html { font-size: 200%; }' });
+    const value = page
+      .getByTestId('stacked-card')
+      .getByRole('link', { name: 'default', exact: true });
+    await expect(value).toBeVisible();
+    await value.scrollIntoViewIfNeeded();
+    const hit = await value.evaluate((anchor) => {
+      const box = anchor.getBoundingClientRect();
+      const x = box.x + box.width / 2;
+      const y = box.y + box.height / 2;
+      return [-21, 21].map((offset) => document.elementFromPoint(x, y + offset) === anchor);
+    });
+    expect(hit).toEqual([true, true]);
+  });
+});
 
 for (const width of [320, 375]) {
   test.describe(`stacked cards on a ${width}px phone`, () => {

@@ -332,6 +332,7 @@ import { purgeChatLedgerEntries } from './chat-ledger-purge';
 import { createNotifications } from './notifications/create-notifications';
 import { createContexts } from './contexts/create-contexts';
 import { createTasks } from './tasks/create-tasks';
+import { createWeftExecutionDriver } from './weft-execution-driver';
 import { readFailedHooks } from './tasks/failed-hooks';
 import { createReviews } from './reviews/create-reviews';
 import { createSchedules } from './schedules/create-schedules';
@@ -584,6 +585,9 @@ function validateBureauConstructionOptions<const D extends AgentDefinitions>(
   validateLogsMaximumLinesPerRun(options.logs?.maximumLinesPerRun, toBadRequest);
   validateChildrenOption(options.children, toBadRequest);
   assertMemoryTenantIsStable(options);
+  if (options.execution !== undefined && !options.id?.trim()) {
+    toBadRequest('A selected execution driver requires a stable Bureau id');
+  }
   // `bureau` is the Bureau-wide default agent on the session path, so a catalog entry with that
   // name would be shadowed there and run under another name through `bureau.run()`.
   if (options.agents !== undefined && Object.hasOwn(options.agents, BUREAU_AGENT_NAME)) {
@@ -1170,7 +1174,9 @@ async function constructBureau<const D extends AgentDefinitions>(
       },
       onScheduledFireSettled: async (settlement) => {
         const handler = await scheduledFireSettledHandler.promise;
-        await handler(settlement);
+        // The engine dispatches terminal events without awaiting their listeners.
+        // Track the task write so it can finish before Bureau closes its storage.
+        await catalogSettlements.commit(() => handler(settlement));
       },
       onScheduledSessionKnown: async (session) => {
         const handler = await scheduledSessionKnownHandler.promise;
@@ -2541,6 +2547,7 @@ async function constructBureau<const D extends AgentDefinitions>(
     deliverHumanWaitDecision,
     signalSession,
     submitSessionInput,
+    readRunInputReceipt,
     retractSessionInput,
     forgetSessionGrants,
   } = createSessionInputAdmission<D>(core, peers);
@@ -3814,14 +3821,14 @@ async function constructBureau<const D extends AgentDefinitions>(
             const session = await runtime.sessionStore?.load(sessionId);
             return session?.incarnation;
           },
-          liveRunIds: async (sessionId, incarnation) => {
+          liveRunIds: async (sessionId, incarnation, runId) => {
             const steeringKv = durableSteeringStore();
             if (steeringKv !== undefined) {
               await enqueueSteering(sessionId, () =>
                 catchUpSteering(steeringKv, sessionId, incarnation),
               );
             }
-            return liveSessionRunIdsEverywhere(sessionId, incarnation);
+            return liveSessionRunIdsEverywhere(sessionId, incarnation, runId);
           },
           mailboxOf: tryGetSessionInputMailbox,
           isClosed: isSessionInputClosed,
@@ -5252,6 +5259,20 @@ async function constructBureau<const D extends AgentDefinitions>(
     ownerOf: ({ runId, detail }) => ownerOf({ kind: 'audit', runId, detail }),
     refusal: (message, code) => new BureauError(message, code),
   });
+  const durable = runtime.durable;
+  const execution =
+    options.execution?.(bureauId) ??
+    createWeftExecutionDriver({
+      scope: bureauId,
+      tasks: bureauTasks,
+      submitInput: submitSessionInput,
+      readInputReceipt: readRunInputReceipt,
+      inputSupported: sessionInputSettlement !== undefined,
+      readResult:
+        durable === undefined
+          ? undefined
+          : (runId) => readDurableRunResult(durable, runId, { runtime: runtimeServices }),
+    });
 
   const bureau: Bureau<D> = {
     workspaceBinding: workspace,
@@ -5275,6 +5296,7 @@ async function constructBureau<const D extends AgentDefinitions>(
     schedules,
     contexts,
     tasks: bureauTasks,
+    execution,
     audit,
     notifications: notificationsComposition.notifications,
     internals: {

@@ -19,6 +19,10 @@
     { id: 'release', title: 'Release notes', summary: 'Draft the notes for the next release.' },
   ];
 
+  let { mountIdPrefix }: { mountIdPrefix?: string } = $props();
+  const uid = $props.id();
+  let actionsId = $derived(`${mountIdPrefix ?? uid}-chat-actions`);
+
   let filter = $state('');
   const visible = $derived(
     chats.filter((chat) => chat.title.toLowerCase().includes(filter.trim().toLowerCase())),
@@ -46,7 +50,7 @@
         {#snippet title()}{chat.title}{/snippet}
         {#snippet description()}{chat.summary}{/snippet}
         {#snippet trailingActions()}
-          <Dropdown id={`chat-actions-${chat.id}`}>
+          <Dropdown id={`${actionsId}-${chat.id}`}>
             <Dropdown.Trigger aria-label={`Actions for ${chat.title}`} caretVisible={false}>
               <span aria-hidden="true">⋯</span>
             </Dropdown.Trigger>

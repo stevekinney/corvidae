@@ -17,6 +17,12 @@ try {
   await $`npm install --ignore-scripts --no-audit --no-fund ${[tarball, ...upstreamTarballs].map((file) => resolve(file))}`.cwd(
     scratch,
   );
+  if (
+    name === 'cinder' &&
+    !(await Bun.file(join(scratch, 'node_modules/@lostgradient/cinder/CHANGELOG.md')).exists())
+  ) {
+    throw new Error('The installed Cinder package is missing its changelog');
+  }
   const consumer = join(scratch, 'verify.ts');
   await copyFile(join(import.meta.dir, 'cinder-release-consumer.ts'), consumer);
   await $`node ${consumer} ${name}`.cwd(scratch);
@@ -77,6 +83,7 @@ try {
       );
     }
   }
+  if (name === 'cinder') await $`npm audit --omit=dev --audit-level=high`.cwd(scratch);
 } finally {
   await rm(scratch, { recursive: true, force: true });
 }

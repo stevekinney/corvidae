@@ -1,3 +1,4 @@
+import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { expect, test, type Page } from '@playwright/test';
 
 const TRIGGER_NAME = 'Search components';
@@ -90,6 +91,22 @@ async function showModalCalls(page: Page): Promise<number> {
 async function openDocumentation(page: Page, path: string): Promise<void> {
   await page.goto(path);
   await page.locator('#app[data-playground-controls-hydrated]').waitFor({ state: 'attached' });
+}
+
+async function beforeHomeHydration(page: Page, activate: () => Promise<void>): Promise<void> {
+  const ready = Promise.withResolvers<void>();
+  await page.route('**/*', async (route) => {
+    if (route.request().resourceType() === 'script') await ready.promise;
+    await route.continue();
+  });
+  try {
+    await page.goto('/', { waitUntil: 'commit' });
+    await page.locator('[data-component-page] .dx-hero h1').waitFor();
+    await expect(trigger(page)).not.toHaveAttribute('data-component-search-listening', '');
+    await activate();
+  } finally {
+    ready.resolve();
+  }
 }
 
 function trigger(page: Page) {
@@ -383,10 +400,7 @@ test.describe('1440px viewport', () => {
   test('home opens the palette on the first shortcut press, before hydration, once', async ({
     page,
   }) => {
-    await page.goto('/');
-    await page.locator('[data-component-page] .dx-hero h1').waitFor();
-
-    await page.keyboard.press('ControlOrMeta+k');
+    await beforeHomeHydration(page, () => page.keyboard.press('ControlOrMeta+k'));
     await expect(searchInput(page)).toBeFocused();
     expect(await showModalCalls(page)).toBe(1);
 
@@ -398,10 +412,7 @@ test.describe('1440px viewport', () => {
   });
 
   test('home opens the palette from the trigger before hydration', async ({ page }) => {
-    await page.goto('/');
-    await page.locator('[data-component-page] .dx-hero h1').waitFor();
-
-    await trigger(page).click();
+    await beforeHomeHydration(page, () => trigger(page).click());
     await expect(searchInput(page)).toBeFocused();
     expect(await showModalCalls(page)).toBe(1);
   });
@@ -446,4 +457,28 @@ test.describe('390px viewport', () => {
     await page.keyboard.press('Escape');
     await expect(button).toBeFocused();
   });
+});
+
+test('the sheet keeps its first result when it opens under a stationary mouse', async ({
+  page,
+}) => {
+  await resizeAndSettle(page, { width: 320, height: 900 });
+  await page.goto('/');
+  const button = trigger(page);
+  await expect(button).toHaveAttribute('data-component-search-listening', '');
+  await button.click();
+
+  const results = palette(page).getByRole('listbox');
+  await expect(searchInput(page)).toBeFocused();
+  await results.evaluate(async (list) => {
+    const panel = list.closest('.cinder-command-palette__panel');
+    await Promise.all(panel?.getAnimations().map((animation) => animation.finished) ?? []);
+  });
+  const first = results.getByRole('option').first();
+  await expect(first).toHaveAttribute('aria-selected', 'true');
+  await expect(first).toBeInViewport({ ratio: 1 });
+
+  const second = results.getByRole('option').nth(1);
+  await second.hover();
+  await expect(second).toHaveAttribute('aria-selected', 'true');
 });

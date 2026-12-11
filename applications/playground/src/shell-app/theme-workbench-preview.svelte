@@ -39,7 +39,7 @@
 
   const host = new ThemePreviewHost({
     frameWindow: () => frame?.contentWindow ?? null,
-    origin: window.location.origin,
+    origin: typeof window === 'undefined' ? '' : window.location.origin,
     onReady: () => {
       workbench.noteFrameLoading();
       sendCurrentState();

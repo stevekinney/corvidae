@@ -339,6 +339,8 @@ export interface FullRunRule {
 export interface EvidencePlan {
   changed: string[];
   unit_tests: PlannedUnitTests[];
+  /** Directly changed slow and integration tests, grouped by their owning invocation. */
+  isolated_tests: PlannedUnitTests[];
   root_checks: ['lint:root', 'typecheck:root'];
   /** Every manifest slug on a token change, otherwise the changed components' slugs. */
   fixture_slugs: string[];
@@ -357,7 +359,7 @@ export interface VisualComparison {
   /** An Interborough e2e spec as `tests/e2e/<name>.spec.ts`. */
   specification: string;
   /** Why this capture is required; unlike e2e_specs, this is deliberately visual-only. */
-  reason: 'changed-capture' | 'route-consumer' | 'shared-interface';
+  reason: 'changed-capture' | 'route-consumer' | 'scoped-shell-overlay' | 'shared-interface';
 }
 
 /** A route a change requires compared that no registered hosted capture renders. */
@@ -832,6 +834,102 @@ function visualCaptureSpecs(context: EvidenceContext): string[] {
   return [...registeredCaptures(context.read(captureProducer), context.paths).keys()].toSorted();
 }
 
+const QUICK_SETTINGS = 'applications/interborough/src/application/shell/quick-settings.svelte';
+const SETTINGS_COPY = 'applications/interborough/src/application/copy/settings.ts';
+const QUICK_SETTINGS_WITNESS = 'applications/interborough/tests/e2e/shell-chrome.spec.ts';
+const QUICK_SETTINGS_TRIGGER_BEFORE = `    <Button
+      variant="ghost"
+      iconOnly
+      quiet
+      class="weft-shell-topbar-control"
+      aria-label={QUICK_SETTINGS_COPY.trigger}
+      title={QUICK_SETTINGS_COPY.trigger}
+      onclick={() => (open = !open)}
+    >
+      <SlidersHorizontal aria-hidden="true" size={16} />
+    </Button>`;
+const QUICK_SETTINGS_TRIGGER_AFTER = `    <Tooltip text={QUICK_SETTINGS_COPY.triggerHelp}>
+      <Button
+        variant="ghost"
+        iconOnly
+        quiet
+        class="weft-shell-topbar-control"
+        aria-label={QUICK_SETTINGS_COPY.trigger}
+        onclick={() => (open = !open)}
+      >
+        <SlidersHorizontal aria-hidden="true" size={16} />
+      </Button>
+    </Tooltip>`;
+
+function isQuickSettingsTooltipOnly(
+  before: string | undefined,
+  after: string | undefined,
+): boolean {
+  if (before === undefined || after === undefined) return false;
+  const withTooltipImport = before.replace(
+    '    ThemeSwitch,\n',
+    '    ThemeSwitch,\n    Tooltip,\n',
+  );
+  return (
+    withTooltipImport.replace(QUICK_SETTINGS_TRIGGER_BEFORE, QUICK_SETTINGS_TRIGGER_AFTER) === after
+  );
+}
+
+export interface ScopedShellOverlayWitness {
+  paths: string[];
+  specification: string;
+}
+
+/**
+ * The shell normally needs every registered comparison. This is the one independently reviewed
+ * exception: shell-chrome mounts both Quick settings states and its fine-pointer tooltip. Keep the
+ * source boundary deliberately small so a navigation, layout, or unknown shell edit falls back to
+ * the broad plan.
+ */
+export function scopedShellOverlayWitnesses(
+  changed: readonly string[],
+  context: EvidenceContext,
+): ScopedShellOverlayWitness[] {
+  const runtime = changed.filter(
+    (path) => path.startsWith('applications/interborough/src/') && !TEST_FILE.test(path),
+  );
+  if (
+    runtime.length === 0 ||
+    runtime.some((path) => path !== QUICK_SETTINGS && path !== SETTINGS_COPY)
+  )
+    return [];
+  if (
+    runtime.includes(QUICK_SETTINGS) &&
+    !isQuickSettingsTooltipOnly(
+      context.readPrevious?.(QUICK_SETTINGS),
+      context.read(QUICK_SETTINGS),
+    )
+  )
+    return [];
+  if (runtime.includes(SETTINGS_COPY)) {
+    const members = changedCopyMembers(
+      context.readPrevious?.(SETTINGS_COPY),
+      context.read(SETTINGS_COPY),
+    );
+    if (
+      members === undefined ||
+      members.some(
+        ({ binding, members: changedMembers }) =>
+          binding !== 'QUICK_SETTINGS_COPY' ||
+          changedMembers.some((member) => member.length !== 1 || member[0] !== 'triggerHelp'),
+      )
+    )
+      return [];
+  }
+  if (!visualCaptureSpecs(context).includes(QUICK_SETTINGS_WITNESS)) return [];
+  return [
+    {
+      paths: runtime.toSorted(),
+      specification: QUICK_SETTINGS_WITNESS.slice('applications/interborough/'.length),
+    },
+  ];
+}
+
 /** Playwright specifications outside the registry that capture or visit a route: behavioral only. */
 function unregisteredRenderers(context: EvidenceContext, registered: readonly string[]): string[] {
   return [...context.paths]
@@ -1122,6 +1220,8 @@ export function computeVisualEvidencePlan(
   const captureSpecs = visualCaptureSpecs(context);
   const specification = (path: string) => path.slice('applications/interborough/'.length);
   const selected = new Map<string, VisualComparison['reason']>();
+  const scopedOverlays = scopedShellOverlayWitnesses(changed, context);
+  const scopedPaths = new Set(scopedOverlays.flatMap(({ paths }) => paths));
   const reviewPaths = new Set(
     changed.filter((path) => path.startsWith('components/') && isInterfacePath(path)),
   );
@@ -1141,6 +1241,7 @@ export function computeVisualEvidencePlan(
     : undefined;
   const copyDirectories = new Map<string, string[]>();
   const sharedShell = changed.some((path) => {
+    if (scopedPaths.has(path)) return false;
     if (path === 'applications/interborough/src/styles/app.css') return true;
     if (!path.startsWith('applications/interborough/src/application/') || TEST_FILE.test(path))
       return false;
@@ -1181,6 +1282,11 @@ export function computeVisualEvidencePlan(
       review_paths: [...reviewPaths].toSorted(),
       missing_captures: [],
     };
+  }
+
+  for (const overlay of scopedOverlays) {
+    selected.set(overlay.specification, 'scoped-shell-overlay');
+    for (const path of overlay.paths) reviewPaths.add(path);
   }
 
   const changedCaptures = changed.filter((path) => captureSpecs.includes(path));
@@ -1294,6 +1400,48 @@ function unitTestsFor(changed: readonly string[], context: EvidenceContext): Pla
     .toSorted((a, b) => a.workspace.localeCompare(b.workspace));
 }
 
+/**
+ * The isolated tests edited by this change. Unlike unit selection, this deliberately does not
+ * follow consumers: the hosted isolated lane proves the exact regression through its owner's
+ * `test:slow` (or root `test:self:slow`) invocation and must not grow into a broad suite.
+ */
+function isolatedTestsFor(
+  changed: readonly string[],
+  context: EvidenceContext,
+): PlannedUnitTests[] {
+  const changedIsolated = new Set(
+    changed.filter((path) => ISOLATED.test(path) && context.paths.has(path)),
+  );
+  const byWorkspace = new Map<string, Set<string>>();
+  for (const selection of context.selectUnitTests(changed)) {
+    for (const test of selection.tests) {
+      if (!changedIsolated.has(test)) continue;
+      // Browser-fixture scripts execute through root `test:self:slow`, not that workspace.
+      const rootOwned =
+        selection.directory === 'testing/browser-fixtures' && test.includes('/scripts/');
+      const workspace = rootOwned ? '' : selection.directory;
+      const paths = byWorkspace.get(workspace) ?? new Set<string>();
+      paths.add(workspace === '' ? test : test.slice(workspace.length + 1));
+      byWorkspace.set(workspace, paths);
+    }
+  }
+  // An edited root test normally appears in the selector above. Keep it accountable if a narrow
+  // selector implementation omits it: it is owned by the root invocation, not silently dropped.
+  for (const path of changedIsolated) {
+    const found = [...byWorkspace.entries()].some(([workspace, paths]) =>
+      paths.has(workspace === '' ? path : path.slice(workspace.length + 1)),
+    );
+    if (!found) {
+      const root = byWorkspace.get('') ?? new Set<string>();
+      root.add(path);
+      byWorkspace.set('', root);
+    }
+  }
+  return [...byWorkspace]
+    .map(([workspace, paths]) => ({ workspace, paths: [...paths].toSorted(), full: false }))
+    .toSorted((left, right) => left.workspace.localeCompare(right.workspace));
+}
+
 function fixtureComponentNames(changed: readonly string[]): Set<string> {
   const names = new Set<string>();
   for (const path of changed)
@@ -1326,6 +1474,7 @@ export function computeEvidencePlan(
   return {
     changed: [...changed],
     unit_tests: unitTestsFor(changed, context),
+    isolated_tests: isolatedTestsFor(changed, context),
     root_checks: ['lint:root', 'typecheck:root'],
     fixture_slugs: tokenChange
       ? [...context.knownSlugs].toSorted()

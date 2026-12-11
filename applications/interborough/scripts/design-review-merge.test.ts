@@ -169,6 +169,23 @@ describe('mergeShards', () => {
   });
 
   // COR-2943 AC4: a genuine duplicate producer stays a failure, and the failure names the path.
+  test('retains the summary and marks a missing geometry file as a failure', async () => {
+    const geometry = 'geometry/home-1280-light.json';
+    await shard('c-light-1', [{ ...entry(), geometry }], false);
+    await shard('c-dark-1', [dark()]);
+
+    const result = await merge();
+
+    expect(result.clean).toBe(false);
+    expect(result.captures).toBe(2);
+    expect(result.problems).toContain(
+      `${geometry} is referenced by the manifest but missing from the merged capture`,
+    );
+    const summary = await Bun.file(join(root, 'merged', 'summary.json')).json();
+    expect(summary.geometry).toMatchObject({ captures: 2, measured: 0 });
+    expect(summary.problems).toEqual(result.problems);
+  });
+
   test('names the screen and the geometry file two producers both wrote', async () => {
     const geometry = 'geometry/chat-list--sample-world--chats--first-use--375--dark.json';
     const first = dark();

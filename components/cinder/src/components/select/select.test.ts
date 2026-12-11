@@ -2,6 +2,7 @@
 import * as matchers from '@testing-library/jest-dom/matchers';
 import { describe, expect, mock, spyOn, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
+import { parse, type AtRule } from 'postcss';
 
 import { stripCinderComponentsLayer } from '@lostgradient/component-tooling/test/css.ts';
 import { requiredInstance, setupHappyDom } from '@lostgradient/testing';
@@ -70,12 +71,81 @@ describe('Select', () => {
     ).toBe(true);
   });
 
-  test('compact listbox touch targets use the painted height and extend their hit area', () => {
-    const css = readSelectStyles();
-    expect(css).toMatch(
-      /data-cinder-compact-touch[^}]*min-height:\s*var\(--_cinder-painted-height-md\)/,
+  test('a coarse pointer draws each size at its own height, under the 44px control step', () => {
+    const rootValues = new Map<string, string>();
+    const collect = (file: string, inCoarseBlock: boolean): void => {
+      parse(readFileSync(new URL(`../../styles/${file}`, import.meta.url), 'utf8')).walkRules(
+        ':root',
+        (rule) => {
+          const media = rule.parent?.type === 'atrule' ? (rule.parent as AtRule).params : undefined;
+          if (inCoarseBlock ? media !== '(pointer: coarse)' : media !== undefined) return;
+          rule.walkDecls(/^--/, (declaration) => {
+            rootValues.set(declaration.prop, declaration.value);
+          });
+        },
+      );
+    };
+    // The cascade a coarse pointer sees: the tokens, the foundation, then the coarse block.
+    collect('tokens-base.css', false);
+    collect('foundation.css', false);
+    collect('foundation.css', true);
+
+    const resolve = (value: string): string =>
+      value.replace(/var\((--[\w-]+)\)/g, (_match, name: string) => {
+        const next = rootValues.get(name);
+        if (next === undefined) throw new Error(`${name} is not declared`);
+        return resolve(next);
+      });
+    const heights = ['.cinder-select.select-size-small', '.cinder-select'].concat(
+      '.cinder-select.select-size-large',
     );
-    expect(css).toMatch(/data-cinder-compact-touch\]::before\s*\{[^}]*--cinder-touch-target-min/);
+    const stylesheet = parse(readSelectStyles());
+    const drawn = heights.map((selector) => {
+      let height: string | undefined;
+      stylesheet.walkRules((rule) => {
+        if (rule.selector !== selector) return;
+        rule.walkDecls('min-height', (declaration) => {
+          height = declaration.value;
+        });
+      });
+      if (height === undefined) throw new Error(`${selector} declares no min-height`);
+      return resolve(height);
+    });
+
+    expect(resolve('var(--cinder-control-height-md)')).toBe('44px');
+    expect(drawn).toEqual(['1.75rem', '2rem', '2.5rem']);
+  });
+
+  test('a tap on the span around a native select, its hit area, opens the list', async () => {
+    const { container } = render(Select, {
+      props: { id: 'hit-area', label: 'Section', options: defaultOptions, value: 'a' },
+    });
+    const select = requiredInstance(container.querySelector('select'), HTMLSelectElement);
+    const control = requiredInstance(select.parentElement, HTMLElement);
+    const showPicker = mock(() => {});
+    select.showPicker = showPicker;
+
+    // A tap on the select itself is the platform's own; only the span around it forwards.
+    await fireEvent.click(select);
+    expect(showPicker).not.toHaveBeenCalled();
+
+    await fireEvent.click(control);
+    expect(showPicker).toHaveBeenCalledTimes(1);
+    expect(document.activeElement).toBe(select);
+  });
+
+  test.each([
+    ['readonly', { readonly: true }],
+    ['disabled', { disabled: true }],
+  ])('the hit area of a %s select opens nothing', async (name, state) => {
+    const { container } = render(Select, {
+      props: { id: `hit-area-${name}`, label: 'Section', options: defaultOptions, ...state },
+    });
+    const select = requiredInstance(container.querySelector('select'), HTMLSelectElement);
+    const showPicker = mock(() => {});
+    select.showPicker = showPicker;
+    await fireEvent.click(requiredInstance(select.parentElement, HTMLElement));
+    expect(showPicker).not.toHaveBeenCalled();
   });
   test('a native pick the request hook refuses is put back on the control', async () => {
     const onValueChange = mock((_value: string) => {});
@@ -735,5 +805,29 @@ describe('Select read-only presentation', () => {
     expect(readSelectStyles()).toMatch(
       /\.cinder-select-field__label\s*\{\s*font-weight: var\(--cinder-font-normal\);/,
     );
+  });
+});
+
+describe('Select — width', () => {
+  function widthOf(props: Record<string, unknown>): string | null | undefined {
+    const { container, unmount } = render(Select, {
+      props: { id: 'width-select', label: 'Agent', options: defaultOptions, ...props },
+    });
+    const width = container
+      .querySelector('.cinder-select-field')
+      ?.getAttribute('data-cinder-width');
+    unmount();
+    return width;
+  }
+
+  test('marks the field root with how wide it is, fill by default', () => {
+    expect(widthOf({})).toBe('fill');
+    expect(widthOf({ width: 'fill' })).toBe('fill');
+    expect(widthOf({ width: 'auto' })).toBe('auto');
+  });
+
+  test('marks the root the same way in the listbox presentation', () => {
+    expect(widthOf({ presentation: 'listbox' })).toBe('fill');
+    expect(widthOf({ presentation: 'listbox', width: 'auto' })).toBe('auto');
   });
 });

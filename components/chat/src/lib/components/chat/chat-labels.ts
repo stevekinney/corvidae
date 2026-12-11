@@ -206,6 +206,7 @@ export type ChatLabels = {
    * Raman in Reviews". Default `Reviews`.
    */
   decidedInReviews: string;
+  /** Visible label for a copy action. */
   copy: string;
   /** Host-overridable text. The default reads `Copy message`. */
   copyMessage: string;

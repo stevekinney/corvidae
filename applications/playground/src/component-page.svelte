@@ -1,6 +1,6 @@
 <!-- dev-only playground scaffold; immutable page data is injected server-side -->
 <script lang="ts">
-  import { untrack, type Snippet } from 'svelte';
+  import { untrack, type Component, type Snippet } from 'svelte';
   import {
     Accordion,
     AccordionItem,
@@ -26,6 +26,7 @@
   import SwatchBook from '@lucide/svelte/icons/swatch-book';
   import Sun from '@lucide/svelte/icons/sun';
   import X from '@lucide/svelte/icons/x';
+  import CodeHighlighterRoot from './code-highlighter-root.svelte';
   import GithubMark from './github-mark.svelte';
   import { COMPOUND_COMPONENT_PARENTS } from './shell-app/compound-families.generated.ts';
   import ComponentSearch from './shell-app/component-search.svelte';
@@ -107,7 +108,8 @@
   // SSR/tests on the no-loader path.
   type Props = {
     bareComponentModule?: unknown;
-    loadBareComponentModule?: () => Promise<unknown>;
+    scenarioLoaders?: Readonly<Record<string, () => Promise<unknown>>> | undefined;
+    loadBareComponentModule?: (() => Promise<unknown>) | undefined;
     previewOnly?: boolean;
     /**
      * Request-known page inputs. The server passes these explicitly so the SSR
@@ -127,10 +129,8 @@
      * bundle. Empty means no sidebar (snapshot and preview surfaces).
      */
     sidebarComponents?: string[];
-    /** Server-rendered featured example HTML for the canonical Overview stage. */
-    overviewExampleHtml?: string | null;
-    /** Notifies the page bundle when the static Overview fragment becomes interactive. */
-    onOverviewPreviewSettled?: (error?: unknown) => void;
+    /** Featured example loaded with the document and hydrated by Velveteen. */
+    overviewComponent?: Component | undefined;
     /**
      * Landing mode. When set, the page renders this README in the prose column
      * instead of component documentation — same nav, same top bar, same theme
@@ -153,6 +153,7 @@
 
   let {
     bareComponentModule: bareComponentModuleProp,
+    scenarioLoaders,
     loadBareComponentModule,
     previewOnly = false,
     componentName: componentNameProp,
@@ -161,8 +162,7 @@
     documentation: documentationProp,
     documentationError: documentationErrorProp,
     sidebarComponents = [],
-    overviewExampleHtml = null,
-    onOverviewPreviewSettled,
+    overviewComponent,
     readmeHtml,
     toolbarActions,
     overlays,
@@ -577,11 +577,11 @@
   // `component-page-example-mounts.ts` for the mount-error keying discipline.
   const { mountScenario, mountScenarioWhenVisible } = createExampleMountHelpers({
     mountErrors,
+    get scenarioLoaders() {
+      return scenarioLoaders;
+    },
     onScenarioSettled: (mountKey, error) => {
       settleSnapshotMount(mountKey, error);
-      if (mountKey === overviewStage?.mountId) {
-        onOverviewPreviewSettled?.(error);
-      }
     },
   });
   const mountDocumentationScenario = snapshotMode ? mountScenario : mountScenarioWhenVisible;
@@ -941,10 +941,13 @@
       event.preventDefault();
       const element = document.getElementById(id);
       if (element === null) return;
-      const top = element.getBoundingClientRect().top + window.scrollY - (TOP_BAR_HEIGHT + 24);
+      // The section's `scroll-margin-block-start` keeps it clear of the sticky index.
       // `behavior: 'smooth'` is JS-driven, so the CSS reduced-motion rule does
       // not gate it — honor the preference explicitly with an instant jump.
-      window.scrollTo({ top, behavior: prefersReducedMotion() ? 'instant' : 'smooth' });
+      element.scrollIntoView({
+        block: 'start',
+        behavior: prefersReducedMotion() ? 'instant' : 'smooth',
+      });
     };
   }
 
@@ -1231,7 +1234,7 @@
                         {/each}
                       </div>
                       <span class="dx-viewport__readout" aria-live="polite">
-                        {previewWidth === null ? 'Full' : `${previewWidth}px`}
+                        {previewWidth === null ? '' : `${previewWidth}px`}
                       </span>
                     {/if}
                     <button
@@ -1622,24 +1625,30 @@
                             <p>{error?.message}</p>
                           </Callout>
                         {/if}
-                        <div
-                          class="example-preview"
-                          id={overviewStage.mountId}
-                          data-overview-preview-rendered={overviewExampleHtml !== null &&
-                          overviewExampleHtml !== ''
-                            ? ''
-                            : undefined}
-                          {@attach mountScenario(overviewStage.scenario)}
-                        >
-                          {#if overviewExampleHtml !== null && overviewExampleHtml !== ''}
-                            {@html overviewExampleHtml}
-                          {:else}
+                        {#if overviewComponent !== undefined}
+                          <div
+                            class="example-preview"
+                            id={overviewStage.mountId}
+                            data-overview-preview-rendered
+                            data-example-preview-ready={isHydrated ? '' : undefined}
+                          >
+                            <CodeHighlighterRoot
+                              component={overviewComponent}
+                              componentProps={{ mountIdPrefix: overviewStage.mountId }}
+                            />
+                          </div>
+                        {:else}
+                          <div
+                            class="example-preview"
+                            id={overviewStage.mountId}
+                            {@attach mountScenario(overviewStage.scenario)}
+                          >
                             <div class="preview-loading" role="status">
                               <StatusDot status="pending" labelVisible={false} />
                               <span>Loading preview…</span>
                             </div>
-                          {/if}
-                        </div>
+                          </div>
+                        {/if}
                       </div>
                       <Accordion bind:expandedIds={overviewExpandedIds}>
                         <AccordionItem id={overviewStage.sourceItemId} title="Show code">
@@ -1985,7 +1994,7 @@
                       {#each component.related as related (related)}
                         <a class="dx-rel" href={buildComponentHref(related)} target="_top">
                           <span class="dx-rel__top">
-                            <span class="dx-rel__name">{related}</span>
+                            <span class="dx-rel__name">{humanizeComponentName(related)}</span>
                             <ArrowUpRight
                               class="dx-rel__arrow"
                               size={16}
@@ -2125,7 +2134,7 @@
              document and bundle, so a documentation page imports none of it. -->
         <a class="dx-nav__action" href="/theme-builder">
           <SwatchBook size={16} strokeWidth={1.5} aria-hidden="true" />
-          Theme builder
+          <span class="dx-nav__action-label">Theme builder</span>
         </a>
         <!-- The two page actions live here, not in a top bar. The band they
              came from restated the sidebar brand, the hero eyebrow, and the
@@ -2394,21 +2403,79 @@
     margin-inline-start: 220px;
   }
 
-  /* Below the sidebar's breakpoint it becomes an off-canvas drawer, so the
-     documentation column takes the full width again. */
-  /* Narrow viewports: the nav becomes a normal block above the content rather
-     than a fixed column, so the documentation gets the full width. */
+  /* Narrow viewports: the nav becomes a bar fixed to the bottom edge, so the
+     documentation gets the full width and the nav stays in reach. It is last in
+     the document, so a static block would sit below the whole page. The search
+     palette lists every component, which is why the filter and list leave. */
   @media (max-width: 720px) {
     .dx-nav {
-      position: static;
+      inset-block: auto 0;
+      inset-inline: 0;
       width: auto;
-      max-height: 40vh;
+      flex-direction: row;
+      align-items: center;
+      gap: var(--cinder-space-2);
+      overflow: visible;
+      padding: var(--cinder-space-2) var(--cinder-space-3)
+        calc(var(--cinder-space-2) + env(safe-area-inset-bottom));
       border-inline-end: 0;
-      border-block-end: 1px solid var(--cinder-border);
+      border-block-start: 1px solid var(--cinder-border);
+    }
+
+    .dx-nav__brand {
+      padding: 0;
+    }
+
+    .dx-nav :global(.dx-nav__search) {
+      flex: 1;
+      min-width: 0;
+      padding: 0;
+    }
+
+    .dx-nav__filter,
+    .dx-nav__list {
+      display: none;
+    }
+
+    .dx-nav__action {
+      flex: none;
+      justify-content: center;
+      padding: var(--cinder-space-2);
+      border-block-start: 0;
+    }
+
+    /* The bar is for thumbs: each icon control is drawn at 2rem and reaches a 44px target
+       through an overlay that takes no layout space. */
+    .dx-nav__action,
+    .dx-nav .dx-iconbtn {
+      position: relative;
+    }
+
+    .dx-nav__action::after,
+    .dx-nav .dx-iconbtn::after {
+      content: '';
+      position: absolute;
+      inset: -0.375rem;
+    }
+
+    .dx-nav__action-label {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+
+    .dx-nav__footer {
+      gap: var(--cinder-space-3);
+      padding: 0;
+      border-block-start: 0;
     }
 
     .dx--with-sidebar {
       margin-inline-start: 0;
+      padding-block-end: calc(4rem + env(safe-area-inset-bottom));
     }
   }
 
@@ -2539,6 +2606,10 @@
     min-inline-size: 0;
     white-space: pre-wrap;
     overflow-wrap: anywhere;
+  }
+  /* The tooltip wraps the copy button, so the wrapper is the flex item: only the code gives way. */
+  .dx-import :global(.cinder-tooltip-wrapper) {
+    flex: none;
   }
   /* A real button affordance, not a bare icon hugging the code field's edge:
      a comfortable square hit target with its own raised surface, separated from
@@ -2734,6 +2805,7 @@
   /* Stage controls: a compact instrument strip above the stage. */
   .dx-viewport {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: var(--cinder-space-2);
     padding: var(--cinder-space-1);
@@ -2743,6 +2815,7 @@
   }
   .dx-viewport__sizes {
     display: flex;
+    flex-wrap: wrap;
     gap: 2px;
   }
   .dx-viewport__size,
@@ -2778,6 +2851,27 @@
     font-family: var(--cinder-font-mono);
     font-size: var(--cinder-text-2xs);
     font-variant-numeric: tabular-nums;
+  }
+  .dx-viewport__readout:empty {
+    position: absolute;
+  }
+  @media (max-width: 720px) {
+    .dx-viewport,
+    .dx-viewport__sizes {
+      row-gap: var(--cinder-space-3);
+    }
+    .dx-viewport__size,
+    .dx-viewport__expand {
+      position: relative;
+      min-block-size: 2rem;
+    }
+    .dx-viewport__size::after,
+    .dx-viewport__expand::after {
+      content: '';
+      position: absolute;
+      inset-block: min(0px, calc((100% - var(--cinder-touch-target-min)) / 2));
+      inset-inline: 0;
+    }
   }
   .dx-viewport__size:focus-visible,
   .dx-viewport__expand:focus-visible {
@@ -2885,10 +2979,12 @@
     z-index: 60;
     display: flex;
     height: 100vh;
+    height: 100dvh;
     padding: var(--cinder-space-5);
     background: var(--cinder-surface-canvas);
   }
   .dx.is-focus-mode .dx-playground__panel,
+  .dx.is-focus-mode .dx-stage__note,
   .dx.is-focus-mode .dx-views,
   .dx.is-focus-mode .dx-toc,
   .dx.is-focus-mode .dx-content,
@@ -3002,7 +3098,7 @@
     gap: clamp(2.5rem, 4vw, 3.5rem);
   }
   .dx-section {
-    scroll-margin-block-start: calc(var(--dx-topbar-h) + 1.5rem);
+    scroll-margin-block-start: calc(var(--dx-topbar-h) + 4rem);
   }
   .dx-section__head {
     display: flex;
@@ -3039,6 +3135,12 @@
     text-wrap: pretty;
   }
 
+  .dx-prose > :global(p),
+  .dx-prose > :global(ul),
+  .dx-prose > :global(ol) {
+    max-inline-size: 70ch;
+  }
+
   /* README prose */
   .readme-content :global(h1),
   .readme-content :global(h2),
@@ -3061,7 +3163,7 @@
   .readme-content :global(h4[id]),
   .readme-content :global(h5[id]),
   .readme-content :global(h6[id]) {
-    scroll-margin-block-start: calc(var(--dx-topbar-h) + 1.5rem);
+    scroll-margin-block-start: calc(var(--dx-topbar-h) + 4rem);
   }
   /* Component README titles are removed in the documentation transform; keep
      this defensive rule for fixture and malformed-content paths. The landing
@@ -3492,7 +3594,7 @@
     gap: var(--cinder-space-6);
   }
   .dx-example {
-    scroll-margin-block-start: calc(var(--dx-topbar-h) + 1.5rem);
+    scroll-margin-block-start: calc(var(--dx-topbar-h) + 4rem);
   }
   .dx-example__head {
     display: flex;
@@ -3888,7 +3990,6 @@
   .dx-rel__name {
     font-weight: var(--cinder-font-semibold);
     color: var(--cinder-text-default);
-    font-family: var(--cinder-font-mono);
     font-size: var(--cinder-text-sm);
   }
   .dx-rel :global(.dx-rel__arrow) {

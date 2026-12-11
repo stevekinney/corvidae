@@ -61,12 +61,15 @@
   import { queryAudit } from '~/src/lib/bureau-audit.ts';
   import { combinePages } from '~/src/lib/combine-pages.ts';
   import { faultErrorStateAdvice } from '~/src/lib/faults.ts';
-  import { phoneViewport } from '~/src/lib/phone-viewport.svelte.ts';
   import { createBureauClient } from '~/src/lib/bureau-api.ts';
   import { queryKeys } from '~/src/lib/query.ts';
   import { router } from '~/src/lib/router.svelte.ts';
   import { getPrincipalStore, principalQueryScope } from '~/src/lib/scopes.svelte.ts';
   import { routerSelectionLocationFor } from '~/src/lib/router-selection-location.ts';
+  import {
+    COMPACT_BREAKPOINT,
+    compactViewport,
+  } from '~/src/routes/audit/audit-compact-viewport.svelte.ts';
   import HealthFrame from '~/src/routes/health/health-frame.svelte';
   import AuditDetail from './audit-detail.svelte';
   import {
@@ -391,12 +394,13 @@
     { key: 'who', label: copy.columns.who },
     // What is the row's header and the only semibold cell (row 82f); When is a plain time.
     { key: 'what', label: copy.columns.what, rowHeader: true },
-    // The phone's fitted list preserves the target as a wrapped card value; desktop keeps its
-    // compact one-line target, which retains Cinder's full-text tooltip.
+    // Below a desktop's width (a phone's fitted list and a tablet's table) the target is whole and
+    // wraps, so nothing of an event is cut; a desktop keeps its compact one-line target, which
+    // retains Cinder's full-text tooltip.
     {
       key: 'target',
       label: copy.columns.target,
-      truncate: !phoneViewport.current,
+      truncate: !compactViewport.current,
       maxWidth: TARGET_COLUMN_WIDTH,
     },
   ]);
@@ -667,6 +671,7 @@
             {selectionLocation}
             bind:selectedKey
             pushBelow={PUSH_BELOW}
+            stackBelow={compactViewport.current ? COMPACT_BREAKPOINT : 0}
             storageKey="interborough-audit"
             defaultListWidth={LIST_PANE_WIDTH}
             maximumListWidth={LIST_PANE_MAXIMUM_WIDTH}
@@ -678,7 +683,7 @@
                 {rows}
                 caption={copy.caption}
                 density="condensed"
-                fit={phoneViewport.current}
+                fit={compactViewport.current}
                 class="ib-audit__table"
                 getRowId={(row) => row.id}
                 groupBy={(row) => dayGroupOf(row.at, now)}
@@ -690,7 +695,11 @@
               >
                 {#snippet cell({ column, value })}
                   {#if column.key === 'what'}
-                    <span class="ib-audit__what">{value}</span>
+                    <span class="ib-audit__what" data-compact={compactViewport.current || undefined}
+                      >{value}</span
+                    >
+                  {:else if column.key === 'target' && compactViewport.current}
+                    <span class="ib-audit__target">{value}</span>
                   {:else}
                     {value}
                   {/if}
@@ -795,10 +804,17 @@
   /* On a phone the four filters stack in one full-width column with even gaps, and the count sits
    * beside Export on the row below them: the form's children join the controls' grid. */
   @container (max-width: 39.99rem) {
+    /* The parts sit a step closer, so the first event card is above the tab bar at 320 by 640
+     * without scrolling (`27-audit.spec.ts`). */
+    .ib-audit :global(.ib-audit__region),
+    .ib-audit__filters {
+      gap: var(--cinder-space-2);
+    }
+
     .ib-audit__controls {
       display: grid;
       grid-template-columns: minmax(0, 1fr) auto;
-      gap: var(--cinder-space-3);
+      gap: var(--cinder-space-2);
       align-items: center;
     }
 
@@ -848,11 +864,17 @@
     min-inline-size: 0;
   }
 
+  /* Side by side the panels draw the box's hairline themselves, and a second one around them
+   * doubled it (COR-2843). Stacked (a phone) or with the detail below the list, ListDetail draws
+   * none, so the layout draws the one frame there. */
   .ib-audit__frame :global(.ib-audit__layout) {
     min-inline-size: 0;
-    border: 1px solid var(--cinder-border-muted);
     border-radius: var(--cinder-radius-md);
     overflow: hidden;
+  }
+
+  .ib-audit__frame :global(.ib-audit__layout:not([data-cinder-layout='split'])) {
+    border: 1px solid var(--cinder-border-muted);
   }
 
   .ib-audit__frame :global(.ib-audit__layout[data-cinder-layout='split']) {
@@ -862,6 +884,18 @@
   .ib-audit__what {
     font-weight: 600;
     white-space: nowrap;
+  }
+
+  /* Below a desktop's width the table is fitted (fixed layout in the pane's width, not the width
+   * of its longest value, which widened it past the frame at 768), and the value wraps, so a fitted cell that clips what overflows it never
+   * cuts the action short, and a long target breaks wherever it has to, so neither is cut. */
+  .ib-audit__what[data-compact] {
+    white-space: normal;
+    overflow-wrap: break-word;
+  }
+
+  .ib-audit__target {
+    overflow-wrap: anywhere;
   }
 
   .ib-audit__footer {

@@ -384,6 +384,9 @@ export type {
   DrawerSize,
 } from './components/drawer/index.ts';
 
+export { default as DropZone } from './components/drop-zone/index.ts';
+export type { DropZoneProps } from './components/drop-zone/index.ts';
+
 export { default as Dropdown } from './components/dropdown/index.ts';
 export type {
   DropdownContext,
@@ -527,7 +530,7 @@ export type {
   GroupedListItemUrgency,
 } from './components/grouped-list-item/index.ts';
 
-export { default as GridList } from './components/grid-list/index.ts';
+export { default as GridList, createListSelection } from './components/grid-list/index.ts';
 export type { GridListProps } from './components/grid-list/index.ts';
 
 export { default as GridListItem } from './components/grid-list-item/index.ts';
@@ -980,6 +983,7 @@ export type {
   SelectProps,
   SelectTone,
   SelectVariant,
+  SelectWidth,
 } from './components/select/index.ts';
 
 export { default as SelectableRow } from './components/selectable-row/index.ts';
@@ -1376,6 +1380,9 @@ export type {
   VideoPlayerMarker,
   VideoPlayerProps,
 } from './components/video-player/index.ts';
+
+export { default as VideoThumbnail } from './components/video-thumbnail/index.ts';
+export type { VideoThumbnailProps } from './components/video-thumbnail/index.ts';
 
 export { default as VisuallyHidden } from './components/visually-hidden/index.ts';
 export type {

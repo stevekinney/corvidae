@@ -1,0 +1,24 @@
+{
+  "issue": "COR-2918",
+  "branch": "codex/targeted-isolated-test-evidence",
+  "checkedAt": "1368fbb0f5acc9ef17180c5eab87fe0f751e6f42",
+  "briefVersion": "07726831497d",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "focused-checks.test.ts verifies wrapper-owned root/package admission plus Playground discovery admission and unrelated rejection."
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "targeted-isolated.sh uses the shared lane admission before invoking the owning selected lane; the existing hosted receipt path remains exact."
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "The ordinary selection planner is unchanged; the final focused receipt ran only its five direct tests and two isolated direct tests."
+    }
+  ]
+}

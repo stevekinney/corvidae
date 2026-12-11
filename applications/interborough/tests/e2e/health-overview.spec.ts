@@ -589,13 +589,16 @@ test.describe('the sample world', () => {
         .all();
       // The groups select, the Starts with / Range switch and the search field.
       expect(controls).toHaveLength(3);
-      // 44px to a finger: a compact control (the switch, COR-2489 AC5) paints at a Button's height
-      // and reaches 44px through its hit area.
+      // 44px to a finger: a compact control (the switch, COR-2489 AC5, and the groups Select,
+      // COR-3023) paints at a Button's height and reaches 44px through its hit area. A native
+      // select's hit area is on the span around it.
       for (const control of controls) {
         const parts = [
           control,
           ...(await control
-            .locator('button, input, select, .cinder-segmented-control-option')
+            .locator(
+              'button, input, select, .cinder-select-field__control, .cinder-segmented-control-option',
+            )
             .all()),
         ];
         const heights = await Promise.all(parts.map(async (part) => touchHeight(part)));

@@ -91,13 +91,18 @@ const textOf = (element: Element | null | undefined): string =>
  */
 function refundApproval(
   callId: string,
-  options: { irreversible?: boolean; why?: string; expiresAt?: string } = {},
+  options: {
+    irreversible?: boolean;
+    why?: string;
+    expiresAt?: string;
+    arguments?: Record<string, unknown>;
+  } = {},
 ) {
   const approvalId = `approval:native-1:${callId}`;
   const message = `Refund order ${callId}?`;
   return {
     frames: [
-      ...callFrames(callId, 'issue-refund', { cents: 4200, orderId: callId }),
+      ...callFrames(callId, 'issue-refund', options.arguments ?? { cents: 4200, orderId: callId }),
       answerFrame(callId, 'requires approval'),
     ],
     interrupt: {
@@ -232,8 +237,26 @@ describe('Main.dc.html M6: the approval states its action', () => {
     expect(textOf(card.querySelector('.cinder-approval-card__facts'))).toContain('$42.00');
   });
 
-  test('an action the host cannot name keeps plain Approve as its primary', async () => {
+  test('a refund that can be undone is named on its primary too, with its facts (COR-2978)', async () => {
     servedApproval({ irreversible: false });
+    landAt('/chats/session-1');
+    const { container } = mount();
+    await send(container, 'Refund it');
+
+    await waitFor(() =>
+      expect(container.querySelector('[data-chat-approval-open]')).not.toBeNull(),
+    );
+    const card = container.querySelector<HTMLElement>('[data-chat-approval-open]')!;
+    const buttons = [...card.querySelectorAll('button')].map((button) => textOf(button));
+    expect(buttons).toContain('Refund $42.00');
+    expect(buttons).not.toContain('Approve');
+    expect(card.querySelector('.cinder-approval-card__irreversible')).toBeNull();
+    const labels = [...card.querySelectorAll('.cinder-approval-card__fact dt')].map(textOf);
+    expect(labels).toEqual(expect.arrayContaining(['Tool', 'Target', 'Amount']));
+  });
+
+  test('an action the host cannot name keeps plain Approve as its primary', async () => {
+    servedApproval({ irreversible: false, arguments: { orderId: 'call-refund' } });
     landAt('/chats/session-1');
     const { container } = mount();
     await send(container, 'Refund it');
@@ -383,7 +406,7 @@ describe('Approvals.dc.html A4 and A6: a decision stays as a receipt', () => {
     const { container, findByRole } = mount();
     await send(container, 'Refund it');
 
-    await fireEvent.click(await findByRole('button', { name: 'Approve' }));
+    await fireEvent.click(await findByRole('button', { name: 'Refund $42.00' }));
     await waitFor(() =>
       expect(
         container.querySelector('.cinder-approval-card[data-cinder-state="approved"]'),
@@ -413,6 +436,15 @@ describe('Approvals.dc.html A4 and A6: a decision stays as a receipt', () => {
     const receipt = container.querySelector('.cinder-approval-card[data-cinder-state="denied"]')!;
     expect(textOf(receipt)).toMatch(/Denied by you/);
     expect(textOf(receipt)).toContain('Check the carrier’s claim first.');
+    // The receipt says the decision, so the denied step's group stays closed (COR-2978 R9).
+    const step = container.querySelector('[data-cinder-tool-call-status="denied"]');
+    expect(step).not.toBeNull();
+    expect(
+      step
+        ?.closest('.chat-tool-call-timeline')
+        ?.querySelector('.chat-tool-call-toggle')
+        ?.getAttribute('aria-expanded'),
+    ).toBe('false');
   });
 });
 

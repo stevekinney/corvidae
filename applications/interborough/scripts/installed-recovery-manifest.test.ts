@@ -54,7 +54,13 @@ test('requires exactly one successful durable result for the resumed call', () =
     toolResult: {
       callId: 'call-1',
       outcome: 'success',
-      content: { orderId: 'order-1001', refundedCents: 4200 },
+      content: {
+        refundId: 'refund-1',
+        orderId: 'order-1001',
+        cents: 4200,
+        currency: 'USD',
+        status: 'provider-pending',
+      },
     },
   };
   assertOneRefundResult({ first: row }, 'call-1');
@@ -63,10 +69,23 @@ test('requires exactly one successful durable result for the resumed call', () =
     'exactly one',
   );
   expect(() => assertOneRefundResult({ first: row }, 'another-call')).toThrow('exactly one');
-  const inherited = Object.create({ orderId: 'order-1001', refundedCents: 4200 }) as object;
+  const inherited = Object.create(row.toolResult.content) as object;
   expect(() =>
     assertOneRefundResult(
       { first: { toolResult: { ...row.toolResult, content: inherited } } },
+      'call-1',
+    ),
+  ).toThrow('exactly one');
+  expect(() =>
+    assertOneRefundResult(
+      {
+        first: {
+          toolResult: {
+            ...row.toolResult,
+            content: { ...row.toolResult.content, status: 'failed' },
+          },
+        },
+      },
       'call-1',
     ),
   ).toThrow('exactly one');

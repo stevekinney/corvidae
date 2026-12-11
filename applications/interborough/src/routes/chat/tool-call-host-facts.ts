@@ -105,6 +105,8 @@ export function toolCallFacts(
       if (entry.decision !== undefined && continuesAfterDecision(entry, context.decisions)) {
         facts.status = 'approved';
         delete facts.durationMilliseconds;
+        // The resumed run began at the decision: elapsed time counts from there, not the wait.
+        facts.startedAt = entry.decision.decidedAt;
       }
       break;
     default:
@@ -163,15 +165,22 @@ export function withoutNamedFacts(argumentsValue: unknown, factsAreNamed: boolea
   return Object.fromEntries(Object.entries(argumentsValue).filter(([key]) => !named.has(key)));
 }
 
-/** A run's identifier, whole or as the cut its first group leaves. */
-const IDENTIFIER_PATTERN = /^[0-9a-f]{8}(-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})?$/i;
+/**
+ * An identifier: any text that holds a UUID, whole or behind a prefix ("run-16-…"), or the cut a
+ * UUID's first group leaves.
+ */
+const IDENTIFIER_PATTERN =
+  /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|^[0-9a-f]{8}$/i;
 
-/** What a call acted on, in words a person reads: its key input, unless that is an identifier. */
+/**
+ * What a call acted on, in words a person reads: its key input, else its order, never either when
+ * it is an identifier.
+ */
 function humanSubject(entry: ToolCallEntry | undefined): string | undefined {
   if (entry === undefined) return undefined;
-  const input = entry.input?.trim();
-  if (input !== undefined && input !== '' && !IDENTIFIER_PATTERN.test(input)) return input;
-  return argumentText(entry.arguments, 'orderId');
+  return [entry.input?.trim(), argumentText(entry.arguments, 'orderId')].find(
+    (subject) => subject !== undefined && subject !== '' && !IDENTIFIER_PATTERN.test(subject),
+  );
 }
 
 const dollars = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });

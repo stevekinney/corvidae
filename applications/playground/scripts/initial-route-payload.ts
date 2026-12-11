@@ -24,7 +24,7 @@ type InitialRoutePayloadBudget = {
 // These are production budgets for the first navigation. A route's deferred
 // scenario and Playground imports are intentionally excluded: they are not
 // requested until the reader opens an interactive surface.
-export const INITIAL_ROUTE_PAYLOAD_BUDGETS: readonly InitialRoutePayloadBudget[] = [
+const INITIAL_ROUTE_PAYLOAD_BUDGETS: readonly InitialRoutePayloadBudget[] = [
   { route: '/', transferBytes: 175_000, decodedBytes: 800_000 },
   { route: '/page/button', transferBytes: 200_000, decodedBytes: 900_000 },
   { route: '/page/chat', transferBytes: 700_000, decodedBytes: 3_250_000 },
@@ -78,13 +78,18 @@ export function assetUrlsFromHtml(html: string): string[] {
     // `/page/button` path instead of creating a literal `?preview=1` directory.
     urls.add(new URL(url, ORIGIN).pathname);
   }
+  for (const bootstrap of html.matchAll(
+    /<script[^>]*\bdata-velveteen-start[^>]*>import \{start\} from "([^"]+\.js)"/g,
+  )) {
+    if (bootstrap[1] !== undefined) urls.add(new URL(bootstrap[1], ORIGIN).pathname);
+  }
   return [...urls];
 }
 
 /** Static ESM imports are requested during initial evaluation; `import(...)` is not. */
 function staticJavaScriptImportUrls(javascript: string): string[] {
   const urls = new Set<string>();
-  const imports = /(?:^|\n)\s*import\s*(?:[\s\S]*?\s+from\s+)?["'](\/[^"']+\.js)["'];?/g;
+  const imports = /(?:^|[;\n])\s*import\b(?:[^"';]*?\bfrom)?\s*["'](\/[^"']+\.js)["']/g;
   let match: RegExpExecArray | null;
   while ((match = imports.exec(javascript)) !== null) urls.add(match[1]!);
   return [...urls];

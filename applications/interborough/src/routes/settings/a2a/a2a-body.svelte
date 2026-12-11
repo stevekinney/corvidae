@@ -301,6 +301,7 @@
       <SettingRow
         id="ib-a2a-card-url"
         label={copy.cardUrl.label}
+        labelAsCaption
         description={copy.cardUrl.description}
         controlWidth="25rem"
       >
@@ -308,14 +309,13 @@
           <div class="ib-a2a__card">
             {#if hostPaths.data !== undefined}
               <CopyableValue
-                id="ib-a2a-card-url"
                 value={hostPaths.data.a2aDirectoryUrl}
                 label={copy.cardUrl.copy}
                 copiedLabel={copy.cardUrl.copied}
                 data-testid="a2a-card-url"
               />
             {:else}
-              <span id="ib-a2a-card-url" class="ib-a2a__muted" data-testid="a2a-card-url"
+              <span class="ib-a2a__muted" data-testid="a2a-card-url"
                 >{copy.cardUrl.unavailable}</span
               >
             {/if}

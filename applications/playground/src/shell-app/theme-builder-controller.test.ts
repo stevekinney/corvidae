@@ -1,9 +1,9 @@
 import { describe, expect, test } from 'bun:test';
 
-import { awakeTurns } from '@lostgradient/testing/wait-until';
+import { awakeTurns, quietFor } from '@lostgradient/testing/wait-until';
 import { ThemeBuilderController } from './theme-builder-controller.svelte.ts';
 import { bus, evaluator, tab } from './theme-builder-test-support.ts';
-import type { ThemeEvaluator } from './theme-draft-evaluation.ts';
+import type { ThemeEvaluation, ThemeEvaluator } from './theme-draft-evaluation.ts';
 import { THEME_RECORD_VERSION } from './theme-draft-record.ts';
 import { domError, memoryThemeStore } from './theme-draft-test-support.ts';
 import { ThemeWorkbenchState } from './theme-workbench-state.svelte.ts';
@@ -16,6 +16,53 @@ const setRadius = (value: number, scope: 'shared' | 'dark' = 'shared') => ({
 });
 
 describe('starting', () => {
+  test('leaving during initial evaluation cancels the preview work', async () => {
+    const began = Promise.withResolvers<void>();
+    const pending = Promise.withResolvers<ThemeEvaluation>();
+    const controller = new ThemeBuilderController({
+      workbench: new ThemeWorkbenchState(),
+      persistence: null,
+      evaluator: {
+        evaluate() {
+          began.resolve();
+          return pending.promise;
+        },
+      },
+    });
+
+    const startup = controller.start();
+    await began.promise;
+    controller.stop();
+    pending.reject(new Error('The theme evaluator was closed'));
+    await startup;
+
+    expect(controller.draftValues.size).toBe(0);
+    expect(controller.evaluationError).toBeNull();
+  });
+
+  test('leaving during the shipped-token comparison releases pending work', async () => {
+    const pending = Promise.withResolvers<ThemeEvaluation>();
+    const controller = new ThemeBuilderController({
+      workbench: new ThemeWorkbenchState(),
+      persistence: null,
+      evaluator: {
+        evaluate(source, revision, context) {
+          return source.id === 'shipped'
+            ? pending.promise
+            : evaluator.evaluate(source, revision, context);
+        },
+      },
+    });
+
+    await controller.start();
+    controller.stop();
+    pending.reject(new Error('The theme evaluator was closed'));
+    await quietFor(0);
+
+    expect(controller.shippedValues.size).toBe(0);
+    expect(controller.evaluationError).toBeNull();
+  });
+
   test('creates a default theme, saves it, and a second start restores it', async () => {
     const store = memoryThemeStore();
     const first = tab(store);

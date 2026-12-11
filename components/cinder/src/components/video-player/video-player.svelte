@@ -24,6 +24,7 @@
     src,
     label,
     poster,
+    posterTime,
     markers,
     chapters,
     chaptersLabel = 'Chapters',
@@ -39,11 +40,15 @@
   // The element reports its position through `onTimeChange`, which writes the bound prop; the
   // effect below seeks only when the prop differs from the element's own position, so a reported
   // position never seeks back.
+  // A poster image wins over a poster frame: with both set the element is never moved to
+  // `posterTime`. The player rests on the frame without writing `currentTime` or moving the seek
+  // track, so the first play starts where `currentTime` says, not at `posterTime`.
   const player = new MediaPlayerState(
     () => src,
     (seconds) => {
       currentTime = seconds;
     },
+    () => (poster ? undefined : posterTime),
   );
 
   // Only a new source resets: a parent that passes the same source again keeps the loaded length,

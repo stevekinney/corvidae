@@ -1971,8 +1971,9 @@
   /** What the page knows of an approval that its action does not carry: whether it can be undone, and why the agent asks. */
   function describeAsked(callId: string): ChatApprovalDetails | undefined {
     const disclosure = approvalsByCall.get(callId)?.action as ApprovalDisclosure | undefined;
-    // An action the Bureau marks irreversible and whose arguments name its amount is named on the
-    // primary and its facts listed; any other keeps plain Approve and the input rows.
+    // An action whose arguments name its amount has its facts listed and, where the page can name
+    // it (a refund), its primary named, whether or not it can be undone; any other keeps plain
+    // Approve and the input rows.
     const entry = entriesByCall.get(callId);
     const irreversible = approvalIrreversible(disclosure?.irreversible, entry);
     const named = approvalNaming(entry);
@@ -1981,11 +1982,9 @@
     return {
       ...(irreversible === undefined ? {} : { irreversible }),
       ...(why === undefined ? {} : { why }),
-      // The facts a person weighs the action by (Tool, Target, Amount), and, for one that cannot be
-      // undone, its own name on the primary.
-      ...(named.approveLabel === undefined || irreversible !== true
-        ? {}
-        : { approveLabel: named.approveLabel }),
+      // The action's own name on the primary, and the facts a person weighs it by (Tool, Target,
+      // Amount).
+      ...(named.approveLabel === undefined ? {} : { approveLabel: named.approveLabel }),
       ...(named.facts.length === 0 ? {} : { facts: named.facts }),
     };
   }

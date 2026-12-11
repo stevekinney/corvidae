@@ -22,7 +22,7 @@ import { join } from 'node:path';
 import { ignoreStepEnvironment } from './environment-configuration.ts';
 
 export const PREVIEW_OPT_IN = '[playground preview]';
-export const PLAYGROUND_PACKAGE = '@lostgradient/playground';
+const PLAYGROUND_PACKAGE = '@lostgradient/playground';
 
 /** Root files that change what `bun install` resolves or how TypeScript reads the sources. */
 const ROOT_INPUT = /^(package\.json|bun\.lock|bunfig\.toml|tsconfig[^/]*\.json)$/;
@@ -170,7 +170,7 @@ function commitExists(repositoryRoot: string, sha: string): boolean {
 }
 
 /** The change-based decision, computed for every deployment so its log shows the reasoning. */
-export function decideFromRepository(
+function decideFromRepository(
   repositoryRoot: string,
   previousSha: string | undefined,
   currentSha: string | undefined,

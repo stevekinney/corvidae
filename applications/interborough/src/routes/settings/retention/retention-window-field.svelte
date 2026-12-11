@@ -22,7 +22,7 @@
   } from './retention-window.ts';
 
   interface Props {
-    /** The row's element id, which its label points at: the days field takes it, and the choice's is derived from it. */
+    /** The row's element id, used by the days field and as the base of the choice's id. */
     id: string;
     /** The row's name, which the choice and the field are named for. */
     name: string;

@@ -1,3 +1,4 @@
+import type { AgentExecutionDriver } from '../weft-execution-driver';
 import type { WorkspaceMembershipOptions } from '../http/workspace-principal.ts';
 import type { AgentContributions } from '../agent-contributions';
 import type { AgentWithBureauTools } from '../agents-with-bureau-tools';
@@ -15,6 +16,7 @@ import type {
   HumanInputSchema,
   PeerCallJournal,
   ProviderConfigurationBase,
+  SemanticEventExporter,
   Store,
   Validator,
 } from '@lostgradient/operative';
@@ -465,6 +467,8 @@ export interface BureauReceiptRetentionOption {
   readonly olderThan: number;
 }
 export interface BureauOptions<D extends AgentDefinitions = AgentDefinitions> {
+  /** Optional metadata-only observations for new Chat runs. The caller owns exporter shutdown. */
+  chatSemanticEventExporter?: SemanticEventExporter | undefined;
   /** Trusted policy for domain-specific review authorization and public effects. */
   reviewPolicy?: ReviewPolicy;
   /** Supplies the peer-call journal before durable boot recovery begins. */
@@ -739,6 +743,8 @@ export interface BureauOptions<D extends AgentDefinitions = AgentDefinitions> {
    * user code advances.
    */
   durable?: boolean;
+  /** Select the execution driver for the authenticated execution facade in this Bureau scope. */
+  execution?: (scope: string) => AgentExecutionDriver;
   /**
    * Select how the durable engine's periodic maintenance is driven. The
    * default `'automatic'` profile uses in-process intervals. Cloudflare

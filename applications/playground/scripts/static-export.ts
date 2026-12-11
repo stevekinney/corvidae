@@ -1,36 +1,10 @@
 /**
- * Static pre-render of the cinder playground.
- *
- * The playground is a `Bun.serve` dev server that compiles Svelte/TS on the fly
- * with `Bun.build` + `svelte/compiler` + `ts-morph`. That toolchain works at
- * BUILD time (full workspace source + dev deps present) but cannot run inside a
- * deployed serverless function (the module graph doesn't resolve in the bundled
- * Lambda). So instead of shipping the dev server, we drive its `handleRequest`
- * here, at build time, and write every route's response to `build/` as a plain
- * static file. The host then serves those static assets — zero cold-start, no dev
- * toolchain in production.
- *
- * What gets rendered (every route `handleRequest` answers, except the live SSE
- * `/events` stream, which has no static form):
- *   - `/` README-backed landing shell HTML
- *   - `/page/<name>` documentation HTML, for every component (the ONE
- *     documentation surface; `/c/<name>` is a legacy alias redirected by
- *     the hosting configuration and deliberately not written here)
- *   - `/shell-bundle/shell.js` + every hashed chunk it imports
- *   - `/theme-builder` (canonical, in the sitemap) and `/theme-builder/preview` (noindex,
- *     never in the sitemap), with the `/theme-builder-bundle/` graphs they load
- *   - `/page-bundle/<name>.js` + every hashed chunk each imports
- *   - `/styles/all.css` and every core or extracted-package CSS asset the
- *     rendered HTML references (`/styles.css` is a dev-server redirect to
- *     `/styles/index.css`, which no exported page links)
- *   - `/api/manifest/<name>` and `/api/documentation/<name>`
- *   - `/example-src/<name>/<scenario>` for every example
- *   - `/ping` (so the deploy smoke-test has a static `pong`)
- *
- * Run by the `build` script. The output directory is `build/`, which the hosting
- * configuration publishes as the deployment's static root.
+ * Publish Velveteen documents, their navigation data, and the Playground's
+ * browser assets for the static Vercel host. Fixture documents and live reload
+ * belong to the development server. Vercel owns the legacy /c/:name redirects.
  */
 
+import { dataMediaType, staticPageDataPath } from '@lostgradient/velveteen/server';
 import { existsSync, lstatSync, realpathSync } from 'node:fs';
 import { mkdir, rm } from 'node:fs/promises';
 import {
@@ -50,9 +24,8 @@ import {
   discoverSidebarComponents,
 } from '../src/discover.ts';
 import { readEnvironmentConfiguration } from '../src/environment-configuration.ts';
-import { prebuildPageBundlesInBatches } from '../src/page-bundle.ts';
 import { REPOSITORY_ROOT } from '../src/playground-paths.ts';
-import { handleRequest } from '../src/playground-server.ts';
+import { getStaticDocuments } from '../src/playground-server.ts';
 import { COMPOUND_COMPONENT_FAMILIES } from '../src/shell-app/compound-families.generated.ts';
 import { THEME_BUILDER_PATH, THEME_PREVIEW_PATH } from '../src/theme-builder-page.ts';
 import { createExportReport, EXPORT_REPORT_PATH, writeExportReport } from './export-report.ts';
@@ -66,6 +39,7 @@ type StaticExportContext = {
   outputDirectory: string;
   rendered: Set<string>;
   origin: string;
+  fetch: (request: Request) => Promise<Response>;
 };
 
 export type StaticExportOptions = {
@@ -227,7 +201,7 @@ export function assertSitemapMatchesRoutes(
  * extensionless HTML route (e.g. `/c/button`) becomes a directory `index.html`
  * so the static host (with `cleanUrls`) serves it at the clean URL. Every other
  * route is written as a literal file at its path: already-named files
- * (`/page-bundle/button.js`, `/styles/all.css`) verbatim, and extensionless
+ * (`/_assets/entries/browser-registry.js`, `/styles/all.css`) verbatim, and extensionless
  * data routes (`/ping`, `/api/manifest/button`, `/example-src/x/y`) as a bare
  * file — NOT an `index.html` dir, which would mislabel JSON/text as HTML.
  */
@@ -242,7 +216,7 @@ function outputPathFor(pathname: string, isHtml: boolean, outputDirectory: strin
 }
 
 /**
- * Render one route through `handleRequest` and write the body to `build/`.
+ * Render one route through Velveteen and write the body to `build/`.
  * Returns textual response bodies so callers can scrape HTML references and
  * JS/CSS imports. Binary assets are copied byte-for-byte and return null.
  * Non-2xx/3xx responses throw — a broken route must fail the build, not ship a
@@ -253,7 +227,7 @@ async function render(pathname: string, context: StaticExportContext): Promise<s
   if (rendered.has(pathname)) return null;
   rendered.add(pathname);
 
-  const response = await handleRequest(new Request(`${context.origin}${pathname}`));
+  const response = await context.fetch(new Request(`${context.origin}${pathname}`));
   // Redirects are materialized as a meta-refresh index.html so the static host
   // has something to serve at that path.
   if (response.status >= 300 && response.status < 400) {
@@ -289,15 +263,10 @@ async function writeFile(path: string, contents: string): Promise<void> {
   await Bun.write(path, contents);
 }
 
-/**
- * Pull the hashed-chunk URLs a built JS bundle imports. Bun emits chunks as
- * `<name>-<hash>.js` siblings under the same `/page-bundle/`, `/shell-bundle/`, or
- * `/theme-builder-bundle/`
- * prefix, referenced by `import`/`from` specifiers in the entry body.
- */
+/** Find the chunks imported by the dedicated theme worker. */
 function chunkUrlsFromJs(js: string): string[] {
   const urls = new Set<string>();
-  const specifier = /(\/(?:page-bundle|shell-bundle|theme-builder-bundle)\/[A-Za-z0-9_-]+\.js)/g;
+  const specifier = /(\/theme-builder-bundle\/[A-Za-z0-9_-]+\.js)/g;
   let match: RegExpExecArray | null;
   while ((match = specifier.exec(js)) !== null) urls.add(match[1]!);
   return [...urls];
@@ -394,10 +363,12 @@ export async function runStaticExport(
     options.baseUrl ??
     readEnvironmentConfiguration().playgroundBaseUrl ??
     'https://playground.local';
+  const documents = await getStaticDocuments();
   const context: StaticExportContext = {
     outputDirectory,
     rendered: new Set<string>(),
     origin: baseUrl,
+    fetch: documents.fetch,
   };
 
   // `build/` is generated deployment output. Start clean so an earlier export
@@ -423,14 +394,13 @@ export async function runStaticExport(
     for (const url of assetUrlsFromHtml(html)) assetUrls.add(url);
   };
 
-  // Root landing page + the shell bundle graph (shared by every shell page).
+  // Landing documentation and its assets.
   const rootHtml = await render('/', context);
   if (rootHtml !== null) {
     assertExactlyOneH1('landing page', rootHtml);
     assertDocumentationMetadata('landing page', rootHtml, baseUrl, '/');
     collect(rootHtml);
   }
-  await renderJsBundleGraph('/shell-bundle/shell.js', context);
 
   // The theme builder: its workbench page is indexable, its preview frame is not. Both load
   // bundles no documentation route imports.
@@ -442,8 +412,7 @@ export async function runStaticExport(
   assertThemeBuilderPages(themeBuilderHtml, themePreviewHtml, baseUrl);
   collect(themeBuilderHtml);
   collect(themePreviewHtml);
-  await renderJsBundleGraph('/theme-builder-bundle/theme-builder.js', context);
-  await renderJsBundleGraph('/theme-builder-bundle/theme-preview.js', context);
+  for (const asset of documents.assets) await render(asset, context);
   // The evaluation worker is created by URL, so no import in the entry names it.
   await renderJsBundleGraph('/theme-builder-bundle/theme-runtime-worker.js', context);
   await render('/ping', context);
@@ -466,11 +435,25 @@ export async function runStaticExport(
     ...documentationRoutes.map((name) => `/page/${name}`),
   ];
 
-  // Per-component: documentation page, page-bundle graph, manifest, sources.
+  for (const path of [...canonicalRoutes, THEME_PREVIEW_PATH]) {
+    const response = await context.fetch(
+      new Request(`${context.origin}${path}`, {
+        headers: { accept: dataMediaType },
+      }),
+    );
+    if (!response.ok) {
+      throw new Error(`[static-export] ${path} page data → HTTP ${response.status} (expected 2xx)`);
+    }
+    if (!response.headers.get('content-type')?.startsWith(dataMediaType)) {
+      throw new Error(`[static-export] invalid page data for ${path}`);
+    }
+    const dataPath = await staticPageDataPath(path);
+    await writeFile(join(outputDirectory, dataPath.slice(1)), await response.text());
+    context.rendered.add(dataPath);
+  }
+
+  // Per-component documentation, manifest, and example source.
   const documentationPages: { name: string; html: string }[] = [];
-  // Build every page bundle as shared graphs before the crawl, so each page's
-  // `/page-bundle/<name>.js` request is served from the cache (CIN-588).
-  await prebuildPageBundlesInBatches(documentationRoutes);
   for (const name of documentationRoutes) {
     const pageHtml = await render(`/page/${name}`, context);
     if (pageHtml !== null) {
@@ -478,7 +461,6 @@ export async function runStaticExport(
       documentationPages.push({ name, html: pageHtml });
       assertDocumentationMetadata(name, pageHtml, baseUrl, `/page/${name}`);
     }
-    await renderJsBundleGraph(`/page-bundle/${name}.js`, context);
     await render(`/api/manifest/${name}`, context);
     await render(`/api/documentation/${name}`, context);
     for (const scenario of await discoverExamples(name)) {
@@ -507,6 +489,10 @@ export async function runStaticExport(
   // asset crawler cannot discover it. Materialize it explicitly and fail the
   // build if a shared social card ever disappears.
   await render('/social.png', context);
+  // The media players' examples name these from script, which the crawler cannot see either.
+  for (const mediaPath of ['/media/briefing.mp3', '/media/intro.mp4', '/media/intro.jpg']) {
+    await render(mediaPath, context);
+  }
 
   const sitemap = sitemapXml(baseUrl, canonicalRoutes);
   assertSitemapMatchesRoutes(sitemap, baseUrl, canonicalRoutes);

@@ -105,9 +105,11 @@ describe('an approval in the chat', () => {
     expect(container.querySelector('[data-chat-approval-open]')?.textContent).not.toContain(
       'Cents',
     );
-    for (const name of ['Add note', 'Deny', 'Approve']) {
+    for (const name of ['Add note', 'Deny']) {
       expect(await findByRole('button', { name: new RegExp(`^${name}`) })).not.toBeNull();
     }
+    // The page can name this refund, so its primary says what it does (COR-2978).
+    expect(await findByRole('button', { name: 'Refund $42.00' })).not.toBeNull();
     expect(
       await findByRole('checkbox', { name: /^Allow .* for the rest of this chat$/ }),
     ).not.toBeNull();
@@ -142,7 +144,7 @@ describe('an approval in the chat', () => {
       'requires approval',
     );
     expect(queryByRole('checkbox', { name: /for the rest of this chat$/ })).toBeNull();
-    expect(await findByRole('button', { name: 'Approve' })).not.toBeNull();
+    expect(await findByRole('button', { name: 'Refund $42.00' })).not.toBeNull();
   });
 
   describe('when allowed for the rest of the chat (COR-1990)', () => {
@@ -194,7 +196,7 @@ describe('an approval in the chat', () => {
       await fireEvent.click(
         await view.findByRole('checkbox', { name: /^Allow .* for the rest of this chat$/ }),
       );
-      await fireEvent.click(await view.findByRole('button', { name: 'Approve' }));
+      await fireEvent.click(await view.findByRole('button', { name: 'Refund $42.00' }));
       return { ...view, served, resumes };
     }
 
@@ -379,8 +381,8 @@ describe('an approval raised after the person answered a question', () => {
 
     const approve = [
       ...(container.querySelector('[data-chat-approval-open]')?.querySelectorAll('button') ?? []),
-    ].find((button) => button.textContent?.trim() === 'Approve');
-    if (approve === undefined) throw new Error('The approval has no Approve.');
+    ].find((button) => button.textContent?.trim() === 'Refund $42.00');
+    if (approve === undefined) throw new Error('The approval has no primary.');
     await fireEvent.click(approve);
 
     await waitFor(() => expect(bodies).toHaveLength(3));
@@ -416,7 +418,7 @@ describe('an approval while Interborough cannot be reached (design rows 16y, 16z
       await askForApproval(container);
       monitor.reportUnreachable();
 
-      const approve = await findByRole('button', { name: 'Approve' });
+      const approve = await findByRole('button', { name: 'Refund $42.00' });
       const deny = await findByRole('button', { name: 'Deny' });
       await waitFor(() => expect(approve.getAttribute('aria-disabled')).toBe('true'));
       for (const button of [approve, deny]) {

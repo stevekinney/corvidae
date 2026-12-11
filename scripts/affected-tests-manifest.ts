@@ -185,6 +185,10 @@ function normalizeRoot(root: string): string {
 export function rootAdmits(root: string, file: string): boolean {
   const path = normalizeRoot(root);
   if (path === '' || path === '.') return true;
+  // Package scripts are executed by a shell, so an owning slow-test invocation such as
+  // `./scripts/*.integration.test.ts` expands before Bun sees it. Model that expansion when
+  // deciding whether its narrowed manifest can admit an exact selected file.
+  if (path.includes('*')) return new Bun.Glob(path).match(file);
   if (root.startsWith('./') || root.startsWith('/')) {
     return file === path || file.startsWith(`${path}/`);
   }

@@ -312,7 +312,7 @@ describe('Select appearance', () => {
     expect(fill).toContain('border-radius: var(--cinder-radius-lg);');
     expect(selectCss).toContain(".cinder-select[data-cinder-appearance='filled'],");
     const height = ruleBody(selectCss, `${densityDefault('cinder-select')}.select-size-medium`);
-    expect(height).toContain('min-height: var(--cinder-control-height-lg);');
+    expect(height).toContain('min-height: var(--_cinder-painted-height-lg);');
     expect(ruleBody(selectCss, '.cinder-select')).toContain(
       'border: 1px solid var(--cinder-control-border);',
     );
@@ -351,8 +351,9 @@ describe('Select chevron and inline variant', () => {
     expect(ruleBody(inputCss, '.cinder-input')).toContain(
       '--_cinder-input-height: var(--cinder-control-height-md);',
     );
+    // Select draws the painted height of the step Input takes; they differ on a coarse pointer only.
     expect(ruleBody(selectCss, '.cinder-select')).toContain(
-      'min-height: var(--cinder-control-height-md);',
+      'min-height: var(--_cinder-painted-height-md);',
     );
     const { container } = render(Select, {
       props: { id: 'sized', label: 'Agent', options },
@@ -375,7 +376,7 @@ describe('Select chevron and inline variant', () => {
     expect(body).toContain('font-size: inherit;');
     expect(body).toContain('font-weight: inherit;');
     expect(body).toContain('font-family: inherit;');
-    expect(body).toContain('min-height: var(--cinder-control-height-sm);');
+    expect(body).toContain('min-height: var(--_cinder-painted-height-sm);');
     expect(body).toContain('inline-size: auto;');
     expect(ruleBody(selectCss, '.cinder-select-field.select-variant-inline')).toContain(
       'display: inline-flex;',

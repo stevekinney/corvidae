@@ -25,6 +25,110 @@ There are eight archetypes. Each names its components and its focal element; the
 
 Two choices recur across them. History and audit lists are a `Timeline`, not a hand-drawn list; a recent-activity summary on an overview page is a `GroupedList` of `GroupedListItem` rows with `StatusDot` words, and its full history stays a `Timeline`. Prototype text entry is a `MarkdownEditor`, not a textarea.
 
+## Installed shell example
+
+This example uses the public Cinder package from a Vite and Svelte application. It was tested with Cinder 0.33.0, Svelte 5.58.0, Vite 8.3.8, and `@sveltejs/vite-plugin-svelte` 7.3.1. To reproduce those versions in a Vite project configured with the Svelte plugin, run
+
+```bash
+bun add --exact @lostgradient/cinder@0.33.0 svelte@5.58.0
+bun add --dev --exact vite@8.3.8 @sveltejs/vite-plugin-svelte@7.3.1
+```
+
+Use this as `App.svelte`. `SideNavigation.Item` renders a link and reflects the application's current page through `active`. The example keeps the page in local state. In a routed app, derive `active` from the router and call the router from the navigation handler. The application also owns the selected connection, so the menu and the reset button update the same state.
+
+```svelte
+<script lang="ts">
+  import { Button, Dropdown, SideNavigation } from '@lostgradient/cinder';
+
+  type Page = 'Home' | 'Connections';
+  let page = $state<Page>('Home');
+  let connection = $state<'production' | 'staging'>('production');
+
+  function navigate(event: MouseEvent, destination: Page) {
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    event.preventDefault();
+    page = destination;
+  }
+</script>
+
+<div class="shell">
+  <SideNavigation ariaLabel="Workspace">
+    <SideNavigation.Item
+      href="/"
+      active={page === 'Home'}
+      onclick={(event) => navigate(event, 'Home')}
+    >
+      Home
+    </SideNavigation.Item>
+    <SideNavigation.Item
+      href="/connections"
+      active={page === 'Connections'}
+      onclick={(event) => navigate(event, 'Connections')}
+    >
+      Connections
+    </SideNavigation.Item>
+  </SideNavigation>
+
+  <main>
+    <h1>{page}</h1>
+    <div class="connection-actions">
+      <Dropdown id="connection">
+        <Dropdown.Trigger>Connection: {connection}</Dropdown.Trigger>
+        <Dropdown.Menu>
+          <Dropdown.Item
+            itemRole="menuitemradio"
+            checked={connection === 'production'}
+            onclick={() => (connection = 'production')}
+          >
+            Production
+          </Dropdown.Item>
+          <Dropdown.Item
+            itemRole="menuitemradio"
+            checked={connection === 'staging'}
+            onclick={() => (connection = 'staging')}
+          >
+            Staging
+          </Dropdown.Item>
+        </Dropdown.Menu>
+      </Dropdown>
+      <Button onclick={() => (connection = 'production')}>Reset to production</Button>
+    </div>
+  </main>
+</div>
+
+<style>
+  .shell {
+    display: grid;
+    align-items: start;
+    gap: var(--cinder-space-4);
+    padding: var(--cinder-space-4);
+  }
+
+  h1 {
+    margin-block-end: var(--cinder-space-3);
+  }
+
+  .connection-actions {
+    display: flex;
+    flex-flow: column;
+    align-items: flex-start;
+    gap: var(--cinder-space-2);
+  }
+
+  @media (width >= 48rem) {
+    .shell {
+      grid-template-columns: 14rem minmax(0, 1fr);
+    }
+
+    .connection-actions {
+      flex-flow: row wrap;
+    }
+  }
+</style>
+```
+
+The server render exposes the navigation landmark and the current link. In the browser, Tab to **Connections** and press Enter to move the current link to **Connections**. Open **Connection: production** from the keyboard, choose **Staging**, and check that the menu closes and the trigger reads **Connection: staging**. Activate **Reset to production** to restore production.
+
 ## Group labels
 
 Use `cinder-group-label` on the element that names a group of rows. It gives the label extra-small semibold text in the muted text color and lets the surface show through. Add `cinder-group-label--ruled` for one hairline below the label when the rows sit directly on that surface. A bordered group already provides its own edge.

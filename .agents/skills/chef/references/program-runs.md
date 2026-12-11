@@ -6,7 +6,7 @@ Read this when the scope is a whole Linear project, or any work that spans more 
 
 - Pull every open child issue with the native relations that block it, including blockers outside the project, following pagination. Linear rejects a query that nests issues, labels, and relations past its complexity limit, so page issues in groups of 25 or fewer when you nest relations.
 - Give each issue a wave: 0 with no open blocker, otherwise one more than its deepest open blocker. Group issues into batches by [the batching rule](planning-and-routing.md#batching) and record the batch table in the note.
-- Leave out and report `type:decision` and `type:release` issues, tracking-only issues, and issues another session has claimed; a `type:decision` issue gets a question for the owner. A program built from a design canvas follows [design programmes](planning-and-routing.md#design-programmes).
+- Leave out and report `Type: Decision` and `Type: Release` issues, tracking-only issues, and issues another session has claimed; a `Type: Decision` issue gets a question for the owner. A program built from a design canvas follows [design programmes](planning-and-routing.md#design-programmes).
 
 ## Dispatch on a rolling basis
 

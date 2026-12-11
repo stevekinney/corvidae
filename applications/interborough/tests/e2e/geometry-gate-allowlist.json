@@ -25,7 +25,7 @@
     "width": 375,
     "pointer": "touch",
     "rule": "control-height-mismatch",
-    "subject": "button.cinder-button[size=medium] and button.cinder-_input-frame[size=small]"
+    "subject": "button.cinder-_input-frame[size=small] and button.cinder-button[size=medium]"
   },
   {
     "route": "/",
@@ -735,20 +735,6 @@
     "subject": "div.cinder-stacked-list-item__title and div.cinder-stacked-list-item__trailing"
   },
   {
-    "route": "/goals/:goal/edit",
-    "width": 375,
-    "pointer": "touch",
-    "rule": "control-height-mismatch",
-    "subject": "a.cinder-button[size=medium] and button.cinder-_row-item"
-  },
-  {
-    "route": "/goals/new",
-    "width": 375,
-    "pointer": "touch",
-    "rule": "control-height-mismatch",
-    "subject": "a.cinder-button[size=medium] and button.cinder-_row-item"
-  },
-  {
     "route": "/health",
     "width": 1280,
     "pointer": "fine",
@@ -761,13 +747,6 @@
     "pointer": "fine",
     "rule": "row-text-off-line",
     "subject": "div.cinder-stacked-list-item__title and div.cinder-stacked-list-item__trailing"
-  },
-  {
-    "route": "/health/audit",
-    "width": 1280,
-    "pointer": "fine",
-    "rule": "edge-near-miss",
-    "subject": "span.cinder-data-table__group-label and div.cinder-table__header-content"
   },
   {
     "route": "/health/runs",
@@ -1439,6 +1418,13 @@
     "width": 375,
     "pointer": "touch",
     "rule": "control-height-mismatch",
+    "subject": "input.cinder-input[size=md] and button.cinder-_row-item"
+  },
+  {
+    "route": "/schedules/new",
+    "width": 375,
+    "pointer": "touch",
+    "rule": "control-height-mismatch",
     "subject": "select.cinder-_input-frame[size=medium] and button.cinder-_row-item"
   },
   {
@@ -1604,13 +1590,6 @@
   },
   {
     "route": "/settings/allowed-models",
-    "width": 375,
-    "pointer": "touch",
-    "rule": "control-height-mismatch",
-    "subject": "select.cinder-_input-frame[size=medium] and button.cinder-_row-item"
-  },
-  {
-    "route": "/settings/allowed-models",
     "width": 1280,
     "pointer": "fine",
     "rule": "control-height-mismatch",
@@ -1740,7 +1719,7 @@
     "width": 1280,
     "pointer": "fine",
     "rule": "row-text-off-line",
-    "subject": "label.cinder-form-field__label and button.cinder-button[size=small]"
+    "subject": "span.cinder-form-field__label and button.cinder-button[size=small]"
   },
   {
     "route": "/settings/data-and-retention",

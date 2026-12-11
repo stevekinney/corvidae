@@ -17,6 +17,9 @@
 
   const showCurrent = new URLSearchParams(globalThis.location.search).has('current');
   const stackedCard = new URLSearchParams(globalThis.location.search).get('stackedCard') === '1';
+  const enlargedCard = new URLSearchParams(globalThis.location.search).get('enlargedCard') === '1';
+  const plainField = new URLSearchParams(globalThis.location.search).get('plainField') === '1';
+  const longNamespace = 'longunbrokenidentifierforanamespacewithaparticularlylongname';
   const stackedSelection = new URLSearchParams(globalThis.location.search).has('stackedSelection');
   let openContributor = $state('ada');
   const headerTokens = new URLSearchParams(globalThis.location.search).get('header-tokens') === '1';
@@ -414,7 +417,7 @@
 {/if}
 
 {#if stackedCard}
-  <section data-testid="stacked-card">
+  <section data-testid="stacked-card" class={{ 'enlarged-card': enlargedCard }}>
     <h2 class="stacked-card-heading">Workflow executions</h2>
     <div class="stacked-card-table">
       <Table fit labelStackedTitle selectable={stackedSelection}>
@@ -427,6 +430,9 @@
             <TableHeaderCell label="Workflow ID">Workflow ID</TableHeaderCell>
             <TableHeaderCell label="Status">Status</TableHeaderCell>
             <TableHeaderCell label="Namespace">Namespace</TableHeaderCell>
+            {#if plainField}
+              <TableHeaderCell label="Worker">Worker</TableHeaderCell>
+            {/if}
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -441,7 +447,14 @@
             >
               <TableCell as="th"><Link href="#workflow">{name}</Link></TableCell>
               <TableCell stack="status">Running</TableCell>
-              <TableCell><Link href="#namespace">default</Link></TableCell>
+              <TableCell>
+                <Link href="#namespace" touchTarget={enlargedCard}
+                  >{enlargedCard && name === workflowNames.at(-1) ? longNamespace : 'default'}</Link
+                >
+              </TableCell>
+              {#if plainField}
+                <TableCell>Batch</TableCell>
+              {/if}
             </TableRow>
           {/each}
         </TableBody>
@@ -451,6 +464,10 @@
 {/if}
 
 <style>
+  .enlarged-card {
+    padding-inline: var(--cinder-space-3);
+  }
+
   .stacked-card-heading {
     margin: 0;
   }

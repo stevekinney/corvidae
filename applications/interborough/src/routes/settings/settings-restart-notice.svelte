@@ -185,8 +185,6 @@
     inset-block-start: 0;
     z-index: 1;
     min-inline-size: 0;
-    /* A page that gives the notice a column of its own sets the frame's cap here; the others leave it open. */
-    max-inline-size: var(--ib-settings-banner-measure, none);
     margin-block-end: var(--cinder-space-4);
   }
 

@@ -80,8 +80,10 @@
     return trimmed ? trimmed : undefined;
   }
 
-  function handlePointerEnter() {
-    if (!disabled && itemId !== null) {
+  function handlePointerMove(event: PointerEvent) {
+    // A palette can open under a stationary pointer. Wait for an intentional move
+    // so a row entering under it cannot replace the first result. Touch moves scroll.
+    if (event.pointerType !== 'touch' && !disabled && !isActive && itemId !== null) {
       commandList.setActiveById(itemId);
     }
   }
@@ -111,7 +113,7 @@
   aria-keyshortcuts={normalizedKeyboardShortcut}
   data-cinder-active={isActive ? '' : undefined}
   data-cinder-disabled={disabled || undefined}
-  onpointerenter={handlePointerEnter}
+  onpointermove={handlePointerMove}
   onpointerdown={handlePointerDown}
   onclick={handleClick}
 >

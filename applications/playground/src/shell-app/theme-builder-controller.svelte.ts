@@ -51,7 +51,7 @@ const MESSAGES: Record<LibraryProblem, string> = {
   'in-trash': 'That theme is in Trash. Restore it first.',
 };
 
-export const DEFAULT_THEME_NAME = 'Cinder default';
+const DEFAULT_THEME_NAME = 'Cinder default';
 
 export class ThemeBuilderController extends ThemeBuilderCore {
   /** Unreadable stored records this tab has downloaded, which unlocks their permanent delete. */
@@ -78,6 +78,7 @@ export class ThemeBuilderController extends ThemeBuilderCore {
   /** Load the library, restore the active theme, and start listening to other tabs. */
   async start(): Promise<void> {
     const loaded = await this.persistence?.open();
+    if (this.stopped) return;
     if (loaded !== null && loaded !== undefined) {
       const first = activeThemes(loaded.library)[0]?.draft.envelope.id ?? null;
       this.library = {
@@ -94,10 +95,12 @@ export class ThemeBuilderController extends ThemeBuilderCore {
     this.syncStatus();
     this.ready = true;
     await this.render();
-    this.announcement = 'Theme builder';
+    if (!this.stopped) this.announcement = 'Theme builder';
   }
 
   stop(): void {
+    this.stopped = true;
+    this.gate.invalidate();
     this.#stopListening?.();
     this.#stopListening = null;
     this.workbench.contextChangeHandler = null;
@@ -249,6 +252,7 @@ export class ThemeBuilderController extends ThemeBuilderCore {
 
   async #onRemote(message: RevisionAnnouncement): Promise<void> {
     const stored = await this.persistence?.read(message.themeId);
+    if (this.stopped) return;
     const entry = this.library.entries[message.themeId];
     if (stored === undefined) return;
     if (!stored.ok) {

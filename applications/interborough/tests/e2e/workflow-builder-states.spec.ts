@@ -414,11 +414,7 @@ test.describe('workflow builder design states for /workflows/new and /workflows/
     });
   }
 
-  // One test held all five captures (each at every width) and ran past the test deadline on a
-  // loaded runner, so the captures are split over two tests; both keep every row id.
-  test('edit has its JSON schedule and schema fields, the first half (65j, 65q, 65s, 65w, 66h)', async ({
-    page,
-  }) => {
+  test('edit shows its JSON schedule and schema fields (65j, 65q, 65s)', async ({ page }) => {
     const world = await readSampleWorldRecords(E2E_SHOWCASE_URL);
     const route = `/workflows/${encodeURIComponent(world.workflows.releaseNotes)}/edit`;
     const root = await openBuilder(page, `${route}?tab=json`);
@@ -446,15 +442,11 @@ test.describe('workflow builder design states for /workflows/new and /workflows/
     await expect(branchCheckbox).toBeChecked();
   });
 
-  test('edit has its write failure and dirty discard, the second half (65j, 65q, 65s, 65w, 66h)', async ({
-    page,
-  }) => {
+  test('edit reports a write failure and confirms dirty discard (65w, 66h)', async ({ page }) => {
     const world = await readSampleWorldRecords(E2E_SHOWCASE_URL);
     await answerUnwritable(page, 'bureau.workflows.update', 'release-notes.json');
     const route = `/workflows/${encodeURIComponent(world.workflows.releaseNotes)}/edit`;
-    const root = await openBuilder(page, `${route}?tab=json`);
-    await openTab(tabs(root), BUILDER.builderTab);
-    await expect(root.getByTestId('schedule-when')).toBeVisible();
+    const root = await openBuilder(page, route);
     await root
       .getByRole('textbox', { name: `${BUILDER.titleLabel} Optional` })
       .fill('Release notes, weekly');

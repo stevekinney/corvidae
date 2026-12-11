@@ -256,6 +256,13 @@ export interface RunState {
    * `StepResult.effectiveContext`, for the durable writer to put on the step's record.
    */
   storedEffectiveContext?: StoredEffectiveContext | undefined;
+  /**
+   * The id of the row a streaming wrapper wrote for the step in flight, until the step commits it.
+   * A step that ends without committing (a guardrail tripwire, a hook that threw, an abort) leaves
+   * a finalized row holding a response the loop discarded, so `runStep` removes it. Always
+   * `undefined` between steps.
+   */
+  uncommittedStreamedRowId?: string | undefined;
 }
 
 /**
@@ -328,6 +335,7 @@ export async function runStep(
   }
   const costWindow = openStepCostWindow(runState);
   const outcome = await runStepBody(deps, runState, conversation, step, emitter, costWindow);
+  discardUncommittedStreamedRow(runState, conversation);
   if (costWindow.checked || (outcome.kind !== 'continue' && outcome.kind !== 'next')) {
     return outcome;
   }
@@ -338,6 +346,18 @@ export async function runStep(
     return { kind: 'error', error, errorKind: 'policy' };
   }
   return outcome;
+}
+
+/**
+ * Removes the row a streaming wrapper finalized for a response the step then discarded. Only the
+ * conversation's tail row can be this step's own, so a row that is not the tail is left alone.
+ */
+function discardUncommittedStreamedRow(runState: RunState, conversation: Conversation): void {
+  const rowId = runState.uncommittedStreamedRowId;
+  runState.uncommittedStreamedRowId = undefined;
+  if (rowId !== undefined && conversation.current.ids.at(-1) === rowId) {
+    conversation.rewindBeforeMessage(rowId);
+  }
 }
 
 async function runStepBody(
@@ -555,11 +575,28 @@ async function runStepBody(
     emitter?.dispatch(new GenerateCompletedEvent(step, response, generateDurationMilliseconds));
   }
 
+  // LOOP-1: a response discarded for an abort was billed all the same.
   if (signal?.aborted) {
+    accumulateUsage(
+      runState,
+      emitter,
+      step,
+      response.usage,
+      deps.costEstimation,
+      steeringDesiredState,
+    );
     return { kind: 'abort', reason: explicitAbortReason(signal) };
   }
 
   if (stepSignal.aborted && !signal?.aborted) {
+    accumulateUsage(
+      runState,
+      emitter,
+      step,
+      response.usage,
+      deps.costEstimation,
+      steeringDesiredState,
+    );
     emitter?.dispatch(new StepAbortedEvent(step, explicitAbortReason(stepAbortController.signal)));
     return { kind: 'continue' };
   }
@@ -581,6 +618,8 @@ async function runStepBody(
     streamedRowId,
     rowId: assistantMessageIdentifier(deps.runId, step),
   });
+  // Committed: the row is the step's, whatever happens to the step after this.
+  runState.uncommittedStreamedRowId = undefined;
 
   // The row now points at the assets it carries. A port that retains generated assets claims them
   // here, so none can expire while the row exists; the claim is released with the row's lifecycle.

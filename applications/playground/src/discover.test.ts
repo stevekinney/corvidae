@@ -7,7 +7,7 @@
  */
 
 import { describe, expect, it } from 'bun:test';
-import { basename, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 
 import { analyzeComponent } from './analyze.ts';
 import { CHAT_COMPONENT_SOURCE, CINDER_COMPONENT_SOURCE } from './component-sources.ts';
@@ -175,246 +175,20 @@ describe('discoverAll', () => {
   });
 });
 
-// Snapshot of every family discoverSidebarComponents() currently returns, sorted for a stable
-// diff. When this test fails because you intentionally added or removed a sidebar family,
-// regenerate this array — do not delete entries to make the test pass without confirming the
-// removal (or addition) was intentional.
-const SIDEBAR_BASELINE = [
-  'access-gate',
-  'accordion',
-  'action-row',
-  'alert',
-  'alert-dialog',
-  'app-bar',
-  'approval-card',
-  'area-chart',
-  'aspect-ratio',
-  'attempts-indicator',
-  'audio-player',
-  'autocomplete',
-  'avatar',
-  'avatar-group',
-  'backdrop',
-  'badge',
-  'banner',
-  'bar-chart',
-  'breadcrumbs',
-  'button',
-  'button-group',
-  'calendar',
-  'callout',
-  'capability-gate',
-  'card',
-  'carousel',
-  'chat',
-  'chat-composer-popover',
-  'chat-conversation-header',
-  'chat-conversation-list',
-  'chat-navigation-rail',
-  'chat-sub-session',
-  'checkbox',
-  'checkbox-group',
-  'chip',
-  'choice-grid',
-  'citation',
-  'click-away-listener',
-  'code-block',
-  'code-location',
-  'collapsible',
-  'color-field',
-  'color-picker',
-  'color-swatch-picker',
-  'combobox',
-  'command-menu',
-  'command-palette',
-  'confirm-dialog',
-  'connection-indicator',
-  'container',
-  'context-menu',
-  'copy-button',
-  'data-grid',
-  'data-list',
-  'data-table',
-  'date-picker',
-  'date-range-field',
-  'decision-deck',
-  'description-list',
-  'diff-review',
-  'diff-review-comments',
-  'diff-statistics',
-  'diff-viewer',
-  'divider',
-  'docked-action-bar',
-  'donut-chart',
-  'drawer',
-  'dropdown',
-  'duration-field',
-  'empty-state',
-  'error-state',
-  'feed',
-  'feed-boundary',
-  'file-upload',
-  'filter-bar',
-  'find-bar',
-  'floating-action',
-  'focus-trap',
-  'footer',
-  'form',
-  'form-actions',
-  'form-field',
-  'form-section',
-  'grid',
-  'grid-list',
-  'grouped-list',
-  'grouped-list-item',
-  'guidance-region',
-  'hover-card',
-  'image',
-  'image-compare',
-  'inline-confirm',
-  'inline-loading',
-  'input',
-  'inspector',
-  'inspector-row',
-  'invocation-rule-builder',
-  'json-diff-viewer',
-  'json-editor',
-  'json-schema-editor',
-  'json-viewer',
-  'kanban-board',
-  'kbd',
-  'key-facts',
-  'key-value-editor',
-  'keyboard-shortcuts',
-  'line-chart',
-  'link',
-  'list-detail',
-  'load-more',
-  'map-legend',
-  'map-marker',
-  'markdown-editor',
-  'marquee',
-  'masonry',
-  'matrix-chart',
-  'mega-menu',
-  'menu-bar',
-  'message',
-  'meter',
-  'modal',
-  'modal-region',
-  'multi-select',
-  'navigation-bar',
-  'number-input',
-  'page-header',
-  'pagination',
-  'parameter-field',
-  'payload-inspector',
-  'permission-matrix',
-  'phone-input',
-  'pin-input',
-  'policy-lock',
-  'popover',
-  'portal',
-  'preview-panel',
-  'pricing-card',
-  'progress',
-  'qr-code',
-  'quota-meter',
-  'radio-group',
-  'rating',
-  'relative-time',
-  'resizable-panels',
-  'restart-state',
-  'review-editor',
-  'run-step-timeline',
-  'schedule-builder',
-  'schema-form',
-  'schema-view',
-  'scroll-area',
-  'search-field',
-  'secret-value-field',
-  'section',
-  'section-heading',
-  'segmented-control',
-  'select',
-  'selectable-row',
-  'selection-popover',
-  'setting-row',
-  'share-card',
-  'shortcut-field',
-  'shortcut-hint',
-  'side-navigation',
-  'sidebar',
-  'skeleton',
-  'skip-link',
-  'slider',
-  'sortable-list',
-  'source-diff-viewer',
-  'sparkbar',
-  'spectrogram',
-  'spectrum-chart',
-  'speed-dial',
-  'spinner',
-  'spotlight',
-  'stack',
-  'stacked-list-item',
-  'stale-region',
-  'statistic-group',
-  'status-dot',
-  'steps',
-  'surface',
-  'table',
-  'table-of-contents',
-  'tabs',
-  'tag-input',
-  'terminal-frame',
-  'terminal-output',
-  'text',
-  'textarea',
-  'theme-switch',
-  'time-field',
-  'timeline',
-  'toast-region',
-  'toggle',
-  'tool-call-panel',
-  'tool-call-rail',
-  'tool-picker',
-  'toolbar',
-  'tooltip',
-  'transfer-list',
-  'tree',
-  'video-player',
-  'virtual-list',
-  'visually-hidden',
-  'waveform',
-  'week-schedule',
-  'zoom-pan-viewer',
-] as const;
-
-/**
- * Two-directional membership diff: `missing` names a baseline entry that
- * disappeared from `actual` (almost always a discovery regression); `unexpected`
- * names an `actual` entry not yet recorded in `baseline` (usually an
- * intentional addition that forgot to update the baseline).
- */
-function diffSidebarBaseline(
-  baseline: readonly string[],
-  actual: readonly string[],
-): { missing: string[]; unexpected: string[] } {
-  const actualSet = new Set(actual);
-  const baselineSet = new Set(baseline);
-  return {
-    missing: baseline.filter((name) => !actualSet.has(name)),
-    unexpected: actual.filter((name) => !baselineSet.has(name)),
-  };
-}
-
 describe('discoverSidebarComponents', () => {
-  it('returns only component names with at least one example', async () => {
-    const all = await discoverAll();
-    const sidebar = await discoverSidebarComponents();
-    const expected = all.filter(({ exampleCount }) => exampleCount > 0).map(({ name }) => name);
-    expect(sidebar).toEqual(expected);
+  it('lists every standalone component with an authored example in alphabetical order', async () => {
+    const examples = new Bun.Glob('*/*.example.svelte');
+    const exampleFolders = new Set<string>();
+    for await (const file of examples.scan({
+      cwd: join(import.meta.dir, 'examples'),
+      onlyFiles: true,
+    })) {
+      const name = basename(dirname(file));
+      if (!COMPOSE_ONLY_COMPONENTS.has(name)) exampleFolders.add(name);
+    }
+    expect(await discoverSidebarComponents()).toEqual(
+      [...exampleFolders].toSorted((left, right) => left.localeCompare(right)),
+    );
   });
 
   it('includes button (which has examples)', async () => {
@@ -463,152 +237,6 @@ describe('discoverSidebarComponents', () => {
     for (const leaf of COMPOSE_ONLY_COMPONENTS) {
       expect(sidebar).not.toContain(leaf);
     }
-  });
-
-  it('keeps the sidebar in sync with the documented baseline', async () => {
-    // The plan named a 70-entry cap based on a 99-component baseline. The
-    // repository has grown to 134 components since then; adding the four
-    // new parent families (feed, grid-list, statistic-group, side-navigation)
-    // lands the sidebar around 78. The three chart families (line, bar,
-    // area) bumped it to 82. The P5 input and form audit brought it to 86,
-    // and Selectable, CommandPalette, and CommandMenu brought it to 87. The
-    // Container and Collapsible layout/disclosure primitives bring it to 89;
-    // the overlay variants (alert-dialog, context-menu, hover-card) plus
-    // ContextMenu and inline-command additions landed the deduped sidebar at
-    // 92. Timeline ships playground examples, so it surfaces in the sidebar, landing it
-    // at 93. The Playwright-sweep stabilization (task 27cd940c) added the four
-    // missing examples for standalone components that were rendering "No
-    // examples found" and timing out the sweep — status-dot, message,
-    // description-list, color-field — surfacing them in the sidebar and landing
-    // it at 97 distinct families, measured empirically via discoverSidebarComponents().
-    // The MVP issue wave (#318-324) raises the ceiling to 106 once all three of
-    // its PRs land: the ChoiceGrid family (#318), the four chart families
-    // (matrix-chart, waveform, spectrum-chart, spectrogram; #319/#324), and the
-    // five interaction-pattern families (media-controls, capability-gate,
-    // share-card, keyboard-shortcuts, shortcut-hint; #320-323 — shortcut-hint
-    // ships as its own sidebar family alongside keyboard-shortcuts). The gate is
-    // `<=` so each PR in the wave can land independently while staying under the
-    // final cumulative total.
-    // The features wave (#334-336) added three more families — data-table,
-    // pricing-card, and subscription-badge — landing the sidebar at 109,
-    // measured empirically via discoverSidebarComponents(). (#337/#338 ship as
-    // examples on existing families and do not add sidebar entries.)
-    // The operational-components wave (#352, #354-360) lands the sidebar at 117,
-    // measured empirically via discoverSidebarComponents(). It adds eight entries:
-    // seven new families — filter-bar, event-stream-viewer,
-    // payload-inspector, date-range-field, run-step-timeline, secret-value-field,
-    // and invocation-rule-builder — plus json-viewer, which was absent from the
-    // sidebar on main (it had no examples) and newly appears because #358 adds its
-    // first examples. So 109 (prior) + 7 new + 1 newly-surfaced json-viewer = 117.
-    // The #394 example-coverage backfill adds the first examples for
-    // stacked-list-item, which had none on main (it was absent from the sidebar
-    // for the same reason json-viewer was) and now newly surfaces — landing the
-    // sidebar at 118, measured empirically via discoverSidebarComponents(). The
-    // other components the backfill touches already shipped examples, so they
-    // were already counted and do not move the total.
-    // The component primitive and layout backlog adds four standalone families:
-    // grid, masonry, speed-dial, and transfer-list. Its compound leaves
-    // (grid-item and speed-dial-action) stay compose-only, so they do not add
-    // sidebar entries. That lands the measured sidebar ceiling at 122.
-    // DataGrid adds one standalone sidebar family with its first playground
-    // example, bringing the combined measured ceiling to 123.
-    // Chat conversation pagination/sibling primitives add two standalone families
-    // with examples: chat-conversation-header and chat-conversation-list,
-    // bringing the measured ceiling to 125.
-    // PermissionMatrix adds one standalone authorization-inspection family with
-    // its first playground example, bringing the measured ceiling to 126.
-    // AccessGate adds one standalone authorization-state primitive with examples,
-    // bringing the measured ceiling to 127.
-    // SchemaForm adds one public form family with a JSON Schema example, bringing
-    // the measured ceiling to 128.
-    // VirtualList adds one standalone windowing primitive with examples,
-    // bringing the measured ceiling to 129.
-    // The stable-component example backfill (#463) adds first examples for nine
-    // standalone families that previously had none — banner, callout,
-    // checkbox-group, color-swatch-picker, connection-indicator, file-upload,
-    // image, number-input, and sortable-list — so each now passes the
-    // `exampleCount > 0` filter and surfaces in the sidebar, bringing the measured
-    // ceiling to 138. (segment and command-item were moved to COMPOSE_ONLY in the
-    // same change, so they do NOT add entries.)
-    // SubscriptionBadge later folded into Badge and ConnectionIndicator folded
-    // into StatusDot, reducing the measured sidebar count by two.
-    // TimeField adds one standalone internationalized time-entry family with
-    // examples, bringing the measured ceiling to 137. LocaleProvider is
-    // context-only and does not add a playground sidebar entry.
-    // Stardust agent-ops adds approval-card as a standalone approval family with
-    // examples, bringing the combined measured sidebar ceiling to 138.
-    // BentoGrid adds one standalone layout family with examples. BentoCell is a
-    // compose-only leaf and stays out of the sidebar, so the combined measured
-    // ceiling rises to 139.
-    // Meter adds one standalone feedback family with examples, bringing the
-    // measured sidebar ceiling to 140.
-    // MultiSelect adds one standalone multi-select family with examples, bringing
-    // the measured sidebar ceiling to 141.
-    // Issue #480 adds Carousel, Footer, and MegaMenu examples, each of which now
-    // passes the `exampleCount > 0` sidebar filter, bringing the measured
-    // ceiling to 144.
-    // QrCode and Marquee each add their first standalone playground examples,
-    // bringing the measured sidebar ceiling to 147. DatePicker now ships with
-    // two standalone examples, raising the measured ceiling to 148. Chat adds
-    // two more standalone composition families, bringing this branch to 150.
-    // Marketing sections add 10 standalone families with examples, bringing the
-    // measured ceiling to 160.
-    // PageHeader adds one more standalone family with examples, bringing the
-    // measured ceiling to 161.
-    // Sparkbar and EventTimeline add two compact data-display families with
-    // examples, bringing the measured ceiling to 163.
-    // SourceDiffViewer adds one standalone source-patch family with examples,
-    // bringing the measured ceiling to 164.
-    // ActionRow adds one selectable row primitive with examples, bringing the
-    // measured ceiling to 165. ChatComposerPopover adds one standalone composer
-    // suggestion primitive with examples, bringing the measured ceiling to 166.
-    // InlineLoading and KanbanBoard each add a standalone sidebar family with
-    // examples, bringing the measured ceiling to 168. SelectableRow adds one
-    // standalone row-action family, bringing the measured ceiling to 169.
-    // JsonEditor adds one standalone JSON source-editing family with examples,
-    // bringing the measured ceiling to 170.
-    // The `170` ceiling above is historical; it is superseded by the exact-membership `SIDEBAR_BASELINE` check below.
-    const sidebar = await discoverSidebarComponents();
-
-    const { missing, unexpected } = diffSidebarBaseline(SIDEBAR_BASELINE, sidebar);
-
-    // A non-empty `missing` array means a family that used to be in the sidebar disappeared —
-    // almost always a discovery regression (bad glob, misconfiguration, slug collision).
-    expect(missing).toEqual([]);
-    // A non-empty `unexpected` array means a new family was added without updating
-    // SIDEBAR_BASELINE above — intentional; add the new name(s) to the array.
-    expect(unexpected).toEqual([]);
-
-    // The two Set-based checks above are diagnostic: they name exactly which family is missing
-    // or unexpected, which is more useful for debugging than a single array-equality failure.
-    // But Set comparison alone cannot detect a duplicate entry (the same name appearing twice
-    // in `sidebar`) or an ordering change. `discoverSidebarComponents()` returns entries sorted
-    // alphabetically by `localeCompare` (via `discoverComponentDefinitions()`'s
-    // `.toSorted((left, right) => left.name.localeCompare(right.name))` in `discover.ts`), and
-    // `SIDEBAR_BASELINE` above is written in that same sorted order — so exact array equality is
-    // a valid, stronger assertion, not an accident of this baseline's construction. Assert it too:
-    expect(sidebar).toEqual([...SIDEBAR_BASELINE]);
-  });
-
-  describe('sidebar baseline diff', () => {
-    it('reports a dropped family as missing', () => {
-      const { missing, unexpected } = diffSidebarBaseline(['a', 'b'], ['a']);
-      expect(missing).toEqual(['b']);
-      expect(unexpected).toEqual([]);
-    });
-
-    it('reports an added family as unexpected', () => {
-      const { missing, unexpected } = diffSidebarBaseline(['a'], ['a', 'b']);
-      expect(missing).toEqual([]);
-      expect(unexpected).toEqual(['b']);
-    });
-
-    it('does not mask a duplicate entry as a clean pass', () => {
-      // Set-based diffing alone treats ['a', 'a', 'b'] as equal to ['a', 'b']; the exact-array
-      // equality assertion in the baseline test above is what actually catches this — this case
-      // documents why both checks are required, not just the Set diff.
-      expect(['a', 'a', 'b']).not.toEqual(['a', 'b']);
-    });
   });
 
   it('keeps the sidebar strictly smaller than the full component list', async () => {
@@ -729,7 +357,7 @@ describe('discoverComponentFilePaths', () => {
 describe('discovery cache', () => {
   // Count Bun.Glob().scan() calls so we can assert when a real filesystem
   // scan happens vs. when a cached result is returned. scanComponents()
-  // constructs two globs (flat + directory) per cold scan, and discoverAll
+  // constructs one directory glob per source root on a cold scan, and discoverAll
   // additionally scans one example glob per component, so a warm call adds
   // zero scans. We only assert direction (more vs. equal), never exact counts,
   // so the test is robust to component-count growth.

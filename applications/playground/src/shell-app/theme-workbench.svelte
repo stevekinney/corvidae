@@ -11,7 +11,7 @@
    * the `editor` and `checks` snippets.
    */
   import { Tabs } from '@lostgradient/cinder';
-  import { onMount, tick, type Snippet } from 'svelte';
+  import { onMount, tick, untrack, type Snippet } from 'svelte';
 
   import type { ThemeBuilderController } from './theme-builder-controller.svelte.ts';
   import ThemeChecksPanel from './theme-checks-panel.svelte';
@@ -19,7 +19,6 @@
   import ThemeWorkbenchCatalogue from './theme-workbench-catalogue.svelte';
   import ThemeWorkbenchDraftBar from './theme-workbench-draft-bar.svelte';
   import ThemeWorkbenchLibrary from './theme-workbench-library.svelte';
-  import ThemeWorkbenchLegacyNotice from './theme-workbench-legacy-notice.svelte';
   import ThemeWorkbenchEditor from './theme-workbench-editor.svelte';
   import { observeLayout, type WorkbenchLayout } from './theme-workbench-layout.ts';
   import ThemeWorkbenchPreview from './theme-workbench-preview.svelte';
@@ -59,14 +58,19 @@
 
   onMount(() => {
     announcement = 'Theme builder';
-    if (controller !== undefined && !controller.ready) void controller.start();
     const stop = observeLayout(window, (next) => {
       layout = next;
     });
     return () => {
       stop();
-      controller?.stop();
     };
+  });
+
+  $effect(() => {
+    const active = controller;
+    if (active === undefined) return;
+    if (!untrack(() => active.ready)) void active.start();
+    return () => active.stop();
   });
 
   function remember(pane: WorkbenchPane): void {
@@ -119,7 +123,6 @@
     <ThemeWorkbenchLibrary {controller} />
     <ThemeWorkbenchDraftBar {controller} {workbench} />
   {/if}
-  <ThemeWorkbenchLegacyNotice />
 
   {#if compact}
     <Tabs value={workbench.pane} onValueChange={switchPane}>

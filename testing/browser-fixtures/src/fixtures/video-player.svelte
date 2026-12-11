@@ -80,6 +80,14 @@
     </div>
   {/if}
 
+  {#if source !== undefined}
+    <!-- A poster frame from a time offset: the player rests on the frame at one second without
+      moving where Play starts. -->
+    <div data-testid="video-player-poster-time">
+      <VideoPlayer src={source} label="Poster time clip" posterTime={1} />
+    </div>
+  {/if}
+
   {#if reviewSource !== undefined}
     <div class="video-player-review" data-testid="video-player-review">
       <VideoPlayer

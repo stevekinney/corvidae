@@ -83,24 +83,19 @@ const NOT_FOUND_WIDTHS = [375, 1280] as const;
 const PHONE_WIDTH = 375;
 const BOUNDED_LISTS: readonly ViewName[] = ['agents', 'goals', 'runs', 'schedules', 'workflows'];
 
-/** Lists that take the wider content measure from 90rem (`records.css`, COR-2880). */
-const WIDE_DESKTOP_LISTS: readonly ViewName[] = ['goals', 'runs'];
-
 async function expectListMeasure(page: Page, view: ViewName): Promise<void> {
-  const { measure, viewport } = await page.locator('main.weft-shell-outlet').evaluate((outlet) => {
+  const { measure, wide } = await page.locator('main.weft-shell-outlet').evaluate((outlet) => {
     const style = getComputedStyle(outlet);
     return {
       measure:
         outlet.clientWidth -
         parseFloat(style.paddingInlineStart) -
         parseFloat(style.paddingInlineEnd),
-      viewport: window.innerWidth,
+      wide: matchMedia('(min-width: 90rem)').matches,
     };
   });
-  // 60rem everywhere, except Goals and Runs from 90rem, which share the 72rem content width. A
-  // capture repeats each 1280 frame at 1920, so the measure is held to the width it is read at.
-  const limit = viewport >= 1440 && WIDE_DESKTOP_LISTS.includes(view) ? 1152 : 960;
-  expect(measure).toBeLessThanOrEqual(limit);
+  const usesChecksMeasure = view === 'goals' || view === 'runs';
+  expect(measure).toBeLessThanOrEqual(wide && usesChecksMeasure ? 1152 : 960);
 }
 
 /** The hook the hooks list's ready state is shown with; the spec deletes every hook of this name. */
@@ -800,17 +795,23 @@ for (const width of NOT_FOUND_WIDTHS) {
     await expect(back).toBeFocused();
     await search.focus();
     await expect(search).toBeFocused();
+    const body = page.locator('body');
+    const readScrollLock = () => body.evaluate((element) => element.style.overflow);
+    const originalOverflow = await readScrollLock();
+    expect(originalOverflow).not.toBe('hidden');
     await page.keyboard.press('Enter');
     const palette = page.getByRole('dialog', { name: PALETTE_COPY.label });
     await expect(palette).toBeVisible();
+    await expect.poll(readScrollLock).toBe('hidden');
     await page.keyboard.press('Escape');
     await expect(palette).toBeHidden();
-    // CommandPalette finishes closing through its native dialog close event, which restores the
-    // focus it captured when Search everything opened it. Waiting for the dialog to hide alone
-    // can precede that restoration, so establish the returned focus before moving to the other
-    // recovery action.
+    // The browser can restore focus before the queued close event reaches Cinder. Cinder releases
+    // its scroll lock and restores focus together in that event, so wait for the lock to clear.
+    await expect.poll(readScrollLock).toBe(originalOverflow);
     await expect(search).toBeFocused();
-    await back.press('Enter');
+    await back.focus();
+    await expect(back).toBeFocused();
+    await page.keyboard.press('Enter');
     await expect(page).toHaveURL(/\/$/);
   });
 

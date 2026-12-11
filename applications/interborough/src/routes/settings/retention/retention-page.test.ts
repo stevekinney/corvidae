@@ -330,6 +330,10 @@ describe('Settings › Data and retention', () => {
     const { view } = open();
     const row = await rowReady(view, 'retention.checkpoints');
 
+    const choice = within(row).getByRole('radiogroup', { name: 'Checkpoints' });
+    const labelId = choice.getAttribute('aria-labelledby');
+    expect(labelId).toBeTruthy();
+    expect([...row.querySelectorAll('[id]')].filter((node) => node.id === labelId)).toHaveLength(1);
     expect(within(row).getByRole('radio', { name: 'Keep all' })).not.toBeNull();
     expect(within(row).getByRole('radio', { name: 'Custom' }).getAttribute('aria-checked')).toBe(
       'true',

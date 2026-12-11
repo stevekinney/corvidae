@@ -7,7 +7,7 @@ import type {
 } from './component-documentation-types.ts';
 import { isComponentManifest } from './manifest-reference.ts';
 
-export const COMPONENT_DOCUMENTATION_DATA_ISLAND_ID = 'cinder-documentation';
+const COMPONENT_DOCUMENTATION_DATA_ISLAND_ID = 'cinder-documentation';
 
 function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -104,9 +104,7 @@ function isRawArtifacts(value: unknown): value is ComponentDocumentationPayload[
   );
 }
 
-export function isComponentDocumentationPayload(
-  value: unknown,
-): value is ComponentDocumentationPayload {
+function isComponentDocumentationPayload(value: unknown): value is ComponentDocumentationPayload {
   if (!isObject(value)) return false;
   return (
     isDocumentationComponentSummary(readProperty(value, 'component')) &&
@@ -143,25 +141,6 @@ export function readComponentDocumentationDataIsland(
   return value;
 }
 
-export function variablesList(value: JsonValue): string[] {
-  return Array.isArray(value) && value.every((entry) => typeof entry === 'string') ? value : [];
-}
-
-export function schemaPropertyNames(schema: JsonValue): string[] {
-  if (!isObject(schema)) return [];
-  const properties = schema['properties'];
-  if (!isObject(properties)) return [];
-  const propertyNames = Object.keys(properties);
-  propertyNames.sort((a, b) => a.localeCompare(b));
-  return propertyNames;
-}
-
-export function schemaRequiredPropertyNames(schema: JsonValue): string[] {
-  if (!isObject(schema)) return [];
-  const required = schema['required'];
-  return isStringArray(required) ? required : [];
-}
-
 export function validateComponentDocumentationPayload(
   payload: ComponentDocumentationPayload,
 ): string[] {
@@ -194,28 +173,4 @@ export function validateComponentDocumentationPayload(
     errors.push(`${payload.component.id} manifest says examples exist but payload has none`);
   }
   return errors;
-}
-
-type DocumentationResponse = {
-  ok: boolean;
-  status: number;
-  statusText: string;
-  json: () => Promise<unknown>;
-};
-
-export type DocumentationFetch = (url: string) => Promise<DocumentationResponse>;
-
-export async function fetchComponentDocumentation(
-  componentName: string,
-  fetchImpl: DocumentationFetch = fetch,
-): Promise<ComponentDocumentationPayload> {
-  const response = await fetchImpl(`/api/documentation/${encodeURIComponent(componentName)}`);
-  if (!response.ok) {
-    throw new Error(`Documentation request failed: ${response.status} ${response.statusText}`);
-  }
-  const body: unknown = await response.json();
-  if (!isComponentDocumentationPayload(body)) {
-    throw new Error('Documentation response was not a valid ComponentDocumentationPayload');
-  }
-  return body;
 }

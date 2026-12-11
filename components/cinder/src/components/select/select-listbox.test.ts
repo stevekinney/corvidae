@@ -174,6 +174,21 @@ describe('Select listbox presentation: trigger', () => {
     expect(container.textContent).toContain('This model is no longer offered.');
   });
 
+  test('an auto-width bordered select marks its open panel as content-sized (COR-3001)', async () => {
+    const auto = renderListbox({ width: 'auto', value: 'assistant' });
+    await openByClick(auto.container);
+    expect(
+      document.querySelector('.cinder-select__content')?.getAttribute('data-cinder-width'),
+    ).toBe('auto');
+    auto.unmount();
+
+    const fill = renderListbox({ value: 'assistant' });
+    await openByClick(fill.container);
+    expect(
+      document.querySelector('.cinder-select__content')?.hasAttribute('data-cinder-width'),
+    ).toBe(false);
+  });
+
   test('uses ghost modifier classes and exposes open state through aria-expanded', async () => {
     const { container } = renderListbox({ variant: 'ghost', value: 'assistant' });
     const control = trigger(container);

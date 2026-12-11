@@ -55,12 +55,12 @@
   } from '@lostgradient/cinder';
   import { Play, Trash2 } from '@lucide/svelte';
   import { createMutation, createQuery, useQueryClient } from '@tanstack/svelte-query';
-  import { tick, untrack } from 'svelte';
+  import { onDestroy, tick, untrack } from 'svelte';
 
   import { usePageLabel } from '~/src/application/breadcrumbs.svelte.ts';
   import { RETRY_LABEL, STALE_COPY } from '~/src/application/copy/views.ts';
   import NotFoundState from '~/src/application/not-found-state.svelte';
-  import { showFault, showToast } from '~/src/application/toast-host.svelte';
+  import { dismissToast, showFault, showToast } from '~/src/application/toast-host.svelte';
   import { agentFaultOf } from '~/src/lib/agent-definitions.ts';
   import {
     createHook,
@@ -695,10 +695,21 @@
     void queryClient.invalidateQueries({ queryKey: queryKeys.hooks.detail(hookId) });
   }
 
+  let editorActive = true;
+  const switchUndoToasts = new Set<string>();
+  onDestroy(() => {
+    editorActive = false;
+    for (const id of switchUndoToasts) dismissToast(id);
+  });
+
   const switching = createMutation(() => ({
     mutationFn: (input: { hook: Hook; enabled: boolean; undoing: boolean }) =>
       updateHook(input.hook.id, input.hook.revision, { enabled: input.enabled }),
     onSuccess: (saved, input) => {
+      if (!editorActive) {
+        void queryClient.invalidateQueries({ queryKey: ['hooks'] });
+        return;
+      }
       adopt(input.hook, saved);
       if (input.undoing) return;
       const name = editorTitle(
@@ -706,11 +717,19 @@
         anyScopeOf(scopeKindsFor(saved.events, kinds.data ?? [])),
         titleOfPlugin,
       );
-      showToast(saved.enabled ? copy.toggled.on(name) : copy.toggled.off(name), {
+      const toast = showToast(saved.enabled ? copy.toggled.on(name) : copy.toggled.off(name), {
         undo: () => switching.mutate({ hook: saved, enabled: input.hook.enabled, undoing: true }),
+        onClose: () => {
+          if (toast !== undefined) switchUndoToasts.delete(toast);
+        },
       });
+      if (toast !== undefined) switchUndoToasts.add(toast);
     },
-    onError: (error: unknown) => {
+    onError: (error: unknown, input) => {
+      if (!editorActive) {
+        void queryClient.invalidateQueries({ queryKey: queryKeys.hooks.detail(input.hook.id) });
+        return;
+      }
       if (agentFaultOf(error).kind === 'stale') {
         refuseStale();
         return;
@@ -1043,6 +1062,9 @@
                 bind:events={form.events}
                 locked={!isNew}
                 error={problemOf('event')}
+                urlCorrection={!phoneViewport.current && problemOf('event') !== undefined
+                  ? problemOf('url')
+                  : undefined}
                 titleOf={titleOfPlugin}
               />
               <HookMissingEvents missing={missingEvents} titleOf={titleOfPlugin} />

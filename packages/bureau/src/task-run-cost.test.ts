@@ -139,7 +139,12 @@ describe.each(['non-durable', 'durable'] as const)('a task’s cost, %s dispatch
     expectUsage(view.usage, { tokens: STEP, costUsd: STEP_COST });
   });
 
-  it('(c) records the cost of the steps a cancelled run completed', async () => {
+  it('(c) records the cost a cancelled run settled with', async () => {
+    // The held second step answers after the cancel, so its response was received and billed. A
+    // non-durable run reads that answer and counts it (COR-3029, H4). A durable run's engine cancels
+    // the workflow without waiting for the step, and settles from the steps it had committed, so the
+    // second response is missing from its figure.
+    const responsesCounted = dispatch === 'non-durable' ? 2 : 1;
     const model = heldSecondStep();
     const bureau = await start(
       dispatch,
@@ -154,7 +159,14 @@ describe.each(['non-durable', 'durable'] as const)('a task’s cost, %s dispatch
 
     const view = await settledTask(bureau, task.id);
     expect(view.status).toBe('canceled');
-    expectUsage(view.usage, { tokens: STEP, costUsd: STEP_COST });
+    expectUsage(view.usage, {
+      tokens: {
+        prompt: STEP.prompt * responsesCounted,
+        completion: STEP.completion * responsesCounted,
+        total: STEP.total * responsesCounted,
+      },
+      costUsd: STEP_COST * responsesCounted,
+    });
   });
 
   it('AC6: the record holds the cost so far between two steps', async () => {

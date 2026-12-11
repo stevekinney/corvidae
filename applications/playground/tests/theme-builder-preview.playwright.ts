@@ -53,7 +53,7 @@ test.describe('routes', () => {
 
   test('reload keeps the workbench working and re-applies the preview', async ({ page }) => {
     await openBuilder(page);
-    await page.reload();
+    await page.reload({ waitUntil: 'domcontentloaded' });
     await expect(page.getByTestId('theme-workbench')).toBeVisible();
     await waitForPreviewApplied(page);
     const frame = await previewFrame(page);
@@ -69,17 +69,13 @@ test.describe('routes', () => {
     await action.click();
     await expect(page).toHaveURL(/\/theme-builder$/);
     await expect(page.getByTestId('theme-workbench')).toBeVisible();
-    await page.goBack();
+    await page.evaluate(() => history.back());
     await expect(page).toHaveURL(/\/page\/button$/);
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-    await page.goForward();
+    await page.evaluate(() => history.forward());
     await expect(page).toHaveURL(/\/theme-builder$/);
     await expect(page.getByTestId('theme-workbench')).toBeVisible();
     await waitForPreviewApplied(page);
-    // Documentation pages already log one Svelte `hydration_mismatch` warning per load, with or
-    // without the Theme builder action. It predates this work and belongs to the documentation
-    // page, so it is set aside here; the workbench itself must stay free of any problem.
-    problems = problems.filter((problem) => !problem.includes('hydration_mismatch'));
   });
 
   test('the landing page offers the same action', async ({ page }) => {

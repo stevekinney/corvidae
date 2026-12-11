@@ -101,6 +101,12 @@
     border-block: var(--cinder-border-width) solid var(--cinder-border-muted);
   }
 
+  /* A framed table insets its header and first body cell to 16px (table.css), so a group's label
+   * starts on the same edge as the words under it; a frameless table has no surface to inset from. */
+  .cinder-table:not([data-cinder-frameless]) .cinder-data-table__group-cell {
+    padding-inline-start: var(--cinder-space-4);
+  }
+
   .cinder-data-table__group-detail {
     margin-inline-start: var(--cinder-space-1);
     font-weight: var(--cinder-font-normal);

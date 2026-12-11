@@ -42,6 +42,7 @@ const library = z
     'backchannel-mcp',
     'backchannel-svelte',
     'bungalow',
+    'bureau-sdk',
     'connected-apps',
     'conversationalist',
     'credentials',
@@ -112,7 +113,7 @@ if (library === 'api-key-settings' || library === 'connected-apps') {
     '^' + versionSchema.parse(values['cinder-version']),
   );
 }
-if (library === 'backchannel-svelte' || library === 'backchannel-mcp') {
+if (library === 'backchannel-svelte' || library === 'backchannel-mcp' || library === 'bureau-sdk') {
   publicWorkspaceVersions.set(
     '@lostgradient/backchannel',
     versionSchema.parse(values['backchannel-version']),
@@ -566,6 +567,16 @@ if (library === 'velveteen') {
       ),
     );
     await copyFile(join(repository, 'LICENSE'), join(stage, 'LICENSE'));
+    if (library === 'armorer') {
+      await copyFile(join(workspace, 'CHANGELOG.md'), join(stage, 'CHANGELOG.md'));
+    }
+    if (library === 'backchannel') {
+      const fixtures = 'src/__fixtures__';
+      await mkdir(join(stage, fixtures), { recursive: true });
+      for (const name of ['semantic-events-v1.json', 'semantic-event-outcomes-v1.json']) {
+        await copyFile(join(workspace, fixtures, name), join(stage, fixtures, name));
+      }
+    }
     const readme = await Bun.file(join(workspace, 'README.md')).text();
     await Bun.write(
       join(stage, 'README.md'),

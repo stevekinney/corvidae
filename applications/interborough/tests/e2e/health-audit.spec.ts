@@ -23,6 +23,7 @@ import {
 } from './design-review-capture.ts';
 import { E2E_SHOWCASE_URL } from './e2e-constants.ts';
 import { expect, test } from './fixtures.ts';
+import { readBoxes } from './read-boxes.ts';
 
 test.use({ baseURL: E2E_SHOWCASE_URL, timezoneId: SAMPLE_TIME_ZONE });
 
@@ -200,9 +201,28 @@ test.describe('Health › Audit log on the sample world', () => {
     );
     expect(Math.max(...heights)).toBeLessThan(44);
     const layout = main.locator('.ib-audit__layout');
-    expect(await layout.evaluate((element) => getComputedStyle(element).borderTopWidth)).toBe(
-      '1px',
-    );
+    // The log's frame is drawn exactly once (COR-2843): ListDetail's panels draw the hairline on
+    // their overlay, and neither the page's layout wrapper nor the table inside draws a second.
+    await expect(layout).toHaveAttribute('data-cinder-layout', 'split');
+    const frame = await layout.evaluate((element) => {
+      const panels = element.querySelector('.cinder-list-detail__panels');
+      const table = element.querySelector('.cinder-table-scroll');
+      if (!panels || !table) throw new Error('Expected the split panels and Audit table');
+      const clip = getComputedStyle(element);
+      const edge = getComputedStyle(panels, '::after');
+      return {
+        clipBorder: clip.borderTopWidth,
+        edgeBorder: edge.borderTopWidth,
+        tableBorder: getComputedStyle(table).borderTopWidth,
+        clipRadius: clip.borderRadius,
+        edgeRadius: edge.borderRadius,
+      };
+    });
+    expect(frame.clipBorder).toBe('0px');
+    expect(frame.edgeBorder).toBe('1px');
+    expect(frame.tableBorder).toBe('0px');
+    expect(frame.clipRadius).not.toBe('0px');
+    expect(frame.edgeRadius).toBe(frame.clipRadius);
     const tableBox = await main.locator('table').boundingBox();
     const paneBox = await main.getByTestId('audit-detail').boundingBox();
     expect((paneBox?.x ?? 0) >= (tableBox?.x ?? 0) + (tableBox?.width ?? 0) - 1).toBe(true);
@@ -658,8 +678,26 @@ test.describe('Health › Audit log on the sample world', () => {
     await expect(main.getByTestId('audit-detail')).toHaveCount(0);
     await captureForDesignReview(page, { route: '/health/audit', state: 'ready', source: SOURCE });
     await checkA11y('health audit log at 375px');
+    // The frame is drawn exactly once here too (COR-2843): ListDetail draws its hairline only side
+    // by side, so stacked the page's layout draws the one, and the table inside draws none.
+    const frame = main.locator('.ib-audit__layout');
+    await expect(frame).toHaveAttribute('data-cinder-layout', 'stacked');
+    expect(await frame.evaluate((element) => getComputedStyle(element).borderTopWidth)).toBe('1px');
+    expect(
+      await frame
+        .locator('.cinder-table-scroll')
+        .first()
+        .evaluate((element) => getComputedStyle(element).borderTopWidth),
+    ).toBe('0px');
+    // A group's label starts on the edge of the rows it heads.
+    const { label, firstRow } = await readBoxes(page, {
+      label: frame.locator('.cinder-data-table__group-cell').first(),
+      firstRow: rows(page).first(),
+    });
+    expect(Math.abs(label.x - firstRow.x)).toBeLessThanOrEqual(1);
     await rows(page).nth(1).click();
     await expect(main.getByTestId('audit-detail')).toBeVisible();
+    expect(await frame.evaluate((element) => getComputedStyle(element).borderTopWidth)).toBe('1px');
     await expect(main.getByTestId('audit-detail').locator('h3')).toHaveText(
       'Tool runner asked to refund order 4471',
     );
@@ -704,6 +742,100 @@ test.describe('Health › Audit log on the sample world', () => {
     });
     await row.click();
     await expect(page.getByTestId('audit-detail')).toBeVisible();
+  });
+
+  test('at 320, 375 and 768 wide, every event’s What and Target are whole: neither is cut short or clipped (COR-2843)', async ({
+    page,
+  }) => {
+    await answerAuditAsDesigned(page);
+    for (const width of [320, 375, 768]) {
+      await resizeAndSettle(page, { width, height: 900 });
+      await openAudit(page);
+      const cells = rows(page).first().locator('th, td');
+      await expect(cells).toHaveCount(4);
+      const measured = await rows(page).evaluateAll((all) =>
+        all.map((row) =>
+          [...row.querySelectorAll('th, td')].map((cell) => ({
+            text: cell.textContent?.trim() ?? '',
+            truncates: cell.hasAttribute('data-cinder-truncate'),
+            // The cell's right edge sits inside the visible box of every ancestor that clips on
+            // either axis (hidden, clip, auto or scroll: the frame included) and of the viewport,
+            // so a cell wider than its frame, cut off at the page edge, fails here (COR-2843).
+            inView: (() => {
+              const box = cell.getBoundingClientRect();
+              const limits = [document.documentElement.clientWidth];
+              for (
+                let container = cell.parentElement;
+                container !== null;
+                container = container.parentElement
+              ) {
+                const { overflowX, overflowY } = getComputedStyle(container);
+                if ([overflowX, overflowY].some((value) => value !== 'visible')) {
+                  const view = container.getBoundingClientRect();
+                  limits.push(view.left + container.clientLeft + container.clientWidth);
+                }
+              }
+              return box.left >= -1 && limits.every((limit) => box.right <= limit + 1);
+            })(),
+            // The cell or anything in it (a clamped title, a one-line value) holds more than it shows.
+            clipped: [cell, ...cell.querySelectorAll('*')].some(
+              (element) =>
+                element.scrollWidth > element.clientWidth ||
+                element.scrollHeight > element.clientHeight + 1,
+            ),
+          })),
+        ),
+      );
+      expect(measured.length, `${String(width)}px lists events`).toBeGreaterThan(0);
+      for (const row of measured) {
+        for (const cell of row) {
+          expect(cell, `${String(width)}px: ${cell.text}`).toMatchObject({
+            truncates: false,
+            clipped: false,
+            inView: true,
+          });
+        }
+      }
+      await captureForDesignReview(page, {
+        route: '/health/audit',
+        state: `whole What and Target at ${String(width)}px`,
+        source: SOURCE,
+      });
+    }
+  });
+
+  test('at 768 wide, an open event’s pane stacks under a table whose cells are all in view (COR-2843)', async ({
+    page,
+  }) => {
+    await answerAuditAsDesigned(page);
+    await resizeAndSettle(page, { width: 768, height: 900 });
+    await openAudit(page);
+    await rows(page).nth(1).click();
+    const detail = page.locator('main').getByTestId('audit-detail');
+    await expect(detail).toBeVisible();
+    const widths = await page.evaluate(() => ({
+      scroll: document.documentElement.scrollWidth,
+      client: document.documentElement.clientWidth,
+    }));
+    expect(widths.scroll).toBeLessThanOrEqual(widths.client);
+    const detailBox = await detail.boundingBox();
+    expect((detailBox?.x ?? 0) + (detailBox?.width ?? 0)).toBeLessThanOrEqual(768 + 1);
+    // Opening the event brings its pane into the viewport (it sits under the whole list) and
+    // moves focus to it; being visible somewhere below the fold is not enough.
+    await expect
+      .poll(async () => {
+        const box = await detail.boundingBox();
+        const viewport = page.viewportSize();
+        if (box === null || viewport === null) return false;
+        return box.y >= 0 && box.y < viewport.height;
+      })
+      .toBe(true);
+    await expect(page.locator('main .cinder-list-detail__detail')).toBeFocused();
+    await captureForDesignReview(page, {
+      route: '/health/audit',
+      state: 'an event open at 768px',
+      source: SOURCE,
+    });
   });
 
   test('narrows by who, action and text, holds the filters in the address, and opens the first event each filter lists', async ({

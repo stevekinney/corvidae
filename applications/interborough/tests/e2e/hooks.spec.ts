@@ -206,22 +206,63 @@ for (const width of WIDTHS) {
   });
 }
 
-test('/hooks/new: shared FormActions puts the empty Event error on the picker', async ({
+for (const width of WIDTHS) {
+  test(`/hooks/new: shared FormActions keeps validation visible with the Event picker open at ${width} pixels`, async ({
+    page,
+  }) => {
+    await resizeAndSettle(page, { width, height: 900 });
+    const calls = await openHooks(page, '/hooks/new', [], {
+      'bureau.hooks.create': () => ({}),
+    });
+    const event = page.getByRole('combobox', { name: copy.event.label });
+    await page.getByRole('button', { name: copy.check.create }).click();
+    await expect(event).toBeFocused();
+    await expect(event).toHaveAttribute('aria-expanded', 'true');
+    const panel = page.locator('#ib-hook-event-panel');
+    const eventError = page.getByText(copy.event.required, { exact: true });
+    await expect(eventError).toBeInViewport({ ratio: 1 });
+    await expect(panel).toBeVisible();
+    await expect
+      .poll(
+        async () => {
+          const { message, picker } = await readBoxes(page, { message: eventError, picker: panel });
+          return message.y + message.height <= picker.y || picker.y + picker.height <= message.y;
+        },
+        { message: 'the Event error clears the open picker' },
+      )
+      .toBe(true);
+
+    const urlCorrection = (width === 1280 ? panel : page).getByText(copy.webhook.urlMissing, {
+      exact: true,
+    });
+    await expect(urlCorrection).toBeInViewport({ ratio: 1 });
+    expect(calls.filter((call) => call.method === 'bureau.hooks.create')).toEqual([]);
+    await captureForDesignReview(page, {
+      route: '/hooks/new',
+      state: 'shared FormActions, empty Event error',
+      source: SOURCE,
+    });
+  });
+}
+
+test('/hooks/new: switching away from webhook clears the Event picker URL error', async ({
   page,
 }) => {
-  const calls = await openHooks(page, '/hooks/new', [], {
-    'bureau.hooks.create': () => ({}),
-  });
-  const event = page.getByRole('combobox', { name: copy.event.label });
+  await resizeAndSettle(page, { width: 1280, height: 900 });
+  await openHooks(page, '/hooks/new', []);
+  await page.getByLabel(copy.webhook.urlLabel).fill('https://example.test/#fragment');
+  await expect(page.getByText(copy.webhook.urlInvalid, { exact: true })).toBeVisible();
+  await page.getByRole('radio', { name: copy.action.notify, exact: true }).click();
+  await expect(page.getByLabel(copy.webhook.urlLabel)).toHaveCount(0);
+
   await page.getByRole('button', { name: copy.check.create }).click();
+  const event = page.getByRole('combobox', { name: copy.event.label });
   await expect(event).toBeFocused();
+  await expect(event).toHaveAttribute('aria-expanded', 'true');
   await expect(page.getByText(copy.event.required, { exact: true })).toBeVisible();
-  expect(calls.filter((call) => call.method === 'bureau.hooks.create')).toEqual([]);
-  await captureForDesignReview(page, {
-    route: '/hooks/new',
-    state: 'shared FormActions, empty Event error',
-    source: SOURCE,
-  });
+  const panel = page.locator('#ib-hook-event-panel');
+  await expect(panel.getByRole('option').first()).toBeVisible();
+  await expect(panel.getByText(copy.webhook.urlInvalid, { exact: true })).toHaveCount(0);
 });
 
 test('fires for a real event, and shows that delivery beside the test', async ({
@@ -1073,6 +1114,128 @@ test('[default-hook-toggle-failed] /hooks: a switch the Bureau refuses says so i
     state: 'default-hook-toggle-failed',
     source: SOURCE,
   });
+});
+
+// PageHooks 85j: this write is deliberately separate from the form's Save hook.
+test('[hook-editor-switch-undo] /hooks/:hook: the On switch saves immediately, keeps an Undo toast on the page, and does not save a draft', async ({
+  page,
+}) => {
+  const now = Date.UTC(2026, 10, 2, 12);
+  await page.clock.install({ time: now - 1_000 });
+  await page.clock.pauseAt(now);
+  const hook = hookRecord('on-call', {
+    name: 'Page on-call when a run fails',
+    declaredBy: null,
+  });
+  const hooks = [hook];
+  let saved = hook;
+  const calls = await openHooks(page, '/hooks/on-call', hooks, {
+    'bureau.hooks.get': () => saved,
+    'bureau.hooks.update': (params) => {
+      const enabled = params['enabled'];
+      if (typeof enabled !== 'boolean') throw new Error('The switch write must carry enabled.');
+      saved = { ...saved, enabled, revision: Number(params['expectedRevision']) + 1 };
+      hooks[0] = saved;
+      return saved;
+    },
+  });
+  const name = page.getByLabel(copy.check.nameLabel);
+  await name.fill('A draft that must stay unsaved');
+  const toggle = page.getByTestId('hook-header').getByRole('switch');
+  await toggle.click();
+
+  const toast = page.locator('.cinder-toast', { hasText: copy.toggled.off(hook.name) });
+  await expect(toast).toBeVisible();
+  await expect(toast.getByRole('button', { name: 'Undo' })).toBeVisible();
+  await expect(toggle).toHaveAttribute('aria-checked', 'false');
+  // Undo is an action, not a short-lived notification: ordinary toast time must not remove it.
+  await page.clock.runFor(60_000);
+  await expect(toast).toBeVisible();
+  expect(calls.filter((call) => call.method === 'bureau.hooks.update')).toHaveLength(1);
+  expect(calls.find((call) => call.method === 'bureau.hooks.update')?.params).toEqual({
+    hookId: hook.id,
+    expectedRevision: 1,
+    enabled: false,
+  });
+  await page.clock.resume();
+  await captureForDesignReview(page, {
+    route: '/hooks/:hook',
+    state: 'hook-editor-switch-undo',
+    source: SOURCE,
+  });
+
+  await toast.getByRole('button', { name: 'Undo' }).click();
+  await expect(toggle).toHaveAttribute('aria-checked', 'true');
+  await expect(name).toHaveValue('A draft that must stay unsaved');
+  expect(calls.filter((call) => call.method === 'bureau.hooks.update')).toHaveLength(2);
+  expect(calls.filter((call) => call.method === 'bureau.hooks.update')[1]?.params).toEqual({
+    hookId: hook.id,
+    expectedRevision: 2,
+    enabled: true,
+  });
+
+  // Clear the draft before leaving, so a form-level leave guard cannot hide the toast behavior.
+  await name.fill(hook.name);
+  await toggle.click();
+  await expect(toast).toBeVisible();
+  await page
+    .getByRole('navigation', { name: 'Breadcrumb' })
+    .getByRole('link', { name: 'Hooks', exact: true })
+    .click();
+  await expect(page).toHaveURL(/\/hooks$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Hooks' })).toBeVisible();
+  await expect(toast).toHaveCount(0);
+  await expect(page.locator('li[data-hook="on-call"]').getByRole('switch')).toHaveAttribute(
+    'aria-checked',
+    'false',
+  );
+  await captureForDesignReview(page, {
+    route: '/hooks',
+    state: 'hook-editor-switch-undo',
+    source: SOURCE,
+  });
+});
+
+// PageHooks 85j: a switch response is durable after navigation, but its page-local Undo is not.
+test('[hook-editor-switch-leave-late-success] /hooks/:hook: a switch write that answers after the editor is left refreshes the list without an old Undo', async ({
+  page,
+}) => {
+  const hook = hookRecord('late-switch', {
+    name: 'Page on-call when a run fails',
+    declaredBy: null,
+  });
+  const hooks = [hook];
+  let saved = hook;
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const calls = await openHooks(page, '/hooks/late-switch', hooks, {
+    'bureau.hooks.get': () => saved,
+    'bureau.hooks.update': async (params) => {
+      await held;
+      const enabled = params['enabled'];
+      if (typeof enabled !== 'boolean') throw new Error('The switch write must carry enabled.');
+      saved = { ...saved, enabled, revision: Number(params['expectedRevision']) + 1 };
+      hooks[0] = saved;
+      return saved;
+    },
+  });
+  await page.getByTestId('hook-header').getByRole('switch').click();
+  await expect
+    .poll(() => calls.filter((call) => call.method === 'bureau.hooks.update'))
+    .toHaveLength(1);
+
+  await page
+    .getByRole('navigation', { name: 'Breadcrumb' })
+    .getByRole('link', { name: 'Hooks', exact: true })
+    .click();
+  await expect(page).toHaveURL(/\/hooks$/);
+  const listSwitch = page.locator('li[data-hook="late-switch"]').getByRole('switch');
+  await expect(listSwitch).toHaveAttribute('aria-checked', 'true');
+  release();
+  await expect(listSwitch).toHaveAttribute('aria-checked', 'false');
+  await expect(page.locator('.cinder-toast')).toHaveCount(0);
 });
 
 // R10-25: a default hook appears in each list state like any other hook.

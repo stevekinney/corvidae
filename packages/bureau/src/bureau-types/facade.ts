@@ -1,5 +1,6 @@
 import type { WorkspaceMembershipOptions } from '../http/workspace-principal.ts';
 import type { BureauWorkflows } from '../workflow-runtime';
+import type { AgentExecutionDriver } from '../weft-execution-driver';
 import type { BureauWorkerDeployments } from '../worker-deployments';
 import type {
   EventIteratorOptions,
@@ -431,6 +432,8 @@ export interface Bureau<D extends AgentDefinitions = AgentDefinitions> {
    * {@link BureauTasks}.
    */
   readonly tasks: BureauTasks<D>;
+  /** The durable agent execution boundary for authenticated callers of this Bureau. */
+  readonly execution: AgentExecutionDriver;
   /**
    * The audit trail read as redacted metadata: `query(filter, options?)`. See {@link BureauAudit}.
    */

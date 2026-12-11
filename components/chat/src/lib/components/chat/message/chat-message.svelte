@@ -888,7 +888,8 @@
   });
 
   // Accessibility IDs
-  const messageId = $derived(idPrefix ? `${idPrefix}-message` : `message-${message.id}`);
+  const instanceId = $props.id();
+  const messageId = $derived(`${idPrefix || instanceId}-message`);
   const roleId = $derived(`${messageId}-role`);
   const retryNoteId = $derived(`${messageId}-retry-note`);
 

@@ -61,7 +61,7 @@ export async function reportForEnvelope(
 
 export type FindingKey = `${string}|${Severity}`;
 
-export function findingKeys(report: AccessibilityReport): Map<FindingKey, ReportRecord> {
+function findingKeys(report: AccessibilityReport): Map<FindingKey, ReportRecord> {
   const keys = new Map<FindingKey, ReportRecord>();
   for (const record of reportFindings(report)) {
     if (record.severity !== null) keys.set(`${record.id}|${record.severity}`, record);

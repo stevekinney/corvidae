@@ -364,14 +364,16 @@ test.describe('Settings › Plugins', () => {
       }
     }
 
-    // On a wide desktop the restart notice, the heading area and the frame share one inline start
-    // and one inline end (COR-2509), with the restart still pending.
+    // The heading and the list/detail frame share a wide reading measure (COR-2509).
+    // The pending restart strip belongs to all Settings and spans the outlet above them.
     for (const width of WIDE_DESKTOP_WIDTHS) {
       await resizeAndSettle(page, { width, height: 900 });
       await expect(summary).toBeVisible();
       await expect(opened.getByRole('heading', { level: 3, name: 'Guardrails' })).toBeVisible();
+      const outlet = page.locator('.weft-shell-outlet');
       const edges = await readBoxes(page, {
         banner: summary,
+        outlet,
         heading: page.locator('.weft-settings__title-area'),
         frame,
       });
@@ -381,16 +383,13 @@ test.describe('Settings › Plugins', () => {
         await expect(revertButton).toBeEnabled();
         await expect(restartButton).toBeEnabled();
       }
-      for (const key of ['heading', 'frame'] as const) {
-        expect(
-          Math.abs(edges[key].x - edges.banner.x),
-          `${key} starts where the banner does at ${width}px`,
-        ).toBeLessThanOrEqual(width === 1920 ? 1 : 2);
-        expect(
-          Math.abs(edges[key].x + edges[key].width - (edges.banner.x + edges.banner.width)),
-          `${key} ends where the banner does at ${width}px`,
-        ).toBeLessThanOrEqual(width === 1920 ? 1 : 2);
-      }
+      expect(edges.banner.x).toBeCloseTo(edges.outlet.x, 0);
+      expect(edges.banner.width).toBeCloseTo(
+        await outlet.evaluate((element) => element.clientWidth),
+        0,
+      );
+      expect(edges.heading.x).toBeCloseTo(edges.frame.x, 0);
+      expect(edges.heading.width).toBeCloseTo(edges.frame.width, 0);
     }
     await resizeAndSettle(page, { width: 1280, height: 900 });
     await captureAtEveryWidth(page, 'list-and-detail', ROUTE, [
@@ -1344,12 +1343,22 @@ test.describe('COR-2886 phone Plugins', () => {
     await expect(revert).toBeEnabled();
     await expect(restart).toBeVisible();
     await expect(restart).toBeEnabled();
+    const body = page.locator('body');
+    const readScrollLock = () => body.evaluate((element) => element.style.overflow);
+    const originalOverflow = await readScrollLock();
+    expect(originalOverflow).not.toBe('hidden');
     await restart.tap();
     const confirmation = page.getByRole('dialog', { name: 'Restart Interborough now?' });
     await expect(confirmation).toBeVisible();
+    await expect.poll(readScrollLock).toBe('hidden');
     await confirmation.getByRole('button', { name: 'Cancel' }).tap();
     await expect(confirmation).toBeHidden();
-    await summary.press('Enter');
+    // The title can disappear before the native close event releases the lock and returns focus.
+    await expect.poll(readScrollLock).toBe(originalOverflow);
+    await expect(restart).toBeFocused();
+    await summary.focus();
+    await expect(summary).toBeFocused();
+    await page.keyboard.press('Enter');
     await expect(disclosure).not.toHaveAttribute('open');
     await expect(page).toHaveURL((url) => !url.searchParams.has('plugin'));
 

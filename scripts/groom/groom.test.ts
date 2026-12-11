@@ -45,7 +45,7 @@ interface FakeIssue {
 }
 
 /** An in-memory Linear holding just what the groomer reads and writes. */
-function fakeLinear(issues: FakeIssue[]) {
+function fakeLinear(issues: FakeIssue[], titleCaseLabels = false) {
   const team = { id: 'team-cor', key: 'COR', parent: { id: 'team-eng' } };
   const states = [
     { id: 's-backlog', name: 'Backlog', team: { id: 'team-eng' } },
@@ -59,6 +59,15 @@ function fakeLinear(issues: FakeIssue[]) {
     { id: 'l-bureau', name: 'package:bureau', isGroup: false, team: null, parent: null },
     { id: 'l-weft', name: 'package:weft', isGroup: false, team: null, parent: null },
   ];
+  if (titleCaseLabels) {
+    const displayNames = new Map([
+      ['l-feature', 'Type: Feature'],
+      ['l-bug', 'Type: Bug'],
+      ['l-bureau', 'Package: Bureau'],
+      ['l-weft', 'Package: Weft'],
+    ]);
+    for (const label of labels) label.name = displayNames.get(label.id) ?? label.name;
+  }
   const comments: { id: string; issueId: string; body: string; createdAt: string }[] = [];
   const operations: string[] = [];
   let counter = 0;
@@ -317,6 +326,32 @@ describe('groom', () => {
     expect(asked).toEqual(['package:bureau', ...readinessQuestions.map((entry) => entry.name)]);
     expect(fake.issues[0]!.priority).toBe(2);
     expect(jev.batches[0]!.context).toStartWith('# Groom the backlog');
+  });
+
+  test('Title Case labels preserve the existing Work Type and attach packages by their original IDs', async () => {
+    const fake = fakeLinear([issue({ priority: 2, labelIds: ['l-bug', 'l-weft'] })], true);
+    const jev = fakeJev({ 'package:bureau': yes() });
+
+    const result = await run([], dependencies(fake, jev));
+
+    expect(result.code).toBe(0);
+    expect([...jev.batches[0]!.questions.keys()]).toEqual([
+      'package:bureau',
+      ...readinessQuestions.map((entry) => entry.name),
+    ]);
+    expect(fake.issues[0]!.labelIds).toEqual(['l-bug', 'l-weft', 'l-bureau']);
+    expect(fake.issues[0]!.stateId).toBe('s-ready');
+  });
+
+  test('a new Work Type selection resolves to its Title Case label ID', async () => {
+    const fake = fakeLinear([issue()], true);
+    const result = await run(
+      [],
+      dependencies(fake, fakeJev({ 'package:bureau': no(), 'package:weft': no() })),
+    );
+
+    expect(result.code).toBe(0);
+    expect(fake.issues[0]!.labelIds).toEqual(['l-feature']);
   });
 
   test('a judgment question is asked only when the section it judges exists', async () => {

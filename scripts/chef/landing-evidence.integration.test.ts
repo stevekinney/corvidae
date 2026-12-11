@@ -730,6 +730,320 @@ test('requires every shared interface path to have a named witness reviewed for 
   }
 });
 
+// spawn-free: committed sources and the registry are supplied as archived Git observations.
+test('admits the independently reviewed Quick settings overlay witness and refuses an incomplete receipt', async () => {
+  const comparison = withComparisonArtifacts();
+  const quickSettings = 'applications/interborough/src/application/shell/quick-settings.svelte';
+  const settingsCopy = 'applications/interborough/src/application/copy/settings.ts';
+  const witness = 'applications/interborough/tests/e2e/shell-chrome.spec.ts';
+  const paths = [quickSettings, settingsCopy];
+  const before = "export const QUICK_SETTINGS_COPY = { trigger: 'Quick settings' };";
+  const after =
+    "export const QUICK_SETTINGS_COPY = { trigger: 'Quick settings', triggerHelp: 'Theme and sidebar' };";
+  const quickBefore = `<script lang="ts">
+  import {
+    ThemeSwitch,
+  } from '@lostgradient/cinder';
+</script>
+{#snippet trigger()}
+    <Button
+      variant="ghost"
+      iconOnly
+      quiet
+      class="weft-shell-topbar-control"
+      aria-label={QUICK_SETTINGS_COPY.trigger}
+      title={QUICK_SETTINGS_COPY.trigger}
+      onclick={() => (open = !open)}
+    >
+      <SlidersHorizontal aria-hidden="true" size={16} />
+    </Button>
+{/snippet}`;
+  const quickAfter = quickBefore
+    .replace('    ThemeSwitch,\n', '    ThemeSwitch,\n    Tooltip,\n')
+    .replace(
+      '    <Button\n      variant="ghost"\n      iconOnly\n      quiet\n      class="weft-shell-topbar-control"\n      aria-label={QUICK_SETTINGS_COPY.trigger}\n      title={QUICK_SETTINGS_COPY.trigger}\n      onclick={() => (open = !open)}\n    >\n      <SlidersHorizontal aria-hidden="true" size={16} />\n    </Button>',
+      '    <Tooltip text={QUICK_SETTINGS_COPY.triggerHelp}>\n      <Button\n        variant="ghost"\n        iconOnly\n        quiet\n        class="weft-shell-topbar-control"\n        aria-label={QUICK_SETTINGS_COPY.trigger}\n        onclick={() => (open = !open)}\n      >\n        <SlidersHorizontal aria-hidden="true" size={16} />\n      </Button>\n    </Tooltip>',
+    );
+  const names = (entries: string[]) => ({ code: 0, stdout: entries.join('\0') + '\0', stderr: '' });
+  const overrides = {
+    [`show ${comparison.baseline}:${CAPTURE_PRODUCER}`]: mockCaptureInventory([witness]),
+    [`show ${comparison.head}:${CAPTURE_PRODUCER}`]: mockCaptureInventory([witness]),
+    [`ls-tree -r --name-only -z ${comparison.baseline}`]: names([
+      settingsCopy,
+      quickSettings,
+      witness,
+      CAPTURE_PRODUCER,
+    ]),
+    [`ls-tree -r --name-only -z ${comparison.head}`]: names([...paths, witness, CAPTURE_PRODUCER]),
+    [`show ${comparison.baseline}:${settingsCopy}`]: { code: 0, stdout: before, stderr: '' },
+    [`show ${comparison.head}:${settingsCopy}`]: { code: 0, stdout: after, stderr: '' },
+    [`show ${comparison.baseline}:${quickSettings}`]: { code: 0, stdout: quickBefore, stderr: '' },
+    [`show ${comparison.head}:${quickSettings}`]: { code: 0, stdout: quickAfter, stderr: '' },
+    [`show ${comparison.head}:${witness}`]: {
+      code: 0,
+      stdout: "captureForDesignReview(page, { route: '/' })",
+      stderr: '',
+    },
+  };
+  try {
+    const frames = {
+      closed: {
+        light: 'screens/shell-chrome--sample-world--root--shell-home--1280--light.png',
+        dark: 'screens/shell-chrome--sample-world--root--shell-home--1280--dark.png',
+      },
+      opened: {
+        light:
+          'screens/shell-chrome--sample-world--root--quick-settings-tooltip-open--1280--light.png',
+        dark: 'screens/shell-chrome--sample-world--root--quick-settings-tooltip-open--1280--dark.png',
+      },
+    };
+    comparison.record({
+      selected: captureScope(
+        comparison.baseline,
+        comparison.head,
+        paths,
+        witness,
+        'showcase',
+        'both',
+      ),
+      captured: {
+        ...comparison.unchanged,
+        counts: { unchanged: 4, changed: 0, added: 0, removed: 0, resized: 0 },
+        screens: Object.values(frames).flatMap((states) =>
+          Object.values(states).map((viewport) => ({ viewport, status: 'unchanged' as const })),
+        ),
+      },
+    });
+    const receipt = {
+      head: comparison.head,
+      captureScopeDigests: [
+        comparisonDigest(readFileSync(comparison.output('capture-scope.json'))),
+      ],
+      witnesses: Object.fromEntries(paths.map((path) => [path, [witness]])),
+      mountedOverlayWitnesses: { [witness]: frames },
+    };
+    const missingReview = await comparison.check(paths, overrides);
+    expect(missingReview).toEqual(expect.any(String));
+    expect(missingReview).toContain('missing independent comparison review');
+    comparison.writeJson(comparison.output('comparison-review.json'), {
+      ...receipt,
+      mountedOverlayWitnesses: {},
+    });
+    expect(await comparison.check(paths, overrides)).toContain('closed and opened mounted overlay');
+    comparison.writeJson(comparison.output('comparison-review.json'), receipt);
+    expect(await comparison.check(paths, overrides)).toBeUndefined();
+
+    comparison.writeJson(comparison.output('comparison-review.json'), {
+      ...receipt,
+      mountedOverlayWitnesses: {
+        [witness]: {
+          opened: { dark: frames.opened.dark, light: frames.opened.light },
+          closed: { dark: frames.closed.dark, light: frames.closed.light },
+        },
+      },
+    });
+    expect(await comparison.check(paths, overrides)).toBeUndefined();
+
+    comparison.record({
+      selected: captureScope(
+        comparison.baseline,
+        comparison.head,
+        paths,
+        witness,
+        'showcase',
+        'both',
+      ),
+      captured: {
+        ...comparison.unchanged,
+        counts: { unchanged: 3, changed: 0, added: 0, removed: 1, resized: 0 },
+        screens: [
+          { viewport: frames.closed.light, status: 'unchanged' as const },
+          { viewport: frames.closed.dark, status: 'unchanged' as const },
+          { viewport: frames.opened.light, status: 'unchanged' as const },
+          { viewport: frames.opened.dark, status: 'removed' as const },
+        ],
+      },
+      verdicts: `${frames.opened.dark} | same | candidate frame was removed\n`,
+    });
+    comparison.writeJson(comparison.output('comparison-review.json'), {
+      ...receipt,
+      captureScopeDigests: [
+        comparisonDigest(readFileSync(comparison.output('capture-scope.json'))),
+      ],
+    });
+    expect(await comparison.check(paths, overrides)).toContain('does not prove both schemes');
+
+    const additionalOther = 'applications/interborough/tests/e2e/hooks.spec.ts';
+    const overlayDirectory = join(comparison.directory, 'overlay');
+    const overlayReport = join(overlayDirectory, 'diff-report.json');
+    const overlayScreens = join(overlayDirectory, 'screens.txt');
+    const overlayScope = join(overlayDirectory, 'scope.json');
+    const additionalCaptures = join(comparison.directory, 'captures.json');
+    const primaryScope = captureScope(
+      comparison.baseline,
+      comparison.head,
+      paths,
+      additionalOther,
+      'showcase',
+      'both',
+    );
+    const overlayCaptureScope = captureScope(
+      comparison.baseline,
+      comparison.head,
+      paths,
+      witness,
+      'showcase',
+      'both',
+    );
+    const overlayReportData = {
+      ...comparison.unchanged,
+      counts: { unchanged: 4, changed: 0, added: 0, removed: 0, resized: 0 },
+      screens: Object.values(frames).flatMap((states) =>
+        Object.values(states).map((viewport) => ({ viewport, status: 'unchanged' as const })),
+      ),
+    };
+    const primaryReportData = {
+      ...comparison.unchanged,
+      counts: { unchanged: 1, changed: 0, added: 0, removed: 0, resized: 0 },
+      screens: [
+        {
+          viewport: 'screens/hooks--sample-world--root--hooks--1280--light.png',
+          status: 'unchanged' as const,
+        },
+      ],
+    };
+    mkdirSync(overlayDirectory);
+    comparison.writeJson(additionalCaptures, [
+      { diff: 'overlay/diff-report.json', screens: 'overlay/screens.txt' },
+    ]);
+    comparison.writeJson(overlayReport, overlayReportData);
+    comparison.writeJson(overlayScope, {
+      ...overlayCaptureScope,
+      reportDigest: comparisonDigest(readFileSync(overlayReport)),
+    });
+    writeFileSync(overlayScreens, '');
+    const additionalOverrides = {
+      ...overrides,
+      [`show ${comparison.baseline}:${CAPTURE_PRODUCER}`]: mockCaptureInventory([
+        witness,
+        additionalOther,
+      ]),
+      [`show ${comparison.head}:${CAPTURE_PRODUCER}`]: mockCaptureInventory([
+        witness,
+        additionalOther,
+      ]),
+      [`ls-tree -r --name-only -z ${comparison.baseline}`]: names([
+        settingsCopy,
+        quickSettings,
+        witness,
+        additionalOther,
+        CAPTURE_PRODUCER,
+      ]),
+      [`ls-tree -r --name-only -z ${comparison.head}`]: names([
+        ...paths,
+        witness,
+        additionalOther,
+        CAPTURE_PRODUCER,
+      ]),
+      [`show ${comparison.head}:${additionalOther}`]: {
+        code: 0,
+        stdout: "captureForDesignReview(page, { route: '/hooks' })",
+        stderr: '',
+      },
+    };
+    comparison.record({
+      captured: primaryReportData,
+      selected: primaryScope,
+      additionalCaptures,
+    });
+    comparison.writeJson(comparison.output('comparison-review.json'), {
+      ...receipt,
+      captureScopeDigests: [
+        comparisonDigest(readFileSync(comparison.output('capture-scope.json'))),
+        comparisonDigest(readFileSync(overlayScope)),
+      ].toSorted(),
+    });
+    expect(await comparison.check(paths, additionalOverrides)).toBeUndefined();
+
+    comparison.record({
+      selected: captureScope(comparison.baseline, comparison.head, paths, witness),
+      captured: {
+        ...comparison.unchanged,
+        counts: { unchanged: 4, changed: 0, added: 0, removed: 0, resized: 0 },
+        screens: Object.values(frames).flatMap((states) =>
+          Object.values(states).map((viewport) => ({ viewport, status: 'unchanged' as const })),
+        ),
+      },
+    });
+    comparison.writeJson(comparison.output('comparison-review.json'), {
+      ...receipt,
+      captureScopeDigests: [
+        comparisonDigest(readFileSync(comparison.output('capture-scope.json'))),
+      ],
+    });
+    expect(await comparison.check(paths, overrides)).toContain('both schemes');
+
+    comparison.record({
+      selected: captureScope(
+        comparison.baseline,
+        comparison.head,
+        paths,
+        witness,
+        'showcase',
+        'both',
+      ),
+      captured: {
+        ...comparison.unchanged,
+        counts: { unchanged: 3, changed: 0, added: 0, removed: 0, resized: 0 },
+        screens: [frames.closed.light, frames.closed.dark, frames.opened.light].map((viewport) => ({
+          viewport,
+          status: 'unchanged' as const,
+        })),
+      },
+    });
+    comparison.writeJson(comparison.output('comparison-review.json'), {
+      ...receipt,
+      captureScopeDigests: [
+        comparisonDigest(readFileSync(comparison.output('capture-scope.json'))),
+      ],
+    });
+    expect(await comparison.check(paths, overrides)).toContain('does not prove both schemes');
+
+    const topbar = 'applications/interborough/src/application/shell/topbar.svelte';
+    const other = 'applications/interborough/tests/e2e/hooks.spec.ts';
+    const widePaths = [...paths, topbar];
+    const wideOverrides = {
+      ...overrides,
+      [`show ${comparison.baseline}:${CAPTURE_PRODUCER}`]: mockCaptureInventory([witness, other]),
+      [`show ${comparison.head}:${CAPTURE_PRODUCER}`]: mockCaptureInventory([witness, other]),
+      [`ls-tree -r --name-only -z ${comparison.baseline}`]: names([
+        settingsCopy,
+        witness,
+        other,
+        CAPTURE_PRODUCER,
+      ]),
+      [`ls-tree -r --name-only -z ${comparison.head}`]: names([
+        ...widePaths,
+        witness,
+        other,
+        CAPTURE_PRODUCER,
+      ]),
+      [`show ${comparison.head}:${topbar}`]: { code: 0, stdout: '<header></header>', stderr: '' },
+      [`show ${comparison.head}:${other}`]: {
+        code: 0,
+        stdout: "captureForDesignReview(page, { route: '/hooks' })",
+        stderr: '',
+      },
+    };
+    comparison.record({
+      selected: captureScope(comparison.baseline, comparison.head, widePaths, witness),
+    });
+    expect(await comparison.check(widePaths, wideOverrides)).toContain('missing required capture');
+  } finally {
+    comparison.cleanup();
+  }
+});
+
 // spawn-free: the fixture supplies a Git/GitHub runner stub and an explicit verdict state directory.
 test('honors a producer-supported panel witness and then requires the fixture source', async () => {
   const comparison = withComparisonArtifacts();

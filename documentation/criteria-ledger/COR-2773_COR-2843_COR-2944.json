@@ -1,0 +1,14 @@
+{
+  "issue": "COR-2773_COR-2843_COR-2944",
+  "branch": "b5-correction-3",
+  "checkedAt": "1b97be465a4f38cb513eae8404a5d41fc97fa6f9",
+  "briefVersion": "1774c5242c1b",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "COR-2843-AC2",
+      "status": "met-on-branch",
+      "evidence": "health-audit.spec.ts now asserts the hairline on .cinder-list-detail__panels::after and none on .ib-audit__layout or the table scroll frame; coordinator reruns the spec"
+    }
+  ]
+}

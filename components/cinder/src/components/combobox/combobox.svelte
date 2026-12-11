@@ -44,6 +44,7 @@
     disabled,
     required,
     maxVisibleOptions = 200,
+    capNoteVisible = true,
     customValueAllowed = false as AllowCustom,
     size = 'md',
     appearance,
@@ -169,6 +170,12 @@
   let open = $state(false);
   let inputElement = $state<HTMLInputElement | null>(null);
   let triggerElement = $state<HTMLButtonElement | null>(null);
+  const trigger = $derived(isPicker ? triggerElement : inputElement);
+  // An invalid field's message must clear the panel whether it opens below or above the field.
+  const panelAnchor = $derived(
+    error ? (trigger?.closest<HTMLElement>('.cinder-combobox') ?? trigger) : trigger,
+  );
+
   let contentElement = $state<HTMLElement | null>(null);
   let loadErrorElement = $state<HTMLElement | null>(null);
   let footerElement = $state<HTMLElement | null>(null);
@@ -905,7 +912,7 @@
       -->
       <div class="cinder-combobox__empty" data-cinder-active>{noMatchText}</div>
     {/if}
-    {#if capped}
+    {#if capped && capNoteVisible}
       <div class="cinder-combobox__cap-note" data-testid="combobox-cap-note">
         Showing {filteredOptions.length} of {matchedOptions.length}. Type to narrow.
       </div>
@@ -1022,7 +1029,7 @@
     <Popover
       bind:open
       id="{id}-panel"
-      triggerRef={isPicker ? triggerElement : inputElement}
+      triggerRef={panelAnchor}
       role="group"
       {...panelLabel ? { label: panelLabel } : {}}
       focusManagement="preserve"

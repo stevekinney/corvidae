@@ -107,6 +107,38 @@ activeRun.addEventListener('run.completed', (event) => {
 const result = await activeRun.result;
 ```
 
+### Local semantic observations
+
+Pass `semanticEvents` in an agent's run context or in the third argument to `createActiveRun` to observe model, tool, and managed-artifact activity. The host supplies the exporter and the authority that issues the run reference.
+
+```typescript
+import { createSemanticEventExporter, type RunnableAgent } from '@lostgradient/operative';
+
+declare const agent: RunnableAgent;
+
+const exporter = createSemanticEventExporter({
+  capacity: 32,
+  write(observation) {
+    if (observation.kind === 'event') console.log(observation.event.kind);
+  },
+});
+
+try {
+  await agent
+    .run('Summarize the docs.', {
+      semanticEvents: { scope: 'local-workspace', exporter },
+    })
+    .result();
+  await exporter.flush();
+} finally {
+  exporter.close();
+}
+```
+
+The Backchannel event contains scoped identities and metadata selected by Operative. Prompts, responses, tool arguments and results, and asset contents stay on their existing runtime surfaces. Model and tool labels are masked by default. Set `includeLabels` to expose known labels. Set `includeCost` to receive priced totals or provider-reported spend separately as local cost observations.
+
+Each live observation stream marks its events provisional. The durable engine owns checkpoint commitment. The exporter delivers one observation at a time and drops incoming observations when its capacity is full, including the active write in that capacity. A run can finish while a write is pending. A host that owns exporter shutdown can await `flush()`, or use `close()` to discard the queue and signal the active write.
+
 ## Public API
 
 ### Provider capability and effective context
@@ -1494,7 +1526,7 @@ Anthropic's `metadata` accepts only `user_id`; see the caveat in `@lostgradient/
 
 ### Provider Errors
 
-Every shipped provider throws `ProviderError` (`@lostgradient/operative`) for HTTP/SDK failures—it carries `provider`, `cause`, an optional `statusCode`, and `retryable` (true only for status codes in `{429, 500, 502, 503, 504}`).
+Every shipped provider throws `ProviderError` (`@lostgradient/operative`) for HTTP/SDK failures—it carries `provider`, `cause`, an optional `statusCode`, and `retryable` (true only for status codes in `{429, 500, 502, 503, 504, 529}`).
 
 `createAnthropicProviderStream` (from `@lostgradient/operative-anthropic`) and `createOpenAIProviderStream` (from `@lostgradient/operative-openai`) throw the more specific `ToolCallParseError`—a `ProviderError` subclass—when the model finishes a turn but the accumulated tool-call argument JSON it streamed doesn't parse. This is a malformed-output problem, not an API failure: the request succeeded, the model just emitted bad JSON. It carries `toolName`, `toolCallId` (`string | undefined`—the provider didn't always assign one before the parse failed), and `rawArguments` (the unparsed fragment) alongside the inherited `ProviderError` fields, and `retryable` is always `false` since it never has a `statusCode`.
 
@@ -2300,6 +2332,12 @@ const agent = createAgent({
 ```
 
 The budget is measured against the cost the run already accumulates for its terminal `costEstimate`, each request priced at its own model's rate, so it belongs to one run and cannot be spent by another. After each step, a run that has spent `perRunUsd` ends with the finish reason `budget-exceeded` and a `BudgetExceededError` that names `perRunUsd`, and a step that crosses a `warnAt` fraction (each strictly between 0 and 1, at most `RUN_COST_BUDGET_MAXIMUM_WARNINGS`) dispatches one `budget.threshold` event, which the run event feed (`operative.runs.events`) publishes with the `step`, `threshold`, `currentCost`, `budget` and `model`. The check runs after the step that spent the money, so a run can pass its budget by up to one step's cost. A durable run keeps its accumulated cost in its cursor, so a recovered run counts what it spent before the restart and does not, as a rule, announce a fraction twice; a warning can repeat if the host crashes after it is sent but before the step is saved. The step's spend is measured from where the step began, so a billed response the step discarded (an `onError` skip, for one) still counts toward both the warnings and the limit. A step on a model a session was switched to is priced at that model when `costEstimation.pricing` knows it. Otherwise a run with a `costBudget` ends with `budget-exceeded` and an error naming the model, before the step asks it anything (COR-1921), because counting it at another model's rate would let the budget be spent unseen; a run with no budget counts it at `costEstimation.model`. A `customPricing` entry set to `null` says a model has no price and keeps any other price for it from applying, and a switch that names its provider is priced by `customPricing[providerModelPricingKey(provider, model)]` when that exists, since two providers can serve one model name at different prices or none. `costBudget.perChatUsd` and `priorChatSpendUsd` (COR-1915) let a host that keeps chats stop the run that follows a chat's last: Operative does not know chats, so the host passes the dollars the chat's earlier runs spent as `priorChatSpendUsd` in the run's `costBudget`, and a run that begins with that at or above `perChatUsd` ends at its first step with `budget-exceeded` and an error naming `perChatUsd`, before it asks the model anything. A run past its first step, one recovered mid-run included, is never stopped by it. A call the toolbox's own `budget` (`maxCalls`, `maxDurationMs`) refuses also ends the run `budget-exceeded`, whatever the `errorMode`: every later call would be refused the same way. `createAgent` throws for a `costBudget` with no `costEstimation`, with a model that has no price, or with a `perRunUsd` or `warnAt` that is not valid, because a limit that cannot be measured cannot be enforced.
+
+#### Approval and capacity for a mediated operation
+
+Use `createMediatedOperation` at the effect entry point and share a `createMediatedBudget` backed by persistent atomic conditional storage. Supply an operation ID unique within the budget scope, the operation owner's versioned parameter serialization, and the authenticated approval context. The wrapper binds the exact action and provider route to the current approval and reserves capacity before dispatch. It consumes the exact approval through the owner's approval state store after the budget claim. Use the same authority for consumption, revocation, and invalidating a superseded revision. An authorized replay returns the original reservation receipt and skips dispatch. The per-run `costBudget` described above still measures spend after each step.
+
+The host defines the budget scope and unit and supplies the authority that verifies settlement, no-charge releases, and any override. Use integer strings for tokens or scaled currency quantities. A canceled request or lost response keeps its reservation. Record uncertainty with `budget.reconcile`, and reconcile the exact reservation and revision when authoritative evidence arrives. A no-charge receipt must rule out later dispatch. The wrapper covers effects routed through it.
 
 #### A toolbox of a run's own (COR-1913)
 
@@ -3493,6 +3531,12 @@ When the pinned spec revision changes, re-diff these two files against the new c
 ### Durable Runs
 
 Drives agent runs through the Weft durable execution engine—checkpointed, crash-recoverable, and resumable. The `ActiveRun` surface is identical to the in-memory path; only the second argument to `createActiveRun()` changes.
+
+**Recovery boundary.** Operative checkpoints a whole step, including model generation, tools, and step hooks. If execution crashes before Weft commits that step’s memo, recovery can run the entire step again. It may repeat model requests, including retries within the step, and tool calls or hooks whose effects already happened. Once Weft commits the memo, recovery reuses the recorded result for that step.
+
+The [model checkpoint spike and proposed ADR](documentation/model-checkpoint-boundary-adr.md) compare this boundary with a serialized generation checkpoint.
+
+Use a stable domain key and durable idempotency state when a tool must prevent duplicate effects across crashes. Model regeneration can produce new tool-call IDs. [Armorer idempotency](../armorer/README.md#idempotency-1)
 
 ```typescript
 import { createActiveRun } from '@lostgradient/operative';

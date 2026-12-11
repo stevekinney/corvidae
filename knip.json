@@ -16,6 +16,7 @@
         "scripts/chef/report.ts",
         "scripts/chef/staged-check.ts",
         "scripts/cinder-release-consumer.ts",
+        "scripts/verify-consumable-release-set.ts",
         "scripts/ensure-cinder-owned.test-support.ts"
       ],
       "project": ["scripts/**/*.ts"]
@@ -401,6 +402,7 @@
         "src/node-runtime.test-support.ts",
         "src/test/{refund-admission-child,refund-crash-child,refund-review-crash-child}.ts",
         "src/test/review-peer-child.ts",
+        "src/temporal/session-scenario.test-support.ts",
         "src/hooks/recipient-recovery-child.ts"
       ],
       "project": [
@@ -513,6 +515,15 @@
       ],
       "project": ["src/**/*.ts!", "!src/**/*.test.ts!", "scripts/**/*.ts"]
     },
+    "testing/evaluation": {
+      "entry": [
+        "**/*.test.ts",
+        "**/*.integration.test.ts",
+        "**/*.slow.test.ts",
+        "src/fixtures/agent-engine-scenario.ts"
+      ],
+      "project": ["src/**/*.ts!", "!src/**/*.test.ts!", "scripts/**/*.ts"]
+    },
     "testing/terminal": {
       "entry": ["**/*.test.ts", "**/*.integration.test.ts", "**/*.slow.test.ts"],
       "project": ["src/**/*.ts!", "!src/**/*.test.ts!", "scripts/**/*.ts"]
@@ -570,7 +581,9 @@
         "src/fixtures/backchannel-svelte.svelte",
         "src/fixtures/grouped-list-more.svelte",
         "src/fixtures/grouped-list-header-edge.svelte",
+        "src/fixtures/chat-tool-rows.svelte",
         "src/fixtures/input-touch.svelte",
+        "src/fixtures/select-touch.svelte",
         "src/fixtures/shared-surfaces.svelte",
         "src/fixtures/stack-rhythm.svelte",
         "src/fixtures/stacked-rows-leading-edge.svelte",
@@ -600,6 +613,11 @@
         "scripts/build-native-documents.ts!",
         "scripts/build.ts!",
         "scripts/startup-process-control.ts",
+        "scripts/temporal-agent-step/example/{run,worker}.ts",
+        "scripts/temporal-agent-step/failure-worker.ts",
+        "scripts/temporal-agent-step/scenario.ts",
+        "scripts/temporal-agent-step/verify-deployment.ts",
+        "scripts/temporal-agent-step/workflow.ts",
         "src/application/native-document.svelte!",
         "src/private-routes/**/+layout.server.ts!",
         "src/private-routes/**/+layout.svelte!",
@@ -631,10 +649,10 @@
         "**/*.spec.ts",
         "scripts/export-tailwind-theme.ts!",
         "scripts/static-export.ts!",
-        "src/shell-app/shell-entry.ts!",
-        "src/shell-app/shell-server-entry.ts!",
-        "src/shell-app/theme-builder-entry.ts!",
-        "src/shell-app/theme-preview-entry.ts!"
+        "src/examples/**/*.example.svelte!",
+        "src/playground-server.ts!",
+        "src/routes/**/+*.{ts,svelte}!",
+        "src/shell-app/theme-runtime-worker.ts!"
       ],
       "project": [
         "src/**/*.{ts,svelte}!",

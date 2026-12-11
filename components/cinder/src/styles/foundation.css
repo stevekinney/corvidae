@@ -127,9 +127,9 @@
      PageHeader's actions redefine it as `--_cinder-painted-height-sm` on a touch pointer and in a
      header narrower than 640px. */
   --_cinder-compact-control-height: 1.5rem;
-  /* The painted height of each Button size. A coarse pointer raises `--cinder-control-height-*` to
-     44px; a Button keeps these instead and reaches 44px through a hit-area pseudo-element that
-     takes no layout space. */
+  /* The painted height of each Button and Select size. A coarse pointer raises
+     `--cinder-control-height-*` to 44px; they keep these instead and reach 44px through a hit-area
+     pseudo-element that takes no layout space. */
   --_cinder-painted-height-xs: 1.5rem;
   --_cinder-painted-height-sm: 1.75rem;
   --_cinder-painted-height-md: 2rem;
@@ -223,10 +223,10 @@
 /* Control size follows the pointer, not the viewport width. A fine pointer keeps the
    shared steps (`--cinder-control-height-sm` 28px, `-md` 32px) at every width, so a narrow
    desktop window stays 32px. A coarse pointer raises every step to `--cinder-touch-target-min`
-   (44px), which every control reads through the height tokens (Button and icon Button,
-   Select, SegmentedControl, Input, controls in sticky bars), and gives list rows a 44px
-   minimum. The `xs` and `lg` steps rise too: an extra-small icon button is still a control,
-   and row 04h asks for 44px on every one. The row keeps one control height. */
+   (44px), which controls read through the height tokens (Input, controls in sticky bars), and
+   gives list rows a 44px minimum. The `xs` and `lg` steps rise too: an extra-small icon button
+   is still a control, and row 04h asks for 44px on every one. Button, SegmentedControl and
+   Select are drawn at their painted heights instead and reach 44px through their hit area. */
 @media (pointer: coarse) {
   :root {
     --cinder-control-height-xs: var(--cinder-touch-target-min);

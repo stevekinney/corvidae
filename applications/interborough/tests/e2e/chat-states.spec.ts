@@ -23,13 +23,14 @@ import {
   HELD_BY_PLUGIN_TITLE,
   messagesOf,
   REFUND_TITLE,
+  RUNNING_STEP_RUN,
   tasksOf,
 } from '~/fixtures/chat-states.ts';
 import { SAMPLE_NOW_MILLISECONDS, SAMPLE_TIME_ZONE } from '~/fixtures/sample-now.ts';
 import { SAMPLE_WORLD_THREADS } from '~/fixtures/sample-world-records.ts';
 import { designReviewCaptureDirectory } from '~/scripts/environment-configuration.ts';
 import { REFUND_DECISIONS, refundPrimary } from './approval-primary.ts';
-import { connectProvider, open, openStatesChat } from './chat-states-support.ts';
+import { connectProvider, holdRunStream, open, openStatesChat } from './chat-states-support.ts';
 import {
   captureForDesignReview,
   captureForDesignReviewWithPhone,
@@ -264,6 +265,11 @@ test('shows one waiting status in the refund conversation on a phone (COR-2451)'
     await expect(status).toHaveCount(1);
   }
 
+  const facts = page.locator('[data-chat-approval-open] .cinder-approval-card__facts');
+  for (const label of ['Tool', 'Target', 'Amount']) {
+    await expect(facts.getByText(label, { exact: true })).toBeVisible();
+  }
+
   await captureForDesignReview(page, {
     route: '/chats/:chat',
     state: 'waiting once in the refund conversation on a phone',
@@ -372,7 +378,8 @@ if (CAPTURING) {
       const row = railRow(page, 'List changes');
       await expect(row).toContainText('2.4');
       await expect(row).toContainText('→ 12 changes since 2.3');
-      await expect(row).toContainText('0.8s');
+      // The only timed step beside the waiting one: the group's header says its time.
+      await expect(railGroup(row).locator('.chat-tool-call-summary-duration')).toHaveText('0.8s');
       // No banner: the composer’s blocked row already names the agent and the plugin, once.
       await expect(page.locator('.cinder-banner')).toHaveCount(0);
       await expect(blockedRow(page)).toContainText(
@@ -462,7 +469,7 @@ test.describe('Restarting after Enable and restart (frame i: 20f)', () => {
 
     const conversation = transcript(page);
     const row = railRow(page, 'List changes');
-    await expect(row).toContainText('0.8s');
+    await expect(railGroup(row).locator('.chat-tool-call-summary-duration')).toHaveText('0.8s');
     const card = conversation.locator('.cinder-approval-card');
     await expect(card).toHaveAttribute('data-cinder-layout', 'decision');
     await expect(card).toHaveAttribute('data-cinder-risk', 'medium');
@@ -1254,6 +1261,20 @@ if (CAPTURING) {
       });
     });
 
+    function firstApprovalQuestionClearsTheFade(page: Page): Promise<boolean> {
+      return page.evaluate(() => {
+        const timeline = document.querySelector<HTMLElement>('.chat-timeline-mask-fade');
+        const question = timeline?.querySelector(
+          '.cinder-approval-group .cinder-approval-card__row-question',
+        );
+        if (!timeline || !question) return false;
+        const fadeEnd =
+          timeline.getBoundingClientRect().top +
+          Number.parseFloat(getComputedStyle(timeline).paddingBlockStart);
+        return question.getBoundingClientRect().top >= fadeEnd;
+      });
+    }
+
     test('two approvals waiting in one run are one named group with two live approval rows (A3)', async ({
       page,
       request,
@@ -1274,6 +1295,11 @@ if (CAPTURING) {
           await expect(approval.locator('.cinder-approval-card__tool-identifier')).toHaveText(
             'issue-refund',
           );
+          const facts = approval.locator('.cinder-approval-card__facts');
+          for (const label of ['Tool', 'Target', 'Amount']) {
+            await expect(facts.getByText(label, { exact: true })).toBeVisible();
+          }
+          await expect(facts).toContainText(refundActions[index]!.replace('Refund ', ''));
           await expect(approval.locator('.cinder-approval-card__risk-word')).toHaveText(
             'Changes things',
           );
@@ -1287,17 +1313,29 @@ if (CAPTURING) {
         route: '/chats/:chat',
         state: 'two approvals waiting in one run',
         source: SOURCE,
-        ready: expectApprovalGroup,
+        ready: async (shown) => {
+          await expectApprovalGroup(shown);
+          if ((shown.viewportSize()?.width ?? 0) <= 375) {
+            await expect.poll(() => firstApprovalQuestionClearsTheFade(shown)).toBe(true);
+          }
+        },
       });
     });
 
-    test('a step still running shows its spinner, its place among the steps and how long it has run (R1)', async ({
+    test('a lone step still running shows its spinner and how long it has run, with no place among the steps (R1)', async ({
       page,
       request,
     }) => {
       await connectProvider(page);
+      await holdRunStream(page, 'running-step', RUNNING_STEP_RUN);
       await openStatesChat(page, request, 'running-step');
-      await expect(page.locator('.chat-tool-call-timeline').first()).toBeVisible();
+      const timeline = page.locator('.chat-tool-call-timeline').first();
+      await expect(timeline.locator('.chat-tool-call-spinner')).toBeVisible();
+      await expect(timeline.locator('.chat-tool-call-row-spinner')).toBeVisible();
+      await expect(timeline.locator('[data-step-position]')).toHaveCount(0);
+      await expect(timeline.locator('[data-elapsed]')).toBeVisible();
+      // Nothing beside "Using …" says it has not started.
+      await expect(timeline.locator('.chat-tool-call-row .chat-tool-call-status')).toHaveCount(0);
       await captureForDesignReview(page, {
         route: '/chats/:chat',
         state: 'a step under way',

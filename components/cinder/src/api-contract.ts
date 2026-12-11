@@ -809,6 +809,7 @@ export const CONTRACT: Record<string, ComponentContract> = {
       required: { optional: true, type_kind: 'TSBooleanKeyword', default: NO_DEFAULT },
       size: { optional: true, type_kind: 'TSUnionType', default: L('md') },
       variant: { optional: true, type_kind: 'TSTypeReference', default: L('default') },
+      width: { optional: true, type_kind: 'TSTypeReference', default: L('fill') },
       appearance: { optional: true, type_kind: 'TSUnionType', default: NO_DEFAULT },
       quietBorder: { optional: true, type_kind: 'TSBooleanKeyword', default: L(false) },
       tone: { optional: true, type_kind: 'TSTypeReference', default: L('default') },

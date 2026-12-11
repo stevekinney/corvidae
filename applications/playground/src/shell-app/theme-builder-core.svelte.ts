@@ -88,6 +88,7 @@ export class ThemeBuilderCore {
   protected readonly evaluator: ThemeEvaluator;
   readonly persistence: ThemeBuilderPersistence | null;
   protected readonly gate = new EvaluationGate();
+  protected stopped = false;
   readonly #shipped = new WeakMap<object, ThemeEnvelope>();
   #commitQueue: Promise<unknown> = Promise.resolve();
   #saveTimer: ReturnType<typeof setTimeout> | undefined;
@@ -198,7 +199,7 @@ export class ThemeBuilderCore {
 
   /** Render the committed revision of `entry` for the active context. */
   protected async render(entry: ThemeEntry | null = this.active): Promise<void> {
-    if (entry === null) return;
+    if (entry === null || this.stopped) return;
     const { envelope, revision } = entry.draft;
     const values = await this.#valuesFor(envelope, revision, this.workbench.context);
     if (this.active !== entry && this.active?.draft.envelope.id !== envelope.id) return;
@@ -223,7 +224,11 @@ export class ThemeBuilderCore {
       base = createEnvelope('shipped', 'Cinder default', envelope.base);
       this.#shipped.set(envelope.base, base);
     }
-    const result = await this.evaluator.evaluate(base, 0, contextId(context));
+    const result = await this.evaluator.evaluate(base, 0, contextId(context)).catch((error) => {
+      if (this.stopped) return null;
+      throw error;
+    });
+    if (this.stopped || result === null) return;
     if (!result.ok) return;
     if (contextId(this.workbench.context) !== contextId(context)) return;
     this.shippedValues = new Map(result.properties.map(({ name, value }) => [name, value]));

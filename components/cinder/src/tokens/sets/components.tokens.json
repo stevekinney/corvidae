@@ -1187,6 +1187,24 @@
           "cssRecipe": null
         }
       }
+    },
+    "edge": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "oklch",
+        "components": [0.2, 0.02, 255],
+        "alpha": 0.16
+      },
+      "$description": "The Modal panel's one-pixel structural edge. `border` in the light arm; a 5% step over `border.ink` in dark, quieter than `border.muted`, so the edge stays at most 1.5:1 against the page under the dimmed backdrop.",
+      "$extensions": {
+        "com.lostgradient.cinder": {
+          "cssProperty": "--cinder-modal-edge",
+          "public": true,
+          "category": "color",
+          "component": "modal",
+          "cssRecipe": "light-dark(var(--cinder-border), color-mix(in oklch, var(--cinder-border-ink), transparent 95%))"
+        }
+      }
     }
   },
   "selectable-row": {

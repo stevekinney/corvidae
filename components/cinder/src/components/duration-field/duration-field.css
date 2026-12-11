@@ -64,6 +64,14 @@
     max-inline-size: 100%;
   }
 
+  /* The unit Select is the other half of one control, so it keeps the number's height on a coarse
+     pointer instead of the smaller painted height a Select has on its own. */
+  .cinder-duration-field .cinder-select-field {
+    --_cinder-painted-height-sm: var(--cinder-control-height-sm);
+    --_cinder-painted-height-md: var(--cinder-control-height-md);
+    --_cinder-painted-height-lg: var(--cinder-control-height-lg);
+  }
+
   .cinder-duration-field[data-cinder-fixed-unit] {
     display: grid;
     grid-template-columns: minmax(0, 1fr);

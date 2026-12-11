@@ -35,7 +35,7 @@ export const SCALE_PRESETS: readonly { id: ScalePresetId; label: string; factor:
   { id: 'comfortable', label: 'Comfortable', factor: 1.25 },
 ];
 
-export const MAX_MULTIPLIER = 4;
+const MAX_MULTIPLIER = 4;
 
 /** The scales a preset can adjust, with the label of the control group. */
 export const PRESET_SCALES: readonly { scale: string; label: string }[] = [
@@ -62,7 +62,7 @@ export function parseMultiplier(
 }
 
 export type Dimension = { value: number; unit: string };
-export type RowStatus = 'new' | 'overridden' | 'applied' | 'locked';
+type RowStatus = 'new' | 'overridden' | 'applied' | 'locked';
 
 export type ProposalRow = {
   path: string;
@@ -80,7 +80,7 @@ export type ProposalRow = {
   selectedByDefault: boolean;
 };
 
-export type SkippedMember = { path: string; kind: 'alias' | 'recipe' };
+type SkippedMember = { path: string; kind: 'alias' | 'recipe' };
 
 export type Proposal = {
   scale: string;
@@ -214,7 +214,7 @@ function laterScopes(scope: OverrideScope, context: ThemePreviewContext): Overri
 }
 
 /** Every alias and recipe that reads any of `paths`, directly or through other aliases. */
-export function dependentsOf(paths: readonly string[]): {
+function dependentsOf(paths: readonly string[]): {
   aliases: string[];
   recipes: string[];
 } {

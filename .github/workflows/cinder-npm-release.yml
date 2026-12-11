@@ -16,6 +16,7 @@ on:
           - conversationalist
           - hoard
           - bungalow
+          - bureau-sdk
           - operative
           - operative-openai
           - operative-openrouter
@@ -26,6 +27,7 @@ on:
           - credentials
           - cryptography
           - workerd-testing
+          - agent-fixtures
           - backchannel
           - backchannel-svelte
           - mcp
@@ -48,7 +50,7 @@ on:
         description: Published Conversationalist dependency version for Chat and Operative.
         type: string
       armorer-version:
-        description: Published Armorer dependency version for Conversationalist and Operative.
+        description: Published Armorer dependency version for Conversationalist, Operative, and Agent Fixtures.
         type: string
       weft-version:
         description: Published Weft dependency version for Operative.
@@ -63,7 +65,7 @@ on:
         description: Published Credentials dependency version for Backchannel and API Key Settings (and for a Backchannel Svelte or Backchannel MCP dry run).
         type: string
       backchannel-version:
-        description: Published Backchannel dependency version for Backchannel Svelte, Backchannel MCP, API Key Settings, and Connected Apps.
+        description: Published Backchannel dependency version for Backchannel Svelte, Backchannel MCP, Bureau SDK, API Key Settings, and Connected Apps.
         type: string
       backchannel-svelte-version:
         description: Published Backchannel Svelte dependency version for API Key Settings and Connected Apps.
@@ -126,7 +128,7 @@ jobs:
           PUBLISH: ${{ inputs.publish }}
         run: |
           case "$PACKAGE" in
-            markdown|cinder|editor|chat|cinder-mcp|hoard|bungalow|operative|operative-openai|operative-openrouter|storage|storage-postgres|storage-d1|storage-cloudflare|credentials|cryptography|workerd-testing|backchannel|backchannel-svelte|mcp|backchannel-mcp|velveteen|api-key-settings|connected-apps)
+            markdown|cinder|editor|chat|cinder-mcp|hoard|bungalow|bureau-sdk|operative|operative-openai|operative-openrouter|storage|storage-postgres|storage-d1|storage-cloudflare|credentials|cryptography|workerd-testing|agent-fixtures|backchannel|backchannel-svelte|mcp|backchannel-mcp|velveteen|api-key-settings|connected-apps)
               npm_name="@lostgradient/$PACKAGE"
               tarball="lostgradient-$PACKAGE-$VERSION.tgz"
               ;;
@@ -156,6 +158,10 @@ jobs:
             echo '::error::Set armorer-version to the published Armorer version.'
             exit 1
           fi
+          if [[ "$PACKAGE" == agent-fixtures && -z "$ARMORER_VERSION" ]]; then
+            echo '::error::Set armorer-version to the published Armorer version for Agent Fixtures.'
+            exit 1
+          fi
           if [[ "$PACKAGE" == operative ]] && [[ -z "$ARMORER_VERSION" || -z "$CONVERSATIONALIST_VERSION" || -z "$WEFT_VERSION" ]]; then
             echo '::error::Set armorer-version, conversationalist-version, and weft-version for Operative.'
             exit 1
@@ -180,7 +186,7 @@ jobs:
             echo '::error::Set credentials-version to the published Credentials version.'
             exit 1
           fi
-          if [[ "$PACKAGE" == backchannel-svelte || "$PACKAGE" == backchannel-mcp || "$PACKAGE" == api-key-settings || "$PACKAGE" == connected-apps ]] && [[ -z "$BACKCHANNEL_VERSION" ]]; then
+          if [[ "$PACKAGE" == backchannel-svelte || "$PACKAGE" == backchannel-mcp || "$PACKAGE" == bureau-sdk || "$PACKAGE" == api-key-settings || "$PACKAGE" == connected-apps ]] && [[ -z "$BACKCHANNEL_VERSION" ]]; then
             echo '::error::Set backchannel-version to the published Backchannel version.'
             exit 1
           fi
@@ -242,13 +248,44 @@ jobs:
             cinder-mcp)
               bun packages/cinder-mcp/scripts/pack-release.ts --version "$VERSION" --cinder-version "$CINDER_VERSION" --outdir "$output" > "$output/receipt.json"
               ;;
-            armorer|conversationalist|hoard|bungalow|operative|operative-openai|operative-openrouter|storage|storage-postgres|storage-d1|storage-cloudflare|credentials|cryptography|workerd-testing|backchannel|backchannel-svelte|mcp|backchannel-mcp|velveteen|api-key-settings|connected-apps)
+            agent-fixtures)
+              bun testing/evaluation/scripts/pack-agent-fixtures.ts --version "$VERSION" --armorer-version "$ARMORER_VERSION" --outdir "$output" > "$output/receipt.json"
+              ;;
+            armorer|conversationalist|hoard|bungalow|bureau-sdk|operative|operative-openai|operative-openrouter|storage|storage-postgres|storage-d1|storage-cloudflare|credentials|cryptography|workerd-testing|backchannel|backchannel-svelte|mcp|backchannel-mcp|velveteen|api-key-settings|connected-apps)
               bun scripts/pack-agent-library-release.ts --package "$PACKAGE" --version "$VERSION" --armorer-version "$ARMORER_VERSION" --conversationalist-version "$CONVERSATIONALIST_VERSION" --weft-version "$WEFT_VERSION" --operative-version "$OPERATIVE_VERSION" --operative-openai-version "$OPERATIVE_OPENAI_VERSION" --storage-version "$STORAGE_VERSION" --storage-postgres-version "$STORAGE_POSTGRES_VERSION" --credentials-version "$CREDENTIALS_VERSION" --backchannel-version "$BACKCHANNEL_VERSION" --backchannel-svelte-version "$BACKCHANNEL_SVELTE_VERSION" --cinder-version "$CINDER_VERSION" --mcp-version "$MCP_VERSION" --hoard-version "$HOARD_VERSION" --outdir "$output" > "$output/receipt.json"
               ;;
           esac
           tarball="$output/$TARBALL"
+          if [[ "$PACKAGE" == agent-fixtures ]]; then
+            tar -xOzf "$tarball" package/package.json |
+              jq -e --arg source "git+$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" '.repository.url == $source' > /dev/null
+          fi
           bunx publint run --strict "$tarball"
           bunx attw --profile esm-only "$tarball"
+      - name: Record and scan the package
+        if: ${{ inputs.package == 'cinder' || inputs.package == 'armorer' }}
+        env:
+          NPM_NAME: ${{ steps.inputs.outputs.npm-name }}
+          TARBALL: ${{ steps.inputs.outputs.tarball }}
+        run: |
+          output="$RUNNER_TEMP/cinder-npm-package"
+          bun scripts/package-release-manifest.ts "$output" "$NPM_NAME" "$VERSION" "$TARBALL" \
+            "$GITHUB_REPOSITORY" "$GITHUB_SHA" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" \
+            "$(node --version)" "$(npm --version)"
+          scan="$(mktemp -d "$RUNNER_TEMP/npm-release-scan.XXXXXX")"
+          trap 'rm -rf "$scan"' EXIT
+          archive="$scan/gitleaks.tar.gz"
+          curl --fail --silent --show-error --location --output "$archive" \
+            https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz
+          printf '%s  %s\n' '551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb' "$archive" \
+            | sha256sum --check -
+          tar -xzf "$archive" -C "$scan" gitleaks
+          mkdir "$scan/unpacked"
+          tar -xzf "$output/$TARBALL" -C "$scan/unpacked"
+          test -f "$scan/unpacked/package/package.json"
+          cd "$scan"
+          ./gitleaks dir --config "$GITHUB_WORKSPACE/scripts/npm-release-gitleaks.toml" \
+            --redact=100 --ignore-gitleaks-allow --no-banner unpacked
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         id: archive
         with:
@@ -297,7 +334,10 @@ jobs:
         run: |
           tarball="$RUNNER_TEMP/cinder-npm-package/$TARBALL"
           case "$PACKAGE" in
-            armorer|conversationalist|hoard|bungalow|operative|operative-openai|operative-openrouter|storage|storage-postgres|storage-d1|storage-cloudflare|credentials|cryptography|workerd-testing|backchannel|backchannel-svelte|mcp|backchannel-mcp|velveteen|api-key-settings|connected-apps)
+            agent-fixtures)
+              bun testing/evaluation/scripts/verify-agent-fixtures.ts "$tarball" "$ARMORER_VERSION"
+              ;;
+            armorer|conversationalist|hoard|bungalow|bureau-sdk|operative|operative-openai|operative-openrouter|storage|storage-postgres|storage-d1|storage-cloudflare|credentials|cryptography|workerd-testing|backchannel|backchannel-svelte|mcp|backchannel-mcp|velveteen|api-key-settings|connected-apps)
               dependencies=()
               if [[ "$PACKAGE" == storage-postgres || "$PACKAGE" == storage-d1 || "$PACKAGE" == storage-cloudflare || "$PACKAGE" == credentials || "$PACKAGE" == mcp || "$PACKAGE" == backchannel-mcp ]] && [[ "$PUBLISH" != true ]]; then
                 staging="$RUNNER_TEMP/storage-dependency"
@@ -403,6 +443,13 @@ jobs:
           local_integrity="$(jq -er --arg name "$NPM_NAME" --arg version "$VERSION" --arg tarball "$TARBALL" '.[0] | select(.name == $name and .version == $version and .filename == $tarball) | .integrity' receipt.json)"
           actual_integrity="sha512-$(openssl dgst -sha512 -binary "$TARBALL" | openssl base64 -A)"
           test "$local_integrity" = "$actual_integrity"
+          if [[ "$PACKAGE" == cinder || "$PACKAGE" == armorer ]]; then
+            jq -e --arg repository "$GITHUB_REPOSITORY" --arg commit "$GITHUB_SHA" --arg run "$GITHUB_RUN_ID" \
+              --arg name "$NPM_NAME" --arg version "$VERSION" --arg filename "$TARBALL" --arg integrity "$actual_integrity" \
+              '.source.repository == $repository and .source.commit == $commit and .source.run == $run
+               and .package.name == $name and .package.version == $version
+               and .package.filename == $filename and .package.integrity == $integrity' release-manifest.json > /dev/null
+          fi
           case "$VERSION" in
             *-*) tag=next ;;
             *) tag=latest ;;
@@ -502,8 +549,8 @@ jobs:
           done
           cat install.log
           npm audit signatures
-          # The package's manifest declares the runtime that can load it (`registrySmokeRuntime`).
-          smoke_runtime="$(node "$GITHUB_WORKSPACE/scripts/registry-smoke-runtime.ts" "$GITHUB_WORKSPACE" "$NPM_NAME")"
+          # A release assembled from source declares its runtime in the installed manifest.
+          smoke_runtime="$(node "$GITHUB_WORKSPACE/scripts/registry-smoke-runtime.ts" "$GITHUB_WORKSPACE" "$NPM_NAME" "$PWD")"
           smoke_eval() {
             if [[ "$smoke_runtime" == bun ]]; then
               bun -e "$1"

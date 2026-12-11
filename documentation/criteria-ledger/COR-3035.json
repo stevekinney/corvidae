@@ -1,0 +1,29 @@
+{
+  "issue": "COR-3035",
+  "branch": "codex/cor-3035-reproducible-development",
+  "checkedAt": "b51168334dfd71b05e94e60eeb713e4642d60a31",
+  "briefVersion": "c9e549f6f12d",
+  "status": "BLOCKED",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "Manual comparison of the documented setup against Interborough worktree defaults, browser-ports.ts, postgres-server.ts, turbo.json, and the owner cleanup script at the base."
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "Manual comparison with package.json, turbo.json, .github/workflows/main.yml and documentation/repository/test-lanes-and-checks.md."
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "Two pinned worktrees each passed 125 tests, the concurrent isolation probe verified four distinct ports, separate database and HTTP markers, and disposal. COR-3035 records the probe and links COR-2540 and COR-2652."
+    },
+    {
+      "id": "AC4",
+      "status": "not-met",
+      "evidence": "Focused checks passed. The coordinator will bind the required ordinary repository checks to the pushed candidate."
+    }
+  ]
+}

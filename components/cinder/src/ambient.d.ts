@@ -15,3 +15,9 @@ declare module '*.svelte' {
 // test, so a mistyped stylesheet path still type-checks. The build covers
 // that; the compiler does not.
 declare module '*.css' {}
+
+// The fixture bundler imports JPEGs as browser asset URLs.
+declare module '*.jpg' {
+  const url: string;
+  export default url;
+}

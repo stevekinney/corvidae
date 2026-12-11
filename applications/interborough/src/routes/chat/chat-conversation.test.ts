@@ -1034,7 +1034,7 @@ describe('a run that waits on a tool approval', () => {
 
     const invalidated = spyOn(QueryClient.prototype, 'invalidateQueries');
     try {
-      await fireEvent.click(await findByRole('button', { name: 'Approve' }));
+      await fireEvent.click(await findByRole('button', { name: 'Refund $42.00' }));
 
       await waitFor(() => expect(bodies[1]?.resume).toBeDefined());
       // The Bureau's reviews, the engine's, and the tasks that hold them are all asked again: the

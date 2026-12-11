@@ -9,10 +9,15 @@ import { authorityBinding } from './request-context';
 import { createMCP, type CreateMCPOptions } from './server';
 import type { ToolboxLike } from './tools';
 
+/** Options for exposing a fixed toolbox selection over protected MCP HTTP. */
 export type ToolboxMcpHttpOptions<T extends Principal> = Omit<CreateMCPOptions, 'selection'> & {
+  /** Tool IDs, public names, and required scopes for calls. */
   tools: readonly { id: string; name: string; scopes: readonly string[] }[];
+  /** Authorization options used by the protected HTTP handler. */
   authorization: Omit<ProtectedHttpOptions<T>, 'dispatch'>;
+  /** Builds the tool's request context from the authorized principal and verified grant. */
   requestContext: (principal: T, grant: VerifiedGrant) => ToolRequestContext;
+  /** Additional scopes required for MCP requests other than tool calls. */
   surfaceScopes?: readonly string[];
 };
 

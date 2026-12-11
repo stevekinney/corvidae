@@ -1,172 +1,42 @@
 /**
  * Unit tests for `playground-server.ts` route handlers.
  *
- * Uses handleRequest directly (no live server) for route-level coverage.
- * The triggerReload / SSE integration path is covered by validate-playground.ts.
+ * Uses handleRequest directly (no live server) for route-level coverage,
+ * including the `/events` stream and the records `triggerReload` writes to it.
  *
- * Tests that hit /bundle/button/primary.js and /example-src/button/primary rely
- * on src/examples/button/primary.example.svelte existing. A
+ * Tests that hit /example-src/button/primary rely on
+ * src/examples/button/primary.example.svelte existing. A
  * beforeAll guard asserts this up front so failures are diagnosable.
  *
- * PRECONDITION: none beyond `bun install`. The /bundle/* and /page-bundle/*
- * "build artifact" tests bundle the playground FROM SOURCE, and every
- * workspace package it imports (`@lostgradient/cinder`, `chat`, `editor`,
- * `markdown`) exposes its own `src/index.ts` as its single export, so no
- * upstream build has to run first.
+ * PRECONDITION: none beyond `bun install`. The route tests build the Velveteen generation from workspace sources.
  */
 
-import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'bun:test';
+import { afterEach, beforeAll, describe, expect, it } from 'bun:test';
 import { rm, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 
-import { throwingRejectionOf } from '@lostgradient/testing';
-import type { ComponentManifest } from './analyze.ts';
+import { resolveFixtureFilePath } from '@lostgradient/testing';
+import { dataMediaType } from '@lostgradient/velveteen/server';
 import {
   createBuildGcCoordinator,
   createSettledBuildCollector,
-  fixtureArtifactByPath,
+  formatBuildLogs,
 } from './build-artifacts-shared.ts';
-import { isComponentDocumentationPayload } from './component-documentation-reference.ts';
+import type { ComponentDocumentationPayload } from './component-documentation-types.ts';
 import { CINDER_COMPONENT_SOURCE } from './component-sources.ts';
 import { COMPOSE_ONLY_COMPONENTS, discoverComponentDefinitions } from './discover.ts';
-import {
-  setFeaturedExampleRenderer,
-  type FeaturedExampleRenderer,
-} from './featured-example-server-renderer.ts';
 import { classifyPlaygroundSrcChange } from './file-watcher.ts';
-import {
-  buildFixtureBundle,
-  clearFixtureBundleCaches,
-  findFixtureArtifact,
-  fixtureEntryByKey,
-  publishFixtureArtifacts,
-  reclaimExpiredFixtureLeases,
-  retainFixtureEntry,
-} from './fixture-bundle.ts';
-import { loadFixtureFile, resolveFixtureFilePath } from './fixture-loader.ts';
+import { loadFixtureFile } from './fixture-loader.ts';
 import {
   PORT,
   analyzeComponentDefinitions,
   createSharedDisposer,
-  eagerPrebuildComponents,
   handleRequest,
-  mapWithConcurrencyLimitInBatches,
   mergeGeneratedSchemaMetadata,
   readGeneratedComponentSchema,
-  releaseEagerPrebuildMemory,
-  releaseIncrementalPrebuildMemory,
-  rewriteRepositoryRelativeReadmeLinks,
-  runConcurrentStartupWarmup,
-  warmPageServerRenderer,
 } from './playground-server.ts';
-import { configureRequestIdleTimeout } from './port-scanner.ts';
-import { incrementRebuildGeneration } from './rebuild-generation.ts';
-import { jsonForScriptTag } from './render-shell.ts';
 import { advertiseLiveReload, triggerReload } from './sse-broadcast.ts';
-import {
-  fallbackToLastGood,
-  formatBuildLogs,
-  isPageServerRenderers,
-  isShellServerRendererModule,
-  loadPageServerRenderer,
-  resetPageServerRendererPromise,
-  resolveRendererLoad,
-  setPreparedShellServerRenderer,
-  shellBuildSucceeded,
-  type PageServerRendererLoadResult,
-  type PageServerRenderers,
-} from './ssr-renderer.ts';
-
-describe('eagerPrebuildComponents', () => {
-  const components = ['avatar', 'button', 'image'];
-
-  it('keeps the full prebuild when no visual component scope is supplied', () => {
-    expect(eagerPrebuildComponents(components, undefined)).toEqual(components);
-  });
-
-  it('prebuilds only the requested known component slugs', () => {
-    expect(eagerPrebuildComponents(components, 'image, avatar, image')).toEqual([
-      'avatar',
-      'image',
-    ]);
-  });
-
-  it('rejects a scoped prebuild containing an unknown component', () => {
-    expect(() => eagerPrebuildComponents(components, 'avatar,ghost')).toThrow(
-      /unknown playground component slugs: ghost/,
-    );
-  });
-
-  it('accepts a compose-only component scope without adding it to the sidebar prebuild', () => {
-    expect(eagerPrebuildComponents(components, 'tab', [...components, 'tab'])).toEqual([]);
-  });
-});
-
-describe('releaseEagerPrebuildMemory', () => {
-  it('synchronously collects short-lived compiler graphs after warmup', () => {
-    const calls: boolean[] = [];
-    releaseEagerPrebuildMemory((force) => calls.push(force));
-    expect(calls).toEqual([true]);
-  });
-});
-
-describe('releaseIncrementalPrebuildMemory', () => {
-  it('collects completed compiler graphs at a bounded cadence during warmup', () => {
-    const calls: boolean[] = [];
-    const collectGarbage = (force: boolean): void => {
-      calls.push(force);
-    };
-
-    releaseIncrementalPrebuildMemory(23, collectGarbage);
-    releaseIncrementalPrebuildMemory(24, collectGarbage);
-    releaseIncrementalPrebuildMemory(25, collectGarbage);
-    releaseIncrementalPrebuildMemory(48, collectGarbage);
-
-    expect(calls).toEqual([true, true]);
-  });
-
-  it('runs collection callbacks only after every build in a batch has settled', async () => {
-    let activeBuilds = 0;
-    let maximumActiveBuilds = 0;
-    const collectionStates: Array<{ activeBuilds: number; completedItems: number }> = [];
-
-    const results = await mapWithConcurrencyLimitInBatches(
-      [1, 2, 3, 4, 5, 6, 7],
-      2,
-      3,
-      async (value) => {
-        activeBuilds += 1;
-        maximumActiveBuilds = Math.max(maximumActiveBuilds, activeBuilds);
-        await Promise.resolve();
-        activeBuilds -= 1;
-        return value * 2;
-      },
-      (completedItems) => collectionStates.push({ activeBuilds, completedItems }),
-    );
-
-    expect(maximumActiveBuilds).toBe(2);
-    expect(collectionStates).toEqual([
-      { activeBuilds: 0, completedItems: 3 },
-      { activeBuilds: 0, completedItems: 6 },
-      { activeBuilds: 0, completedItems: 7 },
-    ]);
-    expect(results.map((result) => result.status)).toEqual(Array(7).fill('fulfilled'));
-  });
-
-  it('rejects invalid concurrency and batch arguments deterministically', async () => {
-    const task = async (value: number): Promise<number> => value;
-    const afterBatch = (): void => {};
-    expect(
-      await throwingRejectionOf(mapWithConcurrencyLimitInBatches([], 0, 1, task, afterBatch)),
-    ).toThrow('concurrencyLimit must be a positive integer; received 0');
-    expect(
-      await throwingRejectionOf(mapWithConcurrencyLimitInBatches([], 1, 0, task, afterBatch)),
-    ).toThrow('batchSize must be a positive integer; received 0');
-    expect(
-      await throwingRejectionOf(mapWithConcurrencyLimitInBatches([], 1.5, 1, task, afterBatch)),
-    ).toThrow('concurrencyLimit must be a positive integer; received 1.5');
-  });
-});
+import type { ComponentManifest } from './types.ts';
 
 describe('createBuildGcCoordinator', () => {
   it('defers forced GC until every compiler graph has settled', async () => {
@@ -212,336 +82,6 @@ describe('createSettledBuildCollector', () => {
   });
 });
 
-describe('publishFixtureArtifacts', () => {
-  it('evicts old fixture entries without deleting chunks retained by a newer entry', async () => {
-    clearFixtureBundleCaches();
-    try {
-      fixtureEntryByKey.set('first', 'fixture-first.js');
-      publishFixtureArtifacts(
-        'first',
-        new Map([
-          ['fixture-first.js', 'first'],
-          ['chunk-shared.js', 'shared'],
-        ]),
-        1,
-      );
-      expect(findFixtureArtifact('fixture-first.js')).toBe('first');
-      fixtureEntryByKey.set('second', 'fixture-second.js');
-      publishFixtureArtifacts(
-        'second',
-        new Map([
-          ['fixture-second.js', 'second'],
-          ['chunk-shared.js', 'shared'],
-        ]),
-        1,
-      );
-
-      expect(fixtureEntryByKey.has('first')).toBe(false);
-      expect(fixtureArtifactByPath.has('fixture-first.js')).toBe(false);
-      // A browser can request the HTML's script and its hashed chunks after a
-      // newer fixture build evicts the entry from the live cache. The bounded
-      // fallback must keep concurrent first fetches recoverable.
-      expect(
-        await Promise.all([
-          Promise.resolve(findFixtureArtifact('fixture-first.js')),
-          Promise.resolve(findFixtureArtifact('fixture-first.js')),
-        ]),
-      ).toEqual(['first', 'first']);
-      expect(fixtureEntryByKey.get('second')).toBe('fixture-second.js');
-      expect(fixtureArtifactByPath.get('fixture-second.js')).toBe('second');
-      expect(fixtureArtifactByPath.get('chunk-shared.js')).toBe('shared');
-    } finally {
-      clearFixtureBundleCaches();
-    }
-  });
-
-  it('counts overlapping response leases separately and releases one per fetch', () => {
-    clearFixtureBundleCaches();
-    try {
-      const entries = Array.from({ length: 20 }, (_, index) => `entry-${index}`);
-      for (const entry of entries) {
-        fixtureEntryByKey.set(entry, `fixture-${entry}.js`);
-        publishFixtureArtifacts(entry, new Map([[`fixture-${entry}.js`, entry]]), 32);
-      }
-      const retained = entries.filter((entry) => retainFixtureEntry(entry));
-      expect(retained).toHaveLength(20);
-      expect(entries.filter((entry) => retainFixtureEntry(entry))).toHaveLength(12);
-      expect(findFixtureArtifact('fixture-entry-0.js')).toBe('entry-0');
-      for (let index = 20; index < 21; index++) {
-        const entry = `entry-${index}`;
-        fixtureEntryByKey.set(entry, `fixture-${entry}.js`);
-        publishFixtureArtifacts(entry, new Map([[`fixture-${entry}.js`, entry]]), 32);
-        expect(retainFixtureEntry(entry)).toBe(true);
-      }
-      const rejected = 'entry-rejected';
-      fixtureEntryByKey.set(rejected, `fixture-${rejected}.js`);
-      publishFixtureArtifacts(rejected, new Map([[`fixture-${rejected}.js`, rejected]]), 32);
-      expect(retainFixtureEntry(rejected)).toBe(false);
-      expect(findFixtureArtifact(`fixture-${rejected}.js`)).toBe(rejected);
-    } finally {
-      clearFixtureBundleCaches();
-    }
-  });
-
-  it('returns null for a generation-raced real fixture build without installing a lease', async () => {
-    clearFixtureBundleCaches();
-    try {
-      const fixtureFile = await loadFixtureFile(resolveFixtureFilePath('input', COMPONENTS_ROOT));
-      if (fixtureFile === null) throw new Error('input fixture file is missing');
-      const fixture = fixtureFile.fixtures.find((candidate) => candidate.name === 'disabled');
-      if (fixture === undefined) throw new Error('input disabled fixture is missing');
-      const entryKey = `fixture-input-${fixture.name}-${fixtureFile.contentHash}`;
-      const newerPath = 'fixture-input-disabled-newer.js';
-      const result = await buildFixtureBundle(
-        'input',
-        fixture,
-        fixtureFile.contentHash,
-        resolve(COMPONENTS_ROOT, 'input', 'input.svelte'),
-        () => {
-          incrementRebuildGeneration();
-          publishFixtureArtifacts(entryKey, new Map([[newerPath, 'newer']]), 32);
-          fixtureEntryByKey.set(entryKey, newerPath);
-          expect(retainFixtureEntry(entryKey)).toBe(true);
-        },
-      );
-      expect(result).toBeNull();
-      expect(fixtureEntryByKey.get(entryKey)).toBe(newerPath);
-      expect(findFixtureArtifact(newerPath)).toBe('newer');
-      findFixtureArtifact(newerPath);
-      for (let index = 0; index < 40; index++) {
-        const pressureKey = `stale-pressure-${index}`;
-        fixtureEntryByKey.set(pressureKey, `fixture-${pressureKey}.js`);
-        publishFixtureArtifacts(
-          pressureKey,
-          new Map([[`fixture-${pressureKey}.js`, pressureKey]]),
-          32,
-        );
-      }
-      expect(fixtureEntryByKey.has(entryKey)).toBe(false);
-      expect(findFixtureArtifact(newerPath)).toBeUndefined();
-    } finally {
-      clearFixtureBundleCaches();
-    }
-  });
-
-  it('reacquires a lease for cached HTML entries before eviction pressure', async () => {
-    clearFixtureBundleCaches();
-    try {
-      const fixtureFile = await loadFixtureFile(resolveFixtureFilePath('input', COMPONENTS_ROOT));
-      if (fixtureFile === null) throw new Error('input fixture file is missing');
-      const fixture = fixtureFile.fixtures.find((candidate) => candidate.name === 'disabled');
-      if (fixture === undefined) throw new Error('input disabled fixture is missing');
-      const entryKey = `fixture-input-${fixture.name}-${fixtureFile.contentHash}`;
-      fixtureEntryByKey.set(entryKey, 'fixture-cached.js');
-      publishFixtureArtifacts(entryKey, new Map([['fixture-cached.js', 'cached']]), 32);
-      expect(findFixtureArtifact('fixture-cached.js')).toBe('cached');
-
-      expect(
-        await buildFixtureBundle(
-          'input',
-          fixture,
-          fixtureFile.contentHash,
-          resolve(COMPONENTS_ROOT, 'input', 'input.svelte'),
-        ),
-      ).toBe('fixture-cached.js');
-      for (let index = 0; index < 40; index++) {
-        const key = `pressure-${index}`;
-        fixtureEntryByKey.set(key, `fixture-${key}.js`);
-        publishFixtureArtifacts(key, new Map([[`fixture-${key}.js`, key]]), 32);
-      }
-      expect(findFixtureArtifact('fixture-cached.js')).toBe('cached');
-    } finally {
-      clearFixtureBundleCaches();
-    }
-  });
-
-  it('reclaims abandoned HTML leases and removes superseded same-key paths safely', () => {
-    clearFixtureBundleCaches();
-    try {
-      fixtureEntryByKey.set('same', 'fixture-old.js');
-      publishFixtureArtifacts(
-        'same',
-        new Map([
-          ['fixture-old.js', 'old'],
-          ['chunk-shared.js', 'shared'],
-        ]),
-        32,
-      );
-      expect(retainFixtureEntry('same')).toBe(true);
-      publishFixtureArtifacts(
-        'same',
-        new Map([
-          ['fixture-new.js', 'new'],
-          ['chunk-shared.js', 'shared'],
-        ]),
-        32,
-      );
-      expect(fixtureArtifactByPath.has('fixture-old.js')).toBe(false);
-      expect(fixtureArtifactByPath.get('chunk-shared.js')).toBe('shared');
-      fixtureEntryByKey.set('abandoned', 'fixture-abandoned.js');
-      publishFixtureArtifacts(
-        'abandoned',
-        new Map([['fixture-abandoned.js', 'abandoned']]),
-        32,
-        true,
-      );
-      reclaimExpiredFixtureLeases(Date.now() + 31_000);
-      expect(
-        publishFixtureArtifacts(
-          'after-abandonment',
-          new Map([['fixture-after.js', 'after']]),
-          32,
-          true,
-        ),
-      ).toBe(true);
-    } finally {
-      clearFixtureBundleCaches();
-    }
-  });
-
-  it('does not serve an unleased cached HTML entry when the response lease budget is exhausted', async () => {
-    clearFixtureBundleCaches();
-    try {
-      const fixtureFile = await loadFixtureFile(resolveFixtureFilePath('input', COMPONENTS_ROOT));
-      if (fixtureFile === null) throw new Error('input fixture file is missing');
-      const fixture = fixtureFile.fixtures.find((candidate) => candidate.name === 'disabled');
-      if (fixture === undefined) throw new Error('input disabled fixture is missing');
-      for (let index = 0; index < 32; index++) {
-        const key = `leased-${index}`;
-        fixtureEntryByKey.set(key, `fixture-${key}.js`);
-        publishFixtureArtifacts(key, new Map([[`fixture-${key}.js`, key]]), 40);
-        expect(retainFixtureEntry(key)).toBe(true);
-      }
-
-      const entryKey = `fixture-input-${fixture.name}-${fixtureFile.contentHash}`;
-      fixtureEntryByKey.set(entryKey, 'fixture-cached-at-capacity.js');
-      publishFixtureArtifacts(
-        entryKey,
-        new Map([['fixture-cached-at-capacity.js', 'cached-at-capacity']]),
-        40,
-      );
-
-      expect(
-        await buildFixtureBundle(
-          'input',
-          fixture,
-          fixtureFile.contentHash,
-          resolve(COMPONENTS_ROOT, 'input', 'input.svelte'),
-        ),
-      ).toBeNull();
-    } finally {
-      clearFixtureBundleCaches();
-    }
-  });
-
-  it('keeps the live cache within its hard cap when every resident entry is leased', () => {
-    clearFixtureBundleCaches();
-    try {
-      for (let index = 0; index < 2; index++) {
-        const key = `leased-cap-${index}`;
-        fixtureEntryByKey.set(key, `fixture-${key}.js`);
-        expect(publishFixtureArtifacts(key, new Map([[`fixture-${key}.js`, key]]), 2, true)).toBe(
-          true,
-        );
-      }
-      const rejectedKey = 'leased-cap-rejected';
-      fixtureEntryByKey.set(rejectedKey, `fixture-${rejectedKey}.js`);
-      expect(
-        publishFixtureArtifacts(
-          rejectedKey,
-          new Map([[`fixture-${rejectedKey}.js`, rejectedKey]]),
-          2,
-          true,
-        ),
-      ).toBe(false);
-      expect(fixtureArtifactByPath.has(`fixture-${rejectedKey}.js`)).toBe(false);
-    } finally {
-      clearFixtureBundleCaches();
-    }
-  });
-
-  it('rejects a ninth real response when eight pending entries fill the live cache', async () => {
-    clearFixtureBundleCaches();
-    try {
-      const fixtureFile = await loadFixtureFile(resolveFixtureFilePath('input', COMPONENTS_ROOT));
-      if (fixtureFile === null) throw new Error('input fixture file is missing');
-      const fixture = fixtureFile.fixtures.find((candidate) => candidate.name === 'disabled');
-      if (fixture === undefined) throw new Error('input disabled fixture is missing');
-      for (let index = 0; index < 8; index++) {
-        const key = `pending-${index}`;
-        fixtureEntryByKey.set(key, `fixture-${key}.js`);
-        expect(publishFixtureArtifacts(key, new Map([[`fixture-${key}.js`, key]]), 32, true)).toBe(
-          true,
-        );
-      }
-      const ninth = await buildFixtureBundle(
-        'input',
-        fixture,
-        `${fixtureFile.contentHash}-ninth`,
-        resolve(COMPONENTS_ROOT, 'input', 'input.svelte'),
-      );
-      expect(ninth).toBeNull();
-      expect(
-        fixtureEntryByKey.has('fixture-input-disabled-' + fixtureFile.contentHash + '-ninth'),
-      ).toBe(false);
-    } finally {
-      clearFixtureBundleCaches();
-    }
-  });
-});
-
-describe('runConcurrentStartupWarmup', () => {
-  it('starts the renderer preparation before page-bundle prebuild finishes', async () => {
-    const started: string[] = [];
-    let finishPrebuild: (() => void) | undefined;
-    let finishRenderer: (() => void) | undefined;
-    const prebuildFinished = new Promise<void>((resolve) => {
-      finishPrebuild = resolve;
-    });
-    const rendererFinished = new Promise<void>((resolve) => {
-      finishRenderer = resolve;
-    });
-
-    const warmup = runConcurrentStartupWarmup(
-      async () => {
-        started.push('prebuild');
-        await prebuildFinished;
-        return 'prebuilt';
-      },
-      async () => {
-        started.push('renderer');
-        await rendererFinished;
-        return 'rendered';
-      },
-      async () => {},
-    );
-
-    await Promise.resolve();
-    expect(started).toEqual(['prebuild', 'renderer']);
-
-    finishPrebuild?.();
-    finishRenderer?.();
-    expect(await warmup).toEqual({ prebuild: 'prebuilt', renderer: 'rendered' });
-  });
-
-  it('cleans up the playground when either concurrent startup task rejects', async () => {
-    let cleanupCalls = 0;
-
-    const warmup = runConcurrentStartupWarmup(
-      async () => 'prebuilt',
-      async () => {
-        throw new Error('renderer failed');
-      },
-      async () => {
-        cleanupCalls += 1;
-      },
-    );
-
-    expect(await throwingRejectionOf(warmup)).toThrow('renderer failed');
-    expect(cleanupCalls).toBe(1);
-  });
-});
-
 const FIXTURE_COMPONENT = 'button';
 const FIXTURE_SCENARIO = 'primary';
 const COMPONENTS_ROOT = CINDER_COMPONENT_SOURCE.componentsRoot;
@@ -564,82 +104,6 @@ beforeAll(async () => {
 });
 
 /*
- * The shell now renders the landing page only, through the same component every
- * documentation page uses. It no longer takes a component, documentation
- * payload, or toolbar search state — `/` and `/page/<name>` are one chrome with
- * different content.
- */
-const testShellServerRenderer: NonNullable<
-  Parameters<typeof setPreparedShellServerRenderer>[0]
-> = ({ components, readmeHtml }) => ({
-  body: `<div id="shell-root"><div class="dx-shell">
-      <nav class="dx-nav" aria-label="Components">
-        <input id="sidebar-filter" type="search" />
-        ${components.map((name) => `<a href="/page/${name}">${name}</a>`).join('')}
-      </nav>
-      <main class="dx-content dx-content--landing">${readmeHtml}</main>
-    </div></div>`,
-  head: '<style>.dx-shell { display: contents; }</style>',
-});
-
-/**
- * Stands in for the fresh-process featured-example render. A real one cold-compiles the
- * example's Svelte graph in a new `bun` process, about a second per component on an idle host
- * and over three under load, and this file renders seven components. Paid inside a route
- * test's 5-second budget, that compile timed tests out whenever other work loaded the host.
- * The real render is asserted in `featured-example-server-renderer.integration.test.ts`; here a page only
- * has to embed what the renderer returns.
- */
-const testFeaturedExampleRenderer: FeaturedExampleRenderer = async (componentName, scenario) => ({
-  body: `<p data-test-featured-example="${componentName}/${scenario}">Featured ${componentName}/${scenario}</p>`,
-  head: '',
-});
-
-/**
- * Why a `/page/:name` request would compile the page server renderer on a test's clock, or
- * `null` when the memo already holds a settled, fresh build. The first compile of
- * `page-server-entry.ts` costs from under a second idle to over three under load.
- */
-function pageServerRendererColdReason(load: Promise<PageServerRendererLoadResult>): string | null {
-  const status = Bun.peek.status(load);
-  if (status === 'pending') {
-    return 'the page server renderer is still compiling, so a test reset its memo after the module-scope warm';
-  }
-  if (status === 'rejected') return 'the page server renderer build rejected';
-  if ((Bun.peek(load) as PageServerRendererLoadResult).usedFallback) {
-    return 'the page server renderer fell back to its last-good build';
-  }
-  return null;
-}
-
-/*
- * The page server renderer compiles here, at module scope, which Bun does not time; its test
- * budget applies to test bodies and to `beforeAll` hooks alike. The sequence doubles as the
- * memo-identity check: the targeted reset compares promise IDENTITY, so the loader must hand
- * callers the exact promise it memoizes. An `async` wrapper would instead return a fresh
- * promise that merely adopts the stored one, `expected` could never match, every targeted
- * reset would be silently suppressed, and a rejected or last-good memo would never clear. This
- * runs the REAL loader and reset together -- a stubbed reset cannot observe this, which is how
- * the bug shipped the first time. It ends with the memo holding a settled build that every
- * route test reuses.
- *
- * Nothing in this file may reset that memo afterwards. Tests that drive real rebuild
- * invalidation live in `startup-warmup-stability.test.ts`, in their own process, and the
- * `beforeEach` below fails any test that would start with a cold renderer.
- */
-const pageServerRendererMemo = await (async () => {
-  resetPageServerRendererPromise();
-  const first = loadPageServerRenderer();
-  const second = loadPageServerRenderer();
-  resetPageServerRendererPromise(Promise.resolve() as never);
-  const afterForeignReset = loadPageServerRenderer();
-  resetPageServerRendererPromise(first);
-  const afterOwnReset = loadPageServerRenderer();
-  await Promise.allSettled([first, afterOwnReset]);
-  return { first, second, afterForeignReset, afterOwnReset };
-})();
-
-/*
  * Component manifests come from a ts-morph analysis cached for the life of the process, and a
  * package's first page pays for its source project: about two seconds for Chat on a loaded host,
  * on top of everything else that test does. Analyze every component here, untimed, through the
@@ -650,93 +114,9 @@ if (!manifestWarmup.ok) {
   throw new Error(`[server.test] manifest warmup returned ${manifestWarmup.status}`);
 }
 
-beforeEach(() => {
-  setPreparedShellServerRenderer(testShellServerRenderer);
-  setFeaturedExampleRenderer(testFeaturedExampleRenderer);
-  const coldReason = pageServerRendererColdReason(loadPageServerRenderer());
-  if (coldReason !== null) throw new Error(`[server.test] ${coldReason}`);
-});
-
-describe('last-good rebuild fallback', () => {
-  it('does not treat a last-good shell fallback as a successful fresh build', () => {
-    expect(shellBuildSucceeded('last-good-shell', true)).toBe(false);
-    expect(shellBuildSucceeded('fresh-shell', false)).toBe(true);
-    expect(shellBuildSucceeded(null, false)).toBe(false);
-  });
-
-  it('keeps a successful renderer available through a transient rebuild failure', () => {
-    const renderer = () => ({ body: '<main>last good</main>', head: '' });
-    expect(fallbackToLastGood(renderer, new Error('transient compile failure'))).toBe(renderer);
-  });
-
-  it('preserves the original failure when no successful renderer exists yet', () => {
-    const error = new Error('initial compile failure');
-    expect(() => fallbackToLastGood(null, error)).toThrow(error);
-  });
-});
-
-afterEach(() => {
-  setPreparedShellServerRenderer(null);
-});
-
 function req(path: string, options?: RequestInit): Request {
   return new Request(`http://localhost:${PORT}${path}`, options);
 }
-
-/**
- * Follow a stable entry URL to the hashed entry it imports and return that entry's code. The
- * stable URL must be exactly one side-effect import, never a copy of the entry: a copy is a
- * second module record that runs the entry's top-level `hydrate()` a second time.
- */
-async function hashedEntryBehind(stableUrl: string): Promise<{ url: string; code: string }> {
-  const stable = await handleRequest(req(stableUrl));
-  expect(stable.status).toBe(200);
-  const stableCode = await stable.text();
-  const match = /^import "(\/(?:page|shell)-bundle\/[A-Za-z0-9_-]+-[a-z0-9]{8,}\.js)";\n$/.exec(
-    stableCode,
-  );
-  expect(match, `${stableUrl} serves ${stableCode.slice(0, 120)}`).not.toBeNull();
-  const url = match![1]!;
-  const entry = await handleRequest(req(url));
-  expect(entry.status).toBe(200);
-  return { url, code: await entry.text() };
-}
-
-describe('request idle timeout configuration', () => {
-  it('disables the idle timeout only for the long-lived SSE route', () => {
-    const calls: Array<{ request: Request; seconds: number }> = [];
-    const server = {
-      timeout(request: Request, seconds: number) {
-        calls.push({ request, seconds });
-      },
-    };
-    const eventsRequest = req('/events');
-
-    configureRequestIdleTimeout(eventsRequest, server);
-    configureRequestIdleTimeout(req('/ping'), server);
-
-    expect(calls).toEqual([{ request: eventsRequest, seconds: 0 }]);
-  });
-
-  it('disables the idle timeout for routes that build on first request, and no others', () => {
-    // A cold lazy build is busy work, not an idle socket. Bun's ten-second idle
-    // timeout drops the connection mid-build on a loaded host, so the browser
-    // sees ERR_EMPTY_RESPONSE for the page bundle and the page never hydrates.
-    const calls: string[] = [];
-    const server = {
-      timeout(request: Request) {
-        calls.push(new URL(request.url).pathname);
-      },
-    };
-    for (const path of ['/page-bundle/combobox.js', '/shell-bundle/shell.js', '/page/combobox']) {
-      configureRequestIdleTimeout(req(path), server);
-    }
-    configureRequestIdleTimeout(req('/ping'), server);
-    configureRequestIdleTimeout(req('/styles.css'), server);
-
-    expect(calls).toEqual(['/page-bundle/combobox.js', '/shell-bundle/shell.js', '/page/combobox']);
-  });
-});
 
 async function fixtureContentHash(componentName: string): Promise<string> {
   const fixtureFile = await loadFixtureFile(resolveFixtureFilePath(componentName, COMPONENTS_ROOT));
@@ -833,7 +213,7 @@ describe('/ and the live-reload stream', () => {
     const response = await handleRequest(req('/page/button'));
     const html = await response.text();
 
-    expect(html).toContain('<meta name="cinder-live-reload" content="/events" />');
+    expect(html).toMatch(/<meta name="cinder-live-reload" content="\/events"/);
   });
 
   it('leaves a component page without it when nothing is watching, as in the static export', async () => {
@@ -851,7 +231,7 @@ describe('/ and the live-reload stream', () => {
     const response = await handleRequest(req('/'));
     const html = await response.text();
 
-    expect(html).toContain('<meta name="cinder-live-reload" content="/events" />');
+    expect(html).toMatch(/<meta name="cinder-live-reload" content="\/events"/);
   });
 
   it('leaves the landing page without it when nothing is watching, as in the static export', async () => {
@@ -868,56 +248,16 @@ describe('/', () => {
   it('returns README-backed landing shell HTML', async () => {
     const response = await handleRequest(req('/'));
     expect(response.status).toBe(200);
-    expect(response.headers.get('Content-Type')).toBe('text/html');
+    expect(response.headers.get('Content-Type')).toStartWith('text/html');
     const html = await response.text();
     expect(html).toContain('<!DOCTYPE html>');
     expect(html).toContain('id="shell-root"');
-    expect(html).toContain('id="cinder-initial"');
-    expect(html).toContain('/shell-bundle/shell.js');
+    expect(html).toContain('id="velveteen-data"');
+    expect(html).toContain('data-velveteen-start');
     expect(html).toContain('Components for product interfaces.');
+    expect(html).toContain('href="https://github.com/stevekinney/cinder/blob/main/docs/tokens.md"');
     expect(html).toContain('readmeHtml');
     expect(html).not.toContain('http-equiv="refresh"');
-  });
-
-  it('embeds parseable rendered README HTML in the cinder-initial data island', async () => {
-    const response = await handleRequest(req('/'));
-    const html = await response.text();
-    const match = html.match(
-      /<script type="application\/json" id="cinder-initial">([^<]+)<\/script>/,
-    );
-    expect(match).not.toBeNull();
-    const payload = JSON.parse(match![1]!) as { component: string; readmeHtml: string };
-    expect(payload.component).toBe('');
-    expect(payload.readmeHtml).not.toMatch(/<h1\b/i);
-    expect(payload.readmeHtml).toContain('<h2>Install</h2>');
-    expect(payload.readmeHtml).not.toContain('href="./docs/');
-    expect(payload.readmeHtml).not.toContain('href="docs/');
-    expect(payload.readmeHtml).toContain(
-      'href="https://github.com/stevekinney/cinder/blob/main/docs/tokens.md"',
-    );
-  });
-});
-
-describe('rewriteRepositoryRelativeReadmeLinks', () => {
-  it('rewrites repository-relative README links to GitHub source URLs', () => {
-    const html =
-      '<a href="./docs/tokens.md">tokens</a><a href="docs/recipes/README.md">recipes</a>';
-    expect(rewriteRepositoryRelativeReadmeLinks(html)).toBe(
-      '<a href="https://github.com/stevekinney/cinder/blob/main/docs/tokens.md">tokens</a>' +
-        '<a href="https://github.com/stevekinney/cinder/blob/main/docs/recipes/README.md">recipes</a>',
-    );
-  });
-
-  it('leaves anchors, absolute paths, and protocol URLs untouched', () => {
-    const html =
-      '<a href="#install">install</a><a href="/c/button">button</a>' +
-      '<a href="https://example.com">external</a><a href="mailto:test@example.com">email</a>';
-    expect(rewriteRepositoryRelativeReadmeLinks(html)).toBe(html);
-  });
-
-  it('does not rewrite href text outside anchor tags', () => {
-    const html = '<code>&lt;a href="docs/tokens.md"&gt;tokens&lt;/a&gt;</code>';
-    expect(rewriteRepositoryRelativeReadmeLinks(html)).toBe(html);
   });
 });
 
@@ -986,7 +326,7 @@ describe('canonical page navigation', () => {
     // attribute value.
     expect(html).toMatch(/<nav[^>]*class="dx-nav[^"]*"/);
     expect(html).toContain('aria-label="Components"');
-    expect(html).toContain('__CINDER_SIDEBAR__');
+    expect(html).toContain('velveteen-data');
   });
 
   it('points every navigation link at the canonical route', async () => {
@@ -1005,190 +345,9 @@ describe('canonical page navigation', () => {
       // Assert the class the canonical page's nav ACTUALLY uses. Checking the
       // shell's old `cinder-side-navigation` would pass even if the nav leaked
       // onto these surfaces.
-      expect(html).not.toContain('dx-nav');
-      expect(html).toContain('<div id="app"></div>');
+      expect(html).not.toMatch(/<nav[^>]+aria-label="Components"/);
+      expect(html).toContain('id="app"');
     }
-  });
-});
-describe('/shell-bundle/:filename.js', () => {
-  it('returns 200 application/javascript for the canonical /shell.js entry', async () => {
-    const response = await handleRequest(req('/shell-bundle/shell.js'));
-    expect(response.status).toBe(200);
-    expect(response.headers.get('Content-Type')).toBe('application/javascript');
-    const { code: body } = await hashedEntryBehind('/shell-bundle/shell.js');
-    // The landing page keeps its server-rendered content static. Interactive
-    // shell behavior is loaded with dynamic imports, so color editing and nav
-    // filtering work without putting the documentation/editor graph in the
-    // root route's initial payload.
-    expect(body).toContain('Preview theme:');
-    expect(body).toContain('import("/shell-bundle/');
-  });
-
-  it('returns 404 for an unknown shell-bundle filename', async () => {
-    const response = await handleRequest(req('/shell-bundle/does-not-exist.js'));
-    expect(response.status).toBe(404);
-  });
-});
-
-describe('/page-bundle/:name.js', () => {
-  it('returns 200 application/javascript for a known component', async () => {
-    const response = await handleRequest(req(`/page-bundle/${FIXTURE_COMPONENT}.js`));
-    expect(response.status).toBe(200);
-    expect(response.headers.get('Content-Type')).toBe('application/javascript');
-  });
-
-  it('returns 404 for an unknown component', async () => {
-    const response = await handleRequest(req('/page-bundle/does-not-exist.js'));
-    expect(response.status).toBe(404);
-  });
-
-  it('returns 404 for segments with uppercase (blocked by isSafeSegment)', async () => {
-    const response = await handleRequest(req('/page-bundle/Button.js'));
-    expect(response.status).toBe(404);
-  });
-});
-
-// Code-split chunks. Both bundle families (page-bundle and per-scenario
-// bundle) emit dynamic-import URLs through publicPath: '/page-bundle/'.
-// Entry artifacts and async chunks share that flat namespace; chunks are
-// content-hashed (`<name>-<hash>.js`) so they never collide with the
-// unhashed entry URL `<name>.js` the iframe asks for.
-describe('chunks under /page-bundle/<filename>.js', () => {
-  it('returns 404 for an unknown chunk filename that fails isSafeSegment', async () => {
-    // Names with uppercase fail the safe-segment guard before any lookup.
-    const response = await handleRequest(req('/page-bundle/Does-Not-Exist.js'));
-    expect(response.status).toBe(404);
-  });
-
-  it("entry's hashed chunk URLs all resolve to JS", async () => {
-    // Build a page bundle that's known to have dynamic imports (chat
-    // does — Cinder's Markdown lazy-loads @lostgradient/markdown/rendering). The
-    // entry response body must reference at least one hashed chunk URL,
-    // and every referenced URL must resolve to 200 application/javascript.
-    const { code: body } = await hashedEntryBehind('/page-bundle/chat.js');
-    // Hashed chunks contain a hash segment after the last `-`; the
-    // unhashed entry URL is just `<component>.js`. Match the hashed
-    // shape with at least one dash and an alphanumeric tail.
-    // A content-hashed chunk ends in `-<hash>.js` where the hash is a long
-    // lowercase-alphanumeric content digest (Bun's `[name]-[hash]` naming).
-    // Requiring that hash tail — rather than "any hyphenated segment" — avoids
-    // matching a bare multi-word entry like `page-accordion-item.js`, which has
-    // dashes but no hash and is served `no-store`, not `immutable`.
-    const chunkUrls = Array.from(
-      body.matchAll(/\/page-bundle\/[A-Za-z0-9_-]+-[a-z0-9]{8,}\.js/g),
-      (match) => match[0],
-    );
-    expect(chunkUrls.length).toBeGreaterThan(0);
-    const unique = Array.from(new Set(chunkUrls));
-    for (const url of unique) {
-      const chunkResponse = await handleRequest(req(url));
-      expect(chunkResponse.status).toBe(200);
-      expect(chunkResponse.headers.get('Content-Type')).toBe('application/javascript');
-    }
-  });
-
-  it('serves markdown-backed editor page bundles and their chunks', async () => {
-    for (const componentName of ['markdown-editor', 'review-editor']) {
-      const entryResponse = await handleRequest(req(`/page-bundle/${componentName}.js`));
-      expect(entryResponse.status).toBe(200);
-      expect(entryResponse.headers.get('Content-Type')).toBe('application/javascript');
-
-      const { code: body } = await hashedEntryBehind(`/page-bundle/${componentName}.js`);
-      const chunkUrls = Array.from(
-        body.matchAll(/\/page-bundle\/[A-Za-z0-9_-]+-[a-z0-9]{8,}\.js/g),
-        (match) => match[0],
-      );
-      const unique = Array.from(new Set(chunkUrls));
-      expect(unique.length).toBeGreaterThan(0);
-
-      for (const url of unique) {
-        const chunkResponse = await handleRequest(req(url));
-        expect(chunkResponse.status).toBe(200);
-        expect(chunkResponse.headers.get('Content-Type')).toBe('application/javascript');
-      }
-    }
-  });
-});
-
-// HTTP caching contract for the bundle routes. Content-hashed chunk URLs are
-// immutable (the hash changes when the bytes change), so they get a one-year
-// immutable Cache-Control. The bare, unhashed entry URLs the browser requests
-// directly (`/page-bundle/<component>.js`, `/shell-bundle/shell.js`,
-// `/bundle/<name>/<scenario>.js`) point at whatever the latest build produced
-// and must never be cached.
-describe('Cache-Control headers on bundle routes', () => {
-  const IMMUTABLE = 'public, max-age=31536000, immutable';
-  const NO_STORE = 'no-store';
-
-  it('serves the bare page-bundle entry URL with no-store', async () => {
-    const response = await handleRequest(req(`/page-bundle/${FIXTURE_COMPONENT}.js`));
-    expect(response.status).toBe(200);
-    expect(response.headers.get('Cache-Control')).toBe(NO_STORE);
-  });
-
-  it('serves the shell-bundle entry URL with no-store', async () => {
-    const response = await handleRequest(req('/shell-bundle/shell.js'));
-    expect(response.status).toBe(200);
-    expect(response.headers.get('Cache-Control')).toBe(NO_STORE);
-  });
-
-  it('serves the bare scenario bundle entry URL with no-store', async () => {
-    const response = await handleRequest(
-      req(`/bundle/${FIXTURE_COMPONENT}/${FIXTURE_SCENARIO}.js`),
-    );
-    expect(response.status).toBe(200);
-    expect(response.headers.get('Cache-Control')).toBe(NO_STORE);
-  });
-
-  it('serves content-hashed page-bundle chunks with an immutable Cache-Control', async () => {
-    // `chat` lazy-loads markdown rendering, so its entry references at least
-    // one hashed chunk. Warm the entry, extract a hashed chunk URL, then
-    // assert the chunk response carries the immutable header. Hashed URLs
-    // have a `-<hash>` segment; the bare entry URL (`chat.js`) does not.
-    const { code: body } = await hashedEntryBehind('/page-bundle/chat.js');
-    // A content-hashed chunk ends in `-<hash>.js` where the hash is a long
-    // lowercase-alphanumeric content digest (Bun's `[name]-[hash]` naming).
-    // Requiring that hash tail — rather than "any hyphenated segment" — avoids
-    // matching a bare multi-word entry like `page-accordion-item.js`, which has
-    // dashes but no hash and is served `no-store`, not `immutable`.
-    const chunkUrls = Array.from(
-      body.matchAll(/\/page-bundle\/[A-Za-z0-9_-]+-[a-z0-9]{8,}\.js/g),
-      (match) => match[0],
-    );
-    expect(chunkUrls.length).toBeGreaterThan(0);
-
-    const chunkResponse = await handleRequest(req(chunkUrls[0]!));
-    expect(chunkResponse.status).toBe(200);
-    expect(chunkResponse.headers.get('Cache-Control')).toBe(IMMUTABLE);
-  });
-});
-
-// Bundle artifact paths must follow the predictable shapes the route
-// handlers depend on. If Bun changes its no-`outdir` artifact path
-// behavior (absolute paths, synthetic names), this test fails first and
-// gives the maintainer a clear pointer to the route mapping.
-describe('build artifact paths', () => {
-  it('page-bundle entry response is non-empty JS', async () => {
-    const response = await handleRequest(req('/page-bundle/chat.js'));
-    expect(response.status).toBe(200);
-    const body = await response.text();
-    expect(body.length).toBeGreaterThan(0);
-    // Sanity: this is JavaScript, not HTML.
-    expect(body).not.toMatch(/^<!doctype html/i);
-  });
-
-  it('chat entry chunk does not eagerly contain @shikijs/langs grammar payloads', async () => {
-    // Phase 3 verification proxy: with code splitting on, the highlighter
-    // stack should land in chunks, not in the entry. If a future change
-    // reverts the lazy import or splitting breaks, the entry will balloon
-    // back to multi-MB. This is a structural, not size-based, assertion.
-    const { code: body } = await hashedEntryBehind('/page-bundle/chat.js');
-    // The bundled grammar files have a stable string fingerprint —
-    // every @shikijs/langs/<lang>.mjs starts with `var <lang>_default = ...`
-    // and references "scopeName". The entry should not contain a Shiki
-    // language grammar inlined.
-    const grammarMarkers = body.match(/scopeName/g) ?? [];
-    expect(grammarMarkers.length).toBe(0);
   });
 });
 
@@ -1242,61 +401,6 @@ describe('/styles/* (path traversal guard)', () => {
   it('returns 404 when the requested file does not exist', async () => {
     const response = await handleRequest(req('/styles/this-file-does-not-exist.css'));
     expect(response.status).toBe(404);
-  });
-});
-
-describe('stable entry URLs evaluate the hashed entry once', () => {
-  it.each([
-    ['/page-bundle/chat.js', 'data-playground-controls-hydrated'],
-    ['/shell-bundle/shell.js', 'Preview theme:'],
-  ])(
-    'serves %s as one import of the hashed entry, never a copy of it',
-    async (stableUrl, marker) => {
-      const stable = await handleRequest(req(stableUrl));
-      const stableCode = await stable.text();
-      const { url, code } = await hashedEntryBehind(stableUrl);
-
-      // The entry's own code lives only at the hashed URL that peer chunks import.
-      expect(stableCode).not.toContain(marker);
-      expect(code).toContain(marker);
-      expect(stableCode).toBe(`import ${JSON.stringify(url)};\n`);
-    },
-  );
-
-  it('serves the same thin module from the cached entry on a second request', async () => {
-    const firstResponse = await handleRequest(req('/page-bundle/chat.js'));
-    const first = await firstResponse.text();
-    const secondResponse = await handleRequest(req('/page-bundle/chat.js'));
-    const second = await secondResponse.text();
-    expect(second).toBe(first);
-  });
-});
-
-describe('/bundle/:name/:scenario.js', () => {
-  it('returns 404 for a nonexistent example', async () => {
-    const response = await handleRequest(req('/bundle/button/nonexistent.js'));
-    expect(response.status).toBe(404);
-  });
-
-  it('returns 404 for segments with uppercase (blocked by isSafeSegment)', async () => {
-    const response = await handleRequest(req('/bundle/Button/primary.js'));
-    expect(response.status).toBe(404);
-  });
-
-  it('returns 200 application/javascript for a known example', async () => {
-    const response = await handleRequest(
-      req(`/bundle/${FIXTURE_COMPONENT}/${FIXTURE_SCENARIO}.js`),
-    );
-    expect(response.status).toBe(200);
-    expect(response.headers.get('Content-Type')).toBe('application/javascript');
-  });
-
-  it('returns the same bundle on repeated requests (cache hit)', async () => {
-    const r1 = await handleRequest(req(`/bundle/${FIXTURE_COMPONENT}/${FIXTURE_SCENARIO}.js`));
-    const r2 = await handleRequest(req(`/bundle/${FIXTURE_COMPONENT}/${FIXTURE_SCENARIO}.js`));
-    expect(r1.status).toBe(200);
-    expect(r2.status).toBe(200);
-    expect(await r1.text()).toBe(await r2.text());
   });
 });
 
@@ -1431,7 +535,7 @@ describe('isSafeSegment (via route behavior)', () => {
   it('rejects segments with uppercase letters', async () => {
     const r1 = await handleRequest(req('/c/Button'));
     expect(r1.status).toBe(404);
-    const r2 = await handleRequest(req('/bundle/Button/primary.js'));
+    const r2 = await handleRequest(req('/_assets/Button.js'));
     expect(r2.status).toBe(404);
   });
 
@@ -1449,25 +553,21 @@ describe('/page/:name', () => {
   it('returns 200 HTML for a known component', async () => {
     const response = await handleRequest(req(`/page/${FIXTURE_COMPONENT}`));
     expect(response.status).toBe(200);
-    expect(response.headers.get('Content-Type')).toBe('text/html');
+    expect(response.headers.get('Content-Type')).toStartWith('text/html');
     const html = await response.text();
     expect(html).toContain('<!DOCTYPE html>');
     expect(html).toContain('id="app"');
   });
 
-  it('embeds the validated documentation payload in a JSON data island', async () => {
-    const response = await handleRequest(req(`/page/${FIXTURE_COMPONENT}`));
-    const html = await response.text();
-    const match =
-      /<script type="application\/json" id="cinder-documentation">([^<]+)<\/script>/.exec(html);
+  it('includes the initial document payload and serves page data for navigation', async () => {
+    const url = `/page/${FIXTURE_COMPONENT}`;
+    const html = await handleRequest(req(url));
+    expect(await html.text()).toContain('id="velveteen-data"');
 
-    expect(match).not.toBeNull();
-    const documentation: unknown = JSON.parse(match![1]!);
-    expect(isComponentDocumentationPayload(documentation)).toBe(true);
-    if (isComponentDocumentationPayload(documentation)) {
-      expect(documentation.component.id).toBe(FIXTURE_COMPONENT);
-      expect(documentation.component.purpose).not.toBe('');
-    }
+    const response = await handleRequest(req(url, { headers: { accept: dataMediaType } }));
+    expect(response.status).toBe(200);
+    expect(response.headers.get('content-type')).toStartWith(dataMediaType);
+    expect(await response.text()).toContain('examples');
   });
 
   it('returns 404 for an unknown component', async () => {
@@ -1480,35 +580,10 @@ describe('/page/:name', () => {
     expect(response.status).toBe(404);
   });
 
-  it('gives only the documentation page an unpadded body, leaving snapshot and preview gutters unchanged', async () => {
-    const bodyPadding = async (query: string): Promise<string> => {
-      const response = await handleRequest(req(`/page/${FIXTURE_COMPONENT}${query}`));
-      const html = await response.text();
-      const bodyRule = /\n\s+body \{([^}]*)\}/.exec(html)?.[1] ?? '';
-      return /padding:\s*([^;]+);/.exec(bodyRule)?.[1]?.trim() ?? '';
-    };
-    const gutter = 'clamp(var(--cinder-space-1), 2.5vw, var(--cinder-space-6))';
-
-    expect(await bodyPadding('')).toBe('0');
-    expect(await bodyPadding('?snapshot=1')).toBe(gutter);
-    expect(await bodyPadding('?preview=1')).toBe(gutter);
-  });
-
   it('does NOT include data-snapshot-mode on <html> without ?snapshot=1', async () => {
     const response = await handleRequest(req(`/page/${FIXTURE_COMPONENT}`));
     const html = await response.text();
     expect(html).not.toContain('data-snapshot-mode');
-  });
-
-  it('includes data-snapshot-mode on <html> with ?snapshot=1', async () => {
-    const response = await handleRequest(req(`/page/${FIXTURE_COMPONENT}?snapshot=1`));
-    expect(response.status).toBe(200);
-    const html = await response.text();
-    expect(html).toContain('data-snapshot-mode');
-    // The attribute must appear on the opening <html> tag, before first paint.
-    const htmlTagMatch = html.match(/<html[^>]*>/);
-    expect(htmlTagMatch).not.toBeNull();
-    expect(htmlTagMatch![0]).toContain('data-snapshot-mode');
   });
 
   it('injects the snapshot-mode <style> tag with ?snapshot=1', async () => {
@@ -1617,24 +692,12 @@ describe('/page/:name', () => {
     expect(await stylesheet.text()).toContain('.ProseMirror');
   });
 
-  it('wraps the body background/color transition in a reduced-motion guard', async () => {
-    // The crossfade must only run when the user has not requested reduced
-    // motion, so the unguarded `transition: background ...` is gone.
-    const response = await handleRequest(req(`/page/${FIXTURE_COMPONENT}`));
-    const html = await response.text();
-    const guardMatch =
-      /@media\s*\(prefers-reduced-motion:\s*no-preference\)\s*\{[^}]*body\s*\{[^}]*transition:\s*background[^}]*\}/.exec(
-        html,
-      );
-    expect(guardMatch).not.toBeNull();
-  });
-
   it('keeps the no-fixture route on the examples page path', async () => {
     const response = await handleRequest(req('/page/input'));
     expect(response.status).toBe(200);
     const html = await response.text();
-    expect(html).toContain('window.__CINDER_EXAMPLES__');
-    expect(html).toContain('/page-bundle/input.js');
+    expect(html).toContain('velveteen-data');
+    expect(html).toContain('data-velveteen-start');
     expect(html).not.toContain('/fixture-bundle/');
   });
 
@@ -1647,11 +710,7 @@ describe('/page/:name', () => {
     expect(html).toContain('<pre class="shiki');
     expect(html).toContain('id="overview-mount-basic"');
     expect(html).toContain('data-overview-preview-rendered');
-    // The stand-in's output, embedded in the overview mount. The real banner render, with its
-    // "Scheduled maintenance is planned" copy, is asserted in featured-example-server-renderer.integration.test.ts.
-    expect(html).toContain(
-      '<p data-test-featured-example="banner/basic">Featured banner/basic</p>',
-    );
+    expect(html).toContain('Scheduled maintenance is planned');
     expect(html).not.toContain('id="overview-mount-basic"></div>');
     expect(html).not.toContain('__CINDER_OVERVIEW_EXAMPLE_HTML__');
   });
@@ -1773,56 +832,6 @@ describe('/page/:name', () => {
 // payload through jsonForScriptTag, the same escaper used for the shell data
 // island. Verified at two levels: the escaping policy itself, and the live page.
 // ---------------------------------------------------------------------------
-
-describe('/page/:name — __CINDER_EXAMPLES__ script-tag escaping', () => {
-  it('jsonForScriptTag neutralizes </script> inside an examples-shaped payload', () => {
-    const examples = [
-      {
-        scenario: 'malicious',
-        title: 'Closes early</script><script>alert(1)</script>',
-        description: 'Also nasty: </script> & <img src=x onError=alert(1)>',
-      },
-    ];
-
-    const encoded = jsonForScriptTag(examples);
-
-    // No raw markup characters survive — `<`, `>`, and `&` are all \uXXXX-escaped,
-    // so the payload cannot terminate the inline script or open a new element.
-    expect(encoded).not.toContain('<');
-    expect(encoded).not.toContain('>');
-    expect(encoded).not.toContain('&');
-    expect(encoded.toLowerCase()).not.toContain('</script');
-    expect(encoded).toContain('\\u003c'); // < was escaped
-    expect(encoded).toContain('\\u003e'); // > was escaped
-
-    // Still valid JSON that round-trips back to the original data.
-    expect(JSON.parse(encoded)).toEqual(examples);
-  });
-
-  it('embeds the live examples payload with no raw markup chars in the inline script', async () => {
-    const response = await handleRequest(req(`/page/${FIXTURE_COMPONENT}`));
-    const html = await response.text();
-
-    // Isolate the __CINDER_EXAMPLES__ assignment (from `window.` to the
-    // terminating `;</script>` that legitimately closes that inline script).
-    const start = html.indexOf('window.__CINDER_EXAMPLES__');
-    expect(start).toBeGreaterThanOrEqual(0);
-    const closer = html.indexOf('</script>', start);
-    expect(closer).toBeGreaterThan(start);
-    const assignment = html.slice(start, closer);
-
-    // The payload (everything after `= `) must carry no raw `<`, `>`, or `&` —
-    // those would mean a future example string could break out of the script.
-    const payload = assignment.slice(assignment.indexOf('= ') + 2);
-    expect(payload).not.toContain('<');
-    expect(payload).not.toContain('>');
-    expect(payload).not.toContain('&');
-
-    // The assignment still parses as JSON once the trailing `;` is dropped.
-    const json = payload.trimEnd().replace(/;$/, '');
-    expect(() => JSON.parse(json)).not.toThrow();
-  });
-});
 
 // ---------------------------------------------------------------------------
 // Wave 2: manifest and controls-bundle routes
@@ -2063,56 +1072,6 @@ describe('playground build boundaries', () => {
       'missing export\nplain failure',
     );
   });
-
-  it('narrows dynamically loaded renderer exports with runtime guards', () => {
-    expect(isShellServerRendererModule({ renderShellBody: () => ({ body: '', head: '' }) })).toBe(
-      true,
-    );
-    expect(isShellServerRendererModule({ renderShellBody: 'not a function' })).toBe(false);
-    expect(
-      isPageServerRenderers({
-        renderComponentPageBody: () => ({ body: '', head: '' }),
-        renderLandingBody: () => ({ body: '', head: '' }),
-      }),
-    ).toBe(true);
-    expect(isPageServerRenderers({ renderComponentPageBody: () => ({}) })).toBe(false);
-  });
-
-  it('resolves a stale failed load against the latest renderer result', async () => {
-    type Renderer = () => { body: string; head: string };
-
-    let rejectStale!: (error: Error) => void;
-    let resolveCurrent!: (renderer: Renderer) => void;
-    let lastGoodRenderer: Renderer | null = null;
-    const getLastGoodRenderer = (): Renderer | null => lastGoodRenderer;
-    const staleLoad = resolveRendererLoad<Renderer>(
-      () =>
-        new Promise((_resolve, reject) => {
-          rejectStale = reject;
-        }),
-      getLastGoodRenderer,
-    );
-    const currentLoad = resolveRendererLoad<Renderer>(
-      () =>
-        new Promise((resolve) => {
-          resolveCurrent = resolve;
-        }),
-      getLastGoodRenderer,
-    );
-
-    resolveCurrent(() => ({ body: 'current', head: '' }));
-    const currentResult = await currentLoad;
-    expect(currentResult.usedFallback).toBe(false);
-    expect(currentResult.renderer()).toEqual({ body: 'current', head: '' });
-    lastGoodRenderer = currentResult.renderer;
-
-    rejectStale(new Error('stale build failed'));
-    const staleResult = await staleLoad;
-    expect(staleResult.usedFallback).toBe(true);
-    expect(staleResult.renderer()).toEqual({ body: 'current', head: '' });
-    expect(currentResult.usedFallback).toBe(false);
-    expect(currentResult.renderer()).toEqual({ body: 'current', head: '' });
-  });
 });
 
 describe('/api/documentation/:name', () => {
@@ -2120,9 +1079,7 @@ describe('/api/documentation/:name', () => {
     const response = await handleRequest(req('/api/documentation/button'));
     expect(response.status).toBe(200);
     expect(response.headers.get('Content-Type')).toBe('application/json');
-    const body: unknown = await response.json();
-    expect(isComponentDocumentationPayload(body)).toBe(true);
-    if (!isComponentDocumentationPayload(body)) return;
+    const body = (await response.json()) as ComponentDocumentationPayload;
     expect(body.component.id).toBe('button');
     expect(body.component.purpose).toContain('Primary interactive control');
     // The Overview README drops the leading `# Button` title (the hero shows it)
@@ -2136,9 +1093,7 @@ describe('/api/documentation/:name', () => {
   it('serves documentation from the extracted Chat package manifest', async () => {
     const response = await handleRequest(req('/api/documentation/chat'));
     expect(response.status).toBe(200);
-    const body: unknown = await response.json();
-    expect(isComponentDocumentationPayload(body)).toBe(true);
-    if (!isComponentDocumentationPayload(body)) return;
+    const body = (await response.json()) as ComponentDocumentationPayload;
     expect(body.component.id).toBe('chat');
     expect(body.component.importSpecifier).toBe('@lostgradient/chat');
   });
@@ -2154,43 +1109,7 @@ describe('/api/documentation/:name', () => {
   });
 });
 
-describe('/bundle/:name/controls.js (route retired)', () => {
-  // The Try-it controls bundle was removed alongside the controls panel —
-  // playground pages show only static authored scenarios. No route handles
-  // `controls.js`; the request falls through to the generic scenario
-  // bundler, which 404s because there is no `controls.example.svelte` file.
-
-  it('returns 404 — no scenario bundle by that name', async () => {
-    const response = await handleRequest(req('/bundle/button/controls.js'));
-    expect(response.status).toBe(404);
-  });
-
-  it('returns 404 for an unknown component', async () => {
-    const response = await handleRequest(req('/bundle/does-not-exist/controls.js'));
-    expect(response.status).toBe(404);
-  });
-
-  it('returns 404 for unsafe segment (uppercase)', async () => {
-    const response = await handleRequest(req('/bundle/Button/controls.js'));
-    expect(response.status).toBe(404);
-  });
-});
-
 describe('/page/:name server-rendering surfaces', () => {
-  /*
-   * `/page/<name>` has three rendering surfaces and they must not blur together.
-   *
-   * The canonical page is server-rendered so the deployed site shows real
-   * content before JavaScript runs. The other two are client-only because each
-   * mounts a DIFFERENT tree than the canonical page, and the client bundle
-   * `mount()`s them rather than hydrating — `mount()` does not clear existing
-   * children, so any pre-rendered markup would stack underneath.
-   *
-   * These assertions exist because pre-rendering `?preview=1` regressed exactly
-   * that way: the shell's 360px preview iframe received a full 134 KB
-   * documentation page with a small preview mounted on top of it.
-   */
-
   it('server-renders the canonical page into #app', async () => {
     const response = await handleRequest(req('/page/button'));
     expect(response.status).toBe(200);
@@ -2207,28 +1126,28 @@ describe('/page/:name server-rendering surfaces', () => {
     const html = await response.text();
 
     // Inline base64 sourcemaps measured 50.3% of the deployed document and sit
-    // on the critical rendering path. See strip-inline-sourcemaps.ts.
+    // on the critical rendering path.
     expect(html).not.toContain('sourceMappingURL=data:');
   });
 
-  it('leaves #app empty for ?snapshot=1 so the visual harness contract holds', async () => {
+  it('omits documentation chrome for ?snapshot=1 so the visual harness contract holds', async () => {
     const response = await handleRequest(req('/page/button?snapshot=1'));
     expect(response.status).toBe(200);
     const html = await response.text();
 
     // testing/testing/src/fixtures/component-page.ts waits for `#app > *` and
     // asserts single-instance `example-mount-*` counts on a bare surface.
-    expect(html).toContain('<div id="app"></div>');
-    expect(html).not.toContain('data-component-page');
+    expect(html).toContain('id="app"');
+    expect(html).not.toContain('id="component-name"');
     expect(html).toContain('data-snapshot-mode');
   });
 
-  it('leaves #app empty for ?preview=1 so the preview frame shows only the example', async () => {
+  it('omits documentation chrome for ?preview=1 so the preview frame shows only the example', async () => {
     const response = await handleRequest(req('/page/button?preview=1'));
     expect(response.status).toBe(200);
     const html = await response.text();
 
-    expect(html).toContain('<div id="app"></div>');
+    expect(html).toContain('id="app"');
     expect(html).not.toContain('data-component-page');
   });
 
@@ -2245,199 +1164,19 @@ describe('/page/:name server-rendering surfaces', () => {
   });
 });
 
-describe('loadPageServerRenderer memo identity', () => {
-  // The loader and reset ran at module scope; see `pageServerRendererMemo`.
-  it('returns the memoized promise itself, so a targeted reset can match it', () => {
-    const { first, second, afterForeignReset, afterOwnReset } = pageServerRendererMemo;
-    expect(second).toBe(first);
-    // Discarding a DIFFERENT promise must leave the memo alone...
-    expect(afterForeignReset).toBe(first);
-    // ...and discarding the memoized one must clear it.
-    expect(afterOwnReset).not.toBe(first);
-  });
-
-  it('leaves every test in this file a compiled page renderer instead of a cold build', () => {
-    expect(loadPageServerRenderer()).toBe(pageServerRendererMemo.afterOwnReset);
-    expect(pageServerRendererColdReason(loadPageServerRenderer())).toBeNull();
-  });
-});
-
-describe('pageServerRendererColdReason', () => {
-  const renderers = {
-    renderComponentPageBody: () => ({ body: '', head: '' }),
-    renderLandingBody: () => ({ body: '', head: '' }),
-  } as unknown as PageServerRenderers;
-
-  it('reports a build that has not settled', () => {
-    const neverSettles = new Promise<PageServerRendererLoadResult>(() => {});
-    expect(pageServerRendererColdReason(neverSettles)).toContain('still compiling');
-  });
-
-  it('reports a build that fell back to the last-good renderer', () => {
-    expect(
-      pageServerRendererColdReason(Promise.resolve({ renderers, usedFallback: true })),
-    ).toContain('fell back');
-  });
-
-  it('reports a build that rejected', () => {
-    const rejected = Promise.reject(new Error('page server bundle failed'));
-    rejected.catch(() => {});
-    expect(pageServerRendererColdReason(rejected)).toContain('rejected');
-  });
-
-  it('accepts a settled fresh build', () => {
-    expect(
-      pageServerRendererColdReason(Promise.resolve({ renderers, usedFallback: false })),
-    ).toBeNull();
-  });
-});
-
-describe('warmPageServerRenderer', () => {
-  /**
-   * Minimal renderers matching the real `PageServerRenderers` shape. Typed rather
-   * than `{}` so a stub cannot drift from the loader's contract undetected.
-   */
-  const renderers = {
-    renderComponentPageBody: () => ({ body: '', head: '' }),
-    renderLandingBody: () => ({ body: '', head: '' }),
-  } as unknown as PageServerRenderers;
-
-  /** Runs the work and reports a stable generation, like an undisturbed startup. */
-  const stable = async <T>(
-    work: () => Promise<T>,
-  ): Promise<{ value: T; instabilityReasons: string[] }> => ({
-    value: await work(),
-    instabilityReasons: [],
-  });
-
-  /**
-   * `startServer`'s warmup prepared only the SHELL renderer, so `/ping` reported
-   * ready while `page-server-entry.ts` was still uncompiled and the first
-   * `GET /page/:name` paid a full uncached `Bun.build()`. `validate-playground.ts`
-   * crawls every route under a fixed 5s timeout with no warmup and no retry, so
-   * the alphabetically-first component absorbed that compile and intermittently
-   * blew the budget — turning main red after a merge, since that crawl runs only
-   * on main and never on pull requests.
-   */
-  it('compiles the page server renderer so the first request does not pay for it', async () => {
-    let loadCalls = 0;
-    let resetCalls = 0;
-
-    await warmPageServerRenderer(
-      async () => {
-        loadCalls += 1;
-        return { renderers, usedFallback: false };
-      },
-      () => {
-        resetCalls += 1;
-      },
-      stable,
-    );
-
-    expect(loadCalls).toBe(1);
-    expect(resetCalls).toBe(0);
-  });
-
-  /**
-   * Awaiting the load proves nothing about the memo. If a watched source changes
-   * mid-build, `invalidateCachesForChange` advances the generation and clears the
-   * memo slot, and `loadPageServerRenderer` declines to publish its stale result
-   * as last-good — but still RESOLVES the await. Accepting that would advertise
-   * readiness behind an empty or superseded memo, and a superseded one is worse
-   * than none: the request path would serve it instead of rebuilding.
-   *
-   * Dropped rather than retried — a retry budget is forbidden by AGENTS.md, and
-   * the cost of not retrying is one cold compile, which was the status quo.
-   */
-  it('drops the memo when the build raced a source change, rather than accepting it', async () => {
-    let loadCalls = 0;
-    let resetCalls = 0;
-
-    await warmPageServerRenderer(
-      async () => {
-        loadCalls += 1;
-        return { renderers, usedFallback: false };
-      },
-      () => {
-        resetCalls += 1;
-      },
-      async (work) => ({
-        value: await work(),
-        instabilityReasons: ['source changed during warmup'],
-      }),
-    );
-
-    expect(loadCalls).toBe(1);
-    expect(resetCalls).toBe(1);
-  });
-
-  /**
-   * `loadPageServerRenderer` resolves a build failure against its last-good renderer
-   * instead of rejecting, so the catch never fires. The HTTP server listens (answering
-   * /ping with 503) before the warmup runs, so a request can populate the memo first and
-   * make that last-good exist. Treating the fallback as a successful warmup would
-   * advertise readiness behind a stale renderer and silently contradict the contract that
-   * a failed warmup leaves the first request to rebuild.
-   */
-  it('treats a last-good fallback as an unsuccessful warmup and drops the memo', async () => {
-    let resetCalls = 0;
-
-    await warmPageServerRenderer(
-      async () => ({ renderers, usedFallback: true }),
-      () => {
-        resetCalls += 1;
-      },
-      stable,
-    );
-
-    expect(resetCalls).toBe(1);
-  });
-
-  /**
-   * A discard must target THIS load. A concurrent `/page/:name` request can install a
-   * newer promise in the memo while the warmup is still in flight; resetting
-   * unconditionally would throw away that newer build and leave the first crawl request
-   * to start a third one — reintroducing the cold compile this warmup exists to remove.
-   */
-  it('discards only its own load, passing the promise it installed', async () => {
-    let seen: unknown = 'not-called';
-    let installed: unknown;
-
-    await warmPageServerRenderer(
-      () => {
-        installed = Promise.resolve({ renderers, usedFallback: true });
-        return installed as Promise<PageServerRendererLoadResult>;
-      },
-      (expected) => {
-        seen = expected;
-      },
-      stable,
-    );
-
-    expect(seen).toBe(installed);
-  });
-
-  /**
-   * A warmup failure must not be fatal and must not be cached. `loadPageServerRenderer`
-   * resolves build errors against its last-good renderer, and at startup there is no
-   * last-good — so a genuine failure rejects. Caching that rejected promise would
-   * poison every later request, so the memo slot is dropped and the first real request
-   * retries exactly as it did before this warmup existed.
-   */
-  it('drops the memo slot on failure instead of caching a rejection, and does not throw', async () => {
-    let resetCalls = 0;
-
-    const warmup = warmPageServerRenderer(
-      async () => {
-        throw new Error('page server bundle failed');
-      },
-      () => {
-        resetCalls += 1;
-      },
-      stable,
-    );
-
-    expect(await warmup).toBeUndefined();
-    expect(resetCalls).toBe(1);
+// The players' examples pointed at example.com, which the site's own Content-Security-Policy blocks.
+describe('example media', () => {
+  it.each([
+    ['audio-player', 'audio/mpeg'],
+    ['video-player', 'video/mp4'],
+  ])('serves the file the %s example plays, from this origin', async (name, contentType) => {
+    const source = await Bun.file(
+      new URL(`./examples/${name}/basic.example.svelte`, import.meta.url),
+    ).text();
+    const src = /\ssrc="(\/media\/[^"]+)"/.exec(source)?.[1];
+    expect(src).toBeDefined();
+    const response = await handleRequest(req(src!));
+    expect(response.status).toBe(200);
+    expect(response.headers.get('Content-Type')).toStartWith(contentType);
   });
 });

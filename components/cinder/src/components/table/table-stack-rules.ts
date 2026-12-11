@@ -226,7 +226,7 @@ const CARD_RULES: readonly StackRule[] = [
   {
     selectors: ['&'],
     declarations:
-      'background: transparent; overflow: visible; --_cinder-table-fill: transparent; --_cinder-table-stack-label-size: 6.5rem;',
+      'background: transparent; overflow: visible; --_cinder-table-fill: transparent; --_cinder-table-stack-label-size: min(6.5rem, 57%);',
   },
   {
     selectors: ['& .cinder-table__body .cinder-table__row'],
@@ -302,15 +302,16 @@ const CARD_RULES: readonly StackRule[] = [
     ],
     declarations: 'color: var(--cinder-text-default);',
   },
-  // A labelled field: the column's label, muted, in a column of its own, then the value.
+  // Share a stable label width across rows. The percentage cap leaves room for the value when
+  // text is enlarged, and a long value wraps without taking width away from its label.
   {
     selectors: ['& .cinder-table__body .cinder-table__cell[data-cinder-stack-label]::before'],
     declarations:
-      'content: attr(data-cinder-stack-label); flex: 0 0 var(--_cinder-table-stack-label-size); color: var(--cinder-text-muted); font-weight: var(--cinder-font-normal);',
+      'content: attr(data-cinder-stack-label); flex: 0 0 var(--_cinder-table-stack-label-size); min-inline-size: 0; overflow-wrap: break-word; color: var(--cinder-text-muted); font-weight: var(--cinder-font-normal);',
   },
   {
     selectors: [
-      "& .cinder-table__body .cinder-table__cell[data-cinder-stack-label]:not([data-cinder-stack-title], [data-cinder-controls], [data-cinder-stack='end'], [data-cinder-stack='status'], [data-cinder-stack='plain'])",
+      "& .cinder-table__body .cinder-table__cell[data-cinder-stack-label]:not([data-cinder-stack-title], [data-cinder-controls], [data-cinder-stack='end'], [data-cinder-stack='status'], [data-cinder-stack='plain']):has(a[href], button, input, select, textarea, [role='button'], [role='link'])",
     ],
     declarations: 'min-block-size: var(--cinder-touch-target-min); align-items: center;',
     media: '(pointer: coarse)',
@@ -491,6 +492,12 @@ const CARD_RULES: readonly StackRule[] = [
     ],
     declarations: 'outline: 1px solid Highlight; outline-offset: -1px;',
     media: '(forced-colors: active)',
+  },
+  // The card rows have no inset, so a group's label shares their leading edge, not the 16px a
+  // framed table's first cell takes (data-table.css), nor the cell's own 12px.
+  {
+    selectors: ['& .cinder-data-table__group-cell'],
+    declarations: 'padding-inline: 0;',
   },
 ];
 

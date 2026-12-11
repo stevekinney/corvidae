@@ -228,7 +228,11 @@ export async function buildProductionGraph(
       ...[...browserMap.values()].map((file) => join(wrappers, file)),
     ],
     outdir: browserDirectory,
+    ...(options.optimizeImports ? { optimizeImports: options.optimizeImports } : {}),
     target: "browser",
+    ...(options.browserModulePreload === undefined
+      ? {}
+      : { modulePreload: options.browserModulePreload }),
     files: { ...files },
     splitting: true,
     minify: options.mode !== "development",
@@ -258,6 +262,8 @@ export async function buildProductionGraph(
         routesDirectory: options.manifest.routesDirectory,
       }),
       createSveltePlugin({
+        ...(options.componentCss ? { css: options.componentCss } : {}),
+        ...(options.componentFilename ? { filename: options.componentFilename } : {}),
         development: options.mode === "development",
         cache: options.hotUpdates?.compileCache,
       }),
@@ -275,6 +281,7 @@ export async function buildProductionGraph(
       ...[...serverMap.values()].map((file) => join(wrappers, file)),
     ],
     outdir: serverDirectory,
+    ...(options.optimizeImports ? { optimizeImports: options.optimizeImports } : {}),
     target: "bun",
     files: { ...files },
     splitting: true,
@@ -320,11 +327,14 @@ export async function buildProductionGraph(
       }),
       createSveltePlugin({
         target: "server",
+        ...(options.componentCss ? { css: options.componentCss } : {}),
+        ...(options.componentFilename ? { filename: options.componentFilename } : {}),
         development: options.mode === "development",
         // A hot-updating browser compile renders other block anchors, so the server must match it.
         hmr: options.hotUpdates ? true : options.mode === "development",
         cache: options.hotUpdates?.compileCache,
       }),
+      ...(options.serverPlugins ?? []),
     ],
   });
   if (!serverBuild.success || serverBuild.logs.length)

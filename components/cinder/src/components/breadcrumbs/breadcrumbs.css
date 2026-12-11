@@ -9,17 +9,27 @@
     /* How far a crumb link's hit area reaches past its 20px line on each side: 2px, so a press
        target is the 24px minimum (WCAG 2.5.8). */
     --_cinder-breadcrumbs-link-overhang: var(--cinder-space-0-5);
+    --_cinder-breadcrumbs-focus-offset: var(--cinder-ring-offset);
+    --_cinder-breadcrumbs-focus-reach: calc(
+      var(--cinder-ring-width) + var(--_cinder-breadcrumbs-focus-offset)
+    );
 
     container-type: inline-size;
     container-name: cinder-breadcrumbs;
   }
 
   .cinder-breadcrumbs__list {
+    --_cinder-breadcrumbs-list-padding: max(
+      var(--_cinder-breadcrumbs-link-overhang),
+      var(--_cinder-breadcrumbs-focus-reach)
+    );
+
     list-style: none;
-    /* Room inside the list's clip for crumb links and the overflow button, given back by a
+    /* Room inside the list's clip for hit areas and focus rings, given back by a
        matching negative margin so the trail's layout does not move. */
-    padding: var(--_cinder-breadcrumbs-link-overhang) 0;
-    margin: calc(var(--_cinder-breadcrumbs-link-overhang) * -1) 0;
+    padding: var(--_cinder-breadcrumbs-list-padding) var(--_cinder-breadcrumbs-focus-reach);
+    margin: calc(var(--_cinder-breadcrumbs-list-padding) * -1)
+      calc(var(--_cinder-breadcrumbs-focus-reach) * -1);
     display: flex;
     align-items: center;
     gap: var(--cinder-space-2);
@@ -106,9 +116,13 @@
   }
 
   @media (forced-colors: active) {
+    .cinder-breadcrumbs {
+      --_cinder-breadcrumbs-focus-offset: 3px;
+    }
+
     .cinder-breadcrumbs__link:focus-visible {
       outline: var(--cinder-ring-width) solid ButtonText;
-      outline-offset: 3px;
+      outline-offset: var(--_cinder-breadcrumbs-focus-offset);
     }
   }
 
@@ -203,7 +217,7 @@
   @media (forced-colors: active) {
     .cinder-breadcrumbs__trigger:focus-visible {
       outline: var(--cinder-ring-width) solid ButtonText;
-      outline-offset: 3px;
+      outline-offset: var(--_cinder-breadcrumbs-focus-offset);
     }
   }
 

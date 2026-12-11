@@ -1,5 +1,7 @@
 import type { Snippet } from 'svelte';
 import type { HTMLAnchorAttributes, HTMLAttributes } from 'svelte/elements';
+/** The most lines a card's subtitle takes before it ends in an ellipsis. */
+type GridListItemLines = 1 | 2;
 type LiEventAttribute = Extract<keyof HTMLAttributes<HTMLLIElement>, `on${string}`>;
 type GridListItemBase = Omit<
   HTMLAttributes<HTMLLIElement>,
@@ -7,6 +9,60 @@ type GridListItemBase = Omit<
 > & {
   /** Additional class merged onto the `.cinder-grid-list__item` root element. */
   class?: string;
+  /**
+   * Draws a checkbox on the card, named "Select" and the `title`, so the item can be selected. It
+   * sits in the image's top corner, or beside the title when there is no image. A press on the
+   * checkbox toggles selection and never follows `href`. The checkbox shows on hover, on focus,
+   * under a coarse pointer, and on every item while any item in the list is selected.
+   * @default false
+   */
+  selectable?: boolean;
+  /**
+   * The word before the title in the selection checkbox's accessible name, so the box is named
+   * "Select Sunrise" and not "Sunrise", which is the link's name. Translate it for another
+   * language.
+   * @default 'Select'
+   */
+  selectLabel?: string;
+  /**
+   * Bindable selection state. Applies only when `selectable`. A selected item sets
+   * `data-cinder-selected` and draws its outline.
+   * @default false
+   */
+  selected?: boolean;
+  /** Return the final selection state before the checkbox writes it. Omit the return to accept the proposal. */
+  onSelectedChangeRequest?: (selected: boolean) => boolean | void;
+  /** Called with the new state after the checkbox toggles. */
+  onSelectedChange?: (selected: boolean) => void;
+  /**
+   * Marks an item that wants attention, such as one just uploaded: sets `data-cinder-highlighted`
+   * and draws the border in the accent color. Color is never the only signal, so pair it with
+   * text or a `Badge`. A selected item's outline wins over the highlight.
+   * @default false
+   */
+  highlighted?: boolean;
+  /**
+   * Runs the `image` slot to the card's left, right and top edges, with the card's radius on its
+   * top corners, instead of insetting it by the card's padding. Sets `data-cinder-media-bleed`.
+   * Title, subtitle, meta and actions keep their padding.
+   * @default false
+   */
+  mediaBleed?: boolean;
+  /**
+   * The most lines the `subtitle` takes, at every width, before it ends in an ellipsis. It caps
+   * how tall a card can grow, so a long subtitle cannot stretch one card far past its neighbours;
+   * it does not give every card one height. Sets `data-cinder-subtitle-lines` and
+   * `--cinder-grid-list-subtitle-lines` on the subtitle wrapper. The full text stays in the DOM,
+   * so assistive technology reads all of it; pass `subtitleTooltip` so a pointer can read what the
+   * clamp cut. Left unset, the subtitle wraps unclamped.
+   */
+  subtitleLines?: GridListItemLines;
+  /**
+   * The subtitle's full text, drawn as the card's one native tooltip. The tooltip is on the card
+   * rather than on the subtitle, so a pointer reads it anywhere on a linked card, where the link's
+   * cover lies over the subtitle.
+   */
+  subtitleTooltip?: string;
   /** Optional image region (avatar, thumbnail). */
   image?: Snippet;
   /** Primary label. Provides the accessible name for the stretched link when `href` is set. */

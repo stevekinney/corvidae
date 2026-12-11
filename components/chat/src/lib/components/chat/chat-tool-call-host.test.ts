@@ -594,7 +594,7 @@ describe('Chat — a restrained host draws the timeline for a reader (COR-2723)'
     ).toBeNull();
   });
 
-  test('a group with a step waiting names its count only: the waiting is the row’s badge, and no time is claimed yet (R8)', async () => {
+  test('a lone waiting step is said by its row while open and by its header once folded, and claims no time (COR-2978)', async () => {
     const { container } = render(Chat, {
       id: 'restrained-waiting-header',
       conversation: waiting('restrained-waiting-header'),
@@ -604,12 +604,160 @@ describe('Chat — a restrained host draws the timeline for a reader (COR-2723)'
     await tick();
     const header = container.querySelector('.chat-tool-call-summary');
 
-    expect(textOf(header)).toBe('1 step');
+    expect(textOf(header?.querySelector('.chat-tool-call-summary-count'))).toBe('1 step');
     expect(header?.querySelector('[data-problem]')).toBeNull();
+    expect(header?.querySelector('.chat-tool-call-summary-duration')).toBeNull();
+    // The row's badge says the status; the row states no time for a step that has run for none.
     expect(textOf(container.querySelector('.chat-tool-call-status'))).toBe('Waiting for approval');
+    expect(container.querySelector('.chat-tool-call-row .chat-tool-call-duration')).toBeNull();
+
+    // Folded, the row is out of view, so the header says it, in muted words.
+    await fireEvent.click(container.querySelector('.chat-tool-call-toggle')!);
+    const outcome = header?.querySelector('[data-problem]');
+    expect(textOf(outcome)).toBe('1 waiting for approval');
+    expect(outcome?.getAttribute('data-tone')).toBe('muted');
   });
 
-  test('a denial the host draws as a receipt opens its durable decision (R9)', async () => {
+  test('a finished step beside a waiting one: the header has the count, the outcome and the finished time (COR-2978)', async () => {
+    const mixed = appendToolResult(
+      appendToolCall(answered('restrained-mixed', 'call-0'), {
+        id: 'call-1',
+        name: 'issue-refund',
+        arguments: { orderId: '4471' },
+      }),
+      {
+        callId: 'call-1',
+        outcome: 'action_required',
+        content: null,
+        action: {
+          type: 'approval',
+          message: 'Refund order 4471?',
+          risk: 'high',
+          operation: { kind: 'command', command: 'refund --order 4471' },
+          policyVersion: 'test-policy',
+          idempotencyKey: 'approval-mixed',
+        },
+      },
+    );
+    const { container } = render(Chat, {
+      id: 'restrained-mixed',
+      conversation: mixed,
+      adapter: { ...quiet, resolveToolApproval: async () => undefined },
+      toolCallHost: {
+        restrained: true,
+        facts: (callId) => ({ durationMilliseconds: callId === 'call-0' ? 800 : 0 }),
+      },
+    });
+    await tick();
+    const header = container.querySelector('.chat-tool-call-summary');
+
+    expect(textOf(header?.querySelector('.chat-tool-call-summary-count'))).toBe('2 steps');
+    expect(header?.querySelector('[data-problem]')).toBeNull();
+    expect(textOf(header?.querySelector('.chat-tool-call-summary-duration'))).toBe('800ms');
+    // The finished step is the only timed one, so the open group says its time once.
+    expect(container.querySelector('.chat-tool-call-list')?.hasAttribute('hidden')).toBe(false);
+    expect(container.querySelector('.chat-tool-call-row .chat-tool-call-duration')).toBeNull();
+    // The approval card in the turn says it waits too; the folded header still counts it.
+    await fireEvent.click(container.querySelector('.chat-tool-call-toggle')!);
+    expect(textOf(header?.querySelector('[data-problem]'))).toBe('1 waiting for approval');
+    expect(textOf(header?.querySelector('.chat-tool-call-summary-duration'))).toBe('800ms');
+  });
+
+  test('a present-tense row never reads Pending, whether or not anything is live (COR-2978)', async () => {
+    const { container } = render(Chat, {
+      id: 'restrained-not-live',
+      conversation: appendToolCall(
+        appendUserMessage(createConversationHistory({ id: 'restrained-not-live' }), 'go'),
+        { id: 'call-1', name: 'lookup_order', arguments: { orderId: '4471' } },
+      ),
+      adapter: {
+        ...quiet,
+        describeToolCall: () => ({ verb: 'Using', detail: 'Lookup order 4471', tense: 'present' }),
+      },
+      toolCallHost: { restrained: true },
+    });
+    await tick();
+
+    expect(container.querySelector('.chat-tool-call-row')).not.toBeNull();
+    expect(container.querySelector('.chat-tool-call-row .chat-tool-call-status')).toBeNull();
+  });
+
+  test('a call approved elsewhere whose run resumes turns, with how long it has run (COR-2978)', async () => {
+    const { container } = render(Chat, {
+      id: 'restrained-resuming',
+      conversation: waiting('restrained-resuming'),
+      adapter: {
+        ...quiet,
+        describeToolCall: () => ({ verb: 'Using', detail: 'Issue refund 4471', tense: 'present' }),
+      },
+      streaming: true,
+      toolCallHost: {
+        restrained: true,
+        facts: () => ({ status: 'approved', startedAt: Date.now() - 3_000 }),
+      },
+    });
+    await tick();
+    // The group is closed, so its header line is what says the step is under way.
+    const header = container.querySelector('.chat-tool-call-summary');
+
+    expect(header?.querySelector('.chat-tool-call-spinner')).not.toBeNull();
+    expect(textOf(header?.querySelector('.chat-tool-call-summary-count'))).toBe('1 step');
+    expect(textOf(header?.querySelector('[data-problem]'))).toBe('1 approved, resuming');
+    expect(header?.querySelector('[data-elapsed]')).not.toBeNull();
+    expect(container.querySelector('.chat-tool-call-row-spinner')).not.toBeNull();
+  });
+
+  test('a finished step keeps its time while the header counts a running one (COR-2978)', async () => {
+    const running = appendToolCall(answered('restrained-two', 'call-0'), {
+      id: 'call-1',
+      name: 'lookup_order',
+      arguments: { orderId: '4471' },
+    });
+    const { container } = render(Chat, {
+      id: 'restrained-two',
+      conversation: running,
+      adapter: {
+        ...quiet,
+        describeToolCall: (call) =>
+          call.id === 'call-1'
+            ? { verb: 'Using', detail: 'Lookup order 4471', tense: 'present' }
+            : { verb: 'Created', detail: 'workflow Morning briefing', tense: 'past' },
+      },
+      streaming: true,
+      toolCallHost: {
+        restrained: true,
+        facts: (callId) =>
+          callId === 'call-0'
+            ? { durationMilliseconds: 800 }
+            : { startedAt: Date.now() - 3_000, durationMilliseconds: 3_000 },
+      },
+    });
+    await tick();
+
+    expect(container.querySelector('.chat-tool-call-summary [data-elapsed]')).not.toBeNull();
+    expect(
+      textOf(
+        container.querySelector('[data-cinder-tool-call-id="call-0"] .chat-tool-call-duration'),
+      ),
+    ).toBe('800ms');
+    expect(
+      container.querySelector('[data-cinder-tool-call-id="call-1"] .chat-tool-call-duration'),
+    ).toBeNull();
+  });
+
+  test('a step that failed still opens its restrained group (COR-2978)', async () => {
+    const { container } = render(Chat, {
+      id: 'restrained-failed',
+      conversation: answered('restrained-failed'),
+      adapter: quiet,
+      toolCallHost: { restrained: true, facts: () => ({ status: 'failed' }) },
+    });
+    await tick();
+
+    expect(container.querySelector('.chat-tool-call-list')?.hasAttribute('hidden')).toBe(false);
+  });
+
+  test('a denial the host draws as a receipt keeps its group closed until opened (COR-2978)', async () => {
     const { container } = render(Chat, {
       id: 'restrained-denied',
       conversation: waiting('restrained-denied'),
@@ -626,12 +774,16 @@ describe('Chat — a restrained host draws the timeline for a reader (COR-2723)'
     });
     await tick();
 
+    expect(container.querySelector('.chat-tool-call-list')?.hasAttribute('hidden')).toBe(true);
+    await fireEvent.click(container.querySelector('.chat-tool-call-toggle')!);
     expect(container.querySelector('.chat-tool-call-list')?.hasAttribute('hidden')).toBe(false);
     expect(textOf(container.querySelector('.chat-tool-call-item'))).toContain(
       'Denied by you 10:40 AM',
     );
     expect(textOf(container.querySelector('.chat-tool-call-item'))).toContain('nothing refunded');
-    expect(textOf(container.querySelector('.chat-tool-call-duration'))).toBe('100ms');
+    // One step: the header says its time, the row does not.
+    expect(textOf(container.querySelector('.chat-tool-call-summary-duration'))).toBe('100ms');
+    expect(container.querySelector('.chat-tool-call-duration')).toBeNull();
   });
 
   test('a denied approval has the neutral prohibition glyph, its action and only its recorded duration', async () => {
@@ -663,7 +815,9 @@ describe('Chat — a restrained host draws the timeline for a reader (COR-2723)'
     expect(row?.querySelector('.lucide-x')).toBeNull();
     expect(textOf(row)).toContain('Asked to use Issue refund 4471');
     expect(textOf(row)).toContain('Denied by you 10:40 AM');
-    expect(textOf(row?.querySelector('.chat-tool-call-duration'))).toBe('1.2s');
+    // One step: the recorded duration is said once, on the header.
+    expect(textOf(container.querySelector('.chat-tool-call-summary-duration'))).toBe('1.2s');
+    expect(row?.querySelector('.chat-tool-call-duration')).toBeNull();
     expect(
       row
         ?.querySelector('.chat-tool-call-status .cinder-badge')

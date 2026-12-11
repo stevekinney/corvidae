@@ -6,7 +6,7 @@ export type PreviewContext = {
   motion: 'default' | 'reduced' | 'forced-reduced-motion';
 };
 
-export const PREVIEW_PATH = '/theme-builder/preview';
+const PREVIEW_PATH = '/theme-builder/preview';
 
 /** Console output that must not appear: errors and warnings are defects. */
 export function trackConsoleProblems(page: Page): string[] {
@@ -89,7 +89,7 @@ export async function inlineVariables(target: Page | Frame): Promise<string[]> {
   );
 }
 
-export type ChromeSnapshot = Record<string, Record<string, string>>;
+type ChromeSnapshot = Record<string, Record<string, string>>;
 
 const CHROME_PROPERTIES = [
   'font-size',

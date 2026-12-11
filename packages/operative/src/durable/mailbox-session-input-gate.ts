@@ -1,5 +1,5 @@
 import type { RuntimeTimeoutHandle } from '@lostgradient/lifecycle';
-import type { ApplicationCommandClaim, Mailbox } from '@lostgradient/weft';
+import type { ApplicationCommandClaim, Mailbox, MailboxClaimOptions } from '@lostgradient/weft';
 
 import type { SessionInputDeliveryClaim } from './session-input-delivery-store';
 import type {
@@ -60,6 +60,8 @@ export interface MailboxSessionInputGateTimers {
 export interface MailboxSessionInputGateOptions {
   /** The session's session-input mailbox, strictly FIFO in admission order. */
   readonly mailbox: Mailbox;
+  /** Whether this run can claim the mailbox's current head. */
+  readonly acceptHead?: MailboxClaimOptions['acceptHead'];
   /**
    * Reads one claimed command as a session input. Throwing marks the command
    * malformed: it is rejected without retry and never delivered.
@@ -333,7 +335,7 @@ export function createMailboxSessionInputGate(
 
       const claims: ApplicationCommandClaim[] = [];
       while (claims.length < MAILBOX_SESSION_INPUT_BATCH_LIMIT) {
-        let result = await mailbox.claim();
+        let result = await mailbox.claim({ acceptHead: options.acceptHead });
         // A command just released (a run that ended, a lease that lapsed) is held
         // for its short retry backoff. Wait it out rather than skip a boundary,
         // or a run whose only boundary this is would end without it.
@@ -348,7 +350,7 @@ export function createMailboxSessionInputGate(
               pollIntervalMs: 10,
               signal: AbortSignal.timeout(budget + 50),
             });
-            result = await mailbox.claim();
+            result = await mailbox.claim({ acceptHead: options.acceptHead });
           }
         }
         if (result.status !== 'claimed') break;

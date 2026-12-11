@@ -18,6 +18,7 @@ function textResponse(text = 'ok') {
   return {
     content: [{ type: 'text' as const, text }],
     usage: { input_tokens: 1, output_tokens: 1 },
+    stop_reason: 'end_turn',
   };
 }
 

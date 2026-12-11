@@ -5,6 +5,7 @@
 // was checked, and the verifier then holds the approved head's own evidence to its existing checks.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
 
 import { z } from 'zod';
 
@@ -38,7 +39,7 @@ import {
   UsageError,
   type Runner,
 } from './process-runner.ts';
-import { computeVisualEvidencePlan } from './verification-plan.ts';
+import { computeVisualEvidencePlan, scopedShellOverlayWitnesses } from './verification-plan.ts';
 
 const captureModes = ['showcase', 'stress', 'both'] as const;
 
@@ -46,8 +47,48 @@ const reviewReceipt = z.object({
   head: z.string(),
   captureScopeDigests: z.array(z.string()),
   witnesses: z.record(z.string(), z.array(specificationPath).min(1)),
+  mountedOverlayWitnesses: z
+    .record(
+      z.string(),
+      z.object({
+        closed: z.object({ light: z.string().min(1), dark: z.string().min(1) }),
+        opened: z.object({ light: z.string().min(1), dark: z.string().min(1) }),
+      }),
+    )
+    .default({}),
   behavioralGaps: z.unknown().default({}),
 });
+
+const overlayState = {
+  closed: 'shell-home',
+  opened: 'quick-settings-tooltip-open',
+} as const;
+
+function exactOverlayFrames(
+  report: z.infer<typeof diffReport>,
+  specification: string,
+): Record<keyof typeof overlayState, Record<'light' | 'dark', string>> | undefined {
+  const frames = {} as Record<keyof typeof overlayState, Record<'light' | 'dark', string>>;
+  const stem = specification.slice(specification.lastIndexOf('/') + 1).replace(/\.spec\.ts$/, '');
+  for (const [state, slug] of Object.entries(overlayState) as [
+    keyof typeof overlayState,
+    string,
+  ][]) {
+    const schemes = {} as Record<'light' | 'dark', string>;
+    for (const scheme of ['light', 'dark'] as const) {
+      const matching = report.screens
+        .filter(({ status }) => status !== 'removed')
+        .map(({ viewport }) => viewport)
+        .filter((viewport) =>
+          new RegExp(`${stem}--.+--${slug}--\\d+--${scheme}\\.png$`).test(viewport),
+        );
+      if (matching.length !== 1 || matching[0] === undefined) return undefined;
+      schemes[scheme] = matching[0];
+    }
+    frames[state] = schemes;
+  }
+  return frames;
+}
 
 type ComparisonContext = {
   head: string;
@@ -63,7 +104,10 @@ type ComparisonContext = {
 function checkCaptureScopes(
   context: ComparisonContext,
   beforeSha: string,
-  scopes: readonly ReturnType<typeof decodeCaptureScope>[],
+  captures: readonly {
+    scope: ReturnType<typeof decodeCaptureScope>;
+    report: z.infer<typeof diffReport>;
+  }[],
   scopeDigests: readonly string[],
 ): string | undefined {
   const { head, worktree, runner, pathPrefix, read } = context;
@@ -76,8 +120,8 @@ function checkCaptureScopes(
   // The hosted pathspecs also return colocated tests and Markdown files.
   if (
     !sameList(allPaths.filter(context.isInterfacePath), interfacePaths) ||
-    scopes.some(
-      ({ changedInterfacePaths: suppliedPaths }) =>
+    captures.some(
+      ({ scope: { changedInterfacePaths: suppliedPaths } }) =>
         !sameList(suppliedPaths, [...new Set(suppliedPaths)].toSorted()) ||
         suppliedPaths.some((path) => !diffPaths.has(path)) ||
         !sameList(suppliedPaths.filter(context.isInterfacePath), interfacePaths),
@@ -85,7 +129,7 @@ function checkCaptureScopes(
   )
     return 'capture scope changed interface paths do not match the Git diff';
 
-  const selected = new Set(scopes.flatMap((scope) => scope.selectedSpecifications));
+  const selected = new Set(captures.flatMap(({ scope }) => scope.selectedSpecifications));
   // Use the evidence planner's rules with the candidate's committed sources as data.
   const tree = git('ls-tree', '-r', '--name-only', '-z', head);
   if (tree.code !== 0) return 'capture evidence plan candidate tree could not be read';
@@ -114,7 +158,7 @@ function checkCaptureScopes(
     selectableByMode[mode] = common;
     for (const spec of common) captureCapable.add(spec);
   }
-  for (const scope of scopes) {
+  for (const { scope } of captures) {
     const unavailable = scope.selectedSpecifications.find(
       (spec) => !selectableByMode[scope.data].has(spec),
     );
@@ -143,6 +187,10 @@ function checkCaptureScopes(
     },
   };
   const visualPlan = computeVisualEvidencePlan(
+    allPaths.filter((file) => paths.has(file) || context.isInterfacePath(file)),
+    planContext,
+  );
+  const scopedOverlays = scopedShellOverlayWitnesses(
     allPaths.filter((file) => paths.has(file) || context.isInterfacePath(file)),
     planContext,
   );
@@ -176,6 +224,43 @@ function checkCaptureScopes(
         required.add(spec);
       }
     }
+    const mountedCaptures = scopedOverlays.map(({ specification }) => {
+      const witness = `${applicationPath}/${specification}`;
+      return {
+        witness,
+        report: captures.find(
+          ({ scope }) => scope.scheme === 'both' && scope.selectedSpecifications.includes(witness),
+        )?.report,
+      };
+    });
+    const expectedMounted = Object.fromEntries(
+      mountedCaptures.map(({ witness, report }) => [
+        witness,
+        report === undefined
+          ? undefined
+          : exactOverlayFrames(report, witness.slice(applicationPath.length + 1)),
+      ]),
+    );
+    if (
+      scopedOverlays.some(
+        ({ specification }) =>
+          !captures.some(
+            ({ scope }) =>
+              scope.scheme === 'both' &&
+              scope.selectedSpecifications.includes(`${applicationPath}/${specification}`),
+          ),
+      )
+    )
+      return 'authenticated capture scope does not select the mounted overlay witness in both schemes';
+    if (Object.values(expectedMounted).some((frames) => frames === undefined))
+      return 'authenticated capture report does not prove both schemes of the closed and opened overlay';
+    if (!isDeepStrictEqual(review.data.mountedOverlayWitnesses, expectedMounted))
+      return 'independent comparison review must attest the closed and opened mounted overlay witness';
+    for (const overlay of scopedOverlays) {
+      const witness = `${applicationPath}/${overlay.specification}`;
+      if (overlay.paths.some((path) => !review.data.witnesses[path]?.includes(witness)))
+        return `independent comparison review must assign ${witness} to every scoped shell overlay path`;
+    }
   }
   if (reviewPaths.size === 0 && !sameList([...selected].toSorted(), [...required].toSorted()))
     return 'capture scope specifications do not match the evidence plan and reviewed witnesses';
@@ -204,7 +289,10 @@ export function landingComparisonProblem(
     if (parsed.data.head !== head) return 'invalid design comparison for the head';
     const needsFixture = context.interfacePaths.some((path) => path.startsWith('components/'));
     const baseline = sources.capture.beforeSha;
-    const scopes: ReturnType<typeof decodeCaptureScope>[] = [];
+    const captures: {
+      scope: ReturnType<typeof decodeCaptureScope>;
+      report: z.infer<typeof diffReport>;
+    }[] = [];
     const scopeDigests = new Set<string>();
     const reviewedSources = Object.entries(sources);
     if (additionalCaptures !== undefined) {
@@ -231,7 +319,10 @@ export function landingComparisonProblem(
         if (digest === captureScopeDigest || scopeDigests.has(digest))
           return `${name} repeats a capture scope`;
         try {
-          scopes.push(decodeCaptureScope(scope, baseline, head, capture.evidence.reportDigest));
+          captures.push({
+            scope: decodeCaptureScope(scope, baseline, head, capture.evidence.reportDigest),
+            report: diffReport.parse(JSON.parse(capture.report.toString('utf8'))),
+          });
         } catch (error) {
           return `${name}: ${error instanceof Error ? error.message : String(error)}`;
         }
@@ -284,12 +375,23 @@ export function landingComparisonProblem(
     const primaryScope = read(`${pathPrefix}.capture-scope.json`);
     if (primaryScope === undefined || captureScopeDigest !== comparisonDigest(primaryScope))
       return 'missing or mismatched capture scope (.capture-scope.json)';
-    scopes.push(decodeCaptureScope(primaryScope, baseline, head, sources.capture.reportDigest));
+    const primaryReport = read(`${pathPrefix}.capture-diff.json`);
+    if (primaryReport === undefined)
+      return `missing or mismatched reportDigest for ${pathPrefix}.capture-diff.json`;
+    const primaryEvidence = diffReport.safeParse(
+      JSON.parse(Buffer.from(primaryReport).toString('utf8')),
+    );
+    if (!primaryEvidence.success)
+      return `${pathPrefix}.capture-diff.json does not name the candidate and recorded baseline`;
+    captures.push({
+      scope: decodeCaptureScope(primaryScope, baseline, head, sources.capture.reportDigest),
+      report: primaryEvidence.data,
+    });
     scopeDigests.add(captureScopeDigest);
     const captureProblem = checkCaptureScopes(
       context,
       baseline,
-      scopes,
+      captures,
       [...scopeDigests].toSorted(),
     );
     if (captureProblem !== undefined || !needsFixture) return captureProblem;

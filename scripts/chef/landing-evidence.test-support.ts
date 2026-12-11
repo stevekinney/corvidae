@@ -211,15 +211,17 @@ export function captureScope(
   paths: string[],
   spec = COMPARISON_SPEC,
   data = 'showcase',
+  scheme: 'light' | 'dark' | 'both' = 'light',
 ) {
-  const receipt = (sha: string) => ({
+  const receipt = (sha: string, colorScheme: 'light' | 'dark') => ({
     sha,
     sourceMode: 'archive',
     specification: spec,
-    scheme: 'light',
+    scheme: colorScheme,
     data,
     chromiumRasterizationFlag: '--disable-gpu-rasterization',
   });
+  const colorSchemes: Array<'light' | 'dark'> = scheme === 'both' ? ['light', 'dark'] : [scheme];
   return {
     beforeSha: base,
     afterSha: head,
@@ -227,9 +229,12 @@ export function captureScope(
     selectedSpecifications: [spec],
     fixtureComponentSlugs: [],
     sourceMode: 'archive',
-    scheme: 'light',
+    scheme,
     data,
-    renders: { before: [receipt(base)], after: [receipt(head)] },
+    renders: {
+      before: colorSchemes.map((colorScheme) => receipt(base, colorScheme)),
+      after: colorSchemes.map((colorScheme) => receipt(head, colorScheme)),
+    },
   };
 }
 

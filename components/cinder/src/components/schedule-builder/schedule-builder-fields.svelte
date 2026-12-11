@@ -136,6 +136,7 @@
     onValueChange={onTimeZoneChange}
     filter={filterTimeZone}
     maxVisibleOptions={TIME_ZONE_VISIBLE_COUNT}
+    capNoteVisible={false}
     selectedIndicator="start"
   >
     {#snippet optionMeta(option)}

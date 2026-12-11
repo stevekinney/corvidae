@@ -8,7 +8,7 @@
  * component routes across shards.
  */
 
-export const STATIC_VIEWPORTS = [
+const STATIC_VIEWPORTS = [
   { width: 1440, height: 1000 },
   { width: 390, height: 844 },
 ] as const;

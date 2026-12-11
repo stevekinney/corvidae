@@ -4,7 +4,7 @@ import { join } from 'node:path';
 
 import { fixtureRenderMode, type VisualFixture } from '@lostgradient/testing';
 import {
-  PUBLIC_PATH_BY_FAMILY,
+  FIXTURE_BUNDLE_PUBLIC_PATH,
   SHARED_BUILD_OPTIONS,
   collectBuildArtifacts,
   coordinatedBuild,
@@ -169,7 +169,7 @@ export function publishFixtureArtifacts(
   return true;
 }
 
-export function fixtureEntryKey(
+function fixtureEntryKey(
   componentName: string,
   fixtureName: string,
   fixtureContentHash: string,
@@ -177,7 +177,7 @@ export function fixtureEntryKey(
   return `fixture-${componentName}-${fixtureName}-${fixtureContentHash}`;
 }
 
-export function fixtureCacheKey(
+function fixtureCacheKey(
   componentName: string,
   fixture: VisualFixture,
   fixtureContentHash: string,
@@ -185,7 +185,7 @@ export function fixtureCacheKey(
   return `${componentName}/${fixture.name}/${fixtureRenderMode(fixture)}/${fixtureContentHash}`;
 }
 
-export async function compileFixtureBundleArtifacts(
+async function compileFixtureBundleArtifacts(
   componentName: string,
   fixture: VisualFixture,
   fixtureContentHash: string,
@@ -225,7 +225,7 @@ flushSync();
     const result = await coordinatedBuild(() =>
       Bun.build({
         entrypoints: [entryTempPath],
-        publicPath: PUBLIC_PATH_BY_FAMILY.fixture,
+        publicPath: FIXTURE_BUNDLE_PUBLIC_PATH,
         ...SHARED_BUILD_OPTIONS,
       }),
     );

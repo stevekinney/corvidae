@@ -142,7 +142,7 @@ function sentenceCase(name: string): string {
  * identifier-safe keys and single-quoted strings, because `{"label":"Item one"}`
  * is valid but reads as JSON rather than as code a reader would have written.
  */
-export function formatValueLiteral(value: unknown): string {
+function formatValueLiteral(value: unknown): string {
   if (typeof value === 'string') return `'${value.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`;
   if (typeof value === 'number' || typeof value === 'boolean') return String(value);
   if (value === null || value === undefined) return 'null';
@@ -227,6 +227,15 @@ const BEHAVIOR_EXAMPLE_PLAYGROUND_COMPONENTS = new Set([
   // is a `showModal()` dialog like the four above, so if that snippet ever
   // becomes synthesizable the blanket-the-page failure would come back silently.
   'command-palette',
+  'disclosure-trigger',
+  'duration-field',
+  // A bare mount draws nothing: no trigger, no position, no children, or no
+  // headings to list. Their examples supply those.
+  'inline-confirm',
+  'modal-region',
+  'selection-popover',
+  'table-of-contents',
+  'tool-call-panel',
 ]);
 
 /** Containers whose valid preview needs component-specific child composition. */
@@ -235,6 +244,8 @@ const STRUCTURED_CHILDREN_EXAMPLE_PLAYGROUND_COMPONENTS = new Set([
   'checkbox-group',
   'form-field',
   'form-section',
+  'grouped-list',
+  'inspector',
   'scroll-area',
   'segmented-control',
   'side-navigation',
@@ -293,6 +304,9 @@ function stringDefault(value: unknown): string {
  * diff because `patch` was the literal string "patch".
  */
 const COMPONENT_TEXT_SEEDS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
+  'audio-player': { src: '/media/briefing.mp3' },
+  'video-player': { src: '/media/intro.mp4', poster: '/media/intro.jpg' },
+  'video-thumbnail': { src: '/media/intro.mp4' },
   'bar-chart': {
     // The category key must name a property that actually exists on each datum.
     categoryKey: 'month',
@@ -324,6 +338,14 @@ const COMPONENT_TEXT_SEEDS: Readonly<Record<string, Readonly<Record<string, stri
   },
 };
 
+/** A flat inline SVG, so a seeded image needs no asset or network. */
+function solidImage(hex: string): string {
+  return (
+    "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='320' height='200'%3E" +
+    `%3Crect width='320' height='200' fill='%23${hex}'/%3E%3C/svg%3E`
+  );
+}
+
 /**
  * Per-component seeds for STRUCTURAL props whose generic placeholder is
  * technically valid but reads as nonsense. `ShortcutHint.keys` is the clear
@@ -350,6 +372,11 @@ const COMPONENT_VALUE_SEEDS: Readonly<Record<string, Readonly<Record<string, unk
       { id: 'grace', name: 'Grace Hopper', role: 'Admiral' },
     ],
   },
+  // The synthesized `src` was the word "Src one", which the browser requested and 404ed.
+  'image-compare': {
+    before: { src: solidImage('b8c4d4'), alt: 'A blue-grey placeholder', label: 'Before' },
+    after: { src: solidImage('4537c9'), alt: 'A violet placeholder', label: 'After' },
+  },
   'keyboard-shortcuts': {
     groups: [
       {
@@ -362,8 +389,6 @@ const COMPONENT_VALUE_SEEDS: Readonly<Record<string, Readonly<Record<string, unk
 };
 
 function requiredTextSeed(prop: PropManifest, manifest: ComponentManifest): string {
-  const scoped = COMPONENT_TEXT_SEEDS[manifest.kebabName]?.[prop.name];
-  if (scoped !== undefined) return scoped;
   switch (prop.name) {
     case 'id':
       return `${manifest.kebabName}-example`;
@@ -384,7 +409,10 @@ function requiredTextSeed(prop: PropManifest, manifest: ComponentManifest): stri
 function textDefault(prop: PropManifest, manifest: ComponentManifest): string {
   const value = stringDefault(prop.defaultValue);
   if (value !== '') return value;
-  return prop.optional ? '' : requiredTextSeed(prop, manifest);
+  return (
+    COMPONENT_TEXT_SEEDS[manifest.kebabName]?.[prop.name] ??
+    (prop.optional ? '' : requiredTextSeed(prop, manifest))
+  );
 }
 
 /** Coerce a manifest `defaultValue` into a number control's initial value. */

@@ -388,6 +388,9 @@ try {
   await Bun.write(join(stage, 'dist/stylesheet.d.ts'), 'export {};\n');
   await copyFile(join(repositoryRoot, 'LICENSE'), join(stage, 'LICENSE'));
   await copyFile(join(workspaceRoot, 'README.md'), join(stage, 'README.md'));
+  if (isCinder) {
+    await copyFile(join(workspaceRoot, 'CHANGELOG.md'), join(stage, 'CHANGELOG.md'));
+  }
   await Bun.write(
     join(stage, 'package.json'),
     JSON.stringify({
@@ -405,7 +408,7 @@ try {
         url: 'git+https://github.com/stevekinney/corvidae.git',
         directory: workspaceDirectory,
       },
-      files: ['dist', 'lib', 'src', '.types', '.metadata'],
+      files: ['dist', 'lib', 'src', '.types', '.metadata', ...(isCinder ? ['CHANGELOG.md'] : [])],
       exports: Object.fromEntries(
         [...exports.entries()].toSorted(([left], [right]) => left.localeCompare(right)),
       ),

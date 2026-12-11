@@ -16,8 +16,8 @@
 
 import type { ThemePreviewContext, ThemePreviewProperty } from './theme-preview-message.ts';
 
-export const PORTAL_MARKER_ATTRIBUTE = 'data-theme-preview-portal';
-export const MOTION_CONTEXT_ATTRIBUTE = 'data-cinder-motion';
+const PORTAL_MARKER_ATTRIBUTE = 'data-theme-preview-portal';
+const MOTION_CONTEXT_ATTRIBUTE = 'data-cinder-motion';
 
 const PUBLIC_PREFIX = '--cinder-';
 

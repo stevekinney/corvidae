@@ -45,7 +45,9 @@
   .cinder-select {
     display: block;
     width: 100%;
-    min-height: var(--cinder-control-height-md);
+    /* Drawn at the painted height of its size, so a coarse pointer, which raises
+       `--cinder-control-height-*` to 44px, reaches 44px through the hit area below instead. */
+    min-height: var(--_cinder-painted-height-md);
     padding-block: var(--cinder-space-1);
     /* 40px at the end clears Cinder's chevron (18px, 12px in from the end) in every appearance. */
     padding-inline: var(--cinder-space-3) var(--cinder-space-10);
@@ -75,15 +77,15 @@
     text-overflow: ellipsis;
   }
 
-  /* Size: the shared control height for the step, with block padding that
-     keeps the 14px line box inside it. */
+  /* Size: the painted height for the step, with block padding that keeps the 14px line box inside
+     it. */
   .cinder-select.select-size-small {
-    min-height: var(--cinder-control-height-sm);
+    min-height: var(--_cinder-painted-height-sm);
     padding-block: var(--cinder-space-0-5);
   }
 
   .cinder-select.select-size-large {
-    min-height: var(--cinder-control-height-lg);
+    min-height: var(--_cinder-painted-height-lg);
     padding-block: var(--cinder-space-2);
   }
 
@@ -116,7 +118,7 @@
   .cinder-select:where([data-density='comfortable'] *):not(
       [data-cinder-appearance='outlined']
     ).select-size-medium {
-    min-height: var(--cinder-control-height-lg);
+    min-height: var(--_cinder-painted-height-lg);
   }
 
   /* Focus lifts the fill to the control surface under the 2px ring. */
@@ -311,6 +313,31 @@
   }
 
   /* ----------------------------------------
+ * Auto width (COR-3001)
+ * `width="auto"` lets the bordered default select size to its content, no wider than its
+ * container, instead of stretching. It keeps the `size` height and the border. The ghost and
+ * inline variants already size to their content, so only the default variant reads it.
+ * ---------------------------------------- */
+
+  .cinder-select-field.select-variant-default[data-cinder-width='auto'] {
+    inline-size: fit-content;
+    min-inline-size: 0;
+    max-inline-size: 100%;
+  }
+
+  .cinder-select-field.select-variant-default[data-cinder-width='auto']
+    .cinder-select-field__control {
+    inline-size: auto;
+    min-inline-size: 0;
+  }
+
+  .cinder-select-field.select-variant-default[data-cinder-width='auto'] .cinder-select {
+    inline-size: fit-content;
+    min-inline-size: 0;
+    max-inline-size: 100%;
+  }
+
+  /* ----------------------------------------
  * Inline variant (COR-2313)
  * A select inside a sentence ("Archive messages from [sender]"). The value takes the surrounding
  * font family, size and weight, the control is the `sm` height whatever `size` says, and the
@@ -335,7 +362,7 @@
     inline-size: auto;
     min-inline-size: 0;
     max-inline-size: 100%;
-    min-height: var(--cinder-control-height-sm);
+    min-height: var(--_cinder-painted-height-sm);
     padding-block: var(--cinder-space-0-5);
     font-family: inherit;
     font-size: inherit;
@@ -398,14 +425,21 @@
     white-space: nowrap;
   }
 
-  /* Compact toolbars keep the button's painted face while its hit area reaches 44px. */
+  /* ----------------------------------------
+ * Hit area
+ * A coarse pointer reaches 44px without changing the drawn box. The listbox trigger is a button,
+ * so its own pseudo-element extends it. A native select is a replaced element that can draw none,
+ * so the span around it does, under the select, and the component opens the list on a tap there.
+ * ---------------------------------------- */
+
   @media (any-pointer: coarse) {
-    .cinder-select[data-cinder-presentation='listbox'][data-cinder-compact-touch] {
+    .cinder-select[data-cinder-presentation='listbox'],
+    .cinder-select-field__control > select.cinder-select {
       position: relative;
-      min-height: var(--_cinder-painted-height-md);
     }
 
-    button[data-cinder-presentation='listbox'][data-cinder-compact-touch]::before {
+    button.cinder-select[data-cinder-presentation='listbox']::before,
+    .cinder-select-field__control[data-cinder-presentation='native']::before {
       content: '';
       position: absolute;
       inset-block: min(0px, calc((100% - var(--cinder-touch-target-min)) / 2));
@@ -484,7 +518,8 @@
 
   /* A ghost or inline trigger hugs its content, so the list is not held to that narrow width. */
   .cinder-select__panel.cinder-popover:has(> .cinder-select__content.select-variant-ghost),
-  .cinder-select__panel.cinder-popover:has(> .cinder-select__content.select-variant-inline) {
+  .cinder-select__panel.cinder-popover:has(> .cinder-select__content.select-variant-inline),
+  .cinder-select__panel.cinder-popover:has(> .cinder-select__content[data-cinder-width='auto']) {
     min-inline-size: min(16rem, calc(100vw - var(--cinder-space-4)));
   }
 

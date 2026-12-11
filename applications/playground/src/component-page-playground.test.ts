@@ -12,6 +12,20 @@ function compoundManifest(props: PropManifest[]): ComponentManifest {
   return { ...manifest(props), isCompound: true };
 }
 
+test.each(['audio-player', 'video-player', 'video-thumbnail'])(
+  'the %s preview points to bundled media',
+  async (kebabName) => {
+    const component = manifest([
+      { name: 'src', control: { kind: 'text' }, bindable: false, optional: false },
+    ]);
+    const model = buildPlaygroundModel({ ...component, kebabName });
+    const source = model.controls.find((control) => control.name === 'src')?.value;
+    if (typeof source !== 'string') throw new Error('Expected a source URL');
+    expect(source).toStartWith('/media/');
+    expect(await Bun.file(new URL(`./assets${source}`, import.meta.url)).exists()).toBe(true);
+  },
+);
+
 describe('buildPlaygroundModel', () => {
   test('classifies boolean/select/text/number props into controls', () => {
     const model = buildPlaygroundModel(
@@ -441,6 +455,41 @@ describe('buildPlaygroundModel', () => {
       { name: 'id', hasDefault: false, required: true, kind: 'text', value: 'demo-example' },
       { name: 'label', hasDefault: false, required: true, kind: 'text', value: 'Demo' },
     ]);
+  });
+});
+
+// A bare mount of these draws nothing, which left the Playground stage a blank box.
+describe('components a bare mount cannot show', () => {
+  test.each(['inline-confirm', 'modal-region', 'selection-popover', 'table-of-contents'])(
+    '%s uses its authored example',
+    (kebabName) => {
+      const model = buildPlaygroundModel({ ...manifest([]), kebabName });
+      expect(model.requiresExamplePlayground).toBe(true);
+    },
+  );
+});
+
+describe('image seeds', () => {
+  test('image-compare is seeded with images that load, not placeholder words', () => {
+    const imageProp = (name: string) => ({
+      name,
+      control: {
+        kind: 'object' as const,
+        rawType: 'ImageCompareImage',
+        shape: { fields: [{ name: 'src', shape: { kind: 'string' as const } }], degenerate: false },
+      },
+      bindable: false,
+      optional: false,
+    });
+    const model = buildPlaygroundModel({
+      ...manifest([imageProp('before'), imageProp('after')]),
+      kebabName: 'image-compare',
+    });
+    expect(model.hasUnsatisfiedRequired).toBe(false);
+    for (const seed of model.seeds) {
+      expect((seed.value as { src: string }).src).toStartWith('data:image/svg+xml,');
+    }
+    expect(model.seeds.map((seed) => seed.name)).toEqual(['before', 'after']);
   });
 });
 

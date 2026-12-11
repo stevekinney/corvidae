@@ -36,6 +36,10 @@ import {
 import { assertedWidths } from './asserted-widths.ts';
 import { deleteChats, newThreadId, runToEnd } from './chat-support.ts';
 import { captureForDesignReview, nextFrame } from './design-review-capture.ts';
+import {
+  DESIGN_FIXTURE_CREATED_AT,
+  stabilizeDesignFixtureData,
+} from './design-review-fixture-data.ts';
 import { E2E_SHOWCASE_URL } from './e2e-constants.ts';
 import { expect, goOffline, loggedFailedResponse, test } from './fixtures.ts';
 import { touchHeight } from './hit-area.ts';
@@ -110,6 +114,68 @@ async function changedAnswer(route: Route, change: (result: Record<string, unkno
   const body = (await response.json()) as { result?: Record<string, unknown> };
   if (body.result !== undefined) change(body.result);
   await route.fulfill({ response, json: body });
+}
+
+/** Makes the real run's volatile server records repeatable only for this captured chat. */
+async function stabilizeChatWitness(page: Page, threadId: string): Promise<void> {
+  await standIn(page, 'bureau.contexts.get', async (route, call) => {
+    if (call.params?.['contextId'] !== threadId) {
+      await route.fallback();
+      return;
+    }
+    await changedAnswer(route, (result) => {
+      Object.assign(result, stabilizeDesignFixtureData(result));
+    });
+  });
+  await standIn(page, 'bureau.contexts.list', (route) =>
+    changedAnswer(route, (result) => {
+      if (!Array.isArray(result['contexts'])) return;
+      result['contexts'] = result['contexts'].map((context) =>
+        typeof context === 'object' && context !== null && context['id'] === threadId
+          ? stabilizeDesignFixtureData(context)
+          : context,
+      );
+    }),
+  );
+  await page.route(
+    `**/bureau/ag-ui/threads/${encodeURIComponent(threadId)}/messages`,
+    async (route) => {
+      const response = await route.fetch();
+      await route.fulfill({ response, json: stabilizeDesignFixtureData(await response.json()) });
+    },
+  );
+}
+
+/** The version numbers stay real while their save times use the fixture clock. */
+async function stabilizeAgentVersions(page: Page, agentId: string): Promise<void> {
+  await standIn(page, 'bureau.agents.versions.list', async (route, call) => {
+    if (call.params?.['id'] !== agentId) {
+      await route.fallback();
+      return;
+    }
+    await changedAnswer(route, (result) => {
+      result['versions'] = stabilizeDesignFixtureData(result['versions']);
+    });
+  });
+}
+
+/** Makes the one real review this witness resolved repeatable without standing in its interaction. */
+async function stabilizeReviewWitness(page: Page, reviewId: string): Promise<void> {
+  await standIn(page, 'bureau.reviews.list', async (route, call) => {
+    if (call.params?.['status'] !== 'resolved') {
+      await route.fallback();
+      return;
+    }
+    await changedAnswer(route, (result) => {
+      const reviews = result['reviews'];
+      if (!Array.isArray(reviews)) return;
+      result['reviews'] = reviews.map((review) =>
+        typeof review === 'object' && review !== null && review['id'] === reviewId
+          ? stabilizeDesignFixtureData(review)
+          : review,
+      );
+    });
+  });
 }
 
 /** Turns the ready showcase Tool runner into a file-backed row without changing the host. */
@@ -275,6 +341,9 @@ for (const width of [1280, 375] as const) {
     await resizeAndSettle(page, { width, height: 900 });
     await showFileBackedToolRunner(page);
     await connectProvider(page);
+    // Show the first retry consistently while the browser is offline and the list stays usable.
+    await page.clock.install({ time: SAMPLE_NOW_MILLISECONDS - 1_000 });
+    await page.clock.pauseAt(SAMPLE_NOW);
 
     try {
       await page.goto(`${E2E_SHOWCASE_URL}/agents`);
@@ -343,14 +412,23 @@ for (const width of [1280, 375] as const) {
         await expect(otherRetainedRow).toBeVisible();
       }
 
+      const expectFirstRetry = async (shown: Page): Promise<void> => {
+        await expect(shown.getByRole('region', { name: 'Connection problem' })).toContainText(
+          'Retrying in 1 s.',
+        );
+      };
+      await expectFirstRetry(page);
       await captureForDesignReview(page, {
         route: '/agents',
         state: `offline actions held at ${width}px`,
         source: SOURCE,
+        ready: expectFirstRetry,
       });
 
+      await page.clock.resume();
       await context.setOffline(false);
-      await page.goto(`${E2E_SHOWCASE_URL}/agents`);
+      // Keep the mounted list alive while recovery refetches retained queries.
+      await expect(page.getByRole('region', { name: 'Connection problem' })).toBeHidden();
       await expect(newAgent).not.toHaveAttribute('aria-disabled', 'true');
       if (desktopActions) {
         await expect(memory).not.toHaveAttribute('aria-disabled', 'true');
@@ -538,6 +616,7 @@ for (const width of [375, 1280]) {
         source: SOURCE,
       });
 
+      await stabilizeAgentVersions(page, id);
       await page.goto(`/agents/${id}/settings`);
       await expect(page.getByRole('spinbutton', { name: settingsCopy.stepLimitLabel })).toHaveValue(
         '20',
@@ -710,6 +789,7 @@ for (const width of REVIEW_STATUS_WIDTHS) {
         });
         await page.unrouteAll({ behavior: 'wait' });
 
+        await stabilizeAgentVersions(page, id);
         await page.goto(`/agents/${id}/settings`);
         await page.getByRole('button', { name: settingsCopy.deleteAction }).click();
         const settingsDialog = page.getByRole('dialog', { name: 'Delete Shared delete agent?' });
@@ -724,11 +804,21 @@ for (const width of REVIEW_STATUS_WIDTHS) {
         });
 
         await page.goto(`/agents/${id}/access`);
-        await expect(page.getByRole('button', { name: settingsCopy.deleteAction })).toHaveCount(0);
+        // The Delete button is also absent while the next route loads. Wait for its actual tool
+        // data before asserting the absence or taking the Access screenshot.
+        const expectAccessWithoutDelete = async (shown: Page): Promise<void> => {
+          const tools = shown.getByTestId('agent-access-table');
+          await expect(tools.locator('[data-tool="bureau:assets-publish"]')).toBeVisible();
+          await expect(shown.getByRole('button', { name: settingsCopy.deleteAction })).toHaveCount(
+            0,
+          );
+        };
+        await expectAccessWithoutDelete(page);
         await captureForDesignReview(page, {
           route: '/agents/:agent/access',
           state: 'shared agent delete absent',
           source: SOURCE,
+          ready: expectAccessWithoutDelete,
         });
       } finally {
         release();
@@ -747,6 +837,7 @@ for (const width of REVIEW_STATUS_WIDTHS) {
       threads.push(threadId);
       await runToEnd(request, SINGLE_MODEL_AGENT_NAME, threadId, 'Which model is this?');
       try {
+        await stabilizeChatWitness(page, threadId);
         await page.goto(`/agents/${SINGLE_MODEL_AGENT_NAME}/settings`);
         await page.getByRole('button', { name: settingsCopy.disable.action }).click();
         const question = page.getByRole('dialog');
@@ -755,6 +846,13 @@ for (const width of REVIEW_STATUS_WIDTHS) {
           route: '/agents/:agent/settings',
           state: 'disable question',
           source: SOURCE,
+          ready: async (shown) => {
+            await expect(shown.getByRole('dialog')).toBeVisible();
+            // Keep the Disable section in view behind the dialog at every capture width.
+            await shown.locator('main.weft-shell-outlet').evaluate((outlet) => {
+              outlet.scrollTo({ top: outlet.scrollHeight, behavior: 'instant' });
+            });
+          },
         });
 
         await question.getByRole('button', { name: settingsCopy.disable.dialog.confirm }).click();
@@ -774,6 +872,9 @@ for (const width of REVIEW_STATUS_WIDTHS) {
             .getByRole('group', { name: 'Composer unavailable' })
             .getByText(/is disabled, so this chat is read-only/),
         ).toBeVisible();
+        await expect(
+          page.locator('.chat-message-wrapper[data-role="user"] time').first(),
+        ).toHaveAttribute('datetime', DESIGN_FIXTURE_CREATED_AT);
         await captureForDesignReview(page, {
           route: '/chats/:chat',
           state: 'its agent disabled, read-only composer',
@@ -873,6 +974,7 @@ for (const width of REVIEW_STATUS_WIDTHS) {
         });
         expect(saved.fault).toBeUndefined();
 
+        await stabilizeAgentVersions(page, id);
         await page.goto(`/agents/${id}/settings`);
         const versions = page.getByTestId('agent-versions');
         await expect(versions.locator('[data-revision]')).toHaveCount(2);
@@ -975,6 +1077,7 @@ for (const width of REVIEW_STATUS_WIDTHS) {
       page,
     }) => {
       test.skip(width !== 1280 && width !== 375, 'This recovery witness covers desktop and phone.');
+      await page.clock.setFixedTime(SAMPLE_NOW);
       await resizeAndSettle(page, { width, height: 900 });
       const now = await page.evaluate(() => Date.now());
       const pastDecisions = decidedApprovals(now).slice(0, 12);
@@ -1136,6 +1239,7 @@ for (const width of REVIEW_STATUS_WIDTHS) {
       });
       await page.unrouteAll({ behavior: 'wait' });
 
+      await stabilizeReviewWitness(page, review.id);
       await page.goto('/reviews?tab=done');
       await expect(page.locator(`[data-review-row="bureau:${review.id}"]`)).toContainText('Denied');
       await captureForDesignReview(page, {

@@ -52,6 +52,11 @@ export type ProductionGraphOptions = {
   basePath?: string | undefined;
   transportModule?: string | undefined;
   browserPlugins?: readonly Bun.BunPlugin[] | undefined;
+  serverPlugins?: readonly Bun.BunPlugin[] | undefined;
+  optimizeImports?: string[] | undefined;
+  componentCss?: "external" | "injected" | undefined;
+  componentFilename?: ((filename: string) => string) | undefined;
+  browserModulePreload?: boolean | undefined;
   browserConditions?: readonly string[] | undefined;
   serverConditions?: readonly string[] | undefined;
   hotUpdates?: { compileCache: CompileCache } | undefined;

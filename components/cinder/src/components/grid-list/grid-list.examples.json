@@ -8,6 +8,30 @@
       "title": "Basic grid list",
       "description": "A responsive grid of items. Uses the GridList namespace API: GridList.Item composes inside the parent GridList.",
       "code": "<script lang=\"ts\">\n  import { GridList } from '@lostgradient/cinder';\n\n  const projects = [\n    { name: 'Phoenix', summary: 'Reactive runtime experiments.' },\n    { name: 'Atlas', summary: 'Documentation site generator.' },\n    { name: 'Beacon', summary: 'Observability dashboards.' },\n    { name: 'Cinder', summary: 'Svelte component library.' },\n  ];\n</script>\n\n<GridList minColumnWidth=\"14rem\" aria-label=\"Projects\">\n  {#each projects as project (project.name)}\n    <GridList.Item>\n      {#snippet title()}\n        <strong>{project.name}</strong>\n      {/snippet}\n      {#snippet subtitle()}\n        <span>{project.summary}</span>\n      {/snippet}\n    </GridList.Item>\n  {/each}\n</GridList>\n"
+    },
+    {
+      "id": "selectable",
+      "title": "Selectable items",
+      "description": "Select photos individually, or hold Shift to select a range. The action bar shows the selected count and can select or clear every item.",
+      "code": "<script lang=\"ts\">\n  import { Button, DockedActionBar, GridList, createListSelection } from '@lostgradient/cinder';\n\n  const photos = [\n    { id: 'sunrise', name: 'Sunrise' },\n    { id: 'harbor', name: 'Harbor' },\n    { id: 'market', name: 'Market' },\n  ];\n  const selection = createListSelection(() => photos.map((photo) => photo.id));\n  let range = false;\n</script>\n\n<div\n  onpointerdowncapture={(event) => (range = event.shiftKey)}\n  onkeydowncapture={() => (range = false)}\n>\n  <GridList minColumnWidth=\"12rem\" aria-label=\"Photos\">\n    {#each photos as photo (photo.id)}\n      <GridList.Item\n        selectable\n        selected={selection.selected.has(photo.id)}\n        onSelectedChangeRequest={() => {\n          selection.toggle(photo.id, { range });\n          range = false;\n          return selection.selected.has(photo.id);\n        }}\n      >\n        {#snippet title()}\n          <strong>{photo.name}</strong>\n        {/snippet}\n      </GridList.Item>\n    {/each}\n  </GridList>\n  <DockedActionBar label=\"Photo selection\">\n    <output>{selection.selected.size} selected</output>\n    {#snippet actions()}\n      <Button variant=\"secondary\" onclick={selection.selectAll}>Select all</Button>\n      <Button variant=\"secondary\" onclick={selection.clear}>Clear</Button>\n    {/snippet}\n  </DockedActionBar>\n</div>\n"
+    },
+    {
+      "id": "highlighted",
+      "title": "Highlighted item",
+      "description": "highlighted marks an item that wants attention, such as one just uploaded. Color is never the only signal, so the item carries a New badge.",
+      "code": "<script lang=\"ts\">\n  import { Badge, GridList } from '@lostgradient/cinder';\n</script>\n\n<GridList minColumnWidth=\"12rem\" aria-label=\"Photos\">\n  <GridList.Item highlighted>\n    {#snippet title()}\n      <strong>Sunrise</strong>\n    {/snippet}\n    {#snippet meta()}\n      <Badge variant=\"accent\">New</Badge>\n    {/snippet}\n  </GridList.Item>\n  <GridList.Item>\n    {#snippet title()}\n      <strong>Harbor</strong>\n    {/snippet}\n  </GridList.Item>\n</GridList>\n"
+    },
+    {
+      "id": "media-bleed",
+      "title": "Media running to the card's edges",
+      "description": "mediaBleed runs the image slot to the card's left, right and top edges, with the card's radius on its top corners. Title and subtitle keep the card's padding.",
+      "code": "<script lang=\"ts\">\n  import { GridList } from '@lostgradient/cinder';\n</script>\n\n<GridList minColumnWidth=\"14rem\" aria-label=\"Photos\">\n  <GridList.Item mediaBleed>\n    {#snippet image()}\n      <!-- A real app renders the photo's <img> here; it fills the slot's width. -->\n      <div\n        role=\"img\"\n        aria-label=\"A sunrise over the harbor\"\n        style=\"block-size: 6rem; background: var(--cinder-accent-background)\"\n      ></div>\n    {/snippet}\n    {#snippet title()}\n      <strong>Sunrise</strong>\n    {/snippet}\n    {#snippet subtitle()}\n      <span>Taken at 6:12</span>\n    {/snippet}\n  </GridList.Item>\n</GridList>\n"
+    },
+    {
+      "id": "subtitle-lines",
+      "title": "Clamped subtitle",
+      "description": "subtitleLines caps the subtitle at one or two lines with an ellipsis, so a long subtitle cannot stretch a card far past its neighbours. The full text stays in the DOM, and subtitleTooltip lets a pointer read it.",
+      "code": "<script lang=\"ts\">\n  import { GridList } from '@lostgradient/cinder';\n</script>\n\n<GridList minColumnWidth=\"12rem\" aria-label=\"Videos\">\n  <GridList.Item\n    subtitleLines={1}\n    subtitleTooltip=\"Uploaded three days ago by the harbor team\"\n  >\n    {#snippet title()}\n      <strong>Harbor at dusk</strong>\n    {/snippet}\n    {#snippet subtitle()}\n      <span>Uploaded three days ago by the harbor team</span>\n    {/snippet}\n  </GridList.Item>\n</GridList>\n"
     }
   ]
 }

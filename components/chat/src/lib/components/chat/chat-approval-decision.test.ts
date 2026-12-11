@@ -148,6 +148,26 @@ const refundDetails: ChatAdapter['describeApproval'] = () => ({
 });
 
 describe('Chat step summary beside an approval card', () => {
+  test('gives a tool timeline and its approval message distinct DOM IDs', () => {
+    const conversation = approvalConversation('shared-tool-message');
+    const views = ['chat-first', 'chat-second'].map((id) =>
+      render(Chat, { id, conversation, adapter: resolvingAdapter }),
+    );
+    const ids = views.flatMap(({ container }) => {
+      const timeline = container.querySelector('.chat-tool-call-timeline');
+      const article = container.querySelector('article[data-message-role="tool-call"]');
+      expect(timeline).not.toBeNull();
+      expect(article).not.toBeNull();
+      return [
+        timeline!.id,
+        article!.id,
+        ...Array.from(timeline!.querySelectorAll('[id]'), (element) => element.id),
+      ];
+    });
+    expect(ids.every(Boolean)).toBe(true);
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+
   test('the step row leaves the waiting words to the card that owns the state', () => {
     const { container } = render(Chat, {
       id: 'chat-summary-owned',

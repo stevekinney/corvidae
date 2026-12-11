@@ -78,6 +78,8 @@ export const CORPUS_ALIASES: Record<string, Classification> = {
   // The control frame's hover and disabled edges, consumed as borders.
   'control.border.hover': { declaration: 'control.border.hover', category: 'alias' },
   'control.border.disabled': { declaration: 'control.border.disabled', category: 'alias' },
+  // The Modal panel's edge: the tier itself in the light arm, consumed as a border.
+  'modal.edge': { declaration: 'modal.edge', category: 'alias' },
   // CodeBlock's one edge: a 1px inset hairline in the light arm, transparent in the dark.
   'code-block.edge': { declaration: 'code-block.edge', category: 'hairline' },
 

@@ -20,7 +20,7 @@ import { extname, join, relative, resolve, sep } from 'node:path';
 import { parseArgs } from 'node:util';
 
 const PLAYGROUND_ROOT = join(import.meta.dirname, '..');
-export const VERCEL_CONFIGURATION_PATH = join(PLAYGROUND_ROOT, 'vercel.json');
+const VERCEL_CONFIGURATION_PATH = join(PLAYGROUND_ROOT, 'vercel.json');
 
 type HeaderPair = { key: string; value: string };
 type HeaderRule = { source: string; headers: HeaderPair[] };
@@ -161,9 +161,12 @@ const CONTENT_TYPES: Record<string, string> = {
   '.css': 'text/css; charset=utf-8',
   '.html': 'text/html; charset=utf-8',
   '.ico': 'image/x-icon',
+  '.jpg': 'image/jpeg',
   '.js': 'text/javascript; charset=utf-8',
   '.json': 'application/json; charset=utf-8',
   '.mjs': 'text/javascript; charset=utf-8',
+  '.mp3': 'audio/mpeg',
+  '.mp4': 'video/mp4',
   '.png': 'image/png',
   '.svg': 'image/svg+xml',
   '.txt': 'text/plain; charset=utf-8',
@@ -205,7 +208,7 @@ function filesystemMatch(
 }
 
 /** Answer one request the way the deployed host would. */
-export function respondStatically(
+function respondStatically(
   configuration: StaticHostConfiguration,
   root: string,
   request: Request,
@@ -239,10 +242,12 @@ export function respondStatically(
     }
   }
   if (file === undefined) return new Response('Not Found', { status: 404, headers });
-  headers.set(
-    'Content-Type',
-    CONTENT_TYPES[extname(file).toLowerCase()] ?? 'application/octet-stream',
-  );
+  if (!headers.has('Content-Type')) {
+    headers.set(
+      'Content-Type',
+      CONTENT_TYPES[extname(file).toLowerCase()] ?? 'application/octet-stream',
+    );
+  }
   return new Response(Bun.file(file), { status: 200, headers });
 }
 

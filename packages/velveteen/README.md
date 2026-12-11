@@ -12,6 +12,10 @@ A production build can run on Node through any Fetch host, including `@lostgradi
 
 `createApplication` and prerendering accept a `template` string for the HTML document. The first `%sveltekit.head%` in it becomes the rendered head and stylesheet links, and the first `%sveltekit.body%` becomes the application element and its scripts. Keep both. Without a `template`, the document sets `lang="en"`, a UTF-8 `charset` and a `width=device-width, initial-scale=1` viewport, so supply your own for another language.
 
+## Prerendered navigation on static hosts
+
+Use `createApplication({ generation, prerendering: true, staticData: true })` when the host serves files without negotiating on the Accept header. Export each HTML route's data response with Accept set to the exported `dataMediaType`, then write it to the path returned by `staticPageDataPath(pathname)`. Serve those files with the same media type. The generated browser entry uses the sidecars for client navigation. `documentFallback: true` lets a failed client navigation continue as a regular browser document load.
+
 ## Actions and enhanced forms
 
 `fail`, with the `ActionData` and `ActionFailure` types, comes from `@lostgradient/velveteen/server` beside `error` and `redirect`. Return `fail(status, data)` from an action to answer with a 400 to 599 status and the data the page needs to explain it:
