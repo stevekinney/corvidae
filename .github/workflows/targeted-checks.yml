@@ -1,5 +1,5 @@
 name: Targeted checks
-run-name: Rehearse the exact pre-extraction Interborough archive upgrade
+run-name: Diagnose the pre-extraction Interborough restore witness
 on: workflow_dispatch
 permissions:
   contents: read
@@ -44,7 +44,7 @@ jobs:
         working-directory: applications/interborough
         run: |
           mkdir -p "$RUNNER_TEMP/recovery-evidence"
-          bun scripts/rehearse-installed-recovery.ts "$GITHUB_WORKSPACE/archives/previous/interborough/bin/interborough" "$GITHUB_WORKSPACE/archives/candidate/interborough/bin/interborough" "$RUNNER_TEMP/recovery-evidence/rehearsal"
+          bun -e 'import { rehearseInstalledRecovery } from "./scripts/rehearse-installed-recovery.ts"; try { await rehearseInstalledRecovery(...process.argv.slice(1)); } catch (error) { const safe = ["Expected exactly one durable refund result", "Review does not belong to the saved run", "The installed hosts attempted registry access", "Restored session is missing"]; console.error(safe.includes(error.message) ? error.message : error.name); process.exitCode = 1; }' "$GITHUB_WORKSPACE/archives/previous/interborough/bin/interborough" "$GITHUB_WORKSPACE/archives/candidate/interborough/bin/interborough" "$RUNNER_TEMP/recovery-evidence/rehearsal"
       - name: Stage sanitized evidence
         if: ${{ !cancelled() }}
         run: |
