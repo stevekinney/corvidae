@@ -589,6 +589,22 @@
         }
       }
     },
+    "@lostgradient/bureau-sdk": {
+      "exports": {
+        ".": {
+          "types": "./dist/client.d.ts",
+          "default": "./dist/client.js"
+        },
+        "./fetch": {
+          "types": "./dist/bureau-generated/fetch-operation-client.generated.d.ts",
+          "default": "./dist/bureau-generated/fetch-operation-client.generated.js"
+        },
+        "./reviews": {
+          "types": "./dist/reviews/client.d.ts",
+          "default": "./dist/reviews/client.js"
+        }
+      }
+    },
     "@lostgradient/mcp": {
       "exports": {
         "./http": {
