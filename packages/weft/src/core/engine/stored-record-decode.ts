@@ -11,6 +11,7 @@
 import { KEYS } from '../../storage/keys.ts';
 import { deserializeCheckpoint } from '../checkpoint.ts';
 import { decode } from '../codec.ts';
+import { SerializerNotRegisteredError } from '../codec/serializer-registry.ts';
 import { PersistedDataCorruptError } from '../persisted-data-incompatible-error.ts';
 import type { Checkpoint } from '../types.ts';
 import { WeftError } from '../weft-error.ts';
@@ -18,14 +19,15 @@ import { WeftError } from '../weft-error.ts';
 /**
  * Run `read` over the bytes stored at `key`. A typed {@link WeftError} (an unknown schema
  * version, an undecodable extension value) passes through unchanged, because each already names
- * its cause; any other failure means the bytes are not what the key holds and becomes a
+ * its cause, and so does a {@link SerializerNotRegisteredError}, because the bytes are intact and
+ * the host only has to register the serializer; any other failure means the bytes are not what the key holds and becomes a
  * {@link PersistedDataCorruptError} for the key, with the decoder's error as its cause.
  */
 function readStoredBytes<T>(key: string, bytes: Uint8Array, read: (bytes: Uint8Array) => T): T {
   try {
     return read(bytes);
   } catch (error) {
-    if (error instanceof WeftError) throw error;
+    if (error instanceof WeftError || error instanceof SerializerNotRegisteredError) throw error;
     const corrupt = new PersistedDataCorruptError(key);
     corrupt.cause = error;
     throw corrupt;

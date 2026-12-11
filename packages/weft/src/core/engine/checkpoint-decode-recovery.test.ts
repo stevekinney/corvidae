@@ -10,6 +10,11 @@ import { waitForCondition } from '@lostgradient/testing/fake-timers';
 import { rejectionOf, throwingRejectionOf } from '@lostgradient/testing/promise-outcome';
 import { KEYS } from '../../storage/keys.ts';
 import { decode, encode } from '../codec.ts';
+import {
+  SerializerNotRegisteredError,
+  registerSerializer,
+  resetSerializerRegistryForTesting,
+} from '../codec/serializer-registry.ts';
 import { verifyEventLog } from '../event-log-verify.ts';
 import {
   CURRENT_PERSISTED_DATA_SCHEMA_VERSION,
@@ -283,6 +288,71 @@ describe('unknown checkpoint schema version on a database file', () => {
       'resumed',
       'resumed',
     ]);
+  });
+});
+
+describe('a custom serializer the restarted host has not registered', () => {
+  class Money {
+    constructor(readonly cents: number) {}
+  }
+  const registerMoney = () =>
+    registerSerializer(
+      Money,
+      { toJSON: (money) => ({ cents: money.cents }), fromJSON: (data) => new Money(data.cents) },
+      { tag: 'recovery-money' },
+    );
+  const moneyWorkflow = workflow({ name: 'money-waiter' }).execute(async function* (
+    ctx: WorkflowContext,
+  ) {
+    const paid = yield* ctx.waitForSignal<Money>('paid');
+    yield* ctx.waitForSignal('continue');
+    return paid.cents;
+  });
+
+  afterEach(() => {
+    resetSerializerRegistryForTesting();
+  });
+
+  it('rejects recovery without failing the run, which recovers once the serializer is registered', async () => {
+    registerMoney();
+    const directory = mkdtempSync(join(tmpdir(), 'weft-serializer-'));
+    databaseDirectories.push(directory);
+    const databasePath = join(directory, 'weft.db');
+    {
+      using storage = new BunSQLiteStorage(databasePath);
+      await using original = new Engine({ storage });
+      original.register(moneyWorkflow);
+      const handle = await original.start('money-waiter', null, { id: 'money-run' });
+      await handle.signal('paid', new Money(250));
+      await waitForCondition(async () => (await storage.get(KEYS.event('money-run', 0))) !== null, {
+        label: 'the paid event',
+      });
+    }
+
+    resetSerializerRegistryForTesting();
+    {
+      using storage = new BunSQLiteStorage(databasePath);
+      await using unconfigured = new Engine({ storage });
+      unconfigured.register(moneyWorkflow);
+
+      const error = await rejectionOf(unconfigured.recoverAll());
+
+      expect(error).toBeInstanceOf(SerializerNotRegisteredError);
+      expect(error).not.toBeInstanceOf(PersistedDataCorruptError);
+      // The bytes are intact, so failing the run would destroy work a corrected host can read.
+      expect((await unconfigured.get('money-run'))?.status).toBe('running');
+    }
+
+    registerMoney();
+    using storage = new BunSQLiteStorage(databasePath);
+    await using configured = new Engine({ storage });
+    configured.register(moneyWorkflow);
+
+    const handles = await configured.recoverAll();
+
+    expect(handles.map((handle) => handle.id)).toEqual(['money-run']);
+    await handles[0]!.signal('continue');
+    expect(await handles[0]!.result()).toBe(250);
   });
 });
 
