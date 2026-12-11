@@ -1,5 +1,13 @@
 # Interborough
 
+## Verify a Weft driver upgrade
+
+Keep the existing Interborough home and workspace identity when installing a qualified candidate. Retain the agents and plugins used by unfinished executions. Keep a backup of the stopped host using the [local restore procedure](#rehearsing-a-local-upgrade-and-restore).
+
+After startup, reopen a saved Chat and its Run as the original workspace member. Check the last committed result and the delivery state of accepted inputs. Keep the original input IDs and payloads when retrying an uncertain reply. New IDs represent new inputs. Service integrations can use `@lostgradient/bureau-sdk` against the same Bureau URL, and in-process host integrations can read exact run results and input receipts through `host.bureau.execution`. If a Run cannot recover, retain its history and reconcile any uncertain tool effects before starting replacement work.
+
+The [local upgrade test](src/host/weft-upgrade.slow.test.ts) uses records captured from a pre-extraction Interborough host. It checks the saved session through the HTTP client, verifies ordered and single delivery of accepted inputs through the driver, and starts a second host on the same home to check the result and receipts again.
+
 ## Rehearsing a local upgrade and restore
 
 Use separately installed, compatible macOS arm64 packages and record their source revisions, versions, package digests, and installation receipts before beginning. An offline package installation receipt establishes installation; it does not establish registry publication or recovery. The procedure below applies to a local SQLite home and its content, not a remote database or object store.
