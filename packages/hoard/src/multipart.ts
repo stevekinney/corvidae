@@ -457,8 +457,9 @@ export async function abortIncompleteUploads(
   prefix: string,
   cleanup: { readonly startedBefore: Date },
 ): Promise<readonly IncompleteUpload[]> {
-  const cutoff = cleanup.startedBefore;
-  if (!(cutoff instanceof Date) || Number.isNaN(cutoff.getTime())) {
+  // Snapshot the instant before the first await: the caller owns the Date and may change it.
+  const cutoff = cleanup.startedBefore instanceof Date ? cleanup.startedBefore.getTime() : Number.NaN;
+  if (Number.isNaN(cutoff)) {
     throw new TypeError('startedBefore must be a valid Date.');
   }
   const aborted: IncompleteUpload[] = [];
@@ -466,7 +467,7 @@ export async function abortIncompleteUploads(
   for (;;) {
     const page = await listIncompleteUploads(options, prefix, markers);
     for (const upload of page.uploads) {
-      if (upload.initiated.getTime() >= cutoff.getTime()) continue;
+      if (upload.initiated.getTime() >= cutoff) continue;
       await abortMultipartUpload(options, upload.key, { uploadId: upload.uploadId });
       aborted.push(upload);
     }

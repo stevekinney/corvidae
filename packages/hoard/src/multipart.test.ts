@@ -377,6 +377,30 @@ describe('incomplete uploads', () => {
     expect(calls[2]?.url.searchParams.get('upload-id-marker')).toBe('old');
   });
 
+  test('compares against the cutoff as it was when called, not as the caller changes it later', async () => {
+    const cutoff = new Date('2026-12-11T10:00:05.000Z');
+    const { calls, options } = stubFetch([
+      new Response(
+        listing(
+          upload('a', 'old', '2026-12-11T10:00:00.000Z') +
+            upload('b', 'newer', '2026-12-11T10:00:09.000Z'),
+        ),
+      ),
+      new Response('', { status: 204 }),
+    ]);
+    const original = options.fetch;
+    const mutating = (async (...parameters: Parameters<typeof globalThis.fetch>) => {
+      const response = await original(...parameters);
+      cutoff.setTime(Date.parse('2026-12-11T11:00:00.000Z'));
+      return response;
+    }) as unknown as typeof globalThis.fetch;
+    const aborted = await abortIncompleteUploads({ ...options, fetch: mutating }, 'p/', {
+      startedBefore: cutoff,
+    });
+    expect(aborted.map(({ uploadId }) => uploadId)).toEqual(['old']);
+    expect(calls.map(({ init }) => init?.method ?? 'GET')).toEqual(['GET', 'DELETE']);
+  });
+
   test('refuses an invalid cutoff and a page size out of range before any request', async () => {
     const { calls, options } = stubFetch([]);
     expect(

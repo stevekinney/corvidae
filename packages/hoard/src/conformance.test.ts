@@ -23,6 +23,33 @@ describe('conformance suite against the in-process S3 server', () => {
     expect(server.incompleteUploads()).toEqual([]);
     await server.stop();
   });
+  describe('cleanup', () => {
+    const configuration = (injected: ReturnType<typeof createS3TestServer>) => ({
+      ...injected.clientOptions(),
+      advanceClock: async () => {},
+    });
+
+    test('raises when an object delete keeps failing, and retries a transient one', async () => {
+      await using failing = createS3TestServer();
+      const stuck = createConformanceSuite({ ...configuration(failing), prefix: 'stuck/' });
+      failing.put('stuck/object', 'x');
+      failing.failNext({ method: 'DELETE', status: 503, times: 20 });
+      const error = await stuck.cleanup().then(
+        () => undefined,
+        (caught: unknown) => caught,
+      );
+      expect((error as { status?: number } | undefined)?.status).toBe(503);
+      expect(failing.objects().has('stuck/object')).toBe(true);
+
+      await using flaky = createS3TestServer();
+      const recovering = createConformanceSuite({ ...configuration(flaky), prefix: 'flaky/' });
+      flaky.put('flaky/object', 'x');
+      flaky.failNext({ method: 'DELETE', status: 503 });
+      await recovering.cleanup();
+      expect(flaky.objects().size).toBe(0);
+    });
+  });
+
   for (const { name, run } of suite.cases) {
     test(name, async () => {
       await run();

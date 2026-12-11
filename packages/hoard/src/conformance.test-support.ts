@@ -20,9 +20,9 @@ import {
   startMultipartUpload,
   uploadPart,
 } from './multipart.ts';
-import { ObjectStoreError } from './operations.ts';
+import { failure, ObjectStoreError, retrying, retryPolicy } from './operations.ts';
 import { createSigV4Presigner, type ObjectPresigner } from './presign.ts';
-import { createS3ObjectOperations } from './s3.ts';
+import { createS3ObjectOperations, errorCodeFromBody } from './s3.ts';
 
 type Fetch = typeof globalThis.fetch;
 type Matcher = (method: string, path: string, search: URLSearchParams) => boolean;
@@ -733,10 +733,19 @@ export function createConformanceSuite(configuration: ConformanceConfiguration):
     for (let token: string | undefined; ;) {
       const page = await plain.list(prefix, token);
       for (const object of page.objects) {
-        const response = await fetch(presigner(object.key, { method: 'DELETE' }), {
-          method: 'DELETE',
+        await retrying(retryPolicy(retry), async () => {
+          const response = await fetch(presigner(object.key, { method: 'DELETE' }), {
+            method: 'DELETE',
+          });
+          const text = await response.text();
+          if (response.ok || response.status === 404) return;
+          throw failure(
+            response.status,
+            errorCodeFromBody(text, response.status),
+            'DELETE',
+            object.key,
+          );
         });
-        await response.arrayBuffer();
       }
       token = page.nextContinuationToken;
       if (token === undefined) return;
