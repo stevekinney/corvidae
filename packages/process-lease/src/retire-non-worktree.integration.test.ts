@@ -3,7 +3,11 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync 
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { spawnPipedWithHangGuard, spawnWithHangGuard } from '@lostgradient/testing/hang-guard';
+import {
+  runWithHangGuard,
+  spawnPipedWithHangGuard,
+  spawnWithHangGuard,
+} from '@lostgradient/testing/hang-guard';
 import { waitUntil } from '@lostgradient/testing/wait-until';
 import { cleanupOutcomeOf } from './cleanup-outcome.ts';
 import { OwnedProcessLeaseError, retireOwnedProcessLease } from './owned-process-lease.ts';
@@ -12,7 +16,8 @@ import { processStartTime } from './process-identity.ts';
 /**
  * The OC-6 probe: a workspace directory that is not a git worktree. `retireOwnedProcessLease`
  * reads no git, so a crashed host's recorded group is retired for a plain `mkdtemp` directory
- * exactly as it is for a worktree, and a reused pid is refused.
+ * exactly as it is for a worktree, and a reused pid is refused. Every process runs at module
+ * scope, so no test pays a child's boot on Bun's per-test clock.
  */
 const root = mkdtempSync(join(tmpdir(), 'retire-non-worktree-'));
 afterAll(() => rmSync(root, { recursive: true, force: true }));
@@ -31,53 +36,59 @@ async function waitForIdentity(pid: number, message: string): Promise<string> {
   return processStartTime(pid) as string;
 }
 
-test('the directory is not a git worktree', () => {
-  const result = Bun.spawnSync(['git', '-C', root, 'rev-parse', '--git-dir'], {
-    stdout: 'ignore',
-    stderr: 'ignore',
-  });
-  expect(result.exitCode).not.toBe(0);
-});
+const rejectionOrUndefined = (error: unknown): unknown => error;
+const resolvedAsUndefined = (): undefined => undefined;
 
-test('retires the recorded group of a killed owner and reports it complete', async () => {
-  const directory = join(root, 'crashed-host');
-  mkdirSync(directory);
-  const owner = spawnPipedWithHangGuard([
-    process.execPath,
-    join(import.meta.dir, 'owned-process-lease.test-support.ts'),
-    directory,
-  ]);
-  void new Response(owner.stdout).text();
-  void new Response(owner.stderr).text();
-  let ownerStopped = false;
-  try {
-    const urlPath = join(directory, 'listener-url');
-    await waitUntil(() => existsSync(urlPath), { message: 'owned listener to bind' });
-    const url = readFileSync(urlPath, 'utf8');
-    expect(await (await fetch(url)).text()).toBe('alive');
-    const lockDirectory = join(directory, 'process-lock');
-    const recorded = JSON.parse(readFileSync(join(lockDirectory, 'owner.json'), 'utf8')) as {
-      processGroup: number;
-    };
-    owner.kill('SIGKILL');
-    await owner.exited;
-    ownerStopped = true;
-    // The host crashed: its owned group is still serving.
-    expect(isGroupAlive(recorded.processGroup)).toBe(true);
-    const retirement = retireOwnedProcessLease(lockDirectory, directory);
-    expect(await cleanupOutcomeOf(retirement)).toBe('complete');
-    expect((await retirement).processGroup).toBe(recorded.processGroup);
-    expect(isGroupAlive(recorded.processGroup)).toBe(false);
-    expect(existsSync(lockDirectory)).toBe(false);
-    expect(await fetch(url).then(
-      () => false,
-      () => true,
-    )).toBe(true);
-  } finally {
-    if (!ownerStopped) owner.kill('SIGKILL');
-  }
-});
+const gitProbe = await runWithHangGuard(['git', '-C', root, 'rev-parse', '--git-dir']);
 
+const crashedDirectory = join(root, 'crashed-host');
+mkdirSync(crashedDirectory);
+const crashedOwner = spawnPipedWithHangGuard([
+  process.execPath,
+  join(import.meta.dir, 'owned-process-lease.test-support.ts'),
+  crashedDirectory,
+]);
+void new Response(crashedOwner.stdout).text();
+void new Response(crashedOwner.stderr).text();
+let crashedOwnerStopped = false;
+let groupAliveBeforeRetirement = false;
+let listenerAnswer = '';
+let crashedOutcome = '';
+let retiredGroup: number | undefined;
+let recordedGroup = 0;
+let groupAliveAfterRetirement = true;
+let lockRemoved = false;
+let listenerDead = false;
+try {
+  const urlPath = join(crashedDirectory, 'listener-url');
+  await waitUntil(() => existsSync(urlPath), { message: 'owned listener to bind' });
+  const url = readFileSync(urlPath, 'utf8');
+  const response = await fetch(url);
+  listenerAnswer = await response.text();
+  const lockDirectory = join(crashedDirectory, 'process-lock');
+  const recorded = JSON.parse(readFileSync(join(lockDirectory, 'owner.json'), 'utf8')) as {
+    processGroup: number;
+  };
+  recordedGroup = recorded.processGroup;
+  crashedOwner.kill('SIGKILL');
+  await crashedOwner.exited;
+  crashedOwnerStopped = true;
+  // The host crashed: its owned group is still serving.
+  groupAliveBeforeRetirement = isGroupAlive(recordedGroup);
+  const retirement = retireOwnedProcessLease(lockDirectory, crashedDirectory);
+  crashedOutcome = await cleanupOutcomeOf(retirement);
+  retiredGroup = (await retirement).processGroup;
+  groupAliveAfterRetirement = isGroupAlive(recordedGroup);
+  lockRemoved = !existsSync(lockDirectory);
+  listenerDead = await fetch(url).then(
+    () => false,
+    () => true,
+  );
+} finally {
+  if (!crashedOwnerStopped) crashedOwner.kill('SIGKILL');
+}
+
+/** A lease whose owner is dead and whose recorded group is a live process, with fields overridden. */
 async function recordedLease(name: string, overrides: Record<string, unknown>) {
   const directory = join(root, name);
   mkdirSync(directory);
@@ -106,53 +117,84 @@ async function recordedLease(name: string, overrides: Record<string, unknown>) {
     ...overrides,
   };
   await Bun.write(join(directory, 'lock', 'owner.json'), JSON.stringify(owner));
-  return { directory, lockDirectory: join(directory, 'lock'), victim, owner };
+  return { directory, lockDirectory: join(directory, 'lock'), victim };
 }
 
-test('refuses a recorded group whose leader start time no longer matches, and signals nothing', async () => {
-  const lease = await recordedLease('reused-group', { processGroupStartedAt: 'a previous group' });
-  try {
-    const retirement = retireOwnedProcessLease(lease.lockDirectory, lease.directory);
-    const refusal = await retirement.then(
-      () => undefined,
-      (error: unknown) => error,
-    );
-    expect(refusal).toBeInstanceOf(OwnedProcessLeaseError);
-    expect((refusal as OwnedProcessLeaseError).failure).toBe('reused-process');
-    expect(await cleanupOutcomeOf(retireOwnedProcessLease(lease.lockDirectory, lease.directory))).toBe(
-      'unknown',
-    );
-    expect(lease.victim.exitCode).toBeNull();
-    expect(existsSync(join(lease.lockDirectory, 'owner.json'))).toBe(true);
-  } finally {
-    lease.victim.kill('SIGKILL');
-    await lease.victim.exited;
-  }
+const reusedGroup = await recordedLease('reused-group', {
+  processGroupStartedAt: 'a previous group',
+});
+let reusedGroupRefusal: unknown;
+let reusedGroupOutcome = '';
+let reusedGroupVictimAlive = false;
+let reusedGroupLockKept = false;
+try {
+  reusedGroupRefusal = await retireOwnedProcessLease(
+    reusedGroup.lockDirectory,
+    reusedGroup.directory,
+  ).then(resolvedAsUndefined, rejectionOrUndefined);
+  reusedGroupOutcome = await cleanupOutcomeOf(
+    retireOwnedProcessLease(reusedGroup.lockDirectory, reusedGroup.directory),
+  );
+  reusedGroupVictimAlive = reusedGroup.victim.exitCode === null;
+  reusedGroupLockKept = existsSync(join(reusedGroup.lockDirectory, 'owner.json'));
+} finally {
+  reusedGroup.victim.kill('SIGKILL');
+  await reusedGroup.victim.exited;
+}
+
+const liveHolder = spawnWithHangGuard([process.execPath, '-e', 'setInterval(() => {}, 1000)'], {
+  stdout: 'ignore',
+  stderr: 'ignore',
+});
+await waitForIdentity(liveHolder.pid, 'live identity');
+const reusedPid = await recordedLease('reused-owner-pid', {
+  pid: liveHolder.pid,
+  pidStartedAt: 'a previous process',
+});
+let reusedPidRefusal: unknown;
+let reusedPidHolderAlive = false;
+let reusedPidVictimAlive = false;
+let reusedPidLockKept = false;
+try {
+  reusedPidRefusal = await retireOwnedProcessLease(
+    reusedPid.lockDirectory,
+    reusedPid.directory,
+  ).then(resolvedAsUndefined, rejectionOrUndefined);
+  reusedPidHolderAlive = liveHolder.exitCode === null;
+  reusedPidVictimAlive = reusedPid.victim.exitCode === null;
+  reusedPidLockKept = existsSync(join(reusedPid.lockDirectory, 'owner.json'));
+} finally {
+  liveHolder.kill('SIGKILL');
+  reusedPid.victim.kill('SIGKILL');
+  await Promise.all([liveHolder.exited, reusedPid.victim.exited]);
+}
+
+test('the directory is not a git worktree', () => {
+  expect(gitProbe.exitCode).not.toBe(0);
 });
 
-test('refuses an owner pid that a live process now holds, and signals nothing', async () => {
-  const live = spawnWithHangGuard([process.execPath, '-e', 'setInterval(() => {}, 1000)'], {
-    stdout: 'ignore',
-    stderr: 'ignore',
-  });
-  await waitForIdentity(live.pid, 'live identity');
-  const lease = await recordedLease('reused-owner-pid', {
-    pid: live.pid,
-    pidStartedAt: 'a previous process',
-  });
-  try {
-    const refusal = await retireOwnedProcessLease(lease.lockDirectory, lease.directory).then(
-      () => undefined,
-      (error: unknown) => error,
-    );
-    expect(refusal).toBeInstanceOf(OwnedProcessLeaseError);
-    expect((refusal as OwnedProcessLeaseError).failure).toBe('reused-process');
-    expect(live.exitCode).toBeNull();
-    expect(lease.victim.exitCode).toBeNull();
-    expect(existsSync(join(lease.lockDirectory, 'owner.json'))).toBe(true);
-  } finally {
-    live.kill('SIGKILL');
-    lease.victim.kill('SIGKILL');
-    await Promise.all([live.exited, lease.victim.exited]);
-  }
+test('retires the recorded group of a killed owner and reports it complete', () => {
+  expect(listenerAnswer).toBe('alive');
+  expect(groupAliveBeforeRetirement).toBe(true);
+  expect(crashedOutcome).toBe('complete');
+  expect(retiredGroup).toBe(recordedGroup);
+  expect(groupAliveAfterRetirement).toBe(false);
+  expect(lockRemoved).toBe(true);
+  expect(listenerDead).toBe(true);
+});
+
+test('refuses a recorded group whose leader start time no longer matches, and signals nothing', () => {
+  expect(reusedGroupRefusal).toBeInstanceOf(OwnedProcessLeaseError);
+  expect((reusedGroupRefusal as OwnedProcessLeaseError).failure).toBe('reused-process');
+  expect(reusedGroupOutcome).toBe('unknown');
+  expect(reusedGroupVictimAlive).toBe(true);
+  expect(reusedGroupLockKept).toBe(true);
+});
+
+test('refuses an owner pid that a live process now holds, and signals nothing', () => {
+  expect(reusedPidRefusal).toBeInstanceOf(OwnedProcessLeaseError);
+  expect((reusedPidRefusal as OwnedProcessLeaseError).failure).toBe('reused-process');
+  expect(reusedPidHolderAlive).toBe(true);
+  expect(reusedPidVictimAlive).toBe(true);
+  expect(reusedPidLockKept).toBe(true);
 });

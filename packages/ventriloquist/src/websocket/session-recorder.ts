@@ -1,3 +1,4 @@
+import type { SessionRecordStore } from '../session/session-record-store.ts';
 import {
   SessionRecordError,
   parseExecutionKey,
@@ -8,7 +9,6 @@ import {
   type SessionFate,
   type SessionStarted,
 } from '../session/session-record.ts';
-import type { SessionRecordStore } from '../session/session-record-store.ts';
 import type { RecordHold, SessionSlot } from '../session/session-slot.ts';
 import type { SessionClosedSummary } from '../session/session-types.ts';
 import type { Session } from '../session/session.ts';
@@ -204,7 +204,9 @@ export class SessionRecorder {
       quarantined: summary.quarantined,
       closedAt: this.#recordedAt().toISOString(),
       ...(startFailureCode === undefined ? {} : { startFailureCode }),
-      ...(summary.processIdentity === undefined ? {} : { processIdentity: summary.processIdentity }),
+      ...(summary.processIdentity === undefined
+        ? {}
+        : { processIdentity: summary.processIdentity }),
     };
   }
 

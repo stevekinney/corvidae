@@ -72,7 +72,10 @@ export function attestation(overrides: Partial<CleanupAttestation> = {}): Cleanu
 
 export function recordOf(
   sessionId = SESSION_ONE,
-  phases: { readonly closed?: SessionClosed; readonly attested?: readonly CleanupAttestation[] } = {},
+  phases: {
+    readonly closed?: SessionClosed;
+    readonly attested?: readonly CleanupAttestation[];
+  } = {},
 ): SessionRecord {
   return {
     version: 1,

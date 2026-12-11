@@ -118,9 +118,11 @@ async function terminateVerifiedGroup(
       );
     }
   };
-  if (performance.now() >= deadline) throw new OwnedProcessLeaseError('budget-expired', 'Owned cleanup budget expired.');
+  if (performance.now() >= deadline)
+    throw new OwnedProcessLeaseError('budget-expired', 'Owned cleanup budget expired.');
   await assertOwnership();
-  if (performance.now() >= deadline) throw new OwnedProcessLeaseError('budget-expired', 'Owned cleanup budget expired.');
+  if (performance.now() >= deadline)
+    throw new OwnedProcessLeaseError('budget-expired', 'Owned cleanup budget expired.');
   try {
     process.kill(-group, 'SIGTERM');
   } catch (error) {
@@ -130,9 +132,11 @@ async function terminateVerifiedGroup(
   const grace = Math.min(performance.now() + 2_000, deadline);
   while (exists(-group) && performance.now() < grace) await Bun.sleep(50);
   if (!exists(-group)) return;
-  if (performance.now() >= deadline) throw new OwnedProcessLeaseError('budget-expired', 'Owned cleanup budget expired.');
+  if (performance.now() >= deadline)
+    throw new OwnedProcessLeaseError('budget-expired', 'Owned cleanup budget expired.');
   await assertOwnership();
-  if (performance.now() >= deadline) throw new OwnedProcessLeaseError('budget-expired', 'Owned cleanup budget expired.');
+  if (performance.now() >= deadline)
+    throw new OwnedProcessLeaseError('budget-expired', 'Owned cleanup budget expired.');
   try {
     process.kill(-group, 'SIGKILL');
   } catch (error) {
@@ -257,11 +261,7 @@ class ReclaimGuardBusyError extends Error {}
 
 /** Why a retirement refused or failed, so a caller classifies it without reading a message. */
 export type OwnedProcessLeaseFailure =
-  | 'budget-expired'
-  | 'did-not-exit'
-  | 'ownership-changed'
-  | 'reused-process'
-  | 'unverified';
+  'budget-expired' | 'did-not-exit' | 'ownership-changed' | 'reused-process' | 'unverified';
 
 /** A retirement that could not finish; `failure` names why and the message stays human text. */
 export class OwnedProcessLeaseError extends Error {
@@ -376,7 +376,10 @@ export async function retireOwnedProcessLease(
       record.pid <= 0 ||
       typeof record.pidStartedAt !== 'string'
     ) {
-      throw new OwnedProcessLeaseError('unverified', 'Refusing a foreign or invalid process lease.');
+      throw new OwnedProcessLeaseError(
+        'unverified',
+        'Refusing a foreign or invalid process lease.',
+      );
     }
     if (exists(record.pid)) {
       if (leaveLiveOwner && processStartTime(record.pid) === record.pidStartedAt) {

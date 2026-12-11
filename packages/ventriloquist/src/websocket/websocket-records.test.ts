@@ -1,18 +1,16 @@
 import { describe, expect, test } from 'bun:test';
 
+import { rejectionOf } from '@lostgradient/testing';
 import { yieldEventLoopTurn } from '@lostgradient/testing/wait-until';
-import { ClientEndpoint } from '../protocol/client-endpoint.ts';
 import type { HostedProcess } from '../bun/process-types.ts';
+import { ClientEndpoint } from '../protocol/client-endpoint.ts';
 import { createDeferred, type Deferred } from '../session/fixtures/deferred.ts';
 import { ManualClock } from '../session/fixtures/manual-clock.ts';
-import { MemorySessionRecordStore, type SessionRecordStore } from '../session/session-record-store.ts';
+import type { ScriptedBackend } from '../session/fixtures/scripted-backend.ts';
 import {
-  SessionRecordError,
-  type CleanupAttestation,
-  type ExecutionKey,
-  type SessionClosed,
-  type SessionStarted,
-} from '../session/session-record.ts';
+  MemorySessionRecordStore,
+  type SessionRecordStore,
+} from '../session/session-record-store.ts';
 import {
   SESSION_ONE,
   SESSION_THREE,
@@ -21,8 +19,14 @@ import {
   identity,
   keyOf,
 } from '../session/session-record.test-support.ts';
+import {
+  SessionRecordError,
+  type CleanupAttestation,
+  type ExecutionKey,
+  type SessionClosed,
+  type SessionStarted,
+} from '../session/session-record.ts';
 import { SessionSlot } from '../session/session-slot.ts';
-import type { ScriptedBackend } from '../session/fixtures/scripted-backend.ts';
 import type { ProcessBackend } from '../session/session-types.ts';
 import type { ServerSocket } from './websocket-server.ts';
 import { createTerminalWebSocketServer } from './websocket-server.ts';
@@ -33,6 +37,7 @@ const CANARY = 'sk-canary-secret-9f3a';
 
 /** A turn-based negative window: load can delay what this proves absent, never cause it. */
 async function turns(count = 6): Promise<void> {
+  // load-proof: a negative window: every caller asserts that something did not happen, and load can delay it but never cause it
   for (let turn = 0; turn < count; turn += 1) await yieldEventLoopTurn();
 }
 
@@ -69,8 +74,11 @@ type Hook = (key: ExecutionKey) => Promise<void> | void;
 /** A store whose every call a test can hold, fail, or follow with a failure after it committed. */
 class ScriptedStore implements SessionRecordStore {
   readonly inner: MemorySessionRecordStore;
-  readonly calls: { readonly method: Method; readonly key: ExecutionKey; readonly phase?: unknown }[] =
-    [];
+  readonly calls: {
+    readonly method: Method;
+    readonly key: ExecutionKey;
+    readonly phase?: unknown;
+  }[] = [];
   readonly before: Partial<Record<Method, Hook | undefined>> = {};
   readonly after: Partial<Record<Method, Hook | undefined>> = {};
 
@@ -166,7 +174,8 @@ function rig(options: RigOptions = {}) {
   const server = createTerminalWebSocketServer({
     host: {
       authenticate: () => ({ ok: false, denial: 'unauthenticated' }),
-      authorize: options.authorize ?? (() => ({ allowed: true, grant: 'interactive', launch: LAUNCH })),
+      authorize:
+        options.authorize ?? (() => ({ allowed: true, grant: 'interactive', launch: LAUNCH })),
     },
     createProcess:
       options.createProcess ??
@@ -223,7 +232,10 @@ function rig(options: RigOptions = {}) {
     },
     started(sessionId = SESSION_ONE, subject = 'user-1') {
       return store.calls.find(
-        (call) => call.method === 'begin' && call.key.sessionId === sessionId && call.key.subject === subject,
+        (call) =>
+          call.method === 'begin' &&
+          call.key.sessionId === sessionId &&
+          call.key.subject === subject,
       )?.phase;
     },
     async list(subject = 'user-1') {
@@ -240,7 +252,12 @@ async function stateOf(subject: Rig, name: string, sessionId: string): Promise<s
 }
 
 /** Attach one client and let its process exit on its own, so the session closes naturally. */
-async function runToExit(subject: Rig, exitCode = 0, sessionId = SESSION_ONE, process?: ScriptedProcess) {
+async function runToExit(
+  subject: Rig,
+  exitCode = 0,
+  sessionId = SESSION_ONE,
+  process?: ScriptedProcess,
+) {
   const proc = process ?? subject.queue(scriptedProcess());
   const connection = subject.client('user-1', sessionId);
   await connection.hello();
@@ -307,7 +324,12 @@ describe('the write order (AC5)', () => {
     const records = await subject.list();
     expect(records).toHaveLength(1);
     expect(JSON.stringify(records)).not.toContain(CANARY);
-    expect(Object.keys(records[0] ?? {}).toSorted()).toEqual(['closed', 'key', 'started', 'version']);
+    expect(Object.keys(records[0] ?? {}).toSorted()).toEqual([
+      'closed',
+      'key',
+      'started',
+      'version',
+    ]);
     expect(Object.keys(records[0]?.started ?? {}).toSorted()).toEqual([
       'dimensions',
       'grant',
@@ -430,18 +452,24 @@ describe('the write order (AC5)', () => {
       allowedOrigins: ['https://terminal.example'],
       slotFor: () => new SessionSlot(),
     });
-    await expect(server.readFate('user-1', SESSION_ONE)).rejects.toBeInstanceOf(TypeError);
-    await expect(server.retryRecordWrites()).rejects.toBeInstanceOf(TypeError);
+    expect(await rejectionOf(server.readFate('user-1', SESSION_ONE))).toBeInstanceOf(TypeError);
+    expect(await rejectionOf(server.retryRecordWrites())).toBeInstanceOf(TypeError);
   });
 });
 
 describe('the interleaving matrix (AC6)', () => {
   test('the client leaves during authorize: no process, no slot, no record', async () => {
     const decision = createDeferred<Authorization>();
-    const subject = rig({ authorize: () => decision.promise });
+    const reached = createDeferred<void>();
+    const subject = rig({
+      authorize: () => {
+        reached.resolve();
+        return decision.promise;
+      },
+    });
     const connection = subject.client();
     const attaching = connection.hello();
-    await turns();
+    await reached.promise;
     await connection.leave();
     decision.resolve({ allowed: true, grant: 'interactive', launch: LAUNCH });
     await attaching;
@@ -499,9 +527,7 @@ describe('the interleaving matrix (AC6)', () => {
     expect(second.closeCode).toBe(1013);
     expect(subject.store.count('begin')).toBe(1);
     expect(subject.createdProcesses()).toBe(2);
-    expect(
-      subject.store.calls.some((call) => call.key.sessionId === SESSION_TWO),
-    ).toBe(false);
+    expect(subject.store.calls.some((call) => call.key.sessionId === SESSION_TWO)).toBe(false);
     expect(await subject.server.readFate('user-1', SESSION_TWO)).toEqual({ state: 'not-found' });
   });
 
@@ -517,7 +543,9 @@ describe('the interleaving matrix (AC6)', () => {
       sessionId: SESSION_ONE,
     });
     expect(subject.reports[0]?.error).toEqual(new Error('disk full'));
-    const summary = await (subject.slot('user-1').current as { closed: Promise<{ cleanup: string; process: unknown }> }).closed;
+    const summary = await (
+      subject.slot('user-1').current as { closed: Promise<{ cleanup: string; process: unknown }> }
+    ).closed;
     expect(summary.cleanup).toBe('complete');
     expect(summary.process).toEqual({ kind: 'exited', exitCode: 3, signal: null });
     expect(connection.closeCode).toBe(1000);
@@ -578,7 +606,10 @@ describe('the interleaving matrix (AC6)', () => {
     subject.store.before.finish = async (key) => {
       if (written) return;
       written = true;
-      await subject.store.inner.finish(key, closed({ cause: 'host-stop', process: { kind: 'running' } }));
+      await subject.store.inner.finish(
+        key,
+        closed({ cause: 'host-stop', process: { kind: 'running' } }),
+      );
     };
     await runToExit(subject);
     await subject.failed;
@@ -694,12 +725,9 @@ describe('who may read a fate (AC7)', () => {
     await runToExit(subject);
     await subject.server.retryRecordWrites();
     failOnce(subject.store, 'readFate', 'the store is down');
-    await expect(subject.server.readFate('user-1', SESSION_ONE)).rejects.toThrow(
-      'the store is down',
-    );
-    await expect(subject.server.readFate('user-1', SESSION_TWO)).resolves.toEqual({
-      state: 'not-found',
-    });
+    const outage = await rejectionOf(subject.server.readFate('user-1', SESSION_ONE));
+    expect(outage).toEqual(new Error('the store is down'));
+    expect(await subject.server.readFate('user-1', SESSION_TWO)).toEqual({ state: 'not-found' });
   });
 
   test('refuses a malformed session identity or subject with a typed error', async () => {
@@ -722,7 +750,10 @@ describe('who may read a fate (AC7)', () => {
 });
 
 describe('what a backend reports and why a session ended (AC12)', () => {
-  function withIdentity(proc: ScriptedProcess, report: ProcessBackend['processIdentity']): ScriptedProcess {
+  function withIdentity(
+    proc: ScriptedProcess,
+    report: ProcessBackend['processIdentity'],
+  ): ScriptedProcess {
     const backend = Object.assign(Object.create(proc.backend) as ProcessBackend, {
       processIdentity: report,
     });

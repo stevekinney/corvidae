@@ -3,19 +3,19 @@ import { describe, expect, test } from 'bun:test';
 import { ManualClock } from './fixtures/manual-clock.ts';
 import { createScriptedBackend, type ScriptedBackendOptions } from './fixtures/scripted-backend.ts';
 import { createScriptedStream, type ReleaseBehavior } from './fixtures/scripted-sources.ts';
-import { SessionRecordError } from './session-record.ts';
 import {
-  SESSION_ONE,
-  SESSION_THREE,
-  SESSION_TWO,
   attestation,
   closed,
   identity,
   keyOf,
   quarantinedClose,
   recordOf,
+  SESSION_ONE,
+  SESSION_THREE,
+  SESSION_TWO,
   started,
 } from './session-record.test-support.ts';
+import { SessionRecordError } from './session-record.ts';
 import { SessionSlot } from './session-slot.ts';
 import { flush, Recorder } from './session.test-support.ts';
 
@@ -153,7 +153,9 @@ describe('clearing a quarantine with an attestation (CLN-7)', () => {
 
   test('lifts a live session’s quarantine for its own generation, and never rewrites its outcome', async () => {
     const slot = new SessionSlot();
-    const admission = slot.create(options(SESSION_ONE, { cleanup: () => Promise.resolve('unknown') }));
+    const admission = slot.create(
+      options(SESSION_ONE, { cleanup: () => Promise.resolve('unknown') }),
+    );
     if (!admission.accepted) throw new Error('refused');
     const attached = slot.attach(SESSION_ONE, request());
     if (!attached.accepted) throw new Error('refused');
@@ -171,7 +173,9 @@ describe('clearing a quarantine with an attestation (CLN-7)', () => {
     });
     expect(slot.create(options(SESSION_TWO)).accepted).toBe(false);
 
-    expect(slot.clear(attestation({ attachmentGeneration: generation }))).toEqual({ cleared: true });
+    expect(slot.clear(attestation({ attachmentGeneration: generation }))).toEqual({
+      cleared: true,
+    });
     expect(admission.session.snapshot.cleanup).toEqual({ kind: 'finished', outcome: 'unknown' });
     expect(admission.session.snapshot.quarantined).toBe(true);
     expect(slot.create(options(SESSION_TWO)).accepted).toBe(true);
@@ -179,7 +183,9 @@ describe('clearing a quarantine with an attestation (CLN-7)', () => {
 
   test('a session that never attached is cleared with a null generation', async () => {
     const slot = new SessionSlot();
-    const admission = slot.create(options(SESSION_ONE, { cleanup: () => Promise.resolve('incomplete') }));
+    const admission = slot.create(
+      options(SESSION_ONE, { cleanup: () => Promise.resolve('incomplete') }),
+    );
     if (!admission.accepted) throw new Error('refused');
     await admission.session.dispose();
     expect(slot.clear(attestation({ attachmentGeneration: 1 })).cleared).toBe(false);
@@ -279,7 +285,11 @@ describe('malformed attestations and records are refused and change nothing', ()
     ['a fractional generation', (value) => void (value['attachmentGeneration'] = 0.5)],
     ['no observed checks', (value) => void (value['observedChecks'] = [])],
     ['an extra field', (value) => void (value['token'] = CANARY)],
-    ['an identity with no start time', (value) => void (value['processIdentity'] = { pid: 1, processGroup: 1, processGroupStartedAt: 'x' })],
+    [
+      'an identity with no start time',
+      (value) =>
+        void (value['processIdentity'] = { pid: 1, processGroup: 1, processGroupStartedAt: 'x' }),
+    ],
     ['a wrong-typed session', (value) => void (value['sessionId'] = 5)],
     ['a bad timestamp', (value) => void (value['attestedAt'] = '2026')],
   ];
@@ -319,7 +329,10 @@ describe('malformed attestations and records are refused and change nothing', ()
       { ...recordOf(SESSION_ONE), version: 0 },
       { ...recordOf(SESSION_ONE), started: { ...started(), mode: 'shell' } },
       { ...recordOf(SESSION_ONE), closed: { ...closed(), cleanup: 'maybe' } },
-      { ...recordOf(SESSION_ONE), closed: { ...closed(), drain: { state: 'drained', unavailableBytes: Number.NaN } } },
+      {
+        ...recordOf(SESSION_ONE),
+        closed: { ...closed(), drain: { state: 'drained', unavailableBytes: Number.NaN } },
+      },
       { ...recordOf(SESSION_ONE), closed: { ...closed(), processIdentity: { pid: 1 } } },
       {
         ...recordOf(SESSION_ONE),

@@ -1,7 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 
 import { MemorySessionRecordStore } from './session-record-store.ts';
-import { SessionRecordError, type ExecutionKey, type SessionClosed } from './session-record.ts';
 import {
   SESSION_ONE,
   SESSION_THREE,
@@ -12,6 +11,7 @@ import {
   quarantinedClose,
   started,
 } from './session-record.test-support.ts';
+import { SessionRecordError, type ExecutionKey, type SessionClosed } from './session-record.ts';
 
 /** A fresh canonical session identity for the nth record, so retention tests can write many. */
 function sessionNumber(index: number): string {
@@ -82,7 +82,9 @@ describe('finish is write-once', () => {
     const store = new MemorySessionRecordStore();
     await store.begin(keyOf(), started());
     await store.finish(keyOf(), closed());
-    const different: SessionClosed = closed({ process: { kind: 'exited', exitCode: 9, signal: null } });
+    const different: SessionClosed = closed({
+      process: { kind: 'exited', exitCode: 9, signal: null },
+    });
     expect(await store.finish(keyOf(), different)).toEqual({ ok: false, reason: 'conflict' });
     expect(await store.finish(keyOf(), closed({ closedAt: '2026-12-11T10:06:00.000Z' }))).toEqual({
       ok: false,
@@ -133,10 +135,12 @@ describe('attest', () => {
       ok: false,
       reason: 'mismatch',
     });
-    expect(await store.attest(keyOf(SESSION_TWO), attestation({ sessionId: SESSION_TWO }))).toEqual({
-      ok: false,
-      reason: 'not-found',
-    });
+    expect(await store.attest(keyOf(SESSION_TWO), attestation({ sessionId: SESSION_TWO }))).toEqual(
+      {
+        ok: false,
+        reason: 'not-found',
+      },
+    );
     for (let index = 0; index < 16; index += 1) {
       const stamp = `2026-12-11T11:${index.toString().padStart(2, '0')}:00.000Z`;
       expect(await store.attest(keyOf(), attestation({ attestedAt: stamp }))).toEqual({ ok: true });
@@ -308,7 +312,10 @@ describe('malformed input is refused with a typed error and changes nothing', ()
     ['an oversized workspace', keyOf(SESSION_ONE, 'user-1', 'w'.repeat(257))],
     ['a NaN part', { ...keyOf(), subject: Number.NaN }],
     ['an uppercase session', keyOf(SESSION_ONE.toUpperCase())],
-    ['a __proto__ part', JSON.parse(`{"workspaceId":"w","subject":"s","sessionId":"${SESSION_ONE}","__proto__":{}}`)],
+    [
+      'a __proto__ part',
+      JSON.parse(`{"workspaceId":"w","subject":"s","sessionId":"${SESSION_ONE}","__proto__":{}}`),
+    ],
     ['null', null],
   ];
 
@@ -380,7 +387,10 @@ describe('malformed input is refused with a typed error and changes nothing', ()
       { ...attestation(), attachmentGeneration: -1 },
       { ...attestation(), attachmentGeneration: Number.NaN },
       { ...attestation(), authority: '' },
-      { ...attestation(), processIdentity: { pid: 1, processGroup: 1, processGroupStartedAt: 'x' } },
+      {
+        ...attestation(),
+        processIdentity: { pid: 1, processGroup: 1, processGroupStartedAt: 'x' },
+      },
       JSON.parse(`{"__proto__":{}}`),
     ]) {
       const error = await rejection(store.attest(keyOf(), entry as never));

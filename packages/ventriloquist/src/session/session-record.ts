@@ -298,7 +298,8 @@ class Reader {
       if (descriptor === undefined || !('value' in descriptor)) {
         return this.fail(`${path}.${key}`, 'must be a data property');
       }
-      if (descriptor.value === undefined) return this.fail(`${path}.${key}`, 'must not be undefined');
+      if (descriptor.value === undefined)
+        return this.fail(`${path}.${key}`, 'must not be undefined');
       data.set(key, descriptor.value);
     }
     for (const key of required) {
@@ -381,7 +382,12 @@ function readIdentity(reader: Reader, value: unknown, path: string): ProcessIden
   return Object.freeze({
     pid: reader.integer(data.pid, `${path}.pid`, 1, Number.MAX_SAFE_INTEGER),
     pidStartedAt: reader.text(data.pidStartedAt, `${path}.pidStartedAt`, 128),
-    processGroup: reader.integer(data.processGroup, `${path}.processGroup`, 1, Number.MAX_SAFE_INTEGER),
+    processGroup: reader.integer(
+      data.processGroup,
+      `${path}.processGroup`,
+      1,
+      Number.MAX_SAFE_INTEGER,
+    ),
     processGroupStartedAt: reader.text(
       data.processGroupStartedAt,
       `${path}.processGroupStartedAt`,
@@ -426,11 +432,14 @@ function readStarted(reader: Reader, value: unknown, path: string): SessionStart
 function readProcessState(reader: Reader, value: unknown, path: string): ProcessState {
   const data = reader.object(value, path, ['kind'], ['exitCode', 'signal', 'reason']);
   const kind = reader.oneOf(data.kind, `${path}.kind`, ['running', 'exited', 'failed'] as const);
-  const allowed = { running: ['kind'], exited: ['kind', 'exitCode', 'signal'], failed: ['kind', 'reason'] }[
-    kind
-  ];
+  const allowed = {
+    running: ['kind'],
+    exited: ['kind', 'exitCode', 'signal'],
+    failed: ['kind', 'reason'],
+  }[kind];
   for (const name of Object.keys(data)) {
-    if (!allowed.includes(name)) return reader.fail(`${path}.${name}`, 'does not belong to this kind');
+    if (!allowed.includes(name))
+      return reader.fail(`${path}.${name}`, 'does not belong to this kind');
   }
   if (kind === 'running') return Object.freeze({ kind });
   if (kind === 'exited') {
@@ -570,7 +579,12 @@ export function parseCleanupAttestation(value: unknown): CleanupAttestation {
  */
 export function parseSessionRecord(value: unknown): SessionRecord {
   const reader = new Reader('invalid-record');
-  const data = reader.object(value, 'record', ['version', 'key', 'started'], ['closed', 'attested']);
+  const data = reader.object(
+    value,
+    'record',
+    ['version', 'key', 'started'],
+    ['closed', 'attested'],
+  );
   if (data.version !== SESSION_RECORD_VERSION) {
     return reader.fail('record.version', 'is not a supported version');
   }

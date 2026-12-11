@@ -2,8 +2,16 @@ import { describe, expect, test } from 'bun:test';
 
 import { ManualClock } from './fixtures/manual-clock.ts';
 import { createScriptedBackend } from './fixtures/scripted-backend.ts';
-import type { ProcessBackend, SessionClosedSummary } from './session-types.ts';
-import { Session } from './session.ts';
+import {
+  SESSION_ONE,
+  attestation,
+  closed,
+  identity,
+  keyOf,
+  quarantinedClose,
+  recordOf,
+  started,
+} from './session-record.test-support.ts';
 import {
   CLOSE_CAUSES,
   SESSION_RECORD_VERSION,
@@ -20,16 +28,8 @@ import {
   type SessionClosed,
   type SessionRecordErrorCode,
 } from './session-record.ts';
-import {
-  SESSION_ONE,
-  attestation,
-  closed,
-  identity,
-  keyOf,
-  quarantinedClose,
-  recordOf,
-  started,
-} from './session-record.test-support.ts';
+import type { ProcessBackend, SessionClosedSummary } from './session-types.ts';
+import { Session } from './session.ts';
 
 const CANARY = 'sk-canary-secret-9f3a';
 
@@ -77,7 +77,13 @@ describe('the persisted shapes', () => {
       attested: [attestation()],
     });
     expect(full.version).toBe(SESSION_RECORD_VERSION);
-    expect(Object.keys(full).toSorted()).toEqual(['attested', 'closed', 'key', 'started', 'version']);
+    expect(Object.keys(full).toSorted()).toEqual([
+      'attested',
+      'closed',
+      'key',
+      'started',
+      'version',
+    ]);
     expect(Object.keys(full.key).toSorted()).toEqual(['sessionId', 'subject', 'workspaceId']);
     expect(Object.keys(full.started).toSorted()).toEqual([
       'dimensions',
@@ -157,10 +163,26 @@ describe('the malformed-input matrix', () => {
       ['an oversized subject', (value) => void (value['subject'] = longText), /subject$/],
       ['an oversized workspace', (value) => void (value['workspaceId'] = longText), /workspaceId$/],
       ['a wrong-typed subject', (value) => void (value['subject'] = 7), /subject$/],
-      ['a subject with a control character', (value) => void (value['subject'] = 'a\nb'), /subject$/],
-      ['a subject with a lone surrogate', (value) => void (value['subject'] = '\ud800'), /subject$/],
-      ['an uppercase session identity', (value) => void (value['sessionId'] = SESSION_ONE.toUpperCase()), /sessionId$/],
-      ['a session identity that is no UUID', (value) => void (value['sessionId'] = 'session'), /sessionId$/],
+      [
+        'a subject with a control character',
+        (value) => void (value['subject'] = 'a\nb'),
+        /subject$/,
+      ],
+      [
+        'a subject with a lone surrogate',
+        (value) => void (value['subject'] = '\ud800'),
+        /subject$/,
+      ],
+      [
+        'an uppercase session identity',
+        (value) => void (value['sessionId'] = SESSION_ONE.toUpperCase()),
+        /sessionId$/,
+      ],
+      [
+        'a session identity that is no UUID',
+        (value) => void (value['sessionId'] = 'session'),
+        /sessionId$/,
+      ],
     ]);
 
     test('refuses a key that is not an object', () => {
@@ -184,36 +206,93 @@ describe('the malformed-input matrix', () => {
       ['a string pid', (value) => void (value['pid'] = '42'), /pid$/],
       ['an infinite group', (value) => void (value['processGroup'] = Infinity), /processGroup$/],
       ['an empty start time', (value) => void (value['pidStartedAt'] = ''), /pidStartedAt$/],
-      ['an oversized start time', (value) => void (value['pidStartedAt'] = 'x'.repeat(129)), /pidStartedAt$/],
-      ['a group start time of the wrong type', (value) => void (value['processGroupStartedAt'] = 5), /processGroupStartedAt$/],
+      [
+        'an oversized start time',
+        (value) => void (value['pidStartedAt'] = 'x'.repeat(129)),
+        /pidStartedAt$/,
+      ],
+      [
+        'a group start time of the wrong type',
+        (value) => void (value['processGroupStartedAt'] = 5),
+        /processGroupStartedAt$/,
+      ],
     ]);
   });
 
   describe('the started phase', () => {
-    runMatrix(parseSessionStarted, () => ({ ...started(), dimensions: { columns: 80, rows: 24 } }), 'invalid-record', [
-      without('mode'),
-      without('profileId'),
-      without('dimensions'),
-      without('grant'),
-      without('startedAt'),
-      ['an extra field', (value) => void (value['environment'] = { SECRET: CANARY }), /started$/],
-      ['an unknown mode', (value) => void (value['mode'] = 'shell'), /mode$/],
-      ['a wrong-typed mode', (value) => void (value['mode'] = 1), /mode$/],
-      ['an empty profile', (value) => void (value['profileId'] = ''), /profileId$/],
-      ['an oversized profile', (value) => void (value['profileId'] = longText), /profileId$/],
-      ['an unknown grant', (value) => void (value['grant'] = 'admin'), /grant$/],
-      ['a NaN column count', (value) => void (value['dimensions'] = { columns: Number.NaN, rows: 24 }), /columns$/],
-      ['a negative row count', (value) => void (value['dimensions'] = { columns: 80, rows: -1 }), /rows$/],
-      ['a zero row count', (value) => void (value['dimensions'] = { columns: 80, rows: 0 }), /rows$/],
-      ['an oversized column count', (value) => void (value['dimensions'] = { columns: 70_000, rows: 24 }), /columns$/],
-      ['a fractional row count', (value) => void (value['dimensions'] = { columns: 80, rows: 2.5 }), /rows$/],
-      ['dimensions with an extra field', (value) => void (value['dimensions'] = { columns: 80, rows: 24, depth: 1 }), /dimensions$/],
-      ['a timestamp that is no instant', (value) => void (value['startedAt'] = '2026-02-31T10:00:00.000Z'), /startedAt$/],
-      ['a timestamp in another spelling', (value) => void (value['startedAt'] = '2026-12-11T10:00:00Z'), /startedAt$/],
-      ['a numeric timestamp', (value) => void (value['startedAt'] = 1_765_000_000_000), /startedAt$/],
-      ['an empty incarnation', (value) => void (value['hostIncarnation'] = ''), /hostIncarnation$/],
-      ['an oversized incarnation', (value) => void (value['hostIncarnation'] = 'x'.repeat(129)), /hostIncarnation$/],
-    ]);
+    runMatrix(
+      parseSessionStarted,
+      () => ({ ...started(), dimensions: { columns: 80, rows: 24 } }),
+      'invalid-record',
+      [
+        without('mode'),
+        without('profileId'),
+        without('dimensions'),
+        without('grant'),
+        without('startedAt'),
+        ['an extra field', (value) => void (value['environment'] = { SECRET: CANARY }), /started$/],
+        ['an unknown mode', (value) => void (value['mode'] = 'shell'), /mode$/],
+        ['a wrong-typed mode', (value) => void (value['mode'] = 1), /mode$/],
+        ['an empty profile', (value) => void (value['profileId'] = ''), /profileId$/],
+        ['an oversized profile', (value) => void (value['profileId'] = longText), /profileId$/],
+        ['an unknown grant', (value) => void (value['grant'] = 'admin'), /grant$/],
+        [
+          'a NaN column count',
+          (value) => void (value['dimensions'] = { columns: Number.NaN, rows: 24 }),
+          /columns$/,
+        ],
+        [
+          'a negative row count',
+          (value) => void (value['dimensions'] = { columns: 80, rows: -1 }),
+          /rows$/,
+        ],
+        [
+          'a zero row count',
+          (value) => void (value['dimensions'] = { columns: 80, rows: 0 }),
+          /rows$/,
+        ],
+        [
+          'an oversized column count',
+          (value) => void (value['dimensions'] = { columns: 70_000, rows: 24 }),
+          /columns$/,
+        ],
+        [
+          'a fractional row count',
+          (value) => void (value['dimensions'] = { columns: 80, rows: 2.5 }),
+          /rows$/,
+        ],
+        [
+          'dimensions with an extra field',
+          (value) => void (value['dimensions'] = { columns: 80, rows: 24, depth: 1 }),
+          /dimensions$/,
+        ],
+        [
+          'a timestamp that is no instant',
+          (value) => void (value['startedAt'] = '2026-02-31T10:00:00.000Z'),
+          /startedAt$/,
+        ],
+        [
+          'a timestamp in another spelling',
+          (value) => void (value['startedAt'] = '2026-12-11T10:00:00Z'),
+          /startedAt$/,
+        ],
+        [
+          'a numeric timestamp',
+          (value) => void (value['startedAt'] = 1_765_000_000_000),
+          /startedAt$/,
+        ],
+        [
+          'an empty incarnation',
+          (value) => void (value['hostIncarnation'] = ''),
+          /hostIncarnation$/,
+        ],
+        [
+          'an oversized incarnation',
+          (value) => void (value['hostIncarnation'] = 'x'.repeat(129)),
+          /hostIncarnation$/,
+        ],
+      ],
+    );
   });
 
   describe('the closed phase', () => {
@@ -228,33 +307,116 @@ describe('the malformed-input matrix', () => {
       ['an extra field', (value) => void (value['ticket'] = CANARY), /closed$/],
       ['an unknown cause', (value) => void (value['cause'] = 'because'), /cause$/],
       ['an unknown cleanup', (value) => void (value['cleanup'] = 'done'), /cleanup$/],
-      ['quarantined with a complete cleanup', (value) => void (value['quarantined'] = true), /quarantined$/],
+      [
+        'quarantined with a complete cleanup',
+        (value) => void (value['quarantined'] = true),
+        /quarantined$/,
+      ],
       [
         'a complete close that is not quarantined, with an unknown cleanup',
         (value) => void (value['cleanup'] = 'unknown'),
         /quarantined$/,
       ],
       ['a numeric quarantined', (value) => void (value['quarantined'] = 0), /quarantined$/],
-      ['a process that is still starting', (value) => void (value['process'] = { kind: 'starting' }), /kind$/],
-      ['an exited process with no exit code', (value) => void (value['process'] = { kind: 'exited', signal: null }), /process$/],
-      ['an exited process with no signal', (value) => void (value['process'] = { kind: 'exited', exitCode: 0 }), /process$/],
-      ['a NaN exit code', (value) => void (value['process'] = { kind: 'exited', exitCode: Number.NaN, signal: null }), /exitCode$/],
-      ['a fractional exit code', (value) => void (value['process'] = { kind: 'exited', exitCode: 0.5, signal: null }), /exitCode$/],
-      ['a string exit code', (value) => void (value['process'] = { kind: 'exited', exitCode: '0', signal: null }), /exitCode$/],
-      ['a signal with a space', (value) => void (value['process'] = { kind: 'exited', exitCode: null, signal: 'SIG TERM' }), /signal$/],
-      ['an oversized signal', (value) => void (value['process'] = { kind: 'exited', exitCode: null, signal: 'S'.repeat(33) }), /signal$/],
-      ['a failed process with no reason', (value) => void (value['process'] = { kind: 'failed' }), /reason$/],
-      ['a failed process with a free-text reason', (value) => void (value['process'] = { kind: 'failed', reason: `broke ${CANARY}` }), /reason$/],
-      ['a running process with an exit code', (value) => void (value['process'] = { kind: 'running', exitCode: 0 }), /exitCode$/],
-      ['a failed process with an exit code', (value) => void (value['process'] = { kind: 'failed', reason: 'start-rejected', exitCode: 1 }), /exitCode$/],
-      ['an unknown drain state', (value) => void (value['drain'] = { state: 'lost', unavailableBytes: 0 }), /state$/],
-      ['a NaN byte count', (value) => void (value['drain'] = { state: 'drained', unavailableBytes: Number.NaN }), /unavailableBytes$/],
-      ['a negative byte count', (value) => void (value['drain'] = { state: 'truncated', unavailableBytes: -1 }), /unavailableBytes$/],
-      ['an infinite byte count', (value) => void (value['drain'] = { state: 'truncated', unavailableBytes: Infinity }), /unavailableBytes$/],
-      ['a fractional byte count', (value) => void (value['drain'] = { state: 'truncated', unavailableBytes: 0.5 }), /unavailableBytes$/],
+      [
+        'a process that is still starting',
+        (value) => void (value['process'] = { kind: 'starting' }),
+        /kind$/,
+      ],
+      [
+        'an exited process with no exit code',
+        (value) => void (value['process'] = { kind: 'exited', signal: null }),
+        /process$/,
+      ],
+      [
+        'an exited process with no signal',
+        (value) => void (value['process'] = { kind: 'exited', exitCode: 0 }),
+        /process$/,
+      ],
+      [
+        'a NaN exit code',
+        (value) => void (value['process'] = { kind: 'exited', exitCode: Number.NaN, signal: null }),
+        /exitCode$/,
+      ],
+      [
+        'a fractional exit code',
+        (value) => void (value['process'] = { kind: 'exited', exitCode: 0.5, signal: null }),
+        /exitCode$/,
+      ],
+      [
+        'a string exit code',
+        (value) => void (value['process'] = { kind: 'exited', exitCode: '0', signal: null }),
+        /exitCode$/,
+      ],
+      [
+        'a signal with a space',
+        (value) => void (value['process'] = { kind: 'exited', exitCode: null, signal: 'SIG TERM' }),
+        /signal$/,
+      ],
+      [
+        'an oversized signal',
+        (value) =>
+          void (value['process'] = { kind: 'exited', exitCode: null, signal: 'S'.repeat(33) }),
+        /signal$/,
+      ],
+      [
+        'a failed process with no reason',
+        (value) => void (value['process'] = { kind: 'failed' }),
+        /reason$/,
+      ],
+      [
+        'a failed process with a free-text reason',
+        (value) => void (value['process'] = { kind: 'failed', reason: `broke ${CANARY}` }),
+        /reason$/,
+      ],
+      [
+        'a running process with an exit code',
+        (value) => void (value['process'] = { kind: 'running', exitCode: 0 }),
+        /exitCode$/,
+      ],
+      [
+        'a failed process with an exit code',
+        (value) =>
+          void (value['process'] = { kind: 'failed', reason: 'start-rejected', exitCode: 1 }),
+        /exitCode$/,
+      ],
+      [
+        'an unknown drain state',
+        (value) => void (value['drain'] = { state: 'lost', unavailableBytes: 0 }),
+        /state$/,
+      ],
+      [
+        'a NaN byte count',
+        (value) => void (value['drain'] = { state: 'drained', unavailableBytes: Number.NaN }),
+        /unavailableBytes$/,
+      ],
+      [
+        'a negative byte count',
+        (value) => void (value['drain'] = { state: 'truncated', unavailableBytes: -1 }),
+        /unavailableBytes$/,
+      ],
+      [
+        'an infinite byte count',
+        (value) => void (value['drain'] = { state: 'truncated', unavailableBytes: Infinity }),
+        /unavailableBytes$/,
+      ],
+      [
+        'a fractional byte count',
+        (value) => void (value['drain'] = { state: 'truncated', unavailableBytes: 0.5 }),
+        /unavailableBytes$/,
+      ],
       ['a bad closing time', (value) => void (value['closedAt'] = 'later'), /closedAt$/],
-      ['an unknown start failure code', (value) => void (value['startFailureCode'] = 'oops'), /startFailureCode$/],
-      ['an identity with no start time', (value) => void (value['processIdentity'] = { pid: 1, processGroup: 1, processGroupStartedAt: 'x' }), /pidStartedAt$/],
+      [
+        'an unknown start failure code',
+        (value) => void (value['startFailureCode'] = 'oops'),
+        /startFailureCode$/,
+      ],
+      [
+        'an identity with no start time',
+        (value) =>
+          void (value['processIdentity'] = { pid: 1, processGroup: 1, processGroupStartedAt: 'x' }),
+        /pidStartedAt$/,
+      ],
       ['an identity that is empty', (value) => void (value['processIdentity'] = {}), /pid$/],
     ]);
   });
@@ -269,19 +431,64 @@ describe('the malformed-input matrix', () => {
       without('attestedAt'),
       ['an extra field', (value) => void (value['secret'] = CANARY), /attestation$/],
       ['a session that is no UUID', (value) => void (value['sessionId'] = 'session'), /sessionId$/],
-      ['a negative generation', (value) => void (value['attachmentGeneration'] = -1), /attachmentGeneration$/],
-      ['a NaN generation', (value) => void (value['attachmentGeneration'] = Number.NaN), /attachmentGeneration$/],
-      ['a fractional generation', (value) => void (value['attachmentGeneration'] = 1.5), /attachmentGeneration$/],
-      ['an undefined generation', (value) =>  (value['attachmentGeneration'] = undefined), /attachmentGeneration$/],
-      ['a process identity with no start time', (value) => void (value['processIdentity'] = { pid: 1, processGroup: 1, processGroupStartedAt: 'x' }), /pidStartedAt$/],
+      [
+        'a negative generation',
+        (value) => void (value['attachmentGeneration'] = -1),
+        /attachmentGeneration$/,
+      ],
+      [
+        'a NaN generation',
+        (value) => void (value['attachmentGeneration'] = Number.NaN),
+        /attachmentGeneration$/,
+      ],
+      [
+        'a fractional generation',
+        (value) => void (value['attachmentGeneration'] = 1.5),
+        /attachmentGeneration$/,
+      ],
+      [
+        'an undefined generation',
+        (value) => (value['attachmentGeneration'] = undefined),
+        /attachmentGeneration$/,
+      ],
+      [
+        'a process identity with no start time',
+        (value) =>
+          void (value['processIdentity'] = { pid: 1, processGroup: 1, processGroupStartedAt: 'x' }),
+        /pidStartedAt$/,
+      ],
       ['no observed checks', (value) => void (value['observedChecks'] = []), /observedChecks$/],
-      ['too many observed checks', (value) => void (value['observedChecks'] = Array.from({ length: 33 }, () => 'checked')), /observedChecks$/],
-      ['an empty observed check', (value) => void (value['observedChecks'] = ['']), /observedChecks\[0\]$/],
-      ['an oversized observed check', (value) => void (value['observedChecks'] = ['x'.repeat(257)]), /observedChecks\[0\]$/],
-      ['a wrong-typed observed check', (value) => void (value['observedChecks'] = [5]), /observedChecks\[0\]$/],
-      ['observed checks that are not a list', (value) => void (value['observedChecks'] = 'checked'), /observedChecks$/],
+      [
+        'too many observed checks',
+        (value) => void (value['observedChecks'] = Array.from({ length: 33 }, () => 'checked')),
+        /observedChecks$/,
+      ],
+      [
+        'an empty observed check',
+        (value) => void (value['observedChecks'] = ['']),
+        /observedChecks\[0\]$/,
+      ],
+      [
+        'an oversized observed check',
+        (value) => void (value['observedChecks'] = ['x'.repeat(257)]),
+        /observedChecks\[0\]$/,
+      ],
+      [
+        'a wrong-typed observed check',
+        (value) => void (value['observedChecks'] = [5]),
+        /observedChecks\[0\]$/,
+      ],
+      [
+        'observed checks that are not a list',
+        (value) => void (value['observedChecks'] = 'checked'),
+        /observedChecks$/,
+      ],
       ['an empty authority', (value) => void (value['authority'] = ''), /authority$/],
-      ['an oversized authority', (value) => void (value['authority'] = 'x'.repeat(257)), /authority$/],
+      [
+        'an oversized authority',
+        (value) => void (value['authority'] = 'x'.repeat(257)),
+        /authority$/,
+      ],
       ['a bad time', (value) => void (value['attestedAt'] = 'noon'), /attestedAt$/],
     ]);
 
@@ -303,11 +510,30 @@ describe('the malformed-input matrix', () => {
       ['an extra field', (value) => void (value['environment'] = { TOKEN: CANARY }), /record$/],
       ['another version', (value) => void (value['version'] = 2), /version$/],
       ['a string version', (value) => void (value['version'] = '1'), /version$/],
-      ['a key with a missing part', (value) => void (value['key'] = { subject: 'user-1', sessionId: SESSION_ONE }), /workspaceId$/],
-      ['an attestation that names another session', (value) => void (value['attested'] = [attestation({ sessionId: '6d9d9a52-3a1e-4f67-8f7b-0c0f2f0c5e11' })]), /sessionId$/],
-      ['seventeen attestations', (value) => void (value['attested'] = Array.from({ length: 17 }, () => attestation())), /attested$/],
+      [
+        'a key with a missing part',
+        (value) => void (value['key'] = { subject: 'user-1', sessionId: SESSION_ONE }),
+        /workspaceId$/,
+      ],
+      [
+        'an attestation that names another session',
+        (value) =>
+          void (value['attested'] = [
+            attestation({ sessionId: '6d9d9a52-3a1e-4f67-8f7b-0c0f2f0c5e11' }),
+          ]),
+        /sessionId$/,
+      ],
+      [
+        'seventeen attestations',
+        (value) => void (value['attested'] = Array.from({ length: 17 }, () => attestation())),
+        /attested$/,
+      ],
       ['attestations that are not a list', (value) => void (value['attested'] = {}), /attested$/],
-      ['a malformed closed phase', (value) => void (value['closed'] = { ...closed(), cause: 'because' }), /cause$/],
+      [
+        'a malformed closed phase',
+        (value) => void (value['closed'] = { ...closed(), cause: 'because' }),
+        /cause$/,
+      ],
     ]);
 
     test('refuses a value that is not an object', () => {
@@ -401,7 +627,9 @@ describe('the fate a record holds', () => {
     for (const cause of CLOSE_CAUSES) {
       if (cause === 'process-exit' || cause === 'start-failed') continue;
       for (const process of processes) {
-        const fate = deriveSessionFate(recordOf(SESSION_ONE, { closed: closed({ cause, process }) }));
+        const fate = deriveSessionFate(
+          recordOf(SESSION_ONE, { closed: closed({ cause, process }) }),
+        );
         expect(fate).toEqual({ state: 'killed-by-cleanup', cause });
       }
     }
@@ -470,7 +698,9 @@ describe('the fate a record holds', () => {
     expect(holdsQuarantine(recordOf())).toBe(true);
     expect(holdsQuarantine(recordOf(SESSION_ONE, { closed: closed() }))).toBe(false);
     for (const cleanup of ['incomplete', 'unknown'] as const) {
-      expect(holdsQuarantine(recordOf(SESSION_ONE, { closed: quarantinedClose(cleanup) }))).toBe(true);
+      expect(holdsQuarantine(recordOf(SESSION_ONE, { closed: quarantinedClose(cleanup) }))).toBe(
+        true,
+      );
     }
     expect(holdsQuarantine(recordOf(SESSION_ONE, { attested: [attestation()] }))).toBe(false);
   });

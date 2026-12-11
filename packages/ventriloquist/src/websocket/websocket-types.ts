@@ -1,8 +1,8 @@
 import type { HostedProcess, ProcessProfile } from '../bun/process-types.ts';
 import type { RequestedMode } from '../protocol/messages.ts';
 import type { SessionClock } from '../session/session-clock.ts';
-import type { ExecutionKey } from '../session/session-record.ts';
 import type { SessionRecordStore } from '../session/session-record-store.ts';
+import type { ExecutionKey } from '../session/session-record.ts';
 import type { SessionSlot } from '../session/session-slot.ts';
 import type {
   AttachmentGrant,

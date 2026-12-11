@@ -197,7 +197,10 @@ export class SessionSlot {
     const quarantined = new Map(this.#unattested);
     if (current?.snapshot.quarantined === true && !this.#lifted.has(current)) {
       const { connection } = current.snapshot;
-      quarantined.set(current.sessionId, connection.kind === 'detached' ? null : connection.generation);
+      quarantined.set(
+        current.sessionId,
+        connection.kind === 'detached' ? null : connection.generation,
+      );
     }
     if (quarantined.size === 0) return { cleared: false, reason: 'not-quarantined' };
     if (!quarantined.has(checked.sessionId)) return { cleared: false, reason: 'session-mismatch' };

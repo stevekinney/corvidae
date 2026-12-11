@@ -166,7 +166,11 @@ export class MemorySessionRecordStore implements SessionRecordStore {
       const records = this.#subjectRecords(checkedKey, true) as Map<string, SessionRecord>;
       records.set(
         checkedKey.sessionId,
-        Object.freeze({ version: SESSION_RECORD_VERSION, key: checkedKey, started: checkedStarted }),
+        Object.freeze({
+          version: SESSION_RECORD_VERSION,
+          key: checkedKey,
+          started: checkedStarted,
+        }),
       );
       this.#trim(records);
       return Promise.resolve({ ok: true });

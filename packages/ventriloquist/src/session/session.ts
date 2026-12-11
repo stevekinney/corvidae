@@ -9,9 +9,9 @@ import { OperationQueue } from './operation-queue.ts';
 import { OutputBudget } from './output-budget.ts';
 import { openSource, type OpenSource } from './output-source.ts';
 import { deriveAuthority } from './session-authority.ts';
-import { parseProcessIdentity, type ProcessIdentity } from './session-record.ts';
 import { resolveSessionBudgets } from './session-budgets.ts';
 import type { CancelTimer, SessionClock } from './session-clock.ts';
+import { parseProcessIdentity, type ProcessIdentity } from './session-record.ts';
 import type {
   AttachmentAuthority,
   AttachmentListener,

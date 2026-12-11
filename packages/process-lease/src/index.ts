@@ -8,6 +8,7 @@
  *
  * @module
  */
+export { cleanupOutcomeOf, type CleanupOutcome } from './cleanup-outcome.ts';
 export {
   describeHolder,
   errorCode,
@@ -22,15 +23,14 @@ export {
   type HostLockHolder,
   type OwnerRecord,
 } from './lock-records.ts';
-export { cleanupOutcomeOf, type CleanupOutcome } from './cleanup-outcome.ts';
 export {
   OwnedProcessGroupUnverifiedError,
   runOwnedProcessGroup,
   type OwnedProcessGroupOptions,
 } from './owned-process-group.ts';
 export {
-  acquireOwnedProcessLease,
   OwnedProcessLeaseError,
+  acquireOwnedProcessLease,
   retireOwnedProcessLease,
   verifiedGate,
   type OwnedProcessLeaseFailure,
