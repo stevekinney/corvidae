@@ -67,7 +67,7 @@ An invalid part number, an empty part list, or an expiry over 604800 seconds thr
 
 **Retries.** Requests whose repetition is safe, `read`, `list`, `abortMultipartUpload` and `listIncompleteUploads`, are retried on a network error, a 5xx or a 429, up to `retry.maximumRetries` times (default 3, at most 10), waiting `retry.delay(n)` before retry `n` (default exponential from 100 ms to 2 s). A 4xx other than 429 is never retried. Pass `retry` to `createS3ObjectOperations` or to the multipart options; tests inject a `delay` that resolves at once. Starting and completing an upload are not retried.
 
-**A lost response on a conditional write.** `put` and `remove` are never re-issued blindly after a network error, a 5xx or a 429, because the write may have landed. Hoard reads the key and decides:
+**A lost response on a conditional write.** `put` and `remove` are never re-issued blindly after a network error (no HTTP response arrived), because the write may have landed. Hoard reads the key and decides:
 
 | Request        | Key afterwards             | Result                          |
 | -------------- | -------------------------- | ------------------------------- |
@@ -81,6 +81,6 @@ An invalid part number, an empty part list, or an expiry over 604800 seconds thr
 | `remove`       | at the expected ETag       | re-issued once                  |
 | `remove`       | at another ETag            | `refused`                       |
 
-If the resolving read fails, or the single re-issue also fails, the call throws `ObjectStoreError`.
+If the resolving read fails, or the single re-issue also fails, the call throws `ObjectStoreError`. A 5xx or 429 that did arrive is not resolved this way: `put` and `remove` throw `ObjectStoreError` with that status and issue no second request, so a caller such as `@lostgradient/bungalow` can report the write as unknown.
 
 **Conformance suite.** `src/conformance.test-support.ts` exports `createConformanceSuite({ endpoint, region, bucket, accessKeyId, secretAccessKey, advanceClock })`, a list of named cases covering everything above plus the conditional-write contract. Failures are injected by wrapping `fetch`, so the same cases run against any endpoint. `src/operations-contract.integration.test.ts` runs them against the S3 test server in `@lostgradient/testing/s3-server`, which models R2's documented checksum, multipart, listing and error behaviour and verifies presigned signatures. To run them against a live bucket, set `S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY_ID` and `S3_SECRET_ACCESS_KEY` and run `bun packages/hoard/scripts/conformance.ts`. It exits 3 with one line naming any missing variable (never a value), and writes and removes only keys under a per-run `conformance/<id>/` prefix. The suite's multipart case uploads one 5 MiB part.

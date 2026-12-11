@@ -3,7 +3,6 @@ import { CHECKSUM_SHA256_HEADER, checksumSha256, isWholeObjectChecksum } from '.
 import {
   failure,
   guarded,
-  isTransient,
   ObjectStoreError,
   retrying,
   retryPolicy,
@@ -124,8 +123,10 @@ function sameBytes(left: Uint8Array, right: Uint8Array): boolean {
  * A write carries an `x-amz-checksum-sha256` of its body, signed into the request, and a read
  * verifies the checksum the store reports for a whole object. `read` and `list` are retried on a
  * network error, a 5xx or a 429. A conditional `put` or `remove` is never re-issued blindly: when
- * its response is lost (a network error, a 5xx or a 429) the key is read to learn whether the
- * write landed, and the request is re-issued at most once, only when the key is as it was.
+ * its response is lost (a network error, so no HTTP response arrived) the key is read to learn
+ * whether the write landed, and the request is re-issued at most once, only when the key is as it
+ * was. A 5xx or 429 that did arrive is raised as an `ObjectStoreError` for the caller to resolve:
+ * `@lostgradient/bungalow` reports such a write as `unknown`, and a retry here would hide it.
  */
 export function createS3ObjectOperations(
   options: CreateS3ObjectOperationsOptions,
@@ -254,7 +255,7 @@ export function createS3ObjectOperations(
         try {
           return await sendPut(key, bytes, condition, checksum);
         } catch (error) {
-          if (!isTransient(error)) throw error;
+          if (error instanceof ObjectStoreError) throw error;
         }
         // The outcome is unknown: the write may have landed. Read the key before deciding.
         const current = await readStored(key);
@@ -275,7 +276,7 @@ export function createS3ObjectOperations(
         try {
           return await sendRemove(key, etag);
         } catch (error) {
-          if (!isTransient(error)) throw error;
+          if (error instanceof ObjectStoreError) throw error;
         }
         const current = await readStored(key);
         if (current === undefined) return 'removed' as const;

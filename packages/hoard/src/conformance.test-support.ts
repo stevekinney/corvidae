@@ -687,12 +687,19 @@ export function createConformanceSuite(configuration: ConformanceConfiguration):
     { result: 'refused', deletes: 1, present: true },
   );
 
-  define('resolves a 5xx on a conditional write by reading the key', async () => {
+  define('raises a 5xx on a conditional write without re-issuing it', async () => {
     const target = key('lost/five-hundred');
-    const flaky = failing(globalThis.fetch, bucket, [503], isObjectWrite);
-    const result = await operations(flaky.fetch).put(target, bytesOf('caller'), { kind: 'absent' });
-    assert.equal(result.outcome, 'written');
-    assert.equal(flaky.count('PUT'), 2);
+    const flaky = failing(globalThis.fetch, bucket, [503, 503], isObjectWrite);
+    const error = await storeErrorOf(
+      operations(flaky.fetch).put(target, bytesOf('caller'), { kind: 'absent' }),
+    );
+    assert.equal(error.status, 503);
+    assert.equal(flaky.count('PUT'), 1);
+    assert.equal(flaky.count('GET'), 0);
+    const flakyRemove = failing(globalThis.fetch, bucket, [503, 503], isObjectDelete);
+    const removal = await storeErrorOf(operations(flakyRemove.fetch).remove(target, '"any"'));
+    assert.equal(removal.status, 503);
+    assert.equal(flakyRemove.count('DELETE'), 1);
   });
 
   define('re-issues a conditional write once and no more', async () => {
