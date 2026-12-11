@@ -87,5 +87,5 @@ test('the standalone Bureau Fetch client calls the selected operations through t
   } finally {
     await fixture.close();
   }
-  await expect(fetch(baseUrl)).rejects.toThrow();
+  expect(await rejectionOf(fetch(baseUrl))).toBeInstanceOf(Error);
 });
