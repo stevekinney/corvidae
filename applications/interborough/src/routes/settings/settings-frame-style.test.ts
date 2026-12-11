@@ -28,11 +28,11 @@ describe('the settings frame', () => {
     expect(source).not.toMatch(/data-measure/);
   });
 
-  test('keeps the navigation at one height whether or not the restart notice shows', () => {
-    // The navigation spans every row and the notice sits in the content column, so a pending
-    // restart moves the content and never the navigation.
+  test('puts the restart strip across both columns, above the navigation and the page', () => {
+    // The strip describes all of Settings, so it spans the navigation and content columns and
+    // meets the top bar (COR-2023).
     const rule = ruleOf('.weft-settings');
-    expect(rule).toMatch(/'nav banner'/);
+    expect(rule).toMatch(/'banner banner'/);
     expect(rule).toMatch(/'nav header'/);
     expect(rule).toMatch(/'nav content'/);
   });

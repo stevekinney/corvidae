@@ -62,6 +62,7 @@
   import { combinePages } from '~/src/lib/combine-pages.ts';
   import { faultErrorStateAdvice } from '~/src/lib/faults.ts';
   import { createBureauClient } from '~/src/lib/bureau-api.ts';
+  import { phoneViewport } from '~/src/lib/phone-viewport.svelte.ts';
   import { queryKeys } from '~/src/lib/query.ts';
   import { router } from '~/src/lib/router.svelte.ts';
   import { getPrincipalStore, principalQueryScope } from '~/src/lib/scopes.svelte.ts';

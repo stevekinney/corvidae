@@ -846,7 +846,9 @@
           <div class="chat-tool-call-row chat-tool-call-row-summary">
             {@render statusIcon(row.status, false)}
             {#if restrained}
-              <span class="chat-tool-call-words">{@render deniedWords()}{@render deniedResult()}</span>
+              <span class="chat-tool-call-words"
+                >{@render deniedWords()}{@render deniedResult()}</span
+              >
             {:else}
               {@render deniedWords()}
             {/if}
@@ -1324,12 +1326,14 @@
     }
 
     /* A waiting badge follows its step's words even when the row itself fills the column. */
-    [data-restrained='true']
-      .chat-tool-call-item:is(
-        [data-cinder-tool-call-status='waiting'],
-        [data-cinder-tool-call-status='waiting-input']
+    :global(
+        [data-restrained='true']
+          .chat-tool-call-item:is(
+            [data-cinder-tool-call-status='waiting'],
+            [data-cinder-tool-call-status='waiting-input']
+          )
       )
-      > .chat-tool-call-row {
+      .chat-tool-call-row {
       grid-template-columns: auto minmax(0, max-content) auto;
       justify-content: start;
     }
