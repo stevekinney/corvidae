@@ -1,9 +1,9 @@
 {
   "issue": "COR-3065",
   "branch": "chef/cor-3065-session-records",
-  "checkedAt": "d8710abbc165e708399914ac15bf5b0402ffac44",
+  "checkedAt": "b26a4dcf2ed3bb6434cbff3f799ae5a8df0ba56e",
   "briefVersion": "2ca380dc3154",
-  "status": "BLOCKED",
+  "status": "READY",
   "criteria": [
     {
       "id": "AC1",
@@ -33,7 +33,7 @@
     {
       "id": "AC6",
       "status": "met-on-branch",
-      "evidence": "websocket-records.test.ts interleaving matrix; red-first for hold, retry replay and watch ordering"
+      "evidence": "websocket-records.test.ts interleaving matrix incl. server.close() during begin, begin failure reported, retry with a live session; red-first in tmp scratch red.log"
     },
     {
       "id": "AC7",
@@ -47,13 +47,13 @@
     },
     {
       "id": "AC9",
-      "status": "needs-decision",
-      "evidence": "CleanupAttestation and SessionSlot.clear implemented and tested, but attested lives on the top-level record, not inside closed, because a crashed session has no closed phase; the criterion text says on the closed record"
+      "status": "met-on-branch",
+      "evidence": "CleanupAttestation and SessionSlot.clear tested; top-level attested placement accepted by the coordinator; the store refuses another session and a non-null generation on a record with no closed phase; holdsQuarantine reads only a null-generation attestation as a restart clearance, so an attestation the slot refused never lifts a quarantine durably (session-record.test.ts, session-record-store.test.ts)"
     },
     {
       "id": "AC10",
       "status": "met-on-branch",
-      "evidence": "malformed-input matrices in session-record.test.ts, session-record-store.test.ts, session-slot-restore.test.ts"
+      "evidence": "malformed-input and mismatch matrices in session-record.test.ts, session-record-store.test.ts, session-slot-restore.test.ts"
     },
     {
       "id": "AC11",
@@ -68,7 +68,7 @@
     {
       "id": "AC13",
       "status": "met-on-branch",
-      "evidence": "retire-non-worktree.integration.test.ts passes; README host recipe added; quarantine-free test uses a stub retire function"
+      "evidence": "retire-non-worktree.integration.test.ts passes; README host recipe (clear first, then attest); quarantine-free test uses a stub retire function"
     },
     {
       "id": "AC14",
