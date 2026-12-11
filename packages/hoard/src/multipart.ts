@@ -180,10 +180,12 @@ export async function uploadPart(
   key: string,
   part: { readonly uploadId: string; readonly partNumber: number; readonly bytes: Uint8Array },
 ): Promise<UploadedPart> {
-  const checksum = await checksumSha256(part.bytes);
+  const { uploadId, partNumber } = part;
+  const bytes = new Uint8Array(part.bytes);
+  const checksum = await checksumSha256(bytes);
   const url = presignUploadPart(options.presigner, key, {
-    uploadId: part.uploadId,
-    partNumber: part.partNumber,
+    uploadId,
+    partNumber,
     expiresIn: REQUEST_LIFETIME_SECONDS,
     checksumSha256: checksum,
   });
@@ -192,7 +194,7 @@ export async function uploadPart(
     const response = await send(url, {
       method: 'PUT',
       headers: { [CHECKSUM_SHA256_HEADER]: checksum },
-      body: new Uint8Array(part.bytes),
+      body: bytes,
     });
     const text = await response.text();
     if (!response.ok) {
@@ -202,7 +204,7 @@ export async function uploadPart(
     if (etag === null || etag === '') {
       throw new ObjectStoreError('MalformedResponse', undefined, 'UPLOAD_PART', key);
     }
-    return { partNumber: part.partNumber, etag, checksumSha256: checksum };
+    return { partNumber, etag, checksumSha256: checksum };
   });
 }
 

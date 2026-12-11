@@ -249,8 +249,15 @@ export function createS3ObjectOperations(
       );
     },
     read: (key) => guarded('GET', key, () => readStored(key)),
-    put: (key, bytes, condition) =>
+    put: (key, callerBytes, callerCondition) =>
       guarded('PUT', key, async () => {
+        // Snapshot what the caller owns before the first await: the checksum, the request and the
+        // comparison with a later read must all describe the same bytes and the same condition.
+        const bytes = new Uint8Array(callerBytes);
+        const condition: WriteCondition =
+          callerCondition.kind === 'absent'
+            ? { kind: 'absent' }
+            : { kind: 'etag', etag: callerCondition.etag };
         const checksum = await checksumSha256(bytes);
         try {
           return await sendPut(key, bytes, condition, checksum);
