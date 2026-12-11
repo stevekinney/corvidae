@@ -170,6 +170,12 @@
   let open = $state(false);
   let inputElement = $state<HTMLInputElement | null>(null);
   let triggerElement = $state<HTMLButtonElement | null>(null);
+  const trigger = $derived(isPicker ? triggerElement : inputElement);
+  // An invalid field's message must clear the panel whether it opens below or above the field.
+  const panelAnchor = $derived(
+    error ? (trigger?.closest<HTMLElement>('.cinder-combobox') ?? trigger) : trigger,
+  );
+
   let contentElement = $state<HTMLElement | null>(null);
   let loadErrorElement = $state<HTMLElement | null>(null);
   let footerElement = $state<HTMLElement | null>(null);
@@ -1023,7 +1029,7 @@
     <Popover
       bind:open
       id="{id}-panel"
-      triggerRef={isPicker ? triggerElement : inputElement}
+      triggerRef={panelAnchor}
       role="group"
       {...panelLabel ? { label: panelLabel } : {}}
       focusManagement="preserve"
