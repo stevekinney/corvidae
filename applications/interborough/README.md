@@ -1,5 +1,21 @@
 # Interborough
 
+## Observe new Chat runs
+
+A trusted local deployment module can opt in to metadata-only Chat observations. Point `INTERBOROUGH_HOST_CONFIGURATION` to an absolute path and use the exporter factory supplied by the host.
+
+```javascript
+export default ({ createSemanticEventExporter }) => ({
+  chatSemanticEventExporter: createSemanticEventExporter({
+    write(observation) {
+      console.log(JSON.stringify(observation));
+    },
+  }),
+});
+```
+
+The exporter uses the Backchannel semantic event schema. Observations are provisional and identify their workspace, session, run, and stream. Catalog labels are redacted. Prompt text, response text, tool arguments, and tool results stay out of this stream. Delivery uses a bounded queue independent of Chat and Reviews. The stream covers new Chat runs, including new turns after a review decision. Read Bureau's durable review record for the decision and its effect, and its run record for recovery.
+
 ## Rehearsing a local upgrade and restore
 
 Use separately installed, compatible macOS arm64 packages and record their source revisions, versions, package digests, and installation receipts before beginning. An offline package installation receipt establishes installation; it does not establish registry publication or recovery. The procedure below applies to a local SQLite home and its content, not a remote database or object store.

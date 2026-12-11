@@ -16,6 +16,7 @@ import type {
   HumanInputSchema,
   PeerCallJournal,
   ProviderConfigurationBase,
+  SemanticEventExporter,
   Store,
   Validator,
 } from '@lostgradient/operative';
@@ -466,6 +467,8 @@ export interface BureauReceiptRetentionOption {
   readonly olderThan: number;
 }
 export interface BureauOptions<D extends AgentDefinitions = AgentDefinitions> {
+  /** Optional metadata-only observations for new Chat runs. The caller owns exporter shutdown. */
+  chatSemanticEventExporter?: SemanticEventExporter | undefined;
   /** Trusted policy for domain-specific review authorization and public effects. */
   reviewPolicy?: ReviewPolicy;
   /** Supplies the peer-call journal before durable boot recovery begins. */

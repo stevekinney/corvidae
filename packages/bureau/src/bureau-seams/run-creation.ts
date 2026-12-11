@@ -347,6 +347,12 @@ export function createRunCreation<D extends AgentDefinitions>(
     inFlightSessionDeletions,
   } = core;
 
+  function chatSemanticEventsFor(origin: TaskOrigin, sessionId: string) {
+    const exporter = core.options.chatSemanticEventExporter;
+    if (origin.kind === 'chat' && exporter !== undefined)
+      return { exporter, scope: core.bureauId, sessionId };
+  }
+
   const requireLedgerForRequest = (request: CreateRunRequest): void => {
     if (request.runCreationRequestId !== undefined) requireRunCreationLedger();
   };
@@ -1109,7 +1115,7 @@ export function createRunCreation<D extends AgentDefinitions>(
           // principal starting this run into `LivenessSnapshot.owner` — AC4
           // reserves an absent owner for a standalone (non-Bureau) run, and a
           // Bureau-started run always has one to give.
-          { owner },
+          { owner, semanticEvents: chatSemanticEventsFor(taskOrigin, sessionId) },
         );
       } catch (error) {
         await preserveRejectedLocalContinuation();
