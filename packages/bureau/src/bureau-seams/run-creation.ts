@@ -351,6 +351,7 @@ export function createRunCreation<D extends AgentDefinitions>(
     const exporter = core.options.chatSemanticEventExporter;
     if (origin.kind === 'chat' && exporter !== undefined)
       return { exporter, scope: core.bureauId, sessionId };
+    return undefined;
   }
 
   const requireLedgerForRequest = (request: CreateRunRequest): void => {
