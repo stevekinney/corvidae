@@ -1059,7 +1059,7 @@
                 locked={!isNew}
                 error={problemOf('event')}
                 urlCorrection={!phoneViewport.current && problemOf('event') !== undefined
-                  ? urlError
+                  ? problemOf('url')
                   : undefined}
                 titleOf={titleOfPlugin}
               />

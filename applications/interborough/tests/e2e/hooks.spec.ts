@@ -245,6 +245,24 @@ for (const width of WIDTHS) {
   });
 }
 
+test('/hooks/new: switching away from webhook clears the Event picker URL error', async ({
+  page,
+}) => {
+  await resizeAndSettle(page, { width: 1280, height: 900 });
+  await openHooks(page, '/hooks/new', []);
+  await page.getByLabel(copy.webhook.urlLabel).fill('https://example.test/#fragment');
+  await expect(page.getByText(copy.webhook.urlInvalid, { exact: true })).toBeVisible();
+  await page.getByRole('radio', { name: copy.action.notify, exact: true }).click();
+  await expect(page.getByLabel(copy.webhook.urlLabel)).toHaveCount(0);
+
+  await page.getByRole('button', { name: copy.check.create }).click();
+  const event = page.getByRole('combobox', { name: copy.event.label });
+  await expect(event).toBeFocused();
+  await expect(event).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.getByText(copy.event.required, { exact: true })).toBeVisible();
+  await expect(page.getByText(copy.webhook.urlInvalid, { exact: true })).toHaveCount(0);
+});
+
 test('fires for a real event, and shows that delivery beside the test', async ({
   page,
   request,
