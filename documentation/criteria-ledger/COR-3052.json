@@ -1,0 +1,34 @@
+{
+  "issue": "COR-3052",
+  "branch": "chef/weft-crash-recovery-c10-2",
+  "checkedAt": "7a92b35304aa3fe33d7d435e7d9e11424bcae143",
+  "briefVersion": "431506dea1eb",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "packages/weft/src/testing/checkpoint-kill-points.integration.test.ts: before-batch kill (resumes from the previous checkpoint, result equals the uninterrupted baseline), after-batch kill (no step re-executes, a later commit converges the pruned history; failed before the prune fix, log tmp/chef/weft/round-1/after-batch-prune-before-fix.log), in-transaction kill (marker proves an open write transaction; no step-3 checkpoint, valid event log). 7 pass at 7a92b35304."
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "Same file: keyed activity killed after its effect (verifier finds it: counter 1, reconciliation record completed attempt 1), keyed activity redispatched (same idempotency key, run-token prefix unchanged, attempt token suffix 1 then 2, receiver dedupes: counter 1), unkeyed activity killed after its effect (runs exactly once more, result equals baseline)."
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "packages/weft/src/core/engine/checkpoint-decode-recovery.test.ts: truncated, garbage and empty checkpoint rows fail only that run with PersistedDataCorruptError and the healthy run recovers (failed before the fix, log tmp/chef/weft/round-1/corruption-before-fix.log); an unknown checkpoint schema version rejects recoverAll with CheckpointSchemaVersionError and leaves the run running; a foreign persisted-data schema version rejects Engine.create with PersistedDataIncompatibleError; a rewritten event row yields firstInvalidSequence from verifyEventLog; an undecodable event row fails only its run and is reported by verifyEventLog."
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "packages/weft/documentation/reference/crash-recovery.md: one row per case with guaranteed result, fixture test path and repair (cases with no tool say so), repair procedures, and the activity-author section on idempotency keys, attempt tokens and verifiers; its TypeScript block passes the documentation code-block check inside the weft typecheck."
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "bun scripts/chef/focused-checks.ts exit 0 (tmp/chef/weft/round-1/focused-4-COR-3052.log); the kill-point file passed in 6 separate runs; checkpoint-compat, crash-recovery, version-mismatch-recovery, lifecycle, event-log and checkpoint-history suites (566 tests) pass."
+    }
+  ]
+}
