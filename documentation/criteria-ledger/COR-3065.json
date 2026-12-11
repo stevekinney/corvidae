@@ -1,7 +1,7 @@
 {
   "issue": "COR-3065",
   "branch": "chef/cor-3065-session-records",
-  "checkedAt": "b26a4dcf2ed3bb6434cbff3f799ae5a8df0ba56e",
+  "checkedAt": "acc0c4c80a34d4ff102e309a5e04a90ea70ec8c0",
   "briefVersion": "2ca380dc3154",
   "status": "READY",
   "criteria": [
