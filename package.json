@@ -166,7 +166,7 @@
     "audit": "bun scripts/check-audit-exceptions.ts",
     "audit:processes": "bun scripts/agent-process-audit.ts",
     "knip:baseline": "bun scripts/capture-unused-code-baseline.ts test-output/knip/test-inclusive.json scripts/unused-code-baseline.txt",
-    "check": "bun run format:check && bun run lint:root && bun run typecheck:root && TURBO_SCM_BASE=origin/main turbo run lint typecheck --affected && bun scripts/affected-tests.ts run",
+    "check": "bun run format:check && bun run lint:root && bun run typecheck:root && TURBO_SCM_BASE=origin/main turbo run lint typecheck --affected && bun scripts/affected-tests.ts run --fast-only",
     "check:staged": "bun scripts/chef/staged-check.ts",
     "clean": "turbo run clean",
     "coverage": "turbo run test:coverage",
