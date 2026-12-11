@@ -88,14 +88,22 @@ export function assertOneRefundResult(
     (message) => message.toolResult?.callId === callId && message.toolResult.outcome === 'success',
   );
   const content = results[0]?.toolResult?.content;
+  const expected = {
+    orderId: 'order-1001',
+    cents: 4200,
+    currency: 'USD',
+    status: 'provider-pending',
+  };
   if (
     results.length !== 1 ||
     content === null ||
     typeof content !== 'object' ||
-    !Object.hasOwn(content, 'orderId') ||
-    Reflect.get(content, 'orderId') !== 'order-1001' ||
-    !Object.hasOwn(content, 'refundedCents') ||
-    Reflect.get(content, 'refundedCents') !== 4200
+    !Object.hasOwn(content, 'refundId') ||
+    typeof Reflect.get(content, 'refundId') !== 'string' ||
+    Reflect.get(content, 'refundId') === '' ||
+    !Object.entries(expected).every(
+      ([key, value]) => Object.hasOwn(content, key) && Reflect.get(content, key) === value,
+    )
   )
     throw new Error('Expected exactly one durable refund result');
 }
