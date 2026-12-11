@@ -1,6 +1,8 @@
 import { isIP } from 'node:net';
 import { systemClock } from '../session/session-clock.ts';
+import type { SessionFate } from '../session/session-record.ts';
 import { createOriginPolicy } from './origin-policy.ts';
+import { SessionRecorder } from './session-recorder.ts';
 import { TerminalConnection, type TerminalSocket } from './terminal-connection.ts';
 import { decideTransport, isLoopbackListener, normalizeAddress } from './transport-policy.ts';
 import { resolveWebSocketLimits } from './websocket-limits.ts';
@@ -57,8 +59,27 @@ export type TerminalWebSocketServer = {
   revokeSession(subject: string, sessionId: string): Promise<boolean>;
   /** Sockets that are open and not yet finished. */
   readonly connectionCount: number;
-  /** Revoke everything and wait for each connection to finish. The listener is the caller's to stop. */
+  /**
+   * Revoke everything and wait for each connection to finish, for every `started` record write
+   * still pending, and for the final record write that follows it, to settle. A session that was
+   * being recorded when this runs therefore leaves a `closed` record, never a bare `started` one.
+   * The listener is the caller's to stop.
+   */
   close(): Promise<void>;
+  /**
+   * What the record of a session says became of its process (PER-5, PER-6), for the host to tell a
+   * returning client out of band: the wire carries no fate. `subject` must be the authenticated
+   * principal's, never a request value; the workspace comes from `workspaceIdFor`, so another
+   * subject's session reads `not-found`, never `forbidden`. A store failure rejects: it is never
+   * answered as `exited` or `not-found`. Rejects with a `TypeError` when the server has no `records`.
+   */
+  readFate(subject: string, sessionId: string): Promise<SessionFate>;
+  /**
+   * Wait for every final record write in flight, then retry each one a failed write left behind,
+   * with the content of its first attempt. A write that succeeds releases its slot's hold.
+   * Resolves with how many are still unwritten.
+   */
+  retryRecordWrites(): Promise<number>;
 };
 
 const DENIAL_STATUS: Readonly<Record<DenialReason, number>> = {
@@ -148,12 +169,14 @@ export function createTerminalWebSocketServer(
     trustedProxies.add(normalizeAddress(entry));
   }
   const { slotFor } = options;
+  const recorder = createRecorder(options);
   const settings = {
     host: options.host,
     createProcess: options.createProcess,
     clock,
     limits,
     slotFor,
+    ...(recorder === undefined ? {} : { recorder }),
   };
   const connections = new Set<TerminalConnection>();
   const byTransport = new WeakMap<object, TerminalConnection>();
@@ -282,6 +305,44 @@ export function createTerminalWebSocketServer(
     },
     async close() {
       await Promise.all([...connections].map((connection) => connection.revoke()));
+      // Shutdown persists the records of the sessions it just closed before it resolves (CAN-4).
+      await recorder?.settled();
+    },
+    readFate(subject, sessionId) {
+      if (recorder === undefined) return Promise.reject(notRecording());
+      return recorder.readFate(subject, sessionId);
+    },
+    retryRecordWrites() {
+      if (recorder === undefined) return Promise.reject(notRecording());
+      return recorder.retry();
     },
   };
+}
+
+function notRecording(): TypeError {
+  return new TypeError('the server was built without records and workspaceIdFor');
+}
+
+/** The record keeping the options ask for: both `records` and `workspaceIdFor`, or neither. */
+function createRecorder(options: TerminalWebSocketServerOptions): SessionRecorder | undefined {
+  const { records, workspaceIdFor } = options;
+  if (records === undefined && workspaceIdFor === undefined) return undefined;
+  if (records === undefined || workspaceIdFor === undefined) {
+    throw new TypeError('records and workspaceIdFor must be set together');
+  }
+  for (const method of ['begin', 'finish', 'readFate'] as const) {
+    if (typeof records[method] !== 'function') {
+      throw new TypeError(`records.${method} must be a function`);
+    }
+  }
+  if (typeof workspaceIdFor !== 'function') {
+    throw new TypeError('workspaceIdFor must be a function');
+  }
+  return new SessionRecorder({
+    records,
+    workspaceIdFor,
+    onRecordError: options.onRecordError,
+    hostIncarnation: options.hostIncarnation,
+    recordedAt: options.recordedAt ?? (() => new Date()),
+  });
 }

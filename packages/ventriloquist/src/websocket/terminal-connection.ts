@@ -12,6 +12,7 @@ import type { CancelTimer, SessionClock } from '../session/session-clock.ts';
 import { SessionConnection } from '../session/session-connection.ts';
 import type { SessionSlot, SlotRefusal } from '../session/session-slot.ts';
 import type { Session } from '../session/session.ts';
+import type { SessionRecorder } from './session-recorder.ts';
 import type { ResolvedWebSocketLimits } from './websocket-limits.ts';
 import type {
   CreateProcess,
@@ -38,6 +39,8 @@ export type ConnectionSettings = {
   readonly clock: SessionClock;
   readonly limits: ResolvedWebSocketLimits;
   readonly slotFor: (subject: string) => SessionSlot;
+  /** Present when the host supplied `records`: the write order of each session's durable record. */
+  readonly recorder?: SessionRecorder;
 };
 
 const OPEN = 1;
@@ -212,7 +215,18 @@ export class TerminalConnection {
   }
 
   async #admit(hello: HelloMessage, frame: Uint8Array | string): Promise<void> {
-    const { host } = this.#settings;
+    const { host, recorder } = this.#settings;
+    // The workspace is the host's decision about this subject, made before `authorize` runs and
+    // never taken from the client (IDN-4).
+    let workspaceId: string | undefined;
+    if (recorder !== undefined) {
+      try {
+        workspaceId = recorder.workspaceFor(this.subject);
+      } catch {
+        this.#terminate(TRY_AGAIN_LATER);
+        return;
+      }
+    }
     let authorization;
     try {
       authorization = await host.authorize({
@@ -233,7 +247,7 @@ export class TerminalConnection {
       this.#terminate(closeCodeForDenial(authorization.denial));
       return;
     }
-    await this.#attach(hello, frame, authorization.grant, authorization.launch);
+    await this.#attach(hello, frame, authorization.grant, authorization.launch, workspaceId);
   }
 
   async #attach(
@@ -241,8 +255,9 @@ export class TerminalConnection {
     frame: Uint8Array | string,
     grant: 'read-only' | 'interactive',
     requested: LaunchSnapshot,
+    workspaceId: string | undefined,
   ): Promise<void> {
-    const { createProcess, clock, limits, slotFor } = this.#settings;
+    const { createProcess, clock, limits, slotFor, recorder } = this.#settings;
     let launch: LaunchSnapshot;
     let hosted: ReturnType<CreateProcess>;
     try {
@@ -253,8 +268,10 @@ export class TerminalConnection {
       return;
     }
     let admission;
+    let slot: SessionSlot;
     try {
-      admission = slotFor(this.subject).create({
+      slot = slotFor(this.subject);
+      admission = slot.create({
         sessionId: hello.sessionId,
         profile: { profileId: this.#socket.data.profileId },
         dimensions: launch.dimensions,
@@ -275,6 +292,26 @@ export class TerminalConnection {
     }
     const { session } = admission;
     this.#session = session;
+    if (recorder !== undefined && workspaceId !== undefined) {
+      // The slot is held from here to the final record, and the backend starts only once the
+      // `started` record is durable. A `begin` that was refused or failed leaves the session to be
+      // disposed with no `closed` record (PER-4).
+      const recording = recorder.open(
+        slot,
+        recorder.keyFor(workspaceId, this.subject, hello.sessionId),
+        session,
+      );
+      const outcome = await recording.begin({
+        mode: launch.mode,
+        profileId: this.#socket.data.profileId,
+        dimensions: launch.dimensions,
+        grant,
+      });
+      if (outcome !== 'recorded') {
+        this.#terminate(outcome === 'exists' ? POLICY_VIOLATION : TRY_AGAIN_LATER);
+        return;
+      }
+    }
     let connection: SessionConnection;
     try {
       connection = new SessionConnection({

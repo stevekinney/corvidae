@@ -1,6 +1,8 @@
 import type { HostedProcess, ProcessProfile } from '../bun/process-types.ts';
 import type { RequestedMode } from '../protocol/messages.ts';
 import type { SessionClock } from '../session/session-clock.ts';
+import type { SessionRecordStore } from '../session/session-record-store.ts';
+import type { ExecutionKey } from '../session/session-record.ts';
 import type { SessionSlot } from '../session/session-slot.ts';
 import type {
   AttachmentGrant,
@@ -120,6 +122,36 @@ export type TerminalWebSocketServerOptions = {
   readonly clock?: SessionClock;
   readonly budgets?: Partial<SessionBudgets>;
   readonly limits?: WebSocketLimits;
+  /**
+   * The durable store of each session's final state. With `workspaceIdFor`, the server writes a
+   * `started` record after the slot admits a session and before the backend starts, and the `closed`
+   * record once the session has closed, so a returning client can be told the prior process's fate.
+   * Both options are set or neither is.
+   */
+  readonly records?: SessionRecordStore;
+  /**
+   * Maps an authenticated subject to the host's workspace identity (IDN-4). It runs before
+   * `authorize`, keeps the mapping outside the client's control, and keys every record. Required with
+   * `records`. A throw, or an answer that is not a short string, closes the socket with 1013.
+   */
+  readonly workspaceIdFor?: (subject: string) => string;
+  /**
+   * Called when a final record could not be written. The session's outcome stands, the fate reads
+   * `unknown`, and the slot stays quarantined until `retryRecordWrites` succeeds. A throw is ignored.
+   */
+  readonly onRecordError?: (report: RecordErrorReport) => void;
+  /** An opaque identifier of this host process start, stored on each `started` record. */
+  readonly hostIncarnation?: string;
+  /** The wall clock the records' timestamps read. Defaults to the system clock. */
+  readonly recordedAt?: () => Date;
+};
+
+/** A final record that could not be written. */
+export type RecordErrorReport = {
+  /** The record's key. */
+  readonly key: ExecutionKey;
+  /** The store's rejection, or a `SessionRecordError` with code `write-refused` when it refused the write. */
+  readonly error: unknown;
 };
 
 /** Bounds on the transport, each with its own permitted range. */

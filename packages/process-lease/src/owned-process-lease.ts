@@ -112,12 +112,17 @@ async function terminateVerifiedGroup(
       processStartTime(group) !== groupStart ||
       !verifiedGate(group, record.token)
     ) {
-      throw new Error('Process ownership changed during cleanup.');
+      throw new OwnedProcessLeaseError(
+        'ownership-changed',
+        'Process ownership changed during cleanup.',
+      );
     }
   };
-  if (performance.now() >= deadline) throw new Error('Owned cleanup budget expired.');
+  if (performance.now() >= deadline)
+    throw new OwnedProcessLeaseError('budget-expired', 'Owned cleanup budget expired.');
   await assertOwnership();
-  if (performance.now() >= deadline) throw new Error('Owned cleanup budget expired.');
+  if (performance.now() >= deadline)
+    throw new OwnedProcessLeaseError('budget-expired', 'Owned cleanup budget expired.');
   try {
     process.kill(-group, 'SIGTERM');
   } catch (error) {
@@ -127,9 +132,11 @@ async function terminateVerifiedGroup(
   const grace = Math.min(performance.now() + 2_000, deadline);
   while (exists(-group) && performance.now() < grace) await Bun.sleep(50);
   if (!exists(-group)) return;
-  if (performance.now() >= deadline) throw new Error('Owned cleanup budget expired.');
+  if (performance.now() >= deadline)
+    throw new OwnedProcessLeaseError('budget-expired', 'Owned cleanup budget expired.');
   await assertOwnership();
-  if (performance.now() >= deadline) throw new Error('Owned cleanup budget expired.');
+  if (performance.now() >= deadline)
+    throw new OwnedProcessLeaseError('budget-expired', 'Owned cleanup budget expired.');
   try {
     process.kill(-group, 'SIGKILL');
   } catch (error) {
@@ -138,7 +145,10 @@ async function terminateVerifiedGroup(
   }
   while (exists(-group) && performance.now() < deadline) await Bun.sleep(50);
   if (exists(-group))
-    throw new Error('Owned process group did not exit within the cleanup budget.');
+    throw new OwnedProcessLeaseError(
+      'did-not-exit',
+      'Owned process group did not exit within the cleanup budget.',
+    );
 }
 
 /** Take an atomically published owner lease bound to a particular worktree. */
@@ -249,6 +259,27 @@ export async function acquireOwnedProcessLease(
 
 class ReclaimGuardBusyError extends Error {}
 
+/** Why a retirement refused or failed, so a caller classifies it without reading a message. */
+export type OwnedProcessLeaseFailure =
+  'budget-expired' | 'did-not-exit' | 'ownership-changed' | 'reused-process' | 'unverified';
+
+/** A retirement that could not finish; `failure` names why and the message stays human text. */
+export class OwnedProcessLeaseError extends Error {
+  readonly failure: OwnedProcessLeaseFailure;
+
+  constructor(failure: OwnedProcessLeaseFailure, message: string) {
+    super(message);
+    this.name = 'OwnedProcessLeaseError';
+    this.failure = failure;
+  }
+}
+
+/**
+ * What a retirement that resolved found. `processGroup` is the recorded group that was verified
+ * gone, and is absent when the lease named no group (or no lease existed), so nothing was verified.
+ */
+export type RetiredLease = { readonly processGroup: number | undefined };
+
 /** Retire a dead owner's verified group; never signal a live or unverified foreign owner. */
 export async function retireOwnedProcessLease(
   lockDirectory: string,
@@ -256,17 +287,19 @@ export async function retireOwnedProcessLease(
   deadline = performance.now() + 60_000,
   afterGuard?: () => void | Promise<void>,
   leaveLiveOwner = false,
-): Promise<void> {
+): Promise<RetiredLease> {
   const assertBudget = () => {
-    if (performance.now() >= deadline) throw new Error('Owned cleanup budget expired.');
+    if (performance.now() >= deadline)
+      throw new OwnedProcessLeaseError('budget-expired', 'Owned cleanup budget expired.');
   };
+  let retiredGroup: number | undefined;
   assertBudget();
   const cwd = await realpath(worktree);
   const parent = await lstat(dirname(lockDirectory)).catch((error: NodeJS.ErrnoException) => {
     if (error.code === 'ENOENT') return undefined;
     throw error;
   });
-  if (parent === undefined) return;
+  if (parent === undefined) return { processGroup: undefined };
   const startedAt = processStartTime(process.pid);
   if (startedAt === undefined) throw new Error('Cannot verify the cleanup process identity.');
   const claimant: OwnerRecord = {
@@ -313,24 +346,28 @@ export async function retireOwnedProcessLease(
         currentEntry.ino !== pendingEntry.ino ||
         current?.token !== candidate.token
       )
-        throw new Error('Pending process ownership changed during cleanup.');
+        throw new OwnedProcessLeaseError(
+          'ownership-changed',
+          'Pending process ownership changed during cleanup.',
+        );
       await removeLock(pending, candidate);
     }
     const initial = await lstat(lockDirectory).catch((error: NodeJS.ErrnoException) => {
       if (error.code === 'ENOENT') return undefined;
       throw error;
     });
-    if (initial === undefined) return;
+    if (initial === undefined) return { processGroup: undefined };
     if (!initial.isDirectory() || initial.isSymbolicLink())
-      throw new Error('Refusing an unverified process lease.');
+      throw new OwnedProcessLeaseError('unverified', 'Refusing an unverified process lease.');
     const record = await readOwner(lockDirectory);
     if (record === undefined) {
       const entry = await lstat(lockDirectory).catch((error: NodeJS.ErrnoException) => {
         if (error.code === 'ENOENT') return undefined;
         throw error;
       });
-      if (entry !== undefined) throw new Error('Refusing an unverified process lease.');
-      return;
+      if (entry !== undefined)
+        throw new OwnedProcessLeaseError('unverified', 'Refusing an unverified process lease.');
+      return { processGroup: undefined };
     }
     if (
       record.cwd !== cwd ||
@@ -339,11 +376,19 @@ export async function retireOwnedProcessLease(
       record.pid <= 0 ||
       typeof record.pidStartedAt !== 'string'
     ) {
-      throw new Error('Refusing a foreign or invalid process lease.');
+      throw new OwnedProcessLeaseError(
+        'unverified',
+        'Refusing a foreign or invalid process lease.',
+      );
     }
     if (exists(record.pid)) {
-      if (leaveLiveOwner && processStartTime(record.pid) === record.pidStartedAt) return;
-      throw new Error('Refusing to retire a live or reused owner process.');
+      if (leaveLiveOwner && processStartTime(record.pid) === record.pidStartedAt) {
+        return { processGroup: undefined };
+      }
+      throw new OwnedProcessLeaseError(
+        'reused-process',
+        'Refusing to retire a live or reused owner process.',
+      );
     }
     if (record.processGroup !== undefined) {
       const group = record.processGroup;
@@ -352,20 +397,26 @@ export async function retireOwnedProcessLease(
         group <= 0 ||
         typeof record.processGroupStartedAt !== 'string'
       )
-        throw new Error('Refusing an unverified process group.');
+        throw new OwnedProcessLeaseError('unverified', 'Refusing an unverified process group.');
       const groupStart = processStartTime(group);
       if (groupStart !== undefined && groupStart !== record.processGroupStartedAt)
-        throw new Error('Refusing a reused process group.');
+        throw new OwnedProcessLeaseError('reused-process', 'Refusing a reused process group.');
       if (groupStart === undefined) {
         if (exists(-group))
-          throw new Error('Refusing a live process group without its verified leader.');
+          throw new OwnedProcessLeaseError(
+            'unverified',
+            'Refusing a live process group without its verified leader.',
+          );
       } else {
         await terminateVerifiedGroup(lockDirectory, record, group, groupStart, deadline);
-        if (exists(-group)) throw new Error('Owned process group did not exit.');
+        if (exists(-group))
+          throw new OwnedProcessLeaseError('did-not-exit', 'Owned process group did not exit.');
       }
+      retiredGroup = group;
     }
     assertBudget();
     await removeLock(lockDirectory, record);
+    return { processGroup: retiredGroup };
   } finally {
     await leave();
   }

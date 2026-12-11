@@ -8,6 +8,7 @@
  *
  * @module
  */
+export { cleanupOutcomeOf, type CleanupOutcome } from './cleanup-outcome.ts';
 export {
   describeHolder,
   errorCode,
@@ -28,9 +29,12 @@ export {
   type OwnedProcessGroupOptions,
 } from './owned-process-group.ts';
 export {
+  OwnedProcessLeaseError,
   acquireOwnedProcessLease,
   retireOwnedProcessLease,
   verifiedGate,
+  type OwnedProcessLeaseFailure,
+  type RetiredLease,
 } from './owned-process-lease.ts';
 export {
   isProcessAlive,

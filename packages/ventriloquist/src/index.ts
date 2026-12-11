@@ -43,7 +43,35 @@ export {
   type Admission,
   type SessionConnectionOptions,
 } from './session/session-connection.ts';
-export { SessionSlot, type SlotAdmission, type SlotRefusal } from './session/session-slot.ts';
+export * from './session/session-record-store.ts';
+export {
+  CLOSE_CAUSES,
+  SESSION_RECORD_VERSION,
+  SessionRecordError,
+  deriveSessionFate,
+  holdsQuarantine,
+  parseCleanupAttestation,
+  parseExecutionKey,
+  parseProcessIdentity,
+  parseSessionClosed,
+  parseSessionRecord,
+  parseSessionStarted,
+  type CleanupAttestation,
+  type ExecutionKey,
+  type ProcessIdentity,
+  type SessionClosed,
+  type SessionFate,
+  type SessionRecord,
+  type SessionRecordErrorCode,
+  type SessionStarted,
+} from './session/session-record.ts';
+export {
+  SessionSlot,
+  type ClearResult,
+  type RecordHold,
+  type SlotAdmission,
+  type SlotRefusal,
+} from './session/session-slot.ts';
 export type * from './session/session-types.ts';
 export { DEFAULT_SESSION_BUDGETS } from './session/session-types.ts';
 export { Session } from './session/session.ts';
