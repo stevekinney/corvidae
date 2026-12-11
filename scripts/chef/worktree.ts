@@ -583,7 +583,7 @@ export function removeWorktree(
       unlockedFrom = entry.lockReason ?? '';
     }
     try {
-      removeCheckout({ checkout, path, keepBranch: true }, runner);
+      removeCheckout({ checkout, path }, runner);
     } catch (error) {
       if (error instanceof LifecycleRefusal) throw new Refusal(error.message);
       throw error;

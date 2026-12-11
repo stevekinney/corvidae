@@ -181,7 +181,7 @@ export function isLive(state: TaskState): boolean {
 }
 
 /** A variable name that looks like it holds a credential. */
-const SECRET_NAME = /(?:KEY|TOKEN|SECRET|PASSWORD|PASSPHRASE|CREDENTIAL|AUTH|COOKIE|SESSION)/i;
+const SECRET_NAME = /(?:_KEY$|^KEY$|TOKEN|SECRET|PASSWORD|PASSPHRASE|CREDENTIAL)/i;
 
 /**
  * The names in `environment` that look like credentials. Pueue writes the environment of `pueue

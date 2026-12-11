@@ -1,9 +1,8 @@
 #!/usr/bin/env bun
 /**
  * Make a new checkout usable: confirm it is this repository and install its locked dependencies.
- * Every way a Corvidae worktree is created runs this one step: Worktrunk's `pre-start` hook
- * (`.config/wt.toml`), `scripts/worktree/lifecycle.ts` for Claude Code's `WorktreeCreate` hook,
- * and chef's `scripts/chef/worktree.ts create`.
+ * Worktrunk's `pre-start` hook (`.config/wt.toml`) runs it, so `wt switch --create` returns an
+ * installed checkout. Chef's `scripts/chef/worktree.ts create` runs the same install into its log.
  *
  *   bun scripts/worktree/bootstrap.ts [<checkout>]
  *
