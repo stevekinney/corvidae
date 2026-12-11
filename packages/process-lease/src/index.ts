@@ -22,6 +22,7 @@ export {
   type HostLockHolder,
   type OwnerRecord,
 } from './lock-records.ts';
+export { cleanupOutcomeOf, type CleanupOutcome } from './cleanup-outcome.ts';
 export {
   OwnedProcessGroupUnverifiedError,
   runOwnedProcessGroup,
@@ -29,8 +30,11 @@ export {
 } from './owned-process-group.ts';
 export {
   acquireOwnedProcessLease,
+  OwnedProcessLeaseError,
   retireOwnedProcessLease,
   verifiedGate,
+  type OwnedProcessLeaseFailure,
+  type RetiredLease,
 } from './owned-process-lease.ts';
 export {
   isProcessAlive,
