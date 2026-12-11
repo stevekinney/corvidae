@@ -1139,7 +1139,8 @@ test('[hook-editor-switch-undo] /hooks/:hook: the On switch saves immediately, k
       return saved;
     },
   });
-  const name = page.getByLabel(copy.check.nameLabel);
+  // Exact, because the "Name and save" step is a region whose label also contains the word.
+  const name = page.getByLabel(copy.check.nameLabel, { exact: true });
   await name.fill('A draft that must stay unsaved');
   const toggle = page.getByTestId('hook-header').getByRole('switch');
   await toggle.click();

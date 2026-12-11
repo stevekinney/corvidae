@@ -343,10 +343,7 @@ test.describe('the list (/checks) on a phone, a tablet, with scorers, a menu ope
           };
         }),
       );
-      // The minute is what the row shows; the seed's tie-break millisecond is not part of it.
-      const samples = observations
-        .slice(0, 5)
-        .map(({ text, datetime }) => [text, datetime.replace(/\.\d{3}Z$/, '.000Z')]);
+      const samples = observations.slice(0, 5).map(({ text, datetime }) => [text, datetime]);
       const maximumTrailingGap = Math.max(
         ...observations.map(({ trailingGap }) => Math.abs(trailingGap)),
       );

@@ -307,9 +307,9 @@ for (const { name, widths } of SHOWCASE_CASES) {
         const toolRow = page.locator('.chat-tool-call-row').filter({
           hasText: 'Request human input',
         });
-        // A question that was asked and waits on the person is said once, by the header: the row
-        // carries no second waiting badge and none of the park's own record.
-        await expect(toolRow).not.toContainText('Waiting for input');
+        // A question that was asked and waits on the person says so: waiting for input, with none
+        // of the park's own record on the row.
+        await expect(toolRow).toContainText('Waiting for input');
         await expect(toolRow).not.toContainText('parked');
         await expect(toolRow).not.toContainText('Signal name');
         const staging = page.getByRole('radio', { name: /^Staging\b/, exact: false });

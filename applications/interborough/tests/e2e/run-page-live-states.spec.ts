@@ -255,7 +255,7 @@ for (const width of WIDTHS) {
         await expect(lineage.getByRole('listitem')).toHaveText([
           /^You$/,
           /^Run Release notes, Mon, Nov 2, 10:45 AM$/,
-          /^Run This run$/,
+          /^This run$/,
         ]);
         await expect(lineage).not.toContainText('Schedule');
         // The current version, and the branch the person gave it (54p).
