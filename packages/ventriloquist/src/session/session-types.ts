@@ -5,6 +5,7 @@ import type {
   RequestedMode,
 } from '../protocol/messages.ts';
 import type { SessionClock } from './session-clock.ts';
+import type { ProcessIdentity } from './session-record.ts';
 
 /**
  * Process lifecycle, kept separate from connection and cleanup state. `exited` and `failed` are
@@ -145,6 +146,12 @@ export type SessionClosedSummary = {
   readonly cleanup: CleanupOutcome;
   readonly drain: DrainResult;
   readonly quarantined: boolean;
+  /**
+   * The child's identity, when the backend reported a complete and valid one (IDN-7). Absent when
+   * the backend reports none or an incomplete one, and a record never trusts an absent identity to
+   * signal a process.
+   */
+  readonly processIdentity?: ProcessIdentity;
 };
 
 /** Everything an attachment's listener can be told. */
@@ -329,6 +336,13 @@ export type ProcessBackend = {
   write(bytes: Uint8Array, hold?: InputHold): Promise<void>;
   resize?(columns: number, rows: number): Promise<void>;
   cleanup(): Promise<CleanupOutcome>;
+  /**
+   * The child's identity once the backend has learned it: pid, start time, process group and group
+   * start time, all required. The session reads it once, after cleanup, so a backend keeps it
+   * readable until then; a missing, incomplete or throwing answer records no identity. The Bun
+   * helpers report none: reading a start time would duplicate process-lease.
+   */
+  processIdentity?(): ProcessIdentity | undefined;
 };
 
 /** The immutable authorized profile a session was created from. The host resolves it before creation. */

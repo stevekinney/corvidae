@@ -9,6 +9,7 @@ import { OperationQueue } from './operation-queue.ts';
 import { OutputBudget } from './output-budget.ts';
 import { openSource, type OpenSource } from './output-source.ts';
 import { deriveAuthority } from './session-authority.ts';
+import { parseProcessIdentity, type ProcessIdentity } from './session-record.ts';
 import { resolveSessionBudgets } from './session-budgets.ts';
 import type { CancelTimer, SessionClock } from './session-clock.ts';
 import type {
@@ -826,6 +827,7 @@ export class Session {
     const attachment = this.#attachment;
     attachment?.releaseControl?.();
     const unavailableBytes = (attachment?.output.pendingBytes ?? 0) + this.#droppedBytes;
+    const processIdentity = this.#readProcessIdentity();
     const summary: SessionClosedSummary = {
       sessionIdentity: this.sessionId,
       cause,
@@ -836,11 +838,25 @@ export class Session {
         unavailableBytes,
       }),
       quarantined: this.#quarantined,
+      ...(processIdentity === undefined ? {} : { processIdentity }),
     };
     Object.freeze(summary);
     this.#emit({ type: 'sessionClosed', summary });
     this.#finalized = true;
     this.#notifyRoom();
     this.#resolveClosed(summary);
+  }
+
+  /**
+   * The identity the backend reports for its child, validated, or nothing. An incomplete, malformed
+   * or throwing report must never fail the close or put a half-known identity in the summary.
+   */
+  #readProcessIdentity(): ProcessIdentity | undefined {
+    try {
+      const reported = this.#backend?.processIdentity?.();
+      return reported === undefined ? undefined : parseProcessIdentity(reported);
+    } catch {
+      return undefined;
+    }
   }
 }
