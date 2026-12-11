@@ -1,5 +1,5 @@
 name: Targeted checks
-run-name: Diagnose the pre-extraction Interborough restore witness
+run-name: Verify the corrected Interborough restore witness
 on: workflow_dispatch
 permissions:
   contents: read
@@ -11,7 +11,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: c21a500f10be2fa4b9bf9aec144dc90438aecaa6
+          ref: a5c8f24ea09f8276630c75dea5b0a02c201101ec
           persist-credentials: false
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
         with:
