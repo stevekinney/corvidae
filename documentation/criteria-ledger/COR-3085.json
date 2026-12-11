@@ -1,0 +1,54 @@
+{
+  "issue": "COR-3085",
+  "branch": "chef/cor-3085-hoard-conformance",
+  "checkedAt": "93d9e595fb7d2adec260fbebf89d1b0d96f29db8",
+  "briefVersion": "8d02ba481b79",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "s3.ts put signs and sends x-amz-checksum-sha256; suite cases 'rejects a write whose body does not match its checksum' (400 BadDigest as ObjectStoreError, never refused) and 'signs the checksum into the write request'; part upload case; s3.test.ts"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "s3.ts readStored verifies whole-object checksum (ChecksumMismatch); suite cases for altered bytes and for no checksum; composite multipart checksum skipped; s3.test.ts"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "presignObjectDownload (TypeError outside 1..604800); suite fetches with plain fetch, tampered signature and expired URL get 403 from the signature-verifying server"
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "listIncompleteUploads and abortIncompleteUploads; suite starts two uploads plus a completed object, cutoff aborts only the older, completed object intact, repeated abort succeeds (NoSuchUpload counts as success); multipart.test.ts"
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "retrying() in operations.ts with injected delay; read, list, abort and list-uploads retried on network/5xx/429, 4xx never, bound tested; suite and s3.test.ts"
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "s3.ts put/remove reconcile by reading the key after a lost response; one suite case per matrix row plus etag-write-absent, second loss, failing resolving read; a 5xx/429 that arrived is raised, not resolved (Decision)"
+    },
+    {
+      "id": "AC7",
+      "status": "met-on-branch",
+      "evidence": "createConformanceSuite runs in packages/hoard/src/conformance.test.ts, a plain test (in-process Bun.serve, as testing/testing/src/s3-server.test.ts), so it runs in bun run check and the hoard test lane: 28 cases against the extended in-process server (multipart, checksum, signature verification, failure injection). Decision: AC7 outranks the brief's *.integration naming constraint, which the existing s3-server.test.ts also does not follow."
+    },
+    {
+      "id": "AC8",
+      "status": "met-on-branch",
+      "evidence": "packages/hoard/scripts/conformance.ts exits 3 with one line naming missing variables (pure function unit-tested); run end to end against the in-process server: 28 passed, nothing left under the prefix; not run live (COR-3047)"
+    },
+    {
+      "id": "AC9",
+      "status": "met-on-branch",
+      "evidence": "hoard, testing, bungalow src and integration, bureau source tests pass; README documents the exports and names R2 as the certified target"
+    }
+  ]
+}
