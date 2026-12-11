@@ -23,6 +23,11 @@ import {
   run,
 } from './worktree.ts';
 
+/** A worktree removal, through Worktrunk or plain Git. */
+const isWorktreeRemoval = (command: readonly string[]) =>
+  (command[0] === 'wt' && command.includes('remove')) ||
+  (command[1] === 'worktree' && command[2] === 'remove');
+
 describe('parseWorktreeList', () => {
   const listing = [
     'worktree /repo with space',
@@ -196,7 +201,7 @@ describe('createWorktree --install-log', () => {
       const caller = mkdtempSync(join(tmpdir(), 'worktree-caller-'));
       const previous = process.cwd();
       const runner: Runner = (command) => {
-        if (command.includes('add')) {
+        if (command.includes('--create')) {
           mkdirSync(join(root, 'alpha'), { recursive: true });
           writeFileSync(join(root, 'alpha', 'package.json'), JSON.stringify({ name: 'demo' }));
         }
@@ -569,11 +574,13 @@ describe('removeWorktree delivery guard with a fake runner', () => {
     calls
       .filter(
         (command) =>
-          (command[1] === 'worktree' && command[2] === 'remove') ||
+          isWorktreeRemoval(command) ||
           (command[1] === 'branch' && command[2] === '-D') ||
           (command[1] === 'push' && command.includes('--delete')),
       )
-      .map((command) => command.slice(1, 3).join(' '));
+      .map((command) =>
+        isWorktreeRemoval(command) ? 'worktree remove' : command.slice(1, 3).join(' '),
+      );
 
   test('refuses a branch that is not in the default branch and whose pull request is open', () => {
     removal({ ancestor: 1, pullRequest: { state: 'OPEN', headRefOid: TIP } }, (remove, calls) => {
@@ -727,8 +734,35 @@ describe('removeWorktree under the Agent tool directory and a locked worktree', 
     );
   }
 
-  const removed = (calls: string[][]) =>
-    calls.some((command) => command[1] === 'worktree' && command[2] === 'remove');
+  const removed = (calls: string[][]) => calls.some(isWorktreeRemoval);
+
+  test('stops the development host first, and a refused stop removes nothing', () => {
+    const calls: string[][] = [];
+    const runner: Runner = (command) => {
+      calls.push(command);
+      const [, ...rest] = command;
+      if (rest[0] === 'worktree' && rest[1] === 'list')
+        return {
+          code: 0,
+          stdout: `worktree ${agentPath}\nHEAD ${TIP}\nbranch refs/heads/feature/one\n\n`,
+          stderr: '',
+        };
+      if (rest[0] === 'rev-parse') return { code: 0, stdout: `${TIP}\n`, stderr: '' };
+      if (command.at(-1) === 'stop')
+        return { code: 1, stdout: '', stderr: 'a host answers at http://127.0.0.1:1' };
+      return { code: 0, stdout: '', stderr: '' };
+    };
+    withConfiguration((configPath) => {
+      expect(() =>
+        removeWorktree(
+          { configPath, provider: 'claude', name: 'agent-1', keepRemote: true },
+          { runner, checkout: CHECKOUT, readProcessPaths: () => [] },
+        ),
+      ).toThrow('a host answers');
+    });
+    expect(removed(calls)).toBe(false);
+    expect(calls.some((command) => command[1] === 'branch' && command[2] === '-D')).toBe(false);
+  });
 
   test('parseWorktreeList marks a locked worktree, with or without a reason', () => {
     const entries = parseWorktreeList(

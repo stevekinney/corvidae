@@ -7,8 +7,16 @@
  *
  * Usage (from a checkout; wrap it in `with-turborepo-cache` to share the remote cache):
  *   bun scripts/sprite-lane.ts [--stage <stage>] [--commit <sha>] [--concurrency <n>]
- *       [--repeat <n>] [--force] [--keep] [--json] [-- <stage arguments>]
+ *       [--repeat <n>] [--force] [--keep] [--json] [--background] [-- <stage arguments>]
  *   bun scripts/sprite-lane.ts --route <stage> -- <local command>
+ *
+ * `--background` queues the run as a Pueue task in this checkout (group `corvidae-sprite`, no
+ * limit on parallel tasks) pinned to the commit it resolves now, prints the task id and returns.
+ * Pueue's daemon owns the hours of waiting, so a session that restarts can still follow the run
+ * (`pueue follow <id>`) and read how it ended (`bun scripts/worktree/pueue.ts result <id>`, which
+ * exits with the run's code; `pueue wait` does not). The queued task's environment leaves out
+ * variables named like credentials (`secretNames`), so a background run does not read the
+ * Turborepo remote cache.
  *
  * `--route` is what each routed root script runs (`"validate": "bun scripts/sprite-lane.ts --route
  * validate -- bun run validate:local"`): under `CI=true` or `CORVIDAE_RUN_LOCALLY=1` it runs the
@@ -50,6 +58,7 @@ import {
   UsageError,
 } from './chef/process-runner.ts';
 import { rootScriptEnvironment } from './environment-configuration.ts';
+import { Pueue, PueueUnavailable, taskLabel } from './worktree/pueue.ts';
 
 /**
  * What the Sprite must match: the GitHub Actions `ubuntu-latest` image `main.yml` runs on (the
@@ -921,11 +930,65 @@ function route(argv: string[]): number {
   );
 }
 
+/** The Pueue group background lane runs wait in, with no limit on parallel tasks. */
+export const BACKGROUND_GROUP = 'corvidae-sprite';
+
+/**
+ * The command a `--background` run queues: the same arguments without `--background`, pinned to
+ * the commit resolved when it was queued, so a later fetch cannot change what it tests.
+ */
+export function backgroundCommand(argv: readonly string[], commit: string): string {
+  const separator = argv.indexOf('--');
+  const options = (separator === -1 ? argv : argv.slice(0, separator)).filter(
+    (argument) => argument !== '--background',
+  );
+  const withoutCommit: string[] = [];
+  for (let index = 0; index < options.length; index += 1) {
+    if (options[index] === '--commit') index += 1;
+    else withoutCommit.push(options[index] ?? '');
+  }
+  const rest = separator === -1 ? [] : argv.slice(separator);
+  return ['bun', 'scripts/sprite-lane.ts', '--commit', commit, ...withoutCommit, ...rest]
+    .map(shellQuote)
+    .join(' ');
+}
+
+/** `--background`: queue the run as a Pueue task in this checkout and print how to follow it. */
+function queueInBackground(runner: Runner, argv: string[], commit: string): number {
+  const checkout = gitValue(runner, ['rev-parse', '--show-toplevel'], 'the checkout');
+  const pueue = new Pueue(runner);
+  try {
+    pueue.ensureGroup(BACKGROUND_GROUP);
+    const id = pueue.addTask({
+      group: BACKGROUND_GROUP,
+      label: taskLabel('sprite', checkout),
+      workingDirectory: checkout,
+      command: backgroundCommand(argv, commit),
+      environment: rootScriptEnvironment(),
+    });
+    process.stdout.write(
+      `sprite-lane: queued as Pueue task ${id} at ${commit.slice(0, 12)}. Follow it with pueue follow ${id}; read its result with bun scripts/worktree/pueue.ts result ${id}.\n`,
+    );
+    return 0;
+  } catch (error) {
+    if (!(error instanceof PueueUnavailable)) throw error;
+    process.stderr.write(`sprite-lane: could not queue the run: ${error.message}\n`);
+    return 1;
+  }
+}
+
 function main(argv: string[]): number {
   if (argv[0] === '--route') return route(argv);
+  const separator = argv.indexOf('--');
+  const before = separator === -1 ? argv : argv.slice(0, separator);
+  const after = separator === -1 ? [] : argv.slice(separator);
+  const background = before.includes('--background');
+  const laneArguments = background
+    ? [...before.filter((argument) => argument !== '--background'), ...after]
+    : argv;
   let options: SpriteLaneOptions;
   try {
-    options = parseSpriteLaneOptions(argv);
+    options = parseSpriteLaneOptions(laneArguments);
   } catch (error) {
     if (!(error instanceof UsageError)) throw error;
     process.stderr.write(`sprite-lane: ${error.message}\n`);
@@ -936,6 +999,7 @@ function main(argv: string[]): number {
     options.commit === undefined
       ? gitValue(runner, ['rev-parse', 'origin/main'], 'origin/main')
       : gitValue(runner, ['rev-parse', '--verify', `${options.commit}^{commit}`], options.commit);
+  if (background) return queueInBackground(runner, laneArguments, commit);
   return runOnSprite(runner, options, commit);
 }
 
