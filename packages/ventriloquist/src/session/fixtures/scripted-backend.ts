@@ -1,4 +1,5 @@
 import type { CleanupOutcome } from '../../protocol/messages.ts';
+import type { BackendUsage } from '../resource-limits.ts';
 import type { InputHold, ProcessBackend } from '../session-types.ts';
 
 export type BackendCall =
@@ -14,6 +15,11 @@ export type ScriptedBackendOptions = {
   readonly write?: (bytes: Uint8Array, hold: InputHold | undefined) => Promise<void>;
   readonly resize?: (columns: number, rows: number) => Promise<void>;
   readonly cleanup?: () => Promise<CleanupOutcome>;
+  /** Stated on the backend as given; absent means the backend does not state it. */
+  readonly supportsMounts?: boolean;
+  readonly enforcedLimits?: ProcessBackend['enforcedLimits'];
+  /** What the backend reports it used; without it the backend has no `usage` method. */
+  readonly usage?: () => BackendUsage | undefined;
 };
 
 export type ScriptedBackend = ProcessBackend & {
@@ -44,6 +50,9 @@ export function createScriptedBackend(options: ScriptedBackendOptions = {}): Scr
       calls.push({ call: 'cleanup' });
       return options.cleanup?.() ?? Promise.resolve('complete');
     },
+    ...(options.supportsMounts === undefined ? {} : { supportsMounts: options.supportsMounts }),
+    ...(options.enforcedLimits === undefined ? {} : { enforcedLimits: options.enforcedLimits }),
+    ...(options.usage === undefined ? {} : { usage: options.usage }),
     ...(mode === 'pty'
       ? {
           resize: (columns: number, rows: number) => {

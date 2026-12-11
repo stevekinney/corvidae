@@ -5,14 +5,31 @@ import {
   MAXIMUM_TERMINAL_DIMENSION,
   MINIMUM_TERMINAL_DIMENSION,
 } from '../protocol/protocol-constants.ts';
+import {
+  parseCleanupSteps,
+  runCleanupStep,
+  type CleanupStepOutcome,
+} from './cleanup-steps.ts';
+import { parseMounts } from './mount-declaration.ts';
 import { OperationQueue } from './operation-queue.ts';
 import { OutputBudget } from './output-budget.ts';
 import { openSource, type OpenSource } from './output-source.ts';
+import {
+  parseResourceLimits,
+  readBackendUsage,
+  unenforcedLimits,
+  type ResourceUsage,
+} from './resource-limits.ts';
 import { deriveAuthority } from './session-authority.ts';
 import { resolveSessionBudgets } from './session-budgets.ts';
-import type { CancelTimer, SessionClock } from './session-clock.ts';
+import {
+  MAXIMUM_TIMER_DELAY_MILLISECONDS,
+  type CancelTimer,
+  type SessionClock,
+} from './session-clock.ts';
 import { parseProcessIdentity, type ProcessIdentity } from './session-record.ts';
 import type {
+  AbortSignalLike,
   AttachmentAuthority,
   AttachmentListener,
   AttachmentRejection,
@@ -92,6 +109,21 @@ function byteLengthOf(operation: QueuedOperation): number {
   return operation.kind === 'input' ? operation.bytes.length : 0;
 }
 
+/** The signal as the session reads it, refused when it is not something that can be listened to. */
+function readSignal(signal: unknown): AbortSignalLike {
+  const candidate = signal as Partial<AbortSignalLike> | null;
+  if (
+    typeof candidate !== 'object' ||
+    candidate === null ||
+    typeof candidate.aborted !== 'boolean' ||
+    typeof candidate.addEventListener !== 'function' ||
+    typeof candidate.removeEventListener !== 'function'
+  ) {
+    throw new TypeError('signal must be an AbortSignal');
+  }
+  return candidate as AbortSignalLike;
+}
+
 /**
  * One terminal session: a single ownership slot with one process, one output budget and at most
  * one attachment, ever. State is three independent axes (process, connection, cleanup) plus a
@@ -142,6 +174,23 @@ export class Session {
   #drainWaiter: (() => void) | undefined;
   /** Pull-based sources waiting for the output budget to have room; each returns true once it is settled. */
   #roomWaiters: (() => boolean)[] = [];
+  /**
+   * What the launch declared beyond the process itself: its mounts, limits and cleanup steps. They
+   * are copies the session owns, and they are dropped when the session closes (CLN-9), so a launch
+   * that carried a secret is not kept past its lifetime.
+   */
+  #declared: Pick<SessionOptions, 'mounts' | 'limits' | 'cleanupSteps'> | undefined;
+  /** The backend cannot honor the mounts or limits the launch declared, so it is never started (MNT-5, RES-4). */
+  readonly #unsupportedLaunch: boolean;
+  /** When `start()` ran, on the injected clock; absent while the session has not started. */
+  #startedAt: number | undefined;
+  /** Bytes read from the sources, dropped ones included (RES-4). */
+  #outputBytes = 0;
+  #cancelDeadline: CancelTimer | undefined;
+  #signal: AbortSignalLike | undefined;
+  #onAbort: (() => void) | undefined;
+  /** How each declared cleanup step ended, once cleanup has run them. */
+  #stepOutcomes: readonly CleanupStepOutcome[] | undefined;
 
   constructor(options: SessionOptions) {
     // The wire schema requires a canonical UUID, so any other identity could never be addressed by a client.
@@ -164,6 +213,13 @@ export class Session {
         );
       }
     }
+    // Declarations are validated and copied before any source is opened, so a malformed launch
+    // holds nothing, and what runs later is what was validated.
+    const mounts = options.mounts === undefined ? undefined : parseMounts(options.mounts);
+    const limits = options.limits === undefined ? undefined : parseResourceLimits(options.limits);
+    const cleanupSteps =
+      options.cleanupSteps === undefined ? undefined : parseCleanupSteps(options.cleanupSteps);
+    const signal = options.signal === undefined ? undefined : readSignal(options.signal);
     this.sessionId = options.sessionId;
     this.profile = Object.freeze({ ...options.profile });
     this.dimensions = Object.freeze({ ...options.dimensions });
@@ -171,12 +227,60 @@ export class Session {
     this.#budgets = resolveSessionBudgets(options.budgets);
     this.#backend = options.backend;
     this.#issueGeneration = options.issueGeneration ?? (() => 1);
+    this.#declared = Object.freeze({
+      ...(mounts === undefined ? {} : { mounts }),
+      ...(limits === undefined ? {} : { limits }),
+      ...(cleanupSteps === undefined ? {} : { cleanupSteps }),
+    });
+    this.#unsupportedLaunch =
+      ((mounts?.length ?? 0) > 0 && options.backend?.supportsMounts !== true) ||
+      unenforcedLimits(limits, options.backend?.enforcedLimits).length > 0;
     this.#sources = this.#openSources(options.sources);
     let resolveClosed!: (summary: SessionClosedSummary) => void;
     this.closed = new Promise((resolve) => {
       resolveClosed = resolve;
     });
     this.#resolveClosed = resolveClosed;
+    // The last thing the constructor does: a signal already aborted closes the session before it
+    // starts, and the close needs everything above to exist.
+    if (signal !== undefined) this.#watchSignal(signal);
+  }
+
+  /** Close on abort, or at once when the signal is already aborted. The abort's reason is never read. */
+  #watchSignal(signal: AbortSignalLike): void {
+    if (signal.aborted) {
+      this.#beginClose('aborted');
+      return;
+    }
+    const onAbort = (): void => this.#beginClose('aborted');
+    this.#signal = signal;
+    this.#onAbort = onAbort;
+    signal.addEventListener('abort', onAbort, { once: true });
+  }
+
+  /** Stop listening to the signal. Idempotent. */
+  #releaseSignal(): void {
+    const signal = this.#signal;
+    const onAbort = this.#onAbort;
+    this.#signal = undefined;
+    this.#onAbort = undefined;
+    if (signal !== undefined && onAbort !== undefined) signal.removeEventListener('abort', onAbort);
+  }
+
+  /**
+   * What the launch declared beyond its process, or `undefined` once the session has closed: the
+   * launch is dropped with the session (CLN-9), so nothing it carried outlives it.
+   */
+  get launch(): Pick<SessionOptions, 'mounts' | 'limits' | 'cleanupSteps'> | undefined {
+    return this.#declared;
+  }
+
+  /**
+   * Whether the backend cannot honor the mounts or limits the launch declared. Such a session never
+   * starts its backend: `start()` fails it as `unsupported-runtime`, with `startFailureCode` set.
+   */
+  get unsupportedLaunch(): boolean {
+    return this.#unsupportedLaunch;
   }
 
   /**
@@ -247,6 +351,16 @@ export class Session {
   async #launch(): Promise<void> {
     const backend = this.#backend;
     if (this.#closeCause !== undefined) return;
+    if (this.#unsupportedLaunch) {
+      // The backend cannot honor what the launch declared, and nothing is started on a promise it
+      // cannot keep: the session fails as a backend that refused to start would (MNT-5, RES-4).
+      this.#startFailureCode = 'unsupported-runtime';
+      this.#process = { kind: 'failed', reason: 'start-rejected' };
+      this.#beginClose('start-failed');
+      return;
+    }
+    this.#startedAt = this.#clock.now();
+    this.#armDeadline();
     if (backend === undefined) {
       this.#markRunning();
       return;
@@ -279,6 +393,26 @@ export class Session {
       return;
     }
     this.#markRunning();
+  }
+
+  /**
+   * Arm the wall-clock limit from the moment the session started (RES-4). A limit longer than one
+   * timer can wait is waited out in steps, and each step re-reads the clock, so a timer that fires
+   * early re-arms for what is left. Expiry is a cancellation: it follows the path `stop()` does.
+   */
+  #armDeadline(): void {
+    const limit = this.#declared?.limits?.wallClockMilliseconds;
+    const startedAt = this.#startedAt;
+    if (limit === undefined || startedAt === undefined) return;
+    const remaining = limit - (this.#clock.now() - startedAt);
+    this.#cancelDeadline = this.#clock.schedule(
+      () => {
+        if (this.#closeCause !== undefined) return;
+        if (limit - (this.#clock.now() - startedAt) > 0) this.#armDeadline();
+        else this.#beginClose('deadline-exceeded');
+      },
+      Math.min(Math.max(remaining, 0), MAXIMUM_TIMER_DELAY_MILLISECONDS),
+    );
   }
 
   #recordStartFailure(error: unknown): void {
@@ -596,10 +730,27 @@ export class Session {
   #ingest(channel: OutputChannel, bytes: Uint8Array): void {
     const attachment = this.#attachment;
     if (this.#finalized || attachment === undefined) return;
+    // Every byte a source gave up counts, the ones about to be dropped included (RES-4, RES-5).
+    this.#outputBytes += bytes.length;
+    const limit = this.#declared?.limits?.totalOutputBytes;
+    if (limit !== undefined && this.#closeCause === undefined && this.#outputBytes > limit) {
+      // The chunk that crosses the limit is delivered up to it and dropped beyond it, and the
+      // session closes as a stop would. A limit that expires once a close is under way has no effect.
+      const permitted = Math.min(bytes.length, Math.max(0, limit - (this.#outputBytes - bytes.length)));
+      if (permitted > 0) this.#deliver(attachment, channel, bytes.subarray(0, permitted));
+      this.#droppedBytes += bytes.length - permitted;
+      this.#beginClose('output-limit-exceeded');
+      return;
+    }
     if (attachment.revoked) {
       this.#droppedBytes += bytes.length;
       return;
     }
+    this.#deliver(attachment, channel, bytes);
+  }
+
+  /** Reserve capacity for one chunk and hand it to the listener, or fail the session visibly when it does not fit. */
+  #deliver(attachment: AttachmentRuntime, channel: OutputChannel, bytes: Uint8Array): void {
     const chunkId = attachment.output.reserve(bytes.length);
     if (chunkId === undefined) {
       this.#overflowed = true;
@@ -702,6 +853,10 @@ export class Session {
     const first = this.#closeCause === undefined;
     if (first) {
       this.#closeCause = cause;
+      // Nothing that fires after the close began may start another one: the first cause stands.
+      this.#cancelDeadline?.();
+      this.#cancelDeadline = undefined;
+      this.#releaseSignal();
       if (this.#process.kind === 'starting') {
         this.#process = { kind: 'failed', reason: 'closed-during-startup' };
       }
@@ -793,13 +948,25 @@ export class Session {
     ).outcome;
   }
 
-  /** The owner's cleanup policy: release every source and the backend, each bounded by the cleanup deadline. */
+  /**
+   * The owner's cleanup policy: release every source and the backend, each bounded by the cleanup
+   * deadline, then run the declared steps (CLN-8), alongside one another and each bounded the same
+   * way. A step runs once the process is released, so what it captures is no longer changing. The
+   * outcome is the worst of them all.
+   */
   async #runCleanup(): Promise<CleanupOutcome> {
     const deadline = this.#budgets.cleanupDeadlineMilliseconds;
-    const steps = this.#sources.map((source) => source.release(this.#clock, deadline));
+    const releases = this.#sources.map((source) => source.release(this.#clock, deadline));
     const backend = this.#backend;
-    if (backend !== undefined) steps.push(this.#releaseBackend(backend, deadline));
-    return combineOutcomes(await Promise.all(steps));
+    if (backend !== undefined) releases.push(this.#releaseBackend(backend, deadline));
+    const released = combineOutcomes(await Promise.all(releases));
+    const steps = this.#declared?.cleanupSteps ?? [];
+    if (steps.length === 0) return released;
+    const outcomes = await Promise.all(
+      steps.map((step) => runCleanupStep(this.#clock, deadline, step)),
+    );
+    this.#stepOutcomes = Object.freeze(outcomes);
+    return combineOutcomes([released, ...outcomes.map((step) => step.outcome)]);
   }
 
   async #releaseBackend(backend: ProcessBackend, deadline: number): Promise<CleanupOutcome> {
@@ -839,12 +1006,38 @@ export class Session {
       }),
       quarantined: this.#quarantined,
       ...(processIdentity === undefined ? {} : { processIdentity }),
+      usage: this.#measureUsage(),
+      ...(this.#stepOutcomes === undefined ? {} : { steps: this.#stepOutcomes }),
     };
     Object.freeze(summary);
     this.#emit({ type: 'sessionClosed', summary });
     this.#finalized = true;
+    // The launch is dropped with the session, and nothing the close still holds can read it (CLN-9).
+    this.#declared = undefined;
+    this.#stepOutcomes = undefined;
+    this.#releaseSignal();
     this.#notifyRoom();
     this.#resolveClosed(summary);
+  }
+
+  /**
+   * What the session used. The core's two figures are always there; the backend's are read once,
+   * validated, and left out when it reports none or something unusable (RES-5).
+   */
+  #measureUsage(): ResourceUsage {
+    const startedAt = this.#startedAt;
+    const elapsed = startedAt === undefined ? 0 : this.#clock.now() - startedAt;
+    let reported = {};
+    try {
+      reported = readBackendUsage(this.#backend?.usage?.());
+    } catch {
+      // A backend whose report throws has reported nothing; the close must not fail for it.
+    }
+    return Object.freeze({
+      wallClockMilliseconds: Math.max(0, Math.round(elapsed)),
+      outputBytes: this.#outputBytes,
+      ...reported,
+    });
   }
 
   /**

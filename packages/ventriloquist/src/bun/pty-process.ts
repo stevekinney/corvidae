@@ -95,6 +95,9 @@ export function createPtyProcess(options: PtyProcessOptions): HostedProcess {
 
   const backend: ProcessBackend = {
     mode: 'pty',
+    // The helper spawns one process group and mounts nothing; a host that needs either supplies its own backend.
+    supportsMounts: false,
+    enforcedLimits: [],
     start: async () => {
       try {
         requireSupportedHost(settings);

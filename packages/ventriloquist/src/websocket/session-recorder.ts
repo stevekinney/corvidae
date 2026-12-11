@@ -234,6 +234,8 @@ export class SessionRecorder {
       ...(summary.processIdentity === undefined
         ? {}
         : { processIdentity: summary.processIdentity }),
+      usage: summary.usage,
+      ...(summary.steps === undefined ? {} : { steps: summary.steps }),
     };
   }
 

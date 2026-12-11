@@ -36,8 +36,46 @@ export {
   type ScriptedStream,
   type ScriptedSubscription,
 } from './session/fixtures/scripted-sources.ts';
+export {
+  MAXIMUM_ARTIFACT_REFERENCES,
+  MAXIMUM_ARTIFACT_REFERENCE_BYTES,
+  MAXIMUM_CLEANUP_STEPS,
+  MAXIMUM_STEP_NAME_LENGTH,
+  parseArtifactReferences,
+  parseCleanupSteps,
+  type CleanupStep,
+  type CleanupStepOutcome,
+  type CleanupStepResultValue,
+} from './session/cleanup-steps.ts';
+export {
+  MAXIMUM_MOUNT_PATH_LENGTH,
+  MAXIMUM_MOUNTS,
+  parseMounts,
+  type MountAccess,
+  type MountDeclaration,
+  type MountLifetime,
+  type MountSource,
+} from './session/mount-declaration.ts';
+export {
+  ResourceDeclarationError,
+  type ResourceDeclarationErrorCode,
+} from './session/resource-declaration.ts';
+export {
+  CORE_ENFORCED_LIMITS,
+  RESOURCE_LIMIT_NAMES,
+  parseResourceLimits,
+  type BackendUsage,
+  type ResourceLimitName,
+  type ResourceLimits,
+  type ResourceUsage,
+} from './session/resource-limits.ts';
 export { SESSION_BUDGET_RANGES, resolveSessionBudgets } from './session/session-budgets.ts';
-export { systemClock, type CancelTimer, type SessionClock } from './session/session-clock.ts';
+export {
+  MAXIMUM_TIMER_DELAY_MILLISECONDS,
+  systemClock,
+  type CancelTimer,
+  type SessionClock,
+} from './session/session-clock.ts';
 export {
   SessionConnection,
   type Admission,

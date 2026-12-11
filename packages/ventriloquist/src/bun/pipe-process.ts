@@ -51,6 +51,9 @@ export function createPipeProcess(options: PipeProcessOptions): HostedProcess {
   const backend: ProcessBackend = {
     mode: 'pipe',
     acceptsInput,
+    // The helper spawns one process group and mounts nothing; a host that needs either supplies its own backend.
+    supportsMounts: false,
+    enforcedLimits: [],
     start: async () => {
       // The child's input is a pipe this process holds the write end of, not Bun's stdin sink: the
       // sink buffers without a bound the session can see, so a child that never reads would hold

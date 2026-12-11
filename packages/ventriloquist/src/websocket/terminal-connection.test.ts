@@ -149,6 +149,7 @@ describe('the principal lifetime', () => {
           scheduled.push({ callback, delay });
           return () => undefined;
         },
+        now: () => 0,
       },
     };
   }
