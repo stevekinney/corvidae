@@ -1,0 +1,94 @@
+{
+  "issue": "COR-3059_COR-3060_COR-3061",
+  "branch": "chef/weft-hosting-c13",
+  "checkedAt": "a043cd63dddf1b7886fa97f2b7eef2a80dae3d6c",
+  "briefVersion": "d4736b902a10",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "COR-3059 AC1",
+      "status": "met-on-branch",
+      "evidence": "packages/weft/src/runtime-matrix.integration.test.ts loads every exports subpath (read from package.json at test time) on Bun, on Node 22+ via runNodeTests and in workerd via withWorker; 28 tests pass (scratch matrix3.log)"
+    },
+    {
+      "id": "COR-3059 AC2",
+      "status": "met-on-branch",
+      "evidence": "operating-contract.md Runtime matrix table is the expected result. Negative controls: extra export ./nonexistent gave 4 failures (scratch negative-extra-export.log); flipped cell ./bun on Node documented as 'fails: Bun is not defined' gave 1 failure (negative-flipped-cell.log). Record both in the pull request."
+    },
+    {
+      "id": "COR-3059 AC3",
+      "status": "met-on-branch",
+      "evidence": "packages/weft/src/core/engine/manual-background-tasks-timer-handles.test.ts: no live interval or timeout handle after Engine.create and after awaited runMaintenance(); fails with 4 live setInterval handles under backgroundTasks automatic. The wait is a waitUntil that drives runMaintenance until the run completes (no turn count); negative control rerun in correction round 1 still fails with 4 live setInterval handles under automatic. The existing engine-lifecycle-ergonomics test only throws from setInterval and does not cover setTimeout handles or a swallowed throw."
+    },
+    {
+      "id": "COR-3059 AC4",
+      "status": "met-on-branch",
+      "evidence": "operating-contract.md: Request-scoped hosts section (entry points, host drives runMaintenance from its own wake-ups, must wake for accepted work due with no open workflow); the Bun row reconciles ./storage/bun-sqlite: the workspace exports map has no such subpath and uses @lostgradient/storage-bun-sqlite, and npm view @lostgradient/weft@0.30.1 exports lists ./storage/bun-sqlite."
+    },
+    {
+      "id": "COR-3059 AC5",
+      "status": "met-on-branch",
+      "evidence": "New integration test passes locally (28 pass); focused-checks result in the handoff."
+    },
+    {
+      "id": "COR-3060 AC1",
+      "status": "met-on-branch",
+      "evidence": "weft-durable-object.workerd-suite.ts: a run waiting on a signal completes with the payload of a signal sent after eviction; waits on state.waitingForSignals, evicts with ctx.abort() through evictDurableObject, then signals; passes."
+    },
+    {
+      "id": "COR-3060 AC2",
+      "status": "met-on-branch",
+      "evidence": "The schedule test failed under the base alarm rule after 120000 ms awake (scratch do-ac2-base.log); fixed in the host fixture (next alarm from open runs, active schedule nextFireAt, retention deadline) with no export change; passes. A delayed start passes under both rules because a pending run counts as open."
+    },
+    {
+      "id": "COR-3060 AC3",
+      "status": "met-on-branch",
+      "evidence": "An activity that fails once completes after its durable backoff, having run twice: evicted once the engine lists the run as retrying, attempts counted in the object's SQLite equal 2; passes."
+    },
+    {
+      "id": "COR-3060 AC4",
+      "status": "met-on-branch",
+      "evidence": "An alarm-driven retention sweep removes a completed run past its 2 s window (fails under the old rule after 120 s, scratch do-oldrule.log); the object is evicted after the run completes, then pruneCheckpoints keepLast 1 (removed n-1, retained 1) and purge (deleted 1) are called on the freshly woken object as explicit requests that need no alarm."
+    },
+    {
+      "id": "COR-3060 AC5",
+      "status": "met-on-branch",
+      "evidence": "All four original tests pass (10 pass, scratch do-final.log); the Cloudflare row of operating-contract.md lists the scenarios and the alarm rule."
+    },
+    {
+      "id": "COR-3060 AC6",
+      "status": "met-on-branch",
+      "evidence": "Workerd integration test passes locally (10 pass); focused-checks result in the handoff."
+    },
+    {
+      "id": "COR-3061 AC1",
+      "status": "met-on-branch",
+      "evidence": "testing/weft-cloudflare/src/weft-storage-cost.bench.ts (with .worker.ts and -meter.ts) runs sleep, 10 and 50 sequential activities, signal wait, idle maintenance on two host classes, a retention sweep and 8 concurrent starts, counting statements, rows read, rows written, bound bytes, transaction statements and stored bytes from workerd cursor accounting; command bun testing/weft-cloudflare/src/weft-storage-cost.bench.ts; asserts no performance bound."
+    },
+    {
+      "id": "COR-3061 AC2",
+      "status": "met-on-branch",
+      "evidence": "tmp/weft-storage-cost-report.md: rows and bytes per logical step (about 10 rows and 2030 bytes per sequential activity for a 22 byte payload); idle alarm 9 statements, 8 rows read, 0 written (11 and 10 with retention configured); sweeping alarm 62 statements, 46 rows read, 7 written."
+    },
+    {
+      "id": "COR-3061 AC3",
+      "status": "met-on-branch",
+      "evidence": "tmp/weft-storage-cost-report.md results table: Durable Object boundaries, storage transactions, object-store operations, contention and latency, each marked supported, unsupported or unverified with evidence; real-host latency and contention unverified."
+    },
+    {
+      "id": "COR-3061 AC4",
+      "status": "met-on-branch",
+      "evidence": "tmp/weft-storage-cost-report.md: monthly estimate from the measured counts and https://developers.cloudflare.com/durable-objects/platform/pricing/ read 2026-12-11, labeled an estimate."
+    },
+    {
+      "id": "COR-3061 AC5",
+      "status": "met-on-branch",
+      "evidence": "The report records source revision 0f18851e9ffb66634a6aed926be8ddf2ae3ae661, the exact bench command and the output it summarizes in an appendix; the coordinator publishes it as a Linear document."
+    },
+    {
+      "id": "COR-3061 AC6",
+      "status": "met-on-branch",
+      "evidence": "focused-checks result in the handoff."
+    }
+  ]
+}

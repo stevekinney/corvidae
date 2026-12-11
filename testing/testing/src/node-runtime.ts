@@ -125,6 +125,10 @@ export async function bundleForNode(
         },
       },
     ],
+  }).catch((error: unknown) => {
+    // `Bun.build` rejects on an unresolved import; do not leave the directory behind.
+    rmSync(directory, { recursive: true, force: true });
+    throw error;
   });
   if (!result.success) {
     rmSync(directory, { recursive: true, force: true });
