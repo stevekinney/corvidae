@@ -112,7 +112,7 @@ export function retryPolicy(options: RetryOptions | undefined): RetryPolicy {
  * `ObjectStoreError`), a 5xx, or a 429. A 4xx other than 429 and every error Hoard raised itself
  * is final.
  */
-export function isTransient(error: unknown): boolean {
+function isTransient(error: unknown): boolean {
   if (error instanceof ObjectStoreError) {
     return error.status !== undefined && (error.status === 429 || error.status >= 500);
   }
