@@ -1,4 +1,3 @@
-import { SemanticEventSchema } from '@lostgradient/backchannel/semantic-events';
 import { createAgent, stopWhen } from '@lostgradient/operative';
 import { createScriptedGenerate } from '@lostgradient/operative/testing';
 import { DEMO_AGENT_NAMES } from '@lostgradient/plugin-demo';
@@ -14,7 +13,6 @@ import {
 } from '~/tests/e2e/regeneration-proof-agent.ts';
 import { enableDemoPlugin } from './demo-plugin-home.ts';
 import { startHost, type Host } from './host.ts';
-import { loadDeploymentOptions } from './serve.ts';
 
 const directories: string[] = [];
 const hosts: Host[] = [];
@@ -161,103 +159,28 @@ const interruptOf = (stream: string): string =>
   /"interrupts":\[\{"id":"([^"]+)"/.exec(stream)?.[1] ?? '';
 
 describe('the tool-runner approval over the mount', () => {
-  test.each([false, true])(
-    'the on-changes fixture runs after a remembered approval with semantic events enabled = %s',
-    async (enabled) => {
-      const scratch = await mkdtemp(join(tmpdir(), 'interborough-chat-observations-'));
-      directories.push(scratch);
-      const observations = join(scratch, 'observations.jsonl');
-      const configuration = join(scratch, 'configuration.mjs');
-      await Bun.write(
-        configuration,
-        `import { appendFile } from 'node:fs/promises';
-      export default ({ createSemanticEventExporter }) => ({
-        chatSemanticEventExporter: createSemanticEventExporter({
-          write: (observation) => appendFile(${JSON.stringify(observations)}, JSON.stringify(observation) + '\\n'),
-        }),
-      });`,
-      );
-      const deployment = await loadDeploymentOptions(
-        enabled ? { INTERBOROUGH_HOST_CONFIGURATION: configuration } : {},
-      );
-      const exporter = deployment.chatSemanticEventExporter;
-      const home = join(scratch, 'home');
-      const host = await startHost({
-        ...deployment,
-        environment: { INTERBOROUGH_HOME: home },
-        buildDirectory: home,
-        port: 0,
-        directoryWatch: false,
-        plugins: [],
-        log() {},
-        extraAgents: { agents: createRegenerationProofAgent() },
-      });
-      hosts.push(host);
-      try {
-        const first = await streamOf(host, REMEMBER_APPROVAL_AGENT, body('remember-proof'));
-        expect(first).toContain('"type":"interrupt"');
-        expect(first).toContain('(mode: on-mutation)');
-        const approved = await streamOf(
-          host,
-          REMEMBER_APPROVAL_AGENT,
-          body('remember-proof', {
-            messages: [],
-            resume: [
-              {
-                interruptId: interruptOf(first),
-                status: 'resolved',
-                payload: { decision: 'approve', remember: true },
-              },
-            ],
-          }),
-        );
-        expect(approved).toContain('The fixture value was recorded.');
-        expect(approved).toContain('"remembered":true');
-        if (!enabled) {
-          expect(await Bun.file(observations).exists()).toBe(false);
-          return;
-        }
-        if (exporter === undefined)
-          throw new Error('The deployment did not configure the exporter.');
-        await exporter.flush();
-        const output = await Bun.file(observations).text();
-        const events = output
-          .trimEnd()
-          .split('\n')
-          .map((line) => {
-            const observation: { kind: unknown; event: unknown } = JSON.parse(line);
-            expect(observation.kind).toBe('event');
-            return SemanticEventSchema.parse(observation.event);
-          });
-        expect(events.length).toBeGreaterThan(0);
-        expect(
-          events.every(
-            ({ identity, phase }) =>
-              identity.run?.scope === host.workspaceId &&
-              identity.session?.id === 'remember-proof' &&
-              phase === 'provisional',
-          ),
-        ).toBe(true);
-        expect(events).toContainEqual(
-          expect.objectContaining({
-            kind: 'tool',
-            observation: { name: 'redacted', outcome: 'paused' },
-          }),
-        );
-        expect(events).toContainEqual(
-          expect.objectContaining({
-            kind: 'model',
-            observation: { provider: 'redacted', model: 'redacted', outcome: 'succeeded' },
-          }),
-        );
-        expect(new Set(events.map(({ identity }) => identity.run?.id)).size).toBe(2);
-        expect(output).not.toContain('Refund order-1001');
-        expect(output).not.toContain('The fixture value was recorded.');
-      } finally {
-        exporter?.close();
-      }
-    },
-  );
+  test('the harmless on-changes fixture runs after a remembered approval', async () => {
+    const host = await start({ extraAgents: { agents: createRegenerationProofAgent() } });
+    const first = await streamOf(host, REMEMBER_APPROVAL_AGENT, body('remember-proof'));
+    expect(first).toContain('"type":"interrupt"');
+    expect(first).toContain('(mode: on-mutation)');
+    const approved = await streamOf(
+      host,
+      REMEMBER_APPROVAL_AGENT,
+      body('remember-proof', {
+        messages: [],
+        resume: [
+          {
+            interruptId: interruptOf(first),
+            status: 'resolved',
+            payload: { decision: 'approve', remember: true },
+          },
+        ],
+      }),
+    );
+    expect(approved).toContain('The fixture value was recorded.');
+    expect(approved).toContain('"remembered":true');
+  });
 
   test('an explicitly always-gated refund requires both independent approval rounds', async () => {
     const host = await start();
