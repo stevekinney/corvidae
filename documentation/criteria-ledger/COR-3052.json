@@ -1,7 +1,7 @@
 {
   "issue": "COR-3052",
   "branch": "chef/weft-crash-recovery-c10-2",
-  "checkedAt": "7a92b35304aa3fe33d7d435e7d9e11424bcae143",
+  "checkedAt": "bc404d0586ff7a4f5c00d0ccc787924265274b9e",
   "briefVersion": "431506dea1eb",
   "status": "READY",
   "criteria": [
@@ -23,12 +23,12 @@
     {
       "id": "AC4",
       "status": "met-on-branch",
-      "evidence": "packages/weft/documentation/reference/crash-recovery.md: one row per case with guaranteed result, fixture test path and repair (cases with no tool say so), repair procedures, and the activity-author section on idempotency keys, attempt tokens and verifiers; its TypeScript block passes the documentation code-block check inside the weft typecheck."
+      "evidence": "packages/weft/documentation/reference/crash-recovery.md: one row per case with guaranteed result, fixture test path and repair (cases with no tool say so), repair procedures, and the activity-author section on idempotency keys, attempt tokens and verifiers; its TypeScript block passes the documentation code-block check inside the weft typecheck. Correction round 1 (bc404d0586): the worker-upgrade record and conditionalBatch claims are removed, so every remaining claim cites a test path or says no fixture covers it."
     },
     {
       "id": "AC5",
       "status": "met-on-branch",
-      "evidence": "bun scripts/chef/focused-checks.ts exit 0 (tmp/chef/weft/round-1/focused-4-COR-3052.log); the kill-point file passed in 6 separate runs; checkpoint-compat, crash-recovery, version-mismatch-recovery, lifecycle, event-log and checkpoint-history suites (566 tests) pass."
+      "evidence": "bun scripts/chef/focused-checks.ts exit 0 (tmp/chef/weft/round-1/focused-4-COR-3052.log); the kill-point file passed in 6 separate runs; checkpoint-compat, crash-recovery, version-mismatch-recovery, lifecycle, event-log and checkpoint-history suites (566 tests) pass. main.yml run 48883836500 is green at bc404d0586ff7a4f5c00d0ccc787924265274b9e."
     }
   ]
 }
