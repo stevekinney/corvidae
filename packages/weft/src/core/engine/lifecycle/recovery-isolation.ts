@@ -16,8 +16,16 @@ import { TERMINAL_STATUSES } from '../guards.ts';
 import type { WorkflowHandle } from '../handles.ts';
 import { WorkflowClaimUnavailableError } from '../lease-errors.ts';
 import { WorkflowRevisionUnavailableError } from '../revision-errors.ts';
+import { isRecoveryRecordCorruption } from '../stored-record-decode.ts';
 import type { LifecycleCallbacks, RecoverAllOptions } from './shared.ts';
 import { WorkflowNotResumableError } from './workflow-not-resumable-error.ts';
+
+/** A checkpoint this runtime cannot decode, or a damaged checkpoint or event-log row of the run. */
+function isUndecodableRecoveryRecord(workflowId: string, error: unknown): error is Error {
+  return (
+    error instanceof RegExpExtensionDecodeError || isRecoveryRecordCorruption(workflowId, error)
+  );
+}
 
 /**
  * Isolate one `recoverAll()` entry's failure to just this workflow when it
@@ -32,7 +40,7 @@ export async function isolateRecoveryFailure(
   options: RecoverAllOptions | undefined,
   error: unknown,
 ): Promise<WorkflowHandle | null> {
-  if (error instanceof RegExpExtensionDecodeError) {
+  if (isUndecodableRecoveryRecord(workflowId, error)) {
     await callbacks.failWorkflowForCheckpointDecodeError(workflowId, error);
     return null;
   }
