@@ -360,7 +360,6 @@ export const HOOKS_COPY = {
       urlPlaceholder: 'https://',
       /** An address that does not start with a scheme the Bureau sends to, or that holds none. */
       urlMissing: 'Enter a URL that starts with https://',
-      urlPickerCorrection: 'After choosing an event, check the webhook URL under Then.',
       urlInvalid: 'Use an HTTP or HTTPS address with no user name, password, or fragment.',
       secretLabel: 'Signing secret',
       secretHelp:

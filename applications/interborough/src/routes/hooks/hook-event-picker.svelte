@@ -55,7 +55,7 @@
     /** Why the field cannot be accepted, said beside it. */
     error?: string | undefined;
     /** A webhook address correction that the anchored picker can cover. */
-    needsUrlCorrection?: boolean;
+    urlCorrection?: string | undefined;
     /** A plugin's title by its name; its name in words when the page has none. */
     titleOf?: (plugin: string) => string;
   }
@@ -66,7 +66,7 @@
     events = $bindable(),
     locked = false,
     error,
-    needsUrlCorrection = false,
+    urlCorrection,
     titleOf = humanizeName,
   }: Props = $props();
 
@@ -184,8 +184,8 @@
       {/if}
     </div>
   {:else}
-    {#snippet urlCorrection()}
-      <Alert variant="danger">{HOOKS_COPY.editor.webhook.urlPickerCorrection}</Alert>
+    {#snippet correctionFooter()}
+      <Alert variant="danger">{urlCorrection}</Alert>
     {/snippet}
     <Combobox
       id="ib-hook-event"
@@ -194,7 +194,7 @@
       placeholder={copy.placeholder}
       required
       {...error === undefined ? {} : { error }}
-      {...needsUrlCorrection ? { footer: urlCorrection } : {}}
+      {...urlCorrection === undefined ? {} : { footer: correctionFooter }}
       options={choices}
       filter={(option, query) => eventMatches(option, query, meanings)}
       bind:value={picked}

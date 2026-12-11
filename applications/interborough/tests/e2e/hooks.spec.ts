@@ -232,10 +232,9 @@ for (const width of WIDTHS) {
       )
       .toBe(true);
 
-    const urlCorrection =
-      width === 1280
-        ? panel.getByText(copy.webhook.urlPickerCorrection, { exact: true })
-        : page.getByText(copy.webhook.urlMissing, { exact: true });
+    const urlCorrection = (width === 1280 ? panel : page).getByText(copy.webhook.urlMissing, {
+      exact: true,
+    });
     await expect(urlCorrection).toBeInViewport({ ratio: 1 });
     expect(calls.filter((call) => call.method === 'bureau.hooks.create')).toEqual([]);
     await captureForDesignReview(page, {
