@@ -77,7 +77,8 @@ try {
   groupAliveBeforeRetirement = isGroupAlive(recordedGroup);
   const retirement = retireOwnedProcessLease(lockDirectory, crashedDirectory);
   crashedOutcome = await cleanupOutcomeOf(retirement);
-  retiredGroup = (await retirement).processGroup;
+  const retired = await retirement;
+  retiredGroup = retired.processGroup;
   groupAliveAfterRetirement = isGroupAlive(recordedGroup);
   lockRemoved = !existsSync(lockDirectory);
   listenerDead = await fetch(url).then(
