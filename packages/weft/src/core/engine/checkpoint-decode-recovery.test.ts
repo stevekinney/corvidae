@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { MemoryStorage } from '@lostgradient/storage';
 import { BunSQLiteStorage } from '@lostgradient/storage-bun-sqlite';
 import { waitForCondition } from '@lostgradient/testing/fake-timers';
-import { rejectionOf } from '@lostgradient/testing/promise-outcome';
+import { rejectionOf, throwingRejectionOf } from '@lostgradient/testing/promise-outcome';
 import { KEYS } from '../../storage/keys.ts';
 import { decode, encode } from '../codec.ts';
 import { verifyEventLog } from '../event-log-verify.ts';
@@ -180,6 +180,32 @@ describe('undecodable checkpoint rows on a database file', () => {
 });
 
 describe('repairing a run whose checkpoint row is corrupt', () => {
+  it('does not revive a failed run when its row is restored in place', async () => {
+    const databasePath = await parkTwoWorkflowsOnDisk();
+    const intact = await rewriteRow(
+      databasePath,
+      KEYS.checkpoint(CORRUPT_ID),
+      () => new Uint8Array([0xc1]),
+    );
+    {
+      using storage = new BunSQLiteStorage(databasePath);
+      await using failing = new Engine({ storage });
+      failing.register(parkedWorkflow);
+      await failing.recoverAll();
+    }
+    await rewriteRow(databasePath, KEYS.checkpoint(CORRUPT_ID), () => intact);
+
+    using storage = new BunSQLiteStorage(databasePath);
+    await using restored = new Engine({ storage });
+    restored.register(parkedWorkflow);
+    const handles = await restored.recoverAll();
+
+    expect(handles.map((handle) => handle.id)).toEqual([HEALTHY_ID]);
+    const run = await restored.get(CORRUPT_ID);
+    expect(run?.status).toBe('failed');
+    expect(await throwingRejectionOf(restored.resume(CORRUPT_ID))).toThrow(/status is "failed"/);
+  });
+
   it('forks a new run from the last intact checkpoint history entry', async () => {
     const databasePath = await parkTwoWorkflowsOnDisk();
     await rewriteRow(databasePath, KEYS.checkpoint(CORRUPT_ID), () => new Uint8Array([0xc1]));
