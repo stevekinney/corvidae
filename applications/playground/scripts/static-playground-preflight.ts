@@ -13,17 +13,17 @@ import { dataMediaType, staticPageDataPath } from '@lostgradient/velveteen/serve
 import { THEME_PREVIEW_PATH } from '../src/theme-builder-page.ts';
 import { type ExportReport, type GitRunner, runGit } from './export-report.ts';
 import { assertInitialRoutePayloadBudgets, assetUrlsFromHtml } from './initial-route-payload.ts';
+import {
+  compileRouteSource,
+  headersFor,
+  type StaticHostConfiguration,
+} from './static-host-policy.ts';
 import { isComponentRoute } from './static-playground-cases.ts';
 import {
   buildDigestOf,
   createDigestManifest,
   type DigestManifestEntry,
 } from './static-playground-digest.ts';
-import {
-  compileRouteSource,
-  headersFor,
-  type StaticHostConfiguration,
-} from './static-playground-server.ts';
 
 export type PreflightOptions = {
   directory: string;

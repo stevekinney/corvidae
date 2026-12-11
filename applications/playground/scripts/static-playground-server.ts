@@ -19,142 +19,22 @@ import { rename } from 'node:fs/promises';
 import { extname, join, relative, resolve, sep } from 'node:path';
 import { parseArgs } from 'node:util';
 
+import {
+  compileRouteSource,
+  headersFor,
+  parseStaticHostConfiguration,
+  staticRedirect,
+  substitute,
+  type StaticHostConfiguration,
+} from './static-host-policy.ts';
+
 const PLAYGROUND_ROOT = join(import.meta.dirname, '..');
 const VERCEL_CONFIGURATION_PATH = join(PLAYGROUND_ROOT, 'vercel.json');
-
-type HeaderPair = { key: string; value: string };
-type HeaderRule = { source: string; headers: HeaderPair[] };
-type RedirectRule = { source: string; destination: string; statusCode: number };
-type RewriteRule = { source: string; destination: string };
-
-export type StaticHostConfiguration = {
-  cleanUrls: boolean;
-  rewrites: RewriteRule[];
-  redirects: RedirectRule[];
-  headers: HeaderRule[];
-};
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-function stringField(rule: Record<string, unknown>, field: string, owner: string): string {
-  const value = rule[field];
-  if (typeof value !== 'string' || !value.startsWith('/')) {
-    throw new Error(`[static-playground] vercel.json ${owner}.${field} must be a path`);
-  }
-  return value;
-}
-
-function listField(configuration: Record<string, unknown>, field: string): unknown[] {
-  const value = configuration[field] ?? [];
-  if (!Array.isArray(value))
-    throw new Error(`[static-playground] vercel.json ${field} is not a list`);
-  return value;
-}
-
-/** Read the routing half of a `vercel.json` value, rejecting any shape this host cannot honor. */
-export function parseStaticHostConfiguration(value: unknown): StaticHostConfiguration {
-  if (!isRecord(value)) throw new Error('[static-playground] vercel.json must contain an object');
-  const records = (field: string) =>
-    listField(value, field).map((rule) => {
-      if (!isRecord(rule)) throw new Error(`[static-playground] vercel.json ${field} entry`);
-      return rule;
-    });
-  return {
-    cleanUrls: value['cleanUrls'] === true,
-    rewrites: records('rewrites').map((rule) => ({
-      source: stringField(rule, 'source', 'rewrites'),
-      destination: stringField(rule, 'destination', 'rewrites'),
-    })),
-    redirects: records('redirects').map((rule) => {
-      const statusCode = rule['statusCode'] ?? (rule['permanent'] === false ? 307 : 308);
-      if (typeof statusCode !== 'number' || statusCode < 300 || statusCode > 399) {
-        throw new Error('[static-playground] vercel.json redirects.statusCode must be 3xx');
-      }
-      return {
-        source: stringField(rule, 'source', 'redirects'),
-        destination: stringField(rule, 'destination', 'redirects'),
-        statusCode,
-      };
-    }),
-    headers: records('headers').map((rule) => {
-      const pairs = rule['headers'];
-      if (
-        !Array.isArray(pairs) ||
-        !pairs.every(
-          (pair): pair is HeaderPair =>
-            isRecord(pair) && typeof pair['key'] === 'string' && typeof pair['value'] === 'string',
-        )
-      ) {
-        throw new Error('[static-playground] vercel.json headers entries need key/value pairs');
-      }
-      return { source: stringField(rule, 'source', 'headers'), headers: pairs };
-    }),
-  };
-}
 
 export async function loadStaticHostConfiguration(
   path = VERCEL_CONFIGURATION_PATH,
 ): Promise<StaticHostConfiguration> {
   return parseStaticHostConfiguration(await Bun.file(path).json());
-}
-
-/**
- * The index of the `)` that closes the group opened at `start`, or -1. Groups nest: Vercel sources
- * such as `/((?!theme-builder/preview$).*)` carry a lookahead inside the outer group.
- */
-function closingParenthesis(source: string, start: number): number {
-  let depth = 0;
-  for (let index = start; index < source.length; index += 1) {
-    const character = source[index];
-    if (character === '\\') index += 1;
-    else if (character === '(') depth += 1;
-    else if (character === ')' && --depth === 0) return index;
-  }
-  return -1;
-}
-
-/**
- * Compile a Vercel `source` (path-to-regexp syntax: `:name` parameters and `(...)` groups) into an
- * anchored expression whose named groups carry the parameters.
- */
-export function compileRouteSource(source: string): RegExp {
-  let pattern = '';
-  let index = 0;
-  while (index < source.length) {
-    const character = source[index]!;
-    if (character === ':') {
-      const name = /^[A-Za-z_]\w*/.exec(source.slice(index + 1))?.[0];
-      if (name === undefined) throw new Error(`[static-playground] bad route source ${source}`);
-      pattern += `(?<${name}>[^/]+)`;
-      index += name.length + 1;
-    } else if (character === '(') {
-      const end = closingParenthesis(source, index);
-      if (end === -1) throw new Error(`[static-playground] bad route source ${source}`);
-      pattern += source.slice(index, end + 1);
-      index = end + 1;
-    } else {
-      pattern += character.replace(/[.*+?^${}|[\]\\/]/g, '\\$&');
-      index += 1;
-    }
-  }
-  return new RegExp(`^${pattern}$`);
-}
-
-function substitute(destination: string, match: RegExpExecArray): string {
-  return destination.replace(/:([A-Za-z_]\w*)/g, (_whole, name: string) => {
-    return match.groups?.[name] ?? `:${name}`;
-  });
-}
-
-export function headersFor(configuration: StaticHostConfiguration, pathname: string): Headers {
-  const headers = new Headers();
-  for (const rule of configuration.headers) {
-    if (!compileRouteSource(rule.source).test(pathname)) continue;
-    for (const { key, value } of rule.headers) headers.set(key, value);
-  }
-  return headers;
 }
 
 const CONTENT_TYPES: Record<string, string> = {
@@ -220,13 +100,9 @@ function respondStatically(
   } catch {
     return new Response('Bad Request', { status: 400, headers: headersFor(configuration, '/') });
   }
+  const redirect = staticRedirect(configuration, url);
+  if (redirect !== undefined) return redirect;
   const headers = headersFor(configuration, url.pathname);
-  for (const redirect of configuration.redirects) {
-    const match = compileRouteSource(redirect.source).exec(url.pathname);
-    if (match === null) continue;
-    headers.set('Location', substitute(redirect.destination, match));
-    return new Response(null, { status: redirect.statusCode, headers });
-  }
   if (configuration.cleanUrls && pathname.endsWith('.html')) {
     const clean = pathname.replace(/(?:\/index)?\.html$/, '') || '/';
     headers.set('Location', `${clean}${url.search}`);
