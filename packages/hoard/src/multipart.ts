@@ -458,7 +458,8 @@ export async function abortIncompleteUploads(
   cleanup: { readonly startedBefore: Date },
 ): Promise<readonly IncompleteUpload[]> {
   // Snapshot the instant before the first await: the caller owns the Date and may change it.
-  const cutoff = cleanup.startedBefore instanceof Date ? cleanup.startedBefore.getTime() : Number.NaN;
+  const cutoff =
+    cleanup.startedBefore instanceof Date ? cleanup.startedBefore.getTime() : Number.NaN;
   if (Number.isNaN(cutoff)) {
     throw new TypeError('startedBefore must be a valid Date.');
   }
