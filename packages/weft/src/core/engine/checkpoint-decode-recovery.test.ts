@@ -340,7 +340,8 @@ describe('a custom serializer the restarted host has not registered', () => {
       expect(error).toBeInstanceOf(SerializerNotRegisteredError);
       expect(error).not.toBeInstanceOf(PersistedDataCorruptError);
       // The bytes are intact, so failing the run would destroy work a corrected host can read.
-      expect((await unconfigured.get('money-run'))?.status).toBe('running');
+      const untouched = await unconfigured.get('money-run');
+      expect(untouched?.status).toBe('running');
     }
 
     registerMoney();
