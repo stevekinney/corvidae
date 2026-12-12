@@ -1,5 +1,6 @@
 import { CodexAppServerClient, type CodexAppServerOptions } from './client.ts';
 import type { CodexDiagnostic } from './diagnostics.ts';
+import { fakeEnvironment } from './test-environment-configuration.ts';
 
 export const FAKE_APP_SERVER = new URL('./fake-app-server.test-support.ts', import.meta.url)
   .pathname;
@@ -14,16 +15,7 @@ export interface FakeClientOptions extends Omit<
   readonly logPath?: string;
 }
 
-/** The environment a test passes the fake: just enough for `bun` to run, and the fake's own switches. */
-export function fakeEnvironment(
-  extra: Readonly<Record<string, string>> = {},
-): Record<string, string> {
-  return {
-    PATH: process.env['PATH'] ?? '',
-    HOME: process.env['HOME'] ?? '',
-    ...extra,
-  };
-}
+export { fakeEnvironment };
 
 export interface FakeClient {
   readonly client: CodexAppServerClient;

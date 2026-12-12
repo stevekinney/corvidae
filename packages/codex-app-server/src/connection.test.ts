@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { PassThrough } from 'node:stream';
 
+import { rejectionOf } from '@lostgradient/testing/promise-outcome';
 import { waitUntil } from '@lostgradient/testing/wait-until';
 
 import {
@@ -61,7 +62,7 @@ describe('request and response interleavings', () => {
     const pending = connection.request('thread/start', {}, { signal: controller.signal });
     const reason = new Error('caller gave up');
     controller.abort(reason);
-    await expect(pending).rejects.toBe(reason);
+    expect(await rejectionOf(pending)).toBe(reason);
     serve({ id: 1, result: {} });
     const next = connection.request('thread/start');
     serve({ id: 2, result: { ok: true } });
@@ -94,8 +95,8 @@ describe('request and response interleavings', () => {
     const pending = connection.request('turn/start');
     const exited = new CodexProcessExitedError(1, null, '');
     connection.fail(exited);
-    await expect(pending).rejects.toBe(exited);
-    await expect(connection.request('turn/start')).rejects.toBe(exited);
+    expect(await rejectionOf(pending)).toBe(exited);
+    expect(await rejectionOf(connection.request('turn/start'))).toBe(exited);
     expect(closures).toEqual([exited]);
   });
 
@@ -106,7 +107,7 @@ describe('request and response interleavings', () => {
     expect(closures).toEqual([]);
     const exited = new CodexProcessExitedError(1, null, '');
     connection.fail(exited);
-    await expect(pending).rejects.toBe(exited);
+    expect(await rejectionOf(pending)).toBe(exited);
   });
 
   test('a JSON-RPC error response rejects with a typed request error', async () => {
@@ -172,7 +173,7 @@ describe('malformed input', () => {
     const { connection, closures, input } = harness(16);
     const pending = connection.request('x');
     input.write(`{"method":"${'a'.repeat(32)}"}\n`);
-    await expect(pending).rejects.toBeInstanceOf(CodexLineLimitError);
+    expect(await rejectionOf(pending)).toBeInstanceOf(CodexLineLimitError);
     expect(closures).toHaveLength(1);
     expect(closures[0]).toBeInstanceOf(CodexLineLimitError);
   });

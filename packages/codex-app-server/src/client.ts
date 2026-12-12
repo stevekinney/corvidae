@@ -11,6 +11,7 @@ import {
   type RequestOutcome,
 } from './connection.ts';
 import { reporter, type CodexDiagnosticHook } from './diagnostics.ts';
+import { defaultChildEnvironment } from './environment-configuration.ts';
 import {
   CodexBinaryNotFoundError,
   CodexClientClosedError,
@@ -63,11 +64,6 @@ export interface CodexAppServerOptions {
 export interface CodexServerIdentity extends InitializeResponse {
   /** The release parsed from `userAgent`. */
   readonly version: string;
-}
-
-function defaultEnvironment(): Record<string, string> {
-  const { PATH, HOME } = process.env;
-  return { ...(PATH === undefined ? {} : { PATH }), ...(HOME === undefined ? {} : { HOME }) };
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -133,7 +129,7 @@ export class CodexAppServerClient {
           'app-server',
           ...(options.extraArguments ?? []),
         ],
-        environment: options.environment ?? defaultEnvironment(),
+        environment: options.environment ?? defaultChildEnvironment(),
         ...(options.cwd === undefined ? {} : { cwd: options.cwd }),
         onStandardError: (text) => report({ kind: 'standard-error', text }),
         terminationGraceMilliseconds:

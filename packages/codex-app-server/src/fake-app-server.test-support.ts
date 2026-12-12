@@ -1,8 +1,9 @@
-import { spawn } from 'node:child_process';
+import { spawnWithHangGuard } from '@lostgradient/testing/hang-guard';
 import { appendFileSync } from 'node:fs';
 import type { Readable, Writable } from 'node:stream';
 
 import { LineSplitter } from './line-splitter.ts';
+import { fakeSwitches, reportedEnvironment } from './test-environment-configuration.ts';
 import { PINNED_CODEX_VERSION } from './version.ts';
 
 export interface FakeAppServerOptions {
@@ -112,7 +113,7 @@ export class FakeAppServer {
         this.#interrupt(id, params);
         return;
       case 'fake/environment':
-        this.#reply(id, { environment: { ...process.env } });
+        this.#reply(id, { environment: reportedEnvironment() });
         return;
       case 'fake/exit':
         process.exit(3);
@@ -120,8 +121,10 @@ export class FakeAppServer {
         return;
       case 'fake/spawn-descendant':
         // Inherits the fake's process group, as a command Codex runs would.
-        spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)', String(params['marker'])], {
-          stdio: 'ignore',
+        // The shell waits on `sleep` and carries the marker as its `$0`, so the process table shows it.
+        spawnWithHangGuard(['/bin/sh', '-c', 'sleep 300; : "$0"', String(params['marker'])], {
+          stdout: 'ignore',
+          stderr: 'ignore',
         });
         this.#reply(id, {});
         return;
@@ -254,8 +257,7 @@ export class FakeAppServer {
 }
 
 if (import.meta.main) {
-  const logPath = process.env['FAKE_LOG_PATH'];
-  const version = process.env['FAKE_CODEX_VERSION'];
+  const { logPath, version } = fakeSwitches();
   const fake = new FakeAppServer(process.stdin, process.stdout, {
     ...(version === undefined ? {} : { version }),
     onReceived: (method) => {

@@ -1,63 +1,62 @@
-import { describe, expect, test } from 'bun:test';
-import { execFileSync } from 'node:child_process';
+/**
+ * Every scenario here ends a real parent or client and inspects the process table, so each runs at
+ * module scope (see `scenario.test-support.ts`) and reports from a test of the same name.
+ */
+import { runWithHangGuard, spawnWithHangGuard } from '@lostgradient/testing/hang-guard';
+import { waitUntil } from '@lostgradient/testing/wait-until';
+import { expect } from 'bun:test';
 import { randomUUID } from 'node:crypto';
 
-import { spawnWithHangGuard } from '@lostgradient/testing/hang-guard';
-import { waitUntil } from '@lostgradient/testing/wait-until';
-
-import { startFakeClient } from './fake-client.test-support.ts';
+import { reportScenarios, scenario } from './scenario.test-support.ts';
+import { fakeEnvironment } from './test-environment-configuration.ts';
 
 const PARENT = new URL('./ownership-parent.test-support.ts', import.meta.url).pathname;
 
-/** The processes whose command line carries `marker`. */
-function processesCarrying(marker: string): string[] {
-  return execFileSync('ps', ['-axo', 'pid=,command='], { encoding: 'utf8' })
+/** How many processes have a command line that carries both `marker` and `required`. */
+async function countProcesses(marker: string, required = ''): Promise<number> {
+  const table = await runWithHangGuard(['ps', '-axo', 'pid=,command=']);
+  return table.stdout
+    .toString()
     .split('\n')
-    .filter((line) => line.includes(marker));
+    .filter((line) => line.includes(marker) && line.includes(required)).length;
 }
 
-describe('closing', () => {
-  test('ends the child and every process in its group', async () => {
-    const marker = `marker-${randomUUID()}`;
-    const descendant = `descendant-${marker}`;
-    const { client } = await startFakeClient({ extraArguments: [marker] });
-    await client.request('fake/spawn-descendant', { marker: descendant });
-    expect(processesCarrying(marker)).toHaveLength(2);
-    await client.close();
-    await waitUntil(() => processesCarrying(marker).length === 0, {
-      message: 'the child and its descendant to end',
-    });
+await scenario('closing ends the child and every process in its group', async ({ start }) => {
+  const marker = `marker-${randomUUID()}`;
+  const { client } = await start({ extraArguments: [marker] });
+  await client.request('fake/spawn-descendant', { marker: `descendant-${marker}` });
+  expect(await countProcesses(marker)).toBe(2);
+  await client.close();
+  await waitUntil(async () => (await countProcesses(marker)) === 0, {
+    message: 'the child and its descendant to end',
   });
 });
 
-describe('ending the parent', () => {
-  test.each(['SIGTERM', 'SIGINT', 'SIGKILL'] as const)(
-    'leaves no child behind when the parent takes %s',
-    async (signal) => {
-      const marker = `marker-${randomUUID()}`;
-      const parent = spawnWithHangGuard([process.execPath, PARENT, marker], {
-        stdin: 'ignore',
-        stdout: 'pipe',
-        stderr: 'inherit',
-        env: { PATH: process.env['PATH'] ?? '', HOME: process.env['HOME'] ?? '' },
-      });
-      let output = '';
-      const decoder = new TextDecoder();
-      const reading = (async () => {
-        for await (const chunk of parent.stdout) output += decoder.decode(chunk);
-      })();
-      await waitUntil(() => output.includes('ready'), { message: 'the parent to be ready' });
-      // The parent's own command line carries the marker too; the fake is the one to watch.
-      const fakes = (): string[] =>
-        processesCarrying(marker).filter((line) => line.includes('fake-app-server'));
-      expect(fakes()).toHaveLength(1);
+for (const signal of ['SIGTERM', 'SIGINT', 'SIGKILL'] as const) {
+  await scenario(`ending the parent with ${signal} leaves no child behind`, async () => {
+    const marker = `marker-${randomUUID()}`;
+    const parent = spawnWithHangGuard([process.execPath, PARENT, marker], {
+      stdin: 'ignore',
+      stdout: 'pipe',
+      stderr: 'inherit',
+      env: fakeEnvironment(),
+    });
+    let output = '';
+    const decoder = new TextDecoder();
+    const reading = (async () => {
+      for await (const chunk of parent.stdout) output += decoder.decode(chunk);
+    })();
+    await waitUntil(() => output.includes('ready'), { message: 'the parent to be ready' });
+    // The parent's own command line carries the marker too; the fake is the one to watch.
+    expect(await countProcesses(marker, 'fake-app-server')).toBe(1);
 
-      parent.kill(signal);
-      await parent.exited;
-      await reading;
-      await waitUntil(() => fakes().length === 0, {
-        message: `the fake to end after the parent took ${signal}`,
-      });
-    },
-  );
-});
+    parent.kill(signal);
+    await parent.exited;
+    await reading;
+    await waitUntil(async () => (await countProcesses(marker, 'fake-app-server')) === 0, {
+      message: `the fake to end after the parent took ${signal}`,
+    });
+  });
+}
+
+reportScenarios();

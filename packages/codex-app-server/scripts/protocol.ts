@@ -19,7 +19,7 @@ import { join, relative } from 'node:path';
 import { PINNED_CODEX_VERSION } from '../src/version.ts';
 
 const PROTOCOL_DIRECTORY = join(import.meta.dirname, '..', 'src', 'protocol');
-const BINARY = process.env['CODEX_BINARY'] ?? 'codex';
+const BINARY = 'codex';
 
 function installedVersion(): string | undefined {
   try {
