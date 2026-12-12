@@ -65,6 +65,35 @@ describe('formatDuration', () => {
 });
 
 describe('formatDiagnosticReport', () => {
+  const matchingSchemaVersions: DiagnosticReport['schemaVersions'] = {
+    supported: { persistedData: 2, checkpoint: 2 },
+    storeStamp: '2',
+    checkpointsBySchemaVersion: { '2': 3 },
+    historyBySchemaVersion: { '2': 6 },
+    mismatches: [],
+    compatible: true,
+  };
+
+  it('prints the store stamp and the checkpoint counts per schema version', () => {
+    const output = formatDiagnosticReport({
+      ...makeFullReport(),
+      schemaVersions: {
+        ...matchingSchemaVersions,
+        storeStamp: '3',
+        checkpointsBySchemaVersion: { '2': 3, '3': 1 },
+        historyBySchemaVersion: { '2': 5, '3': 1 },
+        mismatches: ['The store is stamped with persisted-data schema "3"; this Weft supports 2.'],
+        compatible: false,
+      },
+    });
+
+    expect(output).toContain('Store stamp: 3 (supported: 2)');
+    expect(output).toContain('2: 3, 3: 1');
+    expect(output).toContain('Checkpoint history by schema: 2: 5, 3: 1');
+    expect(output).toContain('Compatible: NO');
+    expect(output).toContain('stamped with persisted-data schema "3"');
+  });
+
   function makeFullReport(): DiagnosticReport {
     return {
       timestamp: Date.now(),
@@ -108,6 +137,7 @@ describe('formatDiagnosticReport', () => {
         { name: 'default', pendingCount: 25, inflightCount: 5 },
         { name: 'email', pendingCount: 0, inflightCount: 2 },
       ],
+      schemaVersions: matchingSchemaVersions,
       recommendations: [
         { severity: 'warning', message: 'Consider running VACUUM', section: 'database' },
         { severity: 'critical', message: 'Database near capacity', section: 'database' },
@@ -187,6 +217,7 @@ describe('formatDiagnosticReport', () => {
         largestCheckpoint: null,
       },
       queues: [],
+      schemaVersions: matchingSchemaVersions,
       recommendations: [],
     };
     const output = formatDiagnosticReport(report);

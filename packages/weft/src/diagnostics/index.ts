@@ -31,6 +31,7 @@ export type {
   QueueStatistics,
   Recommendation,
   RecommendationSeverity,
+  SchemaVersionReport,
   VersionCheckReport,
   WorkflowStatistics,
   WorkflowStatusCounts,

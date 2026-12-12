@@ -8,6 +8,10 @@ import {
 } from '@lostgradient/storage/testing';
 import { encode } from '../core/codec.ts';
 import {
+  CURRENT_PERSISTED_DATA_SCHEMA_VERSION,
+  PERSISTED_DATA_SCHEMA_VERSION_KEY,
+} from '../core/persisted-data-incompatible-error.ts';
+import {
   CURRENT_CHECKPOINT_SCHEMA_VERSION,
   type Checkpoint,
   type WorkflowState,
@@ -486,5 +490,109 @@ describe('collectDiagnostics integration', () => {
     const report = await collectDiagnostics(storage, ':memory:', { sizeLimitBytes: customLimit });
 
     expect(report.database.sizeLimitBytes).toBe(customLimit);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Schema versions
+// ---------------------------------------------------------------------------
+
+describe('schema versions', () => {
+  const encodeText = (text: string): Uint8Array => new TextEncoder().encode(text);
+
+  it('reports a matching store as compatible', async () => {
+    const storage = new MemoryStorage();
+    await storage.put(
+      PERSISTED_DATA_SCHEMA_VERSION_KEY,
+      encodeText(String(CURRENT_PERSISTED_DATA_SCHEMA_VERSION)),
+    );
+    await storage.put(KEYS.workflow('wf-1'), encode(makeWorkflowState()));
+    await storage.put(KEYS.checkpoint('wf-1'), encode(makeCheckpoint()));
+    await storage.put(KEYS.checkpointHistory('wf-1', 3), encode(makeCheckpoint()));
+
+    const report = await collectDiagnostics(storage, ':memory:');
+
+    expect(report.schemaVersions).toEqual({
+      supported: {
+        persistedData: CURRENT_PERSISTED_DATA_SCHEMA_VERSION,
+        checkpoint: CURRENT_CHECKPOINT_SCHEMA_VERSION,
+      },
+      storeStamp: String(CURRENT_PERSISTED_DATA_SCHEMA_VERSION),
+      // The history entry is counted apart from the live checkpoint.
+      checkpointsBySchemaVersion: { [String(CURRENT_CHECKPOINT_SCHEMA_VERSION)]: 1 },
+      historyBySchemaVersion: { [String(CURRENT_CHECKPOINT_SCHEMA_VERSION)]: 1 },
+      mismatches: [],
+      compatible: true,
+    });
+    expect(report.recommendations.filter(({ severity }) => severity === 'critical')).toEqual([]);
+  });
+
+  it('flags a newer stamp, a newer checkpoint and a pre-versioned checkpoint', async () => {
+    const storage = new MemoryStorage();
+    const newerStamp = CURRENT_PERSISTED_DATA_SCHEMA_VERSION + 1;
+    await storage.put(PERSISTED_DATA_SCHEMA_VERSION_KEY, encodeText(String(newerStamp)));
+    await storage.put(KEYS.workflow('wf-1'), encode(makeWorkflowState()));
+    await storage.put(
+      KEYS.checkpoint('wf-1'),
+      encode(makeCheckpoint({ schemaVersion: CURRENT_CHECKPOINT_SCHEMA_VERSION + 1 })),
+    );
+    const preVersioned: Partial<Checkpoint> = makeCheckpoint({ workflowId: 'wf-2' });
+    delete preVersioned.schemaVersion;
+    await storage.put(KEYS.workflow('wf-2'), encode(makeWorkflowState({ id: 'wf-2' })));
+    await storage.put(KEYS.checkpoint('wf-2'), encode(preVersioned));
+
+    const report = await collectDiagnostics(storage, ':memory:');
+
+    expect(report.schemaVersions.compatible).toBe(false);
+    expect(report.schemaVersions.storeStamp).toBe(String(newerStamp));
+    expect(report.schemaVersions.checkpointsBySchemaVersion).toEqual({
+      [String(CURRENT_CHECKPOINT_SCHEMA_VERSION + 1)]: 1,
+      'pre-versioned': 1,
+    });
+    expect(report.schemaVersions.mismatches).toHaveLength(3);
+    expect(report.recommendations.filter(({ severity }) => severity === 'critical')).toHaveLength(
+      3,
+    );
+  });
+
+  it('flags a history entry at a foreign schema version when the live checkpoint matches', async () => {
+    const storage = new MemoryStorage();
+    await storage.put(
+      PERSISTED_DATA_SCHEMA_VERSION_KEY,
+      encodeText(String(CURRENT_PERSISTED_DATA_SCHEMA_VERSION)),
+    );
+    await storage.put(KEYS.workflow('wf-1'), encode(makeWorkflowState()));
+    await storage.put(KEYS.checkpoint('wf-1'), encode(makeCheckpoint()));
+    const foreign = CURRENT_CHECKPOINT_SCHEMA_VERSION + 1;
+    await storage.put(
+      KEYS.checkpointHistory('wf-1', 2),
+      encode(makeCheckpoint({ schemaVersion: foreign })),
+    );
+
+    const report = await collectDiagnostics(storage, ':memory:');
+
+    expect(report.schemaVersions.compatible).toBe(false);
+    expect(report.schemaVersions.historyBySchemaVersion).toEqual({ [String(foreign)]: 1 });
+    expect(report.schemaVersions.mismatches).toHaveLength(1);
+    expect(report.schemaVersions.mismatches[0]).toContain('history');
+  });
+
+  it('flags workflow data that has no stamp, and accepts an empty store without one', async () => {
+    const empty = await collectDiagnostics(new MemoryStorage(), ':memory:');
+    expect(empty.schemaVersions.storeStamp).toBeNull();
+    expect(empty.schemaVersions.compatible).toBe(true);
+
+    const storage = new MemoryStorage();
+    await storage.put(KEYS.workflow('wf-1'), encode(makeWorkflowState()));
+    const report = await collectDiagnostics(storage, ':memory:');
+    expect(report.schemaVersions.compatible).toBe(false);
+    expect(report.schemaVersions.mismatches[0]).toContain('no schema stamp');
+
+    // The engine refuses on any user-data prefix, not only `wf:`: a store holding only a queued
+    // operation is just as unstamped.
+    const operationsOnly = new MemoryStorage();
+    await operationsOnly.put('op:default:1:operation', encodeText('x'));
+    const operationsReport = await collectDiagnostics(operationsOnly, ':memory:');
+    expect(operationsReport.schemaVersions.compatible).toBe(false);
   });
 });

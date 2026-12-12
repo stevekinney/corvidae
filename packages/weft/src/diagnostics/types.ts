@@ -167,7 +167,48 @@ export interface DiagnosticReport {
   database: DatabaseHealth;
   workflows: WorkflowStatistics;
   queues: QueueStatistics[];
+  /** The store's schema stamp against the versions this Weft supports. */
+  schemaVersions: SchemaVersionReport;
   recommendations: Recommendation[];
+}
+
+// ---------------------------------------------------------------------------
+// Schema versions
+// ---------------------------------------------------------------------------
+
+/**
+ * Whether the store's persisted-data and checkpoint schema versions are the ones this Weft
+ * supports, reported by `weft doctor`.
+ *
+ * Weft opens a store only at exactly the supported versions, so any entry in `mismatches` means
+ * `Engine.create` and `recoverAll()` would refuse part of this store until its in-flight runs are
+ * drained (see "Upgrades, retention and maintenance" in the operating contract).
+ */
+export interface SchemaVersionReport {
+  /** The versions this Weft supports. */
+  supported: {
+    /** The `weft:schema-version` stamp the engine requires. */
+    persistedData: number;
+    /** The `schemaVersion` every checkpoint must carry. */
+    checkpoint: number;
+  };
+  /** The store's `weft:schema-version` stamp as written, or `null` when it has none. */
+  storeStamp: string | null;
+  /**
+   * How many live checkpoints (`wf:{id}:ckpt`) carry each schema version. Keys are the version
+   * number, `pre-versioned` for a checkpoint with none, and `unreadable` for bytes that do not
+   * decode.
+   */
+  checkpointsBySchemaVersion: Record<string, number>;
+  /**
+   * The same counts for checkpoint history entries (`wf:{id}:ckpt:{step}`), which time travel,
+   * replay and fork-from-step read through the same version check.
+   */
+  historyBySchemaVersion: Record<string, number>;
+  /** One sentence per mismatch found; empty when the store matches. */
+  mismatches: string[];
+  /** `true` when `mismatches` is empty. */
+  compatible: boolean;
 }
 
 // ---------------------------------------------------------------------------

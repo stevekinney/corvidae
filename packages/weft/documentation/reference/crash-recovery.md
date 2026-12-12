@@ -54,7 +54,7 @@ The run's `error` field names the damaged key: `wf:<id>:ckpt` for the checkpoint
 
 ### A newer checkpoint schema
 
-`recoverAll()` rejects with `CheckpointSchemaVersionError` and leaves the run `running`, unlike a damaged row, so it can still be recovered. It does not isolate the run, because a newer engine wrote the row and failing the run would destroy work an upgraded host can read. Run the host with the Weft version that wrote the data, or restore the row from before the upgrade, then call `recoverAll()` on a new engine. The [schema version fixture](../../src/core/engine/checkpoint-decode-recovery.test.ts) shows the restore.
+`recoverAll()` rejects with `CheckpointSchemaVersionError` and leaves the run `running`, unlike a damaged row, so it can still be recovered. It does not isolate the run, because a newer engine wrote the row and failing the run would destroy work an upgraded host can read. Run the host with the Weft version that wrote the data, or restore the row from before the upgrade, then call `recoverAll()` on a new engine. The [schema version fixture](../../src/core/engine/checkpoint-decode-recovery.test.ts) shows the restore. [Upgrades, retention and maintenance](./operating-contract.md#upgrades-retention-and-maintenance) says which upgrades keep a store readable and when a drain is required.
 
 ## Writing activities that stay correct under at-least-once dispatch
 
