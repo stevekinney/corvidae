@@ -59,9 +59,9 @@ function createRetrier() {
   return { retrier, attempts: () => attempts };
 }
 
-async function createManualEngine(
+async function createManualEngine<TWorkflows extends Record<string, AnyWorkflowDefinition>>(
   clock: ReturnType<typeof createClock>,
-  workflows: Record<string, AnyWorkflowDefinition>,
+  workflows: TWorkflows,
 ) {
   const storage = new MemoryStorage();
   const engine = await Engine.create({
@@ -226,8 +226,8 @@ describe('engine.nextDueAt()', () => {
     const { engine } = host;
     const schedule = await engine.schedule('ticker', null, { every: '1h' });
     const schedules = await engine.listSchedules({ status: 'active' });
-    const [{ nextFireAt }] = schedules.items;
-    expect(nextFireAt).toBe(clock.now() + HOUR);
+    const nextFireAt = clock.now() + HOUR;
+    expect(schedules.items[0]?.nextFireAt).toBe(nextFireAt);
     expect(await engine.nextDueAt()).toBe(nextFireAt);
 
     await maintainAt(engine, clock, nextFireAt);
