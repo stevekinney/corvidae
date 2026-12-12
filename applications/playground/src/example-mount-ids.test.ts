@@ -11,8 +11,6 @@
  */
 
 import { afterEach, describe, expect, it } from 'bun:test';
-import { readdirSync } from 'node:fs';
-import { join } from 'node:path';
 
 import { setupHappyDom } from '@lostgradient/testing';
 import { flushSync, tick } from 'svelte';
@@ -21,16 +19,13 @@ import { createExampleMountHelpers } from './component-page-example-mounts.ts';
 import { describeOverviewStage, selectOverviewExample } from './component-page-overview-stage.ts';
 import { discoverExamples } from './discover.ts';
 import type { MountErrorDetail } from './example-error.ts';
+import { exampleFilePath, listExampleFiles } from './example-files.test-support.ts';
 import { readExampleMetadata } from './example-metadata.ts';
 
 setupHappyDom();
 
-const EXAMPLES_ROOT = join(import.meta.dir, 'examples');
-
-const components = readdirSync(EXAMPLES_ROOT, { withFileTypes: true })
-  .filter((entry) => entry.isDirectory())
-  .map((entry) => entry.name)
-  .toSorted();
+const exampleFiles = await listExampleFiles();
+const components = [...new Set(exampleFiles.map(({ component }) => component))].toSorted();
 
 type ScenarioWindow = Window & { __CINDER_SCENARIOS__?: Record<string, unknown> };
 
@@ -64,17 +59,15 @@ describe('featured example mounted twice', () => {
       const examples = await Promise.all(
         scenarios.map(async (scenario) => ({
           scenario,
-          ...(await readExampleMetadata(
-            join(EXAMPLES_ROOT, component, `${scenario}.example.svelte`),
-          )),
+          ...(await readExampleMetadata(exampleFilePath(component, scenario))),
         })),
       );
       const featured = selectOverviewExample(examples, false);
       if (featured === undefined) return;
 
-      const module = (await import(
-        join(EXAMPLES_ROOT, component, `${featured.scenario}.example.svelte`)
-      )) as { default: unknown };
+      const module = (await import(exampleFilePath(component, featured.scenario))) as {
+        default: unknown;
+      };
       (window as ScenarioWindow).__CINDER_SCENARIOS__ = { [featured.scenario]: module.default };
 
       const mountErrors: Record<string, MountErrorDetail | undefined> = {};

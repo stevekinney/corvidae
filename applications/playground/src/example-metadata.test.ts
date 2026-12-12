@@ -7,11 +7,9 @@
  */
 
 import { describe, expect, it } from 'bun:test';
-import { join } from 'node:path';
 
+import { listExampleFiles } from './example-files.test-support.ts';
 import { extractExampleMetadataFromSource, unescapeStringLiteral } from './example-metadata.ts';
-
-const EXAMPLES_ROOT = join(import.meta.dirname, 'examples');
 
 describe('extractExampleMetadataFromSource — title', () => {
   it('extracts a single-quoted title', () => {
@@ -91,11 +89,9 @@ describe('the examples on disk', () => {
   it('every example exports a title that is not the "Untitled" placeholder', async () => {
     const untitled: string[] = [];
     let scanned = 0;
-    for await (const relativePath of new Bun.Glob('**/*.example.svelte').scan({
-      cwd: EXAMPLES_ROOT,
-    })) {
+    for (const { path, relativePath } of await listExampleFiles()) {
       scanned += 1;
-      const source = await Bun.file(join(EXAMPLES_ROOT, relativePath)).text();
+      const source = await Bun.file(path).text();
       if (extractExampleMetadataFromSource(source).title === 'Untitled') {
         untitled.push(relativePath);
       }

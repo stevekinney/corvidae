@@ -26,12 +26,16 @@
 import { readdirSync } from 'node:fs';
 import { join, relative } from 'node:path';
 
+import { expandScannedDirectories } from './owner-rule-guard-support';
+
 const root = join(import.meta.dir, '..');
 
 /** Directories scanned, relative to the repository root. */
 export const SCANNED_DIRECTORIES = [
   'components/cinder',
   'components/chat',
+  // The examples beside each Editor component, without the components themselves.
+  'components/editor/src/lib/components/*/examples',
   'applications/playground',
   'applications/interborough',
   'testing/browser-fixtures/src',
@@ -160,7 +164,9 @@ export function collectScannedFiles(directory: string, paths: string[]): void {
 async function scan(): Promise<string[]> {
   const findings: string[] = [];
   const paths: string[] = [];
-  for (const directory of SCANNED_DIRECTORIES) collectScannedFiles(join(root, directory), paths);
+  for (const directory of expandScannedDirectories(SCANNED_DIRECTORIES, root)) {
+    collectScannedFiles(join(root, directory), paths);
+  }
 
   for (const path of paths.toSorted()) {
     const source = await Bun.file(path).text();

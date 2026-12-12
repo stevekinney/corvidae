@@ -12,8 +12,7 @@ import { setupHappyDom } from '@lostgradient/testing';
 setupHappyDom();
 
 const { cleanup, render } = await import('@testing-library/svelte');
-const { default: DefaultExample } =
-  await import('./examples/schedule-builder/default.example.svelte');
+const { default: DefaultExample } = await import('./default.example.svelte');
 
 afterEach(() => {
   cleanup();
@@ -33,13 +32,7 @@ describe('ScheduleBuilder "Default schedule" example', () => {
 
   test('the published example source does not seed a value', () => {
     const entries: { id: string; code: string }[] = JSON.parse(
-      readFileSync(
-        new URL(
-          '../../../components/cinder/src/components/schedule-builder/schedule-builder.examples.json',
-          import.meta.url,
-        ),
-        'utf8',
-      ),
+      readFileSync(new URL('../schedule-builder.examples.json', import.meta.url), 'utf8'),
     ).examples;
     const example = entries.find((entry) => entry.id === 'default');
 

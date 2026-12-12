@@ -30,7 +30,7 @@ bun run --filter=@lostgradient/playground test:lifecycle
 
 ## What lives here
 
-- `src/` holds the server, the documentation page, the shell app, and every example under `src/examples/`.
+- `src/` holds the server, the documentation page, the shell app, and the shell. Examples live beside the components they document, in `<component>/examples/` under the Cinder, Chat and Editor packages, so an example edit reaches only its package and what depends on it.
 - `scripts/` holds the static exporter, the test runner, and the example audits.
 - `src/landing.md` is a copy of the public Cinder repository's README, which the home page renders. It is owner-maintained content and can drift from the README in `stevekinney/cinder`; refresh it from there when the public README changes.
 

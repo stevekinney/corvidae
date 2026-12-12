@@ -22,6 +22,7 @@
     "./scripts/preload.ts": "./scripts/preload.ts",
     "./scripts/validation-utilities.ts": "./scripts/validation-utilities.ts",
     "./test/css.ts": "./src/test/css.ts",
+    "./test/example-mounts.ts": "./src/test/example-mounts.ts",
     "./test/focus-ring-helpers.ts": "./src/test/focus-ring-helpers.ts",
     "./test/hydration-safety.ts": "./src/test/hydration-safety.ts",
     "./test/overflow-fade-test-helpers.ts": "./src/test/overflow-fade-test-helpers.ts",

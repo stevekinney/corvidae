@@ -368,7 +368,7 @@ describe('workspace imports', () => {
           ).toBe(true);
           if (
             file.startsWith('src/') &&
-            !/(^|\/)(?:test|tests|fixtures|__fixtures__|__test-helpers__)\/|(?:\.|-)(?:test|spec|fixture)(?:\.|-)/.test(
+            !/(^|\/)(?:test|tests|fixtures|examples|__fixtures__|__test-helpers__)\/|(?:\.|-)(?:test|spec|fixture)(?:\.|-)/.test(
               file,
             )
           ) {

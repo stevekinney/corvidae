@@ -32,7 +32,7 @@ import { fixtureRoute } from '@lostgradient/testing/playwright/editor-fixture';
 import { expect, test } from '@playwright/test';
 
 const ROUTE = fixtureRoute('markdown-editor');
-// packages/playground/src/examples/markdown-editor/empty.example.svelte
+// markdown-editor/examples/empty.example.svelte
 const EXAMPLE_MOUNT = '#example-mount-empty';
 
 test.describe('MarkdownEditor placeholder (cinder#1306)', () => {

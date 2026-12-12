@@ -246,6 +246,9 @@ async function scanRoot(root: string): Promise<SvgDataUri[]> {
   const uris: SvgDataUri[] = [];
   for await (const relative of glob.scan({ cwd: root, dot: false, onlyFiles: true })) {
     if (!shouldScanFile(relative)) continue;
+    // Documentation examples build sample images (a generated placeholder photo, an avatar) the
+    // page displays as content; they sat in the playground, outside this scan, before the move.
+    if (/(^|\/)examples\//u.test(relative)) continue;
     const absolute = resolve(root, relative);
     const source = readTextOrThrow(absolute);
     if (!source.includes('data:image/svg+xml')) continue;

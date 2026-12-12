@@ -21,6 +21,9 @@ export function allowCinderTestStyleBlock(path: string): boolean {
   const relativePath = normalizedPath.slice(sourceDirectory.length + 1);
   return (
     relativePath.startsWith('test/fixtures/') ||
+    // A documentation example may carry its own `<style>` block; the shared every-example-mounts
+    // test imports each one, so it must compile here as it does in the playground.
+    /^(?:lib\/)?components\/[^/]+\/examples\/[^/]+\.example\.svelte$/.test(relativePath) ||
     /^components\/[^/]+\/[^/]+\.fixture\.svelte$/.test(relativePath)
   );
 }

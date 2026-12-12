@@ -12,6 +12,7 @@ import {
 import {
   type CountAllowlist,
   collectFiles,
+  expandScannedDirectories,
   judgeCounts,
   repositoryRoot,
 } from './owner-rule-guard-support';
@@ -112,7 +113,7 @@ describe('the allowlist', () => {
   test('holds exactly today offenders: no new site and no stale entry', async () => {
     const loaded = await loadCopyModules();
     const paths: string[] = [];
-    for (const directory of SCANNED_DIRECTORIES) {
+    for (const directory of expandScannedDirectories(SCANNED_DIRECTORIES)) {
       collectFiles(
         join(repositoryRoot, directory),
         new Set(['.svelte']),

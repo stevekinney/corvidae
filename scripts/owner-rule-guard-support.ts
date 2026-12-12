@@ -12,7 +12,7 @@
  * product work and never part of the change that adds the guard.
  */
 
-import { readdirSync } from 'node:fs';
+import { readdirSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 
 export const repositoryRoot = join(import.meta.dir, '..');
@@ -189,13 +189,31 @@ export function shorten(text: string, length = 120): string {
   return flat.length > length ? `${flat.slice(0, length - 3)}...` : flat;
 }
 
+/**
+ * The directories a guard scans, each relative to the repository root. An entry may hold `*`
+ * segments (`components/cinder/src/components/*\/examples`), which stand for every directory that
+ * matches, so a guard can scan the examples beside every component without the rest of the package.
+ */
+export function expandScannedDirectories(
+  directories: readonly string[],
+  root: string = repositoryRoot,
+): string[] {
+  return directories.flatMap((directory) =>
+    directory.includes('*')
+      ? [...new Bun.Glob(directory).scanSync({ cwd: root, onlyFiles: false })]
+          .filter((match) => statSync(join(root, match)).isDirectory())
+          .toSorted()
+      : [directory],
+  );
+}
+
 /** Runs a count guard against the working tree and sets the exit code. */
 export async function runCountGuard(guard: CountGuard): Promise<void> {
   const paths: string[] = [];
   if (guard.listFiles !== undefined) {
     for (const file of guard.listFiles()) paths.push(join(repositoryRoot, file));
   } else {
-    for (const directory of guard.directories) {
+    for (const directory of expandScannedDirectories(guard.directories)) {
       collectFiles(join(repositoryRoot, directory), guard.extensions, paths, guard.exclude);
     }
   }

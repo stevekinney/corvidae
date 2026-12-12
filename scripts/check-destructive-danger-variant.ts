@@ -7,7 +7,8 @@
  * button beside it.
  *
  * The scan is textual, in each non-test Svelte file under `applications/interborough/src`,
- * `components/chat/src` and `applications/playground/src`. It resolves a label when it is
+ * `components/chat/src`, the `examples/` folder beside each Cinder and Editor component, and
+ * `applications/playground/src`. It resolves a label when it is
  *
  * - a string literal,
  * - a member path rooted at an identifier imported from `applications/interborough/src/application/copy/`
@@ -40,6 +41,9 @@ import { lineOf, repositoryRoot, runCountGuard } from './owner-rule-guard-suppor
 export const SCANNED_DIRECTORIES = [
   'applications/interborough/src',
   'components/chat/src',
+  // The examples beside each Cinder and Editor component, without the components themselves.
+  'components/cinder/src/components/*/examples',
+  'components/editor/src/lib/components/*/examples',
   'applications/playground/src',
 ];
 export const ALLOWLIST_PATH = 'scripts/destructive-danger-variant-allowlist.json';

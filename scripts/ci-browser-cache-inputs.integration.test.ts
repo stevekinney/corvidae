@@ -189,18 +189,17 @@ describe.each([
       for (const input of classification.inputs) expect(inputs).toContain(input);
     }
     if (dynamicRootHelpers.has(ENSURE_CINDER_GENERATED)) {
-      // The Cinder metadata task keys tooling sources and its own manifest. Its transit dependency
-      // keys the tooling manifest. Verify the effective Turbo graph for both suite entrypoints.
+      // The Cinder metadata task keys tooling sources and its own manifest. It reaches the tooling
+      // manifest through the tooling package's transit task (`^transit`, never its own package's,
+      // so an example edit does not reach it). Verify the effective Turbo graph for both suite entrypoints.
       const workspace = job === 'fixtures' ? 'browser-fixtures' : 'interborough';
       const suite = plannedTask(task);
       const metadata = plannedTask(`@lostgradient/${workspace}#metadata`);
       const cinder = plannedTask('@lostgradient/cinder#metadata');
-      const transit = plannedTask('@lostgradient/cinder#transit');
       const tooling = plannedTask('@lostgradient/component-tooling#transit');
       expect(suite.dependencies).toContain(metadata.taskId);
       expect(metadata.dependencies).toContain(cinder.taskId);
-      expect(cinder.dependencies).toContain(transit.taskId);
-      expect(transit.dependencies).toContain(tooling.taskId);
+      expect(cinder.dependencies).toContain(tooling.taskId);
       expect(Object.hasOwn(cinder.inputs, 'package.json')).toBe(true);
       expect(
         Object.hasOwn(

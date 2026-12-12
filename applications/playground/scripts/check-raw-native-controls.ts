@@ -6,8 +6,8 @@
  * <input>, <select>, <textarea>). Raw controls in examples imply a usability
  * inconsistency visible to every developer who views the docs.
  *
- * This script scans every `applications/playground/src/examples/**\/*.example.svelte`
- * file for raw interactive native control tags and reports them, partitioned into:
+ * This script scans every `<component>/examples/*.example.svelte` file in the Cinder, Chat and
+ * Editor component directories for raw interactive native control tags and reports them, partitioned into:
  *   - allowlisted: genuinely intentional raw controls (see ALLOWLIST below)
  *   - flagged: raw controls that should be swapped for a Cinder primitive
  *   - stale: allowlist entries that no longer match any raw control in the file
@@ -19,12 +19,11 @@
  */
 
 import { Glob } from 'bun';
-import { dirname, join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { join } from 'node:path';
 
-const scriptDirectory = dirname(fileURLToPath(import.meta.url));
-const playgroundRoot = resolve(scriptDirectory, '..');
-const examplesRoot = join(playgroundRoot, 'src', 'examples');
+import { COMPONENT_SOURCES } from '../src/component-sources.ts';
+
+const allComponentsRoots = COMPONENT_SOURCES.map((source) => source.componentsRoot);
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -520,8 +519,8 @@ function sortOccurrences(items: RawControlOccurrence[]): RawControlOccurrence[] 
 }
 
 /**
- * Scan all `*.example.svelte` files under `examplesDirectory` for raw native
- * controls, partitioning them into allowlisted and flagged occurrences.
+ * Scan all `<component>/examples/*.example.svelte` files under each of `componentsRoots` for raw
+ * native controls, partitioning them into allowlisted and flagged occurrences.
  *
  * A control is exempt when an ALLOWLIST entry matches its relativePath + tagName +
  * occurrenceIndex.
@@ -537,7 +536,7 @@ function sortOccurrences(items: RawControlOccurrence[]): RawControlOccurrence[] 
  * Exported so unit tests can call it with a fixture directory.
  */
 export async function scan(
-  examplesDirectory: string,
+  componentsRoots: string | readonly string[],
   allowlist: AllowlistEntry[] = ALLOWLIST,
 ): Promise<ScanResult> {
   const allowlistIndex = buildAllowlistIndex(allowlist);
@@ -545,10 +544,24 @@ export async function scan(
   const allowlisted: RawControlOccurrence[] = [];
   const flagged: RawControlOccurrence[] = [];
 
-  const glob = new Glob('**/*.example.svelte');
-  for await (const relativePath of glob.scan({ cwd: examplesDirectory })) {
-    const posixPath = toPosixPath(relativePath);
-    const filePath = join(examplesDirectory, relativePath);
+  // Each component's examples sit in `<componentsRoot>/<component>/examples/`; the path an
+  // allowlist entry and a report name stays `<component>/<file>`, whichever package owns it.
+  const glob = new Glob('*/examples/*.example.svelte');
+  const scannedByRoot = await Promise.all(
+    [componentsRoots].flat().map(async (componentsRoot) => {
+      const relativePaths: Array<{ filePath: string; posixPath: string }> = [];
+      for await (const relativePath of glob.scan({ cwd: componentsRoot })) {
+        const [component, , fileName] = toPosixPath(relativePath).split('/');
+        relativePaths.push({
+          filePath: join(componentsRoot, relativePath),
+          posixPath: `${component}/${fileName}`,
+        });
+      }
+      return relativePaths;
+    }),
+  );
+  const scanned = scannedByRoot.flat();
+  for (const { filePath, posixPath } of scanned) {
     const rawSource = await Bun.file(filePath).text();
     const strippedSource = stripCommentsAndStrings(rawSource);
 
@@ -658,7 +671,7 @@ export function renderReport(result: ScanResult): string {
 // ── Main ──────────────────────────────────────────────────────────────────────
 
 async function main(): Promise<void> {
-  const result = await scan(examplesRoot);
+  const result = await scan(allComponentsRoots);
 
   process.stdout.write(renderReport(result));
 

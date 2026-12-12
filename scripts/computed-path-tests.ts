@@ -101,9 +101,11 @@ export const computedPathRules: readonly ComputedPathRule[] = [
       'applications/playground/src/component-page-overview-stage.test.ts',
       'applications/playground/src/shell-app/compound-parts.test.ts',
       'applications/playground/src/declared-examples.test.ts',
-      'applications/playground/src/examples/image/basic.example.test.ts',
+      'applications/playground/src/example-heading-levels.test.ts',
+      'applications/playground/src/example-metadata.test.ts',
     ],
-    reads: 'component library sources and example manifests by a path it computes',
+    reads:
+      'component library sources, the examples beside each component, and example manifests by a path it computes',
   },
   {
     changed: [`${PLAYGROUND}src/`],
@@ -113,7 +115,7 @@ export const computedPathRules: readonly ComputedPathRule[] = [
       'applications/playground/src/declared-examples.test.ts',
       'applications/playground/src/example-metadata.test.ts',
     ],
-    reads: 'the playground examples by a path it computes',
+    reads: 'the component examples the playground discovers, by a path it computes',
   },
   {
     changed: [`${CINDER}src/styles/`],

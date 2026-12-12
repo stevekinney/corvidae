@@ -13,6 +13,11 @@ describe('svelte plugin', () => {
       ),
     ).toBe(true);
     expect(allowCinderTestStyleBlock(`${import.meta.dir}/test/fixtures/example.svelte`)).toBe(true);
+    expect(
+      allowCinderTestStyleBlock(
+        `${import.meta.dir}/components/button/examples/long-labels.example.svelte`,
+      ),
+    ).toBe(true);
     expect(allowCinderTestStyleBlock(`${import.meta.dir}/components/button/button.svelte`)).toBe(
       false,
     );
