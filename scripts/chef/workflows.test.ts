@@ -196,6 +196,19 @@ async function runWorkflow(
   return { calls, labels, result };
 }
 
+/**
+ * An isolated correction checks the candidate out detached (a named branch collides with an earlier
+ * correction's worktree that still holds it) and installs only afterwards, so the candidate's own
+ * manifests and lockfile decide what is installed.
+ */
+function expectFreshCandidateCheckout(prompt: string) {
+  const checkout = prompt.indexOf('git checkout --detach FETCH_HEAD');
+  const install = prompt.indexOf('bun install --frozen-lockfile');
+  expect(checkout).toBeGreaterThanOrEqual(0);
+  expect(install).toBeGreaterThan(checkout);
+  expect(prompt).not.toContain('checkout -B');
+}
+
 /** The text of the object literal after `export const meta = `, found by brace matching. */
 function metaText(source: string): string {
   const start = source.indexOf('{');
@@ -1235,6 +1248,7 @@ describe('workflow scripts', () => {
     expect(fix?.options.isolation).toBe('worktree');
     expect(fix?.prompt).not.toContain('cd into /worktree');
     expect(fix?.prompt).toContain('git push origin HEAD:chef/cor-7');
+    expectFreshCandidateCheckout(fix?.prompt ?? '');
     const checks = delivery.calls.find((call) => call.label.startsWith('checks'));
     expect(checks?.prompt).toContain('cd /correction-worktree');
     expect(delivery.result[0]).toMatchObject({
@@ -1446,6 +1460,7 @@ describe('answer-threads.js corrections', () => {
     expect(answer?.options.isolation).toBe('worktree');
     expect(answer?.prompt).not.toContain('cd into /worktree');
     expect(answer?.prompt).toContain('confirm `git rev-parse HEAD` is abc');
+    expectFreshCandidateCheckout(answer?.prompt ?? '');
     expect(asRecord(round.result)['worktree']).toBe('/fixer-worktree');
     expect(round.calls.find((call) => call.label.startsWith('resolve'))?.prompt).toContain(
       '--file /fixer-worktree/tmp/replies.tsv',
