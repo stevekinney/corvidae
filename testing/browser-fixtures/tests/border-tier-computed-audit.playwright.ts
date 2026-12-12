@@ -137,7 +137,7 @@ const DOC_PATH = join(
   '..',
   '..',
   'components',
-  'cinder',
+  'core',
   'documentation',
   'css-audit',
   'translucent-border-seams.md',

@@ -20,7 +20,7 @@
  */
 
 import { existsSync, readFileSync } from 'node:fs';
-import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
+import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 
 import type { ComponentSchema } from '../../src/schema-types.ts';
 
@@ -66,7 +66,11 @@ export function manifestMetadataPath(packageRoot: string): string {
 
 /** The command that writes a package's `.metadata/`, for error messages. */
 export function metadataCommand(packageRoot: string): string {
-  return `bunx turbo run metadata --filter=@lostgradient/${basename(packageRoot)}`;
+  // The directory name is not the package name (`components/core` is `@lostgradient/cinder`).
+  const manifest: { name: string } = JSON.parse(
+    readFileSync(join(packageRoot, 'package.json'), 'utf8'),
+  );
+  return `bunx turbo run metadata --filter=${manifest.name}`;
 }
 
 /** Parse one generated metadata file, or throw naming the command that generates it. */
