@@ -177,14 +177,19 @@ export function containsBytes(haystack: Uint8Array, needle: Uint8Array): boolean
   return false;
 }
 
-/** The launch a rule passes the host's factory. */
+/** The launch a rule passes the host's factory, frozen as the session's own launch is. */
 export function launchOf(overrides: Partial<ConformanceLaunch> = {}): ConformanceLaunch {
-  return {
+  const launch = {
     line: KNOWN_LINE,
     environment: { CONFORMANCE_SECRET: CANARY },
-    dimensions: DIMENSIONS,
+    dimensions: { ...DIMENSIONS },
     ...overrides,
   };
+  Object.freeze(launch.environment);
+  Object.freeze(launch.dimensions);
+  if (launch.mounts !== undefined) Object.freeze(launch.mounts);
+  if (launch.limits !== undefined) Object.freeze(launch.limits);
+  return Object.freeze(launch);
 }
 
 /** The bytes of the known line. */

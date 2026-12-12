@@ -54,11 +54,19 @@ describe('the Bun PTY backend passes the exported process backend suite', () => 
   describeProcessBackend({ describe, test }, bunSubject('pty'));
 });
 
+// The checks start real processes, so they run at module scope, where no per-test clock applies,
+// and the tests assert on what they recorded.
+const { heldEnvironment: _held, ...withoutHeld } = bunSubject('pipe');
+const reports = {
+  pipe: await checkProcessBackend(bunSubject('pipe')),
+  pty: await checkProcessBackend(bunSubject('pty')),
+  withoutHeld: await checkProcessBackend(withoutHeld),
+};
+
 describe('the Bun backends against the suite checks', () => {
-  test('state support for no mount, so PB-3 applies, and report no identity, so PB-4 does not', async () => {
+  test('state support for no mount, so PB-3 applies, and report no identity, so PB-4 does not', () => {
     for (const mode of ['pipe', 'pty'] as const) {
-      const report = await checkProcessBackend(bunSubject(mode));
-      expect(report.map(({ id, status }) => `${id}:${status}`)).toEqual([
+      expect(reports[mode].map(({ id, status }) => `${id}:${status}`)).toEqual([
         'PB-1:passed',
         'PB-2:passed',
         'PB-3:passed',
@@ -68,9 +76,9 @@ describe('the Bun backends against the suite checks', () => {
     }
   });
 
-  test('without heldEnvironment the profile-drop rule is not applicable', async () => {
-    const { heldEnvironment: _held, ...withoutHeld } = bunSubject('pipe');
-    const report = await checkProcessBackend(withoutHeld);
-    expect(report.find(({ id }) => id === 'PB-5')).toMatchObject({ status: 'not-applicable' });
+  test('without heldEnvironment the profile-drop rule is not applicable', () => {
+    expect(reports.withoutHeld.find(({ id }) => id === 'PB-5')).toMatchObject({
+      status: 'not-applicable',
+    });
   });
 });

@@ -414,6 +414,4 @@ The clauses COR-3096 (C14.4) implements:
 - PER-9: the opaque `environmentRef` on the launch and the server's `verifyEnvironment`.
 - PER-10: `CheckpointDescriptor`, `restoreFrom` and the new-session restore.
 
-The clauses COR-3097 (C14.5) checks, without changing any of them:
-
-- OC-9: Ventriloquist's host-facing conformance suites are exported as `@lostgradient/ventriloquist/conformance`, in Bungalow's shape (`check…` and `describe…` for each seam, rules with stable ids). They cover a host's record store, process backend, environment verifier and the interruption, cleanup and fate scenarios; [host conformance](host-conformance.md) maps each rule id to the clauses above and defines a host's support matrix. The internal cases for the core's own Guarantee clauses (`packages/ventriloquist/src/conformance/`) are not exported: COR-3097's criteria name the host seams only, so OWN-4 stands as written for them.
+COR-3097 reads this contract without implementing these clauses: it turns every Guarantee clause into a conformance case (OWN-4, OC-9). Its host-facing suites are exported as `@lostgradient/ventriloquist/conformance`; [host conformance](host-conformance.md) maps each rule id to the clauses above.
