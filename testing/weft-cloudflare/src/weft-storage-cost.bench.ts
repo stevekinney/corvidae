@@ -62,6 +62,17 @@ const plans: Plan[] = [
     expect: (report) => report.observed['result'] === 'payload',
   },
   {
+    name: 'parked run (one run waits on a one-hour timer)',
+    binding: 'PLAIN',
+    request: { workload: 'parked-timer' },
+    // The case passes when no alarm wakes the object before the timer is due, and fails the run
+    // (a non-zero exit) when one does.
+    expect: (report) =>
+      report.observed['status'] === 'running' &&
+      report.observed['alarmAt'] === report.observed['dueAt'] &&
+      report.observed['alarmWakesBeforeDue'] === 0,
+  },
+  {
     name: 'idle runMaintenance() and alarm, nothing due (no retention configured)',
     binding: 'PLAIN',
     request: { workload: 'idle-maintenance' },
@@ -235,6 +246,15 @@ async function main(): Promise<void> {
     print(
       `\nAll ${CONCURRENT_STARTS} starts were kept with distinct ids. Local wall clock for the burst: ` +
         `${contention.milliseconds.toFixed(0)} ms (unverified for a real host).\n`,
+    );
+  }
+  const parked = results.find(({ report }) => report.workload === 'parked-timer');
+  if (parked !== undefined) {
+    const { observed } = parked.report;
+    print(
+      `Parked run: alarm wakes before the one-hour timer's due time: ${String(observed['alarmWakesBeforeDue'])}. ` +
+        `The object's alarm is set for ${String(observed['alarmAt'])}, the timer's due time ${String(observed['dueAt'])}. ` +
+        `For comparison, the 500 ms open-run cadence this replaces wakes ${(30 * 24 * 3600 * 2).toLocaleString('en-US')} times in a 30-day month.\n`,
     );
   }
   print(

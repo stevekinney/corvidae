@@ -282,6 +282,7 @@ import {
   defersToQueuedInlineWorkflowStart,
   hasQueuedInlineWorkflowStart,
 } from './local-execution.ts';
+import { nextDueAt as nextDueAtFromInternals } from './next-due-at.ts';
 import { getOffloadFromInternals } from './operations-data.ts';
 import { getStreamChunksFromInternals } from './operations-stream.ts';
 import {
@@ -2369,6 +2370,25 @@ export class Engine<
     }
     internals.alertManager?.tick();
     await internals.workflowRefreshCoordinator?.runMaintenance();
+  }
+  /**
+   * The earliest epoch-millisecond time at which {@link Engine.runMaintenance} has durable work to
+   * do, or `undefined` when it has none: the host arms its next alarm for this time, and deletes
+   * the alarm on `undefined`. Call it after every `runMaintenance()` and after any request that
+   * starts, signals, cancels or reschedules work. A time at or before now means work is due now.
+   *
+   * It reads the earliest of: a durable timer (a sleep or retry backoff, an execution deadline, a
+   * condition deadline, a delayed start, a schedule's next tick, a terminal cleanup, a finalizer
+   * retry), the retention deadline of the oldest terminal run a policy covers, and now while this
+   * engine is still driving a run toward its next durable wait (a start whose first turn has not
+   * written, or an activity executing). Housekeeping that rides every cycle without a due time of
+   * its own, such as update-response expiry, alert evaluation and source refresh, is not a source.
+   * It starts no timer under `backgroundTasks: 'manual'`, writes nothing, and reads one key per
+   * timer source plus, with retention configured, the terminal runs it must examine to find the
+   * earliest deadline (see `nextRetentionDeadline`).
+   */
+  async nextDueAt(): Promise<number | undefined> {
+    return nextDueAtFromInternals(getInternals(this));
   }
   /**
    * Deterministically drain the inline launch queue (COR-74): every queued

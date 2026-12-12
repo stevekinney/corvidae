@@ -103,7 +103,7 @@
     else element.style.removeProperty('--_cinder-stacked-sections-tail');
     const rootFontSize =
       readPixels(getComputedStyle(element.ownerDocument.documentElement).fontSize) || 16;
-    const inset = readLength(
+    const insetPixels = readLength(
       style.getPropertyValue('--cinder-stacked-sections-inset'),
       rootFontSize,
       rootFontSize,
@@ -136,7 +136,7 @@
       const scale = sectionScale({
         index,
         count: cards.length,
-        inset,
+        inset: insetPixels,
         width: content.offsetWidth,
         progress,
       });
