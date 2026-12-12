@@ -1,7 +1,7 @@
 {
   "issue": "COR-3097",
   "branch": "chef/cor-3097-host-conformance",
-  "checkedAt": "d598e029fc2e3837f92c0d2aa1fda420ba8ac0d5",
+  "checkedAt": "d7266ce54dbdc5a5856b599d86302bf8be522fa2",
   "briefVersion": "01e25b297bc5",
   "status": "READY",
   "criteria": [
@@ -18,22 +18,22 @@
     {
       "id": "AC3",
       "status": "met-on-branch",
-      "evidence": "describeSessionRecordStore SRS-1..6; reference store passes; SRS-2, SRS-3, SRS-5 negative controls"
+      "evidence": "describeSessionRecordStore SRS-1..6; SRS-5 now checks the clearance on what the store lists; negative controls SRS-2, SRS-3, SRS-5 (ignore generation), SRS-5 (attest persists nothing)"
     },
     {
       "id": "AC4",
       "status": "met-on-branch",
-      "evidence": "describeProcessBackend PB-1..5; Bun pipe and PTY pass in host-suites.integration.test.ts; PB-5 not-applicable without heldEnvironment; launch frozen; subject returns ConformanceProcess (decision)"
+      "evidence": "describeProcessBackend PB-1..5; PB-1 and PB-2 accept complete, incomplete or unknown, reported as given, quarantine following; PB-4 reads identity after cleanup; a rejecting exit reporter fails instead of hanging; Bun pipe and PTY pass; PB-5 not-applicable without heldEnvironment (CLN-9 unchanged)"
     },
     {
       "id": "AC5",
       "status": "met-on-branch",
-      "evidence": "describeInterruption INT-1..8 map to outcomes (a) to (h), one rule per row; reference passes"
+      "evidence": "describeInterruption INT-1..8 for outcomes (a) to (h); INT-6 accepts honest non-complete outcomes and reads persisted steps back; INT-7 reads the restart from store.list; negative controls INT-6 (truncating store), INT-7 (attest persists nothing), INT-8"
     },
     {
       "id": "AC6",
       "status": "met-on-branch",
-      "evidence": "describeEnvironmentVerifier ENV-1..3; ENV-2 negative control"
+      "evidence": "admitEnvironment extracted into src/session/environment-admission.ts, called by terminal-connection.ts and the suite; every ENV rule calls the subject's verify (call counts for the restore mismatch); environment-admission.test.ts; accept-everything verifier fails ENV-2"
     },
     {
       "id": "AC7",
@@ -43,17 +43,17 @@
     {
       "id": "AC8",
       "status": "met-on-branch",
-      "evidence": "host-suites-negative.test.ts: SRS-2, SRS-3, SRS-5, CMP-2, PB-5, PB-3, INT-8, ENV-2 each fail only the named rule"
+      "evidence": "host-suites-negative.test.ts: each broken implementation fails only its named rule (SRS-2, SRS-3, SRS-5 twice, INT-6, INT-7, INT-8, CMP-2, PB-3, PB-5, ENV-2); honest-cleanup positives fail with the fix reverted (tmp scratch honest-cleanup-fix-reverted.log)"
     },
     {
       "id": "AC9",
       "status": "met-on-branch",
-      "evidence": "documentation/workspace/host-conformance.md plus README link; release:check passes; DOC code blocks checked once by copying into the package (5 blocks, 0 problems), since release:check scans only package Markdown"
+      "evidence": "documentation/workspace/host-conformance.md plus README link; runnable examples moved to packages/ventriloquist/documentation/host-conformance-examples.md, which release:check type-checks (6 blocks, 2 documents, 0 problems; a wrong import fails it); PB-5 example fixed"
     },
     {
       "id": "AC10",
       "status": "met-on-branch",
-      "evidence": "test:conformance 430 pass; git diff --name-only origin/main -- packages/ventriloquist/src/protocol packages/bungalow prints nothing"
+      "evidence": "test:conformance 461 pass; git diff --name-only origin/main -- packages/ventriloquist/src/protocol packages/bungalow prints nothing"
     }
   ]
 }
