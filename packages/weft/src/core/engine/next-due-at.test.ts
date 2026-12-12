@@ -28,6 +28,11 @@ const signaller = workflow({ name: 'signaller' }).execute(async function* (ctx) 
   return yield* ctx.waitForSignal<string>('go');
 });
 
+const conditionWaiter = workflow({ name: 'conditionWaiter' }).execute(async function* (ctx) {
+  const met = yield* ctx.waitUntil(() => false, '1h');
+  return met ? 'met' : 'timed-out';
+});
+
 const ticker = workflow({ name: 'ticker' }).execute(async function* () {
   yield* [];
   return 'tick';
@@ -210,6 +215,19 @@ describe('engine.nextDueAt()', () => {
     await waitUntil(async () => (await statusOf(engine, handle.id)) === 'timed-out', {
       message: 'the signal wait to time out at its deadline',
     });
+  });
+
+  it('reports the deadline of a condition wait with a timeout, and runMaintenance() times it out', async () => {
+    const clock = createClock();
+    await using host = await createManualEngine(clock, { conditionWaiter });
+    const { engine } = host;
+    const start = clock.now();
+    const handle = await engine.start('conditionWaiter', undefined);
+    await waitForDueAt(engine, start + HOUR);
+    expect(await statusOf(engine, handle.id)).toBe('running');
+
+    await maintainAt(engine, clock, start + HOUR);
+    expect(await handle.result()).toBe('timed-out');
   });
 
   it('reports a parked signal wait with no timeout as having nothing due', async () => {

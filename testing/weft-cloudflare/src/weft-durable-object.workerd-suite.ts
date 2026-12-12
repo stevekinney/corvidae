@@ -210,7 +210,7 @@ describe('the alarm is set for when the engine next has work due', () => {
       await host.armedAlarm(),
       await host.engine.nextDueAt(),
     ]);
-    expect(alarm).toBe(dueAt);
+    expect(alarm).toBe(dueAt ?? null);
     expect((alarm ?? 0) - Date.now()).toBeGreaterThan(HOUR - 60_000);
     expect(await statusOf(name, id)).toBe('running');
   });
