@@ -296,16 +296,15 @@ describe('presigned download', () => {
     },
   );
 
-  test('signs a part checksum into the URL and refuses one that is not a SHA-256 digest', () => {
-    const checksum = 'n4bQgYhMfWWaL+qgxVrQFaO/TxsrC4Is0V1sFbDwCgg=';
+  test('signs a part checksum into the URL and refuses one that is not a CRC-32 value', () => {
     const url = presignUploadPart(presigner, 'k', {
       uploadId: 'u',
       partNumber: 1,
-      checksumSha256: checksum,
+      checksumCrc32: 'y/Q5Jg==',
     });
-    expect(url).toContain('x-amz-checksum-sha256');
+    expect(url).toContain('x-amz-checksum-crc32');
     expect(() =>
-      presignUploadPart(presigner, 'k', { uploadId: 'u', partNumber: 1, checksumSha256: 'nope' }),
+      presignUploadPart(presigner, 'k', { uploadId: 'u', partNumber: 1, checksumCrc32: 'nope' }),
     ).toThrow(TypeError);
   });
 });
