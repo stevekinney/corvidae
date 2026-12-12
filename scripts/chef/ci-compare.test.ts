@@ -105,7 +105,13 @@ describe('failingTests', () => {
     const main = [failures('main', [['Tests', [known]]])];
 
     test('is not new when the other failed jobs are all known', () => {
-      const result = compare(failures('c', [['Tests', [known]], [AGGREGATE_JOB, []]]), main);
+      const result = compare(
+        failures('c', [
+          ['Tests', [known]],
+          [AGGREGATE_JOB, []],
+        ]),
+        main,
+      );
       expect(result.hasNew).toBe(false);
       expect(renderComparison(result)).toContain(`known job ${AGGREGATE_JOB}`);
     });
@@ -117,7 +123,10 @@ describe('failingTests', () => {
 
     test('is new when another failed job is new', () => {
       const result = compare(
-        failures('c', [['Tests', ['src/a.test.ts › brand new']], [AGGREGATE_JOB, []]]),
+        failures('c', [
+          ['Tests', ['src/a.test.ts › brand new']],
+          [AGGREGATE_JOB, []],
+        ]),
         main,
       );
       expect(result.jobs.find((job) => job.name === AGGREGATE_JOB)?.isNew).toBe(true);
