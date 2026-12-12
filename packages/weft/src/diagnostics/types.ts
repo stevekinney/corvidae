@@ -169,7 +169,46 @@ export interface DiagnosticReport {
   queues: QueueStatistics[];
   /** The store's schema stamp against the versions this Weft supports. */
   schemaVersions: SchemaVersionReport;
+  /** The ownership mode the store records and whether its storage can fence. */
+  ownership: OwnershipReport;
+  /** Which row of the supported-configurations registry the store falls under. */
+  support: SupportReport;
   recommendations: Recommendation[];
+}
+
+// ---------------------------------------------------------------------------
+// Ownership and support
+// ---------------------------------------------------------------------------
+
+/** The ownership-mode marker a store records, and the storage's fencing capability. */
+export interface OwnershipReport {
+  /**
+   * The mode in the store's `ownership-mode-marker`: `null` when none is recorded, and
+   * `unreadable` when the marker exists but does not decode.
+   */
+  recordedMode: 'lease' | 'workflow-lease' | 'unreadable' | null;
+  /** When the first fencing engine stamped the marker, in milliseconds, or `null`. */
+  establishedAt: number | null;
+  /** Whether the storage reports `conditionalBatch`, which both fencing modes require. */
+  conditionalBatch: boolean;
+}
+
+/**
+ * The supported-configurations row a store matches (see "Supported configurations" in the operating
+ * contract). A store no row names matches `unlisted`, which is Not claimed.
+ */
+export interface SupportReport {
+  /** The adapter class that holds the store, or `null` when the caller did not name one. */
+  storageAdapter: string | null;
+  /** The matching registry row's id. */
+  configuration: string;
+  status: 'Supported' | 'Experimental' | 'Not claimed';
+  /** The test files that are the row's evidence. */
+  gates: string[];
+  /** The command that reruns them from the repository root, or `null` when the row has none. */
+  rerun: string | null;
+  /** Why the verdict is not the row's own status, when it is not. */
+  note: string | null;
 }
 
 // ---------------------------------------------------------------------------

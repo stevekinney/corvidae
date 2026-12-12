@@ -12,7 +12,9 @@ export async function executeDoctor(options: {
   const storage = new BunSQLiteStorage(options.database);
 
   try {
-    const report = await collectDiagnostics(storage, options.database);
+    const report = await collectDiagnostics(storage, options.database, {
+      storageAdapter: 'BunSQLiteStorage',
+    });
     const stdout = options.json ? JSON.stringify(report, null, 2) : formatDiagnosticReport(report);
     return { stdout, exitCode: 0 };
   } finally {

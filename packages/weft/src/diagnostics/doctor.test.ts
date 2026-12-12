@@ -7,6 +7,7 @@ import {
   sqliteDatabaseSidecarSuffixes,
 } from '@lostgradient/storage/testing';
 import { encode } from '../core/codec.ts';
+import { encodeOwnershipModeMarker } from '../core/engine/workflow-claim-codec.ts';
 import {
   CURRENT_PERSISTED_DATA_SCHEMA_VERSION,
   PERSISTED_DATA_SCHEMA_VERSION_KEY,
@@ -594,5 +595,87 @@ describe('schema versions', () => {
     await operationsOnly.put('op:default:1:operation', encodeText('x'));
     const operationsReport = await collectDiagnostics(operationsOnly, ':memory:');
     expect(operationsReport.schemaVersions.compatible).toBe(false);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Ownership and support
+// ---------------------------------------------------------------------------
+
+describe('ownership and support', () => {
+  const stampMarker = (storage: MemoryStorage, bytes: Uint8Array): Promise<void> =>
+    storage.put(KEYS.ownershipModeMarker(), bytes);
+
+  it('reports a store with no marker as the single-host Bun SQLite row', async () => {
+    const report = await collectDiagnostics(new MemoryStorage(), ':memory:', {
+      storageAdapter: 'BunSQLiteStorage',
+    });
+
+    expect(report.ownership.recordedMode).toBeNull();
+    expect(report.ownership.establishedAt).toBeNull();
+    expect(report.support).toMatchObject({
+      configuration: 'bun-sqlite-single-host',
+      status: 'Supported',
+      storageAdapter: 'BunSQLiteStorage',
+      note: null,
+    });
+    expect(report.support.rerun).toStartWith('bun test ');
+  });
+
+  it('reports a workflow-lease marker, and the conditionalBatch capability the storage declares', async () => {
+    const storage = new MemoryStorage();
+    await stampMarker(
+      storage,
+      encodeOwnershipModeMarker({ mode: 'workflow-lease', establishedAt: 1_700_000_000_000 }),
+    );
+
+    const report = await collectDiagnostics(storage, ':memory:', {
+      storageAdapter: 'BunSQLiteStorage',
+    });
+
+    expect(report.ownership).toEqual({
+      recordedMode: 'workflow-lease',
+      establishedAt: 1_700_000_000_000,
+      conditionalBatch: storage.capabilities().conditionalBatch,
+    });
+    expect(report.support.configuration).toBe('BunSQLiteStorage-workflow-lease');
+    expect(report.support.status).toBe('Supported');
+    expect(JSON.parse(JSON.stringify(report)).support.status).toBe('Supported');
+  });
+
+  it('marks a recorded mode the registry does not advertise for the adapter as Not claimed', async () => {
+    const storage = new MemoryStorage();
+    await stampMarker(storage, encodeOwnershipModeMarker({ mode: 'lease', establishedAt: 1 }));
+
+    const report = await collectDiagnostics(storage, ':memory:', {
+      storageAdapter: 'NodeSQLiteStorage',
+    });
+
+    expect(report.support).toMatchObject({
+      configuration: 'unlisted',
+      status: 'Not claimed',
+      rerun: null,
+      gates: [],
+    });
+  });
+
+  it('marks an undecodable marker as Not claimed and never rewrites it', async () => {
+    const storage = new MemoryStorage();
+    const garbage = new TextEncoder().encode('not a marker');
+    await stampMarker(storage, garbage);
+
+    const report = await collectDiagnostics(storage, ':memory:', {
+      storageAdapter: 'BunSQLiteStorage',
+    });
+
+    expect(report.ownership.recordedMode).toBe('unreadable');
+    expect(report.support.status).toBe('Not claimed');
+    expect(report.support.note).toContain('does not decode');
+    expect(await storage.get(KEYS.ownershipModeMarker())).toEqual(garbage);
+  });
+
+  it('is Not claimed when the caller names no adapter', async () => {
+    const report = await collectDiagnostics(new MemoryStorage(), ':memory:');
+    expect(report.support).toMatchObject({ configuration: 'unlisted', storageAdapter: null });
   });
 });

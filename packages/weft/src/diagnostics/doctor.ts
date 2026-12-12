@@ -24,6 +24,7 @@ import {
 import { fileSize } from '../runtime/portable.ts';
 import { KEYS } from '../storage/keys.ts';
 import { generateRecommendations } from './recommendations.ts';
+import { collectOwnership, describeSupport } from './support.ts';
 import type {
   DatabaseHealth,
   DiagnosticReport,
@@ -60,16 +61,17 @@ import { THRESHOLDS } from './types.ts';
 export async function collectDiagnostics(
   storage: Storage,
   databasePath: string,
-  options?: { now?: number; sizeLimitBytes?: number },
+  options?: { now?: number; sizeLimitBytes?: number; storageAdapter?: string },
 ): Promise<DiagnosticReport> {
   const now = options?.now ?? Date.now();
   const sizeLimitBytes = options?.sizeLimitBytes ?? THRESHOLDS.defaultDatabaseSizeLimitBytes;
 
-  const [database, workflows, queues, schemaVersions] = await Promise.all([
+  const [database, workflows, queues, schemaVersions, ownership] = await Promise.all([
     collectDatabaseHealth(storage, databasePath, sizeLimitBytes),
     collectWorkflowStatistics(storage, now),
     collectQueueStatistics(storage),
     collectSchemaVersions(storage),
+    collectOwnership(storage),
   ]);
 
   const recommendations = generateRecommendations({
@@ -86,6 +88,8 @@ export async function collectDiagnostics(
     workflows,
     queues,
     schemaVersions,
+    ownership,
+    support: describeSupport(ownership, options?.storageAdapter),
     recommendations,
   };
 }

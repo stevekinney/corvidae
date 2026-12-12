@@ -84,6 +84,40 @@ A request-scoped host, such as a Cloudflare Durable Object, runs code only while
 
 Backchannel handles transport at the host boundary. Its own Node and workerd fixtures qualify the handlers exercised there. Engine recovery, ownership, and maintenance depend on the Weft host and storage combination.
 
+## Supported configurations
+
+Find the row for the configuration you run. Its status is what Corvidae says about it, and its gate is the test file that is the evidence. A row is Supported only when its gate file exists, and each row rests on its own gate: a single-host row never cites multi-host evidence, so a single-host release does not wait on multi-host work. [`supported-configurations.ts`](../../src/supported-configurations.ts) holds the same rows, and [its contract test](../../src/supported-configurations-contract.test.ts) fails when this section and the registry disagree.
+
+| Id | Runtime | Storage | Ownership | Maintenance | Status | Gate | Issue |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `bun-sqlite-single-host` | Bun | `BunSQLiteStorage` | `'none'` | automatic | Supported | [checkpoint kill points](../../src/testing/checkpoint-kill-points.integration.test.ts), [upgrade fixture](../../tests/upgrade-fixture/upgrade-fixture.test.ts) | COR-3052, COR-3054 |
+| `cloudflare-durable-object` | Cloudflare Durable Object (workerd) | `CloudflareDurableObjectSQLiteStorage` | `'none'` | manual, alarm-driven | Experimental | [workerd suite](../../../../testing/weft-cloudflare/src/weft-durable-object.workerd.integration.test.ts) | COR-3062 |
+| `node-injected-host` | Node with an injected server host | `MemoryStorage` | `'none'` | automatic | Experimental | [Node fixture](../../src/server/node-runtime.integration.test.ts) | None |
+| `request-scoped-worker` | Request-scoped worker (workerd) | None (no storage adapter) | `'none'` | host-driven | Experimental | [workerd worker suite](../../src/worker/workerd.integration.test.ts) | COR-2750 |
+| `indexeddb-browser` | Browser, WebExtension or Service Worker | `IndexedDBStorage` | `'none'` | host-driven | Experimental | None | None |
+| `memory-storage` | Any | `MemoryStorage` | `'none'` | automatic | Not claimed | None | None |
+| `unlisted` | Any other | Any other | any | any | Not claimed | None | None |
+
+`indexeddb-browser` keeps the Experimental status the [runtime and storage table](#runtime-and-storage) gives it and has no gate: IndexedDB, WebExtension storage and the Service Worker runtime still require real-browser qualification in a required CI check before promotion, and no test file here runs them.
+
+The multi-engine rows (several engines on one store, ownership `'workflow-lease'` or `'lease'`) are not repeated here. The [multi-engine ownership table](#multi-engine-ownership) is their one source, and the registry's rows for them are checked against that table and against the fencing fixtures' own registry. Multi-host support is advertised only where those fixtures pass, which is `BunSQLiteStorage` and `PostgresStorage`; every other adapter and mode is Not claimed.
+
+A supported upgrade keeps the persisted schema versions; [Which upgrades keep your runs](#which-upgrades-keep-your-runs) says what that means and what to do otherwise.
+
+### What the gates prove, and how to rerun them
+
+`weft conformance` proves the RemoteWorker protocol: that a worker command speaks the protocol correctly against a sandboxed in-memory engine ([`run-conformance.ts`](../../src/conformance/run-conformance.ts)). It checks no storage adapter and no ownership mode. The gates in the table are the evidence for those, and each Supported row's gate reruns from the repository root with:
+
+- `bun-sqlite-single-host`: `bun test packages/weft/src/testing/checkpoint-kill-points.integration.test.ts packages/weft/tests/upgrade-fixture/upgrade-fixture.test.ts`
+- `BunSQLiteStorage-workflow-lease`: `bun test packages/weft/src/testing/multi-engine-fencing.integration.test.ts`
+- `BunSQLiteStorage-lease`: `bun test packages/weft/src/testing/multi-engine-fencing.integration.test.ts`
+- `PostgresStorage-workflow-lease`: `bun test testing/weft-postgres/src/multi-engine-fencing-postgres.integration.test.ts`
+- `PostgresStorage-lease`: `bun test testing/weft-postgres/src/multi-engine-fencing-postgres.integration.test.ts`
+
+The Postgres fixture skips its tests when no Postgres server is reachable (see its file header), so a skipped run is no evidence for the two `PostgresStorage` rows.
+
+`weft doctor` reports which row a store falls under: the ownership mode the store records (or that it records none), whether its storage reports `conditionalBatch`, and the matching row with its status and gate command. `weft doctor` opens Bun SQLite only, so it reports on that store. With `--json` the same fields are `ownership` and `support`. A recorded mode that the registry does not advertise for the adapter, or a marker that does not decode, is reported as Not claimed.
+
 ## Activity retries
 
 A retry policy controls eligible failed attempts and their backoff. Durable backoff timers need a running scheduler or host-driven maintenance. Weft may dispatch again if the external system completed an attempt and the engine stopped before recording the result. An eligible reconciliation verifier may establish that the effect already completed. Otherwise, use an idempotency key that stays stable across attempts, or fence writes in the receiving system with Weft's workflow execution and activity attempt tokens. External effects have no exactly-once guarantee.

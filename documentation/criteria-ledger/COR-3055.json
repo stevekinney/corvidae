@@ -1,0 +1,39 @@
+{
+  "issue": "COR-3055",
+  "branch": "chef/weft-supported-configurations",
+  "checkedAt": "c0d58e57f0c422938ee84e22e2e4f6eeab1895d3",
+  "briefVersion": "99605c79330e",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "operating-contract.md 'Supported configurations' table; Supported rows cite existing gates; multi-engine rows stay in the existing table"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "src/supported-configurations.ts and supported-configurations-contract.test.ts; the test fails with the old document (no heading)"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "diagnostics/support.ts, types.ts, format.ts; doctor.test.ts covers no marker, workflow-lease, Not claimed and undecodable marker"
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "operating-contract.md 'What the gates prove, and how to rerun them' (conformance = RemoteWorker protocol; rerun command per Supported row, tested)"
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "README links the three targets; documentation-links.test.ts fails on 45 broken links before the README fix and passes after"
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "focused-checks exit 0 at c0d58e5"
+    }
+  ]
+}

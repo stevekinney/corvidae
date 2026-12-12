@@ -132,6 +132,24 @@ function appendSchemaVersionsSection(
   for (const mismatch of schemaVersions.mismatches) lines.push(`  ! ${mismatch}`);
 }
 
+function appendSupportSection(
+  lines: string[],
+  ownership: DiagnosticReport['ownership'],
+  support: DiagnosticReport['support'],
+): void {
+  lines.push('');
+  lines.push(color.bold('Ownership and support:'));
+  lines.push(`  Recorded ownership mode: ${ownership.recordedMode ?? 'none recorded'}`);
+  lines.push(`  Storage reports conditionalBatch: ${ownership.conditionalBatch ? 'yes' : 'no'}`);
+  lines.push(
+    `  Support: ${support.status} (${support.configuration}${
+      support.storageAdapter === null ? '' : `, ${support.storageAdapter}`
+    })`,
+  );
+  if (support.note !== null) lines.push(`  ! ${support.note}`);
+  if (support.rerun !== null) lines.push(`  Gate: ${support.rerun}`);
+}
+
 function appendWorkflowsSection(lines: string[], workflows: DiagnosticReport['workflows']): void {
   lines.push('');
   lines.push(color.bold('Workflows:'));
@@ -209,6 +227,7 @@ export function formatDiagnosticReport(report: DiagnosticReport): string {
   const lines: string[] = [];
   appendDatabaseSection(lines, report.database);
   appendSchemaVersionsSection(lines, report.schemaVersions);
+  appendSupportSection(lines, report.ownership, report.support);
   appendWorkflowsSection(lines, report.workflows);
   appendActivitiesSection(lines, report.queues);
   appendRecommendationsSection(lines, report.recommendations);

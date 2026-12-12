@@ -138,12 +138,32 @@ describe('formatDiagnosticReport', () => {
         { name: 'email', pendingCount: 0, inflightCount: 2 },
       ],
       schemaVersions: matchingSchemaVersions,
+      ownership: { recordedMode: 'workflow-lease', establishedAt: 1, conditionalBatch: true },
+      support: {
+        storageAdapter: 'BunSQLiteStorage',
+        configuration: 'BunSQLiteStorage-workflow-lease',
+        status: 'Supported',
+        gates: ['packages/weft/src/testing/multi-engine-fencing.integration.test.ts'],
+        rerun: 'bun test packages/weft/src/testing/multi-engine-fencing.integration.test.ts',
+        note: null,
+      },
       recommendations: [
         { severity: 'warning', message: 'Consider running VACUUM', section: 'database' },
         { severity: 'critical', message: 'Database near capacity', section: 'database' },
       ],
     };
   }
+
+  it('prints the recorded ownership mode, the capability and the support verdict', () => {
+    const output = formatDiagnosticReport(makeFullReport());
+
+    expect(output).toContain('Recorded ownership mode: workflow-lease');
+    expect(output).toContain('Storage reports conditionalBatch: yes');
+    expect(output).toContain(
+      'Support: Supported (BunSQLiteStorage-workflow-lease, BunSQLiteStorage)',
+    );
+    expect(output).toContain('Gate: bun test packages/weft/src/testing/multi-engine-fencing');
+  });
 
   it('includes all sections in a full report', () => {
     const report = makeFullReport();
@@ -218,6 +238,8 @@ describe('formatDiagnosticReport', () => {
       },
       queues: [],
       schemaVersions: matchingSchemaVersions,
+      ownership: makeFullReport().ownership,
+      support: makeFullReport().support,
       recommendations: [],
     };
     const output = formatDiagnosticReport(report);
