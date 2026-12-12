@@ -1,5 +1,10 @@
 /** The parts of what a reply's details say, already in the words a person reads. */
 export type ChatReplyDetailsContent = {
+  /**
+   * The model that wrote the reply, by name; left out when the host recorded none. The reply's own
+   * line may also name it, but a phone's line has no room, so the details always say it.
+   */
+  readonly model?: string | undefined;
   /** Why the reply ran on its model; left out when the host recorded no plan. */
   readonly why:
     | {
@@ -41,6 +46,8 @@ export type ChatReplyDetailsLabels = {
   readonly emptyTitle: string;
   /** Explanation shown below the empty heading. */
   readonly emptyDescription: string;
+  /** The label beside the model's name. */
+  readonly model: string;
   /** Heading for the model selection rationale. */
   readonly why: string;
   /** Heading for model alternatives that were considered. */
@@ -68,6 +75,7 @@ export const DEFAULT_REPLY_DETAILS_LABELS: ChatReplyDetailsLabels = {
   retry: 'Try again',
   emptyTitle: 'No details were recorded',
   emptyDescription: 'The host kept no model plan and no context for this reply.',
+  model: 'Model',
   why: 'Why this model',
   passedOver: 'Passed over',
   saw: 'What the model saw',
@@ -81,6 +89,7 @@ export const DEFAULT_REPLY_DETAILS_LABELS: ChatReplyDetailsLabels = {
 /** Whether there is nothing to print: no plan, no context, no usage and no cost. */
 export function isEmptyReplyDetails(content: ChatReplyDetailsContent): boolean {
   return (
+    content.model === undefined &&
     content.why === undefined &&
     content.saw === undefined &&
     content.usage.length === 0 &&

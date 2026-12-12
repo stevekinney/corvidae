@@ -3070,9 +3070,10 @@
             {#if !readOnly && replyStep !== undefined && !session.streaming}
               {@const replyModel = replyModelName(message.metadata)}
               {#if replyModel !== undefined}
-                <span class="weft-chat-model">{replyModel}</span>
+                <span class="weft-chat-reply-model">{replyModel}</span>
               {/if}
               <ReplyDetails
+                model={replyModel}
                 runId={replyStep.runId}
                 step={replyStep.step}
                 usage={session.usage.get(replyStep.runId)}

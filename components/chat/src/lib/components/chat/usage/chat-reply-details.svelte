@@ -68,6 +68,14 @@
         description={labels.emptyDescription}
       />
     {:else}
+      {#if content.model !== undefined}
+        <section class="cinder-chat-reply-details__part" data-part="model">
+          <dl class="cinder-chat-reply-details__usage">
+            <dt>{labels.model}</dt>
+            <dd>{content.model}</dd>
+          </dl>
+        </section>
+      {/if}
       {#if content.why !== undefined}
         <section class="cinder-chat-reply-details__part" data-part="why">
           <h3 class="cinder-chat-reply-details__heading">{labels.why}</h3>

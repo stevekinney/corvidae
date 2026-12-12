@@ -97,6 +97,13 @@ describe('the details of a step', () => {
     expect(isEmptyDetails(replyDetailsOf(undefined, undefined))).toBe(true);
   });
 
+  test('name the reply’s model, and are not empty when that is all they know', () => {
+    const details = replyDetailsOf(undefined, undefined, 'Claude Sonnet 5.5');
+    expect(details.model).toBe('Claude Sonnet 5.5');
+    expect(isEmptyDetails(details)).toBe(false);
+    expect(replyDetailsOf(STEP, undefined).model).toBeUndefined();
+  });
+
   test('are not empty when only the run’s usage is known', () => {
     const details = replyDetailsOf(undefined, { totalTokens: 1234 });
     expect(isEmptyDetails(details)).toBe(false);

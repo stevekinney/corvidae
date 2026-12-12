@@ -3264,7 +3264,9 @@
           participantCount={participantTypingCount}
         />
 
-        {#if trailing || hostQuestion}
+        <!-- Drawn only with something in it: an empty box would take a row gap of its own, a
+             band of empty space at the end of the transcript. -->
+        {#if trailing || (hostQuestion && inlineHostQuestions.length > 0)}
           <div class="chat-trailing">
             {#if trailing}
               {@render trailing()}

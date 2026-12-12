@@ -4,8 +4,8 @@
  * event (the tokens the run used, and what it cost, COR-2525). A value neither source carries is
  * left out, never worked out: the effort and the time are not here, because no source gives them,
  * and a run the Bureau priced no request of has no cost, which is said by saying nothing. The
- * model's name is on the reply's own line, from the model the Bureau recorded on its row
- * (`reply-model.ts`).
+ * model's name comes from the model the Bureau recorded on the reply's row (`reply-model.ts`): the
+ * reply's own line names it where there is room, and the details always do.
  */
 import {
   formatTokens,
@@ -30,6 +30,7 @@ export const REPLY_DETAILS_LABELS: ChatReplyDetailsLabels = {
   retry: COPY.retry,
   emptyTitle: COPY.empty.title,
   emptyDescription: COPY.empty.description,
+  model: COPY.model,
   why: COPY.why,
   passedOver: COPY.passedOver,
   saw: COPY.saw,
@@ -78,14 +79,17 @@ export function usageEntries(
 /**
  * The details to print for a step and its run's usage. `step` is `undefined` while the Bureau has
  * not answered and `null` when it answered that the run recorded none; the plan and the context are each left out when the step has none.
+ * `model` is the reply's model by name, from its row, or `undefined` when the row records none.
  */
 export function replyDetailsOf(
   step: TaskStep | null | undefined,
   usage: RunUsage | undefined,
+  model?: string,
 ): ReplyDetails {
   const plan = step?.planReason ?? null;
   const context = step?.effectiveContext ?? null;
   return {
+    model,
     why:
       plan === null
         ? undefined

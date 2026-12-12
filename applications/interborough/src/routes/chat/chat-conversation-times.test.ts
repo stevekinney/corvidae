@@ -140,7 +140,9 @@ describe('a chat read from the Bureau', () => {
     ]);
     await findByText('Order 4471 is $42.00, delivered Monday.');
     await waitFor(() =>
-      expect(container.querySelector('.weft-chat-model')?.textContent).toBe('Claude Sonnet 5.5'),
+      expect(container.querySelector('.weft-chat-reply-model')?.textContent).toBe(
+        'Claude Sonnet 5.5',
+      ),
     );
     const times = [...container.querySelectorAll('time')].map((time) => [
       time.getAttribute('datetime'),
@@ -163,7 +165,7 @@ describe('a chat read from the Bureau', () => {
       },
     ]);
     await findByText('Hello there.');
-    expect(container.querySelector('.weft-chat-model')).toBeNull();
+    expect(container.querySelector('.weft-chat-reply-model')).toBeNull();
   });
 
   test('counts a call the failed run left without an answer to when the run stopped', async () => {

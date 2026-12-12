@@ -327,6 +327,27 @@ describe('ChatReplyDetails', () => {
     expect(panel.querySelector('[data-part="usage"]')).toBeNull();
   });
 
+  test('names the model first when the host gives it', async () => {
+    const { panel } = await openReplyDetails({ ...FULL, model: 'Claude Sonnet 5.5' });
+    const parts = [...panel.querySelectorAll('[data-part]')].map((part) =>
+      part.getAttribute('data-part'),
+    );
+    expect(parts[0]).toBe('model');
+    expect(panel.querySelector('[data-part="model"]')?.textContent).toContain('Claude Sonnet 5.5');
+  });
+
+  test('prints the model alone when that is all the host has, not the empty state', async () => {
+    const { panel: alone } = await openReplyDetails({
+      model: 'Claude Sonnet 5.5',
+      why: undefined,
+      saw: undefined,
+      usage: [],
+      cost: undefined,
+    });
+    expect(alone.textContent).not.toContain('No details were recorded');
+    expect(alone.querySelector('[data-part="model"]')?.textContent).toContain('Model');
+  });
+
   test('leaves out the plan and the context when the host recorded none', async () => {
     const { panel } = await openReplyDetails({ ...FULL, why: undefined, saw: undefined });
 

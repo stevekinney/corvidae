@@ -194,6 +194,13 @@
   .weft-chat-head {
     --_ib-chat-inset: var(--cinder-space-3);
   }
+
+  /* A phone's reply line has room for the time, Copy, Reply details, Quote and Regenerate, not
+   * the model's name as well: with it, Regenerate wrapped onto a line of its own. Reply details
+   * names the model, so the line leaves it out here. */
+  .weft-chat-reply-model {
+    display: none;
+  }
 }
 
 .weft-chat-approval__title,
