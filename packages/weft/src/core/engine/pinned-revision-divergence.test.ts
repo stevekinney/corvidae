@@ -68,9 +68,11 @@ async function statusOf(storage: MemoryStorage, id: string): Promise<string> {
 }
 
 /** The revision `engine` registered for the type. */
-async function registeredRevisionOf(engine: Engine): Promise<string | undefined> {
+async function registeredRevisionOf(engine: Engine): Promise<string> {
   const revisions = await engine.workflows.listRevisions(TYPE);
-  return revisions[0]?.manifest.revision;
+  const revision = revisions[0]?.manifest.revision;
+  if (revision === undefined) throw new Error(`Expected ${TYPE} to have a registered revision`);
+  return revision;
 }
 
 async function snapshot(storage: MemoryStorage): Promise<[string, string][]> {
