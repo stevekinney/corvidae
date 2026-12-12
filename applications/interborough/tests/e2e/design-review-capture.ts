@@ -42,20 +42,28 @@ import { test } from './fixtures.ts';
 const PHONE_WIDTH_MAXIMUM = GEOMETRY_THRESHOLDS.phoneWidthMaximum;
 
 /**
- * Waits until the browser has laid out and painted a frame. A document-timeline animation advances
- * with rendering, but is independent of `requestAnimationFrame`: a specification that stops the
- * page's clock (`page.clock.pauseAt`) stops its animation frames too. A `ResizeObserver` looked
- * suitable, but Chromium can defer its delivery while a whole-page capture has just stretched a
- * narrow viewport, leaving the capture until its outer test deadline. Two completed animations in
- * turn mean the second lands after the first rendering opportunity, as the resize helper does.
+ * Waits until the browser has laid out and painted a frame. It listens with a `ResizeObserver`,
+ * whose first callback for an element comes in the next frame's rendering steps, after layout, and
+ * never with `requestAnimationFrame`: a specification that stops the page's clock
+ * (`page.clock.pauseAt`) stops its animation frames too, because the fake clock owns
+ * `requestAnimationFrame`, so a wait on it never ended. Home's loading capture at 1280 timed out
+ * that way once the activity bands made the page taller than its viewport and the capture took the
+ * whole-page path (COR-2227). Two observations in turn, so the frame the first lands in has been
+ * painted when the second lands; each is its own evaluation, so the second is never made inside
+ * the first's callback, where the browser would skip it and report a ResizeObserver loop error.
  */
 export async function nextFrame(page: Page): Promise<void> {
   for (let frame = 0; frame < 2; frame += 1) {
-    await page.evaluate(async () => {
-      const animation = new Animation(new KeyframeEffect(null, [], 1), document.timeline);
-      animation.play();
-      await animation.finished;
-    });
+    await page.evaluate(
+      () =>
+        new Promise<void>((resolve) => {
+          const observer = new ResizeObserver(() => {
+            observer.disconnect();
+            resolve();
+          });
+          observer.observe(document.documentElement);
+        }),
+    );
   }
 }
 
