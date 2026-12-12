@@ -2,7 +2,7 @@ import { DurableObject } from 'cloudflare:workers';
 
 import { CloudflareDurableObjectSQLiteStorage, type Sql } from '@lostgradient/storage-cloudflare';
 
-import { Engine, activity, workflow } from '@lostgradient/weft';
+import { Engine, activity, workflow, type AnyWorkflowDefinition } from '@lostgradient/weft';
 import {
   ALARM_CADENCE_MILLISECONDS,
   MINIMUM_ALARM_DELAY_MILLISECONDS,
@@ -100,14 +100,28 @@ export type AlarmStorage = {
   deleteAlarm(): Promise<void>;
 };
 
-/** What a subclass changes: checkpoint history, and whether the `retained` type is registered. */
-type EngineOptions = { checkpointHistory?: number; retention?: boolean };
+/**
+ * What a subclass changes: checkpoint history, whether the `retained` type is registered, the
+ * storage the engine reads and writes, and the workflow types it registers beside the defaults.
+ */
+type EngineOptions = {
+  checkpointHistory?: number;
+  retention?: boolean;
+  storage?: CloudflareDurableObjectSQLiteStorage;
+  workflows?: Record<string, AnyWorkflowDefinition>;
+  /** Whether a new instance recovers the runs still open in SQLite. The default is to recover. */
+  recover?: boolean;
+};
 
-function createEngine(sql: Sql, { checkpointHistory, retention = false }: EngineOptions) {
+function createEngine(
+  sql: Sql,
+  { checkpointHistory, retention = false, storage, workflows, recover }: EngineOptions,
+) {
   return Engine.create({
-    storage: new CloudflareDurableObjectSQLiteStorage({ sql }),
+    storage: storage ?? new CloudflareDurableObjectSQLiteStorage({ sql }),
     backgroundTasks: 'manual',
     startScheduler: false,
+    ...(recover === undefined ? {} : { recover }),
     ...(checkpointHistory === undefined ? {} : { checkpointHistory }),
     workflows: {
       sleeper,
@@ -119,6 +133,7 @@ function createEngine(sql: Sql, { checkpointHistory, retention = false }: Engine
       // Retention makes every maintenance run look for expired runs, so only the hosts that
       // exercise it register a type that has a retention policy.
       ...(retention ? { retained } : {}),
+      ...workflows,
     },
   });
 }

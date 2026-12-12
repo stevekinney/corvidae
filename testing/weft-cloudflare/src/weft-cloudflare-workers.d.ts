@@ -9,8 +9,14 @@ declare module 'cloudflare:workers' {
       setAlarm(scheduledTime: number): Promise<void>;
       deleteAlarm(): Promise<void>;
       getAlarm(): Promise<number | null>;
+      /** Resolves once every write so far is durable. */
+      sync(): Promise<void>;
     };
+    /** The object's name, when it was addressed by name. */
+    id: { toString(): string };
     blockConcurrencyWhile<Result>(callback: () => Promise<Result>): Promise<Result>;
+    /** Resets the object: its next request constructs a new instance from storage. */
+    abort(reason?: string): void;
   }
 
   export class DurableObject {
