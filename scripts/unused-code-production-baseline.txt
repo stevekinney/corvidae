@@ -4479,6 +4479,7 @@
 ["files","packages/ventriloquist/src/conformance/conformance-session-cases.test-support.ts","packages/ventriloquist/src/conformance/conformance-session-cases.test-support.ts"]
 ["files","packages/ventriloquist/src/conformance/conformance-source-cases.test-support.ts","packages/ventriloquist/src/conformance/conformance-source-cases.test-support.ts"]
 ["files","packages/ventriloquist/src/conformance/conformance.test-support.ts","packages/ventriloquist/src/conformance/conformance.test-support.ts"]
+["files","packages/ventriloquist/src/conformance/host-suites.test-support.ts","packages/ventriloquist/src/conformance/host-suites.test-support.ts"]
 ["files","packages/ventriloquist/src/protocol/endpoint-pair.test-support.ts","packages/ventriloquist/src/protocol/endpoint-pair.test-support.ts"]
 ["files","packages/ventriloquist/src/session/session-record.test-support.ts","packages/ventriloquist/src/session/session-record.test-support.ts"]
 ["files","packages/ventriloquist/src/session/session.test-support.ts","packages/ventriloquist/src/session/session.test-support.ts"]

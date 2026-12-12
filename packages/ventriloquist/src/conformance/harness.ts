@@ -198,7 +198,7 @@ export function knownLineBytes(): Uint8Array {
 }
 
 /** A backend as the session sees it, with a count of the calls it made and what cleanup answered. */
-export type ObservedBackend = {
+type ObservedBackend = {
   /** The backend to give the session: it forwards every call to the host's backend. */
   readonly backend: ProcessBackend;
   /** How many times the session called `start`. */
@@ -210,7 +210,7 @@ export type ObservedBackend = {
 };
 
 /** Wrap `inner` so the rules can see what the session asked of it. Every member is forwarded as it was. */
-export function observeBackend(inner: ProcessBackend): ObservedBackend {
+function observeBackend(inner: ProcessBackend): ObservedBackend {
   let starts = 0;
   const outcomes: CleanupOutcome[] = [];
   const backend: ProcessBackend = {

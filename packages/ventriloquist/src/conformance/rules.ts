@@ -60,7 +60,7 @@ export function holds(condition: boolean): asserts condition {
 }
 
 /** The test name a rule registers under: its id, then its statement. */
-export function testNameOf(rule: ConformanceRuleDescription, inapplicable?: string): string {
+function testNameOf(rule: ConformanceRuleDescription, inapplicable?: string): string {
   const suffix = inapplicable === undefined ? '' : ` (not applicable: ${inapplicable})`;
   return `${rule.id} ${rule.statement}${suffix}`;
 }
