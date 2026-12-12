@@ -1096,6 +1096,20 @@
       min-block-size: auto;
     }
 
+    /* A step paints at its text height too and reaches 44px through a hit area that takes no
+     * layout: drawn 44px tall, it left a blank band under its words above the approval card. */
+    .chat-tool-call-row {
+      position: relative;
+      min-block-size: auto;
+    }
+
+    .chat-tool-call-row::after {
+      content: '';
+      position: absolute;
+      inset-inline: 0;
+      inset-block: min(0px, calc((100% - var(--cinder-touch-target-min)) / 2));
+    }
+
     .chat-tool-call-hit-target {
       position: absolute;
       z-index: 0;
