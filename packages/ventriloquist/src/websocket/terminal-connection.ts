@@ -10,7 +10,7 @@ import { HostEndpoint } from '../protocol/host-endpoint.ts';
 import type { HelloMessage } from '../protocol/messages.ts';
 import { parseCheckpointDescriptor } from '../session/checkpoint-descriptor.ts';
 import { parseCleanupSteps } from '../session/cleanup-steps.ts';
-import { parseEnvironmentRef } from '../session/environment-ref.ts';
+import { parseEnvironmentRef, readEnvironmentDeclarations } from '../session/environment-ref.ts';
 import { parseMounts } from '../session/mount-declaration.ts';
 import { parseResourceLimits } from '../session/resource-limits.ts';
 import {
@@ -81,7 +81,8 @@ function freezeLaunch(launch: LaunchSnapshot): LaunchSnapshot {
   validateProcessProfile(profile);
   validateDimensions(dimensions);
   // Each declaration is read once, so what is validated is what is frozen and what later runs.
-  const { mounts, limits, cleanupSteps, environmentRef, restoreFrom } = launch;
+  const { mounts, limits, cleanupSteps } = launch;
+  const { environmentRef, restoreFrom } = readEnvironmentDeclarations(launch);
   return Object.freeze({
     mode: launch.mode,
     profile: Object.freeze({
@@ -94,7 +95,9 @@ function freezeLaunch(launch: LaunchSnapshot): LaunchSnapshot {
     ...(mounts === undefined ? {} : { mounts: parseMounts(mounts) }),
     ...(limits === undefined ? {} : { limits: parseResourceLimits(limits) }),
     ...(cleanupSteps === undefined ? {} : { cleanupSteps: parseCleanupSteps(cleanupSteps) }),
-    ...(environmentRef === undefined ? {} : { environmentRef: parseEnvironmentRef(environmentRef) }),
+    ...(environmentRef === undefined
+      ? {}
+      : { environmentRef: parseEnvironmentRef(environmentRef) }),
     ...(restoreFrom === undefined ? {} : { restoreFrom: parseCheckpointDescriptor(restoreFrom) }),
   });
 }

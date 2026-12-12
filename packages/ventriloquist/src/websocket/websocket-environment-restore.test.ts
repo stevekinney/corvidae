@@ -84,7 +84,8 @@ describe('restoring a checkpoint under its environment (AC3)', () => {
     await again.hello();
     expect(again.closeCode).toBe(1008);
     expect(subject.callsOf(second)).not.toContain('start');
-    expect((await subject.list()).map((record) => record.key.sessionId)).toEqual([SESSION_ONE]);
+    const records = await subject.list();
+    expect(records.map((record) => record.key.sessionId)).toEqual([SESSION_ONE]);
   });
 
   test('a ref the verifier rejects closes 1008 and starts nothing', async () => {
@@ -98,13 +99,20 @@ describe('restoring a checkpoint under its environment (AC3)', () => {
   });
 
   test('an answer that is not exactly true refuses too', async () => {
-    for (const answer of ['yes', 1, {}, undefined, null]) {
+    const answers: readonly (readonly [string, unknown])[] = [
+      ['a string', 'yes'],
+      ['a number', 1],
+      ['an object', {}],
+      ['undefined', undefined],
+      ['null', null],
+    ];
+    for (const [label, answer] of answers) {
       const subject = restoreOf(REF_A, descriptorUnder(REF_A), {
-        verifyEnvironment: () => answer as unknown as boolean,
+        verifyEnvironment: () => answer as boolean,
       });
       const connection = subject.client();
       await connection.hello();
-      expect(connection.closeCode, String(answer)).toBe(1008);
+      expect(connection.closeCode, label).toBe(1008);
       expectNothingStarted(subject);
     }
   });
@@ -148,16 +156,14 @@ describe('the gaps around the environment check (AC4)', () => {
   });
 
   test('a verifier that throws or rejects closes 1013 and starts nothing', async () => {
-    const failures: RestoreRigOptions['verifyEnvironment'][] = [
+    const failures: readonly NonNullable<RestoreRigOptions['verifyEnvironment']>[] = [
       () => {
         throw new Error('registry offline');
       },
       () => Promise.reject(new Error('registry offline')),
     ];
     for (const verifyEnvironment of failures) {
-      const subject = restoreOf(REF_A, descriptorUnder(REF_A), {
-        ...(verifyEnvironment === undefined ? {} : { verifyEnvironment }),
-      });
+      const subject = restoreOf(REF_A, descriptorUnder(REF_A), { verifyEnvironment });
       const connection = subject.client();
       await connection.hello();
       expect(connection.closeCode).toBe(1013);

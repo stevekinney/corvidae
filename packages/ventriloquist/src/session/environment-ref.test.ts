@@ -14,15 +14,16 @@ import {
   parseCheckpointDescriptor,
 } from './checkpoint-descriptor.ts';
 import { MAXIMUM_ARTIFACT_REFERENCES, MAXIMUM_ARTIFACT_REFERENCE_BYTES } from './cleanup-steps.ts';
-import { MAXIMUM_ENVIRONMENT_REF_BYTES, parseEnvironmentRef } from './environment-ref.ts';
-import { ResourceDeclarationError } from './resource-declaration.ts';
 import {
-  SESSION_ONE,
-  closed,
-  keyOf,
-  recordOf,
-  started,
-} from './session-record.test-support.ts';
+  MAXIMUM_ENVIRONMENT_REF_BYTES,
+  parseEnvironmentRef,
+  readEnvironmentDeclarations,
+} from './environment-ref.ts';
+import {
+  ResourceDeclarationError,
+  type ResourceDeclarationErrorCode,
+} from './resource-declaration.ts';
+import { SESSION_ONE, closed, keyOf, recordOf, started } from './session-record.test-support.ts';
 import {
   SESSION_RECORD_VERSION,
   SessionRecordError,
@@ -136,7 +137,9 @@ describe('the environment reference on a launch and its records (AC1)', () => {
     }
     const store = new CountingStore();
     await store.begin(keyOf(), started({ environmentRef: DIGEST }));
-    const failure = await rejectionOf(store.finish(keyOf(), closed({ environmentRef: OTHER_DIGEST })));
+    const failure = await rejectionOf(
+      store.finish(keyOf(), closed({ environmentRef: OTHER_DIGEST })),
+    );
     expect(failure).toBeInstanceOf(SessionRecordError);
   });
 });
@@ -219,24 +222,55 @@ describe('refusing a malformed environment reference (AC2)', () => {
     expect(record?.closed?.environmentRef).toBe(DIGEST);
   });
 
-  test('a getter that answers differently each time is read once', async () => {
+  test('a ref that can change between check and use is refused unread: an accessor, an inherited value, a __proto__ key', async () => {
     let reads = 0;
-    const tricky = { ...LAUNCH } as Record<string, unknown>;
-    Object.defineProperty(tricky, 'environmentRef', {
+    const accessor = { ...LAUNCH } as Record<string, unknown>;
+    Object.defineProperty(accessor, 'environmentRef', {
       enumerable: true,
       get: () => (reads++ === 0 ? DIGEST : OTHER_DIGEST),
     });
-    const subject = restoreRig({
-      launch: () => tricky as LaunchSnapshot,
-      verifyEnvironment: () => true,
+    const restoreAccessor = { ...LAUNCH, environmentRef: DIGEST } as Record<string, unknown>;
+    Object.defineProperty(restoreAccessor, 'restoreFrom', {
+      enumerable: true,
+      get: () => ({}),
     });
-    const process = subject.queue(scriptedProcess());
-    await subject.client().hello();
-    await subject.finishSession(process);
-    const [record] = await subject.list();
-    expect(reads).toBe(1);
-    expect(subject.verified).toEqual([DIGEST]);
-    expect(record?.started.environmentRef).toBe(DIGEST);
+    const inherited = Object.assign(Object.create({ environmentRef: DIGEST }), LAUNCH) as unknown;
+    const proto = JSON.parse(
+      `{"mode":"pty","profile":{"executable":"/bin/sh","argumentList":[],"workingDirectory":"/","environment":{}},"dimensions":{"columns":80,"rows":24},"__proto__":{"environmentRef":"${DIGEST}"}}`,
+    ) as unknown;
+    for (const [label, launch] of [
+      ['an accessor', accessor],
+      ['an accessor on restoreFrom', restoreAccessor],
+      ['an inherited value', inherited],
+      ['a __proto__ key', proto],
+    ] as const) {
+      const subject = restoreRig({
+        launch: () => launch as LaunchSnapshot,
+        verifyEnvironment: () => true,
+      });
+      subject.queue(scriptedProcess());
+      const connection = subject.client();
+      await connection.hello();
+      expect(connection.closeCode, label).toBe(1011);
+      expectNothingStarted(subject);
+    }
+    // The accessor was never invoked, so there was no first answer to differ from a second.
+    expect(reads).toBe(0);
+  });
+
+  test('the launch reader names the field and never the value', () => {
+    const accessor = { environmentRef: DIGEST };
+    Object.defineProperty(accessor, 'environmentRef', { get: () => CANARY });
+    const error = refusal(() => readEnvironmentDeclarations(accessor));
+    expect(error.code).toBe('invalid-environment-ref');
+    expect(error.field).toBe('environmentRef');
+    expect(error.message).not.toContain(CANARY);
+    expect(
+      readEnvironmentDeclarations({ environmentRef: undefined, restoreFrom: undefined }),
+    ).toEqual({});
+    expect(readEnvironmentDeclarations({ environmentRef: DIGEST })).toEqual({
+      environmentRef: DIGEST,
+    });
   });
 
   test('a record whose started or closed phase holds a malformed ref, or a __proto__ key, is refused', () => {
@@ -260,7 +294,7 @@ describe('refusing a malformed environment reference (AC2)', () => {
 describe('the checkpoint descriptor (AC8)', () => {
   const key = keyOf(SESSION_ONE, 'user-1', 'workspace-1');
   const valid = () => ({
-    version: 1,
+    version: 1 as const,
     environmentRef: DIGEST,
     key: { ...key },
     artifacts: ['artifact://state/1', 'artifact://state/2'],
@@ -283,7 +317,7 @@ describe('the checkpoint descriptor (AC8)', () => {
     expect(parseCheckpointDescriptor({ ...valid(), artifacts: [] }).artifacts).toEqual([]);
   });
 
-  const REFUSED: readonly (readonly [string, unknown, string])[] = [
+  const REFUSED: readonly (readonly [string, unknown, ResourceDeclarationErrorCode])[] = [
     ['a non-object', 'checkpoint', 'invalid-checkpoint'],
     ['null', null, 'invalid-checkpoint'],
     ['an array', [], 'invalid-checkpoint'],
@@ -328,7 +362,7 @@ describe('the checkpoint descriptor (AC8)', () => {
       'invalid-checkpoint',
     ],
     ['a symbol key', { ...valid(), [Symbol('extra')]: 1 }, 'invalid-checkpoint'],
-    ['a class instance', Object.assign(new (class Checkpoint {})(), valid()), 'invalid-checkpoint'],
+    ['a non-plain prototype', Object.setPrototypeOf(valid(), new Map()), 'invalid-checkpoint'],
     ['a numeric ref', { ...valid(), environmentRef: 7 }, 'invalid-environment-ref'],
     ['an empty ref', { ...valid(), environmentRef: '' }, 'invalid-environment-ref'],
     ['a whitespace ref', { ...valid(), environmentRef: '  ' }, 'invalid-environment-ref'],
@@ -338,7 +372,11 @@ describe('the checkpoint descriptor (AC8)', () => {
       { ...valid(), environmentRef: 'a'.repeat(MAXIMUM_ENVIRONMENT_REF_BYTES + 1) },
       'invalid-environment-ref',
     ],
-    ['artifacts that are not an array', { ...valid(), artifacts: 'a' }, 'invalid-artifact-references'],
+    [
+      'artifacts that are not an array',
+      { ...valid(), artifacts: 'a' },
+      'invalid-artifact-references',
+    ],
     [
       'too many references',
       {
@@ -349,7 +387,11 @@ describe('the checkpoint descriptor (AC8)', () => {
     ],
     ['a non-string reference', { ...valid(), artifacts: [1] }, 'invalid-artifact-references'],
     ['an empty reference', { ...valid(), artifacts: [''] }, 'invalid-artifact-references'],
-    ['a control character in a reference', { ...valid(), artifacts: ['a\u0007'] }, 'invalid-artifact-references'],
+    [
+      'a control character in a reference',
+      { ...valid(), artifacts: ['a\u0007'] },
+      'invalid-artifact-references',
+    ],
     [
       'an oversize reference',
       { ...valid(), artifacts: ['a'.repeat(MAXIMUM_ARTIFACT_REFERENCE_BYTES + 1)] },
@@ -410,7 +452,7 @@ describe('the checkpoint descriptor (AC8)', () => {
   test('a descriptor the host built from a parsed copy is accepted by the restore path, and a mutable one is copied', async () => {
     const input = valid();
     const subject = restoreRig({
-      launch: () => ({ ...LAUNCH, environmentRef: DIGEST, restoreFrom: input }) as LaunchSnapshot,
+      launch: () => ({ ...LAUNCH, environmentRef: DIGEST, restoreFrom: input }),
       verifyEnvironment: () => {
         input.environmentRef = OTHER_DIGEST;
         return true;

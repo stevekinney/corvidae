@@ -21,7 +21,7 @@ export async function turns(count = 6): Promise<void> {
   for (let turn = 0; turn < count; turn += 1) await yieldEventLoopTurn();
 }
 
-export class FakeSocket implements ServerSocket {
+class FakeSocket implements ServerSocket {
   readonly data: ServerSocket['data'];
   readonly closes: number[] = [];
   readyState = 1;

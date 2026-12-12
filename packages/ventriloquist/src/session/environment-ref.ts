@@ -20,6 +20,47 @@ export function environmentRefProblem(value: unknown): string | undefined {
   return undefined;
 }
 
+/** The two launch fields that name an environment, read once and not yet validated. */
+export type EnvironmentDeclarations = {
+  readonly environmentRef?: unknown;
+  readonly restoreFrom?: unknown;
+};
+
+const ENVIRONMENT_FIELDS = [
+  ['environmentRef', 'invalid-environment-ref'],
+  ['restoreFrom', 'invalid-checkpoint'],
+] as const;
+
+/**
+ * Read `environmentRef` and `restoreFrom` off a launch exactly once. Each must be an own data
+ * property, so the value that is validated, verified and recorded cannot change between those
+ * steps: an accessor and an inherited value are refused unread, and so is a `__proto__` key a
+ * parsed document may carry. An explicit `undefined` reads as absent. Throws
+ * `ResourceDeclarationError`, naming the field and never the value.
+ */
+export function readEnvironmentDeclarations(launch: object): EnvironmentDeclarations {
+  if (Object.hasOwn(launch, '__proto__')) {
+    throw new ResourceDeclarationError(
+      'invalid-environment-ref',
+      'launch.__proto__',
+      'is not a launch field',
+    );
+  }
+  const declarations: { environmentRef?: unknown; restoreFrom?: unknown } = {};
+  for (const [name, code] of ENVIRONMENT_FIELDS) {
+    if (!Object.hasOwn(launch, name)) {
+      if (name in launch) throw new ResourceDeclarationError(code, name, 'must be an own property');
+      continue;
+    }
+    const descriptor = Object.getOwnPropertyDescriptor(launch, name);
+    if (descriptor === undefined || !('value' in descriptor)) {
+      throw new ResourceDeclarationError(code, name, 'must be a data property');
+    }
+    if (descriptor.value !== undefined) declarations[name] = descriptor.value;
+  }
+  return declarations;
+}
+
 /**
  * Validate an environment reference (OC-10): an opaque, host-defined string, such as an image digest,
  * that the host verifies and the packages never interpret. Throws `ResourceDeclarationError`
