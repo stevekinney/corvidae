@@ -16,7 +16,7 @@ const applicationFixtures = 'testing/browser-fixtures/src/app-fixture-declaratio
 const applicationFixturePath =
   /^(?:testing\/browser-fixtures\/src\/fixtures\/|components\/(?:chat|editor|terminal)\/browser\/fixtures\/)([\w-]+)\.svelte$/;
 const componentFixturePath =
-  /^components\/(?:cinder\/src\/components|chat\/src\/lib\/components)\/([\w-]+)\/\1-fixtures\.ts$/;
+  /^components\/(?:core\/src\/components|chat\/src\/lib\/components)\/([\w-]+)\/\1-fixtures\.ts$/;
 
 function readGit(runner: Runner, args: string[], cwd?: string, input?: string): string {
   const result = runner(['git', ...args], { cwd, input });

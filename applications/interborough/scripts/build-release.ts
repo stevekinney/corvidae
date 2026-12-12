@@ -561,8 +561,7 @@ export async function buildRelease(
   const readState = operations.readRepositoryState ?? (() => readRepositoryState());
   const { status, sourceSha } = await readState();
   if (status.trim() !== '') throw new Error('Release inputs are dirty');
-  const generatedCinder =
-    operations.generatedCinder ?? join(REPOSITORY_ROOT, 'components', 'core');
+  const generatedCinder = operations.generatedCinder ?? join(REPOSITORY_ROOT, 'components', 'core');
   if (operations.generatedCinder === undefined)
     await ensureCinderGenerated({ root: REPOSITORY_ROOT });
   await mkdir(options.outdir, { recursive: true });

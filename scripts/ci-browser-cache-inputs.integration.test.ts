@@ -150,7 +150,7 @@ describe.each([
         {
           // The helper walks Cinder's `src` and `scripts`, and reads the root `workspaces` and the
           // workspace manifests they list only to find the one named `@lostgradient/cinder`.
-          fingerprint: 'f99a56721b306c8ec8b3647946c265b7763ea3a8bb3127062ea871c11384a74a',
+          fingerprint: '806f9003efd36ba02c6776c3207b2b32a218e19827c523f1499c0e55ae71be5a',
           inputs: [
             '$TURBO_ROOT$/components/core/{src,scripts}/**',
             '$TURBO_ROOT$/package.json',

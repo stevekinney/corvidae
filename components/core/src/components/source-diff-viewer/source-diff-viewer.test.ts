@@ -400,8 +400,7 @@ copy to two b/bar
   });
 
   test('preserves real path segments after default git prefixes', () => {
-    const parsed =
-      parseUnifiedPatch(`diff --git a/components/core/foo.ts b/components/core/foo.ts
+    const parsed = parseUnifiedPatch(`diff --git a/components/core/foo.ts b/components/core/foo.ts
 --- a/components/core/foo.ts
 +++ b/components/core/foo.ts
 @@ -1 +1 @@

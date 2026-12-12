@@ -60,7 +60,7 @@ export const computedPathRules: readonly ComputedPathRule[] = [
   {
     changed: [CINDER],
     workspace: 'components/core',
-    tests: [/^components\/cinder\/src\/[^/]+\.test\.ts$/],
+    tests: [/^components\/core\/src\/[^/]+\.test\.ts$/],
     reads: 'Cinder component files by a path it computes',
   },
   {

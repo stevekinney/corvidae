@@ -550,10 +550,7 @@ describe('fixture spec advice', () => {
 
   test('scopes shared Cinder styles, tokens and code to affected fixture slugs in CI', () => {
     for (const path of ['styles/foundation.css', 'tokens/space.ts', '_internal/frame.svelte']) {
-      const advice = fixtureSpecAdvice(
-        [`components/core/src/${path}`, cinder('citation')],
-        specs,
-      );
+      const advice = fixtureSpecAdvice([`components/core/src/${path}`, cinder('citation')], specs);
       expect(advice).toContain(
         'bun scripts/chef/targeted-run.ts --fixture-components <affected-slug>[,<affected-slug>...]',
       );

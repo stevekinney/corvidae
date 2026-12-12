@@ -387,7 +387,7 @@ export interface VisualEvidencePlan {
 }
 
 const COMPONENT_DIRECTORIES = [
-  /^components\/cinder\/src\/components\/([\w-]+)\//,
+  /^components\/core\/src\/components\/([\w-]+)\//,
   /^components\/chat\/src\/lib\/components\/([\w-]+)\//,
   /^testing\/browser-fixtures\/src\/fixtures\/([\w-]+)\.svelte$/,
 ];
@@ -414,7 +414,7 @@ const runsUnderBunTest = (path: string): boolean =>
 const TEST_FILE = /\.(?:test|test-support|spec|playwright|bench)\.[cm]?[jt]sx?$/;
 const SOURCE_TEST_ID = /data-testid=(?:\{\s*)?["'`]([\w:.-]+)["'`]/g;
 
-const TOKEN_PATH = /^components\/cinder\/src\/(?:tokens\/|styles\/tokens-base\.css$)/;
+const TOKEN_PATH = /^components\/core\/src\/(?:tokens\/|styles\/tokens-base\.css$)/;
 
 /** One-way-door paths, per AGENTS.md: persisted formats, wire protocols, published specs. */
 export const oneWayDoorRules: readonly { rule: string; pattern: RegExp }[] = [

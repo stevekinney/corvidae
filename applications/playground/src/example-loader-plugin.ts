@@ -54,7 +54,7 @@ export async function exampleLoaderPlugin(): Promise<Bun.BunPlugin> {
 export const routeStylesPlugin: Bun.BunPlugin = {
   name: 'cinder-route-styles',
   setup(build) {
-    build.onLoad({ filter: /[/\\]components[/\\](?:cinder|chat|editor)[/\\].*\.css$/ }, () => ({
+    build.onLoad({ filter: /[/\\]components[/\\](?:core|chat|editor)[/\\].*\.css$/ }, () => ({
       loader: 'css',
       contents: '',
     }));
