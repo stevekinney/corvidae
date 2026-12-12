@@ -41,7 +41,7 @@ console.log(await handle.result());
 
 ## Claims, renewal, and takeover
 
-A **claim** is the durable ownership record for a workflow. Its fencing identity distinguishes the current owner from a previous process that resumes after a pause or network interruption. Starts, recovery, and later engine-owned advancement confirm ownership before executing work. A stale owner cannot commit a checkpoint under its old claim.
+A **claim** is the durable ownership record for a workflow. Its fencing identity distinguishes the current owner from a previous process that resumes after a pause or network interruption. Starts, recovery, and later engine-owned advancement confirm ownership before executing work. A stale owner cannot commit a checkpoint under its old claim. The [multi-engine fencing fixture](../../src/testing/multi-engine-fencing.integration.test.ts) shows this between real processes. An owner is stopped with `SIGSTOP`, or its storage connection is cut, while a step is in flight. Another process takes the run over and finishes it. When the old owner comes back, its commit is rejected and it dispatches nothing more for that run. The [operating contract](../reference/operating-contract.md#multi-engine-ownership) lists the storage adapters and modes this is advertised for.
 
 The current owner renews its claims. If it crashes, another engine can acquire an expired claim and resume from durable state. Takeover still depends on a participating engine running recovery or maintenance; expiry does not start a replacement process for you.
 
@@ -81,7 +81,7 @@ The store-wide `'lease'` mode does not support manual background tasks. Configur
 
 `Engine.create({ getNow })` injects the wall-clock source every ownership-mode decision reads: claim issue, renewal, and expiry (`isWorkflowClaimExpired`'s grace-adjusted deadline) all resolve `now` from this one function, defaulting to `Date.now` when omitted. `runMaintenance(now = engine's own getNow())` renews claims through `workflowClaimRenewalTask.runOnce()` before it ticks the durable-timer scheduler, so a single `getNow` and a single `runMaintenance` call are what a `backgroundTasks: 'manual'` host needs to drive both timers and per-workflow claim renewal deterministically—no separate clock or drive mechanism for each.
 
-This is also how the claim mechanism itself is tested: two real `Engine.create({ ownership: 'workflow-lease' })` instances, each with its own mutable `getNow` closure, sharing one storage backend. "A claim expires" becomes advancing one engine's clock closure past the grace-adjusted deadline and calling `runMaintenance`/`runOnce()`—not a real `setTimeout` or `Bun.sleep`. See `workflow-claim-deployment-scenarios.test.ts` for the full set of two-engine deployment scenarios (rolling release, awaited shutdown, crash/reclaim, the exact expiry boundary, takeover isolation, rollback inertness) driven this way.
+This is also how the claim mechanism itself is tested: real `Engine.create({ ownership: 'workflow-lease' })` instances, each with its own mutable `getNow` closure, sharing one storage backend. "A claim expires" becomes advancing one engine's clock closure past the grace-adjusted deadline and calling `runMaintenance`/`runOnce()`—not a real `setTimeout` or `Bun.sleep`. `workflow-claim-deployment-scenarios.test.ts` runs two engines in one process on `MemoryStorage` through the deployment scenarios: rolling release, awaited shutdown, crash/reclaim, the exact expiry boundary, takeover isolation, and rollback inertness. The [multi-engine fencing fixture](../../src/testing/multi-engine-fencing.integration.test.ts) runs each engine in its own Bun process, with its own connection to one SQLite file or one Postgres table. Each process's clock and maintenance ticks are set by the test through a control API. It covers concurrent starts, resumes and recovery, a stopped owner, a partitioned owner, and a renewal that fails once and recovers.
 
 ### Side effects
 
@@ -110,8 +110,10 @@ An engine configured with `'none'` does not enforce the marker. The marker there
 
 `getLeaseHealth()` is a process-local diagnostic for the store-wide lease. It is not a per-workflow ownership inventory or a fresh cross-process storage read. For that, per workflow, use [`engine.claimHolder(workflowId)`](#cross-process-claim-visibility)—a real durable-storage read, not a cached diagnostic. The per-workflow [claim recorder](../../src/core/engine/workflow-claim-metrics.ts) tracks bounded acquisition outcomes, active claims, and renewal failures internally; do not assume every internal counter is exposed by a server metrics endpoint.
 
-The [ownership options](../../src/core/engine/ownership-options.ts), [bootstrap](../../src/core/engine/ownership-bootstrap.ts), and [multi-engine regression tests](../../src/core/engine/workflow-lease-ownership.test.ts) are the source contracts. To verify the boundary after an ownership change, run:
+The [ownership options](../../src/core/engine/ownership-options.ts), [bootstrap](../../src/core/engine/ownership-bootstrap.ts), and [single-process multi-engine regression tests](../../src/core/engine/workflow-lease-ownership.test.ts) are the source contracts. The [multi-engine fencing fixture](../../src/testing/multi-engine-fencing.integration.test.ts) is the cross-process evidence. To verify the boundary after an ownership change, run:
 
 ```bash
-bun test packages/weft/src/core/engine/workflow-lease-ownership.test.ts packages/weft/src/core/engine/ownership-mode-marker.test.ts packages/weft/src/core/engine/ownership-options.test.ts
+bun test packages/weft/src/core/engine/workflow-lease-ownership.test.ts packages/weft/src/core/engine/ownership-mode-marker.test.ts packages/weft/src/core/engine/ownership-options.test.ts packages/weft/src/testing/multi-engine-fencing.integration.test.ts
 ```
+
+The fixture's Postgres rows run when `WEFT_TEST_POSTGRES_URL` names a server or `initdb` and `pg_ctl` are on `PATH`, and skip otherwise.

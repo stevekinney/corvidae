@@ -1212,6 +1212,7 @@
       },
       "devDependencies": {
         "@a2a-js/sdk": "catalog:",
+        "@lostgradient/storage-postgres": "workspace:*",
         "@lostgradient/testing": "workspace:*",
         "@lostgradient/typescript": "workspace:*",
         "@lostgradient/workerd-testing": "workspace:*",

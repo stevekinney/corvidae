@@ -24,7 +24,34 @@ The [workerd fixture](../../../../testing/weft-cloudflare/src/weft-durable-objec
 - **Upgrade.** A parked run does not migrate to a newly registered version. When the object comes back with a compatible redeploy (same workflow version, another revision), the run resumes and the code the object has registered finishes it. When the workflow version changed, the run fails with `VersionMismatchError`. A pin controls which remote worker build runs work routed to it. An in-process workflow body always runs the code registered now, and the pin does not select it, though the pin still routes the run's remote activities to the pinned build. A pinned run parked under one build is therefore finished by the code the object has registered, and its binding still names the old build. The `auto-upgrade` policy is not covered.
 - **Durability.** Rows written since the last confirmed commit are lost when the object aborts, so a committed step is durable only once the runtime confirms the write, not when the engine's batch returns. The host must let the output gate, or an awaited `ctx.storage.sync()`, confirm writes before any external effect; without that, a step can run again. The fixtures model this locally, with `ctx.storage.sync()` before each effect and a `confirm: false` fixture that aborts without it. It is not verified on a deployment.
 
-Coordinated multi-host support, such as `'workflow-lease'` across objects, is not claimed and waits on COR-3053.
+### Multi-engine ownership
+
+Several engines may share one store only in a configuration this table advertises. Each engine runs in its own process with its own storage connection, and every engine uses the same fencing mode. The [multi-engine fencing fixture](../../src/testing/multi-engine-fencing.integration.test.ts) proves each advertised row with real Bun processes contending for the same runs. It covers concurrent starts and resumes, concurrent recovery, an owner stopped with `SIGSTOP` mid-step and continued after a takeover, an owner whose storage connection fails until another engine takes over, and a renewal that fails once and recovers before expiry. In each scenario, one process advances each run, and a stale owner's commit is rejected. Clocks and maintenance are driven by the test, never by real time. The [contract test](../../src/testing/multi-engine-fencing-contract.test.ts) fails when this table advertises a row the fixture does not run, or omits one it does.
+
+`BunSQLiteStorage` is advertised for processes on one machine sharing one local file, not for a file on a network filesystem. `PostgresStorage` is the multi-host backend: its rows run against a live server in CI. In the fixture, `'workflow-lease'` engines use `backgroundTasks: 'manual'`. `'lease'` engines use automatic background tasks, because `'lease'` rejects manual maintenance. Other adapters that report `conditionalBatch` have no multi-engine fixture and are not advertised. A Cloudflare Durable Object keeps its [single-host contract](#cloudflare-durable-object-contract); running several objects over one store is not claimed.
+
+| Storage adapter | Ownership | Multi-engine use | Evidence |
+| --- | --- | --- | --- |
+| `BunSQLiteStorage` | `'workflow-lease'` | Advertised: processes on one machine, one local file | [Fencing fixture](../../src/testing/multi-engine-fencing.integration.test.ts) |
+| `BunSQLiteStorage` | `'lease'` | Advertised: processes on one machine, one local file | [Fencing fixture](../../src/testing/multi-engine-fencing.integration.test.ts) |
+| `PostgresStorage` | `'workflow-lease'` | Advertised: hosts sharing one server | [Fencing fixture](../../src/testing/multi-engine-fencing.integration.test.ts) |
+| `PostgresStorage` | `'lease'` | Advertised: hosts sharing one server | [Fencing fixture](../../src/testing/multi-engine-fencing.integration.test.ts) |
+| `NodeSQLiteStorage` | `'workflow-lease'` | Not advertised | None |
+| `NodeSQLiteStorage` | `'lease'` | Not advertised | None |
+| `NeonStorage` | `'workflow-lease'` | Not advertised | None |
+| `NeonStorage` | `'lease'` | Not advertised | None |
+| `TursoClientStorage` | `'workflow-lease'` | Not advertised | None |
+| `TursoClientStorage` | `'lease'` | Not advertised | None |
+| `LMDBStorage` | `'workflow-lease'` | Not advertised | None |
+| `LMDBStorage` | `'lease'` | Not advertised | None |
+| `D1Storage` | `'workflow-lease'` | Not advertised | None |
+| `D1Storage` | `'lease'` | Not advertised | None |
+| `CloudflareDurableObjectSQLiteStorage` | `'workflow-lease'` | Not advertised | None |
+| `CloudflareDurableObjectSQLiteStorage` | `'lease'` | Not advertised | None |
+| `IndexedDBStorage` | `'workflow-lease'` | Not advertised | None |
+| `IndexedDBStorage` | `'lease'` | Not advertised | None |
+| `MemoryStorage` | `'workflow-lease'` | Not advertised: one process only | None |
+| `MemoryStorage` | `'lease'` | Not advertised: one process only | None |
 
 ### Runtime matrix
 
@@ -73,4 +100,4 @@ Use `backgroundTasks: 'manual'` when the host cannot keep engine-lifetime timers
 
 Unsupported configurations include multiple engines accessing the same storage scope in `'none'`, mixed or unfenced writers on a leased store, lease modes on a backend without cross-contender atomic conditional writes, `'lease'` with manual maintenance, and `'workflow-lease'` with `detectSecondInstance: true`. The ownership marker rejects conflicting fenced modes. An unfenced writer ignores that marker, so deployment infrastructure must enforce the topology.
 
-See the [shared-store guide](../guides/shared-store-ownership.md) for deployment, renewal, and rollback. The [ownership tests](../../src/core/engine/ownership-options.test.ts), [mode-marker tests](../../src/core/engine/ownership-mode-marker.test.ts), and [two-engine scenarios](../../src/core/engine/workflow-claim-deployment-scenarios.test.ts) exercise option rejection, fencing, and takeover.
+See the [shared-store guide](../guides/shared-store-ownership.md) for deployment, renewal, and rollback. The [ownership tests](../../src/core/engine/ownership-options.test.ts), [mode-marker tests](../../src/core/engine/ownership-mode-marker.test.ts), and [two-engine scenarios](../../src/core/engine/workflow-claim-deployment-scenarios.test.ts) exercise option rejection, fencing, and takeover inside one process. The [multi-engine fencing fixture](../../src/testing/multi-engine-fencing.integration.test.ts) exercises fencing and takeover between processes, for the configurations [multi-engine ownership](#multi-engine-ownership) advertises.

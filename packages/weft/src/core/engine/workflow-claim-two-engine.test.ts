@@ -1,8 +1,10 @@
 /**
  * WFT-78 acceptance criteria: `ownership: 'workflow-lease'` claim acquisition
- * across TWO REAL engine processes sharing ONE `MemoryStorage` — the actual
- * mechanism ADR 0002 exists to close (two engines both resuming/starting the
- * same workflow's next step), not a mock of it.
+ * between TWO REAL engines in this one test process, sharing ONE
+ * `MemoryStorage` — the actual mechanism ADR 0002 exists to close (two
+ * engines both resuming/starting the same workflow's next step), not a mock
+ * of it. The same races between separate OS processes on a shared on-disk or
+ * Postgres store are `src/testing/multi-engine-fencing.integration.test.ts`.
  *
  * Gate 1/Gate 2 construction wiring (actually instantiating a
  * `WorkflowClaimRegistry` from `Engine.create({ ownership: 'workflow-lease' })`)
@@ -19,7 +21,7 @@
  * `await`, so it is non-preemptible once started — the race under test here
  * is between two engines' independent, multi-`await` call chains (read epoch,
  * build fragment, THEN commit), which naturally interleave at each `await`
- * boundary and is exactly what a real cross-process race looks like.
+ * boundary, as two processes' call chains would.
  */
 import { ExtData, decode as msgpackDecode, encode as msgpackEncode } from '@msgpack/msgpack';
 import { describe, expect, it } from 'bun:test';
