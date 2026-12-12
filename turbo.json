@@ -121,7 +121,13 @@
     "test:slow": {
       "outputs": [],
       "dependsOn": ["transit", "metadata", "^metadata"],
-      "env": ["CODEX_CI", "NODE_ENV", "CORVIDAE_TEST_SELECTION", "CORVIDAE_NODE_BINARY"],
+      "env": [
+        "CODEX_CI",
+        "NODE_ENV",
+        "CORVIDAE_TEST_SELECTION",
+        "CORVIDAE_NODE_BINARY",
+        "WEFT_TEST_POSTGRES_URL"
+      ],
       "inputs": [
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/scripts/affected-tests-manifest.ts",
