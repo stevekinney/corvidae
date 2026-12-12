@@ -644,7 +644,7 @@ describe('a run parked under one workflow version when the object comes back wit
     expect(await resultOf(name, RUN)).toBe('compatible-redeploy:after redeploy');
   });
 
-  test('an in-process pinned run finishes on the newly registered code, and its binding still names the old build, which does not select the code of the body', async () => {
+  test('an in-process pinned run is refused code its build does not declare, and finishes once the object registers that code again', async () => {
     const name = freshName('crash');
     // Build 1 is the first deployment's code. The run starts bound to it and parks.
     await inCrashHost(name, async (host) => {
@@ -657,19 +657,30 @@ describe('a run parked under one workflow version when the object comes back wit
     expect(await inCrashHost(name, (host) => host.boundBuild(RUN))).toBe('build-1');
 
     // Build 2 is other code with a compatible contract. The object comes back with it registered
-    // and routed.
-    await inCrashHost(name, (host) => host.configure({ deployment: 'compatible-redeploy' }));
+    // and routed, held so that its recovery is the one this test looks at.
+    await inCrashHost(name, (host) =>
+      host.configure({ deployment: 'compatible-redeploy', hold: true }),
+    );
     await evictDurableObject(stubOf(name));
     await inCrashHost(name, async (host) => {
       await host.registerBuild('build-2');
       await host.routeTo('build-2');
     });
-    await inHost(name, (host) => host.engine.signal(RUN, 'go', 'after routing'));
+    // An in-process workflow body runs the code registered now, which is build 2's, and the pin
+    // names build 1: the engine refuses the run instead of finishing it on code the pin does not
+    // name. The refusal is isolated to the run, so recovery completes and recovers nothing; it
+    // fails nothing, and the binding is untouched.
+    expect(await inCrashHost(name, (host) => host.tryRecover())).toEqual({ recovered: [] });
+    expect(await statusOf(name, RUN)).toBe('running');
+    expect(await inCrashHost(name, (host) => host.boundBuild(RUN))).toBe('build-1');
+
+    // The object comes back with the first deployment's code, the revision build 1 declares, and
+    // the next instance recovers the run and finishes it.
+    await inCrashHost(name, (host) => host.configure({ deployment: 'first', hold: false }));
+    await evictDurableObject(stubOf(name));
+    await inHost(name, (host) => host.engine.signal(RUN, 'go', 'after rollback'));
     await completion(name, RUN);
-    // An in-process workflow body always runs the code registered now, which is build 2's; the
-    // pin does not select it. It still names build 1, the build that routes the run's remote
-    // activities.
-    expect(await resultOf(name, RUN)).toBe('compatible-redeploy:after routing');
+    expect(await resultOf(name, RUN)).toBe('first:after rollback');
     expect(await inCrashHost(name, (host) => host.boundBuild(RUN))).toBe('build-1');
   });
 

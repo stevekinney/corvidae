@@ -421,6 +421,7 @@ export async function fork(
     );
     await inheritForkWorkerBinding(internals, forkState, sourceState, {
       persistedRevision,
+      resolvedRevision,
       forkedAt,
       checkpointId: `fork:${sourceWorkflowId}:${String(sourceCheckpoint.step)}`,
     });
