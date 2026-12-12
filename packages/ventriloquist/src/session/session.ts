@@ -139,7 +139,10 @@ export class Session {
   readonly closed: Promise<SessionClosedSummary>;
   readonly #clock: SessionClock;
   readonly #budgets: SessionBudgets;
-  readonly #backend: ProcessBackend | undefined;
+  /** Released at finalize, so a closed session holds nothing its backend holds (CLN-9). */
+  #backend: ProcessBackend | undefined;
+  /** Whether the session was created with a backend, which stays true after the reference is released. */
+  readonly #hasBackend: boolean;
   readonly #sources: readonly OpenSource[];
   readonly #issueGeneration: () => number;
   readonly #resolveClosed: (summary: SessionClosedSummary) => void;
@@ -222,6 +225,7 @@ export class Session {
     this.#clock = options.clock;
     this.#budgets = resolveSessionBudgets(options.budgets);
     this.#backend = options.backend;
+    this.#hasBackend = options.backend !== undefined;
     this.#issueGeneration = options.issueGeneration ?? (() => 1);
     this.#declared = Object.freeze({
       ...(mounts === undefined ? {} : { mounts }),
@@ -269,6 +273,15 @@ export class Session {
    */
   get launch(): Pick<SessionOptions, 'mounts' | 'limits' | 'cleanupSteps'> | undefined {
     return this.#declared;
+  }
+
+  /**
+   * Whether the session still references its backend. The reference is released when the session
+   * closes, so a closed session reaches nothing the backend holds, the launch environment included
+   * (CLN-9).
+   */
+  get holdsBackend(): boolean {
+    return this.#backend !== undefined;
   }
 
   /**
@@ -327,7 +340,7 @@ export class Session {
       quarantined: this.#quarantined,
       closed: this.#finalized,
       ownership: Object.freeze({
-        process: this.#backend === undefined ? ('none' as const) : ('owned' as const),
+        process: this.#hasBackend ? ('owned' as const) : ('none' as const),
         sources: Object.freeze(this.#sources.map((source) => source.ownership)),
         view: this.#connection.kind === 'attached' ? ('bound' as const) : ('unbound' as const),
       }),
@@ -619,7 +632,9 @@ export class Session {
   /** Submit queued operations to the backend one at a time, each bounded by the acknowledgement deadline. */
   async #pump(attachment: AttachmentRuntime): Promise<void> {
     // Only an attachment whose capabilities allow input or resize can queue anything, and only a backend grants those.
-    const backend = this.#backend as ProcessBackend;
+    const backend = this.#backend;
+    // A closed session has released its backend, and nothing is submitted to it (CLN-9).
+    if (backend === undefined) return;
     for (;;) {
       const operation = attachment.queue.take();
       if (operation === undefined) break;
@@ -813,7 +828,7 @@ export class Session {
   #sourceEnded(channel: OutputChannel): void {
     this.#sourcesEnded += 1;
     this.#emit({ type: 'sourceComplete', channel });
-    if (this.#backend === undefined && this.#sourcesEnded === this.#sources.length) {
+    if (!this.#hasBackend && this.#sourcesEnded === this.#sources.length) {
       this.#beginClose('source-complete');
     }
     this.#checkDrain();
@@ -1012,6 +1027,7 @@ export class Session {
     this.#finalized = true;
     // The launch is dropped with the session, and nothing the close still holds can read it (CLN-9).
     this.#declared = undefined;
+    this.#backend = undefined;
     this.#stepOutcomes = undefined;
     this.#releaseSignal();
     this.#notifyRoom();

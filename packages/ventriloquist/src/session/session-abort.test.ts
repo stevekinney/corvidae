@@ -146,6 +146,20 @@ describe('the abort interleaving matrix', () => {
     expect(fateOf(summary)).toEqual({ state: 'failed-to-start', reason: 'closed-during-startup' });
   });
 
+  test('a start after the close has finished changes nothing, though the backend was released', async () => {
+    const { harness, signal } = aborting();
+    signal.abort();
+    await harness.session.closed;
+    expect(harness.session.holdsBackend).toBe(false);
+    const before = harness.session.snapshot;
+    const calls = harness.backend?.calls.length;
+    const timers = harness.clock.pendingTimers;
+    await harness.session.start();
+    expect(harness.session.snapshot).toEqual(before);
+    expect(harness.backend?.calls.length).toBe(calls);
+    expect(harness.clock.pendingTimers).toBe(timers);
+  });
+
   test('during start(): the late start is cleaned up, and the process never runs', async () => {
     const start = createDeferred<void>();
     const { harness, signal } = aborting({ backend: { start: () => start.promise } });

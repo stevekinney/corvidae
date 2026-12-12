@@ -497,6 +497,18 @@ describe('the launch is dropped with the session', () => {
     expect(harness.session.launch).toBeUndefined();
   });
 
+  test('the session releases its backend once it has closed, and says what it owned', async () => {
+    const { harness } = limited({ wallClockMilliseconds: WALL_CLOCK });
+    await startAndAttach(harness);
+    expect(harness.session.holdsBackend).toBe(true);
+    await harness.session.stop();
+    expect(harness.session.holdsBackend).toBe(false);
+    expect(harness.session.snapshot.ownership.process).toBe('owned');
+    // A second stop, after the release, has nothing left to reach and changes nothing.
+    await harness.session.stop();
+    expect(harness.session.holdsBackend).toBe(false);
+  });
+
   test('the session holds a copy: changing the caller limits afterwards changes nothing', async () => {
     const limits = { wallClockMilliseconds: WALL_CLOCK };
     const { harness } = limited(limits);
