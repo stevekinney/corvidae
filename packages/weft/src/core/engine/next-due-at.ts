@@ -11,9 +11,9 @@
  *
  * @module core/engine/next-due-at
  */
-import { hasPendingLaunches } from './local-execution.ts';
 import { pendingChildOutcomePollCount } from './child-outcome-poll.ts';
 import type { EngineInternals } from './internals.ts';
+import { hasPendingLaunches } from './local-execution.ts';
 import { nextRetentionDeadline } from './retention-next-due.ts';
 
 /**

@@ -252,8 +252,8 @@ async function main(): Promise<void> {
   if (parked !== undefined) {
     const { observed } = parked.report;
     print(
-      `Parked run: alarm wakes before the one-hour timer's due time: ${observed['alarmWakesBeforeDue']}. ` +
-        `The object's alarm is set for ${observed['alarmAt']}, the timer's due time ${observed['dueAt']}. ` +
+      `Parked run: alarm wakes before the one-hour timer's due time: ${String(observed['alarmWakesBeforeDue'])}. ` +
+        `The object's alarm is set for ${String(observed['alarmAt'])}, the timer's due time ${String(observed['dueAt'])}. ` +
         `For comparison, the 500 ms open-run cadence this replaces wakes ${(30 * 24 * 3600 * 2).toLocaleString('en-US')} times in a 30-day month.\n`,
     );
   }

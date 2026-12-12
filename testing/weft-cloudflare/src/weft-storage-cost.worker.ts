@@ -107,10 +107,12 @@ async function runWorkload(host: Host, request: WorkloadRequest): Promise<Worklo
       await quietFor(PARKED_QUIET_MILLISECONDS);
       const dueAt = await host.engine.nextDueAt();
       const alarm = await meter.storage.getAlarm();
-      observed['status'] = (await host.engine.get(id))?.status;
+      const state = await host.engine.get(id);
+      const alarmIsEarly = alarm === null || alarm < (dueAt ?? 0);
+      observed['status'] = state?.status;
       observed['dueAt'] = dueAt ?? null;
       observed['alarmAt'] = alarm;
-      observed['alarmWakesBeforeDue'] = alarmsSeen(host) - wakesBefore + (alarm === null || alarm < (dueAt ?? 0) ? 1 : 0);
+      observed['alarmWakesBeforeDue'] = alarmsSeen(host) - wakesBefore + (alarmIsEarly ? 1 : 0);
       break;
     }
     case 'idle-maintenance': {
