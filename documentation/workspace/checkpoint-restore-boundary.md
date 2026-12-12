@@ -15,7 +15,7 @@ A supported application checkpoint is restored into a new session in the pinned 
 
 A restore is a launch like any other, with two extra fields.
 
-1. The host authorizes the request, reads its stored checkpoint, parses it with `parseCheckpointDescriptor`, and returns a launch that carries `environmentRef` and `restoreFrom`.
+1. The host authorizes the request, reads its stored checkpoint, parses it with `parseCheckpointDescriptor`, and returns a launch that carries `environmentRef` and `restoreFrom`. Which principal may restore which checkpoint is the host's decision in `authorize`: the package does not compare the descriptor's `key` with the authenticated subject.
 2. The server validates the launch again: the descriptor is parsed a second time, so a value the host never parsed, or changed after parsing, is refused. A missing ref, a different ref, a malformed ref or a malformed descriptor starts nothing.
 3. The server calls `verifyEnvironment(ref)` before it makes the process, takes the slot or writes a record. Nothing exists while the host decides, so a refusal, a throw, or a client that left in the meantime leaves nothing to undo.
 4. The session starts with a new identity. Its `started` record names the same ref, and so does its `closed` record.
