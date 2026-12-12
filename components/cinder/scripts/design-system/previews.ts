@@ -15,8 +15,11 @@ export const SHARD_COUNT = 4;
 
 /** One example a preview mounts. */
 export type PlannedExample = { id: string; title: string };
-/** The examples one component's preview mounts, in order. */
-export type PreviewPlan = { id: string; examples: PlannedExample[] };
+/**
+ * The examples one component's preview mounts, in order, and the `examples/` directory beside the
+ * component, in the package that owns it, that holds their files.
+ */
+export type PreviewPlan = { id: string; examplesDirectory: string; examples: PlannedExample[] };
 
 /** One entry of a component's `<id>.examples.json`. */
 export type ExampleMetadata = { id: string; title: string; featured?: boolean };
@@ -43,15 +46,11 @@ export function orderExamples(files: string[], metadata: ExampleMetadata[]): Pla
  * examples' titles and order come from `<componentsDirectory>/<id>/<id>.examples.json`, the
  * component's folder in its own workspace.
  */
-export function planPreview(
-  id: string,
-  examplesRoot: string,
-  componentsDirectory: string,
-): PreviewPlan | undefined {
-  const directory = join(examplesRoot, id);
-  if (!existsSync(directory)) return undefined;
+export function planPreview(id: string, componentsDirectory: string): PreviewPlan | undefined {
+  const examplesDirectory = join(componentsDirectory, id, 'examples');
+  if (!existsSync(examplesDirectory)) return undefined;
   const suffix = '.example.svelte';
-  const files = readdirSync(directory)
+  const files = readdirSync(examplesDirectory)
     .filter((file) => file.endsWith(suffix))
     .map((file) => file.slice(0, -suffix.length));
   const metadataPath = join(componentsDirectory, id, `${id}.examples.json`);
@@ -59,15 +58,15 @@ export function planPreview(
     ? (JSON.parse(readFileSync(metadataPath, 'utf8')) as { examples: ExampleMetadata[] }).examples
     : [];
   const examples = orderExamples(files, metadata);
-  return examples.length > 0 ? { id, examples } : undefined;
+  return examples.length > 0 ? { id, examplesDirectory, examples } : undefined;
 }
 
 /** The source of a preview's entry module, which mounts each example under its own heading. */
-export function previewEntrySource(plan: PreviewPlan, examplesRoot: string): string {
+export function previewEntrySource(plan: PreviewPlan): string {
   const imports = plan.examples
     .map(
       (example, index) =>
-        `import E${index} from ${JSON.stringify(join(examplesRoot, plan.id, `${example.id}.example.svelte`))};`,
+        `import E${index} from ${JSON.stringify(join(plan.examplesDirectory, `${example.id}.example.svelte`))};`,
     )
     .join('\n');
   const list = plan.examples

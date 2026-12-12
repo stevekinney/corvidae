@@ -1,13 +1,13 @@
 /**
  * Unit tests for `discover.ts`.
  *
- * The globs resolve against the playground's own `src/examples/` tree and each
- * component package's source tree, so the tests do not depend on the working
- * directory.
+ * The globs resolve against each component package's source tree, where every
+ * component keeps its own `examples/` directory, so the tests do not depend on
+ * the working directory.
  */
 
 import { describe, expect, it } from 'bun:test';
-import { basename, dirname, join } from 'node:path';
+import { basename, join } from 'node:path';
 
 import { analyzeComponent } from './analyze.ts';
 import { CHAT_COMPONENT_SOURCE, CINDER_COMPONENT_SOURCE } from './component-sources.ts';
@@ -22,6 +22,7 @@ import {
   discoverSidebarComponents,
   invalidateDiscoveryCache,
 } from './discover.ts';
+import { listExampleFiles } from './example-files.test-support.ts';
 
 // The Cinder components root — the same root discoverComponents() scans.
 const COMPONENTS_DIR = CINDER_COMPONENT_SOURCE.componentsRoot;
@@ -138,6 +139,17 @@ describe('discoverExamples', () => {
 });
 
 describe('discoverAll', () => {
+  // The move of the examples beside their components dropped nothing: discovery counts every
+  // `*.example.svelte` file the packages hold, so a file left outside a component's `examples/`
+  // directory, or beside a component discovery skips, fails here.
+  it('counts every example file the component packages hold', async () => {
+    const results = await discoverAll();
+    const counted = results.reduce((total, entry) => total + entry.exampleCount, 0);
+    const files = await listExampleFiles();
+    expect(files.length).toBeGreaterThan(0);
+    expect(counted).toBe(files.length);
+  });
+
   it('returns an array of { name, exampleCount } objects', async () => {
     const results = await discoverAll();
     expect(Array.isArray(results)).toBe(true);
@@ -177,14 +189,9 @@ describe('discoverAll', () => {
 
 describe('discoverSidebarComponents', () => {
   it('lists every standalone component with an authored example in alphabetical order', async () => {
-    const examples = new Bun.Glob('*/*.example.svelte');
     const exampleFolders = new Set<string>();
-    for await (const file of examples.scan({
-      cwd: join(import.meta.dir, 'examples'),
-      onlyFiles: true,
-    })) {
-      const name = basename(dirname(file));
-      if (!COMPOSE_ONLY_COMPONENTS.has(name)) exampleFolders.add(name);
+    for (const { component } of await listExampleFiles()) {
+      if (!COMPOSE_ONLY_COMPONENTS.has(component)) exampleFolders.add(component);
     }
     expect(await discoverSidebarComponents()).toEqual(
       [...exampleFolders].toSorted((left, right) => left.localeCompare(right)),

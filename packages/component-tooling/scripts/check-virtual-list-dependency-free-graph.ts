@@ -43,6 +43,8 @@ export async function collectScanTargets(): Promise<string[]> {
   const glob = new Glob('**/*.{ts,svelte}');
   for await (const relativePath of glob.scan({ cwd: virtualListRoot })) {
     if (relativePath === SELF_TEST_RELATIVE_PATH) continue;
+    // The component's documentation examples import the package itself; they are not engine source.
+    if (relativePath.startsWith('examples/')) continue;
     files.push(join(virtualListRoot, relativePath));
   }
   files.push(fixedVirtualWindowFile);

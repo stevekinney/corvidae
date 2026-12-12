@@ -154,6 +154,15 @@ export function isExamplesJsonPath(relativePath: string): boolean {
   return relativePath.endsWith('.examples.json');
 }
 
+/**
+ * A documentation example (`<component>/examples/*.example.svelte`). It was never in this
+ * audit's roots while the playground held it; the component packages now do, so it is
+ * left out here too. Its embedded copy in `*.examples.json` is still audited.
+ */
+export function isDocumentationExamplePath(relativePath: string): boolean {
+  return relativePath.endsWith('.example.svelte');
+}
+
 /** Strips block comments, preserving newline count (shared shape across guards). */
 export function stripCssComments(source: string): string {
   return source.replace(/\/\*[\s\S]*?\*\//g, (comment) => {
@@ -556,6 +565,7 @@ export async function scan(globals: Set<string>, roots: ScanRoot[]): Promise<Tok
     const glob = new Glob('**/*.{css,svelte,ts}');
     for await (const relativePath of glob.scan({ cwd: dir })) {
       if (isTestPath(relativePath) || isExamplesJsonPath(relativePath)) continue;
+      if (isDocumentationExamplePath(relativePath)) continue;
       const posix = `${reportPrefix}/${toPosixPath(relativePath)}`;
       const componentKey = componentDirKey(posix, componentsPrefix);
       if (!componentKey) continue;
@@ -572,7 +582,7 @@ export async function scan(globals: Set<string>, roots: ScanRoot[]): Promise<Tok
   for (const { dir, reportPrefix, componentsPrefix } of roots) {
     const glob = new Glob('**/*.{css,svelte,examples.json}');
     for await (const relativePath of glob.scan({ cwd: dir })) {
-      if (isTestPath(relativePath)) continue;
+      if (isTestPath(relativePath) || isDocumentationExamplePath(relativePath)) continue;
       const posix = `${reportPrefix}/${toPosixPath(relativePath)}`;
       const ownedPrefixes =
         SHARED_PARTIAL_OWNED_PREFIXES[posix] ??

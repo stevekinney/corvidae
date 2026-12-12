@@ -73,10 +73,17 @@ export function findOffScaleSpacing(original: string, path = 'file.css'): string
   return sites;
 }
 
-/** Keeps the `.css` and `.svelte` files outside the token sources. */
+/**
+ * Keeps the `.css` and `.svelte` files outside the token sources. A playground example is exempt:
+ * it lived under `applications/playground`, which this guard never scanned, and moved beside its
+ * component only to cut what an edit to it rebuilds.
+ */
 export function filterSpacingFiles(files: readonly string[]): string[] {
   return files.filter(
-    (file) => /\.(?:css|svelte)$/.test(file) && !file.startsWith(EXEMPT_DIRECTORY),
+    (file) =>
+      /\.(?:css|svelte)$/.test(file) &&
+      !file.startsWith(EXEMPT_DIRECTORY) &&
+      !file.endsWith('.example.svelte'),
   );
 }
 

@@ -340,7 +340,7 @@ Chip's `brandColor` mix pulls `border.control` in at 65%. The tier is now 48% al
 
 ### Playground placeholder hatching — intentional
 
-Ten `applications/playground/src/examples/card/*.example.svelte` files and `examples/aspect-ratio/embedded-media.example.svelte` build a diagonal placeholder hatch out of `color-mix(in oklch, var(--cinder-border-muted), transparent 70%)`. Double dilution makes the hatch fainter than before (19% × 30% ≈ 6% alpha).
+Ten `components/cinder/src/components/card/examples/*.example.svelte` files and `examples/aspect-ratio/embedded-media.example.svelte` build a diagonal placeholder hatch out of `color-mix(in oklch, var(--cinder-border-muted), transparent 70%)`. Double dilution makes the hatch fainter than before (19% × 30% ≈ 6% alpha).
 
 Left as authored. These are the grey "your content goes here" boxes inside documentation examples — a fainter hatch is if anything a better placeholder, they are not part of the shipped component surface, and re-tuning eleven example files to chase an intentional dilution would be noise in a token PR. Flagged here so the next person who looks at those examples knows the value moved and why.
 

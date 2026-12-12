@@ -22,8 +22,7 @@
  *    treated every sidebar click as "outside" — discarding any unsent reply
  *    text sitting in CommentComposer's draft state.
  *
- * All four exercise `packages/playground/src/examples/review-editor/
- * scroll-and-sidebar.example.svelte`, mounted at
+ * All four exercise `review-editor/examples/scroll-and-sidebar.example.svelte`, mounted at
  * `#example-mount-scroll-and-sidebar` on the `?snapshot=1` page (bare
  * mounts, no documentation chrome — see component-page.svelte's snapshot
  * branch). `componentPage` (reused from the toolbar suite) owns navigation,

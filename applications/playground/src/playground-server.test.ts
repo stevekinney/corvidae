@@ -5,7 +5,7 @@
  * including the `/events` stream and the records `triggerReload` writes to it.
  *
  * Tests that hit /example-src/button/primary rely on
- * src/examples/button/primary.example.svelte existing. A
+ * Cinder's button/examples/primary.example.svelte existing. A
  * beforeAll guard asserts this up front so failures are diagnosable.
  *
  * PRECONDITION: none beyond `bun install`. The route tests build the Velveteen generation from workspace sources.
@@ -13,7 +13,7 @@
 
 import { afterEach, beforeAll, describe, expect, it } from 'bun:test';
 import { rm, writeFile } from 'node:fs/promises';
-import { join, resolve } from 'node:path';
+import { resolve } from 'node:path';
 
 import { resolveFixtureFilePath } from '@lostgradient/testing';
 import { dataMediaType } from '@lostgradient/velveteen/server';
@@ -23,7 +23,7 @@ import {
   formatBuildLogs,
 } from './build-artifacts-shared.ts';
 import type { ComponentDocumentationPayload } from './component-documentation-types.ts';
-import { CINDER_COMPONENT_SOURCE } from './component-sources.ts';
+import { CINDER_COMPONENT_SOURCE, examplePath } from './component-sources.ts';
 import { COMPOSE_ONLY_COMPONENTS, discoverComponentDefinitions } from './discover.ts';
 import { classifyPlaygroundSrcChange } from './file-watcher.ts';
 import { loadFixtureFile } from './fixture-loader.ts';
@@ -86,19 +86,14 @@ const FIXTURE_COMPONENT = 'button';
 const FIXTURE_SCENARIO = 'primary';
 const COMPONENTS_ROOT = CINDER_COMPONENT_SOURCE.componentsRoot;
 const COMPOSE_ONLY_FIXTURE_COMPONENT = Array.from(COMPOSE_ONLY_COMPONENTS)[0]!;
-const FIXTURE_PATH = join(
-  import.meta.dirname,
-  'examples',
-  FIXTURE_COMPONENT,
-  `${FIXTURE_SCENARIO}.example.svelte`,
-);
+const FIXTURE_PATH = examplePath(CINDER_COMPONENT_SOURCE, FIXTURE_COMPONENT, FIXTURE_SCENARIO);
 
 beforeAll(async () => {
   const exists = await Bun.file(FIXTURE_PATH).exists();
   if (!exists) {
     throw new Error(
       `[server.test] Required fixture missing: ${FIXTURE_PATH}\n` +
-        `Create src/examples/${FIXTURE_COMPONENT}/${FIXTURE_SCENARIO}.example.svelte before running these tests.`,
+        `Create ${FIXTURE_COMPONENT}/examples/${FIXTURE_SCENARIO}.example.svelte in Cinder before running these tests.`,
     );
   }
 });
@@ -505,19 +500,14 @@ describe('classifyPlaygroundSrcChange', () => {
     expect(classifyPlaygroundSrcChange('render-shell.ts')).toEqual({ kind: 'shell' });
   });
 
-  it('excludes example files, dotfiles, temp files, and test files', () => {
-    expect(classifyPlaygroundSrcChange('examples/button/primary.example.svelte')).toBeNull();
+  it('excludes dotfiles, temp files, and test files', () => {
     expect(classifyPlaygroundSrcChange('.DS_Store')).toBeNull();
     expect(classifyPlaygroundSrcChange('.tmp-abc123')).toBeNull();
     expect(classifyPlaygroundSrcChange('discover.test.ts')).toBeNull();
   });
 
-  // `fs.watch` reports nested paths with backslashes on Windows. The examples tree has its own
-  // watcher that schedules the precise example invalidation; if the whole-`src` watcher classified
-  // the same save as a components change, the debounce would give that broader scope precedence and
-  // every example edit would clear every page bundle and reload the shell.
+  // `fs.watch` reports nested paths with backslashes on Windows.
   it('applies every exclusion to a path a Windows watcher reports with backslashes', () => {
-    expect(classifyPlaygroundSrcChange('examples\\button\\primary.example.svelte')).toBeNull();
     expect(classifyPlaygroundSrcChange('.tmp-abc123\\entry.ts')).toBeNull();
     expect(classifyPlaygroundSrcChange('shell-app\\shell.svelte')).toEqual({ kind: 'shell' });
     expect(classifyPlaygroundSrcChange('component-page.svelte')).toEqual({ kind: 'components' });
@@ -1170,9 +1160,7 @@ describe('example media', () => {
     ['audio-player', 'audio/mpeg'],
     ['video-player', 'video/mp4'],
   ])('serves the file the %s example plays, from this origin', async (name, contentType) => {
-    const source = await Bun.file(
-      new URL(`./examples/${name}/basic.example.svelte`, import.meta.url),
-    ).text();
+    const source = await Bun.file(examplePath(CINDER_COMPONENT_SOURCE, name, 'basic')).text();
     const src = /\ssrc="(\/media\/[^"]+)"/.exec(source)?.[1];
     expect(src).toBeDefined();
     const response = await handleRequest(req(src!));

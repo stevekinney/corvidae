@@ -1124,8 +1124,7 @@ describe('CommandPalette — consumer-owned filtering', () => {
 });
 
 test('the grouped palette example uses the shared label for each named group', async () => {
-  const { default: GroupedExample } =
-    await import('../../../../../applications/playground/src/examples/command-palette/grouped.example.svelte');
+  const { default: GroupedExample } = await import('./examples/grouped.example.svelte');
   const { getByRole } = render(GroupedExample);
   await fireEvent.click(getByRole('button', { name: 'Open palette' }));
   const groups = getByRole('listbox').querySelectorAll('[role="group"]');

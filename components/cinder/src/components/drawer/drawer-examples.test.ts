@@ -18,10 +18,7 @@ describe('Drawer examples', () => {
 
   test('the playground shows it, with the same code as the example body', async () => {
     const file = await Bun.file(
-      new URL(
-        '../../../../../applications/playground/src/examples/drawer/detents.example.svelte',
-        import.meta.url,
-      ),
+      new URL('./examples/detents.example.svelte', import.meta.url),
     ).text();
     const example = examples.examples.find((candidate) => candidate.id === 'detents')!;
     const script = file.slice(file.indexOf('<script lang="ts">\n'));

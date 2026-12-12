@@ -1,6 +1,6 @@
 import { join } from 'node:path';
 
-import { componentExportNameFor } from './component-sources.ts';
+import { componentExportNameFor, examplePath } from './component-sources.ts';
 import { discoverComponentDefinitions, discoverExamples } from './discover.ts';
 import { PLAYGROUND_ROOT } from './playground-paths.ts';
 
@@ -14,7 +14,7 @@ export async function exampleLoaderPlugin(): Promise<Bun.BunPlugin> {
         component: `export { ${componentExportNameFor(source, kebabName)} } from ${JSON.stringify(importPath)};`,
         scenarios: scenarios.map(
           (scenario) =>
-            `${JSON.stringify(scenario)}: () => import(${JSON.stringify(`./examples/${kebabName}/${scenario}.example.svelte`)})`,
+            `${JSON.stringify(scenario)}: () => import(${JSON.stringify(examplePath(source, kebabName, scenario))})`,
         ),
       };
     }),

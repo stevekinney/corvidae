@@ -66,6 +66,7 @@ describe('spacing tokens', () => {
         'components/cinder/src/components/button/button.css',
         'components/cinder/src/components/button/button.svelte',
         'components/cinder/src/components/button/button.ts',
+        'components/cinder/src/components/button/examples/long-labels.example.svelte',
       ]),
     ).toEqual([
       'components/cinder/src/components/button/button.css',

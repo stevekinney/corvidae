@@ -438,6 +438,9 @@ function styleFiles(directory: string): string[] {
       found.push(...styleFiles(path));
       continue;
     }
+    // A documentation example is not the shipped component surface (translucent-border-seams.md
+    // leaves the hatched placeholders in them as authored), so it is not a site to classify.
+    if (path.endsWith('.example.svelte')) continue;
     if (path.endsWith('.css') || path.endsWith('.svelte')) found.push(path);
   }
   return found;

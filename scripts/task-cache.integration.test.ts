@@ -818,6 +818,20 @@ test('every cacheable package task reaches transit, so its key follows its depen
   expect(uncovered).toEqual([]);
 });
 
+test('metadata folds in its dependencies through ^transit, never its own package transit', async () => {
+  // `transit` has no `inputs`, so it hashes every file of its package, documentation examples
+  // included. A `metadata` that depended on its own package's `transit` would pass an example edit
+  // to every task downstream of that package's metadata (a dependency's `#test`, for one), even
+  // though `metadata` excludes `*.example.svelte` from its own inputs. `^transit` still follows
+  // each dependency's sources; the package's own files are `metadata`'s declared inputs.
+  const configuration = await Bun.file(join(root, 'turbo.json')).json();
+  const tasks: Record<string, { dependsOn?: string[] }> = configuration.tasks;
+  const dependsOn = tasks['metadata']?.dependsOn;
+  expect(dependsOn).not.toContain('transit');
+  expect(dependsOn).toContain('^transit');
+  expect(dependsOn).toContain('^metadata');
+});
+
 test('the validate gate runs every suite through the same `test` task the per-pull-request checks run', async () => {
   // `test:gate` and the per-package overrides that swapped a package's `test` for its coverage run
   // are gone (COR-2370): a suite `bun scripts/affected-tests.ts run` just ran is a cache hit in

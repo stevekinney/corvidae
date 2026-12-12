@@ -13,6 +13,7 @@
       "scans": [
         "components/cinder",
         "components/chat",
+        "components/editor/src/lib/components/*/examples",
         "applications/playground",
         "applications/interborough",
         "testing/browser-fixtures/src"
@@ -114,6 +115,8 @@
       "scans": [
         "applications/interborough/src",
         "components/chat/src",
+        "components/cinder/src/components/*/examples",
+        "components/editor/src/lib/components/*/examples",
         "applications/playground/src"
       ]
     },
@@ -130,6 +133,8 @@
       "scans": [
         "applications/interborough/src",
         "components/chat/src",
+        "components/cinder/src/components/*/examples",
+        "components/editor/src/lib/components/*/examples",
         "applications/playground/src"
       ]
     },
