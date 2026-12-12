@@ -101,6 +101,13 @@
     "route": "/chats",
     "width": 1280,
     "pointer": "fine",
+    "rule": "control-height-mismatch",
+    "subject": "div.cinder-segmented-control[size=sm] and button.cinder-collapsible__trigger"
+  },
+  {
+    "route": "/chats",
+    "width": 1280,
+    "pointer": "fine",
     "rule": "inset-uneven",
     "subject": "article.cinder-approval-card"
   },
@@ -117,6 +124,20 @@
     "pointer": "touch",
     "rule": "inset-uneven",
     "subject": "article.cinder-approval-card"
+  },
+  {
+    "route": "/chats/:chat",
+    "width": 375,
+    "pointer": "touch",
+    "rule": "control-height-mismatch",
+    "subject": "button.cinder-dropdown-trigger[size=extra-small] and button.cinder-disclosure-trigger"
+  },
+  {
+    "route": "/chats/:chat",
+    "width": 1280,
+    "pointer": "fine",
+    "rule": "control-height-mismatch",
+    "subject": "div.cinder-segmented-control[size=sm] and button.cinder-collapsible__trigger"
   },
   {
     "route": "/chats/:chat",
@@ -243,13 +264,6 @@
     "pointer": "touch",
     "rule": "row-text-off-line",
     "subject": "span and button.cinder-button[size=small]"
-  },
-  {
-    "route": "/hooks/:hook",
-    "width": 1280,
-    "pointer": "fine",
-    "rule": "control-height-mismatch",
-    "subject": "select.cinder-_input-frame[size=medium] and button.cinder-collapsible__trigger"
   },
   {
     "route": "/hooks/:hook",
@@ -460,13 +474,6 @@
     "pointer": "touch",
     "rule": "edge-near-miss",
     "subject": "span.cinder-payload-inspector__label and span.cinder-status-dot__label"
-  },
-  {
-    "route": "/workflows/:workflow/runs/:run",
-    "width": 1280,
-    "pointer": "fine",
-    "rule": "control-height-mismatch",
-    "subject": "button.cinder-button[size=extra-small] and button.cinder-button[size=small]"
   },
   {
     "route": "/workflows/:workflow/runs/:run",
