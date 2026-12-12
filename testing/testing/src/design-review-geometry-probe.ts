@@ -714,6 +714,8 @@ export function collectGeometryFacts(): GeometryFacts {
     const actionControls = `${rowControls}, a[href]:is([role="button"], [class*="button"])`;
     const excluded =
       '.cinder-chip, [data-cinder-icon-only], textarea, input:is([type="hidden"], [type="checkbox"], [type="radio"], [type="range"])';
+    const regionBoundaries = 'aside, main, [role="complementary"], [role="main"]';
+    const listRowButtons = '.cinder-_row-item, .cinder-selectable-row__primary';
     const controlRows: NonNullable<GeometryFacts['controlRows']>[number][] = [];
     const centredActions: NonNullable<GeometryFacts['centredActions']>[number][] = [];
     const centre = (bounds: Bounds): number => (bounds.left + bounds.right) / 2;
@@ -759,6 +761,8 @@ export function collectGeometryFacts(): GeometryFacts {
     const candidates = document.querySelectorAll(actionControls);
     for (const [index, element] of candidates.entries()) {
       if (element.closest(excluded) !== null) continue;
+      // A button that spans a whole list row is the row, not a control beside the others in it.
+      if (element.matches(listRowButtons)) continue;
       const parent = element.parentElement;
       const inRow = element.matches(rowControls) && parent?.closest(rowControls) === null;
       const isAction = parent?.closest(actionControls) === null;
@@ -777,6 +781,9 @@ export function collectGeometryFacts(): GeometryFacts {
       const name = nameOf(element);
       const control = { index, name, bounds: paintedBounds, height: face.bottom - face.top };
       let foundStack = !isAction;
+      // Controls in a sidebar and controls in the page beside it are not one row, though the shell
+      // lays both out in one grid: a control joins the containers up to its own region.
+      let inOwnRegion = true;
       for (
         let ancestor: Element | null = parent;
         ancestor !== null;
@@ -785,11 +792,12 @@ export function collectGeometryFacts(): GeometryFacts {
         const style = getComputedStyle(ancestor);
         const flex = isFlex(style);
         const grid = isGrid(style);
-        if (inRow && (flex || grid)) {
+        if (inRow && inOwnRegion && (flex || grid)) {
           const controlsInContainer = containers.get(ancestor) ?? [];
           controlsInContainer.push(control);
           containers.set(ancestor, controlsInContainer);
         }
+        if (ancestor.matches(regionBoundaries)) inOwnRegion = false;
         if (foundStack) continue;
         const centred =
           style.textAlign === 'center' ||
@@ -1507,6 +1515,8 @@ export function collectGeometryFacts(): GeometryFacts {
     const found: GeometryFacts['chevrons'][number][] = [];
     for (const chevron of document.body.querySelectorAll('[class*="__chevron"]')) {
       if (![...chevron.classList].some((name) => name.endsWith('__chevron'))) continue;
+      // A disclosure trigger's chevron tracks its label's first line by design (COR-2728).
+      if (chevron.matches('.cinder-disclosure-trigger__chevron')) continue;
       const row = chevron.parentElement?.closest(ROW) ?? null;
       if (row === null || !isShown(chevron) || !isShown(row)) continue;
       const spans = textNodes(row, true)
@@ -1622,6 +1632,9 @@ export function collectGeometryFacts(): GeometryFacts {
       ) {
         continue;
       }
+      // A selected segment is a pill on its own track, whose fill is the raised surface by design:
+      // it is not a selected row, so page regions that share the raised surface do not share its tint.
+      if (row.matches('.cinder-segmented-control-option')) continue;
       const rect = row.getBoundingClientRect();
       if (!isShown(row, rect)) continue;
       const background = getComputedStyle(row).backgroundColor;
