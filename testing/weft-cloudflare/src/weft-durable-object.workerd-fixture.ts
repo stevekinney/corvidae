@@ -2,14 +2,13 @@ import { DurableObject } from 'cloudflare:workers';
 
 import { CloudflareDurableObjectSQLiteStorage, type Sql } from '@lostgradient/storage-cloudflare';
 
+import { waitUntil } from '@lostgradient/testing/wait-until';
 import { Engine, activity, workflow, type AnyWorkflowDefinition } from '@lostgradient/weft';
 import {
-  ALARM_CADENCE_MILLISECONDS,
   MINIMUM_ALARM_DELAY_MILLISECONDS,
   RETENTION_MILLISECONDS,
   RETRY_BACKOFF_MILLISECONDS,
 } from './weft-durable-object-timing.ts';
-import { hasOpenRuns } from './weft-open-runs.ts';
 
 const greet = activity({
   name: 'greet',
@@ -144,8 +143,8 @@ export type BeginnableType =
 
 /**
  * A Durable Object that hosts a Weft engine over its own SQLite storage. The object's alarm is the
- * engine's only clock: `alarm()` runs one maintenance cycle and sets the next alarm for the soonest
- * time the engine has work, if it has any.
+ * engine's only clock: `alarm()` runs one maintenance cycle and sets the next alarm for
+ * `engine.nextDueAt()`, if the engine has work due.
  */
 export class EngineHost extends DurableObject {
   #engine: Awaited<ReturnType<typeof createEngine>> | undefined;
@@ -185,6 +184,24 @@ export class EngineHost extends DurableObject {
     return handle.id;
   }
 
+  /**
+   * Start a run, wait until its first turn has reached a durable wait (or ended), and arm the
+   * alarm. `begin()` arms while the first turn is still in flight, which `nextDueAt()` reports as
+   * due now, so that alarm is a wake before the run's real due time; this one arms once, for it.
+   */
+  async beginSettled(type: BeginnableType, input: unknown): Promise<string> {
+    const handle = await this.engine.start(type, input as never);
+    await waitUntil(
+      async () => {
+        const dueAt = await this.engine.nextDueAt();
+        return dueAt === undefined || dueAt > Date.now();
+      },
+      { message: `the first turn of workflow ${handle.id} to reach a durable wait` },
+    );
+    await this.arm();
+    return handle.id;
+  }
+
   /** Accept a run that starts after `startAfter`, and arm the alarm. */
   async beginLater(type: BeginnableType, input: unknown, startAfter: string): Promise<string> {
     const handle = await this.engine.start(type, input as never, { startAfter });
@@ -214,6 +231,11 @@ export class EngineHost extends DurableObject {
     return handle.id;
   }
 
+  /** The time the object's alarm is set for, or null when it holds none. */
+  armedAlarm(): Promise<number | null> {
+    return this.ctx.storage.getAlarm();
+  }
+
   /** How many times the `flaky` activity has run on this object. */
   attempts(): number {
     const sql = this.storageSql();
@@ -228,32 +250,16 @@ export class EngineHost extends DurableObject {
     await this.arm();
   }
 
-  /** The type of run this host sweeps with retention, if it sweeps one. */
-  protected retainedType(): string | undefined {
-    return undefined;
-  }
-
   /**
-   * The soonest time the engine has work: while a run is open, one cadence from now; the next fire
-   * of each active schedule; the retention deadline of the oldest completed run of the retained
-   * type. Undefined when none of them exists, so an idle object holds no alarm.
+   * The soonest time the engine has work, which the engine itself reports: a durable timer, a
+   * schedule's next fire, a retention deadline, or now while a run it is driving has not yet
+   * parked. Undefined when it has none, so an idle object holds no alarm. A time already past is
+   * pushed out a short delay so a stuck item cannot spin the alarm.
    */
   protected async nextWakeup(now: number): Promise<number | undefined> {
-    const wakeups: number[] = [];
-    if (await hasOpenRuns((filter) => this.engine.list(filter))) {
-      wakeups.push(now + ALARM_CADENCE_MILLISECONDS);
-    }
-    const schedules = await this.engine.listSchedules({ status: 'active' });
-    for (const schedule of schedules.items) {
-      if (schedule.nextFireAt !== null) wakeups.push(schedule.nextFireAt);
-    }
-    const retainedType = this.retainedType();
-    if (retainedType !== undefined) {
-      const completed = await this.engine.list({ type: retainedType, status: ['completed'] });
-      for (const run of completed.items) wakeups.push(run.updatedAt + RETENTION_MILLISECONDS);
-    }
-    if (wakeups.length === 0) return undefined;
-    return Math.max(Math.min(...wakeups), now + MINIMUM_ALARM_DELAY_MILLISECONDS);
+    const dueAt = await this.engine.nextDueAt();
+    if (dueAt === undefined) return undefined;
+    return Math.max(dueAt, now + MINIMUM_ALARM_DELAY_MILLISECONDS);
   }
 
   /** Set the alarm for the soonest time the engine has work, or delete it when it has none. */
@@ -269,9 +275,5 @@ export class EngineHost extends DurableObject {
 export class MaintenanceEngineHost extends EngineHost {
   protected override engineOptions(): EngineOptions {
     return { checkpointHistory: 10, retention: true };
-  }
-
-  protected override retainedType(): string {
-    return 'retained';
   }
 }
