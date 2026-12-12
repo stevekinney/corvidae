@@ -2,7 +2,7 @@ import { describe, expect, it } from 'bun:test';
 
 import { MemoryStorage } from '@lostgradient/storage';
 import { waitUntil } from '@lostgradient/testing/wait-until';
-import { Engine } from '../engine.ts';
+import { Engine, ENGINE_WAIT_FOR_SIGNAL_WAITER_FOR_TESTING } from '../engine.ts';
 import { activity, workflow, type AnyWorkflowDefinition } from '../types.ts';
 
 const HOUR = 3_600_000;
@@ -182,6 +182,40 @@ describe('engine.nextDueAt()', () => {
     await engine.start('worker', undefined);
     await started.promise;
     // The activity is still running, so nothing durable says when the run next needs the host.
+    expect(await engine.nextDueAt()).toBe(start);
+
+    release.resolve();
+    await waitForDueAt(engine, start + HOUR);
+  });
+
+  it('is due now while an activity races a signal wait, and reports the sleep once the activity wins', async () => {
+    const clock = createClock();
+    const started = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    const slow = activity({
+      name: 'slow',
+      idempotent: true,
+      execute: async () => {
+        started.resolve();
+        await release.promise;
+        return 'done';
+      },
+    });
+    const racer = workflow({ name: 'racer' })
+      .activities({ slow })
+      .execute(async function* (ctx) {
+        yield* ctx.race([ctx.run(slow, undefined), ctx.waitForSignal<string>('stop')]);
+        yield* ctx.sleep('1h');
+        return 'finished';
+      });
+    await using host = await createManualEngine(clock, { racer });
+    const { engine } = host;
+    const start = clock.now();
+    const handle = await engine.start('racer', undefined);
+    await started.promise;
+    await engine[ENGINE_WAIT_FOR_SIGNAL_WAITER_FOR_TESTING](handle.id);
+    // The signal branch has registered its waiter, but the activity branch is still running: a
+    // host that deleted its alarm now would never wake for the sleep the activity leads to.
     expect(await engine.nextDueAt()).toBe(start);
 
     release.resolve();

@@ -40,7 +40,7 @@ export type StackedSectionsProps<TItem = unknown> = Omit<
    * leaves just enough room for the last section to pin, so the stack always
    * finishes stacking, at the cost of blank space after it. @default "0px"
    */
-  runway?: string | 'auto';
+  runway?: string;
   /** Accessible region label for the stack. */
   label?: string;
   /** Custom class merged with `.cinder-stacked-sections`. */

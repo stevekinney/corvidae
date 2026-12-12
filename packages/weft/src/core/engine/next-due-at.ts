@@ -11,6 +11,7 @@
  *
  * @module core/engine/next-due-at
  */
+import type { ContextOperationRequest } from '../context.ts';
 import { pendingChildOutcomePollCount } from './child-outcome-poll.ts';
 import type { EngineInternals } from './internals.ts';
 import { hasPendingLaunches } from './local-execution.ts';
@@ -33,6 +34,25 @@ function holdsWaitRegistration(internals: EngineInternals, workflowId: string): 
 }
 
 /**
+ * Whether an operation only waits on something outside this run: a signal, or a child workflow
+ * (its own run, counted for itself). A `ctx.race()` or `ctx.all()` qualifies only when every branch
+ * does, because one branch's signal waiter says nothing about a sibling branch still executing (an
+ * activity, or an in-process sleep) whose result leads the run to its next durable wait.
+ */
+function waitsOnlyOnOutsideEvents(operation: ContextOperationRequest): boolean {
+  switch (operation.type) {
+    case 'wait-signal':
+    case 'child-workflow':
+      return true;
+    case 'race':
+    case 'parallel':
+      return operation.operations.every(waitsOnlyOnOutsideEvents);
+    default:
+      return false;
+  }
+}
+
+/**
  * Whether this engine, running inline, is still driving a run toward its next durable wait: a
  * start queued or launching, a workflow body running between two operations, or an operation in
  * flight whose wait is not registered yet (an activity, or a sleep or signal wait whose timer or
@@ -43,8 +63,14 @@ function holdsWaitRegistration(internals: EngineInternals, workflowId: string): 
 function isDrivingRunsToTheirNextWait(internals: EngineInternals): boolean {
   if (hasPendingLaunches(internals)) return true;
   if (internals.inlineStrategy?.hasAdvanceInFlight() === true) return true;
-  for (const [workflowId, record] of internals.inFlightOperations) {
-    if (record.operation.type === 'child-workflow') continue;
+  for (const [workflowId, { operation }] of internals.inFlightOperations) {
+    if (operation.type === 'child-workflow') continue;
+    if (
+      (operation.type === 'race' || operation.type === 'parallel') &&
+      !waitsOnlyOnOutsideEvents(operation)
+    ) {
+      return true;
+    }
     if (!holdsWaitRegistration(internals, workflowId)) return true;
   }
   return false;
