@@ -30,9 +30,9 @@ applications/playground/src/.tmp-*/
 packages/backchannel/src/__fixtures__/probe-client/
 packages/backchannel-svelte/tests/fixture/generated/
 # Standalone schema validators are machine-generated Ajv output, checked against exact generator output.
-components/cinder/src/tokens/runtime/*-validator.generated.js
+components/core/src/tokens/runtime/*-validator.generated.js
 # React 18's published UMD builds, byte-exact, which the design-system render check loads into its harness.
-components/cinder/scripts/design-system/vendor/
+components/core/scripts/design-system/vendor/
 # DR-5 (COR-513) diff-review export golden fixtures are byte-exact generated agent-handoff
 # output, checked verbatim against `exportDiffReviewMarkdown`/`exportDiffReviewJson` in
 # diff-review-export-golden.test.ts. Their Markdown deliberately stacks single-newline-separated
@@ -47,7 +47,7 @@ packages/bureau/src/http/__fixtures__/wire-golden/
 .env
 .env.*
 # Interoperability fixtures are pinned by SHA-256 (manifest.json); formatting would change their bytes.
-components/cinder/scripts/tokens/fixtures/theme-builder/interoperability/
+components/core/scripts/tokens/fixtures/theme-builder/interoperability/
 # A2UI specification schemas are vendored byte-for-byte and pinned by SHA-256 (PROVENANCE.json); formatting would change their bytes.
 packages/component-tooling/scripts/a2ui/client_capabilities.json
 packages/component-tooling/scripts/a2ui/common_types.json
@@ -58,7 +58,7 @@ packages/bureau/src/a2ui/common-types.schema.json
 packages/bureau/src/a2ui/server-to-client.schema.json
 components/chat/src/lib/a2ui/examples/
 # The design system's cover card is published byte for byte; its `@dsCard` marker must stay its first line.
-components/cinder/scripts/design-system/assets/cover.html
+components/core/scripts/design-system/assets/cover.html
 
 # Hosted receipts the workflow published, pinned by digest in landing-comparison.test.ts.
 scripts/chef/fixtures/archived-comparison-46620687203/

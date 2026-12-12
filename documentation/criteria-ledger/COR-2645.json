@@ -8,7 +8,7 @@
     {
       "id": "AC1",
       "status": "met-on-branch",
-      "evidence": "scripts/computed-path-tests.ts holds the shared rule list; selectTests (affected-tests-selection.ts) and computeEvidencePlan (chef/verification-plan.ts) both call computedPathTests. A change under components/cinder/ selects Cinder's top-level src/*.test.ts, including api-contract.test.ts. Focused checks exit 0."
+      "evidence": "scripts/computed-path-tests.ts holds the shared rule list; selectTests (affected-tests-selection.ts) and computeEvidencePlan (chef/verification-plan.ts) both call computedPathTests. A change under components/core/ selects Cinder's top-level src/*.test.ts, including api-contract.test.ts. Focused checks exit 0."
     },
     {
       "id": "AC2",

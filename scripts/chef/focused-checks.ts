@@ -526,7 +526,7 @@ export const FIXTURE_SPEC_LIMIT = 8;
  */
 export const FIXTURE_SWEEP_SPEC = 'components-sweep.playwright.ts';
 
-const cinderSource = 'components/cinder/src/';
+const cinderSource = 'components/core/src/';
 const cinderComponent = /^components\/cinder\/src\/components\/([^/]+)\//;
 const editorComponent = /^components\/editor\/src\/lib\/components\/([^/]+)\//;
 

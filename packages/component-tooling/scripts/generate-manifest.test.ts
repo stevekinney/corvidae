@@ -162,7 +162,7 @@ it('generates root imports and package-relative artifact paths for every compone
       expect(path.startsWith('.metadata/') || path.startsWith('src/components/')).toBe(true);
       if (path.startsWith('src/components/')) {
         expect(
-          await Bun.file(join(import.meta.dir, '../../../components/cinder', path)).exists(),
+          await Bun.file(join(import.meta.dir, '../../../components/core', path)).exists(),
         ).toBe(true);
       }
     }

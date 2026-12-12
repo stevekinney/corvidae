@@ -623,7 +623,7 @@ describe('design-review geometry probe', () => {
   it('measures an identifier that CopyableValue splits across inline elements', async () => {
     const stylesheet = await Bun.file(
       new URL(
-        '../../../components/cinder/src/components/copyable-value/copyable-value.css',
+        '../../../components/core/src/components/copyable-value/copyable-value.css',
         import.meta.url,
       ),
     ).text();

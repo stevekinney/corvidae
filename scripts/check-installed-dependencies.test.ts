@@ -76,10 +76,10 @@ describe('installed dependencies against bun.lock', () => {
   test('reports a linked package whose installed version the lockfile no longer resolves', () => {
     const root = repository(['svelte@5.57.0', 'svelte@5.57.1']);
     link(root, '', 'svelte', 'svelte@5.57.0');
-    link(root, 'components/cinder', 'svelte', 'svelte@5.57.1');
+    link(root, 'components/core', 'svelte', 'svelte@5.57.1');
     const lock = readLockfile(
       lockfile(
-        { '': { svelte: 'catalog:' }, 'components/cinder': { svelte: 'catalog:' } },
+        { '': { svelte: 'catalog:' }, 'components/core': { svelte: 'catalog:' } },
         { svelte: 'svelte@5.57.1' },
       ),
     );

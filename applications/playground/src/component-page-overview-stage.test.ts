@@ -88,7 +88,7 @@ describe('Overview stage matches the README usage it sits beside', () => {
     '..',
     '..',
     'components',
-    'cinder',
+    'core',
     'src',
     'components',
   );

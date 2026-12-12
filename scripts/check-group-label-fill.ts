@@ -3,7 +3,7 @@ import selectorParser from 'postcss-selector-parser';
 
 import { runCountGuard, shorten } from './owner-rule-guard-support';
 
-export const SCANNED_DIRECTORIES = ['components/cinder/src'];
+export const SCANNED_DIRECTORIES = ['components/core/src'];
 const ALLOWLIST_PATH = 'scripts/group-label-fill-allowlist.json';
 const LABEL_SUFFIX =
   /(?:group__(?:header|label|heading)|group-(?:header|label|heading)|__section-title)$/;

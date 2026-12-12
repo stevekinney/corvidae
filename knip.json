@@ -62,7 +62,7 @@
         "!src/lib/components/chat/host-question-dock-harness.test.svelte!"
       ]
     },
-    "components/cinder": {
+    "components/core": {
       "entry": [
         "src/index.ts",
         "src/web-components/browser-renderer.svelte.ts!",

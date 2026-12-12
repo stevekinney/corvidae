@@ -18,7 +18,7 @@ import { fileURLToPath } from 'node:url';
 import {
   CINDER_GENERATED_OUTPUTS,
   ensureCinderGenerated,
-} from '../../../components/cinder/scripts/ensure-cinder-generated.ts';
+} from '../../../components/core/scripts/ensure-cinder-generated.ts';
 import {
   buildPanelPage,
   HOST_PANEL_PACKAGES,
@@ -280,11 +280,11 @@ async function materializePanelRuntimeAssets(
   command: ReleaseCommand = runCommand,
 ): Promise<void> {
   await command(
-    [process.execPath, 'components/cinder/scripts/tokens/generate-validators.ts'],
+    [process.execPath, 'components/core/scripts/tokens/generate-validators.ts'],
     source,
   );
   await command(
-    [process.execPath, 'components/cinder/scripts/tokens/generate-artifacts.ts', '--ignored-only'],
+    [process.execPath, 'components/core/scripts/tokens/generate-artifacts.ts', '--ignored-only'],
     source,
   );
 }
@@ -562,7 +562,7 @@ export async function buildRelease(
   const { status, sourceSha } = await readState();
   if (status.trim() !== '') throw new Error('Release inputs are dirty');
   const generatedCinder =
-    operations.generatedCinder ?? join(REPOSITORY_ROOT, 'components', 'cinder');
+    operations.generatedCinder ?? join(REPOSITORY_ROOT, 'components', 'core');
   if (operations.generatedCinder === undefined)
     await ensureCinderGenerated({ root: REPOSITORY_ROOT });
   await mkdir(options.outdir, { recursive: true });

@@ -20,7 +20,7 @@
  * 8-digit hex, `rgb`/`rgba` 255 255 255 with any separators and alpha, `hsl` and `oklch` lightness
  * 100%). The color picker's dark thumb ring is white on purpose and is exempt by name.
  *
- * The resolved theme tokens (`components/cinder/src/tokens/resolved/{light,dark}.json`) are checked
+ * The resolved theme tokens (`components/core/src/tokens/resolved/{light,dark}.json`) are checked
  * as well: every shadow colour is black in both themes, and in light no layer is heavier than the
  * agreed alpha in `AGREED_LIGHT_SHADOWS`. A new shadow token needs an agreed ceiling in the same
  * change. Owner standing order, 2026-11-19: light mode is not heavy, dark mode has no bright shadow.
@@ -31,7 +31,7 @@
 import { readdirSync } from 'node:fs';
 import { join, relative } from 'node:path';
 
-import { ensureCinderGenerated } from '../components/cinder/scripts/ensure-cinder-generated.ts';
+import { ensureCinderGenerated } from '../components/core/scripts/ensure-cinder-generated.ts';
 
 const root = join(import.meta.dir, '..');
 
@@ -179,8 +179,8 @@ export function collectScannedFiles(directory: string, paths: string[]): void {
 }
 
 export const TOKEN_FILES = [
-  'components/cinder/src/tokens/resolved/light.json',
-  'components/cinder/src/tokens/resolved/dark.json',
+  'components/core/src/tokens/resolved/light.json',
+  'components/core/src/tokens/resolved/dark.json',
 ];
 
 /** The heaviest alpha any layer of each shadow token has in the light theme. */

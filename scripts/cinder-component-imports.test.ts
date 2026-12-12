@@ -16,7 +16,7 @@ test.each([
   expect(imports.length).toBeGreaterThan(0);
   for (const [, name, directory] of imports) {
     const entry = Bun.file(
-      join(repository, 'components/cinder/src/components', directory!, 'index.ts'),
+      join(repository, 'components/core/src/components', directory!, 'index.ts'),
     );
     expect(await entry.text()).toContain(`export default ${name};`);
   }

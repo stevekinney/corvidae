@@ -646,7 +646,7 @@ describe('Tokens.dc.html T1: the dark danger ink', () => {
     expect(timeline).toContain('var(--cinder-status-danger-text)');
     const tokens = JSON.parse(
       readFileSync(
-        join(import.meta.dirname, '../../../../../cinder/src/tokens/sets/colors.tokens.json'),
+        join(import.meta.dirname, '../../../../../core/src/tokens/sets/colors.tokens.json'),
         'utf8',
       ),
     ) as { status: { danger: { text: { $extensions: Record<string, { cssRecipe: string }> } } } };

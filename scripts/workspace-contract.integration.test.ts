@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { dirname, isAbsolute, join } from 'node:path';
 import ts from 'typescript';
 
-import { CINDER_GENERATED_OUTPUTS } from '../components/cinder/scripts/ensure-cinder-generated.ts';
+import { CINDER_GENERATED_OUTPUTS } from '../components/core/scripts/ensure-cinder-generated.ts';
 import { runWithHangGuard } from '../testing/testing/src/hang-guard.ts';
 import { type PluginManifest, pluginDependencyViolations } from './plugin-dependency-rules.ts';
 import {
@@ -683,7 +683,7 @@ describe('internal workspace architecture', () => {
         // publishes, and releases nothing.
         if (library === 'evaluation' && command === 'release-gate') continue;
         // Cinder's `design-system:build` and `design-system:url` generate and locate the Claude
-        // Design system artifact under `tmp/` (components/cinder/README.md "Design system"); they
+        // Design system artifact under `tmp/` (components/core/README.md "Design system"); they
         // build no package output and publish nothing from the workspace.
         if (library === 'cinder' && command.startsWith('design-system:')) continue;
         // `release:check` is the pre-release sweep of documentation and published-surface checks

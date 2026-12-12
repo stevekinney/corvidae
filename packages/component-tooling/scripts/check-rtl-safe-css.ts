@@ -31,7 +31,7 @@ export function rtlUnsafeCss(css: string): string[] {
 }
 
 if (import.meta.main) {
-  const source = join(import.meta.dir, '../../../components/cinder/src');
+  const source = join(import.meta.dir, '../../../components/core/src');
   const violations: string[] = [];
   for await (const path of new Glob('**/*.css').scan({ cwd: source })) {
     const css = await Bun.file(join(source, path)).text();

@@ -2,7 +2,7 @@
  * The theme builder's preview scene manifest.
  *
  * Eight categories, each backed by real Cinder examples from
- * `components/cinder/src/components/<component>/examples/<scenario>.example.svelte`
+ * `components/core/src/components/<component>/examples/<scenario>.example.svelte`
  * (`examples: ['button/variants']` names that file). Foundations is a built-in specimen
  * with no example references, and Application composes the Forms, Data, Feedback, and
  * Overlay examples. COR-259's accessibility checks consume `states`: it records, as data,

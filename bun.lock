@@ -215,7 +215,7 @@
         "typescript": "catalog:",
       },
     },
-    "components/cinder": {
+    "components/core": {
       "name": "@lostgradient/cinder",
       "dependencies": {
         "@codemirror/autocomplete": "catalog:",
@@ -2028,7 +2028,7 @@
 
     "@lostgradient/chat": ["@lostgradient/chat@workspace:components/chat"],
 
-    "@lostgradient/cinder": ["@lostgradient/cinder@workspace:components/cinder"],
+    "@lostgradient/cinder": ["@lostgradient/cinder@workspace:components/core"],
 
     "@lostgradient/cinder-mcp": ["@lostgradient/cinder-mcp@workspace:packages/cinder-mcp"],
 

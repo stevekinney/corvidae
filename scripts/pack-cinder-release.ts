@@ -7,8 +7,8 @@ import { parseArgs } from 'node:util';
 import ts from 'typescript';
 import { z } from 'zod';
 import chatManifest from '../components/chat/package.json';
-import cinderManifest from '../components/cinder/package.json';
-import { ensureCinderGenerated } from '../components/cinder/scripts/ensure-cinder-generated.ts';
+import cinderManifest from '../components/core/package.json';
+import { ensureCinderGenerated } from '../components/core/scripts/ensure-cinder-generated.ts';
 import editorManifest from '../components/editor/package.json';
 import repositoryManifest from '../package.json';
 import { sveltePlugin } from '../testing/testing/src/svelte-plugin.ts';
@@ -283,7 +283,7 @@ if (!isCinder) {
   }
 }
 
-const cinderWorkspace = join(repositoryRoot, 'components/cinder');
+const cinderWorkspace = join(repositoryRoot, 'components/core');
 await ensureCinderGenerated({ stdout: 2 });
 await $`bun run types 1>&2`.cwd(cinderWorkspace);
 if (!isCinder) {

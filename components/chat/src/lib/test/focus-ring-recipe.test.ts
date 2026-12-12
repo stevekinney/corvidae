@@ -87,7 +87,7 @@ const styles = {
   message: loadSvelteStyle('../components/chat/message/chat-message.svelte'),
   attachmentPreview: loadSvelteStyle('../components/chat/input/chat-attachment-preview.svelte'),
   messageAttachments: loadSvelteStyle('../components/chat/message/message-attachments.svelte'),
-  markdownTable: load('../../../../cinder/src/components/markdown/markdown.css'),
+  markdownTable: load('../../../../core/src/components/markdown/markdown.css'),
   searchBar: loadSvelteStyle('../components/chat/container/chat-search-bar.svelte'),
   toolCallTimeline: loadSvelteStyle('../components/chat/message/tool-call-timeline.svelte'),
   chatImplementation: loadSvelteStyle('../components/chat/container/chat.svelte'),
@@ -254,7 +254,7 @@ describe('Chat focus-ring recipes', () => {
     // the 44px hit extension is the separate ::before pseudo-element and carries no ring.
     const buttonCss = readFileSync(
       fileURLToPath(
-        new URL('../../../../cinder/src/components/button/button.css', import.meta.url),
+        new URL('../../../../core/src/components/button/button.css', import.meta.url),
       ),
       'utf8',
     );

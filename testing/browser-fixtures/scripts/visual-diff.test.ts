@@ -279,7 +279,7 @@ test.each([
 });
 
 const changing = 'segmented-control';
-const componentPath = (name: string) => `components/cinder/src/components/${name}/${name}.svelte`;
+const componentPath = (name: string) => `components/core/src/components/${name}/${name}.svelte`;
 const declarations = 'testing/browser-fixtures/src/app-fixture-declarations.ts';
 const packageDeclarations = 'components/chat/browser/fixture-declarations.ts';
 

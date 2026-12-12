@@ -62,15 +62,15 @@ describe('spacing tokens', () => {
   test('exempts the token sources and keeps only styles', () => {
     expect(
       filterSpacingFiles([
-        'components/cinder/src/tokens/sets/space.css',
-        'components/cinder/src/components/button/button.css',
-        'components/cinder/src/components/button/button.svelte',
-        'components/cinder/src/components/button/button.ts',
-        'components/cinder/src/components/button/examples/long-labels.example.svelte',
+        'components/core/src/tokens/sets/space.css',
+        'components/core/src/components/button/button.css',
+        'components/core/src/components/button/button.svelte',
+        'components/core/src/components/button/button.ts',
+        'components/core/src/components/button/examples/long-labels.example.svelte',
       ]),
     ).toEqual([
-      'components/cinder/src/components/button/button.css',
-      'components/cinder/src/components/button/button.svelte',
+      'components/core/src/components/button/button.css',
+      'components/core/src/components/button/button.svelte',
     ]);
   });
 
@@ -79,17 +79,17 @@ describe('spacing tokens', () => {
     // install, outside `tokens/`: a directory walk would return them, and would miss
     // `tracked-only.css`, which exists only in the tracked list.
     const listed = [
-      'components/cinder/src/styles/foundation.css',
-      'components/cinder/src/styles/tracked-only.css',
+      'components/core/src/styles/foundation.css',
+      'components/core/src/styles/tracked-only.css',
       '',
     ].join('\0');
     const files = trackedSpacingFiles(() => listed);
     expect(files).toEqual([
-      'components/cinder/src/styles/foundation.css',
-      'components/cinder/src/styles/tracked-only.css',
+      'components/core/src/styles/foundation.css',
+      'components/core/src/styles/tracked-only.css',
     ]);
-    expect(files).not.toContain('components/cinder/src/styles/tokens-base.css');
-    expect(files).not.toContain('components/cinder/src/styles/token-utilities.css');
+    expect(files).not.toContain('components/core/src/styles/tokens-base.css');
+    expect(files).not.toContain('components/core/src/styles/token-utilities.css');
   });
 });
 

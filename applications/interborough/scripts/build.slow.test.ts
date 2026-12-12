@@ -88,7 +88,7 @@ it('publishes both native graphs and ships only manifest-listed assets', async (
     expect(html).toContain(ordinary.manifest.client.url);
     expect(html).not.toContain(DEV_RELOAD_ROUTE);
     const tokens = readFileSync(
-      join(REPOSITORY_ROOT, 'components/cinder/src/styles/tokens-base.css'),
+      join(REPOSITORY_ROOT, 'components/core/src/styles/tokens-base.css'),
       'utf8',
     );
     const token = /^\s*(--[\w-]+)\s*:/m.exec(tokens)?.[1];

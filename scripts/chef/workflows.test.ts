@@ -908,7 +908,7 @@ describe('workflow scripts', () => {
 
   test('deliver-issue.js gives mechanical work to Sonnet, in the implementation and its correction', async () => {
     const delivery = await runWithCorrection({
-      paths: { 'COR-7': ['scripts/chef/brief.ts', 'components/cinder/package.json'] },
+      paths: { 'COR-7': ['scripts/chef/brief.ts', 'components/core/package.json'] },
     });
     expect(modelOf(delivery.calls, 'implement')).toEqual(['sonnet']);
     expect(modelOf(delivery.calls, 'correct')).toEqual(['sonnet']);
@@ -922,7 +922,7 @@ describe('workflow scripts', () => {
   for (const path of [
     'applications/interborough/src/routes/runs/+page.svelte',
     'applications/interborough/src/styles/tokens.css',
-    'components/cinder/src/components/button/button.svelte',
+    'components/core/src/components/button/button.svelte',
   ]) {
     test(`deliver-issue.js gives interface work to Opus when the issue owns ${path}`, async () => {
       for (const where of ['args', 'brief']) {

@@ -837,7 +837,7 @@ describe('run', () => {
     const heading = "## Owner's standing rules";
     const uiDescription = description.replace(
       'scripts/chef/thing.ts:12',
-      'components/cinder/src/button.tsx:12',
+      'components/core/src/button.tsx:12',
     );
     const nonUiOverride = ['--path', 'scripts/chef/thing.ts'];
     const guardedSource = 'documentation/repository/owner-rules.json';
@@ -906,7 +906,7 @@ describe('run', () => {
       const result = await runWithRules(['COR-8'], uiIssue);
       expect(result.code, result.output).toBe(0);
       const text = writtenBrief('COR-8');
-      expect(text).toContain(`${expected}\n\n- \`components/cinder/src/button.tsx:12\``);
+      expect(text).toContain(`${expected}\n\n- \`components/core/src/button.tsx:12\``);
       expect(text.split(heading)).toHaveLength(2);
       expect(text.split('- Shared instruction.')).toHaveLength(3);
       expect(text).not.toContain('An unrelated bullet.');
@@ -929,7 +929,7 @@ describe('run', () => {
     test('does not read the sources when neither path list names UI', async () => {
       const result = await runWithRules(['COR-7'], uiIssue, [
         '--path',
-        'components/cinder/src-other/button.tsx',
+        'components/core/src-other/button.tsx',
       ]);
       expect(result.code, result.output).toBe(0);
       expect(writtenBrief('COR-7')).not.toContain(heading);

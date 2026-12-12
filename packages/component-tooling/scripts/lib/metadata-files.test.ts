@@ -10,7 +10,7 @@ describe('relocatedJsonDocument', () => {
   // The `metadata` task copies each authored `<id>.examples.json` into `.metadata/<id>/`. The
   // authored `$schema` is relative to the component directory, so an unchanged copy points outside
   // the repository; the copy must name the same schema file.
-  for (const pkg of ['cinder', 'chat', 'editor']) {
+  for (const pkg of ['core', 'chat', 'editor']) {
     test(`a copied ${pkg} examples document names a schema file that exists`, () => {
       const packageRoot = join(repositoryRoot, 'components', pkg);
       const authored = [...new Bun.Glob('src/**/*.examples.json').scanSync({ cwd: packageRoot })];

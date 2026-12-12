@@ -259,28 +259,28 @@ describe('direct test selection', () => {
 
   test('a change selects the fast-lane tests that read it by a computed path, never the isolated ones', () => {
     const testPaths = [
-      'components/cinder/src/api-contract.test.ts',
-      'components/cinder/src/convention.slow.test.ts',
+      'components/core/src/api-contract.test.ts',
+      'components/core/src/convention.slow.test.ts',
       'packages/weft/src/a.test.ts',
     ];
     const exists = present(
-      'components/cinder/src/components/data-list/data-list.types.ts',
+      'components/core/src/components/data-list/data-list.types.ts',
       ...testPaths,
     );
     expect(
       directTests(
-        ['components/cinder/src/components/data-list/data-list.types.ts'],
+        ['components/core/src/components/data-list/data-list.types.ts'],
         exists,
         new Map(),
         testPaths,
       ),
-    ).toEqual(['components/cinder/src/api-contract.test.ts']);
+    ).toEqual(['components/core/src/api-contract.test.ts']);
     expect(directTests(['packages/weft/src/b.ts'], exists, new Map(), testPaths)).toEqual([]);
     // A listed test that is gone selects nothing.
     expect(
       directTests(
-        ['components/cinder/src/index.ts'],
-        present('components/cinder/src/index.ts', 'components/cinder/src/convention.slow.test.ts'),
+        ['components/core/src/index.ts'],
+        present('components/core/src/index.ts', 'components/core/src/convention.slow.test.ts'),
         new Map(),
         testPaths,
       ),
@@ -291,23 +291,23 @@ describe('direct test selection', () => {
   // and the test it broke: the focused checks now run that test.
   test.each([
     [
-      'components/cinder/src/components/form-section/form-section.types.ts',
-      'components/cinder/src/api-contract.test.ts',
+      'components/core/src/components/form-section/form-section.types.ts',
+      'components/core/src/api-contract.test.ts',
     ],
     [
-      'components/cinder/src/components/empty-state/empty-state.meta.json',
-      'components/cinder/src/manifest.test.ts',
+      'components/core/src/components/empty-state/empty-state.meta.json',
+      'components/core/src/manifest.test.ts',
     ],
     [
-      'components/cinder/src/components/stacked-list-item/stacked-list-item.css',
-      'components/cinder/src/components/skeleton/skeleton-footprint.test.ts',
+      'components/core/src/components/stacked-list-item/stacked-list-item.css',
+      'components/core/src/components/skeleton/skeleton-footprint.test.ts',
     ],
     [
-      'components/cinder/src/tokens/sets/semantic.tokens.json',
+      'components/core/src/tokens/sets/semantic.tokens.json',
       'applications/interborough/tests/source-styles.test.ts',
     ],
     [
-      'components/cinder/src/tokens/themes/light.tokens.json',
+      'components/core/src/tokens/themes/light.tokens.json',
       'applications/playground/src/shell-app/theme-color-editors.test.ts',
     ],
     [
@@ -315,7 +315,7 @@ describe('direct test selection', () => {
       'applications/interborough/scripts/design-review-capture.test.ts',
     ],
     [
-      'components/cinder/src/components/quota-meter/quota-meter.examples.json',
+      'components/core/src/components/quota-meter/quota-meter.examples.json',
       'packages/component-tooling/scripts/lib/metadata-files.test.ts',
     ],
     ['package.json', 'scripts/chef/text-guards.test.ts'],
@@ -508,7 +508,7 @@ describe('fixture spec advice', () => {
     ['markdown-editor-toolbar.playwright.ts', 'test("toolbar")'],
   ]);
   const cinder = (name: string, file = `${name}.svelte`) =>
-    `components/cinder/src/components/${name}/${file}`;
+    `components/core/src/components/${name}/${file}`;
 
   test('is silent for a change outside Cinder, Chat and Editor source', () => {
     expect(fixtureSpecAdvice(['packages/weft/src/a.ts', 'scripts/a.ts'], specs)).toBeUndefined();
@@ -551,7 +551,7 @@ describe('fixture spec advice', () => {
   test('scopes shared Cinder styles, tokens and code to affected fixture slugs in CI', () => {
     for (const path of ['styles/foundation.css', 'tokens/space.ts', '_internal/frame.svelte']) {
       const advice = fixtureSpecAdvice(
-        [`components/cinder/src/${path}`, cinder('citation')],
+        [`components/core/src/${path}`, cinder('citation')],
         specs,
       );
       expect(advice).toContain(
@@ -1201,7 +1201,7 @@ describe('runChecks', () => {
 
   test('a component change warns with its fixture specs and runs no browser step', async () => {
     const { runner } = fakeRunner({
-      changed: ['components/cinder/src/components/citation/citation.svelte'],
+      changed: ['components/core/src/components/citation/citation.svelte'],
     });
     const deps = {
       ...dependencies(runner),

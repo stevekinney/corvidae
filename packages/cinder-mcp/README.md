@@ -1,6 +1,6 @@
 # @lostgradient/cinder-mcp
 
-A [Model Context Protocol](https://modelcontextprotocol.io/introduction) server exposing [Cinder](https://github.com/stevekinney/corvidae/tree/main/components/cinder) component discovery, comparison, and best-practice guidance to MCP clients—Claude Code, Codex, GitHub Copilot, and any other MCP-compatible agent.
+A [Model Context Protocol](https://modelcontextprotocol.io/introduction) server exposing [Cinder](https://github.com/stevekinney/corvidae/tree/main/components/core) component discovery, comparison, and best-practice guidance to MCP clients—Claude Code, Codex, GitHub Copilot, and any other MCP-compatible agent.
 
 It is read-only: every tool, resource, and prompt below reads Cinder's generated component manifest and metadata. Nothing it exposes writes to your project.
 

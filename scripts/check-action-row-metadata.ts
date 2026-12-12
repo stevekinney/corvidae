@@ -18,7 +18,7 @@ export const SCANNED_DIRECTORIES = [
   'applications/interborough/src',
   'components/chat/src',
   // The examples beside each Cinder and Editor component, without the components themselves.
-  'components/cinder/src/components/*/examples',
+  'components/core/src/components/*/examples',
   'components/editor/src/lib/components/*/examples',
   'applications/playground/src',
 ];

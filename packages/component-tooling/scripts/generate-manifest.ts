@@ -103,7 +103,7 @@ export type Manifest = {
 // Filesystem roots (resolved relative to this script)
 // ---------------------------------------------------------------------------
 
-const PACKAGE_ROOT = join(import.meta.dir, '../../../components/cinder');
+const PACKAGE_ROOT = join(import.meta.dir, '../../../components/core');
 const COMPONENTS_ROOT = join(PACKAGE_ROOT, 'src', 'components');
 
 /** Every package's manifest validates against the manifest schema the tooling owns. */

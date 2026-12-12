@@ -93,7 +93,7 @@
     {
       "id": "AC18",
       "status": "met-on-main",
-      "evidence": "Cinder tokens ship dark danger text oklch(76% .14 25) and border oklch(62% .17 25) with 4.5:1 and 3:1 contrast tests (components/cinder/src/styles/dark-danger-contrast.test.ts, tokens/retuned-theme-values.test.ts, COR-2287); the Chat Tokens T1 test pins the timeline's use of the token and the recipe."
+      "evidence": "Cinder tokens ship dark danger text oklch(76% .14 25) and border oklch(62% .17 25) with 4.5:1 and 3:1 contrast tests (components/core/src/styles/dark-danger-contrast.test.ts, tokens/retuned-theme-values.test.ts, COR-2287); the Chat Tokens T1 test pins the timeline's use of the token and the recipe."
     },
     {
       "id": "AC19",

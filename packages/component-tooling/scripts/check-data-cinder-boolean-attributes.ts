@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 
 const rootDirectory = resolve(
   dirname(fileURLToPath(import.meta.url)),
-  '../../../components/cinder',
+  '../../../components/core',
 );
 const sourceDirectory = join(rootDirectory, 'src');
 const glob = new Glob('components/**/*.svelte');

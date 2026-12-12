@@ -7,7 +7,7 @@ import { analyzeSource, isCodeFile, resolveSpecifier } from './affected-tests-gr
 import { discoverWorkspaces } from './affected-tests.ts';
 
 const root = resolve(import.meta.dir, '..');
-const ENSURE_CINDER_GENERATED = 'components/cinder/scripts/ensure-cinder-generated.ts';
+const ENSURE_CINDER_GENERATED = 'components/core/scripts/ensure-cinder-generated.ts';
 const listing = await runWithHangGuard([
   'git',
   '-C',
@@ -152,7 +152,7 @@ describe.each([
           // workspace manifests they list only to find the one named `@lostgradient/cinder`.
           fingerprint: 'f99a56721b306c8ec8b3647946c265b7763ea3a8bb3127062ea871c11384a74a',
           inputs: [
-            '$TURBO_ROOT$/components/cinder/{src,scripts}/**',
+            '$TURBO_ROOT$/components/core/{src,scripts}/**',
             '$TURBO_ROOT$/package.json',
             '$TURBO_ROOT$/bun.lock',
           ],
@@ -217,7 +217,7 @@ describe.each([
           /\.test\.[cm]?[jt]s$/u.test(path)
         )
           continue;
-        const input = relative('components/cinder', path).split(sep).join('/');
+        const input = relative('components/core', path).split(sep).join('/');
         expect(Object.hasOwn(cinder.inputs, input), `${path} is absent from Cinder metadata`).toBe(
           true,
         );

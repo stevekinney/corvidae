@@ -304,7 +304,7 @@ export async function runSupervisor(
       );
     }
     await retireOwnedProcessLease(
-      join(found.topLevel, 'components', 'cinder', '.generate-lock'),
+      join(found.topLevel, 'components', 'core', '.generate-lock'),
       found.topLevel,
       deadline,
       undefined,

@@ -33,7 +33,7 @@ describe('the top bar', () => {
     // 4px back so it keeps a medium Button's height.
     expect(label).toContain('margin-block: -0.125rem;');
     const breadcrumbs = await read(
-      '../../../../components/cinder/src/components/breadcrumbs/breadcrumbs.css',
+      '../../../../components/core/src/components/breadcrumbs/breadcrumbs.css',
     );
     expect(ruleOf(breadcrumbs, '.cinder-breadcrumbs__list')).toContain('line-height: 1.25rem;');
   });

@@ -19,8 +19,8 @@
     "types": "tsc -b tsconfig.source.json",
     "typecheck": "svelte-check --workspace . --tsconfig ./tsconfig.json --fail-on-warnings",
     "test": "bun ../../scripts/bun-test-junit.ts --path-ignore-patterns='**/*.integration.test.ts'",
-    "test:slow": "bun run generate:check && bun run --cwd ../../components/cinder tokens:seed && bun ../../scripts/bun-test-selected.ts .integration.test.ts && bun ../../scripts/bun-test-selected.ts src/backchannel.test.ts src/ApiKeySettings.test.ts",
-    "test:api-keys:settings": "bun run generate:check && bun run --cwd ../../components/cinder tokens:seed && bun ../../scripts/bun-test.ts src/backchannel.test.ts src/ApiKeySettings.test.ts && bun ../../scripts/bun-test.ts tests/installed-page.integration.test.ts",
+    "test:slow": "bun run generate:check && bun run --cwd ../../components/core tokens:seed && bun ../../scripts/bun-test-selected.ts .integration.test.ts && bun ../../scripts/bun-test-selected.ts src/backchannel.test.ts src/ApiKeySettings.test.ts",
+    "test:api-keys:settings": "bun run generate:check && bun run --cwd ../../components/core tokens:seed && bun ../../scripts/bun-test.ts src/backchannel.test.ts src/ApiKeySettings.test.ts && bun ../../scripts/bun-test.ts tests/installed-page.integration.test.ts",
     "generate": "bun scripts/generate.ts",
     "generate:check": "bun scripts/generate.ts --check"
   },

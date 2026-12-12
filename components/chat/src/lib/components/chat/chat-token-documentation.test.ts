@@ -10,7 +10,7 @@ import { join } from 'node:path';
  */
 const repositoryRoot = join(import.meta.dirname, '..', '..', '..', '..', '..', '..');
 const chatComponentDirectory = import.meta.dirname;
-const tokenBaseCssPath = join(repositoryRoot, 'components/cinder/src/styles/tokens-base.css');
+const tokenBaseCssPath = join(repositoryRoot, 'components/core/src/styles/tokens-base.css');
 
 describe('Chat tokens', () => {
   it('defines the Chat typography control and keeps it out of the color contract', () => {

@@ -306,7 +306,7 @@ export type UnitSelectionMode = 'partial' | 'full';
 
 /** The test files one workspace must run, as `scripts/affected-tests.ts` selects them. */
 export interface UnitSelection {
-  /** The workspace folder (`components/cinder`), or '' for the repository root. */
+  /** The workspace folder (`components/core`), or '' for the repository root. */
   directory: string;
   mode: UnitSelectionMode;
   /** Repository-relative test paths. */
@@ -392,7 +392,7 @@ const COMPONENT_DIRECTORIES = [
   /^testing\/browser-fixtures\/src\/fixtures\/([\w-]+)\.svelte$/,
 ];
 
-const CINDER_SOURCE = 'components/cinder/src/';
+const CINDER_SOURCE = 'components/core/src/';
 const FIXTURE_TESTS = 'testing/browser-fixtures/tests/';
 const E2E_DIRECTORY = 'applications/interborough/tests/e2e/';
 const INTERBOROUGH_ROUTES = 'applications/interborough/src/routes/';

@@ -8,7 +8,7 @@
     {
       "id": "AC1",
       "status": "met-on-branch",
-      "evidence": "ImageCompare exported from components/cinder/src/index.ts; image-compare.test.ts 'renders both images in %s mode' passes (13/13, components/cinder bun-test); cinder typecheck now passes on 94dfd548ea"
+      "evidence": "ImageCompare exported from components/core/src/index.ts; image-compare.test.ts 'renders both images in %s mode' passes (13/13, components/core bun-test); cinder typecheck now passes on 94dfd548ea"
     },
     {
       "id": "AC2",

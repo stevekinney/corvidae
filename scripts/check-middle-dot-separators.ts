@@ -32,7 +32,7 @@ const root = join(import.meta.dir, '..');
 
 /** Directories scanned, relative to the repository root. */
 export const SCANNED_DIRECTORIES = [
-  'components/cinder',
+  'components/core',
   'components/chat',
   // The examples beside each Editor component, without the components themselves.
   'components/editor/src/lib/components/*/examples',

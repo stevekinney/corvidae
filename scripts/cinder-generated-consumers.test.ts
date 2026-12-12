@@ -2,10 +2,10 @@ import { expect, test } from 'bun:test';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { CINDER_GENERATED_OUTPUTS } from '../components/cinder/scripts/ensure-cinder-generated.ts';
+import { CINDER_GENERATED_OUTPUTS } from '../components/core/scripts/ensure-cinder-generated.ts';
 import { discoverWorkspaces } from './affected-tests.ts';
 
-// Cinder's token artifacts are generated, not tracked (`components/cinder/.gitignore`), and its
+// Cinder's token artifacts are generated, not tracked (`components/core/.gitignore`), and its
 // `src/index.ts` imports them. A task of any workspace that reaches Cinder, however indirectly,
 // must therefore run after Cinder's `metadata` task, which writes them.
 

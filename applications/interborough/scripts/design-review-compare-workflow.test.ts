@@ -564,7 +564,7 @@ test.each([
   const plannedScope = {
     ...scope,
     case: scenario === 'named case' || scenario === 'wrong case' ? 'one named test' : null,
-    changedInterfacePaths: interfaceChanged ? ['components/cinder/src/button.css'] : [],
+    changedInterfacePaths: interfaceChanged ? ['components/core/src/button.css'] : [],
   };
   try {
     for (const [directory, sha] of [

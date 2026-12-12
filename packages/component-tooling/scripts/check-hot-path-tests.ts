@@ -8,9 +8,9 @@
  * they still gate merges. This check keeps a new walking test from landing in the fast
  * lane.
  *
- * Scope: every `components/cinder/{src,scripts}/**\/*.test.ts` that is not a
+ * Scope: every `components/core/{src,scripts}/**\/*.test.ts` that is not a
  * `*.slow.test.ts` or `*.integration.test.ts`, plus every module those files import by a
- * relative path, followed transitively and staying inside `components/cinder/`. A helper
+ * relative path, followed transitively and staying inside `components/core/`. A helper
  * that walks the tree makes every fast test that imports it a walking test.
  *
  * The rule is structural, not a duration budget, so the check cannot itself be
@@ -28,7 +28,7 @@ import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
 
 const scriptDirectory = dirname(fileURLToPath(import.meta.url));
-const defaultCinderRoot = resolve(scriptDirectory, '../../../components/cinder');
+const defaultCinderRoot = resolve(scriptDirectory, '../../../components/core');
 
 const BANNED_IDENTIFIERS = new Set(['readdirSync', 'readdir', 'globSync']);
 const BANNED_MODULES = new Set(['fast-glob', 'glob', 'node:glob']);

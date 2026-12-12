@@ -1,76 +1,76 @@
 {
-  "components/cinder/src/components/accordion/accordion.fixture.svelte": ["max-inline-size: 42rem"],
-  "components/cinder/src/components/banner/banner-actions.fixture.svelte": ["inline-size: 24rem"],
-  "components/cinder/src/components/capability-gate/capability-gate-actions.fixture.svelte": [
+  "components/core/src/components/accordion/accordion.fixture.svelte": ["max-inline-size: 42rem"],
+  "components/core/src/components/banner/banner-actions.fixture.svelte": ["inline-size: 24rem"],
+  "components/core/src/components/capability-gate/capability-gate-actions.fixture.svelte": [
     "max-inline-size: 28rem"
   ],
-  "components/cinder/src/components/card/card-footer.fixture.svelte": ["max-inline-size: 32rem"],
-  "components/cinder/src/components/card/card-suggested.fixture.svelte": ["max-inline-size: 28rem"],
-  "components/cinder/src/components/checkbox/checkbox.fixture.svelte": ["inline-size: 16rem"],
-  "components/cinder/src/components/code-block/code-block-bar.fixture.svelte": [
+  "components/core/src/components/card/card-footer.fixture.svelte": ["max-inline-size: 32rem"],
+  "components/core/src/components/card/card-suggested.fixture.svelte": ["max-inline-size: 28rem"],
+  "components/core/src/components/checkbox/checkbox.fixture.svelte": ["inline-size: 16rem"],
+  "components/core/src/components/code-block/code-block-bar.fixture.svelte": [
     "inline-size: 6rem",
     "max-inline-size: 36rem"
   ],
-  "components/cinder/src/components/drawer/drawer-sheet.fixture.svelte": ["min-block-size: 20rem"],
-  "components/cinder/src/components/drawer/drawer.fixture.svelte": ["min-block-size: 20rem"],
-  "components/cinder/src/components/dropdown/dropdown.fixture.svelte": ["min-block-size: 12rem"],
-  "components/cinder/src/components/grouped-list-item/grouped-list-item-suggested.fixture.svelte": [
+  "components/core/src/components/drawer/drawer-sheet.fixture.svelte": ["min-block-size: 20rem"],
+  "components/core/src/components/drawer/drawer.fixture.svelte": ["min-block-size: 20rem"],
+  "components/core/src/components/dropdown/dropdown.fixture.svelte": ["min-block-size: 12rem"],
+  "components/core/src/components/grouped-list-item/grouped-list-item-suggested.fixture.svelte": [
     "max-inline-size: 28rem"
   ],
-  "components/cinder/src/components/inspector-row/inspector-row-suggested.fixture.svelte": [
+  "components/core/src/components/inspector-row/inspector-row-suggested.fixture.svelte": [
     "max-inline-size: 28rem"
   ],
-  "components/cinder/src/components/inspector/inspector.fixture.svelte": [
+  "components/core/src/components/inspector/inspector.fixture.svelte": [
     "grid-template-columns: minmax(0, 1fr) 20rem"
   ],
-  "components/cinder/src/components/list-detail/list-detail-groups.fixture.svelte": [
+  "components/core/src/components/list-detail/list-detail-groups.fixture.svelte": [
     "block-size: 22rem",
     "border: 1px solid var(--cinder-border-muted)"
   ],
-  "components/cinder/src/components/modal/modal.fixture.svelte": [
+  "components/core/src/components/modal/modal.fixture.svelte": [
     "border: 1px solid var(--cinder-border)",
     "border: 1px solid var(--cinder-border)",
     "max-width: 24rem",
     "min-block-size: 12rem",
     "min-width: 18rem"
   ],
-  "components/cinder/src/components/multi-select/multi-select-trailing.fixture.svelte": [
+  "components/core/src/components/multi-select/multi-select-trailing.fixture.svelte": [
     "grid-template-columns: repeat(3, 16rem)",
     "inline-size: 12rem"
   ],
-  "components/cinder/src/components/phone-input/phone-input-sizing.fixture.svelte": [
+  "components/core/src/components/phone-input/phone-input-sizing.fixture.svelte": [
     "inline-size: 15rem",
     "max-inline-size: 28rem"
   ],
-  "components/cinder/src/components/radio-group/radio-group.fixture.svelte": ["inline-size: 16rem"],
-  "components/cinder/src/components/run-step-timeline/run-step-timeline-connectors.fixture.svelte": [
+  "components/core/src/components/radio-group/radio-group.fixture.svelte": ["inline-size: 16rem"],
+  "components/core/src/components/run-step-timeline/run-step-timeline-connectors.fixture.svelte": [
     "grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr))"
   ],
-  "components/cinder/src/components/schema-view/schema-view-anatomy.fixture.svelte": [
+  "components/core/src/components/schema-view/schema-view-anatomy.fixture.svelte": [
     "max-inline-size: 56rem"
   ],
-  "components/cinder/src/components/segmented-control/segmented-control.fixture.svelte": [
+  "components/core/src/components/segmented-control/segmented-control.fixture.svelte": [
     "inline-size: 280px"
   ],
-  "components/cinder/src/components/side-navigation/side-navigation.fixture.svelte": [
+  "components/core/src/components/side-navigation/side-navigation.fixture.svelte": [
     "inline-size: 18rem"
   ],
-  "components/cinder/src/components/stacked-list-item/stacked-list-item-meta-compact.fixture.svelte": [
+  "components/core/src/components/stacked-list-item/stacked-list-item-meta-compact.fixture.svelte": [
     "inline-size: min(38rem, 100%)"
   ],
-  "components/cinder/src/components/stacked-list-item/stacked-list-item-trailing.fixture.svelte": [
+  "components/core/src/components/stacked-list-item/stacked-list-item-trailing.fixture.svelte": [
     "inline-size: 20rem",
     "inline-size: 360px"
   ],
-  "components/cinder/src/components/stacked-list-item/stacked-list-item-wrap-meta.fixture.svelte": [
+  "components/core/src/components/stacked-list-item/stacked-list-item-wrap-meta.fixture.svelte": [
     "inline-size: 20rem"
   ],
-  "components/cinder/src/components/stacked-list-item/stacked-list-item.fixture.svelte": [
+  "components/core/src/components/stacked-list-item/stacked-list-item.fixture.svelte": [
     "inline-size: 20rem"
   ],
-  "components/cinder/src/components/table/table.fixture.svelte": ["max-inline-size: 42rem"],
-  "components/cinder/src/components/tabs/tabs.fixture.svelte": ["max-inline-size: 36rem"],
-  "components/cinder/src/components/toggle/toggle-alignment.fixture.svelte": ["inline-size: 16rem"],
+  "components/core/src/components/table/table.fixture.svelte": ["max-inline-size: 42rem"],
+  "components/core/src/components/tabs/tabs.fixture.svelte": ["max-inline-size: 36rem"],
+  "components/core/src/components/toggle/toggle-alignment.fixture.svelte": ["inline-size: 16rem"],
   "testing/browser-fixtures/src/fixtures/a2ui-a2a-part.svelte": ["max-inline-size: 32rem"],
   "testing/browser-fixtures/src/fixtures/action-row.svelte": ["max-inline-size: 28rem"],
   "testing/browser-fixtures/src/fixtures/app-bar.svelte": [

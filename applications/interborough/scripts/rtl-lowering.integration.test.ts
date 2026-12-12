@@ -3,7 +3,7 @@ import { expect, test } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { loweredRtlSelectors } from '../../../components/cinder/src/styles/rtl-lowering.test-support.ts';
+import { loweredRtlSelectors } from '../../../components/core/src/styles/rtl-lowering.test-support.ts';
 
 // Run the production bundle under the shared awake-time hang guard.
 const outcome = await outcomeOf(async () => {

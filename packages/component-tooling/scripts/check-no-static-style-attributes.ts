@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 import { parse } from 'svelte/compiler';
 
 const scriptDirectory = dirname(fileURLToPath(import.meta.url));
-const sourceRoot = resolve(scriptDirectory, '../../../components/cinder/src');
+const sourceRoot = resolve(scriptDirectory, '../../../components/core/src');
 
 type SvelteNode = {
   type?: string;

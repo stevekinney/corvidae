@@ -183,7 +183,7 @@ describe('assignment gate and verification plan', () => {
     for (const path of [
       'applications/playground/vercel.json',
       'applications/playground/scripts/ignore-build.sh',
-      'components/cinder/src/index.ts',
+      'components/core/src/index.ts',
     ]) {
       const plan = createVerificationPlan({
         assignment: assignment({ ownedPaths: [path] }),
@@ -240,7 +240,7 @@ describe('evidence plan: the tokens landing that left 61 dark baselines stale (d
 
   test('without a token change only the changed components are selected', () => {
     const plan = computeEvidencePlan(
-      ['components/cinder/src/components/card/card.svelte'],
+      ['components/core/src/components/card/card.svelte'],
       standIn({ slugs: manifest }),
     );
     expect(plan.fixture_slugs).toEqual(['card']);
@@ -269,30 +269,30 @@ describe('evidence plan: an agent editor model change (COR-2926)', () => {
 });
 
 describe('evidence plan: a Cinder prop diff', () => {
-  const apiContract = 'components/cinder/src/api-contract.test.ts';
+  const apiContract = 'components/core/src/api-contract.test.ts';
   const files = Object.fromEntries(
     [
       apiContract,
-      'components/cinder/src/index.test.ts',
-      'components/cinder/src/components/list-detail/list-detail.test.ts',
+      'components/core/src/index.test.ts',
+      'components/core/src/components/list-detail/list-detail.test.ts',
     ].map((path) => [path, '']),
   );
   const selected: UnitSelection[] = [
     {
-      directory: 'components/cinder',
+      directory: 'components/core',
       mode: 'partial',
-      tests: ['components/cinder/src/components/list-detail/list-detail.test.ts'],
+      tests: ['components/core/src/components/list-detail/list-detail.test.ts'],
     },
   ];
 
   test('selects the top-level Cinder tests the import graph misses, api-contract.test.ts first', () => {
     const plan = computeEvidencePlan(
-      ['components/cinder/src/components/list-detail/list-detail.types.ts'],
+      ['components/core/src/components/list-detail/list-detail.types.ts'],
       standIn({ files, selected }),
     );
     expect(plan.unit_tests).toEqual([
       {
-        workspace: 'components/cinder',
+        workspace: 'components/core',
         full: false,
         paths: [
           'src/api-contract.test.ts',
@@ -507,10 +507,10 @@ describe('evidence plan: whole-suite plans require the sharded full run', () => 
   test('a shared Cinder component, a token and the route table each name their rule', () => {
     const rules = (path: string) =>
       computeEvidencePlan([path], standIn({})).full_run_rules.map((entry) => entry.rule);
-    expect(rules('components/cinder/src/components/button/button.svelte')).toEqual([
+    expect(rules('components/core/src/components/button/button.svelte')).toEqual([
       'whole-suite: shared Cinder component or token change reaches the whole Interborough suite',
     ]);
-    expect(rules('components/cinder/src/styles/tokens-base.css')).toContain(
+    expect(rules('components/core/src/styles/tokens-base.css')).toContain(
       'whole-suite: token change reaches every fixture slug',
     );
     expect(rules('applications/interborough/src/application/routes.ts')).toEqual([
@@ -520,8 +520,8 @@ describe('evidence plan: whole-suite plans require the sharded full run', () => 
 
   test('a Cinder test or document, and a change outside Cinder, do not', () => {
     for (const path of [
-      'components/cinder/src/components/button/button.test.ts',
-      'components/cinder/README.md',
+      'components/core/src/components/button/button.test.ts',
+      'components/core/README.md',
       'packages/bureau/src/a.ts',
       'applications/interborough/src/routes/agents/agent-list.svelte',
     ])
@@ -571,8 +571,8 @@ describe('evidence plan: end-to-end specs', () => {
 
   test('a shared Cinder component or a token runs the whole Interborough suite', () => {
     for (const path of [
-      'components/cinder/src/components/button/button.svelte',
-      'components/cinder/src/tokens/sets/colors.tokens.json',
+      'components/core/src/components/button/button.svelte',
+      'components/core/src/tokens/sets/colors.tokens.json',
     ])
       expect(computeEvidencePlan([path], standIn({ files })).e2e_specs).toEqual([
         'tests/e2e/agents-list.spec.ts',
@@ -585,7 +585,7 @@ describe('evidence plan: end-to-end specs', () => {
   test('a Cinder test or document alone does not', () => {
     expect(
       computeEvidencePlan(
-        ['components/cinder/src/components/button/button.test.ts'],
+        ['components/core/src/components/button/button.test.ts'],
         standIn({ files }),
       ).e2e_specs,
     ).toEqual([]);
@@ -878,11 +878,11 @@ test('keeps an agent-memory leaf on its own direct route beside a named shared l
 test('requires review witnesses for component interfaces only', () => {
   const chat = 'components/chat/src/lib/components/chat/chat.css';
   const editor = 'components/editor/src/editor.svelte';
-  const cinder = 'components/cinder/src/components/button/button.svelte';
+  const cinder = 'components/core/src/components/button/button.svelte';
   const chatTest = 'components/chat/src/lib/components/chat/chat.test.ts';
   const document = 'components/chat/src/README.md';
-  const cinderTest = 'components/cinder/src/components/button/button.test.ts';
-  const cinderDocument = 'components/cinder/src/README.md';
+  const cinderTest = 'components/core/src/components/button/button.test.ts';
+  const cinderDocument = 'components/core/src/README.md';
   const context: EvidenceContext = {
     paths: new Set(),
     knownSlugs: new Set(),
@@ -902,10 +902,10 @@ test('requires review witnesses for component interfaces only', () => {
 });
 
 test('a documentation example needs no witness, and any other file beside it still does', () => {
-  const example = 'components/cinder/src/components/button/examples/basic.example.svelte';
+  const example = 'components/core/src/components/button/examples/basic.example.svelte';
   const chatExample = 'components/chat/src/lib/components/chat/examples/held-run.example.svelte';
-  const helper = 'components/cinder/src/components/button/examples/sample-rows.svelte';
-  const component = 'components/cinder/src/components/button/button.svelte';
+  const helper = 'components/core/src/components/button/examples/sample-rows.svelte';
+  const component = 'components/core/src/components/button/button.svelte';
   expect(interfacePaths([example, chatExample, helper, component])).toEqual([helper, component]);
 });
 

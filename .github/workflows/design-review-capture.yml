@@ -458,7 +458,7 @@ jobs:
               // The checkout's title-only shard prefilter cannot see Playwright's file prefix.
               // The plan already selected the shard. Run that revision's capture with just the file.
               const { ensureCinderGenerated } =
-                await import('../../components/cinder/scripts/ensure-cinder-generated.ts');
+                await import('../../components/core/scripts/ensure-cinder-generated.ts');
               await ensureCinderGenerated();
               const environment = inProcessGroup(hostEnvironment);
               process.exitCode = await captureDesignReview([...unsharded, '--grep', grep], {

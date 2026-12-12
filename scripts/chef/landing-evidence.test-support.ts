@@ -297,8 +297,8 @@ export function fixtureBatch(revision: string, sources: Record<string, string>) 
   return { [`cat-file --batch${input}`]: reply(stdout) };
 }
 
-export const BUTTON_FIXTURE = 'components/cinder/src/components/button/button-fixtures.ts';
-export const ACCORDION_FIXTURE = 'components/cinder/src/components/accordion/accordion-fixtures.ts';
+export const BUTTON_FIXTURE = 'components/core/src/components/button/button-fixtures.ts';
+export const ACCORDION_FIXTURE = 'components/core/src/components/accordion/accordion-fixtures.ts';
 export const VALID_FIXTURE = "export default [{ name: 'primary', props: { label: 'Café' } }];";
 
 /** One fixture render of the `button` component at `sha`, as `testing/browser-fixtures` records it. */
