@@ -121,7 +121,13 @@
     "test:slow": {
       "outputs": [],
       "dependsOn": ["transit", "metadata", "^metadata"],
-      "env": ["CODEX_CI", "NODE_ENV", "CORVIDAE_TEST_SELECTION", "CORVIDAE_NODE_BINARY"],
+      "env": [
+        "CODEX_CI",
+        "NODE_ENV",
+        "CORVIDAE_TEST_SELECTION",
+        "CORVIDAE_NODE_BINARY",
+        "WEFT_TEST_POSTGRES_URL"
+      ],
       "inputs": [
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/scripts/affected-tests-manifest.ts",
@@ -914,28 +920,6 @@
         "$TURBO_ROOT$/scripts/run-bun-test.ts",
         "$TURBO_ROOT$/packages/process-lease/src/*.ts",
         "!$TURBO_ROOT$/packages/process-lease/src/*.{test,test-support}.ts"
-      ]
-    },
-    "@lostgradient/weft-postgres-testing#test:slow": {
-      "outputs": [],
-      "dependsOn": ["transit"],
-      "env": ["CODEX_CI", "NODE_ENV", "CORVIDAE_TEST_SELECTION", "WEFT_TEST_POSTGRES_URL"],
-      "inputs": [
-        "$TURBO_DEFAULT$",
-        "$TURBO_ROOT$/scripts/affected-tests-manifest.ts",
-        "$TURBO_ROOT$/scripts/bun-test-selected.ts",
-        "$TURBO_ROOT$/scripts/environment-configuration.ts",
-        "$TURBO_ROOT$/testing/testing/src/hang-guard.ts",
-        "$TURBO_ROOT$/scripts/test-deadlines.ts",
-        "$TURBO_ROOT$/scripts/test-watchdog.ts",
-        "$TURBO_ROOT$/scripts/test-heartbeat.ts",
-        "$TURBO_ROOT$/scripts/process-group.ts",
-        "$TURBO_ROOT$/scripts/process-table.ts",
-        "$TURBO_ROOT$/scripts/run-bun-test.ts",
-        "$TURBO_ROOT$/packages/process-lease/src/*.ts",
-        "!$TURBO_ROOT$/packages/process-lease/src/*.{test,test-support}.ts",
-        "$TURBO_ROOT$/packages/weft/src/testing/multi-engine-fencing*.ts",
-        "$TURBO_ROOT$/packages/weft/src/testing/subprocess-*.ts"
       ]
     },
     "@lostgradient/storage-postgres#test:coverage": {
