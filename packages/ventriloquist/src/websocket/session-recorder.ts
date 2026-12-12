@@ -12,13 +12,18 @@ import {
 import type { RecordHold, SessionSlot } from '../session/session-slot.ts';
 import type { SessionClosedSummary } from '../session/session-types.ts';
 import type { Session } from '../session/session.ts';
-import type { RecordErrorReport } from './websocket-types.ts';
 
-/** What the server hands the recorder: the store, how a subject maps to a workspace, and the host's hooks. */
+/**
+ * What the server hands the recorder: the store, how a subject maps to a workspace, and the host's hooks.
+ * `onRecordError` receives the same `{ key, error }` report the server's `RecordErrorReport` names;
+ * the shape is spelled out here so this file imports no Bun-only module, which keeps it in the
+ * platform-neutral program.
+ */
 export type SessionRecorderOptions = {
   readonly records: SessionRecordStore;
   readonly workspaceIdFor: (subject: string) => string;
-  readonly onRecordError: ((report: RecordErrorReport) => void) | undefined;
+  readonly onRecordError:
+    ((report: { readonly key: ExecutionKey; readonly error: unknown }) => void) | undefined;
   readonly hostIncarnation: string | undefined;
   readonly recordedAt: () => Date;
 };

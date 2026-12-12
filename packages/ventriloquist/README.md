@@ -50,12 +50,13 @@ Behind a TLS-terminating proxy, drop the loopback switch and list the proxy's ex
 - `@lostgradient/ventriloquist`: the platform-neutral wire protocol and session core. It has no Bun, Node, DOM, process, filesystem, or WebSocket implementation dependency, so browser code may import it.
 - `@lostgradient/ventriloquist/bun`: Bun pipe and PTY helpers. Bun processes and tests only.
 - `@lostgradient/ventriloquist/websocket`: the authorized Bun WebSocket server. Bun processes and tests only.
+- `@lostgradient/ventriloquist/conformance`: the suites a host runs against its own record store, process backend, environment verifier and persisted records, in the shape of `@lostgradient/bungalow/conformance` (`check…` and `describe…` for each seam, rules with stable ids). It is platform-neutral and imports no test runner. See [host conformance](../../documentation/workspace/host-conformance.md).
 
 Browser code must import only the root entry. `@lostgradient/terminal` enforces that with its `test:boundaries` script.
 
 ## How the neutral boundary is enforced
 
-`tsconfig.json` covers the whole package, including `src/bun/` and `src/websocket/`, with Bun's types. `tsconfig.neutral.json` checks `src/index.ts`, `src/protocol/`, and `src/session/` with `lib: ["ESNext"]` and `types: []`, so a Bun, Node, or DOM reference reachable from the root entry, including one imported from `src/bun/` or `src/websocket/`, fails `bun run typecheck`. Test files and `*.test-support.ts` scaffolding stay out of that program.
+`tsconfig.json` covers the whole package, including `src/bun/` and `src/websocket/`, with Bun's types. `tsconfig.neutral.json` checks `src/index.ts`, `src/protocol/`, `src/session/`, and the conformance suites (`src/conformance.ts` and what it imports, which includes `src/websocket/session-recorder.ts`, the one WebSocket-directory file that imports only session modules) with `lib: ["ESNext"]` and `types: []`, so a Bun, Node, or DOM reference reachable from the root entry, including one imported from `src/bun/` or `src/websocket/`, fails `bun run typecheck`. Test files and `*.test-support.ts` scaffolding stay out of that program.
 
 ## The byte protocol
 
@@ -180,6 +181,22 @@ const terminal = createTerminalWebSocketServer({
   slotFor,
   verifyEnvironment: runsEnvironment,
 });
+```
+
+## Host conformance suites
+
+A host proves its record store, process backend, environment verifier and persisted records against the lifecycle contract with `@lostgradient/ventriloquist/conformance`, in the shape of Bungalow's: a `check…` function that rejects with the id of the first rule broken, and a `describe…` function that registers one test for each rule with a `{ describe, test }` runner from `bun:test` or `node:test`. The suites drive the real `Session` core and `SessionRecorder` over the fixture transport and a `ManualClock`, never a socket. Each rule has a stable id (`SRS-`, `PB-`, `INT-`, `ENV-`, `CMP-`), and [host conformance](../../documentation/workspace/host-conformance.md) maps each to its contract clause, defines the support matrix a host keeps (`supported`, `unsupported`, `not-applicable`) and lists Bungalow's suites too.
+
+```ts
+import { describe, test } from 'bun:test';
+
+import { MemorySessionRecordStore } from '@lostgradient/ventriloquist';
+import { describeSessionRecordStore } from '@lostgradient/ventriloquist/conformance';
+
+describeSessionRecordStore(
+  { describe, test },
+  { create: ({ retainPerSubject }) => new MemorySessionRecordStore({ retainPerSubject }) },
+);
 ```
 
 ## The Bun helpers
