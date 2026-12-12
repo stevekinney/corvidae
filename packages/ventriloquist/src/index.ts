@@ -15,6 +15,11 @@ export type {
 } from './protocol/protocol-failure.ts';
 export * from './protocol/utf8.ts';
 export {
+  CHECKPOINT_DESCRIPTOR_VERSION,
+  parseCheckpointDescriptor,
+  type CheckpointDescriptor,
+} from './session/checkpoint-descriptor.ts';
+export {
   MAXIMUM_ARTIFACT_REFERENCES,
   MAXIMUM_ARTIFACT_REFERENCE_BYTES,
   MAXIMUM_CLEANUP_STEPS,
@@ -25,6 +30,7 @@ export {
   type CleanupStepOutcome,
   type CleanupStepResultValue,
 } from './session/cleanup-steps.ts';
+export { MAXIMUM_ENVIRONMENT_REF_BYTES, parseEnvironmentRef } from './session/environment-ref.ts';
 export { createDeferred, type Deferred } from './session/fixtures/deferred.ts';
 export {
   createFixtureTransport,

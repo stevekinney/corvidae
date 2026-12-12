@@ -1,6 +1,14 @@
-/** Which declaration was refused: the launch's mounts, its limits, a session's cleanup steps, or a step's artifact references. */
+/**
+ * Which declaration was refused: the launch's mounts, its limits, a session's cleanup steps, a
+ * step's or checkpoint's artifact references, its environment reference, or a checkpoint descriptor.
+ */
 export type ResourceDeclarationErrorCode =
-  'invalid-mounts' | 'invalid-limits' | 'invalid-cleanup-steps' | 'invalid-artifact-references';
+  | 'invalid-mounts'
+  | 'invalid-limits'
+  | 'invalid-cleanup-steps'
+  | 'invalid-artifact-references'
+  | 'invalid-environment-ref'
+  | 'invalid-checkpoint';
 
 /**
  * A refusal the caller can classify by `code`. The message names the field that failed and never

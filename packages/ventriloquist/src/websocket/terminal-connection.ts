@@ -8,7 +8,9 @@ import {
 import { describeFailure } from '../protocol/failure-table.ts';
 import { HostEndpoint } from '../protocol/host-endpoint.ts';
 import type { HelloMessage } from '../protocol/messages.ts';
+import { parseCheckpointDescriptor } from '../session/checkpoint-descriptor.ts';
 import { parseCleanupSteps } from '../session/cleanup-steps.ts';
+import { parseEnvironmentRef } from '../session/environment-ref.ts';
 import { parseMounts } from '../session/mount-declaration.ts';
 import { parseResourceLimits } from '../session/resource-limits.ts';
 import {
@@ -46,6 +48,8 @@ export type ConnectionSettings = {
   readonly clock: SessionClock;
   readonly limits: ResolvedWebSocketLimits;
   readonly slotFor: (subject: string) => SessionSlot;
+  /** The host's check of a pinned environment; absent when the host supplied none. */
+  readonly verifyEnvironment?: (environmentRef: string) => Promise<boolean> | boolean;
   /** Present when the host supplied `records`: the write order of each session's durable record. */
   readonly recorder?: SessionRecorder;
 };
@@ -77,7 +81,7 @@ function freezeLaunch(launch: LaunchSnapshot): LaunchSnapshot {
   validateProcessProfile(profile);
   validateDimensions(dimensions);
   // Each declaration is read once, so what is validated is what is frozen and what later runs.
-  const { mounts, limits, cleanupSteps } = launch;
+  const { mounts, limits, cleanupSteps, environmentRef, restoreFrom } = launch;
   return Object.freeze({
     mode: launch.mode,
     profile: Object.freeze({
@@ -90,6 +94,8 @@ function freezeLaunch(launch: LaunchSnapshot): LaunchSnapshot {
     ...(mounts === undefined ? {} : { mounts: parseMounts(mounts) }),
     ...(limits === undefined ? {} : { limits: parseResourceLimits(limits) }),
     ...(cleanupSteps === undefined ? {} : { cleanupSteps: parseCleanupSteps(cleanupSteps) }),
+    ...(environmentRef === undefined ? {} : { environmentRef: parseEnvironmentRef(environmentRef) }),
+    ...(restoreFrom === undefined ? {} : { restoreFrom: parseCheckpointDescriptor(restoreFrom) }),
   });
 }
 
@@ -294,9 +300,22 @@ export class TerminalConnection {
   ): Promise<void> {
     const { createProcess, clock, limits, slotFor, recorder } = this.#settings;
     let launch: LaunchSnapshot;
-    let hosted: ReturnType<CreateProcess>;
     try {
       launch = freezeLaunch(requested);
+    } catch {
+      this.#terminate(INTERNAL_ERROR);
+      return;
+    }
+    // The host accepts the environment before anything exists to undo: no process, slot or record.
+    const refusal = await this.#checkEnvironment(launch);
+    if (refusal !== undefined) {
+      this.#terminate(refusal);
+      return;
+    }
+    // The client may have left, or the lifetime may have ended, while the host verified.
+    if (this.#hasLeft()) return;
+    let hosted: ReturnType<CreateProcess>;
+    try {
       this.#launch = launch;
       hosted = createProcess(launch);
     } catch {
@@ -349,6 +368,7 @@ export class TerminalConnection {
         profileId: this.#socket.data.profileId,
         dimensions: launch.dimensions,
         grant,
+        environmentRef: launch.environmentRef,
       });
       if (outcome !== 'recorded') {
         this.#terminate(outcome === 'exists' ? POLICY_VIOLATION : TRY_AGAIN_LATER);
@@ -390,6 +410,33 @@ export class TerminalConnection {
     this.#schedulePing();
     void hosted.reportExitTo(session).catch(() => undefined);
     void session.closed.then(() => this.#finish());
+  }
+
+  /**
+   * Decide whether the launch's environment may start: the close code that refuses it, or
+   * `undefined` to go on. A restore under a different or missing ref is a refusal before the host is
+   * asked. Only an answer of exactly `true` accepts; a throw means the host could not decide.
+   */
+  async #checkEnvironment(launch: LaunchSnapshot): Promise<number | undefined> {
+    const { environmentRef, restoreFrom } = launch;
+    if (restoreFrom !== undefined && restoreFrom.environmentRef !== environmentRef) {
+      return POLICY_VIOLATION;
+    }
+    if (environmentRef === undefined) return undefined;
+    const { verifyEnvironment } = this.#settings;
+    if (verifyEnvironment === undefined) return INTERNAL_ERROR;
+    let verdict: unknown;
+    try {
+      verdict = await verifyEnvironment(environmentRef);
+    } catch {
+      return TRY_AGAIN_LATER;
+    }
+    return verdict === true ? undefined : POLICY_VIOLATION;
+  }
+
+  /** Whether the connection ended, read fresh: a host call that was awaited may have let it end. */
+  #hasLeft(): boolean {
+    return this.#phase === 'closed';
   }
 
   #dropLaunch(): void {
