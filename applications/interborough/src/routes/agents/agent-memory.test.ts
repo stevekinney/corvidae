@@ -463,7 +463,9 @@ describe('the list', () => {
     const { findByText, getByRole, queryByText } = open();
 
     // Nothing was read, so the tab's body says it could not load, under the header and the tabs.
-    await findByText(AGENT_PAGE_COPY.tabState.failedTitle);
+    // The title names what failed: memories, not "this tab" (row 45z).
+    await findByText(MEMORY_COPY.listFailedTitle);
+    expect(queryByText(AGENT_PAGE_COPY.tabState.failedTitle)).toBeNull();
     await findByText(AGENT_PAGE_COPY.tabState.failedDescription(500));
     expect(queryByText(/Retrying in \d+ s\./)).toBeNull();
     expect(
@@ -3383,7 +3385,7 @@ describe('a fault the list or search met', () => {
     resolveFirstList?.({ memories: [], nextOffset: null });
     await tick();
     expect(
-      view.getByRole('heading', { level: 2, name: AGENT_PAGE_COPY.tabState.failedTitle }),
+      view.getByRole('heading', { level: 2, name: MEMORY_COPY.listFailedTitle }),
     ).not.toBeNull();
     expect(view.queryByText(MEMORY_COPY.nothing.title)).toBeNull();
 

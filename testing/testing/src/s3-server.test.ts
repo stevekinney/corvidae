@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'bun:test';
+import { crc32 } from 'node:zlib';
 
 import { createS3TestServer, S3_LIST_PAGE_SIZE, type S3TestServer } from './s3-server.ts';
 
@@ -389,6 +390,12 @@ describe('request validation', () => {
 
 const encoder = new TextEncoder();
 
+function crc32Base64(bytes: Uint8Array): string {
+  const value = Buffer.alloc(4);
+  value.writeUInt32BE(crc32(bytes));
+  return value.toString('base64');
+}
+
 async function sha256Base64(bytes: Uint8Array): Promise<string> {
   return new Bun.CryptoHasher('sha256').update(bytes).digest('base64');
 }
@@ -463,17 +470,17 @@ describe('multipart uploads', () => {
     partNumber: number,
     body: string,
   ): Promise<{ etag: string; checksum: string }> {
-    const checksum = await sha256Base64(encoder.encode(body));
+    const checksum = crc32Base64(encoder.encode(body));
     const response = await fetch(
       `${server.endpoint}/test-bucket/${key}?partNumber=${partNumber}&uploadId=${uploadId}`,
-      { method: 'PUT', headers: { 'x-amz-checksum-sha256': checksum }, body },
+      { method: 'PUT', headers: { 'x-amz-checksum-crc32': checksum }, body },
     );
     expect(response.status).toBe(200);
     await response.arrayBuffer();
     return { etag: response.headers.get('etag') ?? '', checksum };
   }
 
-  it('assembles parts into one object with a composite ETag and checksum', async () => {
+  it('assembles parts into one object with a composite ETag and no checksum header', async () => {
     await using server = createS3TestServer();
     const uploadId = await start(server, 'big');
     const first = await part(server, 'big', uploadId, 1, 'hello ');
@@ -481,7 +488,7 @@ describe('multipart uploads', () => {
     expect(server.incompleteUploads()).toHaveLength(1);
     const body =
       '<CompleteMultipartUpload>' +
-      `<Part><PartNumber>1</PartNumber><ETag>${first.etag}</ETag><ChecksumSHA256>${first.checksum}</ChecksumSHA256></Part>` +
+      `<Part><PartNumber>1</PartNumber><ETag>${first.etag}</ETag><ChecksumCRC32>${first.checksum}</ChecksumCRC32></Part>` +
       `<Part><PartNumber>2</PartNumber><ETag>${second.etag}</ETag></Part>` +
       '</CompleteMultipartUpload>';
     const complete = await fetch(`${server.endpoint}/test-bucket/big?uploadId=${uploadId}`, {
@@ -496,8 +503,46 @@ describe('multipart uploads', () => {
       headers: { 'x-amz-checksum-mode': 'ENABLED' },
     });
     expect(read.headers.get('etag')).toMatch(/^"[0-9a-f]{32}-2"$/);
-    expect(read.headers.get('x-amz-checksum-sha256')).toMatch(/-2$/);
+    expect([...read.headers.keys()].filter((name) => name.startsWith('x-amz-checksum'))).toEqual(
+      [],
+    );
     await read.arrayBuffer();
+    const head = await fetch(`${server.endpoint}/test-bucket/big`, { method: 'HEAD' });
+    expect([...head.headers.keys()].filter((name) => name.startsWith('x-amz-checksum'))).toEqual(
+      [],
+    );
+  });
+
+  it('answers 501 to a part with a SHA-256 checksum and 400 BadDigest to a wrong CRC32', async () => {
+    await using server = createS3TestServer();
+    const uploadId = await start(server, 'k');
+    const url = `${server.endpoint}/test-bucket/k?partNumber=1&uploadId=${uploadId}`;
+    const sha = await fetch(url, {
+      method: 'PUT',
+      headers: { 'x-amz-checksum-sha256': await sha256Base64(encoder.encode('p')) },
+      body: 'p',
+    });
+    expect(sha.status).toBe(501);
+    expect(await sha.text()).toContain('<Code>NotImplemented</Code>');
+    const wrong = await fetch(url, {
+      method: 'PUT',
+      headers: { 'x-amz-checksum-crc32': crc32Base64(encoder.encode('other')) },
+      body: 'p',
+    });
+    expect(wrong.status).toBe(400);
+    expect(await wrong.text()).toContain('<Code>BadDigest</Code>');
+  });
+
+  it('refuses a completion whose ChecksumCRC32 differs from the stored part', async () => {
+    await using server = createS3TestServer();
+    const uploadId = await start(server, 'k');
+    const one = await part(server, 'k', uploadId, 1, 'one');
+    const response = await fetch(`${server.endpoint}/test-bucket/k?uploadId=${uploadId}`, {
+      method: 'POST',
+      body: `<CompleteMultipartUpload><Part><PartNumber>1</PartNumber><ETag>${one.etag}</ETag><ChecksumCRC32>${crc32Base64(encoder.encode('two'))}</ChecksumCRC32></Part></CompleteMultipartUpload>`,
+    });
+    expect(response.status).toBe(400);
+    expect(await response.text()).toContain('<Code>InvalidPart</Code>');
   });
 
   it('refuses a part with a wrong ETag, a missing part and a completed upload', async () => {
@@ -547,10 +592,27 @@ describe('multipart uploads', () => {
       textOf(await fetch(`${server.endpoint}/test-bucket?uploads&${query}`));
     const page = await list('prefix=a/&max-uploads=1');
     expect(page).toContain('<IsTruncated>true</IsTruncated>');
-    expect(page).toContain(`<UploadId>${first}</UploadId>`);
+    // An upload ID is opaque and differs between responses for the same upload (observed live
+    // against R2, COR-3047, 2026-12-12), so the listing is matched by key.
+    const listedFirst = /<Key>a\/one<\/Key><UploadId>(.*?)<\/UploadId>/.exec(page)?.[1] ?? '';
+    expect(listedFirst).not.toBe('');
+    expect(listedFirst).not.toBe(first);
     expect(page).toContain('<Initiated>2026-12-11T10:00:00.000Z</Initiated>');
-    const next = await list(`prefix=a/&max-uploads=1&key-marker=a/one&upload-id-marker=${first}`);
-    expect(next).toContain(`<UploadId>${second}</UploadId>`);
+    const marker = /<NextUploadIdMarker>(.*?)<\/NextUploadIdMarker>/.exec(page)?.[1] ?? '';
+    const next = await list(`prefix=a/&max-uploads=1&key-marker=a/one&upload-id-marker=${marker}`);
+    expect(next).toContain('<Key>a/two</Key>');
+    const relisted = /<Key>a\/two<\/Key><UploadId>(.*?)<\/UploadId>/.exec(next)?.[1] ?? '';
+    expect(relisted).not.toBe(second);
+    // Every operation accepts any form the server issued: the listed one and the created one.
+    for (const [key, issued] of [
+      ['a/one', listedFirst],
+      ['a/two', second],
+    ] as const) {
+      const aborted = await fetch(`${server.endpoint}/test-bucket/${key}?uploadId=${issued}`, {
+        method: 'DELETE',
+      });
+      expect(aborted.status).toBe(204);
+    }
     expect(next).toContain('<IsTruncated>false</IsTruncated>');
     expect(next).toContain('<Initiated>2026-12-11T10:00:05.000Z</Initiated>');
     expect(next).not.toContain('b/other');

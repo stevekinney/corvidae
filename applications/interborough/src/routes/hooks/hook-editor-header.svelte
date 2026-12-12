@@ -85,6 +85,11 @@
   const withdrawn = $derived(hook.declaredBy?.withdrawn === true);
   /** The word's own line is the latest delivery's only when no other state decided the word. */
   const deliveryLine = $derived(standing.state === 'delivery');
+  /** A hook that is off says Off once, on its switch: no status dot repeats the word under the heading. */
+  const offState = $derived(standing.state === 'off' || standing.state === 'withdrawn');
+  const showStatus = $derived(
+    !(deliveryLine && latest === undefined) && !(offState && standing.sentence === undefined),
+  );
   /** Settings › Plugins, which opens the plugin its address selects. */
   const pluginSettings = routerSelectionLocationFor('/settings/plugins');
 </script>
@@ -113,7 +118,7 @@
     description={sentence}
     headingLevel={1}
     statusPlacement="below"
-    {...deliveryLine && latest === undefined ? {} : { status: statusLine }}
+    {...showStatus ? { status: statusLine } : {}}
   >
     {#snippet actions()}
       <div class="ib-hook-identity__actions">
@@ -175,9 +180,11 @@
       {/if}
       <Link href="#ib-hook-log" onclick={onJumpToLog}>{copy.jumpToLog}</Link>
     {:else if standing.word !== undefined}
-      <span class="ib-hook-identity__latest-label">
-        <StatusDot word={standing.word} size="sm" data-status-word={standing.word} />
-      </span>
+      {#if !offState}
+        <span class="ib-hook-identity__latest-label">
+          <StatusDot word={standing.word} size="sm" data-status-word={standing.word} />
+        </span>
+      {/if}
       {#if standing.sentence !== undefined}
         <span class="ib-hook-identity__when" data-testid="hook-standing-sentence"
           >{standing.sentence}</span

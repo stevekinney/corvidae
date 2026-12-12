@@ -211,9 +211,11 @@ for (const width of assertedWidths([1280, 768, 375] as const)) {
         entries.map((entry) => entry.getAttribute('data-workflow')),
       ),
     ).toEqual(['release-notes', 'order-refund', 'triage-inbox']);
-    await expect(notes.getByTestId('workflow-identifier')).toHaveText('release-notes');
+    // The title "Release notes" already says the identifier, so the row does not repeat it.
+    await expect(notes.getByTestId('workflow-identifier')).toHaveCount(0);
     await expect(notes.getByTestId('workflow-last-run')).toHaveText('Oct 30');
-    await expect(notes).toContainText('last run failed at step 2');
+    await expect(notes).toHaveAttribute('data-status', 'Failed');
+    await expect(notes).toContainText('stopped at step 2');
     await expect(notes.getByTestId('workflow-run-counts')).toHaveText('1 run');
     const bounds = await notes.boundingBox();
     expect(bounds?.width).toBeLessThanOrEqual(Math.min(width, 960));
@@ -409,7 +411,7 @@ for (const width of assertedWidths([1280, 768, 375] as const)) {
   });
 }
 
-test('/workflows truncates the Order refund comma diagnostic on Cinder’s one meta line (61h)', async ({
+test('/workflows wraps the Order refund comma diagnostic onto a second line on a phone (61h)', async ({
   page,
 }) => {
   await openWorkflows(page, 320);
@@ -417,27 +419,21 @@ test('/workflows truncates the Order refund comma diagnostic on Cinder’s one m
   const problem = refund.getByTestId('workflow-problem');
   await expect(problem).toHaveText('order-refund.json, line 12: expected a comma.');
   const metrics = await problem.evaluate((element) => {
-    const meta = element.closest('.cinder-stacked-list-item__meta');
+    // On a phone this meta flows inline after the status, so line two is the box to measure.
     const line = element.closest('.cinder-stacked-list-item__line-two');
-    if (meta === null || line === null)
-      throw new Error('Expected the diagnostic in Cinder’s meta line.');
-    const metaStyle = getComputedStyle(meta);
+    if (line === null) throw new Error('Expected the diagnostic in Cinder’s second line.');
     return {
-      clientWidth: meta.clientWidth,
-      scrollWidth: meta.scrollWidth,
-      overflow: metaStyle.overflow,
-      textOverflow: metaStyle.textOverflow,
-      whiteSpace: metaStyle.whiteSpace,
-      lineHeight: Number.parseFloat(metaStyle.lineHeight),
-      height: meta.getBoundingClientRect().height,
+      clientWidth: line.clientWidth,
+      scrollWidth: line.scrollWidth,
+      // An inline element has one client rect for each line it is drawn on.
+      lines: new Set(Array.from(element.getClientRects(), (box) => Math.round(box.top))).size,
     };
   });
+  // On a phone the diagnostic wraps onto a second line, so it reads whole instead of ending in a
+  // stub.
   expect(metrics.clientWidth).toBeGreaterThan(0);
-  expect(metrics.scrollWidth).toBeGreaterThan(metrics.clientWidth);
-  expect(metrics.overflow).toBe('hidden');
-  expect(metrics.textOverflow).toBe('ellipsis');
-  expect(metrics.whiteSpace).toBe('nowrap');
-  expect(metrics.height).toBeLessThanOrEqual(metrics.lineHeight + 1);
+  expect(metrics.scrollWidth).toBeLessThanOrEqual(metrics.clientWidth);
+  expect(metrics.lines).toBe(2);
   await captureForDesignReview(page, {
     route: '/workflows',
     state: 'long invalid workflow diagnostic',
@@ -500,7 +496,11 @@ test('/workflows: Starts stays visible and removable when no workflows match (60
   await main.locator('.cinder-filter-bar__menu-row').filter({ hasText: 'Starts' }).click();
   await page.getByRole('radio', { name: 'On a schedule' }).click();
   await expect(
-    main.getByRole('heading', { level: 2, name: 'No workflow matches this filter' }),
+    main.getByRole('heading', { level: 2, name: 'No workflows match these filters' }),
+  ).toBeVisible();
+  // Starts is the only filter, so the description names the schedule (row 60y).
+  await expect(
+    main.getByText('None of your workflows start on a schedule. Try another filter.'),
   ).toBeVisible();
   await expect(main.locator('.cinder-filter-bar__segments-select')).toContainText('Status: All 0');
   const applied = main.getByRole('button', { name: 'Starts: On a schedule', exact: true });

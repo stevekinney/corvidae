@@ -57,14 +57,19 @@
     inline-size: 1.5rem;
     min-block-size: 1.5rem;
     vertical-align: middle;
+    /* The standard gap between a value and the control that copies it. */
+    margin-inline-start: var(--cinder-space-1-5);
   }
 
-  .cinder-copyable-value__control .cinder-copy-button {
+  /* One step more specific than CopyButton's inline face, which loads later and would otherwise
+   * hold the icon at its own one-em box against the start of this target. */
+  .cinder-copyable-value__control > .cinder-copy-button[data-cinder-appearance='inline'] {
     inline-size: 100%;
     block-size: 100%;
     min-inline-size: 100%;
     min-block-size: 100%;
     justify-content: center;
+    margin-inline-start: 0;
     padding: 0;
   }
 

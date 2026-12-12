@@ -113,15 +113,18 @@
   }
 
   /* ListDetail already tells Cinder when its one-pane phone presentation is active. Keeping the
-     compact grid here means consumers do not reach into the SelectableRow implementation. */
+     compact grid here means consumers do not reach into the SelectableRow implementation. The
+     status word takes a line of its own under the title, so the description and metadata read as
+     one run across the row's width, not squeezed into the column that is left beside the status. */
   .cinder-list-detail[data-cinder-layout='stacked']
     .cinder-selectable-row--status-layout
     .cinder-selectable-row__primary {
     grid-template-columns: max-content minmax(0, 1fr) auto;
     grid-template-areas:
       'title title time'
-      'status description description'
-      'status meta meta';
+      'status status status'
+      'description description description'
+      'meta meta meta';
   }
 
   .cinder-list-detail[data-cinder-layout='stacked']

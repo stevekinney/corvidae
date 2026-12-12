@@ -1345,6 +1345,64 @@
       }
     }
   },
+  "stacked-sections": {
+    "gap": {
+      "$type": "dimension",
+      "$value": "{space.2}",
+      "$description": "Gap between sections before they stack.",
+      "$extensions": {
+        "com.lostgradient.cinder": {
+          "cssProperty": "--cinder-stacked-sections-gap",
+          "public": true,
+          "category": "spacing",
+          "component": "stacked-sections",
+          "cssRecipe": null
+        }
+      }
+    },
+    "inset": {
+      "$type": "dimension",
+      "$value": "{space.4}",
+      "$description": "How far each covered section's side edges step in per section stacked above it.",
+      "$extensions": {
+        "com.lostgradient.cinder": {
+          "cssProperty": "--cinder-stacked-sections-inset",
+          "public": true,
+          "category": "spacing",
+          "component": "stacked-sections",
+          "cssRecipe": null
+        }
+      }
+    },
+    "offset": {
+      "$type": "dimension",
+      "$value": "{space.12}",
+      "$description": "How much of each covered section stays visible above the next one.",
+      "$extensions": {
+        "com.lostgradient.cinder": {
+          "cssProperty": "--cinder-stacked-sections-offset",
+          "public": true,
+          "category": "spacing",
+          "component": "stacked-sections",
+          "cssRecipe": null
+        }
+      }
+    },
+    "runway": {
+      "$type": "dimension",
+      "$value": "{space.0}",
+      "$description": "Extra scroll space after the last section, so it stays pinned for a while.",
+      "$extensions": {
+        "com.lostgradient.cinder": {
+          "cssProperty": "--cinder-stacked-sections-runway",
+          "public": true,
+          "category": "spacing",
+          "component": "stacked-sections",
+          "cssRecipe": null
+        }
+      }
+    }
+  },
   "statistic": {
     "row-gap": {
       "$type": "dimension",

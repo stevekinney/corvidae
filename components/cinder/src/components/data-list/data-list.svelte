@@ -92,6 +92,7 @@
     if (previous !== undefined && insertionAnnouncement !== undefined) {
       for (const entryKey of currentKeys) if (!previous.has(entryKey)) added += 1;
     }
+    if (insertionAnnouncement === undefined) announcementText = '';
     if (added === 0) {
       restore?.();
       return;
@@ -111,9 +112,8 @@
   `children(entry)` must be an `<li>` (StackedListItem is the recommended row);
   the empty state is itself wrapped in an `<li>` so the list stays valid HTML.
   With `groupBy`, each group is an `<li>` holding a header and a nested list named
-  by that header. The live region, when there is one, is an `<li role="presentation">`
-  that takes no space until it announces and is then the status strip, so the list still holds
-  only list items.
+  by that header. The live region, when there is one, is a native `<li>` that takes no space
+  until it announces and is then the status strip, so the list retains valid list semantics.
 -->
 <ul
   {...rest}
@@ -128,11 +128,7 @@
     : trailingAlign}
 >
   {#if insertionAnnouncement !== undefined}
-    <li
-      class="cinder-data-list-live"
-      role="presentation"
-      data-announced={announcementText === '' ? undefined : ''}
-    >
+    <li class="cinder-data-list-live" data-announced={announcementText === '' ? undefined : ''}>
       <span role="status" aria-live="polite" aria-atomic="true">
         {#key announcementId}{announcementText}{/key}
       </span>

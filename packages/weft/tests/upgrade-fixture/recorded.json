@@ -1,0 +1,234 @@
+{
+  "run-expired-completed": {
+    "state": {
+      "id": "run-expired-completed",
+      "type": "order",
+      "status": "completed",
+      "input": {
+        "order": 1
+      },
+      "versionTuple": {
+        "workflowVersion": "1"
+      },
+      "revision": "sha256:30504570a9d9fa9161d9bbafe52cbdc5426c880ba5e2062c41e790ee1770ffa8",
+      "workflowExecutionToken": "61e424ab-227c-46ff-8be5-417ae4959a51",
+      "executionStateOwnerId": "run-expired-completed",
+      "createdAt": 1800000000000,
+      "startedAt": 1800000000000,
+      "updatedAt": 1800000000000,
+      "result": {
+        "input": {
+          "order": 1
+        },
+        "reservation": "reserved"
+      }
+    },
+    "timeline": [
+      {
+        "step": 1,
+        "stepIndex": 0,
+        "operationType": "activity",
+        "operationLabel": "reserve-stock",
+        "inputSummary": "undefined",
+        "timestamp": 1800000000000,
+        "status": "completed",
+        "versionTuple": {
+          "workflowVersion": "1"
+        },
+        "outputSummary": "\"reserved\"",
+        "duration": 0
+      }
+    ],
+    "events": [
+      {
+        "type": "workflow:checkpoint",
+        "timestamp": 1800000000000,
+        "data": {
+          "step": 1
+        }
+      }
+    ]
+  },
+  "run-retained-completed": {
+    "state": {
+      "id": "run-retained-completed",
+      "type": "order",
+      "status": "completed",
+      "input": {
+        "order": 2
+      },
+      "versionTuple": {
+        "workflowVersion": "1"
+      },
+      "revision": "sha256:30504570a9d9fa9161d9bbafe52cbdc5426c880ba5e2062c41e790ee1770ffa8",
+      "workflowExecutionToken": "e4dee0df-50d2-4f0d-b0fe-2ef72b444f95",
+      "executionStateOwnerId": "run-retained-completed",
+      "createdAt": 1800005400000,
+      "startedAt": 1800005400000,
+      "updatedAt": 1800005400000,
+      "result": {
+        "input": {
+          "order": 2
+        },
+        "reservation": "reserved"
+      }
+    },
+    "timeline": [
+      {
+        "step": 1,
+        "stepIndex": 0,
+        "operationType": "activity",
+        "operationLabel": "reserve-stock",
+        "inputSummary": "undefined",
+        "timestamp": 1800005400000,
+        "status": "completed",
+        "versionTuple": {
+          "workflowVersion": "1"
+        },
+        "outputSummary": "\"reserved\"",
+        "duration": 0
+      }
+    ],
+    "events": [
+      {
+        "type": "workflow:checkpoint",
+        "timestamp": 1800005400000,
+        "data": {
+          "step": 1
+        }
+      }
+    ]
+  },
+  "run-failed": {
+    "state": {
+      "id": "run-failed",
+      "type": "failing-order",
+      "status": "failed",
+      "input": {
+        "order": 3
+      },
+      "versionTuple": {
+        "workflowVersion": "1"
+      },
+      "revision": "sha256:f49c27a6fa86ae0725e58cd1f141b9e5ffb71213130cd5872e197eb74390ac3a",
+      "workflowExecutionToken": "d719a9b0-f03d-49ca-bb3c-834a62db48bf",
+      "executionStateOwnerId": "run-failed",
+      "createdAt": 1800006000000,
+      "startedAt": 1800006000000,
+      "updatedAt": 1800006000000,
+      "error": "payment-declined",
+      "failureCategory": "application",
+      "errorStack": "Error: payment-declined",
+      "failedStep": {
+        "index": 0,
+        "label": "reserve-stock"
+      }
+    },
+    "timeline": [
+      {
+        "step": 1,
+        "stepIndex": 0,
+        "operationType": "activity",
+        "operationLabel": "reserve-stock",
+        "inputSummary": "undefined",
+        "timestamp": 1800006000000,
+        "status": "failed",
+        "versionTuple": {
+          "workflowVersion": "1"
+        },
+        "outputSummary": "\"payment-declined\"",
+        "duration": 0
+      }
+    ],
+    "events": [
+      {
+        "type": "workflow:checkpoint",
+        "timestamp": 1800006000000,
+        "data": {
+          "step": 1
+        }
+      }
+    ]
+  },
+  "run-parked-timer": {
+    "state": {
+      "id": "run-parked-timer",
+      "type": "timed-order",
+      "status": "running",
+      "input": null,
+      "versionTuple": {
+        "workflowVersion": "1"
+      },
+      "revision": "sha256:945e4001b119e7851f27439a04d1d07886222a25293c5206d72649c25b875ca0",
+      "workflowExecutionToken": "693c728e-8feb-4138-b93d-b9fb6e5a6a77",
+      "executionStateOwnerId": "run-parked-timer",
+      "createdAt": 1800006600000,
+      "startedAt": 1800006600000,
+      "updatedAt": 1800006600000
+    },
+    "timeline": [
+      {
+        "step": 1,
+        "stepIndex": 0,
+        "operationType": "sleep",
+        "operationLabel": "sleep",
+        "inputSummary": "{\"duration\":3600000}",
+        "timestamp": 1800006600000,
+        "status": "running",
+        "versionTuple": {
+          "workflowVersion": "1"
+        }
+      }
+    ],
+    "events": [
+      {
+        "type": "workflow:checkpoint",
+        "timestamp": 1800006600000,
+        "data": {
+          "step": 1
+        }
+      }
+    ]
+  },
+  "run-parked-signal": {
+    "state": {
+      "id": "run-parked-signal",
+      "type": "signalled-order",
+      "status": "running",
+      "input": null,
+      "versionTuple": {
+        "workflowVersion": "1"
+      },
+      "revision": "sha256:20f182cd04bdf181a9fab56338205ff59c4ec6e48540d7c679c8c04208ee1472",
+      "workflowExecutionToken": "07148fb3-8bd9-414b-9029-dd6b4c4dc410",
+      "executionStateOwnerId": "run-parked-signal",
+      "createdAt": 1800006600000,
+      "startedAt": 1800006600000,
+      "updatedAt": 1800006600000,
+      "waitingForSignals": ["approve"]
+    },
+    "timeline": [
+      {
+        "step": 1,
+        "stepIndex": 0,
+        "operationType": "wait-signal",
+        "operationLabel": "approve",
+        "inputSummary": "{\"signalName\":\"approve\"}",
+        "timestamp": 1800006600000,
+        "status": "running",
+        "versionTuple": {
+          "workflowVersion": "1"
+        }
+      }
+    ],
+    "events": [
+      {
+        "type": "workflow:checkpoint",
+        "timestamp": 1800006600000,
+        "data": {
+          "step": 1
+        }
+      }
+    ]
+  }
+}

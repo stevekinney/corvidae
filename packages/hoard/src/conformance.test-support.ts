@@ -358,20 +358,23 @@ export function createConformanceSuite(configuration: ConformanceConfiguration):
     assert.equal(decoder.decode(read?.bytes), 'payload');
   });
 
-  define('reads a multipart object, whose checksum is composite, without a mismatch', async () => {
-    const target = key('multipart/object');
-    const first = new Uint8Array(PART_SIZE).fill(7);
-    const second = bytesOf('tail');
-    const uploadId = await startMultipartUpload(multipart(), target);
-    const parts = [
-      await uploadPart(multipart(), target, { uploadId, partNumber: 1, bytes: first }),
-      await uploadPart(multipart(), target, { uploadId, partNumber: 2, bytes: second }),
-    ];
-    await completeMultipartUpload(multipart(), target, { uploadId, parts });
-    const read = await plain.read(target);
-    assert.equal(read?.bytes.byteLength, PART_SIZE + second.byteLength);
-    assert.equal(decoder.decode(read?.bytes.slice(PART_SIZE)), 'tail');
-  });
+  define(
+    'reads a multipart object, which carries no checksum header, without a mismatch',
+    async () => {
+      const target = key('multipart/object');
+      const first = new Uint8Array(PART_SIZE).fill(7);
+      const second = bytesOf('tail');
+      const uploadId = await startMultipartUpload(multipart(), target);
+      const parts = [
+        await uploadPart(multipart(), target, { uploadId, partNumber: 1, bytes: first }),
+        await uploadPart(multipart(), target, { uploadId, partNumber: 2, bytes: second }),
+      ];
+      await completeMultipartUpload(multipart(), target, { uploadId, parts });
+      const read = await plain.read(target);
+      assert.equal(read?.bytes.byteLength, PART_SIZE + second.byteLength);
+      assert.equal(decoder.decode(read?.bytes.slice(PART_SIZE)), 'tail');
+    },
+  );
 
   // AC3: signed retrieval.
   define(
@@ -440,25 +443,24 @@ export function createConformanceSuite(configuration: ConformanceConfiguration):
     });
     assert.equal(second.nextKeyMarker, undefined);
     const listed = [...first.uploads, ...second.uploads];
-    assert.deepEqual(
-      listed.map(({ uploadId }) => uploadId).toSorted(),
-      [olderId, newerId].toSorted(),
-    );
-    const olderStart = listed.find(({ uploadId }) => uploadId === olderId)?.initiated;
-    const newerStart = listed.find(({ uploadId }) => uploadId === newerId)?.initiated;
+    // An upload ID is opaque and may differ between responses for one upload (R2 does), so the
+    // uploads are matched by key, which is unique per upload here.
+    assert.deepEqual(listed.map(({ key: listedKey }) => listedKey).toSorted(), [newer, older]);
+    const olderStart = listed.find(({ key: listedKey }) => listedKey === older)?.initiated;
+    const newerStart = listed.find(({ key: listedKey }) => listedKey === newer)?.initiated;
     assert.ok(olderStart !== undefined && newerStart !== undefined);
     assert.ok(olderStart.getTime() < newerStart.getTime());
     const aborted = await abortIncompleteUploads(options, uploadsPrefix, {
       startedBefore: newerStart,
     });
     assert.deepEqual(
-      aborted.map(({ uploadId }) => uploadId),
-      [olderId],
+      aborted.map(({ key: abortedKey }) => abortedKey),
+      [older],
     );
     const remaining = await listIncompleteUploads(options, uploadsPrefix);
     assert.deepEqual(
-      remaining.uploads.map(({ uploadId }) => uploadId),
-      [newerId],
+      remaining.uploads.map(({ key: remainingKey }) => remainingKey),
+      [newer],
     );
     assert.equal(await textAt(completed), 'finished');
     // The upload is already gone, which counts as aborted.

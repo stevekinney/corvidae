@@ -76,7 +76,21 @@ export const SHOWCASE_ASSISTANT_REPLY = 'Hello! How can I help?';
 const SHOWCASE_DAILY_SUMMARY = {
   prompt: 'Summarize yesterday’s chats and open reviews.',
   reply: 'Yesterday there were no chats and no open reviews. Nothing is waiting on you.',
-} as const;
+  phases: [
+    {
+      id: 'gathered',
+      title: "Gathered yesterday's chats",
+      detail: 'Read 0 chats and 0 open reviews',
+      offsetMilliseconds: 4_000,
+    },
+    {
+      id: 'wrote',
+      title: 'Wrote the summary',
+      detail: 'Summary saved to the run result',
+      offsetMilliseconds: 11_000,
+    },
+  ],
+};
 
 /** What Echo says when the conversation holds no user message with text to repeat. */
 export const SHOWCASE_ECHO_NOTHING_TO_REPEAT = 'There was no message to repeat.';
@@ -288,8 +302,8 @@ export function createShowcaseTriageRefundsTool() {
 }
 
 /** A response that says `content` and calls no tool. */
-function replyResponse(content: string): GenerateResponse {
-  return { content, toolCalls: [] };
+function replyResponse(content: string, metadata?: GenerateResponse['metadata']): GenerateResponse {
+  return { content, toolCalls: [], ...(metadata === undefined ? {} : { metadata }) };
 }
 
 /** A response that calls the tool `name` with `argumentsObject`, as the call `id`, after saying `content`. */
@@ -502,12 +516,14 @@ export function showcaseModelSwitcherGenerate(): GenerateFunction {
  */
 export function showcaseAssistantGenerate(pacing: ShowcasePacing = {}): GenerateFunction {
   const scripted = createScriptedGenerate(repeatedReply(SHOWCASE_ASSISTANT_REPLY));
-  const dailySummary = createScriptedGenerate(repeatedReply(SHOWCASE_DAILY_SUMMARY.reply));
   return async (request) => {
     const last = request.conversation.getMessages().findLast((message) => message.role === 'user');
     const prompt = textOf(last?.content);
     await pacing.assistant?.({ request: prompt, signal: request.signal });
-    return (prompt === SHOWCASE_DAILY_SUMMARY.prompt ? dailySummary : scripted)(request);
+    if (prompt !== SHOWCASE_DAILY_SUMMARY.prompt) return scripted(request);
+    return replyResponse(SHOWCASE_DAILY_SUMMARY.reply, {
+      'interborough:runPhases': SHOWCASE_DAILY_SUMMARY.phases,
+    });
   };
 }
 

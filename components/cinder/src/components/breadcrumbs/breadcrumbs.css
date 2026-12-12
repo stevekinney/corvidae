@@ -379,14 +379,22 @@
     white-space: nowrap;
   }
 
-  @container cinder-breadcrumbs (max-width: 24rem) {
-    .cinder-breadcrumbs__item:not(:first-child):not(:last-child) {
-      flex: 1 1 min(8rem, 25%);
-      max-inline-size: min(8rem, 25%);
+  /* In a narrow trail (a phone's top bar) the switcher is the only place the page is named, so its
+     title takes a second line before it is cut: it wraps at spaces and ends in an ellipsis on the
+     second line. */
+  @container cinder-breadcrumbs (max-width: 20rem) {
+    .cinder-breadcrumbs__trigger {
+      align-items: center;
     }
 
-    .cinder-breadcrumbs__item:not(:first-child):not(:last-child) .cinder-breadcrumbs__link {
-      max-inline-size: 100%;
+    .cinder-breadcrumbs__trigger-label {
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+      line-clamp: 2;
+      white-space: normal;
+      overflow-wrap: break-word;
+      text-align: start;
     }
   }
 

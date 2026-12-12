@@ -41,24 +41,105 @@
     font-size: var(--cinder-text-sm);
   }
 
-  .cinder-chat-context-window__categories {
+  /* One segmented bar: a segment for each category in a chart series colour, then the free
+   * capacity on the track's own fill. The outline is Cinder's contrast rule, so the bar's edge and
+   * the free segment clear 3:1 against the popover in both themes; the gap between segments shows
+   * the popover's surface, which every series colour clears 3:1 against, so neighbours never
+   * depend on each other's contrast alone. */
+  .cinder-chat-context-window__bar {
+    display: flex;
+    gap: var(--cinder-space-0-5);
+    block-size: var(--cinder-space-3);
+    padding: var(--cinder-space-0-5);
+    border-radius: var(--cinder-radius-full);
+    outline: 1px solid var(--cinder-border-contrast);
+    overflow: hidden;
+  }
+
+  .cinder-chat-context-window__segment {
+    min-inline-size: var(--cinder-space-1);
+    flex-basis: 0;
+    flex-shrink: 1;
+    border-radius: var(--cinder-radius-full);
+    background: var(--swatch);
+  }
+
+  .cinder-chat-context-window__segment,
+  .cinder-chat-context-window__swatch {
+    &[data-series='1'] {
+      --swatch: var(--cinder-chart-series-1);
+    }
+    &[data-series='2'] {
+      --swatch: var(--cinder-chart-series-2);
+    }
+    &[data-series='3'] {
+      --swatch: var(--cinder-chart-series-3);
+    }
+    &[data-series='4'] {
+      --swatch: var(--cinder-chart-series-4);
+    }
+    &[data-series='5'] {
+      --swatch: var(--cinder-chart-series-5);
+    }
+    &[data-series='6'] {
+      --swatch: var(--cinder-chart-series-6);
+    }
+    &[data-series='7'] {
+      --swatch: var(--cinder-chart-series-7);
+    }
+    &[data-series='8'] {
+      --swatch: var(--cinder-chart-series-8);
+    }
+    &[data-series='free'] {
+      --swatch: var(--cinder-surface-inset);
+      outline: 1px solid var(--cinder-border-contrast);
+      outline-offset: calc(-1 * var(--cinder-border-width));
+    }
+  }
+
+  .cinder-chat-context-window__legend {
     display: flex;
     flex-direction: column;
-    gap: var(--cinder-space-2);
+    gap: var(--cinder-space-1);
     margin: 0;
     padding: 0;
     list-style: none;
   }
 
+  /* The swatch, the name, the tokens and the share on one line; a long name wraps in its column. */
   .cinder-chat-context-window__category {
     display: grid;
-    grid-template-columns: 1fr auto;
-    gap: var(--cinder-space-1) var(--cinder-space-3);
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    align-items: baseline;
+    gap: var(--cinder-space-3);
     font-size: var(--cinder-text-sm);
+    font-variant-numeric: tabular-nums;
   }
 
-  .cinder-chat-context-window__category > :last-child {
-    grid-column: 1 / -1;
+  .cinder-chat-context-window__swatch {
+    inline-size: var(--cinder-space-3);
+    block-size: var(--cinder-space-3);
+    border-radius: var(--cinder-radius-full);
+    background: var(--swatch);
+    outline: 1px solid var(--cinder-border-contrast);
+  }
+
+  .cinder-chat-context-window__name {
+    overflow-wrap: anywhere;
+  }
+
+  .cinder-chat-context-window__share {
+    color: var(--cinder-text-muted);
+    min-inline-size: 3ch;
+    text-align: end;
+  }
+
+  .cinder-chat-context-window__total {
+    margin: 0;
+    padding-block-start: var(--cinder-space-2);
+    border-block-start: 1px solid var(--cinder-border);
+    font-size: var(--cinder-text-sm);
+    font-variant-numeric: tabular-nums;
   }
 
   /* The popover on an agent's reply: why this model, what it saw, the run's tokens. */

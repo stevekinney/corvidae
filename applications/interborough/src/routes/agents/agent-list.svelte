@@ -8,7 +8,7 @@
    * (`agent-list-enable.svelte`). The segments (All, Available) and a search narrow both cards.
    *
    * An agent file the Bureau cannot use is not an agent that can run, so `bureau.agents.list`
-   * leaves it out. The definitions list also shows each invalid file with its error and its path,
+   * leaves it out. The definitions list also shows each invalid file by its name and what to do about it,
    * and a link to its editor, so a broken file is never silently missing.
    *
    * The page keeps its header in every state, so it draws its own (`ownsStatesOnPatterns` in
@@ -26,8 +26,8 @@
     Badge,
     Button,
     Card,
-    CodeLocation,
     DataList,
+    EdgeToEdgeList,
     EmptyState,
     ErrorState,
     FilterBar,
@@ -53,7 +53,7 @@
   import { agentEditPath } from '~/src/lib/agent-paths.ts';
   import { agentsListQuery } from '~/src/lib/agent-queries.ts';
   import { listAllContexts } from '~/src/lib/bureau-client.ts';
-  import { agentRelativePath, getHostPaths } from '~/src/lib/host-paths.ts';
+  import { getHostPaths } from '~/src/lib/host-paths.ts';
   import { getPlugins } from '~/src/lib/host-plugins.ts';
   import { keyedByOccurrence } from '~/src/lib/list-keys.ts';
   import { phoneViewport } from '~/src/lib/phone-viewport.svelte.ts';
@@ -391,7 +391,29 @@
           />
         {/if}
 
-        {#if matchedAvailable.length > 0}
+        {#if matchedAvailable.length > 0 && phone}
+          <!-- A phone draws no card: the list runs edge to edge under a caption on the page's edge. -->
+          <section class="ib-agents__flat" data-testid="agents-available">
+            <div class="ib-agents__caption">
+              <h2 class="ib-agents__caption-title">
+                {AGENTS_COPY.groups.availableCount(matchedAvailable.length)}
+              </h2>
+              <span class="ib-agents__sorted">{AGENTS_COPY.groups.sortedBy}</span>
+            </div>
+            <EdgeToEdgeList gutter="var(--weft-outlet-gutter)">
+              <DataList
+                items={matchedAvailable}
+                key={(row) => row.id}
+                statusColumn
+                aria-label={AGENTS_COPY.groups.availableLabel}
+              >
+                {#snippet children(row)}
+                  {@render agentRow(row)}
+                {/snippet}
+              </DataList>
+            </EdgeToEdgeList>
+          </section>
+        {:else if matchedAvailable.length > 0}
           <Card
             title={AGENTS_COPY.groups.availableCount(matchedAvailable.length)}
             headingLevel={2}
@@ -424,7 +446,7 @@
             headingLevel={2}
             data-testid="agents-none-of-yours"
           >
-            {#snippet icon()}<Bot aria-hidden="true" />{/snippet}
+            {#snippet icon()}<Plus aria-hidden="true" />{/snippet}
             {#snippet action()}
               {@render newAgentAction('primary')}
             {/snippet}
@@ -434,7 +456,11 @@
         {#if shownHeld.length > 0}
           <!-- A phone has no group header: each held-back row says why and carries its own Enable and restart. -->
           {#if phone}
-            <div class="ib-agents__plain" data-testid="agents-unavailable">
+            <EdgeToEdgeList
+              gutter="var(--weft-outlet-gutter)"
+              class="ib-agents__plain"
+              data-testid="agents-unavailable"
+            >
               <DataList
                 items={shownHeld}
                 key={(row) => row.id}
@@ -445,7 +471,7 @@
                   {@render agentRow(row)}
                 {/snippet}
               </DataList>
-            </div>
+            </EdgeToEdgeList>
           {:else}
             <Card
               title={AGENTS_COPY.groups.unavailableCount(shownHeld.length)}
@@ -513,16 +539,9 @@
                   {#snippet description()}
                     {#if entry.problem}
                       <span class="ib-agent-row__description" data-testid="agent-problem">
-                        <code>{entry.problem.code}</code>: {entry.problem.message}
+                        <code>{entry.problem.code}</code>: {AGENT_EDITOR_COPY.invalid.description}
                       </span>
                     {/if}
-                  {/snippet}
-                  {#snippet meta()}
-                    <CodeLocation
-                      class="weft-code-location"
-                      file={agentRelativePath(entry.id)}
-                      data-testid="agent-file-path"
-                    />
                   {/snippet}
                 </StackedListItem>
               {/snippet}

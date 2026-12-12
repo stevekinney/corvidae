@@ -29,7 +29,23 @@ test('list-row active-revision badges fit across widths and themes', async ({ pa
       await page.goto('/workflows/order-processing/runs');
       const row = page.getByRole('row', { name: /order-processing/ }).first();
       await expect(row).toBeVisible();
-      await expect(row.getByText(BADGE).first()).toBeVisible();
+      // The Revision column repeats on every row, so it is quiet: a revision that is the active one
+      // draws nothing, and one that differs draws the short word "Differs", whole, in its cell.
+      const revisionCell = row.locator('.weft-workflows-table__revision-cell');
+      await expect(revisionCell).toBeVisible();
+      await expect(row.getByText('Active', { exact: true })).toHaveCount(0);
+      const differs = revisionCell.getByText('Differs', { exact: true });
+      if ((await differs.count()) > 0) {
+        await expect(differs).toBeVisible();
+        // One read of both boxes, so a layout shift between two reads cannot pass or fail it.
+        const insideCell = await differs.first().evaluate((badge) => {
+          const cell = badge.closest('.weft-workflows-table__revision-cell')!;
+          const badgeBox = badge.getBoundingClientRect();
+          const cellBox = cell.getBoundingClientRect();
+          return badgeBox.left >= cellBox.left - 1 && badgeBox.right <= cellBox.right + 1;
+        });
+        expect(insideCell).toBe(true);
+      }
       await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
       expect(await noOverflow()).toBe(true);
 

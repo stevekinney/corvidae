@@ -1044,3 +1044,18 @@ describe('Skeleton form variant', () => {
     );
   });
 });
+
+describe('Skeleton list variant inline inset', () => {
+  test('the day band and the status line read the DataList inline inset, so a list run edge to edge keeps its gutter', () => {
+    const inset = 'var(--cinder-data-list-inline-inset, var(--cinder-space-3-5))';
+    expect(declarationsFor(skeletonCss, '.cinder-skeleton-day-band').get('padding-inline')).toBe(
+      inset,
+    );
+    expect(
+      declarationsFor(
+        skeletonCss,
+        ".cinder-skeleton-group[data-cinder-variant='list'] > .cinder-skeleton-status",
+      ).get('padding-inline'),
+    ).toBe(inset);
+  });
+});

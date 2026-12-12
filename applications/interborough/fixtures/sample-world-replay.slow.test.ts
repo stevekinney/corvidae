@@ -49,7 +49,14 @@ test('replaying a seed preserves its stable manifest', async () => {
   }
   try {
     const first = await manifest();
-    expect(first.count).toBe(6);
+    expect(first.count).toBe(7);
+    expect(first.chats).toContainEqual(
+      expect.objectContaining({
+        id: 'sample-chat-release-helper-held',
+        agentName: 'demo:release-helper',
+        roles: ['user'],
+      }),
+    );
     expect(await manifest()).toEqual(first);
   } finally {
     await rm(root, { recursive: true, force: true });

@@ -49,7 +49,9 @@
       <Skeleton label={API_KEY_SETTINGS_COPY.loading} />
     {:else if access.data?.allowed}
       <ApiKeySettingsProvider scope={access.data.scope} {cache} {transport}>
-        <ApiKeySettings showHeading={false} />
+        <div class="ib-api-keys">
+          <ApiKeySettings showHeading={false} />
+        </div>
       </ApiKeySettingsProvider>
     {:else}
       <ErrorState
@@ -60,3 +62,11 @@
     {/if}
   {/snippet}
 </SettingsFrame>
+
+<style>
+  /* The package's form keeps its submit button at the start; the action belongs at the inline end
+     of the form, under the fields it submits. */
+  .ib-api-keys :global(.key-form > button[type='submit']) {
+    justify-self: end;
+  }
+</style>

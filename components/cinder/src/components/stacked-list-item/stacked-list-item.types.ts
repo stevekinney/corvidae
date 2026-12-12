@@ -128,6 +128,8 @@ type StackedListItemBase = ForwardedLiAttributes & {
    * row without bound, and an unbroken value (an identifier) wraps anywhere.
    */
   titleLines?: StackedListItemTitleLines;
+  /** On the smallest phone widths, draw the timestamp above the title so an owner-selected compact row keeps its name readable. */
+  compactTimeBeforeTitle?: boolean;
   /**
    * The full title as text, shown as the row's tooltip when the title is clamped. Set it to the
    * same text the `title` snippet renders.

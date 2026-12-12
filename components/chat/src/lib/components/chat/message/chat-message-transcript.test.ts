@@ -6,6 +6,7 @@
 
 /// <reference lib="dom" />
 import { afterEach, describe, expect, mock, setSystemTime, test } from 'bun:test';
+import { readFileSync } from 'node:fs';
 import { createRawSnippet } from 'svelte';
 
 import { setupHappyDom } from '@lostgradient/testing';
@@ -41,6 +42,15 @@ function mount(props: Record<string, unknown>) {
 }
 
 describe('transcript presentation', () => {
+  test('a message written in the same minute as the next draws no time, so the time is said once', () => {
+    const shared = mount({ timeShared: true });
+    expect(shared.container.querySelector('time')).toBeNull();
+    // Its actions stay: only the repeated time goes.
+    expect(shared.container.querySelector('.chat-message-line-actions')).not.toBeNull();
+    cleanup();
+    expect(mount({}).container.querySelector('time')).not.toBeNull();
+  });
+
   test('passes message label overrides through to source controls', () => {
     const { getByRole } = mount({
       message: message({ role: 'assistant', content: 'See the policy.' }),
@@ -129,7 +139,39 @@ describe('transcript presentation', () => {
     expect(queryByRole('button', { name: 'Quote message' })).toBeNull();
   });
 
-  test('the host actions sit in the line after the built-in ones', () => {
+  test('the line reads Copy, then the host model and Reply details, then Quote and Regenerate (16k)', () => {
+    const { container } = mount({
+      message: message({ role: 'assistant', content: 'Order 4398 is $27.25.' }),
+      onQuote: () => undefined,
+      onRegenerate: () => undefined,
+      actions: createRawSnippet(() => ({
+        render: () =>
+          '<span><span class="model">Claude Sonnet 5.5</span><button type="button">Reply details</button></span>',
+      })),
+    });
+    const labels = Array.from(
+      container.querySelectorAll(
+        '.chat-message-line-actions button, .chat-message-line-actions .model',
+      ),
+      (node) => node.getAttribute('aria-label') ?? node.textContent?.trim(),
+    ).filter((text) => text);
+    expect(labels).toEqual([
+      'Copy',
+      'Claude Sonnet 5.5',
+      'Reply details',
+      'Quote message',
+      'Regenerate',
+    ]);
+  });
+
+  test('a host Branch is ordered after Quote and Regenerate by its class', () => {
+    const source = readFileSync(new URL('./chat-message.svelte', import.meta.url), 'utf8');
+    expect(source).toMatch(
+      /\.chat-message-line-actions > :global\(\.cinder-chat-branch-action\) \{\s*order: 1;/,
+    );
+  });
+
+  test('the host actions sit in the line between Copy and the other built-in ones', () => {
     const { container } = mount({
       message: message({ role: 'assistant', content: 'Order 4398 is $27.25.' }),
       onQuote: () => undefined,
@@ -141,7 +183,9 @@ describe('transcript presentation', () => {
       container.querySelectorAll('.chat-message-line-actions button'),
       (node) => node.getAttribute('aria-label') ?? node.textContent?.trim(),
     ).filter((text) => text);
-    expect(labels).toEqual(['Copy', 'Quote message', 'Regenerate', 'Branch']);
+    // In the markup the host's snippet sits between Copy and the rest; its Branch is moved after
+    // them by `order` (the previous test).
+    expect(labels).toEqual(['Copy', 'Branch', 'Quote message', 'Regenerate']);
   });
 
   test('the line orders the time and three named icon-only actions with tooltips', () => {

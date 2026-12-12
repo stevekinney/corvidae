@@ -1098,8 +1098,17 @@ export type {
   StackedListItemTone,
 } from './components/stacked-list-item/index.ts';
 
+export { default as StackedSections } from './components/stacked-sections/index.ts';
+export type {
+  StackedSectionsContext,
+  StackedSectionsProps,
+} from './components/stacked-sections/index.ts';
+
 export { default as StaleRegion } from './components/stale-region/index.ts';
 export type { StaleRegionProps } from './components/stale-region/index.ts';
+
+export { default as EdgeToEdgeList } from './components/edge-to-edge-list/index.ts';
+export type { EdgeToEdgeListProps } from './components/edge-to-edge-list/index.ts';
 
 export { default as Stack } from './components/stack/index.ts';
 export type {

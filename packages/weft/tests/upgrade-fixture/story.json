@@ -1,0 +1,14 @@
+{
+  "startedAt": 1800000000000,
+  "runs": {
+    "expiredCompleted": { "id": "run-expired-completed", "offsetMilliseconds": 0 },
+    "retainedCompleted": { "id": "run-retained-completed", "offsetMilliseconds": 5400000 },
+    "failed": { "id": "run-failed", "offsetMilliseconds": 6000000 },
+    "parkedOnTimer": {
+      "id": "run-parked-timer",
+      "offsetMilliseconds": 6600000,
+      "sleepMilliseconds": 3600000
+    },
+    "parkedOnSignal": { "id": "run-parked-signal", "offsetMilliseconds": 6600000 }
+  }
+}

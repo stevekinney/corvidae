@@ -57,7 +57,8 @@ test.describe('FilterBar menu rows on a phone', () => {
     );
     await status.getByRole('button', { name: removeNames[0] }).tap();
     await expect(status.getByRole('button', { name: /Remove filter/ })).toHaveCount(0);
-    await expect(menu.getByRole('button', { name: 'Status', exact: true })).toHaveAttribute(
+    // A cleared facet's row reads "Any" (COR-2023).
+    await expect(menu.getByRole('button', { name: 'Status Any', exact: true })).toHaveAttribute(
       'aria-expanded',
       'false',
     );

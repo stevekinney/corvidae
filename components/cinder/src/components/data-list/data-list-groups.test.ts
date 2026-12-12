@@ -25,7 +25,7 @@ describe('a group header beside a ListDetail handle', () => {
       stylesheet.match(/\.cinder-data-list-group__header \{([^}]*)\}/)?.[1]?.replace(/\s+/g, ' ') ??
       '';
     expect(header).toContain(
-      'padding-inline-end: calc( var(--cinder-space-3-5) + var(--_cinder-list-detail-handle-inset, 0px) );',
+      'padding-inline-end: calc( var(--cinder-data-list-inline-inset, var(--cinder-space-3-5)) + var(--_cinder-list-detail-handle-inset, 0px) );',
     );
   });
 });
@@ -135,6 +135,21 @@ describe('DataList live insertion', () => {
     expect(container.querySelector('.cinder-data-list-live')).toBeNull();
   });
 
+  test('turning off live announcements clears the old strip when announcements resume', async () => {
+    const rows = [row('a', 'Today'), row('b', 'Today')];
+    const { container, rerender } = render(StatusListFixture, {
+      props: { announce: true, rows: rows.slice(0, 1) },
+    });
+    await rerender({ rows });
+    expect(container.querySelector('.cinder-data-list-live[data-announced]')).not.toBeNull();
+
+    await rerender({ announce: false });
+    expect(container.querySelector('.cinder-data-list-live')).toBeNull();
+
+    await rerender({ announce: true });
+    expect(container.querySelector('.cinder-data-list-live[data-announced]')).toBeNull();
+  });
+
   test('the live region takes no space and every list child is still a list item', () => {
     expect(stylesheet).toMatch(/\.cinder-data-list-live\s*\{[^}]*position:\s*absolute/);
     const { container } = render(StatusListFixture, {
@@ -142,6 +157,9 @@ describe('DataList live insertion', () => {
     });
     const list = container.querySelector('.cinder-data-list');
     expect([...(list?.children ?? [])].every((child) => child.tagName === 'LI')).toBe(true);
+    // Keep the polite status inside a real list item. A presentational wrapper makes axe treat
+    // the status as an invalid direct child of the list.
+    expect(container.querySelector('.cinder-data-list-live')?.getAttribute('role')).toBeNull();
   });
 });
 

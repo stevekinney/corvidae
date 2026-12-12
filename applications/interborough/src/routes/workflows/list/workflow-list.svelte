@@ -30,6 +30,9 @@
     WORKFLOWS_AGGREGATE_KEY_PREFIX,
     WORKFLOWS_LIST_KEY_PREFIX,
   } from '~/src/lib/live-source/cache-integration.ts';
+  import { usePageLabel } from '~/src/application/breadcrumbs.svelte.ts';
+  import { humanizeName } from '~/src/lib/plugin-presentation.ts';
+  import { phoneViewport } from '~/src/lib/phone-viewport.svelte.ts';
   import { queryKeys } from '~/src/lib/query.ts';
   import { router } from '~/src/lib/router.svelte.ts';
   import { getWorkflowFileRun, type WorkflowFileRunDetail } from '~/src/lib/workflow-files.ts';
@@ -56,8 +59,6 @@
     scopedType?: string | undefined;
     /** The enclosing page already owns the level-one heading. */
     headingLevel?: 1 | 2;
-    /** Health Run rows stack with Cinder's fitted-table layout on a phone. */
-    stackTable?: boolean;
     /** The Health frame owns the page-level connection indicator. */
     showConnectionIndicator?: boolean;
   }
@@ -65,7 +66,6 @@
   let {
     scopedType = undefined,
     headingLevel = 1,
-    stackTable = false,
     showConnectionIndicator = true,
   }: WorkflowListProps = $props();
 
@@ -76,6 +76,11 @@
   const listPath = $derived(
     scopedType === undefined ? ENGINE_RUNS_PATH : workflowRunsPath(scopedType),
   );
+  // The trail names the workflow in words, as the heading does, in place of its identifier.
+  usePageLabel(() => ({
+    path: scopedType === undefined ? '' : workflowTypePath(scopedType),
+    label: scopedType === undefined ? undefined : humanizeName(scopedType),
+  }));
   const listGate = $derived(scopeGate(principalStore, ['workflows:read']));
   const bulkAdminGate = $derived(scopeGate(principalStore, ['workflows:admin']));
 
@@ -272,12 +277,14 @@
     {#if scopedType === undefined}
       Workflow runs
     {:else}
-      Runs of
-      <a href={router.href(workflowTypePath(scopedType))}>{scopedType}</a>
+      Runs of {humanizeName(scopedType)}
     {/if}
   {/snippet}
   {#snippet snapshot()}
-    Snapshot at page load
+    {liveController.enabled
+      ? 'New runs appear here as they start.'
+      : 'This list does not refresh on its own. Go live to see new runs as they start.'}{#if scopedType !== undefined}
+      <a href={router.href(workflowTypePath(scopedType))}>Open the workflow</a>{/if}
   {/snippet}
   {#snippet headerActions()}
     {#if scopedType === undefined}
@@ -303,7 +310,17 @@
       </div>
     {/if}
   {/snippet}
-  <PageHeader title={heading} {headingLevel} description={snapshot} actions={headerActions} />
+  {#if headingLevel === 2}
+    <!-- Under a page that already has its title (Health), the section says what it is for
+         assistive technology and shows the snapshot note and actions, with no second title. -->
+    <div class="weft-workflow-list__section-intro">
+      <h2 class="weft-workflow-list__section-title">{@render heading()}</h2>
+      <p class="weft-workflow-list__snapshot">{@render snapshot()}</p>
+      {@render headerActions()}
+    </div>
+  {:else}
+    <PageHeader title={heading} {headingLevel} description={snapshot} actions={headerActions} />
+  {/if}
 
   {#if listGate.disabled}
     <EmptyState kind="first-use" title="Access restricted" description={deniedDescription}>
@@ -317,6 +334,7 @@
       {queryBuilderOpen}
       onQueryBuilderOpenChange={(open) => (queryBuilderOpen = open)}
       activeConditionCount={conditionCount}
+      actions={liveToggle}
     />
 
     {#if queryBuilderOpen}
@@ -329,32 +347,20 @@
       />
     {/if}
 
-    <div class="weft-workflow-list__toolbar">
-      {#if showConnectionIndicator}
-        <ConnectionIndicator
-          status={liveController.enabled ? liveController.status : 'closed'}
-          {...liveController.enabled ? {} : { label: 'Live off' }}
-        />
-      {/if}
-      <Button
-        size="sm"
-        variant={liveController.enabled ? 'primary' : 'secondary'}
-        onclick={() =>
-          liveController.enabled ? liveController.disable() : liveController.enable()}
-      >
-        {liveController.enabled ? 'Live' : 'Go live'}
-      </Button>
-      {#if liveController.newCount > 0}
-        <button type="button" class="weft-workflow-list__new-count" onclick={onLiveRefresh}>
-          +{liveController.newCount} new
-        </button>
-      {/if}
-      {#if rows.length !== total}
-        <span class="weft-workflow-list__showing">
-          Showing <strong>{rows.length}</strong> of {total.toLocaleString()}
-        </span>
-      {/if}
-    </div>
+    {#if liveController.newCount > 0 || rows.length !== total}
+      <div class="weft-workflow-list__toolbar">
+        {#if liveController.newCount > 0}
+          <button type="button" class="weft-workflow-list__new-count" onclick={onLiveRefresh}>
+            +{liveController.newCount} new
+          </button>
+        {/if}
+        {#if rows.length !== total}
+          <span class="weft-workflow-list__showing">
+            Showing <strong>{rows.length}</strong> of {total.toLocaleString()}
+          </span>
+        {/if}
+      </div>
+    {/if}
 
     {#if listQuery.isPending}
       <div
@@ -398,19 +404,21 @@
     {:else}
       <WorkflowTable
         {rows}
-        {stackTable}
         {workflowOrigins}
-        {selectedIds}
-        onSelectionChange={(next) => (selectedIds = next)}
+        {...phoneViewport.current
+          ? {}
+          : { selectedIds, onSelectionChange: (next: Set<string>) => (selectedIds = next) }}
         revisionComparison={revisionComparisons.compare}
       />
-      <WorkflowListPagination
-        offset={filter.offset ?? 0}
-        limit={filter.limit ?? DEFAULT_PAGE_SIZE}
-        {total}
-        onOffsetChange={(offset) => navigateToFilter({ ...filter, offset })}
-        onLimitChange={(limit) => navigateToFilter({ ...filter, limit })}
-      />
+      {#if total > (filter.limit ?? DEFAULT_PAGE_SIZE)}
+        <WorkflowListPagination
+          offset={filter.offset ?? 0}
+          limit={filter.limit ?? DEFAULT_PAGE_SIZE}
+          {total}
+          onOffsetChange={(offset) => navigateToFilter({ ...filter, offset })}
+          onLimitChange={(limit) => navigateToFilter({ ...filter, limit })}
+        />
+      {/if}
     {/if}
 
     <BulkSelectionBar
@@ -424,3 +432,19 @@
     />
   {/if}
 </div>
+
+{#snippet liveToggle()}
+  <!-- The button says whether it is live ("Go live" or "Live"), so the indicator draws only while it
+       is on: a "Live off" beside "Go live" would say the same fact twice. -->
+  {#if showConnectionIndicator && liveController.enabled}
+    <ConnectionIndicator status={liveController.status} />
+  {/if}
+  <Button
+    size="sm"
+    variant={liveController.enabled ? 'primary' : 'secondary'}
+    aria-pressed={liveController.enabled}
+    onclick={() => (liveController.enabled ? liveController.disable() : liveController.enable())}
+  >
+    {liveController.enabled ? 'Live' : 'Go live'}
+  </Button>
+{/snippet}

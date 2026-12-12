@@ -12,11 +12,13 @@
    * Each tab carries how many it holds ("Tools 9", design row 31c), a dash while that has not
    * arrived (row 32f), read from the same queries the tabs' panels read.
    */
-  import { PageHeader, Tabs } from '@lostgradient/cinder';
+  import { PageHeader, StaleRegion, Tabs } from '@lostgradient/cinder';
   import { createQuery } from '@tanstack/svelte-query';
   import { untrack } from 'svelte';
 
+  import { getConnection } from '~/src/application/connection.svelte.ts';
   import { CAPABILITIES_COPY } from '~/src/application/copy/capabilities.ts';
+  import { CONNECTION_COPY } from '~/src/application/copy/views.ts';
   import { getAgentCatalog } from '~/src/lib/agent-definitions.ts';
   import { listSkillCatalog } from '~/src/lib/bureau-skills.ts';
   import { getPlugins } from '~/src/lib/host-plugins.ts';
@@ -97,6 +99,7 @@
     router.navigate(CONNECT_TOOLS_PATH);
   }
   const locked = $derived(sources.data?.lockReason !== undefined);
+  const connection = getConnection();
 
   /** Puts a tab the person picked in the address; the open item belongs to a tab, so it is left behind. */
   function writeTab(next: string): void {
@@ -118,15 +121,19 @@
 {/snippet}
 
 <section class="ib-capabilities" data-page="capabilities">
-  <PageHeader
-    title={copy.title}
-    description={copy.description}
-    createAction={{
-      label: copy.source.connect.action,
-      disabled: locked,
-      onclick: openConnect,
-    }}
-  />
+  <!-- The lists stay readable while offline; the one create action joins the shell's change hold,
+       as New agent does on the Agents page. -->
+  <StaleRegion stale={connection.unreachable} reason={CONNECTION_COPY.changesOff}>
+    <PageHeader
+      title={copy.title}
+      description={copy.description}
+      createAction={{
+        label: copy.source.connect.action,
+        disabled: locked,
+        onclick: openConnect,
+      }}
+    />
+  </StaleRegion>
   <Tabs bind:value={activeTab} onValueChange={writeTab}>
     <Tabs.List label={copy.tabsLabel}>
       <Tabs.Trigger value="tools" label={copy.tabs.tools}

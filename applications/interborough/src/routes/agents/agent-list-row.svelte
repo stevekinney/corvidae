@@ -11,7 +11,8 @@
    * The whole row is the link to the agent's page (a held-back agent has no page to open yet, so
    * its row is not a link). At the right a fixed slot holds three icon
    * buttons, Memory, New chat and Edit, so the time column lines up whether or not an agent has an
-   * editor. An agent a disabled plugin holds back has no buttons: the slot says why, in muted text.
+   * editor. An agent a disabled plugin holds back has no buttons and no slot: its group says why
+   * once, so the row does not repeat it (a phone has no group header, so its row says it).
    * New chat stays focusable but inert, with its reason, for an agent that answers with a model
    * while no provider holds a key.
    *
@@ -95,8 +96,9 @@
       >
       {#if count !== undefined}
         <span class="ib-agent-row__count">
-          <span data-testid="agent-chat-count">{count}</span>
-          {#if row.builtIn}<span data-testid="agent-built-in">{AGENTS_COPY.row.builtIn}</span>{/if}
+          <span data-testid="agent-chat-count">{count}</span>{#if row.builtIn}, <span
+              data-testid="agent-built-in">{AGENTS_COPY.row.builtIn}</span
+            >{/if}
         </span>
       {/if}
     {/if}
@@ -104,9 +106,7 @@
 {/snippet}
 
 {#snippet actionSlot()}
-  {#if row.state === 'unavailable'}
-    <span class="ib-agent-row__held" data-testid="agent-held">{held}</span>
-  {:else}
+  {#if row.state !== 'unavailable'}
     <span class="ib-agent-row__actions">
       <Tooltip text={AGENTS_COPY.row.memoryOf(row.title)}>
         <Button
@@ -198,7 +198,7 @@
     data-state={row.state}
     {...status === undefined ? {} : { status: statusWord }}
     {...activity === undefined ? {} : { time: timeText }}
-    {...phone ? { detail: heldLine } : { trailing: actionSlot }}
+    {...phone ? { detail: heldLine } : {}}
   >
     {#snippet title()}{@render titleLine()}{/snippet}
     {#snippet meta()}{@render lineTwo()}{/snippet}

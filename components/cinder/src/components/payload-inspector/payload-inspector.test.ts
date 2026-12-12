@@ -828,6 +828,11 @@ describe('PayloadInspector', () => {
         expect(copy.querySelector('svg.lucide-check')).not.toBeNull();
         expect(document.body.querySelector('[aria-live="polite"]')).not.toBeNull();
         expect(document.body.querySelector('.cinder-toast-region')).toBeNull();
+        // The word shows beside the count, hidden from assistive technology so the live region
+        // is the only announcement.
+        const word = container.querySelector('.cinder-payload-inspector__copied');
+        expect(word?.textContent).toBe('Copied');
+        expect(word?.getAttribute('aria-hidden')).toBe('true');
       } finally {
         Object.defineProperty(navigator, 'clipboard', { configurable: true, value: original });
       }

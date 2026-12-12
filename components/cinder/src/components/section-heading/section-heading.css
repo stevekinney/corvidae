@@ -46,6 +46,12 @@
     line-height: var(--cinder-leading-tight);
   }
 
+  /* A level-one heading is the page's own title, so it is set as a PageHeader's title is. */
+  h1.cinder-section-heading__title {
+    font-size: var(--cinder-text-page-title);
+    letter-spacing: var(--cinder-tracking-display);
+  }
+
   h3.cinder-section-heading__title {
     font-size: var(--cinder-text-base);
   }
@@ -71,6 +77,11 @@
     font-size: var(--cinder-text-lg);
     line-height: var(--cinder-leading-tight);
     margin-block: calc((1lh - var(--_cinder-compact-control-height)) / 2);
+  }
+
+  /* A level-one title is set at the page-title size, so the actions centre on that line box. */
+  .cinder-section-heading:has(h1.cinder-section-heading__title) .cinder-section-heading__actions {
+    font-size: var(--cinder-text-page-title);
   }
 
   /* Keep the button's invisible touch extension above the surface that follows the heading. */

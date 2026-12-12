@@ -86,7 +86,11 @@ describe('CopyableValue', () => {
       /\.cinder-copyable-value__control\s*\{[^}]*inline-size:\s*1\.5rem;[^}]*min-block-size:\s*1\.5rem;/s,
     );
     expect(css).toMatch(
-      /\.cinder-copyable-value__control \.cinder-copy-button\s*\{[^}]*inline-size:\s*100%;[^}]*block-size:\s*100%;/s,
+      /\.cinder-copyable-value__control > \.cinder-copy-button\[data-cinder-appearance='inline'\]\s*\{[^}]*inline-size:\s*100%;[^}]*block-size:\s*100%;/s,
+    );
+    // The control sits one gap from the value's last character, never against it.
+    expect(css).toMatch(
+      /\.cinder-copyable-value__control\s*\{[^}]*margin-inline-start:\s*var\(--cinder-space-1-5\);/s,
     );
     expect(css).toMatch(
       /@media \(any-pointer: coarse\)\s*\{\s*\.cinder-copyable-value__control\s*\{[^}]*inline-size:\s*var\(--cinder-touch-target-min\);[^}]*min-block-size:\s*var\(--cinder-touch-target-min\);/s,

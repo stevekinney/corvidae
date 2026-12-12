@@ -96,10 +96,24 @@ describe('the Bureau’s hooks', () => {
     expect(stub.callsTo('bureau.hooks.list')[0]?.params).toEqual({
       scope: { kind: 'agent', id: 'scout' },
     });
-    expect(listed[0]?.lastDelivery).toEqual(lastDelivery as never);
+    // A Bureau that predates `nextAttemptAt` on the list leaves it out; the page reads no try due.
+    expect(listed[0]?.lastDelivery).toEqual({ ...lastDelivery, nextAttemptAt: null } as never);
 
+    stub.restore();
+    stub = installBureauStub({
+      'bureau.hooks.list': () => ({
+        hooks: [
+          { ...HOOK, lastDelivery: { ...lastDelivery, status: 'pending', nextAttemptAt: 99 } },
+        ],
+      }),
+    });
+    const pending = await listHooks();
+    expect(pending[0]?.lastDelivery?.nextAttemptAt).toBe(99);
+
+    stub.restore();
+    stub = installBureauStub({ 'bureau.hooks.list': () => ({ hooks: [] }) });
     await listHooks();
-    expect(stub.callsTo('bureau.hooks.list')[1]?.params).toEqual({});
+    expect(stub.callsTo('bureau.hooks.list')[0]?.params).toEqual({});
   });
 
   test('keeps a stored scope of a kind this page does not know, rather than failing the list', async () => {

@@ -198,8 +198,13 @@ describe('Agent activity (AC1, AC5)', () => {
   });
 
   test('reads a window of more than one batch in one call of at most 200', async () => {
+    // Each event is a kind of its own, so none folds into a counted row.
     const chunks = Array.from({ length: 250 }, (_, index) =>
-      bureauEnvelope(`b:${String(index + 1)}`, 'chat.started', TODAY - (250 - index) * 1_000),
+      bureauEnvelope(
+        `b:${String(index + 1)}`,
+        `chat.event-${String(index)}`,
+        TODAY - (250 - index) * 1_000,
+      ),
     );
     const { world, container } = await ready(chunks);
     await waitUntil(() => rowsOf(container).length === 3);

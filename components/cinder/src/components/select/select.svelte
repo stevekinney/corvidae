@@ -158,6 +158,8 @@
     (consumerOnChange as ((event: Event) => void) | undefined)?.(event);
   }
 
+  const hasPlaceholder = $derived(placeholder !== undefined && placeholder !== '');
+
   $effect(() => {
     if (options.length === 0) {
       devWarn(
@@ -231,7 +233,11 @@
           {...rest}
           aria-describedby={field.describedBy}
           aria-invalid={field.ariaInvalid}
-        ></select>
+        >
+          {#if hasPlaceholder}
+            <option value="" disabled hidden selected>{placeholder}</option>
+          {/if}
+        </select>
       {:else}
         <select
           id={field.id}
@@ -247,12 +253,19 @@
           aria-disabled={staleInert ? 'true' : undefined}
           onmousedown={blockWhenReadonly}
           onkeydown={blockKeyWhenReadonly}
-          {value}
+          value={hasPlaceholder ? (value ?? '') : value}
           onchange={handleNativeChange}
           {...rest}
           aria-describedby={field.describedBy}
           aria-invalid={field.ariaInvalid}
         >
+          {#if hasPlaceholder}
+            <!-- A native select cannot draw placeholder text, so it is a first option the person
+                 cannot choose: it shows while nothing is selected and is not offered in the list. -->
+            <option value="" disabled hidden selected={value === undefined || value === ''}
+              >{placeholder}</option
+            >
+          {/if}
           {#each options as option (option.value)}
             <option value={option.value} disabled={option.disabled}>{option.label}</option>
           {/each}

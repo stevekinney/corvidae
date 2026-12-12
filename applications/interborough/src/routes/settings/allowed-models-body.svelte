@@ -360,12 +360,13 @@
       {:else}
         <EmptyState
           kind="first-use"
+          placement="page"
           headingLevel={2}
           title={copy.models.empty.title}
           description={copy.models.empty.description}
           actions={[
             {
-              label: copy.models.goToProviders,
+              label: copy.models.goToModels,
               href: router.href(PROVIDERS_PATH),
             },
           ]}
@@ -377,66 +378,70 @@
     </div>
   {/if}
 
-  <div class="weft-allowed__preferences">
-    <FormSection
-      grouped
-      heading={copy.preferences.title}
-      description={copy.preferences.description}
-    >
-      <div class="weft-allowed__row" data-setting={copy.preferences.prefer.identifier}>
-        <SettingRow
-          id="weft-allowed-prefer"
-          label={copy.preferences.prefer.label}
-          {...phoneViewport.current ? {} : { identifier: copy.preferences.prefer.identifier }}
-          description={copy.preferences.prefer.description}
-          disabled={held}
-        >
-          {#snippet control()}
-            <Select
-              id="weft-allowed-prefer"
-              label={copy.preferences.prefer.label}
-              labelVisible={false}
-              value={preference}
-              options={preferOptions}
-              disabled={held}
-              onchange={(event) =>
-                edit(withPreference(current, event.currentTarget.value as PreferChoice))}
-            />
-          {/snippet}
-        </SettingRow>
-      </div>
-      <div class="weft-allowed__row" data-setting={copy.preferences.effort.identifier}>
-        <SettingRow
-          id="weft-allowed-effort"
-          label={copy.preferences.effort.label}
-          {...phoneViewport.current ? {} : { identifier: copy.preferences.effort.identifier }}
-          description={copy.preferences.effort.description}
-          disabled={held}
-        >
-          {#snippet control()}
-            <Select
-              id="weft-allowed-effort"
-              label={copy.preferences.effort.label}
-              labelVisible={false}
-              value={effort}
-              options={effortOptions}
-              disabled={held}
-              onchange={(event) =>
-                edit(
-                  withField(
-                    current,
-                    'your-preferences',
-                    'defaultEffort',
-                    event.currentTarget.value === '' ? undefined : event.currentTarget.value,
-                  ),
-                )}
-            />
-          {/snippet}
-        </SettingRow>
-      </div>
-    </FormSection>
-    <p class="weft-allowed__muted weft-allowed__note">{copy.note}</p>
-  </div>
+  <!-- The preferences are among the models allowed above, so with no model there is nothing to
+       prefer among: the empty state is the whole page. -->
+  {#if groups.length > 0}
+    <div class="weft-allowed__preferences">
+      <FormSection
+        grouped
+        heading={copy.preferences.title}
+        description={copy.preferences.description}
+      >
+        <div class="weft-allowed__row" data-setting={copy.preferences.prefer.identifier}>
+          <SettingRow
+            id="weft-allowed-prefer"
+            label={copy.preferences.prefer.label}
+            {...phoneViewport.current ? {} : { identifier: copy.preferences.prefer.identifier }}
+            description={copy.preferences.prefer.description}
+            disabled={held}
+          >
+            {#snippet control()}
+              <Select
+                id="weft-allowed-prefer"
+                label={copy.preferences.prefer.label}
+                labelVisible={false}
+                value={preference}
+                options={preferOptions}
+                disabled={held}
+                onchange={(event) =>
+                  edit(withPreference(current, event.currentTarget.value as PreferChoice))}
+              />
+            {/snippet}
+          </SettingRow>
+        </div>
+        <div class="weft-allowed__row" data-setting={copy.preferences.effort.identifier}>
+          <SettingRow
+            id="weft-allowed-effort"
+            label={copy.preferences.effort.label}
+            {...phoneViewport.current ? {} : { identifier: copy.preferences.effort.identifier }}
+            description={copy.preferences.effort.description}
+            disabled={held}
+          >
+            {#snippet control()}
+              <Select
+                id="weft-allowed-effort"
+                label={copy.preferences.effort.label}
+                labelVisible={false}
+                value={effort}
+                options={effortOptions}
+                disabled={held}
+                onchange={(event) =>
+                  edit(
+                    withField(
+                      current,
+                      'your-preferences',
+                      'defaultEffort',
+                      event.currentTarget.value === '' ? undefined : event.currentTarget.value,
+                    ),
+                  )}
+              />
+            {/snippet}
+          </SettingRow>
+        </div>
+      </FormSection>
+      <p class="weft-allowed__muted weft-allowed__note">{copy.note}</p>
+    </div>
+  {/if}
 
   {#if bar}
     <FormActions sticky unsavedChanges={changes} error={failure} errorTitle={copy.saveFailed.title}>

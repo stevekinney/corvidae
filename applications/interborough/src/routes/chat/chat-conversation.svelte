@@ -96,7 +96,7 @@
     type ToolResult,
   } from '@lostgradient/chat';
   import { parseStepRowIdentifier } from '@lostgradient/operative/message-identifiers';
-  import { ChevronDown, CircleHelp, Workflow } from '@lucide/svelte';
+  import { ChevronDown, Workflow } from '@lucide/svelte';
   import { createQuery, useQueryClient } from '@tanstack/svelte-query';
 
   import { useChatReadiness } from '~/src/application/chat-readiness.svelte.ts';
@@ -142,7 +142,7 @@
   import { chatSessionPath } from '~/src/lib/identifier-paths.ts';
   import { NEW_CHAT_FROM_WORKFLOWS } from '~/src/lib/new-chat-address.ts';
   import { createPendingCommandKey } from '~/src/lib/pending-command-key.ts';
-  import { isRunning, listTasks, type TaskView } from '~/src/lib/bureau-tasks.ts';
+  import { isRunning, listAllTasks, listTasks, type TaskView } from '~/src/lib/bureau-tasks.ts';
   import { queryKeys } from '~/src/lib/query.ts';
   import { readMcpHostContext } from '~/src/lib/mcp-host-context.ts';
   import {
@@ -178,7 +178,7 @@
   import { examplePrompts } from './new-chat.ts';
   import { takeFirstMessage } from './new-chat-handoff.ts';
   import AgentSelect from './agent-select.svelte';
-  import { CONTEXT_METER_LABELS, contextReportOf } from './context-report.ts';
+  import { CONTEXT_METER_LABELS, contextReportOf, contextTotalOf } from './context-report.ts';
   import SettingSelect from './setting-select.svelte';
   import RestartDialog from '~/src/application/restart/restart-dialog.svelte';
   import { RestartFlow } from '~/src/application/restart/restart-flow.svelte.ts';
@@ -465,12 +465,24 @@
     }),
     undefined,
   );
+  // What the chat's runs used and cost in all, for the context meter's footer (design row 16w): each
+  // run's own `usage`, summed. It is read again when a run ends, with the window.
+  const contextRuns = createQuery(
+    () => ({
+      queryKey: ['bureau-tasks', 'context-usage', sessionId] as const,
+      queryFn: ({ signal }) => listAllTasks({ contextId: sessionId }, { signal }),
+      enabled: !choosing && !readOnly,
+      retry: false,
+    }),
+    undefined,
+  );
   $effect(() => {
     // Only the end of a run asks again. Reading the queries here would make each answer ask again.
     if (!choosing && !readOnly && !session.streaming) {
       untrack(() => {
         void context.refetch();
         void contextWindow.refetch();
+        void contextRuns.refetch();
       });
     }
   });
@@ -2816,6 +2828,7 @@
           titleLines={1}
           headingLevel={1}
           narrowActions="beside-status"
+          narrowTitle={chatStatus === undefined ? 'visible' : 'visually-hidden'}
           {...context.data?.parentContextId ? { description: details } : {}}
           {...gone ? {} : { actions: headerActions }}
           {...gone || chatStatus === undefined ? {} : { status: headerStatus }}
@@ -3027,21 +3040,11 @@
           {#snippet hostQuestion(placed, placement)}
             {@const request = shownRequests.find((entry) => entry.interruptId === placed.id)}
             {#if request !== undefined}
-              {@render questionBlock(request, placement.docked)}
-              {#if placement.docked}
-                <div class="weft-chat-question__dock-actions">
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    disabled={answerHeld}
-                    title={answerHeld
-                      ? 'Reply in chat is available after Undo expires.'
-                      : undefined}
-                    onclick={placement.replyInChat}>{CHAT_COPY.replyInChat}</Button
-                  >
-                </div>
-              {/if}
+              {@render questionBlock(
+                request,
+                placement.docked,
+                placement.docked ? placement.replyInChat : undefined,
+              )}
             {/if}
           {/snippet}
           {#snippet composerControls({ folded })}
@@ -3052,7 +3055,10 @@
               <ChatContextMeter
                 report={contextWindow.data === undefined
                   ? undefined
-                  : contextReportOf(contextWindow.data)}
+                  : contextReportOf(
+                      contextWindow.data,
+                      contextRuns.data === undefined ? undefined : contextTotalOf(contextRuns.data),
+                    )}
                 failed={contextWindow.isError}
                 labels={CONTEXT_METER_LABELS}
               />
@@ -3135,14 +3141,13 @@
           {/snippet}
         </Chat>
       </div>
-      {#snippet questionBlock(request: HumanRequest, docked: boolean)}
+      {#snippet questionBlock(request: HumanRequest, docked: boolean, onReply?: () => void)}
         <div
           class="weft-chat-question"
           data-interrupt={request.interruptId}
           data-docked={docked ? '' : undefined}
         >
           <p class="weft-chat-question__prompt">
-            <CircleHelp class="weft-chat-question__glyph" size={16} aria-hidden="true" />
             {request.message === '' ? CHAT_COPY.humanRequestFallback : request.message}
           </p>
           <div bind:this={questionElement} data-question-answer-region>
@@ -3165,8 +3170,23 @@
               }}
             />
           </div>
-          {#if numberedChoices > 0}
-            <p class="weft-chat-question__hint">{CHAT_COPY.pickHint(numberedChoices)}</p>
+          {#if numberedChoices > 0 || onReply !== undefined}
+            <!-- The hint leads and Reply in chat, a quiet button, ends the row under Answer. -->
+            <div class="weft-chat-question__footer">
+              {#if numberedChoices > 0}
+                <p class="weft-chat-question__hint">{CHAT_COPY.pickHint(numberedChoices)}</p>
+              {/if}
+              {#if onReply !== undefined}
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  disabled={answerHeld}
+                  title={answerHeld ? 'Reply in chat is available after Undo expires.' : undefined}
+                  onclick={onReply}>{CHAT_COPY.replyInChat}</Button
+                >
+              {/if}
+            </div>
           {/if}
         </div>
       {/snippet}

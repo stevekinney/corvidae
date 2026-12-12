@@ -247,7 +247,7 @@ describe('the page', () => {
     const headings = [...document.querySelectorAll('[data-page="schedule-new"] h2')].map(
       (heading) => heading.textContent?.trim(),
     );
-    expect(headings).toEqual([COPY.whatRunsHeading, COPY.whenHeading]);
+    expect(headings).toEqual([COPY.whatRunsHeading, COPY.whenHeading, COPY.nameLabel]);
     const workflow = await trigger();
     await waitFor(() => expect(workflow.textContent).toContain(COPY.workflowPlaceholder));
     expect(document.querySelector('label[for="ib-schedule-new-workflow"]')?.textContent).toContain(
@@ -332,12 +332,13 @@ describe('the page', () => {
     expect(router.pathname).toBe('/workflows/new');
   });
 
-  test('draws the closed field as two lines once a workflow is chosen: its name and its description', async () => {
+  test('draws the closed field as its name alone once a workflow is chosen, as tall as the fields beside it', async () => {
     open();
     await choose('Triage inbox');
     const workflow = await trigger();
     await waitFor(() => expect(workflow.textContent).toContain('Triage inbox'));
-    expect(workflow.textContent).toContain('Sorts new messages and flags anything urgent.');
+    // The description is in the open list, where it wraps, and is never clipped inside the field.
+    expect(workflow.textContent).not.toContain('Sorts new messages and flags anything urgent.');
   });
 
   test('keeps the picker a combobox, with Chat with an agent to choose, when the workflows could not be listed', async () => {

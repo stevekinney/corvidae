@@ -167,12 +167,16 @@ export type SelectProps<T extends string = string> = Omit<
   flush?: boolean;
   /**
    * Native `<select>` or a drawn listbox; see `SelectPresentation`. The listbox-only props below
-   * (`placeholder`, `valuePrefix`, `leading`, `footer`, `groups`, and the rich option fields) do
-   * nothing in the native presentation.
+   * (`valuePrefix`, `leading`, `footer`, `groups`, and the rich option fields) do nothing in the
+   * native presentation. `placeholder` works in both.
    * @default "native"
    */
   presentation?: SelectPresentation;
-  /** Listbox only: text shown in the trigger while no option is selected, such as `Loading models`. */
+  /**
+   * Text shown while no option is selected, such as `Loading models` or `Choose a target`. The
+   * listbox draws it in the trigger; the native select draws it as a first option that cannot be
+   * chosen and is not listed.
+   */
   placeholder?: string;
   /**
    * Listbox only: muted text drawn before the value in the trigger ("Model" before "Claude Sonnet

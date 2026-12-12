@@ -25,6 +25,7 @@ import { completeExecutionAttemptLaunch } from '../execution-attempts.ts';
 import { commitFencedEngineWrite } from '../fenced-write.ts';
 import { getWorkflowExecutionStartedAt, type WorkflowHandle } from '../handles.ts';
 import type { EngineInternals } from '../internals.ts';
+import { assertResumedRunMatchesWorkerBinding } from '../pinned-revision-guard.ts';
 import { recordResumedRunIdentity } from '../run-concurrency.ts';
 import { loadWorkflowState } from '../storage-io.ts';
 import { deserializeStoredCheckpoint } from '../stored-record-decode.ts';
@@ -427,6 +428,7 @@ export async function performResumeAfterClaimAcquired(
         ),
     );
 
+  await assertResumedRunMatchesWorkerBinding(internals, state, resolvedRevision);
   const preparedResumeState = await prepareResumeState(
     internals,
     workflowId,

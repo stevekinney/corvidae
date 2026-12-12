@@ -98,6 +98,15 @@
     font-weight: var(--cinder-font-normal);
   }
 
+  /* "Dangerous" is the one risk signal on a card still waiting for an answer, so it takes the
+   * risk icon's own colour and a heavier weight; it is not one more grey word after the tool's
+   * identifier. A card already answered keeps the quiet word. */
+  .cinder-approval-card[data-cinder-risk='high'][data-cinder-state='pending']
+    .cinder-approval-card__risk-word {
+    color: var(--cinder-status-warning-text);
+    font-weight: var(--cinder-font-medium);
+  }
+
   /* Who asked is one step stronger than when: muted against the subtle time, so the two are not a
    * bare run of words in one weight and one colour (COR-2445). */
   .cinder-approval-card__line-source > span,
@@ -895,6 +904,36 @@
 
   .cinder-approval-card--row .cinder-approval-card__row-actions {
     direction: inherit;
+  }
+
+  /* The host's review control ("Review in deck"). A card too narrow for it beside the buttons keeps
+   * it on a row of its own under them, on the card's leading edge under "Add note", so it shares an
+   * edge with the row above and is never alone at the far end; it is not an item of the line, so it
+   * never makes "Add note" fall back to its icon. */
+  .cinder-approval-card__review-slot {
+    display: flex;
+    flex: 1 0 100%;
+    order: 4;
+    justify-content: flex-start;
+    min-inline-size: 0;
+  }
+
+  /* A card wide enough to hold "Add note", the review control, Deny and the primary on one line
+   * (about 26rem of words and gaps) stands the review control on the action row at the leading
+   * side, with Deny and the primary at the inline end. The slot takes the free space, so the note
+   * toggle's own auto margin steps aside. */
+  @container (inline-size >= 28rem) {
+    .cinder-approval-card__review-slot {
+      flex: 0 1 auto;
+      order: 0;
+      justify-content: flex-start;
+      align-self: center;
+      margin-inline-end: auto;
+    }
+
+    .cinder-approval-card__note-toggle-tip:has(+ .cinder-approval-card__review-slot) {
+      margin-inline-end: 0;
+    }
   }
 
   /* InlineConfirm owns the two-press state, but its action and status hint participate directly in

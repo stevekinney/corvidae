@@ -370,6 +370,8 @@ const NOT_LISTS_UNDER_A_PAGE: Readonly<Record<string, string>> = {
   '/settings/api-keys': 'the key issuance form is available before any keys exist',
   '/settings/data-and-retention': 'the retention windows form',
   '/settings/mcp': 'the endpoint and client instructions are always available',
+  '/settings/models':
+    'the Providers card above it is the way in, so the empty catalog is one plain sentence',
 };
 
 /**

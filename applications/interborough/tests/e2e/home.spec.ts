@@ -520,9 +520,8 @@ test.describe('Home with nothing waiting and a provider connected', () => {
     const columns = page.locator('.ib-home__columns');
     const chatColumn = columns.locator('.ib-home__aside');
     const boxes = await readBoxes(page, { columns, chatColumn });
-    const contentCenter = boxes.columns.x + boxes.columns.width / 2;
-    const chatCenter = boxes.chatColumn.x + boxes.chatColumn.width / 2;
-    expect(Math.abs(contentCenter - chatCenter)).toBeLessThanOrEqual(1);
+    // The chat column starts at the page's left edge; the empty space is on the right only.
+    expect(Math.abs(boxes.chatColumn.x - boxes.columns.x)).toBeLessThanOrEqual(1);
     await expect(page.getByTestId('home-spotlight')).toHaveCount(0);
     await expect(page.getByTestId('home-counts')).toHaveCount(0);
     await expect(page.locator('main .cinder-statistic')).toHaveCount(0);
@@ -1088,6 +1087,8 @@ test.describe('Home when one card cannot be read (01n, 01o)', () => {
       route: '/',
       state: 'one card fails',
       source: SOURCE,
+      // Agent activity is independent of the failed card and can legitimately
+      // remain loading while this recovery state is captured.
       holdsPlaceholders: true,
     });
     await checkA11y('Home with one card failing');

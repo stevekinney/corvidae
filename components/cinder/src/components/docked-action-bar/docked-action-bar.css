@@ -28,15 +28,32 @@
     flex-direction: column;
     gap: var(--cinder-space-1-5);
     margin-block-start: auto;
-    /* The inline padding is a GroupedList row's text inset, so the bar's words start on the same
-     * 16px edge as the rows above it (2026-11-28 review). */
-    padding: var(--cinder-space-2-5) var(--cinder-space-4);
+    /* The inline padding is on the bar's rows, not the bar, so a container query on the bar can
+     * change it (a container cannot restyle itself). It is a GroupedList row's text inset, so the
+     * bar's words start on the same 16px edge as the rows above it (2026-11-28 review).
+     * `--cinder-docked-action-bar-inline-inset` overrides it. */
+    padding: var(--cinder-space-2-5) 0;
     padding-block-end: max(var(--cinder-space-2-5), env(safe-area-inset-bottom));
     border: 0;
     border-block-start: var(--cinder-border-width) solid var(--cinder-border);
     border-radius: 0;
     background: var(--cinder-surface);
     color: var(--cinder-text-default);
+  }
+
+  /* On a phone the bar sits inside the page's own gutter, so its flush strip adds none: the note and
+   * the buttons start and end on the page's edges, the same as the text above the bar. A page that
+   * wants an inset sets `--cinder-docked-action-bar-inline-inset`. The card variant keeps its own. */
+  .cinder-docked-action-bar .cinder-docked-action-bar__row,
+  .cinder-docked-action-bar .cinder-docked-action-bar__status {
+    padding-inline: var(--cinder-docked-action-bar-inline-inset, var(--cinder-space-4));
+  }
+
+  @container (width < 640px) {
+    .cinder-docked-action-bar:not([data-cinder-variant='card'])
+      :is(.cinder-docked-action-bar__row, .cinder-docked-action-bar__status) {
+      padding-inline: var(--cinder-docked-action-bar-inline-inset, 0px);
+    }
   }
 
   .cinder-docked-action-bar[data-cinder-variant='card'] {

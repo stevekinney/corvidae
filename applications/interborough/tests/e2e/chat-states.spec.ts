@@ -192,10 +192,9 @@ if (CAPTURING) {
       expect(order.reply).toBeGreaterThanOrEqual(0);
       expect(order.notice).toBeGreaterThan(order.reply);
 
-      // The one blocked row says the chat has ended, with New chat; there is no text box.
-      await expect(blockedRow(page)).toContainText(
-        'This chat has ended. The server stopped it when it restarted.',
-      );
+      // The one blocked row offers the way on, with New chat; the notice above said why; there is
+      // no text box.
+      await expect(blockedRow(page)).toContainText('Start a new chat to keep going.');
       await expect(blockedRow(page).getByRole('link', { name: 'New chat' })).toBeVisible();
       await expect(page.getByRole('textbox', { name: /^Message/ })).toHaveCount(0);
       await captureForDesignReview(page, {
@@ -306,11 +305,11 @@ if (CAPTURING) {
       await expect(railGroup(lookup).locator('.chat-tool-call-summary-duration')).toHaveText(
         '0.4s',
       );
-      // The reply is stamped with when it was written and, after Copy and Quote (COR-2281), the
-      // model that wrote it.
+      // The reply is stamped with when it was written and reads Copy, the model that wrote it
+      // (COR-2281) and its Reply details, then Quote and Regenerate (16k).
       await expect(
         conversation.getByRole('group', { name: 'Message details' }).filter({
-          hasText: /^\s*10:42 AM\s*Copy\s*Quote message\s*Regenerate\s*Claude Sonnet 5\.5/,
+          hasText: /^\s*10:42 AM\s*Copy\s*Claude Sonnet 5\.5[\s\S]*Quote message\s*Regenerate/,
         }),
       ).toBeVisible();
       // The composer is the one blocked row, not a banner.

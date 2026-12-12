@@ -158,7 +158,7 @@
 
   .cinder-skeleton-day-band {
     padding-block: var(--cinder-space-2);
-    padding-inline: var(--cinder-space-3-5);
+    padding-inline: var(--cinder-data-list-inline-inset, var(--cinder-space-3-5));
     border-block-end: var(--cinder-border-width) solid var(--cinder-border-muted);
   }
 
@@ -411,7 +411,7 @@
   }
 
   .cinder-skeleton-group[data-cinder-variant='list'] > .cinder-skeleton-status {
-    padding-inline: var(--cinder-space-3-5);
+    padding-inline: var(--cinder-data-list-inline-inset, var(--cinder-space-3-5));
   }
 
   /* A list that leads with a day band keeps the band in view: the line lies over the first row,

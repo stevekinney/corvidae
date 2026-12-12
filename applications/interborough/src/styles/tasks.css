@@ -67,6 +67,13 @@
   gap: var(--cinder-space-2);
 }
 
+/* The caption under the header's buttons reads from the buttons' leading edge, not as a ragged
+   right-aligned block. */
+.ib-run__beside {
+  display: block;
+  text-align: start;
+}
+
 /* Run again, and the link to Settings beneath it while no provider is connected to run it. */
 .ib-run__again {
   display: inline-flex;
@@ -247,6 +254,49 @@
   font-size: var(--cinder-text-sm);
 }
 
+/* The output a streaming step has written so far (row 54m): flat text under its step, a label
+ * above it, and a cursor after the last character that blinks until motion is reduced. */
+.ib-run-happened__partial {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--cinder-space-1);
+  min-width: 0;
+}
+
+.ib-run-happened__partial-label {
+  color: var(--cinder-text-muted);
+  font-size: var(--cinder-text-sm);
+}
+
+.ib-run-happened__partial-text {
+  margin: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.ib-run-happened__cursor {
+  display: inline-block;
+  inline-size: 0.5em;
+  block-size: 1em;
+  margin-inline-start: var(--cinder-space-1);
+  vertical-align: text-bottom;
+  background: var(--cinder-text-muted);
+  animation: ib-run-cursor-blink 1s steps(1, end) infinite;
+}
+
+@keyframes ib-run-cursor-blink {
+  50% {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ib-run-happened__cursor {
+    animation: none;
+  }
+}
+
 /* Why a failed run failed (COR-2533): the shared explanation, then the engine's stack behind its
  * disclosure, a Cinder gap apart. */
 .ib-run-explanation {
@@ -271,6 +321,35 @@
 
 .ib-run-happened__failure-heading > svg {
   flex: none;
+}
+
+/* The failing step's time after the start sits at the heading's end, where its row's would. */
+.ib-run-happened__failure-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.ib-run-happened__failure-heading > .ib-run-happened__offset {
+  flex: none;
+  color: inherit;
+  font-weight: var(--cinder-font-normal);
+}
+
+/* On a phone the engine's stack stays inside the card. */
+@media (width < 640px) {
+  /* The engine's stack is flat text on the card, not a box inside the card. */
+  .ib-run-explanation .ib-run-failure-explanation__stack {
+    padding-inline: 0;
+    background: transparent;
+  }
+}
+
+/* The Add a tag field is a flat TagInput on a phone, so only the note above it is spaced here. */
+@media (width < 640px) {
+  .ib-run-tags__label + .ib-run__note {
+    margin-block-end: var(--cinder-space-1);
+  }
 }
 
 /* An entry still to come reads quieter than what has happened. */
@@ -327,6 +406,30 @@
 }
 
 .ib-run-origin__kind {
+  color: var(--cinder-text-muted);
+}
+
+/* A row one level in hangs from the row above it by an elbow, so the indent reads as "started
+ * this", never as a stray label (owner, 2026-12-02: "Run This run" read as a broken button). */
+.ib-run-lineage :is(.ib-run-lineage__item, .ib-run-lineage__self):not([data-depth='1']) {
+  display: flex;
+  gap: var(--cinder-space-1-5);
+  align-items: baseline;
+}
+
+.ib-run-lineage :is(.ib-run-lineage__item, .ib-run-lineage__self):not([data-depth='1'])::before {
+  flex: none;
+  inline-size: var(--cinder-space-2);
+  block-size: 0.6em;
+  border-block-end: var(--cinder-border-width) solid var(--cinder-border-strong, currentColor);
+  border-inline-start: var(--cinder-border-width) solid var(--cinder-border-strong, currentColor);
+  border-end-start-radius: var(--cinder-radius-sm, 2px);
+  content: '';
+  translate: 0 -0.25em;
+}
+
+/* The run's own row closes the chain quietly: the page is already about it. */
+.ib-run-lineage__self {
   color: var(--cinder-text-muted);
 }
 

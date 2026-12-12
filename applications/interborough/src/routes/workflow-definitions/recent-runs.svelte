@@ -19,6 +19,7 @@
     Alert,
     Button,
     DataList,
+    EdgeToEdgeList,
     EmptyState,
     FilterBar,
     Skeleton,
@@ -270,7 +271,7 @@
         onClearFilters={() => (filter = {})}
       />
     {:else}
-      <div class="ib-workflow-runs__list">
+      <EdgeToEdgeList gutter="var(--weft-outlet-gutter)" class="ib-workflow-runs__list">
         <DataList
           items={rows}
           key={(row: RunRow) => row.id}
@@ -291,7 +292,7 @@
             />
           {/snippet}
         </DataList>
-      </div>
+      </EdgeToEdgeList>
     {/if}
   {/if}
   <p class="ib-workflow-runs__all">

@@ -934,18 +934,19 @@ describe('Edit', () => {
     expect(pane.getByRole('textbox', { name: STORAGE_COPY.detail.editLabel })).not.toBeNull();
   });
 
-  test('refuses to save text where the value was JSON, and says why', async () => {
+  test('keeps Save pressable over text where the value was JSON, says why, and moves focus to the editor instead of confirming (row 80n)', async () => {
     const view = await open();
     const pane = await startEditing(view, 'cache:rates');
+    const editor = pane.getByRole('textbox', { name: STORAGE_COPY.detail.editLabel });
 
-    await fireEvent.input(pane.getByRole('textbox', { name: STORAGE_COPY.detail.editLabel }), {
-      target: { value: '{"usd":' },
-    });
+    await fireEvent.input(editor, { target: { value: '{"usd":' } });
 
-    expect(pane.getByText(STORAGE_COPY.detail.notJson)).not.toBeNull();
-    expect(
-      (pane.getByRole('button', { name: STORAGE_COPY.detail.save }) as HTMLButtonElement).disabled,
-    ).toBe(true);
+    expect(pane.getByText(/Fix the JSON to save\./)).not.toBeNull();
+    const save = pane.getByRole('button', { name: STORAGE_COPY.detail.save }) as HTMLButtonElement;
+    expect(save.disabled).toBe(false);
+    await fireEvent.click(save);
+    expect(document.activeElement).toBe(editor);
+    expect(view.queryByRole('dialog')).toBeNull();
   });
 
   test('cancelling leaves the value as it was', async () => {
@@ -1427,6 +1428,13 @@ describe('the buttons of a key the application does not manage', () => {
       STORAGE_COPY.detail.edit,
     ]);
     expect(pane.queryByRole('button', { name: STORAGE_COPY.detail.delete })).toBeNull();
+    // Both change data, so the stale region holds them while storage is unreachable (row 81a);
+    // Copy key and Copy value stay live.
+    const changing = (name: string) =>
+      pane.getByRole('button', { name }).closest('[data-changes]') !== null;
+    expect(changing(STORAGE_COPY.detail.edit)).toBe(true);
+    expect(changing(STORAGE_COPY.detail.moreActions)).toBe(true);
+    expect(changing(STORAGE_COPY.detail.copyKey)).toBe(false);
     await fireEvent.click(pane.getByRole('button', { name: STORAGE_COPY.detail.moreActions }));
     expect(await view.findByRole('menuitem', { name: STORAGE_COPY.detail.delete })).not.toBeNull();
   });

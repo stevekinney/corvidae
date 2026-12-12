@@ -26,6 +26,66 @@ if (!evaluation.ok) throw new Error('The shipped Cinder base does not evaluate.'
 
 const disabledText = CONTRAST_PAIRINGS.filter((pairing) => pairing.id.startsWith('disabled:text:'));
 
+// A disabled field draws its own fill, edge and text. In dark they were grey on grey (text 4.0:1 on
+// the fill, an edge of 1.1 to 2.3:1), so each is held to a floor here: the words 4.5:1 on the
+// control's own fill, and the edge 3:1 against every surface the control can stand on.
+const DISABLED_EDGE_FLOOR = 3;
+
+function pairingOf(id: string, foreground: string, background: string) {
+  return {
+    id,
+    group: 'disabled',
+    classification: 'disabled',
+    scope: 'wcag',
+    criterion: null,
+    foreground,
+    background,
+    description: id,
+  } as const;
+}
+
+describe('disabled control contrast', () => {
+  for (const context of evaluation.contexts) {
+    const properties = evaluation.properties[context.id]!;
+    const theme = context.theme === 'dark' ? 'dark' : 'light';
+
+    it(`${context.id}: disabled text is at least ${DISABLED_TEXT_FLOOR}:1 on the disabled fill`, () => {
+      const measurement = measurePairing(
+        pairingOf(
+          'disabled:control-text',
+          '--cinder-text-disabled',
+          '--cinder-control-background-disabled',
+        ),
+        properties,
+        { theme },
+      );
+      expect(measurement.status).toBe('measured');
+      if (measurement.status !== 'measured') return;
+      expect(measurement.ratio).toBeGreaterThanOrEqual(DISABLED_TEXT_FLOOR);
+    });
+
+    // Light keeps its quiet structural edge: a disabled light field is told apart by its inset fill.
+    if (theme !== 'dark') continue;
+    it(`${context.id}: the disabled edge is at least ${DISABLED_EDGE_FLOOR}:1 on every surface`, () => {
+      for (const surface of [
+        '--cinder-surface',
+        '--cinder-surface-canvas',
+        '--cinder-surface-inset',
+        '--cinder-surface-raised',
+      ]) {
+        const measurement = measurePairing(
+          pairingOf('disabled:control-edge', '--cinder-control-border-disabled', surface),
+          properties,
+          { theme },
+        );
+        expect(measurement.status, surface).toBe('measured');
+        if (measurement.status !== 'measured') continue;
+        expect(measurement.ratio, surface).toBeGreaterThanOrEqual(DISABLED_EDGE_FLOOR);
+      }
+    });
+  }
+});
+
 describe('disabled text contrast', () => {
   it('has a pairing on every surface', () => {
     expect(disabledText.map((pairing) => pairing.background).sort()).toEqual([

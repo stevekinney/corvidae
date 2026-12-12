@@ -112,7 +112,7 @@ describe('Runs started', () => {
 describe('Needs you', () => {
   test('words the kinds that wait', () => {
     expect(waitingCaption([{ kind: 'tool-approval' }, { kind: 'human-wait' }])).toBe(
-      'An approval and a question',
+      'an approval and a question',
     );
     expect(waitingCaption([{ kind: 'tool-approval' }, { kind: 'tool-approval' }])).toBe(
       '2 approvals',
@@ -124,7 +124,7 @@ describe('Needs you', () => {
         { kind: 'human-wait' },
         { kind: 'engine-review' },
       ]),
-    ).toBe('An approval, a question and a workflow review');
+    ).toBe('an approval, a question and a workflow review');
   });
 });
 

@@ -62,6 +62,16 @@ export const HOOKS_COPY = {
     inWorkflow: (workflow: string): string => `in ${workflow}`,
     onlyFor: (subject: string): string => `only for ${subject}`,
     lastDelivery: (when: string): string => `last delivery ${when}`,
+    /**
+     * Line two of a hook whose newest delivery is retrying: when the next try is, from
+     * `nextTryWords`. Line one's status word already says Retrying, so line two adds only the time.
+     */
+    retrying: (when: string): string => `Next try in ${when}`,
+    /**
+     * Line two of a hook whose newest delivery gave up: how many tries it made. Line one's status
+     * word already says Gave up, so line two adds only the count.
+     */
+    gaveUp: (tries: number): string => `After ${String(tries)} ${tries === 1 ? 'try' : 'tries'}`,
   },
   /** The list's own states, under a header that stays in every one of them. */
   list: {
@@ -254,7 +264,8 @@ export const HOOKS_COPY = {
     steps: {
       when: { number: '1', title: 'When' },
       what: { number: '2', title: 'Then' },
-      check: { number: '3', title: 'Check' },
+      /** The step holds the name, Save hook and the test; a default hook has no name or Save, only the test. */
+      check: { number: '3', title: 'Name and save', defaultTitle: 'Test' },
       /** The phone's compact step opens its fields with this button. */
       edit: 'Edit',
       /** The compact summary of the When step: the events, then what the hook is limited to. */
@@ -392,8 +403,6 @@ export const HOOKS_COPY = {
     },
     check: {
       sentenceLabel: 'This hook',
-      /** In the quiet box of a hook that is not saved yet and has no event. */
-      pickEvent: 'Pick an event to see what this hook does.',
       /** In the quiet box of a hook that is not saved yet: the event it will watch. */
       eventLine: 'Event',
       saveToStart: 'Save hook to start watching.',

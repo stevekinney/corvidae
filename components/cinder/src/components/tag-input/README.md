@@ -49,6 +49,7 @@ For native forms, pass both `name` and `commitOnSubmit` when the expected path i
 | `disabled` | `boolean` | no | — | Disable the input and chip removal affordances. |
 | `duplicateValuesAllowed` | `boolean` | no | `false` | Allow the same trimmed tag value to appear more than once. |
 | `enterkeyhint` | `"enter"` \| `"done"` \| `"go"` \| `"next"` \| `"previous"` \| `"search"` \| `"send"` \| `null` | no | — | Virtual-keyboard Enter hint forwarded to the visible text input. |
+| `flat` | `boolean` | no | — | On a phone (below 640px of viewport) draws the field flat on its surface: no box, one hairline under it, in the accent colour while it has focus, so a field in a card is not a box inside a box. A wider viewport keeps the box. |
 | `id` | `string` | no | — | Stable id for the visible text input. Falls back to FormField context or a generated id. |
 | `inputmode` | `"email"` \| `"tel"` \| `"url"` \| `"none"` \| `"search"` \| `"text"` \| `"numeric"` \| `"decimal"` \| `null` | no | — | Virtual-keyboard input mode forwarded to the visible text input. |
 | `max` | `number` | no | — | Maximum number of tags allowed. Non-finite values disable the cap. |

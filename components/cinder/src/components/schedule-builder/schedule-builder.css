@@ -15,6 +15,7 @@
    * ======================================== */
 
   .cinder-schedule-builder {
+    container: cinder-schedule-builder / inline-size;
     display: flex;
     flex-direction: column;
     gap: var(--cinder-space-4);
@@ -42,6 +43,14 @@
   .cinder-schedule-builder__repeats {
     flex: 0 1 17.5rem;
     min-inline-size: 10rem;
+  }
+
+  /* Where Repeats and At no longer fit side by side, At wraps beneath, so Repeats takes the whole
+     row and ends where the form's other full-width fields do. */
+  @container cinder-schedule-builder (max-width: 26.25rem) {
+    .cinder-schedule-builder__repeats {
+      flex: 1 1 100%;
+    }
   }
 
   /* With no At beside it (an interval, a cron), Repeats takes the whole row. */

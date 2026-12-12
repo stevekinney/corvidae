@@ -21,10 +21,39 @@ The [workerd fixture](../../../../testing/weft-cloudflare/src/weft-durable-objec
 - **Crash.** The object is reset with `ctx.abort()` at each kill point of a checkpoint commit, and in an activity after its effect. The outcomes match the Bun matrix in [crash recovery](./crash-recovery.md#durable-object-host), which has a Durable Object column and names what differs on this host.
 - **Fencing.** A second engine with a fencing mode that conflicts with the first fencing engine's is rejected by the ownership marker, also after the object was reset.
 - **Storage.** A truncated, garbage or empty checkpoint row, or an undecodable event row, fails only its run with `PersistedDataCorruptError`, and another run on the object completes. A checkpoint from a newer schema stops recovery and leaves the run untouched. The frozen snapshots of `tests/checkpoint-compat` all decode through the Durable Object adapter.
-- **Upgrade.** A parked run does not migrate to a newly registered version. When the object comes back with a compatible redeploy (same workflow version, another revision), the run resumes and the code the object has registered finishes it. When the workflow version changed, the run fails with `VersionMismatchError`. A pin controls which remote worker build runs work routed to it. An in-process workflow body always runs the code registered now, and the pin does not select it, though the pin still routes the run's remote activities to the pinned build. A pinned run parked under one build is therefore finished by the code the object has registered, and its binding still names the old build. The `auto-upgrade` policy is not covered.
+- **Upgrade.** A parked run does not migrate to a newly registered version. When the object comes back with a compatible redeploy (same workflow version, another revision), the run resumes and the code the object has registered finishes it. When the workflow version changed, the run fails with `VersionMismatchError`. A run pinned by a `workerVersioningPolicy` is the exception. A pin routes the run's remote activities to the build the run is bound to, and an in-process workflow body always runs the code registered now, so the pin cannot select that code. The engine therefore refuses a pinned run whose registered revision is not the revision its bound build declares: `engine.resume(id)`, `engine.retryFailed(id)` and a default `engine.fork(id)` reject with `PinnedWorkflowRevisionDivergedError` before any workflow code runs, for a changed workflow version as well as a compatible redeploy, and a due delayed start stays pending. `recoverAll()` isolates the refusal to that run: it skips it, dispatches a `WorkflowRecoverySkippedEvent` with reason `'pinned-revision-diverged'`, and recovers every other run, so a host that recovers in its constructor still constructs the object. The refusal writes nothing and does not fail the run: it stays `running` and bound to its build until an engine registers the definition at the bound revision. The guarantee is single-host: under `ownership: 'workflow-lease'` a divergent engine can hold the run's claim. The `auto-upgrade` policy is not covered.
 - **Durability.** Rows written since the last confirmed commit are lost when the object aborts, so a committed step is durable only once the runtime confirms the write, not when the engine's batch returns. The host must let the output gate, or an awaited `ctx.storage.sync()`, confirm writes before any external effect; without that, a step can run again. The fixtures model this locally, with `ctx.storage.sync()` before each effect and a `confirm: false` fixture that aborts without it. It is not verified on a deployment.
 
-Coordinated multi-host support, such as `'workflow-lease'` across objects, is not claimed and waits on COR-3053.
+### Multi-engine ownership
+
+Several engines may share one store only in a configuration this table advertises. Each engine runs in its own process with its own storage connection, and every engine uses the same fencing mode. The [multi-engine fencing suite](../../src/testing/multi-engine-fencing-scenarios.test-support.ts) proves each advertised row with real Bun processes contending for the same runs. It runs on Bun SQLite in [Weft's fixture](../../src/testing/multi-engine-fencing.integration.test.ts) and on Postgres in the [`testing/weft-postgres` fixture](../../../../testing/weft-postgres/src/multi-engine-fencing-postgres.integration.test.ts), which keeps the Postgres adapter out of Weft's dependencies. It covers concurrent starts and resumes, concurrent recovery, an owner stopped with `SIGSTOP` mid-step and continued after a takeover, an owner whose storage connection fails until another engine takes over, and a renewal that fails once and recovers before expiry. In each scenario, one process advances each run, and a stale owner's commit is rejected. Clocks and maintenance are driven by the test, never by real time. The [contract test](../../src/testing/multi-engine-fencing-contract.test.ts) fails when this table advertises a row no fixture runs, or omits one a fixture does.
+
+`BunSQLiteStorage` is advertised for processes on one machine sharing one local file, not for a file on a network filesystem. `PostgresStorage` is the multi-host backend: its rows run against a live server in CI. In the fixture, `'workflow-lease'` engines use `backgroundTasks: 'manual'`. `'lease'` engines use automatic background tasks, because `'lease'` rejects manual maintenance; the test renews each lease itself through the lease manager's `renewOnce`. The `'lease'` concurrent-recovery row constructs its engines with `new Engine`, so that the lease is taken inside `recoverAll`. Every other adapter that can report `conditionalBatch` has no multi-engine fixture and is not advertised, `HTTPStorage` (which reports it only with `remoteConditionalBatch: true`) included. The contract test also fails when an exported storage adapter that can report `conditionalBatch` has no row here. A Cloudflare Durable Object keeps its [single-host contract](#cloudflare-durable-object-contract); running several objects over one store is not claimed.
+
+| Storage adapter | Ownership | Multi-engine use | Evidence |
+| --- | --- | --- | --- |
+| `BunSQLiteStorage` | `'workflow-lease'` | Advertised: processes on one machine, one local file | [Fencing fixture](../../src/testing/multi-engine-fencing.integration.test.ts) |
+| `BunSQLiteStorage` | `'lease'` | Advertised: processes on one machine, one local file | [Fencing fixture](../../src/testing/multi-engine-fencing.integration.test.ts) |
+| `PostgresStorage` | `'workflow-lease'` | Advertised: hosts sharing one server | [Fencing fixture](../../../../testing/weft-postgres/src/multi-engine-fencing-postgres.integration.test.ts) |
+| `PostgresStorage` | `'lease'` | Advertised: hosts sharing one server | [Fencing fixture](../../../../testing/weft-postgres/src/multi-engine-fencing-postgres.integration.test.ts) |
+| `NodeSQLiteStorage` | `'workflow-lease'` | Not advertised | None |
+| `NodeSQLiteStorage` | `'lease'` | Not advertised | None |
+| `NeonStorage` | `'workflow-lease'` | Not advertised | None |
+| `NeonStorage` | `'lease'` | Not advertised | None |
+| `TursoStorage` | `'workflow-lease'` | Not advertised | None |
+| `TursoStorage` | `'lease'` | Not advertised | None |
+| `HTTPStorage` | `'workflow-lease'` | Not advertised | None |
+| `HTTPStorage` | `'lease'` | Not advertised | None |
+| `LMDBStorage` | `'workflow-lease'` | Not advertised | None |
+| `LMDBStorage` | `'lease'` | Not advertised | None |
+| `D1Storage` | `'workflow-lease'` | Not advertised | None |
+| `D1Storage` | `'lease'` | Not advertised | None |
+| `CloudflareDurableObjectSQLiteStorage` | `'workflow-lease'` | Not advertised | None |
+| `CloudflareDurableObjectSQLiteStorage` | `'lease'` | Not advertised | None |
+| `IndexedDBStorage` | `'workflow-lease'` | Not advertised | None |
+| `IndexedDBStorage` | `'lease'` | Not advertised | None |
+| `MemoryStorage` | `'workflow-lease'` | Not advertised: one process only | None |
+| `MemoryStorage` | `'lease'` | Not advertised: one process only | None |
 
 ### Runtime matrix
 
@@ -55,6 +84,40 @@ A request-scoped host, such as a Cloudflare Durable Object, runs code only while
 
 Backchannel handles transport at the host boundary. Its own Node and workerd fixtures qualify the handlers exercised there. Engine recovery, ownership, and maintenance depend on the Weft host and storage combination.
 
+## Supported configurations
+
+Find the row for the configuration you run. Its status is what Corvidae says about it, and its gate is the test file that is the evidence. A row is Supported only when its gate file exists, and each row rests on its own gate: a single-host row never cites multi-host evidence, so a single-host release does not wait on multi-host work. [`supported-configurations.ts`](../../src/supported-configurations.ts) holds the same rows, and [its contract test](../../src/supported-configurations-contract.test.ts) fails when this section and the registry disagree.
+
+| Id | Runtime | Storage | Ownership | Maintenance | Status | Gate | Issue |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `bun-sqlite-single-host` | Bun | `BunSQLiteStorage` | `'none'` | automatic | Supported | [checkpoint kill points](../../src/testing/checkpoint-kill-points.integration.test.ts), [upgrade fixture](../../tests/upgrade-fixture/upgrade-fixture.test.ts) | COR-3052, COR-3054 |
+| `cloudflare-durable-object` | Cloudflare Durable Object (workerd) | `CloudflareDurableObjectSQLiteStorage` | `'none'` | manual, alarm-driven | Experimental | [workerd suite](../../../../testing/weft-cloudflare/src/weft-durable-object.workerd.integration.test.ts) | COR-3062 |
+| `node-injected-host` | Node with an injected server host | `MemoryStorage` | `'none'` | automatic | Experimental | [Node fixture](../../src/server/node-runtime.integration.test.ts) | None |
+| `request-scoped-worker` | Request-scoped worker (workerd) | None (no storage adapter) | `'none'` | host-driven | Experimental | [workerd worker suite](../../src/worker/workerd.integration.test.ts) | COR-2750 |
+| `indexeddb-browser` | Browser, WebExtension or Service Worker | `IndexedDBStorage` | `'none'` | host-driven | Experimental | None | None |
+| `memory-storage` | Any | `MemoryStorage` | `'none'` | automatic | Not claimed | None | None |
+| `unlisted` | Any other | Any other | any | any | Not claimed | None | None |
+
+`indexeddb-browser` keeps the Experimental status the [runtime and storage table](#runtime-and-storage) gives it and has no gate: IndexedDB, WebExtension storage and the Service Worker runtime still require real-browser qualification in a required CI check before promotion, and no test file here runs them.
+
+The multi-engine rows (several engines on one store, ownership `'workflow-lease'` or `'lease'`) are not repeated here. The [multi-engine ownership table](#multi-engine-ownership) is their one source, and the registry's rows for them are checked against that table and against the fencing fixtures' own registry. Multi-host support is advertised only where those fixtures pass, which is `BunSQLiteStorage` and `PostgresStorage`; every other adapter and mode is Not claimed.
+
+A supported upgrade keeps the persisted schema versions; [Which upgrades keep your runs](#which-upgrades-keep-your-runs) says what that means and what to do otherwise.
+
+### What the gates prove, and how to rerun them
+
+`weft conformance` proves the RemoteWorker protocol: that a worker command speaks the protocol correctly against a sandboxed in-memory engine ([`run-conformance.ts`](../../src/conformance/run-conformance.ts)). It checks no storage adapter and no ownership mode. The gates in the table are the evidence for those, and each Supported row's gate reruns from the repository root with:
+
+- `bun-sqlite-single-host`: `bun test packages/weft/src/testing/checkpoint-kill-points.integration.test.ts packages/weft/tests/upgrade-fixture/upgrade-fixture.test.ts`
+- `BunSQLiteStorage-workflow-lease`: `bun test packages/weft/src/testing/multi-engine-fencing.integration.test.ts`
+- `BunSQLiteStorage-lease`: `bun test packages/weft/src/testing/multi-engine-fencing.integration.test.ts`
+- `PostgresStorage-workflow-lease`: `bun test testing/weft-postgres/src/multi-engine-fencing-postgres.integration.test.ts`
+- `PostgresStorage-lease`: `bun test testing/weft-postgres/src/multi-engine-fencing-postgres.integration.test.ts`
+
+The Postgres fixture skips its tests when no Postgres server is reachable (see its file header), so a skipped run is no evidence for the two `PostgresStorage` rows.
+
+`weft doctor` reports which row a store falls under: the ownership mode the store records (or that it records none), whether its storage reports `conditionalBatch`, and the matching row with its status and gate command. `weft doctor` opens Bun SQLite only, so it reports on that store. With `--json` the same fields are `ownership` and `support`. A recorded mode that the registry does not advertise for the adapter, or a marker that does not decode, is reported as Not claimed.
+
 ## Activity retries
 
 A retry policy controls eligible failed attempts and their backoff. Durable backoff timers need a running scheduler or host-driven maintenance. Weft may dispatch again if the external system completed an attempt and the engine stopped before recording the result. An eligible reconciliation verifier may establish that the effect already completed. Otherwise, use an idempotency key that stays stable across attempts, or fence writes in the receiving system with Weft's workflow execution and activity attempt tokens. External effects have no exactly-once guarantee.
@@ -73,4 +136,26 @@ Use `backgroundTasks: 'manual'` when the host cannot keep engine-lifetime timers
 
 Unsupported configurations include multiple engines accessing the same storage scope in `'none'`, mixed or unfenced writers on a leased store, lease modes on a backend without cross-contender atomic conditional writes, `'lease'` with manual maintenance, and `'workflow-lease'` with `detectSecondInstance: true`. The ownership marker rejects conflicting fenced modes. An unfenced writer ignores that marker, so deployment infrastructure must enforce the topology.
 
-See the [shared-store guide](../guides/shared-store-ownership.md) for deployment, renewal, and rollback. The [ownership tests](../../src/core/engine/ownership-options.test.ts), [mode-marker tests](../../src/core/engine/ownership-mode-marker.test.ts), and [two-engine scenarios](../../src/core/engine/workflow-claim-deployment-scenarios.test.ts) exercise option rejection, fencing, and takeover.
+See the [shared-store guide](../guides/shared-store-ownership.md) for deployment, renewal, and rollback. The [ownership tests](../../src/core/engine/ownership-options.test.ts), [mode-marker tests](../../src/core/engine/ownership-mode-marker.test.ts), and [two-engine scenarios](../../src/core/engine/workflow-claim-deployment-scenarios.test.ts) exercise option rejection, fencing, and takeover inside one process. The [multi-engine fencing suite](../../src/testing/multi-engine-fencing-scenarios.test-support.ts) exercises fencing and takeover between processes, for the configurations [multi-engine ownership](#multi-engine-ownership) advertises.
+
+## Upgrades, retention and maintenance
+
+### Which upgrades keep your runs
+
+Weft stamps two schema versions: the persisted-data version (`weft:schema-version`, written by `Engine.create`) and the checkpoint version (`schemaVersion` on every checkpoint). Both are `2` today ([provenance and stamp test](../../tests/upgrade-fixture/upgrade-fixture.test.ts)). It opens a store only at exactly those versions and never reshapes one in place: a refused store keeps its stamp and records byte for byte ([refusal test](../../src/core/persisted-data-incompatible-error.test.ts)).
+
+- **A supported upgrade is a release that keeps both versions.** The [upgrade fixture](../../tests/upgrade-fixture/upgrade-fixture.test.ts) opens a copy of a store written by the published release named in its [provenance](../../tests/upgrade-fixture/provenance.json), with the current code. Every run reads back as the older release recorded it, the run parked on a timer and the run parked on a signal recover and finish, and `verifyEventLog` passes for every run. [`generate.ts`](../../tests/upgrade-fixture/generate.ts) rebuilds the store from npm.
+- **Any release that changes either version needs a drain.** Let in-flight runs finish on the Weft that wrote them, or restore a backup, before you start the new release. Until then Weft refuses the store: `Engine.create` throws `PersistedDataIncompatibleError`, naming whether the store is older or newer than this Weft ([direction test](../../src/core/persisted-data-incompatible-error.test.ts)), and `recoverAll()` rejects a newer checkpoint with `CheckpointSchemaVersionError` and leaves the run untouched ([repair procedure](./crash-recovery.md#a-newer-checkpoint-schema)). No migration code ships.
+- **`weft doctor` shows where a store stands.** It prints the store stamp, the versions this Weft supports, and the number of live checkpoints and of checkpoint history entries per schema version, and it reports a critical recommendation for every mismatch. Run it against a copy of the store before an upgrade ([doctor tests](../../src/diagnostics/doctor.test.ts)).
+
+### Retention and checkpoint history
+
+- **Retention applies to terminal runs only.** The sweep removes a completed, failed, cancelled or timed-out run once its window has passed, and never a pending, running or parked one, however old ([on-disk test](../../src/core/engine/retention-on-disk.test.ts)).
+- **A workflow's own retention replaces the engine default for that type.** The engine's `retention` applies to every type that sets none ([on-disk test](../../src/core/engine/retention-on-disk.test.ts), [in-memory test](../../src/core/__tests__/workflow-retention.test.ts)).
+- **Checkpoint history keeps the last `checkpointHistory` checkpoints per run (default 10).** The prune runs after each commit, so one a process missed is taken by the next commit: the run ends with exactly the configured number ([on-disk test](../../src/core/engine/retention-on-disk.test.ts), [prune unit test](../../src/core/engine/checkpoint-history-prune.test.ts)). `pruneCheckpoints` and `purge` are explicit calls that remove history or runs when you make them ([prune tests](../../src/core/checkpoint-prune.test.ts), [purge tests](../../src/core/engine/bulk-operations-purge.test.ts)).
+- **Purging a run removes only that run.** After `runMaintenance()` the expired run is gone and every retained run is still readable ([upgrade fixture](../../tests/upgrade-fixture/upgrade-fixture.test.ts)).
+
+### Who runs maintenance
+
+- **In `backgroundTasks: 'automatic'` mode the engine does.** It sweeps retention on an interval, every five minutes by default (`retentionSweepInterval`), removing at most `retentionSweepBatchSize` runs (default 1000) per sweep, and only when some retention policy is configured ([defaults, interval and batch size](../../src/core/__tests__/workflow-retention.test.ts), [default values](../../src/core/types.test.ts)).
+- **In `'manual'` mode the host does.** The engine arms no sweep interval, so `runMaintenance()` is the only thing that sweeps, along with firing due timers; call it as often as the retention precision you need and the timers you accept require ([on-disk test](../../src/core/engine/retention-on-disk.test.ts)).

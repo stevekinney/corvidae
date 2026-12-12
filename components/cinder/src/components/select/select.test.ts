@@ -181,6 +181,34 @@ describe('Select', () => {
     expect(optionEls[2]!.getAttribute('value')).toBe('c');
   });
 
+  test('a native select draws its placeholder as a first option nobody can choose', () => {
+    const { container } = render(Select, {
+      props: { id: 'placeholder-native', options: defaultOptions, placeholder: 'Choose a target' },
+    });
+    const select = container.querySelector('select') as HTMLSelectElement;
+    const first = select.options[0] as HTMLOptionElement;
+
+    expect(select.options).toHaveLength(defaultOptions.length + 1);
+    expect(first.textContent).toBe('Choose a target');
+    expect(first.value).toBe('');
+    expect(first.disabled).toBe(true);
+    expect(first.hidden).toBe(true);
+    expect(select.value).toBe('');
+    expect(select.selectedOptions[0]).toBe(first);
+  });
+
+  test('a native select with a value selects it and a select without a placeholder adds no option', () => {
+    const withValue = render(Select, {
+      props: { id: 'placeholder-value', options: defaultOptions, value: 'b', placeholder: 'Pick' },
+    });
+    expect((withValue.container.querySelector('select') as HTMLSelectElement).value).toBe('b');
+
+    const plain = render(Select, { props: { id: 'no-placeholder', options: defaultOptions } });
+    expect(plain.container.querySelectorAll('select')[0]?.options).toHaveLength(
+      defaultOptions.length,
+    );
+  });
+
   test('renders without a value prop (undefined unselected sentinel does not crash)', () => {
     // `value` is now optional (was required) — `$bindable()` yields undefined when
     // omitted. Rendering with no initial selection must not throw, and the native

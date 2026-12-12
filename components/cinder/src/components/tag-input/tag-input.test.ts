@@ -1120,3 +1120,17 @@ describe('TagInput CSS contract', () => {
     expect(css).toContain('outline: var(--cinder-ring-width) solid Highlight;');
   });
 });
+
+describe('TagInput flat', () => {
+  test('marks the field flat only when asked', () => {
+    const { container } = render(TagInput, { 'aria-label': 'Tags', flat: true });
+    expect(container.querySelector('.cinder-tag-input')?.hasAttribute('data-cinder-flat')).toBe(
+      true,
+    );
+    cleanup();
+    const plain = render(TagInput, { 'aria-label': 'Tags' });
+    expect(
+      plain.container.querySelector('.cinder-tag-input')?.hasAttribute('data-cinder-flat'),
+    ).toBe(false);
+  });
+});

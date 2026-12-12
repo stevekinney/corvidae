@@ -199,12 +199,20 @@ export async function waitForSettledRuns(
  */
 export async function fireScheduleAt(
   runtime: OffsetRuntime,
+  host: Host,
   at: number,
   started: () => Promise<boolean>,
   what: string,
 ): Promise<void> {
   runtime.hold(at);
   try {
+    // The host has finished its durable recovery before it becomes a fixture session, but its
+    // interval poll can be delayed by the other prestarted hosts. Drive the same scheduler scan
+    // the interval owns at this exact occurrence instead of depending on that unrelated process
+    // timing. `Scheduler.tick` follows its ordinary timer delivery path, including the engine's
+    // schedule claim and overlap controls. A stopped scheduler no-ops here and the observed start
+    // below remains the guard.
+    await host.engine.scheduler.tick(at);
     await waitUntil(started, { message: what });
   } finally {
     runtime.resume();

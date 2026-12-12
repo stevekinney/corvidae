@@ -380,14 +380,17 @@ describe('a chat waiting on its person, with no provider connected (19e, 19f, 19
     // Lookup order says what it found in words, as the board draws it, and took 0.4s.
     expect(lookup.textContent).toContain('$42.00, delivered Monday, flagged damaged');
     expect(groupTime(lookup)).toBe('0.4s');
-    // The reply is stamped with when it was written and, after Copy and Quote, the model.
+    // The reply is stamped with when it was written and, after Copy, the model, then Reply details
+    // and the Quote message and Regenerate actions (row 16k).
     const details = [
       ...view.container.querySelectorAll('[role="group"][aria-label="Message details"]'),
     ]
       .map((group) => text(group))
       .find((words) => words.includes('Claude Sonnet 5.5'));
     expect(details).toMatch(
-      new RegExp(`${clockTime(LOOKED_UP + 600)} Copy Quote message Regenerate Claude Sonnet 5\\.5`),
+      new RegExp(
+        `${clockTime(LOOKED_UP + 600)} Copy Claude Sonnet 5\\.5 Reply details Quote message Regenerate`,
+      ),
     );
   });
 

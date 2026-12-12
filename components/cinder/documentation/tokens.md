@@ -117,7 +117,7 @@ The one frame every text-entry control draws with: Input, Textarea, Select, Comb
 | `--cinder-control-background-disabled` | `light-dark(var(--cinder-surface-inset), var(--cinder-fill-disabled))` | Disabled control fill: a flat neutral that reads as inert and recedes. Light arm: `surface.inset`, the fill a disabled Button already uses, so the app has one disabled look and a disabled field is quieter than the white enabled one beside it (it used to alias `fill.disabled`, a mid-gray 86% that made a column of disabled selects the loudest thing on the page). Dark arm: `fill.disabled`, which already recedes there. The disabled checked mark of a checkbox, radio or multi-select still paints `fill.disabled` directly. |
 | `--cinder-control-border` | `var(--cinder-border-control)` | Resting control edge: the quiet `border.control` tier, which becomes the 3:1 `border.contrast` tier under `prefers-contrast: more`. |
 | `--cinder-control-border-hover` | `var(--cinder-border-control-hover)` | Hovered control edge. |
-| `--cinder-control-border-disabled` | `var(--cinder-border)` | Disabled control edge: the structural tier, since a disabled control is not an interactive boundary. |
+| `--cinder-control-border-disabled` | `light-dark(color-mix(in oklch, var(--cinder-border-ink), transparent 84%), color-mix(in oklch, var(--cinder-border-ink), transparent 64%))` | Disabled control edge. Light arm: the structural tier (`border`), since a disabled control is not an interactive boundary. Dark arm: border ink at 36%, the lowest step that keeps the edge at 3:1 or more against every dark surface (base, raised, inset, canvas) whether it is drawn over the disabled fill or over the surface, a touch under the enabled `border.control` (38%); the structural 12% edge measured 1.1 to 2.3:1 there and a disabled field read as grey on grey. |
 | `--cinder-control-border-invalid` | `var(--cinder-status-danger-solid)` | Invalid control edge. The danger fill rather than `status.danger.border`, because on an invalid control this edge IS the control boundary and has to keep clearing 3:1; the decorative status border would not. |
 | `--cinder-control-radius` | `var(--cinder-radius-control)` | Control corner radius. |
 
@@ -265,7 +265,7 @@ Foreground colors keyed to readability against the surface tokens. `--cinder-tex
 | `--cinder-text-default` | `light-dark(oklch(17% 0.018 245), oklch(95% 0.01 265))` | Default body text color: near-black in light mode (owner, 2026-11-19). |
 | `--cinder-text-muted` | `light-dark(oklch(44% 0.01 265), oklch(78% 0.01 265))` | Muted (secondary) text color. |
 | `--cinder-text-subtle` | `light-dark(oklch(47% 0.01 265), oklch(68% 0.01 265))` | Subtle (tertiary) text color. It holds 4.5:1 on every surface it is drawn on, the selected row's fill included, in both themes (`text-on-surface-contrast.test.ts`). |
-| `--cinder-text-disabled` | `light-dark(oklch(52% 0.01 245), oklch(64% 0.02 265))` | Disabled text color. Clears the 3:1 UI floor in both themes even though disabled controls are exempt from WCAG text contrast; a disabled control still has to be visible as a control. |
+| `--cinder-text-disabled` | `light-dark(oklch(52% 0.01 245), oklch(72% 0.02 265))` | Disabled text color. Clears the 3:1 UI floor in both themes even though disabled controls are exempt from WCAG text contrast; a disabled control still has to be visible as a control. |
 | `--cinder-fill-disabled` | `light-dark(oklch(86% 0.006 255), oklch(30% 0.015 265))` | Neutral fill for disabled solid controls (disabled-checked checkbox/radio) so they stop misusing `text.disabled` (a text-lightness token) as an assertive fill. The glyph on top must use `text.disabled`, not `accent.contrast`: accent-contrast is dark ink in both arms and would be near-invisible on the dark-arm fill. |
 | `--cinder-terminal-ansi-black` | `light-dark(oklch(25% 0 0), oklch(82% 0 0))` |  |
 | `--cinder-terminal-ansi-red` | `light-dark(oklch(42% 0.16 25), oklch(72% 0.14 25))` |  |
@@ -923,6 +923,19 @@ Component-owned custom-property theming surfaces, one section per component (bes
 | --- | --- | --- |
 | `--cinder-spinner-indicator` | `currentColor` | Spinner arc color. Default is `currentColor` (inherits from context); the reduced-motion static state re-asserts the same track-color fallback explicitly. `$value` aliases `text.default` as the closest resolvable stand-in for `currentColor`'s typical resolution. Excluded from the published resolved-context JSON (`nonRepresentableValue`) so a generic consumer does not apply this fixed color in place of the real, context-inheriting `currentColor`. |
 | `--cinder-spinner-size` | `1.5rem` | Spinner diameter (md default; 24px). |
+
+<!-- END GENERATED TOKEN TABLE -->
+
+### Stacked Sections
+
+<!-- BEGIN GENERATED TOKEN TABLE: stacked-sections -->
+
+| Token | Default | Description |
+| --- | --- | --- |
+| `--cinder-stacked-sections-gap` | `var(--cinder-space-2)` | Gap between sections before they stack. |
+| `--cinder-stacked-sections-inset` | `var(--cinder-space-4)` | How far each covered section's side edges step in per section stacked above it. |
+| `--cinder-stacked-sections-offset` | `var(--cinder-space-12)` | How much of each covered section stays visible above the next one. |
+| `--cinder-stacked-sections-runway` | `var(--cinder-space-0)` | Extra scroll space after the last section, so it stays pinned for a while. |
 
 <!-- END GENERATED TOKEN TABLE -->
 

@@ -18,6 +18,7 @@
 
   import {
     Button,
+    EdgeToEdgeList,
     formatCompactAge,
     formatDateTime,
     Link,
@@ -36,6 +37,7 @@
 
   import { REVIEWS_COPY } from '~/src/application/copy/reviews.ts';
   import ListPageEmpty from '~/src/application/list-page-empty.svelte';
+  import { phoneViewport } from '~/src/lib/phone-viewport.svelte.ts';
   import type { BureauHumanWait, BureauReview, ListedReview } from '~/src/lib/bureau-reviews.ts';
   import {
     calendarDay,
@@ -126,6 +128,8 @@
       submission: ReviewDecisionSubmission,
       onDone: () => void,
     ) => void;
+    /** Whether a review is open, which the page reads: on a phone an open review is its own screen. */
+    reviewOpen?: boolean;
   }
 
   let {
@@ -147,6 +151,7 @@
     onApprovalOutcome,
     onAnswer,
     onSubmit,
+    reviewOpen = $bindable(false),
   }: ReviewsPanelProps = $props();
 
   /** The list's width beside the open review at a desktop width, and at a tablet's. */
@@ -162,6 +167,14 @@
   const zone = viewerTimeZone();
   const selection = routerSelectionLocationFor('/reviews', reviewsNavigation());
   let selectedKey = $state<string | null>(null);
+  // The page hides its heading and filters while a review is open on a phone; a panel that goes
+  // away (the other tab) leaves nothing open.
+  $effect(() => {
+    reviewOpen = selectedKey !== null;
+  });
+  $effect(() => () => {
+    reviewOpen = false;
+  });
   let frameElement = $state<HTMLElement | undefined>();
   let detailElement = $state<HTMLElement | undefined>();
   let inFlightApproval = $state<InFlightApproval | undefined>();
@@ -557,6 +570,10 @@
   </div>
 {/snippet}
 
+{#snippet keysHint()}
+  <p class="ib-reviews__hint">{REVIEWS_COPY.keysHint}</p>
+{/snippet}
+
 {#if phase === 'ready' && visible.length === 0 && selectedKey === null && selection.read('review') === null && !(mode === 'waiting' && hasSupplementalWaiting)}
   <!-- The one list-page empty state (owner report, 2026-11-19), with the Reviews icon. Nothing is
        made here, so it has no create action. -->
@@ -585,7 +602,7 @@
 {:else if phase !== 'failed'}
   <!-- The host is measured, so the frame below can follow the page once ListDetail shows one pane
        at a time (below its `pushBelow`, 600px of its own width, the frame's width): reviews.css. -->
-  <div class="ib-reviews__frame-host">
+  <EdgeToEdgeList gutter="var(--weft-outlet-gutter)" class="ib-reviews__frame-host">
     <!-- svelte-ignore a11y_no_static_element_interactions -->
     <div
       class="ib-reviews__frame"
@@ -613,12 +630,10 @@
         selectionParameter="review"
         selectionLocation={selection}
         storageKey="interborough-reviews"
+        {...phoneViewport.current ? {} : { header: keysHint }}
         {...gone ? { notFound: goneDetail } : {}}
         {...mode === 'done' ? { groupBy: dayGroup } : {}}
       >
-        {#snippet header()}
-          <p class="ib-reviews__hint">{REVIEWS_COPY.keysHint}</p>
-        {/snippet}
         {#snippet list(item, row)}
           <SelectableRow
             layout="status"
@@ -648,7 +663,7 @@
               <!-- The agent's name takes the ellipsis; the irreversible consequence stays separate. -->
               <span class="ib-review-row__kind">
                 <span class="ib-review-row__from"
-                  >{line.kind}{agentName === undefined ? '' : ` ${agentName}`}</span
+                  >{line.kind}{agentName === undefined ? '' : `, ${agentName}`}</span
                 >
               </span>
             {/snippet}
@@ -756,5 +771,5 @@
         {/snippet}
       </ListDetail>
     </div>
-  </div>
+  </EdgeToEdgeList>
 {/if}

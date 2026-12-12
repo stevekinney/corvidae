@@ -204,6 +204,7 @@ export function summaryOf(delivery: HookDelivery): HookDeliverySummary {
             status: last.status,
             error: last.error,
           },
+    nextAttemptAt: delivery.nextAttemptAt,
     createdAt: delivery.createdAt,
     updatedAt: delivery.updatedAt,
   };

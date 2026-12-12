@@ -850,11 +850,11 @@ describe('a path chosen by a value', () => {
       },
     ]);
 
-  test('lays out root steps as cards and nested steps as rows with matching Move and Remove controls', async () => {
+  test('lays out root and nested steps as flat rows with matching Move and Remove controls', async () => {
     const { container } = await openBuilder(branching());
     const root = container.querySelector('[data-step-address="2"]');
     const nested = container.querySelector('[data-step-address="2-c1-1"]');
-    expect(root?.getAttribute('data-cinder-layout')).toBe('card');
+    expect(root?.getAttribute('data-cinder-layout')).toBe('row');
     expect(nested?.getAttribute('data-cinder-layout')).toBe('row');
     const move = nested?.querySelector('button[data-cinder-move="down"]');
     const remove = nested?.querySelector('button[aria-label^="Remove"]');

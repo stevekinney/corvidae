@@ -274,7 +274,7 @@ describe('the list', () => {
     const badge = rowOf(container, 'typesafe')!.querySelector('.cinder-badge');
     expect(badge?.getAttribute('data-cinder-variant')).toBe('neutral');
     expect(container.querySelector('[data-testid="plugins-count"]')?.textContent?.trim()).toBe(
-      `${PLUGINS_COPY.listHeader.heading} 6`,
+      PLUGINS_COPY.listHeader.count(6),
     );
     const link = getByRole('link', { name: PLUGINS_COPY.listHeader.howToAdd });
     expect(link.getAttribute('href')).toBe(PLUGINS_COPY.listHeader.howToAddHref);

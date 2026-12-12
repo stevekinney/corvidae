@@ -10,7 +10,7 @@ import { afterEach, describe, expect, test } from 'bun:test';
 
 import { CHAT_COPY } from '~/src/application/copy/chat.ts';
 import type { ContextWindow } from '~/src/lib/bureau-client.ts';
-import { CONTEXT_METER_LABELS, contextReportOf } from './context-report.ts';
+import { CONTEXT_METER_LABELS, contextReportOf, contextTotalOf } from './context-report.ts';
 
 afterEach(cleanup);
 
@@ -51,13 +51,40 @@ describe('the context report', () => {
       usedTokens: 84_000,
       maxTokens: 200_000,
       reportedTokens: 80_500,
+      // The instructions and the tools are one part of the bar; the messages are the conversation.
       categories: [
-        { id: 'system', label: 'Instructions', tokens: 4_000 },
-        { id: 'tools', label: 'Tools', tokens: 10_000 },
-        { id: 'messages', label: 'Messages', tokens: 60_000 },
+        { id: 'instructions-and-tools', label: 'Instructions and tools', tokens: 14_000 },
+        { id: 'messages', label: 'Conversation', tokens: 60_000 },
         { id: 'memory', label: 'Memory', tokens: 6_000 },
         { id: 'attachments', label: 'Attachments', tokens: 4_000 },
       ],
+      total: undefined,
+    });
+  });
+
+  test('totals the chat’s runs: their tokens, and the cost of those that were priced', () => {
+    expect(contextTotalOf([])).toBeUndefined();
+    expect(contextTotalOf([{ usage: null }, {}])).toBeUndefined();
+    expect(
+      contextTotalOf([
+        { usage: { totalTokens: 100_000, costUsd: 0.2 } },
+        { usage: { totalTokens: 18_400, costUsd: 0.11 } },
+        { usage: null },
+      ]),
+    ).toEqual({ tokens: 118_400, cost: '$0.31' });
+    expect(contextTotalOf([{ usage: { totalTokens: 10, costUsd: 0.001 } }])?.cost).toBe('< $0.01');
+  });
+
+  test('says at least when a run was not priced, and nothing of cost when none was', () => {
+    expect(
+      contextTotalOf([
+        { usage: { totalTokens: 100, costUsd: 0.4 } },
+        { usage: { totalTokens: 50, costUsd: null } },
+      ]),
+    ).toEqual({ tokens: 150, cost: 'at least $0.40' });
+    expect(contextTotalOf([{ usage: { totalTokens: 50, costUsd: null } }])).toEqual({
+      tokens: 50,
+      cost: null,
     });
   });
 
@@ -98,7 +125,7 @@ describe('the context meter in the page’s words', () => {
     expect(trigger(container).getAttribute('aria-label')).toBe(COPY.trigger(null, '84,000', null));
   });
 
-  test('opens to what fills the window, one meter for each, in the Bureau’s order', async () => {
+  test('opens to one bar and a legend in the page’s words, free last, with the total footer', async () => {
     const { container, findByTestId } = mount(REPORT);
 
     await fireEvent.click(trigger(container));
@@ -109,19 +136,39 @@ describe('the context meter in the page’s words', () => {
       [...panel.querySelectorAll('[data-category]')].map((row) =>
         row.getAttribute('data-category'),
       ),
-    ).toEqual(['system', 'tools', 'messages', 'memory', 'attachments']);
+    ).toEqual(['instructions-and-tools', 'messages', 'memory', 'attachments', 'free']);
     expect(
-      [...panel.querySelectorAll('[role="meter"]')].map((meter) =>
-        meter.getAttribute('aria-label'),
-      ),
-    ).toEqual([
-      COPY.category('Instructions', '4,000'),
-      COPY.category('Tools', '10,000'),
-      COPY.category('Messages', '60,000'),
-      COPY.category('Memory', '6,000'),
-      COPY.category('Attachments', '4,000'),
-    ]);
+      panel.querySelector('.cinder-chat-context-window__bar')?.getAttribute('aria-label'),
+    ).toBe(
+      COPY.barDescription([
+        COPY.category('Instructions and tools', '14,000', '7%'),
+        COPY.category('Conversation', '60,000', '30%'),
+        COPY.category('Memory', '6,000', '3%'),
+        COPY.category('Attachments', '4,000', '2%'),
+        COPY.category('Free', '116,000', '58%'),
+      ]),
+    );
     expect(panel.textContent).toContain(COPY.reported('80,500'));
+    expect(panel.querySelector('[data-testid="context-window-total"]')).toBeNull();
+  });
+
+  test('ends with the chat’s total in the page’s words, a comma between tokens and cost', async () => {
+    const { container, findByTestId } = render(ChatContextMeter, {
+      props: {
+        report: contextReportOf(
+          REPORT,
+          contextTotalOf([{ usage: { totalTokens: 118_400, costUsd: 0.31 } }]),
+        ),
+        labels: CONTEXT_METER_LABELS,
+      },
+    });
+
+    await fireEvent.click(trigger(container));
+
+    const totalElement = await findByTestId('context-window-total');
+    const total = totalElement.textContent?.trim();
+    expect(total).toBe('Used in total: 118,400 tokens, $0.31');
+    expect(total).not.toContain(String.fromCodePoint(0xb7));
   });
 
   test('draws its track with the contrast rule, so an empty window still reads as a meter in both themes (18c)', async () => {

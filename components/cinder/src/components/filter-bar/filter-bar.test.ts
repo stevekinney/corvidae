@@ -1320,7 +1320,8 @@ describe('FilterBar narrow layout (rows 04l 10g)', () => {
     const rows = [...document.querySelectorAll('.cinder-filter-bar__menu-row')].map((row) =>
       textOf(row),
     );
-    expect(rows).toEqual(['Started by', 'Agent', 'Search']);
+    // A facet with no value reads "Any", so a closed row still says what it holds.
+    expect(rows).toEqual(['Started by Any', 'Agent Any', 'Search']);
 
     await fireEvent.click(
       document.querySelectorAll<HTMLButtonElement>('.cinder-filter-bar__menu-row')[0]!,
@@ -1334,6 +1335,45 @@ describe('FilterBar narrow layout (rows 04l 10g)', () => {
     ][1]!;
     await fireEvent.click(chats);
     expect(changes).toEqual([['startedBy', ['chats']]]);
+  });
+
+  test('the Filter menu ends with Done, offers Clear all only when something is set, and marks the chosen option', async () => {
+    const removed: string[] = [];
+    const { container, rerender } = render(FilterBar, {
+      layout: 'narrow',
+      segments: RUN_SEGMENTS,
+      segmentsLabel: 'Status',
+      facets: [STARTED_BY, AGENT],
+      onFilterRemove: (key: string) => removed.push(key),
+    });
+    await fireEvent.click(container.querySelector('.cinder-filter-bar__menu-button')!);
+    flushSync();
+    await waitFor(() => expect(document.querySelector('.cinder-filter-bar__menu')).not.toBeNull());
+    expect(document.querySelector('.cinder-filter-bar__menu-clear')).toBeNull();
+    // Every facet row says it opens, and nothing is chosen yet.
+    expect(
+      document.querySelectorAll('.cinder-filter-bar__menu-row .cinder-filter-bar__menu-chevron')
+        .length,
+    ).toBeGreaterThan(1);
+
+    await rerender({ appliedFilters: [{ key: 'startedBy', value: 'chats', label: 'Started by' }] });
+    flushSync();
+    await fireEvent.click(
+      document.querySelectorAll<HTMLButtonElement>('.cinder-filter-bar__menu-row')[0]!,
+    );
+    flushSync();
+    expect(
+      document.querySelectorAll('.cinder-filter-bar__option[data-cinder-selected]'),
+    ).toHaveLength(1);
+
+    await fireEvent.click(document.querySelector('.cinder-filter-bar__menu-clear')!);
+    await waitFor(() => expect(removed).toEqual(['startedBy']));
+
+    await fireEvent.click(document.querySelector('.cinder-filter-bar__menu-done')!);
+    flushSync();
+    await waitFor(() =>
+      expect(document.querySelector('.cinder-filter-bar__menu')?.outerHTML ?? null).toBeNull(),
+    );
   });
 
   test('the Search row opens the search field', async () => {
@@ -1473,7 +1513,7 @@ describe('FilterBar menu rows (COR-2817)', () => {
     expect(section.querySelector('.cinder-filter-bar__menu-body')).toBeNull();
     await rerender({ appliedFilters: [] });
     expect(section.querySelector('.cinder-filter-bar__chip-remove')).toBeNull();
-    expect(textOf(row)).toBe('Region');
+    expect(textOf(row)).toBe('Region Any');
   });
 
   test.each(['narrow', 'medium'] as const)(

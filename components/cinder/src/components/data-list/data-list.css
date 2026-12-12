@@ -41,12 +41,16 @@
     align-items: center;
     justify-content: space-between;
     gap: var(--cinder-space-3);
-    padding: var(--cinder-space-2) var(--cinder-space-3-5);
+    /* `--cinder-data-list-inline-inset` is how far a status-first row, a group header and the
+       insertion strip keep their content from the list's inline edges. A page that runs its list
+       edge to edge on a phone sets it to its own gutter, so row text stays on the page's edge. */
+    padding: var(--cinder-space-2) var(--cinder-data-list-inline-inset, var(--cinder-space-3-5));
     /* Beside a ListDetail's Hide handle the rows keep their text that far from their end
        (`--_cinder-list-detail-handle-inset`); the trailing label keeps it too, so
        times and the label end on one edge. The hairline keeps its full width. */
     padding-inline-end: calc(
-      var(--cinder-space-3-5) + var(--_cinder-list-detail-handle-inset, 0px)
+      var(--cinder-data-list-inline-inset, var(--cinder-space-3-5)) +
+        var(--_cinder-list-detail-handle-inset, 0px)
     );
     line-height: var(--cinder-leading-normal);
   }
@@ -93,7 +97,7 @@
   /* A status-first row pads its inline edges a half step less than a plain one. */
   :where(.cinder-data-list, .cinder-data-list-group__items)
     > .cinder-stacked-list-item--lines:not([data-cinder-density='condensed'])::after {
-    inset-inline: var(--cinder-space-3-5);
+    inset-inline: var(--cinder-data-list-inline-inset, var(--cinder-space-3-5));
   }
 
   :where(.cinder-data-list, .cinder-data-list-group__items)
@@ -139,7 +143,7 @@
     block-size: auto;
     overflow: visible;
     clip-path: none;
-    padding: var(--cinder-space-1-5) var(--cinder-space-3-5);
+    padding: var(--cinder-space-1-5) var(--cinder-data-list-inline-inset, var(--cinder-space-3-5));
     background: var(--cinder-accent-background);
     color: var(--cinder-accent-text);
     font-size: var(--cinder-text-xs);

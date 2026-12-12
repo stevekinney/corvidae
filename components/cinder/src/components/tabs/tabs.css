@@ -252,7 +252,20 @@
     outline: none;
   }
 
+  /* Whenever the select that replaces the tab bar already stands one tabs gap above the panel, so
+     the panel adds no padding of its own above its content: the content follows the select at one
+     section space, in every tab. */
+  .cinder-tabs[data-cinder-collapsed] > .cinder-tab-panel {
+    padding-block-start: 0;
+  }
+
   @container cinder-tabs (max-width: 30rem) {
+    /* A narrow tab bar stands one tabs gap above its panel, which is the section space the content
+       needs: the panel adds no top padding of its own on top of the gap. */
+    .cinder-tabs > .cinder-tab-panel {
+      padding-block-start: 0;
+    }
+
     .cinder-tabs[data-cinder-orientation='vertical'] {
       flex-direction: column;
     }

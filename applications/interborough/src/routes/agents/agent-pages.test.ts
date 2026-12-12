@@ -438,6 +438,9 @@ describe('the list of agents', () => {
       'Built-in agents are ready; add your own for work they don’t cover.',
     );
     expect(compact?.querySelector('a[href="/agents/new"]')).not.toBeNull();
+    // The disc carries a plus, the verb of its action, not the Agents glyph (row 12c).
+    expect(compact?.querySelector('svg.lucide-plus')).not.toBeNull();
+    expect(compact?.querySelector('svg.lucide-bot')).toBeNull();
   });
 
   test('says nothing of your own agents once one exists', async () => {
@@ -554,12 +557,12 @@ describe('the list of agents, and the agent editor', () => {
     const row = container.querySelector('[data-agent="broken"]');
     expect(row?.getAttribute('data-state')).toBe('invalid');
     expect(row?.textContent).toContain('unknown-model');
-    expect(row?.textContent).toContain('The model is not in the catalog.');
-    // The path relative to the Interborough home, as the editor names it: a host path never shows
-    // in a row (owner, 2026-11-19).
-    expect(row?.querySelector('[data-testid="agent-file-path"]')?.textContent).toBe(
-      'agents/broken.md',
-    );
+    // The row says what to do, not the raw error, and never a path: the agent's name links to its
+    // editor, which names the file (owner, 2026-11-19, 2026-12-02).
+    expect(row?.textContent).toContain(AGENT_EDITOR_COPY.invalid.description);
+    expect(row?.textContent).not.toContain('The model is not in the catalog.');
+    expect(row?.querySelector('[data-testid="agent-file-path"]')).toBeNull();
+    expect(row?.textContent).not.toContain('agents/broken.md');
     expect(row?.textContent).not.toContain('/home/tester');
     // A file that loaded is listed once, by `bureau.agents.list`, and never as invalid.
     expect(container.querySelectorAll('[data-agent="researcher"]')).toHaveLength(1);
@@ -581,7 +584,7 @@ describe('the list of agents, and the agent editor', () => {
     expect(router.pathname).toBe('/agents/broken/edit');
   });
 
-  test('shows an invalid agent’s path relative to the home on a remote host too, with no introduction', async () => {
+  test('shows no path for an invalid agent on a remote host either', async () => {
     const served = bureau(
       {
         'bureau.agents.list': () => ({ agents: [AGENT, FILE_AGENT] }),
@@ -597,13 +600,15 @@ describe('the list of agents, and the agent editor', () => {
     const { container, findByText } = mount(AgentList);
 
     await findByText(AGENT_EDITOR_COPY.invalidBadge);
-    const path = container.querySelector('[data-agent="broken"] [data-testid="agent-file-path"]');
-    expect(path?.textContent).toBe('agents/broken.md');
+    expect(
+      container.querySelector('[data-agent="broken"] [data-testid="agent-file-path"]'),
+    ).toBeNull();
+    expect(container.textContent).not.toContain('agents/broken.md');
     expect(container.textContent).not.toContain(STUB_REMOTE_AGENT_DIRECTORY);
     expect(container.textContent).not.toContain(AGENT_EDITOR_COPY.remote.fileLabel);
   });
 
-  test('follows the definitions list to its last page, and shows the path relative to the state directory when the host does not say', async () => {
+  test('follows the definitions list to its last page', async () => {
     const pages: Record<string, unknown> = {
       0: { agents: [INVALID_LISTING], nextOffset: 1 },
       1: {
@@ -621,9 +626,8 @@ describe('the list of agents, and the agent editor', () => {
 
     await findByText('broken-two');
     expect(
-      container.querySelector('[data-agent="broken-two"] [data-testid="agent-file-path"]')
-        ?.textContent,
-    ).toBe('agents/broken-two.md');
+      container.querySelector('[data-agent="broken-two"] [data-testid="agent-file-path"]'),
+    ).toBeNull();
     expect(
       served.calls
         .filter((call) => call.method === 'bureau.agents.definitions.list')

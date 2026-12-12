@@ -17,7 +17,6 @@ import type { Page } from '@playwright/test';
 
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { SETTINGS_COPY } from '~/src/application/copy/settings.ts';
-import { VIEW_COPY } from '~/src/application/copy/view-pages.ts';
 import { API_SCOPES } from '~/src/lib/api-scopes.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { E2E_SHOWCASE_URL } from './e2e-constants.ts';
@@ -226,8 +225,9 @@ test.describe('Settings › General', () => {
     await resizeAndSettle(page, { width: 375, height: 900 });
     await expect(page.getByRole('heading', { level: 1, name: 'General' })).toBeAttached();
     await expect(page.getByRole('combobox', { name: 'Section' })).toHaveText('General');
-    // The banner stacks: its Revert and Restart now sit below its words.
-    const words = await banner.getByText('Running work picks up where it stopped').boundingBox();
+    // On a phone the notice is one line, with its detail behind it: its Revert and Restart now sit
+    // below that line, side by side.
+    const words = await banner.getByText('1 change waits for a restart').boundingBox();
     const revert = await banner.getByRole('button', { name: 'Revert 1 change' }).boundingBox();
     expect(revert?.y ?? 0).toBeGreaterThan((words?.y ?? 0) + (words?.height ?? 0) - 1);
     await checkA11y('settings general at 375px');
@@ -1002,8 +1002,11 @@ test.describe('Settings › General', () => {
         exact: true,
       }),
     ).toHaveAttribute('aria-current', 'page');
-    await expect(frame.getByRole('heading', { level: 2 })).toHaveText(
-      VIEW_COPY.settings.error.title,
+    await expect(frame.getByRole('heading', { level: 2 })).toHaveText('Couldn’t load settings');
+    await expect(frame.getByRole('alert')).toContainText('The server answered with no result.');
+    await expect(frame.getByRole('link', { name: 'Open Health' })).toHaveAttribute(
+      'href',
+      '/health',
     );
     await expect(frame.getByRole('button', { name: 'Try again' })).toBeVisible();
     // No rows, and no refresh banner beside it.

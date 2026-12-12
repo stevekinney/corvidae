@@ -8,6 +8,7 @@
 
 <script lang="ts">
   import type { DescriptionListProps } from './description-list.types.ts';
+  import { phoneViewport } from '../../_internal/phone-viewport.svelte.ts';
   import { classNames } from '../../utilities/class-names.ts';
   import { devWarn } from '../../utilities/dev-warn.ts';
   import { formatDate } from '../../utilities/format-date.ts';
@@ -20,6 +21,7 @@
     items,
     variant = 'default',
     stack = false,
+    sideBySide = false,
     framed = false,
     class: className,
     actions,
@@ -37,6 +39,16 @@
         : 8;
     if (value.length <= visibleCharacters + IDENTIFIER_TAIL_LENGTH + 1) return value;
     return `${value.slice(0, visibleCharacters)}…${value.slice(-IDENTIFIER_TAIL_LENGTH)}`;
+  }
+
+  /**
+   * An identifier's pieces, each ending at a separator (hyphen, colon, slash, underscore or dot).
+   * The browser would not break after a hyphen that is followed by a digit (`oct-30-run-1`), so a
+   * narrow column broke such an ID in the middle of a word; a break opportunity after every
+   * separator makes it break only there, and only a piece longer than the line breaks anywhere.
+   */
+  function separatorSegments(value: string): string[] {
+    return value.match(/[^-:/_.]*[-:/_.]|[^-:/_.]+$/g) ?? [value];
   }
 
   type ReadableTimestamp =
@@ -112,7 +124,9 @@
   class={classNames('cinder-description-list', className)}
   data-cinder-variant={variant}
   data-cinder-stacked={stack || undefined}
+  data-cinder-side-by-side={(sideBySide && !stack) || undefined}
   data-cinder-framed={framed || undefined}
+  data-cinder-phone={(sideBySide && !stack && phoneViewport.current) || undefined}
 >
   {#each items as item (item.id ?? item.term)}
     <div
@@ -151,10 +165,8 @@
           {:else if item.definition.type === 'identifier'}
             <span class="cinder-description-list__identifier-group">
               <code class="cinder-description-list__identifier" title={item.definition.value}
-                >{shortenIdentifier(
-                  item.definition.value,
-                  item.definition.visibleCharacters ?? 8,
-                )}</code
+                >{#each separatorSegments(shortenIdentifier(item.definition.value, item.definition.visibleCharacters ?? 8)) as segment, index (index)}{segment}<wbr
+                  />{/each}</code
               >
               <CopyButton
                 appearance="inline"

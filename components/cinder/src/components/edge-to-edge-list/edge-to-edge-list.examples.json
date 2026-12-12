@@ -1,0 +1,13 @@
+{
+  "$schema": "../../../../../packages/component-tooling/src/schemas/examples.schema.json",
+  "component": "edge-to-edge-list",
+  "import": "@lostgradient/cinder",
+  "examples": [
+    {
+      "id": "basic",
+      "title": "Edge-to-edge list",
+      "description": "Run a list to the screen edges on a phone inside a page with its own gutter.",
+      "code": "<script lang=\"ts\">\n  import { EdgeToEdgeList } from '@lostgradient/cinder';\n</script>\n\n<EdgeToEdgeList gutter=\"var(--cinder-pad-page)\">\n  <p>Rows</p>\n</EdgeToEdgeList>\n"
+    }
+  ]
+}

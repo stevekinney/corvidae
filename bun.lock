@@ -1547,6 +1547,18 @@
         "typescript": "catalog:",
       },
     },
+    "testing/weft-postgres": {
+      "name": "@lostgradient/weft-postgres-testing",
+      "devDependencies": {
+        "@lostgradient/storage-postgres": "workspace:*",
+        "@lostgradient/testing": "workspace:*",
+        "@lostgradient/typescript": "workspace:*",
+        "@lostgradient/weft": "workspace:*",
+        "@types/bun": "catalog:",
+        "oxlint": "catalog:",
+        "typescript": "catalog:",
+      },
+    },
     "testing/workerd": {
       "name": "@lostgradient/workerd-testing",
       "version": "0.0.0",
@@ -2128,6 +2140,8 @@
     "@lostgradient/weft": ["@lostgradient/weft@workspace:packages/weft"],
 
     "@lostgradient/weft-cloudflare-testing": ["@lostgradient/weft-cloudflare-testing@workspace:testing/weft-cloudflare"],
+
+    "@lostgradient/weft-postgres-testing": ["@lostgradient/weft-postgres-testing@workspace:testing/weft-postgres"],
 
     "@lostgradient/workerd-testing": ["@lostgradient/workerd-testing@workspace:testing/workerd"],
 

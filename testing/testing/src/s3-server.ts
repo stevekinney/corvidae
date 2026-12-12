@@ -16,6 +16,7 @@
  */
 
 import { createHash } from 'node:crypto';
+import { crc32 } from 'node:zlib';
 import { verifyPresignedRequest } from './s3-signature.ts';
 
 /** The most keys one ListObjectsV2 page holds, which is also S3's own limit. */
@@ -34,15 +35,18 @@ interface StoredObject {
   readonly etag: string;
   readonly lastModified: Date;
   readonly contentType: string;
-  /** The base64 SHA-256 the writer declared, or the composite value of a multipart object. */
+  /** The base64 SHA-256 a single-object writer declared; a multipart object has none. */
   readonly checksum?: string;
 }
 
 interface StoredPart {
   readonly bytes: Uint8Array;
   readonly etag: string;
-  readonly checksum?: string;
+  /** The base64 CRC-32 the part's writer declared. */
+  readonly checksumCrc32?: string;
 }
+
+const CRC32_HEADER = 'x-amz-checksum-crc32';
 
 interface MultipartUpload {
   readonly key: string;
@@ -247,12 +251,9 @@ function objectHeaders(object: StoredObject): Record<string, string> {
     'content-type': object.contentType,
     'last-modified': object.lastModified.toUTCString(),
     'accept-ranges': 'bytes',
-    // The stored checksum comes back on every GET and HEAD of an object that has one. R2 lists
-    // SHA-256 as a COMPOSITE checksum type, which is what is reported
-    // (https://developers.cloudflare.com/r2/api/s3/api/#checksum-types). Cloudflare's R2 S3 API
-    // compatibility page (https://developers.cloudflare.com/r2/api/s3/api/) does not list
-    // `x-amz-checksum-mode`, so mode gating is not modelled; the live run under COR-3047
-    // confirms R2's behaviour.
+    // The stored checksum of a single-object write comes back on every plain GET and HEAD, with
+    // no `x-amz-checksum-mode` needed. A completed multipart object carries no `x-amz-checksum-*`
+    // header at all (observed live against R2, COR-3047, 2026-12-12), so it stores none.
     ...(object.checksum !== undefined
       ? { [CHECKSUM_HEADER]: object.checksum, 'x-amz-checksum-type': 'COMPOSITE' }
       : {}),
@@ -423,8 +424,24 @@ function noSuchUpload(method: string, resource: string): Response {
   );
 }
 
+/**
+ * An upload ID is an opaque token, and R2 returns a different string for the same upload in each
+ * response (observed live against R2, COR-3047, 2026-12-12): CreateMultipartUpload's ID and
+ * ListMultipartUploads' ID for one upload differ, and every operation accepts either. The fake
+ * keeps a stable internal ID and issues it with a per-response `_<suffix>`, which `internalUploadId`
+ * strips (the internal ID never holds `_`).
+ */
+function issuedUploadId(uploadId: string): string {
+  return `${uploadId}_${crypto.randomUUID()}`;
+}
+
+function internalUploadId(issued: string): string {
+  const separator = issued.indexOf('_');
+  return separator === -1 ? issued : issued.slice(0, separator);
+}
+
 function uploadFor(state: ServerState, key: string, uploadId: string): MultipartUpload | undefined {
-  const upload = state.uploads.get(uploadId);
+  const upload = state.uploads.get(internalUploadId(uploadId));
   return upload !== undefined && upload.key === key ? upload : undefined;
 }
 
@@ -441,7 +458,7 @@ function createUpload(state: ServerState, request: Request, key: string): Respon
   });
   return xmlResponse(
     200,
-    `<InitiateMultipartUploadResult xmlns="http://s3.amazonaws.com/doc/2006-03-01/"><Bucket>${escapeXml(state.bucket)}</Bucket><Key>${escapeXml(key)}</Key><UploadId>${uploadId}</UploadId></InitiateMultipartUploadResult>`,
+    `<InitiateMultipartUploadResult xmlns="http://s3.amazonaws.com/doc/2006-03-01/"><Bucket>${escapeXml(state.bucket)}</Bucket><Key>${escapeXml(key)}</Key><UploadId>${issuedUploadId(uploadId)}</UploadId></InitiateMultipartUploadResult>`,
   );
 }
 
@@ -467,18 +484,43 @@ async function uploadPart(
       resource,
     );
   }
-  const declared = declaredChecksum(request, bytes, resource);
-  if (declared instanceof Response) return declared;
+  // R2 answers an UploadPart that carries `x-amz-checksum-sha256` with 501, and verifies
+  // `x-amz-checksum-crc32` (observed live against R2, COR-3047, 2026-12-12).
+  if (request.headers.has(CHECKSUM_HEADER)) {
+    return errorResponse(
+      501,
+      'NotImplemented',
+      'A header you provided implies functionality that is not implemented.',
+      request.method,
+      resource,
+    );
+  }
+  const declared = request.headers.get(CRC32_HEADER) ?? undefined;
+  if (declared !== undefined && declared !== crc32Base64(bytes)) {
+    return errorResponse(
+      400,
+      'BadDigest',
+      'The CRC32 you specified did not match the calculated checksum.',
+      request.method,
+      resource,
+    );
+  }
   const etag = quotedEtag(bytes);
   upload.parts.set(partNumber, {
     bytes,
     etag,
-    ...(declared === undefined ? {} : { checksum: declared }),
+    ...(declared === undefined ? {} : { checksumCrc32: declared }),
   });
   return new Response(null, {
     status: 200,
-    headers: { etag, ...(declared === undefined ? {} : { [CHECKSUM_HEADER]: declared }) },
+    headers: { etag, ...(declared === undefined ? {} : { [CRC32_HEADER]: declared }) },
   });
+}
+
+function crc32Base64(bytes: Uint8Array): string {
+  const value = Buffer.alloc(4);
+  value.writeUInt32BE(crc32(bytes));
+  return value.toString('base64');
 }
 
 function unquote(etag: string): string {
@@ -510,7 +552,7 @@ function requestedParts(xml: string): RequestedPart[] | null {
     parts.push({
       partNumber: Number(number),
       etag: unescapeXml(etag),
-      checksum: /<ChecksumSHA256>([\s\S]*?)<\/ChecksumSHA256>/.exec(body)?.[1],
+      checksum: /<ChecksumCRC32>([\s\S]*?)<\/ChecksumCRC32>/.exec(body)?.[1],
     });
   }
   return parts.length === 0 ? null : parts;
@@ -520,8 +562,8 @@ function requestedParts(xml: string): RequestedPart[] | null {
  * CompleteMultipartUpload: `POST /bucket/key?uploadId=ID`. Conditional headers apply to the
  * object being created (https://developers.cloudflare.com/r2/api/s3/api/, "Behaviors &
  * Limitations"). The object's ETag is the MD5 of the parts' MD5 digests with a `-<parts>` suffix,
- * and its checksum, when every part declared one, is the SHA-256 of the parts' digests with the
- * same suffix.
+ * and it carries no checksum (observed live against R2, COR-3047, 2026-12-12). A `<ChecksumCRC32>`
+ * that differs from the stored part's is `InvalidPart`.
  */
 async function completeUpload(
   state: ServerState,
@@ -559,8 +601,8 @@ async function completeUpload(
     const held = upload.parts.get(part.partNumber);
     const checksumDiffers =
       part.checksum !== undefined &&
-      held?.checksum !== undefined &&
-      part.checksum !== held.checksum;
+      held?.checksumCrc32 !== undefined &&
+      part.checksum !== held.checksumCrc32;
     if (held === undefined || unquote(held.etag) !== unquote(part.etag) || checksumDiffers) {
       return errorResponse(
         400,
@@ -583,17 +625,11 @@ async function completeUpload(
   const etag = `"${createHash('md5')
     .update(Buffer.concat(stored.map((part) => Buffer.from(unquote(part.etag), 'hex'))))
     .digest('hex')}-${stored.length}"`;
-  const checksum = stored.every((part) => part.checksum !== undefined)
-    ? `${createHash('sha256')
-        .update(Buffer.concat(stored.map((part) => Buffer.from(part.checksum ?? '', 'base64'))))
-        .digest('base64')}-${stored.length}`
-    : undefined;
   state.store.set(key, {
     bytes,
     etag,
     lastModified: state.now(),
     contentType: upload.contentType,
-    ...(checksum === undefined ? {} : { checksum }),
   });
   state.uploads.delete(upload.uploadId);
   return xmlResponse(
@@ -639,7 +675,8 @@ function listUploads(state: ServerState, query: URLSearchParams): Response {
     S3_UPLOAD_PAGE_SIZE,
   );
   const keyMarker = query.get('key-marker') ?? '';
-  const uploadIdMarker = query.get('upload-id-marker') ?? '';
+  const uploadIdMarkerIssued = query.get('upload-id-marker') ?? '';
+  const uploadIdMarker = internalUploadId(uploadIdMarkerIssued);
   const ordered = [...state.uploads.values()]
     .filter((upload) => upload.key.startsWith(prefix))
     .toSorted((left, right) =>
@@ -662,17 +699,17 @@ function listUploads(state: ServerState, query: URLSearchParams): Response {
   const last = page.at(-1);
   const next =
     truncated && last !== undefined
-      ? `<NextKeyMarker>${escapeXml(last.key)}</NextKeyMarker><NextUploadIdMarker>${last.uploadId}</NextUploadIdMarker>`
+      ? `<NextKeyMarker>${escapeXml(last.key)}</NextKeyMarker><NextUploadIdMarker>${issuedUploadId(last.uploadId)}</NextUploadIdMarker>`
       : '';
   const uploads = page
     .map(
       (upload) =>
-        `<Upload><Key>${escapeXml(upload.key)}</Key><UploadId>${upload.uploadId}</UploadId><StorageClass>STANDARD</StorageClass><Initiated>${upload.initiated.toISOString()}</Initiated></Upload>`,
+        `<Upload><Key>${escapeXml(upload.key)}</Key><UploadId>${issuedUploadId(upload.uploadId)}</UploadId><StorageClass>STANDARD</StorageClass><Initiated>${upload.initiated.toISOString()}</Initiated></Upload>`,
     )
     .join('');
   return xmlResponse(
     200,
-    `<ListMultipartUploadsResult xmlns="http://s3.amazonaws.com/doc/2006-03-01/"><Bucket>${escapeXml(state.bucket)}</Bucket><KeyMarker>${escapeXml(keyMarker)}</KeyMarker><UploadIdMarker>${escapeXml(uploadIdMarker)}</UploadIdMarker>${next}<MaxUploads>${maximum}</MaxUploads><IsTruncated>${truncated}</IsTruncated>${uploads}</ListMultipartUploadsResult>`,
+    `<ListMultipartUploadsResult xmlns="http://s3.amazonaws.com/doc/2006-03-01/"><Bucket>${escapeXml(state.bucket)}</Bucket><KeyMarker>${escapeXml(keyMarker)}</KeyMarker><UploadIdMarker>${escapeXml(uploadIdMarkerIssued)}</UploadIdMarker>${next}<MaxUploads>${maximum}</MaxUploads><IsTruncated>${truncated}</IsTruncated>${uploads}</ListMultipartUploadsResult>`,
   );
 }
 

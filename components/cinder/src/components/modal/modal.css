@@ -496,21 +496,13 @@
     flex: 0 0 auto;
   }
 
-  /* A ConfirmDialog measures whether its two labels actually fit. When they do not, it marks the
-   * row and becomes one deliberate vertical group: confirmation above Cancel, both full width.
-   * DOM order stays Cancel then confirmation, preserving Cancel's initial focus and tab order. */
+  /* A translated confirmation may be wider than a sheet. Its secondary action remains intrinsic;
+   * only the confirmation may wrap inside the available row rather than overflowing the sheet. */
   .cinder-modal[data-cinder-sheet='docked']
-    .cinder-confirm-dialog__actions[data-cinder-stacked]:not([data-cinder-fault-only]) {
-    flex-direction: column-reverse;
-    flex-wrap: nowrap;
-    align-items: stretch;
-  }
-
-  .cinder-modal[data-cinder-sheet='docked']
-    .cinder-confirm-dialog__actions[data-cinder-stacked]:not([data-cinder-fault-only])
-    > button {
-    flex: 0 0 auto;
-    inline-size: 100%;
+    .cinder-confirm-dialog__actions
+    > button:not(.cinder-confirm-dialog__cancel) {
+    min-inline-size: 0;
+    white-space: normal;
   }
 
   /* A button that is loading mounts a status region (`data-cinder-button-status`, a visually hidden

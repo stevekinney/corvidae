@@ -74,7 +74,10 @@
   {#if multiple}
     <div role="group" class="cinder-filter-bar__option-list" aria-labelledby={titleId}>
       {#each facet.options as option (option.value)}
-        <div class="cinder-filter-bar__option">
+        <div
+          class="cinder-filter-bar__option"
+          data-cinder-selected={values.includes(option.value) ? '' : undefined}
+        >
           <Checkbox
             class="cinder-filter-bar__option-control"
             label={option.label}
@@ -110,7 +113,10 @@
       disabled={disabled || facet.disabled === true}
     >
       {#each facet.options as option (option.value)}
-        <div class="cinder-filter-bar__option">
+        <div
+          class="cinder-filter-bar__option"
+          data-cinder-selected={values[0] === option.value ? '' : undefined}
+        >
           <Radio
             id={`${groupName}-${option.value}`}
             value={option.value}

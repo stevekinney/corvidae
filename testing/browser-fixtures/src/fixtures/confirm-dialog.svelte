@@ -2,7 +2,9 @@
   import { Button, ConfirmDialog } from '@lostgradient/cinder';
 
   let open = $state(false);
+  let localizedOpen = $state(false);
   let triggerRef: HTMLElement | null = $state(null);
+  let localizedTriggerRef: HTMLElement | null = $state(null);
   let lastAction = $state('');
 </script>
 
@@ -13,6 +15,15 @@
     onclick={(event) => {
       triggerRef = event.currentTarget as HTMLElement;
       open = true;
+    }}
+  />
+
+  <Button
+    label="Delete item (localized action)"
+    variant="danger"
+    onclick={(event) => {
+      localizedTriggerRef = event.currentTarget as HTMLElement;
+      localizedOpen = true;
     }}
   />
 
@@ -30,6 +41,17 @@
   description="This permanently removes the item. This action cannot be undone."
   destructive
   confirmLabel="Delete"
+  onConfirm={() => (lastAction = 'confirmed')}
+  onCancel={() => (lastAction = 'cancelled')}
+/>
+
+<ConfirmDialog
+  bind:open={localizedOpen}
+  triggerRef={localizedTriggerRef}
+  title="Delete item?"
+  description="This permanently removes the item. This action cannot be undone."
+  destructive
+  confirmLabel="Dieses Element dauerhaft und unwiderruflich löschen"
   onConfirm={() => (lastAction = 'confirmed')}
   onCancel={() => (lastAction = 'cancelled')}
 />

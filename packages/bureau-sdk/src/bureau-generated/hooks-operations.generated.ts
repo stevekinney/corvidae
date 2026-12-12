@@ -100,6 +100,7 @@ export type HooksOperationTypes = {
             readonly startedAt: number;
             readonly status: number | null;
           } | null;
+          readonly nextAttemptAt: number | null;
           readonly status:
             'pending' | 'delivered' | 'exhausted' | 'aborted' | 'failed-secret' | 'failed';
           readonly test: boolean;

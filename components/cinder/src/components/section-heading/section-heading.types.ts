@@ -14,7 +14,8 @@ export type SectionHeadingProps = {
    *  subtitle — rendered after the heading but outside `<hgroup>`. */
   description?: string;
   /** Heading level for the title element. Defaults to `2`. The correct level
-   *  relative to the surrounding document outline is the consumer's responsibility. */
+   *  relative to the surrounding document outline is the consumer's responsibility.
+   *  Level `1` is the page's own title and is set at the page-title size, as a PageHeader's is. */
   level?: SectionHeadingLevel;
   /** Additional class names merged onto the root `<div>`. */
   class?: string;

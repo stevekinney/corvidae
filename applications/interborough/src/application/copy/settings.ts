@@ -43,6 +43,7 @@ export const DATA_RETENTION_COPY = {
     heading: 'Retention',
     keepForever: 'Keep forever',
     deleteAfter: 'Delete after',
+    day: 'day',
     days: 'days',
     /** The accessible name of a row's choice between keeping and deleting. */
     choiceLabel: (name: string): string => `${name}: how long to keep`,
@@ -464,7 +465,14 @@ export const STORAGE_COPY = {
     unknownManaged:
       'Locked: Interborough could not say which keys it manages, so no key can be edited or deleted here.',
     binaryNote: 'This value is not text, so it cannot be edited here.',
-    notJson: 'The value was JSON and this is not, so it cannot be saved.',
+    /**
+     * The message under an editor whose JSON no longer parses (row 80n): what was unexpected and
+     * where, when the parser says, then what to do. Save stays on and moves focus here.
+     */
+    invalidJson: (problem: { token?: string | undefined; line?: number | undefined }): string =>
+      `${problem.token === undefined ? 'This is not valid JSON' : `Unexpected token ${problem.token}`}${
+        problem.line === undefined ? '' : ` at line ${String(problem.line)}`
+      }. Fix the JSON to save.`,
     /**
      * The danger alert over the editor after a failed save: a bold lead, the cause, and what became
      * of the edit.

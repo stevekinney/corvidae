@@ -283,6 +283,31 @@
     }
   }
 
+  /* `narrowTitle="visually-hidden"` on a compact phone (a header 21rem wide or less, which is a
+     360px screen less the chat's own gutters): the heading stays for assistive technology and the
+     visible band is the status and the actions. With no visible title the status shares the one
+     row with the actions, where a one-line title's layout would leave a faded empty band over a
+     lone badge, and a description takes the row under them. */
+  @container cinder-page-header (max-width: 21rem) {
+    .cinder-page-header[data-cinder-narrow-title='visually-hidden'] .cinder-page-header__title {
+      position: absolute;
+      inline-size: 1px;
+      block-size: 1px;
+      clip-path: inset(50%);
+    }
+
+    .cinder-page-header[data-cinder-narrow-title='visually-hidden'][data-cinder-narrow-actions='beside-status']
+      .cinder-page-header__status {
+      grid-column: 1;
+      grid-row: 1;
+    }
+
+    .cinder-page-header[data-cinder-narrow-title='visually-hidden'][data-cinder-narrow-actions='beside-status']
+      .cinder-page-header__description {
+      grid-row: 2;
+    }
+  }
+
   .cinder-page-header__status[data-cinder-placement='below'] {
     margin-block-start: var(--cinder-space-1);
   }

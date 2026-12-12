@@ -1137,7 +1137,7 @@ describe('ChatMessage — tool-call rendering', () => {
         /@media \(any-pointer: coarse\) \{[^@]*\.chat-tool-call-hit-target\s*\{[^}]*position: absolute;[^}]*pointer-events: auto;[^}]*inset-block: min\(0px, calc\(\(100% - var\(--cinder-touch-target-min\)\) \/ 2\)\);/s,
       );
       expect(source).toMatch(
-        /@media \(any-pointer: coarse\) \{[^@]*\.chat-tool-call-list\s*\{[^}]*margin-block-start: var\(--cinder-space-4\);/s,
+        /@media \(any-pointer: coarse\) \{[^@]*\.chat-tool-call-list\)\s*\{[^}]*margin-block-start: var\(--cinder-space-4\);/s,
       );
       // A failed step's Retry and Copy error are Cinder Buttons: compact paint, hit-area extension.
       expect(source).not.toMatch(
@@ -1152,7 +1152,7 @@ describe('ChatMessage — tool-call rendering', () => {
       const rows = /\.chat-tool-call-row\s*\{([^}]*)\}/s.exec(source)?.[1];
       expect(rows).toMatch(/padding:\s*0;/);
       // No hairline above the list or between its steps.
-      expect(source).not.toMatch(/\.chat-tool-call-list\s*\{[^}]*border/s);
+      expect(source).not.toMatch(/\.chat-tool-call-list\)?\s*\{[^}]*border/s);
       expect(source).not.toMatch(/\.chat-tool-call-item \+ \.chat-tool-call-item/);
       expect(source).not.toContain(String.fromCodePoint(0xb7));
     });

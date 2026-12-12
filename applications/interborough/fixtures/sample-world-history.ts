@@ -377,6 +377,7 @@ async function scheduledRun(
   const ofWorkflow = runOfWorkflow(workflow);
   await fireScheduleAt(
     context.runtime,
+    context.host,
     at,
     async () => {
       const runs = await engineRuns(context.host);
@@ -618,6 +619,7 @@ export async function october29DailySummary(context: SessionContext): Promise<vo
   };
   await fireScheduleAt(
     runtime,
+    context.host,
     SAMPLE_WORLD_HISTORY_TIMES.dailySummaryRan,
     async () => {
       const runs = await engineRuns(context.host);

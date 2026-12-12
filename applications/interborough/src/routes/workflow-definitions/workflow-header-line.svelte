@@ -16,9 +16,13 @@
   let { line }: Props = $props();
 </script>
 
-<p class="ib-workflow__line" data-testid={`workflow-line-${line.id}`}>
+<p
+  class="ib-workflow__line"
+  data-stacked={line.stacked === true ? '' : undefined}
+  data-testid={`workflow-line-${line.id}`}
+>
   {#each line.parts as part, index (index)}
-    {#if index > 0}{', '}{/if}
+    {#if index > 0 && line.stacked !== true}{', '}{/if}
     <span class="ib-workflow-line__part">
       {#each part as run, position (position)}
         {#if run.word !== undefined}

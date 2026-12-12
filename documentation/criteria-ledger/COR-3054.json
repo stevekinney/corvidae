@@ -1,0 +1,49 @@
+{
+  "issue": "COR-3054",
+  "branch": "chef/weft-storage-upgrades",
+  "checkedAt": "85cea2a25e42535e160c6532ef144a00f0880461",
+  "briefVersion": "35359be530fb",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "packages/weft/tests/upgrade-fixture/weft-store.sqlite written by @lostgradient/weft 0.30.1 (schema versions 2 and 2, equal to current) via generate.ts and write-store.mjs; holds completed-in-window, completed-expired, failed, timer-parked and signal-parked runs"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "tests/upgrade-fixture/upgrade-fixture.test.ts: 6 tests pass (read-back vs recorded.json, recovery and completion of both parked runs, runMaintenance purges only the expired run, verifyEventLog valid for all)"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "src/core/engine/retention-on-disk.test.ts: never purges pending/running/parked, workflow retention overrides engine default, history converges to configured N after missed prune; cites existing in-memory tests"
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "doctor.ts schemaVersions + format + critical recommendation; doctor.test.ts matching, mismatched and unstamped stores; format.test.ts"
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "persisted-data-incompatible-error.ts names newer/older; persisted-data-incompatible-error.test.ts fails 1 of 3 against origin/main source, passes now"
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "checkpoint-compat.test.ts adds an on-disk BunSQLiteStorage backend; 49 tests pass"
+    },
+    {
+      "id": "AC7",
+      "status": "met-on-branch",
+      "evidence": "operating-contract.md section 'Upgrades, retention and maintenance' with test links; crash-recovery.md links to it"
+    },
+    {
+      "id": "AC8",
+      "status": "met-on-branch",
+      "evidence": "focused-checks exit 0 (see handoff)"
+    }
+  ]
+}

@@ -485,6 +485,7 @@ export {
 } from './ownership-options.ts';
 export {
   EagerRecoveryRevisionRefusedError,
+  PinnedWorkflowRevisionDivergedError,
   WorkflowRevisionUnavailableError,
 } from './revision-errors.ts';
 export { getRevisionRealmDiagnostics } from './revision-realm-diagnostics.ts';

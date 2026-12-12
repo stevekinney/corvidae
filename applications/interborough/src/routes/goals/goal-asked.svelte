@@ -50,6 +50,8 @@
   /* The prompt keeps the line breaks its owner wrote. */
   .ib-goal-asked__text {
     min-inline-size: 0;
+    /* A readable measure, however wide the page. */
+    max-inline-size: 75ch;
     white-space: pre-line;
     overflow-wrap: anywhere;
   }

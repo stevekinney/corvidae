@@ -540,6 +540,11 @@
       ],
       "project": ["src/**/*.ts"]
     },
+    "testing/weft-postgres": {
+      "ignoreDependencies": ["@lostgradient/weft"],
+      "entry": ["src/**/*.test.ts", "src/multi-engine-fencing-postgres-storage.ts"],
+      "project": ["src/**/*.ts"]
+    },
     "testing/workerd": {
       "entry": [
         "**/*.test.ts",

@@ -12,6 +12,7 @@ describe('package entry points', () => {
     ).json();
     expect(manifest.exports).toEqual({
       '.': './src/index.ts',
+      './conformance': './src/conformance.ts',
       './bun': './src/bun/index.ts',
       './websocket': './src/websocket/index.ts',
     });
@@ -29,6 +30,22 @@ describe('package entry points', () => {
       'createPipeProcess',
       'createPtyProcess',
       'isSupportedHost',
+    ]);
+    expect(Object.keys(await import('./conformance.ts')).toSorted()).toEqual([
+      'CHECKPOINT_DESCRIPTOR_FIXTURE',
+      'CONFORMANCE_RULES',
+      'FULL_RECORD_FIXTURE',
+      'PRE_USAGE_RECORD_FIXTURE',
+      'checkCompatibility',
+      'checkEnvironmentVerifier',
+      'checkInterruption',
+      'checkProcessBackend',
+      'checkSessionRecordStore',
+      'describeCompatibility',
+      'describeEnvironmentVerifier',
+      'describeInterruption',
+      'describeProcessBackend',
+      'describeSessionRecordStore',
     ]);
     expect(Object.keys(await import('./websocket/index.ts')).toSorted()).toEqual([
       'WEBSOCKET_LIMIT_RANGES',

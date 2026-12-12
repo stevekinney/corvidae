@@ -55,18 +55,27 @@
  */
 
 import { afterEach, describe, expect, it } from 'bun:test';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 import type { Storage } from '@lostgradient/storage';
+import { BunSQLiteStorage } from '@lostgradient/storage-bun-sqlite';
 import { Engine } from '../../src/core/engine.ts';
 import {
   registerScenarioHandlers,
   scenarioNames,
 } from '../../src/testing/replay-scenarios.test-support.ts';
-import { storageBackends, teardown } from '../../src/testing/storage-backends.test-support.ts';
+import {
+  storageBackends,
+  teardown,
+  type StorageBackendDescriptor,
+} from '../../src/testing/storage-backends.test-support.ts';
 import type { TraceFixture } from '../../src/testing/trace-fixture-support.test-support.ts';
 
-const checkpointFixtureDirectory = 'tests/checkpoint-compat';
-const replayFixtureDirectory = 'tests/replay-fixtures';
+// Resolved from this file, so the test runs from the repository root as well as the package.
+const checkpointFixtureDirectory = import.meta.dir;
+const replayFixtureDirectory = join(import.meta.dir, '..', 'replay-fixtures');
 const expectedFixtureCount = 11;
 const textDecoder = new TextDecoder();
 const binaryFixtureGlob = new Bun.Glob('*.bin');
@@ -140,7 +149,26 @@ describe('checkpoint fixture scenario coverage', () => {
   });
 });
 
-for (const backend of storageBackends) {
+/**
+ * The supported durable store: a Bun SQLite file on disk, which `storageBackends` only offers in
+ * memory (COR-3054). Each snapshot is written to a fresh file in a temporary directory.
+ */
+const onDiskBunSqliteBackend: StorageBackendDescriptor = {
+  name: 'BunSQLiteStorage (on disk)',
+  factory: () => {
+    const directory = mkdtempSync(join(tmpdir(), 'weft-checkpoint-compat-'));
+    const storage = new BunSQLiteStorage(join(directory, 'weft.sqlite'));
+    return {
+      storage,
+      cleanup: () => {
+        storage[Symbol.dispose]();
+        rmSync(directory, { recursive: true, force: true });
+      },
+    };
+  },
+};
+
+for (const backend of [...storageBackends, onDiskBunSqliteBackend]) {
   describe(`checkpoint compatibility fixtures [${backend.name}]`, () => {
     let engine: Engine | undefined;
     let cleanup: (() => void | Promise<void>) | undefined;

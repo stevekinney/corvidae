@@ -253,13 +253,11 @@ describe('modal.css and confirm-dialog.css sheet form', () => {
     expect(modalCss).toMatch(/env\(safe-area-inset-bottom\)/);
   });
 
-  test('stacks only an overflowing ConfirmDialog as equal-width confirmation then Cancel actions', () => {
+  test('keeps secondary actions compact and allows long confirmations to wrap', () => {
     expect(modalCss).toMatch(
-      /\.cinder-confirm-dialog__actions\[data-cinder-stacked\]:not\(\[data-cinder-fault-only\]\)\s*\{\s*flex-direction:\s*column-reverse;/,
+      /\.cinder-confirm-dialog__actions\s*> button:not\(\.cinder-confirm-dialog__cancel\)\s*\{\s*min-inline-size:\s*0;\s*white-space:\s*normal;/,
     );
-    expect(modalCss).toMatch(
-      /\.cinder-confirm-dialog__actions\[data-cinder-stacked\]:not\(\[data-cinder-fault-only\]\)\s*> button\s*\{\s*flex:\s*0 0 auto;\s*inline-size:\s*100%;/,
-    );
+    expect(modalCss).not.toContain('data-cinder-stacked');
   });
 
   // COR-2448 review A: Restart, Disable and "Connect Anthropic" are one sheet with one footer.

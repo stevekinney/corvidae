@@ -504,14 +504,29 @@ export const CHAT_COPY = {
       `The provider counted ${tokens} input tokens for the latest step.`,
     notReported: 'The provider has not reported a count for this chat yet.',
     breakdown: 'What fills it',
+    /**
+     * The parts of the one bar (design row 16w). The Bureau reports instructions and tools apart;
+     * the bar draws them as one part, "Instructions and tools", and the messages as "Conversation".
+     */
     categories: {
-      system: 'Instructions',
-      tools: 'Tools',
-      messages: 'Messages',
+      instructionsAndTools: 'Instructions and tools',
+      messages: 'Conversation',
       memory: 'Memory',
       attachments: 'Attachments',
     },
-    category: (name: string, tokens: string) => `${name}: ${tokens} tokens`,
+    free: 'Free',
+    category: (name: string, tokens: string, share: string) =>
+      `${name}, ${tokens} tokens, ${share}`,
+    barDescription: (parts: readonly string[]) => `What fills the window: ${parts.join('; ')}`,
+    share: (percent: number, tokens: number) =>
+      percent === 0 && tokens > 0 ? '<1%' : `${String(percent)}%`,
+    /** The footer; `cost` is `null` when no run of the chat was priced, never "$0.00". */
+    total: (tokens: string, cost: string | null) =>
+      cost === null
+        ? `Used in total: ${tokens} tokens, cost unknown because no price is known for this model`
+        : `Used in total: ${tokens} tokens, ${cost}`,
+    /** A cost that counts only the runs that were priced, said as a floor. */
+    costAtLeast: (amount: string) => `at least ${amount}`,
     unavailable: 'Context window unavailable',
   },
   /**
@@ -563,7 +578,8 @@ export const CHAT_COPY = {
       description: 'Running work picks up where it stopped; reviews stay waiting.',
       confirm: 'Enable and restart',
     },
-    ended: 'This chat has ended. The server stopped it when it restarted.',
+    /** The bar of an ended chat: the notice under its last reply says why, so this only offers the way on. */
+    ended: 'Start a new chat to keep going.',
     newChat: 'New chat',
     /** The primary action of an archived chat's bar, which brings the composer back. */
     unarchive: 'Unarchive',

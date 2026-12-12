@@ -1,0 +1,10 @@
+{
+  "extends": "@lostgradient/typescript/library.json",
+  "include": ["src"],
+  "exclude": ["node_modules", "coverage"],
+  "references": [
+    { "path": "../../packages/storage-postgres/tsconfig.source.json" },
+    { "path": "../../packages/weft/tsconfig.source.json" },
+    { "path": "../testing/tsconfig.source.json" }
+  ]
+}

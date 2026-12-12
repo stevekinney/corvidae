@@ -173,6 +173,7 @@ Trailing actions sit in a fixed column. The trailing region is the row's last gr
 | `actionsLabel` | `string` | no | — | Accessible name of the phone menu button that holds `actions`. Default `More actions`. |
 | `class` | `string` | no | — | Merged with `cinder-stacked-list-item`. |
 | `collapseLabel` | `string` | no | — | Text of the button that closes a group row. Default `Hide`. |
+| `compactTimeBeforeTitle` | `boolean` | no | — | On the smallest phone widths, draw the timestamp above the title so an owner-selected compact row keeps its name readable. |
 | `density` | `"comfortable"` \| `"condensed"` | no | — | Density token surfaced as `data-cinder-density`. When omitted, inherits the enclosing DataList's list-level `density` (if any), then falls back to `comfortable`. An explicit value here always overrides the list default. |
 | `error` | `string` | no | — | A row whose own details failed to load: line two says this message beside a warning glyph, in the danger text colour, in place of `meta`, and the rest of the list stays live (there is no banner and no full-page error). Pass `onRetryClick` for the secondary "Try again" button that belongs to the row. A row with an `error` is not a link. |
 | `expanded` | `boolean` | no | — | Whether a group row's `details` are showing. Bindable; default `false`. |

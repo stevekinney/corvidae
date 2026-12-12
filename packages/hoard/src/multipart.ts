@@ -1,4 +1,4 @@
-import { CHECKSUM_SHA256_HEADER, checksumSha256 } from './checksum.ts';
+import { CHECKSUM_CRC32_HEADER, CHECKSUM_SHA256_HEADER, checksumCrc32 } from './checksum.ts';
 import {
   failure,
   guarded,
@@ -32,8 +32,11 @@ export type PresignedUploadPartOptions = {
   /** A whole number from 1 to 10000. */
   readonly partNumber: number;
   readonly expiresIn?: number;
-  /** The base64 SHA-256 of the part, signed like `PresignedUploadOptions.checksumSha256`. */
-  readonly checksumSha256?: string;
+  /**
+   * The base64 CRC-32 of the part (see `checksumCrc32`), signed so the client must send it as
+   * `x-amz-checksum-crc32`. R2 rejects a SHA-256 on `UploadPart`.
+   */
+  readonly checksumCrc32?: string;
 };
 
 export type PresignedDownloadOptions = {
@@ -52,13 +55,17 @@ export type UploadedPart = {
   readonly partNumber: number;
   /** The `ETag` the store returned for the part, quoted exactly as received. */
   readonly etag: string;
-  /** The base64 SHA-256 of the part; when present it is sent in the completion for the store to check. */
-  readonly checksumSha256?: string;
+  /** The base64 CRC-32 of the part; when present it is sent in the completion for the store to check. */
+  readonly checksumCrc32?: string;
 };
 
 /** An upload that was started and neither completed nor aborted. */
 export type IncompleteUpload = {
   readonly key: string;
+  /**
+   * Opaque: R2 returns a different string for the same upload in each response, and accepts any of
+   * them, so match uploads by `key`, never by comparing upload IDs.
+   */
   readonly uploadId: string;
   /** When the store recorded the upload as started. */
   readonly initiated: Date;
@@ -138,6 +145,14 @@ function checksumHeader(checksum: string | undefined): Record<string, string> {
   return { [CHECKSUM_SHA256_HEADER]: checksum };
 }
 
+function crc32Header(checksum: string | undefined): Record<string, string> {
+  if (checksum === undefined) return {};
+  if (!/^[A-Za-z0-9+/]{6}==$/.test(checksum)) {
+    throw new TypeError('checksumCrc32 must be the base64 of a 4-byte CRC-32 value.');
+  }
+  return { [CHECKSUM_CRC32_HEADER]: checksum };
+}
+
 /**
  * Presign a `GET` download URL that a client can fetch with no credentials. `expiresIn` is a whole
  * number of seconds from 1 to 604800 (default 3600); anything else throws a `TypeError`.
@@ -161,7 +176,7 @@ export function presignUploadPart(
   const partNumber = partNumberOf(options.partNumber);
   const uploadId = uploadIdOf(options.uploadId);
   const expiresIn = expiry(options.expiresIn);
-  const headers = checksumHeader(options.checksumSha256);
+  const headers = crc32Header(options.checksumCrc32);
   return presigner(key, {
     method: 'PUT',
     expiresIn,
@@ -172,7 +187,7 @@ export function presignUploadPart(
 
 /**
  * Upload one part from the server with a signed `UploadPart` request that carries the part's
- * SHA-256 checksum, and return what `completeMultipartUpload` needs. Uploading a part number again
+ * CRC-32 checksum, and return what `completeMultipartUpload` needs. Uploading a part number again
  * replaces the part, so a caller may repeat a failed call.
  */
 export async function uploadPart(
@@ -182,18 +197,18 @@ export async function uploadPart(
 ): Promise<UploadedPart> {
   const { uploadId, partNumber } = part;
   const bytes = new Uint8Array(part.bytes);
-  const checksum = await checksumSha256(bytes);
+  const checksum = checksumCrc32(bytes);
   const url = presignUploadPart(options.presigner, key, {
     uploadId,
     partNumber,
     expiresIn: REQUEST_LIFETIME_SECONDS,
-    checksumSha256: checksum,
+    checksumCrc32: checksum,
   });
   const send = options.fetch ?? globalThis.fetch;
   return guarded('UPLOAD_PART', key, async () => {
     const response = await send(url, {
       method: 'PUT',
-      headers: { [CHECKSUM_SHA256_HEADER]: checksum },
+      headers: { [CHECKSUM_CRC32_HEADER]: checksum },
       body: bytes,
     });
     const text = await response.text();
@@ -204,7 +219,7 @@ export async function uploadPart(
     if (etag === null || etag === '') {
       throw new ObjectStoreError('MalformedResponse', undefined, 'UPLOAD_PART', key);
     }
-    return { partNumber, etag, checksumSha256: checksum };
+    return { partNumber, etag, checksumCrc32: checksum };
   });
 }
 
@@ -261,12 +276,12 @@ export async function completeMultipartUpload(
     throw new TypeError('parts must hold at most 10000 entries.');
   }
   const parts = completion.parts
-    .map(({ partNumber, etag, checksumSha256: checksum }) => {
+    .map(({ partNumber, etag, checksumCrc32: checksum }) => {
       partNumberOf(partNumber);
       if (typeof etag !== 'string' || etag === '') {
         throw new TypeError('Each part needs a non-empty etag.');
       }
-      checksumHeader(checksum);
+      crc32Header(checksum);
       return { partNumber, etag, checksum };
     })
     .toSorted((left, right) => left.partNumber - right.partNumber);
@@ -281,7 +296,7 @@ export async function completeMultipartUpload(
       .map(
         ({ partNumber, etag, checksum }) =>
           `<Part><PartNumber>${partNumber}</PartNumber><ETag>${escapeXml(etag)}</ETag>${
-            checksum === undefined ? '' : `<ChecksumSHA256>${checksum}</ChecksumSHA256>`
+            checksum === undefined ? '' : `<ChecksumCRC32>${checksum}</ChecksumCRC32>`
           }</Part>`,
       )
       .join('') +

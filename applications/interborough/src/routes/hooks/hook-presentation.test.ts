@@ -456,6 +456,7 @@ describe('what a hook is limited to', () => {
       test: false,
       status: 'exhausted' as const,
       lastAttempt: null,
+      nextAttemptAt: null,
       createdAt: 1,
       updatedAt: 1,
     };
@@ -470,6 +471,7 @@ function summary(overrides: Partial<HookDeliverySummary> = {}): HookDeliverySumm
     test: false,
     status: 'delivered',
     lastAttempt: null,
+    nextAttemptAt: null,
     createdAt: 1,
     updatedAt: 1,
     ...overrides,
@@ -492,15 +494,15 @@ describe('an event as a clause of a row’s sentence', () => {
 });
 
 describe('a hook as a row of the list', () => {
-  test('says a webhook goes to its host, and keeps the whole address for the tooltip', () => {
+  test('shows a webhook destination while redacting its query values, and keeps the whole address for the tooltip', () => {
     const webhook = listed({
-      action: { type: 'webhook', url: 'https://events.pagerduty.com/v2/q' },
+      action: { type: 'webhook', url: 'https://events.pagerduty.com/v2/q?token=secret&attempt=3' },
     });
     expect(hookRowSentence(webhook)).toBe(
-      'When a review is waiting, send a webhook to events.pagerduty.com',
+      'When a review is waiting, send a webhook to https://events.pagerduty.com/v2/q?token=…&attempt=…',
     );
     expect(hookRowSentence(webhook, true)).toBe(
-      'When a review is waiting, send a webhook to https://events.pagerduty.com/v2/q',
+      'When a review is waiting, send a webhook to https://events.pagerduty.com/v2/q?token=secret&attempt=3',
     );
     expect(hookRowSentence(listed({ action: { type: 'webhook', url: 'not an address' } }))).toBe(
       'When a review is waiting, send a webhook to not an address',
@@ -548,7 +550,7 @@ describe('a hook as a row of the list', () => {
     );
     expect(text).toEqual({
       title: 'Refund audit',
-      line: 'When a review is waiting, send a webhook to audit.example.com, only for Tool runner',
+      line: 'When a review is waiting, send a webhook to https://audit.example.com/refunds, only for Tool runner',
     });
   });
 
@@ -577,7 +579,7 @@ describe('a hook as a row of the list', () => {
     });
     const { line } = hookRowText(off, 5);
     expect(line).toBe(
-      `When a review is waiting, send a webhook to example.com, only for Tool runner, last delivery ${activityTime(5, 5)}`,
+      `When a review is waiting, send a webhook to https://example.com/a, only for Tool runner, last delivery ${activityTime(5, 5)}`,
     );
     expect(line).not.toContain(String.fromCodePoint(0xb7));
     // A hook that is on says it at the end of line one instead.
@@ -585,6 +587,73 @@ describe('a hook as a row of the list', () => {
     expect(hookTime({ ...off, enabled: true }, 5)).toBe(activityTime(5, 5));
     expect(hookTime(off, 5)).toBeUndefined();
     expect(hookTime(listed(), 5)).toBeUndefined();
+  });
+});
+
+describe('line two of a hook whose delivery is retrying or gave up (row 84j)', () => {
+  const attempt = {
+    number: 3,
+    startedAt: 1,
+    finishedAt: 2,
+    outcome: 'response' as const,
+    status: 503,
+    error: null,
+  };
+  const named = { name: 'Refund audit' };
+  const sentence = 'when a review is waiting, send a webhook to https://example.com/a';
+
+  test('names the next try in the app’s wording, ahead of the sentence', () => {
+    const retrying = listed({
+      ...named,
+      lastDelivery: summary({ status: 'pending', lastAttempt: attempt, nextAttemptAt: 245_000 }),
+    });
+    // Line one's status word says Retrying, so line two does not repeat it.
+    expect(hookRowText(retrying, 0).line).toBe(`Next try in 4 minutes, ${sentence}`);
+    expect(hookRowText(retrying, 244_500).line).toBe(`Next try in 1 second, ${sentence}`);
+    expect(hookRowText(retrying, 300_000).line).toBe(`Next try in a moment, ${sentence}`);
+  });
+
+  test('says nothing of a next try when none is due or the attempt is still being sent', () => {
+    const plain = hookRowText(listed(named), 0).line;
+    const none = summary({ status: 'pending', lastAttempt: attempt, nextAttemptAt: null });
+    expect(hookRowText(listed({ ...named, lastDelivery: none }), 0).line).toBe(plain);
+    const sending = summary({
+      status: 'pending',
+      lastAttempt: { ...attempt, outcome: 'sending' },
+      nextAttemptAt: 9_000,
+    });
+    expect(hookRowText(listed({ ...named, lastDelivery: sending }), 0).line).toBe(plain);
+  });
+
+  test('says a delivery gave up, with the tries it made and no next time', () => {
+    const gaveUp = summary({ status: 'exhausted', lastAttempt: { ...attempt, number: 8 } });
+    const line = hookRowText(listed({ ...named, lastDelivery: gaveUp }), 0).line;
+    // Line one's status word says Gave up, so line two does not repeat it.
+    expect(line).toBe(`After 8 tries, ${sentence}`);
+    expect(line).not.toContain('ext try');
+    expect(
+      hookRowText(listed({ ...named, lastDelivery: summary({ status: 'exhausted' }) }), 0).line,
+    ).toBe(hookRowText(listed(named), 0).line);
+  });
+
+  test('leaves a hook that is off to its own line, and lets a missing plugin kind lead', () => {
+    const retrying = summary({ status: 'pending', lastAttempt: attempt, nextAttemptAt: 245_000 });
+    expect(
+      hookRowText(listed({ ...named, enabled: false, lastDelivery: retrying }), 0).line,
+    ).not.toContain('ext try');
+    const missing = hookRowText(
+      listed({
+        ...named,
+        lastDelivery: retrying,
+        problems: [
+          { code: 'event-missing', kind: 'reports:digest-ready@1.0.0', loadedVersion: null },
+        ],
+      }),
+      0,
+    ).line;
+    const retryAt = missing.indexOf('Next try in 4 minutes');
+    expect(retryAt).toBeGreaterThan(0);
+    expect(missing.indexOf('reports') < retryAt || missing.indexOf('Digest') < retryAt).toBe(true);
   });
 });
 

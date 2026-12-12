@@ -1,4 +1,4 @@
-export { checksumSha256 } from './checksum.ts';
+export { checksumCrc32, checksumSha256 } from './checksum.ts';
 export {
   abortIncompleteUploads,
   abortMultipartUpload,

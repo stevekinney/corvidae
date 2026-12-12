@@ -19,6 +19,7 @@ import { captureForDesignReview } from './design-review-capture.ts';
 import { E2E_SHOWCASE_URL } from './e2e-constants.ts';
 import { expect, loggedFailedResponse, test } from './fixtures.ts';
 import { jsonEditor } from './json-editor-support.ts';
+import { readBoxes } from './read-boxes.ts';
 
 test.use({ baseURL: E2E_SHOWCASE_URL, timezoneId: SAMPLE_TIME_ZONE });
 
@@ -105,7 +106,7 @@ for (const width of WIDTHS) {
     await expect(main).toContainText(
       'Pick what runs, then when, then name it. Next runs show in Central time before you save.',
     );
-    await expect(main.getByRole('heading', { level: 2 })).toHaveText(['What runs', 'When']);
+    await expect(main.getByRole('heading', { level: 2 })).toHaveText(['What runs', 'When', 'Name']);
     // Section headings are sentence case and not uppercase labels.
     await expect(main.getByRole('heading', { level: 2, name: 'What runs' })).toHaveCSS(
       'text-transform',
@@ -133,21 +134,24 @@ for (const width of WIDTHS) {
       // Repeats and At share a row, and so do the two policy selects.
       expect(at).toBe(repeats);
       expect(catchUp).toBe(overlap);
-      const buttons = await Promise.all([
-        cancelLink(page).boundingBox(),
-        createButton(page).boundingBox(),
-      ]);
+      const buttons = await readBoxes(page, {
+        cancel: cancelLink(page),
+        create: createButton(page),
+      });
       // Cancel first, Create schedule last, on one row.
-      expect(buttons[0]?.x ?? 0).toBeLessThan(buttons[1]?.x ?? 0);
-      expect(Math.round(buttons[0]?.y ?? 0)).toBe(Math.round(buttons[1]?.y ?? 1));
+      expect(buttons.cancel.x).toBeLessThan(buttons.create.x);
+      expect(Math.round(buttons.cancel.y)).toBe(Math.round(buttons.create.y));
     } else {
       expect(at).toBeGreaterThan(repeats);
       expect(catchUp).toBeGreaterThan(overlap);
-      // Create schedule is above Cancel, and each is the width of the column.
-      const create = await createButton(page).boundingBox();
-      const cancel = await cancelLink(page).boundingBox();
-      expect(create?.y ?? 0).toBeLessThan(cancel?.y ?? 0);
-      expect(Math.round(create?.width ?? 0)).toBeGreaterThan(300);
+      // Phone actions remain natural-width controls on one row; Cancel must not become a full-width field.
+      const buttons = await readBoxes(page, {
+        cancel: cancelLink(page),
+        create: createButton(page),
+      });
+      expect(Math.round(buttons.create.y)).toBe(Math.round(buttons.cancel.y));
+      expect(buttons.cancel.x).toBeLessThan(buttons.create.x);
+      expect(Math.round(buttons.cancel.width)).toBeLessThan(200);
     }
 
     await captureForDesignReview(page, { route: ROUTE, state: 'initial', source: SOURCE });
@@ -194,15 +198,17 @@ for (const width of WIDTHS) {
     const main = page.locator('main');
     await choose(page, /Chat with an agent/);
 
-    // The closed field shows the name and its description on two lines.
+    // The closed field shows the name on one line, as tall as its siblings: the description is in
+    // the open list, where it wraps, and never clipped to a stub inside the field.
     await expect(workflowField(page)).toContainText('Chat with an agent');
-    await expect(workflowField(page)).toContainText(
+    await expect(workflowField(page)).not.toContainText(
       'Send a message to an agent each time it runs.',
     );
     await expect(main.getByRole('heading', { level: 2 })).toHaveText([
       'What runs',
       'Input',
       'When',
+      'Name',
     ]);
     await expect(main).toContainText('What Chat with an agent needs each time it runs.');
     await expect(main.getByLabel(/^Agent/)).toHaveValue(/assistant$/);
@@ -320,7 +326,12 @@ test('a workflow with input draws its fields from its schema under an Input sect
   const main = page.locator('main');
   await choose(page, /Release notes/);
 
-  await expect(main.getByRole('heading', { level: 2 })).toHaveText(['What runs', 'Input', 'When']);
+  await expect(main.getByRole('heading', { level: 2 })).toHaveText([
+    'What runs',
+    'Input',
+    'When',
+    'Name',
+  ]);
   await expect(main).toContainText('What Release notes needs each time it runs.');
   await expect(main.getByLabel(/^Branch/)).toBeVisible();
   await expect(main.getByLabel(/^Name/)).toHaveValue('Release notes');

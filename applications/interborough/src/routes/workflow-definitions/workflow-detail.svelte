@@ -981,7 +981,7 @@
           />
         </Tabs.Panel>
         {#if tabs.includes('history')}
-          <Tabs.Panel value="history">
+          <Tabs.Panel value="history" class="ib-workflow-history">
             {#if resolved.kind === 'code'}
               <WorkflowRevisionsPanel workflowName={type} />
             {:else}

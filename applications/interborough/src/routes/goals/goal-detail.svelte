@@ -32,11 +32,9 @@
   import {
     Banner,
     Button,
-    Callout,
     ConfirmDialog,
+    DescriptionList,
     ErrorState,
-    Inspector,
-    InspectorRow,
     Link,
     PageHeader,
     Skeleton,
@@ -319,9 +317,10 @@
             />
           {/if}
           {#if actions.startAgain}
+            <!-- The logical next step on a goal that ended: the primary, with its reason under it. -->
             <span class="ib-goal__start-again">
               <Button
-                variant="secondary"
+                variant="primary"
                 href={router.href(startAgainPath(found.goalRunId))}
                 aria-disabled={needsProvider ? 'true' : undefined}
                 aria-describedby={needsProvider ? providerReasonId : undefined}
@@ -329,6 +328,9 @@
                 {#snippet leadingIcon()}<RotateCcw size={16} />{/snippet}
                 {copy.startAgainAction}
               </Button>
+              {#if needsProvider}
+                {@render providerReason()}
+              {/if}
             </span>
           {/if}
           {#if actions.stop}
@@ -358,15 +360,13 @@
         aria-hidden="true"
         size={16}
       />{/snippet}
-    <!-- Why Start again is held sits beneath it, in the header's caption under the actions
-         (row 67p), tied to the button by its own aria-describedby. -->
+    <!-- Why Start again is held sits directly beneath it (row 67p), with the way to fix it, tied to
+         the button by its own aria-describedby. -->
     {#snippet providerReason()}
-      <a
-        class="ib-goal__reason"
-        id={providerReasonId}
-        data-testid="goal-provider-reason"
-        href={router.href(copy.connectProviderPath)}>{copy.connectProvider}</a
-      >
+      <span class="ib-goal__reason" id={providerReasonId} data-testid="goal-provider-reason">
+        {copy.needsProvider}
+        <a href={router.href(copy.connectProviderPath)}>{copy.connectProvider}</a>
+      </span>
     {/snippet}
     <StaleRegion
       stale={connection.unreachable}
@@ -379,7 +379,6 @@
           {status}
           statusPlacement={connection.unreachable ? 'below' : 'inline'}
           actions={headerActions}
-          {...actions.startAgain && needsProvider ? { actionsNote: providerReason } : {}}
         />
         {#if connection.unreachable}
           <p
@@ -411,22 +410,20 @@
       {/if}
 
       {#if note !== undefined}
-        <Callout
-          variant={note.tone}
-          semantic="note"
-          class="ib-goal__note"
-          data-testid="goal-note"
-          data-tone={note.tone}
-          icon={note.tone === 'warning' ? amberDot : infoGlyph}
-        >
-          {note.text}
-          {#snippet action()}
-            {#if note.link !== undefined}
-              {@const path = notePath(note.link.target)}
+        <!-- What became of the goal, as a flat lead sentence with its link, not a card: the page's
+             other sections are flat, so a grey box here read as a second surface. -->
+        <div class="ib-goal__note" role="note" data-testid="goal-note" data-tone={note.tone}>
+          <span class="ib-goal__note-mark">
+            {#if note.tone === 'warning'}{@render amberDot()}{:else}{@render infoGlyph()}{/if}
+          </span>
+          <p class="ib-goal__note-text">{note.text}</p>
+          {#if note.link !== undefined}
+            {@const path = notePath(note.link.target)}
+            <span class="ib-goal__note-link">
               <Link variant="more" href={router.href(path)}>{note.link.label}</Link>
-            {/if}
-          {/snippet}
-        </Callout>
+            </span>
+          {/if}
+        </div>
       {/if}
 
       <div class="ib-goal__layout">
@@ -439,22 +436,21 @@
         />
         <aside class="ib-goal__details" aria-labelledby={`${uid}-details`}>
           <h2 class="ib-goal__details-heading" id={`${uid}-details`}>{copy.detailsHeading}</h2>
-          <Inspector data-testid="goal-facts">
-            {#each facts as fact (fact.term)}
-              <InspectorRow label={fact.term}>
-                {#snippet value()}
-                  {fact.definition}
-                  {#if fact.validator !== undefined}
-                    <span class="ib-goal__validator"
-                      ><code>{fact.validator.name}</code>, {copy.validatorVersion(
-                        fact.validator.version,
-                      )}</span
-                    >
-                  {/if}
-                {/snippet}
-              </InspectorRow>
-            {/each}
-          </Inspector>
+          <!-- Flat label and value rows with a hairline between them, no box around the group. -->
+          <DescriptionList
+            variant="fields"
+            data-testid="goal-facts"
+            items={facts.map((fact) => ({
+              term: fact.term,
+              definition: fact.definition,
+              ...(fact.validator === undefined
+                ? {}
+                : {
+                    noteCode: fact.validator.name,
+                    note: copy.validatorVersion(fact.validator.version),
+                  }),
+            }))}
+          />
         </aside>
       </div>
     </StaleRegion>
@@ -561,14 +557,37 @@
     margin-block-start: var(--cinder-space-1);
   }
 
-  .ib-goal__validator {
-    display: block;
-    color: var(--cinder-text-muted);
-    font-size: var(--cinder-text-sm);
+  /* The reason sits under Start again and ends where the button ends. */
+  .ib-goal__start-again > .ib-goal__reason {
+    text-align: end;
   }
 
-  .ib-goal :global(.ib-goal__note) {
+  /* The outcome: a mark, a sentence and its link, on the page itself. */
+  .ib-goal__note {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    column-gap: var(--cinder-space-2);
+    row-gap: var(--cinder-space-1);
+    align-items: start;
     margin-block-end: var(--cinder-space-4);
+  }
+
+  .ib-goal__note-mark {
+    display: inline-flex;
+    align-items: center;
+    /* The height of the sentence's first line, so the mark sits on its centre line. */
+    block-size: calc(1em * var(--cinder-leading-normal));
+    color: var(--cinder-text-muted);
+  }
+
+  /* The sentence holds a readable measure, however wide the page. */
+  .ib-goal__note-text {
+    margin: 0;
+    max-inline-size: 75ch;
+  }
+
+  .ib-goal__note-link {
+    grid-column: 2;
   }
 
   /* The attempts take the room; the Details panel sits beside them, and under them on a phone. */

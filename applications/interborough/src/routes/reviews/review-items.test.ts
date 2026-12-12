@@ -117,7 +117,8 @@ describe('what became of a review, in a word', () => {
   });
 
   test('is closed for a review the Bureau closed itself, and waiting while it waits', () => {
-    expect(resolutionLabel(decided({ status: 'expired' }))).toBe('Closed');
+    expect(resolutionLabel(decided({ status: 'revoked' }))).toBe('Closed');
+    expect(resolutionLabel(decided({ status: 'expired' }))).toBe('Expired');
     expect(resolutionLabel(humanWaitFixture({ status: 'canceled' }))).toBe('Closed');
     expect(resolutionLabel(toolApprovalFixture())).toBe('Waiting');
   });
@@ -161,7 +162,8 @@ describe('the dot a decided review carries', () => {
   });
 
   test('keeps the plain word for a review the Bureau closed, even under the viewer’s name', () => {
-    expect(resolutionWord(decided({ status: 'expired' }), 'steve')).toBe('Closed');
+    expect(resolutionWord(decided({ status: 'revoked' }), 'steve')).toBe('Closed');
+    expect(resolutionWord(decided({ status: 'expired' }), 'steve')).toBe('Expired');
   });
 });
 
