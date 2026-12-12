@@ -1017,6 +1017,7 @@ const FROZEN_EXISTING_COMPONENT_NAMES: ReadonlySet<string> = new Set([
   'speed-dial-action',
   'spinner',
   'stacked-list-item',
+  'stacked-sections',
   'statistic',
   'statistic-group',
   'status-dot',

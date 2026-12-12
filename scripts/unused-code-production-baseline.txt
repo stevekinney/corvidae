@@ -1362,6 +1362,7 @@
 ["exports","components/cinder/src/components/spotlight/index.ts","Spotlight"]
 ["exports","components/cinder/src/components/stack/index.ts","Stack"]
 ["exports","components/cinder/src/components/stacked-list-item/index.ts","StackedListItem"]
+["exports","components/cinder/src/components/stacked-sections/index.ts","StackedSections"]
 ["exports","components/cinder/src/components/stale-region/index.ts","StaleRegion"]
 ["exports","components/cinder/src/components/statistic-group/index.ts","StatisticGroup"]
 ["exports","components/cinder/src/components/statistic/index.ts","Statistic"]

@@ -1,0 +1,26 @@
+{
+  "$schema": "../../../../../packages/component-tooling/src/schemas/component-meta.schema.json",
+  "category": "layout",
+  "status": "beta",
+  "purpose": "Scroll-driven stack of full-width sections that pin in turn, each new section sliding over the last while the covered ones shrink back.",
+  "tags": ["stacked sections", "sticky", "scroll"],
+  "useWhen": [
+    "Telling a short story in a few large chapters that should read one at a time as the reader scrolls.",
+    "A landing or onboarding page where each section deserves the full viewport before the next arrives."
+  ],
+  "avoidWhen": [
+    {
+      "reason": "The content is a list of comparable rows the reader scans or compares.",
+      "alternative": "stacked-list-item"
+    },
+    {
+      "reason": "You only need vertical spacing between blocks.",
+      "alternative": "stack"
+    },
+    {
+      "reason": "The reader should flip between panels rather than scroll through them.",
+      "alternative": "carousel"
+    }
+  ],
+  "related": ["section", "stack", "carousel", "scroll-area"]
+}

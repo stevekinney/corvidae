@@ -219,6 +219,7 @@ export const PROFILE_RULES: readonly ProfileRule[] = [
   { category: 'spacing', path: /(^|[.-])gap(\.|$)/, profile: 'gap' },
   { category: 'spacing', path: /(^|[.-])(pad|padding)(\.|-|$)|indent-step$/, profile: 'padding' },
   { category: 'spacing', path: /bleed$|overlap$/, profile: 'margin' },
+  { category: 'spacing', path: /^stacked-sections\.(inset|offset|runway)$/, profile: 'padding' },
   { category: 'size', path: /(^|[.-])height(\.|$)/, profile: 'height' },
   { category: 'size', path: /^(?:border|ring)\.width$|thickness$/, profile: 'border-width' },
   {

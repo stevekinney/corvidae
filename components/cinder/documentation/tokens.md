@@ -926,6 +926,19 @@ Component-owned custom-property theming surfaces, one section per component (bes
 
 <!-- END GENERATED TOKEN TABLE -->
 
+### Stacked Sections
+
+<!-- BEGIN GENERATED TOKEN TABLE: stacked-sections -->
+
+| Token | Default | Description |
+| --- | --- | --- |
+| `--cinder-stacked-sections-gap` | `var(--cinder-space-2)` | Gap between sections before they stack. |
+| `--cinder-stacked-sections-inset` | `var(--cinder-space-4)` | How far each covered section's side edges step in per section stacked above it. |
+| `--cinder-stacked-sections-offset` | `var(--cinder-space-12)` | How much of each covered section stays visible above the next one. |
+| `--cinder-stacked-sections-runway` | `var(--cinder-space-0)` | Extra scroll space after the last section, so it stays pinned for a while. |
+
+<!-- END GENERATED TOKEN TABLE -->
+
 ### Statistic
 
 <!-- BEGIN GENERATED TOKEN TABLE: statistic -->
