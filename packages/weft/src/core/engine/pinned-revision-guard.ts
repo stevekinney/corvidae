@@ -50,10 +50,29 @@ export function assertResumedRunMatchesWorkerBinding(
   state: WorkflowState,
   resolvedRevision: string | undefined,
 ): void {
+  const binding = state.workerBinding?.current;
+  if (binding === undefined) return;
   assertRegisteredRevisionMatchesWorkerBinding(
     internals,
     state.id,
-    state.workerBinding?.current,
+    binding,
     resolvedRevision ?? internals.registeredCatalogRevisions.get(state.type),
   );
+}
+
+/**
+ * Whether {@link assertResumedRunMatchesWorkerBinding} would refuse `state`, for a caller that
+ * stands aside instead of throwing, as a delayed-start timer fire does.
+ */
+export function resumedRunDivergesFromWorkerBinding(
+  internals: EngineInternals,
+  state: WorkflowState,
+): boolean {
+  try {
+    assertResumedRunMatchesWorkerBinding(internals, state, undefined);
+    return false;
+  } catch (error) {
+    if (error instanceof PinnedWorkflowRevisionDivergedError) return true;
+    throw error;
+  }
 }

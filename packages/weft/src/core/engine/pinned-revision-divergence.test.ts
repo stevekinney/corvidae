@@ -4,7 +4,7 @@
  * `Engine` on the same `MemoryStorage` with a redeployed definition whose `description` alone
  * changed, so the revision differs and the workflow version does not.
  */
-import { describe, expect, it } from 'bun:test';
+import { describe, expect, it, spyOn } from 'bun:test';
 
 import { MemoryStorage } from '@lostgradient/storage';
 import { rejectionOf } from '@lostgradient/testing/promise-outcome';
@@ -23,7 +23,7 @@ import { PinnedWorkflowRevisionDivergedError } from './revision-errors.ts';
 const TYPE = 'pinned-divergence';
 
 type Variant = 'a' | 'b';
-type Wait = 'signal' | 'sleep' | 'none';
+type Wait = 'signal' | 'sleep' | 'none' | 'fail';
 
 /** Where each engine's body ran: the variant that ran it, once per invocation. */
 type BodyLog = Variant[];
@@ -47,6 +47,7 @@ function definitionFor(
     }
     if (wait === 'none') return 'done:immediately';
     const value = yield* ctx.waitForSignal<string>('go');
+    if (wait === 'fail') throw new Error('the step failed');
     return `done:${value}`;
   });
 }
@@ -119,6 +120,10 @@ async function seedPinnedRun(storage: MemoryStorage, id: string, wait: Wait): Pr
   const handle = await original.start(TYPE, null, { id });
   if (wait === 'none') await handle.result();
   else await waitUntil(async () => (await storage.get(KEYS.checkpoint(id))) !== null);
+  if (wait === 'fail') {
+    await handle.signal('go', 'x');
+    await rejectionOf(handle.result());
+  }
   const state = await readState(storage, id);
   expect(state.workerBinding?.current.workflowRevision).toBe(revision);
   return revision;
@@ -287,6 +292,142 @@ describe('pinned run code divergence under inline execution (COR-3120)', () => {
       const handle = await engine.resume('resume-timer-matches');
 
       expect(await handle.result()).toBe('done:slept');
+    });
+  });
+
+  describe('retry of a failed run', () => {
+    it('reactivates and resumes a failed run whose registered revision matches its build', async () => {
+      const storage = new MemoryStorage();
+      await seedPinnedRun(storage, 'retry-matches', 'fail');
+      const log: BodyLog = [];
+      await using engine = await redeployedEngine(storage, 'a', log, { wait: 'fail' });
+
+      const outcome = await engine.retryFailed('retry-matches');
+
+      expect(outcome.status).toBe('retried');
+      expect(ranOn(log)).toEqual(['a']);
+    });
+
+    it('refuses retryFailed on a divergent engine before reactivating, and leaves the run failed', async () => {
+      const storage = new MemoryStorage();
+      await seedPinnedRun(storage, 'retry-diverges', 'fail');
+      const log: BodyLog = [];
+      await using engine = await redeployedEngine(storage, 'b', log, { wait: 'fail' });
+      const before = await snapshot(storage);
+
+      await refusalOf(engine.retryFailed('retry-diverges'));
+
+      expect(log).toEqual([]);
+      expect(await statusOf(storage, 'retry-diverges')).toBe('failed');
+      expect(await snapshot(storage)).toEqual(before);
+    });
+
+    it('reports the refusal for retryFailedAll on a divergent engine and leaves the run failed', async () => {
+      const storage = new MemoryStorage();
+      const revisionA = await seedPinnedRun(storage, 'retry-all-diverges', 'fail');
+      const log: BodyLog = [];
+      await using engine = await redeployedEngine(storage, 'b', log, { wait: 'fail' });
+      const before = await snapshot(storage);
+
+      const result = await engine.retryFailedAll({ status: 'failed' });
+
+      expect(result.retried).toBe(0);
+      expect(result.errors.map((entry) => entry.id)).toEqual(['retry-all-diverges']);
+      expect(result.errors[0]?.error).toContain(revisionA);
+      expect(log).toEqual([]);
+      expect(await statusOf(storage, 'retry-all-diverges')).toBe('failed');
+      expect(await snapshot(storage)).toEqual(before);
+    });
+  });
+
+  describe('delayed start', () => {
+    const START_AT = 1_000;
+    const DUE = START_AT + 5_000;
+
+    /** Starts pinned run `id` on revision A, due at `DUE`; the engine is gone when this returns. */
+    async function seedDelayedRun(storage: MemoryStorage, id: string): Promise<void> {
+      const revision = await deriveWorkflowDefinitionRevision(definitionFor('a', []));
+      await routeBuild(storage, revision);
+      using original = new Engine({ storage, getNow: () => START_AT });
+      original.register(definitionFor('a', [], { wait: 'none' }));
+      await original.start(TYPE, null, { id, startAt: DUE });
+      expect(await statusOf(storage, id)).toBe('pending');
+    }
+
+    async function engineAt(storage: MemoryStorage, variant: Variant, log: BodyLog) {
+      const engine = new Engine({ storage, getNow: () => DUE });
+      engine.register(definitionFor(variant, log, { wait: 'none' }));
+      await ensureWorkflowCatalogReady(engine);
+      return engine;
+    }
+
+    it('starts a due pinned run whose registered revision matches its build', async () => {
+      const storage = new MemoryStorage();
+      await seedDelayedRun(storage, 'delayed-matches');
+      const log: BodyLog = [];
+      await using engine = await engineAt(storage, 'a', log);
+
+      await engine.scheduler.tick(DUE);
+
+      expect(await engine.getHandle('delayed-matches').result()).toBe('done:immediately');
+    });
+
+    it('does not start a due run on a divergent engine, leaves it pending without logging, and a matching engine starts it', async () => {
+      const storage = new MemoryStorage();
+      await seedDelayedRun(storage, 'delayed-diverges');
+      const log: BodyLog = [];
+      const logged = spyOn(console, 'error').mockImplementation(() => undefined);
+      try {
+        {
+          await using divergent = await engineAt(storage, 'b', log);
+          const before = await snapshot(storage);
+
+          await divergent.scheduler.tick(DUE);
+          await divergent.scheduler.tick(DUE);
+
+          expect(log).toEqual([]);
+          expect(logged).not.toHaveBeenCalled();
+          expect(await statusOf(storage, 'delayed-diverges')).toBe('pending');
+          expect(await snapshot(storage)).toEqual(before);
+        }
+
+        await using matching = await engineAt(storage, 'a', log);
+        const handles = await matching.recoverAll();
+        await matching.scheduler.tick(DUE);
+
+        expect(handles.map((handle) => handle.id)).toEqual(['delayed-diverges']);
+        expect(await handles[0]!.result()).toBe('done:immediately');
+        expect(ranOn(log)).toEqual(['a']);
+      } finally {
+        logged.mockRestore();
+      }
+    });
+  });
+
+  describe('fork', () => {
+    it('forks a pinned run whose registered revision matches its build', async () => {
+      const storage = new MemoryStorage();
+      await seedPinnedRun(storage, 'fork-matches', 'signal');
+      const log: BodyLog = [];
+      await using engine = await redeployedEngine(storage, 'a', log);
+
+      const fork = await engine.fork('fork-matches');
+
+      expect(fork.id).not.toBe('fork-matches');
+    });
+
+    it('refuses a default fork, and its preview, on a divergent engine before anything is written', async () => {
+      const storage = new MemoryStorage();
+      await seedPinnedRun(storage, 'fork-diverges', 'signal');
+      const log: BodyLog = [];
+      await using engine = await redeployedEngine(storage, 'b', log);
+      const before = await snapshot(storage);
+
+      await refusalOf(engine.fork('fork-diverges'));
+      await refusalOf(engine.previewFork('fork-diverges'));
+
+      expect(log).toEqual([]);
+      expect(await snapshot(storage)).toEqual(before);
     });
   });
 

@@ -17,6 +17,7 @@ import {
   letGoOfPendingLaunch,
   type PendingLaunch,
 } from './local-execution.ts';
+import { resumedRunDivergesFromWorkerBinding } from './pinned-revision-guard.ts';
 import { registerSleepResolver } from './sleep-resolver-registration.ts';
 import {
   acknowledgeSupersededSleepTimers,
@@ -150,28 +151,41 @@ function isPendingDelayedStart(state: WorkflowState | null): state is WorkflowSt
   return state !== null && state.status === 'pending';
 }
 
+type DelayedStartCallbacks = Pick<
+  TimeOperationCallbacks,
+  | 'beginWorkflowExecution'
+  | 'dispatchEvent'
+  | 'failWorkflow'
+  | 'handleCleanupError'
+  | 'loadWorkflowStartHeaders'
+  | 'loadWorkflowState'
+  | 'resolveExecutableRegistrationForRevision'
+  | 'runSerializedWorkflowStateWrite'
+  | 'setWorkflowStartHeaders'
+  | 'workflowVersionTupleFromState'
+>;
+
 export async function startDelayedWorkflow(
   internals: EngineInternals,
   entry: TimerEntry,
-  callbacks: Pick<
-    TimeOperationCallbacks,
-    | 'beginWorkflowExecution'
-    | 'dispatchEvent'
-    | 'failWorkflow'
-    | 'handleCleanupError'
-    | 'loadWorkflowStartHeaders'
-    | 'loadWorkflowState'
-    | 'resolveExecutableRegistrationForRevision'
-    | 'runSerializedWorkflowStateWrite'
-    | 'setWorkflowStartHeaders'
-    | 'workflowVersionTupleFromState'
-  >,
-): Promise<void> {
+  callbacks: DelayedStartCallbacks,
+): Promise<TimerFiredOutcome> {
   const state = await callbacks.loadWorkflowState(entry.workflowId);
   if (!isPendingDelayedStart(state)) {
     return;
   }
+  // A pin this engine cannot honor (COR-3120): stand aside, with nothing written and no log. The
+  // timer stays, so the engine that registers the pinned revision starts the run when it scans.
+  if (resumedRunDivergesFromWorkerBinding(internals, state)) return 'retain';
+  await launchPendingDelayedWorkflow(internals, entry, state, callbacks);
+}
 
+async function launchPendingDelayedWorkflow(
+  internals: EngineInternals,
+  entry: TimerEntry,
+  state: WorkflowState,
+  callbacks: DelayedStartCallbacks,
+): Promise<void> {
   const loadedCheckpoint = await loadDelayedWorkflowCheckpoint(internals, entry, callbacks);
   if (!loadedCheckpoint) {
     return;
@@ -355,8 +369,7 @@ export async function handleTimerFired(
   }
 
   if (entry.kind === 'delayed-start') {
-    await startDelayedWorkflow(internals, entry, callbacks);
-    return;
+    return startDelayedWorkflow(internals, entry, callbacks);
   }
 
   if (entry.kind === 'terminal-cleanup') {

@@ -50,6 +50,7 @@ import type { Engine } from './index.ts';
 import type { EngineInternals } from './internals.ts';
 import { startWorkflow, type LifecycleCallbacks } from './lifecycle.ts';
 import { buildCatalogEntryRevisionCondition } from './lifecycle/start-commit.ts';
+import { assertResumedRunMatchesWorkerBinding } from './pinned-revision-guard.ts';
 import { buildReactivatedWorkflowState } from './reactivated-workflow-state.ts';
 import { ReactivationCleanupError } from './reactivation-cleanup-error.ts';
 import { createTerminalCleanupTimerId } from './state-utilities.ts';
@@ -329,12 +330,15 @@ async function buildReactivationCommit(
   currentState: WorkflowState,
   checkpoint: Checkpoint,
 ): Promise<ReactivationCommit> {
-  const { entry: registration } = await resolveExecutableRegistrationForRetry(
-    internals,
-    currentState.type,
-    currentState.revision,
-    workflowId,
-  );
+  const { entry: registration, revision: resolvedRevision } =
+    await resolveExecutableRegistrationForRetry(
+      internals,
+      currentState.type,
+      currentState.revision,
+      workflowId,
+    );
+  // The resume that follows runs this engine's code; refuse a pin it cannot honor before the commit.
+  assertResumedRunMatchesWorkerBinding(internals, currentState, resolvedRevision);
 
   const catalogEntryCondition =
     currentState.revision === undefined
