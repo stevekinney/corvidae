@@ -1,0 +1,49 @@
+{
+  "issue": "COR-3096",
+  "branch": "chef/cor-3096-environment-restore",
+  "checkedAt": "23f6e6927b406a320baa818edbc176fbcfc72239",
+  "briefVersion": "741482e5303b",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "environment-ref.test.ts 'the environment reference on a launch and its records (AC1)': ref copied to started and closed records, absent means absent, version stays 1, pre-ref records still parse."
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "environment-ref.test.ts 'refusing a malformed environment reference (AC2)': 14 malformed refs refused by parseEnvironmentRef with ResourceDeclarationError and by the launch with close 1011 and nothing created, verified or recorded; accessor, inherited value and __proto__ key on the launch refused unread; a ref the host mutates after validation reaches neither verifier nor record; records refuse malformed refs and a __proto__ key. Reverting the validation, the single read, or the record copy fails 10 and 2 of these tests."
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "websocket-environment-restore.test.ts AC3 block: accepted ref starts a new session recorded under the same ref; a rejected ref, an answer other than true, a missing ref and a different ref each close 1008 and start nothing (the last two before the verifier is called)."
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "websocket-environment-restore.test.ts AC4 block, one test per gap: verifier still deciding while begin would run, then rejecting (nothing exists meanwhile); verifier throws or rejects (1013); verifier resolves after the client left; begin fails (1013, retry succeeds); two restores race (one wins the slot, the other 1013 before start). Wording note: 'rejects after begin' is unreachable because the verifier runs before begin, so the test proves begin is held back while the verifier decides. Moving the check after begin fails 9 of 12 tests."
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "documentation/workspace/checkpoint-restore-boundary.md names what is supported and not (process memory, descriptors, output, input history, COR-436), the new identity and that the prior fate comes from its record; cd packages/ventriloquist && bun run release:check passes with 2 code blocks checked."
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "websocket-environment-restore.test.ts AC6: a fake host with a verifier, a serialized checkpoint store and the scripted backend writes a checkpoint under ref A from a session's record, restores it in a new session, and reads environmentRef A on its started and closed records; the producer's fate still reads exited from its own record."
+    },
+    {
+      "id": "AC8",
+      "status": "met-on-branch",
+      "evidence": "environment-ref.test.ts 'the checkpoint descriptor (AC8)': version 1 round trip and frozen copy; unknown version, missing and extra fields, wrong types, __proto__ key, accessor, symbol key, non-plain prototype, out-of-bound references and a malformed key each refused with a typed error; restore accepts only a descriptor that parses again."
+    },
+    {
+      "id": "AC7",
+      "status": "met-on-branch",
+      "evidence": "git diff --name-only origin/main -- packages/ventriloquist/src/protocol packages/bungalow prints nothing; no process-memory API added."
+    }
+  ]
+}
