@@ -1,0 +1,34 @@
+{
+  "issue": "COR-3120",
+  "branch": "chef/weft-pin-divergence",
+  "checkedAt": "ce9d7c239a7b2e542c05263ff3d2a582fd8fafa9",
+  "briefVersion": "3e1f8fcefb7f",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "packages/weft/src/core/engine/pinned-revision-divergence.test.ts: a restart that inherits a binding (start), recoverAll, resume after a signal and resume after a due timer are refused with PinnedWorkflowRevisionDivergedError before body code, nothing written, run stays running. A fresh start cannot diverge (binding is selected for the registered revision). Read, not probed: delayed-start fire, default fork, retryFailed, prepared launch, workflow-lease reclaim."
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "pinned-revision-divergence.test.ts: start, recoverAll and resume with a matching revision complete; recovery refused on a divergent engine then completes on a matching one."
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "worker-versioning-policy.test.ts, versioning-policy.test.ts, remote-activity-broker.test.ts and related worker tests pass (408 + 87 tests); routing code untouched."
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "WeftErrorCode union and public map in weft-error.ts, factory in weft-error.test.ts, api-errors.md table, api-workers.md and operating-contract.md updated, plus the workflow-revisions.md guide."
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "focused3.log in the scratch directory: 4 passed, 0 failed, exit 0."
+    }
+  ]
+}
