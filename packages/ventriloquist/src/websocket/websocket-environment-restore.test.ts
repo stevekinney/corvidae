@@ -215,7 +215,7 @@ describe('the gaps around the environment check (AC4)', () => {
     expect(record?.started.environmentRef).toBe(REF_A);
   });
 
-  test('two restores of one checkpoint race: one wins the slot and starts, the other is refused and starts nothing', async () => {
+  test("two restores of one checkpoint by one subject race for its slot: one starts, the other is refused and starts nothing (single use across subjects is the host's)", async () => {
     const decision = createDeferred<boolean>();
     const subject = restoreOf(REF_A, descriptorUnder(REF_A), {
       verifyEnvironment: () => decision.promise,

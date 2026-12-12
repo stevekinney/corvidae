@@ -16,7 +16,7 @@ A supported application checkpoint is restored into a new session in the pinned 
 A restore is a launch like any other, with two extra fields.
 
 1. The host authorizes the request, reads its stored checkpoint, parses it with `parseCheckpointDescriptor`, and returns a launch that carries `environmentRef` and `restoreFrom`. Which principal may restore which checkpoint is the host's decision in `authorize`: the package does not compare the descriptor's `key` with the authenticated subject.
-2. The server validates the launch again: the descriptor is parsed a second time, so a value the host never parsed, or changed after parsing, is refused. A missing ref, a different ref, a malformed ref or a malformed descriptor starts nothing.
+2. The server validates the launch again. The restore path parses whatever descriptor the launch carries and refuses a malformed one, so a value the host never parsed is checked here too. A well-formed plain object is snapshotted: the host changing it afterwards, even during the verifier call, has no effect on what is verified, recorded or restored. An accessor, an inherited value or a `__proto__` key is refused unread. A missing ref, a different ref, a malformed ref or a malformed descriptor starts nothing.
 3. The server calls `verifyEnvironment(ref)` before it makes the process, takes the slot or writes a record. Nothing exists while the host decides, so a refusal, a throw, or a client that left in the meantime leaves nothing to undo.
 4. The session starts with a new identity. Its `started` record names the same ref, and so does its `closed` record.
 
@@ -39,9 +39,9 @@ What became of the prior session still comes from its own record. `readFate(subj
 | The ref is malformed, or the descriptor is | Close 1011; nothing starts |
 | A launch declares a ref and the server has no `verifyEnvironment` | Close 1011; a record never claims an environment nobody checked |
 | The `started` record cannot be written | Close 1013; nothing starts, and the slot is free for another restore |
-| Two restores of one checkpoint race for one subject | One wins the slot; the other closes 1013 before its process starts |
+| Two restores of one checkpoint race for one subject | One wins the subject's slot; the other closes 1013 before its process starts |
 
-The last row is the whole of the packages' fence. A checkpoint that more than one principal could restore must be consumed in the host's checkpoint store (SEM-109), because the package keeps no registry of checkpoints.
+The last row is the whole of the packages' fence, and it is per subject: the slot admits one session for a subject. Single use of a checkpoint across subjects is the host's responsibility (OWN-2, SEM-109): the host consumes the checkpoint in its own store, because the package keeps no registry of checkpoints.
 
 ## What is not supported
 

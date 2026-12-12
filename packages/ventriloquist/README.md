@@ -130,7 +130,7 @@ A session can be pinned to an environment, and a new session can restore the app
 - **`verifyEnvironment(ref)`.** An option of `createTerminalWebSocketServer`. It runs after `authorize` and before the process is made, the slot taken or any record written, with exactly the ref that is then recorded. Only `true` accepts: any other answer closes 1008, and a throw or rejection closes 1013. A client that left while it decided starts nothing. A launch that declares a ref on a server with no `verifyEnvironment` is refused with 1011, so a record never claims an environment nobody checked.
 - **`CheckpointDescriptor`.** What a host persists to restore a checkpoint: `version` (1), `environmentRef`, the producing session's `ExecutionKey` as `key`, and `artifacts`, the host's opaque references to the state it serialized, with the bounds of a cleanup step's references (at most 64, each at most 1,024 UTF-8 bytes, distinct). `parseCheckpointDescriptor` refuses an unknown version, a missing or extra field, a wrong type, a `__proto__` key and an out-of-bound reference, each with a `ResourceDeclarationError` that names a field and never its value. It is a persisted format: its field names do not change within version 1.
 - **`LaunchSnapshot.restoreFrom`.** The descriptor a launch restores. It is parsed again before anything starts, and the launch's `environmentRef` must be present and equal the descriptor's: a missing or different ref closes 1008 without asking the verifier, and nothing starts. The session is a new one with its own identity, recorded under the same ref; the descriptor's session keeps its own record and fate. Opening the artifact references is the host's.
-- **One restore at a time.** The slot admits one session per subject, so two restores of one checkpoint by one subject race for it and the loser closes 1013 before its process starts. A checkpoint that many principals could restore is guarded by the host's checkpoint store.
+- **One restore at a time, per subject.** The slot admits one session per subject, so two restores of one checkpoint by one subject race for it and the loser closes 1013 before its process starts. Single use of a checkpoint across subjects is the host's responsibility (OWN-2, SEM-109), through its checkpoint store.
 
 ```ts
 import {
@@ -158,7 +158,8 @@ const terminal = createTerminalWebSocketServer({
   host: {
     authenticate,
     authorize: async (request) => {
-      // The stored value is untrusted until it parses; the restore path takes only a parsed one.
+      // The stored value is untrusted until it parses. The restore path parses the descriptor again
+      // and refuses a malformed one, so this is the host's own early check.
       const checkpoint: CheckpointDescriptor = parseCheckpointDescriptor(
         await readCheckpoint(request.subject),
       );

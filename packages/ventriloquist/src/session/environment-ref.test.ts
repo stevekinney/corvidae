@@ -203,7 +203,7 @@ describe('refusing a malformed environment reference (AC2)', () => {
     expectNothingStarted(subject);
   });
 
-  test('a ref changed after validation is never what the verifier saw or the record kept', async () => {
+  test('a ref is snapshotted: a change the host makes after validation reaches neither the verifier nor the record', async () => {
     const original = { ...LAUNCH, environmentRef: DIGEST } as { environmentRef: string };
     const subject = restoreRig({
       launch: () => original as LaunchSnapshot,
