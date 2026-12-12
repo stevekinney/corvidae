@@ -32,6 +32,7 @@ const DIVERGENT_DELAYED_START_RETRY_MILLISECONDS = 10_000;
 export async function deferDivergentDelayedStart(
   internals: EngineInternals,
   entry: TimerEntry,
+  resolvedRevision: string | undefined,
 ): Promise<void> {
   const { storage } = internals;
   const timerKey = KEYS.delayedStart(entry.fireAt, entry.workflowId);
@@ -47,7 +48,7 @@ export async function deferDivergentDelayedStart(
   const state = decode(stateBytes) as WorkflowState;
   if (
     state.status !== 'pending' ||
-    !(await resumedRunDivergesFromWorkerBinding(internals, state))
+    !(await resumedRunDivergesFromWorkerBinding(internals, state, resolvedRevision))
   ) {
     return;
   }

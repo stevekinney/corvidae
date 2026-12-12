@@ -19,6 +19,7 @@ import { WorkerDeploymentCatalog } from '../../worker/deployment-routing.ts';
 import { deserializeCheckpoint } from '../checkpoint/serialization.ts';
 import { decode, encode } from '../codec.ts';
 import { WorkflowRecoverySkippedEvent } from '../events.ts';
+import { workflowSource } from '../source/index.ts';
 import { activity, workflow, type WorkflowContext, type WorkflowState } from '../types.ts';
 import { createWorkflowLogStore } from '../workflow-log-store.ts';
 import { ensureWorkflowCatalogReady } from './catalog-readiness.ts';
@@ -516,7 +517,11 @@ describe('pinned run code divergence under inline execution (COR-3120)', () => {
     ): Promise<void> {
       const stateBytes = await storage.get(KEYS.workflow(sourceId));
       const timerBytes = await storage.get(KEYS.delayedStart(DUE, sourceId));
-      if (stateBytes === null || timerBytes === null) throw new Error(`Expected ${sourceId}`);
+      const checkpointBytes = await storage.get(KEYS.checkpoint(sourceId));
+      if (stateBytes === null || timerBytes === null || checkpointBytes === null) {
+        throw new Error(`Expected ${sourceId}`);
+      }
+      const checkpoint = { ...(decode(checkpointBytes) as object), workflowId: id };
       const timer = {
         ...(decode(timerBytes) as object),
         id: `delayed-start:${id}`,
@@ -528,6 +533,7 @@ describe('pinned run code divergence under inline execution (COR-3120)', () => {
           key: KEYS.workflow(id),
           value: encode({ ...(decode(stateBytes) as object), id }),
         },
+        { type: 'put', key: KEYS.checkpoint(id), value: encode(checkpoint) },
         { type: 'put', key: KEYS.delayedStart(DUE, id), value: encode(timer) },
         {
           type: 'put',
@@ -747,6 +753,127 @@ describe('pinned run code divergence under inline execution (COR-3120)', () => {
       expect(refusal.boundRevision).toBe(
         await deriveWorkflowDefinitionRevision(definitionFor('a', [])),
       );
+    });
+  });
+
+  describe('a pinned workflow registered through registerSource()', () => {
+    const SOURCE_TYPE = 'pinned-source';
+    const START_AT = 1_000;
+    const DUE = START_AT + 5_000;
+
+    function sourceDefinition(variant: Variant) {
+      return workflow({
+        name: SOURCE_TYPE,
+        version: '1.0.0',
+        ...(variant === 'b' && { description: 'redeployed' }),
+        workerVersioningPolicy: { mode: 'pinned' as const },
+      }).execute(async function* (ctx: WorkflowContext) {
+        const value = yield* ctx.waitForSignal<string>('go');
+        return `source:${value}`;
+      });
+    }
+
+    /** Registers and resolves the source's `variant` revision, which the pinned run executes. */
+    async function registerRevision(engine: Engine, variant: Variant): Promise<string> {
+      const definition = sourceDefinition(variant);
+      const revision = await deriveWorkflowDefinitionRevision(definition);
+      engine.registerSource(
+        workflowSource(
+          { name: SOURCE_TYPE, location: `./${revision}.ts`, exportName: 'w', revision },
+          async () => ({ w: definition }),
+        ),
+      );
+      await engine.resolveWorkflowSource(SOURCE_TYPE, revision);
+      return revision;
+    }
+
+    /** Starts pinned run `id` on revision A of the source; a `startAt` leaves it pending. */
+    async function seedSourceRun(
+      storage: MemoryStorage,
+      id: string,
+      startAt?: number,
+    ): Promise<string> {
+      await using original = await Engine.create({
+        storage,
+        getNow: () => START_AT,
+        recover: false,
+      });
+      const revision = await registerRevision(original, 'a');
+      await routeBuild(storage, revision, SOURCE_TYPE);
+      const active = await original.workflows.getActive(SOURCE_TYPE);
+      await original.workflows.activate(SOURCE_TYPE, revision, {
+        ...(active !== null && { expectedGeneration: active.generation }),
+        policy: { requireExactRevision: false },
+      });
+      await original.start(SOURCE_TYPE, null, { id, ...(startAt !== undefined && { startAt }) });
+      if (startAt === undefined) {
+        await waitUntil(async () => (await storage.get(KEYS.checkpoint(id))) !== null);
+      }
+      return revision;
+    }
+
+    /** Points the stored run's binding at another build revision than the source it executes. */
+    async function bindToOtherRevision(storage: MemoryStorage, id: string): Promise<void> {
+      const state = await readState(storage, id);
+      const binding = state.workerBinding;
+      if (binding === undefined) throw new Error(`Expected a binding for ${id}`);
+      const diverged = {
+        ...state,
+        workerBinding: {
+          ...binding,
+          current: { ...binding.current, workflowRevision: 'another-revision' },
+        },
+      };
+      await storage.put(KEYS.workflow(id), encode(diverged));
+    }
+
+    async function sourceEngine(storage: MemoryStorage): Promise<Engine> {
+      const engine = await Engine.create({ storage, getNow: () => DUE, recover: false });
+      await registerRevision(engine, 'a');
+      return engine;
+    }
+
+    it('starts a due delayed start whose revision matches its build', async () => {
+      const storage = new MemoryStorage();
+      await seedSourceRun(storage, 'source-delayed', DUE);
+      await using engine = await sourceEngine(storage);
+
+      await engine.scheduler.tick(DUE);
+      await engine.signal('source-delayed', 'go', 'x');
+
+      expect(await engine.getHandle('source-delayed').result()).toBe('source:x');
+    });
+
+    it('forks, previews a fork of, and recovers a run whose revision matches its build', async () => {
+      const storage = new MemoryStorage();
+      await seedSourceRun(storage, 'source-running');
+      await using engine = await sourceEngine(storage);
+
+      const preview = await engine.previewFork('source-running');
+      const fork = await engine.fork('source-running');
+      const handles = await engine.recoverAll();
+      await engine.signal('source-running', 'go', 'y');
+
+      expect(preview).toBeDefined();
+      expect(fork.id).not.toBe('source-running');
+      expect(handles.map((handle) => handle.id)).toContain('source-running');
+      expect(await engine.getHandle('source-running').result()).toBe('source:y');
+    });
+
+    it('refuses a delayed start and a resume whose build declares another revision than the source it loads', async () => {
+      const storage = new MemoryStorage();
+      await seedSourceRun(storage, 'source-diverged-running');
+      await seedSourceRun(storage, 'source-diverged-delayed', DUE);
+      await bindToOtherRevision(storage, 'source-diverged-running');
+      await bindToOtherRevision(storage, 'source-diverged-delayed');
+      await using engine = await sourceEngine(storage);
+
+      await engine.scheduler.tick(DUE);
+      const refusal = await refusalOf(engine.resume('source-diverged-running'));
+      expect(refusal.boundRevision).toBe('another-revision');
+
+      expect(await statusOf(storage, 'source-diverged-delayed')).toBe('pending');
+      expect(await statusOf(storage, 'source-diverged-running')).toBe('running');
     });
   });
 

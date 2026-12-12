@@ -52,9 +52,16 @@ export async function inheritForkWorkerBinding(
   internals: EngineInternals,
   state: WorkflowState,
   sourceState: WorkflowState,
-  options: Parameters<typeof applyForkWorkerBindingInheritance>[2],
+  options: Parameters<typeof applyForkWorkerBindingInheritance>[2] & {
+    resolvedRevision: string | undefined;
+  },
 ): Promise<void> {
-  await assertForkInheritedBuildNotRemoved(internals, sourceState, options.persistedRevision);
+  await assertForkInheritedBuildNotRemoved(
+    internals,
+    sourceState,
+    options.persistedRevision,
+    options.resolvedRevision,
+  );
   applyForkWorkerBindingInheritance(state, sourceState, options);
 }
 
@@ -67,6 +74,7 @@ export async function assertForkInheritedBuildNotRemoved(
   internals: EngineInternals,
   sourceState: WorkflowState,
   persistedRevision: string | undefined,
+  resolvedRevision: string | undefined,
 ): Promise<void> {
   const inherited = sourceState.workerBinding?.current;
   if (
@@ -74,8 +82,9 @@ export async function assertForkInheritedBuildNotRemoved(
     sourceState.workerVersioningPolicy !== undefined &&
     (persistedRevision === undefined || persistedRevision === inherited.workflowRevision)
   ) {
-    // The fork runs this engine's code under the inherited pin (COR-3120): refuse before any build read.
-    await assertResumedRunMatchesWorkerBinding(internals, sourceState, undefined);
+    // The fork runs the code the resolver loaded under the inherited pin (COR-3120): refuse before
+    // any build read.
+    await assertResumedRunMatchesWorkerBinding(internals, sourceState, resolvedRevision);
     await assertInheritedWorkerBuildNotRemoved(internals.storage, inherited);
     // A removal puts its tombstone before it marks the version, and the fork's commit refuses on
     // the tombstone alone, so the preview reads it too rather than promise a fork that commit

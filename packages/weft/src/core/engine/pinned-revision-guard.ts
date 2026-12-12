@@ -43,28 +43,34 @@ export function assertRegisteredRevisionMatchesWorkerBinding(
 }
 
 /**
- * The revision this engine will run for `type`, never an unpopulated one. The cache is empty for a
- * type registered after construction until the queued catalog install drains, so an empty entry
- * means "not known yet", not "matches": wait for the install, then read it again.
+ * The revision of the definition an eager registration of `type` runs. The resolver names no
+ * revision for an eager type, and this one is installed in the catalog when the engine drains its
+ * queue, so a type registered after construction has none until then: an empty entry means "not
+ * known yet", never "matches". Wait for the install, then read it again.
  */
-async function registeredRevisionOf(internals: EngineInternals, type: string): Promise<string> {
+async function eagerRegisteredRevisionOf(
+  internals: EngineInternals,
+  type: string,
+): Promise<string> {
   const cached = internals.registeredCatalogRevisions.get(type);
   if (cached !== undefined) return cached;
   await ensureWorkflowCatalogReady(internals.engine as unknown as Engine);
   const installed = internals.registeredCatalogRevisions.get(type);
   if (installed !== undefined) return installed;
   throw new Error(
-    `Cannot compare the pinned revision of a "${type}" run: no catalog revision is registered ` +
-      'for the type, even after the catalog install drained.',
+    `Cannot compare the pinned revision of a "${type}" run: no catalog revision is installed ` +
+      'for the eager registration, even after the catalog install drained.',
   );
 }
 
 /**
- * {@link assertRegisteredRevisionMatchesWorkerBinding} for a stored run about to be resumed. The
- * revision this engine will run is the one the resolver resolved for a dynamic source, and for an
- * eager type (which the resolver resolves to no revision) the revision this process registered,
- * waiting for its catalog install when that is still queued. Called before anything is written, so
- * a refusal is not a failure of the run.
+ * {@link assertRegisteredRevisionMatchesWorkerBinding} for a stored run about to be resumed,
+ * forked or launched. The revision compared is the one of the definition that path is about to
+ * execute: the one its resolver call returned (`resolvedRevision`, always set for a dynamic source
+ * and the same call that loaded the definition), and for an eager type, which the resolver
+ * returns no revision for, the revision of the eager definition (see
+ * {@link eagerRegisteredRevisionOf}). Called before anything is written, so a refusal is not a
+ * failure of the run.
  */
 export async function assertResumedRunMatchesWorkerBinding(
   internals: EngineInternals,
@@ -77,7 +83,7 @@ export async function assertResumedRunMatchesWorkerBinding(
     internals,
     state.id,
     binding,
-    resolvedRevision ?? (await registeredRevisionOf(internals, state.type)),
+    resolvedRevision ?? (await eagerRegisteredRevisionOf(internals, state.type)),
   );
 }
 
@@ -88,9 +94,10 @@ export async function assertResumedRunMatchesWorkerBinding(
 export async function resumedRunDivergesFromWorkerBinding(
   internals: EngineInternals,
   state: WorkflowState,
+  resolvedRevision: string | undefined,
 ): Promise<boolean> {
   try {
-    await assertResumedRunMatchesWorkerBinding(internals, state, undefined);
+    await assertResumedRunMatchesWorkerBinding(internals, state, resolvedRevision);
     return false;
   } catch (error) {
     if (error instanceof PinnedWorkflowRevisionDivergedError) return true;

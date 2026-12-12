@@ -175,12 +175,7 @@ export async function startDelayedWorkflow(
   if (!isPendingDelayedStart(state)) {
     return;
   }
-  // A pin this engine cannot honor (COR-3120): stand aside, with the run untouched and no log.
-  if (await resumedRunDivergesFromWorkerBinding(internals, state)) {
-    await deferDivergentDelayedStart(internals, entry);
-    return 'retain';
-  }
-  await launchPendingDelayedWorkflow(internals, entry, state, callbacks);
+  return launchPendingDelayedWorkflow(internals, entry, state, callbacks);
 }
 
 async function launchPendingDelayedWorkflow(
@@ -188,7 +183,7 @@ async function launchPendingDelayedWorkflow(
   entry: TimerEntry,
   state: WorkflowState,
   callbacks: DelayedStartCallbacks,
-): Promise<void> {
+): Promise<TimerFiredOutcome> {
   const loadedCheckpoint = await loadDelayedWorkflowCheckpoint(internals, entry, callbacks);
   if (!loadedCheckpoint) {
     return;
@@ -212,6 +207,12 @@ async function launchPendingDelayedWorkflow(
   // `state.revision` here would silently mis-stamp the identity cache
   // (WFT-19 review round 7) — mirrors `resume.ts`'s `resolvedRevision`.
   const { entry: registration, revision: resolvedRevision } = resolvedRegistration;
+  // A pin this engine cannot honor (COR-3120): stand aside, with the run untouched and no log. The
+  // revision compared is the one the resolver just loaded for this launch.
+  if (await resumedRunDivergesFromWorkerBinding(internals, state, resolvedRevision)) {
+    await deferDivergentDelayedStart(internals, entry, resolvedRevision);
+    return 'retain';
+  }
 
   const now = internals.options.getNow();
   const executionDeadline = await resolveDelayedExecutionDeadline(internals, entry, now, callbacks);
