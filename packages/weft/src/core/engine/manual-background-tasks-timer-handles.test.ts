@@ -89,4 +89,34 @@ describe("backgroundTasks: 'manual' timer handles", () => {
       timers.restore();
     }
   });
+
+  it('leaves no live handle while nextDueAt() reports a parked run and a retention deadline', async () => {
+    const timers = trackTimerHandles();
+    try {
+      using storage = new MemoryStorage();
+      await using engine = await Engine.create({
+        storage,
+        backgroundTasks: 'manual',
+        workflows: { sleeper },
+        retention: { completed: '1d' },
+      });
+      expect(await engine.nextDueAt()).toBeUndefined();
+
+      const handle = await engine.start('sleeper', undefined);
+      const parkedUntil = Date.now() + 60_000;
+      await waitUntil(async () => {
+        const dueAt = await engine.nextDueAt();
+        return dueAt !== undefined && dueAt >= parkedUntil - 1_000;
+      });
+      expect(timers.liveHandles()).toEqual([]);
+
+      await engine.runMaintenance(Date.now() + 60_000);
+      await handle.result();
+      // The completed run now carries a retention deadline a day on, read with no timer.
+      expect(await engine.nextDueAt()).toBeGreaterThan(Date.now());
+      expect(timers.liveHandles()).toEqual([]);
+    } finally {
+      timers.restore();
+    }
+  });
 });
