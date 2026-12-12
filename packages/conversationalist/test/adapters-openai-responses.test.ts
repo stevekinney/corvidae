@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'bun:test';
 
+import { createMediaPart, sourceFromUrl } from '../src/adapters/media';
 import { fromOpenAIResponsesOutput } from '../src/adapters/openai/inbound';
 import { toOpenAIResponsesInput } from '../src/adapters/openai/outbound';
 import { OPENAI_RESPONSES_REASONING_METADATA_KEY } from '../src/adapters/openai/types';
-import { createMediaPart, sourceFromUrl } from '../src/adapters/media';
 import { appendMessages, createConversationHistory } from '../src/conversation/index';
 import { ConversationalistError, UnsupportedContentError } from '../src/errors';
 import type { MessageInput } from '../src/types';
@@ -40,7 +40,11 @@ describe('toOpenAIResponsesInput', () => {
     const { input, instructions } = toOpenAIResponsesInput(createToolCallConversation());
     expect(instructions).toEqual([]);
     expect(input).toEqual([
-      { type: 'message', role: 'user', content: [{ type: 'input_text', text: 'What is the weather?' }] },
+      {
+        type: 'message',
+        role: 'user',
+        content: [{ type: 'input_text', text: 'What is the weather?' }],
+      },
       {
         type: 'function_call',
         call_id: 'call-123',
@@ -61,7 +65,13 @@ describe('toOpenAIResponsesInput', () => {
       conversationOf(
         { role: 'system', content: 'Be brief.' },
         { role: 'user', content: 'Hi' },
-        { role: 'developer', content: [{ type: 'text', text: 'Use ' }, { type: 'text', text: 'tools.' }] },
+        {
+          role: 'developer',
+          content: [
+            { type: 'text', text: 'Use ' },
+            { type: 'text', text: 'tools.' },
+          ],
+        },
       ),
     );
     expect(instructions).toEqual([
@@ -92,7 +102,11 @@ describe('toOpenAIResponsesInput', () => {
         content: [
           { type: 'input_text', text: 'Look' },
           { type: 'input_image', image_url: 'https://example.com/cat.jpg', detail: 'auto' },
-          { type: 'input_file', file_data: 'data:application/pdf;base64,JVBERi0=', filename: 'a.pdf' },
+          {
+            type: 'input_file',
+            file_data: 'data:application/pdf;base64,JVBERi0=',
+            filename: 'a.pdf',
+          },
         ],
       },
     ]);
@@ -196,7 +210,13 @@ describe('toOpenAIResponsesInput', () => {
 describe('fromOpenAIResponsesOutput', () => {
   const output = [
     reasoningItem,
-    { type: 'function_call', id: 'fc_1', call_id: 'call-1', name: 'lookup', arguments: '{"q":"x"}' },
+    {
+      type: 'function_call',
+      id: 'fc_1',
+      call_id: 'call-1',
+      name: 'lookup',
+      arguments: '{"q":"x"}',
+    },
     {
       type: 'message',
       id: 'msg_1',
@@ -209,11 +229,11 @@ describe('fromOpenAIResponsesOutput', () => {
     const imported = fromOpenAIResponsesOutput(output);
     expect(imported.skipped).toEqual([]);
     expect(imported.toolCalls).toEqual([{ id: 'call-1', name: 'lookup', arguments: { q: 'x' } }]);
-    const conversation = conversationOf(
-      { role: 'user', content: 'Hi' },
-      ...imported.messages,
-      { role: 'tool-result', content: '', toolResult: { callId: 'call-1', outcome: 'success', content: 'ok' } },
-    );
+    const conversation = conversationOf({ role: 'user', content: 'Hi' }, ...imported.messages, {
+      role: 'tool-result',
+      content: '',
+      toolResult: { callId: 'call-1', outcome: 'success', content: 'ok' },
+    });
     const { input } = toOpenAIResponsesInput(conversation);
     expect(input.slice(1, 4)).toEqual([
       reasoningWithoutIdentifier,

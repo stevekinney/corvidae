@@ -474,9 +474,8 @@ function toResponsesText(
 function readResponsesReasoningItem(message: Message): OpenAIResponsesReasoningItem | undefined {
   const value = message.metadata[OPENAI_RESPONSES_REASONING_METADATA_KEY];
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return undefined;
-  return value['type'] === 'reasoning'
-    ? (value as unknown as OpenAIResponsesReasoningItem)
-    : undefined;
+  const item = value as Record<string, unknown>;
+  return item['type'] === 'reasoning' ? (item as OpenAIResponsesReasoningItem) : undefined;
 }
 
 function toResponsesItems(

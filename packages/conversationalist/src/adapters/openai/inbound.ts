@@ -1,4 +1,5 @@
 import { appendMessages, createConversationHistory } from '../../conversation/index';
+import { ConversationalistError } from '../../errors';
 import type { MultiModalContent } from '../../multi-modal';
 import type {
   ConversationHistory as Conversation,
@@ -15,7 +16,6 @@ import {
   parseToolResultText,
   toJSONValue,
 } from '../shared';
-import { ConversationalistError } from '../../errors';
 import {
   OPENAI_RESPONSES_REASONING_METADATA_KEY,
   type OpenAIContentPart,
@@ -194,7 +194,9 @@ export function appendOpenAIMessages(
   return appendMessages(conversation, ...inputs);
 }
 
-function toResponsesMessage(item: Extract<OpenAIResponsesOutputItem, { type: 'message' }>): MessageInput {
+function toResponsesMessage(
+  item: Extract<OpenAIResponsesOutputItem, { type: 'message' }>,
+): MessageInput {
   let text = '';
   let refusal = '';
   for (const part of item.content) {

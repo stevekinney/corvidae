@@ -50,8 +50,8 @@ export {
   toOpenAIMessagesGrouped,
   toOpenAIResponsesInput,
 } from './adapters/openai/outbound';
-export { OPENAI_RESPONSES_REASONING_METADATA_KEY } from './adapters/openai/types';
 export type * from './adapters/openai/types';
+export { OPENAI_RESPONSES_REASONING_METADATA_KEY } from './adapters/openai/types';
 export { createIdleCompactionSchedule, createTimerCompactionSchedule } from './compaction-schedule';
 export type {
   CompactionScheduleAdapter,
