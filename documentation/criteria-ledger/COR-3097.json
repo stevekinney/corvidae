@@ -1,0 +1,59 @@
+{
+  "issue": "COR-3097",
+  "branch": "chef/cor-3097-host-conformance",
+  "checkedAt": "d598e029fc2e3837f92c0d2aa1fda420ba8ac0d5",
+  "briefVersion": "01e25b297bc5",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "package.json ./conformance export; tsconfig.neutral.json includes src/conformance.ts and compatibility-fixtures.ts; neutral tsc passes; entry-points.test.ts and neutral-boundary.integration.test.ts pass"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "SRS-, PB-, INT-, ENV-, CMP- ids in test names and failure messages; host-suites.test.ts"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "describeSessionRecordStore SRS-1..6; reference store passes; SRS-2, SRS-3, SRS-5 negative controls"
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "describeProcessBackend PB-1..5; Bun pipe and PTY pass in host-suites.integration.test.ts; PB-5 not-applicable without heldEnvironment; launch frozen; subject returns ConformanceProcess (decision)"
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "describeInterruption INT-1..8 map to outcomes (a) to (h), one rule per row; reference passes"
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "describeEnvironmentVerifier ENV-1..3; ENV-2 negative control"
+    },
+    {
+      "id": "AC7",
+      "status": "met-on-branch",
+      "evidence": "compatibility-fixtures.ts frozen fixtures; describeCompatibility CMP-1..3; CMP-2 negative control; store needs list()"
+    },
+    {
+      "id": "AC8",
+      "status": "met-on-branch",
+      "evidence": "host-suites-negative.test.ts: SRS-2, SRS-3, SRS-5, CMP-2, PB-5, PB-3, INT-8, ENV-2 each fail only the named rule"
+    },
+    {
+      "id": "AC9",
+      "status": "met-on-branch",
+      "evidence": "documentation/workspace/host-conformance.md plus README link; release:check passes; DOC code blocks checked once by copying into the package (5 blocks, 0 problems), since release:check scans only package Markdown"
+    },
+    {
+      "id": "AC10",
+      "status": "met-on-branch",
+      "evidence": "test:conformance 430 pass; git diff --name-only origin/main -- packages/ventriloquist/src/protocol packages/bungalow prints nothing"
+    }
+  ]
+}
