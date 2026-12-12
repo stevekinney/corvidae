@@ -1098,6 +1098,12 @@ export type {
   StackedListItemTone,
 } from './components/stacked-list-item/index.ts';
 
+export { default as StackedSections } from './components/stacked-sections/index.ts';
+export type {
+  StackedSectionsContext,
+  StackedSectionsProps,
+} from './components/stacked-sections/index.ts';
+
 export { default as StaleRegion } from './components/stale-region/index.ts';
 export type { StaleRegionProps } from './components/stale-region/index.ts';
 

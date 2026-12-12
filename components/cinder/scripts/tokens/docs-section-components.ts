@@ -203,6 +203,16 @@ export const COMPONENT_DOC_SECTIONS: readonly DocSection[] = ([] = [
     cssProperties: ['--cinder-spinner-indicator', '--cinder-spinner-size'],
   },
   {
+    slug: 'stacked-sections',
+    headings: ['## Component tokens', '### Stacked Sections'],
+    cssProperties: [
+      '--cinder-stacked-sections-gap',
+      '--cinder-stacked-sections-inset',
+      '--cinder-stacked-sections-offset',
+      '--cinder-stacked-sections-runway',
+    ],
+  },
+  {
     slug: 'statistic',
     headings: ['## Component tokens', '### Statistic'],
     cssProperties: [
