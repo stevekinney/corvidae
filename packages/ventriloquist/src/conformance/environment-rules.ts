@@ -1,4 +1,5 @@
 import { parseCheckpointDescriptor } from '../session/checkpoint-descriptor.ts';
+import { admitEnvironment, type EnvironmentRefusal } from '../session/environment-admission.ts';
 import { parseEnvironmentRef, readEnvironmentDeclarations } from '../session/environment-ref.ts';
 import { ManualClock } from '../session/fixtures/manual-clock.ts';
 import { createScriptedBackend } from '../session/fixtures/scripted-backend.ts';
@@ -6,7 +7,6 @@ import { createScriptedStream } from '../session/fixtures/scripted-sources.ts';
 import { MemorySessionRecordStore } from '../session/session-record-store.ts';
 import type { SessionClosed, SessionStarted } from '../session/session-record.ts';
 import { SessionSlot } from '../session/session-slot.ts';
-import { Session } from '../session/session.ts';
 import {
   DIMENSIONS,
   PROFILE,
@@ -23,8 +23,6 @@ import {
 import { holds, type ConformanceRule } from './rules.ts';
 import type { EnvironmentVerifierSubject } from './subjects.ts';
 
-type Verify = EnvironmentVerifierSubject['verify'];
-
 /** What happened to a launch that named an environment. */
 type LaunchOutcome =
   | {
@@ -35,52 +33,72 @@ type LaunchOutcome =
     }
   | {
       readonly admitted: false;
+      /** Why the shipped decision refused the launch. */
+      readonly refusal: EnvironmentRefusal;
       /** The backend was never started, and no record was written. */
       readonly nothingStarted: boolean;
     };
 
+/** The subject's `verify`, wrapped so a rule can count its calls and change how it answers. */
+type CountedVerifier = {
+  readonly verify: (environmentRef: string) => Promise<boolean> | boolean;
+  /** The references the subject was asked about, in order. */
+  readonly asked: string[];
+};
+
 /**
- * Admit one launch the way the server does (PER-9, PER-10): a restore under a different or missing
- * reference is refused before the host is asked, only an exact `true` from `verify` accepts, and a
- * throw or a rejection refuses. Only an accepted launch gets a slot, a record and a started backend.
- * The verifier is called with a reference the core has validated and nothing else.
+ * Wrap the subject's `verify`: every call reaches the subject and is counted. `answer` decides what
+ * the host's decision sees, given what the subject said: the verdict itself, or a throw or rejection
+ * after the subject answered.
+ */
+function countedVerifier(
+  subject: EnvironmentVerifierSubject,
+  answer: (verdict: boolean) => Promise<boolean> | boolean = (verdict) => verdict,
+): CountedVerifier {
+  const asked: string[] = [];
+  return {
+    asked,
+    verify: async (environmentRef) => {
+      asked.push(environmentRef);
+      return await answer(await subject.verify(environmentRef));
+    },
+  };
+}
+
+/**
+ * Admit one launch with the decision the WebSocket host ships (`admitEnvironment`, PER-9, PER-10),
+ * fed the subject's own verifier. Only an admitted launch gets a slot, a record and a started
+ * backend; a refused one must leave no process and no record.
  */
 async function launchUnder(
-  verify: Verify,
+  verifier: CountedVerifier,
   launch: { readonly environmentRef?: string; readonly restoreFrom?: unknown },
-  counters: { verifyCalls: number },
 ): Promise<LaunchOutcome> {
   const clock = new ManualClock();
   const store = spyOnStore(new MemorySessionRecordStore());
   const stream = createScriptedStream('pty');
   const backend = createScriptedBackend({ mode: 'pty' });
   const key = keyOf(60);
-  const refuse = async (): Promise<LaunchOutcome> => ({
-    admitted: false,
-    nothingStarted:
-      backend.calls.length === 0 &&
-      store.started.length === 0 &&
-      (await stateOf(store.store.readFate(key))) === 'not-found',
-  });
 
   const declarations = readEnvironmentDeclarations(launch);
   const environmentRef =
     declarations.environmentRef === undefined
       ? undefined
       : parseEnvironmentRef(declarations.environmentRef);
-  if (declarations.restoreFrom !== undefined) {
-    const descriptor = parseCheckpointDescriptor(declarations.restoreFrom);
-    if (descriptor.environmentRef !== environmentRef) return await refuse();
-  }
-  if (environmentRef !== undefined) {
-    let verdict: unknown;
-    try {
-      counters.verifyCalls += 1;
-      verdict = await verify(environmentRef);
-    } catch {
-      return await refuse();
-    }
-    if (verdict !== true) return await refuse();
+  const restoreFrom =
+    declarations.restoreFrom === undefined
+      ? undefined
+      : parseCheckpointDescriptor(declarations.restoreFrom);
+  const decision = await admitEnvironment({ environmentRef, restoreFrom }, verifier.verify);
+  if (!decision.admitted) {
+    return {
+      admitted: false,
+      refusal: decision.refusal,
+      nothingStarted:
+        backend.calls.length === 0 &&
+        store.started.length === 0 &&
+        (await stateOf(store.store.readFate(key))) === 'not-found',
+    };
   }
 
   const slot = new SessionSlot();
@@ -93,7 +111,7 @@ async function launchUnder(
     backend,
   });
   holds(admission.accepted);
-  const { session }: { session: Session } = admission;
+  const { session } = admission;
   const recorder = createRecorder(store.store, clock);
   const recording = recorder.open(slot, key, session);
   const begun = await recording.begin({
@@ -136,11 +154,19 @@ function descriptorUnder(environmentRef: string): unknown {
   };
 }
 
-/** The rules of an environment verifier (PER-9, PER-10, OC-10), run through the session core and the recorder. */
+/** Whether `outcome` is a refusal for `refusal` that started nothing. */
+function refusedFor(outcome: LaunchOutcome, refusal: EnvironmentRefusal): boolean {
+  return !outcome.admitted && outcome.refusal === refusal && outcome.nothingStarted;
+}
+
+/**
+ * The rules of an environment verifier (PER-9, PER-10, OC-10). Every rule calls the subject's
+ * `verify` through the decision the WebSocket host ships, so the host's verifier is what is tested;
+ * the rules do not model a verifier of their own.
+ */
 export function environmentVerifierRules(
   subject: EnvironmentVerifierSubject,
 ): readonly ConformanceRule[] {
-  const verify: Verify = (ref) => subject.verify(ref);
   const { acceptedRef, rejectedRef } = subject;
   const distinct = (): void => holds(acceptedRef !== rejectedRef);
   return [
@@ -152,12 +178,10 @@ export function environmentVerifierRules(
       clauses: ['PER-9', 'OC-10'],
       run: async () => {
         distinct();
-        const outcome = await launchUnder(
-          verify,
-          { environmentRef: acceptedRef },
-          { verifyCalls: 0 },
-        );
+        const verifier = countedVerifier(subject);
+        const outcome = await launchUnder(verifier, { environmentRef: acceptedRef });
         holds(outcome.admitted);
+        holds(verifier.asked.length === 1 && verifier.asked[0] === acceptedRef);
         holds(outcome.started.environmentRef === acceptedRef);
         holds(outcome.closed.environmentRef === acceptedRef);
         holds(outcome.killedByStop);
@@ -167,69 +191,61 @@ export function environmentVerifierRules(
       id: 'ENV-2',
       seam: 'environment',
       statement:
-        'a rejected reference, and a verification that throws or rejects, start nothing and write no record',
+        'a rejected reference, and a verification that throws or rejects after the subject answered, start nothing and write no record',
       clauses: ['PER-9', 'OC-10'],
       run: async () => {
         distinct();
-        const rejected = await launchUnder(
-          verify,
-          { environmentRef: rejectedRef },
-          { verifyCalls: 0 },
+        const rejecting = countedVerifier(subject);
+        const rejected = await launchUnder(rejecting, { environmentRef: rejectedRef });
+        holds(rejecting.asked.length === 1 && rejecting.asked[0] === rejectedRef);
+        holds(refusedFor(rejected, 'rejected'));
+
+        // The host could not decide: its verifier threw, or rejected, after the subject was asked.
+        const throwing = countedVerifier(subject, () => {
+          throw new Error('the verifier is unavailable');
+        });
+        const thrown = await launchUnder(throwing, { environmentRef: acceptedRef });
+        holds(throwing.asked.length === 1);
+        holds(refusedFor(thrown, 'unavailable'));
+        const rejectingLater = countedVerifier(subject, () =>
+          Promise.reject(new Error('the verifier is unavailable')),
         );
-        holds(!rejected.admitted && rejected.nothingStarted);
-        const throwing = await launchUnder(
-          () => {
-            throw new Error('the verifier is unavailable');
-          },
-          { environmentRef: acceptedRef },
-          { verifyCalls: 0 },
-        );
-        holds(!throwing.admitted && throwing.nothingStarted);
-        const rejecting = await launchUnder(
-          () => Promise.reject(new Error('the verifier is unavailable')),
-          { environmentRef: acceptedRef },
-          { verifyCalls: 0 },
-        );
-        holds(!rejecting.admitted && rejecting.nothingStarted);
+        const rejectedLater = await launchUnder(rejectingLater, { environmentRef: acceptedRef });
+        holds(rejectingLater.asked.length === 1);
+        holds(refusedFor(rejectedLater, 'unavailable'));
       },
     },
     {
       id: 'ENV-3',
       seam: 'environment',
       statement:
-        'a restore from a checkpoint that names a different reference than the launch starts nothing and never asks the verifier',
+        "a restore from a checkpoint that names a different reference than the launch starts nothing and never calls the subject's verifier",
       clauses: ['PER-10', 'OC-10'],
       run: async () => {
         distinct();
-        const mismatched = { verifyCalls: 0 };
-        const differing = await launchUnder(
-          verify,
-          { environmentRef: acceptedRef, restoreFrom: descriptorUnder(rejectedRef) },
-          mismatched,
-        );
-        holds(!differing.admitted && differing.nothingStarted);
-        holds(mismatched.verifyCalls === 0);
+        const differing = countedVerifier(subject);
+        const different = await launchUnder(differing, {
+          environmentRef: acceptedRef,
+          restoreFrom: descriptorUnder(rejectedRef),
+        });
+        holds(refusedFor(different, 'mismatched-restore'));
+        holds(differing.asked.length === 0);
 
-        const missing = { verifyCalls: 0 };
-        const unnamed = await launchUnder(
-          verify,
-          { restoreFrom: descriptorUnder(acceptedRef) },
-          missing,
-        );
-        holds(!unnamed.admitted && unnamed.nothingStarted);
-        holds(missing.verifyCalls === 0);
+        const missing = countedVerifier(subject);
+        const unnamed = await launchUnder(missing, { restoreFrom: descriptorUnder(acceptedRef) });
+        holds(refusedFor(unnamed, 'mismatched-restore'));
+        holds(missing.asked.length === 0);
 
         // A restore under the same reference is a new session recorded under that reference.
-        const matching = { verifyCalls: 0 };
-        const restored = await launchUnder(
-          verify,
-          { environmentRef: acceptedRef, restoreFrom: descriptorUnder(acceptedRef) },
-          matching,
-        );
+        const matching = countedVerifier(subject);
+        const restored = await launchUnder(matching, {
+          environmentRef: acceptedRef,
+          restoreFrom: descriptorUnder(acceptedRef),
+        });
         holds(restored.admitted);
+        holds(matching.asked.length === 1 && matching.asked[0] === acceptedRef);
         holds(restored.started.environmentRef === acceptedRef);
         holds(restored.closed.environmentRef === acceptedRef);
-        holds(matching.verifyCalls === 1);
       },
     },
   ];

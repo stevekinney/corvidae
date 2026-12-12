@@ -6,6 +6,7 @@ import type {
   ListableSessionRecordStore,
   ProcessBackendSubject,
 } from '../conformance.ts';
+import type { CleanupOutcome } from '../protocol/messages.ts';
 import { encodeUtf8 } from '../protocol/utf8.ts';
 import { createScriptedBackend } from '../session/fixtures/scripted-backend.ts';
 import { createScriptedStream } from '../session/fixtures/scripted-sources.ts';
@@ -29,7 +30,7 @@ import type { ProcessBackend } from '../session/session-types.ts';
 
 /** A reference store, written independently of `MemorySessionRecordStore` so a fault can be injected in one place. */
 export type StoreFault =
-  'overwrite-finish' | 'evict-quarantine' | 'ignore-generation' | 'drop-steps';
+  'overwrite-finish' | 'evict-quarantine' | 'ignore-generation' | 'drop-steps' | 'drop-attestation';
 
 /**
  * A second reference `SessionRecordStore` with the same behavior as the first, and a switch that
@@ -127,6 +128,8 @@ export class ReferenceStore implements ListableSessionRecordStore {
       ) {
         return Promise.resolve({ ok: false, reason: 'generation-mismatch' });
       }
+      // A store that answers ok and persists nothing leaves the quarantine in place after a restart.
+      if (this.#fault === 'drop-attestation') return Promise.resolve({ ok: true });
       const existing = record.attested ?? [];
       if (existing.some((entry) => sameContent(entry, attestation))) {
         return Promise.resolve({ ok: true });
@@ -169,6 +172,7 @@ export function scriptedProcess(
   scenario: ConformanceScenario,
   launch: ConformanceLaunch,
   fault?: ScriptedFault,
+  cleanupOutcome: CleanupOutcome = 'complete',
 ): ConformanceProcess {
   const stream = createScriptedStream('pty');
   const line = encodeUtf8(launch.line);
@@ -182,7 +186,7 @@ export function scriptedProcess(
     cleanup: () => {
       stream.end();
       if (fault !== 'keep-environment') environment.held = false;
-      return Promise.resolve('complete');
+      return Promise.resolve(cleanupOutcome);
     },
   });
   environments.set(backend, environment);
@@ -216,9 +220,11 @@ export function scriptedProcess(
 export function scriptedSubject(options: {
   readonly reportsHeldEnvironment: boolean;
   readonly fault?: ScriptedFault;
+  readonly cleanupOutcome?: CleanupOutcome;
 }): ProcessBackendSubject {
   return {
-    create: (scenario, launch) => scriptedProcess(scenario, launch, options.fault),
+    create: (scenario, launch) =>
+      scriptedProcess(scenario, launch, options.fault, options.cleanupOutcome),
     ...(options.reportsHeldEnvironment
       ? {
           heldEnvironment: (backend: ProcessBackend) => environments.get(backend)?.held ?? false,

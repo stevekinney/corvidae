@@ -1,3 +1,4 @@
+import type { CleanupOutcome } from '../protocol/messages.ts';
 import { utf8ByteLength } from '../protocol/utf8.ts';
 import {
   MAXIMUM_ARTIFACT_REFERENCES,
@@ -5,7 +6,7 @@ import {
   type CleanupStep,
 } from '../session/cleanup-steps.ts';
 import { createDeferred } from '../session/fixtures/deferred.ts';
-import { holdsQuarantine, type SessionRecord } from '../session/session-record.ts';
+import { holdsQuarantine } from '../session/session-record.ts';
 import { SessionSlot } from '../session/session-slot.ts';
 import { DEFAULT_SESSION_BUDGETS } from '../session/session-types.ts';
 import {
@@ -49,6 +50,24 @@ async function recordedCause(run: InterruptionRun, cause: string): Promise<boole
     fate.reason === 'cleanup-not-complete' &&
     fate.cleanup === closed.cleanup &&
     fate.quarantined
+  );
+}
+
+/**
+ * Whether the summary carries the outcome the backend reported, worsened by `worstStep` (CLN-1,
+ * CLN-8), and holds the quarantine exactly when that outcome is not `complete` (PER-7), with the
+ * record the store was asked to keep saying the same.
+ */
+function cleanupReported(
+  run: InterruptionRun,
+  summary: { readonly cleanup: CleanupOutcome; readonly quarantined: boolean },
+  worstStep: CleanupOutcome,
+): boolean {
+  const backend = run.observed.cleanupOutcomes()[0] ?? 'unknown';
+  return (
+    summary.cleanup === worseOutcome(backend, worstStep) &&
+    summary.quarantined === (summary.cleanup !== 'complete') &&
+    run.spy.closed[0]?.cleanup === summary.cleanup
   );
 }
 
@@ -206,7 +225,10 @@ export function interruptionRules(subject: InterruptionSubject): readonly Confor
           async (run) => {
             const summary = await run.session.stop();
             await run.closed();
-            holds(summary.cleanup === 'complete');
+            // CLN-1 lets the backend report incomplete or unknown: the outcome is reported as it
+            // was, the quarantine follows it, and the record and fate agree with the summary.
+            holds(cleanupReported(run, summary, 'complete'));
+            holds(await recordedCause(run, 'host-stop'));
             holds(
               sameValue(summary.steps, [
                 { name: 'capture', outcome: 'complete', artifacts: atBound },
@@ -238,11 +260,12 @@ export function interruptionRules(subject: InterruptionSubject): readonly Confor
       id: 'INT-7',
       seam: 'interruption',
       statement:
-        'a started record with no closed record reads as a quarantine, and a matching attestation clears it',
+        'a started record with no closed record reads as a quarantine from the store, and a matching attestation shows in what the store returns next and clears it',
       clauses: ['PER-5', 'PER-7', 'CLN-7'],
       run: async () => {
         // A host that crashed after `begin` leaves exactly this, with nothing left to write the rest.
-        const spy = spyOnStore(await wired.createStore({ retainPerSubject: 16 }));
+        const store = await wired.createStore({ retainPerSubject: 16 });
+        const spy = spyOnStore(store);
         const recorder = createRecorder(spy.store);
         const key = keyOf(2);
         const started = recorder.startedFrom({
@@ -256,15 +279,21 @@ export function interruptionRules(subject: InterruptionSubject): readonly Confor
         holds(await isOk(spy.store.begin(key, started)));
         holds(isNoFinalRecord(await recorder.readFate(SUBJECT, key.sessionId)));
 
-        const record: SessionRecord = { version: 1, key, started };
-        holds(holdsQuarantine(record));
+        // The restart reads the records the store holds, never one the rule built.
+        const [held] = await store.list(WORKSPACE, SUBJECT);
+        holds(held !== undefined && held.key.sessionId === key.sessionId);
+        holds(held.closed === undefined && holdsQuarantine(held));
         const restarted = new SessionSlot();
-        holds(restarted.restore([record]).includes(key.sessionId));
+        holds(restarted.restore([held]).includes(key.sessionId));
         holds(!restarted.clear(attestationOf(key.sessionId, 7)).cleared);
         const attestation = attestationOf(key.sessionId, null);
         holds(restarted.clear(attestation).cleared);
         holds(await isOk(spy.store.attest(key, attestation)));
-        holds(!holdsQuarantine({ ...record, attested: [attestation] }));
+        // What the store returns now carries the attestation, so the next restart is not held.
+        const [attested] = await store.list(WORKSPACE, SUBJECT);
+        holds(attested !== undefined && sameValue(attested.attested, [attestation]));
+        holds(!holdsQuarantine(attested));
+        holds(!new SessionSlot().restore([attested]).includes(key.sessionId));
         // The attestation lifted the quarantine and rewrote nothing the record said.
         holds(isNoFinalRecord(await spy.store.readFate(key)));
       },

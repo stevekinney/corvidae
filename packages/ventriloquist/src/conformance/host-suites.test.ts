@@ -50,6 +50,22 @@ describe('the reference implementations pass the exported suites', () => {
   describeCompatibility(runner, { createStore: referenceStore });
 });
 
+// CLN-1 lets a backend report that its cleanup was incomplete or unknown, as long as it says so and
+// the quarantine follows, so a host whose backend does is not made to fail PB-1, PB-2 or INT-6.
+for (const cleanupOutcome of ['incomplete', 'unknown'] as const) {
+  describe(`a backend that reports its cleanup ${cleanupOutcome} passes the exported suites`, () => {
+    describeProcessBackend(
+      runner,
+      scriptedSubject({ reportsHeldEnvironment: true, cleanupOutcome }),
+    );
+    describeInterruption(runner, {
+      ...interruption,
+      createBackend: (scenario, launch) =>
+        scriptedProcess(scenario, launch, undefined, cleanupOutcome),
+    });
+  });
+}
+
 describe('check functions', () => {
   test('resolve with one passed report for each rule of the seam', async () => {
     const report = await checkSessionRecordStore({ create: memoryStore });

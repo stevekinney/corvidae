@@ -31,7 +31,7 @@ export function processBackendRules(subject: ProcessBackendSubject): readonly Co
       id: 'PB-1',
       seam: 'backend',
       statement:
-        'a process that writes a line and exits delivers the line and reports a natural exit',
+        'a process that writes a line and exits delivers the line, reports a natural exit and carries the cleanup outcome the backend gave, quarantined unless it is complete',
       clauses: ['CLN-3', 'CAN-8'],
       run: async () => {
         const hosted = await makeProcess(create, 'exit-after-output');
@@ -41,7 +41,12 @@ export function processBackendRules(subject: ProcessBackendSubject): readonly Co
           holds(containsBytes(run.output.bytes(), knownLineBytes()));
           holds(summary.cause === 'process-exit');
           holds(summary.process.kind === 'exited' && summary.process.exitCode === 0);
-          holds(summary.cleanup === 'complete' && !summary.quarantined);
+          // CLN-1 lets a backend report that cleanup was incomplete or unknown, and the quarantine
+          // follows that outcome (PER-7): a complete cleanup holds none, anything else holds one.
+          // The outcome the backend reported is the one the summary carries, never dropped.
+          holds(['complete', 'incomplete', 'unknown'].includes(summary.cleanup));
+          holds(summary.cleanup === (run.observed.cleanupOutcomes()[0] ?? 'unknown'));
+          holds(summary.quarantined === (summary.cleanup !== 'complete'));
           holds(run.exitReports.length === 1);
         } finally {
           await disposeQuietly(run.session);
@@ -63,6 +68,7 @@ export function processBackendRules(subject: ProcessBackendSubject): readonly Co
           holds(summary.cause === 'host-stop');
           holds(run.observed.cleanupCalls() === 1);
           holds(['complete', 'incomplete', 'unknown'].includes(summary.cleanup));
+          holds(summary.cleanup === (run.observed.cleanupOutcomes()[0] ?? 'unknown'));
           holds(summary.quarantined === (summary.cleanup !== 'complete'));
           holds(summary.process.kind !== 'starting');
         } finally {

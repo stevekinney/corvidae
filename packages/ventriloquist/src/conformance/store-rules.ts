@@ -1,5 +1,5 @@
 import type { SessionRecordStore } from '../session/session-record-store.ts';
-import type { SessionRecord } from '../session/session-record.ts';
+import type { ExecutionKey, SessionRecord } from '../session/session-record.ts';
 import { SessionRecordError, holdsQuarantine } from '../session/session-record.ts';
 import { SessionSlot } from '../session/session-slot.ts';
 import {
@@ -10,18 +10,25 @@ import {
   isOk,
   keyOf,
   refusalOf,
+  sameValue,
   startedOf,
   stateOf,
 } from './harness.ts';
 import { failureOf, holds, type ConformanceRule } from './rules.ts';
-import type { SessionRecordStoreSubject } from './subjects.ts';
+import type { ListableSessionRecordStore, SessionRecordStoreSubject } from './subjects.ts';
 
 const OTHER_SUBJECT = 'conformance-other-subject';
 const OTHER_WORKSPACE = 'conformance-other-workspace';
 
-/** A record that is only `started`: what a host that crashed leaves, and what PER-7 reads as a quarantine. */
-function startedOnly(index: number): SessionRecord {
-  return { version: 1, key: keyOf(index), started: startedOf() };
+/** The record the store holds for `key`, read back through its own `list`, or a failed rule. */
+async function recordOf(
+  store: ListableSessionRecordStore,
+  key: ExecutionKey,
+): Promise<SessionRecord> {
+  const records = await store.list(key.workspaceId, key.subject);
+  const record = records.find(({ key: held }) => held.sessionId === key.sessionId);
+  holds(record !== undefined);
+  return record;
 }
 
 /** Whether `error` is the refusal every store method raises for malformed input. */
@@ -45,7 +52,7 @@ export function sessionRecordStoreRules(
   subject: SessionRecordStoreSubject,
 ): readonly ConformanceRule[] {
   const create = subject.create.bind(subject);
-  const fresh = async (retainPerSubject = 16): Promise<SessionRecordStore> =>
+  const fresh = async (retainPerSubject = 16): Promise<ListableSessionRecordStore> =>
     await create({ retainPerSubject });
   return [
     {
@@ -132,7 +139,7 @@ export function sessionRecordStoreRules(
       id: 'SRS-5',
       seam: 'store',
       statement:
-        'attest refuses a mismatched session or generation, and a matching attestation clears the quarantine',
+        'attest refuses a mismatched session or generation, and a matching attestation shows in the records the store returns and clears the quarantine a restart restores',
       clauses: ['CLN-7', 'PER-7'],
       run: async () => {
         const store = await fresh();
@@ -150,20 +157,24 @@ export function sessionRecordStoreRules(
         );
         holds(missing === 'not-found');
 
-        const matching = attestationOf(key.sessionId, null);
-        holds(await isOk(store.attest(key, matching)));
-        holds(await isOk(store.attest(key, matching)));
-        // An attestation never changes what was recorded.
-        holds(isNoFinalRecord(await store.readFate(key)));
-
-        // What the store accepted is what lifts a restored quarantine, and only a matching one does.
-        const record = startedOnly(1);
+        // A restart reads the store's own records, and a session with no `closed` phase holds the slot.
+        const unattested = await recordOf(store, key);
+        holds(holdsQuarantine(unattested));
         const restored = new SessionSlot();
-        holds(restored.restore([record]).includes(key.sessionId));
-        holds(holdsQuarantine(record));
+        holds(restored.restore([unattested]).includes(key.sessionId));
         holds(!restored.clear(attestationOf(key.sessionId, 3)).cleared);
+        const matching = attestationOf(key.sessionId, null);
         holds(restored.clear(matching).cleared);
-        holds(!holdsQuarantine({ ...record, attested: [matching] }));
+
+        holds(await isOk(store.attest(key, matching)));
+        holds(await isOk(store.attest(key, matching)));
+        // The store's own records now carry the attestation once, and a restart no longer holds the slot.
+        const attested = await recordOf(store, key);
+        holds(sameValue(attested.attested, [matching]));
+        holds(!holdsQuarantine(attested));
+        holds(!new SessionSlot().restore([attested]).includes(key.sessionId));
+        // An attestation lifts the quarantine without changing what was recorded.
+        holds(isNoFinalRecord(await store.readFate(key)));
       },
     },
     {

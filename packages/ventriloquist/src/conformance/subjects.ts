@@ -11,20 +11,23 @@ export type SessionRecordStoreOptions = {
   readonly retainPerSubject: number;
 };
 
-/** The host's store, made fresh and empty for each rule. */
-export type SessionRecordStoreSubject = {
-  /** Make a new, empty store that keeps `options.retainPerSubject` records for each subject. */
-  create(options: SessionRecordStoreOptions): SessionRecordStore | Promise<SessionRecordStore>;
-};
-
 /**
  * A store that can also hand back what it holds. A host needs this to seed a `SessionSlot` when it
- * starts (PER-7), so the compatibility rules read records back through it; `MemorySessionRecordStore`
- * has the same method.
+ * starts (PER-7), so the rules read records back through it, and an attestation's clearance is
+ * checked on what the store returns, never on a record the rule built itself;
+ * `MemorySessionRecordStore` has the same method.
  */
 export type ListableSessionRecordStore = SessionRecordStore & {
   /** The retained records of one subject within a workspace, oldest first. */
   list(workspaceId: string, subject: string): Promise<readonly SessionRecord[]>;
+};
+
+/** The host's store, made fresh and empty for each rule. */
+export type SessionRecordStoreSubject = {
+  /** Make a new, empty store that keeps `options.retainPerSubject` records for each subject. */
+  create(
+    options: SessionRecordStoreOptions,
+  ): ListableSessionRecordStore | Promise<ListableSessionRecordStore>;
 };
 
 /** What a rule asks a process to do. */
@@ -96,7 +99,9 @@ export type ProcessBackendSubject = {
 /** The host's store and backend together, for the interruption, cleanup and fate scenarios. */
 export type InterruptionSubject = {
   /** Make a new, empty store. */
-  createStore(options: SessionRecordStoreOptions): SessionRecordStore | Promise<SessionRecordStore>;
+  createStore(
+    options: SessionRecordStoreOptions,
+  ): ListableSessionRecordStore | Promise<ListableSessionRecordStore>;
   /** Make the process for `scenario`. */
   createBackend: ConformanceProcessFactory;
 };

@@ -10,6 +10,7 @@ import { HostEndpoint } from '../protocol/host-endpoint.ts';
 import type { HelloMessage } from '../protocol/messages.ts';
 import { parseCheckpointDescriptor } from '../session/checkpoint-descriptor.ts';
 import { parseCleanupSteps } from '../session/cleanup-steps.ts';
+import { admitEnvironment } from '../session/environment-admission.ts';
 import { parseEnvironmentRef, readEnvironmentDeclarations } from '../session/environment-ref.ts';
 import { parseMounts } from '../session/mount-declaration.ts';
 import { parseResourceLimits } from '../session/resource-limits.ts';
@@ -421,20 +422,10 @@ export class TerminalConnection {
    * asked. Only an answer of exactly `true` accepts; a throw means the host could not decide.
    */
   async #checkEnvironment(launch: LaunchSnapshot): Promise<number | undefined> {
-    const { environmentRef, restoreFrom } = launch;
-    if (restoreFrom !== undefined && restoreFrom.environmentRef !== environmentRef) {
-      return POLICY_VIOLATION;
-    }
-    if (environmentRef === undefined) return undefined;
-    const { verifyEnvironment } = this.#settings;
-    if (verifyEnvironment === undefined) return INTERNAL_ERROR;
-    let verdict: unknown;
-    try {
-      verdict = await verifyEnvironment(environmentRef);
-    } catch {
-      return TRY_AGAIN_LATER;
-    }
-    return verdict === true ? undefined : POLICY_VIOLATION;
+    const decision = await admitEnvironment(launch, this.#settings.verifyEnvironment);
+    if (decision.admitted) return undefined;
+    if (decision.refusal === 'no-verifier') return INTERNAL_ERROR;
+    return decision.refusal === 'unavailable' ? TRY_AGAIN_LATER : POLICY_VIOLATION;
   }
 
   /** Whether the connection ended, read fresh: a host call that was awaited may have let it end. */

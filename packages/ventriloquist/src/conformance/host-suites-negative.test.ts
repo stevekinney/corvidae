@@ -64,6 +64,25 @@ describe('each suite fails on the rule a deliberately broken implementation brea
     );
   });
 
+  test('a store whose attest answers ok and persists nothing fails SRS-5', async () => {
+    await expectOnlyFailure(
+      (runner) =>
+        describeSessionRecordStore(runner, { create: referenceStore('drop-attestation') }),
+      'SRS-5',
+    );
+  });
+
+  test('a store whose attest answers ok and persists nothing fails INT-7', async () => {
+    await expectOnlyFailure(
+      (runner) =>
+        describeInterruption(runner, {
+          createStore: referenceStore('drop-attestation'),
+          createBackend: (scenario, launch) => scriptedProcess(scenario, launch),
+        }),
+      'INT-7',
+    );
+  });
+
   test('a store that drops steps on write fails CMP-2', async () => {
     await expectOnlyFailure(
       (runner) => describeCompatibility(runner, { createStore: referenceStore('drop-steps') }),
