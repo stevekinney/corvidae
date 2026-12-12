@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import {
+  AGGREGATE_JOB,
   compare,
   failingSteps,
   failingTests,
@@ -97,6 +98,40 @@ describe('failingTests', () => {
         failures('main', [['Tests', [identity]]]),
       ]).hasNew,
     ).toBe(false);
+  });
+
+  describe('the derived aggregate job', () => {
+    const known = 'src/a.test.ts › known failure';
+    const main = [failures('main', [['Tests', [known]]])];
+
+    test('is not new when the other failed jobs are all known', () => {
+      const result = compare(
+        failures('c', [
+          ['Tests', [known]],
+          [AGGREGATE_JOB, []],
+        ]),
+        main,
+      );
+      expect(result.hasNew).toBe(false);
+      expect(renderComparison(result)).toContain(`known job ${AGGREGATE_JOB}`);
+    });
+
+    test('is new when it is the only failed job', () => {
+      const result = compare(failures('c', [[AGGREGATE_JOB, []]]), main);
+      expect(result.hasNew).toBe(true);
+    });
+
+    test('is new when another failed job is new', () => {
+      const result = compare(
+        failures('c', [
+          ['Tests', ['src/a.test.ts › brand new']],
+          [AGGREGATE_JOB, []],
+        ]),
+        main,
+      );
+      expect(result.jobs.find((job) => job.name === AGGREGATE_JOB)?.isNew).toBe(true);
+      expect(result.hasNew).toBe(true);
+    });
   });
 
   test('keeps a non-wrapper error after a qualified failure unknown', () => {
@@ -379,6 +414,64 @@ describe('failingTests', () => {
       ]),
     );
     expect(unparseableTestJobs(log)).toEqual(new Set());
+  });
+
+  test('keeps Playwright value assertion and missing element details with their named failures', () => {
+    const job = 'Browser suites / Interborough end-to-end (8/10)';
+    const prefix = `${job}\tUNKNOWN STEP\t2026-12-12T09:34:04Z //:ci:browser-interborough:`;
+    const line = (text: string) => `${prefix}${text}`;
+    const heading = (index: number, title: string) =>
+      `${job}\tUNKNOWN STEP\t2026-12-12T09:34:04Z //:ci:browser-interborough:   ${index}) [chromium] › ${title}`;
+    const log = [
+      `${job}\tUNKNOWN STEP\t2026-12-12T09:29:00Z ##[group]Run bunx turbo run //#ci:browser-interborough --log-order=stream`,
+      heading(1, 'tests/e2e/settings-general.spec.ts:177:3 › Settings › General › ready'),
+      line(' '),
+      line('     Error: expect(received).toBeGreaterThan(expected)'),
+      line(' '),
+      line('     Expected: > 215.59375'),
+      line('     Received:   185.59375'),
+      line(' '),
+      line('       231 |     expect(revert?.y ?? 0).toBeGreaterThan(words.y)'),
+      heading(2, 'tests/e2e/agents.spec.ts:40:3 › Agents › rows'),
+      line(' '),
+      line('     Error: expect(received).toEqual(expected) // deep equality'),
+      line(' '),
+      line('     Expected: []'),
+      line('     Received: ["row"]'),
+      heading(3, 'tests/e2e/list.spec.ts:44:3 › List › count'),
+      line(' '),
+      line('     Error: element(s) not found'),
+      line(' '),
+      line('     Call log:'),
+      heading(4, 'tests/e2e/agents.spec.ts:90:3 › Agents › provider file'),
+      line(' '),
+      line('     Error: expect(locator).toContainText(expected) failed'),
+      line(' '),
+      line("     Locator: getByTestId('provider-configuration-file')"),
+      line('     Expected substring: "/tmp/e2e/configuration.json"'),
+      line('     Timeout: 120000ms'),
+      line('     Error: element(s) not found'),
+    ].join('\n');
+    expect(failingTests(log)).toEqual(
+      new Map([
+        [
+          job,
+          [
+            'tests/e2e/agents.spec.ts:40:3 › Agents › rows',
+            'tests/e2e/agents.spec.ts:90:3 › Agents › provider file',
+            'tests/e2e/list.spec.ts:44:3 › List › count',
+            'tests/e2e/settings-general.spec.ts:177:3 › Settings › General › ready',
+          ],
+        ],
+      ]),
+    );
+    expect(unparseableTestJobs(log)).toEqual(new Set());
+    // The same detail with no named heading is still unknown evidence.
+    const unnamed = log
+      .split('\n')
+      .filter((entry) => !entry.includes(') [chromium] ›'))
+      .join('\n');
+    expect(unparseableTestJobs(unnamed)).toEqual(new Set([job]));
   });
 
   test('keeps an unrelated Expected diagnostic unknown after a Playwright detail block', () => {
