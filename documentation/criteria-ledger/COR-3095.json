@@ -1,7 +1,7 @@
 {
   "issue": "COR-3095",
   "branch": "chef/cor-3095-limits-and-steps",
-  "checkedAt": "00744b1c8e4da20aea504b9e5ee25bf309a96707",
+  "checkedAt": "3ca7f0b45164ef704a2ae675ec474e36223ebd6d",
   "briefVersion": "da94880dec98",
   "status": "READY",
   "criteria": [
@@ -63,7 +63,7 @@
     {
       "id": "AC12",
       "status": "met-on-branch",
-      "evidence": "TerminalConnection.launch and Session.launch read undefined once Session.closed has resolved (websocket-launch-resources.test.ts AC12 block, session-abort.test.ts); canary in environment, arguments, ticket and output appears in no record, frame, close or report, with a positive control proving the frame search can find it. Caveat: the backend's own profile copy (Bun helpers) outlives the close; stated in README and CLN-9"
+      "evidence": "TerminalConnection.launch and Session.launch read undefined once Session.closed has resolved (websocket-launch-resources.test.ts AC12 block, session-abort.test.ts); canary in environment, arguments, ticket and output appears in no record, frame, close or report, with a positive control proving the frame search can find it. Round 1: Session releases its backend reference at finalize (Session.holdsBackend, session-limits.test.ts), and the Bun pipe and PTY helpers drop their profile copy in cleanup() and keep no closure over options (profile-lifetime.integration.test.ts, structural via held-profile.ts; each fails with the drop reverted). A host-supplied backend's own copy remains the host's responsibility (CLN-9)"
     },
     {
       "id": "AC13",
