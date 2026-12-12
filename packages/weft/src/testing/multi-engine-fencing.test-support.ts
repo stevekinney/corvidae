@@ -6,7 +6,9 @@
  * test drives: boot the engine, set the process's clock, run one maintenance tick, start, resume
  * or recover runs, cut the storage connection, and open an activity's gate. The engine is built
  * with `Engine.create({ ownership, getNow })` on a clock only the test moves, so a claim or lease
- * expires when the test says so and never on real time. `'workflow-lease'` engines use
+ * expires when the test says so and never on real time. The one exception is `boot` with
+ * `construct: true`, which the `'lease'` concurrent-recovery row uses: it builds the engine with
+ * `new Engine(...)`, which takes no lease, so the lease is taken inside the first `recoverAll`. `'workflow-lease'` engines use
  * `backgroundTasks: 'manual'`; `'lease'` engines cannot (`Engine.create` rejects that pair), so
  * they run with automatic background tasks and a renewal interval far longer than any scenario,
  * and the test drives each renewal through the lease manager instead.

@@ -470,9 +470,10 @@ async function concurrentClaimRecovery(fixture: Fixture): Promise<void> {
 }
 
 /**
- * `'lease'`: both contenders boot at once over runs a crashed lease holder left open. The one that
- * takes the store-wide lease recovers while the other waits for the lease inside `Engine.create`,
- * and recovers what is left once the holder shuts down.
+ * `'lease'`: over runs a crashed lease holder left open, both contenders construct their engine
+ * with `new Engine(...)`, which takes no lease, and call `recoverAll` at the same time. The one
+ * whose `recoverAll` takes the store-wide lease recovers every run. The other's `recoverAll` waits
+ * for the lease and returns only after the holder is disposed, finding nothing left to recover.
  */
 async function concurrentLeaseRecovery(fixture: Fixture): Promise<void> {
   const runs = [runId(1), runId(2), runId(3)];
