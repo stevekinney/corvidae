@@ -28,7 +28,7 @@ function unsupportedPartType(messages: MessageInput[]): string {
 }
 
 const reasoningItem = {
-  type: 'reasoning',
+  type: 'reasoning' as const,
   id: 'rs_123',
   summary: [{ type: 'summary_text', text: 'Weighed the options.' }],
   encrypted_content: 'gAAAA+/==opaque',
