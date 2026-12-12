@@ -83,6 +83,65 @@ describe('each suite fails on the rule a deliberately broken implementation brea
     );
   });
 
+  test('a store that truncates a step artifact list fails INT-6', async () => {
+    await expectOnlyFailure(
+      (runner) =>
+        describeInterruption(runner, {
+          createStore: referenceStore('truncate-artifacts'),
+          createBackend: (scenario, launch) => scriptedProcess(scenario, launch),
+        }),
+      'INT-6',
+    );
+  });
+
+  test('an exit reporter that rejects fails PB-1 and does not hang', async () => {
+    const outcomes = await runRegistered((runner) =>
+      describeProcessBackend(runner, {
+        create: (scenario, launch) => {
+          const process = scriptedProcess(scenario, launch);
+          return {
+            ...process,
+            reportExitTo: async (receiver) => {
+              await receiver.start();
+              throw new Error('the reporter failed');
+            },
+          };
+        },
+      }),
+    );
+    expect(failedIds(outcomes)).toContain('PB-1');
+  });
+
+  test('a backend that reads its identity only after cleanup passes PB-4', async () => {
+    const outcomes = await runRegistered((runner) =>
+      describeProcessBackend(runner, {
+        create: (scenario, launch) => {
+          const process = scriptedProcess(scenario, launch);
+          let cleaned = false;
+          const cleanup = process.backend.cleanup.bind(process.backend);
+          Object.assign(process.backend, {
+            cleanup: async () => {
+              const outcome = await cleanup();
+              cleaned = true;
+              return outcome;
+            },
+            processIdentity: () => {
+              if (!cleaned) throw new Error('the identity is collected during cleanup');
+              return {
+                pid: 4242,
+                pidStartedAt: 'Tue Dec  1 10:00:00 2026',
+                processGroup: 4242,
+                processGroupStartedAt: 'Tue Dec  1 10:00:01 2026',
+              };
+            },
+          });
+          return process;
+        },
+      }),
+    );
+    expect(failedIds(outcomes)).toEqual([]);
+  });
+
   test('a store that drops steps on write fails CMP-2', async () => {
     await expectOnlyFailure(
       (runner) => describeCompatibility(runner, { createStore: referenceStore('drop-steps') }),

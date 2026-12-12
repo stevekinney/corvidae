@@ -38,6 +38,9 @@ export function processBackendRules(subject: ProcessBackendSubject): readonly Co
         const run = openProcessRun(hosted);
         try {
           const summary = await run.session.closed;
+          await run.exitReported;
+          // An exit reporter that failed ended the session without an exit: that is a broken rule.
+          holds(!run.exitFailed());
           holds(containsBytes(run.output.bytes(), knownLineBytes()));
           holds(summary.cause === 'process-exit');
           holds(summary.process.kind === 'exited' && summary.process.exitCode === 0);
@@ -65,6 +68,7 @@ export function processBackendRules(subject: ProcessBackendSubject): readonly Co
         try {
           await run.started;
           const summary = await run.session.stop();
+          holds(!run.exitFailed());
           holds(summary.cause === 'host-stop');
           holds(run.observed.cleanupCalls() === 1);
           holds(['complete', 'incomplete', 'unknown'].includes(summary.cleanup));
@@ -107,6 +111,7 @@ export function processBackendRules(subject: ProcessBackendSubject): readonly Co
           holds(run.session.unsupportedLaunch);
           const summary = await run.session.closed;
           await run.exitReported;
+          holds(!run.exitFailed());
           holds(summary.cause === 'start-failed');
           holds(run.session.startFailureCode === 'unsupported-runtime');
           holds(run.observed.startCalls() === 0);
@@ -132,8 +137,8 @@ export function processBackendRules(subject: ProcessBackendSubject): readonly Co
         const run = openProcessRun(hosted);
         try {
           await run.started;
-          const whileRunning = hosted.backend.processIdentity();
-          if (whileRunning !== undefined) parseProcessIdentity(whileRunning);
+          // The session reads the identity once, after cleanup (IDN-7), so that is the only moment
+          // a backend is required to have one.
           const summary = await run.session.stop();
           const afterCleanup = hosted.backend.processIdentity?.();
           if (afterCleanup !== undefined) parseProcessIdentity(afterCleanup);

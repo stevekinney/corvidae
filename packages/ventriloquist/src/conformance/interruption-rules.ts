@@ -180,7 +180,7 @@ export function interruptionRules(subject: InterruptionSubject): readonly Confor
           const backend = run.observed.cleanupOutcomes()[0] ?? 'unknown';
           holds(summary.cleanup === worseOutcome(backend, 'incomplete'));
           holds(summary.quarantined);
-          holds(sameValue(run.spy.closed[0]?.steps, summary.steps));
+          holds(sameValue(await run.persistedSteps(), summary.steps));
         });
 
         const started = createDeferred();
@@ -200,7 +200,7 @@ export function interruptionRules(subject: InterruptionSubject): readonly Confor
           await run.closed();
           holds(sameValue(summary.steps, [{ name: 'hanging-step', outcome: 'unknown' }]));
           holds(summary.cleanup === 'unknown' && summary.quarantined);
-          holds(sameValue(run.spy.closed[0]?.steps, summary.steps));
+          holds(sameValue(await run.persistedSteps(), summary.steps));
         });
       },
     },
@@ -234,7 +234,8 @@ export function interruptionRules(subject: InterruptionSubject): readonly Confor
                 { name: 'capture', outcome: 'complete', artifacts: atBound },
               ]),
             );
-            holds(sameValue(run.spy.closed[0]?.steps, summary.steps));
+            // What the store persisted, read back, carries all 64 references whole.
+            holds(sameValue(await run.persistedSteps(), summary.steps));
           },
         );
         const overBound = [
@@ -250,7 +251,7 @@ export function interruptionRules(subject: InterruptionSubject): readonly Confor
               await run.closed();
               // A list that breaks the bounds is a failed step, and none of it is recorded.
               holds(sameValue(summary.steps, [{ name: 'capture', outcome: 'incomplete' }]));
-              holds(sameValue(run.spy.closed[0]?.steps, summary.steps));
+              holds(sameValue(await run.persistedSteps(), summary.steps));
             },
           );
         }

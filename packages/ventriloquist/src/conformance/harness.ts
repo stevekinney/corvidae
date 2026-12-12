@@ -41,6 +41,7 @@ import type {
   ConformanceProcess,
   ConformanceProcessFactory,
   ConformanceScenario,
+  ListableSessionRecordStore,
   SessionRecordStoreOptions,
 } from './subjects.ts';
 
@@ -369,6 +370,8 @@ export type ProcessRun = {
   readonly exitReports: readonly (readonly [number | null, string | null])[];
   /** The promise of `process.reportExitTo`, which settles once the host has nothing more to report. */
   readonly exitReported: Promise<void>;
+  /** Whether `process.reportExitTo` rejected, which fails the rule that asked. */
+  exitFailed(): boolean;
   /** The promise of the session's own start. */
   readonly started: Promise<void>;
 };
@@ -401,6 +404,7 @@ export function openProcessRun(
   holds(attached.accepted);
   output.bind(attached.attachment);
   const exitReports: (readonly [number | null, string | null])[] = [];
+  let exitFailed = false;
   const started = session.start();
   const exitReported = hosted
     .reportExitTo({
@@ -410,8 +414,23 @@ export function openProcessRun(
         return session.reportProcessExit(exitCode, signal);
       },
     })
-    .catch(() => undefined);
-  return { clock, session, observed, hosted, output, exitReports, exitReported, started };
+    .catch(async () => {
+      // The reporter failed, so no exit will come and no timer will close the session: end it and
+      // let the rule that waits on it see the failure, instead of hanging on a running process.
+      exitFailed = true;
+      await disposeQuietly(session);
+    });
+  return {
+    clock,
+    session,
+    observed,
+    hosted,
+    output,
+    exitReports,
+    exitReported,
+    exitFailed: () => exitFailed,
+    started,
+  };
 }
 
 /** Make the host's process for a rule. */
@@ -461,6 +480,8 @@ export type InterruptionRun = {
   readonly observed: ObservedBackend;
   /** What the recorder handed the store, and the store itself for reading fates. */
   readonly spy: SpiedStore;
+  /** The host's own store, read back for what it persisted rather than what it was handed. */
+  persistedSteps(): Promise<SessionClosed['steps']>;
   /** What the recorder reported to the host's `onRecordError`. */
   readonly recordErrors: readonly unknown[];
   /** Resolves once the client has been given an output frame; rejects if the session closed first. */
@@ -485,13 +506,14 @@ export async function startInterruptionRun(
   subject: {
     readonly createStore: (
       options: SessionRecordStoreOptions,
-    ) => SessionRecordStore | Promise<SessionRecordStore>;
+    ) => ListableSessionRecordStore | Promise<ListableSessionRecordStore>;
     readonly createBackend: ConformanceProcessFactory;
   },
   options: InterruptionRunOptions = {},
 ): Promise<InterruptionRun> {
   const clock = new ManualClock();
-  const spy = spyOnStore(await subject.createStore({ retainPerSubject: 16 }));
+  const records = await subject.createStore({ retainPerSubject: 16 });
+  const spy = spyOnStore(records);
   const launch = launchOf({
     ...options.launch,
     ...(options.limits === undefined ? {} : { limits: options.limits }),
@@ -547,7 +569,9 @@ export async function startInterruptionRun(
       start: () => session.start(),
       reportProcessExit: (exitCode, signal) => session.reportProcessExit(exitCode, signal),
     })
-    .catch(() => undefined);
+    // A reporter that fails leaves a session no timer will ever close, so end it: the rule that
+    // waits on it then fails on the cause it expected instead of hanging.
+    .catch(() => disposeQuietly(session));
   // Running before any rule acts, so a close that follows is a close of a running process.
   await started;
   return {
@@ -558,6 +582,10 @@ export async function startInterruptionRun(
     transport,
     observed,
     spy,
+    persistedSteps: async () => {
+      const listed = await records.list(WORKSPACE, SUBJECT);
+      return listed.find(({ key: held }) => held.sessionId === key.sessionId)?.closed?.steps;
+    },
     recordErrors,
     untilOutput: async () => {
       for (;;) {

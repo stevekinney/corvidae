@@ -30,7 +30,12 @@ import type { ProcessBackend } from '../session/session-types.ts';
 
 /** A reference store, written independently of `MemorySessionRecordStore` so a fault can be injected in one place. */
 export type StoreFault =
-  'overwrite-finish' | 'evict-quarantine' | 'ignore-generation' | 'drop-steps' | 'drop-attestation';
+  | 'overwrite-finish'
+  | 'evict-quarantine'
+  | 'ignore-generation'
+  | 'drop-steps'
+  | 'drop-attestation'
+  | 'truncate-artifacts';
 
 /**
  * A second reference `SessionRecordStore` with the same behavior as the first, and a switch that
@@ -97,6 +102,17 @@ export class ReferenceStore implements ListableSessionRecordStore {
       if (this.#fault === 'drop-steps') {
         const { steps: _dropped, ...withoutSteps } = parsed;
         closed = withoutSteps;
+      }
+      if (this.#fault === 'truncate-artifacts' && parsed.steps !== undefined) {
+        // A store that keeps only the first two references of each step loses the rest silently.
+        closed = {
+          ...parsed,
+          steps: parsed.steps.map((step) =>
+            step.artifacts === undefined
+              ? step
+              : { ...step, artifacts: step.artifacts.slice(0, 2) },
+          ),
+        };
       }
       if (record.closed !== undefined && this.#fault !== 'overwrite-finish') {
         return Promise.resolve(
