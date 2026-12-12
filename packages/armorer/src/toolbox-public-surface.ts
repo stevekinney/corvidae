@@ -21,6 +21,7 @@ type ToolboxViews<TEntries extends ToolboxEntries> = Pick<
   | 'inspect'
   | 'toProvider'
   | 'toOpenAITools'
+  | 'toOpenAIResponsesTools'
   | 'toAnthropicTools'
   | 'toGeminiTools'
   | 'asExecuteResolver'
@@ -77,6 +78,7 @@ export function createToolboxPublicSurface<const TEntries extends ToolboxEntries
     inspect: views.inspect,
     toProvider: views.toProvider,
     toOpenAITools: views.toOpenAITools,
+    toOpenAIResponsesTools: views.toOpenAIResponsesTools,
     toAnthropicTools: views.toAnthropicTools,
     toGeminiTools: views.toGeminiTools,
     asExecuteResolver: views.asExecuteResolver,

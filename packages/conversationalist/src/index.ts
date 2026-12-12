@@ -40,8 +40,17 @@ export type {
   ResolvedMediaSources,
 } from './adapters/media';
 export { openAIConversationAdapter } from './adapters/openai';
-export { appendOpenAIMessages, fromOpenAIMessages } from './adapters/openai/inbound';
-export { toOpenAIMessages, toOpenAIMessagesGrouped } from './adapters/openai/outbound';
+export {
+  appendOpenAIMessages,
+  fromOpenAIMessages,
+  fromOpenAIResponsesOutput,
+} from './adapters/openai/inbound';
+export {
+  toOpenAIMessages,
+  toOpenAIMessagesGrouped,
+  toOpenAIResponsesInput,
+} from './adapters/openai/outbound';
+export { OPENAI_RESPONSES_REASONING_METADATA_KEY } from './adapters/openai/types';
 export type * from './adapters/openai/types';
 export { createIdleCompactionSchedule, createTimerCompactionSchedule } from './compaction-schedule';
 export type {

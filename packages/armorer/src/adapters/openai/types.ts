@@ -54,3 +54,12 @@ export interface OpenAIToolMessage {
   tool_call_id: string;
   content: string | null;
 }
+
+/**
+ * OpenAI tool definition for the Responses API: the function definition is flat, not nested under
+ * `function` as Chat Completions has it.
+ * @see https://platform.openai.com/docs/api-reference/responses/create#responses-create-tools
+ */
+export interface OpenAIResponsesTool extends OpenAIFunction {
+  type: 'function';
+}

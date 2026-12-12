@@ -20,12 +20,18 @@ import {
   type MediaExportOptions,
 } from '../media';
 import { stringifyToolResult } from '../shared';
-import type {
-  OpenAIContentPart,
-  OpenAIExport,
-  OpenAIMessage,
-  OpenAITextContentPart,
-  OpenAIToolCall,
+import {
+  OPENAI_RESPONSES_REASONING_METADATA_KEY,
+  type OpenAIContentPart,
+  type OpenAIExport,
+  type OpenAIMessage,
+  type OpenAIResponsesExport,
+  type OpenAIResponsesInputItem,
+  type OpenAIResponsesInputPart,
+  type OpenAIResponsesInstruction,
+  type OpenAIResponsesReasoningItem,
+  type OpenAITextContentPart,
+  type OpenAIToolCall,
 } from './types';
 
 /**
@@ -401,4 +407,160 @@ export function toOpenAIMessagesGrouped(
   }
 
   return { messages, lineage };
+}
+
+/** A Responses user part from a media part, by way of the Chat Completions part it matches. */
+function toResponsesMediaPart(
+  part: MediaContent,
+  partIndex: number,
+  context: MediaExportContext,
+): OpenAIResponsesInputPart {
+  const converted = toOpenAIMediaPart(part, partIndex, context);
+  if (converted.type === 'image_url') {
+    return {
+      type: 'input_image',
+      image_url: converted.image_url.url,
+      detail: converted.image_url.detail ?? 'auto',
+    };
+  }
+  if (converted.type === 'file') {
+    const { file_data: fileData, file_id: fileId, filename } = converted.file;
+    return {
+      type: 'input_file',
+      ...(fileData !== undefined ? { file_data: fileData } : {}),
+      ...(fileId !== undefined ? { file_id: fileId } : {}),
+      ...(filename !== undefined ? { filename } : {}),
+    };
+  }
+  return rejectPart(context, partIndex, part, 'modality-not-accepted', part.source.kind);
+}
+
+/**
+ * Responses parts for a message's content. `thinking` and `redacted_thinking` parts belong to other
+ * providers and are not sent; any other part this endpoint cannot carry is rejected, never dropped.
+ */
+function toResponsesParts(
+  content: string | ReadonlyArray<MultiModalContent>,
+  context: MediaExportContext,
+  allowMedia: boolean,
+): OpenAIResponsesInputPart[] {
+  if (typeof content === 'string') {
+    return content === '' ? [] : [{ type: 'input_text', text: content }];
+  }
+  const parts: OpenAIResponsesInputPart[] = [];
+  content.forEach((part, partIndex) => {
+    if (part.type === 'text') {
+      parts.push({ type: 'input_text', text: part.text });
+    } else if (isMediaContent(part)) {
+      if (!allowMedia) rejectPart(context, partIndex, part, 'role-not-accepted', part.source.kind);
+      parts.push(toResponsesMediaPart(part, partIndex, context));
+    } else if (part.type !== 'thinking' && part.type !== 'redacted_thinking') {
+      // Server-tool blocks and container uploads have no Responses input form.
+      rejectPart(context, partIndex, part, 'part-type-not-accepted');
+    }
+  });
+  return parts;
+}
+
+function toResponsesText(
+  content: string | ReadonlyArray<MultiModalContent>,
+  context: MediaExportContext,
+): string {
+  return toResponsesParts(content, context, false)
+    .map((part) => (part.type === 'input_text' ? part.text : ''))
+    .join('');
+}
+
+function readResponsesReasoningItem(message: Message): OpenAIResponsesReasoningItem | undefined {
+  const value = message.metadata[OPENAI_RESPONSES_REASONING_METADATA_KEY];
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return undefined;
+  return value['type'] === 'reasoning'
+    ? (value as unknown as OpenAIResponsesReasoningItem)
+    : undefined;
+}
+
+function toResponsesItems(
+  message: Message,
+  context: MediaExportContext,
+): OpenAIResponsesInputItem[] {
+  switch (message.role) {
+    case 'user': {
+      const content = toResponsesParts(message.content, context, true);
+      return content.length === 0 ? [] : [{ type: 'message', role: 'user', content }];
+    }
+    case 'assistant': {
+      const items: OpenAIResponsesInputItem[] = [];
+      const reasoning = readResponsesReasoningItem(message);
+      if (reasoning !== undefined) items.push(reasoning);
+      const text = toResponsesText(message.content, context);
+      if (text !== '') items.push({ type: 'message', role: 'assistant', content: text });
+      return items;
+    }
+    case 'tool-call':
+      return message.toolCall === undefined
+        ? []
+        : [
+            {
+              type: 'function_call',
+              call_id: message.toolCall.id,
+              name: message.toolCall.name,
+              arguments: toOpenAIToolCall(message.toolCall).function.arguments,
+            },
+          ];
+    case 'tool-result': {
+      if (message.toolResult === undefined) return [];
+      const output = toOpenAIToolResultContent(message.toolResult, context);
+      return [
+        {
+          type: 'function_call_output',
+          call_id: message.toolResult.callId,
+          output:
+            typeof output === 'string'
+              ? output
+              : output.map((part) => ({ type: 'input_text', text: part.text })),
+        },
+      ];
+    }
+    default:
+      return [];
+  }
+}
+
+/**
+ * Converts a conversation to OpenAI Responses API input. System and developer content is returned
+ * apart from the input items, in order and tagged with its role, because the Responses `input`
+ * carries no system role: send it as `instructions` or as developer items. Each tool result is a
+ * `function_call_output` keyed by the `call_id` of its call, and a reasoning item kept in an
+ * assistant message's metadata is sent back unchanged, in its original position.
+ *
+ * @example
+ * ```ts
+ * const { instructions, input } = toOpenAIResponsesInput(conversation);
+ * const response = await openai.responses.create({
+ *   model: 'gpt-5',
+ *   instructions: instructions.map((entry) => entry.content).join('\n\n'),
+ *   input,
+ * });
+ * ```
+ */
+export function toOpenAIResponsesInput(
+  conversation: Conversation,
+  options?: MediaExportOptions,
+): OpenAIResponsesExport {
+  assertConversationSafe(conversation);
+  const instructions: OpenAIResponsesInstruction[] = [];
+  const input: OpenAIResponsesInputItem[] = [];
+  const lineage: ContentPartLineage[] = [];
+
+  for (const message of getOrderedMessages(conversation)) {
+    if (message.hidden || isStreamingMessage(message)) continue;
+    const context = createMediaExportContext('openai', message, lineage, options);
+    if (message.role === 'system' || message.role === 'developer') {
+      instructions.push({ role: message.role, content: toResponsesText(message.content, context) });
+    } else {
+      input.push(...toResponsesItems(message, context));
+    }
+  }
+
+  return { instructions, input, lineage };
 }

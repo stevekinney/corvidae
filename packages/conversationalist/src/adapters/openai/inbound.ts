@@ -4,6 +4,7 @@ import type {
   ConversationHistory as Conversation,
   JSONValue,
   MessageInput,
+  ToolCall,
   ToolResult,
 } from '../../types';
 import { createMediaPart, modalityFromMimeType, parseDataUrl, sourceFromUrl } from '../media';
@@ -12,8 +13,17 @@ import {
   isCanonicalToolResultPayload,
   parseJSONValue,
   parseToolResultText,
+  toJSONValue,
 } from '../shared';
-import type { OpenAIContentPart, OpenAIMessage, OpenAITextContentPart } from './types';
+import { ConversationalistError } from '../../errors';
+import {
+  OPENAI_RESPONSES_REASONING_METADATA_KEY,
+  type OpenAIContentPart,
+  type OpenAIMessage,
+  type OpenAIResponsesImport,
+  type OpenAIResponsesOutputItem,
+  type OpenAITextContentPart,
+} from './types';
 
 function toConversationContent(
   content: string | OpenAIContentPart[] | OpenAITextContentPart[] | null,
@@ -182,4 +192,72 @@ export function appendOpenAIMessages(
     return conversation;
   }
   return appendMessages(conversation, ...inputs);
+}
+
+function toResponsesMessage(item: Extract<OpenAIResponsesOutputItem, { type: 'message' }>): MessageInput {
+  let text = '';
+  let refusal = '';
+  for (const part of item.content) {
+    if (part.type === 'output_text' && typeof part.text === 'string') text += part.text;
+    if (part.type === 'refusal' && typeof part.refusal === 'string') refusal += part.refusal;
+  }
+  return {
+    role: 'assistant',
+    content: text,
+    ...(refusal !== '' ? { metadata: { refusal } } : {}),
+  };
+}
+
+function toResponsesFunctionCall(
+  item: Extract<OpenAIResponsesOutputItem, { type: 'function_call' }>,
+  index: number,
+): ToolCall {
+  if (typeof item.call_id !== 'string' || item.call_id === '') {
+    throw new ConversationalistError(
+      'error:invalid-input',
+      `Responses function call at output index ${index} has no call_id`,
+      { context: { index, name: item.name } },
+    );
+  }
+  return { id: item.call_id, name: item.name, arguments: parseToolArguments(item.arguments) };
+}
+
+/**
+ * Converts the output items of an OpenAI Responses API response into conversation messages, in
+ * output order, plus the tool calls among them and the items it left out. A reasoning item is
+ * kept whole, minus its identifier, in the metadata of an assistant message with no content, so
+ * {@link toOpenAIResponsesInput} sends it back unchanged in its original position. An item of any
+ * other type, such as a hosted tool call, is returned in `skipped`. Append `messages` with
+ * `appendMessages`.
+ *
+ * @throws ConversationalistError (`error:invalid-input`) when a function call has no `call_id`.
+ */
+export function fromOpenAIResponsesOutput(
+  output: ReadonlyArray<OpenAIResponsesOutputItem | { type: string }>,
+): OpenAIResponsesImport {
+  const messages: MessageInput[] = [];
+  const toolCalls: ToolCall[] = [];
+  const skipped: unknown[] = [];
+
+  output.forEach((entry, index) => {
+    const item = entry as OpenAIResponsesOutputItem;
+    if (item.type === 'message') {
+      messages.push(toResponsesMessage(item));
+    } else if (item.type === 'function_call') {
+      const toolCall = toResponsesFunctionCall(item, index);
+      toolCalls.push(toolCall);
+      messages.push({ role: 'tool-call', content: '', toolCall });
+    } else if (item.type === 'reasoning') {
+      const { id: _identifier, ...kept } = item;
+      messages.push({
+        role: 'assistant',
+        content: '',
+        metadata: { [OPENAI_RESPONSES_REASONING_METADATA_KEY]: toJSONValue(kept) },
+      });
+    } else {
+      skipped.push(entry);
+    }
+  });
+
+  return { messages, toolCalls, skipped };
 }

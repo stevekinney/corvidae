@@ -3,7 +3,43 @@ import { z } from 'zod';
 
 import { createTool } from '../../create-tool';
 import { createToolbox } from '../../create-toolbox';
-import { fromOpenAITools, parseOpenAIToolCalls, toOpenAITools } from './index';
+import {
+  fromOpenAITools,
+  parseOpenAIToolCalls,
+  toOpenAIResponsesTools,
+  toOpenAITools,
+} from './index';
+
+describe('toOpenAIResponsesTools', () => {
+  const lookup = createTool({
+    name: 'lookup',
+    description: 'Finds a thing',
+    input: z.object({ query: z.string().describe('Search query') }),
+    execute: async (params) => params,
+  });
+  const count = createTool({
+    name: 'count',
+    description: 'Counts things',
+    input: z.object({ limit: z.number().optional() }),
+    execute: async (params) => params,
+  });
+
+  it('matches the names, descriptions and schemas of the Chat Completions view', () => {
+    const toolbox = createToolbox([lookup, count]);
+    const responses = toOpenAIResponsesTools(toolbox);
+    const chat = toOpenAITools(toolbox);
+    expect(responses).toHaveLength(2);
+    expect(responses.map(({ type, ...definition }) => ({ type, function: definition }))).toEqual(
+      chat,
+    );
+    expect(responses[0]).toMatchObject({ type: 'function', name: 'lookup', strict: true });
+  });
+
+  it('is the toolbox view', async () => {
+    const toolbox = createToolbox([lookup, count]);
+    expect(await toolbox.toOpenAIResponsesTools()).toEqual(toOpenAIResponsesTools(toolbox));
+  });
+});
 
 describe('toOpenAITools', () => {
   const tool = createTool({

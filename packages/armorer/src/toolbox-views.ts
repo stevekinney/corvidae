@@ -1,6 +1,6 @@
 import type { AnthropicTool } from './adapters/anthropic/types';
 import type { GeminiTool } from './adapters/gemini/types';
-import type { OpenAITool } from './adapters/openai/types';
+import type { OpenAIResponsesTool, OpenAITool } from './adapters/openai/types';
 import { formatToolName } from './core/identity';
 import type { InspectorDetailLevel, RegistryInspection } from './core/inspect';
 import { inspectRegistry } from './core/inspect';
@@ -65,6 +65,12 @@ export function createToolboxViews<const TEntries extends ToolboxEntries>(
   async function toOpenAITools(): Promise<OpenAITool[]> {
     const { toOpenAITools: convertToOpenAITools } = await import('./adapters/openai');
     return convertToOpenAITools(await context.listAvailableDefinitions());
+  }
+
+  async function toOpenAIResponsesTools(): Promise<OpenAIResponsesTool[]> {
+    const { toOpenAIResponsesTools: convertToOpenAIResponsesTools } =
+      await import('./adapters/openai');
+    return convertToOpenAIResponsesTools(await context.listAvailableDefinitions());
   }
 
   async function toAnthropicTools(): Promise<AnthropicTool[]> {
@@ -148,6 +154,7 @@ export function createToolboxViews<const TEntries extends ToolboxEntries>(
     inspect,
     toProvider,
     toOpenAITools,
+    toOpenAIResponsesTools,
     toAnthropicTools,
     toGeminiTools,
     asExecuteResolver,
