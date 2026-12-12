@@ -6,7 +6,7 @@
  *   header's text edge, rather than indented between the two;
  * - a waiting step's approval card follows the step at the group's gap, without the band that
  *   stands a step group apart from an answer, and no empty box takes a row gap at the
- *   transcript's end, so neither leaves a band of empty space.
+ *   transcript's end, and a phone keeps a short end fade, so none leaves a band of empty space.
  */
 import { readSampleWorldRecords } from '~/fixtures/sample-world-records.ts';
 import { E2E_SHOWCASE_URL } from './e2e-constants.ts';
@@ -72,6 +72,13 @@ test('a phone transcript keeps its reply line whole, its steps aligned and no em
             .querySelector('article.cinder-approval-card')!
             .getBoundingClientRect().top - row.getBoundingClientRect().bottom,
         emptyGapTakers,
+        // The transcript rests at its end, so this is the room under its last row.
+        cardToEnd:
+          transcript.getBoundingClientRect().bottom -
+          row
+            .closest('.chat-tool-call-group')!
+            .querySelector('article.cinder-approval-card')!
+            .getBoundingClientRect().bottom,
       };
     });
 
@@ -88,6 +95,9 @@ test('a phone transcript keeps its reply line whole, its steps aligned and no em
     // The item's own margin and the group's gap: the 16px band under a step group came on top.
     expect(layout.rowToCard).toBeLessThanOrEqual(12);
     expect(layout.emptyGapTakers).toEqual([]);
+    // The phone's padding and its short end fade; the row gap before the sentinel and a 24px fade's
+    // clearance came on top.
+    expect(layout.cardToEnd).toBeLessThanOrEqual(24);
   } finally {
     await context.close();
   }

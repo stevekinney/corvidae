@@ -3940,10 +3940,12 @@
     min-inline-size: 0;
   }
 
-  /* Bottom Sentinel (invisible) */
+  /* Bottom Sentinel (invisible). It is not a row, so it takes back the row gap before it: that
+   * gap stood under the last row as a band of empty space above the composer. */
   .chat-bottom-sentinel {
     height: 1px;
     flex-shrink: 0;
+    margin-block-start: calc(-1 * var(--_cinder-chat-row-gap));
   }
 
   /* Typing Indicator */
@@ -4271,12 +4273,6 @@
 
   .chat-container:has(.chat-host-question-dock)
     > .chat-timeline:not([data-cinder-overflows])
-    > .chat-bottom-sentinel {
-    margin-block-start: calc(-1 * var(--_cinder-chat-row-gap));
-  }
-
-  .chat-container:has(.chat-host-question-dock)
-    > .chat-timeline:not([data-cinder-overflows])
     > .chat-trailing:empty {
     display: none;
   }
@@ -4349,6 +4345,12 @@
     /* The start fade is as long as the timeline's top padding here too. */
     .chat-timeline-mask-fade {
       --_chat-timeline-fade-start-size: var(--cinder-chat-narrow-padding);
+    }
+
+    /* A phone keeps a short end fade, as it does with a question docked: the room kept clear of a
+     * 24px fade stood empty under the last row at the transcript's end, where no fade is drawn. */
+    .chat-timeline-mask-fade.chat-timeline-mask-fade {
+      --_chat-timeline-fade-size: var(--cinder-space-2);
     }
 
     .chat-timeline {
