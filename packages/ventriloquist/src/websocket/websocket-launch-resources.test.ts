@@ -11,6 +11,7 @@ import {
 } from '../session/session-record-store.ts';
 import type { ExecutionKey, SessionClosed } from '../session/session-record.ts';
 import { SessionSlot } from '../session/session-slot.ts';
+import { flush } from '../session/session.test-support.ts';
 import type { Session } from '../session/session.ts';
 import { createBunProcessFactory } from './bun-process-factory.ts';
 import { SessionRecorder } from './session-recorder.ts';
@@ -162,6 +163,11 @@ function rig(options: RigOptions = {}) {
       return decoded;
     },
   };
+}
+
+/** A frame as the text a reader would search: a binary frame decoded, never listed as numbers. */
+function text(frame: string | Uint8Array): string {
+  return typeof frame === 'string' ? frame : new TextDecoder().decode(frame);
 }
 
 function kinds(messages: readonly ServerMessage[]): string[] {
@@ -366,8 +372,17 @@ describe('a limit or an abort close is the cleanup result and a normal close (AC
       { kind: 'cleanup-result' },
     ]);
     expect(subject.socket.closes.map((close) => close.code)).toEqual([1000]);
-    expect(JSON.stringify(subject.socket.sent.map(String))).not.toContain(CANARY);
+    expect(JSON.stringify(subject.socket.sent.map(text))).not.toContain(CANARY);
     expect(JSON.stringify(subject.socket.closes)).not.toContain(CANARY);
+  });
+
+  test('the frame search finds a canary that is sent (a positive control for the searches above)', async () => {
+    const subject = rig();
+    await subject.hello();
+    subject.process.stream.push(new TextEncoder().encode(CANARY));
+    await flush();
+    await subject.session().stop();
+    expect(JSON.stringify(subject.socket.sent.map(text))).toContain(CANARY);
   });
 
   test('a signal aborted before the connection starts runs no process', async () => {
@@ -469,10 +484,6 @@ describe('a secret in the launch lives only as long as the session (AC12)', () =
     },
     cleanupSteps: [{ name: 'upload', run: () => Promise.reject(new Error('upload failed')) }],
   };
-
-  function text(frame: string | Uint8Array): string {
-    return typeof frame === 'string' ? frame : new TextDecoder().decode(frame);
-  }
 
   test('the connection and the session read undefined once the session has closed', async () => {
     const subject = rig({ launch: secretLaunch });
