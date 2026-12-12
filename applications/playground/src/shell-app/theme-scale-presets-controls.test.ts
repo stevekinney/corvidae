@@ -52,7 +52,8 @@ describe('the preset controls', () => {
       (candidate) => candidate.textContent?.trim() === label,
     )!;
   async function open() {
-    const { controller, workbench } = await controllerFor();    mounted = mount(ThemeScalePresets, {
+    const { controller, workbench } = await controllerFor();
+    mounted = mount(ThemeScalePresets, {
       target,
       props: { controller, workbench, scale: 'spacing', label: 'Spacing' },
     });
