@@ -481,21 +481,45 @@ async function concurrentLeaseRecovery(fixture: Fixture): Promise<void> {
   for (const workflowId of runs) await startGatedRun(fixture, crashed, workflowId);
   await crashed.crash();
 
+  // Each engine is built without taking the lease, so its `recoverAll` is what takes it.
   const later = pastExpiry(fixture.mode);
   const first = await fixture.spawn('first', { now: later, boot: false });
   const second = await fixture.spawn('second', { now: later, boot: false });
-  const boots = [first, second].map((child) => child.call('boot').then(() => child));
-  const holder = await Promise.race(boots);
-  await holder.call('recover-all');
-  for (const workflowId of runs) await fixture.completed(workflowId);
-  await holder.call('dispose');
-  const waiter = holder === first ? second : first;
-  await Promise.all(boots);
-  await waiter.call('recover-all');
+  await Promise.all([first, second].map((child) => child.call('boot', { construct: true })));
 
+  // Both recover at once. One takes the lease and recovers every run; the other waits for it.
+  let holderDisposed = false;
+  const settledBeforeDisposal = new Set<string>();
+  const recoveries = [first, second].map((child) =>
+    child.call('recover-all').then(() => {
+      if (!holderDisposed) settledBeforeDisposal.add(child.name);
+      return child;
+    }),
+  );
+  const holder = await Promise.race(recoveries);
+  const waiter = holder === first ? second : first;
   for (const workflowId of runs) {
     expect(await fixture.resultOf(workflowId)).toEqual(EXPECTED_RESULT);
-    expectRunOnceByOneProcess(fixture, [first, second], workflowId, [2, 3]);
+  }
+  // The waiter is still inside its `recoverAll`, waiting for the lease, and has done nothing.
+  expect([...settledBeforeDisposal]).toEqual([holder.name]);
+  for (const workflowId of runs) {
+    expect(fixture.steps(holder.name, workflowId)).toEqual([2, 3]);
+    expect(fixture.steps(waiter.name, workflowId)).toEqual([]);
+    expect(fixture.writes(waiter.name, workflowId)).toEqual([]);
+  }
+
+  // Once the holder shuts down and releases the lease, the waiter takes it, and finds nothing open.
+  holderDisposed = true;
+  await holder.call('dispose');
+  await Promise.all(recoveries);
+  const health = (await waiter.call('lease-health')) as { holdsLease: boolean };
+  expect(health.holdsLease).toBe(true);
+  for (const workflowId of runs) {
+    expect(fixture.steps(waiter.name, workflowId)).toEqual([]);
+    expect(
+      fixture.writes(waiter.name, workflowId).filter((write) => write.outcome === 'committed'),
+    ).toEqual([]);
   }
 }
 
@@ -518,6 +542,26 @@ function expectStaleOwnerFenced(
   expect(lossWarnings(fixture, stale.name, workflowId).length).toBeGreaterThan(0);
 }
 
+/**
+ * Waits for the stale owner's commit of the in-flight step to reach the store after the takeover,
+ * and asserts the store refused it. A write the partition cut off never reached the store, so it
+ * is not the attempt.
+ */
+async function expectStaleCommitRejected(
+  fixture: Fixture,
+  stale: FencingProcess,
+  workflowId: string,
+  writesBeforeTakeover: number,
+): Promise<void> {
+  const attempts = () =>
+    fixture
+      .writes(stale.name, workflowId)
+      .slice(writesBeforeTakeover)
+      .filter((write) => write.checkpoint && write.outcome !== 'partitioned');
+  await fixture.until(() => attempts().length > 0, `${stale.name} to commit its in-flight step`);
+  expect(attempts()[0]?.outcome).toBe('rejected');
+}
+
 /** Row 3: the owner is stopped mid-turn, loses its claim, and is continued after the takeover. */
 async function stoppedOwner(fixture: Fixture): Promise<void> {
   const workflowId = runId(1);
@@ -532,14 +576,7 @@ async function stoppedOwner(fixture: Fixture): Promise<void> {
 
   await owner.continue();
   await owner.call('open-gate', { workflowId });
-  // The stale owner's commit of step 2 reaches the store, and loses its fence.
-  const staleCommits = () =>
-    fixture
-      .writes(owner.name, workflowId)
-      .slice(writesBeforeTakeover)
-      .filter((write) => write.checkpoint);
-  await fixture.until(() => staleCommits().length > 0, `${owner.name} to commit step 2`);
-  expect(staleCommits()[0]?.outcome).toBe('rejected');
+  await expectStaleCommitRejected(fixture, owner, workflowId, writesBeforeTakeover);
   await fixture.until(
     () => lossWarnings(fixture, owner.name, workflowId).length > 0,
     `${owner.name} to report the loss`,
@@ -567,9 +604,12 @@ async function partitionedOwner(fixture: Fixture): Promise<void> {
   const successor = await fixture.spawn('successor', { now: pastExpiry(fixture.mode) });
   const finished = await takeOverAndFinish(fixture, successor, workflowId);
 
+  // The connection recovers while step 2 is still in flight; finishing it, the owner tries to
+  // commit under the claim or lease it held before the partition.
   await owner.call('partition', { on: false });
-  await owner.attempt('maintenance');
   await owner.call('open-gate', { workflowId });
+  await expectStaleCommitRejected(fixture, owner, workflowId, writesBeforeTakeover);
+  await owner.attempt('maintenance');
   await fixture.until(
     () => lossWarnings(fixture, owner.name, workflowId).length > 0,
     `${owner.name} to report the loss`,

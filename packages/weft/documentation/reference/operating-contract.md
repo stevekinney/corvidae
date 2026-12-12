@@ -28,7 +28,7 @@ The [workerd fixture](../../../../testing/weft-cloudflare/src/weft-durable-objec
 
 Several engines may share one store only in a configuration this table advertises. Each engine runs in its own process with its own storage connection, and every engine uses the same fencing mode. The [multi-engine fencing fixture](../../src/testing/multi-engine-fencing.integration.test.ts) proves each advertised row with real Bun processes contending for the same runs. It covers concurrent starts and resumes, concurrent recovery, an owner stopped with `SIGSTOP` mid-step and continued after a takeover, an owner whose storage connection fails until another engine takes over, and a renewal that fails once and recovers before expiry. In each scenario, one process advances each run, and a stale owner's commit is rejected. Clocks and maintenance are driven by the test, never by real time. The [contract test](../../src/testing/multi-engine-fencing-contract.test.ts) fails when this table advertises a row the fixture does not run, or omits one it does.
 
-`BunSQLiteStorage` is advertised for processes on one machine sharing one local file, not for a file on a network filesystem. `PostgresStorage` is the multi-host backend: its rows run against a live server in CI. In the fixture, `'workflow-lease'` engines use `backgroundTasks: 'manual'`. `'lease'` engines use automatic background tasks, because `'lease'` rejects manual maintenance. Other adapters that report `conditionalBatch` have no multi-engine fixture and are not advertised. A Cloudflare Durable Object keeps its [single-host contract](#cloudflare-durable-object-contract); running several objects over one store is not claimed.
+`BunSQLiteStorage` is advertised for processes on one machine sharing one local file, not for a file on a network filesystem. `PostgresStorage` is the multi-host backend: its rows run against a live server in CI. In the fixture, `'workflow-lease'` engines use `backgroundTasks: 'manual'`. `'lease'` engines use automatic background tasks, because `'lease'` rejects manual maintenance; the test renews each lease itself through the lease manager's `renewOnce`. Every other adapter that can report `conditionalBatch` has no multi-engine fixture and is not advertised, `HTTPStorage` (which reports it only with `remoteConditionalBatch: true`) included. The contract test also fails when an exported storage adapter that can report `conditionalBatch` has no row here. A Cloudflare Durable Object keeps its [single-host contract](#cloudflare-durable-object-contract); running several objects over one store is not claimed.
 
 | Storage adapter | Ownership | Multi-engine use | Evidence |
 | --- | --- | --- | --- |
@@ -40,8 +40,10 @@ Several engines may share one store only in a configuration this table advertise
 | `NodeSQLiteStorage` | `'lease'` | Not advertised | None |
 | `NeonStorage` | `'workflow-lease'` | Not advertised | None |
 | `NeonStorage` | `'lease'` | Not advertised | None |
-| `TursoClientStorage` | `'workflow-lease'` | Not advertised | None |
-| `TursoClientStorage` | `'lease'` | Not advertised | None |
+| `TursoStorage` | `'workflow-lease'` | Not advertised | None |
+| `TursoStorage` | `'lease'` | Not advertised | None |
+| `HTTPStorage` | `'workflow-lease'` | Not advertised | None |
+| `HTTPStorage` | `'lease'` | Not advertised | None |
 | `LMDBStorage` | `'workflow-lease'` | Not advertised | None |
 | `LMDBStorage` | `'lease'` | Not advertised | None |
 | `D1Storage` | `'workflow-lease'` | Not advertised | None |

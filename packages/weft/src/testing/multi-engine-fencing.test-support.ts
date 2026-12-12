@@ -291,7 +291,15 @@ function requireEngine() {
 
 const commands = {
   pid: () => process.pid,
-  boot: async () => {
+  // \`construct\` builds the engine without taking ownership, so its first \`recoverAll\` takes the
+  // store-wide lease (or waits for it) instead of \`Engine.create\`.
+  boot: async ({ construct }) => {
+    if (construct === true) {
+      engine = new Engine({ storage, ownership, getNow, ...timing });
+      engine.register(fencedStep);
+      engine.register(fencedSteps);
+      return true;
+    }
     engine = await Engine.create({
       storage,
       ownership,
