@@ -161,7 +161,9 @@
   font-weight: 600;
   color: var(--cinder-text-subtle);
   padding: var(--cinder-space-1) 0;
-  min-height: 40px;
+  /* The toggle shares the filter row with the small buttons and the fields, so it takes the small
+   * control height they do, not a taller one of its own. */
+  min-height: var(--cinder-control-height-sm);
 }
 
 .weft-workflow-filters__condition-count {

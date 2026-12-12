@@ -101,6 +101,9 @@
 /* The count and, for a built-in agent, ", Built in": one run of text, joined by a comma. */
 .ib-agent-row__count {
   flex: none;
+  /* One width for every row's count, so each row's count starts on the same left edge whatever it
+   * says ("4 chats", "12 chats, Built in"). */
+  inline-size: 18ch;
   white-space: nowrap;
 }
 
@@ -258,6 +261,12 @@
   display: flex;
   flex-direction: column;
   gap: var(--cinder-space-2);
+  min-width: 0;
+}
+
+/* The effort control's negative ring margin stays inside this box, so the section gap is its own. */
+.ib-agent-settings__effort {
+  display: flow-root;
   min-width: 0;
 }
 

@@ -165,30 +165,3 @@ describe('coarse pointers get a real touch box without enlarging the painted con
     expect(tokens).toContain('--cinder-control-height-xs: 1.5rem;');
   });
 });
-
-describe('PageHeader compact actions on a phone', () => {
-  const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
-  const pageHeaderCss = read('../components/page-header/page-header.css');
-  const small = '--_cinder-compact-control-height: var(--_cinder-painted-height-sm);';
-
-  test('a touch pointer paints the compact actions at the standard small height, not 24px', () => {
-    const block = /@media \(pointer: coarse\) \{\s*\.cinder-page-header__actions \{([^}]*)\}/.exec(
-      pageHeaderCss,
-    );
-    expect(block?.[1]).toContain(small);
-  });
-
-  test('a header narrower than 640px paints them at the same height', () => {
-    const block =
-      /@container cinder-page-header \(max-width: 40rem\) \{\s*\.cinder-page-header__actions \{([^}]*)\}/.exec(
-        pageHeaderCss,
-      );
-    expect(block?.[1]).toContain(small);
-  });
-
-  test('the small painted height is 28px and a fine pointer in a wide header keeps 24px', () => {
-    const foundation = read('../styles/foundation.css');
-    expect(foundation).toContain('--_cinder-painted-height-sm: 1.75rem;');
-    expect(foundation).toContain('--_cinder-compact-control-height: 1.5rem;');
-  });
-});

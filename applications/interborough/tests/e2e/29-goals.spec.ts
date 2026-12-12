@@ -108,33 +108,31 @@ test('lists the attempts of the seeded goal on its page, each linking to its run
   await expect(attempts.first().locator('a').first()).toHaveAttribute('href', `/runs/${run ?? ''}`);
 
   const details = page.getByRole('complementary', { name: GOALS_COPY.detail.detailsHeading });
-  const group = details.locator('.cinder-inspector__group');
+  // The facts are flat label and value rows with a hairline between them: no raised box around the
+  // group, and every value starts on one edge.
+  const group = details.getByTestId('goal-facts');
   await expect(group.locator('dd')).toHaveCount(5);
-  const layout = await group.evaluate((panel) => {
-    const surface = document.createElement('span');
-    surface.style.backgroundColor = 'var(--cinder-surface-raised)';
-    panel.append(surface);
-    const raisedBackground = getComputedStyle(surface).backgroundColor;
-    surface.remove();
-
-    const panelLeft = panel.getBoundingClientRect().left;
-    const rows = [...panel.querySelectorAll('.cinder-inspector-row')];
-    const contentLeft = panelLeft + Number.parseFloat(getComputedStyle(rows[0]!).paddingLeft);
+  const layout = await group.evaluate((list) => {
+    const rows = [...list.querySelectorAll('.cinder-description-list__row')];
     return {
-      background: getComputedStyle(panel).backgroundColor,
-      raisedBackground,
-      contentLeft,
+      framed: list.hasAttribute('data-cinder-framed'),
+      background: getComputedStyle(list).backgroundColor,
       valueLefts: rows.map((row) => row.querySelector('dd')?.getBoundingClientRect().left),
-      labelsAboveValues: rows.every((row) => {
+      labelsBeforeValues: rows.every((row) => {
         const label = row.querySelector('dt')?.getBoundingClientRect();
         const value = row.querySelector('dd')?.getBoundingClientRect();
-        return label !== undefined && value !== undefined && label.bottom <= value.top;
+        return (
+          label !== undefined &&
+          value !== undefined &&
+          (label.bottom <= value.top || label.right <= value.left)
+        );
       }),
     };
   });
-  expect(layout.background).toBe(layout.raisedBackground);
-  expect(layout.labelsAboveValues).toBe(true);
-  expect(layout.valueLefts).toEqual(Array(5).fill(layout.contentLeft));
+  expect(layout.framed).toBe(false);
+  expect(layout.background).toBe('rgba(0, 0, 0, 0)');
+  expect(layout.labelsBeforeValues).toBe(true);
+  expect(new Set(layout.valueLefts).size).toBe(1);
   await checkA11y('goals — one goal and its attempts');
 });
 

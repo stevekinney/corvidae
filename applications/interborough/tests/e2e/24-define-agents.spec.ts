@@ -259,6 +259,10 @@ test.describe('a new agent', () => {
       await expect(editor(page)).toHaveAttribute('data-state', 'ready');
       const catalog = await readCatalog(request);
       await openToolPicker(page);
+      // A long catalog opens only its first group, so a person opens the rest to see every tool.
+      await openEveryPickerGroup(
+        page.getByRole('dialog', { name: AGENT_EDITOR_TOOL_PICKER_COPY.title }),
+      );
 
       // No row shows more than 120 characters until it is expanded, whatever the tool says.
       const lines = await page.getByTestId('agent-tool-line').allTextContents();
@@ -445,12 +449,11 @@ test.describe('a new agent on a host with no model provider', () => {
         page.getByRole('heading', { level: 2, name: copy.noProvider.title }),
       ).toBeVisible();
 
-      // The configuration file is this installation's own, shown in a copy control; where or how a
-      // key is stored never renders (owner, 2026-11-19).
-      await expect(page.getByTestId('provider-configuration-file')).toContainText(
-        paths.configurationFile,
-      );
+      // A host path never renders: not the configuration file's, and not where or how a key is
+      // stored (owner, 2026-11-19, 2026-12-02).
+      await expect(page.getByTestId('provider-configuration-file')).toHaveCount(0);
       expect(paths.configurationFile).toMatch(/configuration\.json$/);
+      await expect(editor(page)).not.toContainText(paths.configurationFile);
       for (const provider of paths.providers) {
         await expect(editor(page)).not.toContainText(provider.secretFile);
       }

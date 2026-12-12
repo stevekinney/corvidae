@@ -225,8 +225,9 @@ test.describe('Settings › General', () => {
     await resizeAndSettle(page, { width: 375, height: 900 });
     await expect(page.getByRole('heading', { level: 1, name: 'General' })).toBeAttached();
     await expect(page.getByRole('combobox', { name: 'Section' })).toHaveText('General');
-    // The banner stacks: its Revert and Restart now sit below its words.
-    const words = await banner.getByText('Running work picks up where it stopped').boundingBox();
+    // On a phone the notice is one line, with its detail behind it: its Revert and Restart now sit
+    // below that line, side by side.
+    const words = await banner.getByText('1 change waits for a restart').boundingBox();
     const revert = await banner.getByRole('button', { name: 'Revert 1 change' }).boundingBox();
     expect(revert?.y ?? 0).toBeGreaterThan((words?.y ?? 0) + (words?.height ?? 0) - 1);
     await checkA11y('settings general at 375px');

@@ -44,7 +44,16 @@ for (const viewport of VIEWPORTS) {
     // Across types: a count spans every workflow type the engine holds.
     await expect(page.getByRole('row', { name: /payment-failing/ }).first()).toBeVisible();
     // The list is the set the count named.
-    await expect(page.getByText(new RegExp(`^${String(counted)} results?$`))).toBeVisible();
+    // A single page draws no pagination footer, so its rows are the count; a longer list says it
+    // in the footer's "N results".
+    const pageSize = 50;
+    if (counted > pageSize) {
+      await expect(page.getByText(new RegExp(`^${String(counted)} results?$`))).toBeVisible();
+    } else {
+      await expect(
+        page.getByRole('table', { name: 'Workflows' }).locator('tbody > tr'),
+      ).toHaveCount(counted);
+    }
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
       true,
     );

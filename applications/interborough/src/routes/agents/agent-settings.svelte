@@ -702,20 +702,24 @@
               <p class="ib-agent-note">{copy.modelsNote}</p>
             </div>
 
-            <SegmentedControl
-              id="agent-settings-effort"
-              label={copy.effortLabel}
-              selectionMode="single"
-              selectionRequired={true}
-              value={effort === '' ? 'none' : effort}
-              disabled={save.isPending}
-              onValueChange={chooseEffort}
-            >
-              <Segment value="none">{AGENT_EDITOR_COPY.effort.none}</Segment>
-              {#each efforts as choice (choice)}
-                <Segment value={choice}>{EFFORT_LABELS[choice]}</Segment>
-              {/each}
-            </SegmentedControl>
+            <!-- The control draws a ring's room as a negative margin; this box takes it back, so the
+                 section's gap between its parts stays the eight pixels it sets. -->
+            <div class="ib-agent-settings__effort">
+              <SegmentedControl
+                id="agent-settings-effort"
+                label={copy.effortLabel}
+                selectionMode="single"
+                selectionRequired={true}
+                value={effort === '' ? 'none' : effort}
+                disabled={save.isPending}
+                onValueChange={chooseEffort}
+              >
+                <Segment value="none">{AGENT_EDITOR_COPY.effort.none}</Segment>
+                {#each efforts as choice (choice)}
+                  <Segment value={choice}>{EFFORT_LABELS[choice]}</Segment>
+                {/each}
+              </SegmentedControl>
+            </div>
 
             <NumberInput
               id={STEP_LIMIT_ID}

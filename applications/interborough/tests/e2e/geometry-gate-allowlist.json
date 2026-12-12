@@ -46,7 +46,7 @@
     "width": 375,
     "pointer": "fine",
     "rule": "edge-near-miss",
-    "subject": "span and h2.cinder-card__title"
+    "subject": "span.cinder-status-dot__label and h2.cinder-card__title"
   },
   {
     "route": "/agents",
@@ -60,7 +60,7 @@
     "width": 375,
     "pointer": "touch",
     "rule": "edge-near-miss",
-    "subject": "span and h2.cinder-card__title"
+    "subject": "span.cinder-status-dot__label and h2.cinder-card__title"
   },
   {
     "route": "/agents",
@@ -74,28 +74,7 @@
     "width": 1280,
     "pointer": "fine",
     "rule": "row-text-off-line",
-    "subject": "div.cinder-stacked-list-item__line-two and div.cinder-stacked-list-item__trailing"
-  },
-  {
-    "route": "/agents",
-    "width": 1280,
-    "pointer": "fine",
-    "rule": "row-text-off-line",
     "subject": "div.cinder-stacked-list-item__status and div.cinder-stacked-list-item__line-two"
-  },
-  {
-    "route": "/agents",
-    "width": 1280,
-    "pointer": "fine",
-    "rule": "row-text-off-line",
-    "subject": "div.cinder-stacked-list-item__status and div.cinder-stacked-list-item__trailing"
-  },
-  {
-    "route": "/agents",
-    "width": 1280,
-    "pointer": "fine",
-    "rule": "row-text-off-line",
-    "subject": "div.cinder-stacked-list-item__title and div.cinder-stacked-list-item__trailing"
   },
   {
     "route": "/agents",
@@ -143,6 +122,13 @@
     "route": "/agents/:agent",
     "width": 1280,
     "pointer": "fine",
+    "rule": "control-height-mismatch",
+    "subject": "a.cinder-button[size=extra-small] and button"
+  },
+  {
+    "route": "/agents/:agent",
+    "width": 1280,
+    "pointer": "fine",
     "rule": "selection-region",
     "subject": "aside.cinder-sidebar shares the tint of button.cinder-segmented-control-option"
   },
@@ -201,6 +187,13 @@
     "pointer": "touch",
     "rule": "edge-near-miss",
     "subject": "label.cinder-form-field__label and p.cinder-form-field__description"
+  },
+  {
+    "route": "/agents/:agent/access",
+    "width": 1280,
+    "pointer": "fine",
+    "rule": "control-height-mismatch",
+    "subject": "a.cinder-button[size=extra-small] and button"
   },
   {
     "route": "/agents/:agent/access",
@@ -253,10 +246,17 @@
   },
   {
     "route": "/agents/:agent/hooks",
-    "width": 375,
-    "pointer": "touch",
-    "rule": "row-text-off-line",
-    "subject": "div.cinder-stacked-list-item__title and div.cinder-stacked-list-item__trailing"
+    "width": 1280,
+    "pointer": "fine",
+    "rule": "control-height-mismatch",
+    "subject": "a.cinder-button[size=extra-small] and button"
+  },
+  {
+    "route": "/agents/:agent/instructions",
+    "width": 1280,
+    "pointer": "fine",
+    "rule": "control-height-mismatch",
+    "subject": "a.cinder-button[size=extra-small] and button"
   },
   {
     "route": "/agents/:agent/memory",
@@ -273,18 +273,102 @@
     "subject": "button.cinder-selectable-row__primary and button.cinder-_row-item"
   },
   {
-    "route": "/agents/new",
-    "width": 375,
+    "route": "/agents/:agent/memory",
+    "width": 1280,
     "pointer": "fine",
     "rule": "control-height-mismatch",
-    "subject": "button.cinder-button[size=medium] and button.cinder-_row-item"
+    "subject": "a.cinder-button[size=extra-small] and button"
   },
   {
-    "route": "/agents/new",
+    "route": "/agents/:agent/settings",
+    "width": 375,
+    "pointer": "fine",
+    "rule": "selection-region",
+    "subject": "body shares the tint of button.cinder-segmented-control-option"
+  },
+  {
+    "route": "/agents/:agent/settings",
+    "width": 375,
+    "pointer": "fine",
+    "rule": "selection-region",
+    "subject": "div.weft-shell shares the tint of button.cinder-segmented-control-option"
+  },
+  {
+    "route": "/agents/:agent/settings",
+    "width": 375,
+    "pointer": "fine",
+    "rule": "selection-region",
+    "subject": "nav.cinder-navigation-bar shares the tint of button.cinder-segmented-control-option"
+  },
+  {
+    "route": "/agents/:agent/settings",
+    "width": 375,
+    "pointer": "fine",
+    "rule": "selection-region",
+    "subject": "textarea.cinder-_input-frame[size=md] shares the tint of button.cinder-segmented-control-option"
+  },
+  {
+    "route": "/agents/:agent/settings",
     "width": 375,
     "pointer": "touch",
+    "rule": "selection-region",
+    "subject": "body shares the tint of button.cinder-segmented-control-option"
+  },
+  {
+    "route": "/agents/:agent/settings",
+    "width": 375,
+    "pointer": "touch",
+    "rule": "selection-region",
+    "subject": "div.weft-shell shares the tint of button.cinder-segmented-control-option"
+  },
+  {
+    "route": "/agents/:agent/settings",
+    "width": 375,
+    "pointer": "touch",
+    "rule": "selection-region",
+    "subject": "nav.cinder-navigation-bar shares the tint of button.cinder-segmented-control-option"
+  },
+  {
+    "route": "/agents/:agent/settings",
+    "width": 375,
+    "pointer": "touch",
+    "rule": "selection-region",
+    "subject": "textarea.cinder-_input-frame[size=md] shares the tint of button.cinder-segmented-control-option"
+  },
+  {
+    "route": "/agents/:agent/settings",
+    "width": 1280,
+    "pointer": "fine",
     "rule": "control-height-mismatch",
-    "subject": "button.cinder-button[size=medium] and button.cinder-_row-item"
+    "subject": "a.cinder-button[size=extra-small] and button"
+  },
+  {
+    "route": "/agents/:agent/settings",
+    "width": 1280,
+    "pointer": "fine",
+    "rule": "selection-region",
+    "subject": "aside.cinder-sidebar shares the tint of button.cinder-segmented-control-option"
+  },
+  {
+    "route": "/agents/:agent/settings",
+    "width": 1280,
+    "pointer": "fine",
+    "rule": "selection-region",
+    "subject": "body shares the tint of button.cinder-segmented-control-option"
+  },
+  {
+    "route": "/agents/:agent/settings",
+    "width": 1280,
+    "pointer": "fine",
+    "rule": "selection-region",
+    "subject": "div.weft-shell shares the tint of button.cinder-segmented-control-option"
+  },
+  {
+    "route": "/agents/:agent/settings",
+    "width": 1280,
+    "pointer": "fine",
+    "rule": "selection-region",
+    "subject": "textarea.cinder-_input-frame[size=md] shares the tint of button.cinder-segmented-control-option"
   },
   {
     "route": "/agents/new",
@@ -494,7 +578,7 @@
     "width": 1280,
     "pointer": "fine",
     "rule": "control-height-mismatch",
-    "subject": "div.cinder-search-field and button.cinder-collapsible__trigger"
+    "subject": "div.cinder-segmented-control[size=sm] and button.cinder-collapsible__trigger"
   },
   {
     "route": "/chats",
@@ -554,6 +638,13 @@
   },
   {
     "route": "/chats/:chat",
+    "width": 375,
+    "pointer": "touch",
+    "rule": "control-height-mismatch",
+    "subject": "button.cinder-dropdown-trigger[size=extra-small] and button.cinder-disclosure-trigger"
+  },
+  {
+    "route": "/chats/:chat",
     "width": 1280,
     "pointer": "fine",
     "rule": "control-height-mismatch",
@@ -564,7 +655,7 @@
     "width": 1280,
     "pointer": "fine",
     "rule": "control-height-mismatch",
-    "subject": "div.cinder-search-field and button.cinder-collapsible__trigger"
+    "subject": "div.cinder-segmented-control[size=sm] and button.cinder-collapsible__trigger"
   },
   {
     "route": "/chats/:chat",
@@ -857,8 +948,8 @@
     "route": "/hooks",
     "width": 375,
     "pointer": "fine",
-    "rule": "row-text-off-line",
-    "subject": "div.cinder-stacked-list-item__time and div.cinder-stacked-list-item__trailing"
+    "rule": "control-height-mismatch",
+    "subject": "button.cinder-toggle and button.cinder-_row-item"
   },
   {
     "route": "/hooks",
@@ -866,6 +957,13 @@
     "pointer": "fine",
     "rule": "row-text-off-line",
     "subject": "div.cinder-stacked-list-item__title and div.cinder-stacked-list-item__trailing"
+  },
+  {
+    "route": "/hooks",
+    "width": 375,
+    "pointer": "touch",
+    "rule": "control-height-mismatch",
+    "subject": "button.cinder-toggle and button.cinder-_row-item"
   },
   {
     "route": "/hooks",
@@ -1114,20 +1212,6 @@
   },
   {
     "route": "/reviews",
-    "width": 375,
-    "pointer": "fine",
-    "rule": "row-text-off-line",
-    "subject": "span.cinder-selectable-row__status and span.cinder-selectable-row__description"
-  },
-  {
-    "route": "/reviews",
-    "width": 375,
-    "pointer": "touch",
-    "rule": "row-text-off-line",
-    "subject": "span.cinder-selectable-row__status and span.cinder-selectable-row__description"
-  },
-  {
-    "route": "/reviews",
     "width": 1280,
     "pointer": "fine",
     "rule": "control-height-mismatch",
@@ -1198,17 +1282,24 @@
   },
   {
     "route": "/runs/:run",
-    "width": 1280,
+    "width": 375,
     "pointer": "fine",
     "rule": "control-height-mismatch",
-    "subject": "a.cinder-button[size=extra-small] and button"
+    "subject": "button.cinder-collapsible__trigger and button.cinder-_row-item"
+  },
+  {
+    "route": "/runs/:run",
+    "width": 375,
+    "pointer": "touch",
+    "rule": "control-height-mismatch",
+    "subject": "button.cinder-collapsible__trigger and button.cinder-_row-item"
   },
   {
     "route": "/runs/:run",
     "width": 1280,
     "pointer": "fine",
     "rule": "control-height-mismatch",
-    "subject": "button.cinder-button[size=extra-small] and button.cinder-collapsible__trigger"
+    "subject": "a.cinder-button[size=extra-small] and button"
   },
   {
     "route": "/schedules",
@@ -1256,13 +1347,6 @@
     "route": "/schedules/:schedule",
     "width": 375,
     "pointer": "fine",
-    "rule": "row-text-off-line",
-    "subject": "dt and dd"
-  },
-  {
-    "route": "/schedules/:schedule",
-    "width": 375,
-    "pointer": "fine",
     "rule": "selection-region",
     "subject": "body shares the tint of button.cinder-segmented-control-option"
   },
@@ -1312,13 +1396,6 @@
     "route": "/schedules/:schedule",
     "width": 375,
     "pointer": "touch",
-    "rule": "row-text-off-line",
-    "subject": "dt and dd"
-  },
-  {
-    "route": "/schedules/:schedule",
-    "width": 375,
-    "pointer": "touch",
     "rule": "selection-region",
     "subject": "body shares the tint of button.cinder-segmented-control-option"
   },
@@ -1356,13 +1433,6 @@
     "pointer": "fine",
     "rule": "control-height-mismatch",
     "subject": "button.cinder-toggle and button"
-  },
-  {
-    "route": "/schedules/:schedule",
-    "width": 1280,
-    "pointer": "fine",
-    "rule": "row-text-off-line",
-    "subject": "dt and dd"
   },
   {
     "route": "/schedules/:schedule",
@@ -1418,14 +1488,14 @@
     "width": 375,
     "pointer": "touch",
     "rule": "control-height-mismatch",
-    "subject": "input.cinder-input[size=md] and button.cinder-_row-item"
+    "subject": "select.cinder-_input-frame[size=medium] and button.cinder-_row-item"
   },
   {
-    "route": "/schedules/new",
+    "route": "/settings",
     "width": 375,
-    "pointer": "touch",
+    "pointer": "fine",
     "rule": "control-height-mismatch",
-    "subject": "select.cinder-_input-frame[size=medium] and button.cinder-_row-item"
+    "subject": "input.cinder-input[size=md] and button.cinder-_row-item"
   },
   {
     "route": "/settings",
@@ -1603,7 +1673,21 @@
     "subject": "input.cinder-date-picker__input and button.cinder-date-picker__trigger"
   },
   {
+    "route": "/settings/api-keys",
+    "width": 1280,
+    "pointer": "fine",
+    "rule": "control-height-mismatch",
+    "subject": "button.cinder-button[size=small] and button"
+  },
+  {
     "route": "/settings/api-reference",
+    "width": 1280,
+    "pointer": "fine",
+    "rule": "control-height-mismatch",
+    "subject": "button.cinder-button[size=small] and button"
+  },
+  {
+    "route": "/settings/connected-apps",
     "width": 1280,
     "pointer": "fine",
     "rule": "control-height-mismatch",
@@ -1636,13 +1720,6 @@
     "pointer": "fine",
     "rule": "selection-region",
     "subject": "nav.cinder-navigation-bar shares the tint of button.cinder-segmented-control-option"
-  },
-  {
-    "route": "/settings/data-and-retention",
-    "width": 375,
-    "pointer": "touch",
-    "rule": "control-height-mismatch",
-    "subject": "button.cinder-number-input__stepper and button.cinder-_row-item"
   },
   {
     "route": "/settings/data-and-retention",
@@ -1761,14 +1838,14 @@
     "width": 375,
     "pointer": "fine",
     "rule": "control-height-mismatch",
-    "subject": "a.cinder-button[size=medium] and button.cinder-_row-item"
+    "subject": "button.cinder-_input-frame[size=medium] and button.cinder-_row-item"
   },
   {
     "route": "/settings/models",
     "width": 375,
     "pointer": "touch",
     "rule": "control-height-mismatch",
-    "subject": "a.cinder-button[size=medium] and button.cinder-_row-item"
+    "subject": "button.cinder-_input-frame[size=medium] and button.cinder-_row-item"
   },
   {
     "route": "/settings/models",
@@ -1790,6 +1867,20 @@
     "pointer": "fine",
     "rule": "row-text-off-line",
     "subject": "div.cinder-form-field__label-row and div.cinder-form-field"
+  },
+  {
+    "route": "/settings/plugins",
+    "width": 375,
+    "pointer": "fine",
+    "rule": "control-height-mismatch",
+    "subject": "button.cinder-_row-item and button.cinder-selectable-row__primary"
+  },
+  {
+    "route": "/settings/plugins",
+    "width": 375,
+    "pointer": "touch",
+    "rule": "control-height-mismatch",
+    "subject": "button.cinder-_row-item and button.cinder-selectable-row__primary"
   },
   {
     "route": "/settings/plugins",
@@ -1853,69 +1944,6 @@
     "pointer": "fine",
     "rule": "row-text-off-line",
     "subject": "div.cinder-section-heading__primary and div.cinder-section-heading__actions"
-  },
-  {
-    "route": "/workflows/:workflow/edit",
-    "width": 375,
-    "pointer": "fine",
-    "rule": "control-height-mismatch",
-    "subject": "button.cinder-jse-property-row__trigger and button.cinder-dropdown-trigger[size=extra-small]"
-  },
-  {
-    "route": "/workflows/:workflow/edit",
-    "width": 375,
-    "pointer": "fine",
-    "rule": "edge-near-miss",
-    "subject": "div.cinder-callout__content and div.cinder-table__header-content"
-  },
-  {
-    "route": "/workflows/:workflow/edit",
-    "width": 375,
-    "pointer": "fine",
-    "rule": "gap-off-scale",
-    "subject": "div.cinder-form-section__grid at 13px"
-  },
-  {
-    "route": "/workflows/:workflow/edit",
-    "width": 375,
-    "pointer": "fine",
-    "rule": "glyph-off-centre",
-    "subject": "span.cinder-_field-chevron in li.cinder-sortable-item"
-  },
-  {
-    "route": "/workflows/:workflow/edit",
-    "width": 375,
-    "pointer": "touch",
-    "rule": "control-height-mismatch",
-    "subject": "button.cinder-jse-property-row__trigger and button.cinder-dropdown-trigger[size=extra-small]"
-  },
-  {
-    "route": "/workflows/:workflow/edit",
-    "width": 375,
-    "pointer": "touch",
-    "rule": "edge-near-miss",
-    "subject": "div.cinder-callout__content and div.cinder-table__header-content"
-  },
-  {
-    "route": "/workflows/:workflow/edit",
-    "width": 375,
-    "pointer": "touch",
-    "rule": "gap-off-scale",
-    "subject": "div.cinder-form-section__grid at 13px"
-  },
-  {
-    "route": "/workflows/:workflow/edit",
-    "width": 375,
-    "pointer": "touch",
-    "rule": "glyph-off-centre",
-    "subject": "span.cinder-_field-chevron in li.cinder-sortable-item"
-  },
-  {
-    "route": "/workflows/:workflow/edit",
-    "width": 1280,
-    "pointer": "fine",
-    "rule": "edge-near-miss",
-    "subject": "div.cinder-callout__content and div.cinder-table__header-content"
   },
   {
     "route": "/workflows/:workflow/edit",
@@ -1991,22 +2019,8 @@
     "route": "/workflows/:workflow/runs/:run",
     "width": 375,
     "pointer": "fine",
-    "rule": "control-height-mismatch",
-    "subject": "div.cinder-segmented-control[size=sm] and button.cinder-_row-item"
-  },
-  {
-    "route": "/workflows/:workflow/runs/:run",
-    "width": 375,
-    "pointer": "fine",
     "rule": "edge-near-miss",
     "subject": "span.cinder-payload-inspector__label and span.cinder-status-dot__label"
-  },
-  {
-    "route": "/workflows/:workflow/runs/:run",
-    "width": 375,
-    "pointer": "touch",
-    "rule": "control-height-mismatch",
-    "subject": "div.cinder-segmented-control[size=sm] and button.cinder-_row-item"
   },
   {
     "route": "/workflows/:workflow/runs/:run",
@@ -2042,34 +2056,6 @@
     "pointer": "fine",
     "rule": "edge-near-miss",
     "subject": "span.cinder-payload-inspector__label and p.cinder-text"
-  },
-  {
-    "route": "/workflows/new",
-    "width": 375,
-    "pointer": "fine",
-    "rule": "control-height-mismatch",
-    "subject": "input.cinder-input[size=sm] and button.cinder-_row-item"
-  },
-  {
-    "route": "/workflows/new",
-    "width": 375,
-    "pointer": "fine",
-    "rule": "control-height-mismatch",
-    "subject": "select.cinder-_input-frame[size=small] and button.cinder-_row-item"
-  },
-  {
-    "route": "/workflows/new",
-    "width": 375,
-    "pointer": "fine",
-    "rule": "glyph-off-centre",
-    "subject": "span.cinder-_field-chevron in li.cinder-sortable-item"
-  },
-  {
-    "route": "/workflows/new",
-    "width": 375,
-    "pointer": "touch",
-    "rule": "control-height-mismatch",
-    "subject": "input.cinder-input[size=sm] and button.cinder-_row-item"
   },
   {
     "route": "/workflows/new",

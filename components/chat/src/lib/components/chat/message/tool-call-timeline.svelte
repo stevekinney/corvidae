@@ -1043,6 +1043,13 @@
     z-index: 1;
     inline-size: 100%;
     min-inline-size: 0;
+    /* The summary wraps to several lines on a phone: the chevron sits at the row's vertical
+     * centre, as the geometry rule for a multi-line disclosure row requires. */
+    align-items: center;
+  }
+
+  .chat-tool-call-heading > :global(.chat-tool-call-toggle .cinder-disclosure-trigger__chevron) {
+    margin-block-start: 0;
   }
 
   /* Individual call rows keep their compact timeline treatment. The group trigger itself is the
