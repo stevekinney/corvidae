@@ -2,7 +2,11 @@ import { storageHas } from '@lostgradient/storage';
 import { KEYS } from '../../storage/keys.ts';
 import { deserializeCheckpoint } from '../checkpoint.ts';
 import type { ContextOperationRequest } from '../context.ts';
-import { normalizeStorageTimestamp, type TimerFiredOutcome } from '../scheduler.ts';
+import {
+  buildTimerBatchOperations,
+  normalizeStorageTimestamp,
+  type TimerFiredOutcome,
+} from '../scheduler.ts';
 import type { Checkpoint, StartOptions, TimerEntry, WorkflowState } from '../types.ts';
 import { adoptLaunchCheckpoint } from './checkpoint-commit-snapshots.ts';
 import { notifyConditionWaiters, notifyConditionWaitersForTimerFire } from './condition-waiters.ts';
@@ -174,10 +178,35 @@ export async function startDelayedWorkflow(
   if (!isPendingDelayedStart(state)) {
     return;
   }
-  // A pin this engine cannot honor (COR-3120): stand aside, with nothing written and no log. The
-  // timer stays, so the engine that registers the pinned revision starts the run when it scans.
-  if (resumedRunDivergesFromWorkerBinding(internals, state)) return 'retain';
+  // A pin this engine cannot honor (COR-3120): stand aside, with the run untouched and no log.
+  if (resumedRunDivergesFromWorkerBinding(internals, state)) {
+    await deferDivergentDelayedStart(internals, entry);
+    return 'retain';
+  }
   await launchPendingDelayedWorkflow(internals, entry, state, callbacks);
+}
+
+/** How long a delayed start this engine cannot honor waits before this engine reads it again. */
+const DIVERGENT_DELAYED_START_RETRY_MILLISECONDS = 10_000;
+
+/**
+ * Moves the timer of a due delayed start that this engine refuses to a later time. A scan reads
+ * only the first due entries, in key order, so a refused entry left in place would sit at the head
+ * of every scan and starve each delayed start behind it, including those this engine can start.
+ * The run stays `pending`, its stored bytes are untouched, and the engine that registers the
+ * bound revision starts it once the timer is due again; the timer keeps its id, so a cancel still
+ * finds it. The batch removes the old key itself, and the caller retains the entry so the
+ * scheduler deletes nothing.
+ */
+async function deferDivergentDelayedStart(
+  internals: EngineInternals,
+  entry: TimerEntry,
+): Promise<void> {
+  const fireAt = internals.options.getNow() + DIVERGENT_DELAYED_START_RETRY_MILLISECONDS;
+  await internals.storage.batch([
+    { type: 'delete', key: KEYS.delayedStart(entry.fireAt, entry.workflowId) },
+    ...buildTimerBatchOperations({ ...entry, fireAt }),
+  ]);
 }
 
 async function launchPendingDelayedWorkflow(

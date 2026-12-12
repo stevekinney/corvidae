@@ -13,7 +13,7 @@ import { KEYS } from '../../storage/keys.ts';
 import { DEPLOYMENT, buildManifest } from '../../worker/deployment-build-fixture.test-support.ts';
 import { WorkerDeploymentCatalog } from '../../worker/deployment-routing.ts';
 import { deserializeCheckpoint } from '../checkpoint/serialization.ts';
-import { decode } from '../codec.ts';
+import { decode, encode } from '../codec.ts';
 import { WorkflowRecoverySkippedEvent } from '../events.ts';
 import { activity, workflow, type WorkflowContext, type WorkflowState } from '../types.ts';
 import { createWorkflowLogStore } from '../workflow-log-store.ts';
@@ -474,15 +474,55 @@ describe('pinned run code divergence under inline execution (COR-3120)', () => {
       expect(await engine.getHandle('delayed-matches').result()).toBe('done:immediately');
     });
 
+    /** When run `id`'s delayed-start timer is due, read through its index as a cancel would. */
+    async function timerFireAt(storage: MemoryStorage, id: string): Promise<number> {
+      const indexBytes = await storage.get(`timer-idx:delayed-start:${id}`);
+      if (indexBytes === null) throw new Error(`Expected a timer index for ${id}`);
+      const timerBytes = await storage.get(decode(indexBytes) as string);
+      if (timerBytes === null) throw new Error(`Expected a stored timer for ${id}`);
+      const timer = decode(timerBytes) as { fireAt: number };
+      return timer.fireAt;
+    }
+
+    /** Copies pending run `sourceId` as `id`, with its own state and due timer. */
+    async function cloneDelayedRun(
+      storage: MemoryStorage,
+      sourceId: string,
+      id: string,
+    ): Promise<void> {
+      const stateBytes = await storage.get(KEYS.workflow(sourceId));
+      const timerBytes = await storage.get(KEYS.delayedStart(DUE, sourceId));
+      if (stateBytes === null || timerBytes === null) throw new Error(`Expected ${sourceId}`);
+      const timer = {
+        ...(decode(timerBytes) as object),
+        id: `delayed-start:${id}`,
+        workflowId: id,
+      };
+      await storage.batch([
+        {
+          type: 'put',
+          key: KEYS.workflow(id),
+          value: encode({ ...(decode(stateBytes) as object), id }),
+        },
+        { type: 'put', key: KEYS.delayedStart(DUE, id), value: encode(timer) },
+        {
+          type: 'put',
+          key: `timer-idx:delayed-start:${id}`,
+          value: encode(KEYS.delayedStart(DUE, id)),
+        },
+      ]);
+    }
+
     it('does not start a due run on a divergent engine, leaves it pending without logging, and a matching engine starts it', async () => {
       const storage = new MemoryStorage();
       await seedDelayedRun(storage, 'delayed-diverges');
       const log: BodyLog = [];
       const logged = spyOn(console, 'error').mockImplementation(() => undefined);
       try {
+        const stateBefore = await storage.get(KEYS.workflow('delayed-diverges'));
+        let retriedAt: number;
         {
           await using divergent = await engineAt(storage, 'b', log);
-          const before = await snapshot(storage);
 
           await divergent.scheduler.tick(DUE);
           await divergent.scheduler.tick(DUE);
@@ -490,16 +530,64 @@ describe('pinned run code divergence under inline execution (COR-3120)', () => {
           expect(log).toEqual([]);
           expect(logged).not.toHaveBeenCalled();
           expect(await statusOf(storage, 'delayed-diverges')).toBe('pending');
-          expect(await snapshot(storage)).toEqual(before);
+          expect(await storage.get(KEYS.workflow('delayed-diverges'))).toEqual(stateBefore);
+          retriedAt = await timerFireAt(storage, 'delayed-diverges');
+          expect(retriedAt).toBeGreaterThan(DUE);
         }
 
         await using matching = await engineAt(storage, 'a', log);
         const handles = await matching.recoverAll();
-        await matching.scheduler.tick(DUE);
+        await matching.scheduler.tick(retriedAt);
 
         expect(handles.map((handle) => handle.id)).toEqual(['delayed-diverges']);
         expect(await handles[0]!.result()).toBe('done:immediately');
         expect(ranOn(log)).toEqual(['a']);
+      } finally {
+        logged.mockRestore();
+      }
+    });
+
+    it('moves past more divergent due delayed starts than one scan reads, so a matching run behind them still starts', async () => {
+      const storage = new MemoryStorage();
+      await seedDelayedRun(storage, 'divergent-0000');
+      // One scan reads 1,000 due delayed starts. These sort ahead of the matching run below.
+      const DIVERGENT_RUNS = 1_001;
+      await Promise.all(
+        Array.from({ length: DIVERGENT_RUNS - 1 }, (_, index) =>
+          cloneDelayedRun(
+            storage,
+            'divergent-0000',
+            `divergent-${String(index + 1).padStart(4, '0')}`,
+          ),
+        ),
+      );
+      const log: BodyLog = [];
+      const logged = spyOn(console, 'error').mockImplementation(() => undefined);
+      try {
+        let now = START_AT;
+        await using engine = new Engine({ storage, getNow: () => now });
+        engine.register(definitionFor('b', log, { wait: 'none' }));
+        engine.register(
+          workflow({ name: 'plain-delayed', version: '1.0.0' }).execute(async function* () {
+            return 'plain:done';
+          }),
+        );
+        await ensureWorkflowCatalogReady(engine);
+        await engine.start('plain-delayed', null, { id: 'z-matching', startAt: DUE });
+        const firstState = await storage.get(KEYS.workflow('divergent-0000'));
+        now = DUE;
+
+        // Two scans read every due entry once: the second one gets past the first scan's 1,000.
+        await engine.scheduler.tick(DUE);
+        await engine.scheduler.tick(DUE);
+
+        expect(await statusOf(storage, 'z-matching')).not.toBe('pending');
+        expect(await engine.getHandle('z-matching').result()).toBe('plain:done');
+        expect(log).toEqual([]);
+        expect(logged).not.toHaveBeenCalled();
+        expect(await statusOf(storage, 'divergent-0000')).toBe('pending');
+        expect(await storage.get(KEYS.workflow('divergent-0000'))).toEqual(firstState);
+        expect(await timerFireAt(storage, 'divergent-1000')).toBeGreaterThan(DUE);
       } finally {
         logged.mockRestore();
       }
