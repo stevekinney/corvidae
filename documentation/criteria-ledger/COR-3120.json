@@ -1,14 +1,14 @@
 {
   "issue": "COR-3120",
   "branch": "chef/weft-pin-divergence",
-  "checkedAt": "3deb43c9b17248eddc51c0cf0a60bbcd243aab61",
+  "checkedAt": "11df311751c04e9bd75411e161408fba23a2b4b6",
   "briefVersion": "3e1f8fcefb7f",
   "status": "READY",
   "criteria": [
     {
       "id": "AC1",
       "status": "met-on-branch",
-      "evidence": "packages/weft/src/core/engine/pinned-revision-divergence.test.ts (18 tests): restart inheriting a binding, resume after signal and due timer, retryFailed, retryFailedAll, default fork and previewFork are refused with PinnedWorkflowRevisionDivergedError before body code with stored bytes unchanged; recoverAll isolates the divergent run (skipped, WorkflowRecoverySkippedEvent 'pinned-revision-diverged', not failed, bytes unchanged) and recovers the others; a workflowVersion-only change is refused instead of VersionMismatchError; a due delayed start stands aside (stays pending, state bytes unchanged, nothing logged) and its timer moves 10s later so 1,001 divergent due entries no longer starve a matching delayed start behind them. Not covered: workflow-lease claim stealing (single-host, documented, COR-3053); realm mode (not claimed)."
+      "evidence": "packages/weft/src/core/engine/pinned-revision-divergence.test.ts (18 tests): restart inheriting a binding, resume after signal and due timer, retryFailed, retryFailedAll, default fork and previewFork are refused with PinnedWorkflowRevisionDivergedError before body code with stored bytes unchanged; recoverAll isolates the divergent run (skipped, WorkflowRecoverySkippedEvent 'pinned-revision-diverged', not failed, bytes unchanged) and recovers the others; a workflowVersion-only change is refused instead of VersionMismatchError; a due delayed start stands aside (stays pending, state bytes unchanged, nothing logged) and its timer moves 10s later so 1,001 divergent due entries no longer starve a matching delayed start behind them; the deferral is a conditional batch over the state, timer and index it read, so a cancel or same-id replacement between read and commit wins (two tests); the guard waits for a queued catalog install instead of passing an unpopulated revision (two tests). Not covered: workflow-lease claim stealing (single-host, documented, COR-3053); realm mode (not claimed)."
     },
     {
       "id": "AC2",
@@ -28,7 +28,7 @@
     {
       "id": "AC5",
       "status": "met-on-branch",
-      "evidence": "focused10.log in the scratch directory: 4 passed, 0 failed, exit 0."
+      "evidence": "focused13.log in the scratch directory: 4 passed, 0 failed, exit 0."
     }
   ]
 }
