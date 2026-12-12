@@ -18,6 +18,7 @@ import {
 } from '~/src/lib/bureau-stub.test-support.ts';
 import { until } from '~/src/lib/fake-timers.test-support.ts';
 import { router } from '~/src/lib/router.svelte.ts';
+import { toolHeading } from '~/src/routes/capabilities/capability-presentation.ts';
 import { chooseModel, shownModel } from './agent-editor-model-support.test-support.ts';
 import { SAVE_TIMEOUT_MS } from './agent-editor-save.ts';
 import Harness from './agent-editor-test-harness.test-harness.svelte';
@@ -159,7 +160,11 @@ describe('the New agent form', () => {
 
     await fireEvent.click(getByRole('button', { name: copy.addToolsAction }));
     for (const tool of TOOLS) {
-      await fireEvent.click(await findByRole('checkbox', { name: tool.name }));
+      await fireEvent.click(
+        await findByRole('checkbox', {
+          name: toolHeading({ name: tool.name, title: tool.title ?? null }),
+        }),
+      );
     }
     await fireEvent.click(getByRole('button', { name: copy.toolPicker.done }));
 
@@ -331,7 +336,7 @@ describe('leaving with unsaved changes (rows 42o, 42p)', () => {
     await findByRole('textbox', { name: /^Name/ });
     await type(getByRole('textbox', { name: /^Instructions/ }), 'Answer order questions.');
     await fireEvent.click(getByRole('button', { name: copy.addToolsAction }));
-    await fireEvent.click(await findByRole('checkbox', { name: 'lookup-order' }));
+    await fireEvent.click(await findByRole('checkbox', { name: 'Lookup order' }));
     await fireEvent.click(getByRole('button', { name: copy.toolPicker.done }));
 
     await fireEvent.click(getByRole('button', { name: copy.cancelAction }));

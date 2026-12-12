@@ -1,6 +1,15 @@
 import { describe, expect, test } from 'bun:test';
 
-import { formatStoredField, isJson, TEXT_VIEW_BYTES, textOf, textViewOf } from './key-value.ts';
+import { STORAGE_COPY } from '~/src/application/copy/settings.ts';
+import { jsonErrorLocation } from './json-error-location.ts';
+import {
+  formatStoredField,
+  isJson,
+  jsonProblem,
+  TEXT_VIEW_BYTES,
+  textOf,
+  textViewOf,
+} from './key-value.ts';
 
 const bytes = (text: string) => new TextEncoder().encode(text);
 
@@ -17,6 +26,44 @@ describe('isJson', () => {
     expect(isJson('{"a":1}')).toBe(true);
     expect(isJson('3')).toBe(true);
     expect(isJson('{')).toBe(false);
+  });
+});
+
+describe('jsonErrorLocation', () => {
+  test('reads the token and works the line out of a position, or takes a named line (row 80n)', () => {
+    const text = '{\n  "a": 1,\n  "b": 2,\n  }';
+    expect(jsonErrorLocation('Unexpected token } in JSON at position 24', text)).toEqual({
+      token: '}',
+      line: 4,
+    });
+    expect(jsonErrorLocation('Unexpected token \'}\', "{..." is not valid JSON', text)).toEqual({
+      token: '}',
+      line: undefined,
+    });
+    expect(
+      jsonErrorLocation(
+        'JSON.parse: expected double-quoted property name at line 4 column 3',
+        text,
+      ),
+    ).toEqual({
+      token: undefined,
+      line: 4,
+    });
+    expect(jsonErrorLocation('', text)).toEqual({ token: undefined, line: undefined });
+  });
+
+  test('says nothing for valid JSON and something for text', () => {
+    expect(jsonProblem('{"a":1}')).toBeUndefined();
+    expect(jsonProblem('{')).toBeDefined();
+  });
+
+  test('is worded as the design draws it', () => {
+    expect(STORAGE_COPY.detail.invalidJson({ token: '}', line: 4 })).toBe(
+      'Unexpected token } at line 4. Fix the JSON to save.',
+    );
+    expect(STORAGE_COPY.detail.invalidJson({})).toBe(
+      'This is not valid JSON. Fix the JSON to save.',
+    );
   });
 });
 

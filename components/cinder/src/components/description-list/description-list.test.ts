@@ -412,6 +412,33 @@ describe('DescriptionList formatted values', () => {
     expect(container.querySelector('dd code')?.textContent?.trim()).toBe('run-42');
   });
 
+  test('an identifier offers a line break after every separator and nowhere else', () => {
+    const value = 'oct-30-workflow-run-1';
+    const { container } = render(DescriptionList, {
+      items: [
+        {
+          term: 'Run ID',
+          definition: { type: 'identifier', value, visibleCharacters: value.length },
+        },
+      ],
+    });
+    const code = container.querySelector('dd code') as HTMLElement;
+
+    // A hyphen before a digit is no break opportunity to the browser, so each separator gets one.
+    expect(code.textContent).toBe(value);
+    expect(code.querySelectorAll('wbr')).toHaveLength(5);
+    const pieces = Array.from(code.childNodes).filter(
+      (node) => node.nodeType === 3 && node.textContent !== '',
+    );
+    expect(pieces.map((node) => node.textContent)).toEqual([
+      'oct-',
+      '30-',
+      'workflow-',
+      'run-',
+      '1',
+    ]);
+  });
+
   test('lists read-only tags and counts system tags instead of listing them', () => {
     const { container } = render(DescriptionList, {
       items: [
@@ -553,6 +580,27 @@ describe('DescriptionList grid variant', () => {
     expect(container.querySelector('dl')?.getAttribute('data-cinder-variant')).toBe('grid');
     expect(flat).toContain(
       ".cinder-description-list:is([data-cinder-variant='facts'], [data-cinder-variant='grid']) .cinder-description-list__row[data-cinder-wide] { grid-column: 1 / -1; }",
+    );
+  });
+});
+
+describe('DescriptionList sideBySide', () => {
+  const items = [{ term: 'Cause', definition: 'Timeout' }];
+
+  test('marks a two-column list, and not one that is also stacked', () => {
+    const marked = render(DescriptionList, { items, variant: 'two-column', sideBySide: true });
+    expect(marked.container.querySelector('dl')?.hasAttribute('data-cinder-side-by-side')).toBe(
+      true,
+    );
+    cleanup();
+    const stacked = render(DescriptionList, {
+      items,
+      variant: 'two-column',
+      sideBySide: true,
+      stack: true,
+    });
+    expect(stacked.container.querySelector('dl')?.hasAttribute('data-cinder-side-by-side')).toBe(
+      false,
     );
   });
 });

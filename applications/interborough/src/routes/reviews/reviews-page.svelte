@@ -39,6 +39,7 @@
   import { combinePages } from '~/src/lib/combine-pages.ts';
   import { faultTreatment } from '~/src/lib/faults.ts';
   import { createPendingCommandKey } from '~/src/lib/pending-command-key.ts';
+  import { phoneViewport } from '~/src/lib/phone-viewport.svelte.ts';
   import { reviewsNavigation } from '~/src/lib/reviews-navigation.ts';
   import { getPrincipalStore, principalQueryScope, scopeGate } from '~/src/lib/scopes.svelte.ts';
   import QueryFaultBanner from './query-fault-banner.svelte';
@@ -412,6 +413,11 @@
   }
 
   const resolving = $derived(answerMutation.isPending);
+
+  // On a phone an open review is its own screen: the back row and the review, with the list's
+  // heading, description and filters out of the way until the person goes back.
+  let reviewOpen = $state(false);
+  const ownScreen = $derived(phoneViewport.current && reviewOpen);
 </script>
 
 <section
@@ -420,7 +426,9 @@
   {@attach activateResource(waitingRead)}
   {@attach activateResource(doneRead)}
 >
-  <PageHeader title={REVIEWS_COPY.heading} description={REVIEWS_COPY.description} />
+  {#if !ownScreen}
+    <PageHeader title={REVIEWS_COPY.heading} description={REVIEWS_COPY.description} />
+  {/if}
 
   {#if (chatRequests.data?.length ?? 0) > 0}
     <section aria-label="Chat access requests">
@@ -466,7 +474,7 @@
   <!-- The segments stay through every state, so the page never loses its place while a list is read,
        except when both lists are read and hold nothing: no control over nothing (owner report,
        2026-11-19). They come back with the first review. -->
-  {#if !nothingAtAll}
+  {#if !nothingAtAll && !ownScreen}
     <FilterBar
       aria-label={REVIEWS_COPY.tabsLabel}
       searchVisible={false}
@@ -482,6 +490,7 @@
   {#if activeTab === 'done'}
     <ReviewsPanel
       mode="done"
+      bind:reviewOpen
       items={done}
       phase={phaseOf(doneQuery)}
       {resolving}
@@ -502,6 +511,7 @@
     {#if (chatRequests.data?.length ?? 0) === 0 || waiting.length > 0 || waitingQuery.isPending || waitingQuery.isError}
       <ReviewsPanel
         mode="waiting"
+        bind:reviewOpen
         items={waiting}
         phase={phaseOf(waitingQuery)}
         hasSupplementalWaiting={(chatRequests.data?.length ?? 0) > 0}

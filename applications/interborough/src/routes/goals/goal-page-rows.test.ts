@@ -473,7 +473,7 @@ describe('a goal that was stopped (rows 67q, 67r and 67s)', () => {
 describe('a goal that is done (rows 67t, 67u and 67v)', () => {
   test('has a note that says the check was met, and opens the attempt', () => {
     const note = goalNote(sayHello(), { zone: ZONE, liveWait: undefined });
-    expect(note?.text).toBe('Done on attempt 1 of 1: the check was met on Fri, Oct 30 at 7:48 AM.');
+    expect(note?.text).toBe('The check was met on attempt 1 of 1 (Fri, Oct 30 at 7:48 AM).');
     expect(note?.link?.label).toBe('Open attempt 1');
   });
 

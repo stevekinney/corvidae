@@ -121,7 +121,8 @@ describe('DescriptionList fields: the PropertyRow trailing chevron', () => {
     expect(css).toMatch(
       /\[data-cinder-variant='fields'\] \{[^}]*container-name: cinder-description-list/,
     );
-    expect(css).not.toMatch(/@media[^{]*width/);
+    // The fields variant is sized by its own container: no viewport query opens on one of its rules.
+    expect(css).not.toMatch(/@media[^{]*width[^{]*\{\s*[^{}]*\[data-cinder-variant='fields'\]/);
     // 700px less the framed group's 1rem start padding: a size query measures the content box.
     expect(containerBlock('cinder-description-list (width < 42.75rem)')).toMatch(
       /\[data-cinder-variant='fields'\]\[data-cinder-framed\]::before\s*\{[^}]*background: var\(--cinder-surface-raised\)/s,

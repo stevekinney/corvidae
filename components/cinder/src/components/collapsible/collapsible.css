@@ -160,6 +160,21 @@
     border-radius: 0;
   }
 
+  /* Below 640px of its own width the focus ring is drawn around the trigger, so the label has room inside it: the
+   * trigger is padded in and pulled back out, and its words stay on the surrounding text edge. */
+  .cinder-collapsible[data-cinder-variant='flat'] {
+    container-type: inline-size;
+  }
+
+  @container (width < 640px) {
+    .cinder-collapsible[data-cinder-variant='flat'] > .cinder-collapsible__trigger {
+      margin-inline: calc(-1 * var(--cinder-space-2));
+      padding-inline: var(--cinder-space-2);
+      inline-size: calc(100% + 2 * var(--cinder-space-2));
+      border-radius: var(--cinder-radius-sm);
+    }
+  }
+
   @media (hover: hover) {
     .cinder-collapsible[data-cinder-variant='flat']
       > .cinder-collapsible__trigger:hover:not(:disabled) {

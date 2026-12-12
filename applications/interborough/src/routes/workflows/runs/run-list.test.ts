@@ -6,6 +6,7 @@
  * over a Bureau that answers from a table.
  */
 import { HttpClient } from '@lostgradient/weft';
+import type { QueryClient } from '@tanstack/svelte-query';
 import { cleanup, fireEvent, render, waitFor, within } from '@testing-library/svelte';
 import { afterEach, describe, expect, test } from 'bun:test';
 import { flushSync } from 'svelte';
@@ -77,17 +78,18 @@ function open(
     readonly schedulesFail?: boolean;
     /** The scopes the caller holds; every one unless a test narrows them. */
     readonly scopes?: readonly AuthorizationScope[];
+    /** Receives the route's cache, so a test can model a live list refresh. */
+    readonly onQueryClient?: (client: QueryClient) => void;
   } = {},
 ) {
-  stub = installBureauWorld(
-    emptyBureauWorld({
-      tasks: [
-        taskFixture({ id: 'run-1', contextId: 'chat-1', agentName: 'echo', status: 'completed' }),
-        taskFixture({ id: 'run-2', contextId: 'handle-2', agentName: 'echo', status: 'failed' }),
-        ...(options.tasks ?? []),
-      ],
-    }),
-  );
+  const world = emptyBureauWorld({
+    tasks: [
+      taskFixture({ id: 'run-1', contextId: 'chat-1', agentName: 'echo', status: 'completed' }),
+      taskFixture({ id: 'run-2', contextId: 'handle-2', agentName: 'echo', status: 'failed' }),
+      ...(options.tasks ?? []),
+    ],
+  });
+  stub = installBureauWorld(world);
   stub.on('bureau.goals.list', () => ({
     goals: [
       goalFixture('goal-1', {
@@ -117,12 +119,16 @@ function open(
     })),
   }));
   landAt(path);
-  return render(RouteOutletHarness, {
-    props: {
-      client: new HttpClient({ baseUrl: 'http://localhost/api' }),
-      scopes: options.scopes ?? AUTHORIZATION_SCOPES,
-    },
-  } as never);
+  return {
+    ...render(RouteOutletHarness, {
+      props: {
+        client: new HttpClient({ baseUrl: 'http://localhost/api' }),
+        scopes: options.scopes ?? AUTHORIZATION_SCOPES,
+        onQueryClient: options.onQueryClient,
+      },
+    } as never),
+    world,
+  };
 }
 
 const rowIds = (container: HTMLElement) =>
@@ -548,6 +554,116 @@ describe('the records page', () => {
     await fireEvent.click(view.getByRole('button', { name: TASK_COPY.loadMore }));
     await waitFor(() => expect(rowIds(view.container)).toHaveLength(15));
     expect(view.queryByRole('button', { name: TASK_COPY.loadMore })).toBeNull();
+  });
+
+  test('announces a live run inserted above the reader without expanding the page', async () => {
+    let queryClient: QueryClient | undefined;
+    const extra = Array.from({ length: 12 }, (_, index) =>
+      taskFixture({ id: `extra-${String(index)}`, status: 'completed' }),
+    );
+    const view = open('/runs', {
+      tasks: extra,
+      onQueryClient: (client) => {
+        queryClient = client;
+      },
+    });
+    await waitFor(() => expect(rowIds(view.container)).toHaveLength(10));
+
+    view.world.tasks.unshift(
+      taskFixture({
+        id: 'lookup-4475',
+        contextId: 'chat-1',
+        agentName: 'echo',
+        status: 'working',
+        createdAt: '2026-10-20T10:45:00.000Z',
+        updatedAt: '2026-10-20T10:45:00.000Z',
+      }),
+    );
+    await queryClient?.invalidateQueries({ queryKey: ['bureau-tasks', 'runs'] });
+
+    await waitFor(() =>
+      expect(view.container.querySelector('[data-run="lookup-4475"]')).not.toBeNull(),
+    );
+    expect(rowIds(view.container)).toHaveLength(10);
+    expect(
+      view.container.querySelector('.cinder-data-list-live [role="status"]')?.textContent,
+    ).toBe('1 new run');
+  });
+
+  test('keeps shown runs and count when Load more fails, then retries the same read', async () => {
+    const extra = Array.from({ length: 12 }, (_, index) =>
+      taskFixture({ id: `extra-${String(index)}`, status: 'completed' }),
+    );
+    const view = open('/runs', { tasks: extra });
+    await waitFor(() => expect(rowIds(view.container)).toHaveLength(10));
+    let failNextRead = true;
+    stub?.on('bureau.tasks.list', () => {
+      if (failNextRead) throw new StubFault('EngineFailure', 500, 'The Bureau broke.');
+      return { tasks: view.world.tasks, nextPageToken: null };
+    });
+
+    await fireEvent.click(view.getByRole('button', { name: TASK_COPY.loadMore }));
+    const failure = () => view.container.querySelector('[data-cinder-error]');
+    await waitFor(() => expect(failure()?.textContent).toContain('Couldn’t load more runs.'));
+    expect(failure()?.textContent).toContain('Showing 10 of 15.');
+    expect(rowIds(view.container)).toHaveLength(10);
+
+    failNextRead = false;
+    await fireEvent.click(view.getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(rowIds(view.container)).toHaveLength(15));
+  });
+
+  test('announces a run returned by the Load more refresh before it reveals the next page', async () => {
+    const extra = Array.from({ length: 12 }, (_, index) =>
+      taskFixture({ id: `extra-${String(index)}`, status: 'completed' }),
+    );
+    const view = open('/runs', { tasks: extra });
+    await waitFor(() => expect(rowIds(view.container)).toHaveLength(10));
+    view.world.tasks.unshift(
+      taskFixture({
+        id: 'refresh-lookup',
+        contextId: 'chat-1',
+        agentName: 'echo',
+        status: 'working',
+        createdAt: '2026-10-20T10:45:00.000Z',
+        updatedAt: '2026-10-20T10:45:00.000Z',
+      }),
+    );
+    await fireEvent.click(view.getByRole('button', { name: TASK_COPY.loadMore }));
+    await waitFor(() =>
+      expect(view.container.querySelector('[data-run="refresh-lookup"]')).not.toBeNull(),
+    );
+    expect(
+      view.container.querySelector('.cinder-data-list-live [role="status"]')?.textContent,
+    ).toBe('1 new run');
+    await waitFor(() => expect(rowIds(view.container)).toHaveLength(16));
+  });
+
+  test('does not apply an old page size after filters switch during Load more', async () => {
+    const extra = Array.from({ length: 12 }, (_, index) =>
+      taskFixture({ id: `extra-${String(index)}`, status: 'completed' }),
+    );
+    const view = open('/runs', { tasks: extra });
+    await waitFor(() => expect(rowIds(view.container)).toHaveLength(10));
+    let release: (() => void) | undefined;
+    let reads = 0;
+    stub?.on('bureau.tasks.list', () => {
+      reads += 1;
+      if (reads === 1)
+        return new Promise(
+          (resolve) => (release = () => resolve({ tasks: view.world.tasks, nextPageToken: null })),
+        );
+      return {
+        tasks: view.world.tasks.filter((task) => task.status === 'failed'),
+        nextPageToken: null,
+      };
+    });
+    await fireEvent.click(view.getByRole('button', { name: TASK_COPY.loadMore }));
+    await waitFor(() => expect(release).toBeDefined());
+    await fireEvent.click(segment(view, 'Failed', 1));
+    release?.();
+    await waitFor(() => expect(router.search.get('status')).toBe('failed'));
+    await waitFor(() => expect(rowIds(view.container)).toEqual(['run-2']));
   });
 
   test('reads every page of the runs, so the counts are of all of them', async () => {

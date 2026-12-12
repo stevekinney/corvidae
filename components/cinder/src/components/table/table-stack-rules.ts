@@ -220,7 +220,9 @@ const CARD_RULES: readonly StackRule[] = [
   { selectors: ['@scroll::before', '&::after'], declarations: 'content: none;' },
   // DataTable's scroll box holds the sort control above the rows, so it stacks them.
   { selectors: ['.cinder-data-table@scroll'], declarations: 'display: block;' },
-  // The table draws no frame here, so it does not clip: the row tint reaches past its start.
+  // The table draws no frame here, so it does not clip: the row tint reaches past its start. A row
+  // keeps its content on the page's edge unless a frame around the table (a ListDetail's list pane)
+  // sets `--_cinder-table-row-inset-start` and `--_cinder-table-row-inset-end`.
   {
     selectors: ['&'],
     declarations:
@@ -229,7 +231,7 @@ const CARD_RULES: readonly StackRule[] = [
   {
     selectors: ['& .cinder-table__body .cinder-table__row'],
     declarations:
-      'position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto auto; column-gap: 0; row-gap: var(--cinder-space-1); align-items: baseline; padding-block: var(--cinder-space-3); padding-inline: 0 var(--cinder-space-2); border-radius: 0; box-shadow: none; isolation: isolate;',
+      'position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto auto; column-gap: 0; row-gap: var(--cinder-space-1); align-items: baseline; padding-block: var(--cinder-space-3); padding-inline: var(--_cinder-table-row-inset-start, 0px) var(--_cinder-table-row-inset-end, var(--cinder-space-2)); border-radius: 0; box-shadow: none; isolation: isolate;',
   },
   // Selection reserves a trailing grid column. Its block size is zero so a short title sets the
   // track height, and the hit area can extend through the row's padding.

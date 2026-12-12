@@ -43,7 +43,6 @@
   const workflowPath = $derived(
     isChat ? internalWorkflowsPath() : workflowTypePath(schedule.workflowType),
   );
-  const cannotLoad = $derived(row.blockers.some((blocker) => blocker.kind === 'cannot-load'));
   const pinned = $derived(
     schedule.revisionPolicy === 'pinned' && schedule.pinnedRevision !== undefined,
   );
@@ -63,8 +62,7 @@
             <dt>{copy.workflow}</dt>
             <dd data-testid="schedule-workflow">
               <Link underline="always" href={router.href(workflowPath)}>
-                {#if cannotLoad}<code class="ib-identifier">{row.workflowType}</code
-                  >{:else}{row.workflowLabel}{/if}
+                {row.workflowLabel}
               </Link>
               {#if isChat}
                 <span class="ib-schedule-card__aside">{copy.builtIn}</span>

@@ -480,6 +480,42 @@ describe('the reference documents (row 41t)', () => {
     });
   });
 
+  test('shows the document arriving with an indeterminate bar and Cancel upload, and adds nothing once cancelled (row 43b)', async () => {
+    const calls = bureau();
+    let release = (): void => undefined;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    calls.on('bureau.agents.definitions.addreference', async () => {
+      await gate;
+      return { path: 'references/draft.md', hash: 'hash-after-reference' };
+    });
+    const view = mountEditor();
+    await view.findByRole('textbox', { name: /^Description/ });
+    const upload = view.container.querySelector<HTMLInputElement>('#agent-reference-upload');
+    if (upload === null) throw new Error('expected the reference upload input');
+    Object.defineProperty(upload, 'files', {
+      configurable: true,
+      value: [new File(['Slow reference.'], 'slow.md', { type: 'text/markdown' })],
+    });
+    await fireEvent.change(upload);
+
+    const arriving = await view.findByTestId('agent-reference-arriving');
+    expect(arriving.textContent).toContain('slow.md');
+    // No byte progress exists, so the bar carries no value.
+    const bar = within(arriving).getByRole('progressbar');
+    expect(bar.getAttribute('aria-valuenow')).toBeNull();
+    await fireEvent.click(
+      within(arriving).getByRole('button', { name: editCopy.references.cancelUpload }),
+    );
+    expect(view.queryByTestId('agent-reference-arriving')).toBeNull();
+    release();
+    await waitFor(() =>
+      expect(calls.callsTo('bureau.agents.definitions.addreference')).toHaveLength(1),
+    );
+    expect(view.container.textContent).not.toContain('references/draft.md');
+  });
+
   test('refuses PDF and oversized reference documents before it writes', async () => {
     const calls = bureau();
     const view = mountEditor();

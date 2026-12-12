@@ -99,10 +99,12 @@
     workflowTimelineQueryKey,
   } from '../detail/workflow-timeline-data.ts';
   import RunInstanceHappened from './run-instance-happened.svelte';
+  import { streamKeyOfStep } from './run-instance-partial.ts';
   import { RunInstance } from './run-instance.svelte.ts';
   import { RunRetry } from './run-retry.svelte.ts';
   import RunHowItRan from './run-how-it-ran.svelte';
   import RunHowItRanTabs from './run-how-it-ran-tabs.svelte';
+  import { occurrenceClauseOf } from './run-schedule-cadence.ts';
   import RunEngineHistory from './run-engine-history.svelte';
   import { attributesClientOf, hasVersioning } from './run-engine-attributes.ts';
   import { attributesQueryKey, readAttributes } from '../detail/attributes/attributes-data.ts';
@@ -120,6 +122,7 @@
     startedAgoPhrases,
   } from './run-status-line.ts';
   import RunMessageBlocked from './run-message-blocked.svelte';
+  import { refundNotIssued, toolCallsOfRun } from './run-tool-calls.ts';
   import RunWaiting from './run-waiting.svelte';
   import { TaskFollower } from './task-follower.svelte.ts';
 
@@ -405,10 +408,19 @@
   );
   // The status word and what follows the time in the header: how long a run still going has run,
   // what a person has to do for a waiting one to go on, the signal it waits for, or the attempt.
+  // A person denied this run's refund, which finished the run without issuing it (rows 54k, 56p).
+  // Read lazily: the thread query is declared further down this script.
+  const refundDenied = $derived.by(
+    () =>
+      task.data !== undefined &&
+      messageThread.data !== undefined &&
+      refundNotIssued(toolCallsOfRun(task.data.id, messageThread.data)),
+  );
   const statusLine = $derived(
     summary === undefined
       ? undefined
       : runStatusLine({
+          refundNotIssued: refundDenied,
           status: summary.status,
           startedAt: summary.startedAt,
           over: summary.over,
@@ -441,6 +453,17 @@
   );
   // A failed run says where it failed right after the word; a run going on says it after how long.
   const stepNote = $derived(instanceFailed ? stepPhrase : undefined);
+  // What the engine's Cancel run asks of a run in a step: where it is, what is kept, what won't run.
+  // Read lazily: the title is derived further down this script.
+  const cancelDescription = $derived.by(() =>
+    progress === undefined ||
+    progress.at === null ||
+    progress.total === null ||
+    displayTitle === undefined ||
+    summary?.over !== false
+      ? undefined
+      : RUN_DETAIL_COPY.instance.cancelOnStep(displayTitle, progress.at, progress.total),
+  );
   // An instance of a workflow file that is going on says "Started 40 s ago, step 2 of 4" in place of
   // the day, the time and "so far" (row 54l); a chat's run keeps its day, time and "so far" (06b).
   const startedAgo = $derived(
@@ -772,6 +795,9 @@
   // How many times the failed step was tried, and how long that took: the engine's timeline keeps
   // one entry per try, which the Bureau's history does not (row 55b). The Timeline section reads the
   // same key, so this is one request.
+  const streamsWanted = $derived(
+    summary !== undefined && !summary.over && !instanceFailed && principal.hasScope('streams:read'),
+  );
   const failedTimeline = createQuery(
     () => ({
       queryKey: [
@@ -779,11 +805,25 @@
         principalQueryScope(principal.principal),
       ],
       queryFn: () => fetchWorkflowTimeline(engine.client, initialRunId),
-      enabled: instanceFailed && workflow !== undefined && task.data === undefined,
+      enabled:
+        (instanceFailed || streamsWanted) && workflow !== undefined && task.data === undefined,
       retry: false,
     }),
     undefined,
   );
+  // The step a live instance is on may stream its output (row 54m): the timeline names the stream
+  // the step writes to, and a caller who may read streams sees what it has written so far.
+  const streamChunksOperation = $derived(engine.client.operations['weft.workflows.streams.chunks']);
+  const streamed = $derived.by(() => {
+    if (!streamsWanted || streamChunksOperation === undefined) return undefined;
+    const streamKey = streamKeyOfStep(failedTimeline.data, progress?.at);
+    return streamKey === undefined
+      ? undefined
+      : {
+          client: { operations: { 'weft.workflows.streams.chunks': streamChunksOperation } },
+          streamKey,
+        };
+  });
   const stepTries = $derived(
     progress?.at === null || progress?.at === undefined || failedTimeline.data === undefined
       ? undefined
@@ -872,6 +912,8 @@
     errorStack={workflow?.errorStack}
     failure={instanceFailed ? (workflow?.error ?? record?.error ?? undefined) : undefined}
     triesTook={stepTries?.took}
+    waitingForSignals={statusLine?.signals}
+    {streamed}
     retryVersion={retryAction === undefined ? undefined : instance.version?.ran}
     onOpenStep={() => {
       howOverride = true;
@@ -961,6 +1003,7 @@
           : undefined}
         phrases={statusPhrases}
         {stepNote}
+        {cancelDescription}
         waitingForSignals={statusLine?.signals}
         cancelRun={(statusLine?.signals.length ?? 0) > 0}
         tookWord={summary.status === 'Canceled' ? 'ran' : 'took'}
@@ -1048,8 +1091,17 @@
               task={task.data}
               threadId={goalTask ? attemptThreadId : undefined}
               startedAt={summary.startedAt}
+              startedDetail={startingSchedule === undefined
+                ? undefined
+                : RUN_DETAIL_COPY.happened.startedBySchedule(
+                    startingSchedule.description ?? startingSchedule.id,
+                    occurrenceClauseOf(summary.startedAt, startingSchedule),
+                  )}
               events={taskEvents}
               description={canceledGoalAttempt ? CANCELED_GOAL_ATTEMPT_DESCRIPTION : undefined}
+              checking={attempt !== undefined && attemptLine?.checking === true
+                ? { goal: attempt.goal.agentName, attempt: attemptLine.number }
+                : undefined}
             />
             <!-- Directly after What happened and before How it ran, at every width, so a settled
                  run's failed hooks are never inside the disclosure that is closed for it. -->

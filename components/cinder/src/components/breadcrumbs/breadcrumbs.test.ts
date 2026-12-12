@@ -125,13 +125,8 @@ describe('Breadcrumbs', () => {
     expect(links[1]?.textContent?.trim()).toBe('Section landing');
   });
 
-  test('narrow container query preserves middle crumb links instead of hiding them', () => {
-    const containerQuery = breadcrumbsCss.match(
-      /@container cinder-breadcrumbs \(max-width: 24rem\) \{[\s\S]*?\n  \}/,
-    )?.[0];
-
-    expect(containerQuery).toBeDefined();
-    expect(containerQuery).not.toContain('display: none');
-    expect(containerQuery).toContain('max-inline-size');
+  test('a narrow container never caps a middle crumb to a fraction of the trail', () => {
+    // Room, not a fixed share, decides when a crumb folds: the measured fit in the component.
+    expect(breadcrumbsCss).not.toContain(':not(:first-child):not(:last-child)');
   });
 });

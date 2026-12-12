@@ -11,5 +11,5 @@ export const NOTE_COMPACT_ATTRIBUTE = 'data-cinder-note-compact';
 export const fitNoteLabel = createLabelFit({
   control: '.cinder-approval-card__note-toggle',
   attribute: NOTE_COMPACT_ATTRIBUTE,
-  ignore: '.cinder-inline-confirm__two-press-hint',
+  ignore: '.cinder-inline-confirm__two-press-hint, .cinder-approval-card__review-slot',
 });

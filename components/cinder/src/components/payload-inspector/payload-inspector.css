@@ -113,6 +113,13 @@
     font-variant-numeric: tabular-nums;
   }
 
+  /* The word that follows Copy for a moment, beside the count. */
+  .cinder-payload-inspector__copied {
+    font-size: var(--cinder-text-sm);
+    font-weight: var(--cinder-font-semibold);
+    color: var(--cinder-status-success-text);
+  }
+
   /* The selected view is a quiet accent tint with accent text, not the control's solid fill: the
    * switch sits in every payload on a page, so it must not outshout the data. The hover rule is
    * restated because the control darkens a selected segment on hover. A bare payload keeps the

@@ -591,6 +591,8 @@
 
   // Internal state
   let attachments = $state<ChatAttachment[]>([]);
+  /** The visible confirmation after a text message omitted failed attachment files. */
+  let omittedAttachmentStatus = $state<string | undefined>(undefined);
   let isDragOver = $state(false);
   let dragEnterDepth = 0;
   let isComposing = $state(false);
@@ -727,16 +729,16 @@
   const hasReadyAttachments = $derived(
     attachments.some((attachment) => attachment.status === 'ready' && !attachment.restoreText),
   );
-  // Allow submit when text or a ready attachment is present. Block while an attachment is still
-  // pending or uploading, and while one has failed: it is retried or removed before anything sends.
+  // Allow submit when text or a ready attachment is present. Block only while an attachment is
+  // still pending or uploading. A failed attachment remains visible with its recovery action, but
+  // is omitted from the submitted message so a person can still send the text they wrote.
   const canSubmit = $derived(
     (!isWhitespaceOnly || hasReadyAttachments || hasReadyPromotedPaste) &&
       !disabled &&
       !paused &&
       !offline &&
       !sendBlocked &&
-      !hasPendingAttachments &&
-      attentionCount === 0,
+      !hasPendingAttachments,
   );
   // With a draft in the box and a decision ahead of it, Send says what will happen to the draft.
   const queued = $derived(queueing && !answering && canSubmit);
@@ -744,7 +746,6 @@
     if (starting !== undefined) return starting;
     if (offline) return labels.sendOffline;
     if (hasPendingAttachments) return labels.waitForAttachments;
-    if (attentionCount > 0 && failureLineText !== undefined) return failureLineText;
     if (showStopButton) return labels.stopGenerating;
     if (isWhitespaceOnly && !hasReadyAttachments && !hasReadyPromotedPaste) {
       return answering ? labels.typeAnswer : labels.addMessageOrAttachment;
@@ -1424,8 +1425,11 @@
       role: 'user',
       content: submittedContent,
     };
+    const omittedAttachmentNames = attachments
+      .filter(needsAttention)
+      .map((attachment) => attachment.file.name);
 
-    // Call onsubmit callback. A failed file blocks Send, so every attachment here is ready.
+    // A failed file is omitted, so every attachment here is ready.
     onsubmit?.(
       message,
       readyAttachments.filter((attachment) => attachment.restoreText === undefined),
@@ -1449,7 +1453,15 @@
 
       // Restore focus to editor
       editorElement?.focus();
-      announcer.announce('Message sent');
+      omittedAttachmentStatus =
+        omittedAttachmentNames.length === 0
+          ? undefined
+          : labels.attachmentOmittedAfterSend(omittedAttachmentNames.join(', '));
+      announcer.announce(
+        omittedAttachmentStatus === undefined
+          ? 'Message sent'
+          : `Message sent. ${omittedAttachmentStatus}`,
+      );
     } else {
       // In form action mode, sync the bound value with trimmed content
       // so the hidden input sends the same content as the callback.
@@ -1574,6 +1586,7 @@
   });
 
   function handleInput(event: Event): void {
+    omittedAttachmentStatus = undefined;
     if (value !== previousComposerValue) {
       translatePromotedPasteRanges(previousComposerValue, value, pendingInputRange);
       previousComposerValue = value;
@@ -1621,6 +1634,7 @@
     abortUploads();
     attachments.forEach((a) => URL.revokeObjectURL(a.previewUrl));
     attachments = [];
+    omittedAttachmentStatus = undefined;
   }
 
   export function getAttachments(): ChatAttachment[] {
@@ -2299,7 +2313,9 @@
     </form>
   {/if}
   {#if blocked === undefined && notice === undefined}
-    {#if statusText && drawerStatus === undefined}
+    {#if omittedAttachmentStatus !== undefined}
+      <p class="chat-input-status" data-chat-attachment-omitted>{omittedAttachmentStatus}</p>
+    {:else if statusText && drawerStatus === undefined}
       <p class="chat-input-status" data-chat-composer-status={status?.kind}>{statusText}</p>
     {:else if hintText !== undefined && status?.kind !== 'reconnecting'}
       <p class="chat-input-hint" aria-hidden="true" data-chat-keyboard-hint={keyboardHint}>

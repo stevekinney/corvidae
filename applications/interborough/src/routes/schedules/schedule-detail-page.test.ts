@@ -199,8 +199,15 @@ describe('the heading of a schedule', () => {
     const toggle = await findByRole('switch', { name: 'Active, Inbox triage schedule' });
     expect(toggle.getAttribute('aria-checked')).toBe('false');
     await waitFor(() => expect(headerStatus()).toBe('Paused'));
+    // The off switch does not show the word Active beside the Paused status.
+    const label = toggle
+      .closest('.ib-schedule__switch')
+      ?.querySelector('.cinder-toggle-field__label');
+    expect(label?.hasAttribute('data-hidden')).toBe(true);
     const summary = await findByTestId('schedule-summary');
-    expect(summary.textContent).toContain('No next run while paused');
+    // Paused is said once, by the status: the summary line only says when it last ran.
+    expect(summary.textContent).not.toContain('paused');
+    expect(summary.textContent?.trim()).toMatch(/^(Last ran|Never run)/);
   });
 });
 
@@ -439,11 +446,15 @@ describe('a schedule whose workflow cannot start', () => {
     attention: [],
   });
 
-  test('names the workflow by its type in the card, and its reason beside a link to the workflow', async () => {
+  test('names the workflow by its name everywhere, and its reason beside a link to the workflow', async () => {
     const { findByTestId } = open(`/schedules/${BROKEN}`, brokenWorld());
 
     const workflow = await findByTestId('schedule-workflow');
-    expect(workflow.querySelector('code')?.textContent).toBe('order-refund');
+    expect(workflow.querySelector('code')).toBeNull();
+    expect(workflow.textContent).toContain('Order refund');
+    const sentence = await findByTestId('schedule-status-line');
+    expect(sentence.textContent).toContain('Order refund');
+    expect(sentence.textContent).not.toContain('order-refund');
     const reasons = await findByTestId('schedule-blockers');
     expect(within(reasons).getByText('Order refund can’t load')).not.toBeNull();
     expect(within(reasons).getByRole('link', { name: 'Open workflow' })).not.toBeNull();

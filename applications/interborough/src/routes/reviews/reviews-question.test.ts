@@ -110,7 +110,7 @@ describe('an open question with choices', () => {
     expect(getByText('Deploys to the staging site')).not.toBeNull();
     expect(getByText('Production')).not.toBeNull();
     expect(getByText('Deploys to the live site')).not.toBeNull();
-    expect(getByPlaceholderText('Type your answer')).not.toBeNull();
+    expect(getByPlaceholderText('Choose an answer above, or type your own…')).not.toBeNull();
     expect(getByRole('button', { name: 'Answer' }).hasAttribute('disabled')).toBe(true);
     const footer = container.querySelector('.ib-review-detail__footer');
     expect(footer?.textContent?.trim()).toBe('The agent continues as soon as you answer.');
@@ -122,7 +122,7 @@ describe('an open question with choices', () => {
     const { getByPlaceholderText, getByRole } = await open(RELEASE);
     respondsApplied(RELEASE);
 
-    await fireEvent.input(getByPlaceholderText('Type your answer'), {
+    await fireEvent.input(getByPlaceholderText('Choose an answer above, or type your own…'), {
       target: { value: 'canary' },
     });
     await fireEvent.click(getByRole('button', { name: 'Answer' }));

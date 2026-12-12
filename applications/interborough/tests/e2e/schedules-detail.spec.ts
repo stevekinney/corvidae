@@ -317,9 +317,8 @@ test('Inbox triage is paused and its workflow is paused too, with the link that 
   await expect(page.locator(`[id="${described}"]`)).toContainText(
     'Resuming this schedule would schedule runs that won’t start',
   );
-  await expect(main.getByTestId('schedule-summary')).toContainText(
-    'No next run while paused, Last ran Oct 24, done',
-  );
+  // Paused is said by the status and the sentence above; the summary only says when it last ran.
+  await expect(main.getByTestId('schedule-summary')).toHaveText('Last ran Oct 24, done');
   // Edit opens the workflow's editor, so it is a link; the rest are buttons.
   await expect(
     main.locator('.cinder-page-header').getByRole('link', { name: 'Edit' }),
@@ -350,10 +349,11 @@ test('Weekly refund audit holds Run now off with its reason as its description, 
     'Order refund can’t load. No model provider is connected.',
   );
   await expect(main.getByTestId('schedule-status-line')).toContainText(
-    'Runs order-refund with Tool runner every Monday at 11:00 AM.',
+    'Runs Order refund with Tool runner every Monday at 11:00 AM.',
   );
-  await expect(main.locator('.cinder-page-header')).toContainText('Active');
-  await expect(main.getByTestId('schedule-summary')).toContainText('won’t start');
+  // A schedule that will not start is held: the header says what it needs, not that it is on.
+  await expect(main.locator('.cinder-page-header')).toContainText('Needs attention');
+  await expect(main.getByTestId('schedule-summary')).toContainText('Due ');
 
   await captureForDesignReview(page, {
     route: '/schedules/:schedule',
@@ -578,7 +578,11 @@ for (const width of WIDTHS) {
     // The four misses are one collapsed amber band, with a break where the clock changed under it.
     const band = list.locator('li[data-cinder-kind="band"]');
     await expect(band).toContainText('Missed 4 times since Oct 30');
-    await expect(band).toContainText('Interborough was off');
+    // The band finishes its sentence on a wide screen; a phone's band is only the count, and the
+    // reason is on each fire it opens to.
+    if (width >= 640) await expect(band).toContainText('while Interborough was off');
+    // The collapsed fires are in the same item, hidden, so only the drawn text is read.
+    else await expect(band).not.toContainText('Interborough was off', { useInnerText: true });
     const toggle = band.locator('button[aria-expanded]').first();
     await expect(toggle).toHaveAttribute('aria-expanded', 'false');
     await expect(list.locator('> li[data-cinder-kind="separator"]')).toHaveText(
@@ -760,8 +764,7 @@ test('Weekly refund audit, held for its workflow, skips a run and takes the skip
     await upcoming.nth(0).getByRole('button', { name: 'Skip Mon Nov 9, 11:00 AM' }).click();
     await expect(upcoming.nth(0).locator('time')).toHaveAttribute('data-cinder-struck', '');
     await expect(upcoming.nth(0).getByTestId('schedule-skipped')).toHaveText('Skipped');
-    // The run that is due keeps its note and its Skip.
-    await expect(upcoming.nth(1).getByTestId('schedule-fire-note')).toBeVisible();
+    // The run that is due keeps its Skip.
     await expect(upcoming.nth(1).getByRole('button', { name: /^Skip / })).toBeVisible();
 
     await undo.click();
@@ -809,9 +812,7 @@ test('Inbox triage, paused with its workflow, has no upcoming runs and two Done 
   await openSchedule(page, 'Inbox triage');
   const list = runsList(page);
 
-  await expect(page.getByTestId('schedule-no-upcoming')).toHaveText(
-    'No upcoming runs while the schedule is paused.',
-  );
+  await expect(page.getByTestId('schedule-no-upcoming')).toHaveCount(0);
   await expect(list.locator('li[data-cinder-tone="pending"]')).toHaveCount(0);
   await expect(list.locator('li[data-cinder-kind="now"]')).toHaveCount(0);
   const done = list.locator('li[data-cinder-kind="run"]');
@@ -1115,7 +1116,7 @@ for (const width of WIDTHS) {
     const reasons = card.getByRole('listitem');
     await expect(reasons).toHaveCount(2);
     await expect(reasons.nth(0)).toContainText('Order refund can’t load');
-    await expect(reasons.nth(0)).toContainText('order-refund, order-refund.json line 12');
+    await expect(reasons.nth(0)).toContainText('order-refund.json, line 12');
     await expect(reasons.nth(0).getByRole('link', { name: 'Open workflow' })).toBeVisible();
     await expect(reasons.nth(1)).toContainText('No model provider is connected.');
     await expect(reasons.nth(1).getByRole('link', { name: 'Connect a provider' })).toHaveAttribute(
@@ -1123,10 +1124,10 @@ for (const width of WIDTHS) {
       '/settings/models',
     );
     await expect(main.getByTestId('schedule-summary')).toHaveText(
-      'Due today, 11:00 AM (in 14 minutes), won’t start, Never run',
+      'Due today, 11:00 AM (in 14 minutes), Never run',
     );
 
-    // The run that is due says why it will not start; both runs are listed.
+    // The reasons above say why it will not start once; the runs only list both fires.
     const list = runsList(page);
     const upcoming = list.locator('li[data-cinder-tone="pending"]');
     await expect(upcoming).toHaveCount(2);
@@ -1134,9 +1135,7 @@ for (const width of WIDTHS) {
     await expect(upcoming.nth(0)).toContainText('in 7 days');
     await expect(upcoming.nth(1)).toContainText('Mon Nov 2, 11:00 AM');
     await expect(upcoming.nth(1)).toContainText('in 14 minutes');
-    await expect(upcoming.nth(1).getByTestId('schedule-fire-note')).toHaveText(
-      'won’t start, Order refund can’t load, no provider',
-    );
+    await expect(upcoming.nth(1).getByTestId('schedule-fire-note')).toHaveCount(0);
     // Both keep Skip, because skipping one prevents its start once things are fixed.
     await expect(
       upcoming.nth(0).getByRole('button', { name: 'Skip Mon Nov 9, 11:00 AM' }),
@@ -1146,9 +1145,9 @@ for (const width of WIDTHS) {
     ).toBeVisible();
     await expect(list.locator('li[data-cinder-kind="now"]')).toContainText('Mon Nov 2, 10:46 AM');
 
-    // Below Now, a compact empty state says why nothing has run.
-    await expect(main.getByRole('group', { name: 'No runs yet.' })).toContainText(
-      'It won’t start until Order refund loads and a provider is connected.',
+    // Below Now, a compact empty state says only that nothing has run.
+    await expect(main.getByRole('group', { name: 'No runs yet.' })).not.toContainText(
+      'won’t start',
     );
     await captureForDesignReview(page, {
       route: '/schedules/:schedule',

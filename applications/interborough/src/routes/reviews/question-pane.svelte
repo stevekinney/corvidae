@@ -57,12 +57,13 @@
   let held = $state(false);
 
   let answerElement = $state<HTMLElement | undefined>();
-  let pickable = $state(false);
-  // Whether the question draws choices to pick, which the drawn buttons say. It is read again for
-  // each review, because the pane stays mounted while the open review changes.
+  let pickCount = $state(0);
+  // How many choices the question draws to pick, which the drawn buttons say (the number keys stop
+  // at 9). It is read again for each review, because the pane stays mounted while the open review
+  // changes.
   $effect(() => {
     void review.id;
-    pickable = choiceButtons(answerElement).length > 0;
+    pickCount = Math.min(choiceButtons(answerElement).length, 9);
   });
 </script>
 
@@ -94,6 +95,7 @@
           {...{ 'data-changes': true }}
           id={`review-${review.id}`}
           {schema}
+          labels={{ chooseAnswerPlaceholder: REVIEWS_COPY.ownAnswerPlaceholder }}
           answerInComposer={false}
           busy={answering}
           issues={outcome?.issues ?? []}
@@ -108,8 +110,10 @@
       {#if outcome !== undefined && outcome.issues === undefined && outcome.message !== ''}
         <p class="ib-review-detail__note" role="alert">{outcome.message}</p>
       {/if}
-      {#if pickable}
-        <p class="ib-review-detail__note ib-review-detail__hint">{REVIEWS_COPY.pickHint}</p>
+      {#if pickCount > 0}
+        <p class="ib-review-detail__note ib-review-detail__hint">
+          {REVIEWS_COPY.pickHint(pickCount)}
+        </p>
       {/if}
     {:else}
       <ReviewResolution {review} />

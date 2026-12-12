@@ -20,7 +20,6 @@
     Alert,
     Banner,
     Button,
-    ErrorState,
     PageHeader,
     Skeleton,
     VisuallyHidden,
@@ -31,17 +30,18 @@
   import { MediaQuery } from 'svelte/reactivity';
 
   import { RETRY_LABEL } from '~/src/application/copy/views.ts';
+  import FaultErrorState from '~/src/application/fault-error-state.svelte';
   import { SETTINGS_COPY } from '~/src/application/copy/settings.ts';
-  import { VIEW_COPY } from '~/src/application/copy/view-pages.ts';
   import {
     getSettings,
     getSettingsSchema,
     type SettingsSchema,
     type SettingsSnapshot,
   } from '~/src/lib/bureau-settings.ts';
-  import { faultAdvisingRetry, faultErrorStateAdvice } from '~/src/lib/faults.ts';
+  import { faultAdvisingRetry, faultTreatment } from '~/src/lib/faults.ts';
   import { queryKeys } from '~/src/lib/query.ts';
   import SettingsSectionNav from './settings-section-nav.svelte';
+  import SettingsStaticRestartNotice from './settings-static-restart-notice.svelte';
   import { SettingsFollower } from './settings-follower.ts';
   import { SettingsReader } from './settings-reader.ts';
 
@@ -52,11 +52,6 @@
     intro: string;
     /** Names the page for tests and the responsive specification. */
     page: string;
-    /**
-     * How wide the section's column is. `default` is the reading width every section shares (46rem).
-     * `wide` is for a section that draws a list beside a detail (64rem).
-     */
-    measure?: 'default' | 'wide';
     documentPath?: string | undefined;
     headingId?: string;
     staticState?: 'loading' | 'ready' | 'error';
@@ -75,17 +70,8 @@
   type FrameProps = FrameHeading &
     ({ body: SettingsBody; staticBody?: never } | { body?: never; staticBody: Snippet });
 
-  let {
-    title,
-    intro,
-    page,
-    measure = 'default',
-    body,
-    staticBody,
-    documentPath,
-    headingId,
-    staticState,
-  }: FrameProps = $props();
+  let { title, intro, page, body, staticBody, documentPath, headingId, staticState }: FrameProps =
+    $props();
 
   /** Whether the section navigation sits beside the content: 640px and wider. */
   const wide = new MediaQuery('(min-width: 40rem)', true);
@@ -144,6 +130,8 @@
 
   /** Whether a read of the settings failed after they were shown: the old values stay, under a banner. */
   const refreshFailed = $derived(snapshot.isRefetchError && snapshot.data !== undefined);
+  /** The read fault becomes the shared diagnosed recovery state when no settings were loaded. */
+  const readFault = $derived(faultTreatment(faultAdvisingRetry([schema.error, snapshot.error])));
 
   // A refetch of a query that holds no data joins the fetch in flight, which may have read the
   // settings before the change; the reader reads again when the read it got is not known to be new
@@ -183,9 +171,13 @@
   data-page={page}
   data-view={staticBody === undefined ? undefined : 'settings'}
   data-state={staticState}
-  data-measure={measure === 'wide' ? 'wide' : undefined}
 >
   <div class="weft-settings__nav"><SettingsSectionNav {documentPath} /></div>
+  {#if staticBody !== undefined}
+    <!-- A section that reads no settings of its own still shows the restart notice, in the place
+         every other section's body puts it, so the notice shows on every tab. -->
+    <SettingsStaticRestartNotice />
+  {/if}
   <div class="weft-settings__title-area">
     {#if wide.current}
       <PageHeader
@@ -234,13 +226,7 @@
   {:else}
     <div class="weft-settings__content">
       {#if phase === 'error'}
-        <ErrorState
-          title={VIEW_COPY.settings.error.title}
-          description={VIEW_COPY.settings.error.description}
-          headingLevel={2}
-          retryLabel={RETRY_LABEL}
-          {...faultErrorStateAdvice(faultAdvisingRetry([schema.error, snapshot.error]), tryAgain)}
-        />
+        <FaultErrorState treatment={readFault} subject="settings" onRetry={tryAgain} />
       {:else if phase === 'canceled'}
         <div data-testid="settings-canceled">
           <p class="weft-settings__alert-body">{SETTINGS_COPY.general.loading.canceled}</p>
@@ -254,8 +240,9 @@
       {:else if phase === 'loading'}
         <!-- The navigation and heading are real; the rows are placeholders after 300 ms, then say it is slow (row 14l). -->
         <Skeleton
-          variant="card"
-          lines={4}
+          variant="list"
+          rows={4}
+          statusMarker="dot"
           delay={300}
           stillLoadingAfter={10_000}
           stillLoadingLabel={SETTINGS_COPY.general.loading.stillLoading}
@@ -276,10 +263,7 @@
   .weft-settings {
     /* One reading width for every section, so the column ends at the same edge on each of them. */
     --ib-settings-content-width: 46rem;
-    /* The measure the heading area and the content share. The Plugins page is a list beside a
-       detail, so it takes a wider one: below the cap the column is the room the shell leaves, and
-       the detail pane's content box reaches the 30rem at which a setting row sits side by side
-       (about 52rem at 1280px, less the 17.5rem list, the pane's own inset and the divider). */
+    /* The measure the heading area and the content share. */
     --ib-settings-measure: var(--ib-settings-content-width);
     display: grid;
     grid-template-columns: 170px minmax(0, 1fr);
@@ -291,12 +275,6 @@
     column-gap: var(--cinder-space-8);
     row-gap: 0;
     align-items: start;
-  }
-
-  /* A section asks for the wide measure with the frame's `measure` property; the frame does not know
-     a section by name. */
-  .weft-settings[data-measure='wide'] {
-    --ib-settings-measure: 64rem;
   }
 
   /* The restart notice describes all Settings. Its strip spans both columns and meets the

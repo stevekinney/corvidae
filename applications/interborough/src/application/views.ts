@@ -61,7 +61,7 @@ export const PAGE_KINDS = [
 export type PageKind = (typeof PAGE_KINDS)[number];
 
 /**
- * How wide a page is: `reading` centres it in the reading column, `list` bounds the content at the
+ * How wide a page is: `reading` bounds it to the reading column at the leading gutter, `list` bounds the content at the
  * leading gutter, `full` gives it the outlet width, and `panes` removes outlet padding. The
  * shell writes it to the outlet as `data-width`, from the route, so it is on the outlet from the
  * first frame, before the route's code is loaded and before any pane measures its container.

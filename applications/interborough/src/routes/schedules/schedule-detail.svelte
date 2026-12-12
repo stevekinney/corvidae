@@ -284,7 +284,11 @@
     {@const switchable = switchWritable || kind.kind === 'workflow-file'}
     {@const runNowReason = runNowOffReason(row)}
     {@const going = row.statusKey === 'active' ? goingRun : undefined}
-    {@const statusWord = going === undefined ? row.statusWord : 'Running'}
+    <!-- A schedule that will not start is held, whatever the Bureau last saw: its switch would claim
+         it is on, so the status says what it needs, as the list's row does, and the switch is gone. -->
+    {@const held = going === undefined && row.statusKey === 'active' && row.blockers.length > 0}
+    {@const statusWord =
+      going !== undefined ? 'Running' : held ? 'Needs attention' : row.statusWord}
     {@const workflowPaused = row.status === 'paused' && file?.paused === true}
     {@const fileDefinition =
       fileDefined && kind.kind === 'workflow-file'
@@ -298,6 +302,12 @@
         : workflowPaused
           ? `${fileDefinition} ${copy.pausedWorkflowSwitch(row.workflowLabel)}`
           : fileDefinition}
+    {@const nextParts = nextSummary(
+      schedule,
+      row,
+      now,
+      connection.unreachable || going !== undefined,
+    )}
     {@const writable = !writeGate.disabled && !actions.busy}
     {@const agentNames = fileDefined ? [] : row.agentIds}
     {@const problems = new Map(
@@ -323,12 +333,13 @@
       <IdentifierText text={name} identifiers={scheduleNameIdentifiers(schedule, kind)} />
     {/snippet}
     {#snippet status()}
-      {#if switchable}
+      {#if switchable && !held}
         <span class="ib-schedule__switch" bind:this={switchHost}>
           <Toggle
             {...{ 'data-changes': true }}
             id="ib-schedule-on"
             label={copy.onSwitch}
+            labelVisible={row.status === 'active'}
             nameDetail={copy.onSwitchName(name)}
             checked={row.status === 'active'}
             disabled={!fileDefined && (writeGate.disabled || actions.busy)}
@@ -348,11 +359,13 @@
           />
         </span>
       {/if}
-      {#if !(switchable && statusWord === 'Active')}
-        {#if switchable}
+      {#if !(switchable && !held && statusWord === 'Active')}
+        {#if switchable && !held}
           <Divider orientation="vertical" decorative class="ib-schedule__status-divider" />
         {/if}
-        <!-- The switch, labeled Active, already says Active; Paused and the exceptions are words it cannot say. -->
+        <!-- The switch, labeled Active while it is on, already says Active. Once it is off its label is
+             hidden (its name stays), so the one word for the state is Paused here, never "Active" beside
+             an off switch. -->
         <StatusDot
           word={statusWord}
           {...going === undefined && row.statusKey === 'missed'
@@ -457,11 +470,7 @@
 
     <p class="ib-schedule__sentence" data-testid="schedule-status-line">
       {copy.sentence.runs}
-      <Link underline="always" href={router.href(workflowPath)}
-        >{#if row.blockers.some((blocker) => blocker.kind === 'cannot-load')}<code
-            class="ib-identifier">{row.workflowType}</code
-          >{:else}{row.workflowLabel}{/if}</Link
-      >
+      <Link underline="always" href={router.href(workflowPath)}>{row.workflowLabel}</Link>
       {#if agentNames.length > 0}
         {copy.sentence.with}
         {#each agentNames as agent, index (agent)}
@@ -515,12 +524,12 @@
           href={router.href(workflowDetailPath(going.id))}>{copy.openRun}</Link
         >{', '}
       {/if}
-      {#each nextSummary(schedule, row, now, connection.unreachable || going !== undefined) as part, index (index)}
+      {#each nextParts as part, index (index)}
         {#if index > 0}{', '}{/if}
         {#if part.tone !== undefined}<span class="ib-schedule__summary-part" data-tone={part.tone}
             >{part.text}</span
           >{:else}{part.text}{/if}
-      {/each}{', '}<ScheduleLastFire
+      {/each}{#if nextParts.length > 0}{', '}{/if}<ScheduleLastFire
         scheduleId={schedule.id}
         lastFireAt={schedule.lastFireAt}
         summary

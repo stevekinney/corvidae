@@ -1,7 +1,7 @@
 /**
  * The conversation page's attachments, over a stubbed Bureau (COR-2724): a file upload that fails
- * keeps its place in the composer with Send off and a Retry, and the retry that works makes Send
- * ready. Chat owns the rows; this page owns the upload policy and the Bureau's words.
+ * keeps its place in the composer with a Retry while text remains sendable. Chat owns the rows;
+ * this page owns the upload policy and the Bureau's words.
  */
 import { waitUntil } from '@lostgradient/testing/wait-until';
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/svelte';
@@ -70,7 +70,7 @@ function serve(createUpload: () => unknown) {
 }
 
 describe('a file that does not upload', () => {
-  test('keeps its place with Send off and a Retry, and the retry that works makes Send ready', async () => {
+  test('keeps its place with a Retry while text sends without the failed file', async () => {
     let attempts = 0;
     serve(() => {
       attempts += 1;
@@ -98,8 +98,10 @@ describe('a file that does not upload', () => {
     const state = () =>
       view.container.querySelector('.chat-attachment-preview')?.getAttribute('data-state');
     await waitUntil(() => state() === 'error', { message: 'the upload to fail' });
+    const composer = await loadedComposer(view.container);
+    await fireEvent.input(composer, { target: { value: 'Keep the text I wrote.' } });
     const send = () => view.container.querySelector<HTMLButtonElement>('[data-chat-send]')!;
-    expect(send().disabled).toBe(true);
+    expect(send().disabled).toBe(false);
     const retry = view.container.querySelector<HTMLButtonElement>(
       '.chat-input-attachment-reason button',
     );

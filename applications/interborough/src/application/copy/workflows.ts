@@ -56,12 +56,16 @@ export const WORKFLOW_COPY = {
       description: 'The workflow list stopped loading. Try again when you’re ready.',
     },
     noMatch: {
-      title: 'No workflow matches this filter',
+      title: 'No workflows match these filters',
       description: 'Choose another segment to see more workflows.',
+      /** When Starts, on a schedule, is the only filter applied (row 60y). */
+      scheduleOnly: 'None of your workflows start on a schedule. Try another filter.',
     },
     /** The words in the status column: only a workflow that is paused or cannot load has one. */
     statusCantLoad: "Can't load",
     statusPaused: 'Paused',
+    /** A workflow whose latest run failed, with no newer run underway. */
+    statusFailed: 'Failed',
     /** The right edge of a row that has not run. */
     neverRun: 'Never run',
     /** The right edge of a row with a run in progress: when that run began. */
@@ -85,8 +89,8 @@ export const WORKFLOW_COPY = {
     waitingOnYou: 'Waiting on you',
     waiting: 'Waiting',
     lastRunDone: 'last run done',
-    lastRunFailed: 'last run failed',
-    lastRunFailedAtStep: (step: number): string => `last run failed at step ${String(step)}`,
+    /** Said beside the Failed status word, so it names only where the run stopped. */
+    lastRunFailedAtStep: (step: number): string => `stopped at step ${String(step)}`,
     lastRunCanceled: 'last run canceled',
     lastRunTimedOut: 'last run timed out',
     /** A file the Bureau cannot use, named by its file. */
@@ -429,7 +433,7 @@ export const WORKFLOW_COPY = {
     /** The first word of the heading while On a schedule is chosen. */
     scheduleVerb: 'Schedule',
     inputHeading: 'Input',
-    inputDescription: 'The form is drawn from the workflow’s input schema.',
+    inputDescription: 'Fill in what this workflow needs.',
     /** Above the Input section while On a schedule is chosen, because the schedule keeps its input. */
     scheduleInputLead: 'These values are used on every run.',
     /** The link at the right of the Input description that swaps the drawn form for a JSON editor. */
@@ -450,11 +454,12 @@ export const WORKFLOW_COPY = {
     /** Said under the JSON editor when the text is empty: input that the form draws is never left empty. */
     jsonRequired: 'The input can’t be left empty. Enter it as JSON, or go back to the form.',
     whenHeading: 'When',
-    whenLabel: 'When to run',
+    /** The group's name under the When heading, which already says when: it names what is chosen. */
+    whenLabel: 'Run it',
     now: 'Now',
-    /** The line under Now. */
+    /** The line under Now. The footer says that the run starts at once, so this says what it uses. */
     optionsRegion: 'Run options',
-    nowDescription: 'Starts as soon as you press Start run.',
+    nowDescription: 'Uses the input above.',
     nowOnlyDescription: 'Starts as soon as you confirm.',
     schedule: 'On a schedule',
     scheduleDescription: 'Starts a run each time the schedule fires, with this input.',
@@ -608,6 +613,12 @@ export const WORKFLOW_COPY = {
     /** The note under the JSON tab's editor (board PageWorkflowBuilder, "JSON tab"). */
     textDescription:
       'The file the builder writes; while it is valid JSON it is the same as the builder. It uses the extended workflow file format: timezone and catchUp on a schedule trigger, a manual trigger kind, and a title on the workflow and on each step. The titles are removed before the workflow runs. Every field the builder writes is here, including the schedule trigger, each title and the Input and Output schemas. Keys the builder doesn’t show are saved exactly as written.',
+    /** What a phone shows instead of the builder: a new workflow cannot be made below 640 pixels. */
+    onPhone: {
+      title: 'Workflows are built on a larger screen',
+      description: 'Open Interborough on a tablet or a computer to build a new workflow.',
+      action: 'Back to Workflows',
+    },
     saveAction: 'Create workflow',
     /** The primary button while the file is being written; the whole form is read-only meanwhile. */
     creatingAction: 'Creating…',
@@ -659,7 +670,10 @@ export const WORKFLOW_COPY = {
     /** Beside an existing workflow's ID. */
     idFixed: 'Can’t be changed',
     resetId: 'Reset ID',
-    readOnlyOnScreen: 'Read-only on this screen.',
+    /** The one sentence a phone's header says where editing happens. */
+    readOnlyOnScreen: 'To edit a workflow, open this page on a tablet or a computer.',
+    /** What a read-only field with nothing in it says. */
+    readOnlyEmpty: { title: 'No title', id: 'Not set', description: 'No description' },
     descriptionLabel: 'Description',
     descriptionPlaceholder: 'What does this workflow do?',
     startsHeading: 'Starts',

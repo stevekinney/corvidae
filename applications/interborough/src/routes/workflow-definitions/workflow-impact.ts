@@ -83,7 +83,8 @@ export function savedChangeSummary(revision: SavedWorkflowVersion): string | und
   if (revision.changes.length === 0) return undefined;
   const changes = new Set(
     revision.changes.map((change) => {
-      if (change.breaking) return describeBreakingChange(change);
+      // A breaking change is a sentence with its own full stop; here it is one phrase of a list.
+      if (change.breaking) return describeBreakingChange(change).replace(/\.$/, '');
       switch (change.kind) {
         case 'step-added': {
           const step = revision.steps[change.step - 1];
@@ -101,5 +102,7 @@ export function savedChangeSummary(revision: SavedWorkflowVersion): string | und
     }),
   );
   const summary = [...changes].join(', ');
-  return revision.surface === 'web' ? history.editedInBuilder(summary) : summary;
+  return revision.surface === 'web'
+    ? history.editedInBuilder(summary)
+    : `${summary.charAt(0).toLocaleUpperCase()}${summary.slice(1)}`;
 }

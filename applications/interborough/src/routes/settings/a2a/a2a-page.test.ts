@@ -89,7 +89,7 @@ describe('the Agent2Agent section', () => {
       within(group)
         .getAllByRole('heading', { level: 2 })
         .map((heading) => heading.textContent),
-    ).toEqual(['Agent2Agent', 'Recent calls']);
+    ).toEqual(['Recent calls']);
     expect(
       [...group.querySelectorAll<HTMLElement>('[data-setting]')].map(
         (entry) => entry.dataset['setting'],
@@ -454,5 +454,13 @@ describe('the agents a disabled plugin holds back', () => {
     expect(stub?.callsTo('bureau.settings.update')[0]?.params).toMatchObject({
       patch: { 'a2a.agents': { 'demo:release-helper': true } },
     });
+  });
+});
+
+describe('the Agent card URL on a phone', () => {
+  test('is set one step smaller below 640px, so the address takes the fewest lines', async () => {
+    const source = await Bun.file(new URL('./a2a-body.svelte', import.meta.url)).text();
+    const phone = source.slice(source.indexOf('@media (width < 640px)'));
+    expect(phone).toMatch(/\.ib-a2a__card\s*{[^}]*font-size:\s*var\(--cinder-text-xs\)/);
   });
 });

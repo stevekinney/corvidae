@@ -4,7 +4,7 @@ Pre-wired modal dialog for user-initiated binary decisions: "proceed" or "cancel
 
 See the [dialog preset boundary](https://github.com/stevekinney/cinder/blob/main/docs/decisions/dialog-presets.md) for the preserved role, acknowledgement, and dismissal contract.
 
-Below a 760px viewport, the dialog is a bottom sheet with a grabber. Cancel stays compact when both actions fit on one row. When they stack, both buttons fill the available width, with confirmation above Cancel. Both have a 44px hit area and Cancel keeps initial focus. Escape closes the sheet. Set `sheetBelow` to a CSS length to adjust the breakpoint or to `false` for the centred dialog at every width.
+Below a 760px viewport, the dialog is a bottom sheet with a grabber. Cancel stays compact and shares a row with confirmation when it fits; a long confirmation wraps inside the available sheet instead of overflowing it. Both have a 44px hit area and Cancel keeps initial focus. Escape closes the sheet. Set `sheetBelow` to a CSS length to adjust the breakpoint or to `false` for the centred dialog at every width.
 
 ## Dialog model
 

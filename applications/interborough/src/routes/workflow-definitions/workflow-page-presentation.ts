@@ -32,6 +32,12 @@ export type HeaderPart = readonly HeaderRun[];
 export type HeaderLine = {
   readonly id: 'starts' | 'last-run' | 'schedule' | 'built-in';
   readonly parts: readonly HeaderPart[];
+  /**
+   * Each fact stands on a short line of its own, with no comma between, for facts that are whole
+   * clauses ("Starts every Friday at 11:00 AM", "you can also start it yourself") and would
+   * otherwise run on as one sentence.
+   */
+  readonly stacked?: true;
 };
 
 /** "Every Friday at 11:00 AM" reads "every Friday at 11:00 AM" after "Starts"; any other cadence keeps its case. */
@@ -77,7 +83,7 @@ export function startsLine(input: {
   if (starts !== null) parts.push(starts);
   if (input.canStart && input.trigger !== null) parts.push([{ text: copy.startYourself }]);
   if (input.agent !== null) parts.push([{ text: copy.runsAs(input.agent) }]);
-  return parts.length === 0 ? null : { id: 'starts', parts };
+  return parts.length === 0 ? null : { id: 'starts', parts, stacked: true };
 }
 
 /** The newest run of a workflow, as much of it as the header says. */

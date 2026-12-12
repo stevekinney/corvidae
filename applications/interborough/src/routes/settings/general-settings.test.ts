@@ -978,6 +978,23 @@ describe('the one host fact Settings shows, on a host of each mode', () => {
   );
 });
 
+describe('a page whose read is held', () => {
+  test('draws list rows for the placeholders, never a card that can hide all its bars (row 48t)', async () => {
+    const view = open(servedSettings(), {
+      extra: {
+        'bureau.settings.get': () => new Promise(() => {}),
+        'bureau.settings.schema': () => new Promise(() => {}),
+      },
+    });
+
+    await waitFor(() =>
+      expect(view.container.querySelector('.cinder-skeleton-group')).not.toBeNull(),
+    );
+    const group = view.container.querySelector('.cinder-skeleton-group');
+    expect(group?.getAttribute('data-cinder-variant')).toBe('list');
+  });
+});
+
 describe('a page whose read fails', () => {
   test('with nothing to show keeps its navigation and heading, and the error state replaces the content', async () => {
     const view = open(servedSettings(), {
@@ -993,6 +1010,12 @@ describe('a page whose read fails', () => {
 
     await view.findByRole('button', { name: 'Try again' });
     expect(view.getByRole('heading', { level: 1 }).textContent).toBe('General');
+    expect(view.getByRole('heading', { level: 2 }).textContent).toBe('Couldn’t load settings');
+    // The toast region is also a live alert, so the error state is found by its name.
+    expect(view.getByRole('alert', { name: 'Couldn’t load settings' }).textContent).toContain(
+      'The server broke.',
+    );
+    expect(view.getByRole('link', { name: 'Open Health' }).getAttribute('href')).toBe('/health');
     expect(
       within(view.container).getByRole('navigation', { name: 'Settings sections' }),
     ).not.toBeNull();

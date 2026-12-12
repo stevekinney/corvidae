@@ -959,8 +959,17 @@ test('/capabilities tool and source details use a reading column on a wide displ
 }) => {
   await githubIs(page, 'failed', 'The source could not be reached.');
   await open(page, 1920, '/capabilities?tool=github__create_issue');
-  const readingWidth = (node: Element) => getComputedStyle(node).maxInlineSize;
-  expect(await page.getByTestId('tool-detail').evaluate(readingWidth)).toBe('760px');
+  // The page's header spans the pane, so its actions end at the pane's inline end; everything below
+  // it keeps the reading measure.
+  const readingWidths = (node: Element) => [
+    ...new Set(
+      Array.from(
+        node.querySelectorAll(':scope > :not(header)'),
+        (child) => getComputedStyle(child).maxInlineSize,
+      ),
+    ),
+  ];
+  expect(await page.getByTestId('tool-detail').evaluate(readingWidths)).toEqual(['760px']);
   await page.goto('/capabilities?tab=sources&source=github');
-  expect(await page.getByTestId('source-detail').evaluate(readingWidth)).toBe('760px');
+  expect(await page.getByTestId('source-detail').evaluate(readingWidths)).toEqual(['760px']);
 });

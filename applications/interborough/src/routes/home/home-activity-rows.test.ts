@@ -16,6 +16,7 @@ import {
   bureauEntry,
   FLEET_EVENT_RULES,
   fleetEntry,
+  groupRepeats,
   lineTwoText,
   listsFleetKind,
   newestFirst,
@@ -225,5 +226,28 @@ describe('the window', () => {
       'first',
     ]);
     expect(ACTIVITY_ROW_LIMIT).toBe(3);
+  });
+
+  test('folds events that say nothing beyond their title into one counted row, and keeps the rest', () => {
+    const plain = (key: string, at: number, title: string, extra: Partial<ActivityEntry> = {}) => ({
+      ...entry(key, at),
+      title,
+      ...extra,
+    });
+    const rows = groupRepeats([
+      plain('m3', 9, 'Memory governance'),
+      plain('d2', 8, 'Definitions changed'),
+      plain('m2', 7, 'Memory governance'),
+      plain('r1', 6, 'Run finished', { href: '/runs/1' }),
+      plain('m1', 5, 'Memory governance'),
+      plain('r2', 4, 'Run finished', { href: '/runs/2' }),
+    ]);
+    expect(rows.map((row) => [row.key, row.title, row.body])).toEqual([
+      ['m3', 'Memory governance', '3 times'],
+      ['d2', 'Definitions changed', undefined],
+      ['r1', 'Run finished', undefined],
+      ['r2', 'Run finished', undefined],
+    ]);
+    expect(rows[0]?.at).toBe(9);
   });
 });

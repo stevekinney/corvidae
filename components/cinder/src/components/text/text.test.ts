@@ -345,8 +345,17 @@ describe('Text middle truncation', () => {
   test('a tail longer than the text leaves nothing to cut', () => {
     const { container } = render(Text, { truncate: 'middle', text: 'abc', tailLength: 10 });
 
-    expect(container.querySelector('.cinder-text__head')?.textContent).toBe('');
+    expect(container.querySelector('.cinder-text__head')).toBeNull();
     expect(container.querySelector('.cinder-text__tail')?.textContent).toBe('abc');
+  });
+
+  test('a value shorter than the tail renders once, with no tab stop and no tooltip', () => {
+    const { container } = render(Text, { truncate: 'middle', text: 'abc' });
+    const root = container.querySelector('.cinder-text') as HTMLElement;
+
+    expect(container.textContent?.trim()).toBe('abc');
+    expect(root.hasAttribute('tabindex')).toBe(false);
+    expect(document.querySelector('[role="tooltip"]')).toBeNull();
   });
 
   test('the head gives way with an ellipsis while the tail never shrinks', () => {

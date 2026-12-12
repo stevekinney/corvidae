@@ -516,7 +516,7 @@ describe('ScheduleDetail', () => {
     }
   });
 
-  test('a paused schedule has no upcoming runs and says so', async () => {
+  test('a paused schedule has no upcoming runs and says paused once, in its status', async () => {
     const server = await startLiveSourceTestServer();
     const handle = await server.engine.schedule({
       workflow: 'inventory-sync-sweep',
@@ -533,9 +533,8 @@ describe('ScheduleDetail', () => {
         props: { client, id: 'weekly-digest' },
       });
 
-      await waitFor(() =>
-        expect(getByText('No upcoming runs while the schedule is paused.')).not.toBeNull(),
-      );
+      await waitFor(() => expect(getByText('Paused')).not.toBeNull());
+      expect(queryByText(/while the schedule is paused|while paused/)).toBeNull();
       // Nothing is coming, so there is no Now marker to split the upcoming from the past.
       expect(queryByText('Now')).toBeNull();
     } finally {

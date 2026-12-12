@@ -39,9 +39,9 @@ export const PLUGINS_COPY = {
     'This host keeps its plugin choices and secrets in its deployment, so they cannot be changed here.',
   listLabel: 'Plugins',
   detailLabel: 'Plugin details',
-  /** The list's header: the word, the number of plugins beside it, and a link to how a plugin is written. */
+  /** The list's header: how many plugins there are (the page's title already says the word), and a link to how a plugin is written. */
   listHeader: {
-    heading: 'Plugins',
+    count: (total: number): string => `${String(total)} ${total === 1 ? 'plugin' : 'plugins'}`,
     howToAdd: 'How to add one',
     howToAddHref:
       'https://github.com/stevekinney/corvidae/blob/main/packages/interborough-plugin/README.md#where-a-plugin-lives',
@@ -86,6 +86,7 @@ export const PLUGINS_COPY = {
     adds: 'What it adds',
     configuration: 'Configuration',
     secrets: 'Secrets',
+    usage: 'In use',
   },
   contributionKinds: {
     tool: 'Tools',

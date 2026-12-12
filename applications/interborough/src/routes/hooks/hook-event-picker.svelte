@@ -166,7 +166,6 @@
         id="ib-hook-event"
         label={copy.label}
         description={copy.fixed}
-        required
         readonly
         options={[{ value: lockedValue, label: lockedLabel }]}
         value={lockedValue}

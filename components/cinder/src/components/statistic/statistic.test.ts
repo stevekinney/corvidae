@@ -544,3 +544,17 @@ describe('Statistic caption', () => {
     expect(rule?.[1]).toContain('color: var(--_cinder-chart-muted, currentColor)');
   });
 });
+
+describe('Statistic aligned', () => {
+  test('marks the tile as taking its rows from the parent grid, and only when asked', () => {
+    const { container } = render(Statistic, { label: 'Failed', value: 2, aligned: true });
+    expect(container.querySelector('.cinder-statistic')?.hasAttribute('data-cinder-aligned')).toBe(
+      true,
+    );
+    cleanup();
+    const plain = render(Statistic, { label: 'Failed', value: 2 });
+    expect(
+      plain.container.querySelector('.cinder-statistic')?.hasAttribute('data-cinder-aligned'),
+    ).toBe(false);
+  });
+});

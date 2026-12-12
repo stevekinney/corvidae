@@ -188,7 +188,7 @@ test.describe('Settings › Plugins', () => {
 
     // The list header counts the plugins beside a link to how to add one.
     const count = page.getByTestId('plugins-count');
-    await expect(count).toContainText(PLUGINS_COPY.listHeader.heading);
+    await expect(count).toHaveText(PLUGINS_COPY.listHeader.count(9));
     await expect(page.getByRole('link', { name: PLUGINS_COPY.listHeader.howToAdd })).toBeVisible();
     // The sample world's nine plugins, in the order the board lists them, each at 1.0.0, and not
     // Interborough's own built-in plugin.
@@ -267,10 +267,7 @@ test.describe('Settings › Plugins', () => {
     for (const width of [1280, 375] as const) {
       await resizeAndSettle(page, { width, height: 900 });
       if (width === 375) {
-        // The compact notice starts collapsed on a phone; keyboard activation opens its actions.
-        await expect(revertButton).toBeHidden();
-        await expect(restartButton).toBeHidden();
-        await summary.locator('summary').press('Enter');
+        // The compact notice keeps both actions on one row on a phone; its summary opens the detail.
         await expect(revertButton).toBeVisible();
         await expect(restartButton).toBeVisible();
         await expect(revertButton, `Revert stays secondary at ${width}px`).toContainClass(
@@ -279,9 +276,6 @@ test.describe('Settings › Plugins', () => {
         await expect
           .soft(restartButton, `Restart now is primary at ${width}px`)
           .toContainClass('button-variant-primary');
-        await summary.locator('summary').press('Enter');
-        await expect(revertButton).toBeHidden();
-        await expect(restartButton).toBeHidden();
       } else {
         await expect(revertButton).toBeVisible();
         await expect(restartButton).toBeVisible();
@@ -488,11 +482,12 @@ test.describe('Settings › Plugins', () => {
     await expect(copyTarget).toBeVisible();
     await expect(opened).toContainText('Package plugin, loaded at startup');
     await expect(opened.getByTestId('plugin-adds')).toBeVisible();
-    const usage = opened.getByTestId('plugin-in-use');
-    await expect(usage).toContainClass('cinder-empty-state');
-    await expect(
-      usage.getByRole('heading', { name: PLUGINS_COPY.inUse.nothing('Inspectors') }),
-    ).toBeVisible();
+    // What uses the plugin sits under its own section heading, in the muted helper style.
+    const usage = opened.getByTestId('plugin-usage');
+    await expect(usage.getByRole('heading', { name: PLUGINS_COPY.sections.usage })).toBeVisible();
+    await expect(usage.getByTestId('plugin-in-use')).toHaveText(
+      PLUGINS_COPY.inUse.nothing('Inspectors'),
+    );
     await expect(page.getByText(PLUGINS_COPY.emptyDetail.title)).toHaveCount(0);
     await captureAtEveryWidth(page, 'first-open');
 
@@ -631,14 +626,15 @@ test.describe('Settings › Plugins', () => {
     await expect(configuration.locator('[data-cinder-field="region"] select')).toHaveValue('');
     await checkA11y('settings plugins, every kind of configuration field, at 1280px');
 
-    // Wide: a row's label leads and its control sits to the right on the same line (a text, a select
-    // and a switch), and Save sits at the inline end of the form (COR-2500).
+    // The list and the open plugin share the one settings column, so the open plugin's pane is too
+    // narrow for a label beside its control: a row's label leads and its control stacks under it on
+    // the same leading edge (a text, a select and a switch), and Save sits at the inline end of the
+    // form (COR-2500).
     const controlOf = (key: string, selector: string) =>
       configuration.locator(`[data-cinder-field="${key}"]`).locator(selector).first();
     const labelOf = (key: string) =>
       configuration.locator(`[data-cinder-field="${key}"] .cinder-form-field__label`).first();
-    // At 1264px a 15px scrollbar that never hides takes the room the rows need, so the rows must
-    // still sit side by side there.
+    // At 1264px a 15px scrollbar that never hides takes room too, so the rows must stack there as well.
     for (const wideWidth of [1264, 1280, ...WIDE_DESKTOP_WIDTHS] as const) {
       await resizeAndSettle(page, { width: wideWidth, height: 900 });
       // Settled: every control is visible at this width before any box is read.
@@ -662,17 +658,21 @@ test.describe('Settings › Plugins', () => {
         form: configuration.locator('form'),
         save: saveButton,
       });
-      for (const key of ['searchAddress', 'region', 'limit', 'includeSnippets'] as const) {
+      for (const key of ['searchAddress', 'region', 'limit'] as const) {
         const label = boxes[`${key}Label`];
         const control = boxes[key];
         expect(
-          control.x,
-          `${key} control sits right of its label at ${wideWidth}px`,
-        ).toBeGreaterThan(label.x);
-        expect(control.y < label.y + label.height && label.y < control.y + control.height).toBe(
-          true,
-        );
+          control.y,
+          `${key} control sits under its label at ${wideWidth}px`,
+        ).toBeGreaterThanOrEqual(label.y + label.height - 1);
       }
+      // A switch stays on its label's line at the inline end, even in a narrow pane.
+      expect(boxes.includeSnippets.x).toBeGreaterThan(boxes.includeSnippetsLabel.x);
+      expect(
+        boxes.includeSnippets.y <
+          boxes.includeSnippetsLabel.y + boxes.includeSnippetsLabel.height &&
+          boxes.includeSnippetsLabel.y < boxes.includeSnippets.y + boxes.includeSnippets.height,
+      ).toBe(true);
       // Text entry shares one leading edge down the rows.
       expect(Math.abs(boxes.region.x - boxes.searchAddress.x)).toBeLessThanOrEqual(1);
       expect(Math.abs(boxes.limit.x - boxes.searchAddress.x)).toBeLessThanOrEqual(1);
@@ -686,7 +686,7 @@ test.describe('Settings › Plugins', () => {
       ).toBeLessThanOrEqual(2);
       if (wideWidth === 1920) {
         // No paragraph of the detail pane is wider than about 90 characters of its own type (the
-        // widest a line can be); the rows above stayed side by side at this width.
+        // widest a line can be).
         const widest = await detail(page, 'guardrails').evaluate((pane) => {
           let most = 0;
           for (const paragraph of pane.querySelectorAll('p')) {
@@ -727,7 +727,7 @@ test.describe('Settings › Plugins', () => {
           includeSnippetsLabel: labelOf('includeSnippets'),
           includeSnippets: controlOf('includeSnippets', '[role="switch"]'),
         });
-        for (const key of ['searchAddress', 'region', 'includeSnippets'] as const) {
+        for (const key of ['searchAddress', 'region'] as const) {
           const label = boxes[`${key}Label`];
           const control = boxes[key];
           expect(
@@ -735,6 +735,11 @@ test.describe('Settings › Plugins', () => {
             `${key} control stacks below its label at ${width}px`,
           ).toBeGreaterThanOrEqual(label.y + label.height);
         }
+        // A switch keeps the label's line, at the inline end.
+        expect(
+          boxes.includeSnippets.x,
+          `the switch sits after its label at ${width}px`,
+        ).toBeGreaterThan(boxes.includeSnippetsLabel.x);
         const overflow = await page.evaluate(() => {
           const scroller = document.scrollingElement;
           return scroller === null ? 0 : scroller.scrollWidth - scroller.clientWidth;
@@ -1251,10 +1256,14 @@ test.describe('Settings › Plugins', () => {
 
 test.describe('COR-2886 phone Plugins', () => {
   test.use({ viewport: { width: 320, height: 640 }, hasTouch: true });
-  test('shows four first-open rows and discloses the pending restart', async ({ page }) => {
+  test('shows its first rows under the pending restart notice, and discloses its detail', async ({
+    page,
+  }) => {
     await page.goto(`${E2E_SHOWCASE_URL}${ROUTE}`);
     await expect(row(page, 'inspectors')).toBeVisible();
     const notice = page.getByTestId('settings-restart-summary');
+    // The disclosure is the `details` inside the notice; the notice also holds the two actions.
+    const disclosure = notice.locator('details');
     const summary = notice.locator('summary');
     const revert = notice.getByRole('button', { name: 'Revert 1 change' });
     const restart = notice.getByRole('button', { name: 'Restart now' });
@@ -1263,9 +1272,10 @@ test.describe('COR-2886 phone Plugins', () => {
     ).toBeVisible();
     await expect(summary).toHaveText('1 change waits for a restart');
     await expect(summary).toBeInViewport({ ratio: 1 });
-    await expect(notice).not.toHaveAttribute('open');
-    await expect(revert).toBeHidden();
-    await expect(restart).toBeHidden();
+    // The notice keeps its two actions on one row under a one-line summary; the detail is closed.
+    await expect(disclosure).not.toHaveAttribute('open');
+    await expect(revert).toBeVisible();
+    await expect(restart).toBeVisible();
     await expect(page.getByRole('navigation', { name: 'Main tabs', exact: true })).toBeVisible();
     const measurement = await page.evaluate(() => {
       const rectangle = (element: Element) => {
@@ -1315,8 +1325,9 @@ test.describe('COR-2886 phone Plugins', () => {
     expect(measurement.scrollY).toBe(0);
     expect(measurement.outletScrollTop).toBe(0);
     expect(measurement.horizontalOverflow).toBe(false);
-    expect(measurement.fullyVisible).toBeGreaterThanOrEqual(4);
-    for (const row of measurement.rows.slice(0, 4)) {
+    // The list scrolls; no fixed number of rows has to fit above the tab bar (owner, 2026-12-02).
+    expect(measurement.fullyVisible).toBeGreaterThanOrEqual(2);
+    for (const row of measurement.rows.slice(0, 2)) {
       expect(row.height).toBeGreaterThanOrEqual(62.89);
     }
     await captureForDesignReview(page, {
@@ -1326,7 +1337,7 @@ test.describe('COR-2886 phone Plugins', () => {
     });
 
     await summary.tap();
-    await expect(notice).toHaveAttribute('open');
+    await expect(disclosure).toHaveAttribute('open');
     await expect(notice.getByText(/Running work picks up where it stopped/)).toBeVisible();
     await expect(revert).toBeVisible();
     await expect(revert).toBeEnabled();
@@ -1348,7 +1359,7 @@ test.describe('COR-2886 phone Plugins', () => {
     await summary.focus();
     await expect(summary).toBeFocused();
     await page.keyboard.press('Enter');
-    await expect(notice).not.toHaveAttribute('open');
+    await expect(disclosure).not.toHaveAttribute('open');
     await expect(page).toHaveURL((url) => !url.searchParams.has('plugin'));
 
     await row(page, 'inspectors').tap();

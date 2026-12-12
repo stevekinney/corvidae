@@ -274,6 +274,16 @@ describe('COR-2010: the dark arm moves the inset, inverse chip, control edge and
     expectColor('dark', ['--cinder-control-background-disabled', [0.3, 0.015, 265]]);
   });
 
+  // Dark disabled controls were grey on grey: text 64% (4.0:1 on the fill) and a 12% edge (1.1 to
+  // 2.3:1). Text is 72% (5.5:1 on the fill) and the edge a 36% step of the ink (3.1:1 or more on
+  // every surface). Light keeps its values.
+  test('the disabled text and edge are lifted in dark and unchanged in light', () => {
+    expectColor('dark', ['--cinder-text-disabled', [0.72, 0.02, 265]]);
+    expectColor('dark', ['--cinder-control-border-disabled', [1, 0, 0], 0.36]);
+    expectColor('light', ['--cinder-text-disabled', [0.52, 0.01, 245]]);
+    expectColor('light', ['--cinder-control-border-disabled', [0.2, 0.02, 255], 0.16]);
+  });
+
   test('the skeleton fill is a 12% step of the border ink in both arms, never an opaque surface', () => {
     expectColor('light', ['--cinder-skeleton-background', [0.2, 0.02, 255], 0.12]);
     expectColor('dark', ['--cinder-skeleton-background', [1, 0, 0], 0.12]);

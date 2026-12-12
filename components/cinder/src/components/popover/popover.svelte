@@ -644,7 +644,9 @@
     {role}
     aria-label={resolvedAriaLabel}
     aria-labelledby={ariaLabelledby}
-    aria-hidden={anchoredOverlay.positionReady && !exitState.isClosing ? undefined : 'true'}
+    aria-hidden={(sheetForm === 'docked' || anchoredOverlay.positionReady) && !exitState.isClosing
+      ? undefined
+      : 'true'}
     inert={exitState.isClosing ? true : undefined}
     class={classNames('cinder-_floating-surface', 'cinder-popover', className)}
     data-cinder-portal-owner={`${panelId}-scope`}

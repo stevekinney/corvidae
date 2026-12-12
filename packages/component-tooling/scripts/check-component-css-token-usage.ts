@@ -96,8 +96,11 @@ const defaultBaselinePath = join(
  * entry needs a written reason so the allowlist stays honest.
  */
 export const RUNTIME_VARIABLE_ALLOWLIST: Array<{ name: string; reason: string }> = [
-  // (none yet — every runtime var found so far is component-prefixed and resolves
-  // via the component-owned rule. Add cross-component runtime vars here with a reason.)
+  {
+    name: '--cinder-data-list-inline-inset',
+    reason:
+      'DataList owns it and EdgeToEdgeList sets it on a phone; the Skeleton list placeholder, a ListDetail Back row and a StackedListItem read it so their text keeps the rows’ inline edge.',
+  },
 ];
 
 /**

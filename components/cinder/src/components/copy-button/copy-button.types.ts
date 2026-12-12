@@ -58,4 +58,6 @@ export type CopyButtonProps = Omit<
   confirmation?: Snippet;
   /** Called when the clipboard write fails (permission denied, insecure context, or the legacy execCommand fallback also failing). */
   onError?: () => void;
+  /** Called with `true` when a copy succeeds and with `false` when the confirmation ends after `confirmDuration`, so a page can show its own visible confirmation beside the button. */
+  onCopiedChange?: (copied: boolean) => void;
 };

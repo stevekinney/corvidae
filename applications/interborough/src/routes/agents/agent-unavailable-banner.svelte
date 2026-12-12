@@ -25,9 +25,26 @@
     plugin: string;
     /** The plugin's title, as Settings › Plugins shows it. */
     pluginTitle: string;
+    /** A tab's own title, when it names the same fact in its own words (Memory). */
+    title?: string | undefined;
+    /** A tab's own sentence about what stays readable and what waits. */
+    description?: string | undefined;
+    /** The id of the element holding the description, which a held control points its description at. */
+    reasonId?: string | undefined;
+    /** The banner's test id, `agent-unavailable` unless a tab names its own. */
+    testId?: string | undefined;
   }
 
-  let { id: _id, name, plugin, pluginTitle }: Props = $props();
+  let {
+    id: _id,
+    name,
+    plugin,
+    pluginTitle,
+    title,
+    description,
+    reasonId,
+    testId = 'agent-unavailable',
+  }: Props = $props();
 
   const copy = AGENT_PAGE_COPY.unavailable;
   const queryClient = useQueryClient();
@@ -41,23 +58,31 @@
   }
 </script>
 
-<Banner
-  variant="warning"
-  dismissible={false}
-  title={copy.title(name)}
-  data-testid="agent-unavailable"
->
-  {copy.description(pluginTitle)}
-  {#snippet actions()}
-    <Button
-      data-changes
-      variant="secondary"
-      size="sm"
-      onclick={() => (confirming = true)}
-      label={copy.enable}
-    />
-  {/snippet}
-</Banner>
+<!-- One notice for every tab, with the page's section spacing under it so the tab's own content
+     never touches it (owner, 2026-12-02). -->
+<div class="ib-agent-unavailable">
+  <Banner
+    variant="warning"
+    dismissible={false}
+    title={title ?? copy.title(name)}
+    data-testid={testId}
+  >
+    {#if reasonId !== undefined}
+      <span id={reasonId}>{description ?? copy.description(pluginTitle)}</span>
+    {:else}
+      {description ?? copy.description(pluginTitle)}
+    {/if}
+    {#snippet actions()}
+      <Button
+        data-changes
+        variant="secondary"
+        size="sm"
+        onclick={() => (confirming = true)}
+        label={copy.enable}
+      />
+    {/snippet}
+  </Banner>
+</div>
 
 <AgentListEnable
   bind:open={confirming}

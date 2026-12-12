@@ -645,7 +645,6 @@ test.describe('workflow delete dialog action fitting', () => {
     const actions = dialog.locator('.cinder-confirm-dialog__actions');
     const cancel = dialog.getByRole('button', { name: 'Cancel', exact: true });
     const assertRow = async (confirmName: string) => {
-      await expect(actions).not.toHaveAttribute('data-cinder-stacked');
       const confirm = dialog.getByRole('button', { name: confirmName, exact: true });
       const { cancelBox, confirmBox } = await readBoxes(page, {
         cancelBox: cancel,
@@ -655,23 +654,28 @@ test.describe('workflow delete dialog action fitting', () => {
       expect(cancelBox.width).toBeLessThan(confirmBox.width);
     };
 
+    // The longer confirmation does not fit one row with Cancel at 320: the row wraps with the
+    // confirmation above, Cancel stays compact, and neither button leaves the sheet.
     await dialog.getByRole('checkbox').check();
-    await expect(actions).toHaveAttribute('data-cinder-stacked', '');
     const stackedConfirm = dialog.getByRole('button', {
       name: DELETE.confirmWithSchedule,
       exact: true,
     });
-    const { stackedCancelBox, stackedConfirmBox } = await readBoxes(page, {
+    const { sheetBox, stackedCancelBox, stackedConfirmBox } = await readBoxes(page, {
+      sheetBox: actions,
       stackedCancelBox: cancel,
       stackedConfirmBox: stackedConfirm,
     });
     expect(stackedConfirmBox.y).toBeLessThan(stackedCancelBox.y);
-    expect(Math.abs(stackedConfirmBox.width - stackedCancelBox.width)).toBeLessThanOrEqual(1);
+    expect(stackedCancelBox.width).toBeLessThan(stackedConfirmBox.width);
+    for (const box of [stackedCancelBox, stackedConfirmBox]) {
+      expect(box.x).toBeGreaterThanOrEqual(sheetBox.x - 1);
+      expect(box.x + box.width).toBeLessThanOrEqual(sheetBox.x + sheetBox.width + 1);
+    }
     await dialog.getByRole('checkbox').uncheck();
     await assertRow(DELETE.confirm);
 
     await dialog.getByRole('checkbox').check();
-    await expect(actions).toHaveAttribute('data-cinder-stacked', '');
     await resizeAndSettle(page, { width: 375, height: 900 });
     await assertRow(DELETE.confirmWithSchedule);
   });

@@ -22,6 +22,7 @@
   import {
     Button,
     DataList,
+    EdgeToEdgeList,
     EmptyState,
     ErrorState,
     FilterBar,
@@ -45,6 +46,7 @@
   import { faultErrorStateAdvice } from '~/src/lib/faults.ts';
   import { getProviders } from '~/src/lib/host-providers.ts';
   import { newChatFromWorkflowsPath } from '~/src/lib/new-chat-address.ts';
+  import { phoneViewport } from '~/src/lib/phone-viewport.svelte.ts';
   import { queryKeys } from '~/src/lib/query.ts';
   import { router } from '~/src/lib/router.svelte.ts';
   import { fetchScheduleList } from '~/src/routes/schedules/schedule-queries.ts';
@@ -56,6 +58,7 @@
   import { internalWorkflowsPath, workflowNewPath } from '~/src/lib/workflow-type-paths.ts';
   import {
     inSegment,
+    noMatchDescription,
     segmentCounts,
     sortListRows,
     startsOnSchedule,
@@ -65,6 +68,7 @@
   import WorkflowRow from './workflow-row.svelte';
   import WorkflowListLoading from './workflow-list-loading.svelte';
 
+  const phone = $derived(phoneViewport.current);
   const client = getClient();
   const queryClient = useQueryClient();
   const connection = getConnection();
@@ -293,7 +297,7 @@
       description={copy.subtitle}
       headingLevel={1}
       error={failedFirstLoad}
-      {...engineRows.length > 0 ? { actions: headerActions } : {}}
+      {...engineRows.length > 0 && !phone ? { actions: headerActions } : {}}
       createAction={{
         label: WORKFLOW_COPY.newAction,
         href: router.href(newPath),
@@ -410,7 +414,7 @@
         <EmptyState
           kind="filtered"
           title={copy.noMatch.title}
-          description={copy.noMatch.description}
+          description={noMatchDescription({ starts, segment, search })}
           headingLevel={2}
           clearFiltersLabel={copy.clearAction}
           onClearFilters={clearFilters}
@@ -418,7 +422,7 @@
           {#snippet icon()}<Search aria-hidden="true" />{/snippet}
         </EmptyState>
       {:else}
-        <div class="ib-records__bounded-list">
+        <EdgeToEdgeList gutter="var(--weft-outlet-gutter)" class="ib-records__bounded-list">
           <DataList
             items={visible}
             key={(item) => item.row.name}
@@ -429,8 +433,22 @@
               <WorkflowRow row={item.row} model={item.model} />
             {/snippet}
           </DataList>
-        </div>
+        </EdgeToEdgeList>
       {/if}
+    {/if}
+
+    <!-- On a phone the header has no room for a second action, so the types Interborough runs
+         itself get a quiet link under the page, with a full-height touch target. -->
+    {#if phone && engineRows.length > 0}
+      <p class="ib-workflows__internal">
+        <Link
+          variant="more"
+          href={router.href(internalPath)}
+          data-testid="internal-workflows-action"
+        >
+          {copy.internalAction(engineRows.length)}
+        </Link>
+      </p>
     {/if}
   </StaleRegion>
 </section>

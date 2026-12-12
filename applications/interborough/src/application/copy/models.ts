@@ -40,8 +40,7 @@ export const MODELS_COPY = {
   providers: {
     heading: 'Providers',
     /** The reason there is no provider banner: while none is connected this says why agents can't answer. */
-    description:
-      'Agents can’t answer until one is connected. Connect one to make its models available.',
+    description: 'Agents can’t answer until one is connected.',
     connectedDescription: 'Connected providers offer their models to your agents.',
     listLabel: 'Providers',
     connected: 'Connected',
@@ -210,6 +209,13 @@ export const MODELS_COPY = {
         'None of your connected models can answer decisions. Connect a provider whose models can.',
       connect: 'Connect TypeSafe',
       /**
+       * Said while the chosen row's own provider is not connected, so the row cannot answer yet:
+       * the chosen model is named, and a quiet link to connect its provider follows.
+       */
+      providerNotConnected: (model: string, provider: string): string =>
+        `${model} can’t answer until ${provider} is connected.`,
+      connectProvider: (provider: string): string => `Connect ${provider}`,
+      /**
        * Said as the row's load error while the rows that can answer decisions did not load, with
        * the row's quiet Try again: the selects cannot offer a row until they do.
        */
@@ -268,7 +274,8 @@ export const ALLOWED_MODELS_COPY = {
       title: 'No models yet',
       description: 'Connect a provider and its models appear here to allow.',
     },
-    goToProviders: 'Go to Providers',
+    /** The button names the page it opens as the section navigation does (Models), not a section of it. */
+    goToModels: 'Go to Models',
     /** The name of a provider's group of models. */
     groupLabel: (provider: string): string => `${provider} models`,
     loading: 'Loading models…',

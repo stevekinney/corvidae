@@ -51,6 +51,7 @@
     SegmentedControl,
     Select,
     Skeleton,
+    Textarea,
   } from '@lostgradient/cinder';
   import { Play, Trash2 } from '@lucide/svelte';
   import { createMutation, createQuery, useQueryClient } from '@tanstack/svelte-query';
@@ -106,6 +107,7 @@
     whenSummary,
     type TestOutcome,
   } from './hook-editor-presentation.ts';
+  import { humanizeName } from '~/src/lib/plugin-presentation.ts';
   import HookDeliveries from './hook-deliveries.svelte';
   import HookEventPicker from './hook-event-picker.svelte';
   import {
@@ -481,7 +483,9 @@
       ...ids.map((id) => ({
         value: id,
         label:
-          held && id === form.workflowId && workflowDeleted ? copy.workflow.deletedName(id) : id,
+          held && id === form.workflowId && workflowDeleted
+            ? copy.workflow.deletedName(humanizeName(id))
+            : id,
       })),
     ];
   });
@@ -1200,15 +1204,25 @@
               {:else if form.choosePlugin}
                 <!-- The action is chosen above; its fields come with it. -->
               {:else if form.actionType === 'webhook'}
-                <Input
+                <!-- A field that grows with its value: an address with a long query wraps and is
+                     read whole here, where the list shows its query values redacted. An address
+                     is one line, so Enter adds none. -->
+                <Textarea
                   id="ib-hook-url"
-                  type="url"
+                  class="ib-hook-url"
                   variant="code"
+                  rows={1}
+                  inputmode="url"
+                  autocapitalize="off"
+                  spellcheck={false}
                   label={copy.webhook.urlLabel}
                   placeholder={copy.webhook.urlPlaceholder}
                   required
                   {...urlError === undefined ? {} : { error: urlError }}
                   autocomplete="off"
+                  onkeydown={(event) => {
+                    if (event.key === 'Enter') event.preventDefault();
+                  }}
                   bind:value={form.url}
                 />
                 {#if !isNew && hook !== undefined}
@@ -1265,7 +1279,7 @@
           <section class="ib-hook-step" aria-labelledby="ib-hook-step-check">
             <h2 id="ib-hook-step-check" class="ib-hook-step__title">
               <span class="ib-hook-step__number" aria-hidden="true">{copy.steps.check.number}</span>
-              {copy.steps.check.title}
+              {isDefault ? copy.steps.check.defaultTitle : copy.steps.check.title}
             </h2>
             {#if !isDefault}
               <Input
@@ -1277,9 +1291,7 @@
               />
             {/if}
             {#if isNew && form.events.length === 0}
-              <p class="ib-hook-editor__quiet" data-testid="hook-check-summary">
-                {copy.check.pickEvent}
-              </p>
+              <!-- Nothing to review yet: the required Event field above already says to pick one. -->
             {:else if isNew}
               <div class="ib-hook-editor__quiet" data-testid="hook-check-summary">
                 <p class="ib-hook-editor__quiet-line">
@@ -1291,7 +1303,8 @@
                 </p>
                 <p class="ib-hook-editor__quiet-line">{copy.check.saveToStart}</p>
               </div>
-            {:else}
+            {:else if draftSentence !== savedSentence}
+              <!-- The header says the saved hook once; this line is the new one an unsaved edit makes. -->
               <p class="ib-hook-editor__quiet" data-testid="hook-sentence">{draftSentence}</p>
             {/if}
             {#if failure !== null}
@@ -1396,6 +1409,13 @@
 </ConfirmDialog>
 
 <style>
+  /* Cinder's textarea keeps a 6rem floor and a resize handle: an address is one line when empty and
+     grows only as it wraps. */
+  :global(.ib-hook-url) {
+    min-block-size: 0;
+    resize: none;
+  }
+
   .ib-hook-editor {
     display: flex;
     flex-direction: column;
@@ -1484,6 +1504,18 @@
 
   .ib-hook-step__summary-line {
     margin: 0;
+  }
+
+  /* The Then summary's text takes the row and Edit keeps its whole label at the inline end, level
+     with the When row's Edit. */
+  .ib-hook-step__summary > span {
+    flex: 1 1 0;
+    min-inline-size: 0;
+  }
+
+  .ib-hook-step__summary > :global(button) {
+    flex: none;
+    white-space: nowrap;
   }
 
   /* The hook as a sentence, in plain muted text with no box: Save hook and Send a test event sit directly under it. */

@@ -141,6 +141,45 @@ function held<T>(): { promise: Promise<T>; settle: (value: T) => void } {
   return { promise, settle };
 }
 
+describe('the editor on a phone', () => {
+  test('shows the saved values as text under one notice, with nothing that looks like a live control', async () => {
+    const original = window.matchMedia;
+    window.matchMedia = ((query: string) => ({
+      matches: query === '(width < 640px)',
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      addListener: () => {},
+      removeListener: () => {},
+    })) as unknown as typeof window.matchMedia;
+    try {
+      const { container } = open('/workflows/digest/edit', {
+        files: [readyFile('digest', { title: 'Release notes' })],
+      });
+      await waitFor(() =>
+        expect(container.querySelector('[data-testid="workflow-builder-id-line"]')).toBeTruthy(),
+      );
+      // The one notice, at the top, and the saved title and ID as plain text.
+      expect(container.querySelectorAll('.cinder-page-header__description')).toHaveLength(1);
+      expect(container.querySelector('.cinder-page-header__description')?.textContent).toBe(
+        WORKFLOW_COPY.builder.readOnlyOnScreen,
+      );
+      const facts = container.querySelector('[data-testid="workflow-builder-facts"]');
+      expect(facts?.textContent).toContain('digest');
+      // No choice, step card or schema field of the builder is drawn: the read-back sentence in
+      // its footer says what starts it and what it does.
+      const body = container.querySelector('.weft-workflow-builder__body');
+      expect(body?.querySelector('input, textarea, select, button, [role="radio"]')).toBeNull();
+      expect(container.querySelector('[data-step-kind]')).toBeNull();
+      expect(
+        container.querySelector('[data-testid="workflow-builder-summary"]')?.textContent?.trim(),
+      ).not.toBe('');
+    } finally {
+      window.matchMedia = original;
+    }
+  });
+});
+
 describe('the editor', () => {
   test('opens with the file’s text and its path, and has no action to leave unsaved', async () => {
     const { container, getByRole } = open('/workflows/digest/edit');

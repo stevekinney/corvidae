@@ -184,7 +184,7 @@ describe('a new agent', () => {
       'agent-tool-lookup-order',
       'agent-tool-issue-refund',
     ]);
-    expect(getByRole('checkbox', { name: /lookup-order/ })).not.toBeNull();
+    expect(getByRole('checkbox', { name: /Lookup order/ })).not.toBeNull();
     expect(
       getByRole('heading', { level: 1, name: AGENT_EDITOR_COPY.createHeading }),
     ).not.toBeNull();
@@ -247,19 +247,24 @@ describe('a new agent', () => {
     }
   });
 
-  test('shows where to add a provider, with this installation’s paths and no form, when the catalog holds no model', async () => {
+  test('shows where to add a provider without exposing this installation’s paths, when the catalog holds no model', async () => {
     bureau({ catalog: catalogFixture({ models: unkeyedModelFixtures() }) });
-    const { findByRole, getByTestId, getByRole, queryAllByRole, queryByRole, container } =
-      mountEditor();
+    const {
+      findByRole,
+      getByTestId,
+      getByRole,
+      queryAllByRole,
+      queryByRole,
+      queryByTestId,
+      container,
+    } = mountEditor();
 
     expect(
       await findByRole('heading', { level: 2, name: AGENT_EDITOR_COPY.noProvider.title }),
     ).not.toBeNull();
     expect(container.textContent).toContain(AGENT_EDITOR_COPY.noProvider.description);
-    // The configuration file is the host's, from `/host/paths`, and shown only in a copy control.
-    const file = getByTestId('provider-configuration-file');
-    expect(file.classList.contains('cinder-copyable-value')).toBe(true);
-    expect(file.textContent).toContain(STUB_CONFIGURATION_FILE);
+    expect(queryByTestId('provider-configuration-file')).toBeNull();
+    expect(container.textContent).not.toContain(STUB_CONFIGURATION_FILE);
     // Where or how a key is stored never renders (owner, 2026-11-19).
     for (const provider of STUB_PROVIDERS) {
       expect(container.textContent).not.toContain(provider.secretFile);
@@ -268,10 +273,12 @@ describe('a new agent', () => {
     expect(container.textContent).toContain('"enabled": true');
     expect(container.textContent).toContain(AGENT_EDITOR_COPY.noProvider.secretStep);
     expect(getByRole('button', { name: AGENT_EDITOR_COPY.noProvider.reload })).not.toBeNull();
-    // The card says nothing else works until a provider is connected (row 42b).
-    expect(getByTestId('agent-no-provider-blocked').textContent?.trim()).toBe(
-      AGENT_EDITOR_COPY.noProvider.blocked,
+    // The subtitle promises no form to try beside, and the card adds no line saying the form is dead.
+    expect(getByTestId('agent-new-subtitle').textContent?.trim()).toBe(
+      AGENT_EDITOR_COPY.newAgent.subtitleNoProvider,
     );
+    expect(container.textContent).not.toContain('Try it beside');
+    expect(queryByTestId('agent-no-provider-blocked')).toBeNull();
     // Nothing to fill in: no field, no model choice, no save; Cancel stays (row 42a).
     expect(queryAllByRole('textbox')).toEqual([]);
     expect(queryByRole('combobox')).toBeNull();
@@ -360,15 +367,14 @@ describe('a new agent', () => {
     expect(action?.children).toHaveLength(1);
     const details = container.querySelector('.cinder-empty-state-details');
     expect(details?.querySelector('ol.weft-no-provider__steps')).not.toBeNull();
-    // Description, Connect a provider, the line under it, "Or set it up by hand:", then the steps.
+    // Description, Connect a provider, "Or set it up by hand:", then the steps.
     const description = container.querySelector('.cinder-empty-state-description')!;
     const connect = getByTestId('agent-connect-provider');
-    const blocked = getByTestId('agent-no-provider-blocked');
     const byHand = [...container.querySelectorAll('p')].find(
       (line) => line.textContent?.trim() === AGENT_EDITOR_COPY.noProvider.byHand,
     )!;
     const steps = container.querySelector('ol.weft-no-provider__steps')!;
-    const inOrder = [description, connect, blocked, byHand, steps];
+    const inOrder = [description, connect, byHand, steps];
     for (const [index, node] of inOrder.entries()) {
       const next = inOrder[index + 1];
       if (next === undefined) continue;
@@ -466,7 +472,7 @@ describe('a new agent', () => {
     const { findByRole, getAllByTestId, getByText, queryAllByTestId } = view;
     await findByRole('button', { name: AGENT_EDITOR_COPY.addToolsAction });
     await openPicker(view);
-    await findByRole('checkbox', { name: /bureau:workflows-create/ });
+    await findByRole('checkbox', { name: /Workflows create/ });
 
     const lines = getAllByTestId('agent-tool-line').map((line) => line.textContent ?? '');
     expect(lines[0]).toBe('Look an order up by its identifier.');
@@ -513,7 +519,7 @@ describe('a new agent', () => {
     await type(getByRole('textbox', { name: /^Instructions/ }), 'Be careful.');
     await chooseModel(await findByRole('combobox', { name: 'Model' }), 'Claude Sonnet 5');
     await openPicker(view);
-    await fireEvent.click(getByRole('checkbox', { name: /lookup-order/ }));
+    await fireEvent.click(getByRole('checkbox', { name: /Lookup order/ }));
     await closePicker(view);
     await fireEvent.click(getByRole('button', { name: AGENT_EDITOR_COPY.createAction }));
 
@@ -1071,10 +1077,23 @@ describe('the delete in the page header', () => {
     expect(queryAllByRole('button', deleteButton).length).toBe(0);
   });
 
-  test('is shown for an existing agent when no provider means the form cannot be', async () => {
-    bureau({ catalog: catalogFixture({ models: unkeyedModelFixtures() }) });
-    const { findByRole, queryAllByRole } = mountEditor('researcher');
-    await findByRole('heading', { level: 2, name: AGENT_EDITOR_COPY.noProvider.title });
+  test('keeps Try it reachable for an existing agent without a provider', async () => {
+    // The Try panel blocks its composer from what `/host/providers` reports, not from the catalog:
+    // the host must say that no provider is connected.
+    bureau({
+      catalog: catalogFixture({ models: unkeyedModelFixtures() }),
+      hostProviders: [{ name: 'anthropic', hasKey: false, connected: false }],
+    });
+    const { findByRole, findByText, getByRole, queryAllByRole, queryByRole } =
+      mountEditor('researcher');
+    await findByRole('heading', { level: 2, name: AGENT_EDITOR_COPY.try.title });
+    await findByText('Connect a model provider to chat');
+    expect(getByRole('link', { name: 'Connect a provider' }).getAttribute('href')).toBe(
+      '/settings/models',
+    );
+    expect(
+      queryByRole('heading', { level: 2, name: AGENT_EDITOR_COPY.noProvider.title }),
+    ).toBeNull();
     expect(queryAllByRole('button', deleteButton).length).toBe(1);
   });
 });
@@ -1091,15 +1110,15 @@ describe('a file the Bureau cannot use', () => {
     },
   });
 
-  test('opens in an error state with the problem and the file’s path, and no form', async () => {
+  test('opens in an error state without exposing the backend problem details, and no form', async () => {
     bureau({ agent: invalid });
     const { findByTestId, container, queryByRole, getByRole, getByTestId } =
       mountEditor('researcher');
 
     const problem = await findByTestId('agent-problem');
     expect(problem.textContent).toContain('unknown-model');
-    expect(container.textContent).toContain('The model "gpt-9" is not in the catalog.');
-    expect(container.textContent).toContain('not offered');
+    expect(container.textContent).not.toContain('The model "gpt-9" is not in the catalog.');
+    expect(container.textContent).not.toContain('not offered');
     expect(container.querySelector('[data-editor]')?.getAttribute('data-editor')).toBe('invalid');
     expect(getByTestId('agent-file-path').textContent).toBe('agents/researcher.md');
     expect(queryByRole('textbox', { name: /^Instructions/ })).toBeNull();
@@ -1200,7 +1219,7 @@ describe.each(['local', 'remote'] as const)('the agent editor on a %s host', (mo
 
   test('says where to configure a provider, and where its key goes, in the words of its mode', async () => {
     bureau({ catalog: catalogFixture({ models: unkeyedModelFixtures() }), hostMode: mode });
-    const { findByRole, getByTestId, container } = mountEditor();
+    const { findByRole, container } = mountEditor();
     await findByRole('heading', { level: 2, name: AGENT_EDITOR_COPY.noProvider.title });
 
     const text = container.textContent ?? '';
@@ -1208,7 +1227,7 @@ describe.each(['local', 'remote'] as const)('the agent editor on a %s host', (mo
     expect(text).toContain(words[mode].secretStep);
     expect(text).not.toContain(words[other].configurationStep);
     expect(text).not.toContain(words[other].secretStep);
-    expect(getByTestId('provider-configuration-file').textContent).toContain(
+    expect(text).not.toContain(
       mode === 'remote' ? STUB_REMOTE_CONFIGURATION_FILE : STUB_CONFIGURATION_FILE,
     );
     // No secret reference renders, in either mode (owner, 2026-11-19).

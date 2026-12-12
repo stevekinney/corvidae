@@ -251,6 +251,7 @@ describe('the latest delivery in the header', () => {
         status: 200,
         error: null,
       },
+      nextAttemptAt: null,
       createdAt: 2_000,
       updatedAt: 2_312,
     });

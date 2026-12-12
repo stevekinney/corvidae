@@ -4,5 +4,5 @@
 </script>
 
 <HealthFrame active="runs">
-  <WorkflowList headingLevel={2} stackTable showConnectionIndicator={false} />
+  <WorkflowList headingLevel={2} showConnectionIndicator={false} />
 </HealthFrame>

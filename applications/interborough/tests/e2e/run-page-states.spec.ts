@@ -20,6 +20,7 @@ import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-set
 import { SAMPLE_NOW, SAMPLE_TIME_ZONE } from '~/fixtures/sample-now.ts';
 import { readSampleWorldRecords } from '~/fixtures/sample-world-records.ts';
 import { designReviewCaptureDirectory } from '~/scripts/environment-configuration.ts';
+import { WORKFLOW_COPY } from '~/src/application/copy/workflows.ts';
 import { logLine } from '~/src/routes/workflows/runs/run-log-cases.test-support.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { E2E_SHOWCASE_URL } from './e2e-constants.ts';
@@ -340,7 +341,9 @@ test.describe('/workflows/:workflow/run — Run Again keeps Start run by the fin
       const start = setup.getByRole('button', { name: 'Start run' });
       await expect(start).toBeEnabled();
 
-      await expect(setup.getByRole('group', { name: 'When to run' })).toBeVisible();
+      await expect(
+        setup.getByRole('group', { name: WORKFLOW_COPY.runSetup.whenLabel }),
+      ).toBeVisible();
       const { startBox, fieldsBox } = await readBoxes(page, {
         startBox: start,
         fieldsBox: setup.getByTestId('run-setup-fields'),
@@ -479,9 +482,10 @@ for (const width of PHONE_FAILURE_DISCLOSURE_WIDTHS) {
     });
     expect(geometry.lineTops).toHaveLength(1);
     expect(geometry.pageOverflows).toBe(false);
-    expect(geometry.stackOverflows).toBe(true);
+    // Nothing is cut off at the block's edge: a run with no space in it wraps inside itself.
+    expect(geometry.stackOverflows).toBe(false);
     expect(geometry.locationIsInitiallyVisible).toBe(true);
-    expect(geometry.overflowWrap).toBe('normal');
+    expect(geometry.overflowWrap).toBe('anywhere');
     expect(
       failureDataReads,
       'opening error details must not read the selected failed run again',
@@ -501,14 +505,6 @@ for (const width of PHONE_FAILURE_DISCLOSURE_WIDTHS) {
 
     await stack.focus();
     await expect(stack).toBeFocused();
-    const scrollBeforeKeyboard = await stack.evaluate((element) => element.scrollLeft);
-    await stack.press('ArrowRight');
-    await expect
-      .poll(() => stack.evaluate((element) => element.scrollLeft))
-      .toBeGreaterThan(scrollBeforeKeyboard);
-    await stack.evaluate((element) => {
-      element.scrollLeft = 0;
-    });
     await details.focus();
     await expect(details).toBeFocused();
 

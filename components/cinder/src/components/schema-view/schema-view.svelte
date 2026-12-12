@@ -259,6 +259,7 @@
           languageLabelVisible={false}
           copyable
           copyFloating
+          wrap
           class="cinder-schema-view__code"
         />
       </div>

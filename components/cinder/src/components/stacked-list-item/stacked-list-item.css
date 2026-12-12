@@ -118,6 +118,15 @@
     overflow-wrap: anywhere;
   }
 
+  /* Text that wraps never leaves a lone word ("6 s") on its last line; one-line text is unchanged.
+     The property inherits, so line two's inline status and meta take it from the line. */
+  .cinder-stacked-list-item__line-two,
+  .cinder-stacked-list-item__description,
+  .cinder-stacked-list-item__meta,
+  .cinder-stacked-list-item__detail {
+    text-wrap: pretty;
+  }
+
   .cinder-stacked-list-item__title {
     display: -webkit-box;
     -webkit-box-orient: vertical;
@@ -274,7 +283,7 @@
 
   .cinder-stacked-list-item.cinder-stacked-list-item--lines:not([data-cinder-density='condensed']) {
     padding-block: var(--cinder-space-2-5);
-    padding-inline: var(--cinder-space-3-5);
+    padding-inline: var(--cinder-data-list-inline-inset, var(--cinder-space-3-5));
   }
 
   .cinder-stacked-list-item.cinder-stacked-list-item--lines > .cinder-stacked-list-item__layout {
@@ -721,7 +730,7 @@
       padding-inline-end: 0;
     }
 
-    .cinder-stacked-list-item--lines.cinder-stacked-list-item--has-trailing:not(
+    .cinder-stacked-list-item--lines.cinder-stacked-list-item--compact-time-before-title.cinder-stacked-list-item--has-trailing:not(
         .cinder-stacked-list-item--band,
         .cinder-stacked-list-item--group,
         .cinder-stacked-list-item--phone-buttons
@@ -751,6 +760,33 @@
       ).cinder-stacked-list-item--status-leading:not(.cinder-stacked-list-item--no-line-two)
       .cinder-stacked-list-item__status:has(*) {
       margin-inline-end: var(--cinder-space-1-5);
+    }
+  }
+
+  /* A hook's title, plugin mark, timestamp, and switch cannot all share the first line at the
+     smallest supported phone width. Put the timestamp in the compact line before the title so
+     the action's name remains useful instead of becoming a few clipped letters. */
+  @container cinder-stacked-list-item (max-width: 375px) {
+    .cinder-stacked-list-item--lines.cinder-stacked-list-item--compact-time-before-title.cinder-stacked-list-item--has-trailing:not(
+        .cinder-stacked-list-item--band,
+        .cinder-stacked-list-item--group,
+        [data-cinder-phone-width='viewport']
+      ).cinder-stacked-list-item--status-leading
+      > .cinder-stacked-list-item__layout {
+      grid-template-areas:
+        'leading time time time trailing'
+        'leading title title title trailing'
+        'leading status line line trailing'
+        '. . details details .';
+    }
+
+    .cinder-stacked-list-item--lines.cinder-stacked-list-item--compact-time-before-title.cinder-stacked-list-item--has-trailing:not(
+        .cinder-stacked-list-item--band,
+        .cinder-stacked-list-item--group,
+        [data-cinder-phone-width='viewport']
+      ).cinder-stacked-list-item--status-leading
+      .cinder-stacked-list-item__time {
+      margin-inline-start: 0;
     }
   }
 

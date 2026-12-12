@@ -27,8 +27,8 @@ function happyDomAPI(): DetachedWindowAPI {
 }
 
 describe('WorkflowTable — active-versus-bound badge (COR-15)', () => {
-  test('shows "Active" for a row whose revision matches and "Differs from active" for one that does not', () => {
-    const { getByText } = render(WorkflowTable, {
+  test('marks only the row whose revision differs, with the whole word "Differs"', () => {
+    const { getByText, queryByText } = render(WorkflowTable, {
       props: {
         rows: [
           summary({ id: 'wf_match', revision: 'rev-match' }),
@@ -39,8 +39,9 @@ describe('WorkflowTable — active-versus-bound badge (COR-15)', () => {
       },
     });
 
-    expect(getByText('Active')).not.toBeNull();
-    expect(getByText('Differs from active')).not.toBeNull();
+    // A matching row is the expected case, so it draws nothing rather than "Active" down the page.
+    expect(queryByText('Active')).toBeNull();
+    expect(getByText('Differs')).not.toBeNull();
   });
 
   test('shows no comparison badge for unknown comparisons or when no comparison is supplied', () => {
@@ -51,25 +52,40 @@ describe('WorkflowTable — active-versus-bound badge (COR-15)', () => {
       },
     });
     expect(withUnknown.queryByText('Active')).toBeNull();
-    expect(withUnknown.queryByText('Differs from active')).toBeNull();
+    expect(withUnknown.queryByText('Differs')).toBeNull();
     withUnknown.unmount();
 
     const without = render(WorkflowTable, { props: { rows: [summary({ revision: 'rev-x' })] } });
     expect(without.queryByText('Active')).toBeNull();
-    expect(without.queryByText('Differs from active')).toBeNull();
+    expect(without.queryByText('Differs')).toBeNull();
   });
 });
 
 describe('WorkflowTable', () => {
-  test('renders a row per workflow with status label and truncated id', async () => {
-    const { getByText, getAllByText } = render(WorkflowTable, {
+  test('renders a row per workflow with status label, the type as its name, and the whole id', async () => {
+    const { getByText, getByRole, container } = render(WorkflowTable, {
       props: { rows: [summary({ status: 'failed', type: 'payment-failing' })] },
     });
 
     expect(getByText('Failed')).not.toBeNull();
-    // A cut type is also the text of its tooltip.
-    expect(getAllByText('payment-failing').length).toBeGreaterThan(0);
-    expect(getByText('wf_4a9f1…2c10')).not.toBeNull();
+    // The name leads the row and links to the run; the identifier is shown whole, never cut.
+    expect(getByRole('link', { name: 'payment-failing' })).not.toBeNull();
+    expect(getByText('wf_4a9f1234567890abcdef2c10')).not.toBeNull();
+    expect(container.textContent).not.toContain('…');
+  });
+
+  test('the run identifier breaks only after its separators', () => {
+    const { container } = render(WorkflowTable, {
+      props: { rows: [summary({ id: 'release-notes:run-1' })] },
+    });
+
+    const id = container.querySelector('.weft-workflows-table__id') as HTMLElement;
+    expect(id.textContent).toBe('release-notes:run-1');
+    // A break opportunity follows each piece, and each piece ends at a separator (the last, at the end).
+    const pieces = Array.from(id.querySelectorAll('wbr')).map(
+      (breakOpportunity) => breakOpportunity.previousSibling?.textContent,
+    );
+    expect(pieces).toEqual(['release-', 'notes:', 'run-', '1']);
   });
 
   test('a row with revision defined renders a truncated monospace badge with the full id in its tooltip', async () => {
@@ -91,14 +107,16 @@ describe('WorkflowTable', () => {
     expect(getByText('Unpinned')).not.toBeNull();
   });
 
-  test('renders every tag as a badge', async () => {
-    const { getAllByText } = render(WorkflowTable, {
-      props: { rows: [summary({ tags: ['prod', 'nightly'] })] },
+  test('renders every tag whole as a chip', async () => {
+    const longTag = `bureau-steering-run:${'4'.repeat(40)}`;
+    const { getByText } = render(WorkflowTable, {
+      props: { rows: [summary({ tags: ['prod', 'nightly', longTag] })] },
     });
 
-    // A cut tag is also the text of its tooltip.
-    expect(getAllByText('prod').length).toBeGreaterThan(0);
-    expect(getAllByText('nightly').length).toBeGreaterThan(0);
+    expect(getByText('prod')).not.toBeNull();
+    expect(getByText('nightly')).not.toBeNull();
+    // A long tag is the chip's whole text, never cut to a stub.
+    expect(getByText(longTag).textContent).toBe(longTag);
   });
 
   test('the tags are the Type cell’s second line, and no column of their own', () => {
@@ -112,18 +130,18 @@ describe('WorkflowTable', () => {
     expect(headers).not.toContain('Tags');
     expect(headers).toContain('Updated');
     expect(container.querySelector('thead th[title]')).toBeNull();
-    const row = container.querySelector('tbody tr') as HTMLElement;
-    const typeCell = Array.from(row.querySelectorAll('td')).find((cell) =>
-      cell.querySelector('.cinder-table__cell-text')?.textContent?.includes('payments'),
+    const typeCell = container.querySelector(
+      'tbody th.weft-workflows-table__run-name',
     ) as HTMLElement;
-    const tags = Array.from(typeCell.querySelectorAll('.weft-workflows-table__tags .cinder-badge'));
+    const tags = Array.from(typeCell.querySelectorAll('.weft-workflows-table__tags > *'));
     expect(tags.map((tag) => tag.textContent?.trim())).toEqual(['prod', 'nightly']);
-    // The type text comes first, the tags after it.
+    // The type's name comes first, the tags after it.
     expect(
-      typeCell
-        .querySelector('.cinder-table__cell-text')
-        ?.compareDocumentPosition(typeCell.querySelector('.weft-workflows-table__tags') as Node),
+      (typeCell.querySelector('a') as Node).compareDocumentPosition(
+        typeCell.querySelector('.weft-workflows-table__tags') as Node,
+      ),
     ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(typeCell.querySelector('a')?.textContent).toBe('payments');
   });
 
   test('renders agent-run provenance as a human link and hides its technical tag', () => {
@@ -183,6 +201,18 @@ describe('WorkflowTable', () => {
     expect(queryAllByRole('checkbox')).toHaveLength(0);
   });
 
+  test('a table that gains selection after mounting gives every row its checkbox cell', async () => {
+    const rows = [summary()];
+    const { container, rerender } = render(WorkflowTable, { props: { rows } });
+
+    await rerender({ rows, selectedIds: new Set<string>(), onSelectionChange: () => {} });
+
+    // A column with no cell in it shifts every column's width one place along.
+    const columns = container.querySelectorAll('col').length;
+    expect(container.querySelectorAll('thead th')).toHaveLength(columns);
+    expect(container.querySelectorAll('tbody tr > *')).toHaveLength(columns);
+  });
+
   test('selection checkboxes call onSelectionChange with the updated set', async () => {
     let latest: Set<string> | undefined;
     const { getAllByRole } = render(WorkflowTable, {
@@ -235,12 +265,14 @@ describe('WorkflowTable', () => {
     expect(container.querySelector('.weft-workflows-table__row--recent')).not.toBeNull();
   });
 
-  test("keeps the scoped-table width floor out of Health's stacked table", () => {
-    const scoped = render(WorkflowTable, { props: { rows: [summary()] } });
-    expect(scoped.container.querySelector('.weft-workflows-table--with-floor')).not.toBeNull();
-    scoped.unmount();
+  test('names the workflow first among the columns after Status, then its identifier', () => {
+    const { container } = render(WorkflowTable, { props: { rows: [summary()] } });
 
-    const health = render(WorkflowTable, { props: { rows: [summary()], stackTable: true } });
-    expect(health.container.querySelector('.weft-workflows-table--with-floor')).toBeNull();
+    const headers = Array.from(container.querySelectorAll('thead th')).map((cell) =>
+      cell.textContent?.trim(),
+    );
+    expect(headers.indexOf('Type')).toBeLessThan(headers.indexOf('Workflow ID'));
+    expect(headers.indexOf('Status')).toBeLessThan(headers.indexOf('Type'));
+    expect(container.querySelector('.weft-workflows-table--with-floor')).toBeNull();
   });
 });

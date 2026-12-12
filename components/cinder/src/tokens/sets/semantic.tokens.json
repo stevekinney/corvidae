@@ -477,14 +477,18 @@
       },
       "disabled": {
         "$type": "color",
-        "$value": "{border}",
-        "$description": "Disabled control edge: the structural tier, since a disabled control is not an interactive boundary.",
+        "$value": {
+          "colorSpace": "oklch",
+          "components": [0.2, 0.02, 255],
+          "alpha": 0.16
+        },
+        "$description": "Disabled control edge. Light arm: the structural tier (`border`), since a disabled control is not an interactive boundary. Dark arm: border ink at 36%, the lowest step that keeps the edge at 3:1 or more against every dark surface (base, raised, inset, canvas) whether it is drawn over the disabled fill or over the surface, a touch under the enabled `border.control` (38%); the structural 12% edge measured 1.1 to 2.3:1 there and a disabled field read as grey on grey.",
         "$extensions": {
           "com.lostgradient.cinder": {
             "cssProperty": "--cinder-control-border-disabled",
             "public": true,
             "category": "color",
-            "cssRecipe": null
+            "cssRecipe": "light-dark(color-mix(in oklch, var(--cinder-border-ink), transparent 84%), color-mix(in oklch, var(--cinder-border-ink), transparent 64%))"
           }
         }
       },
@@ -567,7 +571,7 @@
           "cssProperty": "--cinder-text-disabled",
           "public": true,
           "category": "color",
-          "cssRecipe": "light-dark(oklch(52% 0.01 245), oklch(64% 0.02 265))",
+          "cssRecipe": "light-dark(oklch(52% 0.01 245), oklch(72% 0.02 265))",
           "palette": {
             "family": "neutral",
             "role": "text-disabled"

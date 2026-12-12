@@ -142,6 +142,18 @@
       text={endText}
       triggerRef={endCut.trigger}
     />{/if}
+{:else if middleParts !== undefined && middleParts.head === ''}
+  <!-- Nothing to cut: the whole value is the tail. It renders once, with no tab stop and no tooltip
+    repeating the value to a screen reader or in the markup. -->
+  <svelte:element
+    this={element}
+    {...rest}
+    class={classNames('cinder-text', className)}
+    data-cinder-variant={variant}
+    data-cinder-truncate="middle"
+  >
+    <span class="cinder-text__tail">{middleParts.tail}</span>
+  </svelte:element>
 {:else if middleParts !== undefined}
   <!-- The cut text is focusable, so a keyboard or touch user reaches the whole value in the tooltip. -->
   <Tooltip

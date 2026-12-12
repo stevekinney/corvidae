@@ -208,7 +208,7 @@ describe('line two of a row (C2-09)', () => {
   test('reads the kind, the agent, and the version, in that order', () => {
     expect(
       checkLineTwo(checkFixture('1', { checkId: 'judge@3', agentName: 'tool-runner' }), agentLabel),
-    ).toBe('Goal check, Tool runner, version 3');
+    ).toBe('Goal check, Tool runner, version 3');
   });
 
   test('puts a scorer’s score to two decimals before its version', () => {
@@ -222,7 +222,7 @@ describe('line two of a row (C2-09)', () => {
         }),
         agentLabel,
       ),
-    ).toBe('Scorer, Tool runner, score 0.82, version 2');
+    ).toBe('Scorer, Tool runner, score 0.82, version 2');
     expect(scoreText(1)).toBe('1.00');
     expect(scoreText(0)).toBe('0.00');
     expect(scoreText(0.8249)).toBe('0.82');
@@ -234,7 +234,7 @@ describe('line two of a row (C2-09)', () => {
         checkFixture('1', { kind: 'scorer.recorded', checkId: 'politeness@2', score: null }),
         agentLabel,
       ),
-    ).toBe('Scorer, assistant, version 2');
+    ).toBe('Scorer, assistant, version 2');
     expect(
       checkLineTwo(
         checkFixture('1', { kind: 'run.guardrail', checkId: 'pii', outcome: 'block', score: 0.5 }),
@@ -297,8 +297,8 @@ describe('what the Check chip offers (C2-05)', () => {
       checkFixture('3', { kind: 'run.guardrail', checkId: 'pii-input' }),
     ];
     expect(checkOptions(rows, 'old-check@1').map((option) => option.label)).toEqual([
-      'Contains phrase, version 3',
-      'Old check, version 1',
+      'Contains phrase, version 3',
+      'Old check, version 1',
       'Pii input',
     ]);
     expect(checkOptions(rows, 'old-check@1').map((option) => option.value)).toEqual([

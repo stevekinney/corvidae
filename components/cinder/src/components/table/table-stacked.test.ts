@@ -754,7 +754,11 @@ describe('Table fit stacks into cards', () => {
   test('a card row starts on the content edge and keeps a gap at its end', async () => {
     const css = await Bun.file(new URL('./table.css', import.meta.url)).text();
     const row = stackDeclarations(css, 'card', ' .cinder-table__body .cinder-table__row');
-    expect(row.get('padding-inline')).toBe('0 var(--cinder-space-2)');
+    // A frame around the table (a ListDetail's list pane) can inset the row through two private
+    // properties; unset, the row starts on the content edge and keeps `--cinder-space-2` at its end.
+    expect(row.get('padding-inline')?.replaceAll(/\s+/g, ' ')).toBe(
+      'var(--_cinder-table-row-inset-start, 0px) var(--_cinder-table-row-inset-end, var(--cinder-space-2))',
+    );
     expect(row.get('isolation')).toBe('isolate');
   });
 

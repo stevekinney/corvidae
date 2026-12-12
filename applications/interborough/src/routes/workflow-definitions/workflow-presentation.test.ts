@@ -17,6 +17,7 @@ import {
   inSegment,
   internalCells,
   internalWords,
+  noMatchDescription,
   pluginTriggerSummary,
   rowSegment,
   scheduleLabel,
@@ -140,6 +141,18 @@ describe('the segments of the list', () => {
     expect(startsOnSchedule(code, { runs: null, schedules: [] }, noSchedules)).toBe(false);
     expect(startsOnSchedule(signal, undefined, new Set(['signal']))).toBe(true);
   });
+
+  test('words the empty filter for a schedule alone, and generically once anything else narrows it (row 60y)', () => {
+    const sentence = 'None of your workflows start on a schedule. Try another filter.';
+    expect(noMatchDescription({ starts: 'schedule', segment: 'all', search: '' })).toBe(sentence);
+    expect(noMatchDescription({ starts: 'schedule', segment: 'paused', search: '' })).not.toBe(
+      sentence,
+    );
+    expect(noMatchDescription({ starts: 'schedule', segment: 'all', search: 'daily' })).not.toBe(
+      sentence,
+    );
+    expect(noMatchDescription({ starts: '', segment: 'paused', search: '' })).not.toBe(sentence);
+  });
 });
 
 describe('a row of the list', () => {
@@ -161,9 +174,9 @@ describe('a row of the list', () => {
     const model = workflowListRow(row, undefined, NOW, ZONE);
     expect(model.name).toBe('release-notes');
     expect(model.title).toBe('Release notes');
-    expect(model.statusWord).toBeNull();
+    expect(model.statusWord).toBe('Failed');
     expect(model.date).toBe('Oct 30');
-    expect(textsOf(model.line)).toEqual(['4 steps', '1 run', 'last run failed at step 2']);
+    expect(textsOf(model.line)).toEqual(['4 steps', '1 run', 'stopped at step 2']);
   });
 
   test('shows a file with no title by its identifier alone', () => {

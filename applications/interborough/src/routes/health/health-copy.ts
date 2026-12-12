@@ -83,12 +83,14 @@ export const HEALTH_COUNTS_COPY = {
     count === 0 ? 'No failed runs' : count === 1 ? '1 run failed' : `${count} runs failed`,
   /** The line under "Missed schedule runs" when every run started. */
   everyRunStarted: 'Every run started on time',
-  /** What each kind of waiting review is called, singular and plural, for "An approval and a question". */
+  /** The line under "Missed runs in 7 days": the schedules the runs were missed from, completing the number ("4", "from Daily summary"). */
+  missedFrom: (schedules: string): string => `from ${schedules}`,
+  /** What each kind of waiting review is called, singular and plural, for "an approval and a question". */
   waitingKinds: {
-    approval: { one: 'An approval', many: (count: number): string => `${count} approvals` },
-    question: { one: 'A question', many: (count: number): string => `${count} questions` },
+    approval: { one: 'an approval', many: (count: number): string => `${count} approvals` },
+    question: { one: 'a question', many: (count: number): string => `${count} questions` },
     review: {
-      one: 'A workflow review',
+      one: 'a workflow review',
       many: (count: number): string => `${count} workflow reviews`,
     },
   },

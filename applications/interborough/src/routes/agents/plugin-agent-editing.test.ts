@@ -109,6 +109,8 @@ function serveEcho(
     catalogTools?: string[];
     /** While `held` is a promise, an answer of `definitions.get` waits for it: the overrides can land first. */
     definitionGate?: { held: Promise<void> | null };
+    /** While `held` is a promise, `versions.restore` waits for it: the dialog stays busy. */
+    restoreGate?: { held: Promise<void> | null };
   } = {},
 ) {
   const ownTools = initial.ownTools ?? ['lookup-order'];
@@ -184,7 +186,8 @@ function serveEcho(
         return { id: 'demo:echo', hash: hashOf(revision), version: revision };
       },
       'bureau.agents.versions.list': () => ({ versions }),
-      'bureau.agents.versions.restore': (params) => {
+      'bureau.agents.versions.restore': async (params) => {
+        await initial.restoreGate?.held;
         if (params['expectedHash'] !== hashOf(newest())) {
           throw faults.stale(hashOf(newest()), String(params['expectedHash']));
         }
@@ -631,6 +634,39 @@ describe('Restore on a plugin’s code agent (COR-2229 AC3)', () => {
     });
   });
 
+  test('the Restore button says Restoring… while the restore saves (row 39v)', async () => {
+    landAt('/agents/demo%3Aecho/settings');
+    let release = (): void => undefined;
+    const restoreGate = {
+      held: new Promise<void>((resolve) => {
+        release = resolve;
+      }) as Promise<void> | null,
+    };
+    const stub = serveEcho({
+      overrides: { instructions: 'Second.' },
+      versions: [saved(2, 'Second.'), saved(1, 'First.')],
+      restoreGate,
+    });
+    const { findByRole } = mount();
+
+    await fireEvent.click(await findByRole('button', { name: copy.versions.restoreLabel(1) }));
+    const dialog = await findByRole('dialog', { name: copy.versions.restoreDialog.title(1) });
+    await fireEvent.click(
+      within(dialog).getByRole('button', { name: copy.versions.restoreDialog.confirm(1) }),
+    );
+    try {
+      // The button's own text and its status line both say it, so more than one element matches.
+      await waitFor(() =>
+        expect(
+          within(dialog).queryAllByText(copy.versions.restoreDialog.busy).length,
+        ).toBeGreaterThan(0),
+      );
+    } finally {
+      release();
+    }
+    await waitFor(() => expect(stub.callsTo('bureau.agents.versions.restore')).toHaveLength(1));
+  });
+
   test('after a Restore whose overrides were read before the agent was, the same Settings tab refills and writes only the edits', async () => {
     landAt('/agents/demo%3Aecho/settings');
     const definitionGate: { held: Promise<void> | null } = { held: null };
@@ -670,7 +706,8 @@ describe('Restore on a plugin’s code agent (COR-2229 AC3)', () => {
     );
     try {
       await waitFor(() =>
-        expect(getByRole('combobox', { name: /^Effort$/ }).textContent).toMatch(/high/i),
+        // Effort is a segmented control of radios, not a combobox, since the settings polish.
+        expect(getByRole('radio', { name: 'High' }).getAttribute('aria-checked')).toBe('true'),
       );
       expect(getByRole('textbox', { name: copy.settings.instructionsLabel })).toHaveProperty(
         'value',

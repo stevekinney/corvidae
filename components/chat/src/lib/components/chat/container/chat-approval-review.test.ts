@@ -429,7 +429,7 @@ describe('the box an arriving approval is placed against (COR-2327)', () => {
     timeline.remove();
   });
 
-  test('a trailing deck trigger does not leave the tool row under the header after a phone resize', () => {
+  test('a card with a trailing deck trigger rests whole above the end fade, the tool row passing under the header (owner, 2026-12-02)', () => {
     const timeline = document.createElement('div');
     const item = document.createElement('div');
     item.className = 'chat-tool-call-group';
@@ -454,9 +454,44 @@ describe('the box an arriving approval is placed against (COR-2327)', () => {
     stubBox(actions, 360.5, 388.5);
     stubBox(deck, 400.5, 428.5);
 
-    // The 32px shift starts the label at the protected 135px line and leaves the deck trigger
-    // at 432.5–460.5, before the 473.5px transcript end.
-    expect(approvalPlacementShift(timeline, card)).toBe(-32);
+    // The card (290px, plus the 32px fade) fits the 338.5px box, so it is placed whole: its bottom
+    // (441.5) is already on the fade line, so no shift. The old action-row rule scrolled 32px up
+    // to keep the label on the header line, which pushed the deck trigger (to 460.5) into the end
+    // fade and the card's edge under the docked bar.
+    expect(approvalPlacementShift(timeline, card)).toBe(0);
+    timeline.remove();
+  });
+
+  test('at 320 by 640 with a deck trigger the card bottom and the trigger clear the end fade above the docked bar', () => {
+    const timeline = document.createElement('div');
+    const item = document.createElement('div');
+    item.className = 'chat-tool-call-group';
+    const label = document.createElement('button');
+    label.className = 'chat-tool-call-row';
+    const card = document.createElement('div');
+    const actions = document.createElement('div');
+    actions.className = 'cinder-approval-card__row-actions';
+    const deck = document.createElement('div');
+    card.append(actions, deck);
+    item.append(label, card);
+    timeline.append(item);
+    document.body.append(timeline);
+    stubBox(timeline, 52, 485);
+    timeline.style.setProperty('--cinder-chat-overlay-inset-start', '38px');
+    timeline.style.paddingTop = '50px';
+    Object.defineProperty(timeline, 'scrollHeight', { value: 700, configurable: true });
+    Object.defineProperty(timeline, 'clientHeight', { value: 433, configurable: true });
+    Object.defineProperty(timeline, 'scrollTop', { value: 207, configurable: true });
+    stubBox(label, 110, 150);
+    stubBox(card, 185, 480);
+    stubBox(actions, 395, 430);
+    stubBox(deck, 440, 468);
+
+    // The unit (370px) plus the fade is taller than the box, but the card is not: it rests with its
+    // bottom on the fade line (485 - 32), a 27px shift, so the trigger ends at 441.
+    const shift = approvalPlacementShift(timeline, card);
+    expect(shift).toBe(27);
+    expect(480 - shift!).toBeLessThanOrEqual(485 - 32);
     timeline.remove();
   });
 

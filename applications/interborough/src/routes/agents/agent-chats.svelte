@@ -19,6 +19,7 @@
   import {
     Button,
     DataList,
+    EdgeToEdgeList,
     EmptyState,
     FilterBar,
     StackedListItem,
@@ -96,6 +97,19 @@
 
   const copy = AGENT_PAGE_COPY.chats;
   const PAGE_SIZE = 20;
+  // The session store cuts a chat's title at 80 characters and its latest message at 120 with no
+  // mark (`packages/operative/src/session/create-session-store.ts`), so a value that long was cut
+  // and the row ends it in an ellipsis rather than mid-word.
+  const STORED_TITLE_LIMIT = 80;
+  const STORED_PREVIEW_LIMIT = 120;
+
+  /**
+   * `text` with an ellipsis when it is as long as the store keeps, so a cut value never looks whole.
+   * The cut is trimmed, so a value that ended on a space is one character short of the limit.
+   */
+  function endCutText(text: string, limit: number): string {
+    return text.length >= limit - 1 ? `${text}…` : text;
+  }
 
   let filters = $state<ChatFilters>({ ...DEFAULT_CHAT_FILTERS });
   /** What is typed in the search field; the trimmed text is the filter. */
@@ -275,7 +289,11 @@
         </EmptyState>
       {/if}
     {:else if rows.length > 0}
-      <div>
+      <EdgeToEdgeList
+        gutter="var(--weft-outlet-gutter)"
+        class="ib-records__bounded-list"
+        data-testid="agent-chats-list"
+      >
         <DataList
           items={rows}
           key={(row: SessionRow) => row.id}
@@ -293,7 +311,7 @@
               data-chat={row.id}
             >
               {#snippet status()}<StatusDot word={row.status} size="sm" />{/snippet}
-              {#snippet title()}{row.title}{/snippet}
+              {#snippet title()}{endCutText(row.title, STORED_TITLE_LIMIT)}{/snippet}
               {#snippet time()}
                 {#if row.updatedAt !== null}
                   <time datetime={new Date(row.updatedAt).toISOString()}>
@@ -301,11 +319,13 @@
                   </time>
                 {/if}
               {/snippet}
-              {#snippet meta()}<span class="ib-agent-chats__line">{row.snippet}</span>{/snippet}
+              {#snippet meta()}<span class="ib-agent-chats__line"
+                  >{endCutText(row.snippet, STORED_PREVIEW_LIMIT)}</span
+                >{/snippet}
             </StackedListItem>
           {/snippet}
         </DataList>
-      </div>
+      </EdgeToEdgeList>
       {#if sessions.hasNextPage}
         <div>
           <Button

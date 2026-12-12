@@ -26,7 +26,7 @@
    * while there are more.
    */
   import { tick, untrack } from 'svelte';
-  import { SvelteMap, SvelteSet } from 'svelte/reactivity';
+  import { MediaQuery, SvelteMap, SvelteSet } from 'svelte/reactivity';
 
   import {
     Alert,
@@ -79,6 +79,9 @@
   } from './memory-presentation.ts';
   import AgentTabState from './agent-tab-state.svelte';
   import MemoryRow from './memory-row.svelte';
+
+  /** A phone's controls, list and open memory run on the page's own edges and are full-size buttons. */
+  const phone = new MediaQuery('(max-width: 39.99rem)', false);
 
   /** The most memories a search ranks: the server's own ceiling, so a match is rarely left out. */
   const SEARCH_LIMIT = 100;
@@ -578,6 +581,7 @@
   staleConsequence={MEMORY_COPY.refreshFailed.consequence}
   retryInSeconds={retainedListRetryInSeconds}
   staleRetryLabel={MEMORY_COPY.refreshFailed.retry}
+  failedTitle={MEMORY_COPY.listFailedTitle}
   forbiddenDescription={!quarantinedView &&
   applied === '' &&
   listing.data === undefined &&
@@ -678,7 +682,7 @@
             <Button
               data-changes
               variant="secondary"
-              size="sm"
+              size={phone.current ? 'md' : 'sm'}
               disabled={governancePending}
               onclick={() => governance?.exportAll()}
             >
@@ -687,13 +691,14 @@
             </Button>
           {/if}
           {#if !firstUse && !quarantinedView}
-            <Tooltip text={MEMORY_COPY.add.action}>
+            {#snippet addButton()}
               <Button
                 data-changes
                 mutating
                 variant="secondary"
-                size="sm"
-                iconOnly
+                {...phone.current
+                  ? { size: 'md' as const }
+                  : { size: 'sm' as const, iconOnly: true as const }}
                 aria-label={MEMORY_COPY.add.action}
                 aria-disabled={readOnly ? 'true' : undefined}
                 aria-describedby={readOnly ? 'agent-memory-unavailable-reason' : undefined}
@@ -701,9 +706,15 @@
                   if (!readOnly) adding?.ask();
                 }}
               >
-                <Plus aria-hidden="true" size={16} />
+                <Plus aria-hidden="true" size={phone.current ? 14 : 16} />
+                {#if phone.current}{MEMORY_COPY.add.action}{/if}
               </Button>
-            </Tooltip>
+            {/snippet}
+            {#if phone.current}
+              {@render addButton()}
+            {:else}
+              <Tooltip text={MEMORY_COPY.add.action}>{@render addButton()}</Tooltip>
+            {/if}
           {/if}
         {/snippet}
       </SectionHeading>
@@ -813,6 +824,8 @@
           loading={framePending}
           loadingLabel={MEMORY_COPY.loading}
           onLoadingCancel={cancelFirstRead}
+          flushList={phone.current}
+          flushDetail={phone.current}
           {...showEntry ? { listFooter: quarantinedEntry } : {}}
           key={(row: ListRow) => row.id}
           label={MEMORY_COPY.listLabel}
@@ -860,7 +873,10 @@
                   onClear={() => (typed = '')}
                 />
               </div>
-              <div class={['ib-memory__filters', { 'ib-memory__filters-pending': framePending }]}>
+              <div
+                class={['ib-memory__filters', { 'ib-memory__filters-pending': framePending }]}
+                data-stacked={phone.current ? '' : undefined}
+              >
                 <Select
                   id="ib-memory-kind"
                   aria-label={MEMORY_COPY.filter.kindLabel}
@@ -1016,6 +1032,12 @@
   .ib-memory__filters > :global(*) {
     flex: 1 1 8rem;
     min-inline-size: 0;
+  }
+
+  /* On a phone the two selects stack at the full width, so each value reads whole ("Written by:
+     Anyone" was cut to "A…" beside "Kind: All"). */
+  .ib-memory__filters[data-stacked] > :global(*) {
+    flex-basis: 100%;
   }
 
   /* Until the first read answers, filters have nothing to filter. At the smallest phone width,

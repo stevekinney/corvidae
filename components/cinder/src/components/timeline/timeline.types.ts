@@ -22,7 +22,8 @@ export type TimelineEntryKind = 'event' | 'now' | 'separator' | 'band' | 'run';
 /**
  * `rail` is the default: a vertical rail with a connector from marker to marker. `list` is the
  * same entries as compact rows, with no connector, a hairline between rows and the time first.
- * `rows` keeps the rail's marker column and connector but draws nothing else: each entry is a
+ * `rows` keeps the rail's marker column and connector (a `plain` entry draws neither, so its row
+ * starts at the inline start, for rows that carry their own mark) but draws nothing else: each entry is a
  * single row whose whole content is the `children` snippet, with no timestamp or title header, for
  * a sequence that has nothing to date (the tool calls of one chat turn). Its `datetime` and
  * `timestamp` are not read, so they may be empty, and `title` is only the entry's name.
@@ -77,6 +78,16 @@ export type TimelineEntry = {
    * @default false
    */
   plain?: boolean | undefined;
+  /**
+   * Extra class names for the entry's `<li>`, merged with `.cinder-timeline-item`. For a consumer
+   * that finds or styles its own rows (the tool calls of a chat turn).
+   */
+  class?: string | undefined;
+  /**
+   * Extra `data-*` attributes for the entry's `<li>`, such as the state a consumer's rows are found
+   * by. An attribute whose value is `undefined` is left off. Only `data-*` names are accepted.
+   */
+  attributes?: Readonly<Record<`data-${string}`, string | undefined>> | undefined;
 };
 
 /**

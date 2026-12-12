@@ -356,6 +356,7 @@
     error={problem ?? undefined}
     confirmLabel={copy.restoreDialog.confirm(restoring)}
     busy={restore.isPending}
+    busyLabel={copy.restoreDialog.busy}
     closeOnConfirm={false}
     onConfirm={() => {
       if (restoring !== null) restore.mutate(restoring);

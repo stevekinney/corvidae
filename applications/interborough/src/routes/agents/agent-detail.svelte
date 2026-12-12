@@ -37,8 +37,6 @@
   import {
     Alert,
     Button,
-    Callout,
-    Container,
     PageHeader,
     StaleRegion,
     StatusDot,
@@ -247,6 +245,12 @@
   /** Whether the Chats tab is its empty state, where its own New chat is the page's one primary (row 39p). */
   let chatsEmpty = $state(false);
   const newChatVariant = $derived(activeTab === 'chats' && chatsEmpty ? 'secondary' : 'primary');
+  // The empty Chats tab says "No chats yet" itself, so the header does not say it again there.
+  const shownStatus = $derived(
+    activeTab === 'chats' && chatsEmpty && status?.text === copy.header.noChats
+      ? undefined
+      : status,
+  );
 
   // Whether any provider is connected, the rule the first-run checklist states. An agent that runs
   // on a model cannot answer without one; one that names no model, such as a script, can.
@@ -455,20 +459,22 @@
 {#snippet headerActions()}
   {#if plugin !== null}
     <!-- A plugin's agent, running or held back, has Duplicate here for a copy the owner keeps. A
-         running agent defined in code is also changed in place, on its Settings and Access tabs. -->
+         held agent names its only available recovery action in full; a running code agent is also
+         changed in place, on its Settings and Access tabs. -->
     <Tooltip text={copy.plugin.duplicate}>
       <Button
         data-changes
         variant="secondary"
         size="sm"
-        iconOnly
-        aria-label={copy.plugin.duplicate}
         loading={reading || (duplicate.isPending && !confirmOpen)}
         onclick={(event) => {
           duplicateButton = event.currentTarget;
           void startDuplicate();
-        }}><CopyPlus aria-hidden="true" size={14} /></Button
+        }}
       >
+        <CopyPlus aria-hidden="true" size={14} />
+        {copy.plugin.duplicate}
+      </Button>
     </Tooltip>
   {:else if listed?.kind === 'file'}
     <Button href={router.href(editPath)} variant="secondary" size="sm" mutating>
@@ -478,15 +484,10 @@
   {:else}
     <!-- An agent defined in code has no file to edit. Nothing is written here: the copy is named
          and created in the form. -->
-    <Tooltip text={copy.duplicate}>
-      <Button
-        href={router.href(duplicatePath)}
-        variant="secondary"
-        size="sm"
-        iconOnly
-        aria-label={copy.duplicate}><CopyPlus aria-hidden="true" size={14} /></Button
-      >
-    </Tooltip>
+    <Button href={router.href(duplicatePath)} variant="secondary" size="sm">
+      {#snippet leadingIcon()}<CopyPlus aria-hidden="true" size={14} />{/snippet}
+      {copy.duplicate}
+    </Button>
   {/if}
   {#if unavailable}
     <!-- Held, not removed: it keeps its place and its focus, and says why it is off. -->
@@ -560,12 +561,12 @@
         {#if description}
           <p class="ib-agent__description">{description}</p>
         {/if}
-        {#if status !== undefined}
+        {#if shownStatus !== undefined}
           <p class="ib-agent__status" data-testid="agent-status">
-            {#if status.tone === null}
-              {status.text}
+            {#if shownStatus.tone === null}
+              {shownStatus.text}
             {:else}
-              <StatusDot size="sm" status={status.tone} label={status.text} />
+              <StatusDot size="sm" status={shownStatus.tone} label={shownStatus.text} />
             {/if}
           </p>
         {/if}
@@ -583,7 +584,8 @@
                 )}
           </p>
         {/if}
-        {#if needsProvider}
+        <!-- The Settings tab's own notice names the provider and carries the same action: said once there. -->
+        {#if needsProvider && activeTab !== 'settings'}
           <p class="ib-agent__reason" data-testid="agent-provider-reason">
             {copy.header.needsProvider}
             <a href={router.href(connectPath)}>{copy.header.connectProvider}</a>
@@ -670,24 +672,18 @@
         </Tabs.Panel>
         <Tabs.Panel value="memory">
           {#if unavailable && plugin !== null}
-            <Container
-              maxWidth="prose"
-              centered={false}
-              padded={false}
-              class="ib-agent__memory-unavailable"
-            >
-              <Callout
-                variant="neutral"
-                semantic="note"
-                title={MEMORY_COPY.unavailable.title(name ?? id)}
-                id="agent-memory-unavailable"
-                data-testid="agent-memory-unavailable"
-              >
-                <span id="agent-memory-unavailable-reason"
-                  >{MEMORY_COPY.unavailable.description(pluginTitle)}</span
-                >
-              </Callout>
-            </Container>
+            <!-- The same amber notice, with its Enable and restart, as every other tab, saying what
+                 Memory keeps readable and what waits. -->
+            <AgentUnavailableBanner
+              {id}
+              name={name ?? id}
+              {plugin}
+              {pluginTitle}
+              title={MEMORY_COPY.unavailable.title(name ?? id)}
+              description={MEMORY_COPY.unavailable.description(pluginTitle)}
+              reasonId="agent-memory-unavailable-reason"
+              testId="agent-memory-unavailable"
+            />
           {/if}
           <AgentMemory {...unavailable ? { agentName: name } : {}} readOnly={unavailable} />
         </Tabs.Panel>

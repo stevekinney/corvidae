@@ -4,9 +4,13 @@ import {
   createdDatePresetToTimeRange,
   denormalizeWorkflowStatusFilter,
   normalizeWorkflowStatusFilter,
+  phoneStatusSegments,
+  phoneStatusSelection,
+  phoneStatusValue,
   timeRangeToCreatedDatePreset,
   toggleWorkflowStatus,
 } from './workflow-list-filters.ts';
+import { WORKFLOW_STATUS_ORDER } from './workflow-status-badge.ts';
 
 describe('toggleWorkflowStatus', () => {
   test('adds a status not yet present', () => {
@@ -92,5 +96,31 @@ describe('createdDatePresetToTimeRange / timeRangeToCreatedDatePreset', () => {
 
   test('a gte outside every preset window is not a known preset', () => {
     expect(timeRangeToCreatedDatePreset({ gte: now - 999_999_999 }, now)).toBe('all');
+  });
+});
+
+describe('the phone status select', () => {
+  test('lists all and each status, and adds "N statuses" only while a link holds several', () => {
+    expect(phoneStatusSegments([]).map((segment) => segment.value)).toEqual([
+      'all',
+      ...WORKFLOW_STATUS_ORDER,
+    ]);
+    expect(phoneStatusSegments(['running', 'failed']).at(-1)).toEqual({
+      value: 'several',
+      label: '2 statuses',
+    });
+  });
+
+  test('reads none as all, one as itself and several as several', () => {
+    expect(phoneStatusValue([])).toBe('all');
+    expect(phoneStatusValue(['failed'])).toBe('failed');
+    expect(phoneStatusValue(['failed', 'running'])).toBe('several');
+  });
+
+  test('a choice sets one status, all clears, and several keeps what is held', () => {
+    expect(phoneStatusSelection('failed', ['running', 'pending'])).toEqual(['failed']);
+    expect(phoneStatusSelection('all', ['running'])).toEqual([]);
+    expect(phoneStatusSelection('several', ['running', 'pending'])).toEqual(['running', 'pending']);
+    expect(phoneStatusSelection('nonsense', ['running'])).toEqual(['running']);
   });
 });

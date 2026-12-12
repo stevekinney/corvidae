@@ -47,6 +47,8 @@
     ConfirmDialog,
     NumberInput,
     SectionHeading,
+    Segment,
+    SegmentedControl,
     Select,
     Skeleton,
     Textarea,
@@ -364,12 +366,7 @@
   }
 
   const efforts = $derived(effortChoices(modelRow?.effort.portable, effort));
-  /** None, then the tiers the model supports, as the agent editor's select lists them. */
-  const effortOptions = $derived([
-    { value: '', label: AGENT_EDITOR_COPY.effort.none },
-    ...efforts.map((choice) => ({ value: choice, label: EFFORT_LABELS[choice] })),
-  ]);
-
+  /** The tiers the model supports; the segmented control also keeps the explicit None choice. */
   function chooseEffort(next: string): void {
     effort = EFFORTS.find((entry) => entry === next) ?? '';
   }
@@ -705,15 +702,20 @@
               <p class="ib-agent-note">{copy.modelsNote}</p>
             </div>
 
-            <!-- The same control the agent editor uses for the default effort: a select that shows its value. -->
-            <Select
+            <SegmentedControl
               id="agent-settings-effort"
               label={copy.effortLabel}
-              options={effortOptions}
-              value={effort}
+              selectionMode="single"
+              selectionRequired={true}
+              value={effort === '' ? 'none' : effort}
               disabled={save.isPending}
-              onchange={(event) => chooseEffort(event.currentTarget.value)}
-            />
+              onValueChange={chooseEffort}
+            >
+              <Segment value="none">{AGENT_EDITOR_COPY.effort.none}</Segment>
+              {#each efforts as choice (choice)}
+                <Segment value={choice}>{EFFORT_LABELS[choice]}</Segment>
+              {/each}
+            </SegmentedControl>
 
             <NumberInput
               id={STEP_LIMIT_ID}

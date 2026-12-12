@@ -96,6 +96,8 @@
         struck={entry.struck}
         titleMonospace={entry.titleMonospace}
         plain={entry.plain}
+        class={entry.class}
+        {...entry.attributes}
         expanded={entry.expanded ?? false}
         onExpandedChange={(open) => onExpandedChange?.(entry, open)}
         expandLabel={entry.expandLabel}

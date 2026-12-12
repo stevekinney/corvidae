@@ -2,6 +2,7 @@
   import { ConnectedAppsProvider } from '@lostgradient/connected-apps/svelte';
   import ConnectedApps from '@lostgradient/connected-apps/ui';
   import { EmptyState, ErrorState, Skeleton } from '@lostgradient/cinder';
+  import { Plug } from '@lucide/svelte';
   import { createQuery, useQueryClient } from '@tanstack/svelte-query';
 
   import {
@@ -53,12 +54,18 @@
         />
       </ConnectedAppsProvider>
     {:else}
+      <!-- No Settings page turns connector sign-in on (the host's own configuration does), so the
+           state carries no link: it is the standard empty state, alone under no second heading. -->
       <EmptyState
         kind="first-use"
+        placement="page"
         title={copy.disabled}
         description={copy.disabledDescription}
         headingLevel={2}
-      />
+        data-testid="connected-apps-disabled"
+      >
+        {#snippet icon()}<Plug aria-hidden="true" />{/snippet}
+      </EmptyState>
     {/if}
   {/snippet}
 </SettingsFrame>

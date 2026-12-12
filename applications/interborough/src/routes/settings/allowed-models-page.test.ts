@@ -102,19 +102,26 @@ const saveButton = (view: ReturnType<typeof open>) =>
   view.getByRole('button', { name: ALLOWED_MODELS_COPY.save });
 
 describe('the page', () => {
-  test('is titled Allowed models, with the models’ empty state and Preferences in sentence case and nothing beside the title', async () => {
+  test('is titled Allowed models, and with no model shows the one empty state and no Preferences', async () => {
     const view = await ready(open());
     expect(view.getByRole('heading', { level: 1 }).textContent).toBe('Allowed models');
     expect(view.container.textContent).toContain(ALLOWED_MODELS_COPY.intro);
-    // With no model, the empty state stands for the Models section under no heading of its own.
+    // With no model, the empty state is the whole page: no Models heading and no Preferences.
     expect(
       [...view.container.querySelectorAll('h2')].map((heading) => heading.textContent?.trim()),
-    ).toEqual([ALLOWED_MODELS_COPY.models.empty.title, 'Preferences']);
+    ).toEqual([ALLOWED_MODELS_COPY.models.empty.title]);
     expect(view.container.textContent).not.toContain(ALLOWED_MODELS_COPY.models.description);
-    expect(view.container.textContent).toContain(ALLOWED_MODELS_COPY.preferences.description);
+    expect(view.container.textContent).not.toContain(ALLOWED_MODELS_COPY.preferences.description);
+    expect(view.container.textContent).not.toContain(ALLOWED_MODELS_COPY.note);
     // Nothing is pending, so there is no actions bar and no count.
     expect(view.queryByRole('group', { name: 'Form actions' })).toBeNull();
     expect(view.container.textContent).not.toContain('unsaved');
+  });
+
+  test('with a model, Preferences follow it in sentence case', async () => {
+    const view = await ready(open({ connected: true }));
+    expect(view.getByRole('heading', { level: 2, name: 'Preferences' })).not.toBeNull();
+    expect(view.container.textContent).toContain(ALLOWED_MODELS_COPY.preferences.description);
     expect(view.container.textContent).toContain(ALLOWED_MODELS_COPY.note);
   });
 
@@ -125,7 +132,7 @@ describe('the page', () => {
     expect(empty.textContent).toContain(ALLOWED_MODELS_COPY.models.empty.title);
     expect(empty.textContent).toContain(ALLOWED_MODELS_COPY.models.empty.description);
     const link = within(empty).getByRole('link', {
-      name: ALLOWED_MODELS_COPY.models.goToProviders,
+      name: ALLOWED_MODELS_COPY.models.goToModels,
     });
     expect(link.getAttribute('href')).toBe('/settings/models');
     expect(link.classList.contains('cinder-button')).toBe(true);
@@ -137,7 +144,7 @@ describe('the page', () => {
   });
 
   test('draws Prefer and Default effort as two rows, each with its raw key beside the name', async () => {
-    const view = await ready(open());
+    const view = await ready(open({ connected: true }));
     const prefer = view.container.querySelector<HTMLElement>('[data-setting="preferences.prefer"]');
     const effort = view.container.querySelector<HTMLElement>('[data-setting="preferences.effort"]');
     expect(prefer?.textContent).toContain('Prefer');
@@ -428,7 +435,7 @@ describe('the preferences', () => {
   });
 
   test('Prefer offers Neither, Lowest cost and Fastest, and reads a policy that holds both as its own choice', async () => {
-    const view = await ready(open());
+    const view = await ready(open({ connected: true }));
     const prefer = view.container.querySelector(
       '[data-setting="preferences.prefer"] select',
     ) as HTMLSelectElement;
@@ -442,6 +449,7 @@ describe('the preferences', () => {
     stub?.restore();
     const both = await ready(
       open({
+        connected: true,
         served: served(
           {},
           {
@@ -456,6 +464,7 @@ describe('the preferences', () => {
         ),
       }),
     );
+    await both.findByRole('heading', { level: 2, name: 'Preferences' });
     const select = both.container.querySelector(
       '[data-setting="preferences.prefer"] select',
     ) as HTMLSelectElement;
@@ -463,7 +472,7 @@ describe('the preferences', () => {
   });
 
   test('a policy that sets no effort reads Not set, and a stored one leaves that choice out', async () => {
-    const view = await ready(open({ served: served({}, { policyRevision: 0 }) }));
+    const view = await ready(open({ connected: true, served: served({}, { policyRevision: 0 }) }));
     const effort = view.container.querySelector(
       '[data-setting="preferences.effort"] select',
     ) as HTMLSelectElement;

@@ -8,6 +8,7 @@ import { cleanup, fireEvent, render, waitFor, within } from '@testing-library/sv
 import { afterEach, describe, expect, test } from 'bun:test';
 
 import { AGENT_PAGE_COPY } from '~/src/application/copy/agents.ts';
+import { MEMORY_COPY } from '~/src/application/copy/memory.ts';
 import {
   catalogFixture,
   installBureauStub,
@@ -363,9 +364,9 @@ describe('the page of an agent a disabled plugin ships', () => {
       name: AGENT_PAGE_COPY.plugin.duplicate,
     });
     expect(duplicate.classList.contains('button-variant-secondary')).toBe(true);
-    // A secondary action is an icon: the name is the accessible name, never visible text.
-    expect(duplicate.hasAttribute('data-cinder-icon-only')).toBe(true);
-    expect(duplicate.textContent?.trim()).toBe('');
+    // A held agent names its one recovery action in full. Its New chat action cannot start a chat.
+    expect(duplicate.hasAttribute('data-cinder-icon-only')).toBe(false);
+    expect(duplicate.textContent?.trim()).toBe(AGENT_PAGE_COPY.plugin.duplicate);
     // The name shows in a Tooltip, not a native title, and the glyph is not CopyButton's "copy".
     expect(duplicate.hasAttribute('title')).toBe(false);
     expect(duplicate.closest('.cinder-tooltip-wrapper')).not.toBeNull();
@@ -414,4 +415,30 @@ describe('the page of an agent a disabled plugin ships', () => {
       expect(dialog.textContent).toContain('Release helper becomes available afterwards.');
     });
   }
+
+  test('gives the notice section spacing under it, so the tab beneath never touches it', async () => {
+    landAt('/agents/demo%3Arelease-helper');
+    serveUnavailable();
+    const { findByTestId } = mount();
+
+    const banner = await findByTestId('agent-unavailable');
+    expect(banner.closest('.ib-agent-unavailable')).not.toBeNull();
+  });
+
+  test('shows the same notice on Memory, in its own words, with the reason the held controls point to', async () => {
+    landAt('/agents/demo%3Arelease-helper/memory');
+    serveUnavailable();
+    const { findByTestId } = mount();
+
+    const notice = await findByTestId('agent-memory-unavailable');
+    expect(notice.closest('.ib-agent-unavailable')).not.toBeNull();
+    expect(notice.textContent).toContain(MEMORY_COPY.unavailable.title('Release helper'));
+    expect(notice.textContent).toContain(MEMORY_COPY.unavailable.description('Demo'));
+    expect(notice.querySelector('#agent-memory-unavailable-reason')).not.toBeNull();
+    // The one notice style of every tab: a warning banner with Enable and restart, not a grey note.
+    expect(notice.className).toContain('cinder-banner');
+    expect(
+      within(notice).getByRole('button', { name: AGENT_PAGE_COPY.unavailable.enable }),
+    ).not.toBeNull();
+  });
 });

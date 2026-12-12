@@ -27,6 +27,7 @@
     children,
     confirmation,
     onError,
+    onCopiedChange,
     // `...rest` carries every other native button attribute (id, data-*, form, name,
     // tabindex, etc.) through to the rendered element. The component's controlled attrs
     // (aria-label, aria-live, onclick, data-cinder-copied) are Omit-ted from the prop
@@ -61,9 +62,11 @@
       return;
     }
     copied = true;
+    onCopiedChange?.(true);
     if (resetTimer) clearTimeout(resetTimer);
     resetTimer = setTimeout(() => {
       copied = false;
+      onCopiedChange?.(false);
     }, confirmDuration);
   }
 

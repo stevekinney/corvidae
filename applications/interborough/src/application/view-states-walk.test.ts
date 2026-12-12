@@ -14,6 +14,7 @@ import { cleanup, render, waitFor } from '@testing-library/svelte';
 import { afterEach, describe, expect, test } from 'bun:test';
 import { Window } from 'happy-dom';
 
+import { faultTitle } from '~/src/lib/faults.ts';
 import { installFetchImplementation } from '~/src/lib/live-source/fetch.test-support.ts';
 import { router } from '~/src/lib/router.svelte.ts';
 import { AUTHORIZATION_SCOPES, type AuthorizationScope } from '~/src/lib/scopes.svelte.ts';
@@ -254,8 +255,10 @@ function expectStateWords(
     } else {
       expect(one(frame, 'nav, [role="navigation"]', 'Settings sections')).toBeTruthy();
     }
-    // With nothing to show, the full error state replaces the section's content.
-    if (outcome === 'error') expect(levelTwo(title ?? '')).toBeTruthy();
+    // With nothing to show, the full error state replaces the section's content. The page words the
+    // failure as every screen words a fault (`faultTitle`), not with the view's `error.title`.
+    if (outcome === 'error')
+      expect(levelTwo(faultTitle('internal', copy.label.toLowerCase()))).toBeTruthy();
   } else if (view === 'agent-editor' && outcome === 'loading') {
     // A cold New Agent page owns Model's loading state: its creation heading and the inert named
     // control replace the frame's generic Agent editor skeleton (row 42u).

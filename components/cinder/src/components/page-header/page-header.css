@@ -283,6 +283,31 @@
     }
   }
 
+  /* `narrowTitle="visually-hidden"` on a compact phone (a header 21rem wide or less, which is a
+     360px screen less the chat's own gutters): the heading stays for assistive technology and the
+     visible band is the status and the actions. With no visible title the status shares the one
+     row with the actions, where a one-line title's layout would leave a faded empty band over a
+     lone badge, and a description takes the row under them. */
+  @container cinder-page-header (max-width: 21rem) {
+    .cinder-page-header[data-cinder-narrow-title='visually-hidden'] .cinder-page-header__title {
+      position: absolute;
+      inline-size: 1px;
+      block-size: 1px;
+      clip-path: inset(50%);
+    }
+
+    .cinder-page-header[data-cinder-narrow-title='visually-hidden'][data-cinder-narrow-actions='beside-status']
+      .cinder-page-header__status {
+      grid-column: 1;
+      grid-row: 1;
+    }
+
+    .cinder-page-header[data-cinder-narrow-title='visually-hidden'][data-cinder-narrow-actions='beside-status']
+      .cinder-page-header__description {
+      grid-row: 2;
+    }
+  }
+
   .cinder-page-header__status[data-cinder-placement='below'] {
     margin-block-start: var(--cinder-space-1);
   }
@@ -447,6 +472,23 @@
     .cinder-dropdown-trigger:not(.cinder-button) {
     min-block-size: var(--_cinder-compact-control-height);
     padding-block: 0;
+  }
+
+  /* On a touch pointer, or in a header narrower than 640px, the compact actions are drawn at the
+     standard small control height rather than 24px: a 24px Edit or Run now under a page title is
+     too small to read or aim at on a phone. The 44px hit area is unchanged (its margins read this
+     height), and a fine pointer in a wide header keeps 24px. The actions box centres its controls,
+     so a taller control overflows the title's line evenly instead of growing the header. */
+  @media (pointer: coarse) {
+    .cinder-page-header__actions {
+      --_cinder-compact-control-height: var(--_cinder-painted-height-sm);
+    }
+  }
+
+  @container cinder-page-header (max-width: 40rem) {
+    .cinder-page-header__actions {
+      --_cinder-compact-control-height: var(--_cinder-painted-height-sm);
+    }
   }
 
   /* A Dropdown is an inline block, whose trigger would sit on a baseline in a line box of the

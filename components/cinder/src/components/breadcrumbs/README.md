@@ -50,7 +50,7 @@ Give the last item a `popover` and it draws as a bordered button with a chevron 
 | `class` | `string` | no | — | Additional class names merged with `.cinder-breadcrumbs`. |
 | `collapseBelow` | `string` \| `false` | no | `"640px"` | Viewport width below which the trail collapses to a back link and the current page. A simple CSS length such as `'640px'`, or `false` to always show the whole trail. Chosen in CSS, so the first paint is already that form: the server HTML holds both forms, one exposed at a time. |
 | `label` | `string` | no | `"Breadcrumb"` | Accessible name for the nav landmark. |
-| `maxVisible` | `number` | no | — | How many ancestors show before the rest fold into a "…" menu. Unset, every ancestor shows until the container is narrower than 24rem, where one does. |
+| `maxVisible` | `number` | no | — | How many ancestors show before the rest fold into a "…" menu. Unset, every ancestor shows and the earliest fold only while a crumb's words do not fit. |
 | `overflowLabel` | `string` | no | `"Show earlier pages"` | Accessible name of the "…" button that opens the hidden ancestors. |
 | `phoneLayout` | `"inline"` \| `"stacked"` | no | `"inline"` | Arrange the phone back link and current page on one line or stack them. |
 | `separator` | `string` | no | `"/"` | Custom string separator between entries. |

@@ -17,7 +17,6 @@ import type { Page } from '@playwright/test';
 
 import { resizeAndSettle } from '@lostgradient/testing/playwright/resize-and-settle';
 import { SETTINGS_COPY } from '~/src/application/copy/settings.ts';
-import { VIEW_COPY } from '~/src/application/copy/view-pages.ts';
 import { API_SCOPES } from '~/src/lib/api-scopes.ts';
 import { captureForDesignReview } from './design-review-capture.ts';
 import { E2E_SHOWCASE_URL } from './e2e-constants.ts';
@@ -1002,8 +1001,11 @@ test.describe('Settings › General', () => {
         exact: true,
       }),
     ).toHaveAttribute('aria-current', 'page');
-    await expect(frame.getByRole('heading', { level: 2 })).toHaveText(
-      VIEW_COPY.settings.error.title,
+    await expect(frame.getByRole('heading', { level: 2 })).toHaveText('Couldn’t load settings');
+    await expect(frame.getByRole('alert')).toContainText('The server answered with no result.');
+    await expect(frame.getByRole('link', { name: 'Open Health' })).toHaveAttribute(
+      'href',
+      '/health',
     );
     await expect(frame.getByRole('button', { name: 'Try again' })).toBeVisible();
     // No rows, and no refresh banner beside it.
