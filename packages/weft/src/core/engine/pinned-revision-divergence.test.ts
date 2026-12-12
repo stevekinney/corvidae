@@ -6,7 +6,11 @@
  */
 import { describe, expect, it, spyOn } from 'bun:test';
 
-import { MemoryStorage } from '@lostgradient/storage';
+import {
+  MemoryStorage,
+  type BatchOperation,
+  type ConditionalBatchCondition,
+} from '@lostgradient/storage';
 import { rejectionOf } from '@lostgradient/testing/promise-outcome';
 import { waitUntil } from '@lostgradient/testing/wait-until';
 import { KEYS } from '../../storage/keys.ts';
@@ -21,9 +25,29 @@ import { ensureWorkflowCatalogReady } from './catalog-readiness.ts';
 import { deriveWorkflowDefinitionRevision } from './definition-revision.ts';
 import { ENGINE_WAIT_FOR_SIGNAL_WAITER_FOR_TESTING, Engine } from './index.ts';
 import { getInternals } from './internals.ts';
+import { assertResumedRunMatchesWorkerBinding } from './pinned-revision-guard.ts';
 import { PinnedWorkflowRevisionDivergedError } from './revision-errors.ts';
 
 const TYPE = 'pinned-divergence';
+
+/**
+ * Memory storage that runs `beforeCommit` once, in front of the next conditional batch: whatever
+ * that does lands after the code under test has read its state and before its commit.
+ */
+class HeldCommitStorage extends MemoryStorage {
+  beforeCommit: (() => Promise<void>) | undefined;
+
+  override async conditionalBatch(
+    conditions: ConditionalBatchCondition[],
+    operations: BatchOperation[],
+    deadline?: number,
+  ): Promise<boolean> {
+    const hold = this.beforeCommit;
+    this.beforeCommit = undefined;
+    if (hold !== undefined) await hold();
+    return super.conditionalBatch(conditions, operations, deadline);
+  }
+}
 
 /** `bumped` changes only the workflow version. */
 type Variant = 'a' | 'b' | 'bumped';
@@ -591,6 +615,138 @@ describe('pinned run code divergence under inline execution (COR-3120)', () => {
       } finally {
         logged.mockRestore();
       }
+    });
+
+    /** Every delayed-start timer and timer index left in storage. */
+    async function timerEntries(storage: MemoryStorage): Promise<string[]> {
+      const entries = await snapshot(storage);
+      return entries
+        .map(([key]) => key)
+        .filter((key) => key.startsWith('wf-delayed:') || key.startsWith('timer-idx:'));
+    }
+
+    it('writes nothing when the run is cancelled between the deferral reading it and committing', async () => {
+      const storage = new HeldCommitStorage();
+      await seedDelayedRun(storage, 'delayed-cancelled');
+      const log: BodyLog = [];
+      await using engine = await engineAt(storage, 'b', log);
+      let cancelled = false;
+      storage.beforeCommit = async () => {
+        await engine.cancel('delayed-cancelled');
+        cancelled = true;
+      };
+
+      await engine.scheduler.tick(DUE);
+
+      expect(cancelled).toBe(true);
+      expect(await statusOf(storage, 'delayed-cancelled')).toBe('cancelled');
+      expect(await timerEntries(storage)).toEqual([]);
+      expect(log).toEqual([]);
+    });
+
+    it('leaves a same-id replacement intact when it commits between the deferral reading and committing', async () => {
+      const storage = new HeldCommitStorage();
+      await seedDelayedRun(storage, 'delayed-replaced');
+      const log: BodyLog = [];
+      const LATER = DUE + 60_000;
+      let now = DUE;
+      const engine = new Engine({ storage, getNow: () => now });
+      using _disposal = engine;
+      engine.register(definitionFor('b', log, { wait: 'none' }));
+      engine.register(
+        workflow({ name: 'plain-delayed', version: '1.0.0' }).execute(async function* () {
+          return 'plain:done';
+        }),
+      );
+      await ensureWorkflowCatalogReady(engine);
+      let replaced = false;
+      storage.beforeCommit = async () => {
+        await engine.cancel('delayed-replaced');
+        await engine.start('plain-delayed', null, {
+          id: 'delayed-replaced',
+          startAt: LATER,
+          onTerminalConflict: 'start-new',
+        });
+        replaced = true;
+      };
+
+      await engine.scheduler.tick(DUE);
+
+      expect(replaced).toBe(true);
+      const left = await timerEntries(storage);
+      expect(left.toSorted()).toEqual([
+        'timer-idx:delayed-start:delayed-replaced',
+        KEYS.delayedStart(LATER, 'delayed-replaced'),
+      ]);
+      expect(await timerFireAt(storage, 'delayed-replaced')).toBe(LATER);
+
+      // Not before its own due time, whatever the divergent deferral would have scheduled.
+      now = DUE + 10_001;
+      await engine.scheduler.tick(now);
+      expect(await statusOf(storage, 'delayed-replaced')).toBe('pending');
+
+      now = LATER;
+      await engine.scheduler.tick(now);
+      expect(await engine.getHandle('delayed-replaced').result()).toBe('plain:done');
+      expect(log).toEqual([]);
+    });
+  });
+
+  describe('code registered after the engine was created', () => {
+    const START_AT = 1_000;
+    const DUE = START_AT + 5_000;
+
+    it('refuses a due delayed start while the new definition is still queued for the catalog', async () => {
+      const storage = new MemoryStorage();
+      const revision = await deriveWorkflowDefinitionRevision(definitionFor('a', []));
+      await routeBuild(storage, revision);
+      {
+        await using original = await Engine.create({
+          storage,
+          getNow: () => START_AT,
+          workflows: { [TYPE]: definitionFor('a', [], { wait: 'none' }) },
+          recover: false,
+        });
+        await original.start(TYPE, null, { id: 'late-delayed', startAt: DUE });
+      }
+      const log: BodyLog = [];
+      await using engine = await Engine.create({
+        storage,
+        getNow: () => DUE,
+        recover: false,
+      });
+      engine.register(definitionFor('b', log, { wait: 'none' }));
+      // The install is queued, so the revision cache holds nothing for the type yet.
+      expect(getInternals(engine).registeredCatalogRevisions.has(TYPE)).toBe(false);
+      const before = await storage.get(KEYS.workflow('late-delayed'));
+
+      await engine.scheduler.tick(DUE);
+
+      expect(log).toEqual([]);
+      expect(await statusOf(storage, 'late-delayed')).toBe('pending');
+      expect(await storage.get(KEYS.workflow('late-delayed'))).toEqual(before);
+    });
+
+    it('refuses a stored run on the guard that resume, retry and fork share, instead of passing an unpopulated revision', async () => {
+      const storage = new MemoryStorage();
+      await seedPinnedRun(storage, 'late-guard', 'signal');
+      await using engine = await Engine.create({
+        storage,
+        recover: false,
+      });
+      engine.register(definitionFor('b', [], { wait: 'signal' }));
+      const internals = getInternals(engine);
+      expect(internals.registeredCatalogRevisions.has(TYPE)).toBe(false);
+      const state = await readState(storage, 'late-guard');
+
+      const refusal = await refusalOf(
+        assertResumedRunMatchesWorkerBinding(internals, state, undefined),
+      );
+
+      expect(refusal.registeredRevision).toBe(await registeredRevisionOf(engine));
+      expect(refusal.boundRevision).toBe(
+        await deriveWorkflowDefinitionRevision(definitionFor('a', [])),
+      );
     });
   });
 

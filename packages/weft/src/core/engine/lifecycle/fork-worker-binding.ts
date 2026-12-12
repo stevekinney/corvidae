@@ -75,7 +75,7 @@ export async function assertForkInheritedBuildNotRemoved(
     (persistedRevision === undefined || persistedRevision === inherited.workflowRevision)
   ) {
     // The fork runs this engine's code under the inherited pin (COR-3120): refuse before any build read.
-    assertResumedRunMatchesWorkerBinding(internals, sourceState, undefined);
+    await assertResumedRunMatchesWorkerBinding(internals, sourceState, undefined);
     await assertInheritedWorkerBuildNotRemoved(internals.storage, inherited);
     // A removal puts its tombstone before it marks the version, and the fork's commit refuses on
     // the tombstone alone, so the preview reads it too rather than promise a fork that commit

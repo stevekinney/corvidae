@@ -428,7 +428,7 @@ export async function performResumeAfterClaimAcquired(
         ),
     );
 
-  assertResumedRunMatchesWorkerBinding(internals, state, resolvedRevision);
+  await assertResumedRunMatchesWorkerBinding(internals, state, resolvedRevision);
   const preparedResumeState = await prepareResumeState(
     internals,
     workflowId,

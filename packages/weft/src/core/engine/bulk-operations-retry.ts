@@ -338,7 +338,7 @@ async function buildReactivationCommit(
       workflowId,
     );
   // The resume that follows runs this engine's code; refuse a pin it cannot honor before the commit.
-  assertResumedRunMatchesWorkerBinding(internals, currentState, resolvedRevision);
+  await assertResumedRunMatchesWorkerBinding(internals, currentState, resolvedRevision);
 
   const catalogEntryCondition =
     currentState.revision === undefined
