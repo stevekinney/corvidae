@@ -19,15 +19,12 @@
 import { readFileSync } from 'node:fs';
 import { isAbsolute, resolve } from 'node:path';
 
-import { readFailures, type FailedJob, type RunFailures } from './ci-compare.ts';
+import { AGGREGATE_JOB, readFailures, type FailedJob, type RunFailures } from './ci-compare.ts';
 import type { CiEvidenceObservation } from './ci-evidence.ts';
 import type { ProviderEvidenceTransport } from './evidence-transport.ts';
 import { failedTestLimit } from './gate-run.ts';
 import type { Runner } from './process-runner.ts';
 import { digest } from './verification-plan.ts';
-
-/** The job that fails when any other job of a run fails. */
-const AGGREGATE_JOB = 'Evidence aggregate';
 
 type SharedFailureEvidence =
   { kind: 'control'; file: string; sha256: string } | { kind: 'run'; runId: number };

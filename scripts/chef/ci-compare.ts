@@ -78,7 +78,12 @@ export interface JudgedJob {
   isNew: boolean;
   /** A test job whose log named no failing test: judge it by reading the log, never as known. */
   unknown: boolean;
+  /** The aggregate job, judged by the other failed jobs rather than by its own log. */
+  derived?: boolean;
 }
+
+/** The job that fails when any other job of a run fails. */
+export const AGGREGATE_JOB = 'Evidence aggregate';
 
 export interface Comparison {
   run: string;
@@ -577,6 +582,17 @@ export function compare(target: RunFailures, main: RunFailures[]): Comparison {
         : [...tests, ...steps].some((failure) => failure.seenIn.length === 0));
     return { name: job.name, seenIn, tests, steps, isNew, unknown };
   });
+  // The aggregate job is derived: it fails whenever any other job does, so it adds no failure of its
+  // own. It is not new when another job failed and none of the others is new or unknown.
+  const others = jobs.filter((job) => job.name !== AGGREGATE_JOB);
+  if (others.length > 0 && others.every((job) => !job.isNew && !job.unknown)) {
+    for (const job of jobs)
+      if (job.name === AGGREGATE_JOB) {
+        job.isNew = false;
+        job.unknown = false;
+        job.derived = true;
+      }
+  }
   const complete = target.status === 'completed';
   // A run that did not succeed yet names no failed job (a startup failure, a cancellation) gives no
   // evidence either way, so it never passes.
@@ -600,7 +616,12 @@ export function renderComparison(comparison: Comparison): string {
   if (comparison.noEvidence)
     lines.push(`NO EVIDENCE: the run ended ${comparison.conclusion} with no failed job; rerun it.`);
   for (const job of comparison.jobs) {
-    const where = job.seenIn.length === 0 ? 'NEW' : `seen on main in ${job.seenIn.join(', ')}`;
+    const where =
+      job.derived === true
+        ? 'derived from the other failed jobs'
+        : job.seenIn.length === 0
+          ? 'NEW'
+          : `seen on main in ${job.seenIn.join(', ')}`;
     lines.push(
       job.unknown
         ? `UNKNOWN job ${job.name}: its log names no failing test; read it (${where})`

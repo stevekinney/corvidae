@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import {
+  AGGREGATE_JOB,
   compare,
   failingSteps,
   failingTests,
@@ -97,6 +98,31 @@ describe('failingTests', () => {
         failures('main', [['Tests', [identity]]]),
       ]).hasNew,
     ).toBe(false);
+  });
+
+  describe('the derived aggregate job', () => {
+    const known = 'src/a.test.ts › known failure';
+    const main = [failures('main', [['Tests', [known]]])];
+
+    test('is not new when the other failed jobs are all known', () => {
+      const result = compare(failures('c', [['Tests', [known]], [AGGREGATE_JOB, []]]), main);
+      expect(result.hasNew).toBe(false);
+      expect(renderComparison(result)).toContain(`known job ${AGGREGATE_JOB}`);
+    });
+
+    test('is new when it is the only failed job', () => {
+      const result = compare(failures('c', [[AGGREGATE_JOB, []]]), main);
+      expect(result.hasNew).toBe(true);
+    });
+
+    test('is new when another failed job is new', () => {
+      const result = compare(
+        failures('c', [['Tests', ['src/a.test.ts › brand new']], [AGGREGATE_JOB, []]]),
+        main,
+      );
+      expect(result.jobs.find((job) => job.name === AGGREGATE_JOB)?.isNew).toBe(true);
+      expect(result.hasNew).toBe(true);
+    });
   });
 
   test('keeps a non-wrapper error after a qualified failure unknown', () => {
