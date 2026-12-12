@@ -11,6 +11,7 @@ import {
   artifactReferenceProblem,
   type CleanupStepOutcome,
 } from './cleanup-steps.ts';
+import { environmentRefProblem } from './environment-ref.ts';
 import { hasControlOrBrokenCharacter } from './opaque-text.ts';
 import type { ResourceUsage } from './resource-limits.ts';
 import type {
@@ -69,6 +70,12 @@ export type SessionStarted = {
   readonly startedAt: string;
   /** An opaque identifier of one host process start; absent when the host supplies none. */
   readonly hostIncarnation?: string;
+  /**
+   * The pinned environment the session was started in (OC-10): an opaque string the host defined and
+   * verified, such as an image digest. Absent when the launch declared none. The packages never
+   * interpret it.
+   */
+  readonly environmentRef?: string;
 };
 
 /**
@@ -123,6 +130,11 @@ export type SessionClosed = {
    * and retention.
    */
   readonly steps?: readonly CleanupStepOutcome[];
+  /**
+   * The environment reference the `started` phase recorded, copied so the final phase names the
+   * environment the session ended in (OC-10). Absent exactly when `started` has none.
+   */
+  readonly environmentRef?: string;
 };
 
 /**
@@ -316,6 +328,12 @@ class Reader {
     return Object.fromEntries(data) as never;
   }
 
+  environmentRef(value: unknown, path: string): string {
+    const problem = environmentRefProblem(value);
+    if (problem !== undefined) return this.fail(path, problem);
+    return value as string;
+  }
+
   text(value: unknown, path: string, maximumLength = MAXIMUM_OPAQUE_LENGTH): string {
     if (typeof value !== 'string') return this.fail(path, 'must be a string');
     if (value.length === 0) return this.fail(path, 'must not be empty');
@@ -409,7 +427,7 @@ function readStarted(reader: Reader, value: unknown, path: string): SessionStart
     value,
     path,
     ['mode', 'profileId', 'dimensions', 'grant', 'startedAt'],
-    ['hostIncarnation'],
+    ['hostIncarnation', 'environmentRef'],
   );
   const dimensions = reader.object(data.dimensions, `${path}.dimensions`, ['columns', 'rows']);
   return Object.freeze({
@@ -434,6 +452,9 @@ function readStarted(reader: Reader, value: unknown, path: string): SessionStart
     ...(data.hostIncarnation === undefined
       ? {}
       : { hostIncarnation: reader.text(data.hostIncarnation, `${path}.hostIncarnation`, 128) }),
+    ...(data.environmentRef === undefined
+      ? {}
+      : { environmentRef: reader.environmentRef(data.environmentRef, `${path}.environmentRef`) }),
   });
 }
 
@@ -528,7 +549,7 @@ function readClosed(reader: Reader, value: unknown, path: string): SessionClosed
     value,
     path,
     ['cause', 'process', 'cleanup', 'drain', 'quarantined', 'closedAt'],
-    ['startFailureCode', 'processIdentity', 'usage', 'steps'],
+    ['startFailureCode', 'processIdentity', 'usage', 'steps', 'environmentRef'],
   );
   const drain = reader.object(data.drain, `${path}.drain`, ['state', 'unavailableBytes']);
   const cleanup = reader.oneOf(data.cleanup, `${path}.cleanup`, CLEANUPS);
@@ -565,6 +586,9 @@ function readClosed(reader: Reader, value: unknown, path: string): SessionClosed
       : { processIdentity: readIdentity(reader, data.processIdentity, `${path}.processIdentity`) }),
     ...(data.usage === undefined ? {} : { usage: readUsage(reader, data.usage, `${path}.usage`) }),
     ...(data.steps === undefined ? {} : { steps: readSteps(reader, data.steps, `${path}.steps`) }),
+    ...(data.environmentRef === undefined
+      ? {}
+      : { environmentRef: reader.environmentRef(data.environmentRef, `${path}.environmentRef`) }),
   });
 }
 
@@ -662,13 +686,17 @@ export function parseSessionRecord(value: unknown): SessionRecord {
               return attestation;
             }),
         );
+  const started = readStarted(reader, data.started, 'record.started');
+  const closed =
+    data.closed === undefined ? undefined : readClosed(reader, data.closed, 'record.closed');
+  if (closed !== undefined && closed.environmentRef !== started.environmentRef) {
+    return reader.fail('record.closed.environmentRef', 'differs from the started phase');
+  }
   return Object.freeze({
     version: SESSION_RECORD_VERSION,
     key,
-    started: readStarted(reader, data.started, 'record.started'),
-    ...(data.closed === undefined
-      ? {}
-      : { closed: readClosed(reader, data.closed, 'record.closed') }),
+    started,
+    ...(closed === undefined ? {} : { closed }),
     ...(attested === undefined ? {} : { attested }),
   });
 }

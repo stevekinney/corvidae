@@ -24,7 +24,10 @@ export type SessionRecorderOptions = {
 };
 
 /** The launch facts a `started` record keeps: names and sizes only, never the profile's contents. */
-export type StartedFacts = Pick<SessionStarted, 'mode' | 'profileId' | 'dimensions' | 'grant'>;
+export type StartedFacts = Pick<SessionStarted, 'mode' | 'profileId' | 'dimensions' | 'grant'> & {
+  /** The launch's environment reference, or `undefined` when it declared none. */
+  readonly environmentRef: string | undefined;
+};
 
 /** How `begin` ended: the record is durable, the key was taken, or the store failed. */
 export type BeginOutcome = 'recorded' | 'exists' | 'failed';
@@ -36,6 +39,8 @@ type PendingFinish = {
   readonly summary: SessionClosedSummary;
   readonly startFailureCode: Session['startFailureCode'];
   readonly hold: RecordHold;
+  /** The `started` phase's environment reference, copied to the final phase. */
+  readonly environmentRef: string | undefined;
   /** Built once, so a retry replays exactly the content the first attempt carried. */
   closed: SessionClosed | undefined;
   running: Promise<boolean> | undefined;
@@ -52,6 +57,7 @@ export class Recording {
   readonly #hold: RecordHold;
 
   readonly #session: Session;
+  #environmentRef: string | undefined;
 
   constructor(recorder: SessionRecorder, key: ExecutionKey, hold: RecordHold, session: Session) {
     this.#recorder = recorder;
@@ -77,6 +83,8 @@ export class Recording {
   async #begin(facts: StartedFacts): Promise<BeginOutcome> {
     try {
       const started = parseSessionStarted(this.#recorder.startedFrom(facts));
+      // What the final phase copies is what the store was asked to keep, read once.
+      this.#environmentRef = started.environmentRef;
       const result = await this.#recorder.store.begin(this.#key, started);
       if (result.ok) {
         // Whatever ends the session from here on, its final record is written.
@@ -96,7 +104,13 @@ export class Recording {
     const session = this.#session;
     this.#recorder.trackWatcher(
       session.closed.then((summary) =>
-        this.#recorder.finish(this.#key, summary, session.startFailureCode, this.#hold),
+        this.#recorder.finish(
+          this.#key,
+          summary,
+          session.startFailureCode,
+          this.#hold,
+          this.#environmentRef,
+        ),
       ),
     );
   }
@@ -154,6 +168,7 @@ export class SessionRecorder {
       grant: facts.grant,
       startedAt: this.#recordedAt().toISOString(),
       ...(this.#hostIncarnation === undefined ? {} : { hostIncarnation: this.#hostIncarnation }),
+      ...(facts.environmentRef === undefined ? {} : { environmentRef: facts.environmentRef }),
     };
   }
 
@@ -175,12 +190,14 @@ export class SessionRecorder {
     summary: SessionClosedSummary,
     startFailureCode: Session['startFailureCode'],
     hold: RecordHold,
+    environmentRef: string | undefined,
   ): Promise<boolean> {
     const pending: PendingFinish = {
       key,
       summary,
       startFailureCode,
       hold,
+      environmentRef,
       closed: undefined,
       running: undefined,
     };
@@ -222,7 +239,7 @@ export class SessionRecorder {
 
   /** The `closed` phase of a summary, field by field: nothing the schema does not name is copied. */
   #closedFrom(pending: PendingFinish): SessionClosed {
-    const { summary, startFailureCode } = pending;
+    const { summary, startFailureCode, environmentRef } = pending;
     return {
       cause: summary.cause,
       process: summary.process,
@@ -236,6 +253,7 @@ export class SessionRecorder {
         : { processIdentity: summary.processIdentity }),
       usage: summary.usage,
       ...(summary.steps === undefined ? {} : { steps: summary.steps }),
+      ...(environmentRef === undefined ? {} : { environmentRef }),
     };
   }
 

@@ -168,7 +168,10 @@ export function createTerminalWebSocketServer(
     }
     trustedProxies.add(normalizeAddress(entry));
   }
-  const { slotFor } = options;
+  const { slotFor, verifyEnvironment } = options;
+  if (verifyEnvironment !== undefined && typeof verifyEnvironment !== 'function') {
+    throw new TypeError('verifyEnvironment must be a function');
+  }
   const recorder = createRecorder(options);
   const settings = {
     host: options.host,
@@ -176,6 +179,7 @@ export function createTerminalWebSocketServer(
     clock,
     limits,
     slotFor,
+    ...(verifyEnvironment === undefined ? {} : { verifyEnvironment }),
     ...(recorder === undefined ? {} : { recorder }),
   };
   const connections = new Set<TerminalConnection>();

@@ -4482,6 +4482,7 @@
 ["files","packages/ventriloquist/src/protocol/endpoint-pair.test-support.ts","packages/ventriloquist/src/protocol/endpoint-pair.test-support.ts"]
 ["files","packages/ventriloquist/src/session/session-record.test-support.ts","packages/ventriloquist/src/session/session-record.test-support.ts"]
 ["files","packages/ventriloquist/src/session/session.test-support.ts","packages/ventriloquist/src/session/session.test-support.ts"]
+["files","packages/ventriloquist/src/websocket/environment-restore.test-support.ts","packages/ventriloquist/src/websocket/environment-restore.test-support.ts"]
 ["files","packages/ventriloquist/src/websocket/websocket.test-support.ts","packages/ventriloquist/src/websocket/websocket.test-support.ts"]
 ["files","packages/weft/src/a2a/a2a-store.test-support.ts","packages/weft/src/a2a/a2a-store.test-support.ts"]
 ["files","packages/weft/src/a2a/a2a.test-support.ts","packages/weft/src/a2a/a2a.test-support.ts"]

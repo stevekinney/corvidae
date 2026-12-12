@@ -1,6 +1,6 @@
 # Workspace and process lifecycle contract
 
-Status: proposed draft for owner review; COR-3065 (C14.2) and COR-3095 (C14.3) have since implemented the clauses under their Handoffs, and each of those clauses states what shipped, while the current-state tables keep the revision read below. Issue: COR-3064 (C14.1). Revision read: `cea584732918610125c423f2a36c2378ef7ad675` (`origin/main`, 2026-12-11). Every current-state row was read from source or documentation at that revision; no test was run to write this document, and a row that rests on documentation alone says `unverified`.
+Status: proposed draft for owner review; COR-3065 (C14.2), COR-3095 (C14.3) and COR-3096 (C14.4) have since implemented the clauses under their Handoffs, and each of those clauses states what shipped, while the current-state tables keep the revision read below. Issue: COR-3064 (C14.1). Revision read: `cea584732918610125c423f2a36c2378ef7ad675` (`origin/main`, 2026-12-11). Every current-state row was read from source or documentation at that revision; no test was run to write this document, and a row that rests on documentation alone says `unverified`.
 
 ## Scope and reading guide
 
@@ -134,8 +134,8 @@ The one existing exposure of paths to agents is an Interborough consumer; see Ow
 1. **PER-1 Guarantee.** A Bungalow home's identity, configuration revisions and secret versions survive restarts; a wrong store is refused. This contract proposes no change to Bungalow's on-disk layout.
 2. **PER-2 Guarantee.** Ventriloquist session state is memory only. A restart is a new session, and no input or output is persisted, resumed or replayed (COR-436).
 3. **PER-3 Proposed, C14.2.** A `SessionRecord` (proposed) is the durable record of one session, keyed by `ExecutionKey` (IDN-5), carrying a `version` (1) so a reader meets no format it does not know, in two phases:
-   - `started`, written durably before the backend starts: mode (`pty`, `pipe` or `output-only`), `profileId` by name only, dimensions, grant, `startedAt` and `hostIncarnation` (an optional opaque id of one host process start). When declared, `environmentRef` (OC-10) follows in COR-3096. COR-3095 extended only the `closed` phase (below): the declared `limits` (RES-3) and mount ids are not recorded in `started`, and stay deferred until a reader needs them.
-   - `closed`, written once after `Session.closed` resolves: the `SessionClosedSummary` fields `cause`, `process`, `cleanup`, `drain` (state and `unavailableBytes`) and `quarantined`, plus `closedAt`, `startFailureCode` when the backend named one (PER-5 reads it), and `processIdentity` (IDN-7) when the backend reported one. COR-3095 added `usage` (RES-5) and `steps` (CLN-8, each step's name and outcome with the opaque artifact reference strings it returned) as optional fields, so the record stays at version 1 and a record without them still reads; a reader from before COR-3095 refuses one that has them, and no such reader exists in the repository.
+   - `started`, written durably before the backend starts: mode (`pty`, `pipe` or `output-only`), `profileId` by name only, dimensions, grant, `startedAt` and `hostIncarnation` (an optional opaque id of one host process start). When the launch declared one, `environmentRef` (OC-10, an opaque string, COR-3096) is recorded here and copied to `closed`. COR-3095 extended only the `closed` phase (below): the declared `limits` (RES-3) and mount ids are not recorded in `started`, and stay deferred until a reader needs them.
+   - `closed`, written once after `Session.closed` resolves: the `SessionClosedSummary` fields `cause`, `process`, `cleanup`, `drain` (state and `unavailableBytes`) and `quarantined`, plus `closedAt`, `startFailureCode` when the backend named one (PER-5 reads it), and `processIdentity` (IDN-7) when the backend reported one. COR-3095 added `usage` (RES-5) and `steps` (CLN-8, each step's name and outcome with the opaque artifact reference strings it returned) as optional fields, so the record stays at version 1 and a record without them still reads; a reader from before COR-3095 refuses one that has them, and no such reader exists in the repository. COR-3096 added `environmentRef` to both phases the same way, and a `closed` phase must name the same ref as its `started` phase or none when `started` has none.
    - `attested`, outside both phases: the host's clearances of this session's quarantine, oldest first, at most sixteen (CLN-7). It is separate so that a session that crashed, and so has no `closed` phase, can still be attested.
 
    A record never holds the launch's environment or arguments, input or output bytes, a `ticket`, or a secret value; a profile appears by name only (COR-2659, COR-3045). The parser refuses any field the schema does not name, and its errors name a field and never its value. `process.failed.reason` and `signal` are short names, never free text.
@@ -157,6 +157,8 @@ The one existing exposure of paths to agents is an Interborough consumer; see Ow
 6. **PER-6 Proposed, C14.2.** The store exposes `readFate(key)` (proposed), and the server exposes `readFate(subject, sessionId)`. The host takes `subject` from the authenticated principal, never from the request, and the server takes `workspaceId` from `workspaceIdFor`; a key under another subject or workspace reads `not-found`, never `forbidden`, so existence does not leak. A store failure rejects: it is never answered as `exited` or `not-found`. How a returning client receives the fate is OC-1; the contract fixes the record and the lookup, not the transport.
 7. **PER-7 Proposed, C14.2.** Durable quarantine: when the host starts, it seeds each `SessionSlot` from the records (`SessionSlot.restore`, all of one subject in one workspace), and a subject with a `closed` record whose cleanup is not `complete`, or with a `started` record and no `closed` one, stays quarantined until a cleanup attestation clears it (CLN-7). Without this, a restart silently lifts a quarantine.
 8. **PER-8 Host.** The host supplies a store that is durable before it acknowledges, has one writer for each key, and applies retention (OC-3). Retention never evicts the newest record or one PER-7 reads as a quarantine, because evicting it would silently lift the quarantine; `MemorySessionRecordStore` is the reference. A store backed by a Bungalow content location is a later choice (OC-2), not a requirement.
+9. **PER-9 Proposed, C14.4.** An `environmentRef` (OC-10, proposed on `LaunchSnapshot`) is an opaque string the host defines and verifies, and the packages never interpret it. Shipped in COR-3096: it is validated (a string, not empty, not only whitespace, no control or broken character, at most 1,024 UTF-8 bytes) and read once, as an own data property of the launch (an accessor, an inherited value or a `__proto__` key is refused), copied and frozen with the launch, and recorded as that exact value. The server's `verifyEnvironment(ref)` runs after `authorize` and before the process is made, the slot taken or a record written: only `true` accepts, a refusal closes 1008, a throw closes 1013, a malformed ref or a ref with no verifier closes 1011, and a client that left while it decided starts nothing. The package cannot check what a ref names; pinning and enforcing it are the host's (OWN-2, SEM-109).
+10. **PER-10 Proposed, C14.4.** Shipped in COR-3096: a `CheckpointDescriptor` (proposed, in Ventriloquist's neutral entry) is what a host persists to restore application state: `version` 1, `environmentRef`, the producing session's `ExecutionKey` as `key`, and `artifacts`, opaque references with the bounds of CLN-8's (at most 64, each at most 1,024 UTF-8 bytes, distinct). The parser refuses an unknown version, a missing or extra field, a wrong type, a `__proto__` key and an out-of-bound reference, each naming a field and never a value. A launch restores one with `restoreFrom`, which is parsed again before anything starts and must carry the same `environmentRef` as the launch: a missing or different one closes 1008 without calling the verifier. A restore starts a new session with a new identity (IDN-6), recorded under the same ref. The prior session's fate comes from its own record (PER-5), and nothing links the two sessions in a record. Two restores of one checkpoint by one subject race for the subject's slot; the loser closes 1013 before its process starts. The fence is per subject: single use of a checkpoint across subjects is the host's responsibility (OWN-2, SEM-109), through its store. There is no process-memory checkpoint, and none of open descriptors, terminal output or input history (PER-2, COR-436). See [the checkpoint and restore boundary](checkpoint-restore-boundary.md).
 
 ### Failure results
 
@@ -168,6 +170,11 @@ The one existing exposure of paths to agents is an Interborough consumer; see Ow
 | A second `closed` write differs from the first | Conflict; the first record stands |
 | The store is unavailable during a lookup | The lookup rejects; it never answers `exited` or `not-found` |
 | The key was evicted by retention | `not-found`, indistinguishable from never admitted (OC-3) |
+| The host's `verifyEnvironment` answers anything but `true` | The launch is refused (close 1008); nothing starts and nothing is recorded (PER-9) |
+| `verifyEnvironment` throws or rejects | The launch is refused with the `unavailable` denial (close 1013); nothing starts (PER-9) |
+| The ref is malformed, or the server has no `verifyEnvironment` for a declared ref | Close 1011; nothing starts (PER-9) |
+| A restore names no ref, or a ref other than its checkpoint's | Close 1008 before the verifier is called; nothing starts (PER-10) |
+| A malformed checkpoint descriptor reaches `restoreFrom` | Close 1011; nothing starts (PER-10) |
 | A configuration write outcome is uncertain | `unknown`; it is reconciled and never resent (supported today) |
 
 ## Cleanup
@@ -349,6 +356,7 @@ What a host outside this repository implements, as a checklist. Items 9 and 10 n
 10. **The session record store.** Supply `SessionRecordStore` as `records`, with `workspaceIdFor`, durable, write-once final records and a retention rule (PER-4, PER-8, proposed) ([Cleanup state machine](../terminal/security-and-budgets.md#cleanup-state-machine)).
 11. **Revocation and shutdown.** Call `revokeSubject` and `revokeSession` when authority ends, and on shutdown call the server's `close()`, await each `Session.closed` and persist records before exit ([`TerminalWebSocketServer`](../../packages/ventriloquist/src/websocket/websocket-server.ts)).
 12. **Isolation and limits.** Enforce containment, mounts and CPU, memory and process-count limits inside the backend (MNT-3, RES-2) ([`ProcessBackend`](../../packages/ventriloquist/src/session/session-types.ts)).
+13. **The environment check and checkpoints.** Supply `verifyEnvironment` when a launch declares an `environmentRef`, pin and enforce the environment the ref names, serialize the application state and hold its artifacts, and guard a checkpoint's single use (PER-9, PER-10) ([the checkpoint and restore boundary](checkpoint-restore-boundary.md)).
 
 ## Open choices
 
@@ -400,4 +408,10 @@ The clauses COR-3095 (C14.3) implements:
 - RES-5: `ResourceUsage` in the `closed` record.
 - RES-6: owner metadata and opaque artifact references on a record.
 
-The other two issues read this contract without implementing these clauses. COR-3096 consumes `environmentRef` in PER-3 (OC-10). COR-3097 turns every Guarantee clause into a conformance case (OWN-4, OC-9).
+The clauses COR-3096 (C14.4) implements:
+
+- PER-3: `environmentRef` on the `started` and `closed` phases of a record (OC-10).
+- PER-9: the opaque `environmentRef` on the launch and the server's `verifyEnvironment`.
+- PER-10: `CheckpointDescriptor`, `restoreFrom` and the new-session restore.
+
+COR-3097 reads this contract without implementing these clauses: it turns every Guarantee clause into a conformance case (OWN-4, OC-9).

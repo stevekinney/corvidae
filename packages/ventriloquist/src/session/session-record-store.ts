@@ -1,5 +1,6 @@
 import {
   SESSION_RECORD_VERSION,
+  SessionRecordError,
   deriveSessionFate,
   holdsQuarantine,
   parseCleanupAttestation,
@@ -197,6 +198,13 @@ export class MemorySessionRecordStore implements SessionRecordStore {
       const checkedClosed = parseSessionClosed(closed);
       const record = this.#record(checkedKey);
       if (record === undefined) return Promise.resolve({ ok: false, reason: 'not-found' });
+      if (record.started.environmentRef !== checkedClosed.environmentRef) {
+        throw new SessionRecordError(
+          'invalid-record',
+          'closed.environmentRef',
+          'differs from the started phase',
+        );
+      }
       if (record.closed !== undefined) {
         return Promise.resolve(
           sameContent(record.closed, checkedClosed)

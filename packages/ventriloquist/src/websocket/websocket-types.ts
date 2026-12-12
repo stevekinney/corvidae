@@ -1,5 +1,6 @@
 import type { HostedProcess, ProcessProfile } from '../bun/process-types.ts';
 import type { RequestedMode } from '../protocol/messages.ts';
+import type { CheckpointDescriptor } from '../session/checkpoint-descriptor.ts';
 import type { CleanupStep } from '../session/cleanup-steps.ts';
 import type { MountDeclaration } from '../session/mount-declaration.ts';
 import type { ResourceLimits } from '../session/resource-limits.ts';
@@ -63,6 +64,22 @@ export type LaunchSnapshot = {
    * deadline. They are where a host captures artifacts and releases what it attached.
    */
   readonly cleanupSteps?: readonly CleanupStep[];
+  /**
+   * The pinned environment this launch runs in (OC-10): an opaque string the host defined, such as
+   * an image digest, validated and copied with the rest of the launch and recorded on the session's
+   * `started` and `closed` records. The package never interprets it. A launch that declares one
+   * needs the server's `verifyEnvironment`, which accepts it before anything starts; without that
+   * option the launch is refused, so a record never claims an environment nobody checked.
+   */
+  readonly environmentRef?: string;
+  /**
+   * The application checkpoint this session restores (OC-10): a descriptor the host read and parsed
+   * with `parseCheckpointDescriptor`. It is validated again before anything starts, and the
+   * launch's `environmentRef` must be present and equal the descriptor's, or the restore is refused
+   * and nothing starts. The session is a new one: it never resumes the producing session, and the
+   * package opens none of the descriptor's artifact references, which stay the host's to resolve.
+   */
+  readonly restoreFrom?: CheckpointDescriptor;
 };
 
 export type AuthorizationRequest = {
@@ -139,6 +156,15 @@ export type TerminalWebSocketServerOptions = {
    * so the scheme comes from the URL alone. Ranges are not supported; list each address.
    */
   readonly trustedProxies?: readonly string[];
+  /**
+   * Whether the host accepts a pinned environment (OC-10). It is called with the launch's
+   * `environmentRef` after `authorize` and before the process is made, the slot taken or any record
+   * written, and only that exact value is recorded. Only `true` accepts. Any other answer refuses
+   * and closes 1008, and a throw or a rejected promise means the host could not decide and closes
+   * 1013, as `authorize` does; either way nothing starts. A launch that declares a ref while this is absent is refused (1011).
+   * The package cannot check what a ref names: pinning and enforcing it are the host's (SEM-109).
+   */
+  readonly verifyEnvironment?: (environmentRef: string) => Promise<boolean> | boolean;
   readonly clock?: SessionClock;
   readonly budgets?: Partial<SessionBudgets>;
   readonly limits?: WebSocketLimits;

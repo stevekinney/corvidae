@@ -122,6 +122,66 @@ A launch can ask for more than a process, and a session ends by the same close p
 - **Usage.** The closing summary and the `closed` record carry `usage`: `wallClockMilliseconds` and `outputBytes`, which the core always measures, and `cpuMilliseconds` and `peakMemoryBytes` only when the backend's `usage()` reports a whole, non-negative figure. A figure the backend cannot measure is absent, never zero. A `closed` record written before `usage` and `steps` existed still reads: both are optional, so the record stays at version 1.
 - **The secret lifetime.** The host resolves a secret at `authorize` and the launch carries it in the profile's environment; there is no package hook for it. The environment lives in the frozen launch and the child, and nowhere a record, a message or an error reaches. `TerminalConnection.launch` holds the frozen launch, environment included, and `Session.launch` its mounts, limits and steps; both are held while the session lives and read `undefined` once `Session.closed` has resolved. The session also releases its backend reference then, and the Bun pipe and PTY helpers drop their profile copy, environment included, in `cleanup()`, so the packages hold no copy of the launch environment after `Session.closed` resolves. A host-supplied backend's own copy remains the host's responsibility.
 
+## Pinned environments and application checkpoints
+
+A session can be pinned to an environment, and a new session can restore the application state an earlier one left, in that same environment. The boundary, and what it leaves out, is [the checkpoint and restore boundary](../../documentation/workspace/checkpoint-restore-boundary.md) (OC-10, COR-3096). None of this adds a wire message.
+
+- **`environmentRef`.** `LaunchSnapshot.environmentRef` is an opaque string the host defines, such as an image digest, and the host verifies: the packages never interpret it. It is a non-empty string of at most 1,024 UTF-8 bytes with no control or broken character, and not only whitespace (`parseEnvironmentRef`). It is read once, as an own data property (an accessor, an inherited value and a `__proto__` key are refused unread), validated, copied and frozen with the rest of the launch, so a change the host makes to its object afterwards reaches neither the check nor the record. A malformed or unreadable one closes the socket with 1011 and starts nothing. With `records`, it is copied to the `started` and the `closed` record (both optional, so `SESSION_RECORD_VERSION` stays 1 and a record written before them still reads); a `closed` phase that names another ref than its `started` phase is refused.
+- **`verifyEnvironment(ref)`.** An option of `createTerminalWebSocketServer`. It runs after `authorize` and before the process is made, the slot taken or any record written, with exactly the ref that is then recorded. Only `true` accepts: any other answer closes 1008, and a throw or rejection closes 1013. A client that left while it decided starts nothing. A launch that declares a ref on a server with no `verifyEnvironment` is refused with 1011, so a record never claims an environment nobody checked.
+- **`CheckpointDescriptor`.** What a host persists to restore a checkpoint: `version` (1), `environmentRef`, the producing session's `ExecutionKey` as `key`, and `artifacts`, the host's opaque references to the state it serialized, with the bounds of a cleanup step's references (at most 64, each at most 1,024 UTF-8 bytes, distinct). `parseCheckpointDescriptor` refuses an unknown version, a missing or extra field, a wrong type, a `__proto__` key and an out-of-bound reference, each with a `ResourceDeclarationError` that names a field and never its value. It is a persisted format: its field names do not change within version 1.
+- **`LaunchSnapshot.restoreFrom`.** The descriptor a launch restores. It is parsed again before anything starts, and the launch's `environmentRef` must be present and equal the descriptor's: a missing or different ref closes 1008 without asking the verifier, and nothing starts. The session is a new one with its own identity, recorded under the same ref; the descriptor's session keeps its own record and fate. Opening the artifact references is the host's.
+- **One restore at a time, per subject.** The slot admits one session per subject, so two restores of one checkpoint by one subject race for it and the loser closes 1013 before its process starts. Single use of a checkpoint across subjects is the host's responsibility (OWN-2, SEM-109), through its checkpoint store.
+
+```ts
+import {
+  parseCheckpointDescriptor,
+  type CheckpointDescriptor,
+  type SessionSlot,
+} from '@lostgradient/ventriloquist';
+import {
+  createBunProcessFactory,
+  createTerminalWebSocketServer,
+  type Authentication,
+  type Authorization,
+  type AuthorizationRequest,
+} from '@lostgradient/ventriloquist/websocket';
+
+declare function authenticate(request: Request): Authentication;
+declare function slotFor(subject: string): SessionSlot;
+// Your own host decisions: whether this image digest is the one this deployment runs, and the
+// serialized checkpoint your store holds for a subject.
+declare function runsEnvironment(environmentRef: string): Promise<boolean>;
+declare function readCheckpoint(subject: string): Promise<unknown>;
+declare function launchFor(request: AuthorizationRequest, environmentRef: string): Authorization;
+
+const terminal = createTerminalWebSocketServer({
+  host: {
+    authenticate,
+    authorize: async (request) => {
+      // The stored value is untrusted until it parses. The restore path parses the descriptor again
+      // and refuses a malformed one, so this is the host's own early check.
+      const checkpoint: CheckpointDescriptor = parseCheckpointDescriptor(
+        await readCheckpoint(request.subject),
+      );
+      const authorization = launchFor(request, checkpoint.environmentRef);
+      if (!authorization.allowed) return authorization;
+      return {
+        ...authorization,
+        launch: {
+          ...authorization.launch,
+          environmentRef: checkpoint.environmentRef,
+          restoreFrom: checkpoint,
+        },
+      };
+    },
+  },
+  createProcess: createBunProcessFactory(),
+  allowedOrigins: ['https://terminal.example'],
+  slotFor,
+  verifyEnvironment: runsEnvironment,
+});
+```
+
 ## The Bun helpers
 
 `@lostgradient/ventriloquist/bun` turns a process into the two things a `Session` consumes: a `ProcessBackend` and its `OutputSource` values. The host passes both to `new Session(...)`, then calls `hosted.reportExitTo(session)` so the exit reaches the session after the output it follows. Nothing is spawned until the session starts the backend, and the helpers are Bun-only, so they run on macOS and Linux (x64 and arm64) and nowhere else.
@@ -154,6 +214,7 @@ Cleanup ends the owned scope with TERM, then KILL once `terminationGraceMillisec
 - `authorize(request)`: runs when the client's `hello` names a session, before any process exists. It receives the subject, the profile name the upgrade URL carried, the session identity, the requested mode, the operation (`attach`) and the `hello`'s `token` as `ticket`. It answers with a grant and the whole immutable launch (`mode`, a `ProcessProfile`, dimensions), which the package copies, freezes and validates, or with a typed denial. The client picks a profile name and nothing else: tenant identifiers and launch arguments in a `hello` are an unknown field and break the protocol.
 - `slotFor(subject)`: returns the `SessionSlot` that holds that subject's session.
 - `records` and `workspaceIdFor(subject)`, optional and set together: the durable record of each session's final state ([session records](#session-records-and-the-fate-of-a-session)).
+- `verifyEnvironment(ref)`, optional: the host's check of a launch's pinned environment, called after `authorize` and before anything starts ([pinned environments](#pinned-environments-and-application-checkpoints)).
 - `createProcess(launch)`: turns that launch into a `HostedProcess`. `createBunProcessFactory()` is the default, built on the Bun helpers.
 
 An upgrade is admitted only after these checks, in order. The method and `Upgrade` header must be a WebSocket handshake. The transport must be secure: only an `https:` request is admitted. A host that terminates TLS in a reverse proxy lists that proxy's exact IP addresses in `trustedProxies` (no hostnames, wildcards or ranges; an IPv4-mapped form matches the same address). Only when the connecting peer, from `server.requestIP`, is listed is `X-Forwarded-Proto` believed. The rule: if the header carries a list, the last value is the one the nearest trusted proxy appended, so earlier values (which a client or a hop beyond the trust boundary could have written) are ignored; case and padding do not matter; and only `https` counts as secure. `http`, an empty value, any other scheme, a missing header, `X-Forwarded-For` and `Forwarded` alone are refused. From a peer that is not listed the header is never read, and the default is no trusted proxies, so the scheme comes from the URL alone. Origin and authentication apply in every case. `allowInsecureLoopback` is the explicit development switch. It requires `boundHostname`, the hostname given to `Bun.serve`, to be `127.0.0.1` (any 127.x address), `::1` or `localhost`, and throws at construction otherwise (`serveTerminalWebSocket` passes its `hostname` and throws when it is missing). The server's own `hostname` is never trusted for this, because `Bun.serve({ port })` listens on every interface yet reports `localhost`. The peer must be loopback too. The `Origin` must be on the required allowlist; a missing, `null` or unparseable origin is denied, and an empty allowlist throws at construction. The URL must carry exactly one query parameter, `profile`, and nothing else: any other key (`sid`, `jwt`, `session`, `ticket` or any name at all) is refused unread, because a denylist of credential names is always one short. Then `authenticate` runs, under a deadline (`authenticateDeadlineMilliseconds`, 5 s by default) after which the upgrade is refused as `unavailable` and its place in the connection cap is freed. Every refusal is a status with a typed reason in the body and nothing else: no cookie, no ticket and no detail of which check failed is echoed or logged.
