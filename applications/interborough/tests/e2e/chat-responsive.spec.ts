@@ -545,10 +545,13 @@ test.describe('Chat on a phone (04y, 06l, 06m)', () => {
         name: 'Refund $42.00',
         exact: true,
       });
-      // A capture can resize or repaint the page more than once. Only the visible, unarmed
+      const armed = currentApproval.getByRole('button', { name: /^Press again to/ });
+      // A capture can resize or repaint the page more than once, and just after a resize the card
+      // can show neither control yet, so wait for one before choosing. Only the visible, unarmed
       // control starts an arm; never click the armed confirmation during capture preparation.
+      await expect(firstPress.or(armed)).toBeVisible();
       if (await firstPress.isVisible()) await firstPress.click();
-      await expect(currentApproval.getByRole('button', { name: /^Press again to/ })).toBeVisible();
+      await expect(armed).toBeVisible();
     };
     await captureForDesignReview(page, {
       route: '/chats/:chat',

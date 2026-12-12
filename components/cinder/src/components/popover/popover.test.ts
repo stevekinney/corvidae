@@ -741,7 +741,7 @@ describe('Popover — focus management', () => {
 
   test('a docked focus-preserving sheet is exposed before anchored positioning resolves', async () => {
     const originalMatchMedia = window.matchMedia;
-    window.matchMedia = ((query: string) =>
+    window.matchMedia = (query: string) =>
       ({
         matches: query === '(width < 640px)',
         media: query,
@@ -751,7 +751,7 @@ describe('Popover — focus management', () => {
         addEventListener: () => {},
         removeEventListener: () => {},
         dispatchEvent: () => false,
-      }) as MediaQueryList);
+      }) as MediaQueryList;
     const triggerInput = document.createElement('input');
     attachScratch(triggerInput);
 

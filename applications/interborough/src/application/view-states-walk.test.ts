@@ -14,8 +14,8 @@ import { cleanup, render, waitFor } from '@testing-library/svelte';
 import { afterEach, describe, expect, test } from 'bun:test';
 import { Window } from 'happy-dom';
 
-import { installFetchImplementation } from '~/src/lib/live-source/fetch.test-support.ts';
 import { faultTitle } from '~/src/lib/faults.ts';
+import { installFetchImplementation } from '~/src/lib/live-source/fetch.test-support.ts';
 import { router } from '~/src/lib/router.svelte.ts';
 import { AUTHORIZATION_SCOPES, type AuthorizationScope } from '~/src/lib/scopes.svelte.ts';
 import { HEALTH_TITLE } from '~/src/routes/health/health-copy.ts';

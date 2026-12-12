@@ -31,7 +31,7 @@ export function streamKeyOfStep(
 }
 
 /** The text one chunk adds: a string as it is, a record's `text` or `delta`; anything else adds none. */
-export function textOfChunk(value: unknown): string {
+function textOfChunk(value: unknown): string {
   if (typeof value === 'string') return value;
   if (typeof value !== 'object' || value === null) return '';
   for (const field of ['text', 'delta']) {

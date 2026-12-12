@@ -689,7 +689,9 @@ describe('PageHeader narrowActions (COR-2327 B2)', () => {
     ).toBe('visually-hidden');
     const plain = render(PageHeader, { props: { title: 'Plan the week' } });
     expect(
-      plain.container.querySelector('.cinder-page-header')?.hasAttribute('data-cinder-narrow-title'),
+      plain.container
+        .querySelector('.cinder-page-header')
+        ?.hasAttribute('data-cinder-narrow-title'),
     ).toBe(false);
     const compact = stylesheet.slice(
       stylesheet.indexOf('@container cinder-page-header (max-width: 21rem)'),

@@ -1,10 +1,10 @@
 import { describe, expect, test } from 'bun:test';
 
 import { STORAGE_COPY } from '~/src/application/copy/settings.ts';
+import { jsonErrorLocation } from './json-error-location.ts';
 import {
   formatStoredField,
   isJson,
-  jsonErrorLocation,
   jsonProblem,
   TEXT_VIEW_BYTES,
   textOf,

@@ -12,7 +12,7 @@ import {
   type StreamChunksClient,
 } from '../detail/streams/stream-chunks-data.ts';
 import RunInstanceHappened from './run-instance-happened.svelte';
-import { partialOutputOf, streamKeyOfStep, textOfChunk } from './run-instance-partial.ts';
+import { partialOutputOf, streamKeyOfStep } from './run-instance-partial.ts';
 
 describe('the step’s stream and the text its chunks add up to', () => {
   const entries = [
@@ -28,12 +28,10 @@ describe('the step’s stream and the text its chunks add up to', () => {
   });
 
   test('a chunk adds its text, a record’s text or delta, and nothing else', () => {
-    expect(textOfChunk('Reading ')).toBe('Reading ');
-    expect(textOfChunk({ text: 'pull ' })).toBe('pull ');
-    expect(textOfChunk({ delta: 'requests' })).toBe('requests');
-    expect(textOfChunk({ other: 1 })).toBe('');
-    expect(textOfChunk(7)).toBe('');
-    expect(textOfChunk(null)).toBe('');
+    const values = ['Reading ', { text: 'pull ' }, { delta: 'requests' }, { other: 1 }, 7, null];
+    expect(partialOutputOf(values.map((value, sequence) => ({ sequence, value })))).toBe(
+      'Reading pull requests',
+    );
   });
 
   test('the chunks read in the order they were written', () => {

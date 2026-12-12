@@ -41,7 +41,7 @@ export function denormalizeWorkflowStatusFilter(
 }
 
 /** The value of the phone status select when more than one status is chosen, as a link may set. */
-export const SEVERAL_STATUSES = 'several';
+const SEVERAL_STATUSES = 'several';
 
 /** The phone status select: all of them, each status, and, while a link holds several, "Several". */
 export function phoneStatusSegments(statuses: readonly WorkflowStatus[]): FilterSegment[] {

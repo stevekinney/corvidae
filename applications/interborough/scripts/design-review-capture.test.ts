@@ -559,38 +559,51 @@ describe('proveWitnessFrame', () => {
 });
 
 describe('nextFrame', () => {
-  test('uses document-timeline turns under a stopped page clock, not deferred observations', async () => {
+  test('ends under a stopped page clock, which never delivers an animation frame', async () => {
     // COR-2227: Home's loading capture stops the clock (`page.clock.pauseAt`), and Playwright's
-    // fake clock owns `requestAnimationFrame`. Document-timeline animations still advance, and do
-    // not depend on a ResizeObserver delivery while a narrow page is stretched for a full capture.
+    // fake clock owns `requestAnimationFrame`, so a frame wait built on it never ended once the
+    // page outgrew its viewport. Here a frame comes only as a layout observation, as it does then.
     const scope = globalThis as unknown as Record<string, unknown>;
     const saved = {
       document: scope['document'],
       requestAnimationFrame: scope['requestAnimationFrame'],
       ResizeObserver: scope['ResizeObserver'],
-      Animation: scope['Animation'],
-      KeyframeEffect: scope['KeyframeEffect'],
     };
+    let observations = 0;
     let animationFramesAsked = 0;
-    let animationsStarted = 0;
-    let keyframesCreated = 0;
+    // An observation made inside an observer's callback is skipped for that frame and reported as
+    // a ResizeObserver loop error, so each observation must start outside any callback.
+    let delivering = false;
+    let observedWhileDelivering = 0;
+    scope['document'] ??= { documentElement: {} };
     scope['requestAnimationFrame'] = () => {
       animationFramesAsked += 1;
       return 0;
     };
-    scope['ResizeObserver'] = function ResizeObserver() {
-      throw new Error('nextFrame must not wait for ResizeObserver delivery');
-    };
-    scope['KeyframeEffect'] = function KeyframeEffect() {
-      keyframesCreated += 1;
-    };
-    scope['Animation'] = class {
-      readonly finished = Promise.resolve();
-      play(): void {
-        animationsStarted += 1;
+    scope['ResizeObserver'] = class {
+      readonly #callback: () => void;
+      #disconnected = false;
+      constructor(callback: () => void) {
+        this.#callback = callback;
+      }
+      observe(): void {
+        observations += 1;
+        if (delivering) observedWhileDelivering += 1;
+        queueMicrotask(() => {
+          if (this.#disconnected) return;
+          delivering = true;
+          try {
+            this.#callback();
+          } finally {
+            delivering = false;
+          }
+        });
+      }
+      disconnect(): void {
+        this.#disconnected = true;
       }
     };
-    const document = { timeline: {} };
+    const document = new Window().document;
     const savedDocument = scope['document'];
     const page = {
       evaluate: async (pageFunction: () => Promise<void>) => {
@@ -609,13 +622,11 @@ describe('nextFrame', () => {
       else scope['document'] = saved.document;
       scope['requestAnimationFrame'] = saved.requestAnimationFrame;
       scope['ResizeObserver'] = saved.ResizeObserver;
-      scope['Animation'] = saved.Animation;
-      scope['KeyframeEffect'] = saved.KeyframeEffect;
       scope['document'] = savedDocument;
     }
     expect(animationFramesAsked).toBe(0);
-    expect(keyframesCreated).toBe(2);
-    expect(animationsStarted).toBe(2);
+    expect(observations).toBe(2);
+    expect(observedWhileDelivering).toBe(0);
   });
 });
 
@@ -1743,7 +1754,7 @@ describe('settling a page before it is photographed', () => {
         return taken;
       },
       async evaluate(work: () => unknown) {
-        if (String(work).includes('new Animation')) return undefined;
+        if (String(work).includes('ResizeObserver')) return undefined;
         const look = looks[Math.min(taken, looks.length - 1)];
         taken += 1;
         return look;

@@ -121,11 +121,11 @@ function open(
   landAt(path);
   return {
     ...render(RouteOutletHarness, {
-    props: {
-      client: new HttpClient({ baseUrl: 'http://localhost/api' }),
-      scopes: options.scopes ?? AUTHORIZATION_SCOPES,
-      onQueryClient: options.onQueryClient,
-    },
+      props: {
+        client: new HttpClient({ baseUrl: 'http://localhost/api' }),
+        scopes: options.scopes ?? AUTHORIZATION_SCOPES,
+        onQueryClient: options.onQueryClient,
+      },
     } as never),
     world,
   };
@@ -585,9 +585,9 @@ describe('the records page', () => {
       expect(view.container.querySelector('[data-run="lookup-4475"]')).not.toBeNull(),
     );
     expect(rowIds(view.container)).toHaveLength(10);
-    expect(view.container.querySelector('.cinder-data-list-live [role="status"]')?.textContent).toBe(
-      '1 new run',
-    );
+    expect(
+      view.container.querySelector('.cinder-data-list-live [role="status"]')?.textContent,
+    ).toBe('1 new run');
   });
 
   test('keeps shown runs and count when Load more fails, then retries the same read', async () => {
@@ -633,9 +633,9 @@ describe('the records page', () => {
     await waitFor(() =>
       expect(view.container.querySelector('[data-run="refresh-lookup"]')).not.toBeNull(),
     );
-    expect(view.container.querySelector('.cinder-data-list-live [role="status"]')?.textContent).toBe(
-      '1 new run',
-    );
+    expect(
+      view.container.querySelector('.cinder-data-list-live [role="status"]')?.textContent,
+    ).toBe('1 new run');
     await waitFor(() => expect(rowIds(view.container)).toHaveLength(16));
   });
 
@@ -649,8 +649,14 @@ describe('the records page', () => {
     let reads = 0;
     stub?.on('bureau.tasks.list', () => {
       reads += 1;
-      if (reads === 1) return new Promise((resolve) => (release = () => resolve({ tasks: view.world.tasks, nextPageToken: null })));
-      return { tasks: view.world.tasks.filter((task) => task.status === 'failed'), nextPageToken: null };
+      if (reads === 1)
+        return new Promise(
+          (resolve) => (release = () => resolve({ tasks: view.world.tasks, nextPageToken: null })),
+        );
+      return {
+        tasks: view.world.tasks.filter((task) => task.status === 'failed'),
+        nextPageToken: null,
+      };
     });
     await fireEvent.click(view.getByRole('button', { name: TASK_COPY.loadMore }));
     await waitFor(() => expect(release).toBeDefined());

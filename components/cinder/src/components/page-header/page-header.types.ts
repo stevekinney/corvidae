@@ -17,7 +17,7 @@ export type PageHeaderNarrowActions = 'own-row' | 'beside-status';
  * How a compact phone's header draws its title: `visible`, or `visually-hidden`, which keeps the
  * heading for assistive technology and gives its row to the status and the actions.
  */
-export type PageHeaderNarrowTitle = 'visible' | 'visually-hidden';
+type PageHeaderNarrowTitle = 'visible' | 'visually-hidden';
 
 /**
  * The header's layout. `default` is the page title beside its actions. `large` sets the title at
