@@ -122,10 +122,15 @@ const STEP_FAILURE = /^([^\t]+)\t.*?##\[error\]Process completed with exit code 
 const PLAYWRIGHT_FAILURE = /^([^\t]+)\t.*?\s\d+\) \[[\w-]+\] › (.+?)\s*$/;
 /** Playwright's locator assertion diagnostic, indented beneath a named failure. */
 const PLAYWRIGHT_ASSERTION = /^([^\t]+)\t.*?\s{5}Error: expect\(locator\)\..+ failed\s*$/;
+/** A Playwright value assertion (`expect(received)...`) or `element(s) not found` diagnostic. */
+const PLAYWRIGHT_VALUE_ERROR =
+  /^([^\t]+)\t.*?\s{5}Error: (?:expect\((?!locator\)).+\)|element\(s\) not found)/;
+/** An `Expected:` or `Received:` detail line indented beneath a Playwright diagnostic. */
+const PLAYWRIGHT_VALUE_DETAIL = /^([^\t]+)\t.*?\s{5}(?:Expected|Received):/;
 /** The locator detail immediately preceding Playwright's generic Expected diagnostic. */
 const PLAYWRIGHT_LOCATOR = /^([^\t]+)\t.*?\s{5}Locator: /;
 /** Playwright's expected detail, which immediately follows the locator at the same indentation. */
-const PLAYWRIGHT_EXPECTED = /^([^\t]+)\t.*?\s{5}Expected: /;
+const PLAYWRIGHT_EXPECTED = /^([^\t]+)\t.*?\s{5}Expected(?: (?:substring|string|pattern))?: /;
 /** An empty GitHub Actions message, including Turbo's empty provider-prefixed output. */
 const LOG_BLANK = /^[^\t]+\t.*?(?:\t\S+\s*|\/\/[^\s]*:\s*)$/;
 
@@ -145,7 +150,7 @@ interface TestContext {
   file?: string | undefined;
   assertion?: { message: string; expected?: string | undefined } | undefined;
   /** The contiguous Playwright detail currently attributable to a named failure. */
-  playwrightDetail?: 'heading' | 'assertion' | 'locator' | undefined;
+  playwrightDetail?: 'heading' | 'assertion' | 'locator' | 'value' | undefined;
   unparseable?: boolean | undefined;
 }
 
@@ -251,6 +256,16 @@ function testEvidence(log: string): TestEvidence[] {
         detailContext.playwrightDetail = undefined;
       }
       if (LOG_BLANK.test(line)) continue;
+      if (detailContext.playwrightDetail === 'value') {
+        if (PLAYWRIGHT_VALUE_DETAIL.test(line)) continue;
+        detailContext.playwrightDetail = undefined;
+      } else if (
+        detailContext.playwrightDetail === 'heading' &&
+        PLAYWRIGHT_VALUE_ERROR.test(line)
+      ) {
+        detailContext.playwrightDetail = 'value';
+        continue;
+      }
       if (playwrightAssertion !== null && detailContext.playwrightDetail === 'heading') {
         detailContext.playwrightDetail = 'assertion';
         continue;
