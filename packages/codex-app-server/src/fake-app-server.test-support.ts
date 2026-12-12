@@ -1,3 +1,4 @@
+import { spawn } from 'node:child_process';
 import { appendFileSync } from 'node:fs';
 import type { Readable, Writable } from 'node:stream';
 
@@ -116,6 +117,13 @@ export class FakeAppServer {
       case 'fake/exit':
         process.exit(3);
       case 'fake/never':
+        return;
+      case 'fake/spawn-descendant':
+        // Inherits the fake's process group, as a command Codex runs would.
+        spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)', String(params['marker'])], {
+          stdio: 'ignore',
+        });
+        this.#reply(id, {});
         return;
       case 'fake/emit':
         for (const message of params['messages'] as Message[]) this.send(message);

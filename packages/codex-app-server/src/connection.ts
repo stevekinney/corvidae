@@ -72,7 +72,9 @@ export class JsonRpcConnection {
     this.#splitter = new LineSplitter(options.maxLineBytes);
     options.input.on('data', (chunk: Uint8Array | string) => this.#receive(chunk));
     options.input.on('error', (error: Error) => this.fail(error));
-    options.output.on('error', (error: Error) => this.fail(error));
+    // A broken pipe on the child's input means the child is ending; the owner's `fail`, with the
+    // child's exit status, is the typed reason every waiter should see, so the first error is not it.
+    options.output.on('error', () => {});
   }
 
   get failure(): Error | undefined {

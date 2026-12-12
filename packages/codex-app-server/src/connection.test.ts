@@ -50,6 +50,7 @@ function harness(maxLineBytes = 1024 * 1024) {
     written,
     serve,
     input,
+    output,
   };
 }
 
@@ -96,6 +97,16 @@ describe('request and response interleavings', () => {
     await expect(pending).rejects.toBe(exited);
     await expect(connection.request('turn/start')).rejects.toBe(exited);
     expect(closures).toEqual([exited]);
+  });
+
+  test('a broken pipe on the child input does not pre-empt the typed reason', async () => {
+    const { connection, output, closures } = harness();
+    const pending = connection.request('turn/start');
+    output.emit('error', new Error('write EPIPE'));
+    expect(closures).toEqual([]);
+    const exited = new CodexProcessExitedError(1, null, '');
+    connection.fail(exited);
+    await expect(pending).rejects.toBe(exited);
   });
 
   test('a JSON-RPC error response rejects with a typed request error', async () => {

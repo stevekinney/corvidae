@@ -193,6 +193,10 @@ export class CodexAppServerClient {
 
   /** Sends any request by method name: the escape hatch for what the typed helpers do not cover. */
   request<Result>(method: string, params?: unknown, options?: RequestOptions): Promise<Result> {
+    // `start` has sent the connection's one `initialize`; the server refuses a second.
+    if (method === 'initialize') {
+      return Promise.reject(new CodexStartError('The connection is already initialized.'));
+    }
     return this.#connection.request<Result>(method, params, options);
   }
 

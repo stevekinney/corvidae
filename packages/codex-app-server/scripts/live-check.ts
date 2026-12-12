@@ -6,37 +6,27 @@
  * The turn runs in a new empty temporary directory under a read-only sandbox, every approval is
  * declined, and the prompt is "Reply with the word ready." The second part starts a helper process
  * (this script with `--helper`) that owns its own client, ends the helper with SIGKILL, and waits
- * for the real binary to end because its input closed.
+ * for the real binary to end because its input closed. The child's environment is `PATH` and `HOME`
+ * only, so it uses the developer's own Codex home and sign-in.
  */
 import { spawn } from 'node:child_process';
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
-import { homedir, tmpdir } from 'node:os';
+import { mkdtempSync, realpathSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 
 import { CodexAppServerClient } from '../src/client.ts';
+import type { CodexDiagnostic } from '../src/diagnostics.ts';
 
 const TURN_ABORT_MILLISECONDS = 180_000;
 const EXIT_POLL_MILLISECONDS = 100;
 // A real server with a request still in flight drains for up to 40 seconds after its input closes.
 const EXIT_ABORT_MILLISECONDS = 120_000;
 
-/**
- * A Codex home of its own for the check: an empty configuration, so none of the developer's MCP
- * servers, plugins or hooks can hold a turn up, and a link to the signed-in `auth.json`, so the
- * credentials are shared without being copied. The link stays inside this check's temporary files.
- */
-function checkEnvironment(directory: string): Record<string, string> {
-  const home = join(directory, 'codex-home');
-  mkdirSync(home);
-  writeFileSync(join(home, 'config.toml'), '');
-  const sourceHome = process.env['CODEX_HOME'] ?? join(homedir(), '.codex');
-  symlinkSync(join(sourceHome, 'auth.json'), join(home, 'auth.json'));
-  return {
-    PATH: process.env['PATH'] ?? '',
-    HOME: process.env['HOME'] ?? '',
-    CODEX_HOME: home,
-  };
+function show(diagnostic: CodexDiagnostic): void {
+  // The server logs a great deal to standard error; only what the client skipped is worth printing.
+  if (diagnostic.kind !== 'standard-error')
+    console.log(`diagnostic: ${JSON.stringify(diagnostic)}`);
 }
 
 function isAlive(pid: number): boolean {
@@ -51,11 +41,9 @@ function isAlive(pid: number): boolean {
 async function realTurn(): Promise<void> {
   const directory = realpathSync(mkdtempSync(join(tmpdir(), 'codex-live-check-')));
   const declined: string[] = [];
-  const workingDirectory = join(directory, 'work');
-  mkdirSync(workingDirectory);
   const client = await CodexAppServerClient.start({
-    cwd: workingDirectory,
-    environment: checkEnvironment(directory),
+    cwd: directory,
+    onDiagnostic: show,
     approvals: {
       commandExecution: (params) => {
         declined.push(`commandExecution: ${params.command ?? '(no command)'}`);
@@ -67,11 +55,15 @@ async function realTurn(): Promise<void> {
       },
     },
   });
-  const abort = setTimeout(() => void client.close(), TURN_ABORT_MILLISECONDS);
+  let stalled = false;
+  const abort = setTimeout(() => {
+    stalled = true;
+    void client.close();
+  }, TURN_ABORT_MILLISECONDS);
   try {
     console.log(`server: ${client.server.userAgent} (release ${client.server.version})`);
     const thread = await client.startThread({
-      cwd: workingDirectory,
+      cwd: directory,
       sandbox: 'read-only',
       approvalPolicy: 'on-request',
     });
@@ -93,6 +85,14 @@ async function realTurn(): Promise<void> {
     );
     console.log(`turn status: ${status}`);
     if (status !== 'completed') throw new Error(`The turn ended ${status}, not completed.`);
+  } catch (error) {
+    if (stalled) {
+      throw new Error(
+        `No real turn completed within ${TURN_ABORT_MILLISECONDS / 1000} seconds; the client was closed.`,
+        { cause: error },
+      );
+    }
+    throw error;
   } finally {
     clearTimeout(abort);
     await client.close();
@@ -101,23 +101,14 @@ async function realTurn(): Promise<void> {
 }
 
 /** The helper: owns a client, reports the binary's pid, and waits to be killed. */
-async function helper(directory: string): Promise<never> {
-  const client = await CodexAppServerClient.start({ environment: checkEnvironment(directory) });
+async function helper(): Promise<never> {
+  const client = await CodexAppServerClient.start();
   process.stdout.write(`ready ${client.processId}\n`);
   return await new Promise<never>(() => {});
 }
 
 async function killedParent(): Promise<void> {
-  const directory = mkdtempSync(join(tmpdir(), 'codex-live-check-helper-'));
-  try {
-    await killHelperAndWait(directory);
-  } finally {
-    rmSync(directory, { recursive: true, force: true });
-  }
-}
-
-async function killHelperAndWait(directory: string): Promise<void> {
-  const child = spawn(process.execPath, [import.meta.filename, '--helper', directory], {
+  const child = spawn(process.execPath, [import.meta.filename, '--helper'], {
     stdio: ['ignore', 'pipe', 'inherit'],
   });
   const closed = new Promise<void>((resolve) => child.once('close', () => resolve()));
@@ -136,16 +127,16 @@ async function killHelperAndWait(directory: string): Promise<void> {
   while (isAlive(codexPid) && Date.now() < deadline) {
     await new Promise((resolve) => setTimeout(resolve, EXIT_POLL_MILLISECONDS));
   }
-  if (isAlive(codexPid))
+  if (isAlive(codexPid)) {
     throw new Error(`codex app-server pid ${codexPid} outlived its SIGKILLed parent.`);
+  }
   console.log(
     `helper ended with SIGKILL; codex app-server pid ${codexPid} exited when its input closed`,
   );
 }
 
-const helperIndex = process.argv.indexOf('--helper');
-if (helperIndex !== -1) {
-  await helper(process.argv[helperIndex + 1] ?? '');
+if (process.argv.includes('--helper')) {
+  await helper();
 } else {
   await realTurn();
   await killedParent();

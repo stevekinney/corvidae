@@ -10,6 +10,7 @@ import {
   CodexClientClosedError,
   CodexLineLimitError,
   CodexProcessExitedError,
+  CodexStartError,
   CodexVersionError,
 } from './errors.ts';
 import { FAKE_APP_SERVER, fakeEnvironment, startFakeClient } from './fake-client.test-support.ts';
@@ -73,6 +74,19 @@ describe('start', () => {
     const received = log.trim().split('\n');
     expect(received.slice(0, 2)).toEqual(['initialize', 'initialized']);
     expect(received.filter((method) => method === 'initialize')).toHaveLength(1);
+  });
+
+  test('a second initialize is never sent on one connection', async () => {
+    const logPath = join(scratch, 'received.log');
+    const { client } = await start({ logPath });
+    await expect(client.request('initialize', {})).rejects.toBeInstanceOf(CodexStartError);
+    const log = await readFile(logPath, 'utf8');
+    expect(
+      log
+        .trim()
+        .split('\n')
+        .filter((method) => method === 'initialize'),
+    ).toHaveLength(1);
   });
 
   test('a missing binary fails with a typed error naming the required version', async () => {

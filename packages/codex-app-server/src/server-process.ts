@@ -33,7 +33,10 @@ function signalGroup(child: ChildProcess, signal: NodeJS.Signals): void {
     if (process.platform === 'win32') child.kill(signal);
     else process.kill(-child.pid, signal);
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== 'ESRCH') throw error;
+    // ESRCH: the group is gone. EPERM: macOS answers so for a group whose leader has exited and
+    // not yet been reaped. Either way there is nothing left to signal.
+    const { code } = error as NodeJS.ErrnoException;
+    if (code !== 'ESRCH' && code !== 'EPERM') throw error;
   }
 }
 
@@ -46,7 +49,11 @@ function installParentHooks(): void {
   process.on('exit', sweepLiveChildren);
   for (const signal of FORWARDED_SIGNALS) {
     const handler = (): void => {
-      sweepLiveChildren();
+      try {
+        sweepLiveChildren();
+      } catch {
+        // The parent is ending either way; a child that cannot be signalled ends with its input.
+      }
       // Taking a signal over removes its default of ending the process. When this is the only
       // listener, give that default back and raise the signal again, so the parent still ends.
       if (process.listenerCount(signal) === 1) {
