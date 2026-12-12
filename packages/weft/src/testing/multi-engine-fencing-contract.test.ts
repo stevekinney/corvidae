@@ -1,18 +1,20 @@
-import { readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { basename, join } from 'node:path';
 
 import { describe, expect, test } from 'bun:test';
-import { registeredFencingPairs } from './multi-engine-fencing.test-support.ts';
+import { FENCING_BACKENDS, registeredFencingPairs } from './multi-engine-fencing.test-support.ts';
 
 /**
  * The operating contract advertises multi-engine use only for a storage adapter and ownership
- * mode the multi-engine fencing fixture runs (COR-3053). Neither list is copied here: the
- * advertised rows come from the contract's table and the proven pairs from the fixture's registry.
+ * mode a multi-engine fencing fixture runs (COR-3053). Neither list is copied here: the
+ * advertised rows come from the contract's table and the proven pairs from the fixtures' registry,
+ * whose entries name the fixture each backend runs in (Bun SQLite in Weft, Postgres in
+ * `testing/weft-postgres`).
  */
 
 const packageDirectory = join(import.meta.dir, '../..');
+const repositoryRoot = join(packageDirectory, '../..');
 const contractPath = join(packageDirectory, 'documentation/reference/operating-contract.md');
-const fixtureFile = 'multi-engine-fencing.integration.test.ts';
 
 type Row = { adapter: string; mode: string; use: string; evidence: string };
 
@@ -62,14 +64,26 @@ describe('multi-engine ownership contract', () => {
     expect(advertisedPairs(rows).toSorted()).toEqual(registeredFencingPairs().toSorted());
   });
 
-  test('cites the fixture for every advertised row and only for those', () => {
+  test("cites its backend's fixture for every advertised row and no fixture for the others", () => {
     for (const row of rows) {
       const advertised = row.use.startsWith('Advertised');
-      expect({ row: pairOf(row), cites: row.evidence.includes(fixtureFile) }).toEqual({
+      const entry = Object.values(FENCING_BACKENDS).find(({ adapter }) => adapter === row.adapter);
+      const cited = /multi-engine-fencing[\w-]*\.integration\.test\.ts/u.exec(row.evidence)?.[0];
+      expect({ row: pairOf(row), cited }).toEqual({
         row: pairOf(row),
-        cites: advertised,
+        cited: advertised && entry !== undefined ? basename(entry.fixture) : undefined,
       });
       if (!advertised) expect(row.use).toStartWith('Not advertised');
+    }
+  });
+
+  test('runs each registered backend in the fixture the registry names', () => {
+    for (const [backend, { fixture }] of Object.entries(FENCING_BACKENDS)) {
+      const path = join(repositoryRoot, fixture);
+      expect({ fixture, exists: existsSync(path) }).toEqual({ fixture, exists: true });
+      const source = readFileSync(path, 'utf8');
+      expect(source).toContain('defineFencingSuite({');
+      expect(source).toContain(`backend: '${backend}'`);
     }
   });
 

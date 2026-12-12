@@ -4,7 +4,7 @@
  * `MemoryStorage` — the actual mechanism ADR 0002 exists to close (two
  * engines both resuming/starting the same workflow's next step), not a mock
  * of it. The same races between separate OS processes on a shared on-disk or
- * Postgres store are `src/testing/multi-engine-fencing.integration.test.ts`.
+ * Postgres store are `src/testing/multi-engine-fencing-scenarios.test-support.ts`.
  *
  * Gate 1/Gate 2 construction wiring (actually instantiating a
  * `WorkflowClaimRegistry` from `Engine.create({ ownership: 'workflow-lease' })`)

@@ -8,10 +8,16 @@
  * with `Engine.create({ ownership, getNow })` on a clock only the test moves, so a claim or lease
  * expires when the test says so and never on real time. The one exception is `boot` with
  * `construct: true`, which the `'lease'` concurrent-recovery row uses: it builds the engine with
- * `new Engine(...)`, which takes no lease, so the lease is taken inside the first `recoverAll`. `'workflow-lease'` engines use
- * `backgroundTasks: 'manual'`; `'lease'` engines cannot (`Engine.create` rejects that pair), so
- * they run with automatic background tasks and a renewal interval far longer than any scenario,
- * and the test drives each renewal through the lease manager instead.
+ * `new Engine(...)`, which takes no lease, so the lease is taken inside the first `recoverAll`.
+ * `'workflow-lease'` engines use `backgroundTasks: 'manual'`; `'lease'` engines cannot
+ * (`Engine.create` rejects that pair), so they run with automatic background tasks and a renewal
+ * interval far longer than any scenario, and the test drives each renewal through the lease
+ * manager instead.
+ *
+ * The process opens its store through the module `WEFT_STORAGE_MODULE` names, which exports
+ * {@link OpenFencingStorage} as `openFencingStorage`. Each backend's fixture supplies its own, so
+ * Weft names no adapter it does not use at runtime: the Postgres fixture lives in the
+ * `testing/weft-postgres` workspace (COR-1780 keeps each adapter's dependency edge to itself).
  *
  * Everything the process observes goes to per-process JSON-lines files in the fixture directory:
  * `effects-<process>` (one line per activity dispatch, the external effect), `writes-<process>`
@@ -22,11 +28,17 @@
  * @module testing/multi-engine-fencing.test-support
  */
 
+import type { Storage } from '@lostgradient/storage';
+
 const repositoryRoot = new URL('../..', import.meta.url);
 const indexModuleUrl = new URL('src/index.ts', repositoryRoot).href;
 const internalsModuleUrl = new URL('src/core/engine/internals.ts', repositoryRoot).href;
-const sqliteModuleUrl = import.meta.resolve('@lostgradient/storage-bun-sqlite');
-const postgresModuleUrl = import.meta.resolve('@lostgradient/storage-postgres');
+
+/**
+ * Opens a fixture process's own connection to the shared store at `location`; `scope` keeps one
+ * scenario's data apart from another's where the backend shares a server (a table name).
+ */
+export type OpenFencingStorage = (location: string, scope: string) => Storage | Promise<Storage>;
 
 /** A shared store the fixture runs its processes against. */
 export type FencingBackend = 'bun-sqlite' | 'postgres';
@@ -54,19 +66,32 @@ export const FENCING_SCENARIOS: readonly FencingScenario[] = [
   { id: 'transient-renewal-failure', modes: ['workflow-lease'] },
 ];
 
-/**
- * The storage adapter class each backend runs, as the operating contract names it. Every backend
- * here runs every scenario, so each pairs with every mode some scenario covers.
- */
-export const FENCING_BACKENDS: Readonly<Record<FencingBackend, string>> = {
-  'bun-sqlite': 'BunSQLiteStorage',
-  postgres: 'PostgresStorage',
+/** Where a backend's fixture lives, and the storage adapter it runs as the contract names it. */
+export type FencingBackendEntry = {
+  readonly adapter: string;
+  /** The fixture file, relative to the repository root; it calls `defineFencingSuite` for this backend. */
+  readonly fixture: string;
 };
 
-/** Every backend and mode pair the fixture proves, as `<adapter> <mode>`. */
+/**
+ * Every backend some fixture runs. Every backend runs every scenario, so each pairs with every
+ * mode some scenario covers.
+ */
+export const FENCING_BACKENDS: Readonly<Record<FencingBackend, FencingBackendEntry>> = {
+  'bun-sqlite': {
+    adapter: 'BunSQLiteStorage',
+    fixture: 'packages/weft/src/testing/multi-engine-fencing.integration.test.ts',
+  },
+  postgres: {
+    adapter: 'PostgresStorage',
+    fixture: 'testing/weft-postgres/src/multi-engine-fencing-postgres.integration.test.ts',
+  },
+};
+
+/** Every backend and mode pair the fixtures prove, as `<adapter> <mode>`. */
 export function registeredFencingPairs(): string[] {
   const modes = new Set(FENCING_SCENARIOS.flatMap((scenario) => scenario.modes));
-  return Object.values(FENCING_BACKENDS).flatMap((adapter) =>
+  return Object.values(FENCING_BACKENDS).flatMap(({ adapter }) =>
     [...modes].map((mode) => `${adapter} ${mode}`),
   );
 }
@@ -94,7 +119,9 @@ export type FencingProcessEnvironment = {
   WEFT_BACKEND: FencingBackend;
   WEFT_OWNERSHIP: FencingMode;
   WEFT_START_NOW: string;
-  WEFT_POSTGRES_TABLE?: string;
+  /** The URL of the module that exports `openFencingStorage` for this backend. */
+  WEFT_STORAGE_MODULE: string;
+  WEFT_STORAGE_SCOPE: string;
   /** The step whose activity waits for the test to open its gate in this process; unset for none. */
   WEFT_GATE_STEP?: string;
 };
@@ -118,7 +145,6 @@ export function fencingEntrypointSource(): string {
   return `
 import { Engine, activity, workflow } from ${JSON.stringify(indexModuleUrl)};
 import { getInternals } from ${JSON.stringify(internalsModuleUrl)};
-import { BunSQLiteStorage } from ${JSON.stringify(sqliteModuleUrl)};
 import { appendFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -163,14 +189,8 @@ function runIdsOf(operations) {
   return [...ids];
 }
 
-async function openStorage() {
-  if (backend === 'postgres') {
-    const { PostgresStorage } = await import(${JSON.stringify(postgresModuleUrl)});
-    return new PostgresStorage({ url: location, table: Bun.env.WEFT_POSTGRES_TABLE });
-  }
-  return new BunSQLiteStorage(location);
-}
-const realStorage = await openStorage();
+const { openFencingStorage } = await import(Bun.env.WEFT_STORAGE_MODULE);
+const realStorage = await openFencingStorage(location, Bun.env.WEFT_STORAGE_SCOPE ?? '');
 
 // A lost connection: while partitioned, every storage call fails before it reaches the store.
 let partitioned = false;
@@ -384,8 +404,8 @@ console.log('WEFT_SUBPROCESS_READY ' + server.url);
 async function stop(exitCode) {
   server.stop(true);
   if (engine !== undefined) engine[Symbol.dispose]();
-  if (backend === 'postgres') await realStorage[Symbol.asyncDispose]();
-  else realStorage[Symbol.dispose]();
+  if (typeof realStorage[Symbol.asyncDispose] === 'function') await realStorage[Symbol.asyncDispose]();
+  else realStorage[Symbol.dispose]?.();
   process.exit(exitCode);
 }
 process.on('SIGTERM', () => void stop(0));
