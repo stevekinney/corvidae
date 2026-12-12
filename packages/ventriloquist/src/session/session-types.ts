@@ -4,6 +4,14 @@ import type {
   OutputChannel,
   RequestedMode,
 } from '../protocol/messages.ts';
+import type { CleanupStep, CleanupStepOutcome } from './cleanup-steps.ts';
+import type { MountDeclaration } from './mount-declaration.ts';
+import type {
+  BackendUsage,
+  ResourceLimitName,
+  ResourceLimits,
+  ResourceUsage,
+} from './resource-limits.ts';
 import type { SessionClock } from './session-clock.ts';
 import type { ProcessIdentity } from './session-record.ts';
 
@@ -122,6 +130,9 @@ export type CloseCause =
   | 'output-overflow'
   | 'source-failed'
   | 'start-failed'
+  | 'aborted'
+  | 'deadline-exceeded'
+  | 'output-limit-exceeded'
   | 'process-exit'
   | 'source-complete';
 
@@ -152,6 +163,13 @@ export type SessionClosedSummary = {
    * signal a process.
    */
   readonly processIdentity?: ProcessIdentity;
+  /** What the session used (RES-5): the core's own measures always, the backend's only when it reported them. */
+  readonly usage: ResourceUsage;
+  /**
+   * How each declared cleanup step ended, in the order they were declared (CLN-8), with the opaque
+   * artifact references a step returned. Absent when the session declared no steps.
+   */
+  readonly steps?: readonly CleanupStepOutcome[];
 };
 
 /** Everything an attachment's listener can be told. */
@@ -343,12 +361,48 @@ export type ProcessBackend = {
    * helpers report none: reading a start time would duplicate process-lease.
    */
   processIdentity?(): ProcessIdentity | undefined;
+  /**
+   * Whether the backend can perform the launch's mounts (MNT-5). Absent or `false` means it cannot,
+   * and a launch with mounts then fails startup as `unsupported-runtime` and never starts the
+   * backend. The Bun helpers state `false`. A backend that mounts releases the `session` mounts
+   * inside `cleanup()` and reports a failed release as `incomplete` (MNT-6).
+   */
+  readonly supportsMounts?: boolean;
+  /**
+   * The declared limits this backend enforces itself (RES-4). The core enforces `wallClockMilliseconds`
+   * and `totalOutputBytes` and needs no listing for them. A declared limit that neither lists
+   * fails startup as `unsupported-runtime`, so a limit is never silently ignored.
+   */
+  readonly enforcedLimits?: readonly ResourceLimitName[];
+  /**
+   * What the process tree used, read once after cleanup (RES-5). A figure the backend cannot
+   * measure is left out, never reported as zero; a throwing, malformed or negative figure is read as
+   * absent. The Bun helpers report none.
+   */
+  usage?(): BackendUsage | undefined;
 };
 
 /** The immutable authorized profile a session was created from. The host resolves it before creation. */
 export type SessionProfile = { readonly profileId: string };
 
 export type TerminalDimensions = { readonly columns: number; readonly rows: number };
+
+/**
+ * The part of an `AbortSignal` the session reads. It names no `reason`: the reason an abort carries
+ * is free-form and can hold a secret, so the session cannot store it by construction (CAN-5).
+ */
+export type AbortSignalLike = {
+  /** Whether the signal was already aborted when the session was built. */
+  readonly aborted: boolean;
+  /** Call `listener` when the signal aborts. */
+  addEventListener(
+    type: 'abort',
+    listener: () => void,
+    options?: { readonly once?: boolean },
+  ): void;
+  /** Stop calling `listener`; the session does so once it has closed. */
+  removeEventListener(type: 'abort', listener: () => void): void;
+};
 
 export type SessionOptions = {
   /** An opaque identity, never reused: a replacement session needs a new one. */
@@ -363,4 +417,23 @@ export type SessionOptions = {
   readonly budgets?: Partial<SessionBudgets>;
   /** Issues the attachment generation. A slot supplies one that never repeats across sessions. */
   readonly issueGeneration?: () => number;
+  /**
+   * Aborting it follows the same path as `stop()`, with the close cause `aborted` (CAN-5). A signal
+   * already aborted closes the session before it starts, and no process runs. An abort after the
+   * close does nothing. The reason is never read or stored.
+   */
+  readonly signal?: AbortSignalLike;
+  /**
+   * The launch's mounts, validated and copied (MNT-4). A backend that does not state `supportsMounts`
+   * never starts: `start()` fails as `unsupported-runtime`.
+   */
+  readonly mounts?: readonly MountDeclaration[];
+  /**
+   * The launch's limits, validated and copied (RES-3). The core enforces `wallClockMilliseconds` and
+   * `totalOutputBytes`; a limit it does not enforce and the backend does not list in `enforcedLimits`
+   * fails startup as `unsupported-runtime`.
+   */
+  readonly limits?: ResourceLimits;
+  /** Named, host-owned cleanup steps (CLN-8), each bounded by the cleanup deadline. */
+  readonly cleanupSteps?: readonly CleanupStep[];
 };

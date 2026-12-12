@@ -163,6 +163,7 @@ describe('overflow', () => {
       cleanup: 'incomplete',
       drain: { state: 'truncated', unavailableBytes: 65_537 },
       quarantined: true,
+      usage: { wallClockMilliseconds: 0, outputBytes: 65_537 },
     });
     expect(harness.session.snapshot.quarantined).toBe(true);
   });

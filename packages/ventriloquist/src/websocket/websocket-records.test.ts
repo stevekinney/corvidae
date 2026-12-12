@@ -344,6 +344,7 @@ describe('the write order (AC5)', () => {
       'drain',
       'process',
       'quarantined',
+      'usage',
     ]);
     expect(subject.reports).toEqual([]);
   });
