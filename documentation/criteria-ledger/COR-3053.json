@@ -1,44 +1,44 @@
 {
   "issue": "COR-3053",
   "branch": "chef/weft-multi-engine-fencing",
-  "checkedAt": "d814c16b351a2298827a429250760560ebec01a9",
+  "checkedAt": "67a742e87240f143cb6888b124da54b4ea42b03e",
   "briefVersion": "30d2fc34dd6e",
   "status": "READY",
   "criteria": [
     {
       "id": "AC1",
       "status": "met-on-branch",
-      "evidence": "packages/weft/src/testing/multi-engine-fencing.integration.test.ts: 8 tests (5 rows x modes) pass on BunSQLiteStorage locally; focused-checks tests:isolated exit 0"
+      "evidence": "packages/weft/src/testing/multi-engine-fencing.integration.test.ts runs the shared defineFencingSuite on BunSQLiteStorage: 8 pass locally; focused-checks tests:isolated exit 0"
     },
     {
       "id": "AC2",
       "status": "met-on-branch",
-      "evidence": "Same tests executed and passed locally on PostgresStorage via a disposable initdb cluster (16 pass, 0 skip). The main.yml confirmation still needs the coordinator's heavy_suites dispatch (tests-slow job); not yet observed"
+      "evidence": "main.yml heavy run 48947304664 on 63ec8215 passed 16/16 with none skipped. After the move, testing/weft-postgres/src/multi-engine-fencing-postgres.integration.test.ts passed 8 of 8 locally on real Postgres with none skipped. CI has not yet run the fixture at its new location"
     },
     {
       "id": "AC3",
       "status": "met-on-branch",
-      "evidence": "stopped-owner and partitioned-owner rows assert per-process effect files (stale owner [1,2], successor [2,3]), no committed write after takeover in the stale owner's write log, its step-2 checkpoint commit rejected, its WeftWorkflowClaimLostWarning/WeftEngineLeaseLostWarning, and terminalCommittedBy equal to the successor under workflow-lease"
+      "evidence": "stopped-owner and partitioned-owner rows assert per-process effects, no stale committed write after takeover, a rejected stale commit, loss warnings, and terminalCommittedBy equal to the successor"
     },
     {
       "id": "AC4",
       "status": "met-on-branch",
-      "evidence": "operating-contract.md Multi-engine ownership table; packages/weft/src/testing/multi-engine-fencing-contract.test.ts compares it with registeredFencingPairs() and failed on the old contract"
+      "evidence": "operating-contract.md Multi-engine ownership table; multi-engine-fencing-contract.test.ts compares it with registeredFencingPairs() and checks each registered fixture across both workspaces (5 pass)"
     },
     {
       "id": "AC5",
       "status": "met-on-branch",
-      "evidence": "shared-store-ownership.md cites the fixture in three places; workflow-claim-two-engine.test.ts header corrected"
+      "evidence": "shared-store-ownership.md cites the suite and both fixtures; workflow-claim-two-engine.test.ts header corrected"
     },
     {
       "id": "AC6",
       "status": "met-on-branch",
-      "evidence": "No engine defect found; negative control (fencing conditions removed from fencedCommitForWorkflow) makes the stopped-owner row fail"
+      "evidence": "No engine defect found; negative control (fencing conditions removed) makes the stopped-owner row fail"
     },
     {
       "id": "AC7",
       "status": "met-on-branch",
-      "evidence": "bun scripts/chef/focused-checks.ts exit 0 at d814c16b35"
+      "evidence": "bun scripts/chef/focused-checks.ts exit 0 at 67a742e872"
     }
   ]
 }
