@@ -1086,26 +1086,14 @@
     direction: rtl;
   }
 
-  /* On a touch screen the summary and each step paint at their text height, and each reaches 44px
-   * through a hit area that takes no layout. A step drawn 44px tall instead left a blank band under
-   * its words, and the band between the steps and the approval card read as empty space. */
+  /* The summary paints at its text height and its explicit child owns the coarse-pointer target.
+   * Step rows instead have real list-row targets, so adjacent expanded buttons have unambiguous
+   * touch ownership while their glyphs and words remain compact. */
   @media (any-pointer: coarse) {
     /* The summary paints at its text height; its explicit child owns the 44px reachable region.
        A shared minimum height here would add a blank line before the answer. */
     .chat-tool-call-heading > :global(.chat-tool-call-toggle) {
       min-block-size: auto;
-    }
-
-    .chat-tool-call-row {
-      position: relative;
-      min-block-size: auto;
-    }
-
-    .chat-tool-call-row::after {
-      content: '';
-      position: absolute;
-      inset-inline: 0;
-      inset-block: min(0px, calc((100% - var(--cinder-touch-target-min)) / 2));
     }
 
     .chat-tool-call-hit-target {
@@ -1374,10 +1362,11 @@
   }
 
   @media (any-pointer: coarse) {
-    /* The summary and the first step keep a small gap between them, so their words never crowd
-     * each other. Where their 44px hit areas overlap, the summary (stacked above) takes the tap. */
+    /* A wrapped summary can otherwise overlap the first expanded row before either row's touch
+     * target is considered. Keep a small dedicated lane between them: both painted lines stay
+     * compact, while their 44px targets have separate ownership. */
     :global(.chat-tool-call-list) {
-      margin-block-start: var(--cinder-space-2);
+      margin-block-start: var(--cinder-space-4);
     }
   }
 

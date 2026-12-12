@@ -4,8 +4,9 @@
  *   when the model's name took the room; Reply details names the model instead);
  * - a step lines up with its "1 step" header, its icon in the chevron's column and its words on the
  *   header's text edge, rather than indented between the two;
- * - a step paints at its text height (its 44px target is a hit area that takes no layout), and no
- *   empty box takes a row gap at the transcript's end, so neither leaves a band of empty space.
+ * - a waiting step's approval card follows the step at the group's gap, without the band that
+ *   stands a step group apart from an answer, and no empty box takes a row gap at the
+ *   transcript's end, so neither leaves a band of empty space.
  */
 import { readSampleWorldRecords } from '~/fixtures/sample-world-records.ts';
 import { E2E_SHOWCASE_URL } from './e2e-constants.ts';
@@ -65,7 +66,11 @@ test('a phone transcript keeps its reply line whole, its steps aligned and no em
         labelLeft: label.getBoundingClientRect().left,
         iconLeft: icon.getBoundingClientRect().left,
         wordsLeft: words.getBoundingClientRect().left,
-        rowHeight: row.getBoundingClientRect().height,
+        rowToCard:
+          row
+            .closest('.chat-tool-call-group')!
+            .querySelector('article.cinder-approval-card')!
+            .getBoundingClientRect().top - row.getBoundingClientRect().bottom,
         emptyGapTakers,
       };
     });
@@ -80,7 +85,8 @@ test('a phone transcript keeps its reply line whole, its steps aligned and no em
     expect(layout.modelShown).toBe(false);
     expect(Math.abs(layout.iconLeft - layout.chevronLeft)).toBeLessThanOrEqual(1);
     expect(Math.abs(layout.wordsLeft - layout.labelLeft)).toBeLessThanOrEqual(1);
-    expect(layout.rowHeight).toBeLessThan(32);
+    // The item's own margin and the group's gap: the 16px band under a step group came on top.
+    expect(layout.rowToCard).toBeLessThanOrEqual(12);
     expect(layout.emptyGapTakers).toEqual([]);
   } finally {
     await context.close();

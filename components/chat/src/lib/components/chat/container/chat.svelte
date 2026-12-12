@@ -4162,6 +4162,14 @@
     min-inline-size: 0;
   }
 
+  /* The band a step group keeps under itself stands it apart from the answer. An approval card in
+   * the same group is the step's own decision, not the answer, so the card follows the step at the
+   * group's gap: the band read as empty space between a waiting step and its card. */
+  .chat-tool-call-group
+    > :global(.chat-tool-call-timeline):has(+ .chat-approval-group-rows:not(:empty)) {
+    padding-block-end: 0;
+  }
+
   /* A group with no approval cards leaves no empty row at its end: the gap between its children
    * would otherwise stand under the step row as a band no one can see. */
   .chat-approval-group-rows:empty {
