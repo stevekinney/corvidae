@@ -1,0 +1,44 @@
+{
+  "issue": "COR-2082",
+  "branch": "worktree-wf_7b9ba0fa-5ee-6",
+  "checkedAt": "a9da46162b872767d0e515952f70a6c353639e99",
+  "briefVersion": "7f243c92bca6",
+  "status": "BLOCKED",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "components/cinder absent; components/core/package.json name @lostgradient/cinder"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "no import specifier lines changed"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "git grep with the listed exemptions returns 0 lines"
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "css-fingerprint all.css, index.css and four resolved theme hashes equal base; export-names equal (1250 lines)"
+    },
+    {
+      "id": "AC5",
+      "status": "not-met",
+      "evidence": "coordinator dispatches main.yml on the pushed head"
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "families.json refreshed to 198 packages; base derive differs only in generated ignored files"
+    },
+    {
+      "id": "AC7",
+      "status": "not-met",
+      "evidence": "coordinator dispatches cinder-npm-release.yml publish=false"
+    }
+  ]
+}
