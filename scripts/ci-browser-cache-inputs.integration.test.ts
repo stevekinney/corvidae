@@ -162,7 +162,7 @@ describe.each([
       [
         'packages/process-lease/src/owned-process-lease.ts',
         {
-          fingerprint: '72c042ee3e3f8289aad77b48f89e5d1b6fcaeddce01e59942a10a3b5157c5c06',
+          fingerprint: 'fd8d0ac010580f30d03ef1341ecc92b83eafa223eadcd40f94842c724b85b5c1',
           inputs: [],
         },
       ],

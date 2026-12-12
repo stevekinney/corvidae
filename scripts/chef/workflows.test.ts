@@ -19,6 +19,7 @@ interface Call {
     phase: string;
     label: string;
     agentType?: string;
+    isolation?: string;
     model?: string;
     schema?: Parameters<typeof z.fromJSONSchema>[0];
   };
@@ -83,12 +84,14 @@ const cleanResponses: Responses = {
     status: 'ready-for-review',
     head: 'def',
     report: '',
+    worktree: '/correction-worktree',
     regressionTest: { path: 'scripts/chef/x.test.ts', failsOn: 'abc', passesOn: 'def' },
   },
   'class-fix': {
     status: 'ready-for-review',
     head: 'def',
     report: '',
+    worktree: '/correction-worktree',
     regressionTest: { path: 'scripts/chef/x.test.ts', failsOn: 'abc', passesOn: 'def' },
     entryPoints: ['entry point a', 'entry point b'],
   },
@@ -191,6 +194,19 @@ async function runWorkflow(
   );
   const labels = calls.map((call) => call.label.split(' ')[0]);
   return { calls, labels, result };
+}
+
+/**
+ * An isolated correction checks the candidate out detached (a named branch collides with an earlier
+ * correction's worktree that still holds it) and installs only afterwards, so the candidate's own
+ * manifests and lockfile decide what is installed.
+ */
+function expectFreshCandidateCheckout(prompt: string) {
+  const checkout = prompt.indexOf('git checkout --detach FETCH_HEAD');
+  const install = prompt.indexOf('bun install --frozen-lockfile');
+  expect(checkout).toBeGreaterThanOrEqual(0);
+  expect(install).toBeGreaterThan(checkout);
+  expect(prompt).not.toContain('checkout -B');
 }
 
 /** The text of the object literal after `export const meta = `, found by brace matching. */
@@ -778,6 +794,13 @@ describe('workflow scripts', () => {
     ]);
     expect(delivery.result[0]?.status).toBe('NEEDS_JUDGMENT');
     expect(delivery.result[0]?.reason).toContain('after 1 correction');
+    // The first round checks the worker's worktree; the second, the isolated correction's.
+    const checks = delivery.calls.filter((call) => call.label.startsWith('checks'));
+    expect(checks[0]?.prompt).toContain('cd /worktree');
+    expect(checks[1]?.prompt).toContain('cd /correction-worktree');
+    expect(delivery.result[0]).toMatchObject({ worktree: '/correction-worktree' });
+    const implement = delivery.result[0]?.steps['implement'] as Record<string, unknown>;
+    expect(implement['worktree']).toBe('/worktree');
   });
 
   // Round 2 must not land the corrected head with round 1's run.
@@ -1169,11 +1192,18 @@ describe('workflow scripts', () => {
     wait: { ...(cleanResponses['wait'] as object), headSha: 'def' },
     compare: { ...(cleanResponses['compare'] as object), headSha: 'def' },
     classify: { classes: [], seenOnBranch: [] },
-    correct: { status: 'ready-for-review', head: 'def', report: '', regressionTest: regression },
+    correct: {
+      status: 'ready-for-review',
+      head: 'def',
+      report: '',
+      worktree: '/correction-worktree',
+      regressionTest: regression,
+    },
     'class-fix': {
       status: 'ready-for-review',
       head: 'def',
       report: '',
+      worktree: '/correction-worktree',
       regressionTest: regression,
       entryPoints: ['route a', 'route b'],
     },
@@ -1208,6 +1238,33 @@ describe('workflow scripts', () => {
     expect(fix?.prompt).toContain('the route accepts a negative timeout');
     expect(delivery.result[0]).toMatchObject({ status: 'READY_TO_LAND', head: 'def' });
     expect(delivery.result[0]?.evidenceRequest).toMatchObject({ revision: 'def' });
+  });
+
+  // The session's worktree guard refuses an agent's edits in another worktree, so a correction
+  // told to edit the first worker's worktree in place was blocked before its first change.
+  test('a correction runs in its own worktree, and later steps check the corrected head there', async () => {
+    const delivery = await runDelivery(requested(), afterFix);
+    const fix = delivery.calls.find((call) => call.label.startsWith('correct'));
+    expect(fix?.options.isolation).toBe('worktree');
+    expect(fix?.prompt).not.toContain('cd into /worktree');
+    expect(fix?.prompt).toContain('git push origin HEAD:chef/cor-7');
+    expectFreshCandidateCheckout(fix?.prompt ?? '');
+    const checks = delivery.calls.find((call) => call.label.startsWith('checks'));
+    expect(checks?.prompt).toContain('cd /correction-worktree');
+    expect(delivery.result[0]).toMatchObject({
+      status: 'READY_TO_LAND',
+      worktree: '/correction-worktree',
+    });
+  });
+
+  test('a correction that names no worktree for its head is refused before the pin', async () => {
+    const delivery = await runDelivery(requested(), {
+      ...afterFix,
+      correct: { ...afterFix.correct, worktree: undefined },
+    });
+    expect(delivery.labels).toEqual(['classify', 'correct']);
+    expect(delivery.result[0]?.status).toBe('NEEDS_JUDGMENT');
+    expect(delivery.result[0]?.reason).toContain('no absolute worktree path');
   });
 
   test('a second finding of one class produces a CLASS_FIX step', async () => {
@@ -1372,7 +1429,8 @@ describe('answer-threads.js corrections', () => {
       answered: ['T1', 'T2'],
       fixedHead: 'def',
       open: [],
-      replyFile: 'tmp/replies.tsv',
+      worktree: '/fixer-worktree',
+      replyFile: '/fixer-worktree/tmp/replies.tsv',
       regressionTest: { path: 'scripts/chef/x.test.ts', failsOn: 'abc', passesOn: 'def' },
     },
     pin: answerPin,
@@ -1396,9 +1454,28 @@ describe('answer-threads.js corrections', () => {
     );
   });
 
+  test('the fixer runs in its own worktree and returns it with the fixed head', async () => {
+    const round = await answerRound();
+    const answer = round.calls.find((call) => call.label.startsWith('answer'));
+    expect(answer?.options.isolation).toBe('worktree');
+    expect(answer?.prompt).not.toContain('cd into /worktree');
+    expect(answer?.prompt).toContain('confirm `git rev-parse HEAD` is abc');
+    expectFreshCandidateCheckout(answer?.prompt ?? '');
+    expect(asRecord(round.result)['worktree']).toBe('/fixer-worktree');
+    expect(round.calls.find((call) => call.label.startsWith('resolve'))?.prompt).toContain(
+      '--file /fixer-worktree/tmp/replies.tsv',
+    );
+  });
+
   test('a round that pushed no fix resolves its threads without a pin', async () => {
     const round = await answerRound({
-      answer: { round: 1, answered: ['T1'], fixedHead: 'abc', open: [], replyFile: 'r.tsv' },
+      answer: {
+        round: 1,
+        answered: ['T1'],
+        fixedHead: 'abc',
+        open: [],
+        replyFile: '/fixer-worktree/r.tsv',
+      },
     });
     expect(round.labels).toEqual(['triage', 'classify', 'answer', 'resolve']);
   });
@@ -1443,6 +1520,15 @@ describe('answer-threads.js corrections', () => {
     [
       'answered threads with no reply file',
       { answer: { ...(answerResponses['answer'] as object), replyFile: undefined } },
+    ],
+    // The fixer runs in its own worktree: a relative path would resolve in the original one.
+    [
+      'a reply file path relative to some other worktree',
+      { answer: { ...(answerResponses['answer'] as object), replyFile: 'tmp/replies.tsv' } },
+    ],
+    [
+      'a pushed fix that names no worktree holding it',
+      { answer: { ...(answerResponses['answer'] as object), worktree: undefined } },
     ],
   ] as [string, Responses][]) {
     test(`refuses ${name}: no thread is resolved, and fixedHead is null`, async () => {

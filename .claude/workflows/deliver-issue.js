@@ -285,6 +285,8 @@ const CORRECTION_SCHEMA = {
     status: { type: 'string', enum: ['ready-for-review', 'blocked', 'needs-decision'] },
     head: { type: 'string' },
     report: { type: 'string' },
+    // The correction's own worktree: it runs isolated, so later steps check its head there.
+    worktree: { type: 'string' },
     regressionTest: {
       type: 'object',
       properties: {
@@ -722,18 +724,21 @@ function correct(issue, where, findings, model, kind, classes, briefPath, route)
       : `The brief file is tmp/chef/briefs/${issue}.md in the main checkout`;
   return agent(
     [
-      `cd into ${where.worktree}, the worktree of branch ${where.branch}, at the pre-fix head ${where.head}. ${brief}: read it again, and the unread corrections for ${issue} in the main checkout's tmp/chef/execution-state/corrections/${issue}.jsonl (an amendment recorded after the first worker stopped is delivered here). Fix these findings and the amendments, and only these:`,
+      `You run in your own fresh worktree. Branch ${where.branch} stays checked out in ${where.worktree}: never cd there, edit there, or switch to the branch by name. In your worktree run \`git fetch origin ${where.branch} && git checkout --detach FETCH_HEAD\` (detached: an earlier correction's worktree may still hold a named branch) and confirm \`git rev-parse HEAD\` is the pre-fix head ${where.head}; if it is not, change nothing and return status blocked. Only then run \`bun install --frozen-lockfile\`, so the candidate's own lockfile decides what is installed. ${brief}: read it again, and the unread corrections for ${issue} in the main checkout's tmp/chef/execution-state/corrections/${issue}.jsonl (an amendment recorded after the first worker stopped is delivered here). Fix these findings and the amendments, and only these:`,
       ...findings.map((finding) => `- ${finding}`),
       classFix
         ? `These findings repeat a defect class already seen on this branch (${classes.join(', ')}), so a point fix is refused. Your criterion is a test that enumerates every entry point of that class (every route, every exported boundary, every hook it can reach), not the one instance, and fails today. Return entryPoints: the entry points that test covers.`
         : 'Fix the instance the findings name.',
-      `Write the regression test first and run it on ${where.head}: it must fail there. Then fix, run \`${focusedChecksCommand(route)}\`, write your report again with \`bun scripts/chef/report.ts write ${issue} --file <json in your scratch directory> --brief-version <the Brief version: line of the brief as you read it>\` (list every correction you read in correctionsRead), commit the ledger, push the branch ${where.branch} once, and return the new head and regressionTest: path (the test file), failsOn (${where.head}) and passesOn (the new head). Never edit a test to make it pass. A hook refuses your stop without a valid report. ${NO_MERGE}`,
+      `Write the regression test first and run it on ${where.head}: it must fail there. Then fix, run \`${focusedChecksCommand(route)}\`, write your report again with \`bun scripts/chef/report.ts write ${issue} --file <json in your scratch directory> --brief-version <the Brief version: line of the brief as you read it>\` (list every correction you read in correctionsRead), commit the ledger, push once with \`git push origin HEAD:${where.branch}\` (a fast-forward, never a force push), and return the new head, worktree (your worktree's absolute path) and regressionTest: path (the test file), failsOn (${where.head}) and passesOn (the new head). Never edit a test to make it pass. A hook refuses your stop without a valid report. ${NO_MERGE}`,
     ].join('\n'),
     {
       label: `${classFix ? 'class-fix' : 'correct'} ${issue}`,
       phase: 'correct',
       schema: CORRECTION_SCHEMA,
       agentType: 'chef-worker',
+      // The session's worktree guard refuses edits in another worktree, so a correction that
+      // edits the first worker's worktree in place is blocked before its first change.
+      isolation: 'worktree',
       model: model,
     },
   );
@@ -807,11 +812,16 @@ async function runCorrection(context, where, findings, key) {
     return stop(
       'class fix refused: its test must enumerate every entry point of the class, and none were listed',
     );
+  if (typeof fixed.worktree !== 'string' || !fixed.worktree.startsWith('/'))
+    return stop('correction refused: it returned no absolute worktree path for the corrected head');
   const pin = await pinRegression(issue, where, test);
   if (pin === null) return stop('regression test pin step failed');
   record.pin = pin;
   const problem = pinProblem(pin, test);
   if (problem !== null) return stop(problem);
+  // The corrected head lives in the correction's own worktree: every later step checks it there,
+  // and the result hands the coordinator that worktree for deliver.ts.
+  context.built.worktree = fixed.worktree;
   return { head: fixed.head };
 }
 
@@ -1045,7 +1055,8 @@ async function deliverOne(issue) {
   const loop = {
     issue,
     run,
-    built,
+    // A copy: a correction moves `worktree` to its own, and the worker's result stays as recorded.
+    built: { ...built },
     chosen,
     overridden,
     steps,
@@ -1061,7 +1072,7 @@ async function deliverOne(issue) {
   for (let round = 1; round <= MAXIMUM_ROUNDS; round += 1) {
     const verified = await verifyRound(loop, head, round, `round${round}`);
     if (verified.status !== undefined) return verified;
-    const where = { head, branch: built.branch, worktree: built.worktree };
+    const where = { head, branch: built.branch, worktree: loop.built.worktree };
     if (round === MAXIMUM_ROUNDS)
       return judgment(issue, `still failing after ${round - 1} correction`, steps, {
         ...where,
@@ -1263,7 +1274,7 @@ async function correctOne(request) {
   return judgment(issue, 'the corrected head still has findings', steps, {
     head: corrected.head,
     branch: request.branch,
-    worktree: request.worktree,
+    worktree: built.worktree,
     findings: verified.findings,
   });
 }
