@@ -10,7 +10,11 @@ import { captureProducer, registeredCaptures, type CaptureData } from './capture
 
 const INTERFACE_PATH =
   /^(?:applications\/interborough\/src\/(?:application|routes|styles)\/|components\/[^/]+\/src\/)/;
-const NOT_INTERFACE = /\.(?:test|test-support|spec|playwright|bench)\.[cm]?[jt]sx?$|\.md$/;
+// A documentation example (`<component>/examples/<name>.example.svelte`) is rendered by the
+// playground alone: no Interborough capture or component fixture can witness it, and it carried no
+// design gate while it lived in the playground (owner decision, 2026-12-12, COR-2081).
+const NOT_INTERFACE =
+  /\.(?:test|test-support|spec|playwright|bench)\.[cm]?[jt]sx?$|\.md$|\/examples\/[^/]+\.example\.svelte$/;
 
 /** Whether the path owns user interface behavior that requires review. */
 export function isInterfacePath(path: string): boolean {

@@ -9,6 +9,7 @@ import {
   criterionRecords,
   digest,
   gateAssignment,
+  interfacePaths,
   type Assignment,
   type EvidenceContext,
   type UnitSelection,
@@ -898,6 +899,14 @@ test('requires review witnesses for component interfaces only', () => {
     review_paths: [chat, cinder, editor],
     missing_captures: [],
   });
+});
+
+test('a documentation example needs no witness, and any other file beside it still does', () => {
+  const example = 'components/cinder/src/components/button/examples/basic.example.svelte';
+  const chatExample = 'components/chat/src/lib/components/chat/examples/held-run.example.svelte';
+  const helper = 'components/cinder/src/components/button/examples/sample-rows.svelte';
+  const component = 'components/cinder/src/components/button/button.svelte';
+  expect(interfacePaths([example, chatExample, helper, component])).toEqual([helper, component]);
 });
 
 test.each([
