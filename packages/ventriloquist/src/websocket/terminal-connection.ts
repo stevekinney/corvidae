@@ -336,9 +336,7 @@ export class TerminalConnection {
     this.#session = session;
     // The frozen launch is held only as long as the session lives: it can carry the environment,
     // and nothing after the close reads it (CLN-9). Registered first, so it runs before any waiter.
-    void session.closed.then(() => {
-      this.#launch = undefined;
-    });
+    void session.closed.then(() => this.#dropLaunch());
     if (recorder !== undefined && workspaceId !== undefined) {
       // The slot is held from here to the final record, and the backend starts only once the
       // `started` record is durable. A `begin` that was refused or failed leaves the session to be
@@ -394,6 +392,10 @@ export class TerminalConnection {
     this.#schedulePing();
     void hosted.reportExitTo(session).catch(() => undefined);
     void session.closed.then(() => this.#finish());
+  }
+
+  #dropLaunch(): void {
+    this.#launch = undefined;
   }
 
   /** Put a frame on the socket, failing loudly when the socket cannot take it so the session fails closed. */

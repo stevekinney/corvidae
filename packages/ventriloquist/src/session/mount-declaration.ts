@@ -3,6 +3,7 @@ import { ResourceDeclarationError, readPlainFields, readPlainList } from './reso
 
 /** Where a mount's content comes from. Only a host directory is accepted (OC-7): remote content has no path. */
 export type MountSource = {
+  /** The only kind accepted: a directory on the host. */
   readonly kind: 'directory';
   /** An absolute, normalized path on the host. */
   readonly path: string;
@@ -22,10 +23,13 @@ export type MountLifetime = 'session' | 'workspace';
 export type MountDeclaration = {
   /** Unique in the launch: lowercase letters, digits and hyphens, starting with a letter or digit. */
   readonly id: string;
+  /** What is mounted. */
   readonly source: MountSource;
   /** Where the child sees it: an absolute, normalized path that overlaps no other mount's target. */
   readonly target: string;
+  /** Whether the child may write through the mount. */
   readonly access: MountAccess;
+  /** When the host releases it: with the session, or when the workspace ends. */
   readonly lifetime: MountLifetime;
 };
 

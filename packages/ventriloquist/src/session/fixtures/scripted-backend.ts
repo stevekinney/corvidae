@@ -17,6 +17,7 @@ export type ScriptedBackendOptions = {
   readonly cleanup?: () => Promise<CleanupOutcome>;
   /** Stated on the backend as given; absent means the backend does not state it. */
   readonly supportsMounts?: boolean;
+  /** The limits the backend states it enforces; absent means it states none. */
   readonly enforcedLimits?: ProcessBackend['enforcedLimits'];
   /** What the backend reports it used; without it the backend has no `usage` method. */
   readonly usage?: () => BackendUsage | undefined;

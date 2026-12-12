@@ -67,6 +67,9 @@ export type ScriptedProcessOptions = {
   /** Make `start` reject with this failure code, as a refused spawn does. */
   readonly startFailure?: 'spawn-failed' | 'unsupported-runtime';
   readonly mode?: 'pty' | 'pipe';
+  /** The backend's statements about what it can honor, absent unless the test gives them. */
+  readonly supportsMounts?: boolean;
+  readonly enforcedLimits?: ProcessBackend['enforcedLimits'];
 };
 
 export function scriptedProcess(options: ScriptedProcessOptions = {}): ScriptedProcess {
@@ -104,6 +107,8 @@ export function scriptedProcess(options: ScriptedProcessOptions = {}): ScriptedP
       cleanups += 1;
       return Promise.resolve(options.cleanup ?? 'complete');
     },
+    ...(options.supportsMounts === undefined ? {} : { supportsMounts: options.supportsMounts }),
+    ...(options.enforcedLimits === undefined ? {} : { enforcedLimits: options.enforcedLimits }),
   });
   const hosted: HostedProcess = {
     mode: options.mode ?? 'pty',

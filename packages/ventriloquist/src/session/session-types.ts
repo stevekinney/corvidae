@@ -392,8 +392,11 @@ export type TerminalDimensions = { readonly columns: number; readonly rows: numb
  * is free-form and can hold a secret, so the session cannot store it by construction (CAN-5).
  */
 export type AbortSignalLike = {
+  /** Whether the signal was already aborted when the session was built. */
   readonly aborted: boolean;
+  /** Call `listener` when the signal aborts. */
   addEventListener(type: 'abort', listener: () => void, options?: { readonly once?: boolean }): void;
+  /** Stop calling `listener`; the session does so once it has closed. */
   removeEventListener(type: 'abort', listener: () => void): void;
 };
 

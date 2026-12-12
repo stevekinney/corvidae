@@ -856,7 +856,6 @@ export class Session {
       // Nothing that fires after the close began may start another one: the first cause stands.
       this.#cancelDeadline?.();
       this.#cancelDeadline = undefined;
-      this.#releaseSignal();
       if (this.#process.kind === 'starting') {
         this.#process = { kind: 'failed', reason: 'closed-during-startup' };
       }

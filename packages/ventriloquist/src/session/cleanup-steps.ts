@@ -29,7 +29,9 @@ export type CleanupStep = {
 
 /** How one step ended, kept in the closing summary and the record so a record says which step failed. */
 export type CleanupStepOutcome = {
+  /** The step's declared name. */
   readonly name: string;
+  /** `complete`, `incomplete` (it failed) or `unknown` (it missed the deadline). */
   readonly outcome: CleanupOutcome;
   /** The references the step returned, in the order it returned them. Absent when it returned none or failed. */
   readonly artifacts?: readonly string[];

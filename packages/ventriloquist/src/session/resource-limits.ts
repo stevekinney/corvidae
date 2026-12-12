@@ -9,6 +9,7 @@ export const RESOURCE_LIMIT_NAMES = [
   'processCount',
 ] as const;
 
+/** The name of one limit a launch may declare. */
 export type ResourceLimitName = (typeof RESOURCE_LIMIT_NAMES)[number];
 
 /**
@@ -52,7 +53,9 @@ export type ResourceUsage = {
 
 /** What a backend may report about its process tree. A figure it cannot measure is left out. */
 export type BackendUsage = {
+  /** Processor time the process tree used, in whole milliseconds. */
   readonly cpuMilliseconds?: number;
+  /** The most memory the process tree held, in whole bytes. */
   readonly peakMemoryBytes?: number;
 };
 
