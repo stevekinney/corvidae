@@ -87,6 +87,18 @@ describe('each suite fails on the rule a deliberately broken implementation brea
     await expectOnlyFailure((runner) => describeProcessBackend(runner, subject), 'PB-3');
   });
 
+  test('a backend that reports the launch environment as its identity fails INT-8', async () => {
+    await expectOnlyFailure(
+      (runner) =>
+        describeInterruption(runner, {
+          createStore: referenceStore(),
+          createBackend: (scenario, launch) =>
+            scriptedProcess(scenario, launch, 'leak-environment-in-identity'),
+        }),
+      'INT-8',
+    );
+  });
+
   test('a verifier that accepts the rejected reference fails ENV-2', async () => {
     await expectOnlyFailure(
       (runner) =>

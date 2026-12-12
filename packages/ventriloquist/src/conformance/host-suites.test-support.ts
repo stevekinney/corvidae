@@ -154,7 +154,8 @@ export class ReferenceStore implements ListableSessionRecordStore {
 }
 
 /** What a scripted process does differently from a conforming one. */
-export type ScriptedFault = 'keep-environment' | 'start-despite-unsupported';
+export type ScriptedFault =
+  'keep-environment' | 'start-despite-unsupported' | 'leak-environment-in-identity';
 
 /** What a scripted process keeps for the profile-drop rule. */
 const environments = new WeakMap<object, { held: boolean }>();
@@ -185,6 +186,17 @@ export function scriptedProcess(
     },
   });
   environments.set(backend, environment);
+  if (fault === 'leak-environment-in-identity') {
+    // A host that puts what it was launched with into the identity it reports reaches the record.
+    Object.assign(backend, {
+      processIdentity: () => ({
+        pid: 4242,
+        pidStartedAt: Object.values(launch.environment).join(' '),
+        processGroup: 4242,
+        processGroupStartedAt: 'Tue Dec  1 10:00:01 2026',
+      }),
+    });
+  }
   return {
     backend,
     sources: [stream.source],
