@@ -1,0 +1,74 @@
+{
+  "issue": "COR-3095",
+  "branch": "chef/cor-3095-limits-and-steps",
+  "checkedAt": "3ca7f0b45164ef704a2ae675ec474e36223ebd6d",
+  "briefVersion": "da94880dec98",
+  "status": "READY",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "mount-declaration.ts parseMounts and LaunchSnapshot.mounts via freezeLaunch (validated, deep-copied, frozen); mount-declaration.test.ts (47) and websocket-launch-resources.test.ts AC1/AC2 block; mutations on overlap and source kind fail the matching tests"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "malformed-input matrices in mount-declaration.test.ts and resource-limits.test.ts (31); a malformed launch closes 1011 with createProcess called zero times (websocket-launch-resources.test.ts); error names the field, never the value (canary test)"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "Session.unsupportedLaunch plus TerminalConnection calling session.start() before attach: backend.start never called, client gets unsupported-runtime (describeFailure close code), websocket-launch-resources.test.ts AC3 block; base session.ts and terminal-connection.ts fail 26 of 30 in that file"
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "session-limits.test.ts (44): wall clock on SessionClock.now(), every byte counted, crossing chunk delivered up to the limit, expiry racing in each order (stop/detach/output/deadline pairs); mutations (deadline not canceled, limit after close) fail 6 and 2 tests"
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "interleaving matrix tests, one per gap, in session-limits.test.ts and session-abort.test.ts; revert of session.ts to base fails 113 of 164 new core tests (tmp/chef/scratch/COR-3095/revert-core.txt, revert-core.xml)"
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "SessionOptions.signal as structural AbortSignalLike, cause aborted, reason never read or stored; session-abort.test.ts (20) and the server abort test through a SessionSlot subclass (OC-9 seam); already-aborted signal runs no process"
+    },
+    {
+      "id": "AC7",
+      "status": "met-on-branch",
+      "evidence": "ResourceUsage and readBackendUsage in resource-limits.ts; cpu and peak absent (never zero) when unreported or malformed; resource-limits.test.ts and session-limits.test.ts; closed record carries usage (websocket-records.test.ts)"
+    },
+    {
+      "id": "AC8",
+      "status": "met-on-branch",
+      "evidence": "git diff --name-only origin/main -- packages/ventriloquist/src/protocol packages/bungalow prints nothing; websocket-launch-resources.test.ts AC8 block compares limit and abort frames and close codes with a host stop (capabilities, cleanup-result, 1000); abort arm is at SessionSlot level because OC-9 puts the signal on SessionOptions only"
+    },
+    {
+      "id": "AC9",
+      "status": "met-on-branch",
+      "evidence": "cleanup-steps.ts runCleanupStep and Session #runCleanup: outcome is the worst of steps and backend (complete < incomplete < unknown), a failed step quarantines; session-cleanup-steps.test.ts (73); steps and outcomes recorded in closed.steps"
+    },
+    {
+      "id": "AC10",
+      "status": "met-on-branch",
+      "evidence": "artifactReferenceProblem: 64 references and 1,024 UTF-8 bytes pinned at the boundary (64 and 1,024 pass, 65 and 1,025 refused), control characters, lone surrogates and repeats refused; README states both bounds; session-cleanup-steps.test.ts 'the artifact reference bounds'; byte-bound and duplicate mutations fail 2 tests each"
+    },
+    {
+      "id": "AC11",
+      "status": "met-on-branch",
+      "evidence": "session mounts are released inside backend cleanup(); a failed release is incomplete, a hung one unknown, both quarantine (session-cleanup-steps.test.ts 'session mounts are released inside the backend cleanup'). Characterization: these three tests also pass on the base source because #releaseBackend predates this change, so they are not revert-proven"
+    },
+    {
+      "id": "AC12",
+      "status": "met-on-branch",
+      "evidence": "TerminalConnection.launch and Session.launch read undefined once Session.closed has resolved (websocket-launch-resources.test.ts AC12 block, session-abort.test.ts); canary in environment, arguments, ticket and output appears in no record, frame, close or report, with a positive control proving the frame search can find it. Round 1: Session releases its backend reference at finalize (Session.holdsBackend, session-limits.test.ts), and the Bun pipe and PTY helpers drop their profile copy in cleanup() and keep no closure over options (profile-lifetime.integration.test.ts, structural via held-profile.ts; each fails with the drop reverted). A host-supplied backend's own copy remains the host's responsibility (CLN-9)"
+    },
+    {
+      "id": "AC13",
+      "status": "met-on-branch",
+      "evidence": "cd packages/ventriloquist && bun run typecheck && bun run release:check && bun run test exit 0 (1805 pass) on the final code head; neutral program compiles; entry-points.test.ts lists the new exports; release:check documentation coverage OK"
+    }
+  ]
+}

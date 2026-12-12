@@ -154,7 +154,7 @@ describe('ManualClock', () => {
     clock.schedule(() => order.push('b2'), 20);
     clock.advance(10);
     expect(order).toEqual(['a']);
-    expect(clock.now).toBe(10);
+    expect(clock.now()).toBe(10);
     clock.advance(10);
     expect(order).toEqual(['a', 'a2', 'b', 'b2']);
     expect(clock.pendingTimers).toBe(0);

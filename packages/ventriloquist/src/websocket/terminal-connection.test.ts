@@ -5,9 +5,9 @@ import { ClientEndpoint } from '../protocol/client-endpoint.ts';
 import type { ServerMessage } from '../protocol/messages.ts';
 import { createDeferred } from '../session/fixtures/deferred.ts';
 import { ManualClock } from '../session/fixtures/manual-clock.ts';
+import { MAXIMUM_TIMER_DELAY_MILLISECONDS } from '../session/session-clock.ts';
 import { SessionSlot } from '../session/session-slot.ts';
 import {
-  MAXIMUM_TIMER_MILLISECONDS,
   TerminalConnection,
   closeCodeForDenial,
   type ConnectionSettings,
@@ -149,6 +149,7 @@ describe('the principal lifetime', () => {
           scheduled.push({ callback, delay });
           return () => undefined;
         },
+        now: () => 0,
       },
     };
   }
@@ -178,24 +179,24 @@ describe('the principal lifetime', () => {
   }
 
   test('a lifetime a timer can hold is one step', () => {
-    const { socket, scheduled } = build(MAXIMUM_TIMER_MILLISECONDS);
-    expect(scheduled().map((entry) => entry.delay)).toEqual([MAXIMUM_TIMER_MILLISECONDS]);
+    const { socket, scheduled } = build(MAXIMUM_TIMER_DELAY_MILLISECONDS);
+    expect(scheduled().map((entry) => entry.delay)).toEqual([MAXIMUM_TIMER_DELAY_MILLISECONDS]);
     scheduled()[0]?.callback();
     expect(socket.closes).toEqual([1008]);
   });
 
   test('a longer lifetime is waited out in steps that never exceed what a timer can hold', () => {
     // setTimeout treats a delay above the 32-bit maximum as 1 ms, which would revoke at once.
-    const lifetime = 2 * MAXIMUM_TIMER_MILLISECONDS + 1_000;
+    const lifetime = 2 * MAXIMUM_TIMER_DELAY_MILLISECONDS + 1_000;
     const { socket, scheduled } = build(lifetime);
-    expect(scheduled().map((entry) => entry.delay)).toEqual([MAXIMUM_TIMER_MILLISECONDS]);
+    expect(scheduled().map((entry) => entry.delay)).toEqual([MAXIMUM_TIMER_DELAY_MILLISECONDS]);
     scheduled()[0]?.callback();
     expect(socket.closes).toEqual([]);
     scheduled()[1]?.callback();
     expect(socket.closes).toEqual([]);
     expect(scheduled().map((entry) => entry.delay)).toEqual([
-      MAXIMUM_TIMER_MILLISECONDS,
-      MAXIMUM_TIMER_MILLISECONDS,
+      MAXIMUM_TIMER_DELAY_MILLISECONDS,
+      MAXIMUM_TIMER_DELAY_MILLISECONDS,
       1_000,
     ]);
     expect(scheduled().reduce((total, entry) => total + entry.delay, 0)).toBe(lifetime);

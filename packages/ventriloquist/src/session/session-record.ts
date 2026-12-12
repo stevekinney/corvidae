@@ -4,6 +4,15 @@ import {
   MAXIMUM_TERMINAL_DIMENSION,
   MINIMUM_TERMINAL_DIMENSION,
 } from '../protocol/protocol-constants.ts';
+import {
+  MAXIMUM_ARTIFACT_REFERENCES,
+  MAXIMUM_CLEANUP_STEPS,
+  MAXIMUM_STEP_NAME_LENGTH,
+  artifactReferenceProblem,
+  type CleanupStepOutcome,
+} from './cleanup-steps.ts';
+import { hasControlOrBrokenCharacter } from './opaque-text.ts';
+import type { ResourceUsage } from './resource-limits.ts';
 import type {
   AttachmentGrant,
   CloseCause,
@@ -102,6 +111,18 @@ export type SessionClosed = {
   readonly startFailureCode?: StartFailureCode;
   /** The child's identity, when the backend reported one. */
   readonly processIdentity?: ProcessIdentity;
+  /**
+   * What the session used (RES-5). Optional so a record written before it existed still reads;
+   * a session this version closes always writes it.
+   */
+  readonly usage?: ResourceUsage;
+  /**
+   * How each declared cleanup step ended, in declaration order, with the opaque artifact references
+   * it returned (CLN-8, OC-12). Absent when the session declared no steps. A reference is a string
+   * the host resolves; the record never holds what it points to, and COR-3084 owns its checksum
+   * and retention.
+   */
+  readonly steps?: readonly CleanupStepOutcome[];
 };
 
 /**
@@ -217,6 +238,9 @@ export const CLOSE_CAUSES = [
   'output-overflow',
   'source-failed',
   'start-failed',
+  'aborted',
+  'deadline-exceeded',
+  'output-limit-exceeded',
   'process-exit',
   'source-complete',
 ] as const satisfies readonly CloseCause[];
@@ -239,22 +263,6 @@ const MAXIMUM_OBSERVED_CHECKS = 32;
 const TIMESTAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
 const SIGNAL = /^[A-Za-z0-9_+-]{1,32}$/;
 const FAILURE_REASON = /^[a-z][a-z-]{0,63}$/;
-
-/** Whether the text holds a control character or a lone surrogate, neither of which an opaque name may. */
-function hasControlOrBrokenCharacter(value: string): boolean {
-  for (let index = 0; index < value.length; index += 1) {
-    const code = value.charCodeAt(index);
-    if (code < 0x20 || (code >= 0x7f && code <= 0x9f)) return true;
-    if (code >= 0xd800 && code <= 0xdbff) {
-      const next = value.charCodeAt(index + 1);
-      if (!(next >= 0xdc00 && next <= 0xdfff)) return true;
-      index += 1;
-    } else if (code >= 0xdc00 && code <= 0xdfff) {
-      return true;
-    }
-  }
-  return false;
-}
 
 /** Reads untrusted input into fresh values, refusing anything the schema does not name. */
 class Reader {
@@ -466,12 +474,61 @@ function readProcessState(reader: Reader, value: unknown, path: string): Process
   return Object.freeze({ kind, reason });
 }
 
+function readUsage(reader: Reader, value: unknown, path: string): ResourceUsage {
+  const data = reader.object(
+    value,
+    path,
+    ['wallClockMilliseconds', 'outputBytes'],
+    ['cpuMilliseconds', 'peakMemoryBytes'],
+  );
+  const figure = (name: keyof ResourceUsage, figureValue: unknown): number =>
+    reader.integer(figureValue, `${path}.${name}`, 0, Number.MAX_SAFE_INTEGER);
+  return Object.freeze({
+    wallClockMilliseconds: figure('wallClockMilliseconds', data.wallClockMilliseconds),
+    outputBytes: figure('outputBytes', data.outputBytes),
+    ...(data.cpuMilliseconds === undefined
+      ? {}
+      : { cpuMilliseconds: figure('cpuMilliseconds', data.cpuMilliseconds) }),
+    ...(data.peakMemoryBytes === undefined
+      ? {}
+      : { peakMemoryBytes: figure('peakMemoryBytes', data.peakMemoryBytes) }),
+  });
+}
+
+function readSteps(reader: Reader, value: unknown, path: string): readonly CleanupStepOutcome[] {
+  const names = new Set<string>();
+  return Object.freeze(
+    reader.list(value, path, 1, MAXIMUM_CLEANUP_STEPS).map((entry, index) => {
+      const stepPath = `${path}[${index}]`;
+      const data = reader.object(entry, stepPath, ['name', 'outcome'], ['artifacts']);
+      const name = reader.text(data.name, `${stepPath}.name`, MAXIMUM_STEP_NAME_LENGTH);
+      if (names.has(name)) return reader.fail(`${stepPath}.name`, 'repeats an earlier step');
+      names.add(name);
+      const outcome = reader.oneOf(data.outcome, `${stepPath}.outcome`, CLEANUPS);
+      if (data.artifacts === undefined) return Object.freeze({ name, outcome });
+      const seen = new Set<string>();
+      const artifacts = reader
+        .list(data.artifacts, `${stepPath}.artifacts`, 1, MAXIMUM_ARTIFACT_REFERENCES)
+        .map((reference, referenceIndex) => {
+          const referencePath = `${stepPath}.artifacts[${referenceIndex}]`;
+          const problem = artifactReferenceProblem(reference);
+          if (problem !== undefined) return reader.fail(referencePath, problem);
+          const text = reference as string;
+          if (seen.has(text)) return reader.fail(referencePath, 'repeats an earlier reference');
+          seen.add(text);
+          return text;
+        });
+      return Object.freeze({ name, outcome, artifacts: Object.freeze(artifacts) });
+    }),
+  );
+}
+
 function readClosed(reader: Reader, value: unknown, path: string): SessionClosed {
   const data = reader.object(
     value,
     path,
     ['cause', 'process', 'cleanup', 'drain', 'quarantined', 'closedAt'],
-    ['startFailureCode', 'processIdentity'],
+    ['startFailureCode', 'processIdentity', 'usage', 'steps'],
   );
   const drain = reader.object(data.drain, `${path}.drain`, ['state', 'unavailableBytes']);
   const cleanup = reader.oneOf(data.cleanup, `${path}.cleanup`, CLEANUPS);
@@ -506,6 +563,8 @@ function readClosed(reader: Reader, value: unknown, path: string): SessionClosed
     ...(data.processIdentity === undefined
       ? {}
       : { processIdentity: readIdentity(reader, data.processIdentity, `${path}.processIdentity`) }),
+    ...(data.usage === undefined ? {} : { usage: readUsage(reader, data.usage, `${path}.usage`) }),
+    ...(data.steps === undefined ? {} : { steps: readSteps(reader, data.steps, `${path}.steps`) }),
   });
 }
 

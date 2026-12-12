@@ -1,5 +1,8 @@
 import type { HostedProcess, ProcessProfile } from '../bun/process-types.ts';
 import type { RequestedMode } from '../protocol/messages.ts';
+import type { CleanupStep } from '../session/cleanup-steps.ts';
+import type { MountDeclaration } from '../session/mount-declaration.ts';
+import type { ResourceLimits } from '../session/resource-limits.ts';
 import type { SessionClock } from '../session/session-clock.ts';
 import type { SessionRecordStore } from '../session/session-record-store.ts';
 import type { ExecutionKey } from '../session/session-record.ts';
@@ -43,6 +46,23 @@ export type LaunchSnapshot = {
   readonly dimensions: TerminalDimensions;
   /** Pipe mode only: whether stdin is opened. Absent means the process has no input channel. */
   readonly acceptsInput?: boolean;
+  /**
+   * The mounts the process is given (MNT-4), validated, copied and frozen with the rest of the
+   * launch. A backend that does not state `supportsMounts` never starts: the client is told
+   * `unsupported-runtime`.
+   */
+  readonly mounts?: readonly MountDeclaration[];
+  /**
+   * The resource limits (RES-3), validated, copied and frozen. The session core enforces the
+   * wall-clock and output-byte limits; a limit the backend does not list in `enforcedLimits` fails
+   * startup as `unsupported-runtime`. Never a place for a secret.
+   */
+  readonly limits?: ResourceLimits;
+  /**
+   * Host-owned cleanup steps run when the session closes (CLN-8), each bounded by the cleanup
+   * deadline. They are where a host captures artifacts and releases what it attached.
+   */
+  readonly cleanupSteps?: readonly CleanupStep[];
 };
 
 export type AuthorizationRequest = {
