@@ -182,16 +182,17 @@ export class EagerRecoveryRevisionRefusedError extends WeftError<'EagerRecoveryR
  * select the body's code. After a redeploy that changed the definition, the engine refuses to
  * resume or recover the run on code the pin does not name, before any workflow code runs and
  * without marking the run failed. `engine.resume(id)` rejects with it; `engine.recoverAll()`
- * rethrows it and aborts the batch, as it does for {@link EagerRecoveryRevisionRefusedError}.
- * `engine.retryFailed(id)`, a default `engine.fork(id)` and a restart
+ * isolates it to the run, as it does for a corrupt row: it skips the run, dispatches a
+ * `WorkflowRecoverySkippedEvent` with reason `'pinned-revision-diverged'`, and recovers every
+ * other run. `engine.retryFailed(id)`, a default `engine.fork(id)` and a restart
  * (`onTerminalConflict: 'start-new'`) that would inherit a terminal run's binding for another
  * revision reject with it too, before they write anything. A due delayed start is left pending
  * instead. The guarantee is single-host: under `ownership: 'workflow-lease'` a divergent engine can
  * hold the run's claim. The run stays recoverable: it resumes once an engine
  * registers the definition at `boundRevision`.
  *
- * `workflowExecutionMode: 'worker'` and `'realm'` never throw it: they route under the binding or
- * run the pinned revision itself.
+ * `workflowExecutionMode: 'worker'` never throws it: the worker runs the body, routed under the
+ * binding.
  *
  * @example
  * ```ts

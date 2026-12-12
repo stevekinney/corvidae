@@ -12,17 +12,21 @@ import { waitUntil } from '@lostgradient/testing/wait-until';
 import { KEYS } from '../../storage/keys.ts';
 import { DEPLOYMENT, buildManifest } from '../../worker/deployment-build-fixture.test-support.ts';
 import { WorkerDeploymentCatalog } from '../../worker/deployment-routing.ts';
+import { deserializeCheckpoint } from '../checkpoint/serialization.ts';
 import { decode } from '../codec.ts';
-import { workflow, type WorkflowContext, type WorkflowState } from '../types.ts';
+import { WorkflowRecoverySkippedEvent } from '../events.ts';
+import { activity, workflow, type WorkflowContext, type WorkflowState } from '../types.ts';
+import { createWorkflowLogStore } from '../workflow-log-store.ts';
 import { ensureWorkflowCatalogReady } from './catalog-readiness.ts';
 import { deriveWorkflowDefinitionRevision } from './definition-revision.ts';
-import { Engine } from './index.ts';
+import { ENGINE_WAIT_FOR_SIGNAL_WAITER_FOR_TESTING, Engine } from './index.ts';
 import { getInternals } from './internals.ts';
 import { PinnedWorkflowRevisionDivergedError } from './revision-errors.ts';
 
 const TYPE = 'pinned-divergence';
 
-type Variant = 'a' | 'b';
+/** `bumped` changes only the workflow version. */
+type Variant = 'a' | 'b' | 'bumped';
 type Wait = 'signal' | 'sleep' | 'none' | 'fail';
 
 /** Where each engine's body ran: the variant that ran it, once per invocation. */
@@ -36,7 +40,7 @@ function definitionFor(
   const wait = options.wait ?? 'signal';
   return workflow({
     name: TYPE,
-    version: '1.0.0',
+    version: variant === 'bumped' ? '2.0.0' : '1.0.0',
     ...(variant === 'b' && { description: 'redeployed' }),
     ...(options.pinned !== false && { workerVersioningPolicy: { mode: 'pinned' as const } }),
   }).execute(async function* (ctx: WorkflowContext) {
@@ -50,6 +54,16 @@ function definitionFor(
     if (wait === 'fail') throw new Error('the step failed');
     return `done:${value}`;
   });
+}
+
+/** What `recoverAll()` reported about the runs it skipped on `engine`, as they arrive. */
+function recoverySkippedBy(engine: Engine) {
+  const skipped: { workflowId: string; workflowType: string; reason: string }[] = [];
+  engine.addEventListener(WorkflowRecoverySkippedEvent.type, (event) => {
+    const { workflowId, workflowType, reason } = event;
+    skipped.push({ workflowId, workflowType, reason });
+  });
+  return skipped;
 }
 
 /** The distinct variants whose body ran: a resumed body replays, so a count says nothing. */
@@ -85,8 +99,12 @@ async function snapshot(storage: MemoryStorage): Promise<[string, string][]> {
 }
 
 /** A ready, fully routed build of the deployment that declares `revision` for the type. */
-async function routeBuild(storage: MemoryStorage, revision: string): Promise<void> {
-  const manifest = buildManifest(revision, 'build-1', TYPE);
+async function routeBuild(
+  storage: MemoryStorage,
+  revision: string,
+  type: string = TYPE,
+): Promise<void> {
+  const manifest = buildManifest(revision, 'build-1', type);
   const catalog = new WorkerDeploymentCatalog(storage);
   await catalog.registerVersion({
     deploymentName: DEPLOYMENT,
@@ -206,7 +224,7 @@ describe('pinned run code divergence under inline execution (COR-3120)', () => {
       expect(ranOn(log)).toEqual(['a']);
     });
 
-    it('refuses a divergent run without running code or marking it failed, and recovers once a matching build registers', async () => {
+    it('isolates a divergent run without running code or marking it failed, reports it, and recovers it once a matching build registers', async () => {
       const storage = new MemoryStorage();
       const revisionA = await seedPinnedRun(storage, 'recover-diverges', 'signal');
       const log: BodyLog = [];
@@ -214,24 +232,33 @@ describe('pinned run code divergence under inline execution (COR-3120)', () => {
       {
         await using divergent = await redeployedEngine(storage, 'b', log);
         const revisionB = await registeredRevisionOf(divergent);
+        const skipped = recoverySkippedBy(divergent);
         const before = await snapshot(storage);
 
-        const refusal = await refusalOf(
-          divergent.recoverAll({
-            onRecoveredWorkflow: (info) => {
-              recovered.push(info.workflowId);
-            },
-          }),
-        );
+        const handles = await divergent.recoverAll({
+          onRecoveredWorkflow: (info) => {
+            recovered.push(info.workflowId);
+          },
+        });
 
-        expect(refusal.workflowId).toBe('recover-diverges');
-        expect(refusal.boundRevision).toBe(revisionA);
-        expect(refusal.registeredRevision).toBe(revisionB);
-        expect(refusal.buildId).toBe('build-1');
+        expect(handles).toEqual([]);
+        expect(skipped).toEqual([
+          {
+            workflowId: 'recover-diverges',
+            workflowType: TYPE,
+            reason: 'pinned-revision-diverged',
+          },
+        ]);
         expect(recovered).toEqual([]);
         expect(log).toEqual([]);
         expect(await statusOf(storage, 'recover-diverges')).toBe('running');
         expect(await snapshot(storage)).toEqual(before);
+
+        const refusal = await refusalOf(divergent.resume('recover-diverges'));
+        expect(refusal.workflowId).toBe('recover-diverges');
+        expect(refusal.boundRevision).toBe(revisionA);
+        expect(refusal.registeredRevision).toBe(revisionB);
+        expect(refusal.buildId).toBe('build-1');
       }
 
       await using matching = await redeployedEngine(storage, 'a', log);
@@ -240,6 +267,81 @@ describe('pinned run code divergence under inline execution (COR-3120)', () => {
       await handles[0]!.signal('go', 'x');
       expect(await handles[0]!.result()).toBe('done:x');
       expect(ranOn(log)).toEqual(['a']);
+    });
+  });
+
+  describe('recovery with other runs on the engine', () => {
+    const PLAIN = 'plain-type';
+
+    function plainDefinition() {
+      return workflow({ name: PLAIN, version: '1.0.0' }).execute(async function* (ctx) {
+        const value = yield* ctx.waitForSignal<string>('go');
+        return `plain:${value}`;
+      });
+    }
+
+    /** Parks `a-diverged` (pinned, to be redeployed) and `b-plain` (no pin, unchanged). */
+    async function seedBoth(storage: MemoryStorage): Promise<void> {
+      await routeBuild(storage, await deriveWorkflowDefinitionRevision(definitionFor('a', [])));
+      await using original = await Engine.create({
+        storage,
+        workflows: { [TYPE]: definitionFor('a', []), [PLAIN]: plainDefinition() },
+        recover: false,
+      });
+      await original.start(TYPE, null, { id: 'a-diverged' });
+      await original.start(PLAIN, null, { id: 'b-plain' });
+      for (const id of ['a-diverged', 'b-plain']) {
+        await waitUntil(async () => (await storage.get(KEYS.checkpoint(id))) !== null);
+      }
+    }
+
+    it('recovers the runs after a divergent one in scan order, which stays recoverable by a matching build', async () => {
+      const storage = new MemoryStorage();
+      await seedBoth(storage);
+      const log: BodyLog = [];
+      {
+        await using divergent = new Engine({ storage });
+        divergent.register(definitionFor('b', log));
+        divergent.register(plainDefinition());
+        await ensureWorkflowCatalogReady(divergent);
+        const skipped = recoverySkippedBy(divergent);
+        const stored = await storage.get(KEYS.workflow('a-diverged'));
+        const checkpoint = await storage.get(KEYS.checkpoint('a-diverged'));
+
+        const handles = await divergent.recoverAll();
+
+        expect(handles.map((handle) => handle.id)).toEqual(['b-plain']);
+        expect(skipped.map((entry) => entry.workflowId)).toEqual(['a-diverged']);
+        await handles[0]!.signal('go', 'x');
+        expect(await handles[0]!.result()).toBe('plain:x');
+        expect(log).toEqual([]);
+        expect(await storage.get(KEYS.workflow('a-diverged'))).toEqual(stored);
+        expect(await storage.get(KEYS.checkpoint('a-diverged'))).toEqual(checkpoint);
+      }
+
+      await using matching = await redeployedEngine(storage, 'a', log);
+      const handles = await matching.recoverAll();
+      expect(handles.map((handle) => handle.id)).toEqual(['a-diverged']);
+      await handles[0]!.signal('go', 'y');
+      expect(await handles[0]!.result()).toBe('done:y');
+    });
+
+    it('refuses a pinned run whose workflow version alone changed, instead of failing it with VersionMismatchError', async () => {
+      const storage = new MemoryStorage();
+      await seedPinnedRun(storage, 'version-bumped', 'signal');
+      const log: BodyLog = [];
+      await using engine = await redeployedEngine(storage, 'bumped', log);
+      const skipped = recoverySkippedBy(engine);
+      const before = await snapshot(storage);
+
+      const handles = await engine.recoverAll();
+      await refusalOf(engine.resume('version-bumped'));
+
+      expect(handles).toEqual([]);
+      expect(skipped.map((entry) => entry.reason)).toEqual(['pinned-revision-diverged']);
+      expect(log).toEqual([]);
+      expect(await statusOf(storage, 'version-bumped')).toBe('running');
+      expect(await snapshot(storage)).toEqual(before);
     });
   });
 
@@ -453,33 +555,71 @@ describe('pinned run code divergence under inline execution (COR-3120)', () => {
       expect(ranOn(log)).toEqual(['b']);
     });
 
-    it('does not refuse under workflowExecutionMode: "worker", where the body is not run by this engine', async () => {
+    it('recovers and continues a pinned run under workflowExecutionMode: "worker" on a redeployed host, where the worker runs the body', async () => {
       const { bunWorkerFactory } = await import('@lostgradient/weft/bun');
+      const type = 'three-waits';
+      const noop = activity({ name: 'noop', execute: async (input: string) => input });
+      const hostDefinition = (variant: Variant) =>
+        workflow({
+          name: type,
+          version: '1.0.0',
+          ...(variant === 'b' && { description: 'redeployed' }),
+          workerVersioningPolicy: { mode: 'pinned' as const },
+        })
+          .activities({ noop })
+          .execute(async function* () {
+            return undefined;
+          });
+      const workerEngine = (storage: MemoryStorage, variant: Variant) => {
+        const logs = createWorkflowLogStore(storage);
+        const engine = new Engine({
+          storage,
+          onLog: logs.sink,
+          workflowLogs: logs,
+          workflowExecutionMode: 'worker',
+          workerExecution: {
+            workerUrl: new URL('../../workers/test-fork-log-worker.ts', import.meta.url),
+            createWorker: bunWorkerFactory,
+            poolSize: 1,
+            workflowTurnTimeoutMs: 30_000,
+          },
+        });
+        engine.register(hostDefinition(variant));
+        return engine;
+      };
+      const checkpointStep = async (storage: MemoryStorage) => {
+        const bytes = await storage.get(KEYS.checkpoint('worker-mode'));
+        return bytes === null ? -1 : deserializeCheckpoint(bytes).step;
+      };
+
       const storage = new MemoryStorage();
-      const revision = await seedPinnedRun(storage, 'worker-mode', 'signal');
-      await using engine = new Engine({
-        storage,
-        workflowExecutionMode: 'worker',
-        workerExecution: {
-          workerUrl: new URL('../../workers/test-fork-log-worker.ts', import.meta.url),
-          createWorker: bunWorkerFactory,
-          poolSize: 1,
-          workflowTurnTimeoutMs: 30_000,
-        },
-      });
-      engine.register(definitionFor('b', []));
+      const revision = await deriveWorkflowDefinitionRevision(hostDefinition('a'));
+      await routeBuild(storage, revision, type);
+      let parkedStep = -1;
+      {
+        await using first = workerEngine(storage, 'a');
+        await ensureWorkflowCatalogReady(first);
+        await first.start(type, null, { id: 'worker-mode' });
+        await first[ENGINE_WAIT_FOR_SIGNAL_WAITER_FOR_TESTING]('worker-mode');
+        parkedStep = await checkpointStep(storage);
+      }
+
+      await using engine = workerEngine(storage, 'b');
       await ensureWorkflowCatalogReady(engine);
       expect(getInternals(engine).inlineStrategy).toBeNull();
-      expect(await registeredRevisionOf(engine)).not.toBe(revision);
+      expect(await deriveWorkflowDefinitionRevision(hostDefinition('b'))).not.toBe(revision);
+      const skipped = recoverySkippedBy(engine);
 
-      // The worker has no such type, so what the run does after the resume is its own business;
-      // the resume itself is not refused for the revision.
-      const outcome = await engine.resume('worker-mode').then(
-        () => undefined,
-        (error: unknown) => error,
-      );
+      const handles = await engine.recoverAll();
+      expect(handles.map((handle) => handle.id)).toEqual(['worker-mode']);
+      await engine[ENGINE_WAIT_FOR_SIGNAL_WAITER_FOR_TESTING]('worker-mode');
+      await handles[0]!.signal('go', 'x');
+      await waitUntil(async () => (await checkpointStep(storage)) > parkedStep);
 
-      expect(outcome).not.toBeInstanceOf(PinnedWorkflowRevisionDivergedError);
+      expect(skipped).toEqual([]);
+      expect(await statusOf(storage, 'worker-mode')).toBe('running');
+      const state = await readState(storage, 'worker-mode');
+      expect(state.workerBinding?.current.workflowRevision).toBe(revision);
     });
   });
 });

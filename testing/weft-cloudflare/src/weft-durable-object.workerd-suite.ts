@@ -668,10 +668,9 @@ describe('a run parked under one workflow version when the object comes back wit
     });
     // An in-process workflow body runs the code registered now, which is build 2's, and the pin
     // names build 1: the engine refuses the run instead of finishing it on code the pin does not
-    // name. The refusal fails nothing, and the binding is untouched.
-    expect(await inCrashHost(name, (host) => host.tryRecover())).toMatchObject({
-      error: 'PinnedWorkflowRevisionDivergedError',
-    });
+    // name. The refusal is isolated to the run, so recovery completes and recovers nothing; it
+    // fails nothing, and the binding is untouched.
+    expect(await inCrashHost(name, (host) => host.tryRecover())).toEqual({ recovered: [] });
     expect(await statusOf(name, RUN)).toBe('running');
     expect(await inCrashHost(name, (host) => host.boundBuild(RUN))).toBe('build-1');
 
