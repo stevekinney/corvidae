@@ -1,5 +1,7 @@
 import { env } from 'cloudflare:workers';
 
+import { quietFor } from '@lostgradient/testing/wait-until';
+
 import { EngineHost, MaintenanceEngineHost } from './weft-durable-object.workerd-fixture.ts';
 import {
   difference,
@@ -26,6 +28,12 @@ export type WorkloadReport = {
 };
 
 export type WorkloadRequest = { workload: string; steps?: number };
+
+/**
+ * How long the parked-timer workload watches for an alarm after the run parks: four times the
+ * 500 ms cadence the host used before `nextDueAt()`, so that cadence would show as several wakes.
+ */
+const PARKED_QUIET_MILLISECONDS = 2_000;
 
 /** The slice of the host a workload drives: both host classes have it. */
 type Host = EngineHost & { meter: Meter };
@@ -89,6 +97,22 @@ async function runWorkload(host: Host, request: WorkloadRequest): Promise<Worklo
       observed['result'] = await host.engine.getHandle(id).result();
       break;
     }
+    case 'parked-timer': {
+      // One run waits on a one-hour timer. The bench cannot wait an hour, so it proves the two
+      // halves of "no wake before the due time": the only alarm the object holds is set for the
+      // timer's due time, and none runs in a quiet stretch after the run parks.
+      const wakesBefore = alarmsSeen(host);
+      const id = await meter.measure('accept', () => host.beginSettled('sleeper', '1h'));
+      await meter.alarmsIdle();
+      await quietFor(PARKED_QUIET_MILLISECONDS);
+      const dueAt = await host.engine.nextDueAt();
+      const alarm = await meter.storage.getAlarm();
+      observed['status'] = (await host.engine.get(id))?.status;
+      observed['dueAt'] = dueAt ?? null;
+      observed['alarmAt'] = alarm;
+      observed['alarmWakesBeforeDue'] = alarmsSeen(host) - wakesBefore + (alarm === null || alarm < (dueAt ?? 0) ? 1 : 0);
+      break;
+    }
     case 'idle-maintenance': {
       await meter.measure('runMaintenance', () => host.engine.runMaintenance());
       await host.alarm();
@@ -121,8 +145,13 @@ async function runWorkload(host: Host, request: WorkloadRequest): Promise<Worklo
     default:
       throw new Error(`Unknown workload ${request.workload}`);
   }
-  // The concurrent-start requests answer before their alarms; the others wait for every alarm.
-  if (request.workload !== 'start-one' && request.workload !== 'summary') {
+  // The concurrent-start requests answer before their alarms; a parked timer's alarm is an hour
+  // away; the others wait for every alarm.
+  if (
+    request.workload !== 'start-one' &&
+    request.workload !== 'summary' &&
+    request.workload !== 'parked-timer'
+  ) {
     await untilNoAlarmRemains(host);
   }
   return {

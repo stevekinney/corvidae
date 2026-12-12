@@ -34,6 +34,7 @@ import {
   type AnyWorkflowDefinition,
 } from '@lostgradient/weft';
 
+import { MINIMUM_ALARM_DELAY_MILLISECONDS } from './weft-durable-object-timing.ts';
 import { EngineHost } from './weft-durable-object.workerd-fixture.ts';
 
 export type KillPoint = 'before-batch' | 'in-transaction' | 'after-batch' | 'after-effect';
@@ -422,12 +423,15 @@ export class CrashEngineHost extends EngineHost {
   }
 
   /**
-   * End the hold and arm the alarm for the runs the crashed instance left open. The test then
-   * resets the object, so the instance the runtime builds next recovers them in its constructor.
+   * End the hold and arm the alarm the runtime redelivers after an alarm handler was aborted, which
+   * is how a crashed object gets another instance: a run the crash cut off mid-turn has no due
+   * time in storage, so `engine.nextDueAt()` on this instance, which recovered nothing, names none.
+   * The test then resets the object, so the instance the runtime builds next recovers the open
+   * runs in its constructor and the alarm drives them.
    */
   async release(): Promise<void> {
     this.#scenario().held = false;
-    await this.arm();
+    await this.alarmStorage().setAlarm(Date.now() + MINIMUM_ALARM_DELAY_MILLISECONDS);
   }
 
   /**

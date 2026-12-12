@@ -187,6 +187,44 @@ describe('work accepted while no run is open', () => {
   });
 });
 
+describe('the alarm is set for when the engine next has work due', () => {
+  const HOUR = 3_600_000;
+
+  test('a run parked on a one-hour timer holds an alarm for the timer, not within the next second', async () => {
+    const name = freshName();
+    const startedAt = Date.now();
+    const id = await begin(name, 'sleeper', '1h');
+    // The alarm the start arms covers the first turn; once the run has parked, the alarm moves to
+    // the timer's due time.
+    await waitUntil(
+      async () => {
+        const [alarm, dueAt] = await inHost(name, async (host) => [
+          await host.armedAlarm(),
+          await host.engine.nextDueAt(),
+        ]);
+        return alarm !== null && alarm === dueAt && alarm >= startedAt + HOUR;
+      },
+      { message: `the alarm of workflow ${id} to move to its one-hour timer` },
+    );
+    const [alarm, dueAt] = await inHost(name, async (host) => [
+      await host.armedAlarm(),
+      await host.engine.nextDueAt(),
+    ]);
+    expect(alarm).toBe(dueAt);
+    expect((alarm ?? 0) - Date.now()).toBeGreaterThan(HOUR - 60_000);
+    expect(await statusOf(name, id)).toBe('running');
+  });
+
+  test('a run parked on a signal with no timeout holds no alarm', async () => {
+    const name = freshName();
+    const id = await begin(name, 'signaller', null);
+    await parkedOnSignal(name, id);
+    await waitUntil(async () => (await inHost(name, (host) => host.armedAlarm())) === null, {
+      message: `the alarm of workflow ${id} to be deleted once it parked on its signal`,
+    });
+  });
+});
+
 describe('a Weft engine in a Durable Object driven by alarms', () => {
   test('a workflow that sleeps returns its result after alarms the runtime delivers', async () => {
     const name = freshName();
