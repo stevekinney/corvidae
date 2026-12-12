@@ -1,0 +1,79 @@
+{
+  "issue": "COR-3130",
+  "branch": "worktree-wf_dd1ebb73-c27-3",
+  "checkedAt": "aec8c3c6bb",
+  "briefVersion": "c9d04d473922",
+  "status": "BLOCKED",
+  "criteria": [
+    {
+      "id": "AC1",
+      "status": "met-on-branch",
+      "evidence": "client.integration.test.ts: initialize and initialized once, identity reported, client.request('initialize') rejected"
+    },
+    {
+      "id": "AC2",
+      "status": "met-on-branch",
+      "evidence": "client.integration.test.ts: turn events in order, ends with turn/completed and status"
+    },
+    {
+      "id": "AC3",
+      "status": "met-on-branch",
+      "evidence": "client.integration.test.ts: six command decisions and four file decisions each reach the fake as the response to the request id"
+    },
+    {
+      "id": "AC4",
+      "status": "met-on-branch",
+      "evidence": "client.integration.test.ts: no handler declines both kinds; throwing or invalid handler declines and is reported"
+    },
+    {
+      "id": "AC5",
+      "status": "met-on-branch",
+      "evidence": "client.integration.test.ts: interrupt ends with interrupted; steer delivers input"
+    },
+    {
+      "id": "AC6",
+      "status": "met-on-branch",
+      "evidence": "client.integration.test.ts: resume and fork on a fresh client process"
+    },
+    {
+      "id": "AC7",
+      "status": "met-on-branch",
+      "evidence": "connection.test.ts: aborted late response, out-of-order, notification before response, broken pipe keeps typed reason; client.integration.test.ts: child exit and close while streaming"
+    },
+    {
+      "id": "AC8",
+      "status": "met-on-branch",
+      "evidence": "connection.test.ts and line-splitter.test.ts: invalid JSON, no method or id, unknown id, split and joined chunks, line limit; client.integration.test.ts: unknown notification, line limit closes the client"
+    },
+    {
+      "id": "AC9",
+      "status": "met-on-branch",
+      "evidence": "process-ownership.integration.test.ts: close ends child and a group member; SIGTERM, SIGINT, SIGKILL of the parent leave no fake"
+    },
+    {
+      "id": "AC10",
+      "status": "met-on-branch",
+      "evidence": "client.integration.test.ts: fake reports PATH and HOME by default and exactly the passed environment"
+    },
+    {
+      "id": "AC11",
+      "status": "met-on-branch",
+      "evidence": "scripts/protocol.ts --check exit 0 against Codex 0.174.0; exit 2 when the binary is absent"
+    },
+    {
+      "id": "AC12",
+      "status": "met-on-branch",
+      "evidence": "client.integration.test.ts: missing binary, 0.173.9 and 0.175.0 fakes"
+    },
+    {
+      "id": "AC13",
+      "status": "not-met",
+      "evidence": "live-check.ts ran twice and exited 1: initialize succeeds, thread/start gets no response in 180 s. Probes with an empty CODEX_HOME, apps and plugins disabled, and the 0.177.1 binary behave the same; codex exec also hangs. Logs in tmp/chef/scratch/COR-3130-71a45c21."
+    },
+    {
+      "id": "AC14",
+      "status": "met-on-branch",
+      "evidence": "node:child_process only; check-export-runtime-reach exit 0, no allowlist entry; no other workspace depends on the package"
+    }
+  ]
+}
