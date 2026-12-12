@@ -28,31 +28,48 @@ import { getWorkflowRetentionDeadline } from './workflow-retention-deadline.ts';
 export async function nextRetentionDeadline(
   internals: EngineInternals,
 ): Promise<number | undefined> {
-  const untrustworthyBound = hasUnresolvedDynamicSourceCandidate(internals);
-  const minimumRetentionMs = untrustworthyBound ? null : getMinimumRetentionMs(internals);
-  if (!untrustworthyBound && minimumRetentionMs === null) return undefined;
+  const minimumRetentionMs = hasUnresolvedDynamicSourceCandidate(internals)
+    ? null
+    : getMinimumRetentionMs(internals);
+  if (minimumRetentionMs === null && !hasUnresolvedDynamicSourceCandidate(internals)) {
+    return undefined;
+  }
 
   const prefix = KEYS.terminalWorkflowPrefix();
   let earliest: number | undefined;
   for await (const [key] of internals.storage.scan(prefix)) {
     const separatorIndex = key.indexOf(':', prefix.length);
     const updatedAt = Number(key.slice(prefix.length, separatorIndex));
-    if (
-      earliest !== undefined &&
-      minimumRetentionMs !== null &&
-      Number.isFinite(updatedAt) &&
-      updatedAt + minimumRetentionMs >= earliest
-    ) {
-      break;
-    }
+    if (cannotBeat(earliest, minimumRetentionMs, updatedAt)) break;
     const workflowId = tryDecodeStorageKeyComponent(key.slice(separatorIndex + 1));
-    if (workflowId === null) continue;
-    const stateBytes = await internals.storage.get(KEYS.workflow(workflowId));
-    if (!stateBytes) continue;
-    const state = decodeWorkflowState(stateBytes);
-    if (!(await shouldPurgeWorkflowState(internals, state, false, 0))) continue;
-    const deadline = await getWorkflowRetentionDeadline(internals, state);
-    if (deadline !== null && (earliest === undefined || deadline < earliest)) earliest = deadline;
+    const deadline =
+      workflowId === null ? undefined : await retentionDeadlineOfRun(internals, workflowId);
+    if (deadline !== undefined && (earliest === undefined || deadline < earliest)) {
+      earliest = deadline;
+    }
   }
   return earliest;
+}
+
+/** Whether a run updated at `updatedAt` is due no earlier than the best deadline found so far. */
+function cannotBeat(
+  best: number | undefined,
+  minimumRetentionMs: number | null,
+  updatedAt: number,
+): boolean {
+  return (
+    best !== undefined && minimumRetentionMs !== null && updatedAt + minimumRetentionMs >= best
+  );
+}
+
+/** One terminal run's own deadline, or `undefined` when it is gone, owes a finalizer, or has none. */
+async function retentionDeadlineOfRun(
+  internals: EngineInternals,
+  workflowId: string,
+): Promise<number | undefined> {
+  const stateBytes = await internals.storage.get(KEYS.workflow(workflowId));
+  if (!stateBytes) return undefined;
+  const state = decodeWorkflowState(stateBytes);
+  if (!(await shouldPurgeWorkflowState(internals, state, false, 0))) return undefined;
+  return (await getWorkflowRetentionDeadline(internals, state)) ?? undefined;
 }

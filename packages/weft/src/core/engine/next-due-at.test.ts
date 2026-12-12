@@ -91,6 +91,19 @@ async function maintainAt(
   await engine.runMaintenance(time);
 }
 
+async function statusOf(engine: Pick<Engine, 'get'>, id: string): Promise<string | undefined> {
+  const state = await engine.get(id);
+  return state?.status;
+}
+
+async function runCount(
+  engine: Pick<Engine, 'list'>,
+  filter: Parameters<Engine['list']>[0],
+): Promise<number> {
+  const page = await engine.list(filter);
+  return page.items.length;
+}
+
 /** Wait until the engine reports `expected`, which a run needs a few turns to write. */
 async function waitForDueAt(
   engine: { nextDueAt(): Promise<number | undefined> },
@@ -116,7 +129,7 @@ describe('engine.nextDueAt()', () => {
 
     await waitForDueAt(engine, start + HOUR);
     await maintainAt(engine, clock, start + HOUR);
-    await waitUntil(async () => (await engine.list({ status: ['completed'] })).items.length === 1, {
+    await waitUntil(async () => (await runCount(engine, { status: ['completed'] })) === 1, {
       message: 'the sleeper to complete',
     });
 
@@ -179,7 +192,7 @@ describe('engine.nextDueAt()', () => {
     await waitForDueAt(engine, start + HOUR);
 
     await maintainAt(engine, clock, start + HOUR - 1);
-    expect((await engine.get(handle.id))?.status).toBe('running');
+    expect(await statusOf(engine, handle.id)).toBe('running');
 
     await maintainAt(engine, clock, start + HOUR);
     expect(await handle.result()).toBe('awake');
@@ -194,7 +207,7 @@ describe('engine.nextDueAt()', () => {
     await waitForDueAt(engine, start + HOUR);
 
     await maintainAt(engine, clock, start + HOUR);
-    await waitUntil(async () => (await engine.get(handle.id))?.status === 'timed-out', {
+    await waitUntil(async () => (await statusOf(engine, handle.id)) === 'timed-out', {
       message: 'the signal wait to time out at its deadline',
     });
   });
@@ -212,12 +225,13 @@ describe('engine.nextDueAt()', () => {
     await using host = await createManualEngine(clock, { ticker });
     const { engine } = host;
     const schedule = await engine.schedule('ticker', null, { every: '1h' });
-    const [{ nextFireAt }] = (await engine.listSchedules({ status: 'active' })).items;
+    const schedules = await engine.listSchedules({ status: 'active' });
+    const [{ nextFireAt }] = schedules.items;
     expect(nextFireAt).toBe(clock.now() + HOUR);
-    expect(await engine.nextDueAt()).toBe(nextFireAt!);
+    expect(await engine.nextDueAt()).toBe(nextFireAt);
 
-    await maintainAt(engine, clock, nextFireAt!);
-    await waitUntil(async () => (await engine.list({ type: 'ticker' })).items.length > 0, {
+    await maintainAt(engine, clock, nextFireAt);
+    await waitUntil(async () => (await runCount(engine, { type: 'ticker' })) > 0, {
       message: `the schedule ${schedule.id} to start a run`,
     });
   });
@@ -229,7 +243,7 @@ describe('engine.nextDueAt()', () => {
     const start = clock.now();
     const handle = await engine.start('ticker', null, { startAfter: '1h' });
     expect(await engine.nextDueAt()).toBe(start + HOUR);
-    expect((await engine.get(handle.id))?.status).toBe('pending');
+    expect(await statusOf(engine, handle.id)).toBe('pending');
 
     await maintainAt(engine, clock, start + HOUR);
     expect(await handle.result()).toBe('tick');
@@ -257,8 +271,8 @@ describe('engine.nextDueAt()', () => {
     const start = clock.now();
     const handle = await engine.start('retained', undefined);
     expect(await handle.result()).toBe('kept');
-    const completedAt = (await engine.get(handle.id))!.updatedAt;
-    expect(completedAt).toBe(start);
+    const completedAt = start;
+    expect(await statusOf(engine, handle.id)).toBe('completed');
 
     expect(await engine.nextDueAt()).toBe(completedAt + HOUR);
 

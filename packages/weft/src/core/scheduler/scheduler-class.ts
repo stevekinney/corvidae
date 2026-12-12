@@ -13,6 +13,7 @@ import { buildTimerBatchOperations } from './timer-batch.ts';
 import type { ScannedTimerEntry, TimerSource } from './timer-sources.ts';
 import {
   advanceTimerSource,
+  readEarliestTimerFireAt,
   readNextScannedTimerEntry,
   readNextTeardownTimerEntry,
   readNextTerminalCleanupTimerEntry,
@@ -75,18 +76,6 @@ function timerOwnerOf(timer: ScannedTimerEntry): string {
  * per-tick memory and callback work while preserving retry semantics.
  */
 const EXPIRED_TIMER_SCAN_LIMIT_PER_SOURCE = 1_000;
-
-/** The key prefixes a tick scans, one per timer source, each ordered by the time in its key. */
-const TIMER_KEY_PREFIXES = [
-  'wf-deadline:',
-  'wf-delayed:',
-  'schedule-due:',
-  'wf-cleanup:',
-  'wf-teardown:',
-] as const;
-
-/** Malformed keys `nextDueAt` steps over before it gives up on a source: it never scans a source. */
-const NEXT_DUE_SCAN_LIMIT = 8;
 
 /**
  * Scheduler manages durable timers and polls for expired deadlines.
@@ -259,31 +248,9 @@ export class Scheduler implements Disposable {
     );
   }
 
-  /**
-   * The earliest `fireAt` of any durable timer, of every kind, or `undefined` when none is stored.
-   * Each source is ordered by time in its key, so this reads the first well-formed key under each
-   * of the five prefixes a tick scans and never the rest of them. A time already past is returned
-   * as it is: that timer is due now. Reads only, so a malformed key is skipped and left for the
-   * next tick to remove.
-   */
-  async nextDueAt(): Promise<number | undefined> {
-    let earliest: number | undefined;
-    for (const prefix of TIMER_KEY_PREFIXES) {
-      let seen = 0;
-      for await (const [key] of this.#storage.scan(prefix, { limit: NEXT_DUE_SCAN_LIMIT })) {
-        const separatorIndex = key.indexOf(':', prefix.length);
-        const fireAt =
-          separatorIndex === -1 ? Number.NaN : Number(key.slice(prefix.length, separatorIndex));
-        seen += 1;
-        if (!Number.isSafeInteger(fireAt) || fireAt < 0) {
-          if (seen >= NEXT_DUE_SCAN_LIMIT) break;
-          continue;
-        }
-        if (earliest === undefined || fireAt < earliest) earliest = fireAt;
-        break;
-      }
-    }
-    return earliest;
+  /** The earliest `fireAt` of any stored timer, past or not, or `undefined` when there is none. */
+  nextDueAt(): Promise<number | undefined> {
+    return readEarliestTimerFireAt(this.#storage);
   }
 
   /** Force an immediate scan for expired timers (for tests). */
