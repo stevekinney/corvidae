@@ -1,7 +1,7 @@
 {
   "issue": "COR-3096",
   "branch": "chef/cor-3096-environment-restore",
-  "checkedAt": "23f6e6927b406a320baa818edbc176fbcfc72239",
+  "checkedAt": "33fa5514ae9afa5a451963cde2c862cb177ac498",
   "briefVersion": "741482e5303b",
   "status": "READY",
   "criteria": [
@@ -13,7 +13,7 @@
     {
       "id": "AC2",
       "status": "met-on-branch",
-      "evidence": "environment-ref.test.ts 'refusing a malformed environment reference (AC2)': 14 malformed refs refused by parseEnvironmentRef with ResourceDeclarationError and by the launch with close 1011 and nothing created, verified or recorded; accessor, inherited value and __proto__ key on the launch refused unread; a ref the host mutates after validation reaches neither verifier nor record; records refuse malformed refs and a __proto__ key. Reverting the validation, the single read, or the record copy fails 10 and 2 of these tests."
+      "evidence": "environment-ref.test.ts 'refusing a malformed environment reference (AC2)': 14 malformed refs refused by parseEnvironmentRef with ResourceDeclarationError and by the launch with close 1011 and nothing created, verified or recorded; accessor, inherited value and __proto__ key on the launch refused unread; a ref the host mutates after validation is snapshotted (coordinator decision, as COR-3095) and never reaches verifier or record; records refuse malformed refs and a __proto__ key. Reverting the validation, the single read, or the record copy fails 10 and 2 of these tests."
     },
     {
       "id": "AC3",
@@ -23,7 +23,7 @@
     {
       "id": "AC4",
       "status": "met-on-branch",
-      "evidence": "websocket-environment-restore.test.ts AC4 block, one test per gap: verifier still deciding while begin would run, then rejecting (nothing exists meanwhile); verifier throws or rejects (1013); verifier resolves after the client left; begin fails (1013, retry succeeds); two restores race (one wins the slot, the other 1013 before start). Wording note: 'rejects after begin' is unreachable because the verifier runs before begin, so the test proves begin is held back while the verifier decides. Moving the check after begin fails 9 of 12 tests."
+      "evidence": "websocket-environment-restore.test.ts AC4 block, one test per gap: verifier still deciding while begin would run, then rejecting (nothing exists meanwhile); verifier throws or rejects (1013); verifier resolves after the client left; begin fails (1013, retry succeeds); two restores by one subject race for its slot (one starts, the other 1013 before start; single use across subjects is the host's, OWN-2). Wording note, accepted by the coordinator: 'rejects after begin' is unreachable because the verifier runs before begin, so the test proves begin is held back while the verifier decides. Moving the check after begin fails 9 of 12 tests."
     },
     {
       "id": "AC5",
