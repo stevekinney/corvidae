@@ -25,6 +25,8 @@ applications/playground/.tmp/
 applications/playground/src/.tmp-*/
 # Generated declaration fixtures are checked against exact generator output and typechecked.
 **/*.generated.d.ts
+# Codex's protocol types are the exact output of `codex app-server generate-ts`; regenerate, never format.
+packages/codex-app-server/src/protocol/
 # The fixture client for the generic client generator is its exact, unformatted output: the package
 # carries no formatter, and a type test imports these files.
 packages/backchannel/src/__fixtures__/probe-client/

@@ -1,0 +1,348 @@
+import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+import type { CodexApprovalHandlers, CommandExecutionApprovalDecision } from './approvals.ts';
+import { CodexAppServerClient } from './client.ts';
+import {
+  CodexBinaryNotFoundError,
+  CodexClientClosedError,
+  CodexLineLimitError,
+  CodexProcessExitedError,
+  CodexVersionError,
+} from './errors.ts';
+import { FAKE_APP_SERVER, fakeEnvironment, startFakeClient } from './fake-client.test-support.ts';
+import type { CodexThread } from './thread.ts';
+import type { CodexTurn, CodexTurnEvent } from './turn.ts';
+import { PINNED_CODEX_VERSION } from './version.ts';
+
+const clients: CodexAppServerClient[] = [];
+let scratch: string;
+
+beforeEach(async () => {
+  scratch = await mkdtemp(join(tmpdir(), 'codex-app-server-'));
+});
+
+afterEach(async () => {
+  await Promise.all(clients.splice(0).map((client) => client.close()));
+  await rm(scratch, { recursive: true, force: true });
+});
+
+async function start(options: Parameters<typeof startFakeClient>[0] = {}) {
+  const started = await startFakeClient(options);
+  clients.push(started.client);
+  return started;
+}
+
+async function collect(turn: CodexTurn): Promise<CodexTurnEvent[]> {
+  const events: CodexTurnEvent[] = [];
+  for await (const event of turn) events.push(event);
+  return events;
+}
+
+async function finalStatus(thread: CodexThread, text: string): Promise<string> {
+  const turn = await thread.startTurn(text);
+  const { status } = await turn.result;
+  return status;
+}
+
+const methods = (events: readonly CodexTurnEvent[]): string[] =>
+  events.map((event) => event.method);
+
+function completedMessage(events: readonly CodexTurnEvent[]): string {
+  const completed = events.find(
+    (event) => event.method === 'item/completed' && event.params.item.type === 'agentMessage',
+  );
+  if (completed?.method !== 'item/completed' || completed.params.item.type !== 'agentMessage') {
+    throw new Error('the turn completed no agent message');
+  }
+  return completed.params.item.text;
+}
+
+describe('start', () => {
+  test('completes initialize and initialized once, and reports the server identity', async () => {
+    const logPath = join(scratch, 'received.log');
+    const { client } = await start({ logPath });
+    const thread = await client.startThread();
+    expect(await finalStatus(thread, 'hello')).toBe('completed');
+    expect(client.server.version).toBe(PINNED_CODEX_VERSION);
+    expect(client.server.userAgent).toContain(`/${PINNED_CODEX_VERSION} (`);
+    expect(client.server.codexHome).toBe('/fake/codex-home');
+    const log = await readFile(logPath, 'utf8');
+    const received = log.trim().split('\n');
+    expect(received.slice(0, 2)).toEqual(['initialize', 'initialized']);
+    expect(received.filter((method) => method === 'initialize')).toHaveLength(1);
+  });
+
+  test('a missing binary fails with a typed error naming the required version', async () => {
+    const error = await CodexAppServerClient.start({
+      executable: 'codex-binary-that-does-not-exist',
+      environment: fakeEnvironment(),
+    }).catch((caught: unknown) => caught);
+    expect(error).toBeInstanceOf(CodexBinaryNotFoundError);
+    expect((error as Error).message).toContain(PINNED_CODEX_VERSION);
+  });
+
+  test('a binary older than the pinned release fails with a typed error naming the required version', async () => {
+    const error = await startFakeClient({ version: '0.173.9' }).catch((caught: unknown) => caught);
+    expect(error).toBeInstanceOf(CodexVersionError);
+    expect((error as CodexVersionError).requiredVersion).toBe(PINNED_CODEX_VERSION);
+    expect((error as Error).message).toContain(PINNED_CODEX_VERSION);
+  });
+
+  test('a newer binary starts and reports the mismatch through the diagnostics hook', async () => {
+    const { client, diagnostics } = await start({ version: '0.175.0' });
+    expect(client.server.version).toBe('0.175.0');
+    expect(diagnostics).toContainEqual({
+      kind: 'newer-server',
+      requiredVersion: PINNED_CODEX_VERSION,
+      actualVersion: '0.175.0',
+    });
+  });
+
+  test('the child gets exactly the environment the caller passes, and PATH and HOME by default', async () => {
+    process.env['CODEX_CLIENT_TEST_CANARY'] = 'leaked';
+    try {
+      const defaulted = await CodexAppServerClient.start({
+        executable: process.execPath,
+        prefixArguments: [FAKE_APP_SERVER],
+      });
+      clients.push(defaulted);
+      const inherited = await defaulted.request<{ environment: Record<string, string> }>(
+        'fake/environment',
+      );
+      expect(Object.keys(inherited.environment).toSorted()).toEqual(['HOME', 'PATH']);
+
+      const explicit = await start({ environment: fakeEnvironment({ ONLY_THIS: '1' }) });
+      const given = await explicit.client.request<{ environment: Record<string, string> }>(
+        'fake/environment',
+      );
+      expect(Object.keys(given.environment).toSorted()).toEqual(['HOME', 'ONLY_THIS', 'PATH']);
+    } finally {
+      delete process.env['CODEX_CLIENT_TEST_CANARY'];
+    }
+  });
+});
+
+describe('threads and turns', () => {
+  test('a turn yields its events in order and ends with turn/completed and its status', async () => {
+    const { client } = await start();
+    const thread = await client.startThread();
+    const turn = await thread.startTurn('hello');
+    const events = await collect(turn);
+    expect(methods(events)).toEqual([
+      'turn/started',
+      'item/started',
+      'item/agentMessage/delta',
+      'item/completed',
+      'turn/completed',
+    ]);
+    expect(completedMessage(events)).toBe('ready');
+    const { status } = await turn.result;
+    expect(status).toBe('completed');
+  });
+
+  test('a notification between the request and its response reaches the turn before startTurn settles', async () => {
+    const { client } = await start();
+    const thread = await client.startThread();
+    const turn = await thread.startTurn('early');
+    const [first] = await collect(turn);
+    expect(first?.method).toBe('item/started');
+    expect(first?.method === 'item/started' && first.params.item.id).toBe('early-item');
+  });
+
+  test('interrupt ends the sequence with the interrupted status', async () => {
+    const { client } = await start();
+    const thread = await client.startThread();
+    const turn = await thread.startTurn('hold');
+    await turn.interrupt();
+    const events = await collect(turn);
+    expect(events.at(-1)?.method).toBe('turn/completed');
+    const { status } = await turn.result;
+    expect(status).toBe('interrupted');
+  });
+
+  test('steer delivers input to the running turn', async () => {
+    const { client } = await start();
+    const thread = await client.startThread();
+    const turn = await thread.startTurn('hold');
+    await turn.steer('more');
+    const events = await collect(turn);
+    expect(completedMessage(events)).toBe('steered:more');
+    const { status } = await turn.result;
+    expect(status).toBe('completed');
+  });
+
+  test('resume and fork return usable threads on a fresh client process', async () => {
+    const { client } = await start();
+    const resumed = await client.resumeThread('thread-42');
+    expect(resumed.id).toBe('thread-42');
+    expect(await finalStatus(resumed, 'hello')).toBe('completed');
+
+    const forked = await client.forkThread('thread-42');
+    expect(forked.id).toBe('fork-of-thread-42');
+    expect(forked.thread.forkedFromId).toBe('thread-42');
+    expect(await finalStatus(forked, 'hello')).toBe('completed');
+  });
+});
+
+describe('approvals', () => {
+  const commandDecisions: CommandExecutionApprovalDecision[] = [
+    'accept',
+    'acceptForSession',
+    'decline',
+    'cancel',
+    { acceptWithExecpolicyAmendment: { execpolicy_amendment: ['rm', '-rf', 'build'] } },
+    {
+      applyNetworkPolicyAmendment: {
+        network_policy_amendment: { host: 'example.com', action: 'allow' },
+      },
+    },
+  ];
+  const fileDecisions = ['accept', 'acceptForSession', 'decline', 'cancel'] as const;
+
+  async function decided(
+    approvals: CodexApprovalHandlers | undefined,
+    text: 'approve-command' | 'approve-file',
+  ) {
+    const { client, diagnostics } = await start(approvals === undefined ? {} : { approvals });
+    const thread = await client.startThread();
+    const turn = await thread.startTurn(text);
+    const events = await collect(turn);
+    return { diagnostics, answer: JSON.parse(completedMessage(events)) as unknown };
+  }
+
+  test.each(commandDecisions)(
+    'a command execution approval sends the handler decision %j',
+    async (decision) => {
+      let seen: unknown;
+      const { answer } = await decided(
+        {
+          commandExecution: (params) => {
+            seen = params;
+            return decision;
+          },
+        },
+        'approve-command',
+      );
+      expect(seen).toMatchObject({ command: 'rm -rf build', threadId: 'thread-1' });
+      expect(answer).toEqual({ decision });
+    },
+  );
+
+  test.each(fileDecisions)(
+    'a file change approval sends the handler decision %j',
+    async (decision) => {
+      let seen: unknown;
+      const { answer } = await decided(
+        {
+          fileChange: (params) => {
+            seen = params;
+            return decision;
+          },
+        },
+        'approve-file',
+      );
+      expect(seen).toMatchObject({ reason: 'write outside the workspace' });
+      expect(answer).toEqual({ decision });
+    },
+  );
+
+  test('with no handler, both kinds of approval are declined', async () => {
+    const command = await decided(undefined, 'approve-command');
+    const file = await decided(undefined, 'approve-file');
+    expect(command.answer).toEqual({ decision: 'decline' });
+    expect(file.answer).toEqual({ decision: 'decline' });
+  });
+
+  test('a handler that throws, or returns a decision the schema does not allow, is declined and reported', async () => {
+    const thrown = await decided(
+      {
+        fileChange: () => {
+          throw new Error('handler broke');
+        },
+      },
+      'approve-file',
+    );
+    expect(thrown.answer).toEqual({ decision: 'decline' });
+    expect(thrown.diagnostics.map((diagnostic) => diagnostic.kind)).toContain(
+      'approval-handler-failed',
+    );
+
+    const invalid = await decided(
+      { fileChange: () => 'acceptWithExecpolicyAmendment' as never },
+      'approve-file',
+    );
+    expect(invalid.answer).toEqual({ decision: 'decline' });
+    expect(invalid.diagnostics.map((diagnostic) => diagnostic.kind)).toContain(
+      'invalid-approval-decision',
+    );
+  });
+});
+
+describe('failure while a request or turn is open', () => {
+  test('the child exiting rejects the pending request and ends every open sequence with a typed error', async () => {
+    const { client } = await start();
+    const thread = await client.startThread();
+    const turn = await thread.startTurn('hold');
+    const sequence = collect(turn).catch((caught: unknown) => caught);
+    const pending = client.request('fake/never').catch((caught: unknown) => caught);
+    const exiting = client.request('fake/exit').catch((caught: unknown) => caught);
+    for (const outcome of await Promise.all([pending, exiting, sequence])) {
+      expect(outcome).toBeInstanceOf(CodexProcessExitedError);
+      expect((outcome as CodexProcessExitedError).exitCode).toBe(3);
+    }
+    await expect(turn.result).rejects.toBeInstanceOf(CodexProcessExitedError);
+    await client.closed;
+  });
+
+  test('closing while a turn streams ends the sequence with a client-closed error, ends the child, and sends no interrupt', async () => {
+    const logPath = join(scratch, 'received.log');
+    const { client } = await start({ logPath });
+    const thread = await client.startThread();
+    const turn = await thread.startTurn('hold');
+    const sequence = collect(turn).catch((caught: unknown) => caught);
+    await client.close();
+    expect(await sequence).toBeInstanceOf(CodexClientClosedError);
+    await client.closed;
+    expect(await readFile(logPath, 'utf8')).not.toContain('turn/interrupt');
+    await expect(thread.startTurn('hello')).rejects.toBeInstanceOf(CodexClientClosedError);
+  });
+});
+
+describe('malformed input from the server', () => {
+  test('a notification with an unknown method is reported and skipped', async () => {
+    const { client, diagnostics } = await start();
+    await client.request('fake/emit', {
+      messages: [
+        { method: 'bogus/notification', params: { threadId: 'unknown-thread' } },
+        { method: 'bare/notification' },
+      ],
+    });
+    expect(diagnostics.map((diagnostic) => diagnostic.kind)).toEqual([
+      'unrouted-notification',
+      'unhandled-notification',
+    ]);
+  });
+
+  test('a server request the client does not support is refused and reported', async () => {
+    const { client, diagnostics } = await start();
+    const thread = await client.startThread();
+    await client.request('fake/emit', {
+      messages: [{ id: 7, method: 'item/tool/call', params: { threadId: thread.id } }],
+    });
+    expect(diagnostics).toContainEqual({
+      kind: 'unsupported-server-request',
+      method: 'item/tool/call',
+    });
+  });
+
+  test('a line longer than the limit closes the client with a typed error', async () => {
+    const { client } = await start({ maxLineBytes: 2048 });
+    await expect(client.request('fake/flood', { length: 10_000 })).rejects.toBeInstanceOf(
+      CodexLineLimitError,
+    );
+    await client.closed;
+  });
+});

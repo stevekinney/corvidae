@@ -142,6 +142,22 @@
         "!src/**/*.bench.ts!"
       ]
     },
+    "packages/codex-app-server": {
+      "entry": [
+        "**/*.test.ts",
+        "**/*.integration.test.ts",
+        "scripts/*.ts",
+        "src/fake-app-server.test-support.ts",
+        "src/ownership-parent.test-support.ts"
+      ],
+      "project": [
+        "src/**/*.ts!",
+        "!src/**/*.test.ts!",
+        "!src/**/*.test-support.ts!",
+        "!src/protocol/**!"
+      ],
+      "ignore": ["src/protocol/**"]
+    },
     "packages/process-lease": {
       "entry": [
         "**/*.test.ts",

@@ -1,0 +1,260 @@
+import { appendFileSync } from 'node:fs';
+import type { Readable, Writable } from 'node:stream';
+
+import { LineSplitter } from './line-splitter.ts';
+import { PINNED_CODEX_VERSION } from './version.ts';
+
+export interface FakeAppServerOptions {
+  /** The release the fake reports in `userAgent`. */
+  readonly version?: string;
+  /** Called with each method the fake receives, in order. */
+  readonly onReceived?: (method: string) => void;
+}
+
+type Message = Record<string, unknown>;
+
+interface ActiveTurn {
+  readonly threadId: string;
+  readonly turnId: string;
+}
+
+/**
+ * A scripted stand-in for `codex app-server`. The first text of a `turn/start` picks what the turn
+ * does: `hold` runs until it is steered or interrupted, `early` sends an event before the response,
+ * `approve-command` and `approve-file` ask the client for an approval and report the decision as
+ * the agent message, and anything else completes at once with the message "ready". The `fake/`
+ * methods report the environment, end the process, or never answer.
+ */
+export class FakeAppServer {
+  /** Every request and notification received, in order. */
+  readonly received: Message[] = [];
+  readonly #output: Writable;
+  readonly #options: FakeAppServerOptions;
+  readonly #answers = new Map<number, (message: Message) => void>();
+  #initializeCount = 0;
+  #nextThread = 1;
+  #nextTurn = 1;
+  #nextServerRequest = 1000;
+  #active: ActiveTurn | undefined;
+
+  constructor(input: Readable, output: Writable, options: FakeAppServerOptions = {}) {
+    this.#output = output;
+    this.#options = options;
+    const splitter = new LineSplitter(8 * 1024 * 1024);
+    input.on('data', (chunk: Uint8Array) => {
+      for (const line of splitter.push(chunk)) this.#handle(JSON.parse(line) as Message);
+    });
+  }
+
+  get initializeCount(): number {
+    return this.#initializeCount;
+  }
+
+  send(message: Message): void {
+    this.#output.write(`${JSON.stringify(message)}\n`);
+  }
+
+  #handle(message: Message): void {
+    const method = message['method'];
+    const id = message['id'];
+    if (typeof method !== 'string') {
+      const answer = typeof id === 'number' ? this.#answers.get(id) : undefined;
+      if (answer !== undefined) answer(message);
+      return;
+    }
+    this.received.push(message);
+    this.#options.onReceived?.(method);
+    if (typeof id === 'number')
+      void this.#request(id, method, (message['params'] ?? {}) as Message);
+  }
+
+  #reply(id: number, result: unknown): void {
+    this.send({ id, result });
+  }
+
+  async #request(id: number, method: string, params: Message): Promise<void> {
+    switch (method) {
+      case 'initialize': {
+        this.#initializeCount += 1;
+        if (this.#initializeCount > 1) {
+          this.send({ id, error: { code: -32600, message: 'Already initialized' } });
+          return;
+        }
+        const client = params['clientInfo'] as { name: string };
+        this.#reply(id, {
+          userAgent: `${client.name}/${this.#options.version ?? PINNED_CODEX_VERSION} (Fake OS 1.0; arm64) fake (fake; 0)`,
+          codexHome: '/fake/codex-home',
+          platformFamily: 'unix',
+          platformOs: 'macos',
+        });
+        return;
+      }
+      case 'thread/start':
+        this.#reply(id, this.#session(`thread-${this.#nextThread++}`, null));
+        return;
+      case 'thread/resume':
+        this.#reply(id, this.#session(String(params['threadId']), null));
+        return;
+      case 'thread/fork':
+        this.#reply(
+          id,
+          this.#session(`fork-of-${String(params['threadId'])}`, String(params['threadId'])),
+        );
+        return;
+      case 'turn/start':
+        await this.#startTurn(id, params);
+        return;
+      case 'turn/steer':
+        this.#steer(id, params);
+        return;
+      case 'turn/interrupt':
+        this.#interrupt(id, params);
+        return;
+      case 'fake/environment':
+        this.#reply(id, { environment: { ...process.env } });
+        return;
+      case 'fake/exit':
+        process.exit(3);
+      case 'fake/never':
+        return;
+      case 'fake/emit':
+        for (const message of params['messages'] as Message[]) this.send(message);
+        this.#reply(id, {});
+        return;
+      case 'fake/flood':
+        this.#reply(id, { filler: 'x'.repeat(Number(params['length'])) });
+        return;
+      default:
+        this.send({ id, error: { code: -32601, message: `Method not found: ${method}` } });
+    }
+  }
+
+  #session(threadId: string, forkedFromId: string | null): Message {
+    return {
+      thread: { id: threadId, forkedFromId, preview: '', cwd: '/fake', cliVersion: 'fake' },
+      model: 'fake-model',
+      modelProvider: 'fake',
+      cwd: '/fake',
+      approvalPolicy: 'never',
+      sandbox: { type: 'readOnly' },
+    };
+  }
+
+  #turn(turnId: string, status: string): Message {
+    return { id: turnId, items: [], status, error: null };
+  }
+
+  #notify(method: string, params: Message): void {
+    this.send({ method, params });
+  }
+
+  #agentMessage(turn: ActiveTurn, itemId: string, text: string): void {
+    const item = { type: 'agentMessage', id: itemId, text };
+    this.#notify('item/started', {
+      threadId: turn.threadId,
+      turnId: turn.turnId,
+      item: { ...item, text: '' },
+    });
+    this.#notify('item/agentMessage/delta', {
+      threadId: turn.threadId,
+      turnId: turn.turnId,
+      itemId,
+      delta: text,
+    });
+    this.#notify('item/completed', { threadId: turn.threadId, turnId: turn.turnId, item });
+  }
+
+  #complete(turn: ActiveTurn, status: string): void {
+    this.#active = undefined;
+    this.#notify('turn/completed', {
+      threadId: turn.threadId,
+      turn: this.#turn(turn.turnId, status),
+    });
+  }
+
+  async #startTurn(id: number, params: Message): Promise<void> {
+    const threadId = String(params['threadId']);
+    const turn: ActiveTurn = { threadId, turnId: `turn-${this.#nextTurn++}` };
+    const input = params['input'] as { text?: string }[];
+    const text = input[0]?.text ?? '';
+    if (text === 'early') {
+      this.#notify('item/started', {
+        threadId,
+        turnId: turn.turnId,
+        item: { type: 'agentMessage', id: 'early-item', text: '' },
+      });
+    }
+    this.#active = turn;
+    this.#reply(id, { turn: this.#turn(turn.turnId, 'inProgress') });
+    this.#notify('turn/started', { threadId, turn: this.#turn(turn.turnId, 'inProgress') });
+    if (text === 'hold') return;
+    if (text === 'approve-command' || text === 'approve-file') {
+      const decision = await this.#askApproval(turn, text === 'approve-command');
+      this.#agentMessage(turn, 'approval-item', JSON.stringify(decision));
+    } else {
+      this.#agentMessage(turn, 'message-item', 'ready');
+    }
+    this.#complete(turn, 'completed');
+  }
+
+  #askApproval(turn: ActiveTurn, command: boolean): Promise<unknown> {
+    const requestId = this.#nextServerRequest++;
+    return new Promise((resolve) => {
+      this.#answers.set(requestId, (response) => {
+        this.#answers.delete(requestId);
+        resolve(response['result'] ?? response['error']);
+      });
+      const common = {
+        threadId: turn.threadId,
+        turnId: turn.turnId,
+        itemId: 'approval-item',
+        startedAtMs: 0,
+      };
+      this.send(
+        command
+          ? {
+              id: requestId,
+              method: 'item/commandExecution/requestApproval',
+              params: { ...common, kind: 'command', environmentId: null, command: 'rm -rf build' },
+            }
+          : {
+              id: requestId,
+              method: 'item/fileChange/requestApproval',
+              params: { ...common, reason: 'write outside the workspace' },
+            },
+      );
+    });
+  }
+
+  #steer(id: number, params: Message): void {
+    const turn = this.#active;
+    if (turn === undefined || turn.turnId !== params['expectedTurnId']) {
+      this.send({ id, error: { code: -32600, message: 'No matching active turn' } });
+      return;
+    }
+    const input = params['input'] as { text?: string }[];
+    this.#reply(id, { turnId: turn.turnId });
+    this.#agentMessage(turn, 'steer-item', `steered:${input[0]?.text ?? ''}`);
+    this.#complete(turn, 'completed');
+  }
+
+  #interrupt(id: number, params: Message): void {
+    const turn = this.#active;
+    this.#reply(id, {});
+    if (turn !== undefined && turn.turnId === params['turnId']) this.#complete(turn, 'interrupted');
+  }
+}
+
+if (import.meta.main) {
+  const logPath = process.env['FAKE_LOG_PATH'];
+  const version = process.env['FAKE_CODEX_VERSION'];
+  const fake = new FakeAppServer(process.stdin, process.stdout, {
+    ...(version === undefined ? {} : { version }),
+    onReceived: (method) => {
+      if (logPath !== undefined) appendFileSync(logPath, `${method}\n`);
+    },
+  });
+  void fake;
+  // The real server ends when its input closes; so does the fake.
+  process.stdin.on('end', () => process.exit(0));
+}
